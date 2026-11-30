@@ -112,7 +112,7 @@ void Start(uint32_t header, uint32_t entry, uint32_t voice, bool shared) {
 }
 }  // namespace
 
-std::array<Caption, 2> current() {
+std::array<Caption, 2> Current() {
     Library();  // Load during the front end, before the first voice starts.
     std::array<Caption, 2> result{};
     uint32_t game = R32(kGame), world = R32(kWorld);
@@ -161,6 +161,6 @@ bool RegisterSubtitles(const blackout::ModAPI* api, const char* directory) {
     s_Api = api;
     kernel::g_base = api->GuestBase;
     s_Directory = std::filesystem::u8path(directory);
-    static const subtitles::Provider provider{subtitles::current, MissionSubtitle, EnemySubtitle, StopSubtitle};
+    static const subtitles::Provider provider{subtitles::Current, MissionSubtitle, EnemySubtitle, StopSubtitle};
     return api->PublishService(api->Owner, "hud.subtitles.1", &provider);
 }

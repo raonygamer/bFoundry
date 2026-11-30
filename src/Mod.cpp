@@ -8,5 +8,5 @@ BLACKOUT_EXPORT bool BlackoutLoad(const blackout::ModAPI* api, const char* direc
     if (!RegisterFrontend(api, directory)) return false;
     if (!RegisterFocusAudio(api, directory)) return false;
     if (!RegisterSubtitles(api, directory)) return false;
-    return true;
+    return RegisterCaptionRenderer(api);
 }

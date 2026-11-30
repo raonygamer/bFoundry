@@ -4,6 +4,7 @@ blackout_add_package(blackout-interface
     src/hud/ControlHUD.cpp
     src/frontend/Frontend.cpp
     src/focusaudio/FocusAudio.cpp
+    src/subtitles/CaptionRenderer.cpp
     src/subtitles/Subtitles.cpp
 )
 target_include_directories(blackout-interface PRIVATE "${tomlplusplus_SOURCE_DIR}/vendor")
