@@ -16,5 +16,5 @@ void Remap(const char* bindings, const uint8_t* analog, uint16_t buttons, uint8_
 constexpr mods::ControlBindings s_Bindings{Remap};
 }
 bool RegisterBindings(const blackout::ModAPI* api, const char*) {
-    return api->PublishService(api->Owner, "input.bindings.1", &s_Bindings);
+    return api->publishService("input.bindings.1", &s_Bindings);
 }

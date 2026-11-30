@@ -48,5 +48,5 @@ void FireEffect(uint8_t* out, const TriggerProfile& profile, bool firing, bool h
 const TriggerEffects s_Effects{Resistance, FireEffect};
 }
 bool RegisterDualSense(const blackout::ModAPI* api, const char*) {
-    return api->PublishService(api->Owner, "input.triggers.1", &s_Effects);
+    return api->publishService("input.triggers.1", &s_Effects);
 }
