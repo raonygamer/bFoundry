@@ -5,7 +5,7 @@
   "uuid": "38431a26-894e-4971-8989-5059784b3176",
   "name": "Blackout Input",
   "version": "1.0.0",
-  "author": "BLACK-XBERecomp contributors",
+  "author": "rydev",
   "description": "Controller remapping, cutscene skipping, analog aiming and DualSense trigger effects.",
   "dependencies": [],
   "defaultEnabled": true
