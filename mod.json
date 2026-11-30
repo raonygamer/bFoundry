@@ -4,7 +4,7 @@
   "id": "blackout-cinematics",
   "uuid": "8e2ed999-a5d7-46b2-af62-1f1befcb99b0",
   "name": "Blackout Cinematics",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "rydev",
   "description": "Replaces supported US BLACK movies with full-resolution host video.",
   "dependencies": [

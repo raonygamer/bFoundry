@@ -7,7 +7,8 @@
 #include <cstring>
 #include <filesystem>
 #include <map>
-#include <set>
+#include <thread>
+#include <chrono>
 #include <vector>
 #include <cstdio>
 
@@ -36,7 +37,34 @@ struct Module {
 };
 std::map<std::uint32_t, blackout::GuestFunction> s_Hooks;
 std::map<std::string, const void*> s_Services;
-bool s_Original{}, s_Freed{};
+using namespace cinematics;
+std::uint32_t s_Timestamp{}, s_Status{}, s_Return{}, s_Calls{};
+bool s_Released{};
+
+template<typename Frame>
+Frame NativeCall(X86Context* cpu) {
+    auto frame = *blackout::GPointer<Frame>(cpu->esp);
+    ++s_Calls;
+    cpu->esp += sizeof(Frame);
+    cpu->eax = s_Return;
+    cpu->edx = 0x12345678;
+    return frame;
+}
+void Open(X86Context* cpu, std::uint8_t*) {
+    auto frame = NativeCall<OpenFrame>(cpu);
+    if (!s_Return) *frame.Output = blackout::GPointer<DecoderDescriptor>(0x9000);
+}
+void Next(X86Context* cpu, std::uint8_t*) {
+    auto frame = NativeCall<NextFrame>(cpu);
+    *frame.Result = s_Status;
+    if (s_Status == XMV::FrameReady) *frame.Milliseconds = s_Timestamp;
+}
+void Reset(X86Context* cpu, std::uint8_t*) { NativeCall<HandleFrame>(cpu); }
+void Release(X86Context* cpu, std::uint8_t*) {
+    auto frame = NativeCall<HandleFrame>(cpu);
+    assert(frame.Handle.address() == 0x9000);
+    s_Released = true;
+}
 }
 
 int main(int argc, char** argv) {
@@ -54,14 +82,16 @@ int main(int argc, char** argv) {
         return s_Services.emplace(name, service).second;
     };
     api.AcquireService = [](const char* name) -> blackout::ServiceLease { return {s_Services.at(name), nullptr}; };
-    api.AllocateGuest = [](std::uint32_t size) -> std::uint32_t {
-        assert(size == sizeof(cinematics::DecoderDescriptor));
-        return 0x9000;
-    };
-    api.FreeGuest = [](std::uint32_t address) { assert(address == 0x9000); return s_Freed = true; };
     api.RegisterHook = [](void*, std::uint32_t address, blackout::GuestFunction callback,
                           blackout::GuestFunction* original) -> blackout::Handle {
-        *original = [](X86Context*, std::uint8_t*) { s_Original = true; };
+        using cinematics::XMV;
+        switch (address) {
+            case XMV::Open: *original = Open; break;
+            case XMV::Next: *original = Next; break;
+            case XMV::Reset: *original = Reset; break;
+            case XMV::Release: *original = Release; break;
+            default: return 0;
+        }
         return s_Hooks.emplace(address, callback).second ? address : 0;
     };
     assert(reinterpret_cast<Load>(decoder.find("BlackoutLoad"))(&api, ""));
@@ -71,9 +101,10 @@ int main(int argc, char** argv) {
     X86Context cpu{};
     auto invoke = [&](std::uint32_t address, std::size_t bytes) {
         cpu.esp = 0x1000;
-        s_Original = false;
+        cpu.edx = 0;
+        s_Calls = 0;
         s_Hooks.at(address)(&cpu, guest.data());
-        assert(s_Original || (cpu.esp == 0x1000 + bytes && !cpu.eax));
+        assert(s_Calls == 1 && cpu.esp == 0x1000 + bytes && cpu.eax == s_Return && cpu.edx == 0x12345678);
     };
     using namespace cinematics;
     blackout::GPointer<OpenFrame> open(0x1000);
@@ -84,45 +115,72 @@ int main(int argc, char** argv) {
         std::strcpy(path.resolve(), name.c_str());
         invoke(XMV::Open, sizeof(OpenFrame));
     };
+    blackout::GPointer<NextFrame> next(0x1000);
+    blackout::GPointer<Surface> surface(0x4000);
+    blackout::GPointer<std::uint32_t> status(0x5000), timestamp(0x5004);
+    blackout::GPointer<HandleFrame> control(0x1000);
+    surface->Data = 0x8000;
+    auto request = [&](unsigned state, unsigned time, unsigned resultCode = 0) {
+        s_Status = state;
+        s_Timestamp = time;
+        s_Return = resultCode;
+        *timestamp = 0xabcd;
+        *next = {0, *result, surface, status, timestamp};
+        invoke(XMV::Next, sizeof(NextFrame));
+        assert(*status == state && *timestamp == (state == XMV::FrameReady ? time : 0xabcd));
+        s_Return = 0;
+    };
+    auto texture = [&]() -> std::uint64_t {
+        blackout::VideoTextureFrame frame{};
+        if (!textures.acquire(surface->Data, frame)) return 0;
+        assert(frame.Pixels && frame.Width == 2560 && frame.Height == 1920 && frame.Pitch == 10240);
+        textures.release();
+        return frame.Serial;
+    };
+    auto close = [&]() {
+        *control = {0, *result};
+        s_Released = false;
+        invoke(XMV::Release, sizeof(HandleFrame));
+        assert(s_Released && !texture());
+    };
     openMovie("D:\\videos\\missing.xmv");
-    assert(s_Original);
+    request(XMV::FrameReady, 0);
+    assert(!texture());
+    close();
     unsigned count = 0;
     for (auto& file : std::filesystem::directory_iterator(std::filesystem::path(argv[3]) / "assets/videos")) {
         if (file.path().extension() != ".mp4") continue;
-        openMovie("D:\\videos\\" + file.path().stem().string() + ".xmv");
-        assert(!s_Original && (*result)->Width == 640 && (*result)->Height == 480);
-        auto handle = *result;
-        blackout::GPointer<NextFrame> next(0x1000);
-        blackout::GPointer<Surface> surface(0x4000);
-        blackout::GPointer<std::uint32_t> status(0x5000), timestamp(0x5004);
-        surface->Data = 0x8000;
-        auto read = [&] {
-            *next = {0, handle, surface, status, timestamp};
-            invoke(XMV::Next, sizeof(NextFrame));
-            assert(!s_Original && *status == XMV::FrameReady);
-            blackout::VideoTextureFrame frame{};
-            assert(textures.acquire(surface->Data, frame));
-            assert(frame.Width == 2560 && frame.Height == 1920 && frame.Pitch == 2560 * 4);
-            assert(frame.Pixels && frame.Serial > 0);
-            textures.release();
-            return *timestamp;
-        };
-        auto first = read();
-        auto second = read();
-        assert(second > first && second - first <= 18);
-        blackout::GPointer<HandleFrame> control(0x1000);
-        *control = {0, handle};
+        auto path = "D:\\videos\\" + file.path().stem().string() + ".xmv";
+        s_Return = 0x80004005;
+        openMovie(path);
+        s_Return = 0;
+        request(XMV::FrameReady, 0);
+        assert(!texture());
+        openMovie(path);
+        assert(result->address() == 0x9000);
+        request(0, 0);                        // native packet pending
+        request(3, 0, 0x80004005);            // native failure reaches caller
+        assert(!texture());
+        request(XMV::FrameReady, 0);
+        auto first = texture();
+        assert(first);
+        request(XMV::FrameReady, 33);
+        auto second = texture();
+        assert(second > first);
+        if (!count) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(22));
+            assert(texture() > second);       // intermediate 60 fps frame
+        }
+        *control = {0, *result};
         invoke(XMV::Reset, sizeof(HandleFrame));
-        assert(read() == first);
-        *control = {0, handle};
-        invoke(XMV::Release, sizeof(HandleFrame));
-        assert(s_Freed);
-        s_Freed = false;
-        blackout::VideoTextureFrame frame{};
-        assert(!textures.acquire(surface->Data, frame));
+        assert(!texture());
+        request(XMV::FrameReady, 0);
+        assert(texture());
+        if (count % 2) request(XMV::EndOfFile, 0);
+        close();                              // explicit early stop or natural EOF
         ++count;
     }
     assert(count == 17);
     reinterpret_cast<void (*)()>(cinema.find("BlackoutUnload"))();
-    std::printf("Verified %u movies, seek, timing, fallback and release.\n", count);
+    std::printf("Verified %u native callback paths, frame timing, errors, rewind, early stop and EOF.\n", count);
 }

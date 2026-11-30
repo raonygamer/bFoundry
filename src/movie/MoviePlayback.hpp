@@ -2,6 +2,8 @@
 #include "MovieABI.hpp"
 #include <blackout/VideoDecoder.hpp>
 #include <blackout/VideoTexture.hpp>
+#include <chrono>
+#include <memory>
 #include <array>
 #include <filesystem>
 #include <map>
@@ -17,19 +19,29 @@ public:
 private:
     struct Buffer {
         std::vector<std::uint8_t> Pixels;
-        std::uint32_t Data{}, Width{}, Height{}, Pitch{};
+        std::uint32_t Width{}, Height{}, Pitch{};
+        std::int64_t Milliseconds{};
         std::uint64_t Serial{};
+    };
+    struct Presentation {
+        std::uint32_t Data{};
+        std::int64_t Timestamp{};
+        std::chrono::steady_clock::time_point FirstDraw{};
+        std::vector<std::shared_ptr<const Buffer>> Frames;
     };
     struct Movie {
         void* Stream{};
-        blackout::VideoFrame First{};
-        std::array<Buffer, 2> Buffers;
-        unsigned NextBuffer{};
+        blackout::VideoFrame Pending{};
+        std::shared_ptr<const Buffer> Last;
+        std::array<Presentation, 2> Surfaces;
+        unsigned NextSurface{};
+        std::int64_t PreviousTimestamp{-1};
+        bool Exhausted{};
     };
-    bool open(const OpenFrame& frame);
-    bool release(const HandleFrame& frame);
-    bool reset(const HandleFrame& frame);
-    bool next(const NextFrame& frame);
+    void open(const OpenFrame& frame);
+    void release(const HandleFrame& frame);
+    void reset(const HandleFrame& frame);
+    void present(const NextFrame& frame);
     bool acquire(std::uint32_t data, blackout::VideoTextureFrame& frame);
     const blackout::ModAPI* m_API{};
     const blackout::VideoDecoder* m_Decoder{};
