@@ -11,5 +11,5 @@ bool ShouldMute(bool enabled, void* window) {
 constexpr mods::FocusAudio s_Focus{ShouldMute};
 }
 bool RegisterFocusAudio(const blackout::ModAPI* api, const char*) {
-    return api->PublishService(api->Owner, "audio.background.1", &s_Focus);
+    return api->publishService("audio.background.1", &s_Focus);
 }

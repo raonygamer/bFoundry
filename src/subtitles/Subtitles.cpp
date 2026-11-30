@@ -9,7 +9,7 @@
 #include <blackout/ModAPI.hpp>
 #include <filesystem>
 namespace kernel { uint8_t* g_base; }
-namespace { std::filesystem::path s_Directory; const blackout::ModAPI* s_Api; }
+namespace { std::filesystem::path s_Directory; const blackout::ModAPI* s_API; }
 #include "core/log.h"
 #include "game/layout.h"
 #include "json.hpp"
@@ -74,7 +74,7 @@ Banks Load() {
             }
         }
     } catch (const std::exception& e) {
-        s_Api->Log(e.what());
+        s_API->log(e.what());
         return {};
     }
     return banks;
@@ -158,9 +158,9 @@ void StopSubtitle(X86Context& ctx, uint8_t*) {
 }
 
 bool RegisterSubtitles(const blackout::ModAPI* api, const char* directory) {
-    s_Api = api;
+    s_API = api;
     kernel::g_base = api->GuestBase;
     s_Directory = std::filesystem::u8path(directory);
     static const subtitles::Provider provider{subtitles::Current, MissionSubtitle, EnemySubtitle, StopSubtitle};
-    return api->PublishService(api->Owner, "hud.subtitles.1", &provider);
+    return api->publishService("hud.subtitles.1", &provider);
 }

@@ -16,5 +16,5 @@ int Legend(const char* label) {
 constexpr mods::PromptPolicy s_Policy{Legend};
 }
 bool RegisterButtonPrompts(const blackout::ModAPI* api, const char*) {
-    return api->PublishService(api->Owner, "input.prompts.1", &s_Policy);
+    return api->publishService("input.prompts.1", &s_Policy);
 }
