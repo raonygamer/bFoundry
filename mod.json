@@ -8,5 +8,6 @@
   "author": "rydev",
   "description": "Common Blackout services for working with guest symbols and memory.",
   "dependencies": [],
-  "defaultEnabled": true
+  "defaultEnabled": true,
+  "requiresRestart": true
 }
