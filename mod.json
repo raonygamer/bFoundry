@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "blackout-ui",
+  "uuid": "db5efc64-3f1a-42ee-b179-6010dfb740de",
+  "name": "Blackout UI",
+  "version": "1.0.0",
+  "author": "BLACK-XBERecomp contributors",
+  "description": "Native Flash clip inspection, layout and visibility tools.",
+  "dependencies": [
+    {
+      "id": "blackout-core",
+      "version": "^1.0.0"
+    }
+  ]
+}
