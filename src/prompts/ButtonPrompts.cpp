@@ -1,10 +1,11 @@
-#include "Features.hpp"
+#include "ButtonPrompts.hpp"
 #include <blackout/ModAPI.hpp>
 #include "mods/services/Providers.hpp"
 #include <string>
 #include <cctype>
-namespace {
-int Legend(const char* label) {
+
+namespace presentation {
+int ButtonPrompts::legend(const char* label) {
     std::string id(label);
     for (char& c : id) c = char(std::tolower(static_cast<unsigned char>(c)));
     if (id.find("back") != id.npos || id.find("cancel") != id.npos || id.starts_with("rc_p1")) return 1;
@@ -13,8 +14,9 @@ int Legend(const char* label) {
     if (id.find("select") != id.npos || id.find("navigate") != id.npos) return 8;
     return -1;
 }
-constexpr mods::PromptPolicy s_Policy{Legend};
+
+bool ButtonPrompts::publish(const blackout::ModAPI& api, const char*) {
+    static constexpr mods::PromptPolicy s_Policy{legend};
+    return api.publishService("input.prompts.1", &s_Policy);
 }
-bool RegisterButtonPrompts(const blackout::ModAPI* api, const char*) {
-    return api->publishService("input.prompts.1", &s_Policy);
 }

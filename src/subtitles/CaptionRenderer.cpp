@@ -1,18 +1,18 @@
-#include "Features.hpp"
+#include "CaptionRenderer.hpp"
 #include <blackout/CaptionRenderer.hpp>
-#include "game/subtitles.h"
+#include "SubtitlePlayback.hpp"
 #include <algorithm>
 
-namespace {
-std::array<subtitles::Caption, 2> s_Captions;
+namespace subtitles {
+CaptionRenderer CaptionRenderer::s_Instance;
 
-bool Prepare(bool includeEnemies) {
-    s_Captions = subtitles::Current();
-    if (!includeEnemies) s_Captions[1] = {};
-    return s_Captions[0].cue || s_Captions[1].cue;
+bool CaptionRenderer::prepare(bool includeEnemies) {
+    m_Captions = subtitles::SubtitlePlayback::instance().current();
+    if (!includeEnemies) m_Captions[1] = {};
+    return m_Captions[0].ActiveCue || m_Captions[1].ActiveCue;
 }
 
-void Draw(const blackout::CaptionCanvas& canvas) {
+void CaptionRenderer::draw(const blackout::CaptionCanvas& canvas) const {
     const float scale = std::clamp(canvas.ScalePercent, 80u, 150u) / 100.f;
     const float size = 14 * scale;
     const float emphasized = canvas.Emphasis ? 1.12f * size : size;
@@ -20,22 +20,22 @@ void Draw(const blackout::CaptionCanvas& canvas) {
     const float labelSize = 13 * scale;
     const float space = canvas.measure(" ", size);
     float bottom = 450;
-    for (const auto& caption : s_Captions) {
-        if (!caption.cue) continue;
-        const auto& cue = *caption.cue;
-        struct Line { size_t first, end; float width; };
+    for (const auto& caption : m_Captions) {
+        if (!caption.ActiveCue) continue;
+        const auto& cue = *caption.ActiveCue;
+        struct Line { size_t First, End; float Width; };
         std::vector<Line> lines;
-        for (size_t i = 0; i < cue.words.size(); ++i) {
-            float w = canvas.measure(cue.words[i].text.c_str(), emphasized);
-            if (lines.empty() || lines.back().width + space + w > std::min(500.f, canvas.Width * 0.72f))
+        for (size_t i = 0; i < cue.Words.size(); ++i) {
+            float w = canvas.measure(cue.Words[i].Text.c_str(), emphasized);
+            if (lines.empty() || lines.back().Width + space + w > std::min(500.f, canvas.Width * 0.72f))
                 lines.push_back({i, i, 0});
             auto& line = lines.back();
-            line.width += (line.first == i ? 0 : space) + w;
-            line.end = i + 1;
+            line.Width += (line.First == i ? 0 : space) + w;
+            line.End = i + 1;
         }
         float y = bottom - lines.size() * lineHeight;
-        float fade = std::clamp(std::min(caption.elapsed - cue.start, cue.end - caption.elapsed) / 90.f, 0.f, 1.f);
-        const char* name = caption.speaker->c_str();
+        float fade = std::clamp(std::min(caption.Elapsed - cue.Start, cue.End - caption.Elapsed) / 90.f, 0.f, 1.f);
+        const char* name = caption.Speaker->c_str();
         const float nameWidth = canvas.measure(name, labelSize);
         const float top = *name ? y - labelSize - 2 * scale : y;
         // Fit a strip to each row of type, including the smaller speaker label.
@@ -51,15 +51,15 @@ void Draw(const blackout::CaptionCanvas& canvas) {
             canvas.text(name, (canvas.Width - nameWidth) / 2, top, labelSize, 0.40f, fade);
         }
         for (const auto& line : lines) {
-            backdrop(line.width, y, emphasized);
-            float x = (canvas.Width - line.width) / 2;
-            for (size_t i = line.first; i < line.end; ++i) {
-                const auto& w = cue.words[i];
-                const bool spoken = canvas.Emphasis && w.start <= caption.elapsed && caption.elapsed < w.end;
+            backdrop(line.Width, y, emphasized);
+            float x = (canvas.Width - line.Width) / 2;
+            for (size_t i = line.First; i < line.End; ++i) {
+                const auto& w = cue.Words[i];
+                const bool spoken = canvas.Emphasis && w.Start <= caption.Elapsed && caption.Elapsed < w.End;
                 const float drawSize = spoken ? emphasized : size;
-                const float cell = canvas.measure(w.text.c_str(), emphasized);
+                const float cell = canvas.measure(w.Text.c_str(), emphasized);
                 const float offset = cell * (1 - drawSize / emphasized) * 0.5f;
-                canvas.text(w.text.c_str(), x + offset, y + (emphasized - drawSize) * 0.5f,
+                canvas.text(w.Text.c_str(), x + offset, y + (emphasized - drawSize) * 0.5f,
                          drawSize, spoken ? 1.f : 0.40f, fade);
                 x += cell + space;
             }
@@ -68,9 +68,11 @@ void Draw(const blackout::CaptionCanvas& canvas) {
     }
 }
 
-constexpr blackout::CaptionRenderer s_Renderer{Prepare, Draw};
+bool CaptionRenderer::publish(const blackout::ModAPI& api) {
+    static constexpr blackout::CaptionRenderer s_Renderer{
+        [](bool enemies) { return s_Instance.prepare(enemies); },
+        [](const blackout::CaptionCanvas& canvas) { s_Instance.draw(canvas); }
+    };
+    return api.publishService(blackout::CaptionService, &s_Renderer);
 }
-
-bool RegisterCaptionRenderer(const blackout::ModAPI* api) {
-    return api->publishService(blackout::CaptionService, &s_Renderer);
 }

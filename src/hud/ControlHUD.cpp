@@ -1,9 +1,10 @@
-#include "Features.hpp"
+#include "ControlHUD.hpp"
 #include <blackout/ControlHUD.hpp>
 #include <algorithm>
 #include <cstring>
 
-namespace {
+
+namespace presentation {
 constexpr uint32_t RGBA(unsigned red, unsigned green, unsigned blue, unsigned alpha) {
     return red | (green << 8) | (blue << 16) | (alpha << 24);
 }
@@ -14,7 +15,7 @@ constexpr const char* s_Labels[] = {
 constexpr uint32_t s_Brass = RGBA(222, 191, 112, 245);
 constexpr uint32_t s_White = RGBA(241, 239, 226, 245);
 
-void Track(const blackout::ControlCanvas& hud, const blackout::TriggerGauge& gauge, float x, float y, float scale) {
+void ControlHUD::track(const blackout::ControlCanvas& hud, const blackout::TriggerGauge& gauge, float x, float y, float scale) {
     const float width = 86*scale;
     hud.rectangle(x-scale,y-8*scale, x+width+scale,y+4*scale,RGBA(10,12,10,185));
     const uint32_t force_color = gauge.Kickback ? RGBA(225, 96, 83, 220) : RGBA(188,158,90,190);
@@ -35,7 +36,7 @@ void Track(const blackout::ControlCanvas& hud, const blackout::TriggerGauge& gau
     }
 }
 
-void Hint(const blackout::ControlCanvas& hud, int action, float x, float y, float scale, bool keyboard) {
+void ControlHUD::hint(const blackout::ControlCanvas& hud, int action, float x, float y, float scale, bool keyboard) {
     const char* key = keyboard ? hud.key(action) : "";
     if (keyboard && !*key) return;
     float labelX = x + 24*scale;
@@ -45,7 +46,7 @@ void Hint(const blackout::ControlCanvas& hud, int action, float x, float y, floa
     }
     hud.text(s_Labels[action], labelX, y+2*scale, 15*scale, s_White);
 }
-void Draw(const blackout::ControlCanvas& hud) {
+void ControlHUD::draw(const blackout::ControlCanvas& hud) {
     const float scale = hud.Height / 720.f;
     if (scale <= 0) return;
     const float xOrigin = hud.Left + hud.Width * .055f;
@@ -55,20 +56,20 @@ void Draw(const blackout::ControlCanvas& hud) {
     for (int action : actions) {
         if (hud.Keyboard ? !*hud.key(action) : action == hud.LeftTrigger || action == hud.RightTrigger) continue;
         y -= 21 * scale;
-        Hint(hud, action, xOrigin, y, scale, hud.Keyboard);
+        hint(hud, action, xOrigin, y, scale, hud.Keyboard);
     }
     if (hud.Keyboard || hud.LeftTrigger < 0 || hud.LeftTrigger >= 16 ||
         hud.RightTrigger < 0 || hud.RightTrigger >= 16) return;
     float separation = std::max(105 * scale, 32 * scale + hud.textWidth(s_Labels[hud.LeftTrigger], 15*scale));
     for (int i = 0; i < 2; ++i) {
         float x = xOrigin + i * separation;
-        Hint(hud, i ? hud.RightTrigger : hud.LeftTrigger, x, bottom - 45 * scale, scale, false);
-        Track(hud, hud.Gauges[i], x, bottom - 12 * scale, scale);
+        hint(hud, i ? hud.RightTrigger : hud.LeftTrigger, x, bottom - 45 * scale, scale, false);
+        track(hud, hud.Gauges[i], x, bottom - 12 * scale, scale);
     }
 }
-constexpr blackout::ControlHUD s_Provider{Draw};
-}
 
-bool RegisterControlHUD(const blackout::ModAPI* api, const char*) {
-    return api->publishService(blackout::ControlHUDService, &s_Provider);
+bool ControlHUD::publish(const blackout::ModAPI& api, const char*) {
+    static constexpr blackout::ControlHUD s_Provider{draw};
+    return api.publishService(blackout::ControlHUDService, &s_Provider);
+}
 }
