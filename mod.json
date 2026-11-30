@@ -7,5 +7,6 @@
   "version": "1.0.0",
   "author": "BLACK-XBERecomp contributors",
   "description": "Native subtitles, button prompts, control HUD, frontend polish and background audio handling.",
-  "dependencies": []
+  "dependencies": [],
+  "defaultEnabled": true
 }
