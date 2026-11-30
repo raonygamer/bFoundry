@@ -7,5 +7,6 @@
   "version": "1.0.0",
   "author": "BLACK-XBERecomp contributors",
   "description": "Controller remapping, cutscene skipping, analog aiming and DualSense trigger effects.",
-  "dependencies": []
+  "dependencies": [],
+  "defaultEnabled": true
 }
