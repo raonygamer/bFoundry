@@ -75,13 +75,13 @@ constexpr blackout::NativeUI s_UI{GetTransform, GetVisibility, SetPosition, SetV
 BLACKOUT_EXPORT bool BlackoutLoad(const blackout::ModAPI* api, const char*) {
     if (!api || api->Version != blackout::APIVersion || api->Size < sizeof(*api)) return false;
     s_API = api;
-    s_Lease = api->AcquireService(blackout::CoreService);
+    s_Lease = api->acquireService(blackout::CoreService);
     s_Core = static_cast<const blackout::Core*>(s_Lease.Interface);
-    return s_Core && api->PublishService(api->Owner, blackout::NativeUIService, &s_UI);
+    return s_Core && api->publishService(blackout::NativeUIService, &s_UI);
 }
 
 BLACKOUT_EXPORT void BlackoutUnload() {
-    if (s_Lease.Token) s_API->ReleaseService(s_Lease);
+    if (s_Lease.Token) s_API->releaseService(s_Lease);
     s_Lease = {};
     s_Core = nullptr;
 }
