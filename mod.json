@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "blackout-interface",
+  "uuid": "24973a86-bf27-4831-931d-a5eb82a97c65",
+  "name": "Blackout Interface",
+  "version": "1.0.0",
+  "author": "BLACK-XBERecomp contributors",
+  "description": "Native subtitles, button prompts, control HUD, frontend polish and background audio handling.",
+  "dependencies": []
+}

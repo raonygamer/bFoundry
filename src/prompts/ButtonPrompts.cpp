@@ -1,0 +1,20 @@
+#include "Features.hpp"
+#include <blackout/ModAPI.hpp>
+#include "mods/services/Providers.hpp"
+#include <string>
+#include <cctype>
+namespace {
+int Legend(const char* label) {
+    std::string id(label);
+    for (char& c : id) c = char(std::tolower(static_cast<unsigned char>(c)));
+    if (id.find("back") != id.npos || id.find("cancel") != id.npos || id.starts_with("rc_p1")) return 1;
+    if (id.find("confirm") != id.npos || id.find("accept") != id.npos || id.starts_with("rc_p0")) return 0;
+    if (id.find("start") != id.npos) return 12;
+    if (id.find("select") != id.npos || id.find("navigate") != id.npos) return 8;
+    return -1;
+}
+constexpr mods::PromptPolicy s_Policy{Legend};
+}
+bool RegisterButtonPrompts(const blackout::ModAPI* api, const char*) {
+    return api->PublishService(api->Owner, "input.prompts.1", &s_Policy);
+}
