@@ -8,5 +8,6 @@
   "author": "rydev",
   "description": "Controller remapping, cutscene skipping, analog aiming and DualSense trigger effects.",
   "dependencies": [],
-  "defaultEnabled": true
+  "defaultEnabled": true,
+  "requiresRestart": true
 }
