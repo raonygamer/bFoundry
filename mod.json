@@ -5,7 +5,7 @@
   "uuid": "dd8cd5e7-f02b-4db6-8ee0-af965833a868",
   "name": "Blackout Core",
   "version": "1.0.0",
-  "author": "BLACK-XBERecomp contributors",
+  "author": "rydev",
   "description": "Common Blackout services for working with guest symbols and memory.",
   "dependencies": [],
   "defaultEnabled": true
