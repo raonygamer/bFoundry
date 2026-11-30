@@ -7,5 +7,6 @@
   "version": "1.0.0",
   "author": "BLACK-XBERecomp contributors",
   "description": "Common Blackout services for working with guest symbols and memory.",
-  "dependencies": []
+  "dependencies": [],
+  "defaultEnabled": true
 }
