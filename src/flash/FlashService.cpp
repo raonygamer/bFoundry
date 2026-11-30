@@ -1,0 +1,93 @@
+#include "FlashService.hpp"
+#include "ClipLayout.hpp"
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <cmath>
+#include "game/flash.h"
+
+namespace ui {
+FlashService& FlashService::instance() {
+    static FlashService s_Service;
+    return s_Service;
+}
+
+template<class T>
+bool FlashService::readField(std::uint32_t address, std::uint32_t offset, T& out) const {
+    return address && address <= UINT32_MAX - offset && m_Core->readValue(address + offset, out);
+}
+
+unsigned FlashService::clipType(std::uint32_t clip) const {
+    std::uint32_t flags;
+    if (!readField(clip, offsetof(Clip, ValueFlags), flags) || !(flags & flash::kValueDefined)) return 0;
+    unsigned type = flags >> flash::kTypeShift;
+    return type >= flash::kFirstClip && type <= flash::kMovie ? type : 0;
+}
+
+bool FlashService::getTransform(std::uint32_t clip, blackout::ClipTransform* output) const {
+    return output && clipType(clip) && readField(clip, offsetof(Clip, Transform), *output);
+}
+
+bool FlashService::getVisibility(std::uint32_t clip, bool* visible) const {
+    std::uint32_t flags;
+    if (!visible || !clipType(clip) || !readField(clip, offsetof(Clip, Flags), flags)) return false;
+    *visible = (flags & flash::kClipShown) != 0;
+    return true;
+}
+
+template<class T>
+bool FlashService::writeField(std::uint32_t clip, std::uint32_t offset, const T& value) const {
+    if (!clipType(clip) || clip > UINT32_MAX - offset || sizeof(T) > (1ull << 32) - (clip + offset)) return false;
+    SIZE_T count = 0;
+    return WriteProcessMemory(GetCurrentProcess(), m_API->GuestBase + (clip + offset), &value, sizeof(value), &count)
+        && count == sizeof(value);
+}
+
+bool FlashService::setPosition(std::uint32_t clip, float x, float y) const {
+    const float position[]{x, y};
+    return std::isfinite(x) && std::isfinite(y) && writeField(clip, offsetof(Clip, Transform) + offsetof(blackout::ClipTransform, X), position);
+}
+
+bool FlashService::setVisibility(std::uint32_t clip, bool visible) const {
+    std::uint32_t flags;
+    if (!readField(clip, offsetof(Clip, Flags), flags)) return false;
+    return writeField(clip, offsetof(Clip, Flags), visible ? flags | flash::kClipShown : flags & ~flash::kClipShown);
+}
+
+std::uint32_t FlashService::findChildAtDepth(std::uint32_t parent, int depth) const {
+    unsigned type = clipType(parent);
+    if (type != flash::kSprite && type != flash::kMovie) return 0;
+    std::uint32_t data, list, head, child;
+    if (!readField(parent, offsetof(Clip, Data), data) || data == flash::kNoData ||
+        !readField(data, offsetof(SpriteData, Children), list) || !readField(list, offsetof(ChildList, Head), head) ||
+        !readField(head, offsetof(Clip, Next), child)) return 0;
+    for (unsigned count = 0; child && count < 0x10000; ++count) {
+        std::uint32_t value;
+        if (!readField(child, offsetof(Clip, Depth), value)) break;
+        if ((static_cast<std::int32_t>(value << 15) >> 15) == depth && clipType(child)) return child;
+        if (!readField(child, offsetof(Clip, Next), child)) break;
+    }
+    return 0;
+}
+
+bool FlashService::publish(const blackout::ModAPI& api) {
+    m_API = &api;
+    m_Lease = api.acquireService(blackout::CoreService);
+    m_Core = static_cast<const blackout::Core*>(m_Lease.Interface);
+    static constexpr blackout::NativeUI s_UI{
+        [](std::uint32_t clip, blackout::ClipTransform* out) { return instance().getTransform(clip, out); },
+        [](std::uint32_t clip, bool* out) { return instance().getVisibility(clip, out); },
+        [](std::uint32_t clip, float x, float y) { return instance().setPosition(clip, x, y); },
+        [](std::uint32_t clip, bool visible) { return instance().setVisibility(clip, visible); },
+        [](std::uint32_t parent, int depth) { return instance().findChildAtDepth(parent, depth); }
+    };
+    return m_Core && api.publishService(blackout::NativeUIService, &s_UI);
+}
+
+void FlashService::release() {
+    if (m_Lease.Token) m_API->releaseService(m_Lease);
+    m_Lease = {};
+    m_Core = nullptr;
+    m_API = nullptr;
+}
+}
