@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "blackout-decoders",
+  "uuid": "c4b3d046-bffd-4e6b-97c7-a8bad92edf06",
+  "name": "Blackout Decoders",
+  "version": "1.0.0",
+  "author": "rydev",
+  "description": "Streams host-decoded video with FFmpeg.",
+  "dependencies": [],
+  "defaultEnabled": true,
+  "requiresRestart": true
+}
