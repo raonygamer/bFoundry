@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "blackout-audio",
+  "uuid": "9cad2c4a-397d-4f30-928a-4b860805e0fb",
+  "name": "Blackout Audio",
+  "version": "1.0.0",
+  "author": "rydev",
+  "description": "Audio output selection for automatic, mono, stereo and 5.1 surround playback.",
+  "dependencies": [],
+  "defaultEnabled": true,
+  "requiresRestart": true
+}
