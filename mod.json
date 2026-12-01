@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "api_version": 2,
+  "id": "blackout-truetype",
+  "uuid": "d8c39bd1-3741-4ffc-a5e9-3f9e77349438",
+  "name": "Blackout TrueType",
+  "version": "1.0.0",
+  "author": "rydev",
+  "description": "Scalable fonts and shared text layout for the game and its mods.",
+  "dependencies": [],
+  "default_enabled": true,
+  "requires_restart": true,
+  "always_active": true
+}

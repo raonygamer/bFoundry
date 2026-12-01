@@ -1,0 +1,8 @@
+/out/
+/build/
+*.bmod
+*.dll
+*.pdb
+*.ttf
+*.otf
+*.ttc
