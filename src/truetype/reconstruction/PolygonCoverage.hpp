@@ -53,9 +53,20 @@ namespace fonts
 
         PolygonCoverage(const BitmapFace& face, GlyphCell cell);
         Error measure(const Polygons& paths);
+        Error setReference(const Polygons& paths);
+        // Evaluate the signed area between the proposed span and the reference span.
+        // Peak conservatively includes the unchanged reference maximum.
+        Error measureChange(const Ring& change);
 
     private:
+        struct Region
+        {
+            int Left, Top, Right, Bottom;
+        };
+
+        void accumulate(const Ring& ring, Region region);
         int m_Width, m_Height;
-        std::vector<double> m_Target, m_Work;
+        std::vector<double> m_Target, m_Work, m_Reference;
+        Error m_ReferenceError;
     };
 }

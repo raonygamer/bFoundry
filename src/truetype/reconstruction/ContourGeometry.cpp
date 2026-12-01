@@ -32,6 +32,19 @@ namespace fonts
 
     }
 
+    void ContourGeometry::appendSpan(Ring& points, PolygonVertex a, PolygonVertex b, PolygonVertex c, bool curve, double spacing)
+    {
+        double arc = (b - a).length() + (c - b).length();
+        int count = std::max(1, int(std::ceil(arc / spacing)));
+        for (int j = 0; j < count; ++j)
+        {
+            double t = double(j) / count, s = 1. - t;
+            auto p = curve ? a * (s * s) + b * (2 * s * t) + c * (t * t) : a * s + c * t;
+            if (points.empty() || (p - points.back()).length() > .015)
+                points.push_back(p);
+        }
+    }
+
     Ring ContourGeometry::flatten(const Contour& contour, double spacing)
     {
         Ring points;
@@ -42,15 +55,7 @@ namespace fonts
             auto b = asPoint(command);
             const bool curve = !command.OnCurve;
             auto c = curve ? asPoint(contour[++i % contour.size()]) : b;
-            double arc = (b - a).length() + (c - b).length();
-            int count = std::max(1, int(std::ceil(arc / spacing)));
-            for (int j = 0; j < count; ++j)
-            {
-                double t = double(j) / count, s = 1. - t;
-                auto p = curve ? a * (s * s) + b * (2 * s * t) + c * (t * t) : a * s + c * t;
-                if (points.empty() || (p - points.back()).length() > .015)
-                    points.push_back(p);
-            }
+            appendSpan(points, a, b, c, curve, spacing);
             a = c;
         }
         return points;

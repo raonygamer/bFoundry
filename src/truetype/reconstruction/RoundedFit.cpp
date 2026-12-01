@@ -31,10 +31,10 @@ namespace fonts
         }
     }
 
-    void RoundedFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
+    bool RoundedFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
     {
         if (cell.W > 32 || cell.H > 32 || outline.size() > 5)
-            return;
+            return false;
         std::vector<std::optional<RoundedContour>> models(outline.size());
         bool hasModel = false;
         for (std::size_t i = 0; i < outline.size(); ++i)
@@ -43,11 +43,11 @@ namespace fonts
                 continue;
             models[i] = RoundedContour::detect(outline[i]);
             if (!models[i])
-                return;
+                return false;
             hasModel = true;
         }
         if (!hasModel)
-            return;
+            return false;
 
         auto candidate = outline;
         Polygons boundaries;
@@ -57,10 +57,10 @@ namespace fonts
         const auto original = metric.measure(boundaries);
         for (std::size_t i = 0; i < models.size(); ++i)
             if (models[i] && !models[i]->render(candidate[i], boundaries[i]))
-                return;
+                return false;
         auto best = metric.measure(boundaries);
         if (best.Cost > .10 * cell.W * cell.H)
-            return;
+            return false;
 
         for (double step : { .45, .24, .12, .06, .03 })
             for (unsigned pass = 0; pass < 3; ++pass)
@@ -88,6 +88,10 @@ namespace fonts
 
         if (best.Cost < original.Cost && best.Peak <= std::min(.19, original.Peak) && best.OpaqueErrors <= original.OpaqueErrors &&
             best.Cost < .0015 * cell.W * cell.H && ContourGeometry::preservesTopology(boundaries, outline))
+        {
             outline = std::move(candidate);
+            return true;
+        }
+        return false;
     }
 }

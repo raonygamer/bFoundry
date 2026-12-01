@@ -19,6 +19,8 @@ set(sources
     reconstruction/PolygonFit.cpp
     reconstruction/RoundedContour.cpp
     reconstruction/RoundedFit.cpp
+    reconstruction/BowlFit.cpp
+    reconstruction/BorderFit.cpp
     reconstruction/BitmapFace.cpp
     reconstruction/Outline.cpp
     reconstruction/FontTable.cpp

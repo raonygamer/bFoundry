@@ -1,4 +1,5 @@
 #include "Outline.hpp"
+#include "BorderFit.hpp"
 #include "GlyphGeometry.hpp"
 #include "GlyphRegions.hpp"
 #include "PolygonFit.hpp"
@@ -102,7 +103,8 @@ namespace fonts
         if (!PolygonFit::refine(outline, face, cell))
         {
             GlyphRegions::refine(outline, face, cell);
-            RoundedFit::refine(outline, face, cell);
+            const bool fittedSides = RoundedFit::refine(outline, face, cell);
+            BorderFit::refine(outline, face, cell, fittedSides);
         }
         return outline;
     }

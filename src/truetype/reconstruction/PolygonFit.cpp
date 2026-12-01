@@ -179,30 +179,101 @@ namespace fonts
                 }
             }
         // Fit polygon vertices to the recorded areas with a bounded subpixel search.
-        constexpr double offsets[]{ -.15, .15 };
-        for (double scale : { 1., .5, .25 })
+        for (double step : { .8, .4, .2, .1, .05, .025, .0125 })
         {
-            for (auto& path : paths)
-                for (auto& v : path)
-                    for (int axis = 0; axis < 2; ++axis)
-                    {
-                        auto& coordinate = axis ? v.Y : v.X;
-                        double start = coordinate, best = start;
-                        for (double offset : offsets)
+            for (int pass = 0; pass < 8; ++pass)
+            {
+                const auto before = error.Cost;
+                for (auto& path : paths)
+                    for (auto& v : path)
+                        for (int axis = 0; axis < 2; ++axis)
                         {
-                            coordinate = start + offset * scale;
-                            auto proposal = fit.measure(paths);
-                            if (proposal.Cost < error.Cost)
+                            auto& coordinate = axis ? v.Y : v.X;
+                            double start = coordinate, best = start;
+                            for (double offset : { -step, step })
                             {
-                                error = proposal;
-                                best = coordinate;
+                                coordinate = start + offset;
+                                auto proposal = fit.measure(paths);
+                                if (proposal.Cost + 1.e-9 < error.Cost)
+                                {
+                                    error = proposal;
+                                    best = coordinate;
+                                }
                             }
+                            coordinate = best;
                         }
-                        coordinate = best;
-                    }
+                if (before - error.Cost < 1.e-8)
+                    break;
+            }
         }
-        if (error.Peak > .105 || error.Cost > .0008 * cell.W * cell.H || !ContourGeometry::preservesTopology(paths, outline))
+        // Quantized edge pixels can give the two ends of an axis-aligned side
+        // slightly different optimal coordinates. Test one shared coordinate.
+        constexpr double alphaStep = 1. / 15.;
+        for (auto& ring : paths)
+            for (std::size_t i = 0; i < ring.size(); ++i)
+            {
+                auto &a = ring[i], &b = ring[(i + 1) % ring.size()];
+                const auto d = b - a;
+                if (d.length() < 1. || std::min(std::abs(d.X), std::abs(d.Y)) > 2 * alphaStep)
+                    continue;
+                const bool vertical = std::abs(d.X) < std::abs(d.Y);
+                auto &first = vertical ? a.X : a.Y, &last = vertical ? b.X : b.Y;
+                const auto oldFirst = first, oldLast = last, mean = (first + last) * .5;
+                first = last = mean;
+                if (std::abs(mean - std::round(mean)) < alphaStep * .5)
+                    first = last = std::round(mean);
+                const auto proposal = fit.measure(paths);
+                if (proposal.Cost <= error.Cost + .001 && proposal.Peak <= std::max(.075, error.Peak) && proposal.OpaqueErrors <= error.OpaqueErrors)
+                    error = proposal;
+                else
+                {
+                    first = oldFirst;
+                    last = oldLast;
+                }
+            }
+        if (error.Peak > .105)
+        {
+            if (error.Peak > 2 * alphaStep)
+                return false;
+            // At an acute tip the sampled boundary has more freedom than its two
+            // supporting lines. Charge the simpler model at most one BC2 alpha
+            // step of squared error per fitted side.
+            const auto hasAcuteTip = [](const Ring& path)
+            {
+                for (std::size_t i = 0; i < path.size(); ++i)
+                {
+                    const auto left = path[(i + path.size() - 1) % path.size()] - path[i], right = path[(i + 1) % path.size()] - path[i];
+                    if (std::min(left.length(), right.length()) >= 3. && left.dot(right) > .90 * left.length() * right.length())
+                        return true;
+                }
+                return false;
+            };
+            if (!std::ranges::any_of(paths, hasAcuteTip))
+                return false;
+            Polygons traced;
+            for (const auto& contour : outline) traced.push_back(ContourGeometry::flatten(contour, .20));
+            const auto original = fit.measure(traced);
+            std::size_t sides = 0, commands = 0;
+            for (const auto& path : paths) sides += path.size();
+            for (const auto& contour : outline) commands += contour.size();
+            if (sides * 3 > commands || error.Cost > original.Cost + sides * alphaStep * alphaStep)
+                return false;
+        }
+        if (error.Cost > .0008 * cell.W * cell.H || !ContourGeometry::preservesTopology(paths, outline))
             return false;
+        // Evaluate each boundary separately. A long straight outline can otherwise
+        // hide the error from turning a round accent or counter into a polygon.
+        for (std::size_t i = 0; i < paths.size(); ++i)
+        {
+            if (paths[i].size() < 5 || std::ranges::all_of(outline[i], &OutlinePoint::OnCurve))
+                continue;
+            auto fitted = std::move(paths[i]);
+            paths[i] = ContourGeometry::flatten(outline[i], .18);
+            const auto traced = fit.measure(paths);
+            if (error.Cost > traced.Cost + fitted.size() * alphaStep * alphaStep)
+                return false;
+            paths[i] = std::move(fitted);
+        }
         Outline result;
         for (auto& path : paths)
         {
