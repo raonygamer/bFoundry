@@ -76,8 +76,8 @@ namespace display
 
     const blackout::SettingValues& CameraLens::controls()
     {
-        static constexpr blackout::SettingValues controls{ value, reset };
-        return controls;
+        static constexpr blackout::SettingValues s_Controls{ value, reset };
+        return s_Controls;
     }
 
     bool CameraLens::publish(const blackout::ModAPI& api)
@@ -90,7 +90,7 @@ namespace display
         prefs->read(values);
         for (std::size_t i = 0; i < values.size(); ++i)
             s_Angles[i] = static_cast<int>(std::clamp<std::int64_t>(values[i].Value, s_Minimum, s_Maximum));
-        static constexpr blackout::CameraProjection projection{ transform };
-        return api.publishService(blackout::CameraProjectionService, &projection);
+        static constexpr blackout::CameraProjection s_Projection{ transform };
+        return api.publishService(blackout::CameraProjectionService, &s_Projection);
     }
 }

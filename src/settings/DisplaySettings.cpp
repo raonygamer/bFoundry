@@ -16,7 +16,7 @@ namespace display
         constexpr blackout::Preference s_Defaults[]{
             { "width", Integer, 0 }, { "height", Integer, 0 }, { "render_percent", Integer, 100 }, { "fps_cap", Integer, 1 }, { "vsync", Boolean, 1 }, { "hdr_output", Boolean, 1 }
         };
-        int Cycle(int index, int step, int count)
+        int cycle(int index, int step, int count)
         {
             return (index + count + step % count) % count;
         }
@@ -99,14 +99,14 @@ namespace display
     }
     const blackout::SettingValues& DisplaySettings::controls()
     {
-        static constexpr blackout::SettingValues values{ [](int control, int step, char* text, std::size_t size)
+        static constexpr blackout::SettingValues s_Values{ [](int control, int step, char* text, std::size_t size)
         {
             s_Instance.value(static_cast<Control>(control), step, text, size);
         }, []
         {
             s_Instance.reset();
         } };
-        return values;
+        return s_Values;
     }
     void DisplaySettings::value(Control control, int step, char* text, std::size_t size)
     {
@@ -128,7 +128,7 @@ namespace display
             return;
         }
         case Mode: {
-            auto i = Cycle(static_cast<int>(m_Pending.Mode), step, 3);
+            auto i = cycle(static_cast<int>(m_Pending.Mode), step, 3);
             m_Pending.Mode = static_cast<blackout::WindowMode>(i);
             constexpr std::array names{ "FULLSCREEN", "BORDERLESS", "WINDOWED" };
             std::snprintf(text, size, "%s", names[i]);
@@ -142,7 +142,7 @@ namespace display
             {
                 auto found = std::ranges::find(monitor->Modes, res);
                 auto index = found == monitor->Modes.end() ? 0 : static_cast<int>(found - monitor->Modes.begin());
-                res = monitor->Modes[Cycle(index, step, static_cast<int>(monitor->Modes.size()))];
+                res = monitor->Modes[cycle(index, step, static_cast<int>(monitor->Modes.size()))];
                 m_Pending.Size = res == monitor->Desktop ? Resolution{} : res;
             }
             std::snprintf(text, size, "%ux%u", res.Width, res.Height);
@@ -154,7 +154,7 @@ namespace display
             return;
         case Render: {
             if (step)
-                m_Scale = 20 + 5 * Cycle((m_Scale - 20) / 5, step, 37);
+                m_Scale = 20 + 5 * cycle((m_Scale - 20) / 5, step, 37);
             auto active = m_Monitors.current(m_Active.Device);
             auto res = !m_Active.Size.Width && active ? active->Desktop : m_Active.Size;
             std::snprintf(text, size, "%d%% (%ux%u)", m_Scale, res.Width * m_Scale / 100, res.Height * m_Scale / 100);
@@ -167,7 +167,7 @@ namespace display
                 {
                     return std::abs(limit - m_Limit);
                 });
-                m_Limit = s_Limits[Cycle(static_cast<int>(nearest - s_Limits.begin()), step, s_Limits.size())];
+                m_Limit = s_Limits[cycle(static_cast<int>(nearest - s_Limits.begin()), step, s_Limits.size())];
             }
             if (m_Limit > 1)
                 std::snprintf(text, size, "%d", m_Limit);
