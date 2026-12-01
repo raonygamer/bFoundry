@@ -9,17 +9,17 @@ namespace audio
     {
         if (!AudioSettings::publish(api))
             return false;
-        static constexpr blackout::MenuItem items[]{
+        static constexpr blackout::MenuItem s_Items[]{
             { 0, 3, 72, "blackout-audio/sound_setup", "blackout-audio/audio_output", blackout::ControlKind::Value, 0, AudioSettings::Service },
         };
-        static constexpr blackout::OptionsEntry pause{ "blackout-audio/sound_setup", blackout::SoundSetupOptions, 1 };
-        static constexpr blackout::RetailOptionRow sliders[]{
+        static constexpr blackout::OptionsEntry s_Pause{ "blackout-audio/sound_setup", blackout::SoundSetupOptions, 1 };
+        static constexpr blackout::RetailOptionRow s_Sliders[]{
             { "sfxVolumeButton", "SFXVolume", "Sound_Volume" },
             { "musicVolumeButton", "MusicVolume", "Music_Volume" }
         };
-        static constexpr blackout::RetailOptionRows volume{ sliders, std::size(sliders) };
-        return api.publishService(blackout::RetailOptionRows::serviceName("PauseMenuOptionXbox", blackout::SoundSetupOptions).c_str(), &volume) &&
-               blackout::ValueScreen<items>::publish(api, blackout::SoundSetupOptions, AudioSettings::controls()) &&
-               api.publishService((blackout::OptionsPagePrefix("PauseMenuOptionXbox") + "sound").c_str(), &pause);
+        static constexpr blackout::RetailOptionRows s_Volume{ s_Sliders, std::size(s_Sliders) };
+        return api.publishService(blackout::RetailOptionRows::serviceName("PauseMenuOptionXbox", blackout::SoundSetupOptions).c_str(), &s_Volume) &&
+               blackout::ValueScreen<s_Items>::publish(api, blackout::SoundSetupOptions, AudioSettings::controls()) &&
+               api.publishService((blackout::optionsPagePrefix("PauseMenuOptionXbox") + "sound").c_str(), &s_Pause);
     }
 }

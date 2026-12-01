@@ -44,8 +44,8 @@ namespace audio
     }
     const blackout::SettingValues& AudioSettings::controls()
     {
-        static constexpr blackout::SettingValues settings{ value, reset };
-        return settings;
+        static constexpr blackout::SettingValues s_Settings{ value, reset };
+        return s_Settings;
     }
     bool AudioSettings::publish(const blackout::ModAPI& api)
     {
@@ -62,11 +62,11 @@ namespace audio
         if (!api.publishService(Service, &controls()))
             return false;
         s_Mode.store(s_Choices[s_Index].Output);
-        static constexpr mods::AudioRouting routing{ []() -> mods::AudioRouting::Selection
+        static constexpr mods::AudioRouting s_Routing{ []() -> mods::AudioRouting::Selection
         {
             return static_cast<mods::AudioRouting::Selection>(s_Mode.load());
         }, configure };
-        return api.publishService(mods::AudioRoutingService, &routing);
+        return api.publishService(mods::AudioRoutingService, &s_Routing);
     }
     void AudioSettings::configure(std::uint32_t selection, std::uint32_t destinations, float* matrix, bool& surround, bool& mono)
     {
