@@ -97,7 +97,7 @@ namespace i18n
         }
         Catalog::instance().prefer(s_Preference == "auto" ? system() : s_Preference);
         static constexpr char provider[] = "i18n.settings.language.1";
-        static constexpr blackout::MenuItem item[]{ { 0, 3, 71, "GENERAL", "LANGUAGE", blackout::ControlKind::Value, 0, provider } };
+        static constexpr blackout::MenuItem item[]{ { 0, 3, 71, "GENERAL", "blackout-i18n/language", blackout::ControlKind::Value, 0, provider } };
         static constexpr blackout::SharedOptions general{ "general", "GENERAL", 3, item, 1 };
         static constexpr blackout::SettingValues choices{ [](int, int step, char* text, std::size_t size)
         {

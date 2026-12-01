@@ -32,7 +32,8 @@ namespace i18n
         blackout::LocalizationOwner s_Owner{};
         std::atomic<int> s_BootIndex{ -1 };
         std::atomic<unsigned> s_DefaultIndex{ 1 };
-        constexpr unsigned s_MissionCount = 8;
+        constexpr std::array<unsigned, 8> s_Missions{ 0, 1, 3, 4, 5, 6, 7, 8 };
+        constexpr unsigned s_LevelSlots = s_Missions.back() + 1;
         struct SpeechBank
         {
             std::string Key, Path;
@@ -48,14 +49,14 @@ namespace i18n
         unsigned SpeechIndex()
         {
             auto game = *retail::Game::Current;
-            if (!game || game->Level >= s_MissionCount)
+            if (!game || game->Level >= s_LevelSlots)
                 return 1;
             struct CachedSelection
             {
                 std::uint64_t Revision{};
                 unsigned Index = 1;
             };
-            static thread_local std::array<CachedSelection, s_MissionCount> cache;
+            static thread_local std::array<CachedSelection, s_LevelSlots> cache;
             auto& entry = cache[game->Level];
             const auto& catalog = Catalog::instance();
             const auto revision = catalog.revision();
@@ -96,11 +97,11 @@ namespace i18n
                     const bool hasText = disc->contains(l.Strings);
                     if (l.Index == 0 && !hasText)
                         continue;
-                    std::array<SpeechBank, s_MissionCount> banks{};
+                    std::array<SpeechBank, s_LevelSlots> banks{};
                     std::vector<blackout::LanguageResource> resources;
                     if (hasText)
                         resources.push_back({ s_MainText, l.Strings, blackout::LocalizationDomain::GameText });
-                    for (unsigned mission = 0; mission < s_MissionCount; ++mission)
+                    for (unsigned mission : s_Missions)
                     {
                         auto& bank = banks[mission];
                         bank = SpeechBank(mission, l);

@@ -24,6 +24,8 @@ namespace i18n
                 auto& catalog = Catalog::instance();
                 if (m_Revision != catalog.revision())
                     refresh(catalog);
+                if (auto it = m_Keys.find(text); it != m_Keys.end())
+                    return caps ? it->second.Upper : it->second.Text;
                 if (m_Phrases.empty())
                     return std::string(text);
                 std::string result;
@@ -57,13 +59,17 @@ namespace i18n
             {
                 m_Revision = catalog.revision();
                 m_Phrases.clear();
+                m_Keys.clear();
                 auto tag = catalog.active();
                 for (const auto& [key, english] : catalog.defaults())
                 {
                     bool found{};
                     auto text = catalog.text(tag.c_str(), key.c_str(), {}, found);
-                    if (found && english != text)
-                        m_Phrases.push_back({ english, text, Message::upper(text, tag) });
+                    if (!found)
+                        continue;
+                    auto [it, inserted] = m_Keys.emplace(key, Phrase{ english, text, Message::upper(text, tag) });
+                    if (english != text)
+                        m_Phrases.push_back(it->second);
                 }
                 std::stable_sort(m_Phrases.begin(), m_Phrases.end(), [](auto& a, auto& b)
                 {
@@ -71,6 +77,7 @@ namespace i18n
                 });
             }
             std::uint64_t m_Revision{};
+            std::map<std::string, Phrase, std::less<>> m_Keys;
             std::vector<Phrase> m_Phrases;
         };
     }
