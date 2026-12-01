@@ -1,6 +1,6 @@
 # Blackout Interface
 
-Native subtitles, button prompts, control HUD, frontend polish and background audio handling.
+Blackout Interface presents subtitles, input-specific button prompts and the trigger HUD. It also controls menu presentation, including interpolation of native movie clips and title transitions. Its background pause setting suspends game audio when focus moves away.
 
 
 The title screen displays `XBERv3` above `BLACKOUT`. Both lines follow the native title transition.

@@ -10,21 +10,21 @@ namespace presentation
         using namespace blackout::movie;
         ClipHandle main(frame.Main);
         ClipHandle bar(frame.member(frame.Main, "ButtonSelector"));
-        if (!Character(bar) || bar->Data->Frame != 9)
+        if (!blackout::movie::character(bar) || bar->Data->Frame != 9)
             return;
         for (bool left : { true, false })
         {
-            auto arm = ChildAtDepth(bar, left ? 3 : 5);
-            auto tick = ChildAtDepth(bar, left ? 9 : 7);
+            auto arm = childAtDepth(bar, left ? 3 : 5);
+            auto tick = childAtDepth(bar, left ? 9 : 7);
             float line[4];
             if (!arm || !tick || !frame.stageBounds(arm.address(), line) || line[2] - line[0] < 5.f)
                 continue;
             float outer = line[left ? 0 : 2], inner = line[left ? 2 : 0];
-            for (auto panel = FirstChild(main); panel; panel = panel->Next)
+            for (auto panel = firstChild(main); panel; panel = panel->Next)
             {
-                if (ClipType(panel) != SpriteType || Named(panel))
+                if (clipType(panel) != SpriteType || named(panel))
                     continue;
-                for (auto stroke : { ChildAtDepth(panel, 9), ChildAtDepth(ChildAtDepth(panel, 7), 1) })
+                for (auto stroke : { childAtDepth(panel, 9), childAtDepth(childAtDepth(panel, 7), 1) })
                 {
                     float rail[4];
                     if (!stroke || !frame.stageBounds(stroke.address(), rail))

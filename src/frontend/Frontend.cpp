@@ -29,7 +29,7 @@ bool presentation::Frontend::introPlaying(const blackout::MenuTimeline& timeline
     using namespace blackout::movie;
     const auto playing = [](ClipHandle clip)
     {
-        return ClipType(clip) == SpriteType && Character(clip) && (clip->Data->Flags & PlayingFlag);
+        return clipType(clip) == SpriteType && blackout::movie::character(clip) && (clip->Data->Flags & PlayingFlag);
     };
     ClipHandle main(timeline.member(timeline.root(), "Main"));
     return playing(main) || playing(ClipHandle(timeline.member(main.address(), "TextAnim")));
@@ -76,14 +76,14 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
     s_Motion = api.acquireService(blackout::ClipMotionService);
     if (!s_Motion.Interface)
         return false;
-    static constexpr blackout::MenuDrawProvider draw{ [](const blackout::MenuDraw& draw)
+    static constexpr blackout::MenuDrawProvider s_Draw{ [](const blackout::MenuDraw& draw)
     {
         static_cast<const blackout::ClipMotion*>(s_Motion.Interface)->begin(draw, InterfaceSettings::menuAnimations());
     },
-                                                      []
+                                                        []
     {
         static_cast<const blackout::ClipMotion*>(s_Motion.Interface)->end();
     } };
-    static constexpr blackout::MenuTimelineProvider timeline{ advance, MenuRails::place };
-    return api.publishService(blackout::MenuDrawService, &draw) && api.publishService(mods::FrontendService, &s_Timing) && api.publishService(blackout::MenuTimelineService, &timeline);
+    static constexpr blackout::MenuTimelineProvider s_Timeline{ advance, MenuRails::place };
+    return api.publishService(blackout::MenuDrawService, &s_Draw) && api.publishService(mods::FrontendService, &s_Timing) && api.publishService(blackout::MenuTimelineService, &s_Timeline);
 }

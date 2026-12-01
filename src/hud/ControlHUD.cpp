@@ -5,7 +5,7 @@
 
 namespace presentation
 {
-    constexpr uint32_t RGBA(unsigned red, unsigned green, unsigned blue, unsigned alpha)
+    constexpr uint32_t rgba(unsigned red, unsigned green, unsigned blue, unsigned alpha)
     {
         return red | (green << 8) | (blue << 16) | (alpha << 24);
     }
@@ -13,14 +13,14 @@ namespace presentation
         "RELOAD", "MELEE", "INTERACT", "SUPPRESSOR", "BLACK BUTTON", "NEXT TRACK", "GRENADE", "FIRE",
         "FIRE MODE", "HEALTH PACK", "PREVIOUS WEAPON", "SWITCH WEAPON", "PAUSE", "OBJECTIVES", "CROUCH", "AIM"
     };
-    constexpr uint32_t s_Brass = RGBA(222, 191, 112, 245);
-    constexpr uint32_t s_White = RGBA(241, 239, 226, 245);
+    constexpr uint32_t s_Brass = rgba(222, 191, 112, 245);
+    constexpr uint32_t s_White = rgba(241, 239, 226, 245);
 
     void ControlHUD::track(const blackout::ControlCanvas& hud, const blackout::TriggerGauge& gauge, float x, float y, float scale)
     {
         const float width = 86 * scale;
-        hud.rectangle(x - scale, y - 8 * scale, x + width + scale, y + 4 * scale, RGBA(10, 12, 10, 185));
-        const uint32_t force_color = gauge.Kickback ? RGBA(225, 96, 83, 220) : RGBA(188, 158, 90, 190);
+        hud.rectangle(x - scale, y - 8 * scale, x + width + scale, y + 4 * scale, rgba(10, 12, 10, 185));
+        const uint32_t force_color = gauge.Kickback ? rgba(225, 96, 83, 220) : rgba(188, 158, 90, 190);
         for (int i = 0; i < 10; ++i)
         {
             float force = gauge.Resistance[i];
@@ -28,7 +28,7 @@ namespace presentation
                 continue;
             hud.rectangle(x + width * i / 10, y - (2 + 5 * force) * scale, x + width * (i + 1) / 10, y, force_color);
         }
-        hud.rectangle(x, y, x + width, y + 3 * scale, RGBA(125, 125, 112, 215));
+        hud.rectangle(x, y, x + width, y + 3 * scale, rgba(125, 125, 112, 215));
         if (gauge.Travel > 0)
             hud.rectangle(x, y, x + width * gauge.Travel, y + 3 * scale, gauge.Pressed ? s_Brass : s_White);
         if (gauge.Actuation >= 0)

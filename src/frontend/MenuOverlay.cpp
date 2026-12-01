@@ -21,7 +21,7 @@ namespace presentation
             float Slide;
         };
         std::atomic<Anchor> s_Anchor{};
-        Title TitlePage(const char* page)
+        Title titlePage(const char* page)
         {
             if (!_stricmp(page, "BlackTitleMenu"))
                 return Title::Profile;
@@ -35,7 +35,7 @@ namespace presentation
 
     void MenuOverlay::sample(const char* page, std::uint32_t root)
     {
-        const Title title = TitlePage(page);
+        const Title title = titlePage(page);
         Anchor anchor{};
         if (root && title != Title::None)
         {
@@ -73,7 +73,7 @@ namespace presentation
     bool MenuOverlay::visible(const char* page)
     {
         const auto anchor = s_Anchor.load(std::memory_order_relaxed);
-        return InterfaceSettings::fpsCounter() || (anchor.Page != Title::None && anchor.Page == TitlePage(page));
+        return InterfaceSettings::fpsCounter() || (anchor.Page != Title::None && anchor.Page == titlePage(page));
     }
     void MenuOverlay::draw(const blackout::CaptionCanvas& canvas, float fps, const char* page)
     {
@@ -85,7 +85,7 @@ namespace presentation
             canvas.text(text, 8, 8, size, ink, 1);
         }
         const auto anchor = s_Anchor.load(std::memory_order_relaxed);
-        if (anchor.Page != Title::None && anchor.Page == TitlePage(page))
+        if (anchor.Page != Title::None && anchor.Page == titlePage(page))
         {
             constexpr const char* lines[] = { "XBERv3", "BLACKOUT" };
             const float right = canvas.Width - 80 + anchor.Slide;
@@ -101,8 +101,8 @@ namespace presentation
     {
         s_API = &api;
         s_Clips = api.acquireService(blackout::NativeUIService);
-        static constexpr blackout::MenuOverlay overlay{ sample, visible, draw };
-        return s_Clips.Interface && api.publishService(blackout::MenuOverlayService, &overlay);
+        static constexpr blackout::MenuOverlay s_Overlay{ sample, visible, draw };
+        return s_Clips.Interface && api.publishService(blackout::MenuOverlayService, &s_Overlay);
     }
     void MenuOverlay::release()
     {

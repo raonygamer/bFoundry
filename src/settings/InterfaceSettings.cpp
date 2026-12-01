@@ -12,7 +12,7 @@ namespace presentation
             { "subtitles", Boolean, 1 }, { "subtitle_background", Boolean, 0 }, { "subtitle_scale", Integer, 100 }, { "subtitle_emphasis", Boolean, 1 }, { "fps_counter", Boolean, 0 }, { "colour_blind", Integer, 0 }, { "menu_animations", Boolean, 1 }, { "pause_on_focus_loss", Boolean, 1 }, { "subtitle_enemies", Boolean, 1 }
         };
     }
-    std::array<std::atomic<int>, InterfaceSettings::Count> InterfaceSettings::s_Values{};
+    std::array<std::atomic<int>, InterfaceSettings::s_Count> InterfaceSettings::s_Values{};
     const blackout::Preferences* InterfaceSettings::s_Preferences{};
     std::mutex InterfaceSettings::s_Mutex;
     bool InterfaceSettings::fpsCounter()
@@ -54,19 +54,19 @@ namespace presentation
     void InterfaceSettings::load(bool defaults)
     {
         std::lock_guard lock(s_Mutex);
-        blackout::Preference values[Count];
-        static_assert(std::size(s_Defaults) == Count);
+        blackout::Preference values[s_Count];
+        static_assert(std::size(s_Defaults) == s_Count);
         std::ranges::copy(s_Defaults, values);
         if (!defaults)
             s_Preferences->read(values);
         values[size_t(Control::Scale)].Value = std::clamp<int64_t>(values[size_t(Control::Scale)].Value, 80, 150);
         values[size_t(Control::ColourBlind)].Value = std::clamp<int64_t>(values[size_t(Control::ColourBlind)].Value, 0, 3);
-        for (size_t i = 0; i < Count; ++i) s_Values[i] = static_cast<int>(values[i].Value);
+        for (size_t i = 0; i < s_Count; ++i) s_Values[i] = static_cast<int>(values[i].Value);
         s_Preferences->write(values);
     }
     void InterfaceSettings::value(int control, int step, char* text, size_t size)
     {
-        if (control < 0 || size_t(control) >= Count)
+        if (control < 0 || size_t(control) >= s_Count)
             return;
         std::lock_guard lock(s_Mutex);
         auto pref = s_Defaults[control];
@@ -91,19 +91,19 @@ namespace presentation
             std::snprintf(text, size, "%d%%", value);
         else if (control == int(Control::ColourBlind))
         {
-            static constexpr const char* names[]{ "OFF", "PROTANOPIA", "DEUTERANOPIA", "TRITANOPIA" };
-            std::snprintf(text, size, "%s", names[value]);
+            static constexpr const char* s_Names[]{ "OFF", "PROTANOPIA", "DEUTERANOPIA", "TRITANOPIA" };
+            std::snprintf(text, size, "%s", s_Names[value]);
         }
         else
             std::snprintf(text, size, "%s", value ? "ON" : "OFF");
     }
     const blackout::SettingValues& InterfaceSettings::controls()
     {
-        static constexpr blackout::SettingValues settings{ value, []
+        static constexpr blackout::SettingValues s_Settings{ value, []
         {
             load(true);
         } };
-        return settings;
+        return s_Settings;
     }
     bool InterfaceSettings::publish(const blackout::ModAPI& api)
     {

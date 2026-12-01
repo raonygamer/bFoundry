@@ -36,8 +36,8 @@ namespace presentation
         static unsigned scale();
 
     private:
-        static constexpr std::size_t Count = static_cast<size_t>(Control::Enemies) + 1;
-        static std::array<std::atomic<int>, Count> s_Values;
+        static constexpr std::size_t s_Count = static_cast<size_t>(Control::Enemies) + 1;
+        static std::array<std::atomic<int>, s_Count> s_Values;
         static const blackout::Preferences* s_Preferences;
         static std::mutex s_Mutex;
         static void load(bool defaults);

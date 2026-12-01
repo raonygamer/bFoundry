@@ -95,7 +95,7 @@ namespace subtitles
 
     bool SubtitlePlayback::publish(const blackout::ModAPI& api, const char* directory)
     {
-        if (!blackout::BindGuestMemory(api))
+        if (!blackout::bindGuestMemory(api))
             return false;
         m_API = &api;
         m_Directory = std::filesystem::u8path(directory);

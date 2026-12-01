@@ -10,7 +10,7 @@ namespace subtitles
     namespace
     {
         // The original small HUD font has ASCII punctuation.
-        std::string HUDText(std::string text)
+        std::string hudText(std::string text)
         {
             for (const auto& [from, to] : { std::pair{ "’", "'" }, { "—", "-" }, { "…", "..." } })
             {
@@ -20,7 +20,7 @@ namespace subtitles
             return text;
         }
 
-        std::string SpeakerLabel(const nlohmann::json& item)
+        std::string speakerLabel(const nlohmann::json& item)
         {
             for (const char* key : { "speaker", "speaker_callsign" })
             {
@@ -29,7 +29,7 @@ namespace subtitles
                     continue;
                 const auto& value = field->get_ref<const std::string&>();
                 if (value.find_first_not_of(" \t\r\n") != std::string::npos)
-                    return HUDText(value);
+                    return hudText(value);
             }
             return {};
         }
@@ -54,15 +54,15 @@ namespace subtitles
                     continue;
                 for (const auto& item : groups.at(key).at("clips"))
                 {
-                    Clip clip{ SpeakerLabel(item), {} };
+                    Clip clip{ speakerLabel(item), {} };
                     for (const auto& data : item.at("tracks").at("en").at("cues"))
                     {
                         Cue cue{ data.at("start_ms"), data.at("end_ms"), {} };
                         for (const auto& w : data.at("words"))
-                            cue.Words.push_back({ w.at("start_ms"), w.at("end_ms"), HUDText(w.at("text")) });
+                            cue.Words.push_back({ w.at("start_ms"), w.at("end_ms"), hudText(w.at("text")) });
                         if (cue.Words.empty())
                         {
-                            std::istringstream text(HUDText(data.at("text")));
+                            std::istringstream text(hudText(data.at("text")));
                             for (std::string word; text >> word;) cue.Words.push_back({ -1, -1, word });
                         }
                         clip.Cues.push_back(std::move(cue));

@@ -18,7 +18,7 @@ namespace
     };
 
     // mode 1 to 3: identity + shift * (identity - simulate)
-    constexpr std::array<float, 9> ColourBlindMatrix(uint32_t mode)
+    constexpr std::array<float, 9> colourBlindMatrix(uint32_t mode)
     {
         const float* sim = s_ColourBlindSimulate[mode - 1];
         const float* shift = s_ColourBlindShift[mode - 1];
@@ -38,11 +38,11 @@ namespace
 }
 bool presentation::ColourFilter::publish(const blackout::ModAPI& api)
 {
-    static constexpr std::array matrices{ ColourBlindMatrix(1), ColourBlindMatrix(2), ColourBlindMatrix(3) };
-    static constexpr mods::ColourFilter filter{ []() -> const float*
+    static constexpr std::array s_Matrices{ colourBlindMatrix(1), colourBlindMatrix(2), colourBlindMatrix(3) };
+    static constexpr mods::ColourFilter s_Filter{ []() -> const float*
     {
         auto mode = InterfaceSettings::colourBlind();
-        return mode ? matrices[mode - 1].data() : nullptr;
+        return mode ? s_Matrices[mode - 1].data() : nullptr;
     } };
-    return api.publishService("display.colour-matrix.1", &filter);
+    return api.publishService("display.colour-matrix.1", &s_Filter);
 }

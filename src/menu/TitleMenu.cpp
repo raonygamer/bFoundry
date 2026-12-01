@@ -11,26 +11,26 @@ namespace presentation
 
     bool TitleMenu::publish(const blackout::ModAPI& api)
     {
-        if (!blackout::BindGuestMemory(api))
+        if (!blackout::bindGuestMemory(api))
             return false;
         s_API = &api;
         s_Controls = api.acquireService(blackout::MenuControlsService);
         if (!s_Controls.Interface)
             return false;
-        static constexpr Buttons profile{ "blacktitlemenu", "operatorprofile_text", "_level4.Main.TextAnim.operatorprofile_text", "continueButton", "profileButton" };
-        static constexpr Buttons start{ "blacktitlemenu2", "options_text", "_level4.Main.TextAnim.options_text", "startButton", "optionsButton" };
-        static constexpr blackout::MenuPage profilePage{ [](const blackout::MenuScript& script)
+        static constexpr Buttons s_Profile{ "blacktitlemenu", "operatorprofile_text", "_level4.Main.TextAnim.operatorprofile_text", "continueButton", "profileButton" };
+        static constexpr Buttons s_Start{ "blacktitlemenu2", "options_text", "_level4.Main.TextAnim.options_text", "startButton", "optionsButton" };
+        static constexpr blackout::MenuPage s_ProfilePage{ [](const blackout::MenuScript& script)
         {
-            return update(script, profile);
+            return update(script, s_Profile);
         }, nullptr };
-        static constexpr blackout::MenuPage startPage{ [](const blackout::MenuScript& script)
+        static constexpr blackout::MenuPage s_StartPage{ [](const blackout::MenuScript& script)
         {
-            return update(script, start);
+            return update(script, s_Start);
         }, nullptr };
-        static constexpr blackout::MenuPage confirmPage{ confirm, sound };
-        return api.publishService("menu.page.2.blacktitlemenu", &profilePage) &&
-               api.publishService("menu.page.2.blacktitlemenu2", &startPage) &&
-               api.publishService("menu.page.2.confirmwarning", &confirmPage);
+        static constexpr blackout::MenuPage s_ConfirmPage{ confirm, sound };
+        return api.publishService("menu.page.2.blacktitlemenu", &s_ProfilePage) &&
+               api.publishService("menu.page.2.blacktitlemenu2", &s_StartPage) &&
+               api.publishService("menu.page.2.confirmwarning", &s_ConfirmPage);
     }
 
     bool TitleMenu::update(const blackout::MenuScript& script, const Buttons& buttons)
@@ -39,11 +39,11 @@ namespace presentation
         // Keep the originating title until its confirmation has been handled.
         s_Confirmed = false;
         auto holder = script.member(script.member(script.Root, "Main"), "TextAnim");
-        static constexpr blackout::MenuButton quit{ "QuitButton", "100", "$FE_QUIT", "ConfirmWarning", 25.f };
+        static constexpr blackout::MenuButton s_Quit{ "QuitButton", "100", "$FE_QUIT", "ConfirmWarning", 25.f };
         const auto& controls = *static_cast<const blackout::MenuControls*>(s_Controls.Interface);
         const auto menu = script.member(script.Root, "MyMenu");
-        if (menu && controls.appendButton(script, { holder, buttons.LastClip, buttons.SourcePath, buttons.First, buttons.Last }, quit) == blackout::ButtonState::Created)
-            script.setString(menu, "mstrPageBack", quit.TargetPage);
+        if (menu && controls.appendButton(script, { holder, buttons.LastClip, buttons.SourcePath, buttons.First, buttons.Last }, s_Quit) == blackout::ButtonState::Created)
+            script.setString(menu, "mstrPageBack", s_Quit.TargetPage);
         if (script.RequestedPage && !_stricmp(script.RequestedPage, "ConfirmWarning"))
         {
             // SetupConfirmWarning's title and body bindings in the retail US image.
