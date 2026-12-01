@@ -1,13 +1,23 @@
 {
-  "schemaVersion": 1,
-  "apiVersion": 2,
+  "schema_version": 1,
+  "api_version": 2,
   "id": "blackout-audio",
   "uuid": "9cad2c4a-397d-4f30-928a-4b860805e0fb",
   "name": "Blackout Audio",
-  "version": "1.0.0",
+  "version": "1.4.0",
   "author": "rydev",
   "description": "Audio output selection for automatic, mono, stereo and 5.1 surround playback.",
-  "dependencies": [],
-  "defaultEnabled": true,
-  "requiresRestart": true
+  "dependencies": [
+    {
+      "id": "blackout-ui",
+      "version": "^1.12.0"
+    },
+    {
+      "id": "blackout-i18n",
+      "version": "^1.0.1"
+    }
+  ],
+  "default_enabled": true,
+  "requires_restart": true,
+  "always_active": true
 }

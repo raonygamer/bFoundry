@@ -2,6 +2,7 @@
 #include <atomic>
 #include <blackout/ModAPI.hpp>
 #include <blackout/Preferences.hpp>
+#include <blackout/SettingValues.hpp>
 #include <mutex>
 
 namespace audio
@@ -17,6 +18,7 @@ namespace audio
             Mono
         };
         static constexpr char Service[] = "settings.values.audio.1";
+        static const blackout::SettingValues& controls();
         static bool publish(const blackout::ModAPI& api);
 
     private:

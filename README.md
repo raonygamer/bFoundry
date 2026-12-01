@@ -1,5 +1,11 @@
 # Blackout Audio
 
-Choose Automatic, Mono, 2.0 Stereo, or 5.1 Surround under Recomp Settings → General → Audio Output. Automatic follows the speaker layout reported by the output device.
+Choose Automatic, Mono, 2.0 Stereo, or 5.1 Surround under Options → Sound Setup → Audio Output. Automatic follows the speaker layout reported by the output device.
 
-Build the `blackout-audio` CMake target from a Blackout host checkout with audio routing provider support. Import the resulting `blackout-audio@1.0.0.bmod` through the Mods menu and restart the game.
+Blackout Audio ships with the default game distribution and stays enabled. To update it, import a newer `.bmod` through the Mods menu and restart. Standalone packages use the same always-active setting.
+
+## Building the package
+
+This always-active module ships in the Blackout baseline. The host and the collection both pin this repository as a submodule.
+
+From a configured [blackout](https://github.com/raonygamer/blackout) checkout, build just this module with `cmake --build out/build/linux-release --target blackout-audio`. The build writes `blackout-audio@<version>.bmod` in the build directory. Import the archive from **Options → Mods**.

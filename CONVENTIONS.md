@@ -16,6 +16,10 @@ Expose callable SDK operations as camelCase member functions. Keep the underlyin
 
 Keep acronyms fully uppercase wherever they appear in identifiers and filenames. Examples include API, ABI, UUID, ID, HUD, GPU, DXR and FSR. Namespace names retain their lowercase spelling. Preserve externally specified spellings in third-party interfaces, serialized keys and generated code.
 
+## JSON
+
+Use lowercase `snake_case` for project-defined JSON property names, including acronyms. For example, use `always_active` and `image_sha1`. Preserve published field names when reading existing schemas and follow the required spelling in third-party schemas.
+
 ## Organization
 
 Design around objects with clear responsibilities and ownership. Keep invariants, resource lifetimes and cleanup with the class that owns the state. Group related types in feature subfolders. Split independently changing responsibilities such as manifest parsing, dependency resolution, hook ownership and menu presentation into separate files.

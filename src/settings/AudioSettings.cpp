@@ -42,6 +42,11 @@ namespace audio
         std::lock_guard lock(s_Mutex);
         apply(0);
     }
+    const blackout::SettingValues& AudioSettings::controls()
+    {
+        static constexpr blackout::SettingValues settings{ value, reset };
+        return settings;
+    }
     bool AudioSettings::publish(const blackout::ModAPI& api)
     {
         const auto prefs = api.acquireService(blackout::PreferencesService);
@@ -54,8 +59,7 @@ namespace audio
         for (int i = 0; i < static_cast<int>(s_Choices.size()); ++i)
             if (static_cast<int>(s_Choices[i].Output) == saved[0].Value)
                 s_Index = i;
-        static constexpr blackout::SettingValues settings{ value, reset };
-        if (!api.publishService(Service, &settings))
+        if (!api.publishService(Service, &controls()))
             return false;
         s_Mode.store(s_Choices[s_Index].Output);
         static constexpr mods::AudioRouting routing{ []() -> mods::AudioRouting::Selection
