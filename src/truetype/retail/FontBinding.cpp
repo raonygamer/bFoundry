@@ -62,7 +62,7 @@ namespace retail
         auto& self = instance();
         auto& call = *reinterpret_cast<TextureCall*>(base + cpu->esp);
         const auto original = call.Material;
-        if (original)
+        if (original && self.reconstructionEnabled())
             for (auto& slot : self.m_Slots)
             {
                 if (slot.Original.load(std::memory_order_acquire) != original)

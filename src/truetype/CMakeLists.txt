@@ -1,5 +1,6 @@
 set(sources
     TrueType.cpp
+    settings/TextSettings.cpp
     layout/GlyphPlacement.cpp
     render/GlyphRasterizer.cpp
     render/GlyphAtlas.cpp

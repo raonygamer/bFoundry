@@ -29,6 +29,7 @@ blackout_add_package(blackout-runtime src/Mod.cpp
         assets/translations/i18n.json
         assets/translations/input.json
         assets/translations/interface.json
+        assets/translations/truetype.json
     RUNTIME_FILES
         ${payload} ${linux_libraries} ${runtime_licenses}
         "${CMAKE_CURRENT_BINARY_DIR}/bcdec-LICENSE.txt"

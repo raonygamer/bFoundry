@@ -1,0 +1,24 @@
+{
+  "keys": {
+    "blackout-truetype/text": "TEXT",
+    "blackout-truetype/font_reconstruction": "FONT RECONSTRUCTION"
+  },
+  "translations": {
+    "fr": {
+      "blackout-truetype/text": "Texte",
+      "blackout-truetype/font_reconstruction": "Reconstruction des polices"
+    },
+    "de": {
+      "blackout-truetype/text": "Text",
+      "blackout-truetype/font_reconstruction": "Schriftrekonstruktion"
+    },
+    "it": {
+      "blackout-truetype/text": "Testo",
+      "blackout-truetype/font_reconstruction": "Ricostruzione dei caratteri"
+    },
+    "es": {
+      "blackout-truetype/text": "Texto",
+      "blackout-truetype/font_reconstruction": "Reconstrucción de fuentes"
+    }
+  }
+}

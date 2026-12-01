@@ -12,6 +12,21 @@ namespace retail
     public:
         static FontBinding& instance();
         void start(const blackout::ModAPI& api);
+        bool available() const
+        {
+            return m_API != nullptr;
+        }
+
+        bool reconstructionEnabled() const
+        {
+            return m_Reconstruction.load(std::memory_order_relaxed);
+        }
+
+        void setReconstruction(bool enabled)
+        {
+            m_Reconstruction.store(enabled, std::memory_order_relaxed);
+        }
+
         void viewport(float outputWidth, float outputHeight);
         void tick();
         void stop();
@@ -33,6 +48,7 @@ namespace retail
         std::unique_ptr<blackout::ServiceRef<blackout::GuestGraphicsMemory>> m_Memory;
         std::array<Slot, 2> m_Slots;
         std::atomic<unsigned> m_Scale{};
+        std::atomic<bool> m_Reconstruction{ true };
         Sources m_Requested{}, m_Observed{};
         unsigned m_RequestedScale{};
         using Faces = std::array<std::shared_ptr<fonts::FontFace>, 2>;

@@ -27,6 +27,7 @@ bool localization::Internationalization::start(const blackout::ModAPI& api)
         { "blackout-input", "assets/translations/input.json" },
         { "blackout-interface", "assets/translations/interface.json" },
         { "blackout-cinematics", "assets/translations/cinematics.json" },
+        { "blackout-truetype", "assets/translations/truetype.json" },
     };
     for (const auto& entry : s_Catalogs)
         if (!catalog.asset(s_Owner, entry.Asset, entry.Namespace))

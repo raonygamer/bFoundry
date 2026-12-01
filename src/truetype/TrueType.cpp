@@ -2,6 +2,7 @@
 #include "fonts/FontLibrary.hpp"
 #include "render/TextRenderer.hpp"
 #include "retail/FontBinding.hpp"
+#include "settings/TextSettings.hpp"
 
 namespace
 {
@@ -106,6 +107,8 @@ bool fonts::TrueType::start(const blackout::ModAPI& api)
 {
     return guard([&]
     {
+        if (!fonts::TextSettings::publish(api))
+            return false;
         if (!fonts::FontLibrary::instance().start(api, std::filesystem::path(reinterpret_cast<const char8_t*>(api.Directory))))
         {
             api.log("DirectWrite unavailable. Using the original bitmap fonts.");
