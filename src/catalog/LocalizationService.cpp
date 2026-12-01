@@ -31,7 +31,7 @@ namespace i18n
     bool LocalizationService::publish(const blackout::ModAPI& api)
     {
         using namespace blackout;
-        static const I18N service{
+        static const I18N s_Service{
             connect,
             [](LocalizationOwner o, const Language& l)
         {
@@ -95,6 +95,6 @@ namespace i18n
             return !value.empty();
         }
         };
-        return api.publishService(I18NService, &service);
+        return api.publishService(I18NService, &s_Service);
     }
 }

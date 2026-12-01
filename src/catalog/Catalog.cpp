@@ -5,7 +5,7 @@ namespace i18n
 {
     namespace
     {
-        bool Key(const char* key)
+        bool validKey(const char* key)
         {
             if (!key || !*key)
                 return false;
@@ -17,15 +17,15 @@ namespace i18n
                 return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' || c == '/';
             });
         }
-        bool Owns(std::string_view id, const char* key)
+        bool owns(std::string_view id, const char* key)
         {
-            return Key(key) && std::string_view(key).starts_with(id) && key[id.size()] == '/';
+            return validKey(key) && std::string_view(key).starts_with(id) && key[id.size()] == '/';
         }
     }
     Catalog& Catalog::instance()
     {
-        static Catalog catalog;
-        return catalog;
+        static Catalog s_Catalog;
+        return s_Catalog;
     }
     Catalog::Owner Catalog::attach(std::string id, std::filesystem::path directory)
     {
@@ -76,7 +76,7 @@ namespace i18n
         if (it == m_Sources.end())
             return false;
         for (const auto& key : values)
-            if (!Owns(it->second.ID, key.ID) || !key.Default || !*key.Default)
+            if (!owns(it->second.ID, key.ID) || !key.Default || !*key.Default)
                 return false;
         for (const auto& key : values) it->second.Data.Keys[key.ID] = key.Default;
         rebuild();
@@ -92,7 +92,7 @@ namespace i18n
         if (it == m_Sources.end())
             return false;
         for (const auto& value : values)
-            if (!Key(value.Key) || !value.Pattern || !*value.Pattern)
+            if (!validKey(value.Key) || !value.Pattern || !*value.Pattern)
                 return false;
         for (const auto& value : values) it->second.Data.Translations[{ tag, value.Key }] = { value.Pattern, priority };
         rebuild();
@@ -108,7 +108,7 @@ namespace i18n
         if (it == m_Sources.end())
             return false;
         for (const auto& value : values)
-            if (!Key(value.Key) || !value.Path || !*value.Path ||
+            if (!validKey(value.Key) || !value.Path || !*value.Path ||
                 (value.Domain != blackout::LocalizationDomain::GameText && value.Domain != blackout::LocalizationDomain::Speech && value.Domain != blackout::LocalizationDomain::Interface))
                 return false;
         for (const auto& value : values) it->second.Data.Resources[{ tag, value.Key, value.Domain }] = { value.Path, priority };

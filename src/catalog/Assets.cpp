@@ -7,7 +7,7 @@ namespace i18n
 {
     namespace
     {
-        std::filesystem::path Asset(const std::filesystem::path& root, const std::string& file)
+        std::filesystem::path assetPath(const std::filesystem::path& root, const std::string& file)
         {
             const auto relative = std::filesystem::u8path(file);
             if (relative.empty() || relative.is_absolute() || relative.has_root_name())
@@ -34,7 +34,7 @@ namespace i18n
         }
         try
         {
-            auto filename = Asset(source.Directory, relative);
+            auto filename = assetPath(source.Directory, relative);
             if (filename.empty())
                 return false;
             std::ifstream file(filename, std::ios::binary);
@@ -78,7 +78,7 @@ namespace i18n
             for (const auto& record : doc.value("resources", nlohmann::json::array()))
             {
                 auto tag = record.at("language").get<std::string>(), id = record.at("key").get<std::string>(), domain = record.at("domain").get<std::string>();
-                auto path = Asset(source.Directory, record.at("path").get<std::string>()).u8string();
+                auto path = assetPath(source.Directory, record.at("path").get<std::string>()).u8string();
                 if (path.empty())
                     return false;
                 using enum blackout::LocalizationDomain;

@@ -96,10 +96,10 @@ namespace i18n
                 s_Preference = "auto";
         }
         Catalog::instance().prefer(s_Preference == "auto" ? system() : s_Preference);
-        static constexpr char provider[] = "i18n.settings.language.1";
-        static constexpr blackout::MenuItem item[]{ { 0, 3, 71, "GENERAL", "blackout-i18n/language", blackout::ControlKind::Value, 0, provider } };
-        static constexpr blackout::SharedOptions general{ "general", "GENERAL", 3, item, 1 };
-        static constexpr blackout::SettingValues choices{ [](int, int step, char* text, std::size_t size)
+        static constexpr char s_Provider[] = "i18n.settings.language.1";
+        static constexpr blackout::MenuItem s_Item[]{ { 0, 3, 71, "GENERAL", "blackout-i18n/language", blackout::ControlKind::Value, 0, s_Provider } };
+        static constexpr blackout::SharedOptions s_General{ "general", "GENERAL", 3, s_Item, 1 };
+        static constexpr blackout::SettingValues s_Choices{ [](int, int step, char* text, std::size_t size)
         {
             auto languages = Catalog::instance().languages();
             std::erase_if(languages, [](const auto& info)
@@ -125,6 +125,6 @@ namespace i18n
         {
             select("auto");
         } };
-        return api.publishService(provider, &choices) && general.publish(api, "blackout-i18n");
+        return api.publishService(s_Provider, &s_Choices) && s_General.publish(api, "blackout-i18n");
     }
 }

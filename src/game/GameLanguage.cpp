@@ -46,7 +46,7 @@ namespace i18n
                 Key = "blackout-i18n/retail.speech." + std::to_string(mission);
             }
         };
-        unsigned SpeechIndex()
+        unsigned speechIndex()
         {
             auto game = *retail::Game::Current;
             if (!game || game->Level >= s_LevelSlots)
@@ -56,8 +56,8 @@ namespace i18n
                 std::uint64_t Revision{};
                 unsigned Index = 1;
             };
-            static thread_local std::array<CachedSelection, s_LevelSlots> cache;
-            auto& entry = cache[game->Level];
+            static thread_local std::array<CachedSelection, s_LevelSlots> s_Cache;
+            auto& entry = s_Cache[game->Level];
             const auto& catalog = Catalog::instance();
             const auto revision = catalog.revision();
             if (revision != entry.Revision)
@@ -75,7 +75,7 @@ namespace i18n
             return entry.Index;
         }
         constexpr char s_MainText[] = "blackout-i18n/retail.main";
-        unsigned DesiredIndex()
+        unsigned desiredIndex()
         {
             auto file = Catalog::instance().resource(nullptr, s_MainText, blackout::LocalizationDomain::GameText);
             for (const auto& candidate : s_Retail)
@@ -83,13 +83,13 @@ namespace i18n
                     return candidate.Index;
             return s_DefaultIndex;
         }
-        bool Boot(X86Context&)
+        bool boot(X86Context&)
         {
             blackout::ServiceRef<blackout::DiscFiles> disc(*s_API, blackout::DiscFilesService);
             if (!disc)
                 return true;
-            static std::once_flag discovered;
-            std::call_once(discovered, [&]
+            static std::once_flag s_Discovered;
+            std::call_once(s_Discovered, [&]
             {
                 auto& catalog = Catalog::instance();
                 for (const auto& l : s_Retail)
@@ -115,7 +115,7 @@ namespace i18n
                 }
                 s_DefaultIndex = !disc->contains(s_Retail[0].Strings) && disc->contains(s_Retail[1].Strings) ? 0 : 1;
             });
-            const auto index = DesiredIndex();
+            const auto index = desiredIndex();
             *RetailLanguage::Current = index;
             s_BootIndex.store(static_cast<int>(index));
             return true;
@@ -123,32 +123,32 @@ namespace i18n
     }
     bool GameLanguage::publish(const blackout::ModAPI& api, blackout::LocalizationOwner owner)
     {
-        if (!blackout::BindGuestMemory(api))
+        if (!blackout::bindGuestMemory(api))
             return false;
         s_API = &api;
         s_Owner = owner;
-        static constexpr blackout::GuestProbe boot{ Boot }, speech{ [](X86Context& cpu)
+        static constexpr blackout::GuestProbe s_BootProbe{ boot }, s_Speech{ [](X86Context& cpu)
         {
             if (s_BootIndex.load() > 1)
                 cpu.ecx = 1;
             return true;
         } };
-        static constexpr blackout::GuestProbe filenames{ [](X86Context& cpu)
+        static constexpr blackout::GuestProbe s_Filenames{ [](X86Context& cpu)
         {
-            cpu.edx = SpeechIndex();
+            cpu.edx = speechIndex();
             return true;
         } };
-        static constexpr blackout::GuestProbe streams{ [](X86Context& cpu)
+        static constexpr blackout::GuestProbe s_Streams{ [](X86Context& cpu)
         {
-            cpu.eax = SpeechIndex();
+            cpu.eax = speechIndex();
             return true;
         } };
-        return boot.publish(api, "GameLanguage") && speech.publish(api, "SpeechLanguageGate") &&
-               filenames.publish(api, "SpeechBankLanguage") && streams.publish(api, "SpeechStreamLanguage");
+        return s_BootProbe.publish(api, "GameLanguage") && s_Speech.publish(api, "SpeechLanguageGate") &&
+               s_Filenames.publish(api, "SpeechBankLanguage") && s_Streams.publish(api, "SpeechStreamLanguage");
     }
     bool GameLanguage::pending()
     {
         const int current = s_BootIndex.load();
-        return current >= 0 && static_cast<unsigned>(current) != DesiredIndex();
+        return current >= 0 && static_cast<unsigned>(current) != desiredIndex();
     }
 }

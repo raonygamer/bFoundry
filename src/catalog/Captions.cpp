@@ -8,7 +8,7 @@ namespace i18n
 {
     namespace
     {
-        bool Word(char c)
+        bool word(char c)
         {
             return std::isalnum(static_cast<unsigned char>(c)) != 0 || static_cast<unsigned char>(c) >= 128;
         }
@@ -31,12 +31,12 @@ namespace i18n
                 std::string result;
                 for (std::size_t pos = 0; pos < text.size();)
                 {
-                    if (pos == 0 || !Word(text[pos - 1]))
+                    if (pos == 0 || !word(text[pos - 1]))
                     {
                         auto it = std::ranges::find_if(m_Phrases, [&](const Phrase& p)
                         {
                             auto end = pos + p.English.size();
-                            return end <= text.size() && (end == text.size() || !Word(text[end])) &&
+                            return end <= text.size() && (end == text.size() || !word(text[end])) &&
                                    std::ranges::equal(text.substr(pos, p.English.size()), p.English, [](unsigned char a, unsigned char b)
                             {
                                 return std::toupper(a) == std::toupper(b);
@@ -83,12 +83,12 @@ namespace i18n
     }
     bool Captions::publish(const blackout::ModAPI& api)
     {
-        static constexpr blackout::TextPresentation service{ [](const char* text, std::size_t size, bool caps, void* context, blackout::TextPresentation::Write write)
+        static constexpr blackout::TextPresentation s_Service{ [](const char* text, std::size_t size, bool caps, void* context, blackout::TextPresentation::Write write)
         {
             thread_local CaptionIndex index;
             auto result = index.render({ text, size }, caps);
             write(context, result.data(), result.size());
         } };
-        return api.publishService(blackout::TextPresentationService, &service);
+        return api.publishService(blackout::TextPresentationService, &s_Service);
     }
 }
