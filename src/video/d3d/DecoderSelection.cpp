@@ -9,7 +9,7 @@ namespace decoders
 {
     namespace
     {
-        const AVCodecHWConfig* FindConfiguration(const AVCodec& codec, AVHWDeviceType type)
+        const AVCodecHWConfig* findConfiguration(const AVCodec& codec, AVHWDeviceType type)
         {
             for (int index = 0; auto* config = avcodec_get_hw_config(&codec, index); ++index)
                 if (config->device_type == type && (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX))
@@ -17,7 +17,7 @@ namespace decoders
             return nullptr;
         }
 
-        AVBufferRef* OpenDevice(AVHWDeviceType type, ID3D12Device* renderer)
+        AVBufferRef* openDevice(AVHWDeviceType type, ID3D12Device* renderer)
         {
             AVBufferRef* device{};
             if (type == AV_HWDEVICE_TYPE_D3D12VA && renderer)
@@ -50,10 +50,10 @@ namespace decoders
         while (m_Attempt < order.size())
         {
             const auto type = order[m_Attempt++];
-            auto* config = FindConfiguration(codec, type);
+            auto* config = findConfiguration(codec, type);
             if (!config)
                 continue;
-            context.hw_device_ctx = OpenDevice(type, renderer);
+            context.hw_device_ctx = openDevice(type, renderer);
             if (!context.hw_device_ctx)
                 continue;
             context.opaque = const_cast<AVCodecHWConfig*>(config);

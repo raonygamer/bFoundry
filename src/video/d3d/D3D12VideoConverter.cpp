@@ -21,7 +21,7 @@ namespace decoders
         };
         static_assert(sizeof(Parameters) == 14 * sizeof(UINT));
 
-        void Transition(ID3D12GraphicsCommandList* list, ID3D12Resource* resource, UINT subresource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)
+        void transition(ID3D12GraphicsCommandList* list, ID3D12Resource* resource, UINT subresource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)
         {
             D3D12_RESOURCE_BARRIER barrier{};
             barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
@@ -29,7 +29,7 @@ namespace decoders
             list->ResourceBarrier(1, &barrier);
         }
 
-        void CopyPlane(BYTE* destination, UINT pitch, const BYTE* source, int stride, UINT width, UINT height)
+        void copyPlane(BYTE* destination, UINT pitch, const BYTE* source, int stride, UINT width, UINT height)
         {
             if (!source || std::abs(static_cast<long long>(stride)) < width)
                 throw std::runtime_error("Invalid decoded video plane");
@@ -156,10 +156,10 @@ namespace decoders
             params.VOffset = params.UOffset + (packed ? 1 : params.CPitch * ch);
             const UINT bytes = params.UOffset + params.CPitch * ch * (packed ? 1 : 2);
             reserveUpload(bytes);
-            CopyPlane(m_Mapped, params.YPitch, frame.data[0], frame.linesize[0], params.Width, params.Height);
-            CopyPlane(m_Mapped + params.UOffset, params.CPitch, frame.data[1], frame.linesize[1], cw * params.ChromaStep, ch);
+            copyPlane(m_Mapped, params.YPitch, frame.data[0], frame.linesize[0], params.Width, params.Height);
+            copyPlane(m_Mapped + params.UOffset, params.CPitch, frame.data[1], frame.linesize[1], cw * params.ChromaStep, ch);
             if (!packed)
-                CopyPlane(m_Mapped + params.VOffset, params.CPitch, frame.data[2], frame.linesize[2], cw, ch);
+                copyPlane(m_Mapped + params.VOffset, params.CPitch, frame.data[2], frame.linesize[2], cw, ch);
             D3D12_SHADER_RESOURCE_VIEW_DESC view{};
             view.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
             view.Format = DXGI_FORMAT_R32_TYPELESS;
@@ -196,17 +196,17 @@ namespace decoders
         {
             if (source)
                 for (UINT plane = 0; plane < 2; ++plane)
-                    Transition(m_List.Get(), source->texture, slice + plane * planeStride, before, after);
+                    transition(m_List.Get(), source->texture, slice + plane * planeStride, before, after);
         };
         transitionSource(D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-        Transition(m_List.Get(), destination.Texture.Get(), 0, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        transition(m_List.Get(), destination.Texture.Get(), 0, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         ID3D12DescriptorHeap* heaps[]{ m_Heap.Get() };
         m_List->SetDescriptorHeaps(1, heaps);
         m_List->SetComputeRootSignature(m_Root.Get());
         m_List->SetComputeRootDescriptorTable(0, m_Heap->GetGPUDescriptorHandleForHeapStart());
         m_List->SetComputeRoot32BitConstants(1, 14, &params, 0);
         m_List->Dispatch((params.Width + 15) / 16, (params.Height + 15) / 16, 1);
-        Transition(m_List.Get(), destination.Texture.Get(), 0, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
+        transition(m_List.Get(), destination.Texture.Get(), 0, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON);
         transitionSource(D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COMMON);
         check(m_List->Close(), "Close video conversion list");
         ID3D12CommandList* lists[]{ m_List.Get() };
