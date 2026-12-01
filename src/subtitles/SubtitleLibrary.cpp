@@ -40,7 +40,7 @@ namespace subtitles
     {
         try
         {
-            std::ifstream file(directory / "subtitles.en_US.json", std::ios::binary);
+            std::ifstream file(directory / "assets" / "subtitles.en_US.json", std::ios::binary);
             auto pack = nlohmann::json::parse(file);
             if (pack.at("format") != "black-subtitles" || pack.at("version") != 1)
                 throw std::runtime_error("unsupported subtitle format");

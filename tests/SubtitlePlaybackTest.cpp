@@ -15,7 +15,8 @@ int main(int argc, char** argv)
     std::filesystem::path directory(argv[1]);
     if (!std::filesystem::is_directory(directory) || !std::filesystem::is_empty(directory))
         return 2;
-    std::ofstream(directory / "subtitles.en_US.json") << R"({"format":"black-subtitles","version":1,"banks":{
+    std::filesystem::create_directories(directory / "assets");
+    std::ofstream(directory / "assets" / "subtitles.en_US.json") << R"({"format":"black-subtitles","version":1,"banks":{
 "/levels/level_00/spch_EN.bks":{"clips":[{"speaker":"Kellar","tracks":{"en":{"cues":[{"start_ms":0,"end_ms":500,"words":[{"start_ms":0,"end_ms":500,"text":"Hold"}]}]}}}]},
 "/levels/global/Speech.bks":{"clips":[{"speaker_callsign":"Two-one","tracks":{"en":{"cues":[{"start_ms":0,"end_ms":600,"text":"Cover me","words":[]}]}}}]}}})";
     std::vector<std::uint8_t> memory(0x300000);
