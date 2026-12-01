@@ -48,3 +48,9 @@ Acquire `blackout::I18N` through `blackout::ServiceRef` and call `text` with the
 - Translation resources can include a `resources` array. Each entry declares a `language`, scoped `key`, `domain` and package-relative `path`. Available domains are `interface`, `game_text`, and `speech`. Registering an asset validates its relative paths and applies its contents together.
 - A connected module owns its registrations for its loaded lifetime. It can call `clear` to withdraw its contributions together. Other contributors retain their registrations. The loader releases the owner's registration when initialization fails or the module retires.
 - Publish a `blackout::LanguageObserver` to refresh cached content when the language or its registered resources change. Observer callbacks run outside the catalog lock.
+
+## Building the package
+
+This always-active module ships in the Blackout baseline. The host and the collection both pin this repository as a submodule.
+
+From a configured [blackout](https://github.com/raonygamer/blackout) checkout, build just this module with `cmake --build out/build/linux-release --target blackout-i18n`. The build writes `blackout-i18n@<version>.bmod` in the build directory. Import the archive from **Options → Mods**.
