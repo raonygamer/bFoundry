@@ -40,9 +40,9 @@ namespace retail
                 return false;
             }
         }
-        std::map<GlyphCell, std::uint16_t> textCells(const Font& font, int width, int height)
+        std::map<GlyphCell, CellSource> textCells(const Font& font, int width, int height)
         {
-            std::map<GlyphCell, std::uint16_t> cells;
+            std::map<GlyphCell, CellSource> cells;
             for (std::size_t bucket = 0; bucket < font.Buckets.size(); ++bucket)
             {
                 auto next = font.Buckets[bucket];
@@ -57,10 +57,15 @@ namespace retail
                     GlyphCell cell{ int(std::lround(g.U * width)), int(std::lround(g.V * height)), int(std::lround(g.Width * width)), int(std::lround(g.Height * height)) };
                     if (cell.W <= 0 || cell.H <= 0 || cell.X + cell.W > width || cell.Y + cell.H > height)
                         continue;
-                    auto [it, inserted] = cells.emplace(cell, g.Code);
+                    auto [it, inserted] = cells.try_emplace(cell, CellSource{ g.Code, {} });
+                    auto& source = it->second;
                     // The retail atlas aliases lowercase to capitals. The shared image determines its form.
-                    if (artwork(g.Code) || (!inserted && !artwork(it->second) && g.Code < it->second))
-                        it->second = g.Code;
+                    if (artwork(g.Code) || (!inserted && !artwork(source.Code) && g.Code < source.Code))
+                        source.Code = g.Code;
+                    WORD type{};
+                    const WCHAR character = g.Code;
+                    if (GetStringTypeW(CT_CTYPE1, &character, 1, &type) && (type & C1_ALPHA))
+                        source.Letters.push_back({ next, g.Code });
                 }
             }
             return cells;
@@ -109,6 +114,39 @@ namespace retail
             return { channel(a.B, b.B), channel(a.G, b.G), channel(a.R, b.R), channel(a.A, b.A) };
         }
     }
+    std::uint32_t FontAtlas::publish(const Font& font)
+    {
+        m_TableEnd = font.Last;
+        for (auto& letter : m_Letters)
+        {
+            auto& glyph = *letter.Target.Record;
+            if (glyph.Code != letter.Target.Code)
+                continue;
+            letter.OriginalLeft = glyph.Left;
+            letter.OriginalAdvance = glyph.Advance;
+            glyph.Left = letter.Left;
+            glyph.Advance = letter.Advance;
+            letter.Applied = true;
+        }
+        m_Published = true;
+        return m_Address;
+    }
+    void FontAtlas::restore(const Font* font)
+    {
+        if (!font || font->Last != m_TableEnd)
+            return;
+        for (const auto& letter : m_Letters)
+        {
+            if (!letter.Applied)
+                continue;
+            auto& glyph = *letter.Target.Record;
+            if (glyph.Code == letter.Target.Code && glyph.Left == letter.Left && glyph.Advance == letter.Advance)
+            {
+                glyph.Left = letter.OriginalLeft;
+                glyph.Advance = letter.OriginalAdvance;
+            }
+        }
+    }
     FontAtlas::~FontAtlas()
     {
         if (m_Published)
@@ -146,21 +184,22 @@ namespace retail
         const auto xs = mortonAxis(width, height, false), ys = mortonAxis(height, width, true);
         auto* dest = buffer.resolve();
         unsigned outlines{};
-        for (auto [cell, code] : source.Cells)
+        for (const auto& [cell, entry] : source.Cells)
         {
             blackout::GlyphMetrics metrics{};
-            if (artwork(code) || !face.glyph(code, 1.f, metrics))
+            if (artwork(entry.Code) || !face.glyph(entry.Code, 1.f, metrics))
                 continue;
             const auto ink = metrics.Ink;
             if (ink.Right <= ink.Left || ink.Bottom <= ink.Top)
                 continue;
             const float xScale = cell.W * scale / (ink.Right - ink.Left), yScale = cell.H * scale / (ink.Bottom - ink.Top);
-            // Keep the original pen, bearings and line extents; fit the outline to that authored ink cell.
+            // Fit the outline to the original texture cell and preserve the vertical metrics.
             const DWRITE_MATRIX transform{ xScale / yScale, 0, 0, 1, -ink.Left * xScale, -ink.Top * yScale };
             auto mask = fonts::GlyphRasterizer::render(factory, *face.Face.Get(), metrics.Index, yScale, false, &transform);
             if (!mask || mask->Coverage.empty())
                 continue;
             for (int y = 0; y < cell.H; ++y) std::fill_n(replaced.begin() + (cell.Y + y) * w + cell.X, cell.W, true);
+            int left = cell.W * int(scale), right = 0;
             for (int y = 0; y < cell.H * int(scale); ++y)
             {
                 const int row = y - mask->Bounds.top;
@@ -169,8 +208,21 @@ namespace retail
                 {
                     const int col = x - mask->Bounds.left;
                     const auto alpha = (row >= 0 && row < int(mask->height()) && col >= 0 && col < int(mask->width())) ? mask->Coverage[std::size_t(row) * mask->width() + col] : std::uint8_t{};
+                    if (alpha >= 128)
+                    {
+                        left = std::min(left, x);
+                        right = std::max(right, x + 1);
+                    }
                     dest[xs[cell.X * scale + x] | ys[cell.Y * scale + y]] = { 255, 255, 255, alpha };
                 }
+            }
+            // One authored atlas texel between the ink edges, independent of output density.
+            if (right > left)
+            {
+                const float bearing = .5f / w - float(left) / width;
+                const float advance = 1.f / w + float(right - left) / width;
+                for (const auto& target : entry.Letters)
+                    atlas->m_Letters.push_back({ target, bearing, advance });
             }
             ++outlines;
         }

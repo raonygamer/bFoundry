@@ -36,11 +36,21 @@ namespace retail
         int X, Y, W, H;
         auto operator<=>(const GlyphCell&) const = default;
     };
+    struct LetterRecord
+    {
+        blackout::GPointer<Glyph> Record;
+        std::uint16_t Code;
+    };
+    struct CellSource
+    {
+        std::uint16_t Code;
+        std::vector<LetterRecord> Letters;
+    };
     struct FontSource
     {
         Texture Descriptor;
         int Width, Height;
-        std::map<GlyphCell, std::uint16_t> Cells;
+        std::map<GlyphCell, CellSource> Cells;
         std::vector<std::uint8_t> BC2;
         static std::optional<FontSource> capture(const Font& font, const blackout::GuestGraphicsMemory& memory);
     };
@@ -50,13 +60,18 @@ namespace retail
         FontAtlas(const FontAtlas&) = delete;
         ~FontAtlas();
         static std::unique_ptr<FontAtlas> create(const blackout::GuestGraphicsMemory& memory, const FontSource& source, const fonts::FontFace& face, IDWriteFactory2& factory, unsigned scale);
-        std::uint32_t publish()
-        {
-            m_Published = true;
-            return m_Address;
-        }
+        std::uint32_t publish(const Font& font);
+        void restore(const Font* font);
 
     private:
+        struct Letter
+        {
+            LetterRecord Target;
+            float Left, Advance, OriginalLeft{}, OriginalAdvance{};
+            bool Applied{};
+        };
+        std::vector<Letter> m_Letters;
+        blackout::GPointer<Glyph> m_TableEnd;
         explicit FontAtlas(const blackout::GuestGraphicsMemory& memory) :
             m_Memory(memory)
         {

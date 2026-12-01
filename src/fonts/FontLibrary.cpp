@@ -14,9 +14,9 @@ namespace fonts
             return false;
         const auto builtins = m_Next++;
         m_Clients.emplace(builtins, Client{ api.ID, directory });
-        if (!file(builtins, "big", "itc-machine-lt-bold.ttf", 0, true))
+        if (!file(builtins, "big", "assets/fonts/itc-machine-lt-bold.ttf", 0, true))
             api.log("Big typeface unavailable; using the original bitmap.");
-        if (!file(builtins, "small", "eurostile-lt-bold.ttf", 0, true))
+        if (!file(builtins, "small", "assets/fonts/eurostile-lt-bold.ttf", 0, true))
             api.log("Small typeface unavailable; using the original bitmap.");
         return true;
     }

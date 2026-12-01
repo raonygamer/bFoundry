@@ -103,6 +103,7 @@ namespace retail
                 if (m_Active[i] && current[i] != m_Observed[i])
                 {
                     m_Slots[i].Original.store(0, std::memory_order_release);
+                    m_Active[i]->restore(game && current[i].Object == m_Observed[i].Object ? game->Fonts[i].resolve() : nullptr);
                     retired[i] = std::move(m_Active[i]);
                 }
             m_Observed = current;
@@ -120,7 +121,9 @@ namespace retail
                     for (unsigned i = 0; i < 2; ++i)
                     {
                         auto& active = m_Active[i];
-                        m_Slots[i].Replacement.store(active ? active->publish() : 0, std::memory_order_release);
+                        if (result[i])
+                            result[i]->restore(game->Fonts[i].resolve());
+                        m_Slots[i].Replacement.store(active ? active->publish(*game->Fonts[i]) : 0, std::memory_order_release);
                         m_Slots[i].Original.store(active ? current[i].Material : 0, std::memory_order_release);
                     }
                 }
@@ -154,11 +157,15 @@ namespace retail
     }
     void FontBinding::stop()
     {
+        auto game = m_API ? *Game::Current : blackout::GPointer<Game>{};
         m_API = nullptr;
         {
             std::lock_guard lock(m_BindLock);
-            for (auto& slot : m_Slots)
+            for (unsigned i = 0; i < m_Slots.size(); ++i)
             {
+                if (m_Active[i] && game && game->Fonts[i].address() == m_Observed[i].Object)
+                    m_Active[i]->restore(game->Fonts[i].resolve());
+                auto& slot = m_Slots[i];
                 slot.Original.store(0);
                 slot.Replacement.store(0);
             }

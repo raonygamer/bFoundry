@@ -6,10 +6,18 @@ FetchContent_Declare(blackout_bcdec
 FetchContent_MakeAvailable(blackout_bcdec)
 configure_file("${blackout_bcdec_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_BINARY_DIR}/bcdec-LICENSE.txt" COPYONLY)
 set(BLACKOUT_TRUETYPE_FONT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts" CACHE PATH "Licensed font inputs for the Blackout Big and Small faces")
-set(fonts)
-foreach(name itc-machine-lt-bold.ttf eurostile-lt-bold.ttf)
-    if(EXISTS "${BLACKOUT_TRUETYPE_FONT_DIR}/${name}")
-        list(APPEND fonts "${BLACKOUT_TRUETYPE_FONT_DIR}/${name}")
+set(font_assets)
+set(font_root "${CMAKE_CURRENT_BINARY_DIR}/assets")
+foreach(name itc-machine-lt-bold eurostile-lt-bold)
+    set(font "${BLACKOUT_TRUETYPE_FONT_DIR}/${name}.ttf")
+    set(license "${BLACKOUT_TRUETYPE_FONT_DIR}/${name}.license.txt")
+    if(EXISTS "${font}" AND EXISTS "${license}")
+        foreach(file "${name}.ttf" "${name}.license.txt")
+            configure_file("${BLACKOUT_TRUETYPE_FONT_DIR}/${file}" "${font_root}/fonts/${file}" COPYONLY)
+            list(APPEND font_assets "fonts/${file}")
+        endforeach()
+    elseif(EXISTS "${font}")
+        message(STATUS "Omitting ${name} from the distributable archive until its redistribution license is supplied")
     endif()
 endforeach()
 blackout_add_package(blackout-truetype
@@ -25,7 +33,9 @@ blackout_add_package(blackout-truetype
     src/layout/TextLayout.cpp
     src/retail/FontAtlas.cpp
     src/retail/FontBinding.cpp
-    RUNTIME_FILES ${fonts} "${CMAKE_CURRENT_BINARY_DIR}/bcdec-LICENSE.txt")
+    ASSET_ROOT "${font_root}"
+    ASSETS ${font_assets}
+    RUNTIME_FILES "${CMAKE_CURRENT_BINARY_DIR}/bcdec-LICENSE.txt")
 target_include_directories(blackout-truetype-module SYSTEM PRIVATE "${blackout_bcdec_SOURCE_DIR}")
 target_compile_definitions(blackout-truetype-module PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_link_libraries(blackout-truetype-module PRIVATE dwrite d3d12 d3dcompiler user32)

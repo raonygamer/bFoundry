@@ -4,7 +4,7 @@
   "id": "blackout-truetype",
   "uuid": "d8c39bd1-3741-4ffc-a5e9-3f9e77349438",
   "name": "Blackout TrueType",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "author": "rydev",
   "description": "Scalable fonts and shared text layout for the game and its mods.",
   "dependencies": [
