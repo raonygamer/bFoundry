@@ -23,9 +23,9 @@ namespace
                     s_Motion = static_cast<const blackout::ClipMotion*>(provider);
                 return true;
             };
-            if (!blackout::BindGuestMemory(m_API) || !ui::MovieInterpolation::publish(m_API) || !s_Motion)
+            if (!blackout::bindGuestMemory(m_API) || !ui::MovieInterpolation::publish(m_API) || !s_Motion)
                 throw std::runtime_error("Could not bind the draw service");
-            m_Clip = std::construct_at(reinterpret_cast<blackout::movie::Clip*>(m_Memory.data() + ClipAddress));
+            m_Clip = std::construct_at(reinterpret_cast<blackout::movie::Clip*>(m_Memory.data() + s_ClipAddress));
             m_Clip->Flags = blackout::movie::ShownFlag;
         }
         void attachTimeline()
@@ -44,7 +44,7 @@ namespace
             data->Flags = PlayingFlag;
             data->Children = list;
             list->Head = head;
-            head->Next = ClipHandle(ClipAddress);
+            head->Next = ClipHandle(s_ClipAddress);
             m_Clip->Parent = parent;
             m_Root = parent.address();
         }
@@ -54,11 +54,11 @@ namespace
         }
         blackout::movie::ClipHandle row() const
         {
-            return blackout::movie::ClipHandle(ClipAddress);
+            return blackout::movie::ClipHandle(s_ClipAddress);
         }
         void setVisible(bool visible)
         {
-            blackout::movie::ShowClip(blackout::movie::ClipHandle(ClipAddress), visible);
+            blackout::movie::showClip(blackout::movie::ClipHandle(s_ClipAddress), visible);
         }
         void check(std::uint32_t tick, std::uint32_t remainder, float live, float expected, bool enabled = true, int expectedVisibility = -1)
         {
@@ -81,14 +81,14 @@ namespace
         }
 
     private:
-        static constexpr std::uint32_t ClipAddress = 128;
+        static constexpr std::uint32_t s_ClipAddress = 128;
         template <class T>
         blackout::GPointer<T> objectAt(std::uint32_t address)
         {
             std::construct_at(reinterpret_cast<T*>(m_Memory.data() + address));
             return blackout::GPointer<T>(address);
         }
-        std::uint32_t m_Root{ ClipAddress };
+        std::uint32_t m_Root{ s_ClipAddress };
         alignas(blackout::movie::Clip) std::array<std::uint8_t, 1024> m_Memory{};
         blackout::ModAPI m_API{};
         blackout::movie::Clip* m_Clip{};

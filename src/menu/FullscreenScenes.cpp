@@ -1,5 +1,5 @@
 #include "FullscreenScenes.hpp"
-#include "game/layout.h"
+#include "game/Layout.hpp"
 #include "game/layouts/MenuRequest.hpp"
 #include "mods/services/Providers.hpp"
 #include <algorithm>
@@ -17,12 +17,12 @@ namespace ui
     bool FullscreenScenes::publish(const blackout::ModAPI& api)
     {
         s_Instance.m_API = &api;
-        static constexpr blackout::MenuSurface surface{ opacity, [](std::uint32_t clip)
+        static constexpr blackout::MenuSurface s_Surface{ opacity, [](std::uint32_t clip)
         {
             auto p = s_Instance.page();
             return p && s_Instance.m_Main && p->Legend ? p->Legend(clip) : -1;
         }, active };
-        return api.publishService(blackout::MenuSurfaceService, &surface);
+        return api.publishService(blackout::MenuSurfaceService, &s_Surface);
     }
     bool FullscreenScenes::active()
     {

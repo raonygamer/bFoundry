@@ -7,7 +7,7 @@ namespace ui
     namespace
     {
         using Matrix = blackout::ClipTransform;
-        MenuBounds LocalBounds(const blackout::MenuFrame& frameAPI, ClipHandle clip)
+        MenuBounds localBounds(const blackout::MenuFrame& frameAPI, ClipHandle clip)
         {
             const Matrix saved = clip->Transform;
             clip->Transform = { 1, 0, 0, 1, 0, 0 };
@@ -15,7 +15,7 @@ namespace ui
             clip->Transform = saved;
             return result;
         }
-        MenuBounds TransformBounds(MenuBounds bounds, const Matrix& m)
+        MenuBounds transformBounds(MenuBounds bounds, const Matrix& m)
         {
             const float x0 = bounds.Left * m.A, x1 = bounds.Right * m.A;
             const float x2 = bounds.Top * m.C, x3 = bounds.Bottom * m.C;
@@ -26,9 +26,9 @@ namespace ui
         }
 
         template <class Visitor>
-        void Placements(ClipHandle clip, unsigned limit, Visitor visit)
+        void placements(ClipHandle clip, unsigned limit, Visitor visit)
         {
-            VisitPlacements(clip, limit, [&](unsigned frame, const FrameCommand& command)
+            visitPlacements(clip, limit, [&](unsigned frame, const FrameCommand& command)
             {
                 if (command.Flags & 4)
                     visit(frame, static_cast<int>(command.Depth), command.Transform);
@@ -80,13 +80,13 @@ namespace ui
         ClipHandle selector(frameAPI.member(main.address(), "ButtonSelector"));
         if (!m_Row.valid())
         {
-            auto box = ChildAtDepth(selector, 1);
+            auto box = childAtDepth(selector, 1);
             if (!box)
                 return;
-            auto bounds = LocalBounds(frameAPI, box);
+            auto bounds = localBounds(frameAPI, box);
             if (!bounds.valid())
                 return;
-            Placements(selector, 10, [&](unsigned, int depth, const Matrix& matrix)
+            placements(selector, 10, [&](unsigned, int depth, const Matrix& matrix)
             {
                 if (depth == 1)
                     m_Row = { matrix.X + bounds.Left * matrix.A, matrix.Y + bounds.Top * matrix.D,
@@ -102,7 +102,7 @@ namespace ui
         {
             // The Mods browser places its selector and rows in stage units.
             auto rowMatrix = rows.front()->Transform;
-            m_Target = TransformBounds(m_Target, rowMatrix);
+            m_Target = transformBounds(m_Target, rowMatrix);
         }
         else if (main && selector && holder->Parent == main)
         {
@@ -117,7 +117,7 @@ namespace ui
                 {
                     Matrix inverse{ h.D / det, -h.B / det, -h.C / det, h.A / det, 0, 0 };
                     m_Axes = { inverse.A, inverse.B, inverse.C, inverse.D };
-                    m_Target = TransformBounds(m_Target, inverse);
+                    m_Target = transformBounds(m_Target, inverse);
                     const float dx = inverse.A * h.X + inverse.C * h.Y;
                     const float dy = inverse.B * h.X + inverse.D * h.Y;
                     m_Target.Left -= dx;
@@ -133,20 +133,20 @@ namespace ui
             m_LastSearchFrame = frame;
             // The corner markers are adjacent anonymous sprites containing one narrow
             // stroke each. Check both orientations and both authored motion ranges.
-            for (auto part = FirstChild(holder); part; part = part->Next)
+            for (auto part = firstChild(holder); part; part = part->Next)
             {
-                if (ClipType(part) != SpriteType || Named(part) || Depth(part) >= 16384)
+                if (clipType(part) != SpriteType || named(part) || depth(part) >= 16384)
                     continue;
-                int depth = Depth(part);
-                auto other = ChildAtDepth(holder, depth + 2);
-                if (ClipType(other) != SpriteType || Named(other))
+                int depth = blackout::movie::depth(part);
+                auto other = childAtDepth(holder, depth + 2);
+                if (clipType(other) != SpriteType || named(other))
                     continue;
                 auto orientation = [&](ClipHandle clip)
                 {
-                    auto child = FirstChild(clip);
+                    auto child = firstChild(clip);
                     if (!child || child->Next)
                         return 0;
-                    auto b = LocalBounds(frameAPI, clip);
+                    auto b = localBounds(frameAPI, clip);
                     const auto& m = clip->Transform;
                     float w = b.Right - b.Left, h = b.Bottom - b.Top;
                     if (!b.valid())
@@ -161,9 +161,9 @@ namespace ui
                 std::array<Track, 2> tracks;
                 tracks[0].Depth = depth;
                 tracks[1].Depth = depth + 2;
-                tracks[0].Character = Character(part).address();
-                tracks[1].Character = Character(other).address();
-                Placements(holder, UINT32_MAX, [&](unsigned f, int layer, const Matrix& m)
+                tracks[0].Character = character(part).address();
+                tracks[1].Character = character(other).address();
+                placements(holder, UINT32_MAX, [&](unsigned f, int layer, const Matrix& m)
                 {
                     for (auto& track : tracks)
                     {
@@ -188,8 +188,8 @@ namespace ui
                 {
                     for (auto& track : tracks)
                     {
-                        auto stroke = ChildAtDepth(holder, track.Depth);
-                        auto shape = TransformBounds(LocalBounds(frameAPI, stroke), stroke->Transform);
+                        auto stroke = childAtDepth(holder, track.Depth);
+                        auto shape = transformBounds(localBounds(frameAPI, stroke), stroke->Transform);
                         if (shape.valid())
                             track.fitEdges(std::min(shape.Right - shape.Left, shape.Bottom - shape.Top));
                         std::span<const Point> points(track.Positions);
@@ -214,13 +214,13 @@ namespace ui
         {
             if (track.Positions.empty())
                 continue;
-            auto part = ChildAtDepth(holder, track.Depth);
-            if (ClipType(part) != SpriteType)
+            auto part = childAtDepth(holder, track.Depth);
+            if (clipType(part) != SpriteType)
                 continue;
-            if (Character(part).address() != track.Character)
+            if (character(part).address() != track.Character)
                 continue;
             if (showSweep)
-                ShowClip(part, true);
+                showClip(part, true);
             auto point = track.Positions[std::min<size_t>(frame, track.Positions.size() - 1)];
             // Measure the transformed stroke about its pivot. Measuring at the previous
             // placement and subtracting it feeds rounding error back into each redraw.
@@ -249,7 +249,7 @@ namespace ui
     {
         if (!m_Target.valid())
             return;
-        auto art = LocalBounds(frameAPI, clip);
+        auto art = localBounds(frameAPI, clip);
         if (!art.valid())
             return;
         const auto bounds = rowBounds(row);

@@ -8,15 +8,15 @@ namespace ui
     using namespace blackout::movie;
     bool MovieInterpolation::publish(const blackout::ModAPI& api)
     {
-        static MovieInterpolation motion;
-        static constexpr blackout::ClipMotion service{ [](const blackout::MenuDraw& draw, bool enabled)
+        static MovieInterpolation s_Motion;
+        static constexpr blackout::ClipMotion s_Service{ [](const blackout::MenuDraw& draw, bool enabled)
         {
-            motion.begin(draw, enabled);
+            s_Motion.begin(draw, enabled);
         }, []
         {
-            motion.end();
+            s_Motion.end();
         } };
-        return api.publishService(blackout::ClipMotionService, &service);
+        return api.publishService(blackout::ClipMotionService, &s_Service);
     }
     const MovieInterpolation::Transform& MovieInterpolation::ClipPose::latest() const
     {
@@ -80,7 +80,7 @@ namespace ui
             visit(draw, ClipHandle(root), capture, elapsed, false);
         else
             for (ClipHandle movie(draw.FirstMovie); movie; movie = movie->Next)
-                if (ClipType(movie) == MovieType)
+                if (clipType(movie) == MovieType)
                     visit(draw, movie, capture, elapsed, false);
     }
 
@@ -89,7 +89,7 @@ namespace ui
         for (const auto& change : m_Changes)
             write(change.Clip, change.Values);
         m_Changes.clear();
-        for (const auto& change : m_VisibilityChanges) ShowClip(change.Clip, change.Shown);
+        for (const auto& change : m_VisibilityChanges) showClip(change.Clip, change.Shown);
         m_VisibilityChanges.clear();
     }
 
@@ -100,9 +100,9 @@ namespace ui
         const bool culled = window && !window->contains(clip->Transform.Y);
         if (!shown && !culled && !draw.isAnchor(clip.address()))
             return;
-        const auto character = Character(clip);
+        const auto character = blackout::movie::character(clip);
         const auto frame = character ? clip->Data->Frame : 0;
-        ClipPose pose{ clip->Data.address(), clip->Parent.address(), static_cast<std::uint32_t>(Depth(clip)), frame, read(clip) };
+        ClipPose pose{ clip->Data.address(), clip->Parent.address(), static_cast<std::uint32_t>(depth(clip)), frame, read(clip) };
         auto before = m_Previous.find(clip.address());
         auto after = m_Current.find(clip.address());
         auto& lastSamples = capture ? m_Previous : m_Current;
@@ -178,10 +178,10 @@ namespace ui
         if (window && (shown || culled) && window->contains(clip->Transform.Y) != shown)
         {
             m_VisibilityChanges.push_back({ clip, shown });
-            ShowClip(clip, !shown);
+            showClip(clip, !shown);
         }
         const bool wrapped = character && character->Count > 1 && (clip->Data->Flags & PlayingFlag) && before != m_Previous.end() && before->second.Frame + 1 == character->Count && !frame;
-        for (auto child = FirstChild(clip); child; child = child->Next)
+        for (auto child = firstChild(clip); child; child = child->Next)
             visit(draw, child, capture, elapsed, wrapped);
     }
 }

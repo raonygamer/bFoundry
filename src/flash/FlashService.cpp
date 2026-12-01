@@ -2,7 +2,7 @@
 #include <blackout/FlashClip.hpp>
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include "game/flash.h"
+#include "game/Flash.hpp"
 #include <cmath>
 #include <windows.h>
 
@@ -24,10 +24,10 @@ namespace ui
     unsigned FlashService::clipType(std::uint32_t clip) const
     {
         std::uint32_t flags;
-        if (!readField(clip, offsetof(Clip, ValueFlags), flags) || !(flags & flash::kValueDefined))
+        if (!readField(clip, offsetof(Clip, ValueFlags), flags) || !(flags & flash::s_ValueDefined))
             return 0;
-        unsigned type = flags >> flash::kTypeShift;
-        return type >= flash::kFirstClip && type <= flash::kMovie ? type : 0;
+        unsigned type = flags >> flash::s_TypeShift;
+        return type >= flash::s_FirstClip && type <= flash::s_Movie ? type : 0;
     }
 
     bool FlashService::getTransform(std::uint32_t clip, blackout::ClipTransform* output) const
@@ -40,7 +40,7 @@ namespace ui
         std::uint32_t flags;
         if (!visible || !clipType(clip) || !readField(clip, offsetof(Clip, Flags), flags))
             return false;
-        *visible = (flags & flash::kClipShown) != 0;
+        *visible = (flags & flash::s_ClipShown) != 0;
         return true;
     }
 
@@ -64,16 +64,16 @@ namespace ui
         std::uint32_t flags;
         if (!readField(clip, offsetof(Clip, Flags), flags))
             return false;
-        return writeField(clip, offsetof(Clip, Flags), visible ? flags | flash::kClipShown : flags & ~flash::kClipShown);
+        return writeField(clip, offsetof(Clip, Flags), visible ? flags | flash::s_ClipShown : flags & ~flash::s_ClipShown);
     }
 
     std::uint32_t FlashService::findChildAtDepth(std::uint32_t parent, int depth) const
     {
         unsigned type = clipType(parent);
-        if (type != flash::kSprite && type != flash::kMovie)
+        if (type != flash::s_Sprite && type != flash::s_Movie)
             return 0;
         std::uint32_t data, list, head, child;
-        if (!readField(parent, offsetof(Clip, Data), data) || data == flash::kNoData ||
+        if (!readField(parent, offsetof(Clip, Data), data) || data == flash::s_NoData ||
             !readField(data, offsetof(SpriteData, Children), list) || !readField(list, offsetof(ChildList, Head), head) ||
             !readField(head, offsetof(Clip, Next), child))
             return 0;
@@ -95,16 +95,16 @@ namespace ui
         auto clip = blackout::GPointer<const Clip>(parent);
         if (!clip || !visitor)
             return;
-        const auto type = clip->ValueFlags >> flash::kTypeShift;
-        if (!(clip->ValueFlags & flash::kValueDefined) || (type != flash::kMovie && type != flash::kSprite) ||
-            !clip->Data || clip->Data.address() == flash::kNoData || !clip->Data->Children || !clip->Data->Children->Head)
+        const auto type = clip->ValueFlags >> flash::s_TypeShift;
+        if (!(clip->ValueFlags & flash::s_ValueDefined) || (type != flash::s_Movie && type != flash::s_Sprite) ||
+            !clip->Data || clip->Data.address() == flash::s_NoData || !clip->Data->Children || !clip->Data->Children->Head)
             return;
         auto child = clip->Data->Children->Head->Next;
         for (unsigned count = 0; child && count < 4096; ++count, child = child->Next)
         {
             const auto flags = child->ValueFlags;
-            const auto kind = flags >> flash::kTypeShift;
-            if ((flags & flash::kValueDefined) && kind >= flash::kFirstClip && kind <= flash::kMovie &&
+            const auto kind = flags >> flash::s_TypeShift;
+            if ((flags & flash::s_ValueDefined) && kind >= flash::s_FirstClip && kind <= flash::s_Movie &&
                 !visitor(context, child.address(), child->Name ? child->Name->Text : "", child->Transform))
                 break;
         }
@@ -157,7 +157,7 @@ namespace ui
             return instance().findChildAtDepth(parent, depth);
         }, findChild, visitChildren
         };
-        return m_Core && blackout::BindGuestMemory(api) && api.publishService(blackout::NativeUIService, &s_UI);
+        return m_Core && blackout::bindGuestMemory(api) && api.publishService(blackout::NativeUIService, &s_UI);
     }
 
     void FlashService::release()

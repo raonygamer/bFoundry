@@ -2,7 +2,7 @@
 #include "../animation/MenuAnimation.hpp"
 #include "OptionScenes.hpp"
 #include "SharedCategories.hpp"
-#include "game/layout.h"
+#include "game/Layout.hpp"
 #include "game/layouts/MenuRequest.hpp"
 #include <algorithm>
 #include <blackout/ServiceRef.hpp>
@@ -17,15 +17,15 @@ namespace ui
     bool SetupValues::publish(const blackout::ModAPI& api)
     {
         s_API = &api;
-        static constexpr blackout::MenuPage audio{ [](const blackout::MenuScript& s)
+        static constexpr blackout::MenuPage s_AudioPage{ [](const blackout::MenuScript& s)
         {
             return s_Audio.tick(s);
         }, nullptr };
-        static constexpr blackout::MenuPage video{ [](const blackout::MenuScript& s)
+        static constexpr blackout::MenuPage s_PicturePage{ [](const blackout::MenuScript& s)
         {
             return s_Picture.tick(s);
         }, nullptr };
-        return api.publishService("menu.page.2.soundsetupxbox", &audio) && api.publishService("menu.page.2.picturesetupxbox", &video);
+        return api.publishService("menu.page.2.soundsetupxbox", &s_AudioPage) && api.publishService("menu.page.2.picturesetupxbox", &s_PicturePage);
     }
     bool SetupValues::tick(const blackout::MenuScript& script)
     {
@@ -92,7 +92,7 @@ namespace ui
         float firstAdded{};
         if (m_Picture)
         {
-            auto calibration = ChildAtDepth(holder, 105);
+            auto calibration = childAtDepth(holder, 105);
             if (calibration)
                 m_Parts.push_back({ calibration, calibration->Transform.Y, 0 });
             Clip legend(script.member(script.member(script.Root, "Main"), "SelectPrompt"));
@@ -116,7 +116,7 @@ namespace ui
             Clip clip(script.member(holder.address(), name.c_str()));
             if (!clip)
                 clip = Clip(script.duplicateClip(holder.address(), source.c_str(), name.c_str(), std::to_string(depth).c_str()));
-            if (Character(clip))
+            if (blackout::movie::character(clip))
                 clip->Data->Flags &= ~PlayingFlag;
             return clip;
         };
@@ -180,11 +180,11 @@ namespace ui
         {
             part.Handle->Transform.Y = part.Y - offset;
             const auto origin = first + part.Y - m_Origins[part.Row];
-            ShowClip(part.Handle, m_Window.place(part.Handle, { origin, origin + available }));
+            showClip(part.Handle, m_Window.place(part.Handle, { origin, origin + available }));
         }
         auto source = m_Parts.front().Handle;
-        auto right = ChildAtDepth(m_Selector, 7);
-        const float room = Character(m_Selector) && m_Selector->Data->Frame == 9 && right ? right->Transform.X : 295.f;
+        auto right = childAtDepth(m_Selector, 7);
+        const float room = blackout::movie::character(m_Selector) && m_Selector->Data->Frame == 9 && right ? right->Transform.X : 295.f;
         for (std::size_t i = 0; i < m_Rows.size(); ++i)
         {
             auto& row = m_Rows[i];
@@ -195,9 +195,9 @@ namespace ui
                 clip->Transform.A = clip->Transform.D = row.Columns.scale();
                 clip->Transform.Y = m_Origins[stock + i] - offset;
                 std::copy_n(source->Colours, std::size(source->Colours), clip->Colours);
-                ShowClip(clip, m_Window.place(clip, { first, first + available }));
+                showClip(clip, m_Window.place(clip, { first, first + available }));
             }
-            auto label = FirstChild(row.Label), value = FirstChild(row.Value);
+            auto label = firstChild(row.Label), value = firstChild(row.Value);
             if (label && value)
             {
                 value->Transform = label->Transform;

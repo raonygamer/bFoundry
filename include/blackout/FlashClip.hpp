@@ -68,36 +68,36 @@ namespace blackout::movie
     static_assert(offsetof(SpriteData, Children) == 0x24 && offsetof(ChildList, Head) == 0);
     inline constexpr unsigned SpriteType = 0x0D, MovieType = 0x12, ShownFlag = 0x100000, PlayingFlag = 0x2000000;
     using ClipHandle = blackout::GPointer<Clip>;
-    inline unsigned ClipType(ClipHandle clip)
+    inline unsigned clipType(ClipHandle clip)
     {
         return clip && (clip->ValueFlags & 0x10u) ? clip->ValueFlags >> 25 : 0;
     }
-    inline blackout::GPointer<SpriteCharacter> Character(ClipHandle clip)
+    inline blackout::GPointer<SpriteCharacter> character(ClipHandle clip)
     {
-        return (ClipType(clip) == SpriteType || ClipType(clip) == MovieType) && clip->Data && clip->Data.address() != 0xBAADF00D ? clip->Data->Character : blackout::GPointer<SpriteCharacter>{};
+        return (clipType(clip) == SpriteType || clipType(clip) == MovieType) && clip->Data && clip->Data.address() != 0xBAADF00D ? clip->Data->Character : blackout::GPointer<SpriteCharacter>{};
     }
-    inline ClipHandle FirstChild(ClipHandle clip)
+    inline ClipHandle firstChild(ClipHandle clip)
     {
-        if (!Character(clip) || !clip->Data->Children || !clip->Data->Children->Head)
+        if (!character(clip) || !clip->Data->Children || !clip->Data->Children->Head)
             return {};
         return clip->Data->Children->Head->Next;
     }
-    inline int Depth(ClipHandle clip)
+    inline int depth(ClipHandle clip)
     {
         return static_cast<std::int32_t>(clip->Depth << 15) >> 15;
     }
-    inline ClipHandle ChildAtDepth(ClipHandle clip, int depth)
+    inline ClipHandle childAtDepth(ClipHandle clip, int targetDepth)
     {
-        for (auto child = FirstChild(clip); child; child = child->Next)
-            if (Depth(child) == depth)
+        for (auto child = firstChild(clip); child; child = child->Next)
+            if (depth(child) == targetDepth)
                 return child;
         return {};
     }
-    inline bool Named(ClipHandle clip)
+    inline bool named(ClipHandle clip)
     {
         return clip->Name && *clip->Name->Text;
     }
-    inline void ShowClip(ClipHandle clip, bool visible)
+    inline void showClip(ClipHandle clip, bool visible)
     {
         if (visible)
             clip->Flags |= ShownFlag;

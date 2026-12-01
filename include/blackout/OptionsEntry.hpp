@@ -8,7 +8,7 @@ namespace blackout
         const char *Title, *Screen;
         int Order;
     };
-    inline std::string OptionsPagePrefix(const char* page)
+    inline std::string optionsPagePrefix(const char* page)
     {
         return std::string("menu.options.page.") + page + ".";
     }

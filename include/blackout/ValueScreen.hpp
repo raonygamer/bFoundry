@@ -25,10 +25,10 @@ namespace blackout
                 return true;
             }());
 
-            static constexpr OptionScreen screen{ Items[0].Group, nullptr, nullptr, std::size(Items), row, activate };
+            static constexpr OptionScreen s_Screen{ Items[0].Group, nullptr, nullptr, std::size(Items), row, activate };
             s_API = &api;
             s_Controls = &controls;
-            return api.publishService(screenID, &screen);
+            return api.publishService(screenID, &s_Screen);
         }
 
     private:

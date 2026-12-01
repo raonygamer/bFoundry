@@ -11,11 +11,11 @@ namespace blackout
     public:
         static void fit(const MenuFrame& frame, movie::ClipHandle selector, float left, float width)
         {
-            for (auto part = movie::FirstChild(selector); part; part = part->Next)
+            for (auto part = movie::firstChild(selector); part; part = part->Next)
             {
-                if (movie::Depth(part) != 1)
+                if (movie::depth(part) != 1)
                 {
-                    movie::ShowClip(part, false);
+                    movie::showClip(part, false);
                     continue;
                 }
                 auto& transform = part->Transform;

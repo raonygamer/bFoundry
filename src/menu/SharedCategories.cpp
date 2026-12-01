@@ -15,15 +15,15 @@ namespace ui
     bool SharedCategories::publish(const blackout::ModAPI& api)
     {
         s_API = &api;
-        static constexpr blackout::OptionCategories categories{ [](void* context, blackout::OptionCategories::Visitor visitor)
+        static constexpr blackout::OptionCategories s_Categories{ [](void* context, blackout::OptionCategories::Visitor visitor)
         {
             visit(context, visitor, false);
         } };
-        static constexpr blackout::OptionCategories pause{ [](void* context, blackout::OptionCategories::Visitor visitor)
+        static constexpr blackout::OptionCategories s_Pause{ [](void* context, blackout::OptionCategories::Visitor visitor)
         {
             visit(context, visitor, true);
         } };
-        return api.publishService(blackout::OptionCategoriesService, &categories) && api.publishService(blackout::OptionsPageCategories("PauseMenuOptionXbox").c_str(), &pause);
+        return api.publishService(blackout::OptionCategoriesService, &s_Categories) && api.publishService(blackout::optionsPageCategories("PauseMenuOptionXbox").c_str(), &s_Pause);
     }
 
     void SharedCategories::collect(const char* name)

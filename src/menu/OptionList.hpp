@@ -44,7 +44,7 @@ namespace ui
         std::vector<Row> m_Rows;
         void place();
         std::size_t topFor(std::size_t index) const;
-        static constexpr std::size_t VisibleRows = 8;
+        static constexpr std::size_t s_VisibleRows = 8;
         blackout::GPointer<Clip> m_Anchor;
         std::uint32_t m_Holder{};
         std::size_t m_Count{}, m_NativeCount{}, m_Top{}, m_InitialFocus{};

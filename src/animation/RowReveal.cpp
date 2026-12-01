@@ -7,10 +7,10 @@ namespace ui
 {
     namespace
     {
-        uint32_t FirstPlacement(ClipHandle holder, int depth)
+        uint32_t firstPlacement(ClipHandle holder, int depth)
         {
             uint32_t first = UINT32_MAX;
-            VisitPlacements(holder, UINT32_MAX, [&](unsigned frame, const FrameCommand& command)
+            visitPlacements(holder, UINT32_MAX, [&](unsigned frame, const FrameCommand& command)
             {
                 if (command.Depth != static_cast<uint32_t>(depth))
                     return true;
@@ -19,20 +19,20 @@ namespace ui
             });
             return first;
         }
-        float RowY(ClipHandle clip)
+        float rowY(ClipHandle clip)
         {
             return clip->Transform.Y;
         }
-        bool LooksLikeRowFlash(const blackout::MenuFrame& frameAPI, ClipHandle part, std::span<const ClipHandle> rows)
+        bool looksLikeRowFlash(const blackout::MenuFrame& frameAPI, ClipHandle part, std::span<const ClipHandle> rows)
         {
-            if (!Character(part) || Named(part) || Depth(part) >= 16384)
+            if (!blackout::movie::character(part) || named(part) || depth(part) >= 16384)
                 return false;
-            const auto child = FirstChild(part);
+            const auto child = firstChild(part);
             if (!child || std::abs(child->Transform.A) < 8.f)
                 return false;
             if (std::ranges::none_of(rows, [&](ClipHandle row)
             {
-                return std::abs(RowY(row) - RowY(part)) < 6.f;
+                return std::abs(rowY(row) - rowY(part)) < 6.f;
             }))
                 return false;
             float bounds[4]{};
@@ -44,7 +44,7 @@ namespace ui
     }
     void RowReveal::update(const blackout::MenuFrame& frameAPI, ClipHandle holder, bool textAnim, std::span<const ClipHandle> rows, int sourceDepth, float widthScale, bool showSweep, bool revealRows)
     {
-        if (!holder || !Character(holder) || rows.empty())
+        if (!holder || !blackout::movie::character(holder) || rows.empty())
             return;
         auto frame = holder->Data->Frame;
         if (holder != m_Holder || frame < m_LastFrame)
@@ -60,20 +60,20 @@ namespace ui
         {
             if (!m_CheckedOpening)
             {
-                m_OpeningFrame = FirstPlacement(holder, sourceDepth);
+                m_OpeningFrame = firstPlacement(holder, sourceDepth);
                 m_CheckedOpening = true;
             }
             if (!m_RowsRevealed && m_OpeningFrame != UINT32_MAX)
             {
                 const size_t visible = frame < m_OpeningFrame ? 0 : 1 + (frame - m_OpeningFrame) / framesPerRow;
-                for (size_t i = 0; i < rows.size(); ++i) ShowClip(rows[i], i < visible);
+                for (size_t i = 0; i < rows.size(); ++i) showClip(rows[i], i < visible);
                 m_RowsRevealed = visible >= rows.size();
             }
         }
         else if (m_CheckedOpening)
         {
             if (!m_RowsRevealed && m_OpeningFrame != UINT32_MAX)
-                for (auto row : rows) ShowClip(row, true);
+                for (auto row : rows) showClip(row, true);
             m_CheckedOpening = false;
             m_RowsRevealed = false;
         }
@@ -82,43 +82,43 @@ namespace ui
         {
             ClipHandle source;
             if (sourceDepth >= 0)
-                source = ChildAtDepth(holder, sourceDepth);
+                source = childAtDepth(holder, sourceDepth);
             else
-                for (auto part = FirstChild(holder); part; part = part->Next)
+                for (auto part = firstChild(holder); part; part = part->Next)
                 {
-                    if (LooksLikeRowFlash(frameAPI, part, rows))
+                    if (looksLikeRowFlash(frameAPI, part, rows))
                     {
                         source = part;
                         break;
                     }
                 }
-            if (!Character(source))
+            if (!blackout::movie::character(source))
                 return;
             auto age = source->Data->Frame;
-            if (age >= Character(source)->Count || age > frame)
+            if (age >= character(source)->Count || age > frame)
                 return;
             if (!frameAPI.setMember(holder.address(), "RC_RevealSource", source.address()))
                 return;
-            m_Character = Character(source);
+            m_Character = character(source);
             m_FirstFrame = frame - age;
         }
         // Each authored square is replaced by the copies over the actual button rows.
         const bool ordered = revealRows && m_OpeningFrame != UINT32_MAX;
         const unsigned elapsed = frame - (ordered ? m_OpeningFrame : m_FirstFrame);
-        for (auto part = FirstChild(holder); part; part = part->Next)
+        for (auto part = firstChild(holder); part; part = part->Next)
         {
-            if (Depth(part) >= 16384)
+            if (depth(part) >= 16384)
                 continue;
             // Some pages use several rectangle characters for the same row effect.
-            if (Character(part) == m_Character || (elapsed < 20 && LooksLikeRowFlash(frameAPI, part, rows)))
-                ShowClip(part, false);
+            if (character(part) == m_Character || (elapsed < 20 && looksLikeRowFlash(frameAPI, part, rows)))
+                showClip(part, false);
         }
         // Stagger placement, but let each instance play the full authored fade.
         const auto duration = m_Character->Count;
         const size_t spread = std::min<size_t>(9, 3 * (rows.size() - 1));
         for (size_t i = rows.size(); i < m_Copies.size(); ++i)
             if (m_Copies[i])
-                ShowClip(m_Copies[i], false);
+                showClip(m_Copies[i], false);
         m_Copies.resize(rows.size());
         for (size_t i = 0; i < rows.size(); ++i)
         {
@@ -128,7 +128,7 @@ namespace ui
             if (elapsed < start || elapsed >= start + duration)
             {
                 if (part)
-                    ShowClip(part, false);
+                    showClip(part, false);
                 continue;
             }
             if (!part)
@@ -140,7 +140,7 @@ namespace ui
                 if (!part)
                     continue;
             }
-            ShowClip(part, true);
+            showClip(part, true);
             m_Geometry.alignFlash(frameAPI, part, rows[i]);
         }
     }

@@ -12,8 +12,8 @@ namespace ui
     bool ControlSetup::publish(const blackout::ModAPI& api)
     {
         s_API = &api;
-        static constexpr blackout::MenuPage page{ tick, nullptr };
-        return api.publishService("menu.page.2.controllersetup", &page);
+        static constexpr blackout::MenuPage s_Page{ tick, nullptr };
+        return api.publishService("menu.page.2.controllersetup", &s_Page);
     }
     bool ControlSetup::bind(const blackout::MenuScript& script, Clip holder, unsigned focus)
     {
@@ -36,7 +36,7 @@ namespace ui
             row.Handle = Clip(script.member(holder.address(), row.Name));
             if (!row.Handle)
                 row.Handle = Clip(script.duplicateClip(holder.address(), "_level4.Main.TextAnim.ManuallyConfigure_Text", row.Name, std::to_string(256 + i).c_str()));
-            if (!Character(row.Handle))
+            if (!blackout::movie::character(row.Handle))
                 return false;
             row.Handle->Data->Flags &= ~PlayingFlag;
             row.Caption = script.bindText(row.Handle.address(), nullptr, (std::string("$") + row.Name).c_str());
@@ -90,8 +90,8 @@ namespace ui
             script.writeText(row.Caption, screen->Row(i).Label, true);
             if (script.ConfirmPressed && focus == row.Handle.address())
             {
-                static const auto linksID = blackout::OptionLinks::serviceName(blackout::ControlSetupOptions);
-                blackout::ServiceRef<blackout::OptionLinks> links(*s_API, linksID.c_str());
+                static const auto s_LinksID = blackout::OptionLinks::serviceName(blackout::ControlSetupOptions);
+                blackout::ServiceRef<blackout::OptionLinks> links(*s_API, s_LinksID.c_str());
                 return !links || !OptionScenes::openSetup(links->target(i), "ControllerSetup", row.Name);
             }
         }

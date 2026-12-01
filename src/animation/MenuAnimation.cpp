@@ -3,7 +3,7 @@
 #include "../menu/OptionScenes.hpp"
 #include "../menu/RootOptions.hpp"
 #include "../menu/SetupValues.hpp"
-#include "game/flash.h"
+#include "game/Flash.hpp"
 #include <algorithm>
 #include <blackout/MenuLayoutPass.hpp>
 namespace ui
@@ -15,12 +15,12 @@ namespace ui
     }
     bool MenuAnimation::publish(const blackout::ModAPI& api)
     {
-        static MenuAnimation animation;
-        static constexpr blackout::MenuFrameProvider provider{ [](const blackout::MenuFrame& frame, const blackout::MenuRowLayout& rows)
+        static MenuAnimation s_Animation;
+        static constexpr blackout::MenuFrameProvider s_Provider{ [](const blackout::MenuFrame& frame, const blackout::MenuRowLayout& rows)
         {
-            animation.layout(frame, rows);
+            s_Animation.layout(frame, rows);
         } };
-        static constexpr blackout::MenuLayoutPass display{ []
+        static constexpr blackout::MenuLayoutPass s_Display{ []
         {
             return s_PendingLayout;
         }, [](const blackout::MenuFrame& frame)
@@ -30,7 +30,7 @@ namespace ui
             SetupValues::layout(frame);
             OptionScenes::commit(frame);
         } };
-        return api.publishService(blackout::MenuFrameService, &provider) && api.publishService(blackout::MenuLayoutPassService, &display);
+        return api.publishService(blackout::MenuFrameService, &s_Provider) && api.publishService(blackout::MenuLayoutPassService, &s_Display);
     }
     void MenuAnimation::collectButtons(const blackout::MenuFrame& frame, ClipHandle holder)
     {
@@ -41,7 +41,7 @@ namespace ui
         {
             const auto button = m_Buttons[i];
             ClipHandle clip(frame.member(button, "movieClip"));
-            if (ClipType(clip) >= flash::kFirstClip && ClipType(clip) <= flash::kMovie && clip->Parent == holder && (clip->Flags & flash::kClipShown) && std::ranges::find(m_Rows, clip) == m_Rows.end())
+            if (clipType(clip) >= flash::s_FirstClip && clipType(clip) <= flash::s_Movie && clip->Parent == holder && (clip->Flags & flash::s_ClipShown) && std::ranges::find(m_Rows, clip) == m_Rows.end())
                 m_Rows.push_back(clip);
             for (auto key : { "buttonDown", "buttonUp", "buttonLeft", "buttonRight" })
                 if (auto next = frame.member(button, key); next && std::ranges::find(m_Buttons, next) == m_Buttons.end())

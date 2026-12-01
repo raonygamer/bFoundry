@@ -30,15 +30,15 @@ namespace blackout
     public:
         static bool publish(const ModAPI& api, const OptionsEntry& root)
         {
-            static const OptionsEntry entry = root;
-            return publishScreen(api, entry.Title, entry.Screen) &&
-                   api.publishService((std::string(OptionsEntryPrefix) + entry.Screen).c_str(), &entry);
+            static const OptionsEntry s_Entry = root;
+            return publishScreen(api, s_Entry.Title, s_Entry.Screen) &&
+                   api.publishService((std::string(OptionsEntryPrefix) + s_Entry.Screen).c_str(), &s_Entry);
         }
 
         static bool publishScreen(const ModAPI& api, const char* title, const char* service)
         {
             static_assert(std::size(Rows) > 0);
-            static const OptionScreen screen{ title, nullptr, nullptr, std::size(Rows), [](std::size_t i) -> OptionRow
+            static const OptionScreen s_Screen{ title, nullptr, nullptr, std::size(Rows), [](std::size_t i) -> OptionRow
             {
                 return { Rows[i].Label, "" };
             }, [](std::size_t i, OptionAction action)
@@ -48,11 +48,11 @@ namespace blackout
                 Rows[i].Action();
                 return true;
             } };
-            static constexpr OptionLinks links{ [](std::size_t i)
+            static constexpr OptionLinks s_Links{ [](std::size_t i)
             {
                 return Rows[i].Screen;
             } };
-            return api.publishService(service, &screen) && api.publishService(OptionLinks::serviceName(service).c_str(), &links);
+            return api.publishService(service, &s_Screen) && api.publishService(OptionLinks::serviceName(service).c_str(), &s_Links);
         }
     };
 }

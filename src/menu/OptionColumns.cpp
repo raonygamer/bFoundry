@@ -36,11 +36,11 @@ namespace ui
         const float right = std::min(room, std::max(bar.Tick, width + 10.f));
         constexpr float left = -5.f;
         m_SelectionScale = (right - left) / (bar.Tick - left);
-        if (!Character(selector) || selector->Data->Frame != 9)
+        if (!blackout::movie::character(selector) || selector->Data->Frame != 9)
             return;
-        for (auto part = FirstChild(selector); part; part = part->Next)
+        for (auto part = firstChild(selector); part; part = part->Next)
         {
-            switch (Depth(part))
+            switch (depth(part))
             {
             case 1:
                 part->Transform.A = bar.Box * m_SelectionScale;

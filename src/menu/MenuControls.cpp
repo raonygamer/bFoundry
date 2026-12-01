@@ -1,5 +1,5 @@
 #include "MenuControls.hpp"
-#include "game/flash.h"
+#include "game/Flash.hpp"
 #include <algorithm>
 #include <blackout/FlashClip.hpp>
 
@@ -29,9 +29,9 @@ namespace ui
                 return Unavailable;
             if (!clip)
                 clip = blackout::GPointer<Clip>(script.duplicateClip(ring.Holder, ring.AnchorPath, button.Name, button.Depth));
-            if (!clip || !clip->Data || clip->Data.address() == flash::kNoData)
+            if (!clip || !clip->Data || clip->Data.address() == flash::s_NoData)
                 return Unavailable;
-            clip->Data->Flags &= ~flash::kDataPlaying;
+            clip->Data->Flags &= ~flash::s_DataPlaying;
             auto field = script.findTextField(clip.address());
             if (!field || !script.setString(field, "variable", button.Label))
                 return Unavailable;
@@ -49,7 +49,7 @@ namespace ui
 
     bool MenuControls::publish(const blackout::ModAPI& api)
     {
-        static constexpr blackout::MenuControls controls{ appendButton };
-        return blackout::BindGuestMemory(api) && api.publishService(blackout::MenuControlsService, &controls);
+        static constexpr blackout::MenuControls s_Controls{ appendButton };
+        return blackout::bindGuestMemory(api) && api.publishService(blackout::MenuControlsService, &s_Controls);
     }
 }

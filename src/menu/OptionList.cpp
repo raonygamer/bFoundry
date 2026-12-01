@@ -1,7 +1,7 @@
 #include "OptionList.hpp"
 #include "../animation/MenuAnimation.hpp"
-#include "game/flash.h"
-#include "game/layout.h"
+#include "game/Flash.hpp"
+#include "game/Layout.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,11 +11,11 @@ namespace ui
     namespace
     {
         using ClipPointer = blackout::GPointer<Clip>;
-        const char* ClipText(const blackout::FlashText& field)
+        const char* clipText(const blackout::FlashText& field)
         {
             return blackout::GPointer<const char>(field.Buffer).resolve();
         }
-        ClipPointer Copy(const blackout::MenuScript& script, std::uint32_t holder, const char* name, int depth, const OptionLayout& layout)
+        ClipPointer copy(const blackout::MenuScript& script, std::uint32_t holder, const char* name, int depth, const OptionLayout& layout)
         {
             auto clip = ClipPointer(script.member(holder, name));
             if (!clip)
@@ -24,9 +24,9 @@ namespace ui
                 std::snprintf(level, sizeof(level), "%d", depth);
                 clip = ClipPointer(script.duplicateClip(holder, layout.SourceClip, name, level));
             }
-            if (!clip || !clip->Data || clip->Data.address() == flash::kNoData)
+            if (!clip || !clip->Data || clip->Data.address() == flash::s_NoData)
                 return {};
-            clip->Data->Flags &= ~flash::kDataPlaying;
+            clip->Data->Flags &= ~flash::s_DataPlaying;
             clip->Transform.A = clip->Transform.D = layout.Scale;
             return clip;
         }
@@ -63,9 +63,9 @@ namespace ui
             row.Line = line++;
             char name[24], binding[32];
             std::snprintf(name, sizeof(name), "BO_Row%zu", i);
-            row.Name = Copy(script, holder, name, 256 + 2 * static_cast<int>(i), *m_Layout);
+            row.Name = copy(script, holder, name, 256 + 2 * static_cast<int>(i), *m_Layout);
             std::snprintf(name, sizeof(name), "BO_Value%zu", i);
-            row.Value = Copy(script, holder, name, 257 + 2 * static_cast<int>(i), *m_Layout);
+            row.Value = copy(script, holder, name, 257 + 2 * static_cast<int>(i), *m_Layout);
             row.Button = row.Name.address();
             if (!row.Name || !row.Value)
                 return false;
@@ -91,7 +91,7 @@ namespace ui
         script.writeText(title, screen.Title, true);
         for (auto name : m_Layout->Stock)
             if (auto clip = name ? ClipPointer(script.member(holder, name)) : ClipPointer{})
-                clip->Flags &= ~flash::kClipShown;
+                clip->Flags &= ~flash::s_ClipShown;
         const auto focus = std::min(m_InitialFocus, m_Count - 1);
         script.link(m_Rows.back().Button, m_Rows.front().Button);
         m_Top = topFor(focus);
@@ -156,8 +156,8 @@ namespace ui
             if (widgets && glyphs)
                 if (auto icon = widgets->icon(i))
                     glyphs->place(script.CPU, row.Value.address(), icon);
-            m_Columns.measure(row.LabelText, ClipText(row.Label), false);
-            m_Columns.measure(row.ValueText, ClipText(row.Setting), true);
+            m_Columns.measure(row.LabelText, clipText(row.Label), false);
+            m_Columns.measure(row.ValueText, clipText(row.Setting), true);
         }
         m_Columns.fit(*m_Layout, m_Selector, widgets && widgets->hasIcons() && glyphs);
     }
@@ -166,14 +166,14 @@ namespace ui
     {
         const auto start = m_Rows[index].Line;
         const auto end = index + 1 < m_Count ? m_Rows[index + 1].Line : start + 1;
-        return std::clamp(m_Top, end > VisibleRows ? end - VisibleRows : 0, start);
+        return std::clamp(m_Top, end > s_VisibleRows ? end - s_VisibleRows : 0, start);
     }
 
     void OptionList::place()
     {
         m_Window.bind(m_Anchor->Parent);
         const auto first = m_Anchor->Transform.Y;
-        const auto last = first + (VisibleRows - 1) * m_Layout->Pitch;
+        const auto last = first + (s_VisibleRows - 1) * m_Layout->Pitch;
         for (std::size_t i = 0; i < m_Count; ++i)
         {
             auto& row = m_Rows[i];
@@ -185,7 +185,7 @@ namespace ui
                         continue;
                     const float offset = clip == row.Name ? 0.f : row.ValueOffset;
                     clip->Transform.Y = first + m_Layout->Pitch * (float(row.Line) - float(m_Top)) + offset;
-                    ShowClip(clip, m_Window.place(clip, { first + offset, last + offset }));
+                    showClip(clip, m_Window.place(clip, { first + offset, last + offset }));
                 }
                 continue;
             }
@@ -194,7 +194,7 @@ namespace ui
                 clip->Transform.A = clip->Transform.D = m_Columns.scale();
                 clip->Transform.X = m_Anchor->Transform.X + (clip == row.Value ? m_Columns.valueX() : 0.f);
                 clip->Transform.Y = m_Anchor->Transform.Y + m_Layout->Pitch * (float(row.Line) - float(m_Top));
-                ShowClip(clip, m_Window.place(clip, { first, last }));
+                showClip(clip, m_Window.place(clip, { first, last }));
                 std::copy_n(m_Anchor->Colours, std::size(m_Anchor->Colours), clip->Colours);
             }
             auto firstChild = [](ClipPointer clip) -> ClipPointer
@@ -232,15 +232,15 @@ namespace ui
             return false;
         if (!m_Layout->Holder)
             return true;
-        std::array<ClipHandle, VisibleRows> rows;
+        std::array<ClipHandle, s_VisibleRows> rows;
         std::size_t count = 0;
         for (const auto& row : m_Rows)
-            if (row.Line >= m_Top && row.Line < m_Top + VisibleRows)
+            if (row.Line >= m_Top && row.Line < m_Top + s_VisibleRows)
                 rows[count++] = row.Name;
         reveal.update(frame, ClipHandle(m_Holder), true, { rows.data(), count }, 9, m_Columns.selectionScale(), false, true);
         for (const auto& row : m_Rows)
-            if (row.Value && row.Line >= m_Top && row.Line < m_Top + VisibleRows)
-                ShowClip(row.Value, (row.Name->Flags & flash::kClipShown) != 0);
+            if (row.Value && row.Line >= m_Top && row.Line < m_Top + s_VisibleRows)
+                showClip(row.Value, (row.Name->Flags & flash::s_ClipShown) != 0);
         return true;
     }
 

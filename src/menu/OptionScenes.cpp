@@ -1,7 +1,7 @@
 #include "OptionScenes.hpp"
 #include "FullscreenScenes.hpp"
 #include "SharedCategories.hpp"
-#include "game/layout.h"
+#include "game/Layout.hpp"
 #include "game/layouts/MenuRequest.hpp"
 #include <blackout/MenuNavigation.hpp>
 #include <blackout/ServiceRef.hpp>
@@ -17,13 +17,13 @@ namespace ui
         s_Instance.m_API = &api;
         s_Instance.m_Glyphs = api.acquireService(blackout::MenuGlyphsService);
         s_Instance.m_Font = api.acquireService(blackout::MenuFontService);
-        static constexpr blackout::NativeOptions options{ open };
-        static constexpr blackout::MenuNavigation navigation{ openFrom };
-        static constexpr blackout::NativeSceneProvider provider{ []
+        static constexpr blackout::NativeOptions s_Options{ open };
+        static constexpr blackout::MenuNavigation s_Navigation{ openFrom };
+        static constexpr blackout::NativeSceneProvider s_Provider{ []
         {
             return active() || s_Instance.m_ReturnFocus;
         }, tick };
-        return api.publishService(blackout::NativeSceneService, &provider) && api.publishService(blackout::NativeOptionsService, &options) && api.publishService(blackout::MenuNavigationService, &navigation);
+        return api.publishService(blackout::NativeSceneService, &s_Provider) && api.publishService(blackout::NativeOptionsService, &s_Options) && api.publishService(blackout::MenuNavigationService, &s_Navigation);
     }
 
     const blackout::MenuFont* OptionScenes::fontMetrics()

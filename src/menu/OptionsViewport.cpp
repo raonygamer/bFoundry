@@ -13,15 +13,15 @@ namespace ui
             blackout::GPointer<ClipName> Variable;
         };
         static_assert(offsetof(TextFieldData, Variable) == 0x1c);
-        bool ContainsText(ClipHandle clip, std::string_view variable)
+        bool containsText(ClipHandle clip, std::string_view variable)
         {
-            if (ClipType(clip) == 0xf)
+            if (clipType(clip) == 0xf)
             {
                 blackout::GPointer<TextFieldData> data(clip->Data.address());
                 return data && data->Variable && data->Variable->Text == variable;
             }
-            for (auto child = FirstChild(clip); child; child = child->Next)
-                if (ContainsText(child, variable))
+            for (auto child = firstChild(clip); child; child = child->Next)
+                if (containsText(child, variable))
                     return true;
             return false;
         }
@@ -35,7 +35,7 @@ namespace ui
         for (std::size_t i = 0; i < m_NativeCount; ++i)
         {
             Clip label(script.member(holder.address(), controls[i][0]));
-            if (!Character(label))
+            if (!blackout::movie::character(label))
                 return false;
             if (std::ranges::find(moved, label) != moved.end())
                 continue;
@@ -44,7 +44,7 @@ namespace ui
                 if (name)
                 {
                     Clip part(script.member(holder.address(), name));
-                    if (!Character(part))
+                    if (!blackout::movie::character(part))
                         return false;
                     row.Parts.push_back({ part, part->Transform.Y - row.Y });
                 }
@@ -57,8 +57,8 @@ namespace ui
         if (title)
             m_Height = m_Rows.back().Y - m_Rows.front().Y + 5 * m_Rows.back().Height;
         else
-            for (auto part = FirstChild(holder); part; part = part->Next)
-                if (ContainsText(part, "$FE_SELECT"))
+            for (auto part = firstChild(holder); part; part = part->Next)
+                if (containsText(part, "$FE_SELECT"))
                 {
                     m_Height = part->Transform.Y - m_Rows.front().Y;
                     break;
@@ -103,7 +103,7 @@ namespace ui
                 part.Handle->Transform.Y = row.Y - m_Offset + part.Offset;
                 m_Window.place(part.Handle, { first + part.Offset, last + part.Offset });
                 if (!visible || !row.Visible)
-                    ShowClip(part.Handle, visible);
+                    showClip(part.Handle, visible);
             }
             if (visible)
                 m_Visible.push_back(row.Label);

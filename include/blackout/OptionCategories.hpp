@@ -11,7 +11,7 @@ namespace blackout
             Visit(context, visitor);
         }
     };
-    inline std::string OptionsPageCategories(const char* page)
+    inline std::string optionsPageCategories(const char* page)
     {
         return std::string("blackout-ui.options.categories.1.") + page;
     }

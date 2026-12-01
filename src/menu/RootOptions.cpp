@@ -2,7 +2,7 @@
 #include "../animation/MenuAnimation.hpp"
 #include "FullscreenScenes.hpp"
 #include "OptionScenes.hpp"
-#include "game/layout.h"
+#include "game/Layout.hpp"
 #include "game/layouts/MenuRequest.hpp"
 #include <algorithm>
 #include <blackout/MenuNavigation.hpp>
@@ -16,15 +16,15 @@ namespace ui
     bool RootOptions::publish(const blackout::ModAPI& api)
     {
         s_Instance.m_API = &api;
-        static constexpr blackout::MenuPage title{ [](const blackout::MenuScript& s)
+        static constexpr blackout::MenuPage s_Title{ [](const blackout::MenuScript& s)
         {
             return s_Instance.tick(s, OptionLayout::Title);
         }, nullptr };
-        static constexpr blackout::MenuPage pause{ [](const blackout::MenuScript& s)
+        static constexpr blackout::MenuPage s_Pause{ [](const blackout::MenuScript& s)
         {
             return s_Instance.tick(s, OptionLayout::Pause);
         }, nullptr };
-        return api.publishService("menu.page.2.optionsmenuxbox", &title) && api.publishService("menu.page.2.pausemenuoptionxbox", &pause);
+        return api.publishService("menu.page.2.optionsmenuxbox", &s_Title) && api.publishService("menu.page.2.pausemenuoptionxbox", &s_Pause);
     }
     void RootOptions::commit(const blackout::MenuFrame& frame)
     {
@@ -45,7 +45,7 @@ namespace ui
             Clip clip(script.member(holder.address(), name.c_str()));
             if (!clip)
                 clip = Clip(script.duplicateClip(holder.address(), layout.SourceClip, name.c_str(), std::to_string(256 + i).c_str()));
-            if (!Character(clip))
+            if (!blackout::movie::character(clip))
                 return false;
             clip->Data->Flags &= ~PlayingFlag;
             const auto field = script.bindText(clip.address(), nullptr, ("$" + name).c_str());
@@ -85,9 +85,9 @@ namespace ui
         for (const auto& row : moved)
         {
             script.link(script.member(row.Button.address(), "buttonUp"), script.member(row.Button.address(), "buttonDown"));
-            ShowClip(row.Label, false);
+            showClip(row.Label, false);
             if (row.Value)
-                ShowClip(row.Value, false);
+                showClip(row.Value, false);
         }
         prev = script.member(first, "buttonUp");
         for (auto clip : buttons)

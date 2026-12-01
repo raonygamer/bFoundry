@@ -22,18 +22,18 @@ namespace ui
         };
         constexpr float s_Left = 12, s_Top = 12, s_Start = 41, s_Height = 22;
         constexpr std::size_t s_Visible = 13;
-        float Width(const HUDCanvas& canvas)
+        float panelWidth(const HUDCanvas& canvas)
         {
             return std::min(470.f, canvas.Width - 2 * s_Left);
         }
-        void Text(const HUDCanvas& c, const char* text, float x, float y, float size, float available, float ink)
+        void text(const HUDCanvas& c, const char* text, float x, float y, float size, float available, float ink)
         {
             if (!text || !*text || available <= 0)
                 return;
             const float width = c.measure(text, size);
             c.plainText(text, x, y, width > available ? size * available / width : size, ink, 1);
         }
-        std::size_t Scroll(std::size_t first, std::size_t selected, std::size_t count)
+        std::size_t scroll(std::size_t first, std::size_t selected, std::size_t count)
         {
             if (selected < first)
                 return selected;
@@ -41,7 +41,7 @@ namespace ui
                 return selected - s_Visible + 1;
             return std::min(first, count > s_Visible ? count - s_Visible : 0);
         }
-        std::size_t Move(std::size_t at, std::size_t count, int dir)
+        std::size_t move(std::size_t at, std::size_t count, int dir)
         {
             if (!count)
                 return 0;
@@ -117,7 +117,7 @@ namespace ui
             return {};
         state.Focus = std::min(state.Focus, view.Count - 1);
         const auto input = s_Instance.sample(state, c.Width);
-        const auto width = Width(c), right = s_Left + width;
+        const auto width = panelWidth(c), right = s_Left + width;
         if (!input.Down)
             state.Dragging = false;
         if (state.Expanded && (!view.Rows[state.Focus].Choices || !view.Rows[state.Focus].Count || !view.Rows[state.Focus].Enabled))
@@ -133,8 +133,8 @@ namespace ui
         auto& cursor = state.Expanded ? state.Choice : state.Focus;
         cursor = std::min(cursor, count - 1);
         if (input.Keys & (Up | Down))
-            cursor = Move(cursor, count, input.Keys & Up ? -1 : 1);
-        state.First = Scroll(state.First, cursor, count);
+            cursor = move(cursor, count, input.Keys & Up ? -1 : 1);
+        state.First = scroll(state.First, cursor, count);
         const auto visible = std::min(count, s_Visible);
         const float footer = s_Start + visible * s_Height;
         const bool inside = input.X >= s_Left && input.X < right && input.Y >= s_Start && input.Y < footer;
@@ -142,7 +142,7 @@ namespace ui
             cursor = std::min(count - 1, state.First + std::size_t((input.Y - s_Start) / s_Height));
         c.rectangle(s_Left, s_Top, width, footer + 47 - s_Top, .035f, .94f);
         c.rectangle(s_Left, s_Top, width, 2, .56f, 1);
-        Text(c, state.Expanded ? field.Label : view.Title, s_Left + 7, s_Top + 4, 15, width - 45, .86f);
+        text(c, state.Expanded ? field.Label : view.Title, s_Left + 7, s_Top + 4, 15, width - 45, .86f);
         c.plainText("X", right - 18, s_Top + 4, 14, .8f, 1);
         for (std::size_t i = 0; i < visible; ++i)
         {
@@ -154,10 +154,10 @@ namespace ui
             const float ink = row.Enabled ? .85f : .49f;
             const char* label = state.Expanded ? field.Choices[index] : row.Label;
             const bool value = !state.Expanded && row.Value != nullptr;
-            Text(c, label, s_Left + 8, y + 2, 13, value ? width * .45f : width - 16, ink);
+            text(c, label, s_Left + 8, y + 2, 13, value ? width * .45f : width - 16, ink);
             if (value)
             {
-                Text(c, row.Value, s_Left + width * .48f, y + 2, 13, width * .5f, ink);
+                text(c, row.Value, s_Left + width * .48f, y + 2, 13, width * .5f, ink);
                 if (row.Control == PanelControl::Slider)
                 {
                     c.rectangle(s_Left + width * .48f, y + s_Height - 4, width * .5f, 2, .2f, 1);
@@ -166,8 +166,8 @@ namespace ui
             }
         }
         const auto& row = view.Rows[state.Focus];
-        Text(c, row.Description, s_Left + 7, footer + 2, 12, width - 14, .72f);
-        Text(c, view.Status, s_Left + 7, footer + 21, 12, width - 14, .81f);
+        text(c, row.Description, s_Left + 7, footer + 2, 12, width - 14, .72f);
+        text(c, view.Status, s_Left + 7, footer + 21, 12, width - 14, .81f);
         const bool activate = (input.Click && inside) || (input.Keys & Confirm);
         if (state.Expanded)
         {
@@ -192,12 +192,12 @@ namespace ui
         if (row.Control == PanelControl::Choice && row.Count)
         {
             if (input.Keys & (Left | Right))
-                return { PanelEvent::Select, state.Focus, Move(row.Selected, row.Count, (input.Keys & Left) ? -1 : 1) };
+                return { PanelEvent::Select, state.Focus, move(row.Selected, row.Count, (input.Keys & Left) ? -1 : 1) };
             if (activate)
             {
                 state.Expanded = true;
                 state.Choice = std::min(row.Selected, row.Count - 1);
-                state.First = Scroll(0, state.Choice, row.Count);
+                state.First = scroll(0, state.Choice, row.Count);
             }
         }
         if (row.Control == PanelControl::Action && activate)
@@ -206,9 +206,9 @@ namespace ui
     }
     void HUDPanels::notice(const HUDCanvas& c, const char* title, const char* message)
     {
-        float width = std::min(Width(c), std::max(c.measure(title, 13), c.measure(message, 12)) + 16);
+        float width = std::min(panelWidth(c), std::max(c.measure(title, 13), c.measure(message, 12)) + 16);
         c.rectangle(s_Left, s_Top, width, 42, .035f, .78f);
-        Text(c, title, s_Left + 6, s_Top + 2, 13, width - 12, .84f);
-        Text(c, message, s_Left + 6, s_Top + 20, 12, width - 12, .77f);
+        text(c, title, s_Left + 6, s_Top + 2, 13, width - 12, .84f);
+        text(c, message, s_Left + 6, s_Top + 20, 12, width - 12, .77f);
     }
 }
