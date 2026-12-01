@@ -4,7 +4,7 @@
   "id": "blackout-symbols",
   "uuid": "d481e88b-d88e-43e8-8f12-453354ed1402",
   "name": "Blackout Symbols",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "rydev",
   "description": "Named guest functions for the US BLACK executable.",
   "dependencies": [],
