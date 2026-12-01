@@ -10,7 +10,7 @@ namespace input
 {
     namespace
     {
-        std::uint64_t Now()
+        std::uint64_t clockNow()
         {
             using namespace std::chrono;
             return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
@@ -22,7 +22,7 @@ namespace input
         if (m_Equipped != weapon)
             m_Duration = 0;
         m_Equipped = weapon;
-        m_EquippedUntil = Now() + 200;
+        m_EquippedUntil = clockNow() + 200;
     }
     void AdaptiveTriggers::shot(int weapon, float interval)
     {
@@ -59,7 +59,7 @@ namespace input
     }
     blackout::TriggerGauges AdaptiveTriggers::update(blackout::GamepadDevice device, const char* bindings, bool playing)
     {
-        std::uint64_t now = Now(), sequence;
+        std::uint64_t now = clockNow(), sequence;
         int weapon;
         std::uint32_t duration;
         blackout::TriggerGauges gauges;
@@ -79,11 +79,11 @@ namespace input
     bool AdaptiveTriggers::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::GamepadOutput> output(api, blackout::GamepadOutputService);
-        if (!output || !blackout::BindGuestMemory(api))
+        if (!output || !blackout::bindGuestMemory(api))
             return false;
         auto& self = s_Instance;
         self.m_Output = &*output;
-        static constexpr blackout::WeaponEvents weapons{
+        static constexpr blackout::WeaponEvents s_Weapons{
             [](std::uint32_t address, float previous, float& next, float frameShare, bool keyboard)
         {
             blackout::GPointer<retail::WeaponInstance> weapon(address);
@@ -103,7 +103,7 @@ namespace input
                 s_Instance.shot(weapon->ID, interval);
         }
         };
-        static constexpr blackout::GamepadEffects effects{
+        static constexpr blackout::GamepadEffects s_Effects{
             [](const blackout::GamepadSample& sample, std::uint8_t& left, std::uint8_t& right)
         {
             s_Instance.filter(sample, left, right);
@@ -117,7 +117,7 @@ namespace input
             return s_Instance.m_Aim.load();
         }
         };
-        return api.publishService(blackout::WeaponEventsService, &weapons) && api.publishService(blackout::GamepadEffectsService, &effects);
+        return api.publishService(blackout::WeaponEventsService, &s_Weapons) && api.publishService(blackout::GamepadEffectsService, &s_Effects);
     }
     void AdaptiveTriggers::release()
     {

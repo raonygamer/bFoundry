@@ -8,7 +8,7 @@ namespace input
     namespace
     {
         constexpr char s_Table[] = "keys";
-        const char* Borrow(std::string value)
+        const char* borrow(std::string value)
         {
             thread_local std::string s_Text;
             s_Text = std::move(value);
@@ -174,7 +174,7 @@ namespace input
     }
     const blackout::KeyboardBindings& KeyboardMapping::operations()
     {
-        static constexpr blackout::KeyboardBindings operations{
+        static constexpr blackout::KeyboardBindings s_Operations{
             []
         {
             return s_Instance.anyHeld();
@@ -194,11 +194,11 @@ namespace input
             [](std::size_t index)
         {
             auto layout = s_Instance.m_Layout.load();
-            return Borrow(index < layout->size() ? s_Instance.join((*layout)[index], true) : std::string{});
+            return borrow(index < layout->size() ? s_Instance.join((*layout)[index], true) : std::string{});
         },
             [](int button)
         {
-            return Borrow(s_Instance.buttonKey(button));
+            return borrow(s_Instance.buttonKey(button));
         },
             [](std::size_t action, int key, int slot)
         {
@@ -215,6 +215,6 @@ namespace input
             s_Instance.m_File->save();
         }
         };
-        return operations;
+        return s_Operations;
     }
 }

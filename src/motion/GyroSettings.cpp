@@ -13,7 +13,7 @@ namespace input
         constexpr std::array s_Axes{ "YAW", "ROLL", "WORLD" };
         constexpr std::array s_Buttons{ "NONE", "TOUCHPAD", "MISC", "RIGHT PADDLE 1", "LEFT PADDLE 1", "RIGHT PADDLE 2", "LEFT PADDLE 2" };
         constexpr std::array s_Modes{ "OFF WHILE HELD", "ON WHILE HELD", "TOGGLE" };
-        auto Entries(const GyroOptions& o)
+        auto entries(const GyroOptions& o)
         {
             using enum blackout::PreferenceType;
             return std::array<blackout::Preference, 6>{
@@ -23,7 +23,7 @@ namespace input
             };
         }
         template <class T, std::size_t N>
-        const char* Step(T& current, int step, const std::array<const char*, N>& choices)
+        const char* cycleOption(T& current, int step, const std::array<const char*, N>& choices)
         {
             constexpr int count = int(N);
             const int index = (int(current) + step % count + count) % count;
@@ -34,7 +34,7 @@ namespace input
     GyroSettings GyroSettings::s_Instance;
     void GyroSettings::load()
     {
-        auto values = Entries({});
+        auto values = entries({});
         m_Preferences->read(values);
         m_Options.Enabled = values[0].Value != 0;
         const float sensitivity = float(values[1].asFloat());
@@ -50,7 +50,7 @@ namespace input
     }
     void GyroSettings::save() const
     {
-        const auto values = Entries(m_Options);
+        const auto values = entries(m_Options);
         m_Preferences->write(values);
     }
     void GyroSettings::reset()
@@ -82,16 +82,16 @@ namespace input
             std::snprintf(text, size, "%.1f", m_Options.Sensitivity);
             break;
         case Control::Axis:
-            name = Step(m_Options.Rotation, step, s_Axes);
+            name = cycleOption(m_Options.Rotation, step, s_Axes);
             break;
         case Control::Button:
-            name = Step(m_Options.Button, step, s_Buttons);
+            name = cycleOption(m_Options.Button, step, s_Buttons);
             break;
         case Control::Mode:
-            name = Step(m_Options.ButtonMode, step, s_Modes);
+            name = cycleOption(m_Options.ButtonMode, step, s_Modes);
             break;
         case Control::Recenter:
-            name = Step(m_Options.Recenter, step, s_Buttons);
+            name = cycleOption(m_Options.Recenter, step, s_Buttons);
             break;
         case Control::Calibrate:
             if (step)
@@ -106,14 +106,14 @@ namespace input
     }
     const blackout::SettingValues& GyroSettings::controls()
     {
-        static constexpr blackout::SettingValues menu{ [](int control, int step, char* text, std::size_t size)
+        static constexpr blackout::SettingValues s_Menu{ [](int control, int step, char* text, std::size_t size)
         {
             s_Instance.value(static_cast<Control>(control), step, text, size);
         }, []
         {
             s_Instance.reset();
         } };
-        return menu;
+        return s_Menu;
     }
     bool GyroSettings::publish(const blackout::ModAPI& api)
     {
@@ -123,7 +123,7 @@ namespace input
         auto& self = s_Instance;
         self.m_Preferences = &*prefs;
         self.load();
-        static constexpr blackout::ControllerSensors sensors{
+        static constexpr blackout::ControllerSensors s_Sensors{
             []
         {
             std::lock_guard lock(s_Instance.m_Mutex);
@@ -146,12 +146,12 @@ namespace input
             s_Instance.m_Motion.disconnect(id);
         }
         };
-        static constexpr blackout::CameraMotion camera{ [](std::uint64_t ns)
+        static constexpr blackout::CameraMotion s_Camera{ [](std::uint64_t ns)
         {
             std::lock_guard lock(s_Instance.m_Mutex);
             return s_Instance.m_Motion.take(s_Instance.m_Options, ns);
         } };
 
-        return api.publishService(blackout::ControllerSensorsService, &sensors) && api.publishService(blackout::CameraMotionService, &camera) && api.publishService(Service, &controls());
+        return api.publishService(blackout::ControllerSensorsService, &s_Sensors) && api.publishService(blackout::CameraMotionService, &s_Camera) && api.publishService(Service, &controls());
     }
 }

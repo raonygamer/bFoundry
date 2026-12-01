@@ -86,7 +86,7 @@ namespace input
             self.m_Layout = saved;
         else
             reset();
-        static constexpr blackout::GamepadBindings mapping{ layout, remap, capture, reset };
-        return api.publishService(blackout::GamepadBindingsService, &mapping);
+        static constexpr blackout::GamepadBindings s_Mapping{ layout, remap, capture, reset };
+        return api.publishService(blackout::GamepadBindingsService, &s_Mapping);
     }
 }

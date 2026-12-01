@@ -7,7 +7,7 @@ namespace input
 {
     namespace
     {
-        constexpr char s_Screen[] = "input.screen.bindings.1";
+        constexpr char s_ScreenID[] = "input.screen.bindings.1";
         constexpr blackout::MenuItem s_Rows[]{
             { 2, 2, 23, "BUTTON BINDINGS", "blackout-input/reload", blackout::ControlKind::PadBind, 0 },
             { 2, 2, 24, "BUTTON BINDINGS", "blackout-input/melee", blackout::ControlKind::PadBind, 1 },
@@ -30,12 +30,12 @@ namespace input
     GamepadBindingScreen GamepadBindingScreen::s_Instance;
     bool GamepadBindingScreen::publish(const blackout::ModAPI& api)
     {
-        static constexpr blackout::OptionScreen screen{ "BUTTON BINDINGS", nullptr, nullptr, std::size(s_Rows),
-                                                        [](std::size_t row) -> blackout::OptionRow
+        static constexpr blackout::OptionScreen s_Screen{ "BUTTON BINDINGS", nullptr, nullptr, std::size(s_Rows),
+                                                          [](std::size_t row) -> blackout::OptionRow
         {
             return { s_Rows[row].Label, s_Instance.m_Action == s_Rows[row].Control ? "PRESS A BUTTON" : Bindings::prompt(s_Rows[row].Control).Label };
         },
-                                                        [](std::size_t row, blackout::OptionAction action)
+                                                          [](std::size_t row, blackout::OptionAction action)
         {
             if (action != blackout::OptionAction::Confirm)
                 return false;
@@ -43,7 +43,7 @@ namespace input
             s_Instance.m_Capture = {};
             return true;
         } };
-        static constexpr blackout::OptionWidgets widgets{
+        static constexpr blackout::OptionWidgets s_Widgets{
             []
         {
             s_Instance.m_Action = -1;
@@ -63,6 +63,6 @@ namespace input
         }
         };
 
-        return api.publishService(s_Screen, &screen) && widgets.publish(api, s_Screen);
+        return api.publishService(s_ScreenID, &s_Screen) && s_Widgets.publish(api, s_ScreenID);
     }
 }

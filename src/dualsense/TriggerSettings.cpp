@@ -10,11 +10,11 @@ namespace input
         using enum blackout::PreferenceType;
         constexpr int s_OriginalPoints[]{ 30, 55, 45, 25, 35, 42, 65, 50, 24, 28, 50, 52, 35, 58, 28, 30, 38 };
         static_assert(std::size(s_OriginalPoints) == WeaponCount);
-        auto Fields(const TriggerProfile& p)
+        auto profileFields(const TriggerProfile& p)
         {
             return std::to_array<blackout::Preference>({ { "aim", Integer, p.Aim }, { "fire", Integer, p.Fire }, { "recoil", Integer, p.Recoil }, { "duration", Integer, p.Duration }, { "aim_point", Integer, p.AimPoint }, { "fire_point", Integer, p.FirePoint }, { "aim_mode", Integer, int(p.AimShape) }, { "fire_mode", Integer, int(p.FireShape) }, { "follow_resistance", Boolean, p.FollowResistance } });
         }
-        int Cycle(int value, int step, int count)
+        int cycle(int value, int step, int count)
         {
             return (value + count + step % count) % count;
         }
@@ -29,7 +29,7 @@ namespace input
         {
             const auto& weapon = Weapons[i];
             const char* path[]{ "weapon_triggers", weapon.Key };
-            auto fields = Fields(weapon.Defaults);
+            auto fields = profileFields(weapon.Defaults);
             m_Tables->read(path, fields);
             auto number = [&](int index, int max = 100)
             {
@@ -48,7 +48,7 @@ namespace input
     void TriggerSettings::save(std::size_t weapon) const
     {
         const char* path[]{ "weapon_triggers", Weapons[weapon].Key };
-        m_Tables->write(path, Fields(m_Profiles[weapon]));
+        m_Tables->write(path, profileFields(m_Profiles[weapon]));
     }
     void TriggerSettings::reset()
     {
@@ -91,19 +91,19 @@ namespace input
             label = m_Enabled ? "ON" : "OFF";
             break;
         case Weapon:
-            m_Selected = Cycle(m_Selected, step, WeaponCount);
+            m_Selected = cycle(m_Selected, step, WeaponCount);
             label = Weapons[m_Selected].Label;
             break;
         case AimMode: {
             constexpr const char* names[]{ "LINEAR", "MIDPOINT DETENT", "CONSTANT", "OFF" };
-            int mode = Cycle(int(profile.AimShape), step, 4);
+            int mode = cycle(int(profile.AimShape), step, 4);
             profile.AimShape = input::AimMode(mode);
             label = names[mode];
             break;
         }
         case FireMode: {
             constexpr const char* names[]{ "KICKBACK", "VIBRATION", "RESISTANCE", "OFF" };
-            int mode = Cycle(int(profile.FireShape), step, 4);
+            int mode = cycle(int(profile.FireShape), step, 4);
             profile.FireShape = input::FireMode(mode);
             label = names[mode];
             break;
@@ -142,14 +142,14 @@ namespace input
     }
     const blackout::SettingValues& TriggerSettings::controls()
     {
-        static constexpr blackout::SettingValues controls{ [](int control, int step, char* text, std::size_t size)
+        static constexpr blackout::SettingValues s_Controls{ [](int control, int step, char* text, std::size_t size)
         {
             s_Instance.value(static_cast<Control>(control), step, text, size);
         }, []
         {
             s_Instance.reset();
         } };
-        return controls;
+        return s_Controls;
     }
     bool TriggerSettings::publish(const blackout::ModAPI& api)
     {

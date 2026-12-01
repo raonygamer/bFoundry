@@ -11,7 +11,7 @@ namespace input
 {
     namespace
     {
-        constexpr char s_Screen[] = "input.screen.keyboard.1";
+        constexpr char s_ScreenID[] = "input.screen.keyboard.1";
         static constexpr blackout::MenuItem s_Rows[]{
             { 1, 1, 9, "KEYBOARD", "blackout-input/move_forward", blackout::ControlKind::Bind, KeyboardLayout::indexOf("move_forward") },
             { 1, 1, 10, "KEYBOARD", "blackout-input/move_back", blackout::ControlKind::Bind, KeyboardLayout::indexOf("move_back") },
@@ -135,14 +135,14 @@ namespace input
             return false;
         s_Instance.m_Hardware = &*hardware;
         s_Instance.m_File = &*file;
-        static constexpr blackout::OptionScreen screen{ "KEYBOARD", nullptr, nullptr, std::size(s_Rows), row, activate };
-        static constexpr blackout::OptionWidgets widgets{ []
+        static constexpr blackout::OptionScreen s_Screen{ "KEYBOARD", nullptr, nullptr, std::size(s_Rows), row, activate };
+        static constexpr blackout::OptionWidgets s_Widgets{ []
         {
             s_Instance.m_Capture = Capture::Idle;
             s_Instance.m_DeleteHeld = s_Instance.m_Hardware->held(0x2e);
         }, nullptr, icon };
-        static constexpr blackout::OptionRowCommands commands{ poll };
+        static constexpr blackout::OptionRowCommands s_Commands{ poll };
 
-        return api.publishService(s_Screen, &screen) && widgets.publish(api, s_Screen) && commands.publish(api, s_Screen);
+        return api.publishService(s_ScreenID, &s_Screen) && s_Widgets.publish(api, s_ScreenID) && s_Commands.publish(api, s_ScreenID);
     }
 }

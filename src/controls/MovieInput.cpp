@@ -25,10 +25,10 @@ namespace input
             return false;
         s_Instance.m_Polling = &*polling;
         s_Instance.m_Held = true;
-        static constexpr blackout::MovieCommands commands{ []
+        static constexpr blackout::MovieCommands s_Commands{ []
         {
             return s_Instance.pressed();
         } };
-        return api.publishService(blackout::MovieCommandsService, &commands);
+        return api.publishService(blackout::MovieCommandsService, &s_Commands);
     }
 }

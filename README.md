@@ -2,7 +2,6 @@
 
 Controller remapping, cutscene skipping, analog aiming and DualSense trigger effects.
 
-
 ## Building the package
 
 The maintained source for this optional module is in [Blackout Mods](https://github.com/raonygamer/blackout-mods/tree/main/packages/blackout-input).

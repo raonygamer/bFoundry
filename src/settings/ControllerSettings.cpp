@@ -19,7 +19,7 @@ namespace input
             { { "rumble_intensity", blackout::PreferenceType::Integer, 100 }, InputValue::Format::Percent, 10, 200, 10 }
         };
         // Remap each axis around the dead zone already applied by the retail game.
-        std::int16_t MoveDeadZone(std::int16_t value, float zone)
+        std::int16_t moveDeadZone(std::int16_t value, float zone)
         {
             constexpr float full = 32767.f;
             const float fraction = std::min(std::abs(float(value)) / full, 1.f);
@@ -32,27 +32,27 @@ namespace input
     InputPreferences<ControllerSettings::Control> ControllerSettings::s_Options{ s_Fields };
     const blackout::SettingValues& ControllerSettings::controls()
     {
-        static constexpr blackout::SettingValues values{ [](int i, int step, char* text, std::size_t size)
+        static constexpr blackout::SettingValues s_Values{ [](int i, int step, char* text, std::size_t size)
         {
             s_Options.value(i, step, text, size);
         }, []
         {
             s_Options.reset();
         } };
-        return values;
+        return s_Values;
     }
     bool ControllerSettings::publish(const blackout::ModAPI& api)
     {
         if (!s_Options.load(api))
             return false;
 
-        static constexpr blackout::ControllerInput response{ [](std::int16_t& lx, std::int16_t& ly, std::int16_t& rx, std::int16_t& ry)
+        static constexpr blackout::ControllerInput s_Response{ [](std::int16_t& lx, std::int16_t& ly, std::int16_t& rx, std::int16_t& ry)
         {
             if (s_Options.read(Control::InvertX).Value)
                 rx = std::int16_t(-1 - rx);
             const auto zone = float(s_Options.read(Control::DeadZone).asFloat());
             if (zone > 0 && zone != InputValue::RetailDeadZone)
-                for (auto axis : { &lx, &ly, &rx, &ry }) *axis = MoveDeadZone(*axis, zone);
+                for (auto axis : { &lx, &ly, &rx, &ry }) *axis = moveDeadZone(*axis, zone);
         }, [](float& x, float& y, bool aiming)
         {
             s_Options.look(x, y, aiming);
@@ -68,6 +68,6 @@ namespace input
         {
             return s_Options.read(Control::AimAssist).Value != 0;
         } };
-        return api.publishService(blackout::ControllerInputService, &response) && api.publishService(Service, &controls());
+        return api.publishService(blackout::ControllerInputService, &s_Response) && api.publishService(Service, &controls());
     }
 }

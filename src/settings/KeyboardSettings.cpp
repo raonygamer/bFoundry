@@ -22,14 +22,14 @@ namespace input
     InputPreferences<KeyboardSettings::Control> KeyboardSettings::s_Options{ s_Fields };
     const blackout::SettingValues& KeyboardSettings::controls()
     {
-        static constexpr blackout::SettingValues values{ [](int i, int step, char* text, std::size_t size)
+        static constexpr blackout::SettingValues s_Values{ [](int i, int step, char* text, std::size_t size)
         {
             s_Options.value(i, step, text, size);
         }, []
         {
             s_Options.reset();
         } };
-        return values;
+        return s_Values;
     }
     float KeyboardSettings::walkMultiplier()
     {
@@ -40,7 +40,7 @@ namespace input
         if (!s_Options.load(api))
             return false;
 
-        static constexpr mods::KeyboardResponse response{ [](float& x, float& y, bool aiming)
+        static constexpr mods::KeyboardResponse s_Response{ [](float& x, float& y, bool aiming)
         {
             s_Options.look(x, y, aiming);
             if (s_Options.read(Control::InvertX).Value)
@@ -51,6 +51,6 @@ namespace input
         {
             return s_Options.read(Control::HoldAim).Value != 0;
         } };
-        return api.publishService(mods::KeyboardResponseService, &response) && api.publishService(Service, &controls());
+        return api.publishService(mods::KeyboardResponseService, &s_Response) && api.publishService(Service, &controls());
     }
 }

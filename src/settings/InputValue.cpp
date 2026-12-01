@@ -6,7 +6,7 @@ namespace input
 {
     namespace
     {
-        int StepRange(int value, int first, int last, int increment, int step)
+        int stepRange(int value, int first, int last, int increment, int step)
         {
             const int count = (last - first) / increment + 1, index = (std::clamp(value, first, last) - first) / increment;
             return first + increment * ((index + step % count + count) % count);
@@ -29,7 +29,7 @@ namespace input
             int shown = int(std::lround(std::clamp(float(entry.asFloat()) * 50.f, 1.f, 200.f)));
             if (step)
             {
-                shown = StepRange(shown, 1, 200, 1, step);
+                shown = stepRange(shown, 1, 200, 1, step);
                 entry = blackout::Preference::floating(entry.Key, float(shown) / 50.f);
             }
             std::snprintf(text, size, "%.1f", float(shown) / 10.f);
@@ -38,7 +38,7 @@ namespace input
         case Format::DeadZone: {
             const auto zone = float(entry.asFloat());
             if (step)
-                entry = blackout::Preference::floating(entry.Key, float(StepRange(int(std::lround((zone > 0 ? zone : RetailDeadZone) * 10.f)), 1, 10, 1, step)) / 10.f);
+                entry = blackout::Preference::floating(entry.Key, float(stepRange(int(std::lround((zone > 0 ? zone : RetailDeadZone) * 10.f)), 1, 10, 1, step)) / 10.f);
             if (entry.asFloat() == 0)
                 std::snprintf(text, size, "%.1f (DEFAULT)", RetailDeadZone);
             else
@@ -52,7 +52,7 @@ namespace input
             break;
         case Format::Percent:
             if (step)
-                entry.Value = StepRange(int(entry.Value), Minimum, Maximum, Increment, step);
+                entry.Value = stepRange(int(entry.Value), Minimum, Maximum, Increment, step);
             std::snprintf(text, size, "%d%%", int(entry.Value));
             break;
         }

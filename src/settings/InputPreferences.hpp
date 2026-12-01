@@ -9,10 +9,10 @@ namespace input
     template <class Control>
     class InputPreferences
     {
-        static constexpr std::size_t Count = static_cast<std::size_t>(Control::Count);
+        static constexpr std::size_t s_Count = static_cast<std::size_t>(Control::Count);
 
     public:
-        explicit InputPreferences(const InputValue (&fields)[Count]) :
+        explicit InputPreferences(const InputValue (&fields)[s_Count]) :
             m_Fields(fields)
         {
         }
@@ -24,8 +24,8 @@ namespace input
             // The host owns this table for the process lifetime.
             m_Store = &*service;
             std::lock_guard lock(m_Mutex);
-            blackout::Preference entries[Count];
-            for (std::size_t i = 0; i < Count; ++i) entries[i] = m_Fields[i].Default;
+            blackout::Preference entries[s_Count];
+            for (std::size_t i = 0; i < s_Count; ++i) entries[i] = m_Fields[i].Default;
             m_Store->read(entries);
             const auto horizontal = static_cast<std::size_t>(Control::Horizontal), vertical = static_cast<std::size_t>(Control::Vertical);
             m_Fields[horizontal].validate(entries[horizontal]);
@@ -33,7 +33,7 @@ namespace input
             blackout::Preference legacy[]{ blackout::Preference::floating(entries[vertical].Key, entries[horizontal].asFloat()) };
             m_Store->read(legacy);
             entries[vertical] = legacy[0];
-            for (std::size_t i = 0; i < Count; ++i)
+            for (std::size_t i = 0; i < s_Count; ++i)
             {
                 m_Fields[i].validate(entries[i]);
                 m_Values[i].store(entries[i].Value, std::memory_order_relaxed);
@@ -55,7 +55,7 @@ namespace input
         }
         void value(int index, int step, char* text, std::size_t size)
         {
-            if (static_cast<std::size_t>(index) >= Count || !text || !size)
+            if (static_cast<std::size_t>(index) >= s_Count || !text || !size)
                 return;
             std::lock_guard lock(m_Mutex);
             auto entry = read(static_cast<Control>(index));
@@ -69,8 +69,8 @@ namespace input
         void reset()
         {
             std::lock_guard lock(m_Mutex);
-            blackout::Preference entries[Count];
-            for (std::size_t i = 0; i < Count; ++i)
+            blackout::Preference entries[s_Count];
+            for (std::size_t i = 0; i < s_Count; ++i)
             {
                 entries[i] = m_Fields[i].Default;
                 m_Values[i].store(entries[i].Value, std::memory_order_relaxed);
@@ -79,9 +79,9 @@ namespace input
         }
 
     private:
-        const InputValue (&m_Fields)[Count];
+        const InputValue (&m_Fields)[s_Count];
         const blackout::Preferences* m_Store{};
-        std::array<std::atomic<std::int64_t>, Count> m_Values{};
+        std::array<std::atomic<std::int64_t>, s_Count> m_Values{};
         std::mutex m_Mutex;
     };
 }

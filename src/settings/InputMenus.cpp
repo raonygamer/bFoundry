@@ -41,8 +41,8 @@ namespace input
         static constexpr blackout::OptionLink s_Input[]{
             { "blackout-input/mouse_and_keyboard", "input.menu.keyboard.1" }, { "blackout-input/controller", "input.menu.controller.1" }
         };
-        static constexpr blackout::OptionsEntry input{ "blackout-input/control_setup", blackout::ControlSetupOptions, 4 };
+        static constexpr blackout::OptionsEntry s_ControlEntry{ "blackout-input/control_setup", blackout::ControlSetupOptions, 4 };
 
-        return blackout::OptionGroup<s_Keyboard>::publishScreen(api, s_Input[0].Label, s_Input[0].Screen) && blackout::OptionGroup<s_Controller>::publishScreen(api, s_Input[1].Label, s_Input[1].Screen) && blackout::OptionGroup<s_Input>::publishScreen(api, input.Title, input.Screen) && api.publishService((blackout::OptionsPagePrefix("PauseMenuOptionXbox") + "control").c_str(), &input);
+        return blackout::OptionGroup<s_Keyboard>::publishScreen(api, s_Input[0].Label, s_Input[0].Screen) && blackout::OptionGroup<s_Controller>::publishScreen(api, s_Input[1].Label, s_Input[1].Screen) && blackout::OptionGroup<s_Input>::publishScreen(api, s_ControlEntry.Title, s_ControlEntry.Screen) && api.publishService((blackout::optionsPagePrefix("PauseMenuOptionXbox") + "control").c_str(), &s_ControlEntry);
     }
 }
