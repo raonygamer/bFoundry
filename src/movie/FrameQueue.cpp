@@ -6,8 +6,8 @@ namespace cinematics
     namespace
     {
         std::atomic<std::uint64_t> s_Serial{};
-        constexpr std::int64_t LookAhead = 65;
-        constexpr std::int64_t MaximumLag = 100;
+        constexpr std::int64_t s_LookAhead = 65;
+        constexpr std::int64_t s_MaximumLag = 100;
     }
 
     FrameQueue::FrameQueue(std::shared_ptr<const blackout::BufferedVideoDecoder> decoder, std::string path, ID3D12Device* device) :
@@ -63,7 +63,7 @@ namespace cinematics
         std::shared_ptr<DecodedFrame> best;
         for (const auto& image : m_Frames)
         {
-            if (image && image->Generation == m_Generation && image->Timestamp <= timestamp && image->Timestamp >= timestamp - MaximumLag &&
+            if (image && image->Generation == m_Generation && image->Timestamp <= timestamp && image->Timestamp >= timestamp - s_MaximumLag &&
                 (!best || image->Timestamp > best->Timestamp))
                 best = image;
         }
@@ -94,7 +94,7 @@ namespace cinematics
                 std::unique_lock lock(m_Mutex);
                 m_Changed.wait(lock, [&]
                 {
-                    return m_Stop || generation != m_Generation || (!ended && m_Latest < m_Target + LookAhead);
+                    return m_Stop || generation != m_Generation || (!ended && m_Latest < m_Target + s_LookAhead);
                 });
                 if (m_Stop)
                     break;
@@ -115,7 +115,7 @@ namespace cinematics
                     return a->Timestamp < b->Timestamp;
                 });
                 auto image = std::move(*slot);
-                const auto minimum = m_Target - MaximumLag;
+                const auto minimum = m_Target - s_MaximumLag;
                 lock.unlock();
                 if (!image || image.use_count() != 1)
                 {

@@ -78,7 +78,7 @@ namespace
     unsigned s_ServiceLeases{};
 
     template <typename Frame>
-    Frame NativeCall(X86Context* cpu)
+    Frame nativeCall(X86Context* cpu)
     {
         auto frame = *blackout::GPointer<Frame>(cpu->esp);
         ++s_Calls;
@@ -87,26 +87,26 @@ namespace
         cpu->edx = 0x12345678;
         return frame;
     }
-    void Open(X86Context* cpu, std::uint8_t*)
+    void open(X86Context* cpu, std::uint8_t*)
     {
-        auto frame = NativeCall<OpenFrame>(cpu);
+        auto frame = nativeCall<OpenFrame>(cpu);
         if (!s_Return)
             *frame.Output = blackout::GPointer<DecoderDescriptor>(0x9000);
     }
-    void Next(X86Context* cpu, std::uint8_t*)
+    void next(X86Context* cpu, std::uint8_t*)
     {
-        auto frame = NativeCall<NextFrame>(cpu);
+        auto frame = nativeCall<NextFrame>(cpu);
         *frame.Result = s_Status;
         if (s_Status == XMV::FrameReady)
             *frame.Milliseconds = s_Timestamp;
     }
-    void Reset(X86Context* cpu, std::uint8_t*)
+    void reset(X86Context* cpu, std::uint8_t*)
     {
-        NativeCall<HandleFrame>(cpu);
+        nativeCall<HandleFrame>(cpu);
     }
-    void Release(X86Context* cpu, std::uint8_t*)
+    void release(X86Context* cpu, std::uint8_t*)
     {
-        auto frame = NativeCall<HandleFrame>(cpu);
+        auto frame = nativeCall<HandleFrame>(cpu);
         assert(frame.Handle.address() == 0x9000);
         s_Released = true;
     }
@@ -150,16 +150,16 @@ int main(int argc, char** argv)
         switch (address)
         {
         case XMV::Open:
-            *original = Open;
+            *original = open;
             break;
         case XMV::Next:
-            *original = Next;
+            *original = next;
             break;
         case XMV::Reset:
-            *original = Reset;
+            *original = reset;
             break;
         case XMV::Release:
-            *original = Release;
+            *original = release;
             break;
         default:
             return 0;
@@ -168,7 +168,7 @@ int main(int argc, char** argv)
     };
     assert(reinterpret_cast<Load>(decoder.find("BlackoutLoad"))(&api, ""));
     assert(reinterpret_cast<Load>(cinema.find("BlackoutLoad"))(&api, argv[3]));
-    assert(blackout::BindGuestMemory(api));
+    assert(blackout::bindGuestMemory(api));
     const auto& textures = *static_cast<const blackout::VideoSurfaceProvider*>(s_Services.at(blackout::VideoSurfaceService));
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     assert(SUCCEEDED(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device))));

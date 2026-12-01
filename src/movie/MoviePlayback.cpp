@@ -10,7 +10,7 @@ namespace cinematics
     {
         using FrameLease = std::shared_ptr<const DecodedFrame>;
 
-        std::string Fold(std::string value)
+        std::string fold(std::string value)
         {
             for (auto& c : value)
                 if (c >= 'A' && c <= 'Z')
@@ -29,7 +29,7 @@ namespace cinematics
     bool MoviePlayback::load(const blackout::ModAPI& api, const char* directory)
     {
         if (!api.ImageSHA1 || std::string_view(api.ImageSHA1) != "c5bfed25449c8212d7a976f15246e87ead57713f" ||
-            !blackout::BindGuestMemory(api))
+            !blackout::bindGuestMemory(api))
             return false;
         m_API = &api;
         auto lease = api.acquireService(blackout::BufferedVideoDecoderService);
@@ -44,8 +44,8 @@ namespace cinematics
         std::error_code ec;
         auto videos = std::filesystem::u8path(directory) / "assets" / "videos";
         for (const auto& file : std::filesystem::directory_iterator(videos, ec))
-            if (file.is_regular_file() && Fold(file.path().extension().string()) == ".mp4")
-                m_Paths.emplace(Fold(file.path().stem().string()), file.path());
+            if (file.is_regular_file() && fold(file.path().extension().string()) == ".mp4")
+                m_Paths.emplace(fold(file.path().stem().string()), file.path());
 
         static constexpr blackout::VideoSurfaceProvider s_Textures{
             [](ID3D12Device* device)
@@ -120,7 +120,7 @@ namespace cinematics
     {
         if (!frame.Path || !frame.Output || !*frame.Output)
             return;
-        auto name = Fold(frame.Path.resolve());
+        auto name = fold(frame.Path.resolve());
         std::replace(name.begin(), name.end(), '\\', '/');
         constexpr std::string_view prefix = "d:/videos/";
         if (!name.starts_with(prefix) || !name.ends_with(".xmv"))

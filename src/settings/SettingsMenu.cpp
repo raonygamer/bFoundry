@@ -85,19 +85,19 @@ namespace cinematics
         s_SkipIntros = saved[0].Value != 0;
         s_FillFrame = saved[1].Value == 0;
 
-        static constexpr char valuesService[] = "cinematics.settings.1";
-        static constexpr blackout::MenuItem displayItems[]{
-            { 0, 0, 15, "DISPLAY", "blackout-cinematics/fmv_scale", blackout::ControlKind::Value, Control::FMVScale, valuesService },
+        static constexpr char s_ValuesService[] = "cinematics.settings.1";
+        static constexpr blackout::MenuItem s_DisplayItems[]{
+            { 0, 0, 15, "DISPLAY", "blackout-cinematics/fmv_scale", blackout::ControlKind::Value, Control::FMVScale, s_ValuesService },
         };
-        static constexpr blackout::MenuItem generalItems[]{
-            { 0, 3, 68, "GENERAL", "blackout-cinematics/skip_intros", blackout::ControlKind::Value, Control::SkipIntros, valuesService },
+        static constexpr blackout::MenuItem s_GeneralItems[]{
+            { 0, 3, 68, "GENERAL", "blackout-cinematics/skip_intros", blackout::ControlKind::Value, Control::SkipIntros, s_ValuesService },
         };
-        static constexpr blackout::SharedOptions display{ "display", "DISPLAY", 0, displayItems, std::size(displayItems) };
-        static constexpr blackout::SharedOptions general{ "general", "GENERAL", 3, generalItems, std::size(generalItems) };
+        static constexpr blackout::SharedOptions s_Display{ "display", "DISPLAY", 0, s_DisplayItems, std::size(s_DisplayItems) };
+        static constexpr blackout::SharedOptions s_General{ "general", "GENERAL", 3, s_GeneralItems, std::size(s_GeneralItems) };
 
-        static constexpr blackout::SettingValues values{ value, reset };
-        static constexpr mods::MoviePresentation presentation{ skip, frameScale };
-        return general.publish(api, "blackout-cinematics") && display.publish(api, "blackout-cinematics") && api.publishService(valuesService, &values) &&
-               api.publishService(mods::MoviePresentationService, &presentation);
+        static constexpr blackout::SettingValues s_Values{ value, reset };
+        static constexpr mods::MoviePresentation s_Presentation{ skip, frameScale };
+        return s_General.publish(api, "blackout-cinematics") && s_Display.publish(api, "blackout-cinematics") && api.publishService(s_ValuesService, &s_Values) &&
+               api.publishService(mods::MoviePresentationService, &s_Presentation);
     }
 }
