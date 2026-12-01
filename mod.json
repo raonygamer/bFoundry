@@ -4,7 +4,7 @@
   "id": "blackout-i18n",
   "uuid": "5eb004a5-11a4-47dc-99be-641858f06aa6",
   "name": "Blackout I18N",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "rydev",
   "description": "Shared localization, language selection and localized game resources.",
   "dependencies": [

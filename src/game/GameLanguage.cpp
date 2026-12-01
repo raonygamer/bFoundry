@@ -92,6 +92,9 @@ namespace localization
             std::call_once(s_Discovered, [&]
             {
                 auto& catalog = Catalog::instance();
+                const auto& american = s_Retail[0];
+                const auto& british = s_Retail[1];
+                const bool useBritishText = !disc->contains(american.Strings) && disc->contains(british.Strings);
                 for (const auto& l : s_Retail)
                 {
                     const bool hasText = disc->contains(l.Strings);
@@ -110,10 +113,11 @@ namespace localization
                     }
                     if (resources.empty())
                         continue;
-                    catalog.language(s_Owner, { l.Tag, l.Name, nullptr, 0 });
+                    const char* fallback = useBritishText && l.Index == american.Index ? british.Tag : nullptr;
+                    catalog.language(s_Owner, { l.Tag, l.Name, fallback, 0 });
                     catalog.resources(s_Owner, l.Tag, resources, 0);
                 }
-                s_DefaultIndex = !disc->contains(s_Retail[0].Strings) && disc->contains(s_Retail[1].Strings) ? 0 : 1;
+                s_DefaultIndex = useBritishText ? british.Index : american.Index;
             });
             const auto index = desiredIndex();
             *RetailLanguage::Current = index;
