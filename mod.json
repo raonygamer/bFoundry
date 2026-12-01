@@ -1,13 +1,22 @@
 {
-  "schemaVersion": 1,
-  "apiVersion": 2,
+  "schema_version": 1,
+  "api_version": 2,
   "id": "blackout-input",
   "uuid": "38431a26-894e-4971-8989-5059784b3176",
   "name": "Blackout Input",
-  "version": "1.0.0",
+  "version": "1.9.0",
   "author": "rydev",
   "description": "Controller remapping, cutscene skipping, analog aiming and DualSense trigger effects.",
-  "dependencies": [],
-  "defaultEnabled": true,
-  "requiresRestart": true
+  "dependencies": [
+    {
+      "id": "blackout-ui",
+      "version": "^1.10.0"
+    },
+    {
+      "id": "blackout-i18n",
+      "version": "^1.0.1"
+    }
+  ],
+  "default_enabled": true,
+  "requires_restart": true
 }
