@@ -10,6 +10,10 @@ set(sources
     layout/FontFallback.cpp
     layout/TextLayout.cpp
     reconstruction/CoverageField.cpp
+    reconstruction/EdgeFit.cpp
+    reconstruction/GlyphGeometry.cpp
+    reconstruction/PolygonCoverage.cpp
+    reconstruction/PolygonFit.cpp
     reconstruction/BitmapFace.cpp
     reconstruction/Outline.cpp
     reconstruction/FontTable.cpp

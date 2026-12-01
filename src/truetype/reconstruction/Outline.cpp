@@ -1,5 +1,6 @@
 #include "Outline.hpp"
-#include "CoverageField.hpp"
+#include "GlyphGeometry.hpp"
+#include "PolygonFit.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -10,20 +11,24 @@ namespace fonts
 {
     namespace
     {
-        constexpr int s_Density = 6;
+        constexpr int s_Density = 16;
         constexpr int s_Margin = 1;
+
         struct Point
         {
             double X, Y;
+
             Point middle(Point b) const
             {
                 return { (X + b.X) * .5, (Y + b.Y) * .5 };
             }
         };
+
         Point point(potrace_dpoint_t p)
         {
             return { p.x / s_Density - s_Margin, p.y / s_Density - s_Margin };
         }
+
         void quadratic(Contour& contour, Point a, Point b, Point c, Point d, int depth)
         {
             // Degree reduction with a subpixel error bound in source texels.
@@ -41,6 +46,7 @@ namespace fonts
             quadratic(contour, mid, hi, cd, d, depth + 1);
         }
     }
+
     std::optional<Outline> OutlineTracer::trace(const BitmapFace& face, GlyphCell cell)
     {
         if (cell.X < 0 || cell.Y < 0 || cell.W <= 0 || cell.H <= 0 ||
@@ -50,18 +56,19 @@ namespace fonts
         const auto width = (cell.W + 2 * s_Margin) * s_Density, height = (cell.H + 2 * s_Margin) * s_Density;
         constexpr int bits = std::numeric_limits<potrace_word>::digits;
         const int stride = (width + bits - 1) / bits;
-        CoverageField coverage(face, cell);
+        GlyphGeometry geometry(face, cell);
         std::vector<potrace_word> words(stride * height);
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x)
-                if (coverage.sample((x + .5) / s_Density - s_Margin - .5, (y + .5) / s_Density - s_Margin - .5) >= .5f)
+                if (geometry.contains((x + .5) / s_Density - s_Margin - .5, (y + .5) / s_Density - s_Margin - .5))
                     words[y * stride + x / bits] |= static_cast<potrace_word>(1) << (bits - 1 - x % bits);
         potrace_bitmap_t bitmap{ width, height, stride, words.data() };
         std::unique_ptr<potrace_param_t, decltype(&potrace_param_free)> params(potrace_param_default(), potrace_param_free);
         if (!params)
             return {};
-        params->turdsize = 0;
-        params->alphamax = .8;
+        // Discard isolated contours smaller than one quarter of a source texel.
+        params->turdsize = s_Density * s_Density / 4;
+        params->alphamax = 1.;
         params->opttolerance = .15 * s_Density;
         std::unique_ptr<potrace_state_t, decltype(&potrace_state_free)> result(potrace_trace(params.get(), &bitmap), potrace_state_free);
         if (!result || result->status != POTRACE_STATUS_OK || !result->plist)
@@ -90,6 +97,7 @@ namespace fonts
             }
             contour.pop_back();
         }
+        PolygonFit::refine(outline, face, cell);
         return outline;
     }
 }

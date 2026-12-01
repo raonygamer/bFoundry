@@ -11,10 +11,11 @@ namespace fonts
     namespace
     {
         using Digest = std::array<std::uint8_t, 32>;
+
         bool digest(const BitmapFace& source, std::string_view family, Digest& output)
         {
             // The key includes every input to the contour fit and face metrics.
-            std::vector<std::uint8_t> data{ 'B', 'F', 2 };
+            std::vector<std::uint8_t> data{ 'B', 'F', 3 };
             data.reserve(data.size() + family.size() + source.Pixels.size() * sizeof(BitmapPixel) + source.Glyphs.size() * 32);
             data.insert(data.end(), family.begin(), family.end());
             auto append = [&](auto value)
@@ -50,6 +51,7 @@ namespace fonts
             BCryptCloseAlgorithmProvider(algorithm, 0);
             return status >= 0;
         }
+
         std::filesystem::path cachePath(const Digest& digest)
         {
             PWSTR local{};
@@ -65,6 +67,7 @@ namespace fonts
             }
             return std::filesystem::path(folder.get()) / L"Blackout" / L"FontCache" / (name + L".cache");
         }
+
         std::vector<std::uint8_t> read(const std::filesystem::path& path, const Digest& key)
         {
             std::error_code error;
@@ -80,6 +83,7 @@ namespace fonts
                 return {};
             return bytes;
         }
+
         void save(const std::filesystem::path& path, const Digest& key, std::span<const std::uint8_t> bytes)
         {
             std::error_code error;
@@ -105,6 +109,7 @@ namespace fonts
                 DeleteFileW(temp.c_str());
         }
     }
+
     std::shared_ptr<FontFace> FontCache::reconstruct(const FontEngine& engine, const BitmapFace& source, std::string_view family)
     {
         Digest key{};
