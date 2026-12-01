@@ -1,5 +1,6 @@
 #include "fonts/FontLibrary.hpp"
 #include "render/TextRenderer.hpp"
+#include "retail/FontBinding.hpp"
 
 namespace
 {
@@ -17,6 +18,7 @@ namespace
     }
     const blackout::OutputPass s_Output{ [](const blackout::OutputFrame& frame)
     {
+        retail::FontBinding::instance().viewport(frame.ViewWidth, frame.ViewHeight);
         fonts::TextRenderer::instance().record(frame);
     } };
     const blackout::Fonts s_Fonts{
@@ -103,11 +105,24 @@ BLACKOUT_EXPORT bool BlackoutLoad(const blackout::ModAPI* api, const char* direc
 {
     return api && api->Version == blackout::APIVersion && api->Size >= sizeof(*api) && directory && guard([&]
     {
-        return fonts::FontLibrary::instance().start(*api, std::filesystem::path(reinterpret_cast<const char8_t*>(directory))) && api->publishService("render.output.1.blackout-truetype", &s_Output) && api->publishService(blackout::FontsService, &s_Fonts);
+        if (!fonts::FontLibrary::instance().start(*api, std::filesystem::path(reinterpret_cast<const char8_t*>(directory))))
+            return false;
+        retail::FontBinding::instance().start(*api);
+        return api->publishService("render.output.1.blackout-truetype", &s_Output) && api->publishService(blackout::FontsService, &s_Fonts);
     });
+}
+BLACKOUT_EXPORT void BlackoutEvent(const blackout::EventInfo* event)
+{
+    if (event && event->Type == blackout::Event::Frame)
+        guard([]
+        {
+            retail::FontBinding::instance().tick();
+            return true;
+        });
 }
 BLACKOUT_EXPORT void BlackoutUnload()
 {
+    retail::FontBinding::instance().stop();
     fonts::TextRenderer::instance().stop();
     fonts::FontLibrary::instance().stop();
 }

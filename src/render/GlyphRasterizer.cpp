@@ -3,7 +3,7 @@
 
 namespace fonts
 {
-    std::optional<GlyphMask> GlyphRasterizer::render(IDWriteFactory2& factory, IDWriteFontFace& face, std::uint16_t glyph, float emPixels, bool sideways)
+    std::optional<GlyphMask> GlyphRasterizer::render(IDWriteFactory2& factory, IDWriteFontFace& face, std::uint16_t glyph, float emPixels, bool sideways, const DWRITE_MATRIX* transform)
     {
         if (!std::isfinite(emPixels) || emPixels <= 0)
             return {};
@@ -11,7 +11,7 @@ namespace fonts
         constexpr DWRITE_GLYPH_OFFSET offset{};
         DWRITE_GLYPH_RUN run{ &face, emPixels, 1, &glyph, &advance, &offset, sideways, 0 };
         ComPtr<IDWriteGlyphRunAnalysis> analysis;
-        if (FAILED(factory.CreateGlyphRunAnalysis(&run, nullptr, DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC, DWRITE_MEASURING_MODE_NATURAL, DWRITE_GRID_FIT_MODE_DISABLED, DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE, 0, 0, &analysis)))
+        if (FAILED(factory.CreateGlyphRunAnalysis(&run, transform, DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC, DWRITE_MEASURING_MODE_NATURAL, DWRITE_GRID_FIT_MODE_DISABLED, DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE, 0, 0, &analysis)))
             return {};
         GlyphMask mask;
         constexpr auto type = DWRITE_TEXTURE_ALIASED_1x1;

@@ -7,7 +7,13 @@
   "version": "1.0.0",
   "author": "rydev",
   "description": "Scalable fonts and shared text layout for the game and its mods.",
-  "dependencies": [],
+  "dependencies": [
+    {
+      "id": "blackout-symbols",
+      "version": "^1.0.3",
+      "optional": true
+    }
+  ],
   "default_enabled": true,
   "requires_restart": true,
   "always_active": true

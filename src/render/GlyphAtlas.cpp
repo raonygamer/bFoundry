@@ -37,7 +37,7 @@ namespace fonts
         if (!mask)
             return Result::Unavailable;
         const auto w = mask->width() + 2, h = mask->height() + 2;
-        if (w > PageSize || h > PageSize)
+        if (w > s_PageSize || h > s_PageSize)
             return Result::Unavailable;
         Region* selected = nullptr;
         std::uint32_t x{}, y{};
@@ -45,12 +45,12 @@ namespace fonts
         {
             x = region.X;
             y = region.Y;
-            if (x + w > PageSize)
+            if (x + w > s_PageSize)
             {
                 x = 0;
                 y += region.RowHeight;
             }
-            if (y + h <= PageSize && region.Entries.size() < 16384)
+            if (y + h <= s_PageSize && region.Entries.size() < 16384)
             {
                 selected = &region;
                 break;
@@ -70,7 +70,7 @@ namespace fonts
         }
         auto& region = *selected;
         const auto index = static_cast<unsigned>(&region - m_Regions.data());
-        const auto left = (index % 2) * PageSize + x, top = (index / 2) * PageSize + y;
+        const auto left = (index % 2) * s_PageSize + x, top = (index / 2) * s_PageSize + y;
         out = { mask->Bounds, static_cast<std::uint16_t>(left + 1), static_cast<std::uint16_t>(top + 1) };
         if (!mask->Coverage.empty())
         {

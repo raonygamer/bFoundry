@@ -22,6 +22,6 @@ namespace fonts
     class GlyphRasterizer
     {
     public:
-        static std::optional<GlyphMask> render(IDWriteFactory2& factory, IDWriteFontFace& face, std::uint16_t glyph, float emPixels, bool sideways = false);
+        static std::optional<GlyphMask> render(IDWriteFactory2& factory, IDWriteFontFace& face, std::uint16_t glyph, float emPixels, bool sideways = false, const DWRITE_MATRIX* transform = nullptr);
     };
 }

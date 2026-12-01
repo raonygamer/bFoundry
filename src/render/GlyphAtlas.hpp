@@ -37,7 +37,7 @@ namespace fonts
         }
 
     private:
-        static constexpr std::uint32_t PageSize = Size / 2;
+        static constexpr std::uint32_t s_PageSize = Size / 2;
         struct Key
         {
             IDWriteFontFace* Face;
