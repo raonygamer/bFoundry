@@ -1,5 +1,5 @@
-#include "mods/manifest/ModDiscovery.hpp"
-#include "mods/import/PackageImporter.hpp"
+#include "runtime/mods/manifest/ModDiscovery.hpp"
+#include "runtime/mods/import/PackageImporter.hpp"
 #include <algorithm>
 #include <cassert>
 #include <fstream>

@@ -1,0 +1,60 @@
+#include "Baseline.hpp"
+#include "audio/Audio.hpp"
+#include "cinematics/Cinematics.hpp"
+#include "core/Core.hpp"
+#include "decoders/Decoders.hpp"
+#include "display/Display.hpp"
+#include "i18n/Internationalization.hpp"
+#include "input/Input.hpp"
+#include "input/dualsense/AdaptiveTriggers.hpp"
+#include "interface/Interface.hpp"
+#include "runtime/browser/Browser.hpp"
+#include "runtime/mods/menu/ModManagement.hpp"
+#include "simulation/Simulation.hpp"
+#include "symbols/Symbols.hpp"
+#include "truetype/TrueType.hpp"
+#include "ui/UI.hpp"
+
+namespace runtime
+{
+    bool Baseline::start(const blackout::ModAPI& api)
+    {
+        auto ready = [&](bool success, const char* failure)
+        {
+            if (!success)
+                api.log(failure);
+            return success;
+        };
+        return ready(core::Core::start(api), "Core initialization failed") &&
+               ready(symbols::Symbols::start(api), "Symbol registration failed") &&
+               ready(ui::UI::start(api), "UI initialization failed") &&
+               ready(localization::Internationalization::start(api), "Localization initialization failed") &&
+               ready(audio::Audio::start(api), "Audio initialization failed") &&
+               ready(display::Display::start(api), "Display initialization failed") &&
+               ready(input::Input::start(api), "Input initialization failed") &&
+               ready(simulation::Simulation::start(api, input::AdaptiveTriggers::weaponEvents()), "Simulation initialization failed") &&
+               ready(presentation::Interface::start(api), "Interface initialization failed") &&
+               ready(fonts::TrueType::start(api), "TrueType initialization failed") &&
+               ready(decoders::Decoders::start(api), "Decoder initialization failed") &&
+               ready(cinematics::Cinematics::start(api), "Cinematic initialization failed") &&
+               api.publishService(blackout::ModImportService, &mods::ModManagement::imports()) &&
+               api.publishService("menu.mods.2", &mods::ModManagement::service()) &&
+               api.publishService(blackout::ModsMenuService, &mods::ModManagement::service()) && Browser::publish(api);
+    }
+    void Baseline::event(const blackout::EventInfo* event)
+    {
+        if (!event)
+            return;
+        localization::Internationalization::event(*event);
+        fonts::TrueType::event(*event);
+    }
+    void Baseline::stop()
+    {
+        cinematics::Cinematics::stop();
+        fonts::TrueType::stop();
+        presentation::Interface::stop();
+        input::Input::stop();
+        localization::Internationalization::stop();
+        ui::UI::stop();
+    }
+}

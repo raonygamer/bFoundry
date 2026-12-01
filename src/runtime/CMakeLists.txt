@@ -1,0 +1,24 @@
+target_sources(blackout-runtime-module PRIVATE
+    Baseline.cpp
+    mods/callbacks/GuestDispatchHook.cpp
+    mods/callbacks/RawCallbackEntries.cpp
+    mods/callbacks/GuestCallbacks.cpp
+    mods/hooks/HookRegistry.cpp
+    mods/import/PackageDialog.cpp
+    mods/import/PackageImporter.cpp
+    mods/import/ZIPReader.cpp
+    mods/lifecycle/ActivationPolicy.cpp
+    mods/lifecycle/ModManager.cpp
+    mods/lifecycle/ModPreferences.cpp
+    mods/manifest/DependencyOrder.cpp
+    mods/manifest/Manifest.cpp
+    mods/manifest/ModDiscovery.cpp
+    mods/manifest/ModIndex.cpp
+    mods/menu/ModManagement.cpp
+    mods/symbols/FunctionAliases.cpp
+    mods/symbols/SymbolRegistry.cpp
+    browser/ModCatalog.cpp
+    browser/Browser.cpp
+    menu/BrowserView.cpp
+    menu/BrowserLayout.cpp
+)

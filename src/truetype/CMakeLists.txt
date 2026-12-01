@@ -1,0 +1,25 @@
+set(sources
+    TrueType.cpp
+    layout/GlyphPlacement.cpp
+    render/GlyphRasterizer.cpp
+    render/GlyphAtlas.cpp
+    render/TextRenderer.cpp
+    render/TextPipeline.cpp
+    fonts/FontEngine.cpp
+    fonts/FontLibrary.cpp
+    layout/FontFallback.cpp
+    layout/TextLayout.cpp
+    reconstruction/CoverageField.cpp
+    reconstruction/BitmapFace.cpp
+    reconstruction/Outline.cpp
+    reconstruction/FontTable.cpp
+    reconstruction/ScalableFont.cpp
+    reconstruction/FontCache.cpp
+    retail/FontSource.cpp
+    retail/FontAtlas.cpp
+    retail/FontBinding.cpp
+)
+list(TRANSFORM sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
+target_sources(blackout-runtime-module PRIVATE ${sources})
+set_source_files_properties(${sources} TARGET_DIRECTORY blackout-runtime-module
+    PROPERTIES COMPILE_DEFINITIONS "NOMINMAX;WIN32_LEAN_AND_MEAN")

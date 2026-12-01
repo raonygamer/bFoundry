@@ -1,6 +1,6 @@
-#include "mods/lifecycle/ActivationPolicy.hpp"
-#include "mods/manifest/DependencyOrder.hpp"
-#include "mods/manifest/ModIndex.hpp"
+#include "runtime/mods/lifecycle/ActivationPolicy.hpp"
+#include "runtime/mods/manifest/DependencyOrder.hpp"
+#include "runtime/mods/manifest/ModIndex.hpp"
 #include <cassert>
 #include <fstream>
 #include <iostream>

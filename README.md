@@ -1,18 +1,37 @@
 # Blackout Runtime
 
-Blackout Runtime provides module discovery, dependency ordering, activation, events, service ownership and package imports. It supplies the Mods page through Blackout UI.
+Runtime provides the baseline PC integration and the C++23 mod SDK for the Blackout recompilation of **BLACK**. The baseline installs in `mods/bundled/blackout-runtime/`. It appears as one always-active module in the Mods menu. The host discovers providers by their `is_runtime` manifest property and negotiates `BlackoutQueryRuntime`. A newer compatible external copy can be selected from `mods/`. [Blackout](https://github.com/raonygamer/blackout)
 
-At startup the host inspects immediate children of `mods/` and `mods/bundled/` for `"is_runtime": true`. It loads a candidate’s `mod.dll` and negotiates the versioned `BlackoutQueryRuntime` interface. The selected runtime registers its own manifest, skips other runtime candidates and resolves the required dependency chain for its UI. Remaining bundled modules initialize before ordinary modules, subject to required dependencies.
+## Subsystems
 
-External versions of the same runtime follow semantic version precedence, with the bundled version winning ties and an explicitly selected version taking precedence. The runtime remains active throughout the game session.
+| Source | Responsibility |
+| --- | --- |
+| `src/runtime/` | Lifecycle, dependencies, registration ownership, guest hooks and callbacks, package import, Mods menu |
+| `src/core/`, `src/symbols/` | Guest memory utilities and named functions for supported images |
+| `src/ui/`, `src/interface/` | Native menu construction and animation, settings contributions, HUD and subtitles |
+| `src/input/`, `src/audio/`, `src/display/` | Controller and keyboard input, adaptive triggers, audio and display configuration |
+| `src/simulation/` | Frame timing and rate-independent movement, physics, debris and weapon updates |
+| `src/i18n/`, `src/truetype/` | Localization contributions and selection, registered fonts and native text integration |
+| `src/decoders/`, `src/cinematics/` | Hardware video decoding, audio decoding and native cinematic playback integration |
 
-Runtime 1.2 uses SafetyHook at the recompilation’s indirect-call dispatcher to support guest-callable native callbacks. The original dispatcher handles ordinary game calls. Callback addresses are issued on demand and stay unique for the lifetime of the process. The SDK takes a typed host function and returns a four-byte function address for the guest and a registration handle for the mod. Retiring a registration preserves its guest return convention and keeps the module resident until active calls return. The host SDK guide includes a complete example using a translated game routine. [Native mod guide](https://github.com/raonygamer/blackout/blob/main/docs/native-mods.md)
+## Mod development
 
-## Building the package
+Declare a required manifest dependency on `blackout-runtime` with a compatible version range such as `^2.0.0`. Include headers from `<blackout/*.hpp>` and acquire the service required for each operation. Existing service names such as `blackout-i18n.localization.1` identify APIs independently of package IDs.
 
-This always-active module ships in the Blackout baseline. The host and the collection both pin this repository as a submodule.
+Use `blackout::Cinematics::registerReplacement` to associate a retail movie path with a file under your own module’s `assets/`. The registration belongs to the calling mod. Runtime selects the highest priority and breaks ties by ascending mod ID. The optional Enhanced FMVs package provides the official replacement catalog. [Optional modules](https://github.com/raonygamer/blackout-mods)
 
-From a configured [blackout](https://github.com/raonygamer/blackout) checkout, build just this module with `cmake --build out/build/linux-release --target blackout-runtime`. The build writes `blackout-runtime@<version>.bmod` in the build directory. Import the archive from **Options → Mods**.
+The SDK exposes guest pointers, guest allocation, typed function calls, scoped hooks, and guest-callable host callbacks. The native mod guide includes an end-to-end example and explains registration and lifetime rules. [Native mod guide](https://github.com/raonygamer/blackout/blob/main/docs/native-mods.md) · [Localization](docs/localization.md) · [Fonts](docs/fonts.md)
+
+## Building
+
+Runtime builds as an independent CMake project or as the baseline module in Blackout. To cross-build on Linux with a Windows SDK produced by xwin, set `XWIN_ROOT` and run the following commands from this checkout.
+
+```sh
+cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/xwin.cmake"
+cmake --build out/build --target blackout-runtime --parallel 2
+```
+
+CMake downloads pinned third-party sources and binary SDKs. The Linux VA-API companion also needs an x86-64 Linux C++23 compiler. For a Windows build, supply a matching prebuilt companion with `BLACKOUT_LINUX_COMPANION`. The versioned `.bmod` includes the PE module, ELF companion, FFmpeg libraries for both platforms, ICU, licenses and baseline assets. Replacement movies are supplied by asset-owning mods.
 
 ## License
 

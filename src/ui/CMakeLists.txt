@@ -1,0 +1,24 @@
+target_sources(blackout-runtime-module PRIVATE
+    UI.cpp
+    hud/HUDPanels.cpp
+    animation/ClipViewport.cpp
+    animation/MovieInterpolation.cpp
+    animation/MenuAnimation.cpp
+    animation/MenuOpeningGeometry.cpp
+    animation/SelectorLayout.cpp
+    animation/RowReveal.cpp
+    menu/FullscreenScenes.cpp
+    menu/MenuControls.cpp
+    menu/OptionsEntries.cpp
+    menu/OptionsViewport.cpp
+    menu/RootOptions.cpp
+    menu/OptionList.cpp
+    menu/OptionLayout.cpp
+    menu/OptionColumns.cpp
+    menu/OptionFooter.cpp
+    menu/ControlSetup.cpp
+    menu/SetupValues.cpp
+    menu/SharedCategories.cpp
+    menu/OptionScenes.cpp
+    flash/FlashService.cpp
+)

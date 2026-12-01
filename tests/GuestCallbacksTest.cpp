@@ -1,4 +1,4 @@
-#include "mods/callbacks/GuestCallbacks.hpp"
+#include "runtime/mods/callbacks/GuestCallbacks.hpp"
 #include <array>
 #include <blackout/Context.hpp>
 #include <blackout/GCallback.hpp>

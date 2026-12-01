@@ -1,0 +1,56 @@
+#pragma once
+#include <array>
+
+namespace input
+{
+    enum class AimMode
+    {
+        Linear,
+        Detent,
+        Constant,
+        Off
+    };
+    enum class FireMode
+    {
+        Kick,
+        Vibration,
+        Resistance,
+        Off
+    };
+    struct TriggerProfile
+    {
+        int Aim, Fire, Recoil, Duration; // strengths in percent, duration in percent of the shot interval
+        int AimPoint, FirePoint;         // percent of physical travel
+        AimMode AimShape = AimMode::Linear;
+        FireMode FireShape = FireMode::Kick;
+        bool FollowResistance = true;
+    };
+    struct Weapon
+    {
+        const char* Key;
+        const char* Label;
+        TriggerProfile Defaults;
+    };
+    inline constexpr int WA2000 = 2;
+    // Registry order used by the weapon constructor at 0x1C9FAF.
+    inline constexpr Weapon Weapons[] = {
+        { "dc3_elite", "DC3 ELITE", { 12, 30, 55, 35, 12, 34 } },
+        { "spas12", "SPAS 12", { 22, 62, 95, 14, 22, 62 } },
+        { "wa2000", "WA2000", { 85, 48, 90, 7, 10, 45, AimMode::Detent } },
+        { "uzi", "UZI", { 9, 18, 45, 55, 10, 25 } },
+        { "g36c", "G36C", { 14, 30, 58, 48, 16, 39 } },
+        { "ak47", "AK 47", { 18, 42, 72, 48, 18, 51 } },
+        { "rpg", "RPG", { 28, 70, 100, 9, 25, 76 } },
+        { "m203", "M203", { 21, 48, 82, 42, 20, 61 } },
+        { "mac10_elite", "MAC10 ELITE", { 8, 15, 48, 50, 10, 24 } },
+        { "p90", "P90", { 10, 20, 42, 55, 12, 32 } },
+        { "m249", "M249", { 26, 50, 80, 60, 22, 56 } },
+        { "magnum", "MAGNUM", { 17, 60, 92, 30, 18, 63 } },
+        { "m16", "M16", { 14, 32, 56, 45, 16, 40 } },
+        { "remington870", "REMINGTON 870", { 24, 65, 100, 12, 24, 68 } },
+        { "glock", "GLOCK", { 9, 24, 44, 28, 10, 28 } },
+        { "mp5", "MP5", { 10, 22, 48, 50, 12, 35 } },
+        { "m16a2", "M16 A2", { 15, 36, 63, 45, 16, 43 } },
+    };
+    inline constexpr std::size_t WeaponCount = std::size(Weapons);
+}

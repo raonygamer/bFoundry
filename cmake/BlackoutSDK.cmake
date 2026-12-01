@@ -1,0 +1,13 @@
+include_guard(GLOBAL)
+get_filename_component(BLACKOUT_SDK_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+set(mod_sdk "${CMAKE_BINARY_DIR}/mod-sdk")
+configure_file("${BLACKOUT_SDK_ROOT}/third_party/xberecomp/Context.hpp"
+    "${mod_sdk}/include/blackout/Context.hpp" COPYONLY)
+add_library(blackout-sdk INTERFACE)
+add_library(Blackout::SDK ALIAS blackout-sdk)
+target_compile_features(blackout-sdk INTERFACE cxx_std_23)
+target_include_directories(blackout-sdk INTERFACE "${BLACKOUT_SDK_ROOT}/include" "${mod_sdk}/include")
+install(DIRECTORY "${BLACKOUT_SDK_ROOT}/include/" DESTINATION mod-sdk/include COMPONENT BlackoutPackages)
+install(FILES "${mod_sdk}/include/blackout/Context.hpp" DESTINATION mod-sdk/include/blackout COMPONENT BlackoutPackages)
+install(FILES "${BLACKOUT_SDK_ROOT}/third_party/xberecomp/LICENSE" DESTINATION mod-sdk/licenses RENAME XboxXBE-Recomp.txt COMPONENT BlackoutPackages)
+include("${CMAKE_CURRENT_LIST_DIR}/BlackoutPackages.cmake")

@@ -1,0 +1,16 @@
+#include "Cinematics.hpp"
+#include "decoders/Decoders.hpp"
+#include "movie/MoviePlayback.hpp"
+#include "movie/MovieReplacements.hpp"
+#include "settings/SettingsMenu.hpp"
+
+bool cinematics::Cinematics::start(const blackout::ModAPI& api)
+{
+    return cinematics::SettingsMenu::publish(api) &&
+           MovieReplacements::instance().publish(api) && MoviePlayback::instance().load(api, decoders::Decoders::video());
+}
+
+void cinematics::Cinematics::stop()
+{
+    cinematics::MoviePlayback::instance().unload();
+}

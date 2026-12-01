@@ -1,0 +1,39 @@
+{
+  "keys": {
+    "blackout-audio/2_0_stereo": "2.0 STEREO",
+    "blackout-audio/5_1_surround": "5.1 SURROUND",
+    "blackout-audio/audio_output": "AUDIO OUTPUT",
+    "blackout-audio/mono": "MONO",
+    "blackout-audio/sound_setup": "AUDIO"
+  },
+  "translations": {
+    "fr": {
+      "blackout-audio/2_0_stereo": "2.0 Stéréo",
+      "blackout-audio/5_1_surround": "5.1 Surround",
+      "blackout-audio/audio_output": "Sortie audio",
+      "blackout-audio/mono": "Mono",
+      "blackout-audio/sound_setup": "Audio"
+    },
+    "de": {
+      "blackout-audio/2_0_stereo": "2.0 Stereo",
+      "blackout-audio/5_1_surround": "5.1 Surround",
+      "blackout-audio/audio_output": "Audioausgabe",
+      "blackout-audio/mono": "Mono",
+      "blackout-audio/sound_setup": "Audio"
+    },
+    "it": {
+      "blackout-audio/2_0_stereo": "2.0 Stereo",
+      "blackout-audio/5_1_surround": "5.1 Surround",
+      "blackout-audio/audio_output": "Uscita audio",
+      "blackout-audio/mono": "Mono",
+      "blackout-audio/sound_setup": "Audio"
+    },
+    "es": {
+      "blackout-audio/2_0_stereo": "2.0 Estéreo",
+      "blackout-audio/5_1_surround": "5.1 Envolvente",
+      "blackout-audio/audio_output": "Salida de audio",
+      "blackout-audio/mono": "Mono",
+      "blackout-audio/sound_setup": "Audio"
+    }
+  }
+}

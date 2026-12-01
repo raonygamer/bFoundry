@@ -1,4 +1,4 @@
-#include "mods/symbols/FunctionAliases.hpp"
+#include "runtime/mods/symbols/FunctionAliases.hpp"
 #include <cassert>
 #include <string_view>
 

@@ -1,0 +1,21 @@
+target_sources(blackout-runtime-module PRIVATE
+    Input.cpp
+    keyboard/KeyboardMapping.cpp
+    settings/SettingsMenu.cpp
+    settings/InputMenus.cpp
+    settings/GamepadBindingScreen.cpp
+    settings/KeyboardBindingScreen.cpp
+    motion/GyroSettings.cpp
+    motion/MotionTracker.cpp
+    settings/InputValue.cpp
+    settings/ControllerSettings.cpp
+    settings/KeyboardSettings.cpp
+    controls/Bindings.cpp
+    controls/MovieInput.cpp
+    dualsense/AdaptiveTriggers.cpp
+    dualsense/TriggerGate.cpp
+    dualsense/TriggerMotor.cpp
+    dualsense/TriggerSettings.cpp
+    dualsense/WeaponAim.cpp
+    dualsense/DualSense.cpp
+)
