@@ -11,4 +11,10 @@ Publishes names for six guest functions in the US BLACK executable. The movie fu
 
 The class names describe inferred ownership. The two receiver-based movie functions require register-aware calls. The short aliases and recompiler exports resolve to the same guest addresses as the class-qualified names.
 
-Build this repository beside the Blackout host or through blackout-enhanced. Mods that use its names at startup should declare a required dependency on `blackout-symbols` with a version range of `^1.0.0`.
+Mods that use its names at startup should declare a required dependency on `blackout-symbols` with a version range of `^1.0.0`.
+
+## Building the package
+
+This always-active module ships in the Blackout baseline. The host and the collection both pin this repository as a submodule.
+
+From a configured [blackout](https://github.com/raonygamer/blackout) checkout, build just this module with `cmake --build out/build/linux-release --target blackout-symbols`. The build writes `blackout-symbols@<version>.bmod` in the build directory. Import the archive from **Options → Mods**.

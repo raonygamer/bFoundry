@@ -1,13 +1,14 @@
 {
-  "schemaVersion": 1,
-  "apiVersion": 2,
+  "schema_version": 1,
+  "api_version": 2,
   "id": "blackout-symbols",
   "uuid": "d481e88b-d88e-43e8-8f12-453354ed1402",
   "name": "Blackout Symbols",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "author": "rydev",
   "description": "Named guest functions for the US BLACK executable.",
   "dependencies": [],
-  "defaultEnabled": true,
-  "requiresRestart": true
+  "default_enabled": true,
+  "requires_restart": true,
+  "always_active": true
 }
