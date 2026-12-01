@@ -108,6 +108,35 @@ namespace display
         } };
         return s_Values;
     }
+    const blackout::OptionActions& DisplaySettings::actions()
+    {
+        using enum blackout::OptionCommand;
+        static constexpr blackout::OptionActions s_Actions{
+            [](blackout::OptionCommand command)
+        {
+            return command == Apply ? "blackout-display/apply" : "blackout-display/defaults";
+        },
+            [](blackout::OptionCommand command)
+        {
+            return command == Defaults || s_Instance.m_Pending != s_Instance.m_Active;
+        },
+            [](blackout::OptionCommand command)
+        {
+            if (command == Defaults)
+                s_Instance.reset();
+            else if (s_Instance.m_Active != s_Instance.m_Pending)
+            {
+                s_Instance.m_Active = s_Instance.m_Pending;
+                s_Instance.applyPlacement();
+                s_Instance.persist();
+            }
+            else
+                return false;
+            return true;
+        }
+        };
+        return s_Actions;
+    }
     void DisplaySettings::value(Control control, int step, char* text, std::size_t size)
     {
         using enum Control;
@@ -192,15 +221,6 @@ namespace display
             std::snprintf(text, size, "%s", flag ? "ON" : "OFF");
             break;
         }
-        case Apply:
-            if (step && m_Pending != m_Active)
-            {
-                m_Active = m_Pending;
-                applyPlacement();
-                persist();
-            }
-            std::snprintf(text, size, "%s", m_Pending != m_Active ? "PENDING" : "");
-            return;
         default:
             return;
         }

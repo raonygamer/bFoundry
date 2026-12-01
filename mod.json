@@ -4,13 +4,13 @@
   "id": "blackout-display",
   "uuid": "386068b1-886e-46cb-b50d-a88422ae80b2",
   "name": "Blackout Display",
-  "version": "1.1.0",
+  "version": "1.2.1",
   "author": "rydev",
   "description": "Display configuration and camera projection settings.",
   "dependencies": [
     {
       "id": "blackout-ui",
-      "version": "^1.10.0"
+      "version": "^1.13.0"
     },
     {
       "id": "blackout-i18n",

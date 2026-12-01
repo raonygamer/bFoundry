@@ -1,6 +1,7 @@
 #pragma once
 #include "MonitorList.hpp"
 #include <blackout/ModAPI.hpp>
+#include <blackout/OptionActions.hpp>
 #include <blackout/Presentation.hpp>
 #include <blackout/SettingValues.hpp>
 namespace display
@@ -18,12 +19,12 @@ namespace display
             ModelFOV,
             VSync,
             HDR,
-            Limit,
-            Apply
+            Limit
         };
         static constexpr char Service[] = "display.settings.1";
         static bool publish(const blackout::ModAPI& api);
         static void begin();
+        static const blackout::OptionActions& actions();
         static const blackout::SettingValues& controls();
 
     private:
