@@ -1,13 +1,23 @@
 {
-  "schemaVersion": 1,
-  "apiVersion": 2,
+  "schema_version": 1,
+  "api_version": 2,
   "id": "blackout-interface",
   "uuid": "24973a86-bf27-4831-931d-a5eb82a97c65",
   "name": "Blackout Interface",
-  "version": "1.1.0",
+  "version": "1.5.1",
   "author": "rydev",
   "description": "Native subtitles, button prompts, control HUD, frontend polish and background audio handling.",
-  "dependencies": [],
-  "defaultEnabled": true,
-  "requiresRestart": true
+  "dependencies": [
+    {
+      "id": "blackout-ui",
+      "version": "^1.8.0"
+    },
+    {
+      "id": "blackout-i18n",
+      "version": "^1.0.1"
+    }
+  ],
+  "default_enabled": true,
+  "requires_restart": true,
+  "always_active": true
 }

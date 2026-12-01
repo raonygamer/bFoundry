@@ -3,14 +3,18 @@
 #include <cassert>
 #include <fstream>
 
-namespace {
-const subtitles::Provider* s_Provider{};
+namespace
+{
+    const subtitles::Provider* s_Provider{};
 }
 
-int main(int argc, char** argv) {
-    if (argc != 2) return 2;
+int main(int argc, char** argv)
+{
+    if (argc != 2)
+        return 2;
     std::filesystem::path directory(argv[1]);
-    if (!std::filesystem::is_directory(directory) || !std::filesystem::is_empty(directory)) return 2;
+    if (!std::filesystem::is_directory(directory) || !std::filesystem::is_empty(directory))
+        return 2;
     std::ofstream(directory / "subtitles.en_US.json") << R"({"format":"black-subtitles","version":1,"banks":{
 "/levels/level_00/spch_EN.bks":{"clips":[{"speaker":"Kellar","tracks":{"en":{"cues":[{"start_ms":0,"end_ms":500,"words":[{"start_ms":0,"end_ms":500,"text":"Hold"}]}]}}}]},
 "/levels/global/Speech.bks":{"clips":[{"speaker_callsign":"Two-one","tracks":{"en":{"cues":[{"start_ms":0,"end_ms":600,"text":"Cover me","words":[]}]}}}]}}})";
@@ -19,8 +23,12 @@ int main(int argc, char** argv) {
     api.Size = sizeof(api);
     api.Version = blackout::APIVersion;
     api.GuestBase = memory.data();
-    api.Log = [](const char*) { assert(false); };
-    api.PublishService = [](void*, const char*, const void* provider) {
+    api.Log = [](const char*)
+    {
+        assert(false);
+    };
+    api.PublishService = [](void*, const char*, const void* provider)
+    {
         s_Provider = static_cast<const subtitles::Provider*>(provider);
         return true;
     };
