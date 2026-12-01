@@ -1,7 +1,7 @@
 #include "Catalog.hpp"
 #include "Message.hpp"
 #include <algorithm>
-namespace i18n
+namespace localization
 {
     namespace
     {

@@ -1,6 +1,6 @@
 #pragma once
 #include <blackout/I18N.hpp>
-namespace i18n
+namespace localization
 {
     class GameLanguage
     {

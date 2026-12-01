@@ -3,7 +3,7 @@
 #include "Catalog.hpp"
 #include <memory>
 
-namespace i18n
+namespace localization
 {
     blackout::LocalizationOwner LocalizationService::connect(const blackout::ModAPI* api)
     {

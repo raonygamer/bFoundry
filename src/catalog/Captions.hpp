@@ -1,6 +1,6 @@
 #pragma once
 #include <blackout/ModAPI.hpp>
-namespace i18n
+namespace localization
 {
     class Captions
     {

@@ -2,7 +2,7 @@
 #include <blackout/I18N.hpp>
 #include <optional>
 #include <string>
-namespace i18n
+namespace localization
 {
     class Message
     {

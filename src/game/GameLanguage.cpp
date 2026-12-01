@@ -10,7 +10,7 @@
 #include <blackout/ServiceRef.hpp>
 #include <cstdio>
 
-namespace i18n
+namespace localization
 {
     namespace
     {

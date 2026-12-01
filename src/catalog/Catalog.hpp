@@ -9,7 +9,7 @@
 #include <tuple>
 #include <vector>
 
-namespace i18n
+namespace localization
 {
     struct LanguageInfo
     {

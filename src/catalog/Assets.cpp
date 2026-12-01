@@ -3,7 +3,7 @@
 #include <fstream>
 #include <json.hpp>
 
-namespace i18n
+namespace localization
 {
     namespace
     {

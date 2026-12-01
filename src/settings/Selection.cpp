@@ -11,7 +11,7 @@
 #include <blackout/SharedOptions.hpp>
 #include <cstdio>
 #include <windows.h>
-namespace i18n
+namespace localization
 {
     const blackout::ModAPI* Selection::s_API{};
     std::string Selection::s_Preference;

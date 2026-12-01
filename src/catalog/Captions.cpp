@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <blackout/TextPresentation.hpp>
 #include <cctype>
-namespace i18n
+namespace localization
 {
     namespace
     {

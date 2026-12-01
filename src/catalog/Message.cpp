@@ -5,7 +5,7 @@
 #include <unicode/msgfmt.h>
 #include <vector>
 
-namespace i18n
+namespace localization
 {
     std::string Message::canonical(const char* tag)
     {
