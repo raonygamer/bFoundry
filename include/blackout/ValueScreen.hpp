@@ -1,9 +1,9 @@
 #pragma once
+#include <blackout/MenuItem.hpp>
 #include <blackout/OptionScreen.hpp>
 #include <blackout/Preferences.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <blackout/SettingValues.hpp>
-#include <blackout/MenuItem.hpp>
 #include <iterator>
 #include <string>
 

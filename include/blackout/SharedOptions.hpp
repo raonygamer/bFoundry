@@ -1,6 +1,6 @@
 #pragma once
-#include <blackout/ModAPI.hpp>
 #include <blackout/MenuItem.hpp>
+#include <blackout/ModAPI.hpp>
 #include <string>
 
 namespace blackout
