@@ -48,6 +48,7 @@ namespace fonts
         struct Error
         {
             double Cost{}, Peak{};
+            unsigned OpaqueErrors{};
         };
 
         PolygonCoverage(const BitmapFace& face, GlyphCell cell);

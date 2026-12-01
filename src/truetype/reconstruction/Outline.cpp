@@ -2,6 +2,7 @@
 #include "GlyphGeometry.hpp"
 #include "GlyphRegions.hpp"
 #include "PolygonFit.hpp"
+#include "RoundedFit.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -99,7 +100,10 @@ namespace fonts
             contour.pop_back();
         }
         if (!PolygonFit::refine(outline, face, cell))
+        {
             GlyphRegions::refine(outline, face, cell);
+            RoundedFit::refine(outline, face, cell);
+        }
         return outline;
     }
 }

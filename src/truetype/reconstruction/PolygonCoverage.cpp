@@ -52,7 +52,11 @@ namespace fonts
         Error e;
         for (size_t i = 0; i < m_Work.size(); ++i)
         {
-            double d = std::abs(std::abs(m_Work[i]) - m_Target[i]);
+            const double coverage = std::abs(m_Work[i]);
+            const double d = std::abs(coverage - m_Target[i]);
+            // Compare the near-solid silhouette between the two highest BC2 alpha levels.
+            constexpr double opaque = .95;
+            e.OpaqueErrors += (coverage >= opaque) != (m_Target[i] >= opaque);
             e.Cost += d * d;
             e.Peak = std::max(e.Peak, d);
         }

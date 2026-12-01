@@ -13,6 +13,7 @@ namespace retail
     {
         using Pixel = fonts::BitmapPixel;
         constexpr unsigned s_PixelOffset = 128;
+
         std::vector<unsigned> mortonAxis(unsigned length, unsigned other, bool vertical)
         {
             std::vector<unsigned> offsets(length);
@@ -30,6 +31,7 @@ namespace retail
             }
             return offsets;
         }
+
         Pixel mix(Pixel a, Pixel b, unsigned amount, unsigned units)
         {
             auto channel = [&](unsigned x, unsigned y)
@@ -39,11 +41,13 @@ namespace retail
             return { channel(a.B, b.B), channel(a.G, b.G), channel(a.R, b.R), channel(a.A, b.A) };
         }
     }
+
     std::uint32_t FontAtlas::publish()
     {
         m_Published = true;
         return m_Address;
     }
+
     FontAtlas::~FontAtlas()
     {
         if (m_Published)
@@ -51,6 +55,7 @@ namespace retail
         else if (m_Address)
             m_Memory.free(m_Address);
     }
+
     std::unique_ptr<FontAtlas> FontAtlas::create(const blackout::GuestGraphicsMemory& memory, const FontSource& source, const fonts::FontFace& face, IDWriteFactory2& factory, unsigned scale)
     {
         if (!std::has_single_bit(scale) || scale > 8)
@@ -59,7 +64,7 @@ namespace retail
         const auto& pixels = source.Pixels;
         std::vector<bool> replaced(w * h);
         const int width = w * scale, height = h * scale;
-        auto atlas = std::unique_ptr<FontAtlas>(new FontAtlas(memory));
+        auto atlas = std::unique_ptr<FontAtlas>(new FontAtlas(memory, source.TableEnd));
         atlas->m_Address = memory.allocate(s_PixelOffset + width * height * sizeof(Pixel), 128);
         if (!atlas->m_Address)
             return {};
@@ -92,6 +97,7 @@ namespace retail
                 continue;
             for (int y = 0; y < cell.H; ++y) std::fill_n(replaced.begin() + (cell.Y + y) * w + cell.X, cell.W, true);
             rendered.insert(cell);
+            int left = cell.W * int(scale), right = 0;
             for (int y = 0; y < cell.H * int(scale); ++y)
             {
                 const int row = y - mask->Bounds.top;
@@ -100,8 +106,19 @@ namespace retail
                 {
                     const int col = x - mask->Bounds.left;
                     const auto alpha = (row >= 0 && row < int(mask->height()) && col >= 0 && col < int(mask->width())) ? mask->Coverage[std::size_t(row) * mask->width() + col] : std::uint8_t{};
+                    if (alpha >= 128)
+                    {
+                        left = std::min(left, x);
+                        right = std::max(right, x + 1);
+                    }
                     dest[xs[cell.X * scale + x] | ys[cell.Y * scale + y]] = { 255, 255, 255, alpha };
                 }
+            }
+            if (left < right)
+            {
+                const auto [first, last] = source.Letters.equal_range(cell);
+                for (auto it = first; it != last; ++it)
+                    atlas->m_Spacing.add(it->second, left, right, w, width);
             }
             ++outlines;
         }

@@ -15,7 +15,7 @@ namespace fonts
         bool digest(const BitmapFace& source, std::string_view family, Digest& output)
         {
             // The key includes every input to the contour fit and face metrics.
-            std::vector<std::uint8_t> data{ 'B', 'F', 4 };
+            std::vector<std::uint8_t> data{ 'B', 'F', 5 };
             data.reserve(data.size() + family.size() + source.Pixels.size() * sizeof(BitmapPixel) + source.Glyphs.size() * 32);
             data.insert(data.end(), family.begin(), family.end());
             auto append = [&](auto value)

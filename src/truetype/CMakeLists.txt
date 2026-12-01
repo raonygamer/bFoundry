@@ -15,12 +15,16 @@ set(sources
     reconstruction/GlyphGeometry.cpp
     reconstruction/GlyphRegions.cpp
     reconstruction/PolygonCoverage.cpp
+    reconstruction/ContourGeometry.cpp
     reconstruction/PolygonFit.cpp
+    reconstruction/RoundedContour.cpp
+    reconstruction/RoundedFit.cpp
     reconstruction/BitmapFace.cpp
     reconstruction/Outline.cpp
     reconstruction/FontTable.cpp
     reconstruction/ScalableFont.cpp
     reconstruction/FontCache.cpp
+    retail/LetterSpacing.cpp
     retail/FontSource.cpp
     retail/FontAtlas.cpp
     retail/FontBinding.cpp

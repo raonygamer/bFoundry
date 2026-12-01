@@ -18,17 +18,31 @@ namespace retail
             blackout::Padding<0x2107c> BeforeFonts;
             std::array<blackout::GPointer<Font>, 2> Fonts;
         };
+
         static_assert(offsetof(Game, Fonts) == 0x2107c);
+
         struct TextureCall
         {
             std::uint32_t ReturnAddress, Stage, Material;
         };
+
+        std::array<blackout::GPointer<Font>, 2> fontObjects(const blackout::ModAPI& api)
+        {
+            std::array<blackout::GPointer<Font>, 2> objects{};
+            blackout::GPointer<Game> game;
+            if (api.readGuest(Game::Current.address(), &game, sizeof(game)) && game &&
+                game.address() <= UINT32_MAX - sizeof(Game))
+                api.readGuest(game.address() + offsetof(Game, Fonts), objects.data(), sizeof(objects));
+            return objects;
+        }
     }
+
     FontBinding& FontBinding::instance()
     {
         static FontBinding s_Binding;
         return s_Binding;
     }
+
     void FontBinding::start(const blackout::ModAPI& api)
     {
         if (!api.ImageSHA1 || Game::ImageSHA1 != api.ImageSHA1 || !blackout::bindGuestMemory(api))
@@ -48,6 +62,7 @@ namespace retail
         }
         m_API = &api;
     }
+
     void FontBinding::viewport(float width, float height)
     {
         // Retail glyphs are authored for a 480-unit stage. Keep a discrete raster density
@@ -57,18 +72,19 @@ namespace retail
                                                            : 2;
         m_Scale.store(density, std::memory_order_relaxed);
     }
+
     void FontBinding::bind(X86Context* cpu, std::uint8_t* base)
     {
         auto& self = instance();
         auto& call = *reinterpret_cast<TextureCall*>(base + cpu->esp);
         const auto original = call.Material;
-        if (original && self.reconstructionEnabled())
+        if (original && self.m_UsingReconstruction.load(std::memory_order_acquire))
             for (auto& slot : self.m_Slots)
             {
                 if (slot.Original.load(std::memory_order_acquire) != original)
                     continue;
                 std::lock_guard lock(self.m_BindLock);
-                if (slot.Original.load() == original)
+                if (self.m_UsingReconstruction.load(std::memory_order_relaxed) && slot.Original.load() == original)
                     if (auto replacement = slot.Replacement.load())
                     {
                         call.Material = replacement;
@@ -80,6 +96,7 @@ namespace retail
             }
         self.m_Original(cpu, base);
     }
+
     void FontBinding::tick()
     {
         if (!m_API)
@@ -87,11 +104,7 @@ namespace retail
         const auto scale = m_Scale.load(std::memory_order_relaxed);
         if (!scale)
             return;
-        std::array<blackout::GPointer<Font>, 2> objects{};
-        blackout::GPointer<Game> game;
-        if (m_API->readGuest(Game::Current.address(), &game, sizeof(game)) && game &&
-            game.address() <= UINT32_MAX - sizeof(Game))
-            m_API->readGuest(game.address() + offsetof(Game, Fonts), objects.data(), sizeof(objects));
+        const auto objects = fontObjects(*m_API);
         Sources current{};
         std::array<Font, 2> headers{};
         std::array<Texture, 2> textures{};
@@ -114,6 +127,8 @@ namespace retail
                     std::lock_guard lock(m_BindLock);
                     m_Slots[i].Original.store(0, std::memory_order_release);
                     m_Slots[i].Replacement.store(0, std::memory_order_release);
+                    if (m_Active[i] && current[i].Object == m_Observed[i].Object)
+                        m_Active[i]->setSpacing(*m_API, headers[i], false);
                     retired[i] = std::move(m_Active[i]);
                 }
                 m_Sources[i].reset();
@@ -124,6 +139,15 @@ namespace retail
                         m_Sources[i] = std::make_shared<FontSource>(std::move(*source));
             }
             m_Observed = current;
+        }
+        const bool enabled = reconstructionEnabled();
+        if (enabled != m_UsingReconstruction.load(std::memory_order_relaxed))
+        {
+            std::lock_guard lock(m_BindLock);
+            for (unsigned i = 0; i < m_Active.size(); ++i)
+                if (m_Active[i])
+                    m_Active[i]->setSpacing(*m_API, headers[i], enabled);
+            m_UsingReconstruction.store(enabled, std::memory_order_release);
         }
         if (m_Work.valid())
         {
@@ -142,6 +166,9 @@ namespace retail
                         auto& atlas = result.Atlases[i];
                         if (!atlas)
                             continue;
+                        if (m_Active[i])
+                            m_Active[i]->setSpacing(*m_API, headers[i], false);
+                        atlas->setSpacing(*m_API, headers[i], enabled);
                         m_Slots[i].Replacement.store(atlas->publish(), std::memory_order_release);
                         m_Slots[i].Original.store(current[i].Material, std::memory_order_release);
                         atlas.swap(m_Active[i]);
@@ -178,13 +205,17 @@ namespace retail
             return result;
         });
     }
+
     void FontBinding::stop()
     {
-        m_API = nullptr;
+        const auto objects = m_API ? fontObjects(*m_API) : std::array<blackout::GPointer<Font>, 2>{};
         {
             std::lock_guard lock(m_BindLock);
             for (unsigned i = 0; i < m_Slots.size(); ++i)
             {
+                Font font{};
+                if (m_Active[i] && objects[i] && objects[i].address() == m_Observed[i].Object && m_API->readGuest(objects[i].address(), &font, sizeof(font)))
+                    m_Active[i]->setSpacing(*m_API, font, false);
                 auto& slot = m_Slots[i];
                 slot.Original.store(0);
                 slot.Replacement.store(0);
@@ -199,5 +230,6 @@ namespace retail
         m_Requested = m_Observed = {};
         m_RequestedScale = 0;
         m_Memory.reset();
+        m_API = nullptr;
     }
 }

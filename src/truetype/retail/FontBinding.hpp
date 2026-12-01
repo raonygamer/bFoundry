@@ -12,6 +12,7 @@ namespace retail
     public:
         static FontBinding& instance();
         void start(const blackout::ModAPI& api);
+
         bool available() const
         {
             return m_API != nullptr;
@@ -36,12 +37,15 @@ namespace retail
         {
             std::atomic<std::uint32_t> Original{}, Replacement{};
         };
+
         using Pair = std::array<std::unique_ptr<FontAtlas>, 2>;
+
         struct SourceID
         {
             std::uint32_t Object{}, Material{}, Pixels{}, Format{}, Glyphs{};
             bool operator==(const SourceID&) const = default;
         };
+
         using Sources = std::array<SourceID, 2>;
         static void bind(X86Context* cpu, std::uint8_t* base);
         const blackout::ModAPI* m_API{};
@@ -52,16 +56,19 @@ namespace retail
         Sources m_Requested{}, m_Observed{};
         unsigned m_RequestedScale{};
         using Faces = std::array<std::shared_ptr<fonts::FontFace>, 2>;
+
         struct Preparation
         {
             Faces Fonts;
             Pair Atlases;
         };
+
         std::array<std::shared_ptr<const FontSource>, 2> m_Sources;
         Faces m_Faces;
         std::future<Preparation> m_Work;
         Pair m_Active;
         std::mutex m_BindLock;
+        std::atomic<bool> m_UsingReconstruction{};
         blackout::GuestFunction m_Original{};
     };
 }

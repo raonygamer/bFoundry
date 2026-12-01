@@ -1,5 +1,5 @@
 #include "PolygonFit.hpp"
-#include "PolygonCoverage.hpp"
+#include "ContourGeometry.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -8,35 +8,6 @@ namespace fonts
 {
     namespace
     {
-        PolygonVertex asPoint(OutlinePoint p)
-        {
-            return { p.X, p.Y };
-        }
-
-        Ring flatten(const Contour& contour)
-        {
-            Ring points;
-            auto a = asPoint(contour.front());
-            for (size_t i = 1; i <= contour.size(); ++i)
-            {
-                const auto& command = contour[i % contour.size()];
-                auto b = asPoint(command);
-                const bool curve = !command.OnCurve;
-                auto c = curve ? asPoint(contour[++i % contour.size()]) : b;
-                double arc = (b - a).length() + (c - b).length();
-                int count = std::max(1, int(std::ceil(arc * 4)));
-                for (int j = 0; j < count; ++j)
-                {
-                    double t = double(j) / count, s = 1. - t;
-                    auto p = curve ? a * (s * s) + b * (2 * s * t) + c * (t * t) : a * s + c * t;
-                    if (points.empty() || (p - points.back()).length() > .015)
-                        points.push_back(p);
-                }
-                a = c;
-            }
-            return points;
-        }
-
         void simplify(const Ring& ring, size_t first, size_t last, std::vector<size_t>& knots)
         {
             const auto origin = ring[first], d = ring[last] - origin;
@@ -113,7 +84,7 @@ namespace fonts
 
         Ring polygon(const Contour& contour)
         {
-            auto ring = flatten(contour);
+            auto ring = ContourGeometry::flatten(contour);
             if (ring.size() < 3 || ring.size() > 2048)
                 return {};
             auto farthest = [&]()
@@ -146,53 +117,6 @@ namespace fonts
             return result;
         }
 
-    }
-
-    namespace
-    {
-        bool contains(const Ring& ring, PolygonVertex p)
-        {
-            bool inside = false;
-            for (std::size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++)
-            {
-                auto a = ring[i], b = ring[j];
-                if ((a.Y > p.Y) != (b.Y > p.Y) && p.X < (b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y) + a.X)
-                    inside = !inside;
-            }
-            return inside;
-        }
-
-        bool intersects(PolygonVertex a, PolygonVertex b, PolygonVertex c, PolygonVertex d)
-        {
-            if (std::max(a.X, b.X) < std::min(c.X, d.X) || std::max(c.X, d.X) < std::min(a.X, b.X) || std::max(a.Y, b.Y) < std::min(c.Y, d.Y) || std::max(c.Y, d.Y) < std::min(a.Y, b.Y))
-                return false;
-            auto s = b - a, t = d - c;
-            return s.cross(c - a) * s.cross(d - a) <= 0 && t.cross(a - c) * t.cross(b - c) <= 0;
-        }
-
-        bool preservesTopology(const Polygons& paths, const Outline& original)
-        {
-            for (std::size_t i = 0; i < paths.size(); ++i)
-            {
-                auto& a = paths[i];
-                for (std::size_t j = i; j < paths.size(); ++j)
-                {
-                    auto& b = paths[j];
-                    for (std::size_t u = 0; u < a.size(); ++u)
-                        for (std::size_t v = (i == j ? u + 1 : 0); v < b.size(); ++v)
-                        {
-                            if (i == j && (v == u + 1 || (u == 0 && v + 1 == a.size())))
-                                continue;
-                            if (intersects(a[u], a[(u + 1) % a.size()], b[v], b[(v + 1) % b.size()]))
-                                return false;
-                        }
-                    if (i != j && (contains(a, b.front()) != contains(flatten(original[i]), asPoint(original[j].front())) ||
-                                   contains(b, a.front()) != contains(flatten(original[j]), asPoint(original[i].front()))))
-                        return false;
-                }
-            }
-            return true;
-        }
     }
 
     bool PolygonFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
@@ -277,7 +201,7 @@ namespace fonts
                         coordinate = best;
                     }
         }
-        if (error.Peak > .105 || error.Cost > .0008 * cell.W * cell.H || !preservesTopology(paths, outline))
+        if (error.Peak > .105 || error.Cost > .0008 * cell.W * cell.H || !ContourGeometry::preservesTopology(paths, outline))
             return false;
         Outline result;
         for (auto& path : paths)

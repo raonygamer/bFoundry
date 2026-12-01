@@ -4,11 +4,13 @@
 #include <algorithm>
 #include <bcdec.h>
 #include <cmath>
+
 namespace retail
 {
     namespace
     {
         using Pixel = fonts::BitmapPixel;
+
         bool artwork(std::uint16_t code)
         {
             switch (code)
@@ -31,6 +33,7 @@ namespace retail
                 return false;
             }
         }
+
         std::vector<Pixel> originalPixels(const std::uint8_t* bytes, int w, int h)
         {
             std::vector<Pixel> pixels(w * h);
@@ -50,6 +53,7 @@ namespace retail
             return pixels;
         }
     }
+
     std::optional<FontSource> FontSource::capture(const blackout::ModAPI& api, const Font& font, Texture descriptor, const blackout::GuestGraphicsMemory& memory)
     {
         const int w = 1 << ((descriptor.Format >> 20) & 15), h = 1 << ((descriptor.Format >> 24) & 15);
@@ -65,6 +69,7 @@ namespace retail
         source.Width = w;
         source.Height = h;
         source.Descriptor = descriptor;
+        source.TableEnd = font.Last;
         source.ScaleX = font.ScaleX;
         source.ScaleY = font.ScaleY;
         source.Spacing = font.Spacing;
@@ -92,6 +97,10 @@ namespace retail
                     if (cell.W <= 0 || cell.H <= 0 || cell.X + cell.W > w || cell.Y + cell.H > h)
                         continue;
                 }
+                WORD type{};
+                const WCHAR character = g.Code;
+                if (cell.W && GetStringTypeW(CT_CTYPE1, &character, 1, &type) && (type & C1_ALPHA))
+                    source.Letters.emplace(cell, LetterTarget{ blackout::GPointer<Glyph>(address), font.Buckets[bucket], g.Code, g.Left, g.Advance });
                 source.Glyphs.try_emplace(g.Code, fonts::BitmapGlyph{ cell, g.Left, g.Top, g.Advance, artwork(g.Code) });
             }
         }
