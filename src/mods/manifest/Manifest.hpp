@@ -32,6 +32,6 @@ namespace mods
         unsigned APIVersion = 1;
         std::string Activation = "always";
     };
-    Manifest ReadManifest(const std::filesystem::path& path);
-    bool Matches(const Range& range, const semver::version& version);
+    Manifest readManifest(const std::filesystem::path& path);
+    bool matches(const Range& range, const semver::version& version);
 }

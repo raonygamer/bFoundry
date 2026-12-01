@@ -41,5 +41,5 @@ namespace mods
         std::uint64_t m_Remaining = 16ull << 30;
         bool m_Replace{}, m_Committed{};
     };
-    std::filesystem::path ChoosePackage();
+    std::filesystem::path choosePackage();
 }

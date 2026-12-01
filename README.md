@@ -6,7 +6,7 @@ At startup the host inspects immediate children of `mods/` and `mods/bundled/` f
 
 External versions of the same runtime follow semantic version precedence, with the bundled version winning ties and an explicitly selected version taking precedence. The runtime remains active throughout the game session.
 
-Runtime 1.1 adds guest-callable native callbacks. The SDK takes a typed host function and returns a four-byte function address for the guest and a registration handle for the mod. Retiring a registration preserves its guest return convention and keeps the module resident until active calls return. The host SDK guide includes a complete example using a translated game routine. [Native mod guide](https://github.com/raonygamer/blackout/blob/main/docs/native-mods.md)
+Runtime 1.2 uses SafetyHook at the recompilation’s indirect-call dispatcher to support guest-callable native callbacks. The original dispatcher handles ordinary game calls. Callback addresses are issued on demand and stay unique for the lifetime of the process. The SDK takes a typed host function and returns a four-byte function address for the guest and a registration handle for the mod. Retiring a registration preserves its guest return convention and keeps the module resident until active calls return. The host SDK guide includes a complete example using a translated game routine. [Native mod guide](https://github.com/raonygamer/blackout/blob/main/docs/native-mods.md)
 
 ## Building the package
 

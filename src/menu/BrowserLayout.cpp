@@ -57,9 +57,9 @@ namespace runtime
         if (m_Title)
         {
             m_Holder->Colours[0] = std::bit_cast<std::uint32_t>(1.f);
-            for (auto part = FirstChild(m_Holder); part; part = part->Next)
+            for (auto part = firstChild(m_Holder); part; part = part->Next)
                 if (!retained(part))
-                    ShowClip(part, false);
+                    showClip(part, false);
             rows = { m_Holder.address(), m_Handles.data(), m_Count, 9, (right - left - 13.f) / 250.f, true };
         }
     }

@@ -12,25 +12,25 @@ extern "C"
     typedef void (*BlackGuestFn)(X86Context* cpu, uint8_t* guest_base);
     typedef struct BlackSymbol
     {
-        const char* name;
-        uint32_t guest_address;
-        uint32_t is_function;
+        const char* Name;
+        uint32_t GuestAddress;
+        uint32_t IsFunction;
     } BlackSymbol;
 
     typedef struct BlackModApi
     {
-        uint32_t abi, size;
-        const char* image_sha1;
-        const BlackSymbol* symbols;
-        size_t symbol_count;
-        const BlackSymbol* (*find_symbol)(const char* name);
-        const char* (*loaded_version)(const char* uuid);
-        BlackGuestFn (*resolve_function)(uint32_t address);
-        int (*read_guest)(uint32_t address, void* out, size_t size);
+        uint32_t ABI, Size;
+        const char* ImageSha1;
+        const BlackSymbol* Symbols;
+        size_t SymbolCount;
+        const BlackSymbol* (*FindSymbol)(const char* name);
+        const char* (*LoadedVersion)(const char* uuid);
+        BlackGuestFn (*ResolveFunction)(uint32_t address);
+        int (*ReadGuest)(uint32_t address, void* out, size_t size);
         /* Init only. expected may be NULL for an unconditional data patch. */
-        int (*patch_guest)(uint32_t address, const void* expected, const void* bytes, size_t size);
+        int (*PatchGuest)(uint32_t address, const void* expected, const void* bytes, size_t size);
         /* Init only. Call *original with the same arguments to continue the game function. */
-        int (*hook)(uint32_t function_address, BlackGuestFn replacement, BlackGuestFn* original);
+        int (*Hook)(uint32_t function_address, BlackGuestFn replacement, BlackGuestFn* original);
     } BlackModApi;
 
 /* UTF-8 absolute mod directory. Return nonzero to accept initialization.

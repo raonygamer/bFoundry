@@ -13,7 +13,7 @@ namespace mods
     namespace fs = std::filesystem;
     namespace
     {
-        std::string Extension(const fs::path& path)
+        std::string extension(const fs::path& path)
         {
             auto ext = path.extension().string();
             std::ranges::transform(ext, ext.begin(), [](unsigned char c)
@@ -22,7 +22,7 @@ namespace mods
             });
             return ext;
         }
-        ModDiscovery::Packages Installed(const fs::path& root, const ModPreferences& preferences)
+        ModDiscovery::Packages installed(const fs::path& root, const ModPreferences& preferences)
         {
             return ModDiscovery::discover(root / "bundled", root, [](const fs::path&, const std::string&)
             {
@@ -33,7 +33,7 @@ namespace mods
             LoadPlan Plan;
             std::set<std::string> Enabled;
         };
-        Selection Resolve(const ModDiscovery::Packages& packages, const ModPreferences& preferences)
+        Selection resolve(const ModDiscovery::Packages& packages, const ModPreferences& preferences)
         {
             ModIndex index;
             std::map<std::string, Manifest> manifests;
@@ -51,9 +51,9 @@ namespace mods
                 index.resolveDependencies(mod);
                 valid.emplace(id, &mod);
             }
-            auto plan = Plan(valid);
-            auto enabled = ActivationPolicy::selected(plan, valid, preferences);
-            return { std::move(plan), std::move(enabled) };
+            auto loadOrder = plan(valid);
+            auto enabled = ActivationPolicy::selected(loadOrder, valid, preferences);
+            return { std::move(loadOrder), std::move(enabled) };
         }
     }
     PackageImport::PackageImport(const fs::path& root) :
@@ -74,10 +74,10 @@ namespace mods
     std::unique_ptr<PackageImport> PackageImport::prepare(const fs::path& file, const fs::path& root, const ModPreferences& preferences)
     {
         auto session = std::unique_ptr<PackageImport>(new PackageImport(root));
-        session->m_Current = Installed(root, preferences);
-        if (Extension(file) == ".bmod")
+        session->m_Current = installed(root, preferences);
+        if (extension(file) == ".bmod")
             session->stage(file);
-        else if (Extension(file) == ".bpack")
+        else if (extension(file) == ".bpack")
         {
             ZIPReader pack(file);
             for (unsigned i = 0; i < pack.count(); ++i)
@@ -85,7 +85,7 @@ namespace mods
                 auto name = pack.path(i);
                 if (pack.directory(i))
                     continue;
-                if (Extension(name) != ".bmod")
+                if (extension(name) != ".bmod")
                     throw std::runtime_error("Expected .bmod in pack");
                 const auto nested = session->m_Stage / "entry.bmod";
                 pack.extract(i, nested, session->m_Remaining);
@@ -98,7 +98,7 @@ namespace mods
         if (session->m_UUIDs.empty())
             throw std::runtime_error("Package contains no mods");
         session->compare(preferences);
-        if (Extension(file) == ".bpack" && !session->m_Items.empty())
+        if (extension(file) == ".bpack" && !session->m_Items.empty())
             session->m_Replace = true;
         return session;
     }
@@ -128,7 +128,7 @@ namespace mods
         if (manifest == zip.count() || !dll)
             throw std::runtime_error("A .bmod needs mod.json and mod.dll");
         zip.extract(manifest, directory / "mod.json", m_Remaining);
-        auto info = ReadManifest(directory / "mod.json");
+        auto info = readManifest(directory / "mod.json");
         if (!m_UUIDs.insert(info.UUID).second || (!info.ID.empty() && !m_IDs.insert(info.ID).second))
             throw std::runtime_error("Duplicate mod in package");
         for (const auto& [uuid, installed] : m_Current)
@@ -149,7 +149,7 @@ namespace mods
                 Manifest old;
                 try
                 {
-                    old = ReadManifest(entry.path() / "mod.json");
+                    old = readManifest(entry.path() / "mod.json");
                 }
                 catch (const std::exception&)
                 {
@@ -201,7 +201,7 @@ namespace mods
         }
         if (m_Items.empty())
             return;
-        auto before = Resolve(m_Current, preferences), after = Resolve(next, preferences);
+        auto before = resolve(m_Current, preferences), after = resolve(next, preferences);
         std::vector<std::string> warnings;
         for (const auto& uuid : before.Plan.Order)
         {
@@ -226,7 +226,7 @@ namespace mods
         if (m_Committed || m_Items.empty())
             return 0;
         // Re-evaluate the entire preview if another install or preference changed while the dialog was open.
-        auto live = Installed(m_Root, preferences);
+        auto live = installed(m_Root, preferences);
         if (live.size() != m_Current.size() || !std::ranges::equal(live, m_Current, [](const auto& a, const auto& b)
         {
             return a.first == b.first && a.second.Directory == b.second.Directory && a.second.Info.VersionText == b.second.Info.VersionText && a.second.Error == b.second.Error;

@@ -11,13 +11,13 @@ namespace
     namespace fs = std::filesystem;
     constexpr char s_UUID[] = "db5efc64-3f1a-42ee-b179-6010dfb740de";
 
-    std::string Manifest(std::string version, const char* id = "test-ui")
+    std::string manifest(std::string version, const char* id = "test-ui")
     {
         return std::string(R"({"schemaVersion":1,"apiVersion":2,"uuid":")") + s_UUID + R"(","id":")" + id +
                R"(","name":"UI","author":"Test","description":"UI","version":")" + version + R"(","dependencies":[]})";
     }
 
-    void Archive(const fs::path& path, const std::string& manifest)
+    void writeArchive(const fs::path& path, const std::string& manifest)
     {
         mz_zip_archive zip{};
         auto name = path.string();
@@ -49,7 +49,7 @@ int main(int argc, char** argv)
     };
     assert(discover().empty());
     fs::create_directory(base / "package");
-    auto bundled = Manifest("1.9.0");
+    auto bundled = manifest("1.9.0");
     bundled.insert(1, R"("always_active":true,)");
     std::ofstream(base / "package/mod.json") << bundled;
     std::ofstream(base / "package/mod.dll") << "base";
@@ -61,7 +61,7 @@ int main(int argc, char** argv)
     for (const auto* version : { "1.10.0-beta.1", "1.10.0" })
     {
         auto archive = root / (std::string(version) + ".bmod");
-        Archive(archive, Manifest(version));
+        writeArchive(archive, manifest(version));
         auto pending = prepare(archive);
         assert(pending->needsConfirmation() && selected().Info.VersionText != version);
         assert(pending->commit(preferences) == 1);
@@ -72,9 +72,9 @@ int main(int argc, char** argv)
     }
     // Enhanced-style packs include already bundled packages alongside new ones.
     const auto pack = root / "collection.bpack";
-    auto extra = Manifest("1.0.0", "extra");
+    auto extra = manifest("1.0.0", "extra");
     extra.replace(extra.find(s_UUID), sizeof(s_UUID) - 1, "26483140-be14-43e6-9d7a-f67d8b61afcc");
-    Archive(root / "extra.bmod", extra);
+    writeArchive(root / "extra.bmod", extra);
     mz_zip_archive collection{};
     assert(mz_zip_writer_init_file(&collection, pack.string().c_str(), 0));
     for (const char* file : { "1.10.0.bmod", "extra.bmod" })
@@ -88,7 +88,7 @@ int main(int argc, char** argv)
     const auto rejected = [&](const std::string& manifest)
     {
         const auto archive = root / "reject.bmod";
-        Archive(archive, manifest);
+        writeArchive(archive, manifest);
         try
         {
             prepare(archive);
@@ -99,14 +99,14 @@ int main(int argc, char** argv)
         }
         return false;
     };
-    assert(rejected(Manifest("2.0.0", "other-id")));
+    assert(rejected(manifest("2.0.0", "other-id")));
     auto client = extra;
     const auto array = client.find("[]");
     client.replace(array, 2, R"([{"id":"test-ui","version":">=1.10.0"}])");
     client.insert(1, R"("defaultEnabled":true,)");
     std::ofstream(discover().at("26483140-be14-43e6-9d7a-f67d8b61afcc").Directory / "mod.json") << client;
     const auto lower = root / "lower.bmod";
-    Archive(lower, Manifest("1.8.0"));
+    writeArchive(lower, manifest("1.8.0"));
     {
         auto cancel = prepare(lower);
         assert(cancel->needsConfirmation() && std::ranges::find(cancel->summary(), "Will disable UI") != cancel->summary().end());
@@ -126,11 +126,11 @@ int main(int argc, char** argv)
     auto manual = user / "manual";
     fs::create_directory(manual);
     std::ofstream(manual / "mod.dll") << "manual";
-    std::ofstream(manual / "mod.json") << Manifest("1.9.0+repacked");
+    std::ofstream(manual / "mod.json") << manifest("1.9.0+repacked");
     assert(selected().Directory == base / "package");
-    std::ofstream(manual / "mod.json") << Manifest("2.0.0", "conflicting-id");
+    std::ofstream(manual / "mod.json") << manifest("2.0.0", "conflicting-id");
     assert(selected().Directory == base / "package");
-    std::ofstream(manual / "mod.json") << Manifest("2.0.0");
+    std::ofstream(manual / "mod.json") << manifest("2.0.0");
     fs::remove(manual / "mod.dll");
     assert(selected().Directory == base / "package");
 }

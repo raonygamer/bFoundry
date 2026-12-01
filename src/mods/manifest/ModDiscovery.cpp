@@ -19,7 +19,7 @@ namespace mods
             {
                 if (dir == reserved || !fs::is_regular_file(dir / "mod.json"))
                     continue;
-                auto manifest = ReadManifest(dir / "mod.json");
+                auto manifest = readManifest(dir / "mod.json");
                 if (self && dir != runtime && (manifest.IsRuntime || manifest.UUID == self->UUID || manifest.ID == self->ID))
                 {
                     report(dir, "Skipped package because a runtime is already selected");
@@ -75,7 +75,7 @@ namespace mods
 
     ModDiscovery::Packages ModDiscovery::discover(const fs::path& bundled, const fs::path& user, Report report, const Versions& pins, const fs::path& runtime)
     {
-        const auto self = runtime.empty() ? std::optional<Manifest>{} : std::optional{ ReadManifest(runtime / "mod.json") };
+        const auto self = runtime.empty() ? std::optional<Manifest>{} : std::optional{ readManifest(runtime / "mod.json") };
         auto selected = scan(bundled, report, pins, {}, runtime, self ? &*self : nullptr);
         for (auto& [uuid, package] : selected) package.Baseline = true;
         std::map<std::string, std::string> bundledIDs;

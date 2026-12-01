@@ -31,7 +31,7 @@ namespace runtime
             out.Handle = Clip(s.member(m_Holder.address(), name.c_str()));
             if (!out.Handle)
                 out.Handle = Clip(s.duplicateClip(m_Holder.address(), scene.SourceClip, name.c_str(), std::to_string(depth).c_str()));
-            if (!Character(out.Handle))
+            if (!blackout::movie::character(out.Handle))
                 return false;
             out.Handle->Data->Flags &= ~PlayingFlag;
             out.Text = s.bindText(out.Handle.address(), nullptr, ("$" + name).c_str());
@@ -72,16 +72,16 @@ namespace runtime
                 return false;
         if (!s.setMember(menu, "mfuncFunctionBack", 0) || !s.setString(menu, "mstrPageBack", scene.Page))
             return false;
-        const auto panel = ChildAtDepth(m_Main, scene.BackdropDepth);
-        if (Character(panel) && !Named(panel))
-            m_Backdrop = ChildAtDepth(panel, 1);
+        const auto panel = childAtDepth(m_Main, scene.BackdropDepth);
+        if (blackout::movie::character(panel) && !named(panel))
+            m_Backdrop = childAtDepth(panel, 1);
         if (m_Backdrop)
-            for (auto part = FirstChild(panel); part; part = part->Next) ShowClip(part, part == m_Backdrop);
+            for (auto part = firstChild(panel); part; part = part->Next) showClip(part, part == m_Backdrop);
         const auto clear = [&](Clip holder)
         {
-            for (auto part = FirstChild(holder); part; part = part->Next)
+            for (auto part = firstChild(holder); part; part = part->Next)
                 if (part != m_Selector && part != m_Holder && !(m_Backdrop && part == panel) && !retained(part))
-                    ShowClip(part, false);
+                    showClip(part, false);
         };
         if (m_Title)
             clear(m_Main);
@@ -95,8 +95,8 @@ namespace runtime
         m_Count = std::clamp(count, std::size_t{ 1 }, MaxRows);
         for (std::size_t i = 0; i < MaxRows; ++i)
         {
-            ShowClip(m_Names[i].Handle, i < m_Count);
-            ShowClip(m_Values[i].Handle, i < m_Count);
+            showClip(m_Names[i].Handle, i < m_Count);
+            showClip(m_Values[i].Handle, i < m_Count);
         }
         s.setMember(m_Handles[m_Count - 1], "buttonDown", 0);
         for (std::size_t i = 1; i < m_Count; ++i) s.link(m_Handles[i - 1], m_Handles[i]);

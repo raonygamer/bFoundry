@@ -3,6 +3,8 @@
 #define BLACK_MOD_HOST
 #include "mods/lifecycle/ModManager.hpp"
 #include "mods/callbacks/GuestCallbacks.hpp"
+#include "mods/callbacks/GuestDispatchHook.hpp"
+#include "mods/callbacks/RawCallbackEntries.hpp"
 #include "mods/compat/LegacyAPI.hpp"
 #include "mods/hooks/HookRegistry.hpp"
 #include "mods/import/PackageImporter.hpp"
@@ -95,7 +97,7 @@ namespace mods
                 s_Caller = Previous;
             }
         };
-        const char* LoadedVersion(const char* uuid)
+        const char* loadedVersion(const char* uuid)
         {
             if (!uuid)
                 return nullptr;
@@ -109,38 +111,45 @@ namespace mods
             return it->second.Info.VersionText.c_str();
         }
 
-        bool Authorized(void* owner)
+        bool authorized(void* owner)
         {
             return s_Caller && s_Caller == owner && !s_Caller->Retiring;
         }
 
-        blackout::Handle RegisterSymbol(void* owner, const char* name, const char* mangledName, uint32_t address)
+        blackout::Handle registerSymbol(void* owner, const char* name, const char* mangledName, uint32_t address)
         {
-            if (!Authorized(owner))
+            if (!authorized(owner))
                 return 0;
             auto handle = s_NextHandle++;
             return s_Registry.registerAlias(owner, handle, name, mangledName, address) ? handle : 0;
         }
 
-        blackout::Handle RegisterFunctionAlias(void* owner, const char* alias, const char* targetName)
+        blackout::Handle registerFunctionAlias(void* owner, const char* alias, const char* targetName)
         {
             auto target = s_Registry.find(targetName);
-            return target && target->IsFunction ? RegisterSymbol(owner, alias, nullptr, target->GuestAddress) : 0;
+            return target && target->IsFunction ? registerSymbol(owner, alias, nullptr, target->GuestAddress) : 0;
         }
 
-        blackout::GuestFunction ResolveCallable(uint32_t address)
+        blackout::GuestFunction resolveCallable(uint32_t address)
         {
             if (auto fn = s_Registry.resolve(address))
                 return fn;
-            return GuestCallbacks::resolve(address);
+            return RawCallbackEntries::resolve(address);
         }
 
-        blackout::Handle RegisterGuestCallback(void* owner, blackout::GuestCallbackLayout layout, blackout::GuestCallbackBody body, uint32_t* address)
+        bool invokeGuest(std::uint32_t address, const std::uint32_t* words, std::size_t count, blackout::GuestCallResult* result, const blackout::GuestRegisterArgument* registers, std::size_t registerCount)
+        {
+            if (GuestCallbacks::inRange(address))
+                return GuestCallbacks::invoke(s_Host->Guest, address, words, count, result, registers, registerCount);
+            return s_Host->Guest.Invoke(s_Registry.resolve(address), words, count, result, registers, registerCount);
+        }
+
+        blackout::Handle registerGuestCallback(void* owner, blackout::GuestCallbackLayout layout, blackout::GuestCallbackBody body, uint32_t* address)
         {
             if (!address)
                 return 0;
             *address = 0;
-            if (!Authorized(owner) || !body || s_Host->Size < offsetof(blackout::RuntimeHost, ExposeGuestEntry) + sizeof(s_Host->ExposeGuestEntry))
+            if (!authorized(owner) || !body || !GuestDispatchHook::install())
                 return 0;
             const auto handle = s_NextHandle++;
             auto& callbacks = s_Caller->Callbacks;
@@ -149,7 +158,7 @@ namespace mods
                 auto [it, inserted] = callbacks.try_emplace(handle, 0);
                 if (!inserted)
                     return 0;
-                *address = GuestCallbacks::add(s_Host->ExposeGuestEntry, layout, body, s_Caller->Code, s_Caller->Loaded);
+                *address = GuestCallbacks::add(layout, body, s_Caller->Code, s_Caller->Loaded);
                 if (*address)
                 {
                     it->second = *address;
@@ -164,24 +173,24 @@ namespace mods
             return 0;
         }
 
-        blackout::Handle RegisterHook(void* owner, uint32_t address, blackout::GuestFunction replacement, blackout::GuestFunction* original)
+        blackout::Handle registerHook(void* owner, uint32_t address, blackout::GuestFunction replacement, blackout::GuestFunction* original)
         {
-            if (!Authorized(owner) || !replacement || !original)
+            if (!authorized(owner) || !replacement || !original)
                 return 0;
             void* target = reinterpret_cast<void*>(s_Registry.resolve(address));
             if (!target)
                 return 0;
             const auto handle = s_NextHandle++;
             s_Caller->Hooks.emplace(handle, target);
-            if (InstallHook(target, replacement, original, s_Caller->Code, &s_Caller->Loaded))
+            if (installHook(target, replacement, original, s_Caller->Code, &s_Caller->Loaded))
                 return handle;
             s_Caller->Hooks.erase(handle);
             return 0;
         }
 
-        blackout::Handle PatchGuest(void* owner, uint32_t address, const void* expected, const void* bytes, size_t size)
+        blackout::Handle patchGuest(void* owner, uint32_t address, const void* expected, const void* bytes, size_t size)
         {
-            if (!Authorized(owner) || !bytes || !s_Host->Guest.Accessible(address, size))
+            if (!authorized(owner) || !bytes || !s_Host->Guest.Accessible(address, size))
                 return 0;
             for (auto& [id, mod] : s_Mods)
                 for (auto& [handle, patch] : mod.Patches)
@@ -197,9 +206,9 @@ namespace mods
             return handle;
         }
 
-        blackout::Handle TrackRegistration(void* owner, const char* provider, void* value, void (*release)(void*))
+        blackout::Handle trackRegistration(void* owner, const char* provider, void* value, void (*release)(void*))
         {
-            if (!Authorized(owner) || !provider || !value || !release)
+            if (!authorized(owner) || !provider || !value || !release)
                 return 0;
             auto lease = s_Host->Services.Acquire(provider, owner);
             if (!lease.Interface)
@@ -213,7 +222,7 @@ namespace mods
             return handle;
         }
 
-        bool Unregister(void* owner, blackout::Handle handle)
+        bool unregister(void* owner, blackout::Handle handle)
         {
             if (!s_Caller || owner != s_Caller)
                 return false;
@@ -225,7 +234,7 @@ namespace mods
             }
             if (auto node = mod.Hooks.extract(handle))
             {
-                RemoveHook(node.mapped());
+                removeHook(node.mapped());
                 return true;
             }
             if (auto node = mod.Patches.extract(handle))
@@ -245,9 +254,9 @@ namespace mods
             return s_Registry.remove(owner, handle);
         }
 
-        bool PublishService(void* owner, const char* name, const void* value)
+        bool publishService(void* owner, const char* name, const void* value)
         {
-            if (!Authorized(owner) || !name || !*name || !value)
+            if (!authorized(owner) || !name || !*name || !value)
                 return false;
             return s_Host->Services.Publish(owner, [](const void* mod)
             {
@@ -258,7 +267,7 @@ namespace mods
             });
         }
 
-        void Send(Mod& mod, blackout::Event event, const char* id = nullptr)
+        void send(Mod& mod, blackout::Event event, const char* id = nullptr)
         {
             if (!mod.Code || !mod.Code->Event)
                 return;
@@ -278,36 +287,36 @@ namespace mods
             }
         }
 
-        void Broadcast(blackout::Event event, const char* id = nullptr)
+        void broadcast(blackout::Event event, const char* id = nullptr)
         {
             for (const auto& key : s_Plan.Order)
             {
                 auto& mod = s_Mods.at(key);
                 if (mod.Loaded)
-                    Send(mod, event, id);
+                    send(mod, event, id);
             }
         }
 
-        void Retire(Mod& mod)
+        void retire(Mod& mod)
         {
             mod.Retiring = true;
             bool wasLoaded = mod.Loaded.exchange(false);
             if (wasLoaded)
-                Send(mod, blackout::Event::BeforeDisable);
+                send(mod, blackout::Event::BeforeDisable);
             s_Host->Services.Remove(&mod);
             s_Registry.removeOwner(&mod);
             CallerScope scope(mod);
-            while (!mod.Registrations.empty()) Unregister(&mod, mod.Registrations.begin()->first);
-            while (!mod.Callbacks.empty()) Unregister(&mod, mod.Callbacks.begin()->first);
-            while (!mod.Hooks.empty()) Unregister(&mod, mod.Hooks.begin()->first);
+            while (!mod.Registrations.empty()) unregister(&mod, mod.Registrations.begin()->first);
+            while (!mod.Callbacks.empty()) unregister(&mod, mod.Callbacks.begin()->first);
+            while (!mod.Hooks.empty()) unregister(&mod, mod.Hooks.begin()->first);
             mod.Status = "Unloading";
             if (wasLoaded)
-                Broadcast(blackout::Event::ModDisabled, mod.Info.UUID.c_str());
+                broadcast(blackout::Event::ModDisabled, mod.Info.UUID.c_str());
         }
 
         // Active hook invocations, rendering services and dependents retain the module.
         // Finalize on a later game Tick once every external lease has returned.
-        bool Finish(Mod& mod)
+        bool finish(Mod& mod)
         {
             if (!mod.Retiring || mod.Code.use_count() != 1)
                 return false;
@@ -323,7 +332,7 @@ namespace mods
                     s_Host->Log(("unload threw in " + mod.Info.Name).c_str());
                 }
             }
-            while (!mod.Patches.empty()) Unregister(&mod, mod.Patches.begin()->first);
+            while (!mod.Patches.empty()) unregister(&mod, mod.Patches.begin()->first);
             mod.Code.reset();
             mod.Retiring = false;
             if (!mod.Failed)
@@ -331,7 +340,7 @@ namespace mods
             return true;
         }
 
-        void Initialize(Mod& mod)
+        void initialize(Mod& mod)
         {
             auto file = mod.Directory / L"mod.dll";
             mod.Code = std::make_shared<Module>();
@@ -367,7 +376,7 @@ namespace mods
             if (!ok)
             {
                 mod.Failed = true;
-                Retire(mod);
+                retire(mod);
                 mod.Status = "Load failed";
                 s_Host->Log(("Failed initialization: " + mod.Info.Name).c_str());
                 return;
@@ -379,11 +388,11 @@ namespace mods
             s_Host->Log(std::format("loaded {} {} from {}", mod.Info.Name, mod.Info.VersionText, reinterpret_cast<const char*>(mod.UTF8.c_str())).c_str());
             s_Host->Services.Changed();
             mod.Status = "Enabled";
-            Send(mod, blackout::Event::Enabled);
-            Broadcast(blackout::Event::ModEnabled, mod.Info.UUID.c_str());
+            send(mod, blackout::Event::Enabled);
+            broadcast(blackout::Event::ModEnabled, mod.Info.UUID.c_str());
         }
 
-        std::string DisableBlocker(const std::string& id)
+        std::string disableBlocker(const std::string& id)
         {
             for (const auto& uuid : s_Plan.Order)
             {
@@ -399,7 +408,7 @@ namespace mods
             return {};
         }
 
-        void Reconcile()
+        void reconcile()
         {
             std::set<std::string> wanted;
             for (const auto& id : s_Plan.Order)
@@ -430,8 +439,8 @@ namespace mods
             {
                 auto& mod = s_Mods.at(*i);
                 if (mod.Loaded && !wanted.contains(*i))
-                    Retire(mod);
-                if (Finish(mod) || mod.Retiring)
+                    retire(mod);
+                if (finish(mod) || mod.Retiring)
                     s_Dirty = true;
             }
             for (const auto& id : s_Plan.Order)
@@ -447,21 +456,21 @@ namespace mods
                     mod.Status = "Waiting for dependency";
                     continue;
                 }
-                Initialize(mod);
+                initialize(mod);
                 s_Dirty = true;
             }
         }
     }
 
-    const blackout::RuntimeHost& Host()
+    const blackout::RuntimeHost& host()
     {
         return *s_Host;
     }
-    const fs::path& ModsDirectory()
+    const fs::path& modsDirectory()
     {
         return s_ModsDirectory;
     }
-    bool Start(const blackout::RuntimeHost* host, const char* directory, const char* ownDirectory)
+    bool start(const blackout::RuntimeHost* host, const char* directory, const char* ownDirectory)
     {
         std::lock_guard lock(s_Lifecycle);
         if (s_Host || !host || host->Version != blackout::RuntimeABIVersion || host->Size < offsetof(blackout::RuntimeHost, ExposeGuestEntry) || !directory || !ownDirectory)
@@ -521,7 +530,7 @@ namespace mods
             if (runtime.empty())
                 throw std::runtime_error("The selected runtime manifest is invalid");
             s_Registry.build(host->Guest);
-            s_Plan = Plan(available, runtime, bundles);
+            s_Plan = plan(available, runtime, bundles);
             const auto enabled = ActivationPolicy::selected(s_Plan, available, s_Preferences);
             s_Activation.initialize(s_Plan, available, enabled);
             for (const auto& id : s_Plan.Order)
@@ -532,15 +541,15 @@ namespace mods
             s_LegacyAPI = { 1, sizeof(s_LegacyAPI), s_Host->Guest.ImageSHA1, s_Registry.legacySymbols().data(), s_Registry.legacySymbols().size(), [](const char* name)
             {
                 return s_Registry.legacySymbol(name);
-            }, LoadedVersion, [](uint32_t address)
+            }, loadedVersion, [](uint32_t address)
             {
                 return s_Registry.resolve(address);
             }, s_Host->Guest.Read, [](uint32_t a, const void* e, const void* b, size_t n) -> int
             {
-                return PatchGuest(s_Caller, a, e, b, n) != 0;
+                return patchGuest(s_Caller, a, e, b, n) != 0;
             }, [](uint32_t a, BlackGuestFn f, BlackGuestFn* o) -> int
             {
-                return RegisterHook(s_Caller, a, f, o) != 0;
+                return registerHook(s_Caller, a, f, o) != 0;
             } };
             for (auto& [id, mod] : s_Mods)
             {
@@ -550,11 +559,11 @@ namespace mods
                     return s_Registry.find(name);
                 }, [](uint32_t address)
                 {
-                    return ResolveCallable(address);
-                }, s_Host->Guest.Read, LoadedVersion, s_Host->Guest.Base, &mod, RegisterHook, PatchGuest, Unregister, PublishService, [](void* owner, bool enabled)
+                    return resolveCallable(address);
+                }, s_Host->Guest.Read, loadedVersion, s_Host->Guest.Base, &mod, registerHook, patchGuest, unregister, publishService, [](void* owner, bool enabled)
                 {
-                    if (Authorized(owner))
-                        SetEnabled(s_Caller->Info.UUID, enabled);
+                    if (authorized(owner))
+                        setEnabled(s_Caller->Info.UUID, enabled);
                 }, [](const char* name)
                 {
                     return s_Host->Services.Acquire(name, s_Caller);
@@ -567,14 +576,14 @@ namespace mods
                         s_Host->Log(message);
                 }, s_Host->Guest.Allocate, s_Host->Guest.Free, s_Host->Guest.Reallocate, [](uint32_t address, const uint32_t* words, size_t count, blackout::GuestCallResult* result)
                 {
-                    return s_Host->Guest.Invoke(ResolveCallable(address), words, count, result, nullptr, 0);
-                }, RegisterFunctionAlias, RegisterSymbol, mod.Info.ID.c_str(), reinterpret_cast<const char*>(mod.UTF8.c_str()), TrackRegistration, [](uint32_t address, const uint32_t* words, size_t count, const blackout::GuestRegisterArgument* registers, size_t registerCount, blackout::GuestCallResult* result)
+                    return invokeGuest(address, words, count, result, nullptr, 0);
+                }, registerFunctionAlias, registerSymbol, mod.Info.ID.c_str(), reinterpret_cast<const char*>(mod.UTF8.c_str()), trackRegistration, [](uint32_t address, const uint32_t* words, size_t count, const blackout::GuestRegisterArgument* registers, size_t registerCount, blackout::GuestCallResult* result)
                 {
-                    return s_Host->Guest.Invoke(ResolveCallable(address), words, count, result, registers, registerCount);
-                }, RegisterGuestCallback };
+                    return invokeGuest(address, words, count, result, registers, registerCount);
+                }, registerGuestCallback };
             }
             s_Ready = true;
-            Reconcile();
+            reconcile();
             return true;
         }
         catch (const std::exception& e)
@@ -584,25 +593,25 @@ namespace mods
         }
     }
 
-    ModPreferences ImportPreferences()
+    ModPreferences importPreferences()
     {
         std::lock_guard lock(s_Lifecycle);
         return s_Preferences;
     }
-    unsigned CommitImport(PackageImport& package)
+    unsigned commitImport(PackageImport& package)
     {
         std::lock_guard lock(s_Lifecycle);
         return package.commit(s_Preferences);
     }
 
-    bool SetEnabled(const std::string& id, bool enabled)
+    bool setEnabled(const std::string& id, bool enabled)
     {
         std::lock_guard lock(s_Lifecycle);
         auto it = s_Mods.find(id);
         if (it == s_Mods.end() || !std::ranges::count(s_Plan.Order, id))
             return false;
         auto changes = enabled ? s_Activation.requiredFor(id) : std::set<std::string>{ id };
-        if (!enabled && (s_Activation.alwaysActive(id) || !DisableBlocker(id).empty()))
+        if (!enabled && (s_Activation.alwaysActive(id) || !disableBlocker(id).empty()))
             return false;
         const bool suspend = !enabled && it->second.Enabled && !s_Activation.effective(id, false);
         if (suspend && !s_Host->Services.Suspend(&it->second))
@@ -626,7 +635,7 @@ namespace mods
         s_Dirty = true;
         return true;
     }
-    bool PendingActivationChanges()
+    bool pendingActivationChanges()
     {
         std::lock_guard lock(s_Lifecycle);
         return std::ranges::any_of(s_Mods, [](const auto& pair)
@@ -634,7 +643,7 @@ namespace mods
             return s_Activation.effective(pair.first, pair.second.Enabled) != pair.second.Enabled;
         });
     }
-    std::vector<ModInfo> List()
+    std::vector<ModInfo> list()
     {
         std::lock_guard lock(s_Lifecycle);
         std::vector<ModInfo> result;
@@ -646,7 +655,7 @@ namespace mods
             row.AlwaysActive = m.AlwaysActive;
             row.RequiresRestart = m.RequiresRestart;
             if (mod.Enabled)
-                row.DisableBlocker = DisableBlocker(id);
+                row.DisableBlocker = disableBlocker(id);
             row.PendingRestart = s_Activation.effective(id, mod.Enabled) != mod.Enabled;
             if (row.PendingRestart)
                 row.Status = mod.Enabled ? "Restart to enable" : "Restart to disable";
@@ -661,34 +670,34 @@ namespace mods
         return result;
     }
 
-    void Tick(bool gameplay, bool focused, int level)
+    void tick(bool gameplay, bool focused, int level)
     {
         std::lock_guard lock(s_Lifecycle);
         if (!s_Ready || s_Shutdown)
             return;
         const auto old = s_Context;
         if (old.Level != level && old.Level >= 0)
-            Broadcast(blackout::Event::LevelLeft);
+            broadcast(blackout::Event::LevelLeft);
         if (old.Gameplay && !gameplay)
-            Broadcast(blackout::Event::GameplayLeft);
+            broadcast(blackout::Event::GameplayLeft);
         s_Context = { blackout::Event::Frame, gameplay, focused, level, nullptr };
         if (std::exchange(s_Dirty, false) || gameplay != old.Gameplay)
-            Reconcile();
+            reconcile();
         if (gameplay && !old.Gameplay)
-            Broadcast(blackout::Event::GameplayEntered);
+            broadcast(blackout::Event::GameplayEntered);
         if (level >= 0 && old.Level != level)
-            Broadcast(blackout::Event::LevelEntered);
+            broadcast(blackout::Event::LevelEntered);
         if (focused != old.Focused)
-            Broadcast(focused ? blackout::Event::FocusGained : blackout::Event::FocusLost);
-        Broadcast(blackout::Event::Frame);
+            broadcast(focused ? blackout::Event::FocusGained : blackout::Event::FocusLost);
+        broadcast(blackout::Event::Frame);
     }
-    void Shutdown()
+    void shutdown()
     {
         std::unique_lock lock(s_Lifecycle);
         if (!s_Ready || std::exchange(s_Shutdown, true))
             return;
-        Broadcast(blackout::Event::Shutdown);
-        Reconcile();
+        broadcast(blackout::Event::Shutdown);
+        reconcile();
         lock.unlock();
     }
 }

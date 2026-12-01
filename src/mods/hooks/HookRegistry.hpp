@@ -6,6 +6,6 @@
 namespace mods
 {
     // Changes are serialized on the lifecycle thread. Dispatch may enter on any guest thread.
-    bool InstallHook(void* target, blackout::GuestFunction replacement, blackout::GuestFunction* original, const std::shared_ptr<void>& owner, const std::atomic<bool>* active);
-    void RemoveHook(void* target);
+    bool installHook(void* target, blackout::GuestFunction replacement, blackout::GuestFunction* original, const std::shared_ptr<void>& owner, const std::atomic<bool>* active);
+    void removeHook(void* target);
 }

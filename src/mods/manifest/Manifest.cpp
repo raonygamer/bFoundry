@@ -12,7 +12,7 @@ namespace mods
     namespace
     {
         using Json = nlohmann::json;
-        std::string Text(const Json& object, const char* key)
+        std::string text(const Json& object, const char* key)
         {
             auto value = object.at(key).get<std::string>();
             if (value.find_first_not_of(" \r\n\t") == std::string::npos || value.find('\0') != std::string::npos)
@@ -20,7 +20,7 @@ namespace mods
             return value;
         }
 
-        std::string UUID(std::string id)
+        std::string uuid(std::string id)
         {
             if (id.size() != 36)
                 throw std::runtime_error("invalid UUID");
@@ -36,7 +36,7 @@ namespace mods
             return id;
         }
 
-        std::string NamedID(std::string id)
+        std::string namedID(std::string id)
         {
             if (id.empty() || id.size() > 64 || id.front() < 'a' || id.front() > 'z' ||
                 id.back() == '-' || id.find("--") != std::string::npos)
@@ -47,12 +47,12 @@ namespace mods
             return id;
         }
 
-        bool HasUUIDShape(const std::string& id)
+        bool hasUUIDShape(const std::string& id)
         {
             return id.size() == 36 && id[8] == '-' && id[13] == '-' && id[18] == '-' && id[23] == '-';
         }
 
-        Range ParseRange(const std::string& text)
+        Range parseRange(const std::string& text)
         {
             Range result;
             size_t begin = 0;
@@ -111,7 +111,7 @@ namespace mods
         return v == Bound;
     }
 
-    bool Matches(const Range& range, const semver::version& version)
+    bool matches(const Range& range, const semver::version& version)
     {
         for (const auto& group : range)
         {
@@ -130,7 +130,7 @@ namespace mods
         return false;
     }
 
-    Manifest ReadManifest(const std::filesystem::path& path)
+    Manifest readManifest(const std::filesystem::path& path)
     {
         std::ifstream stream(path);
         auto doc = Json::parse(stream);
@@ -152,17 +152,17 @@ namespace mods
             throw std::runtime_error("unknown activation condition");
         if (doc.contains("uuid"))
         {
-            mod.UUID = UUID(Text(doc, "uuid"));
-            mod.ID = NamedID(Text(doc, "id"));
-            if (HasUUIDShape(mod.ID))
+            mod.UUID = uuid(text(doc, "uuid"));
+            mod.ID = namedID(text(doc, "id"));
+            if (hasUUIDShape(mod.ID))
                 throw std::runtime_error("named ID resembles a UUID");
         }
         else
-            mod.UUID = UUID(Text(doc, "id"));
-        mod.Name = Text(doc, "name");
-        mod.Author = Text(doc, "author");
-        mod.Description = Text(doc, "description");
-        mod.VersionText = Text(doc, "version");
+            mod.UUID = uuid(text(doc, "id"));
+        mod.Name = text(doc, "name");
+        mod.Author = text(doc, "author");
+        mod.Description = text(doc, "description");
+        mod.VersionText = text(doc, "version");
         mod.Version = semver::version::parse(mod.VersionText);
         if (doc.contains("dependencies"))
         {
@@ -174,12 +174,12 @@ namespace mods
             {
                 if (dep.contains("uuid") && dep.contains("id"))
                     throw std::runtime_error("use one dependency identifier");
-                auto id = Text(dep, dep.contains("uuid") ? "uuid" : "id");
-                id = dep.contains("uuid") || HasUUIDShape(id) ? UUID(id) : NamedID(id);
+                auto id = text(dep, dep.contains("uuid") ? "uuid" : "id");
+                id = dep.contains("uuid") || hasUUIDShape(id) ? uuid(id) : namedID(id);
                 if (id == mod.UUID || id == mod.ID || !seen.insert(id).second)
                     throw std::runtime_error("self or duplicate dependency");
-                auto expression = Text(dep, "version");
-                mod.Dependencies.push_back({ id, expression, ParseRange(expression), dep.value("optional", false) });
+                auto expression = text(dep, "version");
+                mod.Dependencies.push_back({ id, expression, parseRange(expression), dep.value("optional", false) });
             }
         }
         return mod;

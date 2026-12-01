@@ -22,12 +22,12 @@ namespace mods
         };
         // Each bridge retains its target's trampoline. A thread already redirected into
         // the bridge can Finish even if disable has just restored the original code.
-        constexpr size_t slotCount = 512;
-        std::array<Slot, slotCount> s_Slots;
+        constexpr size_t s_SlotCount = 512;
+        std::array<Slot, s_SlotCount> s_Slots;
         std::map<void*, size_t> s_Assigned;
 
         template <size_t Index>
-        void Dispatch(X86Context* cpu, uint8_t* base)
+        void dispatch(X86Context* cpu, uint8_t* base)
         {
             auto& slot = s_Slots[Index];
             auto binding = slot.Current.load();
@@ -38,18 +38,18 @@ namespace mods
         }
 
         template <size_t... Index>
-        constexpr auto Bridges(std::index_sequence<Index...>)
+        constexpr auto bridges(std::index_sequence<Index...>)
         {
-            return std::array<blackout::GuestFunction, sizeof...(Index)>{ Dispatch<Index>... };
+            return std::array<blackout::GuestFunction, sizeof...(Index)>{ dispatch<Index>... };
         }
-        constexpr auto s_Bridges = Bridges(std::make_index_sequence<slotCount>{});
+        constexpr auto s_Bridges = bridges(std::make_index_sequence<s_SlotCount>{});
     }
 
-    bool InstallHook(void* target, blackout::GuestFunction replacement, blackout::GuestFunction* original, const std::shared_ptr<void>& owner, const std::atomic<bool>* active)
+    bool installHook(void* target, blackout::GuestFunction replacement, blackout::GuestFunction* original, const std::shared_ptr<void>& owner, const std::atomic<bool>* active)
     {
         auto found = s_Assigned.find(target);
         size_t index = found == s_Assigned.end() ? s_Assigned.size() : found->second;
-        if (index == slotCount)
+        if (index == s_SlotCount)
             return false;
         auto& slot = s_Slots[index];
         if (slot.Current.load())
@@ -69,7 +69,7 @@ namespace mods
         slot.Current.store(nullptr);
         return false;
     }
-    void RemoveHook(void* target)
+    void removeHook(void* target)
     {
         auto& slot = s_Slots.at(s_Assigned.at(target));
         slot.Current.store(nullptr);

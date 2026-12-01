@@ -1,5 +1,5 @@
 #include "Browser.hpp"
-#include "game/layout.h"
+#include "game/Layout.hpp"
 #include "mods/menu/ModManagement.hpp"
 #include <algorithm>
 #include <blackout/MenuSurface.hpp>
@@ -10,7 +10,7 @@ namespace runtime
     namespace
     {
         template <class T>
-        const T* Host(const blackout::ModAPI& api, const char* name)
+        const T* host(const blackout::ModAPI& api, const char* name)
         {
             blackout::ServiceRef<T> lease(api, name);
             return lease ? &*lease : nullptr;
@@ -21,22 +21,22 @@ namespace runtime
     Browser Browser::s_Instance;
     bool Browser::publish(const blackout::ModAPI& api)
     {
-        if (!blackout::BindGuestMemory(api))
+        if (!blackout::bindGuestMemory(api))
             return false;
         auto& b = s_Instance;
         b.m_Manager = &mods::ModManagement::service();
         b.m_Import = &mods::ModManagement::imports();
-        b.m_Stage = Host<blackout::NativeStage>(api, blackout::NativeStageService);
-        b.m_Font = Host<blackout::MenuFont>(api, blackout::MenuFontService);
-        b.m_Glyphs = Host<blackout::MenuGlyphs>(api, blackout::MenuGlyphsService);
-        b.m_Controller = Host<blackout::GamepadHardware>(api, blackout::GamepadHardwareService);
-        b.m_Keyboard = Host<blackout::KeyboardHardware>(api, blackout::KeyboardHardwareService);
-        b.m_Ports = Host<blackout::InputPolling>(api, blackout::InputPollingService);
-        b.m_Pointer = Host<blackout::PointerInput>(api, blackout::PointerInputService);
-        b.m_Directory = Host<blackout::ServiceDirectory>(api, blackout::ServiceDirectoryService);
+        b.m_Stage = host<blackout::NativeStage>(api, blackout::NativeStageService);
+        b.m_Font = host<blackout::MenuFont>(api, blackout::MenuFontService);
+        b.m_Glyphs = host<blackout::MenuGlyphs>(api, blackout::MenuGlyphsService);
+        b.m_Controller = host<blackout::GamepadHardware>(api, blackout::GamepadHardwareService);
+        b.m_Keyboard = host<blackout::KeyboardHardware>(api, blackout::KeyboardHardwareService);
+        b.m_Ports = host<blackout::InputPolling>(api, blackout::InputPollingService);
+        b.m_Pointer = host<blackout::PointerInput>(api, blackout::PointerInputService);
+        b.m_Directory = host<blackout::ServiceDirectory>(api, blackout::ServiceDirectoryService);
         if (!b.m_Manager || !b.m_Import || !b.m_Stage || !b.m_Font || !b.m_Glyphs || !b.m_Controller || !b.m_Keyboard || !b.m_Ports || !b.m_Pointer || !b.m_Directory)
             return false;
-        static constexpr blackout::FullscreenPage page{
+        static constexpr blackout::FullscreenPage s_Page{
             [](const auto& l, const auto& s)
         {
             return s_Instance.open(l, s);
@@ -55,8 +55,8 @@ namespace runtime
             return s_Instance.m_View.legend(clip);
         }
         };
-        static constexpr blackout::OptionsEntry entry{ "MODS", s_Screen, 1000 };
-        return api.publishService(blackout::FullscreenPage::serviceName(s_Screen).c_str(), &page) && api.publishService((std::string(blackout::OptionsEntryPrefix) + "blackout-runtime").c_str(), &entry);
+        static constexpr blackout::OptionsEntry s_Entry{ "MODS", s_Screen, 1000 };
+        return api.publishService(blackout::FullscreenPage::serviceName(s_Screen).c_str(), &s_Page) && api.publishService((std::string(blackout::OptionsEntryPrefix) + "blackout-runtime").c_str(), &s_Entry);
     }
     void Browser::write(void* context, const char* line)
     {

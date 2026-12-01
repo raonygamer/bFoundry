@@ -3,8 +3,8 @@
 #include "mods/menu/ModManagement.hpp"
 BLACKOUT_EXPORT const blackout::Runtime* BlackoutQueryRuntime(std::uint32_t version)
 {
-    static constexpr blackout::Runtime runtime{ blackout::RuntimeABIVersion, sizeof(blackout::Runtime), mods::Start, mods::Tick, mods::Shutdown };
-    return version == runtime.Version ? &runtime : nullptr;
+    static constexpr blackout::Runtime s_Runtime{ blackout::RuntimeABIVersion, sizeof(blackout::Runtime), mods::start, mods::tick, mods::shutdown };
+    return version == s_Runtime.Version ? &s_Runtime : nullptr;
 }
 BLACKOUT_EXPORT bool BlackoutLoad(const blackout::ModAPI* api, const char*)
 {

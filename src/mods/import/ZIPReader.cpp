@@ -9,7 +9,7 @@ namespace mods
     namespace fs = std::filesystem;
     namespace
     {
-        FILE* Open(const fs::path& path, bool write)
+        FILE* open(const fs::path& path, bool write)
         {
 #ifdef _WIN32
             return _wfopen(path.c_str(), write ? L"wbx" : L"rb");
@@ -17,7 +17,7 @@ namespace mods
             return std::fopen(path.c_str(), write ? "wbx" : "rb");
 #endif
         }
-        bool Reserved(std::string name)
+        bool reserved(std::string name)
         {
             name.resize(name.find('.') == name.npos ? name.size() : name.find('.'));
             while (!name.empty() && name.back() == ' ') name.pop_back();
@@ -35,7 +35,7 @@ namespace mods
         }
     }
     ZIPReader::ZIPReader(const fs::path& file) :
-        m_File(Open(file, false), std::fclose)
+        m_File(open(file, false), std::fclose)
     {
         if (!m_File || !mz_zip_reader_init_cfile(&m_ZIP, m_File.get(), 0, 0))
             throw std::runtime_error("Cannot read ZIP archive");
@@ -74,7 +74,7 @@ namespace mods
         {
             auto part = component.u8string();
             if (part.empty() || part.back() == u8'.' || part.back() == u8' ' ||
-                Reserved(std::string(part.begin(), part.end())))
+                reserved(std::string(part.begin(), part.end())))
                 throw std::runtime_error("Invalid archive path");
         }
         return path;
@@ -87,7 +87,7 @@ namespace mods
             throw std::runtime_error("Unsupported archive entry or package too large");
         remaining -= stat.m_uncomp_size;
         fs::create_directories(target.parent_path());
-        std::unique_ptr<FILE, decltype(&std::fclose)> out(Open(target, true), std::fclose);
+        std::unique_ptr<FILE, decltype(&std::fclose)> out(open(target, true), std::fclose);
         if (!out || !mz_zip_reader_extract_to_cfile(&m_ZIP, i, out.get(), 0) || std::fclose(out.release()) != 0)
             throw std::runtime_error("Cannot extract package file");
     }

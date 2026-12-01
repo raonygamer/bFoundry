@@ -10,35 +10,29 @@
 
 namespace
 {
-    std::vector<blackout::RuntimeGuestEntry> s_Entries;
     std::atomic<bool> s_Active{ true };
     std::shared_ptr<void> s_Owner = std::make_shared<int>(42);
     std::latch s_Entered{ 1 }, s_Return{ 1 };
 
-    std::uint32_t Expose(blackout::RuntimeGuestEntry entry)
+    blackout::Handle addCallback(void*, blackout::GuestCallbackLayout layout, blackout::GuestCallbackBody body, std::uint32_t* address)
     {
-        s_Entries.push_back(entry);
-        return static_cast<std::uint32_t>(s_Entries.size());
-    }
-    blackout::Handle Register(void*, blackout::GuestCallbackLayout layout, blackout::GuestCallbackBody body, std::uint32_t* address)
-    {
-        *address = mods::GuestCallbacks::add(Expose, layout, body, s_Owner, s_Active);
+        *address = mods::GuestCallbacks::add(layout, body, s_Owner, s_Active);
         return *address;
     }
-    std::uint64_t Combine(std::int8_t x, double y, blackout::GPointer<int> p, bool enabled)
+    std::uint64_t combine(std::int8_t x, double y, blackout::GPointer<int> p, bool enabled)
     {
         assert(x == -2 && y == 1.5 && p.address() == 92 && enabled);
         return 0xABCDEFFF12345678ull;
     }
-    double Number() noexcept
+    double number() noexcept
     {
         return -2.75;
     }
-    std::uint32_t Throw()
+    std::uint32_t throwError()
     {
         throw 42;
     }
-    void Hold()
+    void hold()
     {
         s_Entered.count_down();
         s_Return.wait();
@@ -48,10 +42,10 @@ int main()
 {
     blackout::ModAPI api{};
     api.Size = offsetof(blackout::ModAPI, RegisterGuestCallback);
-    api.RegisterGuestCallback = Register;
-    assert(!blackout::RegisterGuestCallback<&Number>(api));
+    api.RegisterGuestCallback = addCallback;
+    assert(!blackout::registerGuestCallback<&number>(api));
     api.Size = sizeof(api);
-    auto combined = blackout::RegisterGuestCallback<&Combine>(api, blackout::GuestStackCleanup::Callee);
+    auto combined = blackout::registerGuestCallback<&combine>(api, blackout::GuestStackCleanup::Callee);
     assert(combined);
     std::array<std::uint8_t, 64> memory{};
     std::array<std::uint32_t, 5> args{ 0xfffffffe, 0, 0x3ff80000, 92, 1 };
@@ -59,32 +53,33 @@ int main()
     X86Context cpu{};
     cpu.esp = 4;
     cpu.esi = 0x12345678;
-    s_Entries.at(combined.Function.address() - 1)(cpu, memory.data());
+    assert(mods::GuestCallbacks::dispatch(combined.Function.address(), cpu, memory.data()));
+    assert(cpu.last_icall == combined.Function.address());
     assert(cpu.esp == 28 && cpu.eax == 0x12345678 && cpu.edx == 0xABCDEFFF && cpu.esi == 0x12345678);
     mods::GuestCallbacks::remove(combined.Function.address());
-    auto floating = blackout::RegisterGuestCallback<&Number>(api);
+    auto floating = blackout::registerGuestCallback<&number>(api);
     assert(floating && floating.Function != nullptr && floating.Function.address() != combined.Function.address());
     cpu.esp = 4;
-    mods::GuestCallbacks::resolve(combined.Function.address())(&cpu, memory.data());
+    assert(mods::GuestCallbacks::dispatch(combined.Function.address(), cpu, memory.data()));
     assert(cpu.esp == 28 && cpu.eax == 0 && cpu.edx == 0);
     cpu.esp = 4;
-    mods::GuestCallbacks::resolve(floating.Function.address())(&cpu, memory.data());
+    assert(mods::GuestCallbacks::dispatch(floating.Function.address(), cpu, memory.data()));
     assert(cpu.esp == 8 && cpu.top == 7 && cpu.st[7] == -2.75);
     s_Active = false;
-    mods::GuestCallbacks::resolve(floating.Function.address())(&cpu, memory.data());
+    assert(mods::GuestCallbacks::dispatch(floating.Function.address(), cpu, memory.data()));
     assert(cpu.esp == 12 && cpu.top == 6 && cpu.st[6] == 0.0);
     mods::GuestCallbacks::remove(floating.Function.address());
     s_Active = true;
-    auto throwing = blackout::RegisterGuestCallback<&Throw>(api);
+    auto throwing = blackout::registerGuestCallback<&throwError>(api);
     cpu.eax = 1;
-    mods::GuestCallbacks::resolve(throwing.Function.address())(&cpu, memory.data());
+    assert(mods::GuestCallbacks::dispatch(throwing.Function.address(), cpu, memory.data()));
     assert(cpu.esp == 16 && cpu.eax == 0);
     mods::GuestCallbacks::remove(throwing.Function.address());
-    auto holding = blackout::RegisterGuestCallback<&Hold>(api);
+    auto holding = blackout::registerGuestCallback<&hold>(api);
     auto weak = std::weak_ptr(s_Owner);
     std::thread inFlight([&]
     {
-        mods::GuestCallbacks::resolve(holding.Function.address())(&cpu, memory.data());
+        assert(mods::GuestCallbacks::dispatch(holding.Function.address(), cpu, memory.data()));
     });
     s_Entered.wait();
     mods::GuestCallbacks::remove(holding.Function.address());
@@ -96,14 +91,22 @@ int main()
 
     // Retiring every entry must never allow an escaped address to acquire a new target.
     s_Owner = std::make_shared<int>(43);
-    while (s_Entries.size() < 1024)
+    std::vector<std::uint32_t> addresses;
+    std::uint32_t last = holding.Function.address();
+    for (int batch = 0; batch < 8; ++batch)
     {
-        const auto next = blackout::RegisterGuestCallback<&Number>(api);
-        assert(next);
-        mods::GuestCallbacks::remove(next.Function.address());
+        for (int i = 0; i < 8192; ++i)
+        {
+            auto next = blackout::registerGuestCallback<&number>(api);
+            assert(next && next.Function.address() > last);
+            last = next.Function.address();
+            addresses.push_back(last);
+        }
+        for (auto address : addresses) mods::GuestCallbacks::remove(address);
+        addresses.clear();
     }
-    assert(!blackout::RegisterGuestCallback<&Number>(api));
+    assert(!mods::GuestCallbacks::dispatch(last + 1, cpu, memory.data()));
     cpu.esp = 4;
-    mods::GuestCallbacks::resolve(combined.Function.address())(&cpu, memory.data());
+    assert(mods::GuestCallbacks::dispatch(combined.Function.address(), cpu, memory.data()));
     assert(cpu.esp == 28 && cpu.eax == 0 && cpu.edx == 0);
 }

@@ -17,7 +17,7 @@ namespace mods
         std::unique_ptr<PackageImport> s_Pending;
         std::string s_Message;
 
-        unsigned Offer(std::unique_ptr<PackageImport> package)
+        unsigned offer(std::unique_ptr<PackageImport> package)
         {
             if (package->needsConfirmation())
             {
@@ -27,23 +27,23 @@ namespace mods
                 s_Pending = std::move(package);
                 return 0;
             }
-            auto count = CommitImport(*package);
+            auto count = commitImport(*package);
             if (count)
                 s_Imported = true;
             return count;
         }
-        unsigned Import(const char* file, void* context, blackout::MenuLineWriter error)
+        unsigned import(const char* file, void* context, blackout::MenuLineWriter error)
         {
             try
             {
-                const auto path = file ? std::filesystem::u8path(file) : ChoosePackage();
+                const auto path = file ? std::filesystem::u8path(file) : choosePackage();
                 if (path.empty())
                     return 0;
-                return Offer(PackageImport::prepare(path, ModsDirectory(), ImportPreferences()));
+                return offer(PackageImport::prepare(path, modsDirectory(), importPreferences()));
             }
             catch (const std::exception& failure)
             {
-                Host().Log(failure.what());
+                host().Log(failure.what());
                 if (error)
                     error(context, failure.what());
                 return 0;
@@ -52,13 +52,13 @@ namespace mods
     }
     void ModManagement::chooseImport()
     {
-        const auto preferences = ImportPreferences();
+        const auto preferences = importPreferences();
         {
             std::lock_guard lock(s_Mutex);
             if (s_Reading.valid() || s_Pending)
                 return;
         }
-        const auto path = ChoosePackage();
+        const auto path = choosePackage();
         if (path.empty())
             return;
         std::lock_guard lock(s_Mutex);
@@ -67,7 +67,7 @@ namespace mods
         s_Message = "Reading package...";
         s_Reading = std::async(std::launch::async, [path, preferences]
         {
-            return PackageImport::prepare(path, ModsDirectory(), preferences);
+            return PackageImport::prepare(path, modsDirectory(), preferences);
         });
     }
     bool ModManagement::pollImport(std::string& message)
@@ -87,7 +87,7 @@ namespace mods
         }
         try
         {
-            auto count = Offer(job.get());
+            auto count = offer(job.get());
             message = count ? std::to_string(count) + " imported" : "";
         }
         catch (const std::exception& failure)
@@ -112,7 +112,7 @@ namespace mods
             return;
         try
         {
-            const auto count = CommitImport(*package);
+            const auto count = commitImport(*package);
             if (count)
                 s_Imported = true;
             message = std::to_string(count) + " imported";
@@ -124,7 +124,7 @@ namespace mods
     }
     const blackout::ModImport& ModManagement::imports()
     {
-        static constexpr blackout::ModImport service{
+        static constexpr blackout::ModImport s_Service{
             [](void* context, blackout::MenuLineWriter write)
         {
             try
@@ -156,28 +156,28 @@ namespace mods
                 write(context, message.c_str());
         }
         };
-        return service;
+        return s_Service;
     }
     const blackout::ModsMenu& ModManagement::service()
     {
-        static constexpr blackout::ModsMenu menu{
+        static constexpr blackout::ModsMenu s_Menu{
             [](void* context, blackout::ModVisitor visit)
         {
             if (visit)
-                for (const auto& mod : List()) visit(context, ModEntryView(mod).Entry);
+                for (const auto& mod : list()) visit(context, ModEntryView(mod).Entry);
         },
             [](const char* uuid, bool enabled)
         {
-            return uuid && SetEnabled(uuid, enabled);
+            return uuid && setEnabled(uuid, enabled);
         },
-            Import, []
+            import, []
         {
-            return s_Imported.load() || PendingActivationChanges();
+            return s_Imported.load() || pendingActivationChanges();
         }, []
         {
-            return Host().Restart();
+            return host().Restart();
         }
         };
-        return menu;
+        return s_Menu;
     }
 }

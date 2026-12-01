@@ -7,28 +7,28 @@ namespace mods
     namespace
     {
         using Edges = std::map<std::string, std::vector<std::string>>;
-        bool Reaches(const Edges& edges, const std::string& from, const std::string& target, std::set<std::string>& visited)
+        bool reaches(const Edges& edges, const std::string& from, const std::string& target, std::set<std::string>& visited)
         {
             if (from == target)
                 return true;
             if (!visited.insert(from).second)
                 return false;
             for (auto& dep : edges.at(from))
-                if (Reaches(edges, dep, target, visited))
+                if (reaches(edges, dep, target, visited))
                     return true;
             return false;
         }
 
-        void Visit(const std::string& id, const Edges& edges, std::set<std::string>& seen, std::vector<std::string>& order)
+        void visit(const std::string& id, const Edges& edges, std::set<std::string>& seen, std::vector<std::string>& order)
         {
             if (!seen.insert(id).second)
                 return;
-            for (const auto& dep : edges.at(id)) Visit(dep, edges, seen, order);
+            for (const auto& dep : edges.at(id)) visit(dep, edges, seen, order);
             order.push_back(id);
         }
     }
 
-    LoadPlan Plan(const std::map<std::string, const Manifest*>& available, const std::string& runtime, const std::set<std::string>& bundles)
+    LoadPlan plan(const std::map<std::string, const Manifest*>& available, const std::string& runtime, const std::set<std::string>& bundles)
     {
         LoadPlan plan;
         Edges edges, optional;
@@ -38,7 +38,7 @@ namespace mods
             for (const auto& dep : mod->Dependencies)
             {
                 auto it = available.find(dep.Reference);
-                if (it == available.end() || !Matches(dep.Versions, it->second->Version))
+                if (it == available.end() || !matches(dep.Versions, it->second->Version))
                 {
                     if (!dep.Optional)
                         plan.Errors[id] = "requires " + dep.Reference + " " + dep.Expression;
@@ -56,7 +56,7 @@ namespace mods
             for (auto& dep : deps)
             {
                 visited.clear();
-                if (Reaches(edges, dep, id, visited))
+                if (reaches(edges, dep, id, visited))
                 {
                     plan.Errors[id] = "required dependency cycle through " + dep;
                     break;
@@ -64,7 +64,7 @@ namespace mods
             }
         }
         visited.clear();
-        for (auto& [id, deps] : edges) Visit(id, edges, visited, plan.Order);
+        for (auto& [id, deps] : edges) visit(id, edges, visited, plan.Order);
         for (const auto& id : plan.Order)
         {
             if (plan.Errors.contains(id))
@@ -89,14 +89,14 @@ namespace mods
             for (const auto& dep : deps)
             {
                 visited.clear();
-                if (phase.at(dep) <= phase.at(id) && !plan.Errors.contains(dep) && !Reaches(edges, dep, id, visited))
+                if (phase.at(dep) <= phase.at(id) && !plan.Errors.contains(dep) && !reaches(edges, dep, id, visited))
                     edges.at(id).push_back(dep);
             }
         }
         plan.Order.clear();
         visited.clear();
         for (auto& [id, error] : plan.Errors) visited.insert(id);
-        for (auto& [id, deps] : edges) Visit(id, edges, visited, plan.Order);
+        for (auto& [id, deps] : edges) visit(id, edges, visited, plan.Order);
         std::stable_sort(plan.Order.begin(), plan.Order.end(), [&](const auto& left, const auto& right)
         {
             return phase.at(left) < phase.at(right);

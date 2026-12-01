@@ -37,7 +37,7 @@ namespace mods
         for (const auto& [name, symbol] : m_Names)
         {
             m_Symbols.push_back(symbol);
-            m_PublicSymbols.push_back({ symbol.name, symbol.guest_address, symbol.is_function });
+            m_PublicSymbols.push_back({ symbol.Name, symbol.GuestAddress, symbol.IsFunction });
         }
     }
 
