@@ -1,7 +1,6 @@
 # Blackout Core
 
-Common Blackout services for working with guest symbols and memory.
-
+Blackout Core provides checked reads of guest memory. Acquire `blackout::CoreService` from `<blackout/Core.hpp>` and use `readValue` for a trivially copyable type or `readSymbol` for a named symbol and byte offset. Both return whether the read succeeded. Keep the service lease for the duration of the call.
 
 ## Building the package
 
