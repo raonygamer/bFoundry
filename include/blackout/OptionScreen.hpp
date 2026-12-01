@@ -1,0 +1,33 @@
+#pragma once
+#include <blackout/MenuPage.hpp>
+
+namespace blackout
+{
+    enum class OptionAction
+    {
+        Previous,
+        Next,
+        Confirm
+    };
+    struct OptionRow
+    {
+        const char *Label, *Value;
+    };
+    // The feature supplies live rows and actions. The UI module owns the Flash scene.
+    struct OptionScreen
+    {
+        const char *Title, *BackPage, *BackButton;
+        std::size_t Count;
+        OptionRow (*Row)(std::size_t index);
+        bool (*Activate)(std::size_t index, OptionAction action);
+    };
+    struct NativeOptions
+    {
+        bool (*Open)(const char* screenService);
+        bool open(const char* screenService) const
+        {
+            return Open(screenService);
+        }
+    };
+    inline constexpr char NativeOptionsService[] = "blackout-ui.options.1";
+}

@@ -1,5 +1,23 @@
 blackout_add_package(blackout-ui
     src/Mod.cpp
+    src/hud/HUDPanels.cpp
+    src/animation/ClipViewport.cpp
+    src/animation/MovieInterpolation.cpp
+    src/animation/MenuAnimation.cpp
+    src/animation/MenuOpeningGeometry.cpp
+    src/animation/RowReveal.cpp
+    src/menu/FullscreenScenes.cpp
+    src/menu/MenuControls.cpp
+    src/menu/OptionsEntries.cpp
+    src/menu/OptionsViewport.cpp
+    src/menu/RootOptions.cpp
+    src/menu/OptionList.cpp
+    src/menu/OptionLayout.cpp
+    src/menu/OptionColumns.cpp
+    src/menu/ControlSetup.cpp
+    src/menu/SetupValues.cpp
+    src/menu/SharedCategories.cpp
+    src/menu/OptionScenes.cpp
     src/flash/FlashService.cpp
 )
 target_include_directories(blackout-ui-module PRIVATE "${BLACKOUT_PACKAGES_DIR}/blackout-core/include")

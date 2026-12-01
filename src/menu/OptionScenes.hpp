@@ -1,0 +1,42 @@
+#pragma once
+#include "OptionList.hpp"
+#include <string>
+#include <vector>
+
+namespace ui
+{
+    class OptionScenes
+    {
+    public:
+        static void commit(const blackout::MenuFrame& frame);
+        static bool layout(const blackout::MenuFrame& frame, RowReveal& reveal);
+        static void release();
+        static bool active();
+        static const blackout::MenuFont* fontMetrics();
+        static bool openSetup(const char* provider, const char* parent, const char* button);
+        static bool publish(const blackout::ModAPI& api);
+
+    private:
+        static bool open(const char* provider);
+        static bool openFrom(const char* provider, const char* parent);
+        struct Location
+        {
+            std::string Service;
+            std::size_t Focus{};
+        };
+        void select(Location location);
+        bool begin(const char* provider, const OptionLayout& layout, const char* parent);
+        static blackout::SceneResult tick(const char* page, const blackout::MenuScript& script);
+        static OptionScenes s_Instance;
+        const blackout::ModAPI* m_API{};
+        std::string m_Source, m_RetailRows, m_Widgets, m_Commands, m_Links, m_BackPage, m_BackButton;
+        std::vector<Location> m_Parents;
+        Location m_Pending;
+        std::uint32_t m_OutboundMain{};
+        std::size_t m_ScreenCount{};
+        bool m_Entered{}, m_ReturnFocus{};
+        blackout::ServiceLease m_Font{}, m_Glyphs{};
+        const OptionLayout* m_Layout{};
+        OptionList m_List;
+    };
+}

@@ -1,0 +1,52 @@
+#pragma once
+#include "../animation/ClipViewport.hpp"
+#include "../animation/RowReveal.hpp"
+#include "OptionColumns.hpp"
+#include <blackout/MenuGlyphs.hpp>
+#include <blackout/OptionGroup.hpp>
+#include <blackout/OptionRowCommands.hpp>
+#include <blackout/OptionScreen.hpp>
+#include <blackout/OptionWidgets.hpp>
+#include <blackout/RetailOptionRows.hpp>
+#include <vector>
+
+namespace ui
+{
+    using namespace blackout::movie;
+    class OptionList
+    {
+    public:
+        void restoreFocus(std::size_t index)
+        {
+            m_InitialFocus = index;
+        }
+        bool commit(const blackout::MenuFrame& frame);
+        bool layout(const blackout::MenuFrame& frame, RowReveal& reveal);
+        bool draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const OptionLayout& layout, const char* backPage, const blackout::RetailOptionRows* native, const blackout::MenuFont* metrics, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected);
+
+    private:
+        struct Row
+        {
+            blackout::GPointer<Clip> Name, Value;
+            std::uint32_t Button{};
+            float ValueOffset{};
+            std::size_t Line{};
+            blackout::FlashText Label, Setting;
+            std::string LabelText, ValueText;
+        };
+        bool build(const blackout::MenuScript& script, const blackout::OptionScreen& screen, std::uint32_t holder, std::uint32_t menu, const char* backPage, const blackout::RetailOptionRows* native);
+        bool input(const blackout::MenuScript& script, const blackout::OptionScreen& screen, std::uint32_t menu, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected);
+        void render(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs);
+        ClipViewport m_Window;
+        const OptionLayout* m_Layout{};
+        OptionColumns m_Columns;
+        blackout::movie::ClipHandle m_Selector;
+        std::vector<Row> m_Rows;
+        void place();
+        std::size_t topFor(std::size_t index) const;
+        static constexpr std::size_t VisibleRows = 8;
+        blackout::GPointer<Clip> m_Anchor;
+        std::uint32_t m_Holder{};
+        std::size_t m_Count{}, m_NativeCount{}, m_Top{}, m_InitialFocus{};
+    };
+}

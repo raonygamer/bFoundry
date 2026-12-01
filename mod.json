@@ -1,18 +1,19 @@
 {
-  "schemaVersion": 1,
-  "apiVersion": 2,
+  "schema_version": 1,
+  "api_version": 2,
   "id": "blackout-ui",
   "uuid": "db5efc64-3f1a-42ee-b179-6010dfb740de",
   "name": "Blackout UI",
-  "version": "1.0.0",
+  "version": "1.12.0",
   "author": "rydev",
-  "description": "Native Flash clip inspection, layout and visibility tools.",
+  "description": "Native Flash clip, layout, navigation and menu construction tools.",
   "dependencies": [
     {
       "id": "blackout-core",
       "version": "^1.0.0"
     }
   ],
-  "defaultEnabled": true,
-  "requiresRestart": true
+  "default_enabled": true,
+  "requires_restart": true,
+  "always_active": true
 }

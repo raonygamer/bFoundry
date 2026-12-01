@@ -1,0 +1,254 @@
+#include "SetupValues.hpp"
+#include "../animation/MenuAnimation.hpp"
+#include "OptionScenes.hpp"
+#include "SharedCategories.hpp"
+#include "game/layout.h"
+#include "game/layouts/MenuRequest.hpp"
+#include <algorithm>
+#include <blackout/ServiceRef.hpp>
+#include <blackout/SetupOptions.hpp>
+#include <optional>
+#include <string>
+namespace ui
+{
+    using namespace blackout::movie;
+    const blackout::ModAPI* SetupValues::s_API{};
+    SetupValues SetupValues::s_Audio, SetupValues::s_Picture(true);
+    bool SetupValues::publish(const blackout::ModAPI& api)
+    {
+        s_API = &api;
+        static constexpr blackout::MenuPage audio{ [](const blackout::MenuScript& s)
+        {
+            return s_Audio.tick(s);
+        }, nullptr };
+        static constexpr blackout::MenuPage video{ [](const blackout::MenuScript& s)
+        {
+            return s_Picture.tick(s);
+        }, nullptr };
+        return api.publishService("menu.page.2.soundsetupxbox", &audio) && api.publishService("menu.page.2.picturesetupxbox", &video);
+    }
+    bool SetupValues::tick(const blackout::MenuScript& script)
+    {
+        if (script.Leaving || script.RequestedPage)
+        {
+            m_Initialized = false;
+            return false;
+        }
+        std::optional<blackout::ServiceRef<blackout::OptionScreen>> audio;
+        const blackout::OptionScreen* screen{};
+        if (m_Picture)
+        {
+            blackout::ServiceRef<blackout::SetupCategory> category(*s_API, blackout::PictureSetupCategory);
+            if (category)
+                screen = SharedCategories::open(category->Screen, !m_Initialized);
+        }
+        else
+        {
+            auto& lease = audio.emplace(*s_API, blackout::SoundSetupOptions);
+            if (lease)
+                screen = &*lease;
+        }
+        const auto count = screen ? screen->Count : 0;
+        if (m_Initialized && m_Holder && count != m_Rows.size())
+        {
+            if (auto request = *retail::MenuRequest::Current)
+                return request->open(m_Picture ? "PictureSetupXbox" : "SoundSetupXbox");
+        }
+        if (!count)
+            return false;
+        m_Initialized = true;
+        return draw(script, *screen);
+    }
+    bool SetupValues::bind(const blackout::MenuScript& script, Clip holder, unsigned focus, std::size_t count)
+    {
+        constexpr const char* soundControls[][2] = { { "SFXVolume_Text", "Sound_Volume" }, { "MusicVolume_Text", "Music_Volume" }, { "SoundtrackButton", nullptr }, { "PlayModeButton", nullptr } };
+        constexpr const char* pictureControls[][2] = { { "Gamma_Text", "Gamma_Level" } };
+        const auto controls = m_Picture ? pictureControls : soundControls;
+        const auto nativeCount = m_Picture ? std::size(pictureControls) : std::size(soundControls);
+        const auto firstClip = script.member(holder.address(), controls[0][0]);
+        auto first = focus;
+        for (unsigned i = 0; i < 4 && first && script.member(first, "movieClip") != firstClip; ++i)
+            first = script.member(first, "buttonDown");
+        if (!first || !firstClip || script.member(first, "movieClip") != firstClip)
+            return false;
+        auto button = first;
+        for (unsigned i = 0; i < nativeCount; ++i)
+        {
+            Clip label(script.member(holder.address(), controls[i][0]));
+            if (!label || script.member(button, "movieClip") != label.address())
+                return false;
+            m_Buttons.push_back(button);
+            m_Origins.push_back(label->Transform.Y);
+            for (const auto* name : controls[i])
+                if (name)
+                {
+                    Clip part(script.member(holder.address(), name));
+                    if (!part)
+                        return false;
+                    m_Parts.push_back({ part, part->Transform.Y, i });
+                }
+            button = script.member(button, "buttonDown");
+        }
+        float firstAdded{};
+        if (m_Picture)
+        {
+            auto calibration = ChildAtDepth(holder, 105);
+            if (calibration)
+                m_Parts.push_back({ calibration, calibration->Transform.Y, 0 });
+            Clip legend(script.member(script.member(script.Root, "Main"), "SelectPrompt"));
+            if (!legend)
+                return false;
+            m_Pitch = 26.f;
+            m_Available = legend->Transform.Y - holder->Transform.Y - m_Origins.front() - m_Pitch;
+            firstAdded = m_Parts[1].Y + 2 * m_Pitch;
+        }
+        else
+        {
+            m_Pitch = m_Origins.back() - m_Origins[m_Origins.size() - 2];
+            m_Available = m_Origins.back() - m_Origins.front();
+            firstAdded = m_Origins.back() + m_Pitch;
+        }
+        if (m_Available < 0 || m_Pitch <= 0 || (button != first && !(m_Picture && !button)))
+            return false;
+        const auto source = std::string("_level4.Main.TextAnim.") + controls[0][0];
+        auto copy = [&](const std::string& name, std::size_t depth)
+        {
+            Clip clip(script.member(holder.address(), name.c_str()));
+            if (!clip)
+                clip = Clip(script.duplicateClip(holder.address(), source.c_str(), name.c_str(), std::to_string(depth).c_str()));
+            if (Character(clip))
+                clip->Data->Flags &= ~PlayingFlag;
+            return clip;
+        };
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const auto suffix = std::to_string(i);
+            Row row{ copy("BO_SetupRow" + suffix, 256 + i * 2), copy("BO_SetupValue" + suffix, 257 + i * 2) };
+            if (!row.Label || !row.Value)
+                return false;
+            row.Caption = script.bindText(row.Label.address(), nullptr, ("$BO_SETUP_ROW" + suffix).c_str());
+            row.Setting = script.bindText(row.Value.address(), nullptr, ("$BO_SETUP_VALUE" + suffix).c_str());
+            if (!row.Caption || !row.Setting)
+                return false;
+            m_Rows.push_back(row);
+            m_Origins.push_back(firstAdded + i * m_Pitch);
+        }
+        script.runActions();
+        for (const auto& row : m_Rows)
+            if (!script.makeButton(row.Label.address(), first))
+                return false;
+        for (const auto& row : m_Rows)
+        {
+            script.link(m_Buttons.back(), row.Label.address());
+            m_Buttons.push_back(row.Label.address());
+        }
+        script.link(m_Buttons.back(), first);
+        for (auto& row : m_Rows)
+            row.Columns.begin(script.CPU, OptionScenes::fontMetrics());
+        m_Selector = Clip(script.member(script.member(script.Root, "Main"), "ButtonSelector"));
+        m_Holder = holder;
+        return true;
+    }
+
+    void SetupValues::layout(const blackout::MenuFrame& frame)
+    {
+        for (auto* page : { &s_Audio, &s_Picture })
+        {
+            if (!page->m_Holder || page->m_Rows.empty() || frame.member(frame.Main, "TextAnim") != page->m_Holder.address() || frame.member(page->m_Holder.address(), "BO_SetupRow0") != page->m_Rows.front().Label.address())
+                continue;
+            const auto focus = frame.member(frame.member(frame.Root, "MyMenu"), "mFocusButton");
+            const auto found = std::ranges::find(page->m_Buttons, focus);
+            if (found != page->m_Buttons.end())
+                page->place(found - page->m_Buttons.begin());
+        }
+    }
+    std::size_t SetupValues::firstFor(std::size_t index) const
+    {
+        auto first = std::min(m_First, index);
+        while (m_Origins[index] - m_Origins[first] > m_Available) ++first;
+        return first;
+    }
+    void SetupValues::place(std::size_t index)
+    {
+        const auto stock = m_Buttons.size() - m_Rows.size();
+        m_First = firstFor(index);
+        const float available = m_Available;
+        const float offset = m_Origins[m_First] - m_Origins.front();
+        m_Window.bind(m_Holder);
+        const float first = m_Origins.front();
+        for (const auto& part : m_Parts)
+        {
+            part.Handle->Transform.Y = part.Y - offset;
+            const auto origin = first + part.Y - m_Origins[part.Row];
+            ShowClip(part.Handle, m_Window.place(part.Handle, { origin, origin + available }));
+        }
+        auto source = m_Parts.front().Handle;
+        auto right = ChildAtDepth(m_Selector, 7);
+        const float room = Character(m_Selector) && m_Selector->Data->Frame == 9 && right ? right->Transform.X : 295.f;
+        for (std::size_t i = 0; i < m_Rows.size(); ++i)
+        {
+            auto& row = m_Rows[i];
+            row.Columns.fit(source->Transform.A, 1.1f, 145.f, room, false);
+            for (auto clip : { row.Label, row.Value })
+            {
+                clip->Transform.X = source->Transform.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
+                clip->Transform.A = clip->Transform.D = row.Columns.scale();
+                clip->Transform.Y = m_Origins[stock + i] - offset;
+                std::copy_n(source->Colours, std::size(source->Colours), clip->Colours);
+                ShowClip(clip, m_Window.place(clip, { first, first + available }));
+            }
+            auto label = FirstChild(row.Label), value = FirstChild(row.Value);
+            if (label && value)
+            {
+                value->Transform = label->Transform;
+                std::copy_n(label->Colours, std::size(label->Colours), value->Colours);
+            }
+        }
+    }
+    bool SetupValues::draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen)
+    {
+        Clip holder(script.member(script.member(script.Root, "Main"), "TextAnim"));
+        auto focus = script.member(script.member(script.Root, "MyMenu"), "mFocusButton");
+        if (!holder || !focus)
+            return false;
+        if (m_Holder != holder || m_Rows.empty() || script.member(holder.address(), "BO_SetupRow0") != m_Rows.front().Label.address())
+        {
+            const bool entered = m_Initialized;
+            *this = SetupValues(m_Picture);
+            m_Initialized = entered;
+            if (!bind(script, holder, focus, screen.Count))
+                return false;
+        }
+        auto found = std::ranges::find(m_Buttons, focus);
+        if (found == m_Buttons.end() || screen.Count != m_Rows.size())
+            return false;
+        const auto index = static_cast<std::size_t>(found - m_Buttons.begin());
+        const auto stock = m_Buttons.size() - m_Rows.size();
+        bool changed = false;
+        if (index >= stock && (script.Input == layout::kInputLeft || script.Input == layout::kInputRight || script.ConfirmPressed))
+        {
+            using enum blackout::OptionAction;
+            changed = screen.Activate(index - stock, script.ConfirmPressed ? Confirm : script.Input == layout::kInputLeft ? Previous
+                                                                                                                          : Next);
+            if (changed)
+                script.changeSound();
+        }
+        for (std::size_t i = 0; i < m_Rows.size(); ++i)
+        {
+            const auto content = screen.Row(i);
+            script.writeText(m_Rows[i].Caption, content.Label, true);
+            script.writeText(m_Rows[i].Setting, content.Value, true);
+            auto& row = m_Rows[i];
+            row.Columns.measure(row.LabelText, blackout::GPointer<const char>(row.Caption.Buffer).resolve(), false);
+            row.Columns.measure(row.ValueText, blackout::GPointer<const char>(row.Setting.Buffer).resolve(), true);
+        }
+        if (script.Input == layout::kInputUp || script.Input == layout::kInputDown)
+        {
+            MenuAnimation::invalidateLayout();
+            const auto next = (index + (script.Input == layout::kInputUp ? m_Buttons.size() - 1 : 1)) % m_Buttons.size();
+            if (auto target = Clip(script.member(m_Buttons[next], "movieClip")))
+                target->Transform.Y = m_Origins[next] - m_Origins[firstFor(next)] + m_Origins.front();
+        }
+        return changed;
+    }
+}
