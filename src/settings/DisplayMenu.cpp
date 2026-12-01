@@ -1,5 +1,6 @@
 #include "DisplayMenu.hpp"
 #include "DisplaySettings.hpp"
+#include <blackout/SetupOptions.hpp>
 #include <blackout/SharedOptions.hpp>
 namespace display
 {
@@ -13,6 +14,7 @@ namespace display
         };
         static constexpr blackout::SharedOptions category{ "display", "DISPLAY", 0, items, std::size(items), DisplaySettings::begin };
 
-        return DisplaySettings::publish(api) && category.publish(api, "blackout-display");
+        static constexpr blackout::SetupCategory picture{ "menu.shared.display", "blackout-display/picture_setup" };
+        return DisplaySettings::publish(api) && category.publish(api, "blackout-display") && api.publishService(blackout::PictureSetupCategory, &picture);
     }
 }
