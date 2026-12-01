@@ -11,6 +11,21 @@ Publishes names for six guest functions in the US BLACK executable. The movie fu
 
 The class names describe inferred ownership. The two receiver-based movie functions require register-aware calls. The short aliases and recompiler exports resolve to the same guest addresses as the class-qualified names.
 
+## Disc and guest revisions
+
+The US-targeted host accepts the US disc directly and converts the supported European executable to the US image before boot. Both discs use the US column for hooks. The raw European column records addresses in the original European executable for developers working directly with that revision.
+
+| Function | US guest address | Raw European guest address |
+| --- | --- | --- |
+| `MoviePlayer::prepareGameMoviePath` | `0x001F3630` | `0x001F3660` |
+| `Movie::loadGameMovie` | `0x000D3620` | `0x000D3620` |
+| `MovieStream::open` | `0x0023EC4D` | `0x0023EC6D` |
+| `CRT::malloc` | `0x000A1E2F` | `0x000A1E2F` |
+| `CRT::realloc` | `0x000A394A` | `0x000A394A` |
+| `CRT::free` | `0x000A3791` | `0x000A3791` |
+
+The original executable SHA-1 is `796ad8369354e48aa15644d4707dd70bd3bc3b4c` for Europe and `c5bfed25449c8212d7a976f15246e87ead57713f` for the US. Hosts providing `game.image.1` expose both the original and loaded executable hashes through `<blackout/GameImage.hpp>`.
+
 Mods that use its names at startup should declare a required dependency on `blackout-symbols` with a version range of `^1.0.0`.
 
 ## Building the package
