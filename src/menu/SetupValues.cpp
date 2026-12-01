@@ -1,5 +1,6 @@
 #include "SetupValues.hpp"
 #include "../animation/MenuAnimation.hpp"
+#include "../animation/SelectorLayout.hpp"
 #include "OptionScenes.hpp"
 #include "SharedCategories.hpp"
 #include "game/Layout.hpp"
@@ -57,7 +58,18 @@ namespace ui
         if (!count)
             return false;
         m_Initialized = true;
-        return draw(script, *screen);
+        const bool changed = draw(script, *screen);
+        if (m_Picture && m_Holder)
+        {
+            blackout::ServiceRef<blackout::SetupCategory> category(*s_API, blackout::PictureSetupCategory);
+            if (category && category->Screen)
+            {
+                blackout::ServiceRef<blackout::OptionActions> actions(*s_API, blackout::OptionActions::serviceName(category->Screen).c_str());
+                if (actions && m_Footer.tick(*s_API, script, *actions))
+                    return true;
+            }
+        }
+        return changed;
     }
     bool SetupValues::bind(const blackout::MenuScript& script, Clip holder, unsigned focus, std::size_t count)
     {
@@ -143,8 +155,9 @@ namespace ui
             m_Buttons.push_back(row.Label.address());
         }
         script.link(m_Buttons.back(), first);
-        for (auto& row : m_Rows)
-            row.Columns.begin(script.CPU, OptionScenes::fontMetrics());
+        const auto metrics = OptionScenes::fontMetrics();
+        m_Font = metrics ? metrics->current(script.CPU) : 0;
+        m_Scale = m_Parts.front().Handle->Transform.A;
         m_Selector = Clip(script.member(script.member(script.Root, "Main"), "ButtonSelector"));
         m_Holder = holder;
         return true;
@@ -162,18 +175,17 @@ namespace ui
                 page->place(found - page->m_Buttons.begin());
         }
     }
-    std::size_t SetupValues::firstFor(std::size_t index) const
+    float SetupValues::offsetFor(std::size_t index) const
     {
-        auto first = std::min(m_First, index);
-        while (m_Origins[index] - m_Origins[first] > m_Available) ++first;
-        return first;
+        const float distance = m_Origins[index] - m_Origins.front();
+        return std::clamp(m_Offset, distance - m_Available, distance);
     }
     void SetupValues::place(std::size_t index)
     {
         const auto stock = m_Buttons.size() - m_Rows.size();
-        m_First = firstFor(index);
+        m_Offset = offsetFor(index);
         const float available = m_Available;
-        const float offset = m_Origins[m_First] - m_Origins.front();
+        const float offset = m_Offset;
         m_Window.bind(m_Holder);
         const float first = m_Origins.front();
         for (const auto& part : m_Parts)
@@ -184,15 +196,19 @@ namespace ui
         }
         auto source = m_Parts.front().Handle;
         auto right = childAtDepth(m_Selector, 7);
-        const float room = blackout::movie::character(m_Selector) && m_Selector->Data->Frame == 9 && right ? right->Transform.X : 295.f;
+        if (blackout::movie::character(m_Selector) && m_Selector->Data->Frame == 9 && right)
+        {
+            float left = -5.f, edge = right->Transform.X;
+            SelectorLayout::measure(m_Selector, left, edge);
+            m_Room = edge - 10.f;
+        }
         for (std::size_t i = 0; i < m_Rows.size(); ++i)
         {
             auto& row = m_Rows[i];
-            row.Columns.fit(source->Transform.A, 1.1f, 145.f, room, false);
             for (auto clip : { row.Label, row.Value })
             {
                 clip->Transform.X = source->Transform.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
-                clip->Transform.A = clip->Transform.D = row.Columns.scale();
+                clip->Transform.A = clip->Transform.D = m_Scale;
                 clip->Transform.Y = m_Origins[stock + i] - offset;
                 std::copy_n(source->Colours, std::size(source->Colours), clip->Colours);
                 showClip(clip, m_Window.place(clip, { first, first + available }));
@@ -200,7 +216,12 @@ namespace ui
             auto label = firstChild(row.Label), value = firstChild(row.Value);
             if (label && value)
             {
+                label->Transform.A = label->Transform.D = 1.f;
+                const auto sourceField = firstChild(source);
+                const float origin = sourceField ? sourceField->Transform.X : 0.f;
+                label->Transform.X = origin + row.Columns.labelX() / m_Scale;
                 value->Transform = label->Transform;
+                value->Transform.X = origin;
                 std::copy_n(label->Colours, std::size(label->Colours), value->Colours);
             }
         }
@@ -233,21 +254,19 @@ namespace ui
             if (changed)
                 script.changeSound();
         }
+        blackout::ServiceRef<blackout::TextPresentation> captions(*s_API, blackout::TextPresentationService);
         for (std::size_t i = 0; i < m_Rows.size(); ++i)
         {
             const auto content = screen.Row(i);
-            script.writeText(m_Rows[i].Caption, content.Label, true);
-            script.writeText(m_Rows[i].Setting, content.Value, true);
             auto& row = m_Rows[i];
-            row.Columns.measure(row.LabelText, blackout::GPointer<const char>(row.Caption.Buffer).resolve(), false);
-            row.Columns.measure(row.ValueText, blackout::GPointer<const char>(row.Setting.Buffer).resolve(), true);
+            row.Columns.draw(script, OptionScenes::fontMetrics(), m_Font, captions ? &*captions : nullptr, row.Caption, row.Setting, content.Label, content.Value, m_Scale, m_Room > 0.f ? m_Room : 285.f, false, index == stock + i);
         }
         if (script.Input == layout::kInputUp || script.Input == layout::kInputDown)
         {
             MenuAnimation::invalidateLayout();
             const auto next = (index + (script.Input == layout::kInputUp ? m_Buttons.size() - 1 : 1)) % m_Buttons.size();
             if (auto target = Clip(script.member(m_Buttons[next], "movieClip")))
-                target->Transform.Y = m_Origins[next] - m_Origins[firstFor(next)] + m_Origins.front();
+                target->Transform.Y = m_Origins[next] - offsetFor(next);
         }
         return changed;
     }

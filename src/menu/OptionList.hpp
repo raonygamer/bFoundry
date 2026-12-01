@@ -2,6 +2,7 @@
 #include "../animation/ClipViewport.hpp"
 #include "../animation/RowReveal.hpp"
 #include "OptionColumns.hpp"
+#include "OptionLayout.hpp"
 #include <blackout/MenuGlyphs.hpp>
 #include <blackout/OptionGroup.hpp>
 #include <blackout/OptionRowCommands.hpp>
@@ -22,7 +23,7 @@ namespace ui
         }
         bool commit(const blackout::MenuFrame& frame);
         bool layout(const blackout::MenuFrame& frame, RowReveal& reveal);
-        bool draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const OptionLayout& layout, const char* backPage, const blackout::RetailOptionRows* native, const blackout::MenuFont* metrics, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected);
+        bool draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const OptionLayout& layout, const char* backPage, const blackout::RetailOptionRows* native, const blackout::MenuFont* metrics, const blackout::TextPresentation* captions, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected);
 
     private:
         struct Row
@@ -32,15 +33,15 @@ namespace ui
             float ValueOffset{};
             std::size_t Line{};
             blackout::FlashText Label, Setting;
-            std::string LabelText, ValueText;
+            OptionColumns Columns;
         };
         bool build(const blackout::MenuScript& script, const blackout::OptionScreen& screen, std::uint32_t holder, std::uint32_t menu, const char* backPage, const blackout::RetailOptionRows* native);
         bool input(const blackout::MenuScript& script, const blackout::OptionScreen& screen, std::uint32_t menu, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected);
-        void render(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs);
+        void render(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const blackout::MenuFont* metrics, const blackout::TextPresentation* captions, std::uint32_t focus, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs);
         ClipViewport m_Window;
-        const OptionLayout* m_Layout{};
-        OptionColumns m_Columns;
         blackout::movie::ClipHandle m_Selector;
+        const OptionLayout* m_Layout{};
+        std::uint32_t m_Font{};
         std::vector<Row> m_Rows;
         void place();
         std::size_t topFor(std::size_t index) const;

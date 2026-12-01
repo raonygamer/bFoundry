@@ -1,8 +1,10 @@
 #include "MenuAnimation.hpp"
 #include "../menu/ControlSetup.hpp"
+#include "../menu/FullscreenScenes.hpp"
 #include "../menu/OptionScenes.hpp"
 #include "../menu/RootOptions.hpp"
 #include "../menu/SetupValues.hpp"
+#include "SelectorLayout.hpp"
 #include "game/Flash.hpp"
 #include <algorithm>
 #include <blackout/MenuLayoutPass.hpp>
@@ -54,6 +56,11 @@ namespace ui
     }
     void MenuAnimation::layout(const blackout::MenuFrame& frame, const blackout::MenuRowLayout& layout)
     {
+        if (!FullscreenScenes::active())
+        {
+            const auto metrics = OptionScenes::fontMetrics();
+            SelectorLayout::place(frame, metrics ? metrics->horizontalInset() : 0.f);
+        }
         ControlSetup::layout(frame);
         SetupValues::layout(frame);
         if (OptionScenes::layout(frame, m_Reveal) || RootOptions::layout(frame, m_Reveal))

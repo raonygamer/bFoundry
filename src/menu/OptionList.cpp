@@ -1,5 +1,6 @@
 #include "OptionList.hpp"
 #include "../animation/MenuAnimation.hpp"
+#include "../animation/SelectorLayout.hpp"
 #include "game/Flash.hpp"
 #include "game/Layout.hpp"
 #include <algorithm>
@@ -11,10 +12,6 @@ namespace ui
     namespace
     {
         using ClipPointer = blackout::GPointer<Clip>;
-        const char* clipText(const blackout::FlashText& field)
-        {
-            return blackout::GPointer<const char>(field.Buffer).resolve();
-        }
         ClipPointer copy(const blackout::MenuScript& script, std::uint32_t holder, const char* name, int depth, const OptionLayout& layout)
         {
             auto clip = ClipPointer(script.member(holder, name));
@@ -145,21 +142,19 @@ namespace ui
         return false;
     }
 
-    void OptionList::render(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs)
+    void OptionList::render(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const blackout::MenuFont* metrics, const blackout::TextPresentation* captions, std::uint32_t focus, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs)
     {
+        float left = -5.f, right = m_Layout->RightEdge;
+        SelectorLayout::measure(m_Selector, left, right);
         for (std::size_t i = 0; i < screen.Count; ++i)
         {
             auto& row = m_Rows[m_NativeCount + i];
             auto content = screen.Row(i);
-            script.writeText(row.Label, content.Label, true);
-            script.writeText(row.Setting, content.Value, true);
-            if (widgets && glyphs)
-                if (auto icon = widgets->icon(i))
-                    glyphs->place(script.CPU, row.Value.address(), icon);
-            m_Columns.measure(row.LabelText, clipText(row.Label), false);
-            m_Columns.measure(row.ValueText, clipText(row.Setting), true);
+            const auto icon = widgets && glyphs ? widgets->icon(i) : nullptr;
+            row.Columns.draw(script, metrics, m_Font, captions, row.Label, row.Setting, content.Label, content.Value, m_Layout->Scale, right - 10.f, icon != nullptr, focus == row.Button);
+            if (icon)
+                glyphs->place(script.CPU, row.Value.address(), icon);
         }
-        m_Columns.fit(*m_Layout, m_Selector, widgets && widgets->hasIcons() && glyphs);
     }
 
     std::size_t OptionList::topFor(std::size_t index) const
@@ -191,8 +186,8 @@ namespace ui
             }
             for (auto clip : { row.Name, row.Value })
             {
-                clip->Transform.A = clip->Transform.D = m_Columns.scale();
-                clip->Transform.X = m_Anchor->Transform.X + (clip == row.Value ? m_Columns.valueX() : 0.f);
+                clip->Transform.A = clip->Transform.D = m_Layout->Scale;
+                clip->Transform.X = m_Anchor->Transform.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
                 clip->Transform.Y = m_Anchor->Transform.Y + m_Layout->Pitch * (float(row.Line) - float(m_Top));
                 showClip(clip, m_Window.place(clip, { first, last }));
                 std::copy_n(m_Anchor->Colours, std::size(m_Anchor->Colours), clip->Colours);
@@ -205,7 +200,12 @@ namespace ui
             auto from = firstChild(row.Name), to = firstChild(row.Value);
             if (from && to)
             {
+                from->Transform.A = from->Transform.D = 1.f;
+                const auto sourceField = firstChild(m_Anchor);
+                const float origin = sourceField ? sourceField->Transform.X : 0.f;
+                from->Transform.X = origin + row.Columns.labelX() / m_Layout->Scale;
                 to->Transform = from->Transform;
+                to->Transform.X = origin;
                 std::copy_n(from->Colours, std::size(from->Colours), to->Colours);
             }
         }
@@ -237,14 +237,14 @@ namespace ui
         for (const auto& row : m_Rows)
             if (row.Line >= m_Top && row.Line < m_Top + s_VisibleRows)
                 rows[count++] = row.Name;
-        reveal.update(frame, ClipHandle(m_Holder), true, { rows.data(), count }, 9, m_Columns.selectionScale(), false, true);
+        reveal.update(frame, ClipHandle(m_Holder), true, { rows.data(), count }, 9, 1.f, false, true);
         for (const auto& row : m_Rows)
             if (row.Value && row.Line >= m_Top && row.Line < m_Top + s_VisibleRows)
                 showClip(row.Value, (row.Name->Flags & flash::s_ClipShown) != 0);
         return true;
     }
 
-    bool OptionList::draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const OptionLayout& layout, const char* backPage, const blackout::RetailOptionRows* native, const blackout::MenuFont* metrics, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected)
+    bool OptionList::draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const OptionLayout& layout, const char* backPage, const blackout::RetailOptionRows* native, const blackout::MenuFont* metrics, const blackout::TextPresentation* captions, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected)
     {
         m_Layout = &layout;
         auto main = script.member(script.Root, "Main");
@@ -259,10 +259,10 @@ namespace ui
                 return false;
             if (widgets)
                 widgets->begin();
-            m_Columns.begin(script.CPU, metrics);
+            m_Font = metrics ? metrics->current(script.CPU) : 0;
         }
         const bool consuming = built && widgets && widgets->poll();
-        render(script, screen, widgets, glyphs);
+        render(script, screen, metrics, captions, script.member(menu, "mFocusButton"), widgets, glyphs);
         return consuming || (built && input(script, screen, menu, commands, links, selected));
     }
 }

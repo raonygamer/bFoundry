@@ -1,4 +1,5 @@
 #include "MenuOpeningGeometry.hpp"
+#include "SelectorLayout.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -98,6 +99,8 @@ namespace ui
         m_Axes = { 1, 0, 0, 1 };
         m_Target = m_Row;
         m_Target.Right = m_Row.Left + (m_Row.Right - m_Row.Left) * widthScale;
+        if (!showSweep)
+            SelectorLayout::measure(selector, m_Target.Left, m_Target.Right);
         if (showSweep)
         {
             // The Mods browser places its selector and rows in stage units.

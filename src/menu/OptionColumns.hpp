@@ -1,34 +1,40 @@
 #pragma once
-#include "OptionLayout.hpp"
-#include <blackout/FlashClip.hpp>
 #include <blackout/MenuFont.hpp>
+#include <blackout/MenuPage.hpp>
+#include <blackout/TextPresentation.hpp>
+#include <chrono>
 #include <string>
+#include <vector>
 
 namespace ui
 {
     class OptionColumns
     {
     public:
-        void begin(X86Context& cpu, const blackout::MenuFont* metrics);
-        void measure(std::string& previous, const char* shown, bool value);
-        float fit(float scale, float focusScale, float minimumColumn, float room, bool hasIcons);
-        void fit(const OptionLayout& layout, blackout::movie::ClipHandle selector, bool hasIcons);
-        float scale() const
+        void draw(const blackout::MenuScript& script, const blackout::MenuFont* metrics, std::uint32_t font, const blackout::TextPresentation* captions, blackout::FlashText label, blackout::FlashText value, const char* name, const char* setting, float scale, float room, bool icon, bool focused);
+        float labelX() const
         {
-            return m_Scale;
+            return m_Label.X;
         }
         float valueX() const
         {
-            return m_ValueX;
-        }
-        float selectionScale() const
-        {
-            return m_SelectionScale;
+            return m_Value.X;
         }
 
     private:
-        const blackout::MenuFont* m_Metrics{};
+        using Clock = std::chrono::steady_clock;
+        struct Text
+        {
+            std::string Caption, Visible;
+            std::vector<std::size_t> Bytes;
+            std::vector<float> Ends;
+            float X{};
+            void measure(std::string caption, const blackout::MenuFont* metrics, std::uint32_t font, bool force);
+            void place(float begin, float end, float scale, float seconds, bool right);
+        };
+        Text m_Label, m_Value;
+        Clock::time_point m_Start{};
         std::uint32_t m_Font{};
-        float m_LabelWidth{}, m_ValueWidth{}, m_Scale{ 1 }, m_ValueX{}, m_SelectionScale{ 1 };
+        bool m_Focused{};
     };
 }

@@ -1,6 +1,7 @@
 #pragma once
 #include "../animation/ClipViewport.hpp"
 #include "OptionColumns.hpp"
+#include "OptionFooter.hpp"
 #include <blackout/FlashClip.hpp>
 #include <blackout/MenuFrame.hpp>
 #include <blackout/OptionScreen.hpp>
@@ -25,7 +26,6 @@ namespace ui
         {
             Clip Label, Value;
             blackout::FlashText Caption, Setting;
-            std::string LabelText, ValueText;
             OptionColumns Columns;
         };
         explicit SetupValues(bool picture = false) :
@@ -40,14 +40,16 @@ namespace ui
         float m_Available{};
         static const blackout::ModAPI* s_API;
         static SetupValues s_Audio, s_Picture;
-        std::size_t firstFor(std::size_t index) const;
+        float offsetFor(std::size_t index) const;
         ClipViewport m_Window;
+        OptionFooter m_Footer;
         Clip m_Holder, m_Selector;
         std::vector<Part> m_Parts;
         std::vector<Row> m_Rows;
         std::vector<unsigned> m_Buttons;
         std::vector<float> m_Origins;
-        float m_Pitch{};
-        std::size_t m_First{};
+        float m_Pitch{}, m_Scale{ 1.f }, m_Room{};
+        std::uint32_t m_Font{};
+        float m_Offset{};
     };
 }

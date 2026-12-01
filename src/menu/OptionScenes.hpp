@@ -1,4 +1,5 @@
 #pragma once
+#include "OptionFooter.hpp"
 #include "OptionList.hpp"
 #include <string>
 #include <vector>
@@ -38,5 +39,7 @@ namespace ui
         blackout::ServiceLease m_Font{}, m_Glyphs{};
         const OptionLayout* m_Layout{};
         OptionList m_List;
+        OptionFooter m_Footer;
+        std::string m_Actions;
     };
 }

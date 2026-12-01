@@ -1,61 +1,90 @@
 #include "OptionColumns.hpp"
 #include <algorithm>
+#include <cmath>
+#include <cstring>
 
 namespace ui
 {
-    void OptionColumns::begin(X86Context& cpu, const blackout::MenuFont* metrics)
+    namespace
     {
-        m_Metrics = metrics;
-        m_Font = metrics ? metrics->current(cpu) : 0;
+        std::string caption(const blackout::TextPresentation* provider, const char* text)
+        {
+            if (!text)
+                return {};
+            if (!provider)
+                return text;
+            std::string result;
+            provider->Caption(text, std::strlen(text), true, &result, [](void* out, const char* data, std::size_t size)
+            {
+                static_cast<std::string*>(out)->assign(data, size);
+            });
+            return result;
+        }
     }
-    void OptionColumns::measure(std::string& previous, const char* shown, bool value)
+    void OptionColumns::Text::measure(std::string caption, const blackout::MenuFont* metrics, std::uint32_t font, bool force)
     {
-        if (!m_Font || !shown || previous == shown)
+        // The native font may publish new glyph advances while the page stays open.
+        if (!force && !Ends.empty() && caption == Caption && (!metrics || !font || 15.f * metrics->measure(font, caption.c_str()) == Ends.back()))
             return;
-        previous = shown;
-        auto& width = value ? m_ValueWidth : m_LabelWidth;
-        width = std::max(width, m_Metrics->measure(m_Font, shown));
-    }
-    float OptionColumns::fit(float scale, float focusScale, float minimumColumn, float room, bool hasIcons)
-    {
-        const float highlighted = scale * focusScale;
-        const float column = std::max(minimumColumn, (2.f + 15.f * m_LabelWidth) * highlighted + 12.f + (hasIcons ? 24.f : 0.f));
-        const float width = column + (2.f + 15.f * m_ValueWidth) * highlighted;
-        const float fit = std::clamp((room - 10.f) / std::max(1.f, width), .1f, 1.f);
-        m_ValueX = column * fit;
-        m_Scale = scale * fit;
-        return width * fit;
+        Caption = std::move(caption);
+        Bytes.assign(1, 0);
+        Ends.assign(1, 0.f);
+        for (std::size_t i = 1; i <= Caption.size(); ++i)
+        {
+            if (i < Caption.size() && (static_cast<unsigned char>(Caption[i]) & 0xc0) == 0x80)
+                continue;
+            Bytes.push_back(i);
+            const auto terminator = Caption[i];
+            if (i < Caption.size())
+                Caption[i] = 0;
+            const float extent = metrics && font ? 15.f * metrics->measure(font, Caption.c_str()) : 8.f * float(Bytes.size() - 1);
+            Ends.push_back(std::max(Ends.back(), extent));
+            if (i < Caption.size())
+                Caption[i] = terminator;
+        }
     }
 
-    void OptionColumns::fit(const OptionLayout& layout, blackout::movie::ClipHandle selector, bool hasIcons)
+    void OptionColumns::Text::place(float begin, float end, float scale, float seconds, bool right)
     {
-        using namespace blackout::movie;
-        const auto& bar = layout.Selector;
-        const float room = 640.f + (m_Metrics ? m_Metrics->horizontalInset() : 0.f) - layout.StageX - 16.f;
-        const float width = fit(layout.Scale, layout.FocusScale, layout.ValueColumn, room, hasIcons);
-        const float right = std::min(room, std::max(bar.Tick, width + 10.f));
-        constexpr float left = -5.f;
-        m_SelectionScale = (right - left) / (bar.Tick - left);
-        if (!blackout::movie::character(selector) || selector->Data->Frame != 9)
-            return;
-        for (auto part = firstChild(selector); part; part = part->Next)
+        const float room = std::max(0.f, end - begin);
+        const float width = Ends.back() * scale;
+        if (width <= room)
         {
-            switch (depth(part))
-            {
-            case 1:
-                part->Transform.A = bar.Box * m_SelectionScale;
-                break;
-            case 5:
-                part->Transform.X = bar.Line + right - bar.Tick;
-                break;
-            case 7:
-                part->Transform.X = right;
-                break;
-            case 11:
-                part->Transform.A = m_SelectionScale;
-                part->Transform.X = left + (bar.Scan - left) * m_SelectionScale;
-                break;
-            }
+            X = right ? end - width : begin;
+            Visible = Caption;
+            return;
         }
+        const float travel = width - room;
+        constexpr float speed = 25.f, hold = 1.f;
+        const float leg = hold + travel / speed;
+        const float phase = std::fmod(seconds, 2 * leg);
+        const float forward = std::clamp((phase - hold) * speed, 0.f, travel);
+        const float backward = std::clamp((2 * leg - phase) * speed, 0.f, travel);
+        const float offset = std::min(forward, backward);
+        const auto first = std::lower_bound(Ends.begin(), Ends.end(), (offset - .001f) / scale) - Ends.begin();
+        const auto last = std::upper_bound(Ends.begin() + first, Ends.end(), (offset + room + .001f) / scale) - Ends.begin() - 1;
+        X = begin + Ends[first] * scale - offset;
+        Visible.assign(Caption, Bytes[first], Bytes[std::max(first, last)] - Bytes[first]);
+    }
+
+    void OptionColumns::draw(const blackout::MenuScript& script, const blackout::MenuFont* metrics, std::uint32_t font, const blackout::TextPresentation* captions, blackout::FlashText label, blackout::FlashText value, const char* name, const char* setting, float scale, float room, bool icon, bool focused)
+    {
+        auto title = caption(captions, name);
+        auto content = caption(captions, setting);
+        const auto now = Clock::now();
+        if (!m_Focused || content != m_Value.Caption || title != m_Label.Caption)
+            m_Start = now;
+        m_Focused = focused;
+        m_Label.measure(std::move(title), metrics, font, font != m_Font);
+        m_Value.measure(std::move(content), metrics, font, font != m_Font);
+        m_Font = font;
+        const float seconds = focused ? std::chrono::duration<float>(now - m_Start).count() : 0.f;
+        const float gap = (icon ? 26.f : 10.f);
+        const float available = std::max(0.f, room - gap);
+        const float valueWidth = std::min(m_Value.Ends.back() * scale, std::max(available * .45f, available - m_Label.Ends.back() * scale));
+        m_Label.place(0, m_Value.Caption.empty() && !icon ? room : available - valueWidth, scale, seconds, false);
+        m_Value.place(room - valueWidth, room, scale, seconds, true);
+        script.writeText(label, m_Label.Visible.c_str());
+        script.writeText(value, m_Value.Visible.c_str());
     }
 }

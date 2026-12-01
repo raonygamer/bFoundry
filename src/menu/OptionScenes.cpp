@@ -101,6 +101,8 @@ namespace ui
         m_Links = blackout::OptionLinks::serviceName(m_Source.c_str());
         m_ScreenCount = 0;
         m_List = {};
+        m_Footer = {};
+        m_Actions = blackout::OptionActions::serviceName(m_Source.c_str());
         m_List.restoreFocus(location.Focus);
         m_Entered = false;
     }
@@ -185,7 +187,11 @@ namespace ui
         blackout::ServiceRef<blackout::OptionLinks> links(*self.m_API, self.m_Links.c_str());
         blackout::ServiceRef<blackout::RetailOptionRows> native(*self.m_API, self.m_RetailRows.c_str());
         std::size_t selected = screen->Count;
-        const bool consumed = self.m_List.draw(script, *screen, *self.m_Layout, self.m_Parents.empty() ? self.m_BackPage.c_str() : self.m_Layout->Page, native ? &*native : nullptr, static_cast<const blackout::MenuFont*>(self.m_Font.Interface), widgets ? &*widgets : nullptr, static_cast<const blackout::MenuGlyphs*>(self.m_Glyphs.Interface), commands ? &*commands : nullptr, links ? &*links : nullptr, selected);
+        blackout::ServiceRef<blackout::TextPresentation> captions(*self.m_API, blackout::TextPresentationService);
+        const bool consumed = self.m_List.draw(script, *screen, *self.m_Layout, self.m_Parents.empty() ? self.m_BackPage.c_str() : self.m_Layout->Page, native ? &*native : nullptr, static_cast<const blackout::MenuFont*>(self.m_Font.Interface), captions ? &*captions : nullptr, widgets ? &*widgets : nullptr, static_cast<const blackout::MenuGlyphs*>(self.m_Glyphs.Interface), commands ? &*commands : nullptr, links ? &*links : nullptr, selected);
+        blackout::ServiceRef<blackout::OptionActions> actions(*self.m_API, self.m_Actions.c_str());
+        if (!consumed && actions && self.m_Footer.tick(*self.m_API, script, *actions))
+            return Consume;
         if (selected < screen->Count && links)
         {
             auto child = links->target(selected);

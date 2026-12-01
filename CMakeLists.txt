@@ -5,6 +5,7 @@ blackout_add_package(blackout-ui
     src/animation/MovieInterpolation.cpp
     src/animation/MenuAnimation.cpp
     src/animation/MenuOpeningGeometry.cpp
+    src/animation/SelectorLayout.cpp
     src/animation/RowReveal.cpp
     src/menu/FullscreenScenes.cpp
     src/menu/MenuControls.cpp
@@ -14,6 +15,7 @@ blackout_add_package(blackout-ui
     src/menu/OptionList.cpp
     src/menu/OptionLayout.cpp
     src/menu/OptionColumns.cpp
+    src/menu/OptionFooter.cpp
     src/menu/ControlSetup.cpp
     src/menu/SetupValues.cpp
     src/menu/SharedCategories.cpp
