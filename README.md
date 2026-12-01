@@ -41,12 +41,16 @@ File, package asset and in-memory font registration use the same font library. A
 
 ## Building and font assets
 
-Build the `blackout-truetype` package target with the Blackout host build. Set the CMake cache path `BLACKOUT_TRUETYPE_FONT_DIR` to the directory containing your licensed `itc-machine-lt-bold.ttf` and `eurostile-lt-bold.ttf` files to register the Big and Small faces. The package build includes supplied font files in the local archive. The source repository contains no licensed font binaries. Third-party mods can register their own font assets independently.
+Build the `blackout-truetype` package target with the Blackout host build. Set the CMake cache path `BLACKOUT_TRUETYPE_FONT_DIR` to the directory containing your licensed `itc-machine-lt-bold.ttf` and `eurostile-lt-bold.ttf` files to register the Big and Small faces. For each redistributable face, place its license beside the TTF with the same basename and the suffix `.license.txt`. The package includes the pair under `assets/fonts/`. For personal use, locally installed faces can be placed directly in that directory. The source repository contains no licensed font binaries. Third-party mods can register their own font assets independently.
 
 ## Retail text
 
-On the supported US image the module uses the game’s original font objects to recover authored glyph extents, capitals and shared cells. It builds the two font materials from the registered Big and Small outlines. The original coordinate, wrapping, colour and clipping calculations still run in the game. Xbox button art and uncovered symbols keep their original pixels. Custom input prompt textures retain their own binding.
+On the supported US image the module uses the game’s original font objects to recover authored glyph extents, capitals and shared cells. It builds the two font materials from the registered Big and Small outlines. Replacement letters use one original atlas texel of spacing between their visible edges. The game measures, wraps and draws with the same adjusted advances. Word spaces, punctuation, digits and button art retain their authored metrics. Xbox button art and uncovered symbols keep their original pixels. Custom input prompt textures retain their own binding.
 
 Material construction runs on a worker. The game draws the original material until the replacement is ready. The physical game viewport determines raster density. Menus and the in-level HUD retain display resolution when the world renders at a lower resolution. A missing face leaves that family on its original material. The revision-specific binding uses Blackout Symbols. The public font service can also run independently of that binding.
 
 The module uses bcdec to read artwork from the game’s BC2 font atlases. Its license is included in the package.
+
+## License
+
+Blackout project code in this repository is licensed under the GNU General Public License version 3 (GPL-3.0-only). Third-party code and assets retain their respective licenses. [License](LICENSE)
