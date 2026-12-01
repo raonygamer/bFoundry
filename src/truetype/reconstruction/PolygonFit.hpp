@@ -6,6 +6,6 @@ namespace fonts
     class PolygonFit
     {
     public:
-        static void refine(Outline& outline, const BitmapFace& face, GlyphCell cell);
+        static bool refine(Outline& outline, const BitmapFace& face, GlyphCell cell);
     };
 }

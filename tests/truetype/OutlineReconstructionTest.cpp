@@ -1,6 +1,7 @@
 #include "GlyphGeometry.hpp"
 #include "Outline.hpp"
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace
@@ -46,10 +47,53 @@ namespace
             if (!std::ranges::all_of(contour, &fonts::OutlinePoint::OnCurve))
                 throw std::runtime_error("Straight-sided counter gained curves");
     }
+
+    void testAcuteNotch(bool detachedAccent)
+    {
+        const int offset = detachedAccent ? 9 : 0;
+        fonts::BitmapFace face;
+        face.Width = 15;
+        face.Height = 24 + offset;
+        face.Pixels.resize(face.Width * face.Height);
+        constexpr int samples = 32;
+        for (int y = 0; y < face.Height; ++y)
+            for (int x = 0; x < face.Width; ++x)
+            {
+                int covered = 0;
+                for (int j = 0; j < samples; ++j)
+                    for (int i = 0; i < samples; ++i)
+                    {
+                        const double px = x + (i + .5) / samples, py = y + (j + .5) / samples;
+                        const double localY = py - offset;
+                        const bool plate = px >= 1 && px < 14 && localY >= 1 && localY < 23;
+                        const bool notch = px >= 6 && (px - 6) * 3 < localY - 12;
+                        const double dx = px - 7.5, dy = py - 4.5;
+                        covered += (plate && !notch) || (detachedAccent && dx * dx + dy * dy < 12.25);
+                    }
+                face.Pixels[y * face.Width + x].A = static_cast<std::uint8_t>(17 * std::lround(15. * covered / (samples * samples)));
+            }
+
+        const auto outline = fonts::OutlineTracer::trace(face, { 0, 0, face.Width, face.Height });
+        if (!outline || outline->size() != (detachedAccent ? 2u : 1u))
+            throw std::runtime_error("Notched plate lost a contour");
+        const auto plate = std::ranges::find_if(*outline, [&](const fonts::Contour& contour)
+        {
+            return std::ranges::any_of(contour, [&](fonts::OutlinePoint p)
+            {
+                return std::hypot(p.X - 6, p.Y - offset - 12) < .15;
+            });
+        });
+        if (plate == outline->end() || !std::ranges::all_of(*plate, &fonts::OutlinePoint::OnCurve))
+            throw std::runtime_error("Acute notch lost its straight sides or tip");
+        if (detachedAccent && std::ranges::all_of(plate == outline->begin() ? outline->back() : outline->front(), &fonts::OutlinePoint::OnCurve))
+            throw std::runtime_error("Rounded accent lost its curves");
+    }
 }
 
 int main()
 {
     testAperture();
     testRectangularCounter();
+    testAcuteNotch(false);
+    testAcuteNotch(true);
 }

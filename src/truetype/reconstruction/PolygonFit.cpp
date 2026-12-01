@@ -195,23 +195,23 @@ namespace fonts
         }
     }
 
-    void PolygonFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
+    bool PolygonFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
     {
         // Keep the optional polygon search bounded for exceptionally large glyphs.
         if (cell.W > 64 || cell.H > 64 || outline.size() > 16)
-            return;
+            return false;
         Polygons paths;
         for (auto& contour : outline)
         {
             auto vertices = polygon(contour);
             if (vertices.empty())
-                return;
+                return false;
             paths.push_back(std::move(vertices));
         }
         PolygonCoverage fit(face, cell);
         auto error = fit.measure(paths);
         if (error.Cost > .004 * cell.W * cell.H || error.Peak > .52)
-            return;
+            return false;
         // Remove a short bevel only when the extrapolated sides explain the observed ink.
         for (auto& path : paths)
             for (size_t i = 0; i < path.size() && path.size() > 3;)
@@ -231,7 +231,10 @@ namespace fonts
                     continue;
                 }
                 auto corner = Line{ a, left * (1 / dl) }.intersection({ d, right * (1 / dr) });
-                if (!corner || (*corner - b).length() > 2.25 || (*corner - c).length() > 2.25)
+                // Acute corners can lie several texels beyond a short bevel while
+                // changing less than one texel of ink. Bound the extrapolation
+                // by its measured sides and the area of the swept triangle.
+                if (!corner || (*corner - b).length() > dl || (*corner - c).length() > dr || std::abs((c - b).cross(*corner - b)) > 2.0)
                 {
                     ++i;
                     continue;
@@ -275,7 +278,7 @@ namespace fonts
                     }
         }
         if (error.Peak > .105 || error.Cost > .0008 * cell.W * cell.H || !preservesTopology(paths, outline))
-            return;
+            return false;
         Outline result;
         for (auto& path : paths)
         {
@@ -283,5 +286,6 @@ namespace fonts
             for (auto vertex : path) contour.push_back({ vertex.X, vertex.Y, true });
         }
         outline = std::move(result);
+        return true;
     }
 }

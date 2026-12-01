@@ -1,5 +1,6 @@
 #include "Outline.hpp"
 #include "GlyphGeometry.hpp"
+#include "GlyphRegions.hpp"
 #include "PolygonFit.hpp"
 #include <algorithm>
 #include <cmath>
@@ -97,7 +98,8 @@ namespace fonts
             }
             contour.pop_back();
         }
-        PolygonFit::refine(outline, face, cell);
+        if (!PolygonFit::refine(outline, face, cell))
+            GlyphRegions::refine(outline, face, cell);
         return outline;
     }
 }

@@ -47,7 +47,7 @@ Runtime obtains its Big and Small typefaces from the game’s original bitmap at
 
 On the supported US image, Runtime reads the two game font objects, their glyph metadata and their BC2 materials. It reconstructs outlines from glyph coverage on a worker and opens the generated faces with DirectWrite. The game continues to use its own bearings, advances, baselines and texture coordinates. Native symbols and controller artwork use the original pixels. An unavailable face or glyph retains its original bitmap.
 
-The reconstruction fits stroke edges and gaps to the coverage of neighboring texels. It tests straight-sided outlines by rasterizing them back onto the source grid and checking the coverage and contour topology. Curved outlines remain available wherever the straight segments lose detail.
+The reconstruction fits stroke edges and gaps to the coverage of neighboring texels. It tests straight-sided outlines by rasterizing them back onto the source grid and checking the coverage and contour topology. Acute corners can extend past a short bevel when both adjacent strokes and the recorded ink support the intersection. Detached accents and their base letters can be fitted independently. Curved outlines remain available wherever the straight segments lose detail.
 
 The game and registered mods share the same font rasterizer. The physical viewport determines raster density. After both game font objects load, mods can retrieve the faces with `find(blackout::BigFont)` and `find(blackout::SmallFont)`. A lookup returns zero until its face becomes available.
 

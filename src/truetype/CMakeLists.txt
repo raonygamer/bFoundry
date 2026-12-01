@@ -12,6 +12,7 @@ set(sources
     reconstruction/CoverageField.cpp
     reconstruction/EdgeFit.cpp
     reconstruction/GlyphGeometry.cpp
+    reconstruction/GlyphRegions.cpp
     reconstruction/PolygonCoverage.cpp
     reconstruction/PolygonFit.cpp
     reconstruction/BitmapFace.cpp
