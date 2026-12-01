@@ -1,4 +1,5 @@
 blackout_add_package(blackout-runtime
+    src/mods/callbacks/GuestCallbacks.cpp
     src/mods/hooks/HookRegistry.cpp
     src/mods/import/PackageDialog.cpp
     src/mods/import/PackageImporter.cpp

@@ -2,6 +2,7 @@
 #define NOMINMAX
 #define BLACK_MOD_HOST
 #include "mods/lifecycle/ModManager.hpp"
+#include "mods/callbacks/GuestCallbacks.hpp"
 #include "mods/compat/LegacyAPI.hpp"
 #include "mods/hooks/HookRegistry.hpp"
 #include "mods/import/PackageImporter.hpp"
@@ -58,6 +59,7 @@ namespace mods
             blackout::ModAPI API{};
             std::shared_ptr<Module> Code;
             std::map<blackout::Handle, void*> Hooks;
+            std::map<blackout::Handle, uint32_t> Callbacks;
             std::map<blackout::Handle, Patch> Patches;
             struct Registration
             {
@@ -126,6 +128,42 @@ namespace mods
             return target && target->IsFunction ? RegisterSymbol(owner, alias, nullptr, target->GuestAddress) : 0;
         }
 
+        blackout::GuestFunction ResolveCallable(uint32_t address)
+        {
+            if (auto fn = s_Registry.resolve(address))
+                return fn;
+            return GuestCallbacks::resolve(address);
+        }
+
+        blackout::Handle RegisterGuestCallback(void* owner, blackout::GuestCallbackLayout layout, blackout::GuestCallbackBody body, uint32_t* address)
+        {
+            if (!address)
+                return 0;
+            *address = 0;
+            if (!Authorized(owner) || !body || s_Host->Size < offsetof(blackout::RuntimeHost, ExposeGuestEntry) + sizeof(s_Host->ExposeGuestEntry))
+                return 0;
+            const auto handle = s_NextHandle++;
+            auto& callbacks = s_Caller->Callbacks;
+            try
+            {
+                auto [it, inserted] = callbacks.try_emplace(handle, 0);
+                if (!inserted)
+                    return 0;
+                *address = GuestCallbacks::add(s_Host->ExposeGuestEntry, layout, body, s_Caller->Code, s_Caller->Loaded);
+                if (*address)
+                {
+                    it->second = *address;
+                    return handle;
+                }
+            }
+            catch (...)
+            {
+                *address = 0;
+            }
+            callbacks.erase(handle);
+            return 0;
+        }
+
         blackout::Handle RegisterHook(void* owner, uint32_t address, blackout::GuestFunction replacement, blackout::GuestFunction* original)
         {
             if (!Authorized(owner) || !replacement || !original)
@@ -180,6 +218,11 @@ namespace mods
             if (!s_Caller || owner != s_Caller)
                 return false;
             auto& mod = *s_Caller;
+            if (auto node = mod.Callbacks.extract(handle))
+            {
+                GuestCallbacks::remove(node.mapped());
+                return true;
+            }
             if (auto node = mod.Hooks.extract(handle))
             {
                 RemoveHook(node.mapped());
@@ -255,6 +298,7 @@ namespace mods
             s_Registry.removeOwner(&mod);
             CallerScope scope(mod);
             while (!mod.Registrations.empty()) Unregister(&mod, mod.Registrations.begin()->first);
+            while (!mod.Callbacks.empty()) Unregister(&mod, mod.Callbacks.begin()->first);
             while (!mod.Hooks.empty()) Unregister(&mod, mod.Hooks.begin()->first);
             mod.Status = "Unloading";
             if (wasLoaded)
@@ -420,7 +464,7 @@ namespace mods
     bool Start(const blackout::RuntimeHost* host, const char* directory, const char* ownDirectory)
     {
         std::lock_guard lock(s_Lifecycle);
-        if (s_Host || !host || host->Version != blackout::RuntimeABIVersion || host->Size < sizeof(*host) || !directory || !ownDirectory)
+        if (s_Host || !host || host->Version != blackout::RuntimeABIVersion || host->Size < offsetof(blackout::RuntimeHost, ExposeGuestEntry) || !directory || !ownDirectory)
             return false;
         s_Host = host;
         try
@@ -506,7 +550,7 @@ namespace mods
                     return s_Registry.find(name);
                 }, [](uint32_t address)
                 {
-                    return s_Registry.resolve(address);
+                    return ResolveCallable(address);
                 }, s_Host->Guest.Read, LoadedVersion, s_Host->Guest.Base, &mod, RegisterHook, PatchGuest, Unregister, PublishService, [](void* owner, bool enabled)
                 {
                     if (Authorized(owner))
@@ -523,11 +567,11 @@ namespace mods
                         s_Host->Log(message);
                 }, s_Host->Guest.Allocate, s_Host->Guest.Free, s_Host->Guest.Reallocate, [](uint32_t address, const uint32_t* words, size_t count, blackout::GuestCallResult* result)
                 {
-                    return s_Host->Guest.Invoke(s_Registry.resolve(address), words, count, result, nullptr, 0);
+                    return s_Host->Guest.Invoke(ResolveCallable(address), words, count, result, nullptr, 0);
                 }, RegisterFunctionAlias, RegisterSymbol, mod.Info.ID.c_str(), reinterpret_cast<const char*>(mod.UTF8.c_str()), TrackRegistration, [](uint32_t address, const uint32_t* words, size_t count, const blackout::GuestRegisterArgument* registers, size_t registerCount, blackout::GuestCallResult* result)
                 {
-                    return s_Host->Guest.Invoke(s_Registry.resolve(address), words, count, result, registers, registerCount);
-                } };
+                    return s_Host->Guest.Invoke(ResolveCallable(address), words, count, result, registers, registerCount);
+                }, RegisterGuestCallback };
             }
             s_Ready = true;
             Reconcile();
