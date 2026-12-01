@@ -5,6 +5,7 @@
 #include <blackout/ModAPI.hpp>
 #include <chrono>
 #include <string>
+#include <vector>
 namespace ui
 {
     class FullscreenScenes
@@ -27,7 +28,8 @@ namespace ui
         const OptionLayout* m_Layout{};
         std::uint32_t m_Origin{}, m_Main{};
         Clock::time_point m_Start{};
-        bool m_Leaving{}, m_Sent{}, m_Animated{};
+        bool m_Leaving{}, m_Sent{}, m_Animated{}, m_TransitionObserved{};
+        std::vector<blackout::movie::ClipHandle> m_Visible;
         float m_ExitOpacity{ 1.f };
     };
 }

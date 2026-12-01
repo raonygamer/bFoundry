@@ -47,7 +47,7 @@ namespace ui
         self.m_Origin = script.member(script.Root, "Main");
         self.m_Main = 0;
         self.m_Layout = &layout;
-        self.m_Leaving = self.m_Sent = false;
+        self.m_Leaving = self.m_Sent = self.m_TransitionObserved = false;
         blackout::ServiceRef<mods::FrontendPresentation> timing(*self.m_API, mods::FrontendService);
         self.m_Animated = !timing || timing->animations();
         return true;
@@ -69,19 +69,33 @@ namespace ui
         using enum blackout::SceneResult;
         auto& self = s_Instance;
         const auto main = script.member(script.Root, "Main");
-        if (_stricmp(pageName, self.m_Layout->Page) || (self.m_Sent && main && main != self.m_Main && !script.Leaving && !script.RequestedPage))
+        if (_stricmp(pageName, self.m_Layout->Page))
         {
             release();
             return Pass;
         }
-        if (!main || main == self.m_Origin || script.Leaving || script.RequestedPage)
+        if (script.Leaving || script.RequestedPage)
+        {
+            self.m_TransitionObserved = true;
             return Own;
+        }
+        if (!main)
+            return Own;
+        if (self.m_Sent && (self.m_TransitionObserved || main != self.m_Main))
+        {
+            release();
+            return Pass;
+        }
         if (!self.m_Main)
         {
+            if (main == self.m_Origin && !self.m_TransitionObserved)
+                return Own;
             auto& l = *self.m_Layout;
             if (!self.page()->Build({ l.Page, l.Holder, l.SourceClip, l.FirstButton, l.Anchor, l.BackdropDepth }, script))
                 return Own;
             self.m_Main = main;
+            self.m_Origin = 0;
+            self.m_TransitionObserved = false;
             self.m_Start = Clock::now();
         }
         if (!self.m_Leaving)
@@ -100,6 +114,7 @@ namespace ui
             {
                 script.playBackSound();
                 self.m_Sent = request->open(self.m_Layout->Page);
+                self.m_TransitionObserved = false;
             }
         }
         return Consume;
@@ -121,7 +136,8 @@ namespace ui
         self.page()->Layout(frame, rows);
         if (rows.Holder && rows.Rows && rows.Count)
         {
-            std::vector<ClipHandle> visible;
+            auto& visible = self.m_Visible;
+            visible.clear();
             visible.reserve(rows.Count);
             for (std::size_t i = 0; i < rows.Count; ++i) visible.emplace_back(rows.Rows[i]);
             reveal.update(frame, ClipHandle(rows.Holder), true, visible, rows.FlashDepth, rows.Width, rows.StageSpace, rows.Ordered);

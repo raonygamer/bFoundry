@@ -4,7 +4,7 @@
   "id": "blackout-ui",
   "uuid": "db5efc64-3f1a-42ee-b179-6010dfb740de",
   "name": "Blackout UI",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "author": "rydev",
   "description": "Native Flash clip, layout, navigation and menu construction tools.",
   "dependencies": [
