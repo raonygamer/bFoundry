@@ -17,8 +17,17 @@ foreach(library IN LISTS libraries)
     endif()
     list(APPEND payload "${dll}")
 endforeach()
-blackout_add_package(blackout-decoders src/Mod.cpp src/video/VideoStream.cpp RUNTIME_FILES ${payload})
+include(cmake/LinuxDecoder.cmake)
+blackout_add_package(blackout-decoders src/Mod.cpp src/video/VideoStream.cpp
+    src/video/unix/WineVideo.cpp
+    src/audio/AudioStream.cpp src/media/PacketReader.cpp
+    src/video/d3d/D3D12VideoConverter.cpp
+    src/video/d3d/D3D12Pipeline.cpp src/video/d3d/DecoderSelection.cpp
+    RUNTIME_FILES ${payload} ${linux_libraries}
+    GENERATED_RUNTIME_FILES "${linux_companion}")
 target_include_directories(blackout-decoders-module PRIVATE "${BLACKOUT_FFMPEG_SDK}/include")
-foreach(library IN ITEMS avformat avcodec swscale avutil)
+foreach(library IN LISTS libraries)
     target_link_libraries(blackout-decoders-module PRIVATE "${BLACKOUT_FFMPEG_SDK}/lib/${library}.lib")
 endforeach()
+
+target_link_libraries(blackout-decoders-module PRIVATE d3d12 dxgi d3dcompiler)
