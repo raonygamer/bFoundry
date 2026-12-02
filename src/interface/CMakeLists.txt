@@ -1,5 +1,7 @@
 target_sources(blackout-runtime-module PRIVATE
     Interface.cpp
+    artwork/CursorBitmap.cpp
+    artwork/MenuCursor.cpp
     artwork/PromptAtlas.cpp
     artwork/InlineFont.cpp
     artwork/InlineRenderer.cpp

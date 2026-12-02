@@ -45,7 +45,7 @@ target_include_directories(blackout-runtime-module PRIVATE "${tomlplusplus_SOURC
     "${blackout_icu_SOURCE_DIR}/include" "${BLACKOUT_FFMPEG_SDK}/include")
 target_include_directories(blackout-runtime-module SYSTEM PRIVATE "${blackout_bcdec_SOURCE_DIR}")
 target_link_libraries(blackout-runtime-module PRIVATE safetyhook semver miniz comdlg32 blackout-potrace shell32 ole32
-    dwrite d3d12 dxgi d3dcompiler user32
+    dwrite d3d12 dxgi d3dcompiler user32 gdi32 windowscodecs
     "${blackout_icu_SOURCE_DIR}/lib64/icuin.lib" "${blackout_icu_SOURCE_DIR}/lib64/icuuc.lib")
 foreach(library IN LISTS libraries)
     target_link_libraries(blackout-runtime-module PRIVATE "${BLACKOUT_FFMPEG_SDK}/lib/${library}.lib")

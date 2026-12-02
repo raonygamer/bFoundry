@@ -22,6 +22,8 @@ Enabling **Pause on Focus Loss** suspends the guest at presentation and holds th
 
 Under **Options → Interface**, Menu Animations controls page transitions. Animations Speed ranges from 1× to 5× and becomes available when transitions are enabled. Text settings are on the Text page. Optional mods can contribute their own Interface pages. Under **Display**, Monitor controls the output and render resolution, VSync, HDR and frame limit. Camera controls world and viewmodel FOV. The optional Graphics mod adds its own page under Display.
 
+Runtime Interface loads custom menu pointer artwork from `cursor.png` or `cursor.dds` beside `BLACK.exe`. Runtime packages can supply the same filenames under `assets/`. The executable directory takes precedence. Image decoding uses Windows Imaging Component, so supported DDS encodings depend on the platform codec. The visible artwork scales with the presented frame height, and the system pointer is used when artwork is unavailable.
+
 Gyro aiming can run continuously or only while aiming. Gyro Aim Gain scales gyro motion while aiming and leaves stick input independent. The controller settings also provide per-axis inversion, sensitivity down to 0.01 and stick deadzones in 0.01 steps. On DualSense, the adaptive trigger settings can drive recoil back across the weapon’s firing point.
 
 Runtime draws controller and keyboard artwork through BLACK’s native 2D renderer. It positions native HUD sprites using each component’s safe-area anchor and adjusts atlas sampling at the active render resolution. Pickup prompts follow the game’s text layout, and menu legends use the positions of their Flash captions. Mods can contribute HUD layers through `blackout::HUDLayer`. Runtime draws them in service-name order.

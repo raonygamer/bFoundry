@@ -1,5 +1,6 @@
 #include "Interface.hpp"
 #include "artwork/InlineRenderer.hpp"
+#include "artwork/MenuCursor.hpp"
 #include "focus/FocusPause.hpp"
 #include "frontend/ColourFilter.hpp"
 #include "frontend/Frontend.hpp"
@@ -23,7 +24,7 @@
 bool presentation::Interface::start(const blackout::ModAPI& api)
 {
 
-    if (!presentation::SettingsMenu::publish(api))
+    if (!MenuCursor::start(api) || !presentation::SettingsMenu::publish(api))
         return false;
     if (!ProfileMessages::start(api) || !presentation::TitleMenu::publish(api))
         return false;
@@ -44,6 +45,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
 
 void presentation::Interface::stop()
 {
+    MenuCursor::stop();
     FocusPause::stop();
     ControlSurface::stop();
     HUDLayers::stop();
