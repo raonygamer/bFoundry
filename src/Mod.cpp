@@ -8,6 +8,7 @@ BLACKOUT_EXPORT const blackout::Runtime* BlackoutQueryRuntime(std::uint32_t vers
         { 3, sizeof(blackout::Runtime), mods::start, mods::shutdown },
         { 4, sizeof(blackout::Runtime), mods::start, mods::shutdown },
         { 5, sizeof(blackout::Runtime), mods::start, mods::shutdown },
+        { 6, sizeof(blackout::Runtime), mods::start, mods::shutdown, input::DesktopWindow::message },
         { blackout::RuntimeABIVersion, sizeof(blackout::Runtime), mods::start, mods::shutdown, input::DesktopWindow::message }
     };
     for (const auto& provider : s_Providers)

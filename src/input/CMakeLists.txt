@@ -20,6 +20,7 @@ target_sources(blackout-runtime-module PRIVATE
     settings/InputValue.cpp
     settings/ControllerSettings.cpp
     settings/KeyboardSettings.cpp
+    controls/GamepadSource.cpp
     controls/ControllerPorts.cpp
     controls/ActiveDevice.cpp
     controls/Bindings.cpp

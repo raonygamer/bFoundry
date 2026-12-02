@@ -4,6 +4,7 @@
 #include "DesktopText.hpp"
 #include "RawMouse.hpp"
 #include "input/controls/ActiveDevice.hpp"
+#include "input/controls/GamepadSource.hpp"
 #include "input/keyboard/KeyboardPad.hpp"
 #include "interface/prompts/ControllerArtwork.hpp"
 #include "runtime/mods/lifecycle/ModManager.hpp"
@@ -244,6 +245,8 @@ namespace input
     {
         if (mods::host().Version < 6)
             return true;
+        if (mods::host().Version >= 7 && !GamepadSource::publish(api))
+            return false;
         blackout::ServiceRef<blackout::GamepadSource> gamepads(api, blackout::GamepadSourceService);
         blackout::ServiceRef<blackout::RasterLayers> raster(api, blackout::RasterLayersService);
         if (!gamepads || !raster || !DesktopHandlers::start(api))
