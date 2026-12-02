@@ -73,7 +73,8 @@ namespace ui
             for (std::size_t i = 0; i < group->Count; ++i)
             {
                 const auto& spec = group->Rows[i];
-                MovedRow row{ Clip(script.member(script.Root, spec.Button)), Clip(script.member(holder.address(), spec.Label)), Clip(spec.Value ? script.member(holder.address(), spec.Value) : 0) };
+                const auto label = script.member(holder.address(), spec.Label);
+                MovedRow row{ Clip(layout.buttonFor(script, spec.Button, label)), Clip(label), Clip(spec.Value ? script.member(holder.address(), spec.Value) : 0) };
                 if (!row.Button || !row.Label || (spec.Value && !row.Value) || script.member(row.Button.address(), "movieClip") != row.Label.address())
                     return false;
                 moved.push_back(row);
@@ -168,7 +169,7 @@ namespace ui
         auto& self = s_Instance;
         self.place(frame);
         const bool title = self.m_Layout->Holder != nullptr;
-        reveal.update(frame, self.m_Holder, title, self.m_Viewport.visible(), title ? 9 : -1, 1.f, false, title);
+        reveal.update(frame, self.m_Holder, title, self.m_Viewport.visible(), title ? 9 : -1, 1.f, false, title, self.m_Viewport.authoredRows());
         return true;
     }
 

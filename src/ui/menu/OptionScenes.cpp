@@ -126,7 +126,12 @@ namespace ui
             if (self.m_ReturnFocus && !_stricmp(page, self.m_BackPage.c_str()) && !script.Leaving && !script.RequestedPage)
             {
                 auto button = script.member(script.Root, self.m_BackButton.c_str());
-                if (button && (script.member(button, "actionSelectPage") || script.member(button, "actionSelectFunction")))
+                if (!button)
+                {
+                    const auto holder = script.member(script.member(script.Root, "Main"), "TextAnim");
+                    button = script.member(holder, self.m_BackButton.c_str());
+                }
+                if (button && script.member(button, "buttonDown"))
                 {
                     script.setFocus(button);
                     self.m_ReturnFocus = false;
@@ -189,14 +194,15 @@ namespace ui
         blackout::ServiceRef<blackout::RetailOptionRows> native(*self.m_API, self.m_RetailRows.c_str());
         std::size_t selected = screen->Count;
         blackout::ServiceRef<blackout::TextPresentation> captions(*self.m_API, blackout::TextPresentationService);
-        const bool consumed = self.m_List.draw(script, *screen, *self.m_Layout, self.m_Parents.empty() ? self.m_BackPage.c_str() : self.m_Layout->Page, native ? &*native : nullptr, &MenuFont::service(), captions ? &*captions : nullptr, widgets ? &*widgets : nullptr, static_cast<const blackout::MenuGlyphs*>(self.m_Glyphs.Interface), commands ? &*commands : nullptr, links ? &*links : nullptr, selected);
+        const auto* targets = links ? &*links : SharedCategories::links(*screen);
+        const bool consumed = self.m_List.draw(script, *screen, *self.m_Layout, self.m_Parents.empty() ? self.m_BackPage.c_str() : self.m_Layout->Page, native ? &*native : nullptr, &MenuFont::service(), captions ? &*captions : nullptr, widgets ? &*widgets : nullptr, static_cast<const blackout::MenuGlyphs*>(self.m_Glyphs.Interface), commands ? &*commands : nullptr, targets, selected);
         blackout::ServiceRef<blackout::OptionActions> actions(*self.m_API, self.m_Actions.c_str());
         if (!consumed && actions && self.m_Footer.tick(*self.m_API, script, *actions))
             return Consume;
-        if (selected < screen->Count && links)
+        if (selected < screen->Count && targets)
         {
-            auto child = links->target(selected);
-            if (!child || !blackout::ServiceRef<blackout::OptionScreen>(*self.m_API, child))
+            auto child = targets->target(selected);
+            if (!child || (!blackout::ServiceRef<blackout::OptionScreen>(*self.m_API, child) && !SharedCategories::open(child, true)))
                 return Consume;
             // Arm the real Flash page action only after its module destination is available.
             const auto focus = script.member(script.member(script.Root, "MyMenu"), "mFocusButton");

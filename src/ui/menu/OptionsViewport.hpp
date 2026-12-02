@@ -31,6 +31,11 @@ namespace ui
         void prepare(Clip destination);
         void place(Clip focus);
 
+        std::span<const float> authoredRows() const
+        {
+            return m_AuthoredRows;
+        }
+
         std::span<const Clip> visible() const
         {
             return m_Visible;
@@ -41,6 +46,7 @@ namespace ui
         ClipViewport m_Window;
         float m_Offset{}, m_Height{};
         Clip m_Anchor;
+        std::vector<float> m_AuthoredRows;
         std::vector<Row> m_Rows;
         std::vector<Clip> m_Visible;
     };

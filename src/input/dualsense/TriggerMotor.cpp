@@ -60,7 +60,14 @@ namespace input
                 bool pending = sequence != m_Delivered && duration && profile.Duration && profile.Recoil;
                 releaseFirst = pending && profile.FireShape == FireMode::Kick && (m_Previous[offset] == 0x01 || now < m_RecoverUntil);
                 start = pending && !releaseFirst;
-                DualSense::fireEffect(report.data() + offset, profile, duration && !releaseFirst && (start || now < m_KickUntil), gauges[fire - '6'].Pressed);
+                const auto& trigger = gauges[fire - '6'];
+                const bool kick = duration && !releaseFirst && (start || now < m_KickUntil);
+                const bool reachedRelease = profile.CrossBreak && profile.FireShape == FireMode::Kick && !trigger.Pressed;
+                DualSense::fireEffect(report.data() + offset, profile, kick && !reachedRelease, trigger.Pressed);
+                // Start with the authored impulse. If measured travel is still past the
+                // break halfway through the pulse, use the remaining motor headroom.
+                if (report[offset] == 0x01 && profile.CrossBreak && !start && m_KickUntil - now <= duration / 2)
+                    report[offset + 2] = 255;
                 active = report[offset] == 0x01 || report[offset] == 0x06;
                 releasing = m_Previous[offset] == 0x01 && !active;
             }

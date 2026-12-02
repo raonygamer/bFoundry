@@ -33,11 +33,11 @@ namespace input
         std::int32_t dx{}, dy{};
         const bool moved = s_Relative->take(dx, dy);
         const auto now = std::chrono::steady_clock::now().time_since_epoch();
-        const auto turn = GyroSettings::take(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
+        const blackout::GPointer<LookController> look(cpu.esi);
+        const auto turn = GyroSettings::take(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count(), look->AimWanted || look->AimHeld);
         if (blocked || (!moved && !turn.Yaw && !turn.Pitch && !turn.Recenter) || s_Relative->blocked())
             return true;
 
-        const blackout::GPointer<LookController> look(cpu.esi);
         const float scale = cpu.xmm[2].f[0];
         float x{}, y{};
         if (moved)

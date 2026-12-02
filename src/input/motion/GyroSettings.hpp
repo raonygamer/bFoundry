@@ -18,11 +18,17 @@ namespace input
             Button,
             Mode,
             Recenter,
-            Calibrate
+            Calibrate,
+            Activation,
+            Precision,
+            InvertPitch,
+            InvertYaw,
+            InvertRoll,
+            DeadZone
         };
         static constexpr char Service[] = "input.gyro.settings.1";
         static const blackout::SettingValues& controls();
-        static blackout::CameraTurn take(std::uint64_t ns);
+        static blackout::CameraTurn take(std::uint64_t ns, bool aiming = false);
         static bool publish(const blackout::ModAPI& api);
 
     private:

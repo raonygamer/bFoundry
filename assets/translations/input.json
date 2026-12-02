@@ -85,7 +85,14 @@
     "blackout-input/walk_speed": "WALK SPEED",
     "blackout-input/weapon": "WEAPON",
     "blackout-input/world": "WORLD",
-    "blackout-input/yaw": "YAW"
+    "blackout-input/yaw": "YAW",
+    "blackout-input/gyro_activation": "GYRO ACTIVATION",
+    "blackout-input/gyro_aim_gain": "GYRO AIM GAIN",
+    "blackout-input/gyro_invert_pitch": "INVERT PITCH",
+    "blackout-input/gyro_invert_yaw": "INVERT YAW",
+    "blackout-input/gyro_invert_roll": "INVERT ROLL",
+    "blackout-input/kick_across_fire_point": "KICK ACROSS FIRE POINT",
+    "blackout-input/gyro_dead_zone": "GYRO DEADZONE (DEG/S)"
   },
   "translations": {
     "fr": {
@@ -153,7 +160,14 @@
       "blackout-input/walk": "Marcher",
       "blackout-input/walk_speed": "Vitesse de marche",
       "blackout-input/world": "Monde",
-      "blackout-input/yaw": "Lacet"
+      "blackout-input/yaw": "Lacet",
+      "blackout-input/gyro_activation": "Activation du gyroscope",
+      "blackout-input/gyro_aim_gain": "Gain en visée",
+      "blackout-input/gyro_invert_pitch": "Inverser le tangage",
+      "blackout-input/gyro_invert_yaw": "Inverser le lacet",
+      "blackout-input/gyro_invert_roll": "Inverser le roulis",
+      "blackout-input/kick_across_fire_point": "Recul au-delà du seuil",
+      "blackout-input/gyro_dead_zone": "Zone morte gyro (°/s)"
     },
     "de": {
       "blackout-input/aim": "Zielen",
@@ -220,7 +234,14 @@
       "blackout-input/walk": "Gehen",
       "blackout-input/walk_speed": "Gehgeschwindigkeit",
       "blackout-input/world": "Welt",
-      "blackout-input/yaw": "Gieren"
+      "blackout-input/yaw": "Gieren",
+      "blackout-input/gyro_activation": "Gyro-Aktivierung",
+      "blackout-input/gyro_aim_gain": "Gyro-Zielfaktor",
+      "blackout-input/gyro_invert_pitch": "Nickachse umkehren",
+      "blackout-input/gyro_invert_yaw": "Gierachse umkehren",
+      "blackout-input/gyro_invert_roll": "Rollachse umkehren",
+      "blackout-input/kick_across_fire_point": "Rückstoß über Druckpunkt",
+      "blackout-input/gyro_dead_zone": "Gyro-Totzone (°/s)"
     },
     "it": {
       "blackout-input/aim": "Mira",
@@ -287,7 +308,14 @@
       "blackout-input/walk": "Cammina",
       "blackout-input/walk_speed": "Velocità di camminata",
       "blackout-input/world": "Mondo",
-      "blackout-input/yaw": "Imbardata"
+      "blackout-input/yaw": "Imbardata",
+      "blackout-input/gyro_activation": "Attivazione giroscopio",
+      "blackout-input/gyro_aim_gain": "Guadagno in mira",
+      "blackout-input/gyro_invert_pitch": "Inverti beccheggio",
+      "blackout-input/gyro_invert_yaw": "Inverti imbardata",
+      "blackout-input/gyro_invert_roll": "Inverti rollio",
+      "blackout-input/kick_across_fire_point": "Rinculo oltre la soglia",
+      "blackout-input/gyro_dead_zone": "Zona morta giroscopio (°/s)"
     },
     "es": {
       "blackout-input/aim": "Apuntar",
@@ -354,7 +382,14 @@
       "blackout-input/walk": "Caminar",
       "blackout-input/walk_speed": "Velocidad al caminar",
       "blackout-input/world": "Mundo",
-      "blackout-input/yaw": "Guiñada"
+      "blackout-input/yaw": "Guiñada",
+      "blackout-input/gyro_activation": "Activación del giroscopio",
+      "blackout-input/gyro_aim_gain": "Ganancia al apuntar",
+      "blackout-input/gyro_invert_pitch": "Invertir cabeceo",
+      "blackout-input/gyro_invert_yaw": "Invertir guiñada",
+      "blackout-input/gyro_invert_roll": "Invertir alabeo",
+      "blackout-input/kick_across_fire_point": "Retroceso más allá del umbral",
+      "blackout-input/gyro_dead_zone": "Zona muerta del giroscopio (°/s)"
     }
   }
 }

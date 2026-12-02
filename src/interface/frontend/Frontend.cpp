@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <blackout/ClipMotion.hpp>
 #include <blackout/FlashClip.hpp>
+#include <blackout/MenuAnimationRate.hpp>
 #include <blackout/ModAPI.hpp>
 #include <blackout/PresentationServices.hpp>
 #include <cstring>
@@ -44,6 +45,7 @@ std::uint32_t presentation::Frontend::advance(const blackout::MenuTimeline& time
     }
     if (InterfaceSettings::menuAnimations())
     {
+        elapsed = static_cast<std::uint32_t>(std::min<std::uint64_t>(UINT32_MAX, std::uint64_t(elapsed) * InterfaceSettings::animationSpeed()));
         if (!_stricmp(timeline.Page, "PressStart") && !timeline.leaving() && !timeline.RequestedPage && introPlaying(timeline))
             return s_Timing.advance(elapsed);
         return elapsed;
@@ -76,12 +78,13 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
 {
     static constexpr blackout::MenuDrawProvider s_Draw{ [](const blackout::MenuDraw& draw)
     {
-        ui::MovieInterpolation::instance().begin(draw, InterfaceSettings::menuAnimations());
+        ui::MovieInterpolation::instance().begin(draw, true);
     },
                                                         []
     {
         ui::MovieInterpolation::instance().end();
     } };
     static constexpr blackout::MenuTimelineProvider s_Timeline{ advance, MenuRails::place };
-    return api.publishService(blackout::MenuDrawService, &s_Draw) && api.publishService(mods::FrontendService, &s_Timing) && api.publishService(blackout::MenuTimelineService, &s_Timeline);
+    static constexpr blackout::MenuAnimationRate s_Rate{ InterfaceSettings::animationSpeed };
+    return api.publishService(blackout::MenuAnimationRateService, &s_Rate) && api.publishService(blackout::MenuDrawService, &s_Draw) && api.publishService(mods::FrontendService, &s_Timing) && api.publishService(blackout::MenuTimelineService, &s_Timeline);
 }

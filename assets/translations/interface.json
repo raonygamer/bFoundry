@@ -12,7 +12,8 @@
     "blackout-interface/protanopia": "PROTANOPIA",
     "blackout-interface/deuteranopia": "DEUTERANOPIA",
     "blackout-interface/tritanopia": "TRITANOPIA",
-    "blackout-interface/fps_counter": "FPS COUNTER"
+    "blackout-interface/fps_counter": "FPS COUNTER",
+    "blackout-interface/animation_speed": "ANIMATIONS SPEED"
   },
   "translations": {
     "fr": {
@@ -22,7 +23,8 @@
       "blackout-interface/protanopia": "Protanopie",
       "blackout-interface/deuteranopia": "Deutéranopie",
       "blackout-interface/tritanopia": "Tritanopie",
-      "blackout-interface/fps_counter": "Compteur d'images par seconde"
+      "blackout-interface/fps_counter": "Compteur d'images par seconde",
+      "blackout-interface/animation_speed": "Vitesse des animations"
     },
     "de": {
       "blackout-interface/colour_blind_mode": "Farbenblindmodus",
@@ -31,7 +33,8 @@
       "blackout-interface/protanopia": "Protanopie",
       "blackout-interface/deuteranopia": "Deuteranopie",
       "blackout-interface/tritanopia": "Tritanopie",
-      "blackout-interface/fps_counter": "FPS-Anzeige"
+      "blackout-interface/fps_counter": "FPS-Anzeige",
+      "blackout-interface/animation_speed": "Animationsgeschwindigkeit"
     },
     "it": {
       "blackout-interface/colour_blind_mode": "Modalità daltonici",
@@ -40,7 +43,8 @@
       "blackout-interface/protanopia": "Protanopia",
       "blackout-interface/deuteranopia": "Deuteranopia",
       "blackout-interface/tritanopia": "Tritanopia",
-      "blackout-interface/fps_counter": "Contatore FPS"
+      "blackout-interface/fps_counter": "Contatore FPS",
+      "blackout-interface/animation_speed": "Velocità animazioni"
     },
     "es": {
       "blackout-interface/colour_blind_mode": "Modo daltónico",
@@ -49,7 +53,8 @@
       "blackout-interface/protanopia": "Protanopía",
       "blackout-interface/deuteranopia": "Deuteranopía",
       "blackout-interface/tritanopia": "Tritanopía",
-      "blackout-interface/fps_counter": "Contador de FPS"
+      "blackout-interface/fps_counter": "Contador de FPS",
+      "blackout-interface/animation_speed": "Velocidad de animación"
     }
   }
 }

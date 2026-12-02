@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/OptionCategories.hpp>
+#include <blackout/OptionGroup.hpp>
 #include <blackout/OptionScreen.hpp>
 #include <blackout/SharedOptions.hpp>
 #include <map>
@@ -12,6 +13,7 @@ namespace ui
     {
     public:
         static bool publish(const blackout::ModAPI& api);
+        static const blackout::OptionLinks* links(const blackout::OptionScreen& screen);
         static bool enabled(const blackout::OptionScreen& screen, std::size_t index);
         static const blackout::OptionScreen* open(const char* service, bool entering = false);
 
@@ -20,6 +22,7 @@ namespace ui
         {
             std::string ID, Label, Provider, Availability;
             int Control, Order;
+            std::string Target;
         };
 
         struct Category
@@ -28,6 +31,7 @@ namespace ui
             int Order;
             std::vector<Row> Rows;
             std::vector<std::string> Contributors;
+            bool Nested{};
         };
 
         void refresh();

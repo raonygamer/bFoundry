@@ -2,6 +2,7 @@
 #include "FontAtlas.hpp"
 #include <atomic>
 #include <blackout/ServiceRef.hpp>
+#include <filesystem>
 #include <future>
 #include <mutex>
 
@@ -75,11 +76,12 @@ namespace retail
         std::array<Slot, 2> m_Slots;
         std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterial>> m_Materials;
         std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterialParameters>> m_Parameters;
-        std::atomic<int> m_AAStrength{ 50 }, m_SharpnessStrength{};
+        std::atomic<int> m_AAStrength{ 100 }, m_SharpnessStrength{ 100 };
         std::atomic<bool> m_GlyphSpacing{ true }, m_ScalableFonts{ true };
-        int m_AppliedAA{ 50 }, m_AppliedSharpness{};
+        int m_AppliedAA{ 100 }, m_AppliedSharpness{ 100 };
         bool m_AppliedSpacing{};
         Sources m_Observed{};
+        std::filesystem::path m_FontDirectory;
 
         struct PreparedFont
         {
@@ -99,7 +101,7 @@ namespace retail
 
         // Only the preparation worker accesses these entries until shutdown joins it.
         std::array<CachedFace, 2> m_Faces;
-        std::array<std::shared_ptr<const FontSource>, 2> m_Sources, m_Requested;
+        std::array<std::shared_ptr<FontSource>, 2> m_Sources, m_Requested;
         std::future<PreparedFonts> m_Work;
         Pair m_Active;
         std::mutex m_BindLock;

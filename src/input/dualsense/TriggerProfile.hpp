@@ -25,6 +25,7 @@ namespace input
         AimMode AimShape = AimMode::Linear;
         FireMode FireShape = FireMode::Kick;
         bool FollowResistance = true;
+        bool CrossBreak = true;
     };
 
     struct Weapon

@@ -249,6 +249,16 @@ namespace ui
         if (index >= stock && (script.Input == blackout::menu::Left || script.Input == blackout::menu::Right || script.ConfirmPressed))
         {
             using enum blackout::OptionAction;
+            const auto* links = SharedCategories::links(screen);
+            if (const auto* target = links ? links->target(index - stock) : nullptr)
+            {
+                if (!script.ConfirmPressed)
+                    return true;
+                const auto name = "BO_SetupRow" + std::to_string(index - stock);
+                if (auto request = *retail::MenuRequest::Current; request && OptionScenes::openSetup(target, "PictureSetupXbox", name.c_str()))
+                    return request->open(OptionLayout::Title.Page);
+                return true;
+            }
             changed = screen.Activate(index - stock, script.ConfirmPressed ? Confirm : script.Input == blackout::menu::Left ? Previous
                                                                                                                             : Next);
             if (changed)

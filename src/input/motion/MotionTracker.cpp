@@ -87,7 +87,7 @@ namespace input
         m_Rest = {};
     }
 
-    void MotionTracker::integrate(Sample radians, float dt)
+    void MotionTracker::integrate(Sample radians, float dt, float deadZone)
     {
         constexpr float degreesPerRadian = 57.2957795f;
         auto rate = scale(radians, degreesPerRadian);
@@ -95,6 +95,11 @@ namespace input
         if (m_Calibrating)
             return;
         rate = subtract(rate, m_Drift);
+        if (deadZone > 0)
+        {
+            const float speed = std::sqrt(dot(rate, rate));
+            rate = speed > deadZone ? scale(rate, 1.f - deadZone / speed) : Sample{};
+        }
         // Smooth hand tremor over 100 ms. Fast turns bypass the filter.
         const float fast = std::clamp(std::sqrt(dot(rate, rate)) / 5.f - 1.f, 0.f, 1.f);
         m_Smoothed = add(m_Smoothed, scale(subtract(scale(rate, 1.f - fast), m_Smoothed), dt / (.1f + dt)));
@@ -103,18 +108,18 @@ namespace input
         const auto up = length < 1.f ? Sample{ 0, 1, 0 } : scale(m_Gravity, 1.f / length);
         m_Yaw += rate.Y * dt;
         m_Roll += rate.Z * dt;
-        m_World += dot(rate, up) * dt;
+        m_World = add(m_World, { rate.X * up.X * dt, rate.Y * up.Y * dt, rate.Z * up.Z * dt });
         m_Pitch -= rate.X * dt;
     }
 
-    void MotionTracker::receive(std::uint32_t device, blackout::PadSensor sensor, Sample value, std::uint64_t ns)
+    void MotionTracker::receive(std::uint32_t device, blackout::PadSensor sensor, Sample value, std::uint64_t ns, float deadZone)
     {
         if (!m_Device && sensor == blackout::PadSensor::AngularVelocity)
             m_Device = device;
         if (!m_Device || device != m_Device)
             return;
         if (sensor == blackout::PadSensor::AngularVelocity)
-            integrate(value, interval(m_LastGyro, ns));
+            integrate(value, interval(m_LastGyro, ns), deadZone);
         else
         {
             const bool first = !m_LastAccel;
@@ -149,7 +154,7 @@ namespace input
         }
     }
 
-    blackout::CameraTurn MotionTracker::take(const GyroOptions& options, std::uint64_t ns)
+    blackout::CameraTurn MotionTracker::take(const GyroOptions& options, std::uint64_t ns, bool aiming)
     {
         const bool stale = !m_LastTake || ns - m_LastTake > 100000000;
         m_LastTake = ns;
@@ -176,18 +181,21 @@ namespace input
             }
         }
         blackout::CameraTurn result{};
-        if (!stale && on && options.Enabled)
+        if (!stale && on && options.Enabled && (options.Activation == GyroOptions::Use::Always || aiming))
         {
-            float yaw = m_Yaw;
+            const Sample sign{ options.InvertPitch ? -1.f : 1.f, options.InvertYaw ? -1.f : 1.f, options.InvertRoll ? -1.f : 1.f };
+            float yaw = m_Yaw * sign.Y;
             if (options.Rotation == GyroOptions::Axis::Roll)
-                yaw = m_Roll;
+                yaw = m_Roll * sign.Z;
             if (options.Rotation == GyroOptions::Axis::World)
-                yaw = m_World;
-            result.Yaw = yaw * options.Sensitivity;
-            result.Pitch = m_Pitch * options.Sensitivity;
+                yaw = dot(m_World, sign);
+            const float gain = options.Sensitivity * (aiming ? options.Precision * .01f : 1.f);
+            result.Yaw = yaw * gain;
+            result.Pitch = m_Pitch * sign.X * gain;
         }
         result.Recenter = options.Enabled && !stale && (m_Pressed & buttonBit(options.Recenter));
-        m_Yaw = m_Roll = m_World = m_Pitch = 0.f;
+        m_World = {};
+        m_Yaw = m_Roll = m_Pitch = 0.f;
         m_Pressed = 0;
         return result;
     }

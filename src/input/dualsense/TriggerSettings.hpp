@@ -22,7 +22,8 @@ namespace input
             Aim,
             Fire,
             Recoil,
-            Duration
+            Duration,
+            CrossBreak
         };
 
         struct Selection
@@ -43,7 +44,7 @@ namespace input
         const blackout::PreferenceTables* m_Tables{};
         std::array<TriggerProfile, WeaponCount> m_Profiles{};
         int m_Selected{};
-        bool m_Enabled{ true };
+        bool m_Enabled{ true }, m_CrossBreak{ true };
         void load();
         void save(std::size_t weapon) const;
         void reset();

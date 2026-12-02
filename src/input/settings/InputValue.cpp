@@ -41,11 +41,11 @@ namespace input
         case Format::DeadZone: {
             const auto zone = float(entry.asFloat());
             if (step)
-                entry = blackout::Preference::floating(entry.Key, float(stepRange(int(std::lround((zone > 0 ? zone : RetailDeadZone) * 10.f)), 1, 10, 1, step)) / 10.f);
+                entry = blackout::Preference::floating(entry.Key, float(stepRange(int(std::lround((zone > 0 ? zone : RetailDeadZone) * 100.f)), 1, 100, 1, step)) / 100.f);
             if (entry.asFloat() == 0)
-                std::snprintf(text, size, "%.1f (DEFAULT)", RetailDeadZone);
+                std::snprintf(text, size, "%.2f (DEFAULT)", RetailDeadZone);
             else
-                std::snprintf(text, size, "%.1f", entry.asFloat());
+                std::snprintf(text, size, "%.2f", entry.asFloat());
             break;
         }
         case Format::Toggle:

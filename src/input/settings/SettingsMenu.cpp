@@ -41,6 +41,12 @@ namespace input
             { 2, 3, 44, "GYRO", "blackout-input/gyro_button_mode", blackout::ControlKind::Value, GyroSettings::Control::Mode, GyroSettings::Service },
             { 2, 3, 45, "GYRO", "blackout-input/recenter_button", blackout::ControlKind::Value, GyroSettings::Control::Recenter, GyroSettings::Service },
             { 2, 3, 46, "GYRO", "blackout-input/calibrate_gyro", blackout::ControlKind::Value, GyroSettings::Control::Calibrate, GyroSettings::Service },
+            { 2, 3, 47, "GYRO", "blackout-input/gyro_activation", blackout::ControlKind::Value, GyroSettings::Control::Activation, GyroSettings::Service },
+            { 2, 3, 48, "GYRO", "blackout-input/gyro_aim_gain", blackout::ControlKind::Value, GyroSettings::Control::Precision, GyroSettings::Service },
+            { 2, 3, 49, "GYRO", "blackout-input/gyro_invert_pitch", blackout::ControlKind::Value, GyroSettings::Control::InvertPitch, GyroSettings::Service },
+            { 2, 3, 50, "GYRO", "blackout-input/gyro_invert_yaw", blackout::ControlKind::Value, GyroSettings::Control::InvertYaw, GyroSettings::Service },
+            { 2, 3, 51, "GYRO", "blackout-input/gyro_invert_roll", blackout::ControlKind::Value, GyroSettings::Control::InvertRoll, GyroSettings::Service },
+            { 2, 3, 52, "GYRO", "blackout-input/gyro_dead_zone", blackout::ControlKind::Value, GyroSettings::Control::DeadZone, GyroSettings::Service },
         };
         static constexpr blackout::MenuItem s_Triggers[]{
             { 2, 1, 11, "ADAPTIVE TRIGGERS", "blackout-input/enable_trigger_effects", blackout::ControlKind::Value, TriggerSettings::Control::Enabled, TriggerSettings::Service },
@@ -54,6 +60,7 @@ namespace input
             { 2, 1, 19, "ADAPTIVE TRIGGERS", "blackout-input/fire_resistance", blackout::ControlKind::Value, TriggerSettings::Control::Fire, TriggerSettings::Service },
             { 2, 1, 20, "ADAPTIVE TRIGGERS", "blackout-input/recoil_strength", blackout::ControlKind::Value, TriggerSettings::Control::Recoil, TriggerSettings::Service },
             { 2, 1, 21, "ADAPTIVE TRIGGERS", "blackout-input/pulse_of_shot_interval", blackout::ControlKind::Value, TriggerSettings::Control::Duration, TriggerSettings::Service },
+            { 2, 1, 22, "ADAPTIVE TRIGGERS", "blackout-input/kick_across_fire_point", blackout::ControlKind::Value, TriggerSettings::Control::CrossBreak, TriggerSettings::Service },
         };
 
         return GamepadBindingScreen::publish(api) && blackout::ValueScreen<s_Triggers>::publish(api, "input.screen.triggers.1", TriggerSettings::controls()) &&

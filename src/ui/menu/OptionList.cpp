@@ -47,8 +47,8 @@ namespace ui
         {
             const auto& spec = native->Rows[i];
             auto& row = m_Rows[i];
-            row.Button = script.member(script.Root, spec.Button);
             row.Name = ClipPointer(script.member(holder, spec.Label));
+            row.Button = m_Layout->buttonFor(script, spec.Button, row.Name.address());
             row.Value = ClipPointer(spec.Value ? script.member(holder, spec.Value) : 0);
             if (!row.Button || !row.Name || (spec.Value && !row.Value) || script.member(row.Button, "movieClip") != row.Name.address())
                 return false;

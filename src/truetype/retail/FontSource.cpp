@@ -55,6 +55,13 @@ namespace retail
         }
     }
 
+    void FontSource::decodePixels()
+    {
+        if (Pixels.empty())
+            Pixels = originalPixels(m_Blocks.data(), Width, Height);
+        std::vector<std::uint8_t>().swap(m_Blocks);
+    }
+
     std::optional<FontSource> FontSource::capture(const blackout::ModAPI& api, const Font& font, Texture descriptor, const blackout::GuestGraphicsMemory& memory)
     {
         const int w = 1 << ((descriptor.Format >> 20) & 15), h = 1 << ((descriptor.Format >> 24) & 15);
@@ -75,7 +82,7 @@ namespace retail
         source.ScaleY = font.ScaleY;
         source.Spacing = font.Spacing;
         source.LineSpacing = font.LineSpacing;
-        source.Pixels = originalPixels(compressed.data(), w, h);
+        source.m_Blocks = std::move(compressed);
         for (unsigned bucket = 0; bucket < font.Buckets.size(); ++bucket)
         {
             auto address = font.Buckets[bucket].address();

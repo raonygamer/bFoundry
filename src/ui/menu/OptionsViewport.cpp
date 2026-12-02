@@ -34,6 +34,7 @@ namespace ui
             Clip label(script.member(holder.address(), controls[i][0]));
             if (!blackout::movie::character(label))
                 return false;
+            m_AuthoredRows.push_back(label->Transform.Y);
             if (std::ranges::find(moved, label) != moved.end())
                 continue;
             auto& row = m_Rows.emplace_back(Row{ label, label->Transform.Y, 0, {} });

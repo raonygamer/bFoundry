@@ -14,6 +14,12 @@ Runtime provides the baseline PC integration and the C++23 mod SDK for the Black
 | `src/i18n/`, `src/truetype/` | Localization contributions and selection, registered fonts and native text integration |
 | `src/decoders/`, `src/cinematics/` | Hardware video decoding, audio decoding and native cinematic playback integration |
 
+## Player settings
+
+Under **Options → Interface**, Menu Animations controls page transitions. Animations Speed ranges from 1× to 5× and becomes available when transitions are enabled. Text and Subtitles have separate pages. Under **Display**, Monitor controls the output and render resolution, VSync, HDR and frame limit. Camera controls world and viewmodel FOV. The optional Graphics mod adds its own page under Display.
+
+Gyro aiming can run continuously or only while aiming. Gyro Aim Gain scales gyro motion while aiming and leaves stick input independent. The controller settings also provide per-axis inversion, sensitivity down to 0.01 and stick deadzones in 0.01 steps. On DualSense, the adaptive trigger settings can drive recoil back across the weapon’s firing point.
+
 ## Mod development
 
 Declare a required manifest dependency on `blackout-runtime` with a compatible version range such as `^2.0.0`. Include headers from `<blackout/*.hpp>` and acquire the service required for each operation. Existing service names such as `blackout-i18n.localization.1` identify APIs independently of package IDs.

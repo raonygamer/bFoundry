@@ -1,5 +1,6 @@
 #include "InterfaceSettings.hpp"
 #include <algorithm>
+#include <blackout/SettingAvailability.hpp>
 #include <blackout/SettingValues.hpp>
 #include <cstdio>
 
@@ -9,7 +10,7 @@ namespace presentation
     {
         using enum blackout::PreferenceType;
         constexpr blackout::Preference s_Defaults[]{
-            { "subtitles", Boolean, 1 }, { "subtitle_background", Boolean, 0 }, { "subtitle_scale", Integer, 100 }, { "subtitle_emphasis", Boolean, 1 }, { "fps_counter", Boolean, 0 }, { "colour_blind", Integer, 0 }, { "menu_animations", Boolean, 1 }, { "pause_on_focus_loss", Boolean, 1 }, { "subtitle_enemies", Boolean, 1 }
+            { "subtitles", Boolean, 1 }, { "subtitle_background", Boolean, 0 }, { "subtitle_scale", Integer, 100 }, { "subtitle_emphasis", Boolean, 1 }, { "fps_counter", Boolean, 0 }, { "colour_blind", Integer, 0 }, { "menu_animations", Boolean, 1 }, { "pause_on_focus_loss", Boolean, 1 }, { "subtitle_enemies", Boolean, 1 }, { "menu_animation_speed", Integer, 1 }
         };
     }
 
@@ -30,6 +31,11 @@ namespace presentation
     bool InterfaceSettings::menuAnimations()
     {
         return s_Values[size_t(Control::MenuAnimations)].load() != 0;
+    }
+
+    unsigned InterfaceSettings::animationSpeed()
+    {
+        return s_Values[size_t(Control::AnimationSpeed)].load();
     }
 
     bool InterfaceSettings::pauseOnFocusLoss()
@@ -72,6 +78,7 @@ namespace presentation
             s_Preferences->read(values);
         values[size_t(Control::Scale)].Value = std::clamp<int64_t>(values[size_t(Control::Scale)].Value, 80, 150);
         values[size_t(Control::ColourBlind)].Value = std::clamp<int64_t>(values[size_t(Control::ColourBlind)].Value, 0, 3);
+        values[size_t(Control::AnimationSpeed)].Value = std::clamp<int64_t>(values[size_t(Control::AnimationSpeed)].Value, 1, 5);
         for (size_t i = 0; i < s_Count; ++i) s_Values[i] = static_cast<int>(values[i].Value);
         s_Preferences->write(values);
     }
@@ -85,7 +92,11 @@ namespace presentation
         int value = s_Values[control];
         if (step)
         {
-            if (control == int(Control::Scale))
+            if (control == int(Control::AnimationSpeed) && !menuAnimations())
+                step = 0;
+            if (control == int(Control::AnimationSpeed))
+                value = 1 + (value - 1 + 5 + step % 5) % 5;
+            else if (control == int(Control::Scale))
             {
                 constexpr int levels = 8;
                 auto index = ((value - 80) / 10 + (step % levels) + levels) % levels;
@@ -99,7 +110,9 @@ namespace presentation
             pref.Value = value;
             s_Preferences->write(pref);
         }
-        if (control == int(Control::Scale))
+        if (control == int(Control::AnimationSpeed))
+            std::snprintf(text, size, "%dx", value);
+        else if (control == int(Control::Scale))
             std::snprintf(text, size, "%d%%", value);
         else if (control == int(Control::ColourBlind))
         {
@@ -128,6 +141,10 @@ namespace presentation
         s_Preferences = static_cast<const blackout::Preferences*>(lease.Interface);
         load(false);
         api.releaseService(lease);
-        return api.publishService(Service, &controls());
+        static constexpr blackout::SettingAvailability s_Available{ [](int control)
+        {
+            return control != int(Control::AnimationSpeed) || menuAnimations();
+        } };
+        return api.publishService(Service, &controls()) && s_Available.publish(api, Service);
     }
 }

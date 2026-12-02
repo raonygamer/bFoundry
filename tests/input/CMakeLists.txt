@@ -9,3 +9,7 @@ add_executable(LookControllerTest LookControllerTest.cpp ../../src/input/camera/
 target_compile_features(LookControllerTest PRIVATE cxx_std_23)
 target_include_directories(LookControllerTest PRIVATE ../../src ../../include)
 add_test(NAME LookController COMMAND LookControllerTest)
+add_executable(ControllerPrecisionTest ControllerPrecisionTest.cpp ../../src/input/motion/MotionTracker.cpp ../../src/input/dualsense/TriggerMotor.cpp ../../src/input/dualsense/DualSense.cpp ../../src/input/settings/InputValue.cpp)
+target_compile_features(ControllerPrecisionTest PRIVATE cxx_std_23)
+target_include_directories(ControllerPrecisionTest PRIVATE ../../src ../../include)
+add_test(NAME ControllerPrecision COMMAND ControllerPrecisionTest)

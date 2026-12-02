@@ -4,6 +4,28 @@
 
 namespace mods
 {
+    const blackout::ModData& ModStorage::directories()
+    {
+        static constexpr blackout::ModData s_Directories{ [](const blackout::ModAPI* owner, void* context, blackout::ModData::Visitor visitor)
+        {
+            try
+            {
+                const auto path = dataDirectory(owner);
+                if (path.empty() || !visitor)
+                    return false;
+                std::filesystem::create_directories(path);
+                const auto utf8 = path.u8string();
+                visitor(context, reinterpret_cast<const char*>(utf8.c_str()));
+                return true;
+            }
+            catch (...)
+            {
+                return false;
+            }
+        } };
+        return s_Directories;
+    }
+
     const blackout::JSONPreferences& ModStorage::service()
     {
         using Result = JSONDocument::Result;

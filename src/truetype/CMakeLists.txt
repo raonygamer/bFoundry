@@ -24,6 +24,7 @@ set(sources
     reconstruction/BitmapFace.cpp
     reconstruction/Outline.cpp
     reconstruction/FontTable.cpp
+    reconstruction/FontCache.cpp
     reconstruction/ScalableFont.cpp
     retail/GlyphBatch.cpp
     retail/GlyphCurves.cpp

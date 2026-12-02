@@ -1,5 +1,6 @@
 #include "SharedCategories.hpp"
 #include <algorithm>
+#include <blackout/OptionBranch.hpp>
 #include <blackout/Preferences.hpp>
 #include <blackout/ServiceDirectory.hpp>
 #include <blackout/ServiceRef.hpp>
@@ -63,6 +64,24 @@ namespace ui
         {
             static_cast<SharedCategories*>(context)->collect(name);
         });
+        directory->visit(blackout::OptionBranch::Prefix, this, [](void* context, const char* name)
+        {
+            auto& self = *static_cast<SharedCategories*>(context);
+            blackout::ServiceRef<blackout::OptionBranch> branch(*s_API, name);
+            if (!branch || !branch->Parent || !branch->Child || !branch->Label)
+                return;
+            auto parent = self.m_Categories.find(branch->Parent);
+            if (parent == self.m_Categories.end())
+                return;
+            auto child = self.m_Categories.find(branch->Child);
+            if (child == parent)
+                return;
+            if (child != self.m_Categories.end())
+                child->second.Nested = true;
+            else if (!blackout::ServiceRef<blackout::OptionScreen>(*s_API, branch->Child))
+                return;
+            parent->second.Rows.push_back({ branch->Child, branch->Label, {}, {}, 0, branch->Order, branch->Child });
+        });
         std::erase_if(m_Categories, [](const auto& pair)
         {
             return pair.second.Rows.empty();
@@ -81,7 +100,7 @@ namespace ui
         blackout::ServiceRef<blackout::SetupCategory> picture(*s_API, blackout::PictureSetupCategory);
         if (visitor)
             for (const auto& [id, category] : self.m_Categories)
-                if (attached == (picture && picture->Screen && id == picture->Screen))
+                if (!category.Nested && attached == (picture && picture->Screen && id == picture->Screen))
                     visitor(context, { attached && picture->Title ? picture->Title : category.Title.c_str(), id.c_str(), category.Order });
     }
 
@@ -108,12 +127,26 @@ namespace ui
         return &self.m_Screen;
     }
 
+    const blackout::OptionLinks* SharedCategories::links(const blackout::OptionScreen& screen)
+    {
+        static constexpr blackout::OptionLinks s_Links{ [](std::size_t index) -> const char*
+        {
+            const auto category = s_Instance.m_Selected;
+            if (!category || index >= category->Rows.size() || category->Rows[index].Target.empty())
+                return nullptr;
+            return category->Rows[index].Target.c_str();
+        } };
+        return &screen == &s_Instance.m_Screen ? &s_Links : nullptr;
+    }
+
     blackout::OptionRow SharedCategories::row(std::size_t index)
     {
         auto& self = s_Instance;
         if (!self.m_Selected || index >= self.m_Selected->Rows.size())
             return { "", "" };
         const auto& item = self.m_Selected->Rows[index];
+        if (!item.Target.empty())
+            return { item.Label.c_str(), "" };
         thread_local char value[128];
         value[0] = 0;
         blackout::ServiceRef<blackout::SettingValues> provider(*s_API, item.Provider.c_str());
@@ -142,6 +175,8 @@ namespace ui
         if (!enabled(self.m_Screen, index))
             return false;
         const auto& item = self.m_Selected->Rows[index];
+        if (!item.Target.empty())
+            return false;
         blackout::ServiceRef<blackout::SettingValues> provider(*s_API, item.Provider.c_str());
         if (!provider)
             return false;

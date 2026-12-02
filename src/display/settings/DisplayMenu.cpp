@@ -1,6 +1,9 @@
 #include "DisplayMenu.hpp"
+#include "../camera/CameraLens.hpp"
 #include "DisplaySettings.hpp"
 #include "i18n/game/RetailText.hpp"
+#include <algorithm>
+#include <blackout/OptionBranch.hpp>
 #include <blackout/SetupOptions.hpp>
 #include <blackout/SharedOptions.hpp>
 
@@ -14,12 +17,47 @@ namespace display
         using enum DisplaySettings::Control;
         using enum blackout::ControlKind;
         constexpr auto provider = DisplaySettings::Service;
-        static constexpr blackout::MenuItem s_Items[]{
-            { 0, 0, 1, "DISPLAY", "blackout-display/monitor", Value, Monitor, provider }, { 0, 0, 2, "DISPLAY", "blackout-display/display_mode", Value, Mode, provider }, { 0, 0, 3, "DISPLAY", "blackout-display/resolution", Value, Output, provider }, { 0, 0, 4, "DISPLAY", "blackout-display/render_resolution", Value, Render, provider }, { 0, 0, 9, "DISPLAY", "blackout-display/field_of_view", Value, WorldFOV, provider }, { 0, 0, 10, "DISPLAY", "blackout-display/viewmodel_field_of_view", Value, ModelFOV, provider }, { 0, 0, 11, "DISPLAY", "blackout-display/vertical_sync", Value, VSync, provider }, { 0, 0, 12, "DISPLAY", "blackout-display/hdr_output", Value, HDR, provider }, { 0, 0, 13, "DISPLAY", "blackout-display/max_frame_rate", Value, Limit, provider }
+        static constexpr blackout::MenuItem s_MonitorRows[]{
+            { 0, 0, 1, "MONITOR", "blackout-display/monitor", Value, Monitor, provider },
+            { 0, 0, 2, "MONITOR", "blackout-display/display_mode", Value, Mode, provider },
+            { 0, 0, 3, "MONITOR", "blackout-display/resolution", Value, Output, provider },
+            { 0, 0, 4, "MONITOR", "blackout-display/render_resolution", Value, Render, provider },
+            { 0, 0, 11, "MONITOR", "blackout-display/vertical_sync", Value, VSync, provider },
+            { 0, 0, 12, "MONITOR", "blackout-display/hdr_output", Value, HDR, provider },
+            { 0, 0, 13, "MONITOR", "blackout-display/max_frame_rate", Value, Limit, provider }
         };
-        static constexpr blackout::SharedOptions s_Category{ "display", "DISPLAY", 0, s_Items, std::size(s_Items), DisplaySettings::begin };
-
+        static constexpr blackout::SharedOptions s_Monitor{ "monitor", "MONITOR", 0, s_MonitorRows, std::size(s_MonitorRows), DisplaySettings::begin };
+        static constexpr blackout::MenuItem s_CameraRows[]{
+            { 0, 0, 9, "CAMERA", "blackout-display/field_of_view", Value, WorldFOV, provider },
+            { 0, 0, 10, "CAMERA", "blackout-display/viewmodel_field_of_view", Value, ModelFOV, provider }
+        };
+        static constexpr blackout::SharedOptions s_Camera{ "camera", "CAMERA", 0, s_CameraRows, std::size(s_CameraRows) };
+        static constexpr blackout::OptionActions s_CameraActions{
+            [](blackout::OptionCommand command) -> const char*
+        {
+            return command == blackout::OptionCommand::Defaults ? "blackout-display/defaults" : nullptr;
+        },
+            [](blackout::OptionCommand command)
+        {
+            return command == blackout::OptionCommand::Defaults;
+        },
+            [](blackout::OptionCommand command)
+        {
+            if (command != blackout::OptionCommand::Defaults)
+                return false;
+            CameraLens::controls().reset();
+            return true;
+        }
+        };
+        static constexpr blackout::OptionBranch s_Branches[]{
+            { "menu.shared.display", "menu.shared.monitor", "blackout-display/monitor", 0 },
+            { "menu.shared.display", "menu.shared.camera", "blackout-display/camera", 1 },
+            { "menu.shared.display", "menu.shared.graphics", "GRAPHICS", 2 }
+        };
         static constexpr blackout::SetupCategory s_Picture{ "menu.shared.display", "blackout-display/picture_setup" };
-        return DisplaySettings::publish(api) && DisplaySettings::actions().publish(api, s_Picture.Screen) && s_Category.publish(api, "blackout-display") && api.publishService(blackout::PictureSetupCategory, &s_Picture);
+        return DisplaySettings::publish(api) && DisplaySettings::actions().publish(api, "menu.shared.monitor") && s_CameraActions.publish(api, "menu.shared.camera") && s_Monitor.publish(api, "blackout-display") && s_Camera.publish(api, "blackout-display") && std::ranges::all_of(s_Branches, [&](const auto& branch)
+        {
+            return branch.publish(api);
+        }) && api.publishService(blackout::PictureSetupCategory, &s_Picture);
     }
 }

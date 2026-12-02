@@ -1,8 +1,9 @@
 #include "FontBinding.hpp"
 #include "truetype/fonts/FontLibrary.hpp"
-#include "truetype/reconstruction/ScalableFont.hpp"
+#include "truetype/reconstruction/FontCache.hpp"
 #include <algorithm>
 #include <blackout/Context.hpp>
+#include <blackout/ModData.hpp>
 #include <chrono>
 #include <cmath>
 
@@ -229,7 +230,16 @@ namespace retail
                 sources[i].reset();
         if ((!sources[0] && !sources[1]) || !*m_Materials)
             return;
-        m_Work = std::async(std::launch::async, [sources = std::move(sources), &faces = m_Faces, memory = &**m_Memory, materials = &**m_Materials, engine = &fonts::FontLibrary::instance().engine()]
+        if (m_FontDirectory.empty())
+        {
+            blackout::ServiceRef<blackout::ModData> data(*m_API, blackout::ModDataService);
+            if (data)
+                data->visit(*m_API, &m_FontDirectory, [](void* destination, const char* path)
+                {
+                    *static_cast<std::filesystem::path*>(destination) = std::filesystem::u8path(path) / "fonts";
+                });
+        }
+        m_Work = std::async(std::launch::async, [directory = m_FontDirectory, sources = std::move(sources), &faces = m_Faces, memory = &**m_Memory, materials = &**m_Materials, engine = &fonts::FontLibrary::instance().engine()]
         {
             PreparedFonts result;
             for (unsigned i = 0; i < sources.size(); ++i)
@@ -240,14 +250,13 @@ namespace retail
                 item.Source = sources[i];
                 try
                 {
+                    sources[i]->decodePixels();
                     auto& cached = faces[i];
                     if (cached.Source && *cached.Source == *item.Source)
                         item.Face = cached.Face;
                     else
                     {
-                        auto bytes = fonts::ScalableFont::build(*item.Source, i == 0 ? "Blackout Retail Big" : "Blackout Retail Small");
-                        if (!bytes.empty())
-                            item.Face = engine->fromMemory(bytes.data(), bytes.size(), 0);
+                        item.Face = fonts::FontCache::load(directory, *item.Source, i == 0, *engine);
                         if (item.Face)
                             cached = { item.Source, item.Face };
                     }
@@ -291,7 +300,9 @@ namespace retail
         m_Materials.reset();
         m_BoundFont.store(0);
         m_AppliedSpacing = false;
+        m_FontDirectory.clear();
         m_AppliedAA = 100;
+        m_AppliedSharpness = 100;
         m_API = nullptr;
     }
 }

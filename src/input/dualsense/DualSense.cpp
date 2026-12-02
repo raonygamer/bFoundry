@@ -56,7 +56,8 @@ namespace input
         {
             // Move the Resistance wall forward for this shot, then release it.
             out[0] = 0x01;
-            out[1] = 0;
+            const int threshold = std::max(1, (profile.FirePoint * 255 + 99) / 100);
+            out[1] = profile.CrossBreak ? uint8_t(std::max(0, threshold - 32)) : 0;
             out[2] = force(profile.Recoil);
         }
         else if (profile.Fire && !(heldPastBreak && profile.FireShape == FireMode::Kick && profile.Recoil && profile.Duration))

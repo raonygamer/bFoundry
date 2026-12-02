@@ -26,9 +26,10 @@ namespace input
 
     void TriggerSettings::load()
     {
-        blackout::Preference root[]{ { "adaptive_triggers", Boolean, 1 }, { "weapon_trigger_revision", Integer, 0 } };
+        blackout::Preference root[]{ { "adaptive_triggers", Boolean, 1 }, { "weapon_trigger_revision", Integer, 0 }, { "kick_across_fire_point", Boolean, 1 } };
         m_Root->read(root);
         m_Enabled = root[0].Value != 0;
+        m_CrossBreak = root[2].Value != 0;
         for (std::size_t i = 0; i < WeaponCount; ++i)
         {
             const auto& weapon = Weapons[i];
@@ -59,6 +60,8 @@ namespace input
     void TriggerSettings::reset()
     {
         std::lock_guard lock(m_Mutex);
+        m_CrossBreak = true;
+        m_Root->write({ "kick_across_fire_point", Boolean, 1 });
         m_Enabled = true;
         m_Root->write({ "adaptive_triggers", Boolean, 1 });
         for (std::size_t i = 0; i < WeaponCount; ++i)
@@ -72,7 +75,9 @@ namespace input
     {
         auto& self = s_Instance;
         std::lock_guard lock(self.m_Mutex);
-        return { static_cast<unsigned>(weapon) < WeaponCount ? self.m_Profiles[weapon] : TriggerProfile{}, self.m_Enabled };
+        auto profile = static_cast<unsigned>(weapon) < WeaponCount ? self.m_Profiles[weapon] : TriggerProfile{};
+        profile.CrossBreak = self.m_CrossBreak;
+        return { profile, self.m_Enabled };
     }
 
     void TriggerSettings::value(Control control, int step, char* text, std::size_t size)
@@ -90,6 +95,14 @@ namespace input
         using enum Control;
         switch (control)
         {
+        case CrossBreak:
+            if (step)
+            {
+                m_CrossBreak = !m_CrossBreak;
+                m_Root->write({ "kick_across_fire_point", Boolean, m_CrossBreak });
+            }
+            label = m_CrossBreak ? "ON" : "OFF";
+            break;
         case Enabled:
             if (step)
             {
@@ -145,7 +158,7 @@ namespace input
         }
         if (label)
             std::snprintf(text, size, "%s", label);
-        if (step && control != Weapon && control != Enabled)
+        if (step && control != Weapon && control != Enabled && control != CrossBreak)
             save(m_Selected);
     }
 

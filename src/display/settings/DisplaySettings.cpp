@@ -101,7 +101,6 @@ namespace display
         m_Scale = 100;
         m_Limit = 1;
         m_VSync = m_HDR = true;
-        CameraLens::controls().reset();
         applyFrame();
         applyPlacement();
         persist();
@@ -115,6 +114,7 @@ namespace display
         }, []
         {
             s_Instance.reset();
+            CameraLens::controls().reset();
         } };
         return s_Values;
     }

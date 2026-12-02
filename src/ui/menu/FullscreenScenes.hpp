@@ -32,6 +32,7 @@ namespace ui
         Clock::time_point m_Start{};
         bool m_Leaving{}, m_Sent{}, m_Animated{}, m_TransitionObserved{};
         std::vector<blackout::movie::ClipHandle> m_Visible;
+        unsigned m_Rate{ 1 };
         float m_ExitOpacity{ 1.f };
     };
 }

@@ -9,7 +9,7 @@ namespace ui
     class RowReveal
     {
     public:
-        void update(const blackout::MenuFrame& frameAPI, ClipHandle holder, bool textAnim, std::span<const ClipHandle> rows, int sourceDepth, float widthScale, bool showSweep = false, bool revealRows = false);
+        void update(const blackout::MenuFrame& frameAPI, ClipHandle holder, bool textAnim, std::span<const ClipHandle> rows, int sourceDepth, float widthScale, bool showSweep = false, bool revealRows = false, std::span<const float> authoredRows = {});
 
     private:
         ClipHandle m_Holder;

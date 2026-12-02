@@ -1,6 +1,7 @@
 #include "FullscreenScenes.hpp"
 #include <algorithm>
 #include <bit>
+#include <blackout/MenuAnimationRate.hpp>
 #include <blackout/MenuNavigation.hpp>
 #include <blackout/MenuSurface.hpp>
 #include <blackout/PresentationServices.hpp>
@@ -58,6 +59,8 @@ namespace ui
         self.m_Leaving = self.m_Sent = self.m_TransitionObserved = false;
         blackout::ServiceRef<mods::FrontendPresentation> timing(*self.m_API, mods::FrontendService);
         self.m_Animated = !timing || timing->animations();
+        blackout::ServiceRef<blackout::MenuAnimationRate> rate(*self.m_API, blackout::MenuAnimationRateService);
+        self.m_Rate = rate ? rate->speed() : 1;
         return true;
     }
 
@@ -70,7 +73,7 @@ namespace ui
             return 0.f;
         if (!self.m_Animated)
             return self.m_Leaving ? 0.f : 1.f;
-        const auto elapsed = std::chrono::duration<float>(Clock::now() - self.m_Start).count();
+        const auto elapsed = std::chrono::duration<float>(Clock::now() - self.m_Start).count() * self.m_Rate;
         return std::clamp(self.m_Leaving ? self.m_ExitOpacity - elapsed / .16f : elapsed / .2f, 0.f, 1.f);
     }
 

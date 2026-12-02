@@ -28,6 +28,7 @@ namespace mods
     bool start(const blackout::RuntimeHost*, const char* directory, const char* ownDirectory);
     const blackout::RuntimeHost& host();
     const std::filesystem::path& modsDirectory();
+    std::filesystem::path dataDirectory(const blackout::ModAPI* api);
     std::filesystem::path preferencePath(const blackout::ModAPI* api);
     void tick(bool gameplay, bool focused, int level);
     void shutdown();

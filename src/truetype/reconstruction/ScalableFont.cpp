@@ -169,7 +169,7 @@ namespace fonts
         }
     }
 
-    std::vector<std::uint8_t> ScalableFont::build(const BitmapFace& face, std::string_view family)
+    std::vector<std::uint8_t> ScalableFont::build(const BitmapFace& face, std::string_view family, std::uint64_t fingerprint)
     {
         if (face.Glyphs.empty() || face.Glyphs.size() > 4096 || face.Width <= 0 || face.Height <= 0 || family.empty() || family.size() > 100)
             return {};
@@ -207,6 +207,8 @@ namespace fonts
         if (glyphs.size() < 2)
             return {};
         Tables tables;
+        tables["BKID"].wide(static_cast<std::uint32_t>(fingerprint >> 32));
+        tables["BKID"].wide(static_cast<std::uint32_t>(fingerprint));
         auto& loca = tables["loca"];
         auto& glyf = tables["glyf"];
         auto& hmtx = tables["hmtx"];

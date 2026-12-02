@@ -27,7 +27,7 @@ namespace runtime
                 api.log(failure);
             return success;
         };
-        return api.publishService(blackout::JSONPreferencesService, &mods::ModStorage::service()) &&
+        return api.publishService(blackout::ModDataService, &mods::ModStorage::directories()) && api.publishService(blackout::JSONPreferencesService, &mods::ModStorage::service()) &&
                ready(core::Core::start(api), "Core initialization failed") &&
                ready(symbols::Symbols::start(api), "Symbol registration failed") &&
                ready(ui::UI::start(api), "UI initialization failed") &&

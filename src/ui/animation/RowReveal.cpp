@@ -25,17 +25,18 @@ namespace ui
             return clip->Transform.Y;
         }
 
-        bool looksLikeRowFlash(const blackout::MenuFrame& frameAPI, ClipHandle part, std::span<const ClipHandle> rows)
+        bool looksLikeRowFlash(const blackout::MenuFrame& frameAPI, ClipHandle part, std::span<const ClipHandle> rows, std::span<const float> authoredRows)
         {
             if (!blackout::movie::character(part) || named(part) || depth(part) >= 16384)
                 return false;
             const auto child = firstChild(part);
             if (!child || std::abs(child->Transform.A) < 8.f)
                 return false;
-            if (std::ranges::none_of(rows, [&](ClipHandle row)
+            const auto matchesY = [y = rowY(part)](float position)
             {
-                return std::abs(rowY(row) - rowY(part)) < 6.f;
-            }))
+                return std::abs(position - y) < 6.f;
+            };
+            if (std::ranges::none_of(authoredRows, matchesY) && std::ranges::none_of(rows, matchesY, rowY))
                 return false;
             float bounds[4]{};
             if (!frameAPI.stageBounds(part.address(), bounds, true))
@@ -45,7 +46,7 @@ namespace ui
         }
     }
 
-    void RowReveal::update(const blackout::MenuFrame& frameAPI, ClipHandle holder, bool textAnim, std::span<const ClipHandle> rows, int sourceDepth, float widthScale, bool showSweep, bool revealRows)
+    void RowReveal::update(const blackout::MenuFrame& frameAPI, ClipHandle holder, bool textAnim, std::span<const ClipHandle> rows, int sourceDepth, float widthScale, bool showSweep, bool revealRows, std::span<const float> authoredRows)
     {
         if (!holder || !blackout::movie::character(holder) || rows.empty())
             return;
@@ -89,7 +90,7 @@ namespace ui
             else
                 for (auto part = firstChild(holder); part; part = part->Next)
                 {
-                    if (looksLikeRowFlash(frameAPI, part, rows))
+                    if (looksLikeRowFlash(frameAPI, part, rows, authoredRows))
                     {
                         source = part;
                         break;
@@ -113,7 +114,7 @@ namespace ui
             if (depth(part) >= 16384)
                 continue;
             // Some pages use several rectangle characters for the same row effect.
-            if (character(part) == m_Character || (elapsed < 20 && looksLikeRowFlash(frameAPI, part, rows)))
+            if (character(part) == m_Character || (frame >= m_FirstFrame && frame - m_FirstFrame < 20 && looksLikeRowFlash(frameAPI, part, rows, authoredRows)))
                 showClip(part, false);
         }
         // Stagger placement, but let each instance play the full authored fade.

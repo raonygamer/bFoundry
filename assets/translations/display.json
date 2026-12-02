@@ -18,7 +18,8 @@
     "blackout-display/viewmodel_field_of_view": "VIEWMODEL FOV",
     "blackout-display/windowed": "WINDOWED",
     "blackout-display/apply": "APPLY",
-    "blackout-display/defaults": "DEFAULTS"
+    "blackout-display/defaults": "DEFAULTS",
+    "blackout-display/camera": "CAMERA"
   },
   "translations": {
     "fr": {
@@ -40,7 +41,8 @@
       "blackout-display/viewmodel_field_of_view": "FOV arme",
       "blackout-display/windowed": "Fenêtré",
       "blackout-display/apply": "APPLIQUER",
-      "blackout-display/defaults": "PAR DÉFAUT"
+      "blackout-display/defaults": "PAR DÉFAUT",
+      "blackout-display/camera": "Caméra"
     },
     "de": {
       "blackout-display/borderless": "Randloses Fenster",
@@ -61,7 +63,8 @@
       "blackout-display/viewmodel_field_of_view": "Waffen-FOV",
       "blackout-display/windowed": "Fenster",
       "blackout-display/apply": "ANWENDEN",
-      "blackout-display/defaults": "STANDARD"
+      "blackout-display/defaults": "STANDARD",
+      "blackout-display/camera": "Kamera"
     },
     "it": {
       "blackout-display/borderless": "Finestra senza bordi",
@@ -82,7 +85,8 @@
       "blackout-display/viewmodel_field_of_view": "FOV arma",
       "blackout-display/windowed": "Finestra",
       "blackout-display/apply": "APPLICA",
-      "blackout-display/defaults": "PREDEFINITI"
+      "blackout-display/defaults": "PREDEFINITI",
+      "blackout-display/camera": "Telecamera"
     },
     "es": {
       "blackout-display/borderless": "Ventana sin bordes",
@@ -103,7 +107,8 @@
       "blackout-display/viewmodel_field_of_view": "FOV del arma",
       "blackout-display/windowed": "Ventana",
       "blackout-display/apply": "APLICAR",
-      "blackout-display/defaults": "PREDETERMINADOS"
+      "blackout-display/defaults": "PREDETERMINADOS",
+      "blackout-display/camera": "Cámara"
     }
   }
 }
