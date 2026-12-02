@@ -18,9 +18,9 @@ namespace
             return {};
         }
     }
+
     const blackout::OutputPass s_Output{ [](const blackout::OutputFrame& frame)
     {
-        retail::FontBinding::instance().viewport(frame.ViewWidth, frame.ViewHeight);
         fonts::TextRenderer::instance().record(frame);
     } };
     const blackout::Fonts s_Fonts{
@@ -103,6 +103,7 @@ namespace
     }
     };
 }
+
 bool fonts::TrueType::start(const blackout::ModAPI& api)
 {
     return guard([&]
@@ -118,6 +119,7 @@ bool fonts::TrueType::start(const blackout::ModAPI& api)
         return api.publishService("render.output.1.blackout-truetype", &s_Output) && api.publishService(blackout::FontsService, &s_Fonts);
     });
 }
+
 void fonts::TrueType::event(const blackout::EventInfo& event)
 {
     if (event.Type == blackout::Event::Frame)
@@ -127,6 +129,7 @@ void fonts::TrueType::event(const blackout::EventInfo& event)
             return true;
         });
 }
+
 void fonts::TrueType::stop()
 {
     retail::FontBinding::instance().stop();

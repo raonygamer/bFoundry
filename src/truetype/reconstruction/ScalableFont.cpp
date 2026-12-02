@@ -15,24 +15,29 @@ namespace fonts
     {
         constexpr int s_EM = 2048;
         constexpr std::uint32_t s_Checksum = 0xb1b0afba;
+
         int units(double value)
         {
             return int(std::lround(std::clamp(value * s_EM, -16000., 16000.)));
         }
+
         struct Bounds
         {
             int Left{}, Bottom{}, Right{}, Top{};
+
             void write(FontTable& table) const
             {
                 for (int n : { Left, Bottom, Right, Top }) table.word(n);
             }
         };
+
         struct GlyphData
         {
             FontTable Data;
             Bounds Box;
             int Advance{}, Points{}, Contours{};
         };
+
         GlyphData encode(const BitmapFace& face, const BitmapGlyph& glyph, const Outline& outline, float baseline)
         {
             GlyphData result;
@@ -75,6 +80,7 @@ namespace fonts
             }
             return result;
         }
+
         void searchHeader(FontTable& table, unsigned count, unsigned stride)
         {
             auto power = std::bit_floor(count);
@@ -82,12 +88,14 @@ namespace fonts
             table.word(std::bit_width(power) - 1);
             table.word((count - power) * stride);
         }
+
         FontTable characterMap(const std::map<std::uint16_t, int>& codes)
         {
             struct Segment
             {
                 int First, Last, Delta;
             };
+
             std::vector<Segment> ranges;
             for (auto [code, index] : codes)
             {
@@ -116,6 +124,7 @@ namespace fonts
             for (auto r : ranges) t.word(0);
             return t;
         }
+
         FontTable names(std::string_view family)
         {
             FontTable t, strings;
@@ -133,7 +142,9 @@ namespace fonts
             t.Bytes.insert(t.Bytes.end(), strings.Bytes.begin(), strings.Bytes.end());
             return t;
         }
+
         using Tables = std::map<std::string, FontTable>;
+
         std::vector<std::uint8_t> assemble(Tables& tables)
         {
             FontTable sfnt;
@@ -157,6 +168,7 @@ namespace fonts
             return std::move(sfnt.Bytes);
         }
     }
+
     std::vector<std::uint8_t> ScalableFont::build(const BitmapFace& face, std::string_view family)
     {
         if (face.Glyphs.empty() || face.Glyphs.size() > 4096 || face.Width <= 0 || face.Height <= 0 || family.empty() || family.size() > 100)
@@ -277,25 +289,5 @@ namespace fonts
         tables["name"] = names(family);
         return assemble(tables);
     }
-    bool ScalableFont::valid(std::span<const std::uint8_t> bytes)
-    {
-        if (bytes.size() < 12 || bytes.size() > 4 * 1024 * 1024 || bytes.size() % 4)
-            return false;
-        auto wide = [&](std::size_t at)
-        {
-            return std::uint32_t(bytes[at]) << 24 | std::uint32_t(bytes[at + 1]) << 16 | std::uint32_t(bytes[at + 2]) << 8 | bytes[at + 3];
-        };
-        const unsigned count = bytes[4] * 256 + bytes[5];
-        if (wide(0) != 0x10000 || !count || 12 + 16 * count > bytes.size())
-            return false;
-        for (unsigned i = 0; i < count; ++i)
-        {
-            auto offset = wide(20 + 16 * i), length = wide(24 + 16 * i);
-            if (offset > bytes.size() || length > bytes.size() - offset)
-                return false;
-        }
-        std::uint32_t sum = 0;
-        for (std::size_t i = 0; i < bytes.size(); i += 4) sum += wide(i);
-        return sum == s_Checksum;
-    }
+
 }

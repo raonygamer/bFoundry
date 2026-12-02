@@ -1,8 +1,7 @@
 #include "FontBinding.hpp"
 #include "truetype/fonts/FontLibrary.hpp"
-#include "truetype/reconstruction/FontCache.hpp"
+#include "truetype/reconstruction/ScalableFont.hpp"
 #include <blackout/Context.hpp>
-#include <blackout/Padding.hpp>
 #include <chrono>
 #include <cmath>
 
@@ -10,17 +9,6 @@ namespace retail
 {
     namespace
     {
-        // US image. The retail font lookup selects these two slots by family name.
-        struct Game
-        {
-            static constexpr std::string_view ImageSHA1 = "c5bfed25449c8212d7a976f15246e87ead57713f";
-            static constexpr blackout::GPointer<blackout::GPointer<Game>> Current{ 0x2d45f0 };
-            blackout::Padding<0x2107c> BeforeFonts;
-            std::array<blackout::GPointer<Font>, 2> Fonts;
-        };
-
-        static_assert(offsetof(Game, Fonts) == 0x2107c);
-
         struct TextureCall
         {
             std::uint32_t ReturnAddress, Stage, Material;
@@ -29,10 +17,10 @@ namespace retail
         std::array<blackout::GPointer<Font>, 2> fontObjects(const blackout::ModAPI& api)
         {
             std::array<blackout::GPointer<Font>, 2> objects{};
-            blackout::GPointer<Game> game;
-            if (api.readGuest(Game::Current.address(), &game, sizeof(game)) && game &&
-                game.address() <= UINT32_MAX - sizeof(Game))
-                api.readGuest(game.address() + offsetof(Game, Fonts), objects.data(), sizeof(objects));
+            blackout::GPointer<GameFonts> game;
+            if (api.readGuest(GameFonts::Current.address(), &game, sizeof(game)) && game &&
+                game.address() <= UINT32_MAX - sizeof(GameFonts))
+                api.readGuest(game.address() + offsetof(GameFonts, Fonts), objects.data(), sizeof(objects));
             return objects;
         }
     }
@@ -45,7 +33,7 @@ namespace retail
 
     void FontBinding::start(const blackout::ModAPI& api)
     {
-        if (!api.ImageSHA1 || Game::ImageSHA1 != api.ImageSHA1 || !blackout::bindGuestMemory(api))
+        if (!api.ImageSHA1 || GameFonts::ImageSHA1 != api.ImageSHA1 || !blackout::bindGuestMemory(api))
             return;
         auto symbol = api.findSymbol("GraphicsDevice::setTexture");
         if (!symbol || !symbol->IsFunction)
@@ -60,17 +48,8 @@ namespace retail
             m_Memory.reset();
             return;
         }
+        m_Materials = std::make_unique<blackout::ServiceRef<blackout::GuestMaterial>>(api, blackout::GuestMaterialService);
         m_API = &api;
-    }
-
-    void FontBinding::viewport(float width, float height)
-    {
-        // Retail glyphs are authored for a 480-unit stage. Keep a discrete raster density
-        // across small resizes and enough coverage for the larger menu headings.
-        const float ratio = std::max(width / 640.f, height / 480.f);
-        const unsigned density = ratio > 4 ? 8 : ratio > 2 ? 4
-                                                           : 2;
-        m_Scale.store(density, std::memory_order_relaxed);
     }
 
     void FontBinding::bind(X86Context* cpu, std::uint8_t* base)
@@ -100,9 +79,6 @@ namespace retail
     void FontBinding::tick()
     {
         if (!m_API)
-            return;
-        const auto scale = m_Scale.load(std::memory_order_relaxed);
-        if (!scale)
             return;
         const auto objects = fontObjects(*m_API);
         Sources current{};
@@ -158,7 +134,6 @@ namespace retail
             {
                 m_Faces = std::move(result.Fonts);
                 for (unsigned i = 0; i < m_Faces.size(); ++i) library.setRetail(i, m_Faces[i]);
-                if (m_RequestedScale == scale)
                 {
                     std::lock_guard lock(m_BindLock);
                     for (unsigned i = 0; i < m_Active.size(); ++i)
@@ -169,7 +144,7 @@ namespace retail
                         if (m_Active[i])
                             m_Active[i]->setSpacing(*m_API, headers[i], false);
                         atlas->setSpacing(*m_API, headers[i], enabled);
-                        m_Slots[i].Replacement.store(atlas->publish(), std::memory_order_release);
+                        m_Slots[i].Replacement.store(atlas->address(), std::memory_order_release);
                         m_Slots[i].Original.store(current[i].Material, std::memory_order_release);
                         atlas.swap(m_Active[i]);
                     }
@@ -178,13 +153,12 @@ namespace retail
                 }
             }
         }
-        if (m_Requested == current && m_RequestedScale == scale)
+        if (m_Requested == current)
             return;
         m_Requested = current;
-        m_RequestedScale = scale;
         if (!m_Sources[0] && !m_Sources[1])
             return;
-        m_Work = std::async(std::launch::async, [sources = m_Sources, faces = m_Faces, memory = &**m_Memory, engine = &library.engine(), scale]
+        m_Work = std::async(std::launch::async, [sources = m_Sources, faces = m_Faces, memory = &**m_Memory, materials = *m_Materials ? &**m_Materials : nullptr, engine = &library.engine()]
         {
             Preparation result{ faces, {} };
             for (unsigned i = 0; i < sources.size(); ++i)
@@ -194,9 +168,12 @@ namespace retail
                 try
                 {
                     if (!result.Fonts[i])
-                        result.Fonts[i] = fonts::FontCache::reconstruct(*engine, *sources[i], i == 0 ? "Blackout Retail Big" : "Blackout Retail Small");
-                    if (result.Fonts[i])
-                        result.Atlases[i] = FontAtlas::create(*memory, *sources[i], *result.Fonts[i], *engine->factory(), scale);
+                    {
+                        auto bytes = fonts::ScalableFont::build(*sources[i], i == 0 ? "Blackout Retail Big" : "Blackout Retail Small");
+                        result.Fonts[i] = engine->fromMemory(bytes.data(), bytes.size(), 0);
+                    }
+                    if (materials && result.Fonts[i])
+                        result.Atlases[i] = FontAtlas::create(*memory, *materials, *sources[i], *result.Fonts[i]);
                 }
                 catch (...)
                 {
@@ -228,8 +205,8 @@ namespace retail
         m_Faces = {};
         m_Sources = {};
         m_Requested = m_Observed = {};
-        m_RequestedScale = 0;
         m_Memory.reset();
+        m_Materials.reset();
         m_API = nullptr;
     }
 }

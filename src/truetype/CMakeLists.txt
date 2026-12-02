@@ -25,7 +25,7 @@ set(sources
     reconstruction/Outline.cpp
     reconstruction/FontTable.cpp
     reconstruction/ScalableFont.cpp
-    reconstruction/FontCache.cpp
+    retail/GlyphCurves.cpp
     retail/LetterSpacing.cpp
     retail/FontSource.cpp
     retail/FontAtlas.cpp

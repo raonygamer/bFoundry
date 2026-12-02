@@ -28,7 +28,6 @@ namespace retail
             m_Reconstruction.store(enabled, std::memory_order_relaxed);
         }
 
-        void viewport(float outputWidth, float outputHeight);
         void tick();
         void stop();
 
@@ -51,10 +50,10 @@ namespace retail
         const blackout::ModAPI* m_API{};
         std::unique_ptr<blackout::ServiceRef<blackout::GuestGraphicsMemory>> m_Memory;
         std::array<Slot, 2> m_Slots;
-        std::atomic<unsigned> m_Scale{};
+        std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterial>> m_Materials;
         std::atomic<bool> m_Reconstruction{ true };
         Sources m_Requested{}, m_Observed{};
-        unsigned m_RequestedScale{};
+
         using Faces = std::array<std::shared_ptr<fonts::FontFace>, 2>;
 
         struct Preparation

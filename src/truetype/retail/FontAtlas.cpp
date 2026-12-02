@@ -1,11 +1,10 @@
 #include "FontAtlas.hpp"
-#include "truetype/render/GlyphRasterizer.hpp"
+#include "CurveCoverage.hpp"
+#include "GlyphCurves.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
-#include <map>
 #include <set>
-#include <vector>
 
 namespace retail
 {
@@ -13,6 +12,16 @@ namespace retail
     {
         using Pixel = fonts::BitmapPixel;
         constexpr unsigned s_PixelOffset = 128;
+
+        Pixel word(std::uint32_t value)
+        {
+            return { static_cast<std::uint8_t>(value >> 16), static_cast<std::uint8_t>(value >> 8), static_cast<std::uint8_t>(value), static_cast<std::uint8_t>(value >> 24) };
+        }
+
+        std::uint32_t coordinate(float value)
+        {
+            return static_cast<std::uint32_t>(std::clamp(std::lround((value + 1.f) * 128.f), 0l, 65535l));
+        }
 
         std::vector<unsigned> mortonAxis(unsigned length, unsigned other, bool vertical)
         {
@@ -31,118 +40,73 @@ namespace retail
             }
             return offsets;
         }
-
-        Pixel mix(Pixel a, Pixel b, unsigned amount, unsigned units)
-        {
-            auto channel = [&](unsigned x, unsigned y)
-            {
-                return std::uint8_t((x * (units - amount) + y * amount + units / 2) / units);
-            };
-            return { channel(a.B, b.B), channel(a.G, b.G), channel(a.R, b.R), channel(a.A, b.A) };
-        }
-    }
-
-    std::uint32_t FontAtlas::publish()
-    {
-        m_Published = true;
-        return m_Address;
     }
 
     FontAtlas::~FontAtlas()
     {
-        if (m_Published)
+        if (m_Registered)
             m_Memory.retireResource(m_Address);
         else if (m_Address)
             m_Memory.free(m_Address);
     }
 
-    std::unique_ptr<FontAtlas> FontAtlas::create(const blackout::GuestGraphicsMemory& memory, const FontSource& source, const fonts::FontFace& face, IDWriteFactory2& factory, unsigned scale)
+    std::unique_ptr<FontAtlas> FontAtlas::create(const blackout::GuestGraphicsMemory& memory, const blackout::GuestMaterial& materials, const FontSource& source, const fonts::FontFace& face)
     {
-        if (!std::has_single_bit(scale) || scale > 8)
-            return {};
-        const int w = source.Width, h = source.Height;
-        const auto& pixels = source.Pixels;
-        std::vector<bool> replaced(w * h);
-        const int width = w * scale, height = h * scale;
+        const auto w = source.Width, h = source.Height;
+        const float baseline = source.baseline();
         auto atlas = std::unique_ptr<FontAtlas>(new FontAtlas(memory, source.TableEnd));
-        atlas->m_Address = memory.allocate(s_PixelOffset + width * height * sizeof(Pixel), 128);
+        std::vector<Pixel> data((1 + 2 * h) * w);
+        data.front() = word(h);
+        std::copy(source.Pixels.begin(), source.Pixels.end(), data.begin() + w);
+        std::set<fonts::GlyphCell> reserved;
+        for (const auto& [code, g] : source.Glyphs)
+            if (g.Artwork)
+                reserved.insert(g.Cell);
+        const auto initial = data.size();
+        auto sink = Microsoft::WRL::Make<GlyphCurves>();
+        if (!sink)
+            return {};
+        for (const auto& [code, glyph] : source.Glyphs)
+        {
+            const auto& cell = glyph.Cell;
+            blackout::GlyphMetrics metrics{};
+            if (!cell.W || reserved.contains(cell) || !face.glyph(code, 1, metrics) || !sink->read(*face.Face.Get(), metrics.Index))
+                continue;
+            reserved.insert(cell);
+            const auto record = word(static_cast<std::uint32_t>(data.size()));
+            const float originX = cell.X - glyph.Left * w, originY = cell.Y + (baseline / source.ScaleY - glyph.Top) * h;
+            data.push_back(word(static_cast<std::uint32_t>(sink->segments().size())));
+            for (const auto& curve : sink->segments())
+                for (auto point : { curve.Start, curve.Control, curve.End })
+                    data.push_back(word(coordinate(originX + point.x * w / (GlyphCurves::Em * source.ScaleX)) | (coordinate(originY + point.y * h / (GlyphCurves::Em * source.ScaleY)) << 16)));
+            for (int y = cell.Y; y < cell.Y + cell.H; ++y)
+                std::fill_n(data.begin() + (1 + h + y) * w + cell.X, cell.W, record);
+            const auto [first, last] = source.Letters.equal_range(cell);
+            const auto left = (metrics.Ink.Left / source.ScaleX - glyph.Left) * w, right = (metrics.Ink.Right / source.ScaleX - glyph.Left) * w;
+            for (auto it = first; it != last; ++it) atlas->m_Spacing.add(it->second, left, right, w, w);
+        }
+        if (data.size() == initial)
+            return {};
+        const auto height = std::bit_ceil(static_cast<unsigned>((data.size() + w - 1) / w));
+        if (height > 4096)
+            return {};
+        const auto bytes = static_cast<unsigned>(w) * height * sizeof(Pixel);
+        atlas->m_Address = memory.allocate(static_cast<unsigned>(s_PixelOffset + bytes), 128);
         if (!atlas->m_Address)
             return {};
-        blackout::GPointer<Texture> header(atlas->m_Address);
-        const auto buffer = blackout::GPointer<Pixel>(atlas->m_Address + s_PixelOffset);
+        const blackout::GPointer<Texture> header(atlas->m_Address);
+        const blackout::GPointer<Pixel> buffer(atlas->m_Address + s_PixelOffset);
         *header = { 0x40001, memory.physicalAddress(buffer.address()), 0,
-                    std::uint32_t((source.Descriptor.Format & 0xffu) | (0x06u << 8) | (1u << 16) | (std::countr_zero(unsigned(width)) << 20) | (std::countr_zero(unsigned(height)) << 24)), 0 };
-        const auto xs = mortonAxis(width, height, false), ys = mortonAxis(height, width, true);
+                    std::uint32_t((source.Descriptor.Format & 255u) | (0x06u << 8) | (1u << 16) | (std::countr_zero(static_cast<unsigned>(w)) << 20) | (std::countr_zero(height) << 24)), 0 };
+        const auto xs = mortonAxis(w, height, false), ys = mortonAxis(height, w, true);
         auto* dest = buffer.resolve();
-        std::fill_n(dest, std::size_t(width) * height, Pixel{});
-        unsigned outlines{};
-        std::set<fonts::GlyphCell> artworkCells, rendered;
-        for (auto& [code, g] : source.Glyphs)
-            if (g.Artwork)
-                artworkCells.insert(g.Cell);
-        const float emPixels = scale * h / source.ScaleY;
-        const float horizontal = scale * w / source.ScaleX;
-        const float baseline = source.baseline();
-        for (const auto& [code, g] : source.Glyphs)
-        {
-            const auto& cell = g.Cell;
-            if (!cell.W || artworkCells.contains(cell) || rendered.contains(cell))
-                continue;
-            blackout::GlyphMetrics metrics{};
-            if (!face.glyph(code, 1.f, metrics))
-                continue;
-            const DWRITE_MATRIX transform{ horizontal / emPixels, 0, 0, 1, -g.Left * w * scale, (baseline - g.Top * source.ScaleY) * emPixels };
-            auto mask = fonts::GlyphRasterizer::render(factory, *face.Face.Get(), metrics.Index, emPixels, false, &transform);
-            if (!mask || mask->Coverage.empty())
-                continue;
-            for (int y = 0; y < cell.H; ++y) std::fill_n(replaced.begin() + (cell.Y + y) * w + cell.X, cell.W, true);
-            rendered.insert(cell);
-            int left = cell.W * int(scale), right = 0;
-            for (int y = 0; y < cell.H * int(scale); ++y)
+        for (unsigned y = 0; y < height; ++y)
+            for (int x = 0; x < w; ++x)
             {
-                const int row = y - mask->Bounds.top;
-
-                for (int x = 0; x < cell.W * int(scale); ++x)
-                {
-                    const int col = x - mask->Bounds.left;
-                    const auto alpha = (row >= 0 && row < int(mask->height()) && col >= 0 && col < int(mask->width())) ? mask->Coverage[std::size_t(row) * mask->width() + col] : std::uint8_t{};
-                    if (alpha >= 128)
-                    {
-                        left = std::min(left, x);
-                        right = std::max(right, x + 1);
-                    }
-                    dest[xs[cell.X * scale + x] | ys[cell.Y * scale + y]] = { 255, 255, 255, alpha };
-                }
+                const auto i = y * w + x;
+                dest[xs[x] | ys[y]] = i < data.size() ? data[i] : Pixel{};
             }
-            if (left < right)
-            {
-                const auto [first, last] = source.Letters.equal_range(cell);
-                for (auto it = first; it != last; ++it)
-                    atlas->m_Spacing.add(it->second, left, right, w, width);
-            }
-            ++outlines;
-        }
-        if (!outlines)
-            return {};
-        const auto units = scale * 2;
-        for (int y = 0; y < height; ++y)
-        {
-            const int fy = std::max(0, 2 * y + 1 - int(scale)), y0 = std::min(h - 1, fy / int(units)), y1 = std::min(y0 + 1, h - 1);
-            for (int x = 0; x < width; ++x)
-            {
-                if (replaced[(y / scale) * w + x / scale])
-                    continue;
-                const int fx = std::max(0, 2 * x + 1 - int(scale)), x0 = std::min(w - 1, fx / int(units)), x1 = std::min(x0 + 1, w - 1);
-                auto at = [&](int xx, int yy)
-                {
-                    return replaced[yy * w + xx] ? Pixel{} : pixels[yy * w + xx];
-                };
-                const auto a = at(x0, y0), b = at(x1, y0), c = at(x0, y1), d = at(x1, y1);
-                if (!(a.A | b.A | c.A | d.A))
-                    continue;
-                dest[xs[x] | ys[y]] = mix(mix(a, b, fx % units, units), mix(c, d, fx % units, units), fy % units, units);
-            }
-        }
-        return atlas;
+        atlas->m_Registered = materials.attach(atlas->m_Address, CurveCoverage);
+        return atlas->m_Registered ? std::move(atlas) : nullptr;
     }
 }
