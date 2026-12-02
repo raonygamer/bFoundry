@@ -2,6 +2,7 @@
 #include "../flash/MenuFont.hpp"
 #include "FullscreenScenes.hpp"
 #include "SharedCategories.hpp"
+#include <blackout/InputReservation.hpp>
 #include <blackout/MenuNavigation.hpp>
 #include <blackout/RetailMenuRequest.hpp>
 #include <blackout/ServiceRef.hpp>
@@ -21,7 +22,11 @@ namespace ui
         {
             return active() || s_Instance.m_ReturnFocus;
         }, tick };
-        return api.publishService(blackout::NativeSceneService, &s_Provider) && api.publishService(blackout::NativeOptionsService, &s_Options) && api.publishService(blackout::MenuNavigationService, &s_Navigation);
+        static constexpr blackout::InputReservation s_Reservation{ []
+        {
+            return s_Instance.m_InputReserved.load();
+        } };
+        return api.publishService(blackout::InputReservationService, &s_Reservation) && api.publishService(blackout::NativeSceneService, &s_Provider) && api.publishService(blackout::NativeOptionsService, &s_Options) && api.publishService(blackout::MenuNavigationService, &s_Navigation);
     }
 
     const blackout::MenuFont* OptionScenes::fontMetrics()
@@ -31,7 +36,13 @@ namespace ui
 
     void OptionScenes::release()
     {
+        releaseInput();
         s_Instance.m_API = nullptr;
+    }
+
+    void OptionScenes::releaseInput()
+    {
+        s_Instance.m_InputReserved = false;
     }
 
     bool OptionScenes::active()
@@ -92,7 +103,9 @@ namespace ui
 
     void OptionScenes::select(Location location)
     {
+        releaseInput();
         m_Source = std::move(location.Service);
+        m_Reservation = blackout::InputReservation::serviceName(m_Source.c_str());
         m_RetailRows = blackout::RetailOptionRows::serviceName(m_Layout->Page, m_Source.c_str());
         m_Widgets = blackout::OptionWidgets::serviceName(m_Source.c_str());
         m_Commands = blackout::OptionRowCommands::serviceName(m_Source.c_str());
@@ -107,120 +120,132 @@ namespace ui
 
     blackout::SceneResult OptionScenes::tick(const char* page, const blackout::MenuScript& script)
     {
+        bool reserved{};
+        const auto result = s_Instance.update(page, script, reserved);
+        s_Instance.m_InputReserved = reserved;
+        return result;
+    }
+
+    blackout::SceneResult OptionScenes::update(const char* page, const blackout::MenuScript& script, bool& reserved)
+    {
         using enum blackout::SceneResult;
         if (FullscreenScenes::active())
             return FullscreenScenes::tick(page, script);
-        auto& self = s_Instance;
-        if (!self.m_Layout || _stricmp(page, self.m_Layout->Page))
+        if (!m_Layout || _stricmp(page, m_Layout->Page))
         {
-            if (self.m_Entered || (!self.m_Source.empty() && _stricmp(page, self.m_BackPage.c_str())))
+            if (m_Entered || (!m_Source.empty() && _stricmp(page, m_BackPage.c_str())))
             {
-                self.m_Entered = false;
-                self.m_Source.clear();
-                self.m_Pending = {};
-                self.m_Parents.clear();
+                m_Entered = false;
+                m_Source.clear();
+                m_Pending = {};
+                m_Parents.clear();
             }
-            if (self.m_ReturnFocus && !_stricmp(page, self.m_BackPage.c_str()) && !script.Leaving && !script.RequestedPage)
+            if (m_ReturnFocus && !_stricmp(page, m_BackPage.c_str()) && !script.Leaving && !script.RequestedPage)
             {
-                auto button = script.member(script.Root, self.m_BackButton.c_str());
+                auto button = script.member(script.Root, m_BackButton.c_str());
                 if (!button)
                 {
                     const auto holder = script.member(script.member(script.Root, "Main"), "TextAnim");
-                    button = script.member(holder, self.m_BackButton.c_str());
+                    button = script.member(holder, m_BackButton.c_str());
                 }
                 if (button && script.member(button, "buttonDown"))
                 {
                     script.setFocus(button);
-                    self.m_ReturnFocus = false;
+                    m_ReturnFocus = false;
                 }
             }
             return Pass;
         }
-        if (self.m_Source.empty())
+        if (m_Source.empty())
             return Pass;
-        if (!self.m_Pending.Service.empty())
+        if (!m_Pending.Service.empty())
         {
-            if (script.RequestedPage && _stricmp(script.RequestedPage, self.m_Layout->Page))
+            if (script.RequestedPage && _stricmp(script.RequestedPage, m_Layout->Page))
             {
-                self.m_Pending = {};
-                self.m_Parents.clear();
+                m_Pending = {};
+                m_Parents.clear();
             }
             else if (script.Leaving || script.RequestedPage)
             {
-                self.m_OutboundMain = 0;
+                m_OutboundMain = 0;
                 return Own;
             }
-            else if (self.m_OutboundMain && script.member(script.Root, "Main") == self.m_OutboundMain)
+            else if (m_OutboundMain && script.member(script.Root, "Main") == m_OutboundMain)
                 return Own;
             else
-                self.select(std::exchange(self.m_Pending, {}));
+                select(std::exchange(m_Pending, {}));
         }
         if (script.Leaving || script.RequestedPage)
         {
-            if (self.m_Entered || (script.RequestedPage && _stricmp(script.RequestedPage, self.m_Layout->Page)))
+            if (m_Entered || (script.RequestedPage && _stricmp(script.RequestedPage, m_Layout->Page)))
             {
-                self.m_Source.clear();
-                self.m_Entered = false;
+                m_Source.clear();
+                m_Entered = false;
             }
             return Own;
         }
-        self.m_Entered = true;
-        blackout::ServiceRef<blackout::OptionScreen> lease(*self.m_API, self.m_Source.c_str());
-        const auto* screen = lease ? &*lease : SharedCategories::open(self.m_Source.c_str());
+        m_Entered = true;
+        blackout::ServiceRef<blackout::OptionScreen> lease(*m_API, m_Source.c_str());
+        const auto* screen = lease ? &*lease : SharedCategories::open(m_Source.c_str());
         if (!screen)
         {
             if (auto request = *retail::MenuRequest::Current)
-                request->open(self.m_BackPage);
-            self.m_Source.clear();
-            self.m_Entered = false;
+                request->open(m_BackPage);
+            m_Source.clear();
+            m_Entered = false;
             return Own;
         }
-        if (self.m_ScreenCount && self.m_ScreenCount != screen->Count)
+        if (m_ScreenCount && m_ScreenCount != screen->Count)
         {
-            if (auto request = *retail::MenuRequest::Current; request && request->open(self.m_Layout->Page))
+            if (auto request = *retail::MenuRequest::Current; request && request->open(m_Layout->Page))
             {
-                self.m_Pending = { self.m_Source, 0 };
-                self.m_OutboundMain = script.member(script.Root, "Main");
+                m_Pending = { m_Source, 0 };
+                m_OutboundMain = script.member(script.Root, "Main");
             }
             return Own;
         }
-        self.m_ScreenCount = screen->Count;
-        blackout::ServiceRef<blackout::OptionWidgets> widgets(*self.m_API, self.m_Widgets.c_str());
-        blackout::ServiceRef<blackout::OptionRowCommands> commands(*self.m_API, self.m_Commands.c_str());
-        blackout::ServiceRef<blackout::OptionLinks> links(*self.m_API, self.m_Links.c_str());
-        blackout::ServiceRef<blackout::RetailOptionRows> native(*self.m_API, self.m_RetailRows.c_str());
+        m_ScreenCount = screen->Count;
+        blackout::ServiceRef<blackout::OptionWidgets> widgets(*m_API, m_Widgets.c_str());
+        blackout::ServiceRef<blackout::OptionRowCommands> commands(*m_API, m_Commands.c_str());
+        blackout::ServiceRef<blackout::OptionLinks> links(*m_API, m_Links.c_str());
+        blackout::ServiceRef<blackout::RetailOptionRows> native(*m_API, m_RetailRows.c_str());
         std::size_t selected = screen->Count;
-        blackout::ServiceRef<blackout::TextPresentation> captions(*self.m_API, blackout::TextPresentationService);
+        blackout::ServiceRef<blackout::TextPresentation> captions(*m_API, blackout::TextPresentationService);
         const auto* targets = links ? &*links : SharedCategories::links(*screen);
-        blackout::ServiceRef<blackout::MenuGlyphs> glyphs(*self.m_API, blackout::MenuGlyphsService);
-        const bool consumed = self.m_List.draw(script, *screen, *self.m_Layout, self.m_Parents.empty() ? self.m_BackPage.c_str() : self.m_Layout->Page, native ? &*native : nullptr, &MenuFont::service(), captions ? &*captions : nullptr, widgets ? &*widgets : nullptr, glyphs ? &*glyphs : nullptr, commands ? &*commands : nullptr, targets, selected);
-        blackout::ServiceRef<blackout::OptionActions> actions(*self.m_API, self.m_Actions.c_str());
-        if (!consumed && actions && self.m_Footer.tick(*self.m_API, script, *actions))
+        blackout::ServiceRef<blackout::MenuGlyphs> glyphs(*m_API, blackout::MenuGlyphsService);
+        const bool consumed = m_List.draw(script, *screen, *m_Layout, m_Parents.empty() ? m_BackPage.c_str() : m_Layout->Page, native ? &*native : nullptr, &MenuFont::service(), captions ? &*captions : nullptr, widgets ? &*widgets : nullptr, glyphs ? &*glyphs : nullptr, commands ? &*commands : nullptr, targets, selected);
+        if (const blackout::ServiceRef<blackout::InputReservation> capture(*m_API, m_Reservation.c_str()); capture)
+            reserved = capture->active();
+        blackout::ServiceRef<blackout::OptionActions> actions(*m_API, m_Actions.c_str());
+        if (!consumed && actions && m_Footer.tick(*m_API, script, *actions))
             return Consume;
         if (selected < screen->Count && targets)
         {
             auto child = targets->target(selected);
-            if (!child || (!blackout::ServiceRef<blackout::OptionScreen>(*self.m_API, child) && !SharedCategories::open(child, true)))
+            if (!child || (!blackout::ServiceRef<blackout::OptionScreen>(*m_API, child) && !SharedCategories::open(child, true)))
                 return Consume;
             // Arm the real Flash page action only after its module destination is available.
             const auto focus = script.member(script.member(script.Root, "MyMenu"), "mFocusButton");
-            if (!focus || !script.setString(focus, "actionSelectPage", self.m_Layout->Page) || !script.setMember(focus, "actionSelectFunction", 0))
+            if (!focus || !script.setString(focus, "actionSelectPage", m_Layout->Page) || !script.setMember(focus, "actionSelectFunction", 0))
                 return Consume;
-            self.m_Parents.push_back({ self.m_Source, selected });
-            self.m_Pending = { child, 0 };
+            m_Parents.push_back({ m_Source, selected });
+            m_Pending = { child, 0 };
         }
         else if (!consumed && script.Input == blackout::menu::Back)
         {
-            if (self.m_Parents.empty())
-                self.m_ReturnFocus = !self.m_BackButton.empty();
+            if (m_Parents.empty())
+                m_ReturnFocus = !m_BackButton.empty();
             else
             {
-                self.m_Pending = std::move(self.m_Parents.back());
-                self.m_Parents.pop_back();
+                m_Pending = std::move(m_Parents.back());
+                m_Parents.pop_back();
             }
         }
-        if (!self.m_Pending.Service.empty())
-            self.m_OutboundMain = script.member(script.Root, "Main");
+        if (!m_Pending.Service.empty())
+        {
+            reserved = false;
+            m_OutboundMain = script.member(script.Root, "Main");
+        }
         return consumed ? Consume : Own;
     }
 }

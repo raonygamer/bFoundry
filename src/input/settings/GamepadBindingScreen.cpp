@@ -1,6 +1,7 @@
 #include "GamepadBindingScreen.hpp"
 #include "../controls/Bindings.hpp"
 #include "interface/prompts/ControllerArtwork.hpp"
+#include <blackout/InputReservation.hpp>
 #include <blackout/MenuItem.hpp>
 #include <blackout/OptionScreen.hpp>
 #include <blackout/OptionWidgets.hpp>
@@ -67,6 +68,10 @@ namespace input
         }
         };
 
-        return api.publishService(s_ScreenID, &s_Screen) && s_Widgets.publish(api, s_ScreenID);
+        static constexpr blackout::InputReservation s_Reservation{ []
+        {
+            return s_Instance.m_Action >= 0;
+        } };
+        return s_Reservation.publish(api, s_ScreenID) && api.publishService(s_ScreenID, &s_Screen) && s_Widgets.publish(api, s_ScreenID);
     }
 }

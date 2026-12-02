@@ -1,4 +1,5 @@
 #include "MoviePages.hpp"
+#include "OptionScenes.hpp"
 #include "runtime/mods/lifecycle/ModManager.hpp"
 #include "ui/flash/MovieBindings.hpp"
 #include "ui/flash/MovieMembers.hpp"
@@ -110,7 +111,10 @@ namespace ui
             pointer->tick({ MoviePlayback::frame(scratch, root, 0), MovieMembers::table, MovieMembers::find, frontend.address() });
         auto& request = frontend->Page;
         if (request.PageState != 2 || *MoviePlayer::Ready != 1 || !root)
+        {
+            OptionScenes::releaseInput();
             return;
+        }
         const bool accepts = frontend->Ready && request.InputEnabled && !request.InputHeldOff;
         MenuScript script{ scratch, root, request.Requested == 1 ? request.TargetPage : nullptr, bool(request.Leaving), accepts && request.Input == menu::Confirm,
                            MovieMembers::get, MovieMembers::duplicate, [](X86Context& cpu, unsigned clip, const char* key, const char* text)

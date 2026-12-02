@@ -1,6 +1,7 @@
 #pragma once
 #include "OptionFooter.hpp"
 #include "OptionList.hpp"
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,7 @@ namespace ui
         static bool layout(const blackout::MenuFrame& frame, RowReveal& reveal);
         static void release();
         static bool active();
+        static void releaseInput();
         static const blackout::MenuFont* fontMetrics();
         static bool openSetup(const char* provider, const char* parent, const char* button);
         static bool publish(const blackout::ModAPI& api);
@@ -30,7 +32,10 @@ namespace ui
         void select(Location location);
         bool begin(const char* provider, const OptionLayout& layout, const char* parent);
         static blackout::SceneResult tick(const char* page, const blackout::MenuScript& script);
+        blackout::SceneResult update(const char* page, const blackout::MenuScript& script, bool& reserved);
         static OptionScenes s_Instance;
+        std::atomic<bool> m_InputReserved{};
+        std::string m_Reservation;
         const blackout::ModAPI* m_API{};
         std::string m_Source, m_RetailRows, m_Widgets, m_Commands, m_Links, m_BackPage, m_BackButton;
         std::vector<Location> m_Parents;

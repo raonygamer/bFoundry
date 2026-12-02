@@ -2,6 +2,7 @@
 #include "../keyboard/KeyboardMapping.hpp"
 #include "KeyboardSettings.hpp"
 #include <algorithm>
+#include <blackout/InputReservation.hpp>
 #include <blackout/MenuItem.hpp>
 #include <blackout/OptionWidgets.hpp>
 #include <blackout/Preferences.hpp>
@@ -151,6 +152,10 @@ namespace input
         }, nullptr, icon };
         static constexpr blackout::OptionRowCommands s_Commands{ poll };
 
-        return api.publishService(s_ScreenID, &s_Screen) && s_Widgets.publish(api, s_ScreenID) && s_Commands.publish(api, s_ScreenID);
+        static constexpr blackout::InputReservation s_Reservation{ []
+        {
+            return s_Instance.m_Capture != Capture::Idle;
+        } };
+        return s_Reservation.publish(api, s_ScreenID) && api.publishService(s_ScreenID, &s_Screen) && s_Widgets.publish(api, s_ScreenID) && s_Commands.publish(api, s_ScreenID);
     }
 }
