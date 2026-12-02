@@ -62,6 +62,9 @@ namespace retail
 
         using Sources = std::array<SourceID, 2>;
         static void bind(X86Context* cpu, std::uint8_t* base);
+        static void flush(X86Context* cpu, std::uint8_t* base);
+        blackout::GuestFunction m_OriginalFlush{};
+        std::atomic<std::uint32_t> m_BoundFont{};
         const blackout::ModAPI* m_API{};
         std::unique_ptr<blackout::ServiceRef<blackout::GuestGraphicsMemory>> m_Memory;
         std::array<Slot, 2> m_Slots;

@@ -80,10 +80,17 @@ float curveCoverage(float2 a,float2 b,float2 c,bool filtered) {
 float4 sampleMaterial(Texture2D data, SamplerState samplerState,float2 uv) {
     uint width,height;
     data.GetDimensions(width,height);
-    uint sourceHeight=word(data,width,0);
+    uint header=word(data,width,0), sourceHeight=header&65535;
+    float tileExtent=float(header>>16);
     float2 size=float2(width,sourceHeight),p=uv*size;
-    float2 dx=ddx(p),dy=ddy(p);
-    uint2 cell=(uint2)clamp(floor(p),0,size-1);
+    bool expanded=all(uv>=2);
+    float2 anchor=floor(uv)-2;
+    float2 scale=expanded ? tileExtent.xx : size;
+    float2 dx=ddx(uv)*scale,dy=ddy(uv)*scale;
+    if(expanded) {
+        p=anchor+frac(uv)*tileExtent-4;
+    }
+    uint2 cell=(uint2)clamp(expanded ? anchor : floor(p),0,size-1);
     uint record=word(data,width,(1+sourceHeight+cell.y)*width+cell.x);
     if (!record) {
         float2 artwork=clamp(p,.5,size-.5)+float2(0,1);

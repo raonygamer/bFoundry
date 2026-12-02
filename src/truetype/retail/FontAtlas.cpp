@@ -55,9 +55,8 @@ namespace retail
         const auto w = source.Width, h = source.Height;
         const float baseline = source.baseline();
         const float scaleX = w / source.ScaleX, scaleY = h / source.ScaleY;
-        auto atlas = std::unique_ptr<FontAtlas>(new FontAtlas(memory, source.TableEnd));
+        auto atlas = std::unique_ptr<FontAtlas>(new FontAtlas(memory, source));
         std::vector<Pixel> data((1 + 2 * h) * w);
-        data.front() = word(h);
         std::copy(source.Pixels.begin(), source.Pixels.end(), data.begin() + w);
         std::set<fonts::GlyphCell> reserved;
         for (const auto& [code, g] : source.Glyphs)
@@ -80,6 +79,7 @@ namespace retail
             const float top = (baseline / source.ScaleY - glyph.Top) * h;
             const float originX = cell.X + left, originY = cell.Y + top;
             reserved.insert(cell);
+            atlas->m_Batch.add(cell);
             const auto record = word(static_cast<std::uint32_t>(data.size()));
             data.push_back(word(static_cast<std::uint32_t>(sink->segments().size())));
             for (const auto& curve : sink->segments())
@@ -92,6 +92,7 @@ namespace retail
         }
         if (data.size() == initial)
             return {};
+        data.front() = word(h | (atlas->m_Batch.tileExtent() << 16));
         const auto height = std::bit_ceil(static_cast<unsigned>((data.size() + w - 1) / w));
         if (height > 4096)
             return {};

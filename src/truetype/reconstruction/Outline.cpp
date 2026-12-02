@@ -1,5 +1,6 @@
 #include "Outline.hpp"
 #include "BorderFit.hpp"
+#include "ContourGeometry.hpp"
 #include "GlyphGeometry.hpp"
 #include "GlyphRegions.hpp"
 #include "PolygonFit.hpp"
@@ -100,11 +101,22 @@ namespace fonts
             }
             contour.pop_back();
         }
-        if (!PolygonFit::refine(outline, face, cell))
+        auto polygon = outline;
+        PolygonCoverage::Error polygonError{};
+        const bool hasPolygon = PolygonFit::refine(polygon, face, cell, &polygonError);
+        constexpr double alphaStep = 1. / 15.;
+        if (hasPolygon && polygonError.Peak <= alphaStep)
+            return polygon;
+        GlyphRegions::refine(outline, face, cell);
+        const bool fittedSides = RoundedFit::refine(outline, face, cell);
+        BorderFit::refine(outline, face, cell, fittedSides);
+        if (hasPolygon)
         {
-            GlyphRegions::refine(outline, face, cell);
-            const bool fittedSides = RoundedFit::refine(outline, face, cell);
-            BorderFit::refine(outline, face, cell, fittedSides);
+            Polygons paths;
+            for (const auto& contour : outline) paths.push_back(ContourGeometry::flatten(contour, .12));
+            const auto curveError = PolygonCoverage(face, cell).measure(paths);
+            if (curveError.Cost + alphaStep * alphaStep >= polygonError.Cost || curveError.Peak >= polygonError.Peak)
+                return polygon;
         }
         return outline;
     }

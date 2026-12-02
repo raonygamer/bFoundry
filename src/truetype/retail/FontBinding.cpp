@@ -2,6 +2,7 @@
 #include "truetype/fonts/FontLibrary.hpp"
 #include "truetype/reconstruction/ScalableFont.hpp"
 #include <blackout/Context.hpp>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 
@@ -50,6 +51,9 @@ namespace retail
         }
         m_Materials = std::make_unique<blackout::ServiceRef<blackout::GuestMaterial>>(api, blackout::GuestMaterialService);
         m_Parameters = std::make_unique<blackout::ServiceRef<blackout::GuestMaterialParameters>>(api, blackout::GuestMaterialParametersService);
+        auto batch = api.findSymbol("FrontendBatch::flush");
+        if (batch && batch->IsFunction)
+            api.registerHook(batch->GuestAddress, flush, &m_OriginalFlush);
         m_API = &api;
     }
 
@@ -67,6 +71,8 @@ namespace retail
                 if (self.m_UsingScalableFonts.load(std::memory_order_relaxed) && slot.Original.load() == original)
                     if (auto replacement = slot.Replacement.load())
                     {
+                        if (!call.Stage)
+                            self.m_BoundFont.store(original, std::memory_order_release);
                         call.Material = replacement;
                         self.m_Original(cpu, base);
                         call.Material = original;
@@ -74,7 +80,46 @@ namespace retail
                     }
                 break;
             }
+        if (!call.Stage)
+            self.m_BoundFont.store(0, std::memory_order_release);
         self.m_Original(cpu, base);
+    }
+
+    void FontBinding::flush(X86Context* cpu, std::uint8_t* base)
+    {
+        auto& self = instance();
+        const auto bound = self.m_BoundFont.load(std::memory_order_acquire);
+        if (!bound || !self.m_UsingScalableFonts.load(std::memory_order_acquire) || self.m_AAStrength.load(std::memory_order_relaxed) <= 0)
+        {
+            self.m_OriginalFlush(cpu, base);
+            return;
+        }
+        const auto count = *GlyphBatch::Count;
+        const auto primitive = static_cast<GlyphBatch::Primitive>(*GlyphBatch::Mode);
+        auto& vertices = *GlyphBatch::Vertices;
+        if (count < 3 || count > vertices.size() || (primitive != GlyphBatch::Primitive::Quads && primitive != GlyphBatch::Primitive::Strip))
+        {
+            self.m_OriginalFlush(cpu, base);
+            return;
+        }
+        GlyphBatch::Storage original;
+        bool expanded = false;
+        {
+            std::lock_guard lock(self.m_BindLock);
+            for (std::size_t i = 0; i < self.m_Slots.size(); ++i)
+                if (self.m_Slots[i].Original.load() == bound && self.m_Active[i])
+                {
+                    std::copy_n(vertices.begin(), count, original.begin());
+                    self.m_Active[i]->batch().expand(primitive, std::span(original).first(count), std::span(vertices).first(count));
+                    expanded = true;
+                    break;
+                }
+        }
+        self.m_OriginalFlush(cpu, base);
+        // The retail strip writer seeds the next batch from the last two
+        // vertices of a full buffer after flush returns.
+        if (expanded && primitive == GlyphBatch::Primitive::Strip && count == vertices.size())
+            std::copy_n(original.end() - 2, 2, vertices.end() - 2);
     }
 
     void FontBinding::tick()
@@ -232,6 +277,7 @@ namespace retail
         m_Parameters.reset();
         m_Materials.reset();
         m_UsingScalableFonts.store(false, std::memory_order_release);
+        m_BoundFont.store(0);
         m_AppliedSpacing = false;
         m_AppliedAA = 100;
         m_API = nullptr;

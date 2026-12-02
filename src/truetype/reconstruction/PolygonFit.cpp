@@ -119,7 +119,7 @@ namespace fonts
 
     }
 
-    bool PolygonFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
+    bool PolygonFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell, PolygonCoverage::Error* residual)
     {
         // Keep the optional polygon search bounded for exceptionally large glyphs.
         if (cell.W > 64 || cell.H > 64 || outline.size() > 16)
@@ -280,6 +280,8 @@ namespace fonts
             auto& contour = result.emplace_back();
             for (auto vertex : path) contour.push_back({ vertex.X, vertex.Y, true });
         }
+        if (residual)
+            *residual = error;
         outline = std::move(result);
         return true;
     }
