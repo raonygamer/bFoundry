@@ -11,7 +11,7 @@ namespace fonts
     private:
         enum class Control
         {
-            Reconstruction,
+            ScalableFonts,
             AAStrength,
             GlyphSpacing
         };
@@ -23,7 +23,7 @@ namespace fonts
         void save() const;
         static TextSettings s_Instance;
         const blackout::ModAPI* m_API{};
-        bool m_Reconstruction{ true }, m_Spacing{ true };
+        bool m_ScalableFonts{ true }, m_Spacing{ true };
         int m_AA{ 100 };
     };
 }

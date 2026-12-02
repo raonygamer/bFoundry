@@ -39,7 +39,7 @@ namespace retail
 
     void GlyphCurves::AddBeziers(const D2D1_BEZIER_SEGMENT* curves, UINT32 count) noexcept
     {
-        // DirectWrite degree-elevates the generated TrueType quadratics for its cubic sink.
+        // DirectWrite degree-elevates TrueType quadratics for its cubic sink.
         for (UINT32 i = 0; i < count; ++i)
         {
             const auto& c = curves[i];

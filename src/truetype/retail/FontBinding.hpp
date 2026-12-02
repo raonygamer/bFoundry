@@ -18,14 +18,14 @@ namespace retail
             return m_API && m_Materials && *m_Materials;
         }
 
-        bool reconstructionEnabled() const
+        bool scalableEnabled() const
         {
-            return m_Reconstruction.load(std::memory_order_relaxed);
+            return m_ScalableFonts.load(std::memory_order_relaxed);
         }
 
-        void setReconstruction(bool enabled)
+        void setScalableFonts(bool enabled)
         {
-            m_Reconstruction.store(enabled, std::memory_order_relaxed);
+            m_ScalableFonts.store(enabled, std::memory_order_relaxed);
         }
 
         bool adjustableAA() const
@@ -68,25 +68,19 @@ namespace retail
         std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterial>> m_Materials;
         std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterialParameters>> m_Parameters;
         std::atomic<int> m_AAStrength{ 100 };
-        std::atomic<bool> m_GlyphSpacing{ true }, m_Reconstruction{ true };
+        std::atomic<bool> m_GlyphSpacing{ true }, m_ScalableFonts{ true };
         int m_AppliedAA{ 100 };
         bool m_AppliedSpacing{};
         Sources m_Requested{}, m_Observed{};
 
         using Faces = std::array<std::shared_ptr<fonts::FontFace>, 2>;
 
-        struct Preparation
-        {
-            Faces Fonts;
-            Pair Atlases;
-        };
-
         std::array<std::shared_ptr<const FontSource>, 2> m_Sources;
         Faces m_Faces;
-        std::future<Preparation> m_Work;
+        std::future<Pair> m_Work;
         Pair m_Active;
         std::mutex m_BindLock;
-        std::atomic<bool> m_UsingReconstruction{};
+        std::atomic<bool> m_UsingScalableFonts{};
         blackout::GuestFunction m_Original{};
     };
 }

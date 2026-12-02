@@ -1,6 +1,5 @@
 #include "FontBinding.hpp"
 #include "truetype/fonts/FontLibrary.hpp"
-#include "truetype/reconstruction/ScalableFont.hpp"
 #include <blackout/Context.hpp>
 #include <chrono>
 #include <cmath>
@@ -33,6 +32,16 @@ namespace retail
 
     void FontBinding::start(const blackout::ModAPI& api)
     {
+        auto& library = fonts::FontLibrary::instance();
+        const auto directory = std::filesystem::path(reinterpret_cast<const char8_t*>(api.Directory)) / "assets" / "fonts";
+        constexpr const char* files[]{ "Big.ttf", "Small.ttf" };
+        for (unsigned i = 0; i < m_Faces.size(); ++i)
+        {
+            m_Faces[i] = library.engine().fromFile(directory / files[i], 0);
+            library.setRetail(i, m_Faces[i]);
+        }
+        if (!m_Faces[0] && !m_Faces[1])
+            return;
         if (!api.ImageSHA1 || GameFonts::ImageSHA1 != api.ImageSHA1 || !blackout::bindGuestMemory(api))
             return;
         auto symbol = api.findSymbol("GraphicsDevice::setTexture");
@@ -58,13 +67,13 @@ namespace retail
         auto& self = instance();
         auto& call = *reinterpret_cast<TextureCall*>(base + cpu->esp);
         const auto original = call.Material;
-        if (original && self.m_UsingReconstruction.load(std::memory_order_acquire))
+        if (original && self.m_UsingScalableFonts.load(std::memory_order_acquire))
             for (auto& slot : self.m_Slots)
             {
                 if (slot.Original.load(std::memory_order_acquire) != original)
                     continue;
                 std::lock_guard lock(self.m_BindLock);
-                if (self.m_UsingReconstruction.load(std::memory_order_relaxed) && slot.Original.load() == original)
+                if (self.m_UsingScalableFonts.load(std::memory_order_relaxed) && slot.Original.load() == original)
                     if (auto replacement = slot.Replacement.load())
                     {
                         call.Material = replacement;
@@ -92,7 +101,6 @@ namespace retail
             if (objects[i] && m_API->readGuest(objects[i].address(), &f, sizeof(f)) && f.Material && m_API->readGuest(f.Material.address(), &t, sizeof(t)))
                 current[i] = { objects[i].address(), f.Material.address(), t.Data, t.Format, f.Last.address() };
         }
-        auto& library = fonts::FontLibrary::instance();
         if (current != m_Observed)
         {
             Pair retired;
@@ -109,15 +117,13 @@ namespace retail
                     retired[i] = std::move(m_Active[i]);
                 }
                 m_Sources[i].reset();
-                m_Faces[i].reset();
-                library.setRetail(i, {});
-                if (current[i].Material)
+                if (m_Faces[i] && current[i].Material)
                     if (auto source = FontSource::capture(*m_API, headers[i], textures[i], **m_Memory))
                         m_Sources[i] = std::make_shared<FontSource>(std::move(*source));
             }
             m_Observed = current;
         }
-        const bool enabled = reconstructionEnabled();
+        const bool enabled = scalableEnabled();
         const bool spacing = enabled && m_GlyphSpacing.load(std::memory_order_relaxed);
         const int aa = m_AAStrength.load(std::memory_order_relaxed);
         const auto applyAA = [&](const FontAtlas& atlas)
@@ -125,7 +131,7 @@ namespace retail
             if (adjustableAA())
                 (*m_Parameters)->set(atlas.address(), { aa * .01f - 1.f });
         };
-        if (enabled != m_UsingReconstruction.load(std::memory_order_relaxed) || spacing != m_AppliedSpacing || aa != m_AppliedAA)
+        if (enabled != m_UsingScalableFonts.load(std::memory_order_relaxed) || spacing != m_AppliedSpacing || aa != m_AppliedAA)
         {
             std::lock_guard lock(m_BindLock);
             for (unsigned i = 0; i < m_Active.size(); ++i)
@@ -138,7 +144,7 @@ namespace retail
                 }
             m_AppliedSpacing = spacing;
             m_AppliedAA = aa;
-            m_UsingReconstruction.store(enabled, std::memory_order_release);
+            m_UsingScalableFonts.store(enabled, std::memory_order_release);
         }
         if (m_Work.valid())
         {
@@ -147,54 +153,44 @@ namespace retail
             auto result = m_Work.get();
             if (m_Requested == current)
             {
-                m_Faces = std::move(result.Fonts);
-                for (unsigned i = 0; i < m_Faces.size(); ++i) library.setRetail(i, m_Faces[i]);
+                std::lock_guard lock(m_BindLock);
+                for (unsigned i = 0; i < m_Active.size(); ++i)
                 {
-                    std::lock_guard lock(m_BindLock);
-                    for (unsigned i = 0; i < m_Active.size(); ++i)
-                    {
-                        auto& atlas = result.Atlases[i];
-                        if (!atlas)
-                            continue;
-                        if (m_Active[i])
-                            m_Active[i]->setSpacing(*m_API, headers[i], false);
-                        atlas->setSpacing(*m_API, headers[i], spacing);
-                        applyAA(*atlas);
-                        m_Slots[i].Replacement.store(atlas->address(), std::memory_order_release);
-                        m_Slots[i].Original.store(current[i].Material, std::memory_order_release);
-                        atlas.swap(m_Active[i]);
-                    }
-                    if (m_Active[0] || m_Active[1])
-                        m_API->log("Reconstructed retail font materials ready.");
+                    auto& atlas = result[i];
+                    if (!atlas)
+                        continue;
+                    atlas->setSpacing(*m_API, headers[i], spacing);
+                    applyAA(*atlas);
+                    m_Slots[i].Replacement.store(atlas->address(), std::memory_order_release);
+                    m_Slots[i].Original.store(current[i].Material, std::memory_order_release);
+                    atlas.swap(m_Active[i]);
                 }
+                if (m_Active[0] || m_Active[1])
+                    m_API->log("Retail TrueType materials ready.");
             }
         }
         if (m_Requested == current)
             return;
         m_Requested = current;
-        if (!m_Sources[0] && !m_Sources[1])
+        auto sources = m_Sources;
+        for (unsigned i = 0; i < sources.size(); ++i)
+            if (m_Active[i])
+                sources[i].reset();
+        if ((!sources[0] && !sources[1]) || !*m_Materials)
             return;
-        m_Work = std::async(std::launch::async, [sources = m_Sources, faces = m_Faces, memory = &**m_Memory, materials = *m_Materials ? &**m_Materials : nullptr, engine = &library.engine()]
+        m_Work = std::async(std::launch::async, [sources = std::move(sources), faces = m_Faces, memory = &**m_Memory, materials = &**m_Materials]
         {
-            Preparation result{ faces, {} };
+            Pair result;
             for (unsigned i = 0; i < sources.size(); ++i)
-            {
-                if (!sources[i])
-                    continue;
-                try
-                {
-                    if (!result.Fonts[i])
+                if (sources[i] && faces[i])
+                    try
                     {
-                        auto bytes = fonts::ScalableFont::build(*sources[i], i == 0 ? "Blackout Retail Big" : "Blackout Retail Small");
-                        result.Fonts[i] = engine->fromMemory(bytes.data(), bytes.size(), 0);
+                        result[i] = FontAtlas::create(*memory, *materials, *sources[i], *faces[i]);
                     }
-                    if (materials && result.Fonts[i])
-                        result.Atlases[i] = FontAtlas::create(*memory, *materials, *sources[i], *result.Fonts[i]);
-                }
-                catch (...)
-                {
-                }
-            }
+                    catch (const std::bad_alloc&)
+                    {
+                        // Keep this slot's original material if its outline data cannot be allocated.
+                    }
             return result;
         });
     }
@@ -224,7 +220,7 @@ namespace retail
         m_Memory.reset();
         m_Parameters.reset();
         m_Materials.reset();
-        m_UsingReconstruction.store(false, std::memory_order_release);
+        m_UsingScalableFonts.store(false, std::memory_order_release);
         m_AppliedSpacing = false;
         m_AppliedAA = 100;
         m_API = nullptr;

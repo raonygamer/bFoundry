@@ -39,22 +39,10 @@ A positive reference extent maps logical coordinates into the game viewport, inc
 
 File, package asset and in-memory font registration use the same font library. Asset paths resolve under the registering module's directory. Scoped lookups use `module-id:font-name`. Face and glyph metrics are available independently of drawing.
 
-## Font assets
+## Retail fonts
 
-Runtime obtains its Big and Small typefaces from the game’s original bitmap atlases. Mods can register additional TTF or OTF faces through the public font service.
+Runtime loads the optional `assets/fonts/Big.ttf` and `assets/fonts/Small.ttf` from its own directory. The local Big subset uses Machine and the Small subset uses Eurostile. A missing or unreadable face leaves its game font on the original bitmap. Place the files under `assets/fonts/` in a Runtime checkout before configuring a local build to include them in its package. Additional TTF and OTF faces can still be registered independently through the public font service.
 
-## Retail text
+The US game supplies the glyph cells, glyph codes, bearings, advances and baseline for its two native text materials. The material samples outlines from the loaded TrueType face at the display resolution. Controller symbols, artwork and unmapped glyphs retain the game’s original bitmap pixels. Mods can look up available faces by `blackout::BigFont` and `blackout::SmallFont`.
 
-**Options → Text → Font Reconstruction** switches the game’s Big and Small text live. Off restores the original bitmap materials and letter spacing together on the next game frame. On uses the prepared reconstructed materials. The preference defaults to On and persists across launches. Mods can use the font service in either mode.
-
-**AA Strength** controls smoothing on the edges of reconstructed letters. At 100% the filter covers one output pixel. Lower values give harder edges, 0% selects a hard edge, and 200% covers two pixels. The control steps by 25%. **Glyph Spacing** switches between the reconstructed ink-based spacing (On by default) and the game’s original spacing. Both settings apply live. Switching reconstruction off dims and locks both controls and preserves their values for the next time it is enabled.
-
-On the supported US image, Runtime reads the two game font objects, their glyph metadata and their BC2 materials. It reconstructs outlines from glyph coverage on a worker and opens the generated faces with DirectWrite. For reconstructed letters, Runtime reads the ink bounds from the generated TrueType face and sets the horizontal bearing and advance to leave one original atlas texel between neighboring letters at every output density. Baselines, texture coordinates, spaces, punctuation and artwork retain their original metrics. Native symbols and controller artwork use the original pixels. An unavailable face or glyph retains its original bitmap.
-
-The reconstruction fits stroke edges and gaps to the coverage of neighboring texels. It tests straight-sided outlines by rasterizing them back onto the source grid and checking the coverage and contour topology. Acute corners can extend past a short bevel when both adjacent strokes and the recorded ink support the intersection. Detached accents and their base letters can be fitted independently. For rounded strokes, the fitter tests tangent curves and short flat terminals against the grayscale source. It also fits symmetric bowls against the inner and outer contours independently. For mixed outlines, adjacent segments can become one straight edge or quadratic curve when the result preserves the measured ink and contour topology.
-
-The game keeps its original draw order, transforms, colors and clipping. DirectWrite supplies the quadratic outlines of the generated faces. The material evaluates their coverage inside each output pixel at the size requested by the draw. The font service uses DirectWrite glyph runs for mod-authored text. After both game font objects load, mods can retrieve the faces with `find(blackout::BigFont)` and `find(blackout::SmallFont)`. A lookup returns zero until its face becomes available.
-
-Runtime generates both TrueType faces in memory from the installed game. Window resizing and menu animation reuse the same outlines. The generated fonts live for the duration of the session.
-
-Runtime includes bcdec and Potrace and ships their licenses with the module.
+**Options → Text → Scalable Fonts** switches the game between TrueType and bitmap text live. **AA Strength** sets the sampling width from 0% (hard edges) to 200% (two output pixels) in 25% steps. The default is 100%. **Glyph Spacing** switches between ink-based spacing and the game's authored spacing. It defaults to On. Both controls are disabled when scalable fonts are off and retain their values across launches.

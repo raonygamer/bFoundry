@@ -1,25 +1,13 @@
 #pragma once
-#include "LetterSpacing.hpp"
+#include "FontSource.hpp"
 #include "core/game/GameFonts.hpp"
 #include "truetype/fonts/FontEngine.hpp"
-#include "truetype/reconstruction/BitmapFace.hpp"
 #include <blackout/GPointer.hpp>
 #include <blackout/GuestGraphicsMemory.hpp>
 #include <blackout/GuestMaterial.hpp>
-#include <map>
-#include <optional>
-#include <vector>
 
 namespace retail
 {
-    struct FontSource : fonts::BitmapFace
-    {
-        Texture Descriptor{};
-        blackout::GPointer<Glyph> TableEnd;
-        std::multimap<fonts::GlyphCell, LetterTarget> Letters;
-        static std::optional<FontSource> capture(const blackout::ModAPI& api, const Font& font, Texture descriptor, const blackout::GuestGraphicsMemory& memory);
-    };
-
     class FontAtlas
     {
     public:

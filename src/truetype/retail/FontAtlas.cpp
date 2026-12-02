@@ -10,7 +10,7 @@ namespace retail
 {
     namespace
     {
-        using Pixel = fonts::BitmapPixel;
+        using Pixel = BitmapPixel;
         constexpr unsigned s_PixelOffset = 128;
 
         Pixel word(std::uint32_t value)
@@ -58,7 +58,7 @@ namespace retail
         std::vector<Pixel> data((1 + 2 * h) * w);
         data.front() = word(h);
         std::copy(source.Pixels.begin(), source.Pixels.end(), data.begin() + w);
-        std::set<fonts::GlyphCell> reserved;
+        std::set<GlyphCell> reserved;
         for (const auto& [code, g] : source.Glyphs)
             if (g.Artwork)
                 reserved.insert(g.Cell);

@@ -1,5 +1,5 @@
 #include "LetterSpacing.hpp"
-#include "FontAtlas.hpp"
+#include "core/game/GameFonts.hpp"
 
 namespace retail
 {

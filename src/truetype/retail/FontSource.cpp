@@ -1,4 +1,5 @@
-#include "FontAtlas.hpp"
+#include "FontSource.hpp"
+#include <windows.h>
 #define BCDEC_STATIC
 #define BCDEC_IMPLEMENTATION
 #include <algorithm>
@@ -9,7 +10,7 @@ namespace retail
 {
     namespace
     {
-        using Pixel = fonts::BitmapPixel;
+        using Pixel = BitmapPixel;
 
         bool artwork(std::uint16_t code)
         {
@@ -54,6 +55,19 @@ namespace retail
         }
     }
 
+    float FontSource::baseline() const
+    {
+        std::vector<float> bottoms;
+        for (auto& [code, glyph] : Glyphs)
+            if (code >= 'A' && code <= 'Z' && glyph.Cell.H)
+                bottoms.push_back(glyph.Top * ScaleY + glyph.Cell.H * ScaleY / Height);
+        if (bottoms.empty())
+            return LineSpacing;
+        const auto mid = bottoms.begin() + bottoms.size() / 2;
+        std::nth_element(bottoms.begin(), mid, bottoms.end());
+        return *mid;
+    }
+
     std::optional<FontSource> FontSource::capture(const blackout::ModAPI& api, const Font& font, Texture descriptor, const blackout::GuestGraphicsMemory& memory)
     {
         const int w = 1 << ((descriptor.Format >> 20) & 15), h = 1 << ((descriptor.Format >> 24) & 15);
@@ -72,7 +86,6 @@ namespace retail
         source.TableEnd = font.Last;
         source.ScaleX = font.ScaleX;
         source.ScaleY = font.ScaleY;
-        source.Spacing = font.Spacing;
         source.LineSpacing = font.LineSpacing;
         source.Pixels = originalPixels(compressed.data(), w, h);
         for (unsigned bucket = 0; bucket < font.Buckets.size(); ++bucket)
@@ -88,7 +101,7 @@ namespace retail
                     break;
                 if (!std::isfinite(g.Left) || !std::isfinite(g.Advance) || !std::isfinite(g.Top) || std::abs(g.Left) > 1 || g.Advance < 0 || g.Advance > 1 || std::abs(g.Top) > 1)
                     continue;
-                fonts::GlyphCell cell{};
+                GlyphCell cell{};
                 if (g.Code != 32 && g.Code != 160)
                 {
                     if (!std::isfinite(g.U) || !std::isfinite(g.V) || !std::isfinite(g.Width) || !std::isfinite(g.Height) || g.U < 0 || g.V < 0 || g.Width <= 0 || g.Height <= 0 || g.U + g.Width > 1 || g.V + g.Height > 1)
@@ -101,7 +114,7 @@ namespace retail
                 const WCHAR character = g.Code;
                 if (cell.W && GetStringTypeW(CT_CTYPE1, &character, 1, &type) && (type & C1_ALPHA))
                     source.Letters.emplace(cell, LetterTarget{ blackout::GPointer<Glyph>(address), font.Buckets[bucket], g.Code, g.Left, g.Advance });
-                source.Glyphs.try_emplace(g.Code, fonts::BitmapGlyph{ cell, g.Left, g.Top, g.Advance, artwork(g.Code) });
+                source.Glyphs.try_emplace(g.Code, BitmapGlyph{ cell, g.Left, g.Top, artwork(g.Code) });
             }
         }
         if (source.Glyphs.empty())
