@@ -119,8 +119,6 @@ namespace blackout
         bool (*Restart)();
         // The dispatcher retains entries through process exit. Only expose resident runtime code.
         std::uint32_t (*ExposeGuestEntry)(RuntimeGuestEntry);
-        // Optional XNet directed system-link search endpoint, copied during configuration.
-        void (*SetSystemLinkEndpoint)(const char*);
 
         void log(const char* text) const
         {
@@ -140,12 +138,6 @@ namespace blackout
         std::uint32_t exposeGuestEntry(RuntimeGuestEntry entry) const
         {
             return Size >= offsetof(RuntimeHost, ExposeGuestEntry) + sizeof(ExposeGuestEntry) && ExposeGuestEntry ? ExposeGuestEntry(entry) : 0;
-        }
-
-        void setSystemLinkEndpoint(const char* endpoint) const
-        {
-            if (Size >= offsetof(RuntimeHost, SetSystemLinkEndpoint) + sizeof(SetSystemLinkEndpoint) && SetSystemLinkEndpoint)
-                SetSystemLinkEndpoint(endpoint);
         }
     };
 

@@ -202,9 +202,6 @@ namespace mods
         store.m_API = &api;
         store.m_File = ModStorage::directory(api) / "settings.json";
         store.load(modsDirectory().parent_path() / "black.toml");
-        const auto* endpoint = child(store.m_Values, "join_ip");
-        if (endpoint && endpoint->is_string())
-            host().setSystemLinkEndpoint(endpoint->get_ref<const std::string&>().c_str());
         static constexpr blackout::Preferences s_Values{ [](blackout::Preference* values, std::size_t size)
         {
             s_Instance.read({}, values, size);
