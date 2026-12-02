@@ -17,6 +17,41 @@ namespace blackout
         bool (*Free)(std::uint32_t);
         std::uint32_t (*Reallocate)(std::uint32_t, std::uint32_t);
         bool (*Invoke)(GuestFunction, const std::uint32_t*, std::size_t, GuestCallResult*, const GuestRegisterArgument*, std::size_t);
+
+        void visitSymbols(void* context, SymbolVisitor visitor) const
+        {
+            VisitSymbols(context, visitor);
+        }
+
+        bool accessible(std::uint32_t address, std::size_t size) const
+        {
+            return Accessible(address, size);
+        }
+
+        int read(std::uint32_t address, void* output, std::size_t size) const
+        {
+            return Read(address, output, size);
+        }
+
+        std::uint32_t allocate(std::uint32_t size) const
+        {
+            return Allocate(size);
+        }
+
+        bool free(std::uint32_t address) const
+        {
+            return Free(address);
+        }
+
+        std::uint32_t reallocate(std::uint32_t address, std::uint32_t size) const
+        {
+            return Reallocate(address, size);
+        }
+
+        bool invoke(GuestFunction function, const std::uint32_t* words, std::size_t count, GuestCallResult* result, const GuestRegisterArgument* registers, std::size_t registerCount) const
+        {
+            return Invoke(function, words, count, result, registers, registerCount);
+        }
     };
 
     struct RuntimeServices
@@ -30,6 +65,46 @@ namespace blackout
         bool (*Suspend)(const void* owner);
         void (*Resume)(const void* owner);
         void (*Changed)();
+
+        bool publish(void* owner, bool (*active)(const void*), const char* name, const void* value, void* token, void (*releaseToken)(void*)) const
+        {
+            return Publish(owner, active, name, value, token, releaseToken);
+        }
+
+        ServiceLease acquire(const char* name, const void* caller) const
+        {
+            return Acquire(name, caller);
+        }
+
+        void release(ServiceLease lease) const
+        {
+            Release(lease);
+        }
+
+        void remove(void* owner) const
+        {
+            Remove(owner);
+        }
+
+        bool hasClient(const void* owner) const
+        {
+            return HasClient(owner);
+        }
+
+        bool suspend(const void* owner) const
+        {
+            return Suspend(owner);
+        }
+
+        void resume(const void* owner) const
+        {
+            Resume(owner);
+        }
+
+        void changed() const
+        {
+            Changed();
+        }
     };
 
     using RuntimeGuestEntry = void (*)(X86Context&, std::uint8_t*);
@@ -46,6 +121,32 @@ namespace blackout
         std::uint32_t (*ExposeGuestEntry)(RuntimeGuestEntry);
         // Optional XNet directed system-link search endpoint, copied during configuration.
         void (*SetSystemLinkEndpoint)(const char*);
+
+        void log(const char* text) const
+        {
+            Log(text);
+        }
+
+        void* window() const
+        {
+            return Window();
+        }
+
+        bool restart() const
+        {
+            return Restart();
+        }
+
+        std::uint32_t exposeGuestEntry(RuntimeGuestEntry entry) const
+        {
+            return Size >= offsetof(RuntimeHost, ExposeGuestEntry) + sizeof(ExposeGuestEntry) && ExposeGuestEntry ? ExposeGuestEntry(entry) : 0;
+        }
+
+        void setSystemLinkEndpoint(const char* endpoint) const
+        {
+            if (Size >= offsetof(RuntimeHost, SetSystemLinkEndpoint) + sizeof(SetSystemLinkEndpoint) && SetSystemLinkEndpoint)
+                SetSystemLinkEndpoint(endpoint);
+        }
     };
 
     struct Runtime

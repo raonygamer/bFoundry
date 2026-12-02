@@ -118,8 +118,8 @@ namespace ui
             for (const auto& name : it->second.Contributors)
             {
                 blackout::ServiceRef<blackout::SharedOptions> fragment(*s_API, name.c_str());
-                if (fragment && fragment->Begin)
-                    fragment->Begin();
+                if (fragment)
+                    fragment->begin();
             }
         blackout::ServiceRef<blackout::SetupCategory> picture(*s_API, blackout::PictureSetupCategory);
         const bool attached = picture && picture->Screen && it->first == picture->Screen;

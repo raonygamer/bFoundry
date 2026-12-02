@@ -22,6 +22,16 @@ namespace blackout
         std::size_t Count;
         OptionRow (*Row)(std::size_t index);
         bool (*Activate)(std::size_t index, OptionAction action);
+
+        OptionRow row(std::size_t index) const
+        {
+            return Row(index);
+        }
+
+        bool activate(std::size_t index, OptionAction action) const
+        {
+            return Activate(index, action);
+        }
     };
 
     struct NativeOptionsV1

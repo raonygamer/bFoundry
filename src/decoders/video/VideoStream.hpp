@@ -39,7 +39,7 @@ namespace decoders
         blackout::VideoResult next(blackout::VideoFrame& output, const blackout::VideoFrameTarget* target = nullptr);
 
     private:
-        blackout::VideoResult convert(blackout::VideoFrame& output, const blackout::VideoFrameTarget* target, bool native = false);
+        blackout::VideoResult convert(blackout::VideoFrame& output, const blackout::VideoFrameTarget* target, bool& transferFailed);
         bool configureCodec();
         void updateTimestamp();
         DecoderSelection m_Selection;
@@ -47,9 +47,9 @@ namespace decoders
         std::string m_Path;
         bool m_ReceivedFrame{}, m_Failed{};
         bool m_TryDirect{ true };
-        blackout::VideoResult decode(blackout::VideoFrame& output, const blackout::VideoFrameTarget* target);
+        blackout::VideoResult receive(std::int64_t minimum);
         void (*m_Log)(const char*);
-        Microsoft::WRL::ComPtr<ID3D12Device> m_Device;
+        Microsoft::WRL::ComPtr<ID3D12Device> m_Device, m_PresentationDevice;
         std::unique_ptr<D3D12VideoConverter> m_Converter;
         AVFrame* m_Transfer{};
         int m_TransferWidth{}, m_TransferHeight{};

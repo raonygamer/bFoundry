@@ -89,6 +89,7 @@ namespace cinematics
         bool ended = !stream;
         try
         {
+            std::shared_ptr<DecodedFrame> image;
             for (;;)
             {
                 std::unique_lock lock(m_Mutex);
@@ -114,14 +115,12 @@ namespace cinematics
                         return a->Generation != generation && b->Generation == generation;
                     return a->Timestamp < b->Timestamp;
                 });
-                auto image = std::move(*slot);
+                if (!image)
+                    image = std::move(*slot);
                 const auto minimum = m_Target - s_MaximumLag;
                 lock.unlock();
                 if (!image || image.use_count() != 1)
-                {
                     image = std::make_shared<DecodedFrame>();
-                    image->Decoder = &m_Decoder;
-                }
                 const blackout::VideoFrameTarget target{ image.get(), [](void* object, std::size_t size)
                 {
                     auto& pixels = static_cast<DecodedFrame*>(object)->Pixels;

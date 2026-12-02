@@ -136,10 +136,10 @@ namespace ui
                     selected = index;
                 }
                 else
-                    screen.Activate(index, Confirm);
+                    screen.activate(index, Confirm);
             }
             if (script.Input == blackout::menu::Left || script.Input == blackout::menu::Right)
-                if (screen.Activate(index, script.Input == blackout::menu::Left ? Previous : Next))
+                if (screen.activate(index, script.Input == blackout::menu::Left ? Previous : Next))
                     script.changeSound();
             break;
         }
@@ -153,7 +153,7 @@ namespace ui
         for (std::size_t i = 0; i < screen.Count; ++i)
         {
             auto& row = m_Rows[m_NativeCount + i];
-            auto content = screen.Row(i);
+            auto content = screen.row(i);
             row.Columns.setEnabled(SharedCategories::enabled(screen, i));
             const auto icon = widgets && glyphs ? widgets->icon(i) : nullptr;
             row.Columns.draw(script, metrics, m_Font, captions, row.Label, row.Setting, content.Label, content.Value, m_Layout->Scale, right - 10.f, icon != nullptr, focus == row.Button);

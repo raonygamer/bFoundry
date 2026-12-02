@@ -78,7 +78,7 @@ namespace localization
             directory->visit(blackout::LanguageObserver::Prefix, &active, [](void* data, const char* name)
             {
                 if (blackout::ServiceRef<blackout::LanguageObserver> observer(*s_API, name); observer && observer->Changed)
-                    observer->Changed(static_cast<std::string*>(data)->c_str());
+                    observer->changed(static_cast<std::string*>(data)->c_str());
             });
     }
 

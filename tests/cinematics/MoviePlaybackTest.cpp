@@ -1,4 +1,7 @@
-#include "cinematics/movie/MovieABI.hpp"
+#include "cinematics/movie/MoviePlayback.hpp"
+#include "cinematics/movie/MovieReplacements.hpp"
+#include "decoders/Decoders.hpp"
+#include <blackout/Cinematics.hpp>
 #include <blackout/Context.hpp>
 #include <blackout/ModAPI.hpp>
 #include <blackout/VideoDecoder.hpp>
@@ -9,17 +12,9 @@
 #include <cstring>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <thread>
 #include <vector>
-
-#ifdef _WIN32
-#define NOMINMAX
-#include <d3d12.h>
-#include <windows.h>
-#include <wrl/client.h>
-#else
-#include <dlfcn.h>
-#endif
 
 #undef assert
 #define assert(expression)                                                        \
@@ -35,55 +30,44 @@
 
 namespace
 {
-    using Load = bool (*)(const blackout::ModAPI*, const char*);
-
-    struct Module
-    {
-#ifdef _WIN32
-        HMODULE Library;
-
-        explicit Module(const std::filesystem::path& p) :
-            Library(LoadLibraryExW(std::filesystem::absolute(p).c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS))
-        {
-        }
-
-        void* find(const char* name) const
-        {
-            return reinterpret_cast<void*>(GetProcAddress(Library, name));
-        }
-
-        ~Module()
-        {
-            if (Library)
-                FreeLibrary(Library);
-        }
-#else
-        void* Library;
-
-        explicit Module(const std::filesystem::path& p) :
-            Library(dlopen(p.c_str(), RTLD_NOW | RTLD_LOCAL))
-        {
-        }
-
-        void* find(const char* name) const
-        {
-            return dlsym(Library, name);
-        }
-
-        ~Module()
-        {
-            if (Library)
-                dlclose(Library);
-        }
-#endif
-    };
-
+    std::vector<std::unique_ptr<void, void (*)(void*)>> s_Registrations;
     std::map<std::uint32_t, blackout::GuestFunction> s_Hooks;
     std::map<std::string, const void*> s_Services;
     using namespace cinematics;
     std::uint32_t s_Timestamp{}, s_Status{}, s_Return{}, s_Calls{};
     bool s_Released{};
-    unsigned s_ServiceLeases{};
+
+    void checkMemoryTarget(const blackout::BufferedVideoDecoder& decoder, const std::filesystem::path& path)
+    {
+        const auto name = path.u8string();
+        auto stream = decoder.Streams.open(reinterpret_cast<const char*>(name.c_str()));
+        assert(stream);
+        blackout::VideoFrame frame{};
+        blackout::VideoFrameTarget target{};
+        assert(decoder.nextInto(stream, frame, target) == blackout::VideoResult::Error);
+        std::vector<std::uint8_t> pixels;
+        target.Context = &pixels;
+        target.Reserve = [](void* context, std::size_t bytes)
+        {
+            auto& storage = *static_cast<std::vector<std::uint8_t>*>(context);
+            storage.resize(bytes);
+            return storage.data();
+        };
+        assert(decoder.nextInto(stream, frame, target) == blackout::VideoResult::Frame);
+        assert(frame.BGRA == pixels.data() && frame.Milliseconds == 0 && frame.Width == 2560 && frame.Height == 1920);
+        target.MinimumMilliseconds = 100;
+        assert(decoder.nextInto(stream, frame, target) == blackout::VideoResult::Skipped && !frame.BGRA && !frame.Width);
+        target.MinimumMilliseconds = 0;
+        auto reserve = target.Reserve;
+        target.Reserve = [](void*, std::size_t) -> std::uint8_t*
+        {
+            return nullptr;
+        };
+        assert(decoder.nextInto(stream, frame, target) == blackout::VideoResult::Error);
+        target.Reserve = reserve;
+        assert(decoder.nextInto(stream, frame, target) == blackout::VideoResult::Frame && frame.Milliseconds > 0);
+        decoder.Streams.close(stream);
+    }
 
     template <typename Frame>
     Frame nativeCall(X86Context* cpu)
@@ -127,10 +111,8 @@ namespace
 int main(int argc, char** argv)
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    if (argc != 4)
-        return 2; // decoder DLL, cinematics DLL, installed cinematics directory
-    Module decoder(argv[1]), cinema(argv[2]);
-    assert(decoder.Library && cinema.Library);
+    if (argc != 2)
+        return 2; // Extracted Enhanced FMVs package directory.
     std::vector<std::uint8_t> guest(0x10000);
     blackout::ModAPI api{};
     api.Version = blackout::APIVersion;
@@ -145,15 +127,10 @@ int main(int argc, char** argv)
     {
         return s_Services.emplace(name, service).second;
     };
-    api.AcquireService = [](const char* name) -> blackout::ServiceLease
+    api.TrackRegistration = [](void*, const char*, void* value, void (*release)(void*)) -> blackout::Handle
     {
-        ++s_ServiceLeases;
-        return { s_Services.at(name), &s_ServiceLeases };
-    };
-    api.ReleaseService = [](blackout::ServiceLease lease)
-    {
-        assert(lease.Token == &s_ServiceLeases && s_ServiceLeases);
-        --s_ServiceLeases;
+        s_Registrations.emplace_back(value, release);
+        return s_Registrations.size();
     };
     api.RegisterHook = [](void*, std::uint32_t address, blackout::GuestFunction callback,
                           blackout::GuestFunction* original) -> blackout::Handle
@@ -178,9 +155,14 @@ int main(int argc, char** argv)
         }
         return s_Hooks.emplace(address, callback).second ? address : 0;
     };
-    assert(reinterpret_cast<Load>(decoder.find("BlackoutLoad"))(&api, ""));
-    assert(reinterpret_cast<Load>(cinema.find("BlackoutLoad"))(&api, argv[3]));
-    assert(blackout::bindGuestMemory(api));
+    assert(decoders::Decoders::start(api));
+    assert(MovieReplacements::instance().publish(api));
+    const auto& decoder = *static_cast<const blackout::BufferedVideoDecoder*>(s_Services.at(blackout::BufferedVideoDecoderService));
+    assert(MoviePlayback::instance().load(api, decoder));
+    const auto& replacements = *static_cast<const blackout::Cinematics*>(s_Services.at(blackout::CinematicsService));
+    blackout::ModAPI content = api;
+    content.ID = "blackout-enhanced-fmvs";
+    content.Directory = argv[1];
     const auto& textures = *static_cast<const blackout::VideoSurfaceProvider*>(s_Services.at(blackout::VideoSurfaceService));
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     assert(SUCCEEDED(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device))));
@@ -224,7 +206,7 @@ int main(int argc, char** argv)
     auto texture = [&]() -> std::uint64_t
     {
         blackout::VideoSurface sample{};
-        if (!textures.Acquire(surface->Data, &sample))
+        if (!textures.acquire(surface->Data, sample))
             return 0;
         const auto frame = sample.Frame;
         assert(frame.Width == 2560 && frame.Height == 1920);
@@ -235,7 +217,7 @@ int main(int argc, char** argv)
         }
         else
             assert(frame.Pixels && frame.Pitch == 10240);
-        textures.Release(sample.Lease);
+        textures.release(sample.Lease);
         return frame.Serial;
     };
     auto waitTexture = [&](std::uint64_t previous)
@@ -262,11 +244,15 @@ int main(int argc, char** argv)
     assert(!texture());
     close();
     unsigned count = 0;
-    for (auto& file : std::filesystem::directory_iterator(std::filesystem::path(argv[3]) / "assets/videos"))
+    for (auto& file : std::filesystem::directory_iterator(std::filesystem::path(argv[1]) / "assets/videos"))
     {
         if (file.path().extension() != ".mp4")
             continue;
+        if (!count)
+            checkMemoryTarget(decoder, file.path());
         auto path = "D:\\videos\\" + file.path().stem().string() + ".xmv";
+        const auto asset = "assets/videos/" + file.path().filename().string();
+        assert(replacements.registerReplacement(content, path.c_str(), asset.c_str()));
         s_Return = 0x80004005;
         openMovie(path);
         s_Return = 0;
@@ -274,7 +260,7 @@ int main(int argc, char** argv)
         assert(!texture());
         openMovie(path);
         if (!count)
-            textures.SetDevice(device.Get());
+            textures.setDevice(device.Get());
         assert(result->address() == 0x9000);
         request(0, 0);             // native packet pending
         request(3, 0, 0x80004005); // native failure reaches caller
@@ -295,18 +281,18 @@ int main(int argc, char** argv)
         assert(!texture());
         request(XMV::FrameReady, 0);
         assert(waitTexture(0));
-        if (count == 16)
-            assert(textures.Acquire(surface->Data, &held));
+        if (!held.Lease)
+            assert(textures.acquire(surface->Data, held));
         if (count % 2)
             request(XMV::EndOfFile, 0);
         close(); // explicit early stop or natural EOF
         ++count;
     }
-    assert(count == 17);
+    assert(count && s_Registrations.size() == count);
     std::printf("Observed %u GPU-resident presentations.\n", gpuFrames);
-    reinterpret_cast<void (*)()>(cinema.find("BlackoutUnload"))();
-    assert(s_ServiceLeases == 1);
-    textures.Release(held.Lease);
-    assert(!s_ServiceLeases);
+    MoviePlayback::instance().unload();
+    assert(held.Lease && held.Frame.Width == 2560);
+    textures.release(held.Lease);
+    s_Registrations.clear();
     std::printf("Verified %u native callback paths, frame timing, errors, rewind, early stop and EOF.\n", count);
 }

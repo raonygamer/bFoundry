@@ -153,7 +153,7 @@ namespace mods
         {
             if (GuestCallbacks::inRange(address))
                 return GuestCallbacks::invoke(s_Host->Guest, address, words, count, result, registers, registerCount);
-            return s_Host->Guest.Invoke(s_Registry.resolve(address), words, count, result, registers, registerCount);
+            return s_Host->Guest.invoke(s_Registry.resolve(address), words, count, result, registers, registerCount);
         }
 
         blackout::Handle registerGuestCallback(void* owner, blackout::GuestCallbackLayout layout, blackout::GuestCallbackBody body, uint32_t* address)
@@ -217,7 +217,7 @@ namespace mods
 
         blackout::Handle patchGuest(void* owner, uint32_t address, const void* expected, const void* bytes, size_t size)
         {
-            if (!authorized(owner) || !bytes || !s_Host->Guest.Accessible(address, size))
+            if (!authorized(owner) || !bytes || !s_Host->Guest.accessible(address, size))
                 return 0;
             for (auto& [id, mod] : s_Mods)
                 for (auto& [handle, patch] : mod.Patches)
@@ -237,13 +237,13 @@ namespace mods
         {
             if (!authorized(owner) || !provider || !value || !release)
                 return 0;
-            auto lease = s_Host->Services.Acquire(provider, owner);
+            auto lease = s_Host->Services.acquire(provider, owner);
             if (!lease.Interface)
                 return 0;
             const auto handle = s_NextHandle++;
             s_Caller->Registrations.emplace(handle, Mod::Registration{ std::shared_ptr<const void>(lease.Interface, [lease](const void*)
             {
-                s_Host->Services.Release(lease);
+                s_Host->Services.release(lease);
             }),
                                                                        value, release });
             return handle;
@@ -268,7 +268,7 @@ namespace mods
             {
                 auto& patch = node.mapped();
                 auto dest = s_Host->Guest.Base + patch.Address;
-                if (s_Host->Guest.Accessible(patch.Address, patch.After.size()) && !std::memcmp(dest, patch.After.data(), patch.After.size()))
+                if (s_Host->Guest.accessible(patch.Address, patch.After.size()) && !std::memcmp(dest, patch.After.data(), patch.After.size()))
                     std::memcpy(dest, patch.Before.data(), patch.Before.size());
                 return true;
             }
@@ -285,7 +285,7 @@ namespace mods
         {
             if (!authorized(owner) || !name || !*name || !value)
                 return false;
-            return s_Host->Services.Publish(owner, [](const void* mod)
+            return s_Host->Services.publish(owner, [](const void* mod)
             {
                 return static_cast<const Mod*>(mod)->Loaded.load();
             }, name, value, new std::shared_ptr<Module>(s_Caller->Code), [](void* token)
@@ -308,7 +308,7 @@ namespace mods
             }
             catch (...)
             {
-                s_Host->Log(("event threw in " + mod.Info.Name).c_str());
+                s_Host->log(("event threw in " + mod.Info.Name).c_str());
                 mod.Failed = true;
                 s_Dirty = true;
             }
@@ -330,7 +330,7 @@ namespace mods
             bool wasLoaded = mod.Loaded.exchange(false);
             if (wasLoaded)
                 send(mod, blackout::Event::BeforeDisable);
-            s_Host->Services.Remove(&mod);
+            s_Host->Services.remove(&mod);
             s_Registry.removeOwner(&mod);
             CallerScope scope(mod);
             while (!mod.Registrations.empty()) unregister(&mod, mod.Registrations.begin()->first);
@@ -356,7 +356,7 @@ namespace mods
                 }
                 catch (...)
                 {
-                    s_Host->Log(("unload threw in " + mod.Info.Name).c_str());
+                    s_Host->log(("unload threw in " + mod.Info.Name).c_str());
                 }
             }
             while (!mod.Patches.empty()) unregister(&mod, mod.Patches.begin()->first);
@@ -404,7 +404,7 @@ namespace mods
                 }
                 catch (...)
                 {
-                    s_Host->Log(("initialization threw in " + mod.Info.Name).c_str());
+                    s_Host->log(("initialization threw in " + mod.Info.Name).c_str());
                 }
             }
             if (!ok)
@@ -412,15 +412,15 @@ namespace mods
                 mod.Failed = true;
                 retire(mod);
                 mod.Status = "Load failed";
-                s_Host->Log(("Failed initialization: " + mod.Info.Name).c_str());
+                s_Host->log(("Failed initialization: " + mod.Info.Name).c_str());
                 return;
             }
             for (const auto& dep : mod.Info.Dependencies)
                 if (!dep.Optional)
                     mod.Code->Dependencies.push_back(s_Mods.at(dep.Reference).Code);
             mod.Loaded = true;
-            s_Host->Log(std::format("loaded {} {} from {}", mod.Info.Name, mod.Info.VersionText, reinterpret_cast<const char*>(mod.UTF8.c_str())).c_str());
-            s_Host->Services.Changed();
+            s_Host->log(std::format("loaded {} {} from {}", mod.Info.Name, mod.Info.VersionText, reinterpret_cast<const char*>(mod.UTF8.c_str())).c_str());
+            s_Host->Services.changed();
             mod.Status = "Enabled";
             send(mod, blackout::Event::Enabled);
             broadcast(blackout::Event::ModEnabled, mod.Info.UUID.c_str());
@@ -437,7 +437,7 @@ namespace mods
                     if (!dependency.Optional && dependency.Reference == id)
                         return consumer.Info.Name;
             }
-            if (s_Host->Services.HasClient(&s_Mods.at(id)))
+            if (s_Host->Services.hasClient(&s_Mods.at(id)))
                 return "a running mod";
             return {};
         }
@@ -527,11 +527,11 @@ namespace mods
             std::set<std::string> bundles;
             std::string runtime;
             if (!s_Preferences.load(root))
-                host->Log("Cannot read mod activation preferences. Using manifest defaults.");
+                host->log("Cannot read mod activation preferences. Using manifest defaults.");
             std::map<std::string, const Manifest*> available;
             auto packages = ModDiscovery::discover(root / "bundled", root, [](const fs::path& path, const std::string& error)
             {
-                s_Host->Log(std::format("{}: {}", reinterpret_cast<const char*>(path.u8string().c_str()), error).c_str());
+                s_Host->log(std::format("{}: {}", reinterpret_cast<const char*>(path.u8string().c_str()), error).c_str());
             }, s_Preferences.versions(), self);
             for (auto& [uuid, package] : packages)
             {
@@ -581,7 +581,7 @@ namespace mods
             for (const auto& id : s_Plan.Order)
                 s_Mods.at(id).Enabled = enabled.contains(id) || s_Activation.alwaysActive(id);
             if (s_Preferences.needsMigration() && !s_Preferences.save({}, false))
-                host->Log("Could not migrate mod activation preferences to mods/enabled.json.");
+                host->log("Could not migrate mod activation preferences to mods/enabled.json.");
             for (auto& [id, reason] : s_Plan.Errors) s_Mods.at(id).Status = reason;
             s_LegacyAPI = { 1, sizeof(s_LegacyAPI), s_Host->Guest.ImageSHA1, s_Registry.legacySymbols().data(), s_Registry.legacySymbols().size(), [](const char* name)
             {
@@ -611,14 +611,14 @@ namespace mods
                         setEnabled(s_Caller->Info.UUID, enabled);
                 }, [](const char* name)
                 {
-                    return s_Host->Services.Acquire(name, s_Caller);
+                    return s_Host->Services.acquire(name, s_Caller);
                 }, [](blackout::ServiceLease lease)
                 {
-                    s_Host->Services.Release(lease);
+                    s_Host->Services.release(lease);
                 }, [](const char* message)
                 {
                     if (message)
-                        s_Host->Log(message);
+                        s_Host->log(message);
                 }, s_Host->Guest.Allocate, s_Host->Guest.Free, s_Host->Guest.Reallocate, [](uint32_t address, const uint32_t* words, size_t count, blackout::GuestCallResult* result)
                 {
                     return invokeGuest(address, words, count, result, nullptr, 0);
@@ -633,7 +633,7 @@ namespace mods
         }
         catch (const std::exception& e)
         {
-            host->Log(e.what());
+            host->log(e.what());
             return false;
         }
     }
@@ -660,19 +660,19 @@ namespace mods
         if (!enabled && (s_Activation.alwaysActive(id) || !disableBlocker(id).empty()))
             return false;
         const bool suspend = !enabled && it->second.Enabled && !s_Activation.effective(id, false);
-        if (suspend && !s_Host->Services.Suspend(&it->second))
+        if (suspend && !s_Host->Services.suspend(&it->second))
             return false;
         if (!s_Preferences.save(changes, enabled))
         {
             if (suspend)
-                s_Host->Services.Resume(&it->second);
+                s_Host->Services.resume(&it->second);
             return false;
         }
         for (const auto& key : changes)
         {
             auto& mod = s_Mods.at(key);
             if (enabled)
-                s_Host->Services.Resume(&mod);
+                s_Host->Services.resume(&mod);
             mod.Enabled = enabled;
             mod.Failed = false;
             if (!enabled && !mod.Code)

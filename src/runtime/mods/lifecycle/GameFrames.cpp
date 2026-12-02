@@ -29,7 +29,7 @@ namespace mods
     {
         const auto game = *retail::Game::Current;
         const bool playing = game && *retail::World::Current && !game->inFrontend();
-        tick(playing, GetForegroundWindow() == host().Window(), playing ? game->Level : -1);
+        tick(playing, GetForegroundWindow() == host().window(), playing ? game->Level : -1);
         ui::MovieClock::instance().sample();
         const auto frontend = blackout::GPointer<FrontendUpdate>(cpu->esp)->Frontend;
         if (frontend && (!frontend->Ready || frontend->Page.Leaving))

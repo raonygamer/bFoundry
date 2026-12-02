@@ -42,14 +42,11 @@ blackout_add_package(blackout-runtime src/Mod.cpp
 
 target_include_directories(blackout-runtime-module BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_include_directories(blackout-runtime-module PRIVATE "${tomlplusplus_SOURCE_DIR}/vendor"
-    "${blackout_icu_SOURCE_DIR}/include" "${BLACKOUT_FFMPEG_SDK}/include")
+    "${blackout_icu_SOURCE_DIR}/include")
 target_include_directories(blackout-runtime-module SYSTEM PRIVATE "${blackout_bcdec_SOURCE_DIR}")
 target_link_libraries(blackout-runtime-module PRIVATE tomlplusplus::tomlplusplus safetyhook semver miniz comdlg32 blackout-potrace shell32 ole32
     dwrite d3d12 dxgi d3dcompiler user32 gdi32 windowscodecs
     "${blackout_icu_SOURCE_DIR}/lib64/icuin.lib" "${blackout_icu_SOURCE_DIR}/lib64/icuuc.lib")
-foreach(library IN LISTS libraries)
-    target_link_libraries(blackout-runtime-module PRIVATE "${BLACKOUT_FFMPEG_SDK}/lib/${library}.lib")
-endforeach()
 
 add_subdirectory(src/core)
 add_subdirectory(src/symbols)
@@ -64,3 +61,7 @@ add_subdirectory(src/interface)
 add_subdirectory(src/truetype)
 add_subdirectory(src/cinematics)
 add_subdirectory(src/runtime)
+
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    add_subdirectory(tests/cinematics EXCLUDE_FROM_ALL)
+endif()

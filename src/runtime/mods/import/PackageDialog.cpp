@@ -12,7 +12,7 @@ namespace mods
     {
         wchar_t path[32768]{};
         OPENFILENAMEW dialog{ sizeof(dialog) };
-        dialog.hwndOwner = static_cast<HWND>(host().Window());
+        dialog.hwndOwner = static_cast<HWND>(host().window());
         dialog.lpstrTitle = L"Import Blackout mods";
         dialog.lpstrFilter = L"Blackout packages (*.bmod, *.bpack)\0*.bmod;*.bpack\0";
         dialog.lpstrFile = path;

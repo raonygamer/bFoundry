@@ -7,7 +7,7 @@ namespace input
 
     int GamepadSource::pressed()
     {
-        const auto pressures = s_Transport->ReadActive();
+        const auto pressures = s_Transport->readActive();
         constexpr std::int16_t capturePressure = 8192;
         for (int i = 0; i < static_cast<int>(pressures.size()); ++i)
             if (pressures[i] > capturePressure)

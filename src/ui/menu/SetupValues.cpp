@@ -259,7 +259,7 @@ namespace ui
                     return request->open(OptionLayout::Title.Page);
                 return true;
             }
-            changed = screen.Activate(index - stock, script.ConfirmPressed ? Confirm : script.Input == blackout::menu::Left ? Previous
+            changed = screen.activate(index - stock, script.ConfirmPressed ? Confirm : script.Input == blackout::menu::Left ? Previous
                                                                                                                             : Next);
             if (changed)
                 script.changeSound();
@@ -268,7 +268,7 @@ namespace ui
         const float edge = SelectorLayout::rightEdge(m_Selector);
         for (std::size_t i = 0; i < m_Rows.size(); ++i)
         {
-            const auto content = screen.Row(i);
+            const auto content = screen.row(i);
             auto& row = m_Rows[i];
             row.Columns.setEnabled(SharedCategories::enabled(screen, i));
             row.Columns.draw(script, OptionScenes::fontMetrics(), m_Font, captions ? &*captions : nullptr, row.Caption, row.Setting, content.Label, content.Value, m_Scale, edge > 0.f ? edge - 10.f : 285.f, false, index == stock + i);

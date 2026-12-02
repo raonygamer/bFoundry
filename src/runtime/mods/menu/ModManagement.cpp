@@ -44,7 +44,7 @@ namespace mods
             }
             catch (const std::exception& failure)
             {
-                host().Log(failure.what());
+                host().log(failure.what());
                 if (error)
                     error(context, failure.what());
                 return 0;
@@ -182,7 +182,7 @@ namespace mods
             return s_Imported.load() || pendingActivationChanges();
         }, []
         {
-            return host().Restart();
+            return host().restart();
         }
         };
         return s_Menu;

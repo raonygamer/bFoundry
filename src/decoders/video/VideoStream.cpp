@@ -47,8 +47,6 @@ namespace decoders
             m_ReceivedFrame = false;
             if (avcodec_open2(m_Codec, m_Decoder, nullptr) >= 0)
                 return true;
-            if (!m_Codec->hw_device_ctx)
-                return false;
         }
     }
 
@@ -88,31 +86,26 @@ namespace decoders
         }
     }
 
-    blackout::VideoResult VideoStream::convert(blackout::VideoFrame& output, const blackout::VideoFrameTarget* target, bool native)
+    blackout::VideoResult VideoStream::convert(blackout::VideoFrame& output, const blackout::VideoFrameTarget* target, bool& transferFailed)
     {
         using enum blackout::VideoResult;
-        if (!native)
-            updateTimestamp();
-        if (m_PreviousPTS < m_SeekMinimum)
-            return Skipped;
-        if (target && m_PreviousPTS < target->MinimumMilliseconds)
-            return Skipped;
         auto mode = [&](const char* name)
         {
             if (m_Mode != name && m_Log)
                 m_Log(name);
             m_Mode = name;
         };
-        if (target)
+        const bool surface = target && target->supportsSurface();
+        if (surface && m_PresentationDevice.Get() != target->Device)
         {
-            *target->RGBA = nullptr;
-            *target->Ready = nullptr;
-            *target->FenceValue = 0;
+            m_Converter.reset();
+            m_PresentationDevice = target->Device;
+            m_TryDirect = m_TrySharing = true;
         }
         AVFrame* source = m_Frame;
         auto tryConvert = [&](bool& available, const char* description)
         {
-            if (!available || !target || !target->Device)
+            if (!available || !surface)
                 return false;
             try
             {
@@ -151,7 +144,10 @@ namespace decoders
                 m_Transfer->height = frames->height;
             }
             if (av_hwframe_transfer_data(m_Transfer, source, 0) < 0)
+            {
+                transferFailed = true;
                 return Error;
+            }
             m_TransferWidth = frames->width;
             m_TransferHeight = frames->height;
             m_Transfer->width = source->width;
@@ -164,6 +160,8 @@ namespace decoders
              source->format == AV_PIX_FMT_NV12) &&
             tryConvert(m_TrySharing, staged ? "Video: hardware decode, system-memory staging and D3D12 color conversion" : "Video: native VA-API hardware decode, one YUV upload and D3D12 color conversion"))
             return Frame;
+        if (target && !target->Reserve)
+            return Error;
         mode(staged ? "Video: hardware decode with system-memory presentation" : "Video: native VA-API hardware decode with system-memory presentation");
         const int width = m_Frame->width, height = m_Frame->height;
         if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
@@ -178,7 +176,7 @@ namespace decoders
         const auto bytes = std::size_t(pitch) * height;
         if (!target)
             m_Pixels.resize(bytes);
-        auto* pixels = target ? target->Reserve(target->Context, bytes) : m_Pixels.data();
+        auto* pixels = target ? target->reserve(bytes) : m_Pixels.data();
         if (!pixels)
             return Error;
         std::uint8_t* planes[]{ pixels, nullptr, nullptr, nullptr };
@@ -196,10 +194,25 @@ namespace decoders
         for (;;)
         {
             const auto resume = std::max(m_SeekMinimum, m_PreviousPTS < 0 ? 0 : m_PreviousPTS + 1);
-            auto result = decode(output, target);
-            if (!m_Codec->hw_device_ctx || (result != blackout::VideoResult::Error &&
-                                            (result != blackout::VideoResult::End || m_ReceivedFrame)))
-                return result;
+            av_frame_unref(m_Frame);
+            const auto received = receive(target ? target->MinimumMilliseconds : 0);
+            if (received == blackout::VideoResult::Frame)
+            {
+                if (m_PreviousPTS < m_SeekMinimum)
+                    continue;
+                if (target && m_PreviousPTS < target->MinimumMilliseconds)
+                {
+                    av_frame_unref(m_Frame);
+                    return blackout::VideoResult::Skipped;
+                }
+                bool transferFailed{};
+                const auto result = convert(output, target, transferFailed);
+                av_frame_unref(m_Frame);
+                if (!transferFailed || !m_Codec->hw_device_ctx)
+                    return result;
+            }
+            else if (!m_Codec->hw_device_ctx || received == blackout::VideoResult::Skipped || (received == blackout::VideoResult::End && m_ReceivedFrame))
+                return received;
             if (m_Log)
             {
                 auto* device = reinterpret_cast<const AVHWDeviceContext*>(m_Codec->hw_device_ctx->data);
@@ -217,7 +230,7 @@ namespace decoders
         }
     }
 
-    blackout::VideoResult VideoStream::decode(blackout::VideoFrame& output, const blackout::VideoFrameTarget* target)
+    blackout::VideoResult VideoStream::receive(std::int64_t minimum)
     {
         using enum blackout::VideoResult;
         for (;;)
@@ -225,7 +238,7 @@ namespace decoders
             if (m_Native.active())
             {
                 native::FrameArgs args{};
-                args.Minimum = std::max(m_SeekMinimum, target ? target->MinimumMilliseconds : std::int64_t{});
+                args.Minimum = std::max(m_SeekMinimum, minimum);
                 auto status = m_Native.next(args);
                 if (status == native::Result::End)
                     return End;
@@ -249,26 +262,21 @@ namespace decoders
                     m_Frame->data[i] = const_cast<std::uint8_t*>(args.Planes[i]);
                     m_Frame->linesize[i] = args.Pitch[i];
                 }
-                auto result = convert(output, target, true);
-                av_frame_unref(m_Frame);
-                return result;
+                return Frame;
             }
             const int result = m_Reader.receive(*m_Codec, *m_Frame);
             if (result == AVERROR_EOF)
                 return End;
             if (result < 0)
                 return Error;
-            if (m_Codec->hw_device_ctx && !m_Frame->hw_frames_ctx)
+            if (!m_Frame->hw_frames_ctx)
             {
                 av_frame_unref(m_Frame);
                 return Error;
             }
             m_ReceivedFrame = true;
-            auto converted = convert(output, target);
-            av_frame_unref(m_Frame);
-            if (converted == Skipped && m_PreviousPTS < m_SeekMinimum)
-                continue;
-            return converted;
+            updateTimestamp();
+            return Frame;
         }
     }
 }

@@ -70,18 +70,11 @@ const blackout::BufferedVideoDecoder& decoders::Decoders::video()
     },
         [](void* stream, blackout::VideoFrame* output)
     {
-        try
-        {
-            return static_cast<decoders::VideoStream*>(stream)->next(*output);
-        }
-        catch (...)
-        {
-            return blackout::VideoResult::Error;
-        }
+        return nextFrame(stream, output, nullptr);
     },
         [](void* stream)
     {
-        return static_cast<decoders::VideoStream*>(stream)->rewind();
+        return stream && static_cast<decoders::VideoStream*>(stream)->rewind();
     },
         [](void* stream)
     {
@@ -102,17 +95,7 @@ const blackout::BufferedVideoDecoder& decoders::Decoders::video()
             return nullptr;
         }
     },
-        [](void* stream, blackout::VideoFrame* output, const blackout::VideoFrameTarget* target)
-    {
-        try
-        {
-            return static_cast<decoders::VideoStream*>(stream)->next(*output, target);
-        }
-        catch (...)
-        {
-            return blackout::VideoResult::Error;
-        }
-    },
+        nextFrame,
         [](void* stream, std::int64_t time)
     {
         return stream && static_cast<decoders::VideoStream*>(stream)->seek(time);
@@ -123,4 +106,23 @@ const blackout::BufferedVideoDecoder& decoders::Decoders::video()
     }
     };
     return s_Buffered;
+}
+
+blackout::VideoResult decoders::Decoders::nextFrame(void* stream, blackout::VideoFrame* output, const blackout::VideoFrameTarget* target)
+{
+    if (target)
+        target->clearSurface();
+    if (!output)
+        return blackout::VideoResult::Error;
+    *output = {};
+    if (!stream || (target && !target->Reserve && !target->supportsSurface()))
+        return blackout::VideoResult::Error;
+    try
+    {
+        return static_cast<VideoStream*>(stream)->next(*output, target);
+    }
+    catch (...)
+    {
+        return blackout::VideoResult::Error;
+    }
 }

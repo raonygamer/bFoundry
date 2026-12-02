@@ -92,7 +92,7 @@ namespace ui
         for (std::size_t i = 0; i < page.m_Rows.size(); ++i)
         {
             const auto& row = page.m_Rows[i];
-            script.writeText(row.Caption, screen->Row(i).Label, true);
+            script.writeText(row.Caption, screen->row(i).Label, true);
             if (script.ConfirmPressed && focus == row.Handle.address())
             {
                 static const auto s_LinksID = blackout::OptionLinks::serviceName(blackout::ControlSetupOptions);

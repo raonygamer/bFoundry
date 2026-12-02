@@ -64,6 +64,11 @@ namespace blackout
         bool (*Visible)();
         void (*Collect)(const MovieSpriteFrame&);
 
+        bool isAnchor(std::uint32_t clip) const
+        {
+            return IsAnchor && IsAnchor(clip);
+        }
+
         bool visible() const
         {
             return Visible();

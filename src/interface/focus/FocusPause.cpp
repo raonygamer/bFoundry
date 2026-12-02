@@ -42,7 +42,7 @@ namespace presentation
             std::unique_lock lock(s_WindowMutex, std::try_to_lock);
             if (lock && s_Running && now >= s_NextPoll.load(std::memory_order_relaxed))
             {
-                const bool pause = requested(mods::host().Window());
+                const bool pause = requested(mods::host().window());
                 if (pause != bool(s_Revision.load(std::memory_order_relaxed) & 1))
                     s_Revision.fetch_add(1, std::memory_order_release);
                 s_NextPoll.store(now + s_PollMilliseconds, std::memory_order_relaxed);

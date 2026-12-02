@@ -10,6 +10,26 @@ namespace blackout
         bool (*Motion)(int relativeX, int relativeY);
         bool (*BlocksGame)();
         bool (*ShowsCursor)();
+
+        bool key(int virtualKey, bool repeated) const
+        {
+            return Key && Key(virtualKey, repeated);
+        }
+
+        bool motion(int relativeX, int relativeY) const
+        {
+            return Motion && Motion(relativeX, relativeY);
+        }
+
+        bool blocksGame() const
+        {
+            return BlocksGame && BlocksGame();
+        }
+
+        bool showsCursor() const
+        {
+            return ShowsCursor && ShowsCursor();
+        }
     };
 
     inline constexpr char InputCapturePrefix[] = "input.capture.";

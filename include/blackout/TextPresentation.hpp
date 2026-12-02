@@ -7,6 +7,11 @@ namespace blackout
     {
         using Write = void (*)(void*, const char*, std::size_t);
         void (*Caption)(const char*, std::size_t, bool, void*, Write);
+
+        void caption(const char* text, std::size_t size, bool uppercase, void* context, Write write) const
+        {
+            Caption(text, size, uppercase, context, write);
+        }
     };
 
     inline constexpr char TextPresentationService[] = "ui.text.presentation.1";

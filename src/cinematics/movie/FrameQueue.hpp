@@ -22,7 +22,6 @@ namespace cinematics
                 DestroyStorage(Storage);
         }
 
-        const blackout::BufferedVideoDecoder* Decoder{};
         void* Storage{};
         void (*DestroyStorage)(void*){};
         ID3D12Resource* RGBA{};

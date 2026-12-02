@@ -141,5 +141,15 @@ namespace blackout
     {
         bool (*Tick)(const MenuScript&);
         std::uint32_t (*Sound)(std::uint32_t);
+
+        bool tick(const MenuScript& script) const
+        {
+            return Tick && Tick(script);
+        }
+
+        std::uint32_t sound(std::uint32_t id) const
+        {
+            return Sound ? Sound(id) : id;
+        }
     };
 }

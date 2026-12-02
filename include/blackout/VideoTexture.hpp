@@ -46,6 +46,21 @@ namespace blackout
         void (*SetDevice)(ID3D12Device*);
         bool (*Acquire)(std::uint32_t, VideoSurface*);
         void (*Release)(void*);
+
+        void setDevice(ID3D12Device* device) const
+        {
+            SetDevice(device);
+        }
+
+        bool acquire(std::uint32_t guestData, VideoSurface& surface) const
+        {
+            return Acquire(guestData, &surface);
+        }
+
+        void release(void* lease) const
+        {
+            Release(lease);
+        }
     };
 
     inline constexpr char VideoSurfaceService[] = "graphics.video-surface.2";

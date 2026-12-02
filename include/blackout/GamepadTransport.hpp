@@ -11,6 +11,21 @@ namespace blackout
         PortButtons (*ReadPort)(int port);
         GamepadPressures (*ReadActive)();
         bool (*HasTouchpad)(unsigned vendor, unsigned product);
+
+        PortButtons readPort(int port) const
+        {
+            return ReadPort(port);
+        }
+
+        GamepadPressures readActive() const
+        {
+            return ReadActive();
+        }
+
+        bool hasTouchpad(unsigned vendor, unsigned product) const
+        {
+            return HasTouchpad(vendor, product);
+        }
     };
 
     inline constexpr char GamepadTransportService[] = "input.gamepad.transport.1";

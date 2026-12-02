@@ -166,6 +166,12 @@ namespace blackout
     struct LanguageObserver
     {
         void (*Changed)(const char* language);
+
+        void changed(const char* language) const
+        {
+            Changed(language);
+        }
+
         static constexpr char Prefix[] = "blackout-i18n.observer.";
 
         bool publish(const ModAPI& api) const

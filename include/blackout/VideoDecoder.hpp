@@ -54,7 +54,10 @@ namespace blackout
 
     inline constexpr char VideoDecoderService[] = "blackout-decoders.video.1";
 
-    // The caller owns the pixel storage across subsequent decoder calls.
+    // Supply Reserve for caller-owned BGRA memory, or all GPU fields for a D3D12 surface.
+    // Supplying both permits a memory fallback. Initialize GPUStorage to null, retain it
+    // across calls, and release it with DestroyStorage after the last use of its surface.
+    // Frame, RGBA, Ready and FenceValue describe only the current successful frame.
     struct VideoFrameTarget
     {
         void* Context;
@@ -66,6 +69,26 @@ namespace blackout
         void (**DestroyStorage)(void*);
         ID3D12Fence** Ready;
         std::uint64_t* FenceValue;
+
+        std::uint8_t* reserve(std::size_t bytes) const
+        {
+            return Reserve ? Reserve(Context, bytes) : nullptr;
+        }
+
+        bool supportsSurface() const
+        {
+            return Device && GPUStorage && DestroyStorage && RGBA && Ready && FenceValue;
+        }
+
+        void clearSurface() const
+        {
+            if (RGBA)
+                *RGBA = nullptr;
+            if (Ready)
+                *Ready = nullptr;
+            if (FenceValue)
+                *FenceValue = 0;
+        }
     };
 
     struct VideoProperties

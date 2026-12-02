@@ -252,7 +252,7 @@ namespace input
         if (!gamepads || !raster || !DesktopHandlers::start(api))
             return false;
         auto& self = s_Instance;
-        self.m_Window = static_cast<HWND>(mods::host().Window());
+        self.m_Window = static_cast<HWND>(mods::host().window());
         if (!self.m_Window)
             return false;
         self.m_Raster = &*raster;

@@ -15,7 +15,7 @@ namespace ui
             if (!provider)
                 return text;
             std::string result;
-            provider->Caption(text, std::strlen(text), true, &result, [](void* out, const char* data, std::size_t size)
+            provider->caption(text, std::strlen(text), true, &result, [](void* out, const char* data, std::size_t size)
             {
                 static_cast<std::string*>(out)->assign(data, size);
             });

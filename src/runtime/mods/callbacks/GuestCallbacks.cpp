@@ -130,7 +130,7 @@ namespace mods
         if (!issued(address))
             return false;
         DirectCall call(address);
-        return guest.Invoke([](X86Context* cpu, std::uint8_t* base)
+        return guest.invoke([](X86Context* cpu, std::uint8_t* base)
         {
             dispatch(s_DirectAddress, *cpu, base);
         }, words, count, result, registers, registerCount);

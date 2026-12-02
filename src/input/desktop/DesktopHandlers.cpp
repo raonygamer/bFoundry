@@ -69,7 +69,7 @@ namespace input
     {
         return visit<blackout::InputCapture>([&](const auto& p)
         {
-            return p.Key && p.Key(vk, repeat);
+            return p.key(vk, repeat);
         });
     }
 
@@ -77,7 +77,7 @@ namespace input
     {
         return visit<blackout::InputCapture>([&](const auto& p)
         {
-            return p.Motion && p.Motion(x, y);
+            return p.motion(x, y);
         });
     }
 
@@ -85,7 +85,7 @@ namespace input
     {
         return visit<blackout::InputCapture>([](const auto& p)
         {
-            return p.BlocksGame && p.BlocksGame();
+            return p.blocksGame();
         });
     }
 
@@ -93,7 +93,7 @@ namespace input
     {
         return visit<blackout::InputCapture>([](const auto& p)
         {
-            return p.ShowsCursor && p.ShowsCursor();
+            return p.showsCursor();
         });
     }
 

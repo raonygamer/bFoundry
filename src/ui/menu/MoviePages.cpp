@@ -97,7 +97,7 @@ namespace ui
                 if (const ServiceRef<MenuPage> page(*s_API, key.data()); page && page->Sound)
                 {
                     auto& id = GPointer<SoundCall>(cpu->esp)->ID;
-                    id = page->Sound(id);
+                    id = page->sound(id);
                 }
         }
         s_Sound(cpu, base);
@@ -136,14 +136,14 @@ namespace ui
             TextTable::SetBinding.withRegisters({ { GuestRegister::EAX, binding }, { GuestRegister::EBX, text } });
         }, []
         {
-            PostMessageW(static_cast<HWND>(mods::host().Window()), WM_CLOSE, 0, 0);
+            PostMessageW(static_cast<HWND>(mods::host().window()), WM_CLOSE, 0, 0);
         }, MovieBindings::bind, [](FlashText field, const char* text, bool translated)
         {
             if (text && translated)
                 if (const ServiceRef<TextPresentation> captions(*s_API, TextPresentationService); captions)
                 {
                     std::string result;
-                    captions->Caption(text, std::strlen(text), true, &result, [](void* out, const char* content, std::size_t size)
+                    captions->caption(text, std::strlen(text), true, &result, [](void* out, const char* content, std::size_t size)
                     {
                         static_cast<std::string*>(out)->assign(content, size);
                     });
@@ -175,7 +175,7 @@ namespace ui
             script.ConfirmPressed = script.Input == menu::Confirm;
             script.Leaving = request.Leaving;
             script.RequestedPage = request.Requested == 1 ? request.TargetPage : nullptr;
-            if (page->Tick(script))
+            if (page->tick(script))
                 request.Input = 0;
         }
     }

@@ -13,6 +13,12 @@ namespace blackout
         std::size_t Count;
         void (*Begin)(){};
 
+        void begin() const
+        {
+            if (Begin)
+                Begin();
+        }
+
         static constexpr char Prefix[] = "blackout-ui.contribution.options.";
 
         bool publish(const ModAPI& api, const char* contributor) const

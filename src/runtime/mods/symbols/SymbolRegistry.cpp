@@ -27,7 +27,7 @@ namespace mods
 
     void SymbolRegistry::build(const blackout::RuntimeGuest& guest)
     {
-        guest.VisitSymbols(this, [](void* context, const char* name, uint32_t address, blackout::GuestFunction function)
+        guest.visitSymbols(this, [](void* context, const char* name, uint32_t address, blackout::GuestFunction function)
         {
             auto& registry = *static_cast<SymbolRegistry*>(context);
             if (function)

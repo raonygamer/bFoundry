@@ -10,6 +10,14 @@ namespace blackout
     {
         const char *Label, *Screen;
         void (*Action)(){};
+
+        bool activate() const
+        {
+            if (!Action)
+                return false;
+            Action();
+            return true;
+        }
     };
 
     struct OptionLinks
@@ -47,10 +55,8 @@ namespace blackout
                 return { Rows[i].Label, "" };
             }, [](std::size_t i, OptionAction action)
             {
-                if (action != OptionAction::Confirm || !Rows[i].Action)
-                    return false;
-                Rows[i].Action();
-                return true;
+                const OptionLink link{ Rows[i].Label, Rows[i].Screen, Rows[i].Action };
+                return action == OptionAction::Confirm && link.activate();
             } };
             static constexpr OptionLinks s_Links{ [](std::size_t i)
             {

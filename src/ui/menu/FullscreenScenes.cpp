@@ -28,7 +28,7 @@ namespace ui
     int FullscreenScenes::legend(std::uint32_t clip)
     {
         const auto* page = s_Instance.page();
-        return page && s_Instance.m_Main && page->Legend ? page->Legend(clip) : -1;
+        return page && s_Instance.m_Main ? page->legend(clip) : -1;
     }
 
     bool FullscreenScenes::active()
@@ -104,7 +104,7 @@ namespace ui
             if (main == self.m_Origin && !self.m_TransitionObserved)
                 return Own;
             auto& l = *self.m_Layout;
-            if (!self.page()->Build({ l.Page, l.Holder, l.SourceClip, l.FirstButton, l.Anchor, l.BackdropDepth }, script))
+            if (!self.page()->build({ l.Page, l.Holder, l.SourceClip, l.FirstButton, l.Anchor, l.BackdropDepth }, script))
                 return Own;
             self.m_Main = main;
             self.m_Origin = 0;
@@ -113,7 +113,7 @@ namespace ui
         }
         if (!self.m_Leaving)
         {
-            if (self.page()->Input(script))
+            if (self.page()->input(script))
                 return Consume;
             if (script.Input != ::blackout::menu::Back)
                 return Own;
@@ -147,7 +147,7 @@ namespace ui
         if (frame.Main != self.m_Main)
             return true;
         blackout::MenuRowLayout rows{};
-        self.page()->Layout(frame, rows);
+        self.page()->layout(frame, rows);
         if (rows.Holder && rows.Rows && rows.Count)
         {
             auto& visible = self.m_Visible;
