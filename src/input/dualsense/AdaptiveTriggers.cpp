@@ -1,7 +1,9 @@
 #include "AdaptiveTriggers.hpp"
 #include "TriggerSettings.hpp"
 #include "WeaponAim.hpp"
+#include "input/controls/Bindings.hpp"
 #include <algorithm>
+#include <blackout/RetailMenuRequest.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <blackout/WeaponEvents.hpp>
 #include <chrono>
@@ -80,7 +82,23 @@ namespace input
         std::lock_guard lock(m_MotorMutex);
         m_Motor.update(*m_Output, device.Family == blackout::GamepadFamily::DualSense ? device.ID : 0, playing && selected.Effects, bindings, selected.Profile, sequence, duration, now, gauges);
         m_FeedbackDevice = m_Motor.feedbackDevice();
+        m_Presented = gauges;
         return gauges;
+    }
+
+    void AdaptiveTriggers::frame(const blackout::EventInfo& info)
+    {
+        if (info.Type != blackout::Event::Frame && info.Type != blackout::Event::FocusLost)
+            return;
+        const auto menu = *retail::MenuRequest::Current;
+        const bool playing = info.Gameplay && info.Focused && !(menu && menu->Page[0]) && !s_Instance.m_Pointer->keyboardActive();
+        s_Instance.update(s_Instance.m_Pad->read(), Bindings::layout().Keys, playing);
+    }
+
+    blackout::TriggerGauges AdaptiveTriggers::gauges()
+    {
+        std::lock_guard lock(s_Instance.m_MotorMutex);
+        return s_Instance.m_Presented;
     }
 
     const blackout::WeaponEvents& AdaptiveTriggers::weaponEvents()
@@ -116,10 +134,14 @@ namespace input
     bool AdaptiveTriggers::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::GamepadOutput> output(api, blackout::GamepadOutputService);
-        if (!output || !blackout::bindGuestMemory(api))
+        blackout::ServiceRef<blackout::ActiveGamepad> pad(api, blackout::ActiveGamepadService);
+        blackout::ServiceRef<blackout::PointerInput> pointer(api, blackout::PointerInputService);
+        if (!output || !pad || !pointer || !blackout::bindGuestMemory(api))
             return false;
         auto& self = s_Instance;
         self.m_Output = &*output;
+        self.m_Pointer = &*pointer;
+        self.m_Pad = &*pad;
         static constexpr blackout::GamepadEffects s_Effects{
             [](const blackout::GamepadSample& sample, std::uint8_t& left, std::uint8_t& right)
         {

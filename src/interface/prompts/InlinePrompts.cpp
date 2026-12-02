@@ -5,6 +5,7 @@
 #include "i18n/game/RetailText.hpp"
 #include "input/controls/Bindings.hpp"
 #include "input/keyboard/KeyboardMapping.hpp"
+#include "interface/artwork/PromptAtlas.hpp"
 #include <algorithm>
 #include <array>
 #include <blackout/GAllocator.hpp>
@@ -65,7 +66,6 @@ namespace presentation
         {
         public:
             const blackout::ModAPI* API{};
-            std::optional<blackout::ServiceRef<blackout::SpriteFont>> Font;
             std::optional<blackout::ServiceRef<blackout::PointerInput>> Pointer;
             std::optional<blackout::ServiceRef<blackout::ActiveGamepad>> Gamepad;
 
@@ -90,20 +90,18 @@ namespace presentation
                     const std::string_view key = input::KeyboardMapping::operations().buttonKey(action);
                     if (key.empty())
                         return {};
-                    const auto* glyph = (*Font)->find(("K:" + std::string(key)).c_str());
+                    const auto* glyph = PromptAtlas::font().find(("K:" + std::string(key)).c_str());
                     if (!glyph)
-                        glyph = (*Font)->find("K:KEY");
+                        glyph = PromptAtlas::font().find("K:KEY");
                     return glyph ? ButtonText{ glyph, true } : ButtonText{ key };
                 }
                 const auto prompt = ControllerArtwork::resolve(bindings.Family, bindings.Pad.physical(action));
-                const auto* glyph = (*Font)->find(prompt.Icon);
+                const auto* glyph = PromptAtlas::font().find(prompt.Icon);
                 return glyph ? ButtonText{ glyph, true } : ButtonText{ prompt.Label };
             }
 
             void update(bool keyboard)
             {
-                if (!Font || !*Font)
-                    return;
                 const auto next = bindings(keyboard);
                 if (m_Last == next)
                     return;
@@ -158,7 +156,6 @@ namespace presentation
                 m_Last.reset();
                 Pointer.reset();
                 Gamepad.reset();
-                Font.reset();
                 API = nullptr;
             }
 
@@ -194,9 +191,6 @@ namespace presentation
 
     bool InlinePrompts::start(const blackout::ModAPI& api)
     {
-        s_Prompts.Font.emplace(api, blackout::SpriteFontService);
-        if (!*s_Prompts.Font)
-            return true;
         s_Prompts.API = &api;
         return s_Prompts.Pointer.emplace(api, blackout::PointerInputService) &&
                s_Prompts.Gamepad.emplace(api, blackout::ActiveGamepadService) &&

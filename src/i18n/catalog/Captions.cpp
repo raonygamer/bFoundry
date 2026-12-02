@@ -86,12 +86,17 @@ namespace localization
         };
     }
 
+    std::string Captions::render(std::string_view text, bool caps)
+    {
+        thread_local CaptionIndex index;
+        return index.render(text, caps);
+    }
+
     bool Captions::publish(const blackout::ModAPI& api)
     {
         static constexpr blackout::TextPresentation s_Service{ [](const char* text, std::size_t size, bool caps, void* context, blackout::TextPresentation::Write write)
         {
-            thread_local CaptionIndex index;
-            auto result = index.render({ text, size }, caps);
+            auto result = render({ text, size }, caps);
             write(context, result.data(), result.size());
         } };
         return api.publishService(blackout::TextPresentationService, &s_Service);

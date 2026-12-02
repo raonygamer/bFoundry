@@ -1,5 +1,8 @@
 target_sources(blackout-runtime-module PRIVATE
     Interface.cpp
+    artwork/PromptAtlas.cpp
+    artwork/InlineFont.cpp
+    artwork/InlineRenderer.cpp
     profile/ProfileMessages.cpp
     settings/SettingsMenu.cpp
     menu/TitleMenu.cpp
@@ -10,6 +13,9 @@ target_sources(blackout-runtime-module PRIVATE
     prompts/MenuArtwork.cpp
     prompts/PromptWording.cpp
     hud/ControlHUD.cpp
+    hud/ControlSurface.cpp
+    hud/GameCanvas.cpp
+    hud/HUDLayers.cpp
     frontend/MenuRails.cpp
     frontend/Frontend.cpp
     focusaudio/FocusAudio.cpp

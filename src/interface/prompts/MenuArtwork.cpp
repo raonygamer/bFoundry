@@ -1,13 +1,17 @@
 #include "MenuArtwork.hpp"
+#include "interface/artwork/PromptAtlas.hpp"
+#include "interface/hud/GameCanvas.hpp"
 #include "ui/flash/StageGeometry.hpp"
 #include "ui/flash/StageProjection.hpp"
 #include "ui/menu/FullscreenScenes.hpp"
 #include <algorithm>
 #include <bit>
 #include <blackout/FlashClip.hpp>
+#include <blackout/GAllocator.hpp>
+#include <blackout/GFunction.hpp>
+#include <blackout/MenuFrame.hpp>
 #include <blackout/MenuGlyphs.hpp>
 #include <blackout/MovieSprites.hpp>
-#include <blackout/ServiceRef.hpp>
 #include <cmath>
 #include <optional>
 #include <string_view>
@@ -44,8 +48,35 @@ namespace presentation
         };
 
         std::vector<Anchor> s_Anchors;
-        std::optional<blackout::ServiceRef<blackout::MenuGlyphs>> s_Legacy;
-        std::optional<blackout::ServiceRef<blackout::SpriteAtlas>> s_Atlas;
+        std::vector<blackout::ViewSprite> s_Frame;
+        blackout::GPointer<blackout::ClipBounds> s_Bounds;
+
+        bool stageBounds(ClipHandle clip, float (&out)[4])
+        {
+            auto node = clip;
+            for (unsigned depth = 0; node && depth < 32; ++depth, node = node->Parent)
+                if (!(node->Flags & ShownFlag))
+                    return false;
+            if (node)
+                return false;
+            if (!s_Bounds)
+                s_Bounds = blackout::GAllocator::allocate<blackout::ClipBounds>();
+            if (!s_Bounds)
+                return false;
+            static constexpr blackout::GFunction<void()> s_Measure{ 0xe9310 };
+            s_Measure.withRegisters({ { blackout::GuestRegister::EAX, s_Bounds.address() }, { blackout::GuestRegister::ECX, clip.address() } });
+            const auto b = *s_Bounds;
+            if (!(b.Right >= b.Left && b.Bottom >= b.Top))
+                return false;
+            const auto m = ui::StageGeometry::parentTransform(clip);
+            const float x0 = m.A * b.Left, x1 = m.A * b.Right, y0 = m.C * b.Top, y1 = m.C * b.Bottom;
+            const float u0 = m.B * b.Left, u1 = m.B * b.Right, v0 = m.D * b.Top, v1 = m.D * b.Bottom;
+            out[0] = std::min(x0, x1) + std::min(y0, y1) + m.X;
+            out[2] = std::max(x0, x1) + std::max(y0, y1) + m.X;
+            out[1] = std::min(u0, u1) + std::min(v0, v1) + m.Y;
+            out[3] = std::max(u0, u1) + std::max(v0, v1) + m.Y;
+            return true;
+        }
 
         ClipHandle firstField(ClipHandle clip, unsigned depth)
         {
@@ -86,7 +117,7 @@ namespace presentation
             return true;
         }
 
-        void collect(const blackout::MovieSpriteFrame& frame, const ui::StageProjection& stage, ClipHandle parent, float opacity)
+        void collect(const ui::StageProjection& stage, ClipHandle parent, float opacity, float aspect)
         {
             for (auto child = firstChild(parent); child; child = child->Next)
             {
@@ -97,7 +128,7 @@ namespace presentation
                     if (anchor.Clip != child || anchor.Parent != parent || anchor.Data != child->Data)
                         continue;
                     float box[4];
-                    if (!frame.stageBounds(child.address(), box))
+                    if (!stageBounds(child, box))
                         continue;
                     const auto height = box[3] - box[1];
                     if (!(height > 0 && std::isfinite(height)))
@@ -107,13 +138,13 @@ namespace presentation
                     const bool hasCaption = captionOrigin(anchor.Field, left, middle);
                     const float x = (left - size - (hasCaption ? 4.f : 2.f) + stage.Inset) * stage.ScaleX;
                     const float y = (middle - .5f * size) * stage.ScaleY;
-                    const float h = size * stage.ScaleY, w = h / frame.Aspect;
+                    const float h = size * stage.ScaleY, w = h / aspect;
                     float alpha = 1.f;
                     for (auto node = child; node; node = node->Parent)
                         alpha *= std::bit_cast<float>(node->Colours[0]);
-                    frame.submit({ anchor.Image, x + (size * stage.ScaleX - w) * .5f, y, w, h, std::clamp(std::min(alpha, opacity), 0.f, 1.f) });
+                    s_Frame.push_back({ anchor.Image, x + (size * stage.ScaleX - w) * .5f, y, w, h, std::clamp(std::min(alpha, opacity), 0.f, 1.f) });
                 }
-                collect(frame, stage, child, opacity);
+                collect(stage, child, opacity, aspect);
             }
         }
     }
@@ -126,22 +157,21 @@ namespace presentation
     void MenuArtwork::stop()
     {
         clear();
-        s_Atlas.reset();
-        s_Legacy.reset();
+        s_Frame.clear();
+        blackout::GAllocator::free(s_Bounds);
+        s_Bounds = {};
     }
 
     const blackout::MenuGlyphs& MenuArtwork::service()
     {
-        if (s_Legacy && *s_Legacy)
-            return **s_Legacy;
         static constexpr blackout::MenuGlyphs s_Glyphs{ [](X86Context&, std::uint32_t address, const char* name)
         {
             ClipHandle clip(address);
             if (!clip || !name)
                 return false;
-            auto image = (*s_Atlas)->find(name);
+            auto image = PromptAtlas::names().find(name);
             if (!image && std::string_view(name).starts_with("K:"))
-                image = (*s_Atlas)->find("K:KEY");
+                image = PromptAtlas::names().find("K:KEY");
             if (!image)
                 return false;
             s_Anchors.push_back({ clip, clip->Parent, firstField(clip, 4), clip->Data, image });
@@ -150,32 +180,33 @@ namespace presentation
         return s_Glyphs;
     }
 
+    bool MenuArtwork::isAnchor(std::uint32_t clip)
+    {
+        return std::ranges::find(s_Anchors, ClipHandle(clip), &Anchor::Clip) != s_Anchors.end();
+    }
+
+    void MenuArtwork::capture(std::uint32_t root)
+    {
+        s_Frame.clear();
+        const ClipHandle movie(root);
+        const auto page = *retail::MenuRequest::Current;
+        ui::StageProjection stage{};
+        const auto opacity = ui::FullscreenScenes::opacity();
+        if (!s_Anchors.empty() && page && page->Page[0] && clipType(movie) == MovieType && depth(movie) == 4 && opacity > 0 && ui::StageProjection::forPage(*page, stage))
+            collect(stage, movie, opacity, GameCanvas::aspect());
+    }
+
     bool MenuArtwork::publish(const blackout::ModAPI& api)
     {
-        s_Atlas.emplace(api, blackout::SpriteAtlasService);
-        if (!*s_Atlas)
+        static constexpr blackout::HUDLayer s_Layer{ []
         {
-            s_Legacy.emplace(api, blackout::MenuGlyphsService);
-            return bool(*s_Legacy);
-        }
-        static constexpr blackout::MovieSprites s_Sprites{
-            [](std::uint32_t clip)
+            return !s_Frame.empty();
+        }, [](const blackout::HUDCanvas& canvas)
         {
-            return std::ranges::find(s_Anchors, ClipHandle(clip), &Anchor::Clip) != s_Anchors.end();
-        },
-            []
-        {
-            return !s_Anchors.empty() && ui::FullscreenScenes::opacity() > 0.f;
-        },
-            [](const blackout::MovieSpriteFrame& frame)
-        {
-            ui::StageProjection stage{};
-            const float opacity = ui::FullscreenScenes::opacity();
-            const auto page = *retail::MenuRequest::Current;
-            if (page && frame.Root && !s_Anchors.empty() && frame.Aspect > 0 && opacity > 0 && ui::StageProjection::forPage(*page, stage))
-                collect(frame, stage, ClipHandle(frame.Root), opacity);
-        }
-        };
-        return api.publishService(blackout::MenuGlyphsService, &service()) && api.publishService(blackout::MovieSpritesService, &s_Sprites);
+            for (const auto& sprite : s_Frame)
+                GameCanvas::instance().sprite(sprite.Image, sprite.X * canvas.Width, sprite.Y * 480, sprite.Width * canvas.Width, sprite.Height * 480, sprite.Opacity);
+            s_Frame.clear();
+        } };
+        return api.publishService(blackout::MenuGlyphsService, &service()) && api.publishService("hud.layer.blackout-runtime.menu-artwork", &s_Layer);
     }
 }

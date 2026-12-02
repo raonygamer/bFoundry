@@ -9,6 +9,7 @@
 #include "input/controls/MovieInput.hpp"
 #include "input/dualsense/AdaptiveTriggers.hpp"
 #include "interface/Interface.hpp"
+#include "interface/artwork/PromptAtlas.hpp"
 #include "interface/prompts/MenuArtwork.hpp"
 #include "runtime/browser/Browser.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
@@ -28,9 +29,15 @@ namespace runtime
                 api.log(failure);
             return success;
         };
+        if (!blackout::bindGuestMemory(api))
+            return false;
+        if (!presentation::PromptAtlas::instance().start(api))
+            api.log("Prompt artwork unavailable. Using button labels.");
         return api.publishService(blackout::ModDataService, &mods::ModStorage::directories()) && api.publishService(blackout::JSONPreferencesService, &mods::ModStorage::service()) &&
                ready(core::Core::start(api), "Core initialization failed") &&
                ready(symbols::Symbols::start(api), "Symbol registration failed") &&
+               api.publishService(blackout::SpriteFontService, &presentation::PromptAtlas::font()) &&
+               api.publishService(blackout::SpriteAtlasService, &presentation::PromptAtlas::names()) &&
                ready(presentation::MenuArtwork::publish(api), "Menu artwork initialization failed") &&
                ready(ui::UI::start(api), "UI initialization failed") &&
                ready(localization::Internationalization::start(api), "Localization initialization failed") &&

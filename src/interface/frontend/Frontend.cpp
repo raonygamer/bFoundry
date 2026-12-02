@@ -1,6 +1,7 @@
 #include "Frontend.hpp"
 #include "MenuOverlay.hpp"
 #include "MenuRails.hpp"
+#include "interface/prompts/MenuArtwork.hpp"
 #include "interface/settings/InterfaceSettings.hpp"
 #include "ui/animation/MovieInterpolation.hpp"
 #include <algorithm>
@@ -79,7 +80,10 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
 {
     static constexpr blackout::MenuDrawProvider s_Draw{ [](const blackout::MenuDraw& draw)
     {
-        ui::MovieInterpolation::instance().begin(draw, true);
+        auto movie = draw;
+        movie.IsAnchor = MenuArtwork::isAnchor;
+        ui::MovieInterpolation::instance().begin(movie, true);
+        MenuArtwork::capture(movie.Root);
         MenuOverlay::onMovieDraw(draw.Root);
     },
                                                         []

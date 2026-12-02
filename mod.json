@@ -4,7 +4,7 @@
   "id": "blackout-runtime",
   "uuid": "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd",
   "name": "Runtime",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "author": "rydev",
   "description": "Provides desktop integration, shared Blackout services and mod management.",
   "dependencies": [],

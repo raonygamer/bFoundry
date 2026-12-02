@@ -1,9 +1,12 @@
 #include "Interface.hpp"
+#include "artwork/InlineRenderer.hpp"
 #include "focusaudio/FocusAudio.hpp"
 #include "frontend/ColourFilter.hpp"
 #include "frontend/Frontend.hpp"
 #include "frontend/MenuOverlay.hpp"
 #include "hud/ControlHUD.hpp"
+#include "hud/ControlSurface.hpp"
+#include "hud/HUDLayers.hpp"
 #include "menu/TitleMenu.hpp"
 #include "profile/ProfileMessages.hpp"
 #include "prompts/ButtonPrompts.hpp"
@@ -24,7 +27,9 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
         return false;
     if (!presentation::ControllerArtwork::publish(api) || !presentation::ButtonPrompts::publish(api, api.Directory) || !InlinePrompts::start(api) || !MenuLegends::publish(api) || !PromptWording::start(api))
         return false;
-    if (!presentation::ControlHUD::publish(api, api.Directory))
+    if (!InlineRenderer::start(api))
+        return false;
+    if (!ControlSurface::publish(api) || !HUDLayers::start(api) || !presentation::ControlHUD::publish(api, api.Directory))
         return false;
     if (!presentation::ColourFilter::publish(api))
         return false;
@@ -37,7 +42,11 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
 
 void presentation::Interface::stop()
 {
+    ControlSurface::stop();
+    HUDLayers::stop();
+    InlineRenderer::stop();
     InlinePrompts::stop();
+    PromptAtlas::instance().stop();
     MenuArtwork::stop();
     PromptWording::stop();
     presentation::Frontend::release();

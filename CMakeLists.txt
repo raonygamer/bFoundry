@@ -21,6 +21,7 @@ include(cmake/ICU.cmake)
 include(cmake/Fonts.cmake)
 
 blackout_add_package(blackout-runtime src/Mod.cpp
+    ASSETS prompts/icons.bin prompts/KenneyInputPrompts.txt prompts/PromptFont.txt
     FILES LICENSE
         assets/translations/audio.json
         assets/translations/cinematics.json

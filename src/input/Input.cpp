@@ -37,5 +37,6 @@ void input::Input::stop()
 
 void input::Input::event(const blackout::EventInfo& info)
 {
+    AdaptiveTriggers::frame(info);
     ProfileKeyboard::update(info);
 }
