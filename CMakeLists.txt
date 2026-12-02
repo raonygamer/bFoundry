@@ -22,7 +22,6 @@ include(cmake/Fonts.cmake)
 
 blackout_add_package(blackout-runtime src/Mod.cpp
     FILES LICENSE
-        assets/subtitles.en_US.json
         assets/translations/audio.json
         assets/translations/cinematics.json
         assets/translations/display.json

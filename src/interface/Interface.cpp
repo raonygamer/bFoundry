@@ -8,12 +8,10 @@
 #include "profile/ProfileMessages.hpp"
 #include "prompts/ButtonPrompts.hpp"
 #include "prompts/ControllerArtwork.hpp"
-#include "prompts/MenuLegends.hpp"
 #include "prompts/MenuArtwork.hpp"
+#include "prompts/MenuLegends.hpp"
 #include "prompts/PromptWording.hpp"
 #include "settings/SettingsMenu.hpp"
-#include "subtitles/CaptionRenderer.hpp"
-#include "subtitles/SubtitlePlayback.hpp"
 #include <blackout/ModAPI.hpp>
 
 bool presentation::Interface::start(const blackout::ModAPI& api)
@@ -33,11 +31,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
         return false;
     if (!presentation::Frontend::publish(api, api.Directory))
         return false;
-    if (!presentation::FocusAudio::publish(api, api.Directory))
-        return false;
-    if (!subtitles::SubtitlePlayback::instance().publish(api, api.Directory))
-        return false;
-    return subtitles::CaptionRenderer::publish(api);
+    return presentation::FocusAudio::publish(api, api.Directory);
 }
 
 void presentation::Interface::stop()

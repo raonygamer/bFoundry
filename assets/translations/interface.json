@@ -1,11 +1,5 @@
 {
   "keys": {
-    "blackout-interface/subtitles": "SUBTITLES",
-    "blackout-interface/show_subtitles": "SHOW SUBTITLES",
-    "blackout-interface/subtitle_background": "SUBTITLE BACKGROUND",
-    "blackout-interface/text_size": "TEXT SIZE",
-    "blackout-interface/emphasize_current_word": "EMPHASIZE CURRENT WORD",
-    "blackout-interface/enemy_subtitles": "ENEMY SUBTITLES",
     "blackout-interface/colour_blind_mode": "COLOUR BLIND MODE",
     "blackout-interface/pause_on_focus_loss": "PAUSE ON FOCUS LOSS",
     "blackout-interface/menu_animations": "MENU ANIMATIONS",

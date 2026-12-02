@@ -8,7 +8,7 @@ Runtime provides the baseline PC integration and the C++23 mod SDK for the Black
 | --- | --- |
 | `src/runtime/` | Lifecycle, dependencies, registration ownership, guest hooks and callbacks, package import, Mods menu |
 | `src/core/`, `src/symbols/` | Guest memory utilities and named functions for supported images |
-| `src/ui/`, `src/interface/` | Native menu construction and animation, settings contributions, HUD and subtitles |
+| `src/ui/`, `src/interface/` | Native menu construction and animation, settings contributions, HUD presentation |
 | `src/input/`, `src/audio/`, `src/display/` | Controller and keyboard input, adaptive triggers, audio and display configuration |
 | `src/simulation/` | Frame timing and rate-independent movement, physics, debris and weapon updates |
 | `src/i18n/`, `src/truetype/` | Localization contributions and selection, registered fonts and native text integration |
@@ -16,7 +16,7 @@ Runtime provides the baseline PC integration and the C++23 mod SDK for the Black
 
 ## Player settings
 
-Under **Options → Interface**, Menu Animations controls page transitions. Animations Speed ranges from 1× to 5× and becomes available when transitions are enabled. Text and Subtitles have separate pages. Under **Display**, Monitor controls the output and render resolution, VSync, HDR and frame limit. Camera controls world and viewmodel FOV. The optional Graphics mod adds its own page under Display.
+Under **Options → Interface**, Menu Animations controls page transitions. Animations Speed ranges from 1× to 5× and becomes available when transitions are enabled. Text settings are on the Text page. Optional mods can contribute their own Interface pages. Under **Display**, Monitor controls the output and render resolution, VSync, HDR and frame limit. Camera controls world and viewmodel FOV. The optional Graphics mod adds its own page under Display.
 
 Gyro aiming can run continuously or only while aiming. Gyro Aim Gain scales gyro motion while aiming and leaves stick input independent. The controller settings also provide per-axis inversion, sensitivity down to 0.01 and stick deadzones in 0.01 steps. On DualSense, the adaptive trigger settings can drive recoil back across the weapon’s firing point.
 

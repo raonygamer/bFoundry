@@ -15,7 +15,4 @@ target_sources(blackout-runtime-module PRIVATE
     settings/InterfaceSettings.cpp
     frontend/ColourFilter.cpp
     frontend/MenuOverlay.cpp
-    subtitles/CaptionRenderer.cpp
-    subtitles/SubtitleLibrary.cpp
-    subtitles/SubtitlePlayback.cpp
 )

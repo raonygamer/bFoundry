@@ -13,16 +13,11 @@ namespace presentation
     public:
         enum class Control
         {
-            Enabled,
-            Background,
-            Scale,
-            Emphasis,
-            FPSCounter,
+            FPSCounter = 4,
             ColourBlind,
             MenuAnimations,
             PauseOnFocusLoss,
-            Enemies,
-            AnimationSpeed
+            AnimationSpeed = 9
         };
         static constexpr char Service[] = "interface.settings.1";
         static const blackout::SettingValues& controls();
@@ -32,11 +27,6 @@ namespace presentation
         static bool menuAnimations();
         static unsigned animationSpeed();
         static bool pauseOnFocusLoss();
-        static bool enabled();
-        static bool enemies();
-        static bool emphasis();
-        static bool background();
-        static unsigned scale();
 
     private:
         static constexpr std::size_t s_Count = static_cast<size_t>(Control::AnimationSpeed) + 1;

@@ -81,7 +81,7 @@ namespace presentation
         return InterfaceSettings::fpsCounter() || (anchor.Page != Title::None && anchor.Page == titlePage(page));
     }
 
-    void MenuOverlay::draw(const blackout::CaptionCanvas& canvas, float fps, const char* page)
+    void MenuOverlay::draw(const blackout::HUDCanvas& canvas, float fps, const char* page)
     {
         constexpr float ink = 186 / 255.f, size = 15;
         if (InterfaceSettings::fpsCounter())
