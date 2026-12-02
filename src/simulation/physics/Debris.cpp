@@ -1,5 +1,5 @@
 #include "Debris.hpp"
-#include "../timing/FrameClock.hpp"
+#include "../timing/FrameCounter.hpp"
 #include <blackout/Context.hpp>
 #include <blackout/GuestProbe.hpp>
 
@@ -14,23 +14,7 @@ namespace simulation
             float Angle;
         };
 
-        class FrameCounter
-        {
-        public:
-            bool advance()
-            {
-                m_Phase += FrameClock::share();
-                if (m_Phase < 1.f)
-                    return false;
-                m_Phase -= 1.f;
-                return true;
-            }
-
-        private:
-            float m_Phase{};
-        };
-
-        FrameCounter s_Shards, s_Sound;
+        FrameCounter s_Shards;
         bool s_Tick{};
         blackout::GuestFunction s_Update;
 
@@ -44,14 +28,9 @@ namespace simulation
     bool Debris::start(const blackout::ModAPI& api)
     {
         s_Shards = {};
-        s_Sound = {};
         static constexpr blackout::GuestProbe s_Lifetime{ [](X86Context&)
         {
             return s_Tick;
-        } };
-        static constexpr blackout::GuestProbe s_Audio{ [](X86Context&)
-        {
-            return s_Sound.advance();
         } };
         static constexpr blackout::GuestProbe s_Spin{ [](X86Context& cpu)
         {
@@ -70,7 +49,7 @@ namespace simulation
             return true;
         } };
         return api.registerHook(Shard::UpdateAll, update, &s_Update) &&
-               s_Lifetime.publish(api, "ShardTick") && s_Audio.publish(api, "SoundCountdownTick") &&
+               s_Lifetime.publish(api, "ShardTick") &&
                s_Spin.publish(api, "ShardSpinGain") && s_Turn.publish(api, "ShardTurn") && s_Move.publish(api, "ShardStep");
     }
 }

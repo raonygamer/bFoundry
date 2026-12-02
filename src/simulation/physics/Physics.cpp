@@ -1,8 +1,8 @@
 #include "Physics.hpp"
+#include "../RetailStep.hpp"
 #include "../timing/FrameClock.hpp"
 #include "PhysicsWorld.hpp"
 #include <blackout/Context.hpp>
-#include <blackout/GuestProbe.hpp>
 #include <cmath>
 
 namespace simulation
@@ -26,15 +26,35 @@ namespace simulation
             bool Tick{};
         };
 
+        // US retail dynamics and joint solver instruction boundaries.
+        struct SolverSteps
+        {
+            using UpdateWorld = RetailStep<0x1F11CD>;
+            using BodyDamping = RetailStep<0x77D9B>;
+            using LinearLimit = RetailStep<0x77DFF>;
+            using AngularLimit = RetailStep<0x77E74>;
+            using JointGap = RetailStep<0x78B0F>;
+            using JointReturn = RetailStep<0x79327>;
+            using FirstLow = RetailStep<0x7941E>;
+            using FirstHigh = RetailStep<0x79429>;
+            using NextLow = RetailStep<0x79464>;
+            using NextHigh = RetailStep<0x7946F>;
+            using ContactReach = RetailStep<0xA18A5>;
+            using FirstLookAhead = RetailStep<0xE054A>;
+            using NextLookAhead = RetailStep<0xE056D>;
+            static constexpr unsigned IncrementRest = 0x77EE9, CheckRest = 0x77EEF;
+        };
+
+        blackout::GuestFunction s_IncrementRest{}, s_CheckRest{};
         RestCounter s_Rest;
 
-        bool advance(X86Context&)
+        void advance(X86Context&)
         {
             const auto system = *PhysicsSystem::Current;
             const auto world = system && system->Active ? system->Active->World : nullptr;
             const auto dt = FrameClock::seconds();
             if (!world || !(dt > 0))
-                return true;
+                return;
             world->rescale(dt);
             const auto share = FrameClock::share();
             if (world != s_Rest.World)
@@ -46,19 +66,17 @@ namespace simulation
             s_Rest.Tick = s_Rest.Phase >= 1.f;
             if (s_Rest.Tick)
                 s_Rest.Phase -= 1.f;
-            return true;
         }
 
-        bool damp(X86Context& cpu)
+        void damp(X86Context& cpu)
         {
             const auto share = FrameClock::share();
             for (unsigned i = 0; i < 2; ++i)
                 if (float& gain = cpu.xmm[i].f[0]; gain > 0)
                     gain = std::pow(gain, share);
-            return true;
         }
 
-        bool jointGap(X86Context& cpu)
+        void jointGap(X86Context& cpu)
         {
             const auto share = FrameClock::share();
             for (unsigned i = 0; i < 4; ++i)
@@ -66,10 +84,9 @@ namespace simulation
                 const auto motion = cpu.xmm[2].f[i];
                 cpu.xmm[1].f[i] = motion + (cpu.xmm[1].f[i] - motion) * share;
             }
-            return true;
         }
 
-        bool jointReturn(X86Context& cpu)
+        void jointReturn(X86Context& cpu)
         {
             const blackout::GPointer<JointLimits> limits(cpu.esp);
             const auto share = FrameClock::share();
@@ -83,40 +100,42 @@ namespace simulation
                 if (locked || low > 0)
                     low *= share;
             }
-            return true;
         }
 
         template <unsigned Register>
-        bool scale(X86Context& cpu)
+        void scale(X86Context& cpu)
         {
             cpu.xmm[Register].f[0] *= FrameClock::share();
-            return true;
+        }
+
+        void contactReach(X86Context& cpu)
+        {
+            cpu.xmm[1].f[0] = 1.f / FrameClock::retailSeconds();
+        }
+
+        void lookAhead(X86Context& cpu)
+        {
+            if (const auto share = FrameClock::share(); share > 0)
+                cpu.xmm[0].f[0] /= share;
+        }
+
+        void rest(X86Context* cpu, std::uint8_t* base)
+        {
+            (s_Rest.Tick ? s_IncrementRest : s_CheckRest)(cpu, base);
         }
     }
 
     bool Physics::start(const blackout::ModAPI& api)
     {
         s_Rest = {};
-        static constexpr blackout::GuestProbe s_Step{ advance }, s_Damping{ damp }, s_Speed{ scale<1> }, s_Cap{ scale<0> }, s_NextCap{ scale<6> }, s_Gap{ jointGap }, s_Return{ jointReturn };
-        static constexpr blackout::GuestProbe s_RestTick{ [](X86Context&)
-        {
-            return s_Rest.Tick;
-        } };
-        static constexpr blackout::GuestProbe s_Contact{ [](X86Context& cpu)
-        {
-            cpu.xmm[1].f[0] = 1.f / FrameClock::retailSeconds();
-            return true;
-        } };
-        static constexpr blackout::GuestProbe s_Ahead{ [](X86Context& cpu)
-        {
-            if (auto share = FrameClock::share(); share > 0)
-                cpu.xmm[0].f[0] /= share;
-            return true;
-        } };
-        return s_Step.publish(api, "PhysicsTime") && s_Damping.publish(api, "BodyDamping") &&
-               s_Speed.publish(api, "BodyTopSpeed") && s_RestTick.publish(api, "BodyRestTick") &&
-               s_Cap.publish(api, "JointTurnCap") && s_NextCap.publish(api, "JointTurnCapNext") &&
-               s_Contact.publish(api, "ContactReach") && s_Ahead.publish(api, "RagdollLookAhead") &&
-               s_Gap.publish(api, "JointAnchorGap") && s_Return.publish(api, "JointTurnBack");
+        s_CheckRest = api.resolveFunction(SolverSteps::CheckRest);
+        return s_CheckRest && api.registerHook(SolverSteps::IncrementRest, rest, &s_IncrementRest) &&
+               SolverSteps::UpdateWorld::install<advance>(api) && SolverSteps::BodyDamping::install<damp>(api) &&
+               SolverSteps::LinearLimit::install<scale<1>>(api) && SolverSteps::AngularLimit::install<scale<1>>(api) &&
+               SolverSteps::JointGap::install<jointGap>(api) && SolverSteps::JointReturn::install<jointReturn>(api) &&
+               SolverSteps::FirstLow::install<scale<0>>(api) && SolverSteps::FirstHigh::install<scale<0>>(api) &&
+               SolverSteps::NextLow::install<scale<6>>(api) && SolverSteps::NextHigh::install<scale<6>>(api) &&
+               SolverSteps::ContactReach::install<contactReach>(api) && SolverSteps::FirstLookAhead::install<lookAhead>(api) &&
+               SolverSteps::NextLookAhead::install<lookAhead>(api);
     }
 }

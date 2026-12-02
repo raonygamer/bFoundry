@@ -1,10 +1,10 @@
 #include "WeaponTiming.hpp"
+#include "../RetailStep.hpp"
 #include "../timing/FrameClock.hpp"
 #include "WeaponDischarge.hpp"
 #include "WeaponLayouts.hpp"
 #include <algorithm>
 #include <blackout/Context.hpp>
-#include <blackout/GuestProbe.hpp>
 #include <blackout/PointerInput.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <cmath>
@@ -17,6 +17,9 @@ namespace simulation
     {
         struct WeaponRoutines
         {
+            using Recoil = RetailStep<0x1E5FB7>;
+            using BeginSway = RetailStep<0x1E6392>;
+            using EndSway = RetailStep<0x1E644A>;
             static constexpr std::uint32_t Fire = 0x1EEFD0, Animate = 0x17B130, HoldSound = 0x13FC20, Zoom = 0x1BB2BA;
         };
 
@@ -62,24 +65,28 @@ namespace simulation
             s_Zoom(cpu, base);
         }
 
-        bool beginSway(X86Context& cpu)
+        void recoil(X86Context& cpu)
+        {
+            auto& keep = cpu.xmm[0].f[0];
+            keep = std::pow(keep, FrameClock::share());
+        }
+
+        void beginSway(X86Context& cpu)
         {
             s_Motion = blackout::GPointer<WeaponMotion>(cpu.eax);
             s_OriginalSway = s_Motion->Sway;
             const auto share = FrameClock::share();
             for (auto& gain : s_Motion->Sway)
                 gain = 1.f - std::pow(1.f - gain, share);
-            return true;
         }
 
-        bool endSway(X86Context&)
+        void endSway(X86Context&)
         {
             if (s_Motion)
             {
                 s_Motion->Sway = s_OriginalSway;
                 s_Motion = nullptr;
             }
-            return true;
         }
 
         void fire(X86Context* cpu, std::uint8_t* base)
@@ -151,14 +158,7 @@ namespace simulation
         s_Input = &*pointer;
         s_Events = &events;
         s_IdleEarly = false;
-        static constexpr blackout::GuestProbe s_Begin{ beginSway }, s_End{ endSway };
-        static constexpr blackout::GuestProbe s_Recoil{ [](X86Context& cpu)
-        {
-            auto& keep = cpu.xmm[0].f[0];
-            keep = std::pow(keep, FrameClock::share());
-            return true;
-        } };
         return api.registerHook(WeaponRoutines::Fire, fire, &s_Fire) && api.registerHook(WeaponRoutines::Animate, animate, &s_Animate) && api.registerHook(WeaponRoutines::HoldSound, holdSound, &s_Sound) &&
-               api.registerHook(WeaponRoutines::Zoom, zoom, &s_Zoom) && s_Begin.publish(api, "SwayBegin") && s_End.publish(api, "SwayEnd") && s_Recoil.publish(api, "RecoilDecay");
+               api.registerHook(WeaponRoutines::Zoom, zoom, &s_Zoom) && WeaponRoutines::BeginSway::install<beginSway>(api) && WeaponRoutines::EndSway::install<endSway>(api) && WeaponRoutines::Recoil::install<recoil>(api);
     }
 }
