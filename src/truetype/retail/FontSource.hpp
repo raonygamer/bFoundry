@@ -18,7 +18,6 @@ namespace retail
     struct BitmapGlyph
     {
         GlyphCell Cell;
-        float Left, Top;
         bool Artwork;
     };
 
@@ -30,13 +29,11 @@ namespace retail
     struct FontSource
     {
         int Width{}, Height{};
-        float ScaleX{}, ScaleY{}, LineSpacing{};
         Texture Descriptor{};
         blackout::GPointer<Glyph> TableEnd;
         std::map<std::uint16_t, BitmapGlyph> Glyphs;
         std::vector<BitmapPixel> Pixels;
         std::multimap<GlyphCell, LetterTarget> Letters;
-        float baseline() const;
         static std::optional<FontSource> capture(const blackout::ModAPI& api, const Font& font, Texture descriptor, const blackout::GuestGraphicsMemory& memory);
     };
 }

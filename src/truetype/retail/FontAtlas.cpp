@@ -53,7 +53,6 @@ namespace retail
     std::unique_ptr<FontAtlas> FontAtlas::create(const blackout::GuestGraphicsMemory& memory, const blackout::GuestMaterial& materials, const FontSource& source, const fonts::FontFace& face)
     {
         const auto w = source.Width, h = source.Height;
-        const float baseline = source.baseline();
         auto atlas = std::unique_ptr<FontAtlas>(new FontAtlas(memory, source.TableEnd));
         std::vector<Pixel> data((1 + 2 * h) * w);
         data.front() = word(h);
@@ -72,18 +71,23 @@ namespace retail
             blackout::GlyphMetrics metrics{};
             if (!cell.W || reserved.contains(cell) || !face.glyph(code, 1, metrics) || !sink->read(*face.Face.Get(), metrics.Index))
                 continue;
+            const auto& ink = metrics.Ink;
+            if (!(ink.Right > ink.Left && ink.Bottom > ink.Top))
+                continue;
+            // The game positions and sizes its text quads from these authored cells.
+            // Map the full design outline into that same quad, including its overhangs.
+            const float scaleX = cell.W / (ink.Right - ink.Left), scaleY = cell.H / (ink.Bottom - ink.Top);
+            const float originX = cell.X - ink.Left * scaleX, originY = cell.Y - ink.Top * scaleY;
             reserved.insert(cell);
             const auto record = word(static_cast<std::uint32_t>(data.size()));
-            const float originX = cell.X - glyph.Left * w, originY = cell.Y + (baseline / source.ScaleY - glyph.Top) * h;
             data.push_back(word(static_cast<std::uint32_t>(sink->segments().size())));
             for (const auto& curve : sink->segments())
                 for (auto point : { curve.Start, curve.Control, curve.End })
-                    data.push_back(word(coordinate(originX + point.x * w / (GlyphCurves::Em * source.ScaleX)) | (coordinate(originY + point.y * h / (GlyphCurves::Em * source.ScaleY)) << 16)));
+                    data.push_back(word(coordinate(originX + point.x * scaleX / GlyphCurves::Em) | (coordinate(originY + point.y * scaleY / GlyphCurves::Em) << 16)));
             for (int y = cell.Y; y < cell.Y + cell.H; ++y)
                 std::fill_n(data.begin() + (1 + h + y) * w + cell.X, cell.W, record);
             const auto [first, last] = source.Letters.equal_range(cell);
-            const auto left = (metrics.Ink.Left / source.ScaleX - glyph.Left) * w, right = (metrics.Ink.Right / source.ScaleX - glyph.Left) * w;
-            for (auto it = first; it != last; ++it) atlas->m_Spacing.add(it->second, left, right, w, w);
+            for (auto it = first; it != last; ++it) atlas->m_Spacing.add(it->second, cell.W, w);
         }
         if (data.size() == initial)
             return {};
