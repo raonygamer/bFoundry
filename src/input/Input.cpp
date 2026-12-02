@@ -32,6 +32,7 @@ void input::Input::stop()
 {
     ProfileKeyboard::stop();
     MenuPointer::stop();
+    CameraInput::stop();
     input::AdaptiveTriggers::release();
 }
 

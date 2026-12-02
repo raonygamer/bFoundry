@@ -17,7 +17,7 @@ namespace simulation
     {
         struct WeaponRoutines
         {
-            static constexpr std::uint32_t Fire = 0x1EEFD0, Animate = 0x17B130, HoldSound = 0x13FC20;
+            static constexpr std::uint32_t Fire = 0x1EEFD0, Animate = 0x17B130, HoldSound = 0x13FC20, Zoom = 0x1BB2BA;
         };
 
         template <class T>
@@ -35,7 +35,7 @@ namespace simulation
 
         const blackout::WeaponEvents* s_Events{};
         const blackout::PointerInput* s_Input{};
-        blackout::GuestFunction s_Fire, s_Animate, s_Sound;
+        blackout::GuestFunction s_Fire, s_Animate, s_Sound, s_Zoom;
         bool s_IdleEarly{};
         thread_local blackout::GPointer<WeaponMotion> s_Motion;
         thread_local std::array<float, 2> s_OriginalSway;
@@ -46,20 +46,20 @@ namespace simulation
             return world && owner && owner.resolve() == &world->Local;
         }
 
-        bool zoom(X86Context& cpu)
+        void zoom(X86Context* cpu, std::uint8_t* base)
         {
-            const blackout::GPointer<retail::WeaponInstance> weapon(cpu.ecx);
+            const blackout::GPointer<retail::WeaponInstance> weapon(cpu->ecx);
             const blackout::GPointer<Player> owner(weapon->Owner);
             const float old = owner->Zoom;
             if (!(old > 0))
-                return true;
+                return s_Zoom(cpu, base);
             const auto share = FrameClock::share();
-            auto& next = cpu.xmm[0].f[0];
+            auto& next = cpu->xmm[0].f[0];
             if (next != old)
                 next = !weapon->Aiming && old > 1.f ? 1.f + (old - 1.f) * std::pow((next - 1.f) / (old - 1.f), share) : old * std::pow(next / old, share);
             if (local(owner) && owner->Weapon == weapon)
                 s_Events->zoom(weapon.address(), old, next, share, s_Input->keyboardActive());
-            return true;
+            s_Zoom(cpu, base);
         }
 
         bool beginSway(X86Context& cpu)
@@ -151,7 +151,7 @@ namespace simulation
         s_Input = &*pointer;
         s_Events = &events;
         s_IdleEarly = false;
-        static constexpr blackout::GuestProbe s_Zoom{ zoom }, s_Begin{ beginSway }, s_End{ endSway };
+        static constexpr blackout::GuestProbe s_Begin{ beginSway }, s_End{ endSway };
         static constexpr blackout::GuestProbe s_Recoil{ [](X86Context& cpu)
         {
             auto& keep = cpu.xmm[0].f[0];
@@ -159,6 +159,6 @@ namespace simulation
             return true;
         } };
         return api.registerHook(WeaponRoutines::Fire, fire, &s_Fire) && api.registerHook(WeaponRoutines::Animate, animate, &s_Animate) && api.registerHook(WeaponRoutines::HoldSound, holdSound, &s_Sound) &&
-               s_Zoom.publish(api, "ZoomStep") && s_Begin.publish(api, "SwayBegin") && s_End.publish(api, "SwayEnd") && s_Recoil.publish(api, "RecoilDecay");
+               api.registerHook(WeaponRoutines::Zoom, zoom, &s_Zoom) && s_Begin.publish(api, "SwayBegin") && s_End.publish(api, "SwayEnd") && s_Recoil.publish(api, "RecoilDecay");
     }
 }
