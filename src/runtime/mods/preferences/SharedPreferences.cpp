@@ -1,4 +1,5 @@
 #include "SharedPreferences.hpp"
+#include "ModStorage.hpp"
 #include "runtime/mods/lifecycle/ModManager.hpp"
 #include <algorithm>
 #include <cmath>
@@ -199,7 +200,7 @@ namespace mods
             return true; // Earlier hosts publish the shared preference services.
         auto& store = s_Instance;
         store.m_API = &api;
-        store.m_File = dataDirectory(&api) / "settings.json";
+        store.m_File = ModStorage::directory(api) / "settings.json";
         store.load(modsDirectory().parent_path() / "black.toml");
         const auto& platform = host();
         if (platform.Size >= offsetof(blackout::RuntimeHost, SetSystemLinkEndpoint) + sizeof(platform.SetSystemLinkEndpoint) && platform.SetSystemLinkEndpoint)

@@ -28,8 +28,13 @@ namespace mods
     bool start(const blackout::RuntimeHost*, const char* directory, const char* ownDirectory);
     const blackout::RuntimeHost& host();
     const std::filesystem::path& modsDirectory();
-    std::filesystem::path dataDirectory(const blackout::ModAPI* api);
-    std::filesystem::path preferencePath(const blackout::ModAPI* api);
+
+    struct StorageIdentity
+    {
+        std::string_view Name, UUID;
+    };
+
+    StorageIdentity storageIdentity(const blackout::ModAPI* owner);
     void tick(bool gameplay, bool focused, int level);
     void shutdown();
     std::vector<ModInfo> list();

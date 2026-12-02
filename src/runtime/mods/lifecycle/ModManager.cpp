@@ -506,35 +506,11 @@ namespace mods
         return s_ModsDirectory;
     }
 
-    fs::path dataDirectory(const blackout::ModAPI* api)
+    StorageIdentity storageIdentity(const blackout::ModAPI* owner)
     {
         for (const auto& [uuid, mod] : s_Mods)
-            if (&mod.API == api)
-                return s_ModsDirectory.parent_path() / "data" / "mods" / (mod.Info.ID.empty() || s_Index.ambiguous(mod.Info.ID) ? uuid : mod.Info.ID);
-        return {};
-    }
-
-    fs::path preferencePath(const blackout::ModAPI* api)
-    {
-        // Module descriptors and their identities are fixed before the first BlackoutLoad.
-        for (const auto& [uuid, mod] : s_Mods)
-            if (&mod.API == api)
-            {
-                const auto dest = dataDirectory(api) / "preferences.json";
-                const auto old = s_ModsDirectory.parent_path() / "preferences" / (uuid + ".json");
-                std::error_code ec;
-                if (!fs::exists(dest, ec) && fs::exists(old, ec))
-                {
-                    fs::create_directories(dest.parent_path(), ec);
-                    // Linking publishes a complete old document atomically; subsequent saves replace the new path.
-                    fs::create_hard_link(old, dest, ec);
-                    if (ec && fs::exists(dest))
-                        ec.clear();
-                    if (ec)
-                        return old;
-                }
-                return dest;
-            }
+            if (&mod.API == owner)
+                return { mod.Info.ID.empty() || s_Index.ambiguous(mod.Info.ID) ? uuid : mod.Info.ID, uuid };
         return {};
     }
 

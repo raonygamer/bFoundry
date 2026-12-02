@@ -4,13 +4,41 @@
 
 namespace mods
 {
+    namespace
+    {
+        namespace fs = std::filesystem;
+
+        struct PreferenceFiles
+        {
+            fs::path Current, Previous;
+        };
+
+        fs::path dataDirectory(StorageIdentity identity)
+        {
+            return identity.Name.empty() ? fs::path{} : modsDirectory().parent_path() / "data" / "mods" / identity.Name;
+        }
+
+        PreferenceFiles preferenceFiles(const blackout::ModAPI* owner)
+        {
+            const auto identity = storageIdentity(owner);
+            if (identity.UUID.empty())
+                return {};
+            return { dataDirectory(identity) / "preferences.json", modsDirectory().parent_path() / "preferences" / (std::string(identity.UUID) + ".json") };
+        }
+    }
+
+    fs::path ModStorage::directory(const blackout::ModAPI& owner)
+    {
+        return dataDirectory(storageIdentity(&owner));
+    }
+
     const blackout::ModData& ModStorage::directories()
     {
         static constexpr blackout::ModData s_Directories{ [](const blackout::ModAPI* owner, void* context, blackout::ModData::Visitor visitor)
         {
             try
             {
-                const auto path = dataDirectory(owner);
+                const auto path = dataDirectory(storageIdentity(owner));
                 if (path.empty() || !visitor)
                     return false;
                 std::filesystem::create_directories(path);
@@ -35,11 +63,11 @@ namespace mods
         {
             try
             {
-                const auto path = preferencePath(api);
-                if (path.empty() || !key || !visit)
+                const auto files = preferenceFiles(api);
+                if (files.Current.empty() || !key || !visit)
                     return Result::Unavailable;
                 JSON document;
-                if (auto status = JSONDocument::read(path, document); status != Result::Success)
+                if (auto status = JSONDocument::readOrImport(files.Current, files.Previous, document); status != Result::Success)
                     return status;
                 const JSON::json_pointer pointer(key);
                 if (!document.contains(pointer))
@@ -61,19 +89,19 @@ namespace mods
         {
             try
             {
-                const auto path = preferencePath(api);
-                if (path.empty())
+                const auto files = preferenceFiles(api);
+                if (files.Current.empty())
                     return Result::Unavailable;
                 if (!bytes || !count)
                     return Result::InvalidData;
                 const auto patch = JSON::parse(bytes, bytes + count, nullptr, false);
                 if (!patch.is_object())
                     return Result::InvalidData;
-                return JSONDocument::update(path, [&](JSON& document)
+                return JSONDocument::update(files.Current, [&](JSON& document)
                 {
                     document.merge_patch(patch);
                     return true;
-                });
+                }, files.Previous);
             }
             catch (...)
             {

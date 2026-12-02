@@ -121,6 +121,21 @@ namespace mods
         return Result::Success;
     }
 
+    JSONDocument::Result JSONDocument::readOrImport(const fs::path& path, const fs::path& previous, JSON& value)
+    {
+        const auto current = read(path, value);
+        if (current != Result::Missing)
+            return current;
+        JSON imported;
+        const auto legacy = read(previous, imported);
+        if (legacy != Result::Success)
+            return legacy;
+        const auto result = initialize(path, imported);
+        if (result == Result::Success)
+            value = std::move(imported);
+        return result;
+    }
+
     JSONDocument::Result JSONDocument::initialize(const fs::path& path, JSON& value)
     {
         std::error_code error;
@@ -134,7 +149,7 @@ namespace mods
         return state == Result::Missing ? replace(path, value) : state;
     }
 
-    JSONDocument::Result JSONDocument::update(const fs::path& path, const std::function<bool(JSON&)>& edit)
+    JSONDocument::Result JSONDocument::update(const fs::path& path, const std::function<bool(JSON&)>& edit, const fs::path& previous)
     {
         std::error_code error;
         fs::create_directories(path.parent_path(), error);
@@ -145,6 +160,8 @@ namespace mods
             return Result::Unavailable;
         JSON document = JSON::object();
         auto state = read(path, document);
+        if (state == Result::Missing && !previous.empty())
+            state = read(previous, document);
         if (state != Result::Success && state != Result::Missing)
             return state;
         if (!edit(document) || !document.is_object())

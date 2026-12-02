@@ -47,4 +47,26 @@ int main(int argc, char** argv)
     std::string bytes;
     std::ifstream(path) >> bytes;
     assert(bytes == "unreadable");
+    const auto legacy = path.parent_path() / "legacy.json";
+    const auto migrated = path.parent_path() / "mod" / "preferences.json";
+    const auto mergeFirst = path.parent_path() / "second-mod" / "preferences.json";
+    const JSON original = { { "custom", { { "enabled", false } } }, { "unknown", 42 } };
+    std::ofstream(legacy) << original;
+    assert(Document::readOrImport(migrated, legacy, after) == Result::Success && after == original);
+    assert(!std::filesystem::equivalent(migrated, legacy));
+    const auto change = [](JSON& value)
+    {
+        value["custom"]["enabled"] = true;
+        return true;
+    };
+    assert(Document::update(mergeFirst, change, legacy) == Result::Success);
+    std::ofstream(legacy) << "invalid";
+    assert(Document::readOrImport(mergeFirst, legacy, after) == Result::Success && after.at("unknown") == 42 && after.at("custom").at("enabled") == true);
+    const auto fresh = path.parent_path() / "fresh.json";
+    assert(Document::readOrImport(fresh, legacy, after) == Result::InvalidData);
+    assert(Document::update(fresh, change, legacy) == Result::InvalidData);
+    assert(!std::filesystem::exists(fresh));
+    std::filesystem::remove(legacy);
+    assert(Document::readOrImport(fresh, legacy, after) == Result::Missing);
+    assert(Document::update(fresh, change, legacy) == Result::Success);
 }
