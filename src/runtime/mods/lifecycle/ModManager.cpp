@@ -511,7 +511,8 @@ namespace mods
             const auto self = fs::u8path(ownDirectory);
             std::set<std::string> bundles;
             std::string runtime;
-            s_Preferences.load(root);
+            if (!s_Preferences.load(root))
+                host->Log("Cannot read mod activation preferences. Using manifest defaults.");
             std::map<std::string, const Manifest*> available;
             auto packages = ModDiscovery::discover(root / "bundled", root, [](const fs::path& path, const std::string& error)
             {
@@ -564,8 +565,8 @@ namespace mods
             s_Activation.initialize(s_Plan, available, enabled);
             for (const auto& id : s_Plan.Order)
                 s_Mods.at(id).Enabled = enabled.contains(id) || s_Activation.alwaysActive(id);
-            if (std::filesystem::exists(root / "enabled.txt") && !std::filesystem::exists(root / "preferences.txt"))
-                s_Preferences.save({}, false);
+            if (s_Preferences.needsMigration() && !s_Preferences.save({}, false))
+                host->Log("Could not migrate mod activation preferences to mods/enabled.json.");
             for (auto& [id, reason] : s_Plan.Errors) s_Mods.at(id).Status = reason;
             s_LegacyAPI = { 1, sizeof(s_LegacyAPI), s_Host->Guest.ImageSHA1, s_Registry.legacySymbols().data(), s_Registry.legacySymbols().size(), [](const char* name)
             {
