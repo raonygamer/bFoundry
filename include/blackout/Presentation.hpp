@@ -39,5 +39,16 @@ namespace blackout
         }
     };
 
+    struct PresentationTiming
+    {
+        float (*FrameRate)();
+
+        float frameRate() const
+        {
+            return FrameRate();
+        }
+    };
+
+    inline constexpr char PresentationTimingService[] = "window.presentation.timing.1";
     inline constexpr char PresentationService[] = "window.presentation.1";
 }

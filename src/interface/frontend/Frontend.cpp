@@ -1,4 +1,5 @@
 #include "Frontend.hpp"
+#include "MenuOverlay.hpp"
 #include "MenuRails.hpp"
 #include "interface/settings/InterfaceSettings.hpp"
 #include "ui/animation/MovieInterpolation.hpp"
@@ -79,6 +80,7 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
     static constexpr blackout::MenuDrawProvider s_Draw{ [](const blackout::MenuDraw& draw)
     {
         ui::MovieInterpolation::instance().begin(draw, true);
+        MenuOverlay::onMovieDraw(draw.Root);
     },
                                                         []
     {

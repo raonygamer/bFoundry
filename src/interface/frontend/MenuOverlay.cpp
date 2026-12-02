@@ -2,10 +2,15 @@
 #include "interface/settings/InterfaceSettings.hpp"
 #include "ui/flash/FlashService.hpp"
 #include <atomic>
+#include <blackout/FlashClip.hpp>
 #include <blackout/NativeUI.hpp>
+#include <blackout/Presentation.hpp>
+#include <blackout/RetailMenuRequest.hpp>
+#include <blackout/ServiceRef.hpp>
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <optional>
 
 namespace presentation
 {
@@ -25,6 +30,13 @@ namespace presentation
         };
 
         std::atomic<Anchor> s_Anchor{};
+        std::optional<blackout::ServiceRef<blackout::PresentationTiming>> s_Timing;
+
+        const char* currentPage()
+        {
+            const auto ui = *retail::MenuRequest::Current;
+            return ui ? ui->Page : "";
+        }
 
         Title titlePage(const char* page)
         {
@@ -34,6 +46,16 @@ namespace presentation
                 return Title::Start;
             return Title::None;
         }
+    }
+
+    void MenuOverlay::onMovieDraw(std::uint32_t root)
+    {
+        using namespace blackout::movie;
+        if (!s_Timing || !*s_Timing)
+            return;
+        constexpr int menuLevel = 4;
+        ClipHandle movie(root);
+        sample(currentPage(), clipType(movie) == MovieType && depth(movie) == menuLevel ? root : 0);
     }
 
     void MenuOverlay::sample(const char* page, std::uint32_t root)
@@ -107,11 +129,24 @@ namespace presentation
     bool MenuOverlay::publish(const blackout::ModAPI& api)
     {
         static constexpr blackout::MenuOverlay s_Overlay{ sample, visible, draw };
-        return api.publishService(blackout::MenuOverlayService, &s_Overlay);
+        if (!api.publishService(blackout::MenuOverlayService, &s_Overlay))
+            return false;
+        s_Timing.emplace(api, blackout::PresentationTimingService);
+        if (!*s_Timing)
+            return true;
+        static constexpr blackout::HUDLayer s_Layer{ []
+        {
+            return visible(currentPage());
+        }, [](const blackout::HUDCanvas& canvas)
+        {
+            draw(canvas, (*s_Timing)->frameRate(), currentPage());
+        } };
+        return api.publishService("hud.layer.blackout-runtime.frontend", &s_Layer);
     }
 
     void MenuOverlay::release()
     {
         s_Anchor.store({}, std::memory_order_relaxed);
+        s_Timing.reset();
     }
 }
