@@ -47,6 +47,7 @@ namespace runtime
             return;
         localization::Internationalization::event(*event);
         fonts::TrueType::event(*event);
+        input::Input::event(*event);
     }
     void Baseline::stop()
     {

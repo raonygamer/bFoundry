@@ -3,6 +3,7 @@
 #include "controls/MovieInput.hpp"
 #include "dualsense/AdaptiveTriggers.hpp"
 #include "keyboard/KeyboardMapping.hpp"
+#include "keyboard/ProfileKeyboard.hpp"
 #include "settings/InputMenus.hpp"
 #include "settings/SettingsMenu.hpp"
 #include <blackout/ModAPI.hpp>
@@ -22,10 +23,16 @@ bool input::Input::start(const blackout::ModAPI& api)
         return false;
     if (!input::AdaptiveTriggers::publish(api))
         return false;
-    return true;
+    return ProfileKeyboard::start(api);
 }
 
 void input::Input::stop()
 {
+    ProfileKeyboard::stop();
     input::AdaptiveTriggers::release();
+}
+
+void input::Input::event(const blackout::EventInfo& info)
+{
+    ProfileKeyboard::update(info);
 }

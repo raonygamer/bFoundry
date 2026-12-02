@@ -20,5 +20,6 @@ target_sources(blackout-runtime-module PRIVATE
     menu/SetupValues.cpp
     menu/SharedCategories.cpp
     menu/OptionScenes.cpp
+    flash/MovieScript.cpp
     flash/FlashService.cpp
 )
