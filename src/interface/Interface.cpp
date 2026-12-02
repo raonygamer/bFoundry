@@ -8,6 +8,7 @@
 #include "profile/ProfileMessages.hpp"
 #include "prompts/ButtonPrompts.hpp"
 #include "prompts/ControllerArtwork.hpp"
+#include "prompts/InlinePrompts.hpp"
 #include "prompts/MenuArtwork.hpp"
 #include "prompts/MenuLegends.hpp"
 #include "prompts/PromptWording.hpp"
@@ -21,7 +22,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
         return false;
     if (!ProfileMessages::start(api) || !presentation::TitleMenu::publish(api))
         return false;
-    if (!presentation::ControllerArtwork::publish(api) || !presentation::ButtonPrompts::publish(api, api.Directory) || !MenuLegends::publish(api) || !PromptWording::start(api))
+    if (!presentation::ControllerArtwork::publish(api) || !presentation::ButtonPrompts::publish(api, api.Directory) || !InlinePrompts::start(api) || !MenuLegends::publish(api) || !PromptWording::start(api))
         return false;
     if (!presentation::ControlHUD::publish(api, api.Directory))
         return false;
@@ -36,6 +37,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
 
 void presentation::Interface::stop()
 {
+    InlinePrompts::stop();
     MenuArtwork::stop();
     PromptWording::stop();
     presentation::Frontend::release();

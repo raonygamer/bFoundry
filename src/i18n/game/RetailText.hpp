@@ -20,7 +20,7 @@ namespace localization
 
         struct Substitution
         {
-            std::string_view (*Argument)();
+            std::string_view (*Argument)(std::uint32_t id);
             std::string (*Format)(std::string_view original, std::string_view argument);
         };
 
@@ -33,6 +33,7 @@ namespace localization
             Substitution Rule;
             std::string Source, Argument;
             std::uint32_t Address{};
+            std::uint64_t Revision{};
         };
 
         struct Row
@@ -44,7 +45,7 @@ namespace localization
             std::atomic<std::uint32_t> Address{};
         };
 
-        std::uint32_t substitute(BoundSubstitution& row, blackout::GPointer<const char> original);
+        std::uint32_t substitute(std::uint32_t id, BoundSubstitution& row, blackout::GPointer<const char> original);
         std::uint32_t store(const std::string& value);
         static void lookup(X86Context* cpu, std::uint8_t* base);
         std::uint32_t address(Row& row);

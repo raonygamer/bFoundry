@@ -5,6 +5,7 @@ target_sources(blackout-runtime-module PRIVATE
     menu/TitleMenu.cpp
     prompts/ButtonPrompts.cpp
     prompts/ControllerArtwork.cpp
+    prompts/InlinePrompts.cpp
     prompts/MenuLegends.cpp
     prompts/MenuArtwork.cpp
     prompts/PromptWording.cpp

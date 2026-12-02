@@ -18,6 +18,7 @@ namespace input
     public:
         static const blackout::KeyboardBindings& operations();
         static void reset();
+        static std::uint64_t revision();
         static bool publish(const blackout::ModAPI& api);
 
     private:
@@ -29,6 +30,7 @@ namespace input
         const blackout::PreferenceFile* m_File{};
         std::atomic<std::shared_ptr<const Layout>> m_Layout;
         std::mutex m_Edit;
+        std::atomic<std::uint64_t> m_Revision{};
         Layout defaults() const;
         Keys parse(std::string_view saved) const;
         std::string join(const Keys& keys, bool labels) const;

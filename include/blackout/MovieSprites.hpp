@@ -18,6 +18,19 @@ namespace blackout
 
     inline constexpr char SpriteAtlasService[] = "graphics.sprite.atlas.1";
 
+    // Borrowed, NUL-terminated UTF-8 for artwork supported by the inline text renderer.
+    struct SpriteFont
+    {
+        const char* (*Find)(const char* name);
+
+        const char* find(const char* name) const
+        {
+            return Find(name);
+        }
+    };
+
+    inline constexpr char SpriteFontService[] = "graphics.sprite.font.1";
+
     struct ViewSprite
     {
         std::uint32_t Image;

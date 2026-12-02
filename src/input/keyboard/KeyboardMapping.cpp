@@ -78,8 +78,14 @@ namespace input
                     keys.push_back(code);
             m_Preferences->set(s_Table, KeyboardLayout::Actions[action].ID, join(keys, false).c_str());
             m_Layout.store(std::move(updated));
+            ++m_Revision;
         }
         m_File->save();
+    }
+
+    std::uint64_t KeyboardMapping::revision()
+    {
+        return s_Instance.m_Revision.load();
     }
 
     void KeyboardMapping::reset()
@@ -88,6 +94,7 @@ namespace input
         std::lock_guard lock(self.m_Edit);
         for (const auto& action : KeyboardLayout::Actions) self.m_Preferences->set(s_Table, action.ID, nullptr);
         self.m_Layout.store(std::make_shared<Layout>(self.defaults()));
+        ++self.m_Revision;
     }
 
     std::string KeyboardMapping::buttonKey(int button) const

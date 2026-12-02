@@ -77,15 +77,15 @@ namespace presentation
             return false;
         using Rule = localization::RetailText::Substitution;
         static constexpr Rule s_Storage{ nullptr, storage };
-        static constexpr Rule s_Start{ []() -> std::string_view
+        static constexpr Rule s_Start{ [](std::uint32_t) -> std::string_view
         {
             return (**s_Pointer).keyboardActive() ? "ENTER" : ControllerArtwork::physical(12).Label;
         }, startButton };
-        static constexpr Rule s_Confirm{ []() -> std::string_view
+        static constexpr Rule s_Confirm{ [](std::uint32_t) -> std::string_view
         {
             return (**s_Pointer).keyboardActive() ? "ENTER" : "";
         }, keyboardButton };
-        static constexpr Rule s_Back{ []() -> std::string_view
+        static constexpr Rule s_Back{ [](std::uint32_t) -> std::string_view
         {
             return (**s_Pointer).keyboardActive() ? "ESC" : "";
         }, keyboardButton };

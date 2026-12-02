@@ -61,19 +61,21 @@ namespace localization
         return true;
     }
 
-    std::uint32_t RetailText::substitute(BoundSubstitution& row, blackout::GPointer<const char> original)
+    std::uint32_t RetailText::substitute(std::uint32_t id, BoundSubstitution& row, blackout::GPointer<const char> original)
     {
-        const auto argument = row.Rule.Argument ? row.Rule.Argument() : std::string_view{};
+        const auto argument = row.Rule.Argument ? row.Rule.Argument(id) : std::string_view{};
         if (row.Rule.Argument && argument.empty())
             return 0;
         const std::string_view source(original.resolve());
         std::lock_guard lock(m_Mutex);
-        if (row.Source == source && row.Argument == argument)
+        const auto revision = Catalog::instance().revision();
+        if (row.Source == source && row.Argument == argument && row.Revision == revision)
             return row.Address;
         const auto formatted = row.Rule.Format(source, argument);
         const auto replacement = formatted == source ? 0 : store(formatted);
         if (formatted != source && !replacement)
             return 0;
+        row.Revision = revision;
         row.Source = source;
         row.Argument = argument;
         row.Address = replacement;
@@ -89,7 +91,7 @@ namespace localization
         if (entry == text.m_Rows.end() || (!cpu->eax && !entry->second.Literal))
             return;
         auto& row = entry->second;
-        const auto replacement = row.Expansion ? text.substitute(*row.Expansion, blackout::GPointer<const char>(cpu->eax)) : text.address(row);
+        const auto replacement = row.Expansion ? text.substitute(id, *row.Expansion, blackout::GPointer<const char>(cpu->eax)) : text.address(row);
         if (replacement)
             cpu->eax = replacement;
     }

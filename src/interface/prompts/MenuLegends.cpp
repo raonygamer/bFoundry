@@ -1,6 +1,7 @@
 #include "MenuLegends.hpp"
 #include "ButtonPrompts.hpp"
 #include "ControllerArtwork.hpp"
+#include "InlinePrompts.hpp"
 #include "MenuArtwork.hpp"
 #include "ui/menu/FullscreenScenes.hpp"
 #include <blackout/FlashClip.hpp>
@@ -103,8 +104,10 @@ namespace presentation
         s_Pointer = &*pointer;
         static constexpr blackout::MovieDecorations s_Pass{ [](X86Context& cpu, std::uint32_t root)
         {
+            const bool keyboard = s_Pointer->keyboardActive();
+            InlinePrompts::update(keyboard);
             MenuArtwork::clear();
-            place(cpu, ClipHandle(root), s_Pointer->keyboardActive(), 8);
+            place(cpu, ClipHandle(root), keyboard, 8);
         } };
         return api.publishService(blackout::MovieDecorationsService, &s_Pass);
     }
