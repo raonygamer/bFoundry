@@ -15,6 +15,8 @@ namespace input
         static blackout::GamepadLayout layout();
         static void capture(blackout::GamepadCapture& state, int action);
 
+        static void remap(const blackout::GamepadLayout& layout, std::uint8_t* analog, std::uint16_t& buttons);
+
     private:
         static Bindings s_Instance;
         std::mutex m_Mutex;
@@ -22,6 +24,5 @@ namespace input
         const blackout::GamepadHardware* m_Hardware{};
         const blackout::PreferenceStrings* m_Strings{};
         const blackout::PreferenceFile* m_File{};
-        static void remap(const blackout::GamepadLayout& layout, std::uint8_t* analog, std::uint16_t& buttons);
     };
 }

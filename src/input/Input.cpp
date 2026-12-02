@@ -1,5 +1,6 @@
 #include "Input.hpp"
 #include "camera/CameraInput.hpp"
+#include "controls/ActiveDevice.hpp"
 #include "controls/Bindings.hpp"
 #include "controls/MovieInput.hpp"
 #include "dualsense/AdaptiveTriggers.hpp"
@@ -13,7 +14,7 @@
 bool input::Input::start(const blackout::ModAPI& api)
 {
 
-    if (!input::Bindings::publish(api))
+    if (!ActiveDevice::publish(api) || !Bindings::publish(api))
         return false;
     if (!input::SettingsMenu::publish(api))
         return false;

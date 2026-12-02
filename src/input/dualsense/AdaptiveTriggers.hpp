@@ -16,6 +16,7 @@ namespace input
         static void frame(const blackout::EventInfo& info);
         static blackout::TriggerGauges gauges();
         static blackout::AimPressure aim();
+        static const blackout::GamepadEffects& effects();
         static bool publish(const blackout::ModAPI& api);
         static void release();
         static const blackout::WeaponEvents& weaponEvents();

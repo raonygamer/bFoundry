@@ -4,6 +4,7 @@
 #include <blackout/ControllerInput.hpp>
 #include <blackout/ModAPI.hpp>
 #include <blackout/PointerInput.hpp>
+#include <blackout/PortMapping.hpp>
 
 namespace input
 {
@@ -19,6 +20,7 @@ namespace input
         const blackout::ModAPI* m_API{};
         const blackout::PointerInput* m_Pointer{};
         blackout::ControllerPorts m_Service{};
+        bool map(const blackout::PortContext& context, blackout::PadReport& report, blackout::GamepadButtons* physical);
         void prepareTriggers(int port, bool connected, std::uint8_t& left, std::uint8_t& right);
     };
 }

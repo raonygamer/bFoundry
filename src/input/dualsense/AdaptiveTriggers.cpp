@@ -142,6 +142,11 @@ namespace input
         self.m_Output = &*output;
         self.m_Pointer = &*pointer;
         self.m_Pad = &*pad;
+        return api.publishService(blackout::WeaponEventsService, &weaponEvents()) && api.publishService(blackout::GamepadEffectsService, &effects());
+    }
+
+    const blackout::GamepadEffects& AdaptiveTriggers::effects()
+    {
         static constexpr blackout::GamepadEffects s_Effects{
             [](const blackout::GamepadSample& sample, std::uint8_t& left, std::uint8_t& right)
         {
@@ -153,7 +158,7 @@ namespace input
         },
             aim
         };
-        return api.publishService(blackout::WeaponEventsService, &weaponEvents()) && api.publishService(blackout::GamepadEffectsService, &s_Effects);
+        return s_Effects;
     }
 
     void AdaptiveTriggers::release()

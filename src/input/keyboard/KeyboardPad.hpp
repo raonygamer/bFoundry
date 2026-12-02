@@ -11,6 +11,7 @@ namespace input
     {
     public:
         static void tapConfirm();
+        static const blackout::KeyboardPad& service();
         static bool publish(const blackout::ModAPI& api, const blackout::KeyboardHardware& hardware, const blackout::KeyboardBindings& bindings);
 
     private:

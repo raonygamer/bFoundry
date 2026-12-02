@@ -541,7 +541,7 @@ namespace mods
     bool start(const blackout::RuntimeHost* host, const char* directory, const char* ownDirectory)
     {
         std::lock_guard lock(s_Lifecycle);
-        if (s_Host || !host || host->Version != blackout::RuntimeABIVersion || host->Size < offsetof(blackout::RuntimeHost, ExposeGuestEntry) || !directory || !ownDirectory)
+        if (s_Host || !host || (host->Version != blackout::RuntimeABIVersion && host->Version != 2) || host->Size < offsetof(blackout::RuntimeHost, ExposeGuestEntry) || !directory || !ownDirectory)
             return false;
         s_Host = host;
         try

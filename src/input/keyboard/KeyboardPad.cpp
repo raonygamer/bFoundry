@@ -69,6 +69,11 @@ namespace input
         pad.m_WaitForRelease = false;
         pad.m_ConfirmUntil = {};
 
+        return api.publishService(blackout::KeyboardPadService, &service());
+    }
+
+    const blackout::KeyboardPad& KeyboardPad::service()
+    {
         static constexpr blackout::KeyboardPad s_Pad{ [](bool playing, bool menu, bool typing)
         {
             return s_Instance.sample(playing, menu, typing);
@@ -83,6 +88,6 @@ namespace input
             std::lock_guard lock(s_Instance.m_Mutex);
             return !s_Instance.m_WaitForRelease;
         }, tapConfirm };
-        return api.publishService(blackout::KeyboardPadService, &s_Pad);
+        return s_Pad;
     }
 }

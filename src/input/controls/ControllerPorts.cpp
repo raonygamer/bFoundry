@@ -1,4 +1,9 @@
 #include "ControllerPorts.hpp"
+#include "ActiveDevice.hpp"
+#include "Bindings.hpp"
+#include "input/dualsense/AdaptiveTriggers.hpp"
+#include "input/keyboard/KeyboardPad.hpp"
+#include <algorithm>
 #include <blackout/ServiceRef.hpp>
 #include <cstdio>
 
@@ -39,6 +44,57 @@ namespace input
         }
     }
 
+    bool ControllerPorts::map(const blackout::PortContext& context, blackout::PadReport& report, blackout::GamepadButtons* physical)
+    {
+        auto& buttons = report.Buttons;
+        auto& pressure = buttons.Analog;
+        prepareTriggers(context.Port, buttons.Connected, pressure[6], pressure[7]);
+        if (physical)
+            *physical = buttons;
+        bool changed = ActiveDevice::observe(report);
+        const auto layout = Bindings::layout();
+        const bool active = buttons.Digital || std::ranges::any_of(pressure, [](auto value)
+        {
+            return value != 0;
+        });
+        AdaptiveTriggers::effects().filter({ context.Port, context.Device, buttons.Connected, active, !context.Menu, layout.Keys }, pressure[6], pressure[7]);
+        if (buttons.Connected && !context.Menu)
+            Bindings::remap(layout, pressure.data(), buttons.Digital);
+        m_Service.Response.axes(report.LX, report.LY, report.RX, report.RY);
+        buttons.Connected |= context.Port == 0;
+        if (context.Captured)
+        {
+            const bool connected = buttons.Connected;
+            report = {};
+            buttons.Connected = connected;
+        }
+        else if (context.Port == 0)
+        {
+            const auto& keyboard = KeyboardPad::service();
+            if (!context.DesktopAvailable)
+                keyboard.suspend();
+            else
+            {
+                const auto keys = keyboard.sample(context.RelativePointer, context.Menu, context.TextEntry);
+                for (std::size_t i = 0; i < pressure.size(); ++i)
+                    if (keys.Analog[i])
+                        pressure[i] = keys.Analog[i];
+                buttons.Digital |= keys.Buttons;
+                if (keys.LX)
+                    report.LX = keys.LX;
+                if (keys.LY)
+                    report.LY = keys.LY;
+                if (keys.RX)
+                    report.RX = keys.RX;
+                if (keys.RY)
+                    report.RY = keys.RY;
+                if (keys.Used)
+                    changed |= ActiveDevice::desktop();
+            }
+        }
+        return changed;
+    }
+
     bool ControllerPorts::publish(const blackout::ModAPI& api, const blackout::ControllerInput& response)
     {
         blackout::ServiceRef<blackout::PointerInput> pointer(api, blackout::PointerInputService);
@@ -59,6 +115,13 @@ namespace input
             else
                 s_Instance.m_Service.Response.rumble(left, right);
         } };
-        return api.publishService(blackout::ControllerPortsService, &self.m_Service);
+        static constexpr blackout::PortMapping s_Mapping{ [](const blackout::PortContext& context, blackout::PadReport& report, blackout::GamepadButtons* physical)
+        {
+            return s_Instance.map(context, report, physical);
+        }, [](int port, std::uint16_t& left, std::uint16_t& right)
+        {
+            s_Instance.m_Service.rumble(port, left, right);
+        } };
+        return api.publishService(blackout::ControllerPortsService, &self.m_Service) && api.publishService(blackout::PortMappingService, &s_Mapping);
     }
 }

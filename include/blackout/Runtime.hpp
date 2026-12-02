@@ -3,7 +3,7 @@
 
 namespace blackout
 {
-    inline constexpr std::uint32_t RuntimeABIVersion = 2;
+    inline constexpr std::uint32_t RuntimeABIVersion = 3;
 
     struct RuntimeGuest
     {
