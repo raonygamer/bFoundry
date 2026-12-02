@@ -1,4 +1,5 @@
 #include "GameCanvas.hpp"
+#include "display/RetailDisplay.hpp"
 #include <algorithm>
 #include <blackout/GAllocator.hpp>
 #include <blackout/GFunction.hpp>
@@ -57,15 +58,7 @@ namespace presentation
 
     float GameCanvas::aspect()
     {
-        struct Display
-        {
-            blackout::Padding<0xd4c4> BeforeAspect;
-            float Aspect;
-        };
-
-        static constexpr blackout::GPointer<blackout::GPointer<const Display>> s_Display{ 0x2d67f4 };
-        const auto display = *s_Display;
-        return display && display->Aspect > 0 ? display->Aspect : 4.f / 3.f;
+        return display::RetailDisplay::aspect();
     }
 
     bool GameCanvas::begin()

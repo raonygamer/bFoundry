@@ -10,6 +10,7 @@ namespace cinematics
     public:
         static bool publish(const blackout::ModAPI& api);
 
+        static float frameScale(float nativeWidth, float& verticalScale);
         static bool skip(const char* name, std::size_t length);
 
     private:
@@ -18,7 +19,6 @@ namespace cinematics
             FMVScale,
             SkipIntros
         };
-        static float frameScale(float nativeWidth, float& verticalScale);
         static void value(int control, int step, char* text, std::size_t size);
         static void reset();
         static const blackout::Preferences* s_Preferences;

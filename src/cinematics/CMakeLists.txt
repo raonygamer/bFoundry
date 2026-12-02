@@ -4,5 +4,6 @@ target_sources(blackout-runtime-module PRIVATE
     movie/MovieReplacements.cpp
     movie/MoviePlayback.cpp
     movie/FilmController.cpp
+    movie/FilmQuad.cpp
     movie/FrameQueue.cpp
 )
