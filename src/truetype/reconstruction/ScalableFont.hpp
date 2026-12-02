@@ -1,0 +1,12 @@
+#pragma once
+#include "BitmapFace.hpp"
+#include <string_view>
+
+namespace fonts
+{
+    class ScalableFont
+    {
+    public:
+        static std::vector<std::uint8_t> build(const BitmapFace& face, std::string_view family);
+    };
+}

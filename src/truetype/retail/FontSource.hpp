@@ -1,39 +1,25 @@
 #pragma once
 #include "LetterSpacing.hpp"
 #include "core/game/GameFonts.hpp"
+#include "truetype/reconstruction/BitmapFace.hpp"
 #include <blackout/GuestGraphicsMemory.hpp>
-#include <compare>
 #include <map>
 #include <optional>
 #include <vector>
 
 namespace retail
 {
-    struct GlyphCell
+    enum class FontOrigin
     {
-        int X{}, Y{}, W{}, H{};
-        auto operator<=>(const GlyphCell&) const = default;
+        File,
+        Reconstructed
     };
 
-    struct BitmapGlyph
+    struct FontSource : fonts::BitmapFace
     {
-        GlyphCell Cell;
-        bool Artwork;
-    };
-
-    struct BitmapPixel
-    {
-        std::uint8_t B, G, R, A;
-    };
-
-    struct FontSource
-    {
-        int Width{}, Height{};
         Texture Descriptor{};
         blackout::GPointer<Glyph> TableEnd;
-        std::map<std::uint16_t, BitmapGlyph> Glyphs;
-        std::vector<BitmapPixel> Pixels;
-        std::multimap<GlyphCell, LetterTarget> Letters;
+        std::multimap<fonts::GlyphCell, LetterTarget> Letters;
         static std::optional<FontSource> capture(const blackout::ModAPI& api, const Font& font, Texture descriptor, const blackout::GuestGraphicsMemory& memory);
     };
 }

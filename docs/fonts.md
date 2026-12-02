@@ -41,8 +41,11 @@ File, package asset and in-memory font registration use the same font library. A
 
 ## Retail fonts
 
-Runtime loads the optional `assets/fonts/Big.ttf` and `assets/fonts/Small.ttf` from its own directory. Each file is a subset of a source typeface, with its character map selected from the corresponding game bitmap table. A missing or unreadable face leaves its game font on the original bitmap. Place the files under `assets/fonts/` in a Runtime checkout before configuring a local build to include them in its package. Additional TTF and OTF faces can still be registered independently through the public font service.
+**Options → Text → Scalable Fonts** enables scalable text in the US game menus. Switch it off to see the original bitmaps. With it on, **Font Source** selects between two sources at runtime.
 
-The US game supplies the glyph cells, glyph codes, bearings, advances and baseline for its two native text materials. The material samples outlines from the loaded TrueType face at the display resolution. Controller symbols, artwork and unmapped glyphs retain the game’s original bitmap pixels. Mods can look up available faces by `blackout::BigFont` and `blackout::SmallFont`.
+- **TrueType** is the existing default. Runtime loads `assets/fonts/Big.ttf` and `assets/fonts/Small.ttf` from its installation directory. Each face uses the original glyph cells for placement. If a file is missing, its corresponding game font uses the bitmap.
+- **Reconstructed** reads each bitmap atlas and its character metrics from the running game. A background worker fits contours and builds a TrueType face in memory. Runtime reuses that face when switching back to it in the same session. No font file is needed for reconstruction.
 
-**Options → Text → Scalable Fonts** switches the game between TrueType and bitmap text live. **AA Strength** sets the sampling width from 0% (hard edges) to 200% (two output pixels) in 25% steps. The default is 0%. **Glyph Spacing** switches between ink-based spacing and the game's authored spacing. It defaults to On. Both controls are disabled when scalable fonts are off and retain their values across launches.
+Both sources render their outlines at display resolution. Controller symbols, artwork and unmapped glyphs use their original pixels. **AA Strength** ranges from 0% (hard edges, the default) to 200% in 25% steps. **Glyph Spacing** defaults to On and uses the visible glyph edges to set spacing. Turning it off restores the authored spacing. Settings persist between launches.
+
+Mods can look up the selected scalable faces through `blackout::BigFont` and `blackout::SmallFont`. Locally registered TTF and OTF faces remain available through the public font service.

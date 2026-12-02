@@ -42,6 +42,7 @@ blackout_add_package(blackout-runtime src/Mod.cpp
     RUNTIME_FILES
         ${payload} ${linux_libraries} ${runtime_licenses}
         "${CMAKE_CURRENT_BINARY_DIR}/bcdec-LICENSE.txt"
+        "${CMAKE_CURRENT_BINARY_DIR}/Potrace-LICENSE.txt"
         "${CMAKE_CURRENT_BINARY_DIR}/ICU-LICENSE.txt"
         "${blackout_icu_SOURCE_DIR}/bin64/icudt77.dll"
         "${blackout_icu_SOURCE_DIR}/bin64/icuuc77.dll"
@@ -52,7 +53,7 @@ target_include_directories(blackout-runtime-module BEFORE PRIVATE "${CMAKE_CURRE
 target_include_directories(blackout-runtime-module PRIVATE "${tomlplusplus_SOURCE_DIR}/vendor"
     "${blackout_icu_SOURCE_DIR}/include" "${BLACKOUT_FFMPEG_SDK}/include")
 target_include_directories(blackout-runtime-module SYSTEM PRIVATE "${blackout_bcdec_SOURCE_DIR}")
-target_link_libraries(blackout-runtime-module PRIVATE safetyhook semver miniz comdlg32 shell32 ole32
+target_link_libraries(blackout-runtime-module PRIVATE safetyhook semver miniz comdlg32 blackout-potrace shell32 ole32
     dwrite d3d12 dxgi d3dcompiler user32
     "${blackout_icu_SOURCE_DIR}/lib64/icuin.lib" "${blackout_icu_SOURCE_DIR}/lib64/icuuc.lib")
 foreach(library IN LISTS libraries)

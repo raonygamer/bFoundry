@@ -1,5 +1,6 @@
 #include "FontBinding.hpp"
 #include "truetype/fonts/FontLibrary.hpp"
+#include "truetype/reconstruction/ScalableFont.hpp"
 #include <blackout/Context.hpp>
 #include <chrono>
 #include <cmath>
@@ -35,13 +36,12 @@ namespace retail
         auto& library = fonts::FontLibrary::instance();
         const auto directory = std::filesystem::path(reinterpret_cast<const char8_t*>(api.Directory)) / "assets" / "fonts";
         constexpr const char* files[]{ "Big.ttf", "Small.ttf" };
-        for (unsigned i = 0; i < m_Faces.size(); ++i)
+        for (unsigned i = 0; i < m_FileFaces.size(); ++i)
         {
-            m_Faces[i] = library.engine().fromFile(directory / files[i], 0);
-            library.setRetail(i, m_Faces[i]);
+            m_FileFaces[i] = library.engine().fromFile(directory / files[i], 0);
+            if (m_Origin.load(std::memory_order_relaxed) == FontOrigin::File)
+                library.setRetail(i, m_FileFaces[i]);
         }
-        if (!m_Faces[0] && !m_Faces[1])
-            return;
         if (!api.ImageSHA1 || GameFonts::ImageSHA1 != api.ImageSHA1 || !blackout::bindGuestMemory(api))
             return;
         auto symbol = api.findSymbol("GraphicsDevice::setTexture");
@@ -101,6 +101,8 @@ namespace retail
             if (objects[i] && m_API->readGuest(objects[i].address(), &f, sizeof(f)) && f.Material && m_API->readGuest(f.Material.address(), &t, sizeof(t)))
                 current[i] = { objects[i].address(), f.Material.address(), t.Data, t.Format, f.Last.address() };
         }
+        const auto origin = m_Origin.load(std::memory_order_relaxed);
+        auto& library = fonts::FontLibrary::instance();
         if (current != m_Observed)
         {
             Pair retired;
@@ -117,7 +119,9 @@ namespace retail
                     retired[i] = std::move(m_Active[i]);
                 }
                 m_Sources[i].reset();
-                if (m_Faces[i] && current[i].Material)
+                m_ReconstructedFaces[i].reset();
+                library.setRetail(i, origin == FontOrigin::File ? m_FileFaces[i] : nullptr);
+                if (current[i].Material)
                     if (auto source = FontSource::capture(*m_API, headers[i], textures[i], **m_Memory))
                         m_Sources[i] = std::make_shared<FontSource>(std::move(*source));
             }
@@ -151,46 +155,76 @@ namespace retail
             if (m_Work.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
                 return;
             auto result = m_Work.get();
-            if (m_Requested == current)
+            bool installed = false;
+            for (unsigned i = 0; i < result.size(); ++i)
             {
+                auto& prepared = result[i];
+                if (!prepared.Source || prepared.Source != m_Sources[i])
+                    continue;
+                if (m_RequestedOrigin == FontOrigin::Reconstructed)
+                    m_ReconstructedFaces[i] = prepared.Face;
+                if (m_RequestedOrigin != origin)
+                    continue;
+                library.setRetail(i, prepared.Face);
                 std::lock_guard lock(m_BindLock);
-                for (unsigned i = 0; i < m_Active.size(); ++i)
+                if (m_Active[i])
+                    m_Active[i]->setSpacing(*m_API, headers[i], false);
+                const auto& atlas = prepared.Atlas;
+                if (atlas)
                 {
-                    auto& atlas = result[i];
-                    if (!atlas)
-                        continue;
                     atlas->setSpacing(*m_API, headers[i], spacing);
                     applyAA(*atlas);
-                    m_Slots[i].Replacement.store(atlas->address(), std::memory_order_release);
-                    m_Slots[i].Original.store(current[i].Material, std::memory_order_release);
-                    atlas.swap(m_Active[i]);
+                    installed = true;
                 }
-                if (m_Active[0] || m_Active[1])
-                    m_API->log("Retail TrueType materials ready.");
+                m_Slots[i].Replacement.store(atlas ? atlas->address() : 0, std::memory_order_release);
+                m_Slots[i].Original.store(atlas ? current[i].Material : 0, std::memory_order_release);
+                prepared.Atlas.swap(m_Active[i]);
+                m_ActiveOrigins[i] = origin;
             }
+            if (installed)
+                m_API->log(origin == FontOrigin::Reconstructed ? "Reconstructed retail font materials ready." : "Retail TrueType materials ready.");
         }
-        if (m_Requested == current)
-            return;
-        m_Requested = current;
+        if (enabled && (m_Requested != current || m_RequestedOrigin != origin))
+            prepare(origin);
+    }
+
+    void FontBinding::prepare(FontOrigin origin)
+    {
+        m_Requested = m_Observed;
+        m_RequestedOrigin = origin;
         auto sources = m_Sources;
         for (unsigned i = 0; i < sources.size(); ++i)
-            if (m_Active[i])
+            if (m_Active[i] && m_ActiveOrigins[i] == origin)
                 sources[i].reset();
         if ((!sources[0] && !sources[1]) || !*m_Materials)
             return;
-        m_Work = std::async(std::launch::async, [sources = std::move(sources), faces = m_Faces, memory = &**m_Memory, materials = &**m_Materials]
+        const bool reconstruct = origin == FontOrigin::Reconstructed;
+        m_Work = std::async(std::launch::async, [sources = std::move(sources), faces = reconstruct ? m_ReconstructedFaces : m_FileFaces, origin, memory = &**m_Memory, materials = &**m_Materials, engine = &fonts::FontLibrary::instance().engine()]
         {
-            Pair result;
+            PreparedFonts result;
             for (unsigned i = 0; i < sources.size(); ++i)
-                if (sources[i] && faces[i])
-                    try
+            {
+                if (!sources[i])
+                    continue;
+                auto& item = result[i];
+                item.Source = sources[i];
+                item.Face = faces[i];
+                try
+                {
+                    if (origin == FontOrigin::Reconstructed && !item.Face)
                     {
-                        result[i] = FontAtlas::create(*memory, *materials, *sources[i], *faces[i]);
+                        auto bytes = fonts::ScalableFont::build(*item.Source, i == 0 ? "Blackout Retail Big" : "Blackout Retail Small");
+                        if (!bytes.empty())
+                            item.Face = engine->fromMemory(bytes.data(), bytes.size(), 0);
                     }
-                    catch (const std::bad_alloc&)
-                    {
-                        // Keep this slot's original material if its outline data cannot be allocated.
-                    }
+                    if (item.Face)
+                        item.Atlas = FontAtlas::create(*memory, *materials, *item.Source, *item.Face, origin);
+                }
+                catch (const std::bad_alloc&)
+                {
+                    // The original game material remains usable for this font.
+                }
+            }
             return result;
         });
     }
@@ -214,7 +248,8 @@ namespace retail
             m_Work.wait();
         m_Work = {};
         m_Active = {};
-        m_Faces = {};
+        m_FileFaces = {};
+        m_ReconstructedFaces = {};
         m_Sources = {};
         m_Requested = m_Observed = {};
         m_Memory.reset();

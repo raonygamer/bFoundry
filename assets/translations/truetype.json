@@ -3,32 +3,42 @@
     "blackout-truetype/text": "TEXT",
     "blackout-truetype/scalable_fonts": "SCALABLE FONTS",
     "blackout-truetype/aa_strength": "AA STRENGTH",
-    "blackout-truetype/glyph_spacing": "GLYPH SPACING"
+    "blackout-truetype/glyph_spacing": "GLYPH SPACING",
+    "blackout-truetype/font_source": "FONT SOURCE",
+    "blackout-truetype/reconstructed": "RECONSTRUCTED"
   },
   "translations": {
     "fr": {
       "blackout-truetype/text": "Texte",
       "blackout-truetype/scalable_fonts": "Polices vectorielles",
       "blackout-truetype/aa_strength": "Intensité du lissage",
-      "blackout-truetype/glyph_spacing": "Espacement des glyphes"
+      "blackout-truetype/glyph_spacing": "Espacement des glyphes",
+      "blackout-truetype/font_source": "Source de police",
+      "blackout-truetype/reconstructed": "Reconstruite"
     },
     "de": {
       "blackout-truetype/text": "Text",
       "blackout-truetype/scalable_fonts": "Skalierbare Schriften",
       "blackout-truetype/aa_strength": "Kantenglättung",
-      "blackout-truetype/glyph_spacing": "Zeichenabstand"
+      "blackout-truetype/glyph_spacing": "Zeichenabstand",
+      "blackout-truetype/font_source": "Schriftquelle",
+      "blackout-truetype/reconstructed": "Rekonstruiert"
     },
     "it": {
       "blackout-truetype/text": "Testo",
       "blackout-truetype/scalable_fonts": "Caratteri scalabili",
       "blackout-truetype/aa_strength": "Intensità antialiasing",
-      "blackout-truetype/glyph_spacing": "Spaziatura dei caratteri"
+      "blackout-truetype/glyph_spacing": "Spaziatura dei caratteri",
+      "blackout-truetype/font_source": "Origine carattere",
+      "blackout-truetype/reconstructed": "Ricostruito"
     },
     "es": {
       "blackout-truetype/text": "Texto",
       "blackout-truetype/scalable_fonts": "Fuentes escalables",
       "blackout-truetype/aa_strength": "Intensidad del suavizado",
-      "blackout-truetype/glyph_spacing": "Espaciado de caracteres"
+      "blackout-truetype/glyph_spacing": "Espaciado de caracteres",
+      "blackout-truetype/font_source": "Origen de fuente",
+      "blackout-truetype/reconstructed": "Reconstruida"
     }
   }
 }

@@ -1,0 +1,182 @@
+#include "BorderFit.hpp"
+#include "BowlFit.hpp"
+#include "ContourGeometry.hpp"
+#include <algorithm>
+
+namespace fonts
+{
+    namespace
+    {
+        using Point = PolygonVertex;
+        constexpr double s_Spacing = .18;
+
+        struct Span
+        {
+            Point Start, Control;
+            bool Curved;
+        };
+
+        std::vector<Span> segments(const Contour& contour)
+        {
+            std::vector<Span> result;
+            for (std::size_t i = 0; i < contour.size(); ++i)
+            {
+                auto a = contour[i];
+                auto b = contour[(i + 1) % contour.size()];
+                result.push_back({ { a.X, a.Y }, { b.X, b.Y }, !b.OnCurve });
+                if (!b.OnCurve)
+                    ++i;
+            }
+            return result;
+        }
+
+        Contour makeContour(const std::vector<Span>& spans)
+        {
+            Contour contour;
+            for (auto& span : spans)
+            {
+                contour.push_back({ span.Start.X, span.Start.Y, true });
+                if (span.Curved)
+                    contour.push_back({ span.Control.X, span.Control.Y, false });
+            }
+            return contour;
+        }
+
+        struct Fit
+        {
+            double Score{};
+            std::size_t First{}, Count{};
+            Span NewSpan;
+        };
+
+        struct Run
+        {
+            Ring Samples;
+            std::vector<double> Distance;
+
+            Run(const std::vector<Span>& spans, std::size_t first, std::size_t count)
+            {
+                for (std::size_t i = 0; i < count; ++i)
+                {
+                    const auto& s = spans[(first + i) % spans.size()];
+                    auto a = s.Start, b = s.Control, c = spans[(first + i + 1) % spans.size()].Start;
+                    ContourGeometry::appendSpan(Samples, a, s.Curved ? b : c, c, s.Curved, s_Spacing);
+                }
+                Samples.push_back(spans[(first + count) % spans.size()].Start);
+                Distance.push_back(0);
+                for (std::size_t i = 1; i < Samples.size(); ++i) Distance.push_back(Distance.back() + (Samples[i] - Samples[i - 1]).length());
+            }
+
+            std::optional<Span> fit(bool curved) const
+            {
+                const auto a = Samples.front(), b = Samples.back(), chord = b - a;
+                const auto squared = chord.dot(chord), length = Distance.back();
+                if (squared < .04 || std::sqrt(squared) < .45 * length)
+                    return {};
+                Point ctrl{};
+                if (curved)
+                {
+                    double sum = 0;
+                    for (std::size_t i = 1; i + 1 < Samples.size(); ++i)
+                    {
+                        const double t = Distance[i] / length, s = 1 - t, weight = 2 * s * t;
+                        ctrl = ctrl + (Samples[i] - a * (s * s) - b * (t * t)) * weight;
+                        sum += weight * weight;
+                    }
+                    if (sum < .001)
+                        return {};
+                    ctrl = ctrl * (1 / sum);
+                    if ((ctrl - a).dot(chord) < 0 || (ctrl - b).dot(chord) > 0)
+                        return {};
+                }
+                for (std::size_t i = 1; i + 1 < Samples.size(); ++i)
+                {
+                    const double t = curved ? Distance[i] / length : std::clamp((Samples[i] - a).dot(chord) / squared, 0., 1.);
+                    const double s = 1. - t;
+                    auto predicted = curved ? a * (s * s) + ctrl * (2 * s * t) + b * (t * t) : a + chord * t;
+                    if ((Samples[i] - predicted).length() > .62)
+                        return {};
+                }
+                return Span{ a, ctrl, curved };
+            }
+        };
+
+        void merge(std::vector<Span>& spans, std::size_t first, std::size_t count, Span replacement)
+        {
+            std::rotate(spans.begin(), spans.begin() + first, spans.end());
+            spans.erase(spans.begin() + 1, spans.begin() + count);
+            spans.front() = replacement;
+        }
+
+        void fitRuns(Contour& contour, Polygons& paths, std::size_t index, PolygonCoverage& metric, const Outline& original)
+        {
+            auto spans = segments(contour);
+            // All distances and error bounds are measured in original atlas texels.
+            if (spans.size() > 96 || spans.size() < 4)
+                return;
+            const auto initial = metric.measure(paths);
+            for (std::size_t pass = 0; pass < 24; ++pass)
+            {
+                const auto current = metric.setReference(paths);
+                Fit best;
+                for (std::size_t i = 0; i < spans.size(); ++i)
+                    for (std::size_t n = 2; n <= std::min<std::size_t>(9, spans.size() - 2); ++n)
+                    {
+                        // Crossing the first command is valid in a closed contour.
+                        const Run run(spans, i, n);
+                        for (bool curve : { false, true })
+                        {
+                            auto candidate = run.fit(curve);
+                            if (!candidate)
+                                continue;
+                            Ring change(run.Samples.rbegin(), run.Samples.rend());
+                            if (curve)
+                            {
+                                auto a = run.Samples.front(), b = candidate->Control, c = run.Samples.back();
+                                ContourGeometry::appendSpan(change, a, b, c, true, s_Spacing);
+                            }
+                            const auto e = metric.measureChange(change);
+                            if (e.Peak > std::max(.09, initial.Peak + .002) || e.OpaqueErrors > initial.OpaqueErrors || e.Cost > initial.Cost + .002 || e.Cost > current.Cost + .0015)
+                                continue;
+                            const double gain = current.Cost - e.Cost + .0015 * (n - 1) + (curve ? 0 : .0007);
+                            if (gain > best.Score)
+                                best = { gain, i, n, *candidate };
+                        }
+                    }
+                if (!best.Count)
+                    break;
+                merge(spans, best.First, best.Count, best.NewSpan);
+                auto candidate = makeContour(spans);
+                auto saved = std::move(paths[index]);
+                paths[index] = ContourGeometry::flatten(candidate, s_Spacing);
+                const auto verified = metric.measure(paths);
+                if (verified.Cost > initial.Cost + .002 || verified.Peak > std::max(.09, initial.Peak + .002) ||
+                    verified.OpaqueErrors > initial.OpaqueErrors || !ContourGeometry::preservesTopology(paths, original))
+                {
+                    paths[index] = std::move(saved);
+                    break;
+                }
+                contour = std::move(candidate);
+            }
+        }
+    }
+
+    void BorderFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell, bool fittedSides)
+    {
+        if (cell.W > 32 || cell.H > 32 || outline.size() > 6)
+            return;
+        auto candidate = outline;
+        Polygons paths;
+        for (const auto& contour : outline) paths.push_back(ContourGeometry::flatten(contour, s_Spacing));
+        PolygonCoverage metric(face, cell);
+        for (std::size_t i = 0; i < candidate.size(); ++i)
+        {
+            auto& contour = candidate[i];
+            if (std::ranges::all_of(contour, &OutlinePoint::OnCurve))
+                continue;
+            if (!BowlFit::refine(contour, paths, i, metric, outline) && !fittedSides)
+                fitRuns(contour, paths, i, metric, outline);
+        }
+        outline = std::move(candidate);
+    }
+}

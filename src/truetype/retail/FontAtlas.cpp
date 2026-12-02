@@ -10,7 +10,7 @@ namespace retail
 {
     namespace
     {
-        using Pixel = BitmapPixel;
+        using Pixel = fonts::BitmapPixel;
         constexpr unsigned s_PixelOffset = 128;
 
         Pixel word(std::uint32_t value)
@@ -50,14 +50,16 @@ namespace retail
             m_Memory.free(m_Address);
     }
 
-    std::unique_ptr<FontAtlas> FontAtlas::create(const blackout::GuestGraphicsMemory& memory, const blackout::GuestMaterial& materials, const FontSource& source, const fonts::FontFace& face)
+    std::unique_ptr<FontAtlas> FontAtlas::create(const blackout::GuestGraphicsMemory& memory, const blackout::GuestMaterial& materials, const FontSource& source, const fonts::FontFace& face, FontOrigin origin)
     {
         const auto w = source.Width, h = source.Height;
+        const bool reconstructed = origin == FontOrigin::Reconstructed;
+        const float baseline = reconstructed ? source.baseline() : 0.f;
         auto atlas = std::unique_ptr<FontAtlas>(new FontAtlas(memory, source.TableEnd));
         std::vector<Pixel> data((1 + 2 * h) * w);
         data.front() = word(h);
         std::copy(source.Pixels.begin(), source.Pixels.end(), data.begin() + w);
-        std::set<GlyphCell> reserved;
+        std::set<fonts::GlyphCell> reserved;
         for (const auto& [code, g] : source.Glyphs)
             if (g.Artwork)
                 reserved.insert(g.Cell);
@@ -74,10 +76,12 @@ namespace retail
             const auto& ink = metrics.Ink;
             if (!(ink.Right > ink.Left && ink.Bottom > ink.Top))
                 continue;
-            // The game positions and sizes its text quads from these authored cells.
-            // Map the full design outline into that same quad, including its overhangs.
-            const float scaleX = cell.W / (ink.Right - ink.Left), scaleY = cell.H / (ink.Bottom - ink.Top);
-            const float originX = cell.X - ink.Left * scaleX, originY = cell.Y - ink.Top * scaleY;
+            // Generated outlines already carry the bitmap bearings and em scale.
+            const float scaleX = reconstructed ? w / source.ScaleX : cell.W / (ink.Right - ink.Left);
+            const float scaleY = reconstructed ? h / source.ScaleY : cell.H / (ink.Bottom - ink.Top);
+            const float left = reconstructed ? -glyph.Left * w : -ink.Left * scaleX;
+            const float top = reconstructed ? (baseline / source.ScaleY - glyph.Top) * h : -ink.Top * scaleY;
+            const float originX = cell.X + left, originY = cell.Y + top;
             reserved.insert(cell);
             const auto record = word(static_cast<std::uint32_t>(data.size()));
             data.push_back(word(static_cast<std::uint32_t>(sink->segments().size())));
@@ -87,7 +91,7 @@ namespace retail
             for (int y = cell.Y; y < cell.Y + cell.H; ++y)
                 std::fill_n(data.begin() + (1 + h + y) * w + cell.X, cell.W, record);
             const auto [first, last] = source.Letters.equal_range(cell);
-            for (auto it = first; it != last; ++it) atlas->m_Spacing.add(it->second, cell.W, w);
+            for (auto it = first; it != last; ++it) atlas->m_Spacing.add(it->second, reconstructed ? left + ink.Left * scaleX : 0.f, reconstructed ? (ink.Right - ink.Left) * scaleX : cell.W, w);
         }
         if (data.size() == initial)
             return {};

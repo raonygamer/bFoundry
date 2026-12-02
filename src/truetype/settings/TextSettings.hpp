@@ -13,7 +13,8 @@ namespace fonts
         {
             ScalableFonts,
             AAStrength,
-            GlyphSpacing
+            GlyphSpacing,
+            FontSource
         };
 
         static bool enabled(int control);
@@ -23,7 +24,7 @@ namespace fonts
         void save() const;
         static TextSettings s_Instance;
         const blackout::ModAPI* m_API{};
-        bool m_ScalableFonts{ true }, m_Spacing{ true };
+        bool m_ScalableFonts{ true }, m_Spacing{ true }, m_Reconstruct{};
         int m_AA{};
     };
 }

@@ -22,7 +22,7 @@ namespace retail
         {
         }
 
-        void add(LetterTarget target, int inkWidth, int atlasWidth);
+        void add(LetterTarget target, float inkLeft, float inkWidth, int atlasWidth);
         void setEnabled(const blackout::ModAPI& api, const Font& font, bool enabled);
 
     private:

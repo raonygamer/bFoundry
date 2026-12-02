@@ -10,6 +10,21 @@ set(sources
     fonts/FontLibrary.cpp
     layout/FontFallback.cpp
     layout/TextLayout.cpp
+    reconstruction/CoverageField.cpp
+    reconstruction/EdgeFit.cpp
+    reconstruction/GlyphGeometry.cpp
+    reconstruction/GlyphRegions.cpp
+    reconstruction/PolygonCoverage.cpp
+    reconstruction/ContourGeometry.cpp
+    reconstruction/PolygonFit.cpp
+    reconstruction/RoundedContour.cpp
+    reconstruction/RoundedFit.cpp
+    reconstruction/BowlFit.cpp
+    reconstruction/BorderFit.cpp
+    reconstruction/BitmapFace.cpp
+    reconstruction/Outline.cpp
+    reconstruction/FontTable.cpp
+    reconstruction/ScalableFont.cpp
     retail/GlyphCurves.cpp
     retail/LetterSpacing.cpp
     retail/FontSource.cpp

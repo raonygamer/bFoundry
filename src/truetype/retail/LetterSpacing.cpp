@@ -3,10 +3,10 @@
 
 namespace retail
 {
-    void LetterSpacing::add(LetterTarget target, int inkWidth, int atlasWidth)
+    void LetterSpacing::add(LetterTarget target, float inkLeft, float inkWidth, int atlasWidth)
     {
         // Each adjacent letter contributes half an authored texel on its ink edge.
-        m_Letters.push_back({ target, .5f / atlasWidth, (inkWidth + 1.f) / atlasWidth });
+        m_Letters.push_back({ target, (.5f - inkLeft) / atlasWidth, (inkWidth + 1.f) / atlasWidth });
     }
 
     void LetterSpacing::setEnabled(const blackout::ModAPI& api, const Font& font, bool enabled)
