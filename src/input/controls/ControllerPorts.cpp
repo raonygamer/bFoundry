@@ -1,6 +1,7 @@
 #include "ControllerPorts.hpp"
 #include "ActiveDevice.hpp"
 #include "Bindings.hpp"
+#include "input/desktop/DesktopWindow.hpp"
 #include "input/dualsense/AdaptiveTriggers.hpp"
 #include "input/keyboard/KeyboardPad.hpp"
 #include <algorithm>
@@ -122,6 +123,11 @@ namespace input
         {
             s_Instance.m_Service.rumble(port, left, right);
         } };
-        return api.publishService(blackout::ControllerPortsService, &self.m_Service) && api.publishService(blackout::PortMappingService, &s_Mapping);
+        static constexpr blackout::PortReports s_Reports{ [](int port, blackout::GamepadDevice device, blackout::PadReport& report, blackout::GamepadButtons* physical)
+        {
+            if (s_Instance.map(DesktopWindow::context(port, device), report, physical))
+                DesktopWindow::refresh();
+        } };
+        return (!DesktopWindow::handle() || api.publishService(blackout::PortReportsService, &s_Reports)) && api.publishService(blackout::ControllerPortsService, &self.m_Service) && api.publishService(blackout::PortMappingService, &s_Mapping);
     }
 }

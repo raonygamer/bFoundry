@@ -1,5 +1,10 @@
 target_sources(blackout-runtime-module PRIVATE
     Input.cpp
+    desktop/DesktopHandlers.cpp
+    desktop/DesktopKeys.cpp
+    desktop/DesktopText.cpp
+    desktop/DesktopWindow.cpp
+    desktop/RawMouse.cpp
     camera/CameraInput.cpp
     camera/LookController.cpp
     pointer/MenuPointer.cpp

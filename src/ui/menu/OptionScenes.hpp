@@ -15,6 +15,7 @@ namespace ui
         static void release();
         static bool active();
         static void releaseInput();
+        static bool inputReserved();
         static const blackout::MenuFont* fontMetrics();
         static bool openSetup(const char* provider, const char* parent, const char* button);
         static bool publish(const blackout::ModAPI& api);

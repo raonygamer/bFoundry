@@ -15,6 +15,7 @@ namespace input
 
         static bool observe(const blackout::PadReport& sample);
         static bool desktop();
+        static const blackout::InputActivity& service();
 
     private:
         static ActiveDevice s_Instance;

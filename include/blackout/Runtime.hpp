@@ -3,7 +3,7 @@
 
 namespace blackout
 {
-    inline constexpr std::uint32_t RuntimeABIVersion = 5;
+    inline constexpr std::uint32_t RuntimeABIVersion = 6;
 
     struct RuntimeGuest
     {
@@ -54,6 +54,7 @@ namespace blackout
         // All paths are absolute UTF-8. The selected DLL stays mapped through process exit.
         bool (*Start)(const RuntimeHost*, const char* modsDirectory, const char* ownDirectory);
         void (*Shutdown)();
+        bool (*WindowMessage)(void* window, std::uint32_t message, std::uintptr_t wParam, std::intptr_t lParam, std::intptr_t* result);
     };
 
     using QueryRuntime = const Runtime* (*)(std::uint32_t);

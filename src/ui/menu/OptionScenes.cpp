@@ -22,10 +22,7 @@ namespace ui
         {
             return active() || s_Instance.m_ReturnFocus;
         }, tick };
-        static constexpr blackout::InputReservation s_Reservation{ []
-        {
-            return s_Instance.m_InputReserved.load();
-        } };
+        static constexpr blackout::InputReservation s_Reservation{ inputReserved };
         return api.publishService(blackout::InputReservationService, &s_Reservation) && api.publishService(blackout::NativeSceneService, &s_Provider) && api.publishService(blackout::NativeOptionsService, &s_Options) && api.publishService(blackout::MenuNavigationService, &s_Navigation);
     }
 
@@ -38,6 +35,11 @@ namespace ui
     {
         releaseInput();
         s_Instance.m_API = nullptr;
+    }
+
+    bool OptionScenes::inputReserved()
+    {
+        return s_Instance.m_InputReserved.load();
     }
 
     void OptionScenes::releaseInput()

@@ -1,4 +1,5 @@
 #include "ActiveDevice.hpp"
+#include "../desktop/DesktopWindow.hpp"
 #include "../dualsense/AdaptiveTriggers.hpp"
 #include <algorithm>
 
@@ -95,9 +96,17 @@ namespace input
             self.m_Gamepad.store(0);
             self.m_Keyboard.store(true);
         }
+        return api.publishService(blackout::InputActivityService, &service());
+    }
+
+    const blackout::InputActivity& ActiveDevice::service()
+    {
         static constexpr blackout::InputActivity s_Service{ desktop, [](std::uint32_t device, blackout::GamepadSignal signal, int value)
         {
-            return s_Instance.gamepad(device, signal, value);
+            const bool changed = s_Instance.gamepad(device, signal, value);
+            if (changed)
+                DesktopWindow::refresh();
+            return changed;
         }, [](blackout::PointerPacket packet)
         {
             return s_Instance.pointer(packet);
@@ -111,6 +120,6 @@ namespace input
         {
             return s_Instance.m_MouseButtons.load(std::memory_order_relaxed);
         } };
-        return api.publishService(blackout::InputActivityService, &s_Service);
+        return s_Service;
     }
 }

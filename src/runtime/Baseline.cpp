@@ -7,6 +7,7 @@
 #include "i18n/Internationalization.hpp"
 #include "input/Input.hpp"
 #include "input/controls/MovieInput.hpp"
+#include "input/desktop/DesktopWindow.hpp"
 #include "input/dualsense/AdaptiveTriggers.hpp"
 #include "interface/Interface.hpp"
 #include "interface/artwork/PromptAtlas.hpp"
@@ -33,7 +34,7 @@ namespace runtime
                 api.log(failure);
             return success;
         };
-        if (!blackout::bindGuestMemory(api) || !mods::SharedPreferences::start(api))
+        if (!blackout::bindGuestMemory(api) || !mods::SharedPreferences::start(api) || !input::DesktopWindow::start(api))
             return false;
         if (!presentation::PromptAtlas::instance().start(api))
             api.log("Prompt artwork unavailable. Using button labels.");
@@ -83,5 +84,6 @@ namespace runtime
         display::Display::stop();
         localization::Internationalization::stop();
         ui::UI::stop();
+        input::DesktopWindow::stop();
     }
 }
