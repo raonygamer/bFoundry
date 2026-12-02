@@ -1,12 +1,11 @@
 #include "GameLanguage.hpp"
 #include "../catalog/Catalog.hpp"
+#include "RetailSpeech.hpp"
 #include <array>
 #include <atomic>
 #include <blackout/Context.hpp>
 #include <blackout/DiscFiles.hpp>
 #include <blackout/GPointer.hpp>
-#include <blackout/GuestProbe.hpp>
-#include <blackout/RetailGameState.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <cstdio>
 
@@ -18,6 +17,7 @@ namespace localization
         {
             const char *Tag, *Name, *Strings, *SpeechSuffix;
             unsigned Index;
+            static constexpr std::uint32_t Initialize = 0x1F8100;
             static constexpr blackout::GPointer<unsigned> Current{ 0x2D0D78 };
         };
 
@@ -30,6 +30,7 @@ namespace localization
             { "es", "Español", "Language/Strings/MainSp.bin", "SP", 5 }
         };
         const blackout::ModAPI* s_API{};
+        blackout::GuestFunction s_Initialize{};
         blackout::LocalizationOwner s_Owner{};
         std::atomic<int> s_BootIndex{ -1 };
         std::atomic<unsigned> s_DefaultIndex{ 1 };
@@ -50,37 +51,6 @@ namespace localization
             }
         };
 
-        unsigned speechIndex()
-        {
-            auto game = *retail::Game::Current;
-            if (!game || game->Level >= s_LevelSlots)
-                return 1;
-
-            struct CachedSelection
-            {
-                std::uint64_t Revision{};
-                unsigned Index = 1;
-            };
-
-            static thread_local std::array<CachedSelection, s_LevelSlots> s_Cache;
-            auto& entry = s_Cache[game->Level];
-            const auto& catalog = Catalog::instance();
-            const auto revision = catalog.revision();
-            if (revision != entry.Revision)
-            {
-                const SpeechBank fallback(game->Level, s_Retail[0]);
-                const auto bank = catalog.resource(nullptr, fallback.Key.c_str(), blackout::LocalizationDomain::Speech);
-                entry = { revision, 1 };
-                for (const auto& language : s_Retail)
-                    if (bank == SpeechBank(game->Level, language).Path)
-                    {
-                        entry.Index = language.Index;
-                        break;
-                    }
-            }
-            return entry.Index;
-        }
-
         constexpr char s_MainText[] = "blackout-i18n/retail.main";
 
         unsigned desiredIndex()
@@ -92,11 +62,12 @@ namespace localization
             return s_DefaultIndex;
         }
 
-        bool boot(X86Context&)
+        void boot(X86Context* cpu, std::uint8_t* base)
         {
+            s_Initialize(cpu, base);
             blackout::ServiceRef<blackout::DiscFiles> disc(*s_API, blackout::DiscFilesService);
             if (!disc)
-                return true;
+                return;
             static std::once_flag s_Discovered;
             std::call_once(s_Discovered, [&]
             {
@@ -131,8 +102,42 @@ namespace localization
             const auto index = desiredIndex();
             *RetailLanguage::Current = index;
             s_BootIndex.store(static_cast<int>(index));
-            return true;
         }
+    }
+
+    unsigned GameLanguage::speechIndex(unsigned mission)
+    {
+        if (mission >= s_LevelSlots)
+            return 1;
+
+        struct CachedSelection
+        {
+            std::uint64_t Revision{};
+            unsigned Index = 1;
+        };
+
+        static thread_local std::array<CachedSelection, s_LevelSlots> s_Cache;
+        auto& entry = s_Cache[mission];
+        const auto& catalog = Catalog::instance();
+        const auto revision = catalog.revision();
+        if (revision != entry.Revision)
+        {
+            const SpeechBank fallback(mission, s_Retail[0]);
+            const auto bank = catalog.resource(nullptr, fallback.Key.c_str(), blackout::LocalizationDomain::Speech);
+            entry = { revision, 1 };
+            for (const auto& language : s_Retail)
+                if (bank == SpeechBank(mission, language).Path)
+                {
+                    entry.Index = language.Index;
+                    break;
+                }
+        }
+        return entry.Index;
+    }
+
+    bool GameLanguage::usesLocalizedText()
+    {
+        return s_BootIndex.load() > 1;
     }
 
     bool GameLanguage::publish(const blackout::ModAPI& api, blackout::LocalizationOwner owner)
@@ -141,24 +146,8 @@ namespace localization
             return false;
         s_API = &api;
         s_Owner = owner;
-        static constexpr blackout::GuestProbe s_BootProbe{ boot }, s_Speech{ [](X86Context& cpu)
-        {
-            if (s_BootIndex.load() > 1)
-                cpu.ecx = 1;
-            return true;
-        } };
-        static constexpr blackout::GuestProbe s_Filenames{ [](X86Context& cpu)
-        {
-            cpu.edx = speechIndex();
-            return true;
-        } };
-        static constexpr blackout::GuestProbe s_Streams{ [](X86Context& cpu)
-        {
-            cpu.eax = speechIndex();
-            return true;
-        } };
-        return s_BootProbe.publish(api, "GameLanguage") && s_Speech.publish(api, "SpeechLanguageGate") &&
-               s_Filenames.publish(api, "SpeechBankLanguage") && s_Streams.publish(api, "SpeechStreamLanguage");
+        return api.registerHook(RetailLanguage::Initialize, boot, &s_Initialize) &&
+               RetailSpeech::start(api);
     }
 
     bool GameLanguage::pending()
