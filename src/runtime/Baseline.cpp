@@ -10,6 +10,7 @@
 #include "input/dualsense/AdaptiveTriggers.hpp"
 #include "interface/Interface.hpp"
 #include "interface/artwork/PromptAtlas.hpp"
+#include "interface/focus/FocusPause.hpp"
 #include "interface/prompts/MenuArtwork.hpp"
 #include "interface/prompts/MenuLegends.hpp"
 #include "runtime/browser/Browser.hpp"
@@ -43,7 +44,7 @@ namespace runtime
                ready(presentation::MenuArtwork::publish(api), "Menu artwork initialization failed") &&
                ready(ui::UI::start(api), "UI initialization failed") &&
                ready(localization::Internationalization::start(api), "Localization initialization failed") &&
-               ready(audio::Audio::start(api), "Audio initialization failed") &&
+               ready(audio::Audio::start(api, presentation::FocusPause::state()), "Audio initialization failed") &&
                ready(display::Display::start(api), "Display initialization failed") &&
                ready(input::Input::start(api), "Input initialization failed") &&
                ready(simulation::Simulation::start(api, input::AdaptiveTriggers::weaponEvents()), "Simulation initialization failed") &&
@@ -61,7 +62,10 @@ namespace runtime
         if (!event)
             return;
         if (event->Type == blackout::Event::Shutdown)
+        {
+            presentation::FocusPause::stop();
             cinematics::Cinematics::stop();
+        }
         localization::Internationalization::event(*event);
         fonts::TrueType::event(*event);
         input::Input::event(*event);

@@ -1,6 +1,6 @@
 #include "Interface.hpp"
 #include "artwork/InlineRenderer.hpp"
-#include "focusaudio/FocusAudio.hpp"
+#include "focus/FocusPause.hpp"
 #include "frontend/ColourFilter.hpp"
 #include "frontend/Frontend.hpp"
 #include "frontend/MenuOverlay.hpp"
@@ -37,11 +37,12 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
         return false;
     if (!presentation::Frontend::publish(api, api.Directory))
         return false;
-    return presentation::FocusAudio::publish(api, api.Directory);
+    return presentation::FocusPause::start(api);
 }
 
 void presentation::Interface::stop()
 {
+    FocusPause::stop();
     ControlSurface::stop();
     HUDLayers::stop();
     InlineRenderer::stop();

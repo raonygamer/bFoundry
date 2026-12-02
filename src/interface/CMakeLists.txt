@@ -18,7 +18,7 @@ target_sources(blackout-runtime-module PRIVATE
     hud/HUDLayers.cpp
     frontend/MenuRails.cpp
     frontend/Frontend.cpp
-    focusaudio/FocusAudio.cpp
+    focus/FocusPause.cpp
     settings/InterfaceSettings.cpp
     frontend/ColourFilter.cpp
     frontend/MenuOverlay.cpp
