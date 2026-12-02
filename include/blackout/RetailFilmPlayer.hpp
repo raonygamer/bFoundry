@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/GPointer.hpp>
 #include <blackout/Padding.hpp>
+#include <blackout/RetailFilmDefinition.hpp>
 #include <cstddef>
 #include <cstdint>
 
@@ -35,6 +36,13 @@ namespace retail
         FilmPlayer Player;
         blackout::Padding<0x20C - 0x4C - sizeof(FilmPlayer)> BeforeIndex;
         std::uint32_t FilmIndex;
+
+        void requestSkip()
+        {
+            if (Player.State >= 2 && Player.State <= FilmPlayer::Playing &&
+                !FilmDefinition::background(FilmDefinition::Table.resolve(), FilmIndex))
+                Player.StopRequested = 1;
+        }
     };
 
     static_assert(offsetof(FilmMovie, ClockStep) == 0x5C);

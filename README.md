@@ -2,7 +2,7 @@
 
 Runtime provides the baseline PC integration and the C++23 mod SDK for the Blackout recompilation of **BLACK**. The baseline installs in `mods/bundled/blackout-runtime/`. It appears as one always-active module in the Mods menu. The host discovers providers by their `is_runtime` manifest property and negotiates `BlackoutQueryRuntime`. A newer compatible external copy can be selected from `mods/`. [Blackout](https://github.com/raonygamer/blackout)
 
-The runtime bootstrap uses ABI 2. The host calls startup and shutdown. Runtime registers its frame, native menu input, timeline and draw hooks through the mod API. Mods continue to use mod API version 2.
+The runtime bootstrap uses ABI 2. The host calls startup and shutdown. Runtime registers its frame, native menu input, timeline and draw hooks through the mod API. Its localization subsystem selects the retail text language at game initialization and the speech bank for each mission when the game builds its filenames. Cinematic timing and skip requests run on the original film player’s update. Mods continue to use mod API version 2.
 
 Enabling **Pause on Focus Loss** suspends the guest at presentation and holds the audio device and vertical-blank clock until focus returns. Mods with their own media clocks can acquire `blackout::PlaybackStateService` from `<blackout/PlaybackState.hpp>`. Compare `revision()` across samples to detect a pause and resume between updates. An odd revision means playback is currently suspended.
 
