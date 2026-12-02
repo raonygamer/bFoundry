@@ -15,6 +15,7 @@ namespace ui
         static bool publish(const blackout::ModAPI& api);
         static bool open(const char* screen, const OptionLayout& layout, const blackout::MenuScript& script);
         static bool active();
+        static int legend(std::uint32_t clip);
         static void release();
         static blackout::SceneResult tick(const char* page, const blackout::MenuScript& script);
         static bool layout(const blackout::MenuFrame&, RowReveal&);

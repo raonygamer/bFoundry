@@ -1,5 +1,6 @@
 #include "GamepadBindingScreen.hpp"
 #include "../controls/Bindings.hpp"
+#include "interface/prompts/ControllerArtwork.hpp"
 #include <blackout/MenuItem.hpp>
 #include <blackout/OptionScreen.hpp>
 #include <blackout/OptionWidgets.hpp>
@@ -36,7 +37,7 @@ namespace input
         static constexpr blackout::OptionScreen s_Screen{ "BUTTON BINDINGS", nullptr, nullptr, std::size(s_Rows),
                                                           [](std::size_t row) -> blackout::OptionRow
         {
-            return { s_Rows[row].Label, s_Instance.m_Action == s_Rows[row].Control ? "PRESS A BUTTON" : Bindings::prompt(s_Rows[row].Control).Label };
+            return { s_Rows[row].Label, s_Instance.m_Action == s_Rows[row].Control ? "PRESS A BUTTON" : presentation::ControllerArtwork::action(s_Rows[row].Control).Label };
         },
                                                           [](std::size_t row, blackout::OptionAction action)
         {
@@ -62,7 +63,7 @@ namespace input
         },
             [](std::size_t row) -> const char*
         {
-            return s_Instance.m_Action == s_Rows[row].Control ? nullptr : Bindings::prompt(s_Rows[row].Control).Icon;
+            return s_Instance.m_Action == s_Rows[row].Control ? nullptr : presentation::ControllerArtwork::action(s_Rows[row].Control).Icon;
         }
         };
 

@@ -20,12 +20,14 @@ namespace ui
     bool FullscreenScenes::publish(const blackout::ModAPI& api)
     {
         s_Instance.m_API = &api;
-        static constexpr blackout::MenuSurface s_Surface{ opacity, [](std::uint32_t clip)
-        {
-            auto p = s_Instance.page();
-            return p && s_Instance.m_Main && p->Legend ? p->Legend(clip) : -1;
-        }, active };
+        static constexpr blackout::MenuSurface s_Surface{ opacity, legend, active };
         return api.publishService(blackout::MenuSurfaceService, &s_Surface);
+    }
+
+    int FullscreenScenes::legend(std::uint32_t clip)
+    {
+        const auto* page = s_Instance.page();
+        return page && s_Instance.m_Main && page->Legend ? page->Legend(clip) : -1;
     }
 
     bool FullscreenScenes::active()

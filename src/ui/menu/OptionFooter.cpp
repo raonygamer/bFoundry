@@ -1,6 +1,6 @@
 #include "OptionFooter.hpp"
 #include <bit>
-#include <blackout/GamepadBindings.hpp>
+#include <blackout/GamepadPrompts.hpp>
 #include <blackout/InputPolling.hpp>
 #include <blackout/KeyboardBindings.hpp>
 #include <blackout/MenuGlyphs.hpp>
@@ -52,7 +52,7 @@ namespace ui
             m_Legend = legend;
         }
         ServiceRef<GamepadBindings> mapping(api, GamepadBindingsService);
-        ServiceRef<GamepadHardware> controller(api, GamepadHardwareService);
+        ServiceRef<GamepadPrompts> controller(api, GamepadPromptsService);
         ServiceRef<InputPolling> ports(api, InputPollingService);
         ServiceRef<PointerInput> pointer(api, PointerInputService);
         ServiceRef<MenuGlyphs> glyphs(api, MenuGlyphsService);
@@ -88,7 +88,7 @@ namespace ui
             if (glyphs)
             {
                 if (controller && pointer && !pointer->keyboardActive())
-                    glyphs->place(script.CPU, item.Clip.address(), controller->prompt(physical).Icon);
+                    glyphs->place(script.CPU, item.Clip.address(), controller->physical(physical).Icon);
                 else if (const auto key = keyboard->label(item.Key))
                     glyphs->place(script.CPU, item.Clip.address(), (std::string("K:") + key).c_str());
             }

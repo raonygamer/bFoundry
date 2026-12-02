@@ -1,4 +1,5 @@
 #include "Browser.hpp"
+#include "interface/prompts/ControllerArtwork.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
 #include "ui/flash/MenuFont.hpp"
 #include "ui/flash/StageGeometry.hpp"
@@ -35,12 +36,11 @@ namespace runtime
         b.m_Stage = &ui::StageGeometry::service();
         b.m_Font = &ui::MenuFont::service();
         b.m_Glyphs = host<blackout::MenuGlyphs>(api, blackout::MenuGlyphsService);
-        b.m_Controller = host<blackout::GamepadHardware>(api, blackout::GamepadHardwareService);
         b.m_Keyboard = host<blackout::KeyboardHardware>(api, blackout::KeyboardHardwareService);
         b.m_Ports = host<blackout::InputPolling>(api, blackout::InputPollingService);
         b.m_Pointer = host<blackout::PointerInput>(api, blackout::PointerInputService);
         b.m_Directory = host<blackout::ServiceDirectory>(api, blackout::ServiceDirectoryService);
-        if (!b.m_Manager || !b.m_Import || !b.m_Stage || !b.m_Font || !b.m_Glyphs || !b.m_Controller || !b.m_Keyboard || !b.m_Ports || !b.m_Pointer || !b.m_Directory)
+        if (!b.m_Manager || !b.m_Import || !b.m_Stage || !b.m_Font || !b.m_Glyphs || !b.m_Keyboard || !b.m_Ports || !b.m_Pointer || !b.m_Directory)
             return false;
         static constexpr blackout::FullscreenPage s_Page{
             [](const auto& l, const auto& s)
@@ -105,8 +105,7 @@ namespace runtime
 
     const char* Browser::icon(const char* key, int button) const
     {
-        return m_Pointer->keyboardActive() ? key : button == 8 ? "xbox-dpad-ud"
-                                                               : m_Controller->prompt(button).Icon;
+        return presentation::ControllerArtwork::legend(button, key, m_Pointer->keyboardActive());
     }
 
     bool Browser::tick(const blackout::MenuScript& s)

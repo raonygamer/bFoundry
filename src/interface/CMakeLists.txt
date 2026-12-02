@@ -4,6 +4,8 @@ target_sources(blackout-runtime-module PRIVATE
     settings/SettingsMenu.cpp
     menu/TitleMenu.cpp
     prompts/ButtonPrompts.cpp
+    prompts/ControllerArtwork.cpp
+    prompts/MenuLegends.cpp
     prompts/PromptWording.cpp
     hud/ControlHUD.cpp
     frontend/MenuRails.cpp

@@ -1,0 +1,109 @@
+#include "MenuLegends.hpp"
+#include "ButtonPrompts.hpp"
+#include "ControllerArtwork.hpp"
+#include "ui/menu/FullscreenScenes.hpp"
+#include <blackout/FlashClip.hpp>
+#include <blackout/MenuGlyphs.hpp>
+#include <blackout/MovieDecorations.hpp>
+#include <blackout/PointerInput.hpp>
+#include <blackout/ServiceRef.hpp>
+#include <cstring>
+#include <string>
+
+namespace presentation
+{
+    namespace
+    {
+        using namespace blackout::movie;
+        const blackout::MenuGlyphs* s_Glyphs{};
+        const blackout::PointerInput* s_Pointer{};
+
+        const char* textVariable(ClipHandle clip, unsigned depth)
+        {
+            unsigned remaining = 256;
+            for (auto child = firstChild(clip); child && remaining--; child = child->Next)
+            {
+                if (clipType(child) == TextFieldType)
+                {
+                    blackout::GPointer<const TextFieldData> data(child->Data.address());
+                    if (data && data->Variable)
+                        return data->Variable->Text;
+                }
+                if (depth)
+                    if (auto variable = textVariable(child, depth - 1))
+                        return variable;
+            }
+            return nullptr;
+        }
+
+        int action(ClipHandle group, ClipHandle text)
+        {
+            std::string id = group->Name ? group->Name->Text : "";
+            if (auto variable = textVariable(text, 4))
+                id += variable;
+            return ButtonPrompts::legend(id.c_str());
+        }
+
+        void place(X86Context& cpu, ClipHandle root, bool keyboard, unsigned depth)
+        {
+            unsigned remaining = 4096;
+            for (auto group = firstChild(root); group && remaining; group = group->Next)
+            {
+                --remaining;
+                ClipHandle icon, text;
+                for (auto part = firstChild(group); part && remaining; part = part->Next)
+                {
+                    --remaining;
+                    const auto type = clipType(part);
+                    if (!part->Name || type < FirstClipType || type > MovieType)
+                        continue;
+                    if (_stricmp(part->Name->Text, "Button") == 0)
+                        icon = part;
+                    else if (_stricmp(part->Name->Text, "Text") == 0)
+                        text = part;
+                }
+
+                if (!icon && text && action(group, text) == 8)
+                {
+                    if (s_Glyphs->place(cpu, text.address(), ControllerArtwork::legend(8, "K:UP+DOWN", keyboard)))
+                    {
+                        unsigned budget = 4096;
+                        for (auto part = firstChild(group); part && budget--; part = part->Next)
+                            if (blackout::movie::depth(part) < blackout::movie::depth(text) && !named(part))
+                                showClip(part, false);
+                    }
+                    continue;
+                }
+                if (!icon || !text)
+                {
+                    if (depth)
+                        place(cpu, group, keyboard, depth - 1);
+                    continue;
+                }
+                const int custom = ui::FullscreenScenes::legend(group.address());
+                const int button = custom >= 0 ? custom : action(group, text);
+                if (button < 0)
+                    continue;
+                const char* key = button == 8 ? "K:UP+DOWN" : button == 1 ? (custom == 1 ? "K:BACKSPACE" : "K:ESCAPE")
+                                                                          : "K:ENTER";
+                if (s_Glyphs->place(cpu, text.address(), ControllerArtwork::legend(button, key, keyboard)))
+                    showClip(icon, false);
+            }
+        }
+    }
+
+    bool MenuLegends::publish(const blackout::ModAPI& api)
+    {
+        blackout::ServiceRef<blackout::MenuGlyphs> glyphs(api, blackout::MenuGlyphsService);
+        blackout::ServiceRef<blackout::PointerInput> pointer(api, blackout::PointerInputService);
+        if (!glyphs || !pointer)
+            return false;
+        s_Glyphs = &*glyphs;
+        s_Pointer = &*pointer;
+        static constexpr blackout::MovieDecorations s_Pass{ [](X86Context& cpu, std::uint32_t root)
+        {
+            place(cpu, ClipHandle(root), s_Pointer->keyboardActive(), 8);
+        } };
+        return api.publishService(blackout::MovieDecorationsService, &s_Pass);
+    }
+}

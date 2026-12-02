@@ -11,6 +11,15 @@ namespace blackout::movie
         blackout::Padding<8> Header;
         char Text[1];
     };
+
+    struct TextFieldData
+    {
+        blackout::Padding<0x1c> BeforeVariable;
+        blackout::GPointer<ClipName> Variable;
+    };
+
+    static_assert(offsetof(TextFieldData, Variable) == 0x1c);
+
     struct Clip;
 
     struct ChildList
@@ -73,7 +82,7 @@ namespace blackout::movie
     static_assert(offsetof(Clip, Depth) == 0x54 && offsetof(Clip, Flags) == 0x58);
     static_assert(offsetof(Clip, Colours) == 0x24 && offsetof(SpriteData, Flags) == 0x1C);
     static_assert(offsetof(SpriteData, Children) == 0x24 && offsetof(ChildList, Head) == 0);
-    inline constexpr unsigned SpriteType = 0x0D, MovieType = 0x12, ShownFlag = 0x100000, PlayingFlag = 0x2000000;
+    inline constexpr unsigned SpriteType = 0x0D, TextFieldType = 0x0F, MovieType = 0x12, ShownFlag = 0x100000, PlayingFlag = 0x2000000;
     inline constexpr unsigned DefinedFlag = 0x10, TypeShift = 25, FirstClipType = 0x0C, NoData = 0xBAADF00D;
     using ClipHandle = blackout::GPointer<Clip>;
 

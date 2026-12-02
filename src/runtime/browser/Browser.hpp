@@ -25,7 +25,6 @@ namespace runtime
         const blackout::MenuFont* m_Font{};
         const blackout::MenuGlyphs* m_Glyphs{};
         const blackout::KeyboardHardware* m_Keyboard{};
-        const blackout::GamepadHardware* m_Controller{};
         const blackout::InputPolling* m_Ports{};
         const blackout::PointerInput* m_Pointer{};
         BrowserView m_View;

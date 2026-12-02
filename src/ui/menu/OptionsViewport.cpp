@@ -9,17 +9,9 @@ namespace ui
 
     namespace
     {
-        struct TextFieldData
-        {
-            blackout::Padding<0x1c> BeforeVariable;
-            blackout::GPointer<ClipName> Variable;
-        };
-
-        static_assert(offsetof(TextFieldData, Variable) == 0x1c);
-
         bool containsText(ClipHandle clip, std::string_view variable)
         {
-            if (clipType(clip) == 0xf)
+            if (clipType(clip) == TextFieldType)
             {
                 blackout::GPointer<TextFieldData> data(clip->Data.address());
                 return data && data->Variable && data->Variable->Text == variable;

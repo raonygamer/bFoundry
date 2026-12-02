@@ -1,4 +1,5 @@
 #include "PromptWording.hpp"
+#include "ControllerArtwork.hpp"
 #include "i18n/game/RetailText.hpp"
 #include <blackout/GamepadBindings.hpp>
 #include <blackout/PointerInput.hpp>
@@ -10,7 +11,6 @@ namespace presentation
     namespace
     {
         std::optional<blackout::ServiceRef<blackout::PointerInput>> s_Pointer;
-        std::optional<blackout::ServiceRef<blackout::GamepadHardware>> s_Pad;
 
         // MainUS and MainUK/Fr/Ge/It/Sp use the same retail string IDs.
         struct PromptIDs
@@ -73,13 +73,13 @@ namespace presentation
 
     bool PromptWording::start(const blackout::ModAPI& api)
     {
-        if (!s_Pointer.emplace(api, blackout::PointerInputService) || !s_Pad.emplace(api, blackout::GamepadHardwareService))
+        if (!s_Pointer.emplace(api, blackout::PointerInputService))
             return false;
         using Rule = localization::RetailText::Substitution;
         static constexpr Rule s_Storage{ nullptr, storage };
         static constexpr Rule s_Start{ []() -> std::string_view
         {
-            return (**s_Pointer).keyboardActive() ? "ENTER" : (**s_Pad).prompt(12).Label;
+            return (**s_Pointer).keyboardActive() ? "ENTER" : ControllerArtwork::physical(12).Label;
         }, startButton };
         static constexpr Rule s_Confirm{ []() -> std::string_view
         {
@@ -97,6 +97,5 @@ namespace presentation
     void PromptWording::stop()
     {
         s_Pointer.reset();
-        s_Pad.reset();
     }
 }

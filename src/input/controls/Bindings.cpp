@@ -17,11 +17,6 @@ namespace input
         return s_Instance.m_Layout;
     }
 
-    blackout::ButtonPrompt Bindings::prompt(int action)
-    {
-        return s_Instance.m_Hardware->prompt(layout().physical(action));
-    }
-
     void Bindings::remap(const blackout::GamepadLayout& layout, std::uint8_t* analog, std::uint16_t& buttons)
     {
         if (layout.original())

@@ -13,7 +13,6 @@ namespace input
         static void reset();
         static bool publish(const blackout::ModAPI& api);
         static blackout::GamepadLayout layout();
-        static blackout::ButtonPrompt prompt(int action);
         static void capture(blackout::GamepadCapture& state, int action);
 
     private:
