@@ -122,7 +122,9 @@ bool fonts::TrueType::start(const blackout::ModAPI& api)
 
 void fonts::TrueType::event(const blackout::EventInfo& event)
 {
-    if (event.Type == blackout::Event::Frame)
+    if (event.Type == blackout::Event::Shutdown)
+        retail::FontBinding::instance().stop();
+    else if (event.Type == blackout::Event::Frame)
         guard([]
         {
             retail::FontBinding::instance().tick();

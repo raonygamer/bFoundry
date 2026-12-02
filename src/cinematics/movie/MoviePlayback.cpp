@@ -31,6 +31,8 @@ namespace cinematics
         {
             auto& player = instance();
             std::lock_guard lock(player.m_Mutex);
+            if (!player.m_Decoder)
+                return;
             player.m_Device = device;
             for (auto& [handle, movie] : player.m_Movies) movie.Queue->attachDevice(device);
         },
@@ -104,6 +106,8 @@ namespace cinematics
             return;
         auto handle = (*frame.Output).address();
         std::lock_guard lock(m_Mutex);
+        if (!m_Decoder)
+            return;
         auto [it, inserted] = m_Movies.try_emplace(handle);
         if (!inserted)
             return;
@@ -199,9 +203,16 @@ namespace cinematics
 
     void MoviePlayback::unload()
     {
-        while (!m_Movies.empty()) release({ 0, blackout::GPointer<DecoderDescriptor>(m_Movies.begin()->first) });
-        m_Retired.clear();
-        m_Device.Reset();
-        m_Decoder = nullptr;
+        decltype(m_Movies) movies;
+        decltype(m_Retired) retired;
+        {
+            std::lock_guard lock(m_Mutex);
+            m_Decoder = nullptr;
+            movies.swap(m_Movies);
+            retired.swap(m_Retired);
+            m_Device.Reset();
+        }
+        for (const auto& [handle, movie] : movies)
+            movie.Queue->stop();
     }
 }

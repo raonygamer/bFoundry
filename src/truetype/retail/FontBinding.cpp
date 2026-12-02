@@ -107,7 +107,7 @@ namespace retail
         {
             std::lock_guard lock(self.m_BindLock);
             for (std::size_t i = 0; i < self.m_Slots.size(); ++i)
-                if (self.m_Slots[i].Original.load() == bound && self.m_Active[i])
+                if (self.m_UsingScalableFonts.load(std::memory_order_relaxed) && self.m_Slots[i].Original.load() == bound && self.m_Active[i])
                 {
                     std::copy_n(vertices.begin(), count, original.begin());
                     self.m_Active[i]->batch().expand(primitive, std::span(original).first(count), std::span(vertices).first(count));
@@ -265,6 +265,7 @@ namespace retail
         const auto objects = m_API ? fontObjects(*m_API) : std::array<blackout::GPointer<Font>, 2>{};
         {
             std::lock_guard lock(m_BindLock);
+            m_UsingScalableFonts.store(false, std::memory_order_release);
             for (unsigned i = 0; i < m_Slots.size(); ++i)
             {
                 Font font{};
@@ -285,7 +286,6 @@ namespace retail
         m_Memory.reset();
         m_Parameters.reset();
         m_Materials.reset();
-        m_UsingScalableFonts.store(false, std::memory_order_release);
         m_BoundFont.store(0);
         m_AppliedSpacing = false;
         m_AppliedAA = 100;

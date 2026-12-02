@@ -56,5 +56,18 @@ namespace blackout
         }
     };
 
+    // Optional foreground policy for the provider's raster sampling and frame effect.
+    struct LayerSampling
+    {
+        const FrameEffect* Effect;
+        bool (*IncludesForeground)();
+
+        bool includesForeground() const
+        {
+            return IncludesForeground();
+        }
+    };
+
+    inline constexpr char LayerSamplingService[] = "render.sampling.layers.1";
     inline constexpr char FrameEffectService[] = "render.frame.effect.1";
 }

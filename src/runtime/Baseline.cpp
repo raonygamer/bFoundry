@@ -49,6 +49,8 @@ namespace runtime
     {
         if (!event)
             return;
+        if (event->Type == blackout::Event::Shutdown)
+            cinematics::Cinematics::stop();
         localization::Internationalization::event(*event);
         fonts::TrueType::event(*event);
         input::Input::event(*event);
