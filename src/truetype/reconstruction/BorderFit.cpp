@@ -120,12 +120,16 @@ namespace fonts
                 const auto current = metric.setReference(paths);
                 Fit best;
                 for (std::size_t i = 0; i < spans.size(); ++i)
-                    for (std::size_t n = 2; n <= std::min<std::size_t>(9, spans.size() - 2); ++n)
+                    for (std::size_t n = 1; n <= std::min<std::size_t>(9, spans.size() - 2); ++n)
                     {
                         // Crossing the first command is valid in a closed contour.
+                        if (n == 1 && !spans[i].Curved)
+                            continue;
                         const Run run(spans, i, n);
                         for (bool curve : { false, true })
                         {
+                            if (n == 1 && curve)
+                                continue;
                             auto candidate = run.fit(curve);
                             if (!candidate)
                                 continue;
@@ -138,7 +142,7 @@ namespace fonts
                             const auto e = metric.measureChange(change);
                             if (e.Peak > std::max(.09, initial.Peak + .002) || e.OpaqueErrors > initial.OpaqueErrors || e.Cost > initial.Cost + .002 || e.Cost > current.Cost + .0015)
                                 continue;
-                            const double gain = current.Cost - e.Cost + .0015 * (n - 1) + (curve ? 0 : .0007);
+                            const double gain = current.Cost - e.Cost + .0015 * (n - 1) + (curve ? 0 : .0015);
                             if (gain > best.Score)
                                 best = { gain, i, n, *candidate };
                         }

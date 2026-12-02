@@ -71,7 +71,7 @@ namespace fonts
             return {};
         // Discard isolated contours smaller than one quarter of a source texel.
         params->turdsize = s_Density * s_Density / 4;
-        params->alphamax = 1.;
+        params->alphamax = .65;
         params->opttolerance = .15 * s_Density;
         std::unique_ptr<potrace_state_t, decltype(&potrace_state_free)> result(potrace_trace(params.get(), &bitmap), potrace_state_free);
         if (!result || result->status != POTRACE_STATUS_OK || !result->plist)
