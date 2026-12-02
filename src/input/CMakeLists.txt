@@ -1,6 +1,7 @@
 target_sources(blackout-runtime-module PRIVATE
     Input.cpp
     keyboard/KeyboardMapping.cpp
+    keyboard/KeyboardPad.cpp
     keyboard/ProfileKeyboard.cpp
     settings/SettingsMenu.cpp
     settings/InputMenus.cpp

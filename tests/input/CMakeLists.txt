@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.25)
+project(BlackoutInputTests LANGUAGES CXX)
+enable_testing()
+add_executable(KeyboardPadTest KeyboardPadTest.cpp ../../src/input/keyboard/KeyboardPad.cpp)
+target_compile_features(KeyboardPadTest PRIVATE cxx_std_23)
+target_include_directories(KeyboardPadTest PRIVATE ../../src ../../include)
+add_test(NAME KeyboardPad COMMAND KeyboardPadTest)

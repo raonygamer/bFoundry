@@ -1,5 +1,6 @@
 #include "KeyboardMapping.hpp"
 #include "../settings/KeyboardSettings.hpp"
+#include "KeyboardPad.hpp"
 #include <algorithm>
 #include <blackout/ServiceRef.hpp>
 #include <cctype>
@@ -182,7 +183,7 @@ namespace input
                 }
         });
         self.m_Layout.store(std::move(layout));
-        return api.publishService(blackout::KeyboardBindingsService, &operations());
+        return api.publishService(blackout::KeyboardBindingsService, &operations()) && KeyboardPad::publish(api, *hardware, operations());
     }
 
     const blackout::KeyboardBindings& KeyboardMapping::operations()
