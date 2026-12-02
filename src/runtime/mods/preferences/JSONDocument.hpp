@@ -1,0 +1,17 @@
+#pragma once
+#include <blackout/JSONPreferences.hpp>
+#include <filesystem>
+#include <functional>
+#include <json.hpp>
+
+namespace mods
+{
+    class JSONDocument
+    {
+    public:
+        using Result = blackout::PreferenceResult;
+        using JSON = nlohmann::json;
+        static Result read(const std::filesystem::path& path, JSON& value);
+        static Result update(const std::filesystem::path& path, const std::function<bool(JSON&)>& edit);
+    };
+}

@@ -11,6 +11,7 @@
 #include "interface/Interface.hpp"
 #include "runtime/browser/Browser.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
+#include "runtime/mods/preferences/ModStorage.hpp"
 #include "simulation/Simulation.hpp"
 #include "symbols/Symbols.hpp"
 #include "truetype/TrueType.hpp"
@@ -26,7 +27,8 @@ namespace runtime
                 api.log(failure);
             return success;
         };
-        return ready(core::Core::start(api), "Core initialization failed") &&
+        return api.publishService(blackout::JSONPreferencesService, &mods::ModStorage::service()) &&
+               ready(core::Core::start(api), "Core initialization failed") &&
                ready(symbols::Symbols::start(api), "Symbol registration failed") &&
                ready(ui::UI::start(api), "UI initialization failed") &&
                ready(localization::Internationalization::start(api), "Localization initialization failed") &&

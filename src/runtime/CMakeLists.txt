@@ -14,6 +14,8 @@ target_sources(blackout-runtime-module PRIVATE
     mods/manifest/Manifest.cpp
     mods/manifest/ModDiscovery.cpp
     mods/manifest/ModIndex.cpp
+    mods/preferences/JSONDocument.cpp
+    mods/preferences/ModStorage.cpp
     mods/menu/ModManagement.cpp
     mods/symbols/FunctionAliases.cpp
     mods/symbols/SymbolRegistry.cpp

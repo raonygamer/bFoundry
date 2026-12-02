@@ -490,6 +490,15 @@ namespace mods
         return s_ModsDirectory;
     }
 
+    fs::path preferencePath(const blackout::ModAPI* api)
+    {
+        // Module descriptors and their identities are fixed before the first BlackoutLoad.
+        for (const auto& [uuid, mod] : s_Mods)
+            if (&mod.API == api)
+                return s_ModsDirectory.parent_path() / "preferences" / (uuid + ".json");
+        return {};
+    }
+
     bool start(const blackout::RuntimeHost* host, const char* directory, const char* ownDirectory)
     {
         std::lock_guard lock(s_Lifecycle);
