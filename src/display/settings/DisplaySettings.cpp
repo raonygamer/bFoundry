@@ -65,7 +65,10 @@ namespace display
     {
         blackout::ServiceRef<blackout::Presentation> host(*m_API, blackout::PresentationService);
         if (host)
-            host->placeWindow({ m_Active.Device.c_str(), m_Active.Mode, m_Active.Size.Width, m_Active.Size.Height });
+        {
+            const auto* monitor = m_Monitors.current(m_Active.Device);
+            host->placeWindow({ monitor ? monitor->Device.c_str() : nullptr, m_Active.Mode, m_Active.Size.Width, m_Active.Size.Height });
+        }
     }
 
     void DisplaySettings::applyFrame()
