@@ -26,10 +26,12 @@ namespace blackout
     struct MenuControls
     {
         ButtonState (*AppendButton)(const MenuScript&, const ButtonRing&, const MenuButton&);
+
         ButtonState appendButton(const MenuScript& script, const ButtonRing& ring, const MenuButton& button) const
         {
             return AppendButton(script, ring, button);
         }
     };
+
     inline constexpr char MenuControlsService[] = "blackout-ui.controls.1";
 }

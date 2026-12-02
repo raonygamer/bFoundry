@@ -1,5 +1,6 @@
 #pragma once
 #include "RowReveal.hpp"
+
 namespace ui
 {
     class MenuAnimation

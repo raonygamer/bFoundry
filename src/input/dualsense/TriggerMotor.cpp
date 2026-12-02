@@ -1,5 +1,6 @@
 #include "TriggerMotor.hpp"
 #include "DualSense.hpp"
+
 namespace input
 {
     TriggerMotor::Report TriggerMotor::neutral()
@@ -9,12 +10,14 @@ namespace input
         report[10] = report[21] = 0x05;
         return report;
     }
+
     void TriggerMotor::release(const blackout::GamepadOutput& output)
     {
         if (m_Device)
             output.send(m_Device, neutral());
         *this = {};
     }
+
     void TriggerMotor::describe(blackout::TriggerGauges& gauges) const
     {
         for (int i = 0; i < 2; ++i)
@@ -31,6 +34,7 @@ namespace input
                     gauge.Resistance[z] = (1 + ((levels >> (3 * z)) & 7)) / 8.f;
         }
     }
+
     void TriggerMotor::update(const blackout::GamepadOutput& output, std::uint32_t device, bool effects, const char* layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, blackout::TriggerGauges& gauges)
     {
         if (m_Device != device)

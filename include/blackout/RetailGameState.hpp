@@ -26,6 +26,7 @@ namespace retail
             return State.resolve() == &Frontend;
         }
     };
+
     inline constexpr blackout::GPointer<blackout::GPointer<Game>> Game::Current{ 0x2D45F0 };
     static_assert(offsetof(Game, ClockStep) == 0x2013C);
     static_assert(offsetof(Game, Difficulty) == 0x2014C && offsetof(Game, Level) == 0x2020C);
@@ -39,6 +40,7 @@ namespace retail
         blackout::Padding<0x5CB1 - 0x24> BeforeLoadout;
         std::uint8_t M16A2Enabled;
     };
+
     inline constexpr blackout::GPointer<blackout::GPointer<World>> World::Current{ 0x2D45D4 };
     static_assert(offsetof(World, Time) == 0x20 && offsetof(World, M16A2Enabled) == 0x5CB1);
 }

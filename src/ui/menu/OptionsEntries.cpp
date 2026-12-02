@@ -7,6 +7,7 @@
 #include <blackout/ServiceDirectory.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <tuple>
+
 namespace ui
 {
     std::vector<OptionsLink> OptionsEntries::available(const blackout::ModAPI& api, const char* page)

@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/ModAPI.hpp>
 #include <blackout/WeaponEvents.hpp>
+
 namespace simulation
 {
     class WeaponTiming

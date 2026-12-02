@@ -4,17 +4,20 @@
 #include <blackout/OptionGroup.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <blackout/SetupOptions.hpp>
+
 namespace ui
 {
     using namespace blackout::movie;
     const blackout::ModAPI* ControlSetup::s_API{};
     ControlSetup ControlSetup::s_Instance;
+
     bool ControlSetup::publish(const blackout::ModAPI& api)
     {
         s_API = &api;
         static constexpr blackout::MenuPage s_Page{ tick, nullptr };
         return api.publishService("menu.page.2.controllersetup", &s_Page);
     }
+
     bool ControlSetup::bind(const blackout::MenuScript& script, Clip holder, unsigned focus)
     {
         m_Anchor = Clip(script.member(holder.address(), "ManuallyConfigure_Text"));
@@ -56,6 +59,7 @@ namespace ui
         m_Holder = holder;
         return true;
     }
+
     void ControlSetup::layout(const blackout::MenuFrame& frame)
     {
         auto& page = s_Instance;
@@ -69,6 +73,7 @@ namespace ui
             std::copy_n(page.m_Anchor->Colours, std::size(page.m_Anchor->Colours), row.Handle->Colours);
         }
     }
+
     bool ControlSetup::tick(const blackout::MenuScript& script)
     {
         auto& page = s_Instance;

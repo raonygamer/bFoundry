@@ -4,6 +4,7 @@
 #include <atomic>
 #include <blackout/ServiceRef.hpp>
 #include <mutex>
+
 namespace input
 {
     template <class Control>
@@ -16,6 +17,7 @@ namespace input
             m_Fields(fields)
         {
         }
+
         bool load(const blackout::ModAPI& api)
         {
             blackout::ServiceRef<blackout::Preferences> service(api, blackout::PreferencesService);
@@ -41,6 +43,7 @@ namespace input
             m_Store->write(entries);
             return true;
         }
+
         blackout::Preference read(Control control) const
         {
             const auto i = static_cast<std::size_t>(control);
@@ -48,11 +51,13 @@ namespace input
             entry.Value = m_Values[i].load(std::memory_order_relaxed);
             return entry;
         }
+
         void look(float& x, float& y, bool aiming) const
         {
             x *= float(read(aiming ? Control::AimHorizontal : Control::Horizontal).asFloat());
             y *= float(read(aiming ? Control::AimVertical : Control::Vertical).asFloat());
         }
+
         void value(int index, int step, char* text, std::size_t size)
         {
             if (static_cast<std::size_t>(index) >= s_Count || !text || !size)
@@ -66,6 +71,7 @@ namespace input
                 m_Values[index].store(entry.Value, std::memory_order_relaxed);
             }
         }
+
         void reset()
         {
             std::lock_guard lock(m_Mutex);

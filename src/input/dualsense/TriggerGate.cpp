@@ -1,5 +1,6 @@
 #include "TriggerGate.hpp"
 #include <algorithm>
+
 namespace input
 {
     float TriggerGate::zoom(int raw, int weapon) const
@@ -12,6 +13,7 @@ namespace input
             return raw < 128 ? .5f * (raw - m_AimOrigin) / (128 - m_AimOrigin) : .5f + .5f * (raw - 128) / 127;
         return float(raw - m_AimOrigin) / (255 - m_AimOrigin);
     }
+
     blackout::AimPressure TriggerGate::filter(const blackout::GamepadSample& sample, int weapon, const TriggerProfile& profile, unsigned feedback, std::uint8_t& left, std::uint8_t& right, blackout::TriggerGauges& gauges)
     {
         if (weapon != m_Weapon || !sample.Connected || !sample.Gameplay)

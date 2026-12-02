@@ -21,13 +21,16 @@ namespace cinematics
             std::filesystem::path Asset;
             int Priority;
         };
+
         using Entries = std::multimap<std::string, Entry, std::less<>>;
+
         struct Registration
         {
             MovieReplacements& Catalog;
             Entries::iterator Entry;
             ~Registration();
         };
+
         blackout::Handle add(const blackout::ModAPI& owner, const char* movie, const char* asset, int priority);
         static std::string moviePath(std::string_view path);
         mutable std::mutex m_Mutex;

@@ -15,11 +15,13 @@ namespace mods
             blackout::GuestFunction Replacement;
             const std::atomic<bool>* Active;
         };
+
         struct Slot
         {
             safetyhook::InlineHook Hook;
             std::atomic<std::shared_ptr<Binding>> Current;
         };
+
         // Each bridge retains its target's trampoline. A thread already redirected into
         // the bridge can Finish even if disable has just restored the original code.
         constexpr size_t s_SlotCount = 512;
@@ -42,6 +44,7 @@ namespace mods
         {
             return std::array<blackout::GuestFunction, sizeof...(Index)>{ dispatch<Index>... };
         }
+
         constexpr auto s_Bridges = bridges(std::make_index_sequence<s_SlotCount>{});
     }
 
@@ -69,6 +72,7 @@ namespace mods
         slot.Current.store(nullptr);
         return false;
     }
+
     void removeHook(void* target)
     {
         auto& slot = s_Slots.at(s_Assigned.at(target));

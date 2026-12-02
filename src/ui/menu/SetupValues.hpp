@@ -6,6 +6,7 @@
 #include <blackout/MenuFrame.hpp>
 #include <blackout/OptionScreen.hpp>
 #include <vector>
+
 namespace ui
 {
     class SetupValues
@@ -16,22 +17,26 @@ namespace ui
 
     private:
         using Clip = blackout::movie::ClipHandle;
+
         struct Part
         {
             Clip Handle;
             float Y;
             unsigned Row;
         };
+
         struct Row
         {
             Clip Label, Value;
             blackout::FlashText Caption, Setting;
             OptionColumns Columns;
         };
+
         explicit SetupValues(bool picture = false) :
             m_Picture(picture)
         {
         }
+
         bool bind(const blackout::MenuScript& script, Clip holder, unsigned focus, std::size_t count);
         void place(std::size_t index);
         bool draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen);
@@ -48,7 +53,7 @@ namespace ui
         std::vector<Row> m_Rows;
         std::vector<unsigned> m_Buttons;
         std::vector<float> m_Origins;
-        float m_Pitch{}, m_Scale{ 1.f }, m_Room{};
+        float m_Pitch{}, m_Scale{ 1.f };
         std::uint32_t m_Font{};
         float m_Offset{};
     };

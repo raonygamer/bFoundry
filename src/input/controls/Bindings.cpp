@@ -1,22 +1,27 @@
 #include "Bindings.hpp"
 #include <array>
 #include <blackout/ServiceRef.hpp>
+
 namespace input
 {
     namespace
     {
         constexpr char s_Key[] = "controller_layout";
     }
+
     Bindings Bindings::s_Instance;
+
     blackout::GamepadLayout Bindings::layout()
     {
         std::lock_guard lock(s_Instance.m_Mutex);
         return s_Instance.m_Layout;
     }
+
     blackout::ButtonPrompt Bindings::prompt(int action)
     {
         return s_Instance.m_Hardware->prompt(layout().physical(action));
     }
+
     void Bindings::remap(const blackout::GamepadLayout& layout, std::uint8_t* analog, std::uint16_t& buttons)
     {
         if (layout.original())
@@ -35,6 +40,7 @@ namespace input
         std::ranges::copy(outputs, analog);
         buttons = digital;
     }
+
     void Bindings::capture(blackout::GamepadCapture& state, int action)
     {
         auto& self = s_Instance;
@@ -64,12 +70,14 @@ namespace input
         }
         self.m_File->save();
     }
+
     void Bindings::reset()
     {
         std::lock_guard lock(s_Instance.m_Mutex);
         s_Instance.m_Layout = {};
         s_Instance.m_Strings->write(s_Key, s_Instance.m_Layout.Keys);
     }
+
     bool Bindings::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::PreferenceStrings> strings(api, blackout::PreferenceStringsService);

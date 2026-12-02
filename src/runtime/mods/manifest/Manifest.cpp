@@ -12,6 +12,7 @@ namespace mods
     namespace
     {
         using Json = nlohmann::json;
+
         std::string text(const Json& object, const char* key)
         {
             auto value = object.at(key).get<std::string>();

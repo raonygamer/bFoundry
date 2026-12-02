@@ -8,13 +8,16 @@
 #include <algorithm>
 #include <blackout/FlashClip.hpp>
 #include <blackout/MenuLayoutPass.hpp>
+
 namespace ui
 {
     bool MenuAnimation::s_PendingLayout{};
+
     void MenuAnimation::invalidateLayout()
     {
         s_PendingLayout = true;
     }
+
     bool MenuAnimation::publish(const blackout::ModAPI& api)
     {
         static MenuAnimation s_Animation;
@@ -34,6 +37,7 @@ namespace ui
         } };
         return api.publishService(blackout::MenuFrameService, &s_Provider) && api.publishService(blackout::MenuLayoutPassService, &s_Display);
     }
+
     void MenuAnimation::collectButtons(const blackout::MenuFrame& frame, ClipHandle holder)
     {
         m_Buttons.clear();
@@ -54,6 +58,7 @@ namespace ui
             return row->Transform.Y;
         });
     }
+
     void MenuAnimation::layout(const blackout::MenuFrame& frame, const blackout::MenuRowLayout& layout)
     {
         if (!FullscreenScenes::active())

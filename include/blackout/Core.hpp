@@ -20,10 +20,12 @@ namespace blackout
         {
             return Read(address, output, size);
         }
+
         bool readSymbol(const char* symbol, std::uint32_t offset, void* output, std::size_t size) const
         {
             return ReadSymbol(symbol, offset, output, size);
         }
     };
+
     inline constexpr char CoreService[] = "blackout-core.memory.1";
 }

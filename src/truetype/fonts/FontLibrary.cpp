@@ -8,6 +8,7 @@ namespace fonts
         static FontLibrary s_Library;
         return s_Library;
     }
+
     bool FontLibrary::start(const blackout::ModAPI&, const std::filesystem::path& directory)
     {
         if (!m_Engine.initialize())
@@ -16,6 +17,7 @@ namespace fonts
         m_Clients.emplace(m_Builtins, Client{ "blackout-truetype", directory });
         return true;
     }
+
     void FontLibrary::setRetail(std::size_t slot, const std::shared_ptr<FontFace>& face)
     {
         const char* name = slot == 0 ? blackout::BigFont : blackout::SmallFont;
@@ -33,6 +35,7 @@ namespace fonts
             m_Names.emplace(name, id);
         }
     }
+
     void FontLibrary::stop()
     {
         std::lock_guard lock(m_Mutex);
@@ -41,6 +44,7 @@ namespace fonts
         m_Names.clear();
         m_Clients.clear();
     }
+
     blackout::FontClient FontLibrary::attach(const blackout::ModAPI& owner)
     {
         if (!owner.ID || !owner.Directory)
@@ -64,6 +68,7 @@ namespace fonts
         client.release();
         return id;
     }
+
     void FontLibrary::detach(blackout::FontClient client)
     {
         std::lock_guard lock(m_Mutex);
@@ -80,6 +85,7 @@ namespace fonts
             return true;
         });
     }
+
     blackout::FontID FontLibrary::insert(blackout::FontClient client, const char* name, std::shared_ptr<FontFace> face)
     {
         if (!face || !name || !*name)
@@ -107,6 +113,7 @@ namespace fonts
         }
         return id;
     }
+
     blackout::FontID FontLibrary::file(blackout::FontClient client, const char* name, const char* filename, std::uint32_t index, bool asset)
     {
         if (!filename || !*filename)
@@ -139,10 +146,12 @@ namespace fonts
             path = std::filesystem::absolute(path);
         return insert(client, name, m_Engine.fromFile(path, index));
     }
+
     blackout::FontID FontLibrary::memory(blackout::FontClient client, const char* name, const void* bytes, std::size_t size, std::uint32_t index)
     {
         return insert(client, name, m_Engine.fromMemory(bytes, size, index));
     }
+
     bool FontLibrary::remove(blackout::FontClient client, blackout::FontID id)
     {
         std::lock_guard lock(m_Mutex);
@@ -153,18 +162,21 @@ namespace fonts
         m_Faces.erase(it);
         return true;
     }
+
     blackout::FontID FontLibrary::find(std::string_view name) const
     {
         std::lock_guard lock(m_Mutex);
         auto it = m_Names.find(name);
         return it == m_Names.end() || !m_Faces.at(it->second).Face ? 0 : it->second;
     }
+
     std::shared_ptr<FontFace> FontLibrary::face(blackout::FontID id) const
     {
         std::lock_guard lock(m_Mutex);
         auto it = m_Faces.find(id);
         return it == m_Faces.end() ? nullptr : it->second.Face;
     }
+
     blackout::TextLayoutID FontLibrary::layout(blackout::FontClient client, std::string_view utf8, const blackout::TextLayoutOptions& options)
     {
         auto fallback = face(options.Fallback);
@@ -180,12 +192,14 @@ namespace fonts
         m_Layouts.emplace(id, RegisteredLayout{ client, std::move(shaped) });
         return id;
     }
+
     std::shared_ptr<TextLayout> FontLibrary::text(blackout::TextLayoutID id) const
     {
         std::lock_guard lock(m_Mutex);
         auto it = m_Layouts.find(id);
         return it == m_Layouts.end() ? nullptr : it->second.Layout;
     }
+
     bool FontLibrary::release(blackout::FontClient client, blackout::TextLayoutID id)
     {
         std::lock_guard lock(m_Mutex);

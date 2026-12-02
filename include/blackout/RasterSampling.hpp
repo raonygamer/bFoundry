@@ -18,10 +18,12 @@ namespace blackout
         {
             return SceneSamples();
         }
+
         std::uint32_t anisotropy(const TextureSampling& stage, std::uint32_t original) const
         {
             return Anisotropy(stage, original);
         }
     };
+
     inline constexpr char RasterSamplingService[] = "render.sampling.1";
 }

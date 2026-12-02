@@ -17,6 +17,7 @@ namespace input
         Resistance,
         Off
     };
+
     struct TriggerProfile
     {
         int Aim, Fire, Recoil, Duration; // strengths in percent, duration in percent of the shot interval
@@ -25,12 +26,14 @@ namespace input
         FireMode FireShape = FireMode::Kick;
         bool FollowResistance = true;
     };
+
     struct Weapon
     {
         const char* Key;
         const char* Label;
         TriggerProfile Defaults;
     };
+
     inline constexpr int WA2000 = 2;
     // Registry order used by the weapon constructor at 0x1C9FAF.
     inline constexpr Weapon Weapons[] = {

@@ -19,11 +19,13 @@ namespace fonts
             std::shared_ptr<TextLayout> Layout;
             blackout::TextPaint Paint;
         };
+
         struct Batch
         {
             D3D12_RECT Clip;
             std::uint32_t First, Count;
         };
+
         struct DeviceResources
         {
             ComPtr<ID3D12Device> Device;
@@ -31,6 +33,7 @@ namespace fonts
             GlyphAtlas Atlas;
             bool Ready{};
         };
+
         void recordPending(const blackout::OutputFrame& frame);
         void append(const blackout::OutputFrame& frame, const Submission& submission);
         void flush(const blackout::OutputFrame& frame);

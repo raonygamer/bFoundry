@@ -5,6 +5,7 @@
 #include "frontend/MenuOverlay.hpp"
 #include "hud/ControlHUD.hpp"
 #include "menu/TitleMenu.hpp"
+#include "profile/ProfileMessages.hpp"
 #include "prompts/ButtonPrompts.hpp"
 #include "settings/SettingsMenu.hpp"
 #include "subtitles/CaptionRenderer.hpp"
@@ -16,7 +17,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
 
     if (!presentation::SettingsMenu::publish(api))
         return false;
-    if (!presentation::TitleMenu::publish(api))
+    if (!ProfileMessages::start(api) || !presentation::TitleMenu::publish(api))
         return false;
     if (!presentation::ButtonPrompts::publish(api, api.Directory))
         return false;

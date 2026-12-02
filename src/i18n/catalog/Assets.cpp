@@ -19,6 +19,7 @@ namespace localization
             return path;
         }
     }
+
     bool Catalog::asset(Owner owner, const char* relative, std::string_view keyNamespace)
     {
         if (!relative)

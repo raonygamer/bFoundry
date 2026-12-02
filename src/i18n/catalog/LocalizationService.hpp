@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/I18N.hpp>
+
 namespace localization
 {
     class LocalizationService

@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/RetailWeaponInstance.hpp>
+
 namespace input
 {
     class WeaponAim

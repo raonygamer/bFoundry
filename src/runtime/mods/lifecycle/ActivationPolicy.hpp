@@ -5,6 +5,7 @@
 namespace mods
 {
     class ModPreferences;
+
     class ActivationPolicy
     {
     public:

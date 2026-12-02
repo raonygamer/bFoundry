@@ -15,6 +15,7 @@ namespace blackout
         std::size_t DependencyCount;
         bool Enabled, RequiresRestart, PendingRestart, AlwaysActive, Bundled;
     };
+
     using ModVisitor = void (*)(void*, const ModMenuEntry&);
     using MenuLineWriter = void (*)(void*, const char*);
 
@@ -31,6 +32,7 @@ namespace blackout
         std::uint32_t Title, Toggle, Confirm, Back, Select, Import, Warning, Message, Restart, Cancel, AcceptRestart;
         std::size_t DetailOffset{};
     };
+
     struct SelectorWidths
     {
         float List, Actions;
@@ -40,15 +42,18 @@ namespace blackout
     {
         SelectorWidths (*Draw)(const ModsScene&);
         void (*Describe)(const ModMenuEntry&, void*, MenuLineWriter);
+
         SelectorWidths draw(const ModsScene& scene) const
         {
             return Draw(scene);
         }
+
         void describe(const ModMenuEntry& mod, void* context, MenuLineWriter write) const
         {
             Describe(mod, context, write);
         }
     };
+
     struct ModsMenu
     {
         void (*Visit)(void*, ModVisitor);
@@ -57,26 +62,32 @@ namespace blackout
         unsigned (*Import)(const char*, void*, MenuLineWriter);
         bool (*RequiresRestart)();
         bool (*Restart)();
+
         void visit(void* context, ModVisitor visitor) const
         {
             Visit(context, visitor);
         }
+
         bool setEnabled(const char* uuid, bool enabled) const
         {
             return SetEnabled(uuid, enabled);
         }
+
         unsigned importPackage(const char* path, void* context, MenuLineWriter error) const
         {
             return Import(path, context, error);
         }
+
         bool requiresRestart() const
         {
             return RequiresRestart();
         }
+
         bool restart() const
         {
             return Restart();
         }
+
         bool publishPresentation(const ModAPI& api, const ModsPresentation& presentation) const
         {
             return api.publishService(ModsPresentationService, &presentation);

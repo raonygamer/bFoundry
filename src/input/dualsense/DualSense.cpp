@@ -36,6 +36,7 @@ namespace input
         out[2] = uint8_t(zones >> 8);
         for (int i = 0; i < 4; ++i) out[3 + i] = uint8_t(forces >> (8 * i));
     }
+
     void DualSense::fireEffect(uint8_t* out, const TriggerProfile& profile, bool firing, bool heldPastBreak)
     {
         if (profile.FireShape == FireMode::Off)

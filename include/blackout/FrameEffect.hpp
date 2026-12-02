@@ -19,11 +19,13 @@ namespace blackout
         Image,
         Pass
     };
+
     struct FrameBinding
     {
         FrameSource Source{};
         std::size_t Index{};
     };
+
     struct FramePass
     {
         const char *Vertex, *Pixel;
@@ -32,6 +34,7 @@ namespace blackout
         FrameBinding Textures[3];
         bool Clear;
     };
+
     struct FrameProgram
     {
         const char* HLSL;
@@ -40,15 +43,18 @@ namespace blackout
         const FrameImage* Images;
         std::size_t ImageCount;
     };
+
     // The selected immutable program stays valid while the provider is leased.
     // b1 contains inverse width, inverse height, width and height. The last pass is presented.
     struct FrameEffect
     {
         const FrameProgram* (*Select)();
+
         const FrameProgram* select() const
         {
             return Select();
         }
     };
+
     inline constexpr char FrameEffectService[] = "render.frame.effect.1";
 }

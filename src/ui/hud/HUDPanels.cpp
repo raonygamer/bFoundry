@@ -9,6 +9,7 @@
 namespace ui
 {
     using namespace blackout;
+
     namespace
     {
         enum Key : unsigned
@@ -20,12 +21,15 @@ namespace ui
             Confirm = 16,
             Back = 32
         };
+
         constexpr float s_Left = 12, s_Top = 12, s_Start = 41, s_Height = 22;
         constexpr std::size_t s_Visible = 13;
+
         float panelWidth(const HUDCanvas& canvas)
         {
             return std::min(470.f, canvas.Width - 2 * s_Left);
         }
+
         void text(const HUDCanvas& c, const char* text, float x, float y, float size, float available, float ink)
         {
             if (!text || !*text || available <= 0)
@@ -33,6 +37,7 @@ namespace ui
             const float width = c.measure(text, size);
             c.plainText(text, x, y, width > available ? size * available / width : size, ink, 1);
         }
+
         std::size_t scroll(std::size_t first, std::size_t selected, std::size_t count)
         {
             if (selected < first)
@@ -41,6 +46,7 @@ namespace ui
                 return selected - s_Visible + 1;
             return std::min(first, count > s_Visible ? count - s_Visible : 0);
         }
+
         std::size_t move(std::size_t at, std::size_t count, int dir)
         {
             if (!count)
@@ -48,7 +54,9 @@ namespace ui
             return dir < 0 ? (at ? at - 1 : count - 1) : (at + 1) % count;
         }
     }
+
     HUDPanels HUDPanels::s_Instance;
+
     bool HUDPanels::publish(const ModAPI& api)
     {
         // These are host-owned device interfaces and live for the lifetime of the game.
@@ -61,6 +69,7 @@ namespace ui
         static constexpr blackout::HUDPanels s_Service{ draw, notice };
         return api.publishService(HUDPanelsService, &s_Service);
     }
+
     HUDPanels::Input HUDPanels::sample(PanelState& state, float width) const
     {
         Input input{};
@@ -111,6 +120,7 @@ namespace ui
         state.Keys = held;
         return input;
     }
+
     PanelResult HUDPanels::draw(const HUDCanvas& c, const PanelView& view, PanelState& state)
     {
         if (!view.Count || !view.Rows)
@@ -204,6 +214,7 @@ namespace ui
             return { PanelEvent::Activate, state.Focus };
         return {};
     }
+
     void HUDPanels::notice(const HUDCanvas& c, const char* title, const char* message)
     {
         float width = std::min(panelWidth(c), std::max(c.measure(title, 13), c.measure(message, 12)) + 16);

@@ -4,6 +4,7 @@
 #include <blackout/RetailOptionRows.hpp>
 #include <blackout/SetupOptions.hpp>
 #include <blackout/ValueScreen.hpp>
+
 namespace audio
 {
     bool SettingsMenu::publish(const blackout::ModAPI& api)

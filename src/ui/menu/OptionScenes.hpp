@@ -20,11 +20,13 @@ namespace ui
     private:
         static bool open(const char* provider);
         static bool openFrom(const char* provider, const char* parent);
+
         struct Location
         {
             std::string Service;
             std::size_t Focus{};
         };
+
         void select(Location location);
         bool begin(const char* provider, const OptionLayout& layout, const char* parent);
         static blackout::SceneResult tick(const char* page, const blackout::MenuScript& script);
@@ -36,7 +38,7 @@ namespace ui
         std::uint32_t m_OutboundMain{};
         std::size_t m_ScreenCount{};
         bool m_Entered{}, m_ReturnFocus{};
-        blackout::ServiceLease m_Font{}, m_Glyphs{};
+        blackout::ServiceLease m_Glyphs{};
         const OptionLayout* m_Layout{};
         OptionList m_List;
         OptionFooter m_Footer;

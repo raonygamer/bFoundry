@@ -8,10 +8,12 @@
 #include <blackout/RetailOptionRows.hpp>
 #include <blackout/ServiceDirectory.hpp>
 #include <blackout/ServiceRef.hpp>
+
 namespace ui
 {
     using namespace blackout::movie;
     RootOptions RootOptions::s_Instance;
+
     bool RootOptions::publish(const blackout::ModAPI& api)
     {
         s_Instance.m_API = &api;
@@ -25,11 +27,13 @@ namespace ui
         }, nullptr };
         return api.publishService("menu.page.2.optionsmenuxbox", &s_Title) && api.publishService("menu.page.2.pausemenuoptionxbox", &s_Pause);
     }
+
     void RootOptions::commit(const blackout::MenuFrame& frame)
     {
         if (s_Instance.current(frame))
             s_Instance.place(frame);
     }
+
     bool RootOptions::bind(const blackout::MenuScript& script, Clip holder, Clip anchor, const OptionLayout& layout)
     {
         const auto first = script.member(script.Root, layout.FirstButton);
@@ -53,10 +57,12 @@ namespace ui
             script.writeText(field, links[i].Title.c_str(), true);
             buttons.push_back(clip);
         }
+
         struct MovedRow
         {
             Clip Button, Label, Value;
         };
+
         std::vector<MovedRow> moved;
         std::vector<Clip> labels;
         for (const auto& link : links)
@@ -143,15 +149,18 @@ namespace ui
         m_RetailReturn.clear();
         return true;
     }
+
     bool RootOptions::current(const blackout::MenuFrame& frame) const
     {
         return m_Layout && (m_Layout->Holder ? frame.member(frame.Main, m_Layout->Holder) : frame.Main) == m_Holder.address() && frame.member(m_Holder.address(), m_Layout->Anchor) == m_Anchor.address() && (m_Links.empty() || frame.member(m_Holder.address(), "BO_Option0") == m_Buttons.front().address());
     }
+
     void RootOptions::place(const blackout::MenuFrame& frame)
     {
         const auto focus = frame.member(frame.member(frame.Root, "MyMenu"), "mFocusButton");
         m_Viewport.place(Clip(frame.member(focus, "movieClip")));
     }
+
     bool RootOptions::layout(const blackout::MenuFrame& frame, RowReveal& reveal)
     {
         if (!s_Instance.current(frame))
@@ -162,6 +171,7 @@ namespace ui
         reveal.update(frame, self.m_Holder, title, self.m_Viewport.visible(), title ? 9 : -1, 1.f, false, title);
         return true;
     }
+
     bool RootOptions::tick(const blackout::MenuScript& script, const OptionLayout& layout)
     {
         if (OptionScenes::active() || script.Leaving || script.RequestedPage)

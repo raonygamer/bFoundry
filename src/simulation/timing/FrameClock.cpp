@@ -15,19 +15,23 @@ namespace simulation
             static constexpr blackout::GPointer<const float> Delta{ 0x2F3A38 };
             static constexpr std::uint32_t UpdateTimer = 0xBE3F0, WaitForLoader = 0x1F9130;
         };
+
         struct Sample
         {
             std::uint32_t Frame;
             float Seconds;
         };
+
         std::atomic<Sample> s_Sample{};
         std::mutex s_Mutex;
         std::chrono::steady_clock::time_point s_Last;
         blackout::GuestFunction s_Update, s_Wait;
+
         struct LoaderWait
         {
             std::uint32_t ReturnAddress, Argument;
         };
+
         void update(X86Context* cpu, std::uint8_t* base)
         {
             const blackout::GPointer<GameTimer> timer(cpu->ecx);
@@ -39,10 +43,12 @@ namespace simulation
             timer->Time = time + static_cast<float>((timer->steps() - steps) * delta);
         }
     }
+
     double GameTimer::steps() const
     {
         return WholeSteps + static_cast<double>(PartialSteps) / std::max(Divisor, 1u);
     }
+
     bool FrameClock::start(const blackout::ModAPI& api)
     {
         s_Last = {};
@@ -53,10 +59,12 @@ namespace simulation
             cpu->esp += sizeof(LoaderWait);
         }, &s_Wait);
     }
+
     float FrameClock::retailSeconds()
     {
         return *RetailClock::Delta;
     }
+
     float FrameClock::seconds()
     {
         const auto frame = *RetailClock::Frame;
@@ -76,11 +84,13 @@ namespace simulation
         }
         return sample.Seconds;
     }
+
     float FrameClock::share()
     {
         const auto reference = retailSeconds();
         return reference > 0 ? seconds() / reference : 1.f;
     }
+
     float FrameClock::wholeFrames(float wait, float rest)
     {
         const auto world = *GameTimer::World;

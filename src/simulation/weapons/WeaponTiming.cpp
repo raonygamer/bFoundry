@@ -19,28 +19,33 @@ namespace simulation
         {
             static constexpr std::uint32_t Fire = 0x1EEFD0, Animate = 0x17B130, HoldSound = 0x13FC20;
         };
+
         template <class T>
         struct Argument
         {
             std::uint32_t ReturnAddress;
             blackout::GPointer<T> Value;
         };
+
         struct SoundArguments
         {
             std::uint32_t ReturnAddress, Sound;
             float Duration;
         };
+
         const blackout::WeaponEvents* s_Events{};
         const blackout::PointerInput* s_Input{};
         blackout::GuestFunction s_Fire, s_Animate, s_Sound;
         bool s_IdleEarly{};
         thread_local blackout::GPointer<WeaponMotion> s_Motion;
         thread_local std::array<float, 2> s_OriginalSway;
+
         bool local(blackout::GPointer<Player> owner)
         {
             const auto world = *PlayerWorld::Current;
             return world && owner && owner.resolve() == &world->Local;
         }
+
         bool zoom(X86Context& cpu)
         {
             const blackout::GPointer<retail::WeaponInstance> weapon(cpu.ecx);
@@ -56,6 +61,7 @@ namespace simulation
                 s_Events->zoom(weapon.address(), old, next, share, s_Input->keyboardActive());
             return true;
         }
+
         bool beginSway(X86Context& cpu)
         {
             s_Motion = blackout::GPointer<WeaponMotion>(cpu.eax);
@@ -65,6 +71,7 @@ namespace simulation
                 gain = 1.f - std::pow(1.f - gain, share);
             return true;
         }
+
         bool endSway(X86Context&)
         {
             if (s_Motion)
@@ -74,6 +81,7 @@ namespace simulation
             }
             return true;
         }
+
         void fire(X86Context* cpu, std::uint8_t* base)
         {
             const auto weapon = blackout::GPointer<Argument<retail::WeaponInstance>>(cpu->esp)->Value;
@@ -97,6 +105,7 @@ namespace simulation
             if (weapon->Wait != previous)
                 weapon->Wait = FrameClock::wholeFrames(weapon->Wait, previous <= 0 && previous > -delta ? previous : -delta);
         }
+
         bool isShot(const char (&name)[13])
         {
             constexpr std::string_view names[]{ "S_100", "S_110", "S_114", "S_130", "S_170", "S_176" };
@@ -106,6 +115,7 @@ namespace simulation
                 return clip.ends_with(suffix);
             });
         }
+
         void animate(X86Context* cpu, std::uint8_t* base)
         {
             const auto controller = blackout::GPointer<Argument<AnimationController>>(cpu->esp)->Value;
@@ -124,6 +134,7 @@ namespace simulation
             if (previous && previous->Type == 3 && previous->Hash == fireLoop && slot >= 0 && static_cast<std::size_t>(slot) < clip->Fades.size() && clip->Fades[slot].Active)
                 clip->Fades[slot].Mode = 2;
         }
+
         void holdSound(X86Context* cpu, std::uint8_t* base)
         {
             auto& duration = blackout::GPointer<SoundArguments>(cpu->esp)->Duration;
@@ -131,6 +142,7 @@ namespace simulation
             s_Sound(cpu, base);
         }
     }
+
     bool WeaponTiming::start(const blackout::ModAPI& api, const blackout::WeaponEvents& events)
     {
         blackout::ServiceRef<blackout::PointerInput> pointer(api, blackout::PointerInputService);

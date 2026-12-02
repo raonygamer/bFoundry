@@ -9,6 +9,7 @@ namespace ui
     const OptionLayout OptionLayout::Pause{
         "PauseMenuOptionXbox", nullptr, "toggleCrouchButton", "ToggleCrouch", "_level4.Main.ToggleCrouch", 1.f, 27.f, 343.55f, { "ToggleCrouch", "ToggleCrouchOn_Text", "ToggleCrouchOff_Text", "InvertLook", "InvertLookOn_Text", "InvertLookOff_Text", "Vibration", "VibrationOn_Text", "VibrationOff_Text", "SFXVolume", "Sound_Volume", "MusicVolume", "Music_Volume" }, 8
     };
+
     const OptionLayout* OptionLayout::find(const char* page)
     {
         if (page)

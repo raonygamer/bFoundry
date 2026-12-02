@@ -3,6 +3,7 @@
 #include <blackout/OptionRowCommands.hpp>
 #include <blackout/OptionScreen.hpp>
 #include <blackout/Preferences.hpp>
+
 namespace input
 {
     class KeyboardBindingScreen

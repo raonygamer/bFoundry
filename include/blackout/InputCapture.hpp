@@ -1,4 +1,5 @@
 #pragma once
+
 namespace blackout
 {
     // Register under InputCapturePrefix followed by the module ID. Key and Motion
@@ -10,5 +11,6 @@ namespace blackout
         bool (*BlocksGame)();
         bool (*ShowsCursor)();
     };
+
     inline constexpr char InputCapturePrefix[] = "input.capture.";
 }

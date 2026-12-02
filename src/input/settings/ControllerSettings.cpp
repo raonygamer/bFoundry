@@ -3,6 +3,7 @@
 #include <blackout/ControllerInput.hpp>
 #include <blackout/SettingValues.hpp>
 #include <cmath>
+
 namespace input
 {
     namespace
@@ -18,6 +19,7 @@ namespace input
             { blackout::Preference::floating("controller_dead_zone", 0), InputValue::Format::DeadZone },
             { { "rumble_intensity", blackout::PreferenceType::Integer, 100 }, InputValue::Format::Percent, 10, 200, 10 }
         };
+
         // Remap each axis around the dead zone already applied by the retail game.
         std::int16_t moveDeadZone(std::int16_t value, float zone)
         {
@@ -29,7 +31,9 @@ namespace input
             return static_cast<std::int16_t>(std::lround(std::copysign(adjusted, float(value))));
         }
     }
+
     InputPreferences<ControllerSettings::Control> ControllerSettings::s_Options{ s_Fields };
+
     const blackout::SettingValues& ControllerSettings::controls()
     {
         static constexpr blackout::SettingValues s_Values{ [](int i, int step, char* text, std::size_t size)
@@ -41,6 +45,7 @@ namespace input
         } };
         return s_Values;
     }
+
     bool ControllerSettings::publish(const blackout::ModAPI& api)
     {
         if (!s_Options.load(api))

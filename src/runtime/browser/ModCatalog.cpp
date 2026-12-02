@@ -1,5 +1,6 @@
 #include "ModCatalog.hpp"
 #include <sstream>
+
 namespace runtime
 {
     void ModCatalog::refresh(const blackout::ModsMenu& menu)
@@ -16,6 +17,7 @@ namespace runtime
             entries.push_back(std::move(entry));
         });
     }
+
     std::vector<std::string> ModCatalog::details(std::size_t index) const
     {
         std::vector<std::string> lines;

@@ -13,10 +13,12 @@ namespace blackout
     struct CameraProjection
     {
         void (*Transform)(float zoom, float aimedZoom, Projection& projection);
+
         void transform(float zoom, float aimedZoom, Projection& projection) const
         {
             Transform(zoom, aimedZoom, projection);
         }
     };
+
     inline constexpr char CameraProjectionService[] = "game.camera.projection.1";
 }

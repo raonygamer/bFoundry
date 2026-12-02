@@ -36,18 +36,22 @@
 namespace
 {
     using Load = bool (*)(const blackout::ModAPI*, const char*);
+
     struct Module
     {
 #ifdef _WIN32
         HMODULE Library;
+
         explicit Module(const std::filesystem::path& p) :
             Library(LoadLibraryExW(std::filesystem::absolute(p).c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS))
         {
         }
+
         void* find(const char* name) const
         {
             return reinterpret_cast<void*>(GetProcAddress(Library, name));
         }
+
         ~Module()
         {
             if (Library)
@@ -55,14 +59,17 @@ namespace
         }
 #else
         void* Library;
+
         explicit Module(const std::filesystem::path& p) :
             Library(dlopen(p.c_str(), RTLD_NOW | RTLD_LOCAL))
         {
         }
+
         void* find(const char* name) const
         {
             return dlsym(Library, name);
         }
+
         ~Module()
         {
             if (Library)
@@ -70,6 +77,7 @@ namespace
         }
 #endif
     };
+
     std::map<std::uint32_t, blackout::GuestFunction> s_Hooks;
     std::map<std::string, const void*> s_Services;
     using namespace cinematics;
@@ -87,12 +95,14 @@ namespace
         cpu->edx = 0x12345678;
         return frame;
     }
+
     void open(X86Context* cpu, std::uint8_t*)
     {
         auto frame = nativeCall<OpenFrame>(cpu);
         if (!s_Return)
             *frame.Output = blackout::GPointer<DecoderDescriptor>(0x9000);
     }
+
     void next(X86Context* cpu, std::uint8_t*)
     {
         auto frame = nativeCall<NextFrame>(cpu);
@@ -100,10 +110,12 @@ namespace
         if (s_Status == XMV::FrameReady)
             *frame.Milliseconds = s_Timestamp;
     }
+
     void reset(X86Context* cpu, std::uint8_t*)
     {
         nativeCall<HandleFrame>(cpu);
     }
+
     void release(X86Context* cpu, std::uint8_t*)
     {
         auto frame = nativeCall<HandleFrame>(cpu);

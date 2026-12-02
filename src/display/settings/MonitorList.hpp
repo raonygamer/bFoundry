@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+
 namespace display
 {
     struct Resolution
@@ -9,6 +10,7 @@ namespace display
         std::uint32_t Width{}, Height{};
         auto operator<=>(const Resolution&) const = default;
     };
+
     struct Monitor
     {
         std::string Device;
@@ -17,6 +19,7 @@ namespace display
         Resolution Desktop;
         std::vector<Resolution> Modes;
     };
+
     class MonitorList
     {
     public:

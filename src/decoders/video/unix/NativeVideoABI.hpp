@@ -31,6 +31,7 @@ namespace decoders::native
         Skipped
     };
     inline constexpr std::uint64_t InterfaceID = 0x424C4B5600010000ull;
+
     struct OpenArgs
     {
         const char* Path;
@@ -38,11 +39,13 @@ namespace decoders::native
         std::int32_t StreamIndex;
         std::uint32_t Reserved;
     };
+
     struct SeekArgs
     {
         std::uint64_t Stream;
         std::int64_t Milliseconds;
     };
+
     struct FrameArgs
     {
         std::uint64_t Stream;
@@ -54,6 +57,7 @@ namespace decoders::native
         std::uint32_t FullRange;
         Result Status;
     };
+
     static_assert(sizeof(OpenArgs) == 24 && sizeof(SeekArgs) == 16);
     static_assert(sizeof(FrameArgs) == 72 && offsetof(FrameArgs, Status) == 68);
 }

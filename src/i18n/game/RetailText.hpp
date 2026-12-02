@@ -13,15 +13,18 @@ namespace localization
         static RetailText& instance();
         bool start(const blackout::ModAPI& api);
         bool bind(std::uint32_t stringID, const char* key);
+        bool bindLiteral(std::uint32_t stringID, const char* literal);
         void stop();
 
     private:
         struct Row
         {
-            const char* Key;
+            const char* Key{};
+            const char* Literal{};
             std::atomic<std::uint64_t> Revision{};
             std::atomic<std::uint32_t> Address{};
         };
+
         static void lookup(X86Context* cpu, std::uint8_t* base);
         std::uint32_t address(Row& row);
         blackout::GuestFunction m_Lookup{};

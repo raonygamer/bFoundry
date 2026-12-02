@@ -54,5 +54,6 @@ namespace blackout
         void (*Tick)(bool gameplay, bool focused, int level);
         void (*Shutdown)();
     };
+
     using QueryRuntime = const Runtime* (*)(std::uint32_t);
 }

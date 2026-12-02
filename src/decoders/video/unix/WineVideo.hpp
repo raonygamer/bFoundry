@@ -18,6 +18,7 @@ namespace decoders
         bool open(const char* path, int index);
         native::Result next(native::FrameArgs& frame);
         bool seek(std::int64_t time);
+
         bool active() const
         {
             return m_Stream != 0;

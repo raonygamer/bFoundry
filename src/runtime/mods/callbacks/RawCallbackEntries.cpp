@@ -19,6 +19,7 @@ namespace mods
         {
             GuestCallbacks::dispatch(address, *cpu, base);
         }
+
         struct PageDeleter
         {
             void operator()(std::uint8_t* page) const
@@ -26,6 +27,7 @@ namespace mods
                 VirtualFree(page, 0, MEM_RELEASE);
             }
         };
+
         using Page = std::unique_ptr<std::uint8_t, PageDeleter>;
 
         class EntryWriter
@@ -35,6 +37,7 @@ namespace mods
                 m_Cursor(entry)
             {
             }
+
             bool append(ZydisMnemonic mnemonic, ZydisRegister reg = ZYDIS_REGISTER_NONE, std::uint64_t value = 0)
             {
                 ZydisEncoderRequest instruction{};
@@ -64,6 +67,7 @@ namespace mods
             std::uint8_t* m_Cursor;
             std::size_t m_Remaining = s_EntryBytes;
         };
+
         Page makePage(std::uint32_t firstAddress)
         {
             constexpr auto bytes = s_EntryBytes * s_EntriesPerPage;
@@ -81,9 +85,11 @@ namespace mods
                 return {};
             return page;
         }
+
         std::mutex s_PageMutex;
         std::unordered_map<std::uint32_t, Page> s_Pages;
     }
+
     blackout::GuestFunction RawCallbackEntries::resolve(std::uint32_t address) noexcept
     {
         if (!GuestCallbacks::issued(address))

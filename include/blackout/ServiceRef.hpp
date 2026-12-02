@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/ModAPI.hpp>
+
 namespace blackout
 {
     // Pins the provider across a call. The referenced ModAPI must outlive the lease.
@@ -12,21 +13,26 @@ namespace blackout
             m_Lease(api.acquireService(name))
         {
         }
+
         ServiceRef(const ServiceRef&) = delete;
         ServiceRef& operator=(const ServiceRef&) = delete;
+
         ~ServiceRef()
         {
             if (m_Lease.Token)
                 m_API.releaseService(m_Lease);
         }
+
         explicit operator bool() const
         {
             return m_Lease.Interface != nullptr;
         }
+
         const T* operator->() const
         {
             return static_cast<const T*>(m_Lease.Interface);
         }
+
         const T& operator*() const
         {
             return *operator->();

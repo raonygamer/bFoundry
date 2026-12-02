@@ -3,6 +3,7 @@
 #include <blackout/PresentationServices.hpp>
 #include <blackout/SettingValues.hpp>
 #include <cmath>
+
 namespace input
 {
     namespace
@@ -19,7 +20,9 @@ namespace input
         };
 
     }
+
     InputPreferences<KeyboardSettings::Control> KeyboardSettings::s_Options{ s_Fields };
+
     const blackout::SettingValues& KeyboardSettings::controls()
     {
         static constexpr blackout::SettingValues s_Values{ [](int i, int step, char* text, std::size_t size)
@@ -31,10 +34,12 @@ namespace input
         } };
         return s_Values;
     }
+
     float KeyboardSettings::walkMultiplier()
     {
         return float(s_Options.read(Control::WalkSpeed).Value) / 100.f;
     }
+
     bool KeyboardSettings::publish(const blackout::ModAPI& api)
     {
         if (!s_Options.load(api))

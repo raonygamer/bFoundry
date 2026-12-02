@@ -11,6 +11,7 @@
 namespace mods
 {
     namespace fs = std::filesystem;
+
     namespace
     {
         std::string extension(const fs::path& path)
@@ -22,17 +23,20 @@ namespace mods
             });
             return ext;
         }
+
         ModDiscovery::Packages installed(const fs::path& root, const ModPreferences& preferences)
         {
             return ModDiscovery::discover(root / "bundled", root, [](const fs::path&, const std::string&)
             {
             }, preferences.versions());
         }
+
         struct Selection
         {
             LoadPlan Plan;
             std::set<std::string> Enabled;
         };
+
         Selection resolve(const ModDiscovery::Packages& packages, const ModPreferences& preferences)
         {
             ModIndex index;
@@ -56,6 +60,7 @@ namespace mods
             return { std::move(loadOrder), std::move(enabled) };
         }
     }
+
     PackageImport::PackageImport(const fs::path& root) :
         m_Root(root)
     {
@@ -66,11 +71,13 @@ namespace mods
         }
         while (!fs::create_directory(m_Stage));
     }
+
     PackageImport::~PackageImport()
     {
         std::error_code ec;
         fs::remove_all(m_Stage, ec);
     }
+
     std::unique_ptr<PackageImport> PackageImport::prepare(const fs::path& file, const fs::path& root, const ModPreferences& preferences)
     {
         auto session = std::unique_ptr<PackageImport>(new PackageImport(root));
@@ -102,6 +109,7 @@ namespace mods
             session->m_Replace = true;
         return session;
     }
+
     void PackageImport::stage(const fs::path& file)
     {
         auto directory = m_Stage / std::to_string(m_UUIDs.size());
@@ -175,6 +183,7 @@ namespace mods
         auto target = m_Root / (info.UUID + "@" + info.VersionText);
         m_Items.push_back({ std::move(info), directory, target });
     }
+
     void PackageImport::compare(const ModPreferences& preferences)
     {
         m_Pins = preferences.versions();
@@ -221,6 +230,7 @@ namespace mods
             if (item.Info.AlwaysActive && !std::ranges::count(after.Plan.Order, item.Info.UUID))
                 throw std::runtime_error("Missing dependency for " + item.Info.Name);
     }
+
     unsigned PackageImport::commit(ModPreferences& preferences)
     {
         if (m_Committed || m_Items.empty())

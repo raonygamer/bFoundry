@@ -7,14 +7,17 @@ namespace fonts
     {
     public:
         static std::shared_ptr<TextLayout> create(const FontEngine& engine, std::shared_ptr<FontFace> font, std::shared_ptr<FontFace> fallback, std::string_view utf8, const blackout::TextLayoutOptions& options);
+
         const blackout::TextMetrics& metrics() const
         {
             return m_Metrics;
         }
+
         const std::vector<GlyphRun>& runs() const
         {
             return m_Runs;
         }
+
         IDWriteTextLayout2* native() const
         {
             return m_Layout.Get();

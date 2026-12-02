@@ -3,6 +3,7 @@
 #include "i18n/game/RetailText.hpp"
 #include <blackout/SetupOptions.hpp>
 #include <blackout/SharedOptions.hpp>
+
 namespace display
 {
     bool DisplayMenu::publish(const blackout::ModAPI& api)

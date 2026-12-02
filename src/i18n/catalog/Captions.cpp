@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <blackout/TextPresentation.hpp>
 #include <cctype>
+
 namespace localization
 {
     namespace
@@ -12,10 +13,12 @@ namespace localization
         {
             return std::isalnum(static_cast<unsigned char>(c)) != 0 || static_cast<unsigned char>(c) >= 128;
         }
+
         struct Phrase
         {
             std::string English, Text, Upper;
         };
+
         class CaptionIndex
         {
         public:
@@ -76,11 +79,13 @@ namespace localization
                     return a.English.size() > b.English.size();
                 });
             }
+
             std::uint64_t m_Revision{};
             std::map<std::string, Phrase, std::less<>> m_Keys;
             std::vector<Phrase> m_Phrases;
         };
     }
+
     bool Captions::publish(const blackout::ModAPI& api)
     {
         static constexpr blackout::TextPresentation s_Service{ [](const char* text, std::size_t size, bool caps, void* context, blackout::TextPresentation::Write write)

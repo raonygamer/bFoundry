@@ -6,9 +6,11 @@
 namespace ui
 {
     using namespace blackout::movie;
+
     namespace
     {
         constexpr unsigned s_OpenFrame = 9;
+
         enum Part : unsigned
         {
             Box,
@@ -19,7 +21,9 @@ namespace ui
             Scan
         };
     }
+
     SelectorLayout SelectorLayout::s_Instance;
+
     void SelectorLayout::bind(Clip selector)
     {
         m_Selector = selector;
@@ -43,6 +47,7 @@ namespace ui
             }
         }
     }
+
     void SelectorLayout::place(const blackout::MenuFrame& frame, float inset)
     {
         auto& self = s_Instance;
@@ -53,6 +58,7 @@ namespace ui
         if (!self.m_Poses.empty() && selector->Data->Frame < self.m_Poses.size())
             self.fit(frame, inset);
     }
+
     void SelectorLayout::fit(const blackout::MenuFrame& frame, float inset)
     {
         const auto& open = m_Poses[s_OpenFrame];
@@ -128,6 +134,14 @@ namespace ui
         }
         m_Fitted = true;
     }
+
+    float SelectorLayout::rightEdge(Clip selector)
+    {
+        if (!selector || selector != s_Instance.m_Selector || s_Instance.m_Poses.empty())
+            return 0.f;
+        return s_Instance.m_Fitted ? s_Instance.m_Right : s_Instance.m_Poses[s_OpenFrame][RightTick].X;
+    }
+
     void SelectorLayout::measure(Clip selector, float& left, float& right)
     {
         if (s_Instance.m_Fitted && selector == s_Instance.m_Selector)

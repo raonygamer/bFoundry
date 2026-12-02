@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/GPointer.hpp>
 #include <blackout/Padding.hpp>
+
 namespace retail
 {
     // US retail firing and zoom routines. Mode records may be replaced during an update.
@@ -10,16 +11,19 @@ namespace retail
         float Zoom, HighZoom, Rate;
         std::uint8_t Scoped;
     };
+
     struct PrimaryFireMode
     {
         blackout::Padding<0x18> BeforeRounds;
         std::uint16_t Rounds;
     };
+
     struct SecondaryFireMode
     {
         blackout::Padding<0x14> BeforeReserve;
         std::uint32_t Reserve;
     };
+
     struct WeaponInstance
     {
         std::uint8_t ID;
@@ -36,6 +40,7 @@ namespace retail
         blackout::Padding<2> BeforeAim;
         std::uint8_t Aiming, Unknown, ScopeReady;
     };
+
     static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC);
     static_assert(offsetof(WeaponInstance, Optics) == 0xEC && offsetof(WeaponInstance, Owner) == 0xF0);
     static_assert(offsetof(WeaponInstance, Primary) == 0xF4 && offsetof(WeaponInstance, Secondary) == 0xF8);

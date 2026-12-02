@@ -22,6 +22,7 @@ namespace subtitles
             float Start{};
             const Clip* ActiveClip{};
         };
+
         const SubtitleLibrary& library();
         void start(blackout::GPointer<SpeechBank> bank, blackout::GPointer<SpeechEntry> entry, std::uint32_t voice, bool shared);
         void mission(const X86Context& cpu);

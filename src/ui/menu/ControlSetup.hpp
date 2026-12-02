@@ -3,6 +3,7 @@
 #include <blackout/FlashClip.hpp>
 #include <blackout/MenuFrame.hpp>
 #include <blackout/OptionScreen.hpp>
+
 namespace ui
 {
     class ControlSetup
@@ -13,12 +14,14 @@ namespace ui
 
     private:
         using Clip = blackout::movie::ClipHandle;
+
         struct Row
         {
             const char* Name;
             Clip Handle;
             blackout::FlashText Caption;
         };
+
         static bool tick(const blackout::MenuScript& script);
         bool bind(const blackout::MenuScript& script, Clip holder, unsigned focus);
         static ControlSetup s_Instance;

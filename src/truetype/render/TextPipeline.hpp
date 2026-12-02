@@ -9,6 +9,7 @@ namespace fonts
         float X, Y, U, V;
         std::uint32_t RGBA;
     };
+
     class TextPipeline
     {
     public:

@@ -1,6 +1,7 @@
 #pragma once
 #include "InputPreferences.hpp"
 #include <blackout/SettingValues.hpp>
+
 namespace input
 {
     class KeyboardSettings

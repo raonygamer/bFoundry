@@ -21,6 +21,7 @@ namespace mods
             blackout::Handle Handle;
             const blackout::Symbol* Symbol;
         };
+
         mutable std::shared_mutex m_Mutex;
         // findSymbol hands out raw pointers. Intern each distinct mapping for the host lifetime.
         std::map<std::pair<std::string, std::uint32_t>, blackout::Symbol> m_Symbols;

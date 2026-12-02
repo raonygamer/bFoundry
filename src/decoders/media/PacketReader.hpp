@@ -16,14 +16,17 @@ namespace decoders
         PacketReader& operator=(const PacketReader&) = delete;
         ~PacketReader();
         bool open(const char* path, AVMediaType type, int requested = -1);
+
         AVStream& stream() const
         {
             return *m_Input->streams[m_Index];
         }
+
         const AVCodec* codec() const
         {
             return m_Codec;
         }
+
         std::int64_t duration() const;
         bool seek(std::int64_t microseconds, AVCodecContext& codec);
         int receive(AVCodecContext& codec, AVFrame& frame);

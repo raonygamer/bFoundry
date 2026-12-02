@@ -9,6 +9,7 @@
 namespace
 {
     const blackout::ClipMotion* s_Motion{};
+
     class Movie
     {
     public:
@@ -28,6 +29,7 @@ namespace
             m_Clip = std::construct_at(reinterpret_cast<blackout::movie::Clip*>(m_Memory.data() + s_ClipAddress));
             m_Clip->Flags = blackout::movie::ShownFlag;
         }
+
         void attachTimeline()
         {
             using namespace blackout::movie;
@@ -48,18 +50,22 @@ namespace
             m_Clip->Parent = parent;
             m_Root = parent.address();
         }
+
         void frame(unsigned frame)
         {
             blackout::movie::ClipHandle(m_Root)->Data->Frame = frame;
         }
+
         blackout::movie::ClipHandle row() const
         {
             return blackout::movie::ClipHandle(s_ClipAddress);
         }
+
         void setVisible(bool visible)
         {
             blackout::movie::showClip(blackout::movie::ClipHandle(s_ClipAddress), visible);
         }
+
         void check(std::uint32_t tick, std::uint32_t remainder, float live, float expected, bool enabled = true, int expectedVisibility = -1)
         {
             m_Clip->Transform.Y = live;
@@ -82,18 +88,21 @@ namespace
 
     private:
         static constexpr std::uint32_t s_ClipAddress = 128;
+
         template <class T>
         blackout::GPointer<T> objectAt(std::uint32_t address)
         {
             std::construct_at(reinterpret_cast<T*>(m_Memory.data() + address));
             return blackout::GPointer<T>(address);
         }
+
         std::uint32_t m_Root{ s_ClipAddress };
         alignas(blackout::movie::Clip) std::array<std::uint8_t, 1024> m_Memory{};
         blackout::ModAPI m_API{};
         blackout::movie::Clip* m_Clip{};
     };
 }
+
 int main()
 {
     Movie movie;

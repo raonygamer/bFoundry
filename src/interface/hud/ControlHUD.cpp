@@ -9,6 +9,7 @@ namespace presentation
     {
         return red | (green << 8) | (blue << 16) | (alpha << 24);
     }
+
     constexpr const char* s_Labels[] = {
         "RELOAD", "MELEE", "INTERACT", "SUPPRESSOR", "BLACK BUTTON", "NEXT TRACK", "GRENADE", "FIRE",
         "FIRE MODE", "HEALTH PACK", "PREVIOUS WEAPON", "SWITCH WEAPON", "PAUSE", "OBJECTIVES", "CROUCH", "AIM"
@@ -53,6 +54,7 @@ namespace presentation
         }
         hud.text(s_Labels[action], labelX, y + 2 * scale, 15 * scale, s_White);
     }
+
     void ControlHUD::draw(const blackout::ControlCanvas& hud)
     {
         const float scale = hud.Height / 720.f;

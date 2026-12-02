@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/Runtime.hpp>
+
 namespace mods
 {
     class RawCallbackEntries

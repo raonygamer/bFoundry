@@ -3,6 +3,7 @@
 #include <blackout/MenuItem.hpp>
 #include <blackout/OptionScreen.hpp>
 #include <blackout/OptionWidgets.hpp>
+
 namespace input
 {
     namespace
@@ -27,7 +28,9 @@ namespace input
             { 2, 2, 38, "BUTTON BINDINGS", "blackout-input/aim", blackout::ControlKind::PadBind, 15 },
         };
     }
+
     GamepadBindingScreen GamepadBindingScreen::s_Instance;
+
     bool GamepadBindingScreen::publish(const blackout::ModAPI& api)
     {
         static constexpr blackout::OptionScreen s_Screen{ "BUTTON BINDINGS", nullptr, nullptr, std::size(s_Rows),

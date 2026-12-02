@@ -14,6 +14,7 @@ namespace blackout
         void (*Begin)(){};
 
         static constexpr char Prefix[] = "blackout-ui.contribution.options.";
+
         bool publish(const ModAPI& api, const char* contributor) const
         {
             if (!ID || !*ID || !Title || !Rows || !Count || !contributor || !*contributor)

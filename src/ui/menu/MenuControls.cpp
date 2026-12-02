@@ -5,6 +5,7 @@
 namespace ui
 {
     using namespace blackout::movie;
+
     blackout::ButtonState MenuControls::appendButton(const blackout::MenuScript& script, const blackout::ButtonRing& ring, const blackout::MenuButton& button)
     {
         using enum blackout::ButtonState;

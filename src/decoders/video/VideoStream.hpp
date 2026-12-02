@@ -23,14 +23,17 @@ namespace decoders
             m_Log(log)
         {
         }
+
         VideoStream(const VideoStream&) = delete;
         VideoStream& operator=(const VideoStream&) = delete;
         ~VideoStream();
         bool open(const char* path, ID3D12Device* device = nullptr);
+
         bool rewind()
         {
             return seek(0);
         }
+
         bool seek(std::int64_t milliseconds);
         blackout::VideoProperties properties() const;
         blackout::VideoResult next(blackout::VideoFrame& output, const blackout::VideoFrameTarget* target = nullptr);

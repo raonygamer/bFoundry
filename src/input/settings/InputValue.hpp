@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/Preferences.hpp>
+
 namespace input
 {
     struct InputValue

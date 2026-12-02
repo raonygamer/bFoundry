@@ -2,6 +2,7 @@
 #include <atomic>
 #include <blackout/I18N.hpp>
 #include <mutex>
+
 namespace localization
 {
     class Selection

@@ -13,11 +13,13 @@ namespace blackout
         {
             return Revision();
         }
+
         // Names are valid during the callback. Acquire the service to access its interface.
         void visit(const char* prefix, void* context, Visitor visitor) const
         {
             Visit(prefix, context, visitor);
         }
     };
+
     inline constexpr char ServiceDirectoryService[] = "blackout.services.directory.1";
 }

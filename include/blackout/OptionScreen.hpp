@@ -9,10 +9,12 @@ namespace blackout
         Next,
         Confirm
     };
+
     struct OptionRow
     {
         const char *Label, *Value;
     };
+
     // The feature supplies live rows and actions. The UI module owns the Flash scene.
     struct OptionScreen
     {
@@ -21,13 +23,16 @@ namespace blackout
         OptionRow (*Row)(std::size_t index);
         bool (*Activate)(std::size_t index, OptionAction action);
     };
+
     struct NativeOptions
     {
         bool (*Open)(const char* screenService);
+
         bool open(const char* screenService) const
         {
             return Open(screenService);
         }
     };
+
     inline constexpr char NativeOptionsService[] = "blackout-ui.options.1";
 }

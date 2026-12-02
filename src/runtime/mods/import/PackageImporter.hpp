@@ -14,10 +14,12 @@ namespace mods
         PackageImport(const PackageImport&) = delete;
         PackageImport& operator=(const PackageImport&) = delete;
         unsigned commit(ModPreferences& preferences);
+
         bool needsConfirmation() const
         {
             return m_Replace;
         }
+
         const std::vector<std::string>& summary() const
         {
             return m_Summary;
@@ -27,11 +29,13 @@ namespace mods
         explicit PackageImport(const std::filesystem::path& root);
         void stage(const std::filesystem::path& archive);
         void compare(const ModPreferences& preferences);
+
         struct Item
         {
             Manifest Info;
             std::filesystem::path Staged, Target;
         };
+
         std::filesystem::path m_Root, m_Stage;
         std::vector<Item> m_Items;
         std::vector<std::string> m_Summary;
@@ -41,5 +45,6 @@ namespace mods
         std::uint64_t m_Remaining = 16ull << 30;
         bool m_Replace{}, m_Committed{};
     };
+
     std::filesystem::path choosePackage();
 }

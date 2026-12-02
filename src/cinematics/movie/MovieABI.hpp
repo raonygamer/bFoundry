@@ -10,21 +10,25 @@ namespace cinematics
         blackout::Padding<0x40> Unknown;
         std::uint32_t Width, Height, AudioStreams;
     };
+
     struct Surface
     {
         std::uint32_t Common, Data;
     };
+
     struct OpenFrame
     {
         std::uint32_t ReturnAddress, Flags;
         blackout::GPointer<const char> Path;
         blackout::GPointer<blackout::GPointer<DecoderDescriptor>> Output;
     };
+
     struct HandleFrame
     {
         std::uint32_t ReturnAddress;
         blackout::GPointer<DecoderDescriptor> Handle;
     };
+
     struct NextFrame
     {
         std::uint32_t ReturnAddress;
@@ -32,6 +36,7 @@ namespace cinematics
         blackout::GPointer<Surface> Destination;
         blackout::GPointer<std::uint32_t> Result, Milliseconds;
     };
+
     static_assert(offsetof(DecoderDescriptor, Width) == 0x40 && offsetof(DecoderDescriptor, AudioStreams) == 0x48);
     static_assert(offsetof(Surface, Data) == 4 && sizeof(OpenFrame) == 16 && sizeof(HandleFrame) == 8 && sizeof(NextFrame) == 20);
 

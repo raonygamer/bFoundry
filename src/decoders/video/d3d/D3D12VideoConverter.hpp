@@ -18,6 +18,7 @@ namespace decoders
             m_Device(device)
         {
         }
+
         ~D3D12VideoConverter();
         void initialize();
         void convert(const AVFrame& frame, const blackout::VideoFrameTarget& target);
@@ -25,11 +26,13 @@ namespace decoders
     private:
         template <class T>
         using Ptr = Microsoft::WRL::ComPtr<T>;
+
         struct Output
         {
             Ptr<ID3D12Resource> Texture;
             Ptr<ID3D12Fence> Ready;
         };
+
         Ptr<ID3D12Device> m_Device;
         Ptr<ID3D12CommandQueue> m_Queue;
         Ptr<ID3D12CommandAllocator> m_Allocator;

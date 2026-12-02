@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <windows.h>
+
 namespace display
 {
     void MonitorList::refresh()
@@ -31,6 +32,7 @@ namespace display
         }, reinterpret_cast<LPARAM>(this));
         std::ranges::sort(m_Monitors, {}, &Monitor::Number);
     }
+
     const Monitor* MonitorList::current(const std::string& device, int step) const
     {
         if (m_Monitors.empty())

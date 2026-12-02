@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/ModAPI.hpp>
+
 namespace localization
 {
     class Captions

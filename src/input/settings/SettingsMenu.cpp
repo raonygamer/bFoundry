@@ -6,6 +6,7 @@
 #include "KeyboardBindingScreen.hpp"
 #include "KeyboardSettings.hpp"
 #include <blackout/ValueScreen.hpp>
+
 namespace input
 {
     bool SettingsMenu::publish(const blackout::ModAPI& api)

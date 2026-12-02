@@ -10,11 +10,13 @@
 #include <blackout/SetupOptions.hpp>
 #include <optional>
 #include <string>
+
 namespace ui
 {
     using namespace blackout::movie;
     const blackout::ModAPI* SetupValues::s_API{};
     SetupValues SetupValues::s_Audio, SetupValues::s_Picture(true);
+
     bool SetupValues::publish(const blackout::ModAPI& api)
     {
         s_API = &api;
@@ -28,6 +30,7 @@ namespace ui
         }, nullptr };
         return api.publishService("menu.page.2.soundsetupxbox", &s_AudioPage) && api.publishService("menu.page.2.picturesetupxbox", &s_PicturePage);
     }
+
     bool SetupValues::tick(const blackout::MenuScript& script)
     {
         if (script.Leaving || script.RequestedPage)
@@ -71,6 +74,7 @@ namespace ui
         }
         return changed;
     }
+
     bool SetupValues::bind(const blackout::MenuScript& script, Clip holder, unsigned focus, std::size_t count)
     {
         constexpr const char* soundControls[][2] = { { "SFXVolume_Text", "Sound_Volume" }, { "MusicVolume_Text", "Music_Volume" }, { "SoundtrackButton", nullptr }, { "PlayModeButton", nullptr } };
@@ -175,11 +179,13 @@ namespace ui
                 page->place(found - page->m_Buttons.begin());
         }
     }
+
     float SetupValues::offsetFor(std::size_t index) const
     {
         const float distance = m_Origins[index] - m_Origins.front();
         return std::clamp(m_Offset, distance - m_Available, distance);
     }
+
     void SetupValues::place(std::size_t index)
     {
         const auto stock = m_Buttons.size() - m_Rows.size();
@@ -195,13 +201,6 @@ namespace ui
             showClip(part.Handle, m_Window.place(part.Handle, { origin, origin + available }));
         }
         auto source = m_Parts.front().Handle;
-        auto right = childAtDepth(m_Selector, 7);
-        if (blackout::movie::character(m_Selector) && m_Selector->Data->Frame == 9 && right)
-        {
-            float left = -5.f, edge = right->Transform.X;
-            SelectorLayout::measure(m_Selector, left, edge);
-            m_Room = edge - 10.f;
-        }
         for (std::size_t i = 0; i < m_Rows.size(); ++i)
         {
             auto& row = m_Rows[i];
@@ -226,6 +225,7 @@ namespace ui
             }
         }
     }
+
     bool SetupValues::draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen)
     {
         Clip holder(script.member(script.member(script.Root, "Main"), "TextAnim"));
@@ -255,12 +255,13 @@ namespace ui
                 script.changeSound();
         }
         blackout::ServiceRef<blackout::TextPresentation> captions(*s_API, blackout::TextPresentationService);
+        const float edge = SelectorLayout::rightEdge(m_Selector);
         for (std::size_t i = 0; i < m_Rows.size(); ++i)
         {
             const auto content = screen.Row(i);
             auto& row = m_Rows[i];
             row.Columns.setEnabled(SharedCategories::enabled(screen, i));
-            row.Columns.draw(script, OptionScenes::fontMetrics(), m_Font, captions ? &*captions : nullptr, row.Caption, row.Setting, content.Label, content.Value, m_Scale, m_Room > 0.f ? m_Room : 285.f, false, index == stock + i);
+            row.Columns.draw(script, OptionScenes::fontMetrics(), m_Font, captions ? &*captions : nullptr, row.Caption, row.Setting, content.Label, content.Value, m_Scale, edge > 0.f ? edge - 10.f : 285.f, false, index == stock + i);
         }
         if (script.Input == blackout::menu::Up || script.Input == blackout::menu::Down)
         {

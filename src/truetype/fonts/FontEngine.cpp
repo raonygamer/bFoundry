@@ -8,6 +8,7 @@ namespace fonts
     {
         return SUCCEEDED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_ISOLATED, __uuidof(IDWriteFactory5), reinterpret_cast<IUnknown**>(m_Factory.ReleaseAndGetAddressOf())));
     }
+
     FontFace::~FontFace()
     {
         Collection.Reset();
@@ -15,6 +16,7 @@ namespace fonts
         if (m_Loader)
             m_Factory->UnregisterFontFileLoader(m_Loader.Get());
     }
+
     bool FontEngine::readFace(FontFace& face, IDWriteFontFile* file, std::uint32_t index) const
     {
         BOOL supported{};
@@ -43,6 +45,7 @@ namespace fonts
         face.Family = std::move(family);
         return true;
     }
+
     std::shared_ptr<FontFace> FontEngine::fromFile(const std::filesystem::path& path, std::uint32_t index) const
     {
         ComPtr<IDWriteFontFile> file;
@@ -51,6 +54,7 @@ namespace fonts
             return {};
         return face;
     }
+
     std::shared_ptr<FontFace> FontEngine::fromMemory(const void* bytes, std::size_t size, std::uint32_t index) const
     {
         if (!m_Factory || !bytes || !size || size > std::numeric_limits<UINT32>::max())
@@ -66,12 +70,14 @@ namespace fonts
             return {};
         return face;
     }
+
     blackout::FaceMetrics FontFace::metrics() const
     {
         DWRITE_FONT_METRICS m{};
         Face->GetMetrics(&m);
         return { m.designUnitsPerEm, m.ascent, m.descent, m.capHeight, m.xHeight, static_cast<std::uint16_t>(Face->GetWeight()), m.lineGap, static_cast<std::uint16_t>(Face->GetStyle()), static_cast<std::uint16_t>(Face->GetStretch()) };
     }
+
     bool FontFace::glyph(std::uint32_t unicode, float size, blackout::GlyphMetrics& result) const
     {
         if (!std::isfinite(size) || size <= 0 || unicode > 0x10FFFF || (unicode >= 0xD800 && unicode <= 0xDFFF))

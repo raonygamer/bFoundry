@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/FlashClip.hpp>
 #include <unordered_map>
+
 namespace ui
 {
     // Coordinates are in the row's parent space. The simulation and draw pass
@@ -15,6 +16,7 @@ namespace ui
             float First, Last;
             bool contains(float y) const;
         };
+
         ClipViewport() = default;
         ClipViewport(ClipViewport&&) = default;
         ClipViewport& operator=(ClipViewport&&) = default;
@@ -29,6 +31,7 @@ namespace ui
             std::uint32_t Data;
             Range Window;
         };
+
         static ClipViewport* s_Active;
         Clip m_Holder;
         std::unordered_map<std::uint32_t, Part> m_Parts;

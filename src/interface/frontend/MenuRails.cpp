@@ -1,6 +1,7 @@
 #include "MenuRails.hpp"
 #include <blackout/FlashClip.hpp>
 #include <cmath>
+
 namespace presentation
 {
     // The two stock side panels share the same rail artwork across the front end.

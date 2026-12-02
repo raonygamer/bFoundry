@@ -10,18 +10,22 @@ namespace audio
     namespace
     {
         using Mode = AudioSettings::SpeakerMode;
+
         struct Choice
         {
             Mode Output;
             const char* Name;
         };
+
         constexpr std::array s_Choices{ Choice{ Mode::Automatic, "AUTOMATIC" }, Choice{ Mode::Mono, "MONO" },
                                         Choice{ Mode::Stereo, "2.0 STEREO" }, Choice{ Mode::Surround, "5.1 SURROUND" } };
     }
+
     const blackout::Preferences* AudioSettings::s_Preferences{};
     std::atomic<Mode> AudioSettings::s_Mode{ Mode::Automatic };
     std::mutex AudioSettings::s_Mutex;
     int AudioSettings::s_Index{};
+
     void AudioSettings::apply(int index)
     {
         s_Index = index;
@@ -29,6 +33,7 @@ namespace audio
         s_Preferences->write({ "audio_output", blackout::PreferenceType::Integer, static_cast<int>(mode) });
         s_Mode.store(mode);
     }
+
     void AudioSettings::value(int, int step, char* text, std::size_t size)
     {
         std::lock_guard lock(s_Mutex);
@@ -37,16 +42,19 @@ namespace audio
             apply((s_Index + step % count + count) % count);
         std::snprintf(text, size, "%s", s_Choices[s_Index].Name);
     }
+
     void AudioSettings::reset()
     {
         std::lock_guard lock(s_Mutex);
         apply(0);
     }
+
     const blackout::SettingValues& AudioSettings::controls()
     {
         static constexpr blackout::SettingValues s_Settings{ value, reset };
         return s_Settings;
     }
+
     bool AudioSettings::publish(const blackout::ModAPI& api)
     {
         const auto prefs = api.acquireService(blackout::PreferencesService);
@@ -68,6 +76,7 @@ namespace audio
         }, configure };
         return api.publishService(mods::AudioRoutingService, &s_Routing);
     }
+
     void AudioSettings::configure(std::uint32_t selection, std::uint32_t destinations, float* matrix, bool& surround, bool& mono)
     {
         const auto mode = static_cast<Mode>(selection);

@@ -21,6 +21,7 @@ namespace fonts
         device.CreateShaderResourceView(m_Texture.Get(), nullptr, m_Heap->GetCPUDescriptorHandleForHeapStart());
         return true;
     }
+
     GlyphAtlas::Result GlyphAtlas::obtain(const blackout::OutputFrame& frame, IDWriteFactory2& factory, IDWriteFontFace& face, std::uint16_t glyph, std::uint16_t emQuarters, bool sideways, AtlasGlyph& out)
     {
         const Key key{ &face, glyph, emQuarters, sideways };
@@ -98,6 +99,7 @@ namespace fonts
         region.Y = y;
         return Result::Found;
     }
+
     void GlyphAtlas::upload(ID3D12GraphicsCommandList& commands)
     {
         if (m_Transfers.empty())
@@ -113,6 +115,7 @@ namespace fonts
         commands.ResourceBarrier(1, &barrier);
         m_Transfers.clear();
     }
+
     void GlyphAtlas::finishBatch()
     {
         ++m_Batch;

@@ -3,6 +3,7 @@
 #include <string>
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
+
 namespace decoders
 {
     namespace
@@ -15,6 +16,7 @@ namespace decoders
             UnloadUnixLib = 1004
         };
     }
+
     LONG WineVideo::call(native::Operation operation, void* args) const
     {
         return m_Dispatch(m_Table, static_cast<unsigned>(operation), args);
@@ -81,6 +83,7 @@ namespace decoders
         frame.Stream = m_Stream;
         return call(native::Operation::Next, &frame) ? native::Result::Error : frame.Status;
     }
+
     bool WineVideo::seek(std::int64_t time)
     {
         native::SeekArgs args{ m_Stream, time };

@@ -8,6 +8,7 @@
 #include <blackout/ModImport.hpp>
 #include <blackout/PointerInput.hpp>
 #include <blackout/ServiceDirectory.hpp>
+
 namespace runtime
 {
     class Browser

@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/MenuOverlay.hpp>
 #include <blackout/ModAPI.hpp>
+
 namespace presentation
 {
     class MenuOverlay

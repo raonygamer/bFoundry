@@ -19,10 +19,12 @@ namespace ui
             });
             return first;
         }
+
         float rowY(ClipHandle clip)
         {
             return clip->Transform.Y;
         }
+
         bool looksLikeRowFlash(const blackout::MenuFrame& frameAPI, ClipHandle part, std::span<const ClipHandle> rows)
         {
             if (!blackout::movie::character(part) || named(part) || depth(part) >= 16384)
@@ -42,6 +44,7 @@ namespace ui
             return h > 5.f && h < 40.f && w > 4 * h;
         }
     }
+
     void RowReveal::update(const blackout::MenuFrame& frameAPI, ClipHandle holder, bool textAnim, std::span<const ClipHandle> rows, int sourceDepth, float widthScale, bool showSweep, bool revealRows)
     {
         if (!holder || !blackout::movie::character(holder) || rows.empty())

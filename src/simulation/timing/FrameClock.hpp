@@ -13,6 +13,7 @@ namespace simulation
         double steps() const;
         static const blackout::GPointer<blackout::GPointer<GameTimer>> World;
     };
+
     inline constexpr blackout::GPointer<blackout::GPointer<GameTimer>> GameTimer::World{ 0x2D45D4 };
     static_assert(offsetof(GameTimer, Divisor) == 0x18 && offsetof(GameTimer, Delta) == 0x1C && offsetof(GameTimer, Time) == 0x20);
 

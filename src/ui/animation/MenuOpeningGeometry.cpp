@@ -8,6 +8,7 @@ namespace ui
     namespace
     {
         using Matrix = blackout::ClipTransform;
+
         MenuBounds localBounds(const blackout::MenuFrame& frameAPI, ClipHandle clip)
         {
             const Matrix saved = clip->Transform;
@@ -16,6 +17,7 @@ namespace ui
             clip->Transform = saved;
             return result;
         }
+
         MenuBounds transformBounds(MenuBounds bounds, const Matrix& m)
         {
             const float x0 = bounds.Left * m.A, x1 = bounds.Right * m.A;

@@ -13,10 +13,12 @@ namespace fonts
         bool start(const blackout::ModAPI& api, const std::filesystem::path& directory);
         void stop();
         void setRetail(std::size_t slot, const std::shared_ptr<FontFace>& face);
+
         const FontEngine& engine() const
         {
             return m_Engine;
         }
+
         std::shared_ptr<FontFace> face(blackout::FontID id) const;
         std::shared_ptr<TextLayout> text(blackout::TextLayoutID id) const;
         blackout::FontClient attach(const blackout::ModAPI& owner);
@@ -34,17 +36,20 @@ namespace fonts
             std::string ID;
             std::filesystem::path Directory;
         };
+
         struct RegisteredFace
         {
             blackout::FontClient Owner;
             std::string Name;
             std::shared_ptr<FontFace> Face;
         };
+
         struct RegisteredLayout
         {
             blackout::FontClient Owner;
             std::shared_ptr<TextLayout> Layout;
         };
+
         blackout::FontID insert(blackout::FontClient client, const char* name, std::shared_ptr<FontFace> face);
         mutable std::mutex m_Mutex;
         FontEngine m_Engine;

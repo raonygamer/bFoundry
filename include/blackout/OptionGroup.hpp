@@ -11,18 +11,22 @@ namespace blackout
         const char *Label, *Screen;
         void (*Action)(){};
     };
+
     struct OptionLinks
     {
         const char* (*Target)(std::size_t index);
+
         const char* target(std::size_t index) const
         {
             return Target(index);
         }
+
         static std::string serviceName(const char* screen)
         {
             return std::string(screen) + ".links";
         }
     };
+
     // A row links to a child screen or runs a local action. The scene owns Back and focus history.
     template <const auto& Rows>
     class OptionGroup

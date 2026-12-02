@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/ModAPI.hpp>
 #include <blackout/Preferences.hpp>
+
 namespace input
 {
     class InputMenus

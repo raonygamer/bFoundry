@@ -7,6 +7,7 @@
 namespace mods
 {
     namespace fs = std::filesystem;
+
     namespace
     {
         FILE* open(const fs::path& path, bool write)
@@ -17,6 +18,7 @@ namespace mods
             return std::fopen(path.c_str(), write ? "wbx" : "rb");
 #endif
         }
+
         bool reserved(std::string name)
         {
             name.resize(name.find('.') == name.npos ? name.size() : name.find('.'));
@@ -34,24 +36,29 @@ namespace mods
                    suffix == "\xc2\xb9" || suffix == "\xc2\xb2" || suffix == "\xc2\xb3";
         }
     }
+
     ZIPReader::ZIPReader(const fs::path& file) :
         m_File(open(file, false), std::fclose)
     {
         if (!m_File || !mz_zip_reader_init_cfile(&m_ZIP, m_File.get(), 0, 0))
             throw std::runtime_error("Cannot read ZIP archive");
     }
+
     ZIPReader::~ZIPReader()
     {
         mz_zip_reader_end(&m_ZIP);
     }
+
     unsigned ZIPReader::count() const
     {
         return m_ZIP.m_total_files;
     }
+
     bool ZIPReader::directory(unsigned i)
     {
         return mz_zip_reader_is_file_a_directory(&m_ZIP, i);
     }
+
     fs::path ZIPReader::path(unsigned i)
     {
         auto size = mz_zip_reader_get_filename(&m_ZIP, i, nullptr, 0);
@@ -79,6 +86,7 @@ namespace mods
         }
         return path;
     }
+
     void ZIPReader::extract(unsigned i, const fs::path& target, uint64_t& remaining)
     {
         mz_zip_archive_file_stat stat{};

@@ -4,16 +4,19 @@
 #include <blackout/MenuPage.hpp>
 #include <span>
 #include <vector>
+
 namespace ui
 {
     class OptionsViewport
     {
         using Clip = blackout::movie::ClipHandle;
+
         struct Part
         {
             Clip Handle;
             float Offset;
         };
+
         struct Row
         {
             Clip Label;
@@ -27,6 +30,7 @@ namespace ui
         bool bind(const blackout::MenuScript& script, Clip holder, bool title, std::span<const Clip> extra, std::size_t leading, std::span<const Clip> moved);
         void prepare(Clip destination);
         void place(Clip focus);
+
         std::span<const Clip> visible() const
         {
             return m_Visible;

@@ -11,6 +11,7 @@ namespace fonts
         static TextRenderer s_Renderer;
         return s_Renderer;
     }
+
     bool TextRenderer::enqueue(std::shared_ptr<TextLayout> layout, const blackout::TextPaint& p)
     {
         const float values[]{ p.ReferenceWidth, p.ReferenceHeight, p.XX, p.XY, p.YX, p.YY, p.X, p.Y, p.Clip.Left, p.Clip.Top, p.Clip.Right, p.Clip.Bottom };
@@ -26,6 +27,7 @@ namespace fonts
         m_Incoming.push_back({ std::move(layout), p });
         return true;
     }
+
     void TextRenderer::record(const blackout::OutputFrame& frame) noexcept
     {
         try
@@ -41,6 +43,7 @@ namespace fonts
             m_Device.reset();
         }
     }
+
     void TextRenderer::recordPending(const blackout::OutputFrame& frame)
     {
         {
@@ -64,6 +67,7 @@ namespace fonts
         }
         m_Current.clear();
     }
+
     void TextRenderer::stop()
     {
         std::lock_guard lock(m_Mutex);
@@ -73,6 +77,7 @@ namespace fonts
         m_Batches.clear();
         m_Device.reset();
     }
+
     void TextRenderer::append(const blackout::OutputFrame& frame, const Submission& item)
     {
         const auto& p = item.Paint;
@@ -137,6 +142,7 @@ namespace fonts
             }
         }
     }
+
     void TextRenderer::flush(const blackout::OutputFrame& frame)
     {
         m_Device->Atlas.upload(*frame.Commands);

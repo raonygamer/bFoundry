@@ -6,6 +6,7 @@
 #include <blackout/WeaponEvents.hpp>
 #include <chrono>
 #include <cmath>
+
 namespace input
 {
     namespace
@@ -16,7 +17,9 @@ namespace input
             return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
         }
     }
+
     AdaptiveTriggers AdaptiveTriggers::s_Instance;
+
     void AdaptiveTriggers::equip(int weapon)
     {
         if (m_Equipped != weapon)
@@ -24,6 +27,7 @@ namespace input
         m_Equipped = weapon;
         m_EquippedUntil = clockNow() + 200;
     }
+
     void AdaptiveTriggers::shot(int weapon, float interval)
     {
         if (!std::isfinite(interval) || interval <= 0 || static_cast<unsigned>(weapon) >= WeaponCount)
@@ -37,6 +41,7 @@ namespace input
             duration = std::max(duration, std::min(45.f, interval * 500.f));
         m_Duration = std::uint32_t(std::clamp(duration, 0.f, 2000.f));
     }
+
     void AdaptiveTriggers::filter(const blackout::GamepadSample& sample, std::uint8_t& left, std::uint8_t& right)
     {
         if (static_cast<unsigned>(sample.Port) >= m_Ports.size() || !sample.Bindings)
@@ -57,6 +62,7 @@ namespace input
             m_Gauges = gauges;
         }
     }
+
     blackout::TriggerGauges AdaptiveTriggers::update(blackout::GamepadDevice device, const char* bindings, bool playing)
     {
         std::uint64_t now = clockNow(), sequence;
@@ -76,6 +82,7 @@ namespace input
         m_FeedbackDevice = m_Motor.feedbackDevice();
         return gauges;
     }
+
     const blackout::WeaponEvents& AdaptiveTriggers::weaponEvents()
     {
         static constexpr blackout::WeaponEvents s_Weapons{
@@ -100,6 +107,7 @@ namespace input
         };
         return s_Weapons;
     }
+
     bool AdaptiveTriggers::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::GamepadOutput> output(api, blackout::GamepadOutputService);
@@ -123,6 +131,7 @@ namespace input
         };
         return api.publishService(blackout::WeaponEventsService, &weaponEvents()) && api.publishService(blackout::GamepadEffectsService, &s_Effects);
     }
+
     void AdaptiveTriggers::release()
     {
         auto& self = s_Instance;

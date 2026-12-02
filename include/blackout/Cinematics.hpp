@@ -4,6 +4,7 @@
 namespace blackout
 {
     inline constexpr char CinematicsService[] = "cinematics.replacements.1";
+
     struct Cinematics
     {
         Handle (*RegisterReplacement)(const ModAPI&, const char*, const char*, int);

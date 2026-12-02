@@ -29,6 +29,7 @@ namespace mods
                 m_Previous(std::exchange(s_DirectAddress, address))
             {
             }
+
             ~DirectCall()
             {
                 s_DirectAddress = m_Previous;

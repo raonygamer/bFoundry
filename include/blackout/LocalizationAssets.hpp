@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/I18N.hpp>
 #include <blackout/ServiceRef.hpp>
+
 namespace blackout
 {
     struct LocalizationAssets

@@ -12,13 +12,16 @@ namespace mods
         semver::version Bound;
         bool matches(const semver::version& version) const;
     };
+
     using Range = std::vector<std::vector<Constraint>>;
+
     struct Dependency
     {
         std::string Reference, Expression;
         Range Versions;
         bool Optional;
     };
+
     struct Manifest
     {
         std::string ID;
@@ -33,6 +36,7 @@ namespace mods
         unsigned APIVersion = 1;
         std::string Activation = "always";
     };
+
     Manifest readManifest(const std::filesystem::path& path);
     bool matches(const Range& range, const semver::version& version);
 }

@@ -38,18 +38,22 @@ namespace blackout
         {
             return Open(path, streamIndex, &properties);
         }
+
         AudioResult next(void* stream, AudioFrame& frame) const
         {
             return Next(stream, &frame);
         }
+
         bool seek(void* stream, std::int64_t microseconds) const
         {
             return Seek(stream, microseconds);
         }
+
         void close(void* stream) const
         {
             Close(stream);
         }
     };
+
     inline constexpr char AudioDecoderService[] = "blackout-decoders.audio.1";
 }

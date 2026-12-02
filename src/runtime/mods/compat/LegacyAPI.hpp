@@ -10,6 +10,7 @@ extern "C"
 #define BLACK_MOD_ABI 1u
     typedef struct X86Context X86Context;
     typedef void (*BlackGuestFn)(X86Context* cpu, uint8_t* guest_base);
+
     typedef struct BlackSymbol
     {
         const char* Name;

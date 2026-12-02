@@ -7,6 +7,7 @@ namespace blackout
     struct FlashText
     {
         std::uint32_t Buffer{}, FieldData{};
+
         explicit operator bool() const
         {
             return Buffer && FieldData;

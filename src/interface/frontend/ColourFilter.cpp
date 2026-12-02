@@ -2,6 +2,7 @@
 #include "interface/settings/InterfaceSettings.hpp"
 #include <array>
 #include <blackout/PresentationServices.hpp>
+
 namespace
 {
     // Colour blind modes: Machado 2009 simulation at full severity, then Fidaner's daltonize, which moves the difference
@@ -36,6 +37,7 @@ namespace
     }
 
 }
+
 bool presentation::ColourFilter::publish(const blackout::ModAPI& api)
 {
     static constexpr std::array s_Matrices{ colourBlindMatrix(1), colourBlindMatrix(2), colourBlindMatrix(3) };

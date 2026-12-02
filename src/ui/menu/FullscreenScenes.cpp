@@ -6,14 +6,17 @@
 #include <blackout/PresentationServices.hpp>
 #include <blackout/RetailMenuRequest.hpp>
 #include <blackout/ServiceRef.hpp>
+
 namespace ui
 {
     using namespace blackout::movie;
     FullscreenScenes FullscreenScenes::s_Instance;
+
     const blackout::FullscreenPage* FullscreenScenes::page() const
     {
         return static_cast<const blackout::FullscreenPage*>(m_Lease.Interface);
     }
+
     bool FullscreenScenes::publish(const blackout::ModAPI& api)
     {
         s_Instance.m_API = &api;
@@ -24,10 +27,12 @@ namespace ui
         }, active };
         return api.publishService(blackout::MenuSurfaceService, &s_Surface);
     }
+
     bool FullscreenScenes::active()
     {
         return s_Instance.page() != nullptr;
     }
+
     void FullscreenScenes::release()
     {
         auto& self = s_Instance;
@@ -36,6 +41,7 @@ namespace ui
         self.m_Lease = {};
         self.m_Main = self.m_Origin = 0;
     }
+
     bool FullscreenScenes::open(const char* name, const OptionLayout& layout, const blackout::MenuScript& script)
     {
         auto& self = s_Instance;
@@ -52,6 +58,7 @@ namespace ui
         self.m_Animated = !timing || timing->animations();
         return true;
     }
+
     float FullscreenScenes::opacity()
     {
         const auto& self = s_Instance;
@@ -64,6 +71,7 @@ namespace ui
         const auto elapsed = std::chrono::duration<float>(Clock::now() - self.m_Start).count();
         return std::clamp(self.m_Leaving ? self.m_ExitOpacity - elapsed / .16f : elapsed / .2f, 0.f, 1.f);
     }
+
     blackout::SceneResult FullscreenScenes::tick(const char* pageName, const blackout::MenuScript& script)
     {
         using enum blackout::SceneResult;
@@ -119,6 +127,7 @@ namespace ui
         }
         return Consume;
     }
+
     bool FullscreenScenes::layout(const blackout::MenuFrame& frame, RowReveal& reveal)
     {
         if (!active())

@@ -1,5 +1,6 @@
 target_sources(blackout-runtime-module PRIVATE
     Interface.cpp
+    profile/ProfileMessages.cpp
     settings/SettingsMenu.cpp
     menu/TitleMenu.cpp
     prompts/ButtonPrompts.cpp

@@ -14,6 +14,7 @@ namespace retail
         std::uint32_t FrameTimestamp;
         float ClockStep;
     };
+
     struct FilmPlayer
     {
         blackout::GPointer<FilmMovie> Movie;
@@ -27,6 +28,7 @@ namespace retail
         std::uint8_t StopRequested;
         static constexpr std::uint32_t Playing = 0x1C;
     };
+
     struct FilmFrontend
     {
         blackout::Padding<0x4C> BeforeFilm;
@@ -34,6 +36,7 @@ namespace retail
         blackout::Padding<0x20C - 0x4C - sizeof(FilmPlayer)> BeforeIndex;
         std::uint32_t FilmIndex;
     };
+
     static_assert(offsetof(FilmMovie, ClockStep) == 0x5C);
     static_assert(offsetof(FilmPlayer, State) == 0x1A8 && offsetof(FilmPlayer, StopRequested) == 0x1B9);
     static_assert(offsetof(FilmFrontend, Player) == 0x4C && offsetof(FilmFrontend, FilmIndex) == 0x20C);

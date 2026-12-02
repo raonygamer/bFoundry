@@ -58,22 +58,27 @@ namespace blackout
 
     public:
         constexpr GFunction() = default;
+
         template <std::same_as<std::nullptr_t> N>
         constexpr GFunction(N)
         {
         }
+
         explicit constexpr GFunction(std::uint32_t address) :
             m_Address(address)
         {
         }
+
         constexpr std::uint32_t address() const
         {
             return m_Address;
         }
+
         constexpr explicit operator bool() const
         {
             return m_Address != 0;
         }
+
         constexpr bool operator==(const GFunction&) const = default;
 
         R operator()(Args... args) const
@@ -108,6 +113,7 @@ namespace blackout
     private:
         std::uint32_t m_Address = 0;
     };
+
     static_assert(sizeof(GFunction<void()>) == 4 && std::is_trivially_copyable_v<GFunction<void()>>);
 
     template <class T>

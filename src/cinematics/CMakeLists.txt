@@ -3,5 +3,6 @@ target_sources(blackout-runtime-module PRIVATE
     settings/SettingsMenu.cpp
     movie/MovieReplacements.cpp
     movie/MoviePlayback.cpp
+    movie/FilmController.cpp
     movie/FrameQueue.cpp
 )

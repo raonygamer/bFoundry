@@ -28,6 +28,7 @@ namespace cinematics
             std::chrono::steady_clock::time_point FirstDraw{};
             std::int64_t Interval{};
         };
+
         struct Movie
         {
             std::unique_ptr<FrameQueue> Queue;
@@ -35,6 +36,7 @@ namespace cinematics
             unsigned NextSurface{};
             std::int64_t PreviousTimestamp{ -1 };
         };
+
         void open(const OpenFrame& frame);
         void release(const HandleFrame& frame);
         void reset(const HandleFrame& frame);

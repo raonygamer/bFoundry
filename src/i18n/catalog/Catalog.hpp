@@ -16,6 +16,7 @@ namespace localization
         std::string ID, Name, Fallback;
         std::uint32_t Domains{};
     };
+
     struct Contribution
     {
         struct Value
@@ -23,11 +24,13 @@ namespace localization
             std::string Text;
             int Priority;
         };
+
         std::map<std::string, LanguageInfo, std::less<>> Languages;
         std::map<std::string, std::string, std::less<>> Keys;
         std::map<std::pair<std::string, std::string>, Value> Translations;
         std::map<std::tuple<std::string, std::string, blackout::LocalizationDomain>, Value> Resources;
     };
+
     class Catalog
     {
     public:
@@ -58,6 +61,7 @@ namespace localization
             std::filesystem::path Directory;
             Contribution Data;
         };
+
         void rebuild();
         std::vector<std::string> fallback(std::string tag) const;
         mutable std::mutex m_Mutex;

@@ -3,6 +3,7 @@ target_sources(blackout-runtime-module PRIVATE
     hud/HUDPanels.cpp
     animation/ClipViewport.cpp
     animation/MovieInterpolation.cpp
+    animation/MovieClock.cpp
     animation/MenuAnimation.cpp
     animation/MenuOpeningGeometry.cpp
     animation/SelectorLayout.cpp
@@ -20,6 +21,8 @@ target_sources(blackout-runtime-module PRIVATE
     menu/SetupValues.cpp
     menu/SharedCategories.cpp
     menu/OptionScenes.cpp
+    flash/MenuFont.cpp
+    flash/StageGeometry.cpp
     flash/MovieScript.cpp
     flash/FlashService.cpp
 )

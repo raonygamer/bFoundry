@@ -7,12 +7,14 @@
 #include <blackout/NativeStage.hpp>
 #include <string>
 #include <vector>
+
 namespace runtime
 {
     class BrowserView
     {
     public:
         using Clip = blackout::movie::ClipHandle;
+
         enum Field : std::size_t
         {
             Title,
@@ -29,6 +31,7 @@ namespace runtime
             Accept,
             FieldCount
         };
+
         static constexpr std::size_t MaxRows = 8, DetailCount = 10;
         bool build(const blackout::FullscreenMovie&, const blackout::MenuScript&, std::size_t count);
         void resize(const blackout::MenuScript&, std::size_t count);
@@ -37,18 +40,22 @@ namespace runtime
         void text(const blackout::MenuScript&, Field field, const char* value, bool localized = false);
         void legend(const blackout::MenuScript&, const blackout::MenuGlyphs&, Field, const char* label, const char* icon);
         std::size_t slot(std::uint32_t focus) const;
+
         std::size_t count() const
         {
             return m_Count;
         }
+
         std::uint32_t button(std::size_t slot) const
         {
             return m_Names[slot].Handle.address();
         }
+
         std::uint32_t field(Field i) const
         {
             return m_Fields[i].Handle.address();
         }
+
         int legend(std::uint32_t clip) const;
 
     private:
@@ -57,6 +64,7 @@ namespace runtime
             Clip Handle{};
             blackout::FlashText Text{};
         };
+
         std::array<TextClip, MaxRows> m_Names{}, m_Values{};
         std::array<TextClip, FieldCount> m_Fields{};
         std::array<std::uint32_t, MaxRows> m_Handles{};

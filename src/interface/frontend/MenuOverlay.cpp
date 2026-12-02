@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+
 namespace presentation
 {
     namespace
@@ -16,12 +17,15 @@ namespace presentation
             Profile,
             Start
         };
+
         struct Anchor
         {
             Title Page;
             float Slide;
         };
+
         std::atomic<Anchor> s_Anchor{};
+
         Title titlePage(const char* page)
         {
             if (!_stricmp(page, "BlackTitleMenu"))
@@ -39,6 +43,7 @@ namespace presentation
         if (root && title != Title::None)
         {
             auto& clips = ui::FlashService::service();
+
             struct Legend
             {
                 const blackout::NativeUI& Clips;
@@ -46,6 +51,7 @@ namespace presentation
                 float Y;
                 bool Found;
             };
+
             Legend confirm{ clips, 0, std::numeric_limits<float>::lowest(), false };
             // The lowest authored prompt with both a Button and a Text child confirms.
             clips.visitChildren(clips.findChild(root, "Main"), &confirm, [](void* data, std::uint32_t clip, const char*, const blackout::ClipTransform& transform)
@@ -74,6 +80,7 @@ namespace presentation
         const auto anchor = s_Anchor.load(std::memory_order_relaxed);
         return InterfaceSettings::fpsCounter() || (anchor.Page != Title::None && anchor.Page == titlePage(page));
     }
+
     void MenuOverlay::draw(const blackout::CaptionCanvas& canvas, float fps, const char* page)
     {
         constexpr float ink = 186 / 255.f, size = 15;
@@ -96,11 +103,13 @@ namespace presentation
             }
         }
     }
+
     bool MenuOverlay::publish(const blackout::ModAPI& api)
     {
         static constexpr blackout::MenuOverlay s_Overlay{ sample, visible, draw };
         return api.publishService(blackout::MenuOverlayService, &s_Overlay);
     }
+
     void MenuOverlay::release()
     {
         s_Anchor.store({}, std::memory_order_relaxed);

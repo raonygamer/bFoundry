@@ -16,14 +16,18 @@ namespace simulation
             blackout::Padding<0x80 - 0x6C> BeforeHigh;
             Vector3 High;
         };
+
         static_assert(offsetof(JointLimits, High) == 0x80);
+
         struct RestCounter
         {
             blackout::GPointer<PhysicsWorld> World;
             float Limit{}, Written{}, Phase{};
             bool Tick{};
         };
+
         RestCounter s_Rest;
+
         bool advance(X86Context&)
         {
             const auto system = *PhysicsSystem::Current;
@@ -44,6 +48,7 @@ namespace simulation
                 s_Rest.Phase -= 1.f;
             return true;
         }
+
         bool damp(X86Context& cpu)
         {
             const auto share = FrameClock::share();
@@ -52,6 +57,7 @@ namespace simulation
                     gain = std::pow(gain, share);
             return true;
         }
+
         bool jointGap(X86Context& cpu)
         {
             const auto share = FrameClock::share();
@@ -62,6 +68,7 @@ namespace simulation
             }
             return true;
         }
+
         bool jointReturn(X86Context& cpu)
         {
             const blackout::GPointer<JointLimits> limits(cpu.esp);
@@ -78,6 +85,7 @@ namespace simulation
             }
             return true;
         }
+
         template <unsigned Register>
         bool scale(X86Context& cpu)
         {
@@ -85,6 +93,7 @@ namespace simulation
             return true;
         }
     }
+
     bool Physics::start(const blackout::ModAPI& api)
     {
         s_Rest = {};

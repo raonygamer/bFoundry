@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/HUDLayer.hpp>
 #include <cstddef>
+
 namespace blackout
 {
     enum class PanelControl
@@ -9,6 +10,7 @@ namespace blackout
         Choice,
         Slider
     };
+
     struct PanelRow
     {
         const char* Label{};
@@ -20,6 +22,7 @@ namespace blackout
         const char* const* Choices{};
         std::size_t Count{}, Selected{};
     };
+
     struct PanelView
     {
         const char* Title;
@@ -27,6 +30,7 @@ namespace blackout
         std::size_t Count;
         const char* Status;
     };
+
     // One state per live panel. Reset on close. No borrowed pointers survive draw().
     struct PanelState
     {
@@ -44,24 +48,29 @@ namespace blackout
         Select,
         SetFraction
     };
+
     struct PanelResult
     {
         PanelEvent Event{};
         std::size_t Row{}, Choice{};
         float Fraction{};
     };
+
     struct HUDPanels
     {
         PanelResult (*Draw)(const HUDCanvas&, const PanelView&, PanelState&);
         void (*Notice)(const HUDCanvas&, const char*, const char*);
+
         PanelResult draw(const HUDCanvas& canvas, const PanelView& view, PanelState& state) const
         {
             return Draw(canvas, view, state);
         }
+
         void notice(const HUDCanvas& canvas, const char* title, const char* message) const
         {
             Notice(canvas, title, message);
         }
     };
+
     inline constexpr char HUDPanelsService[] = "blackout-ui.hud-panels.1";
 }

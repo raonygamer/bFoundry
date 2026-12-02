@@ -10,13 +10,14 @@ namespace cinematics
     public:
         static bool publish(const blackout::ModAPI& api);
 
+        static bool skip(const char* name, std::size_t length);
+
     private:
         enum class Control
         {
             FMVScale,
             SkipIntros
         };
-        static bool skip(const char* name, std::size_t length);
         static float frameScale(float nativeWidth, float& verticalScale);
         static void value(int control, int step, char* text, std::size_t size);
         static void reset();

@@ -3,6 +3,7 @@
 #include "OptionLayout.hpp"
 #include "OptionsEntries.hpp"
 #include "OptionsViewport.hpp"
+
 namespace ui
 {
     class RootOptions

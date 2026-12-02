@@ -3,6 +3,7 @@
 #include <blackout/FlashClip.hpp>
 #include <blackout/MenuPage.hpp>
 #include <blackout/OptionActions.hpp>
+
 namespace ui
 {
     class OptionFooter
@@ -18,6 +19,7 @@ namespace ui
             int Key{};
             bool Held{ true };
         };
+
         std::array<Item, 2> m_Items{};
         blackout::movie::ClipHandle m_Legend;
     };

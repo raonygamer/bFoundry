@@ -10,10 +10,12 @@ namespace mods
     {
     public:
         using Versions = std::map<std::string, std::string>;
+
         const Versions& versions() const
         {
             return m_Versions;
         }
+
         void load(const std::filesystem::path& directory);
         bool requested(const std::string& uuid, bool defaultEnabled) const;
         bool save(const std::set<std::string>& changes, bool enabled);

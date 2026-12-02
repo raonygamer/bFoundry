@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/GamepadBindings.hpp>
 #include <blackout/ModAPI.hpp>
+
 namespace input
 {
     class GamepadBindingScreen

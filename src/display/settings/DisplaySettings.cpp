@@ -6,6 +6,7 @@
 #include <blackout/Preferences.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <cstdio>
+
 namespace display
 {
     namespace
@@ -16,12 +17,15 @@ namespace display
         constexpr blackout::Preference s_Defaults[]{
             { "width", Integer, 0 }, { "height", Integer, 0 }, { "render_percent", Integer, 100 }, { "fps_cap", Integer, 1 }, { "vsync", Boolean, 1 }, { "hdr_output", Boolean, 1 }
         };
+
         int cycle(int index, int step, int count)
         {
             return (index + count + step % count) % count;
         }
     }
+
     DisplaySettings DisplaySettings::s_Instance;
+
     bool DisplaySettings::publish(const blackout::ModAPI& api)
     {
         auto& self = s_Instance;
@@ -50,23 +54,27 @@ namespace display
         self.applyPlacement();
         return api.publishService(Service, &controls());
     }
+
     void DisplaySettings::begin()
     {
         s_Instance.m_Monitors.refresh();
         s_Instance.m_Pending = s_Instance.m_Active;
     }
+
     void DisplaySettings::applyPlacement()
     {
         blackout::ServiceRef<blackout::Presentation> host(*m_API, blackout::PresentationService);
         if (host)
             host->placeWindow({ m_Active.Device.c_str(), m_Active.Mode, m_Active.Size.Width, m_Active.Size.Height });
     }
+
     void DisplaySettings::applyFrame()
     {
         blackout::ServiceRef<blackout::Presentation> host(*m_API, blackout::PresentationService);
         if (host)
             host->configureFrame(m_Scale, m_Limit, m_VSync, m_HDR);
     }
+
     void DisplaySettings::persist()
     {
         auto values = std::to_array(s_Defaults);
@@ -86,6 +94,7 @@ namespace display
             strings->write("monitor", m_Active.Device.c_str());
         }
     }
+
     void DisplaySettings::reset()
     {
         m_Active = m_Pending = {};
@@ -97,6 +106,7 @@ namespace display
         applyPlacement();
         persist();
     }
+
     const blackout::SettingValues& DisplaySettings::controls()
     {
         static constexpr blackout::SettingValues s_Values{ [](int control, int step, char* text, std::size_t size)
@@ -108,6 +118,7 @@ namespace display
         } };
         return s_Values;
     }
+
     const blackout::OptionActions& DisplaySettings::actions()
     {
         using enum blackout::OptionCommand;
@@ -137,6 +148,7 @@ namespace display
         };
         return s_Actions;
     }
+
     void DisplaySettings::value(Control control, int step, char* text, std::size_t size)
     {
         using enum Control;

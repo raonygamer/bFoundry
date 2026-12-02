@@ -21,6 +21,7 @@ namespace cinematics
             if (Storage)
                 DestroyStorage(Storage);
         }
+
         const blackout::BufferedVideoDecoder* Decoder{};
         void* Storage{};
         void (*DestroyStorage)(void*){};
@@ -42,10 +43,12 @@ namespace cinematics
         void request(std::int64_t timestamp);
         void rewind();
         void stop();
+
         bool finished() const
         {
             return m_Finished.load();
         }
+
         std::shared_ptr<const DecodedFrame> sample(std::int64_t timestamp);
 
     private:

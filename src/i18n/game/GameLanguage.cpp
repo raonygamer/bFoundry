@@ -20,6 +20,7 @@ namespace localization
             unsigned Index;
             static constexpr blackout::GPointer<unsigned> Current{ 0x2D0D78 };
         };
+
         constexpr RetailLanguage s_Retail[]{
             { "en-US", "English (US)", "Language/Strings/MainUS.bin", "EN", 1 },
             { "en-GB", "English (UK)", "Language/Strings/MainUK.bin", "EN", 0 },
@@ -34,10 +35,12 @@ namespace localization
         std::atomic<unsigned> s_DefaultIndex{ 1 };
         constexpr std::array<unsigned, 8> s_Missions{ 0, 1, 3, 4, 5, 6, 7, 8 };
         constexpr unsigned s_LevelSlots = s_Missions.back() + 1;
+
         struct SpeechBank
         {
             std::string Key, Path;
             SpeechBank() = default;
+
             SpeechBank(unsigned mission, const RetailLanguage& language)
             {
                 char directory[48];
@@ -46,16 +49,19 @@ namespace localization
                 Key = "blackout-i18n/retail.speech." + std::to_string(mission);
             }
         };
+
         unsigned speechIndex()
         {
             auto game = *retail::Game::Current;
             if (!game || game->Level >= s_LevelSlots)
                 return 1;
+
             struct CachedSelection
             {
                 std::uint64_t Revision{};
                 unsigned Index = 1;
             };
+
             static thread_local std::array<CachedSelection, s_LevelSlots> s_Cache;
             auto& entry = s_Cache[game->Level];
             const auto& catalog = Catalog::instance();
@@ -74,7 +80,9 @@ namespace localization
             }
             return entry.Index;
         }
+
         constexpr char s_MainText[] = "blackout-i18n/retail.main";
+
         unsigned desiredIndex()
         {
             auto file = Catalog::instance().resource(nullptr, s_MainText, blackout::LocalizationDomain::GameText);
@@ -83,6 +91,7 @@ namespace localization
                     return candidate.Index;
             return s_DefaultIndex;
         }
+
         bool boot(X86Context&)
         {
             blackout::ServiceRef<blackout::DiscFiles> disc(*s_API, blackout::DiscFilesService);
@@ -125,6 +134,7 @@ namespace localization
             return true;
         }
     }
+
     bool GameLanguage::publish(const blackout::ModAPI& api, blackout::LocalizationOwner owner)
     {
         if (!blackout::bindGuestMemory(api))
@@ -150,6 +160,7 @@ namespace localization
         return s_BootProbe.publish(api, "GameLanguage") && s_Speech.publish(api, "SpeechLanguageGate") &&
                s_Filenames.publish(api, "SpeechBankLanguage") && s_Streams.publish(api, "SpeechStreamLanguage");
     }
+
     bool GameLanguage::pending()
     {
         const int current = s_BootIndex.load();

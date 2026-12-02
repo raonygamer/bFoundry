@@ -2,9 +2,11 @@
 #include <algorithm>
 #include <array>
 #include <string_view>
+
 namespace ui
 {
     using namespace blackout::movie;
+
     namespace
     {
         struct TextFieldData
@@ -12,7 +14,9 @@ namespace ui
             blackout::Padding<0x1c> BeforeVariable;
             blackout::GPointer<ClipName> Variable;
         };
+
         static_assert(offsetof(TextFieldData, Variable) == 0x1c);
+
         bool containsText(ClipHandle clip, std::string_view variable)
         {
             if (clipType(clip) == 0xf)
@@ -26,6 +30,7 @@ namespace ui
             return false;
         }
     }
+
     bool OptionsViewport::bind(const blackout::MenuScript& script, Clip holder, bool title, std::span<const Clip> extra, std::size_t leading, std::span<const Clip> moved)
     {
         constexpr const char* stock[][3] = { { "ControllerSetup_Text" }, { "SoundSetup_Text" }, { "PictureSetup_Text" }, { "Playerprofile_Text" } };
@@ -82,17 +87,20 @@ namespace ui
         }
         return true;
     }
+
     float OptionsViewport::offsetFor(const Row& row) const
     {
         float top = row.Y - m_Rows.front().Y;
         return std::clamp(m_Offset, top + row.Height - m_Height, top);
     }
+
     void OptionsViewport::prepare(Clip target)
     {
         auto found = std::ranges::find(m_Rows, target, &Row::Label);
         if (found != m_Rows.end())
             target->Transform.Y = found->Y - offsetFor(*found);
     }
+
     void OptionsViewport::place(Clip focus)
     {
         if (m_Rows.empty())

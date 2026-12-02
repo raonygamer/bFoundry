@@ -1,7 +1,7 @@
 #include "OptionList.hpp"
-#include "SharedCategories.hpp"
 #include "../animation/MenuAnimation.hpp"
 #include "../animation/SelectorLayout.hpp"
+#include "SharedCategories.hpp"
 #include <algorithm>
 #include <blackout/FlashClip.hpp>
 #include <blackout/MenuNavigation.hpp>
@@ -13,6 +13,7 @@ namespace ui
     namespace
     {
         using ClipPointer = blackout::GPointer<Clip>;
+
         ClipPointer copy(const blackout::MenuScript& script, std::uint32_t holder, const char* name, int depth, const OptionLayout& layout)
         {
             auto clip = ClipPointer(script.member(holder, name));
@@ -147,8 +148,8 @@ namespace ui
 
     void OptionList::render(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const blackout::MenuFont* metrics, const blackout::TextPresentation* captions, std::uint32_t focus, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs)
     {
-        float left = -5.f, right = m_Layout->RightEdge;
-        SelectorLayout::measure(m_Selector, left, right);
+        const float edge = SelectorLayout::rightEdge(m_Selector);
+        const float right = edge > 0.f ? edge : m_Layout->RightEdge;
         for (std::size_t i = 0; i < screen.Count; ++i)
         {
             auto& row = m_Rows[m_NativeCount + i];
@@ -230,6 +231,7 @@ namespace ui
         place();
         return true;
     }
+
     bool OptionList::layout(const blackout::MenuFrame& frame, RowReveal& reveal)
     {
         if (!commit(frame))

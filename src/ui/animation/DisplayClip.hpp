@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/FlashClip.hpp>
+
 namespace blackout::movie
 {
     // Retail FVM PlaceObject commands carry a depth and an optional affine transform (flag 4).

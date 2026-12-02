@@ -19,10 +19,12 @@ namespace blackout
         {
             return TSize;
         }
+
         std::byte* data()
         {
             return m_Bytes.data();
         }
+
         const std::byte* data() const
         {
             return m_Bytes.data();
@@ -39,12 +41,14 @@ namespace blackout
                 return nullptr;
             return reinterpret_cast<const T*>(address);
         }
+
         template <class T>
             requires std::is_trivially_copyable_v<T>
         T* recast(std::size_t offset = 0)
         {
             return const_cast<T*>(static_cast<const Padding&>(*this).template recast<T>(offset));
         }
+
         template <class T>
             requires std::is_trivially_copyable_v<T>
         T read(std::size_t offset = 0) const
@@ -55,6 +59,7 @@ namespace blackout
             std::memcpy(bytes.data(), data() + offset, sizeof(T));
             return std::bit_cast<T>(bytes);
         }
+
         template <class T>
             requires std::is_trivially_copyable_v<T>
         void write(std::size_t offset, const T& value)
@@ -70,6 +75,7 @@ namespace blackout
         {
             return offset <= TSize && sizeof(T) <= TSize - offset;
         }
+
         std::array<std::byte, TSize> m_Bytes;
     };
 }

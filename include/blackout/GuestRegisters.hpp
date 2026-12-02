@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+
 namespace blackout
 {
     enum class GuestRegister : std::uint32_t
@@ -12,6 +13,7 @@ namespace blackout
         EDI,
         EBP
     };
+
     struct GuestRegisterArgument
     {
         GuestRegister Register;

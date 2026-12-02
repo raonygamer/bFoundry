@@ -1,9 +1,11 @@
 #include "BrowserView.hpp"
 #include <algorithm>
 #include <cstdio>
+
 namespace runtime
 {
     using namespace blackout::movie;
+
     bool BrowserView::retained(Clip clip) const
     {
         const auto has = [clip](const TextClip& item)
@@ -12,6 +14,7 @@ namespace runtime
         };
         return std::ranges::any_of(m_Names, has) || std::ranges::any_of(m_Values, has) || std::ranges::any_of(m_Fields, has);
     }
+
     bool BrowserView::build(const blackout::FullscreenMovie& scene, const blackout::MenuScript& s, std::size_t count)
     {
         *this = {};
@@ -90,6 +93,7 @@ namespace runtime
         s.setFocus(m_Handles[0]);
         return true;
     }
+
     void BrowserView::resize(const blackout::MenuScript& s, std::size_t count)
     {
         m_Count = std::clamp(count, std::size_t{ 1 }, MaxRows);
@@ -101,21 +105,25 @@ namespace runtime
         s.setMember(m_Handles[m_Count - 1], "buttonDown", 0);
         for (std::size_t i = 1; i < m_Count; ++i) s.link(m_Handles[i - 1], m_Handles[i]);
     }
+
     void BrowserView::row(const blackout::MenuScript& s, std::size_t i, const char* name, const char* status)
     {
         s.writeText(m_Names[i].Text, name);
         s.writeText(m_Values[i].Text, status, true);
     }
+
     void BrowserView::text(const blackout::MenuScript& s, Field i, const char* value, bool localized)
     {
         s.writeText(m_Fields[i].Text, value, localized);
     }
+
     void BrowserView::legend(const blackout::MenuScript& s, const blackout::MenuGlyphs& glyphs, Field i, const char* label, const char* icon)
     {
         text(s, i, label, true);
         if (*label && !s.member(field(i), "Button"))
             glyphs.place(s.CPU, field(i), icon);
     }
+
     int BrowserView::legend(std::uint32_t clip) const
     {
         if (clip == field(Confirm))
@@ -126,6 +134,7 @@ namespace runtime
             return 8;
         return -1;
     }
+
     std::size_t BrowserView::slot(std::uint32_t focus) const
     {
         return std::find(m_Handles.begin(), m_Handles.begin() + m_Count, focus) - m_Handles.begin();

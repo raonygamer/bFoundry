@@ -25,6 +25,7 @@ namespace fonts
         }
 
     }
+
     std::shared_ptr<TextLayout> TextLayout::create(const FontEngine& engine, std::shared_ptr<FontFace> font, std::shared_ptr<FontFace> fallback, std::string_view utf8, const blackout::TextLayoutOptions& o)
     {
         if (!font || !std::isfinite(o.Size) || o.Size <= 0 || !std::isfinite(o.Width) || o.Width < 0 || !std::isfinite(o.Height) || o.Height < 0 ||

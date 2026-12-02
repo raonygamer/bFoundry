@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+
 namespace input
 {
     namespace
@@ -12,6 +13,7 @@ namespace input
             return first + increment * ((index + step % count + count) % count);
         }
     }
+
     void InputValue::validate(blackout::Preference& entry) const
     {
         if (entry.Type == blackout::PreferenceType::Floating && !std::isfinite(float(entry.asFloat())))
@@ -21,6 +23,7 @@ namespace input
         if (Display == Format::Percent && (entry.Value < 0 || entry.Value > Maximum))
             entry = Default;
     }
+
     void InputValue::describe(blackout::Preference& entry, int step, char* text, std::size_t size) const
     {
         switch (Display)

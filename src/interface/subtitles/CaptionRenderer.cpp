@@ -32,11 +32,13 @@ namespace subtitles
             if (!caption.ActiveCue)
                 continue;
             const auto& cue = *caption.ActiveCue;
+
             struct Line
             {
                 size_t First, End;
                 float Width;
             };
+
             std::vector<Line> lines;
             for (size_t i = 0; i < cue.Words.size(); ++i)
             {

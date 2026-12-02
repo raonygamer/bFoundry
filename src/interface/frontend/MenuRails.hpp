@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/MenuFrame.hpp>
+
 namespace presentation
 {
     class MenuRails

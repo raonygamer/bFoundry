@@ -13,11 +13,13 @@ namespace subtitles
         int Start, End;
         std::string Text;
     };
+
     struct Cue
     {
         int Start, End;
         std::vector<Word> Words;
     };
+
     struct Caption
     {
         const Cue* ActiveCue{};
@@ -28,6 +30,7 @@ namespace subtitles
 } // namespace subtitles
 
 struct X86Context;
+
 namespace subtitles
 {
     struct Provider
@@ -36,14 +39,17 @@ namespace subtitles
         void (*Mission)(X86Context&, uint8_t*);
         void (*Enemy)(X86Context&, uint8_t*);
         void (*Stop)(X86Context&, uint8_t*);
+
         void mission(X86Context& cpu, uint8_t* base) const
         {
             Mission(cpu, base);
         }
+
         void enemy(X86Context& cpu, uint8_t* base) const
         {
             Enemy(cpu, base);
         }
+
         void stop(X86Context& cpu, uint8_t* base) const
         {
             Stop(cpu, base);

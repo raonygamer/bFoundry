@@ -7,6 +7,7 @@
 #include <blackout/Preferences.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <cctype>
+
 namespace input
 {
     namespace
@@ -41,13 +42,16 @@ namespace input
             { 1, 1, 36, "KEYBOARD", "blackout-input/walk_speed", blackout::ControlKind::Value, KeyboardSettings::Control::WalkSpeed, KeyboardSettings::Service },
         };
     }
+
     KeyboardBindingScreen KeyboardBindingScreen::s_Instance;
+
     std::string KeyboardBindingScreen::label(std::size_t i)
     {
         std::string label = KeyboardMapping::operations().binding(s_Rows[i].Control);
         for (char& c : label) c = c == ',' ? '/' : char(std::toupper(static_cast<unsigned char>(c)));
         return label;
     }
+
     blackout::OptionRow KeyboardBindingScreen::row(std::size_t i)
     {
         const auto& item = s_Rows[i];
@@ -64,6 +68,7 @@ namespace input
         s_Text = label(i);
         return { item.Label, s_Text.empty() ? "UNBOUND" : s_Text.c_str() };
     }
+
     const char* KeyboardBindingScreen::icon(std::size_t i)
     {
         if (s_Rows[i].Kind != blackout::ControlKind::Bind || (s_Instance.m_Capture != Capture::Idle && s_Instance.m_Action == i))
@@ -77,6 +82,7 @@ namespace input
         s_Icon.insert(0, "K:");
         return s_Icon.c_str();
     }
+
     bool KeyboardBindingScreen::activate(std::size_t i, blackout::OptionAction action)
     {
         const auto& item = s_Rows[i];
@@ -95,6 +101,7 @@ namespace input
         self.m_Hardware->pressed();
         return true;
     }
+
     blackout::RowCommandResult KeyboardBindingScreen::poll(std::size_t i, bool back)
     {
         using enum blackout::RowCommandResult;
@@ -127,6 +134,7 @@ namespace input
             self.m_Capture = Capture::Idle;
         return Consume;
     }
+
     bool KeyboardBindingScreen::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::KeyboardHardware> hardware(api, blackout::KeyboardHardwareService);

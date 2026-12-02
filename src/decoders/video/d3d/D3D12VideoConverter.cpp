@@ -19,6 +19,7 @@ namespace decoders
             UINT UOffset{}, VOffset{}, ChromaStep{}, Slice{};
             float YBias, YScale, CBias, CScale, Red, Blue;
         };
+
         static_assert(sizeof(Parameters) == 14 * sizeof(UINT));
 
         void transition(ID3D12GraphicsCommandList* list, ID3D12Resource* resource, UINT subresource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after)

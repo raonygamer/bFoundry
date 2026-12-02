@@ -6,6 +6,7 @@ extern "C"
 {
 #include <libswresample/swresample.h>
 }
+
 namespace decoders
 {
     class AudioStream

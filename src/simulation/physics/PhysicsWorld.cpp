@@ -14,6 +14,7 @@ namespace simulation
         }
         ImpulseSquared *= squared;
     }
+
     void PhysicsWorld::rescale(float dt)
     {
         if (Step > 0 && Step != dt)

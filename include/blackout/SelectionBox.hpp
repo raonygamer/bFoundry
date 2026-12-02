@@ -2,6 +2,7 @@
 #include <blackout/FlashClip.hpp>
 #include <blackout/MenuFrame.hpp>
 #include <cmath>
+
 namespace blackout
 {
     // Fit the retail selector's rectangle in its own stage-aligned coordinate system.

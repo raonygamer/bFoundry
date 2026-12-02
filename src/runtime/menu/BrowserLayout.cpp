@@ -2,9 +2,11 @@
 #include <bit>
 #include <blackout/SelectionBox.hpp>
 #include <blackout/StageLayout.hpp>
+
 namespace runtime
 {
     using namespace blackout::movie;
+
     void BrowserView::prepareBackdrop(const blackout::MenuFrame& frame, const blackout::NativeStage& stage)
     {
         if (!m_Backdrop || m_Measured)
@@ -12,6 +14,7 @@ namespace runtime
         stage.place(m_Backdrop.address(), 0, 0, 1);
         m_Measured = frame.stageBounds(m_Backdrop.address(), m_Bounds, true) && m_Bounds[2] > m_Bounds[0] && m_Bounds[3] > m_Bounds[1];
     }
+
     void BrowserView::layout(const blackout::MenuFrame& frame, blackout::MenuRowLayout& rows, const blackout::NativeStage& stage, float inset, bool actions, bool dialog, std::size_t detailOffset)
     {
         if (frame.Main != m_Main.address())

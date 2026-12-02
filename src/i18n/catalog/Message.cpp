@@ -16,6 +16,7 @@ namespace localization
         const auto result = locale.toLanguageTag<std::string>(status);
         return U_SUCCESS(status) && result != "und" ? result : std::string{};
     }
+
     std::optional<std::string> Message::format(const std::string& pattern, const std::string& tag, std::span<const blackout::FormatArgument> args)
     {
         UErrorCode status = U_ZERO_ERROR;
@@ -62,6 +63,7 @@ namespace localization
         std::string result;
         return output.toUTF8String(result);
     }
+
     std::string Message::upper(const std::string& text, const std::string& tag)
     {
         UErrorCode status = U_ZERO_ERROR;

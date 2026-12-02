@@ -20,7 +20,9 @@ namespace simulation
         Vector3 Motion;
         void rescale(float ratio, const Vector4& gravity);
     };
+
     static_assert(offsetof(PhysicsBody, Next) == 0x2C && offsetof(PhysicsBody, Impulse) == 0x90 && offsetof(PhysicsBody, Motion) == 0xA0);
+
     struct PhysicsWorld
     {
         blackout::Padding<0x270> BeforeBodies;
@@ -33,17 +35,21 @@ namespace simulation
         float RestLimit;
         void rescale(float dt);
     };
+
     static_assert(offsetof(PhysicsWorld, BodyListEnd) == 0x270 && offsetof(PhysicsWorld, FirstBody) == 0x29C);
     static_assert(offsetof(PhysicsWorld, Gravity) == 0x360 && offsetof(PhysicsWorld, Step) == 0x380 && offsetof(PhysicsWorld, RestLimit) == 0x390);
+
     struct Solver
     {
         blackout::Padding<0x18> BeforeWorld;
         blackout::GPointer<PhysicsWorld> World;
     };
+
     struct PhysicsSystem
     {
         static const blackout::GPointer<blackout::GPointer<PhysicsSystem>> Current;
         blackout::GPointer<Solver> Active;
     };
+
     inline constexpr blackout::GPointer<blackout::GPointer<PhysicsSystem>> PhysicsSystem::Current{ 0x2D45F4 };
 }

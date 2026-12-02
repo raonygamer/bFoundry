@@ -5,10 +5,12 @@
 #include "game/GameLanguage.hpp"
 #include "game/RetailText.hpp"
 #include "settings/Selection.hpp"
+
 namespace
 {
     localization::Catalog::Owner s_Owner{};
 }
+
 bool localization::Internationalization::start(const blackout::ModAPI& api)
 {
 
@@ -16,6 +18,7 @@ bool localization::Internationalization::start(const blackout::ModAPI& api)
     s_Owner = catalog.attach(api.ID, std::filesystem::u8path(api.Directory));
     if (!s_Owner)
         return false;
+
     static constexpr struct
     {
         const char* Namespace;
@@ -29,11 +32,13 @@ bool localization::Internationalization::start(const blackout::ModAPI& api)
         { "blackout-cinematics", "assets/translations/cinematics.json" },
         { "blackout-truetype", "assets/translations/truetype.json" },
     };
+
     for (const auto& entry : s_Catalogs)
         if (!catalog.asset(s_Owner, entry.Asset, entry.Namespace))
             return false;
     return RetailText::instance().start(api) && localization::GameLanguage::publish(api, s_Owner) && localization::Selection::publish(api) && localization::Captions::publish(api) && localization::LocalizationService::publish(api);
 }
+
 void localization::Internationalization::event(const blackout::EventInfo& event)
 {
     if ((event.Type == blackout::Event::Frame || event.Type == blackout::Event::Enabled))

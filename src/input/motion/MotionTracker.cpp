@@ -7,37 +7,45 @@ namespace input
     namespace
     {
         using Sample = blackout::SensorReading;
+
         Sample add(Sample a, Sample b)
         {
             return { a.X + b.X, a.Y + b.Y, a.Z + b.Z };
         }
+
         Sample subtract(Sample a, Sample b)
         {
             return { a.X - b.X, a.Y - b.Y, a.Z - b.Z };
         }
+
         Sample scale(Sample a, float factor)
         {
             return { a.X * factor, a.Y * factor, a.Z * factor };
         }
+
         float dot(Sample a, Sample b)
         {
             return a.X * b.X + a.Y * b.Y + a.Z * b.Z;
         }
+
         float largest(Sample a)
         {
             return std::max({ std::abs(a.X), std::abs(a.Y), std::abs(a.Z) });
         }
+
         float interval(std::uint64_t& previous, std::uint64_t current)
         {
             const auto delta = previous && current > previous ? current - previous : 0;
             previous = current;
             return delta <= 50000000 ? float(delta) * 1e-9f : 0.f;
         }
+
         std::uint32_t buttonBit(blackout::AuxiliaryButton key)
         {
             return key > blackout::AuxiliaryButton::None && key <= blackout::AuxiliaryButton::LeftPaddle2 ? 1u << static_cast<unsigned>(key) : 0;
         }
     }
+
     void MotionTracker::Spread::include(Sample v)
     {
         if (Empty)
@@ -49,10 +57,12 @@ namespace input
         Low = { std::min(Low.X, v.X), std::min(Low.Y, v.Y), std::min(Low.Z, v.Z) };
         High = { std::max(High.X, v.X), std::max(High.Y, v.Y), std::max(High.Z, v.Z) };
     }
+
     float MotionTracker::Spread::width() const
     {
         return Empty ? 0.f : largest(subtract(High, Low));
     }
+
     void MotionTracker::updateDrift(Sample rate, float dt)
     {
         m_Rest.Angular.include(rate);
@@ -76,6 +86,7 @@ namespace input
         }
         m_Rest = {};
     }
+
     void MotionTracker::integrate(Sample radians, float dt)
     {
         constexpr float degreesPerRadian = 57.2957795f;
@@ -95,6 +106,7 @@ namespace input
         m_World += dot(rate, up) * dt;
         m_Pitch -= rate.X * dt;
     }
+
     void MotionTracker::receive(std::uint32_t device, blackout::PadSensor sensor, Sample value, std::uint64_t ns)
     {
         if (!m_Device && sensor == blackout::PadSensor::AngularVelocity)
@@ -111,6 +123,7 @@ namespace input
             m_Rest.Acceleration.include(value);
         }
     }
+
     void MotionTracker::button(std::uint32_t device, blackout::AuxiliaryButton key, bool down)
     {
         if (device != m_Device)
@@ -120,11 +133,13 @@ namespace input
             m_Pressed |= bit;
         m_Held = down ? m_Held | bit : m_Held & ~bit;
     }
+
     void MotionTracker::disconnect(std::uint32_t device)
     {
         if (device == m_Device)
             *this = {};
     }
+
     void MotionTracker::calibrate()
     {
         if (m_Device)
@@ -133,6 +148,7 @@ namespace input
             m_Rest = {};
         }
     }
+
     blackout::CameraTurn MotionTracker::take(const GyroOptions& options, std::uint64_t ns)
     {
         const bool stale = !m_LastTake || ns - m_LastTake > 100000000;

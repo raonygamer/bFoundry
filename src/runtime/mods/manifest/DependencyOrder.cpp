@@ -7,6 +7,7 @@ namespace mods
     namespace
     {
         using Edges = std::map<std::string, std::vector<std::string>>;
+
         bool reaches(const Edges& edges, const std::string& from, const std::string& target, std::set<std::string>& visited)
         {
             if (from == target)

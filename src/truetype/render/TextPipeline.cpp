@@ -20,11 +20,13 @@ namespace fonts
             float a=f.color.a*atlas.Sample(glyphSampler,f.uv);
             return float4(f.color.rgb*a,a);
         })";
+
         bool shader(const char* entry, const char* profile, ComPtr<ID3DBlob>& bytecode)
         {
             return SUCCEEDED(D3DCompile(s_Shader, sizeof(s_Shader) - 1, nullptr, nullptr, nullptr, entry, profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &bytecode, nullptr));
         }
     }
+
     bool TextPipeline::initialize(ID3D12Device& device)
     {
         D3D12_DESCRIPTOR_RANGE srv{ D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 };
@@ -67,6 +69,7 @@ namespace fonts
         state.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
         return SUCCEEDED(device.CreateGraphicsPipelineState(&state, IID_PPV_ARGS(&m_Pipeline)));
     }
+
     void TextPipeline::bind(const blackout::OutputFrame& frame, GlyphAtlas& atlas) const
     {
         auto* list = frame.Commands;
@@ -83,6 +86,7 @@ namespace fonts
         frame.retain(heap);
         frame.retain(atlas.texture());
     }
+
     void TextPipeline::draw(const blackout::OutputFrame& frame, const blackout::FrameUpload& vertices, std::uint32_t first, std::uint32_t count, const D3D12_RECT& clip) const
     {
         const D3D12_VERTEX_BUFFER_VIEW view{ vertices.GPUAddress + sizeof(TextVertex) * first, static_cast<UINT>(sizeof(TextVertex) * count), sizeof(TextVertex) };

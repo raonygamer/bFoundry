@@ -3,6 +3,7 @@
 #include <blackout/OptionsEntry.hpp>
 #include <blackout/SharedOptions.hpp>
 #include <blackout/ValueScreen.hpp>
+
 namespace presentation
 {
     bool SettingsMenu::publish(const blackout::ModAPI& api)

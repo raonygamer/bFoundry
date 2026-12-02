@@ -5,6 +5,7 @@ extern "C"
 {
 #include <libavutil/hwcontext.h>
 }
+
 namespace decoders
 {
     class VAAPIStream

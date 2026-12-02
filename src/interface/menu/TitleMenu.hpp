@@ -14,6 +14,7 @@ namespace presentation
         {
             const char *Page, *LastClip, *SourcePath, *First, *Last;
         };
+
         static bool update(const blackout::MenuScript& script, const Buttons& buttons);
         static bool confirm(const blackout::MenuScript& script);
         static std::uint32_t sound(std::uint32_t id);

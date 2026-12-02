@@ -32,6 +32,7 @@ namespace mods
                 s_Imported = true;
             return count;
         }
+
         unsigned import(const char* file, void* context, blackout::MenuLineWriter error)
         {
             try
@@ -50,6 +51,7 @@ namespace mods
             }
         }
     }
+
     void ModManagement::chooseImport()
     {
         const auto preferences = importPreferences();
@@ -70,6 +72,7 @@ namespace mods
             return PackageImport::prepare(path, modsDirectory(), preferences);
         });
     }
+
     bool ModManagement::pollImport(std::string& message)
     {
         bool changed = false;
@@ -96,11 +99,13 @@ namespace mods
         }
         return true;
     }
+
     std::vector<std::string> ModManagement::preview()
     {
         std::lock_guard lock(s_Mutex);
         return s_Pending ? s_Pending->summary() : std::vector<std::string>{};
     }
+
     void ModManagement::finishImport(bool accept, std::string& message)
     {
         std::unique_ptr<PackageImport> package;
@@ -122,6 +127,7 @@ namespace mods
             message = failure.what();
         }
     }
+
     const blackout::ModImport& ModManagement::imports()
     {
         static constexpr blackout::ModImport s_Service{
@@ -158,6 +164,7 @@ namespace mods
         };
         return s_Service;
     }
+
     const blackout::ModsMenu& ModManagement::service()
     {
         static constexpr blackout::ModsMenu s_Menu{

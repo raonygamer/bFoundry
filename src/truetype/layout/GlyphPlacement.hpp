@@ -9,6 +9,7 @@ namespace fonts
         float X, Y;
         std::uint16_t Index;
     };
+
     struct GlyphRun
     {
         ComPtr<IDWriteFontFace> Face;
@@ -16,6 +17,7 @@ namespace fonts
         bool Sideways;
         std::vector<PlacedGlyph> Glyphs;
     };
+
     class GlyphPlacement
     {
     public:

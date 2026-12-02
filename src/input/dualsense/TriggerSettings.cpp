@@ -10,16 +10,20 @@ namespace input
         using enum blackout::PreferenceType;
         constexpr int s_OriginalPoints[]{ 30, 55, 45, 25, 35, 42, 65, 50, 24, 28, 50, 52, 35, 58, 28, 30, 38 };
         static_assert(std::size(s_OriginalPoints) == WeaponCount);
+
         auto profileFields(const TriggerProfile& p)
         {
             return std::to_array<blackout::Preference>({ { "aim", Integer, p.Aim }, { "fire", Integer, p.Fire }, { "recoil", Integer, p.Recoil }, { "duration", Integer, p.Duration }, { "aim_point", Integer, p.AimPoint }, { "fire_point", Integer, p.FirePoint }, { "aim_mode", Integer, int(p.AimShape) }, { "fire_mode", Integer, int(p.FireShape) }, { "follow_resistance", Boolean, p.FollowResistance } });
         }
+
         int cycle(int value, int step, int count)
         {
             return (value + count + step % count) % count;
         }
     }
+
     TriggerSettings TriggerSettings::s_Instance;
+
     void TriggerSettings::load()
     {
         blackout::Preference root[]{ { "adaptive_triggers", Boolean, 1 }, { "weapon_trigger_revision", Integer, 0 } };
@@ -45,11 +49,13 @@ namespace input
             root[1].Value = 1;
         m_Root->write(root);
     }
+
     void TriggerSettings::save(std::size_t weapon) const
     {
         const char* path[]{ "weapon_triggers", Weapons[weapon].Key };
         m_Tables->write(path, profileFields(m_Profiles[weapon]));
     }
+
     void TriggerSettings::reset()
     {
         std::lock_guard lock(m_Mutex);
@@ -61,12 +67,14 @@ namespace input
             save(i);
         }
     }
+
     TriggerSettings::Selection TriggerSettings::selection(int weapon)
     {
         auto& self = s_Instance;
         std::lock_guard lock(self.m_Mutex);
         return { static_cast<unsigned>(weapon) < WeaponCount ? self.m_Profiles[weapon] : TriggerProfile{}, self.m_Enabled };
     }
+
     void TriggerSettings::value(Control control, int step, char* text, std::size_t size)
     {
         if (!text || !size)
@@ -140,6 +148,7 @@ namespace input
         if (step && control != Weapon && control != Enabled)
             save(m_Selected);
     }
+
     const blackout::SettingValues& TriggerSettings::controls()
     {
         static constexpr blackout::SettingValues s_Controls{ [](int control, int step, char* text, std::size_t size)
@@ -151,6 +160,7 @@ namespace input
         } };
         return s_Controls;
     }
+
     bool TriggerSettings::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::Preferences> root(api, blackout::PreferencesService);

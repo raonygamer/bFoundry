@@ -2,6 +2,7 @@
 #include "TriggerProfile.hpp"
 #include <algorithm>
 #include <cmath>
+
 namespace input
 {
     void WeaponAim::apply(retail::WeaponInstance& weapon, float pressure, float previous, float& next, float frameShare)

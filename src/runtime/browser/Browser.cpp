@@ -1,10 +1,13 @@
 #include "Browser.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
+#include "ui/flash/MenuFont.hpp"
+#include "ui/flash/StageGeometry.hpp"
 #include <algorithm>
 #include <blackout/MenuNavigation.hpp>
 #include <blackout/MenuSurface.hpp>
 #include <blackout/OptionsEntry.hpp>
 #include <blackout/ServiceRef.hpp>
+
 namespace runtime
 {
     namespace
@@ -15,10 +18,13 @@ namespace runtime
             blackout::ServiceRef<T> lease(api, name);
             return lease ? &*lease : nullptr;
         }
+
         constexpr char s_Screen[] = "blackout-runtime.browser.1";
         constexpr std::size_t s_PreviewLines = 7;
     }
+
     Browser Browser::s_Instance;
+
     bool Browser::publish(const blackout::ModAPI& api)
     {
         if (!blackout::bindGuestMemory(api))
@@ -26,8 +32,8 @@ namespace runtime
         auto& b = s_Instance;
         b.m_Manager = &mods::ModManagement::service();
         b.m_Import = &mods::ModManagement::imports();
-        b.m_Stage = host<blackout::NativeStage>(api, blackout::NativeStageService);
-        b.m_Font = host<blackout::MenuFont>(api, blackout::MenuFontService);
+        b.m_Stage = &ui::StageGeometry::service();
+        b.m_Font = &ui::MenuFont::service();
         b.m_Glyphs = host<blackout::MenuGlyphs>(api, blackout::MenuGlyphsService);
         b.m_Controller = host<blackout::GamepadHardware>(api, blackout::GamepadHardwareService);
         b.m_Keyboard = host<blackout::KeyboardHardware>(api, blackout::KeyboardHardwareService);
@@ -58,10 +64,12 @@ namespace runtime
         static constexpr blackout::OptionsEntry s_Entry{ "MODS", s_Screen, 1000 };
         return api.publishService(blackout::FullscreenPage::serviceName(s_Screen).c_str(), &s_Page) && api.publishService((std::string(blackout::OptionsEntryPrefix) + "blackout-runtime").c_str(), &s_Entry);
     }
+
     void Browser::write(void* context, const char* line)
     {
         static_cast<std::string*>(context)->assign(line ? line : "");
     }
+
     void Browser::refresh()
     {
         m_Catalog.refresh(*m_Manager);
@@ -72,12 +80,14 @@ namespace runtime
         m_Top = std::min(m_Top, count > BrowserView::MaxRows ? count - BrowserView::MaxRows : 0);
         focus(count ? std::min(m_Index, count - 1) : 0);
     }
+
     void Browser::focus(std::size_t index)
     {
         m_Index = index;
         m_Lines = m_Catalog.details(index);
         m_Scroll = 0;
     }
+
     bool Browser::open(const blackout::FullscreenMovie& movie, const blackout::MenuScript& s)
     {
         m_Top = m_Index = m_Scroll = m_PreviewPage = m_ActionSlot = 0;
@@ -92,11 +102,13 @@ namespace runtime
         render(s);
         return true;
     }
+
     const char* Browser::icon(const char* key, int button) const
     {
         return m_Pointer->keyboardActive() ? key : button == 8 ? "xbox-dpad-ud"
                                                                : m_Controller->prompt(button).Icon;
     }
+
     bool Browser::tick(const blackout::MenuScript& s)
     {
         const auto focused = s.member(s.member(s.Root, "MyMenu"), "mFocusButton");
@@ -158,6 +170,7 @@ namespace runtime
         render(s);
         return consumed;
     }
+
     bool Browser::navigate(const blackout::MenuScript& s, std::size_t slot, bool quick)
     {
         const auto& entries = m_Catalog.entries();
@@ -217,6 +230,7 @@ namespace runtime
         s.changeSound();
         return true;
     }
+
     bool Browser::confirm(const blackout::MenuScript& s, std::uint32_t focused)
     {
         const bool accept = s.ConfirmPressed && focused == m_View.field(BrowserView::Accept);
@@ -260,6 +274,7 @@ namespace runtime
         }
         return true;
     }
+
     void Browser::render(const blackout::MenuScript& s)
     {
         using enum BrowserView::Field;

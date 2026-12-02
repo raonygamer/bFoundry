@@ -13,6 +13,7 @@ namespace input
         constexpr std::array s_Axes{ "YAW", "ROLL", "WORLD" };
         constexpr std::array s_Buttons{ "NONE", "TOUCHPAD", "MISC", "RIGHT PADDLE 1", "LEFT PADDLE 1", "RIGHT PADDLE 2", "LEFT PADDLE 2" };
         constexpr std::array s_Modes{ "OFF WHILE HELD", "ON WHILE HELD", "TOGGLE" };
+
         auto entries(const GyroOptions& o)
         {
             using enum blackout::PreferenceType;
@@ -22,6 +23,7 @@ namespace input
                 blackout::Preference{ "gyro_button_mode", Integer, int(o.ButtonMode) }, blackout::Preference{ "gyro_recenter_button", Integer, int(o.Recenter) }
             };
         }
+
         template <class T, std::size_t N>
         const char* cycleOption(T& current, int step, const std::array<const char*, N>& choices)
         {
@@ -31,7 +33,9 @@ namespace input
             return choices[index];
         }
     }
+
     GyroSettings GyroSettings::s_Instance;
+
     void GyroSettings::load()
     {
         auto values = entries({});
@@ -48,11 +52,13 @@ namespace input
         m_Options.ButtonMode = static_cast<GyroOptions::Mode>(index(4, s_Modes.size()));
         m_Options.Recenter = static_cast<blackout::AuxiliaryButton>(index(5, s_Buttons.size()));
     }
+
     void GyroSettings::save() const
     {
         const auto values = entries(m_Options);
         m_Preferences->write(values);
     }
+
     void GyroSettings::reset()
     {
         std::lock_guard lock(m_Mutex);
@@ -60,6 +66,7 @@ namespace input
         m_Motion = {};
         save();
     }
+
     void GyroSettings::value(Control control, int step, char* text, std::size_t size)
     {
         if (!text || !size)
@@ -104,6 +111,7 @@ namespace input
         if (step && control != Control::Calibrate)
             save();
     }
+
     const blackout::SettingValues& GyroSettings::controls()
     {
         static constexpr blackout::SettingValues s_Menu{ [](int control, int step, char* text, std::size_t size)
@@ -115,6 +123,7 @@ namespace input
         } };
         return s_Menu;
     }
+
     bool GyroSettings::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::Preferences> prefs(api, blackout::PreferencesService);

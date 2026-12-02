@@ -19,25 +19,30 @@ namespace
         *address = mods::GuestCallbacks::add(layout, body, s_Owner, s_Active);
         return *address;
     }
+
     std::uint64_t combine(std::int8_t x, double y, blackout::GPointer<int> p, bool enabled)
     {
         assert(x == -2 && y == 1.5 && p.address() == 92 && enabled);
         return 0xABCDEFFF12345678ull;
     }
+
     double number() noexcept
     {
         return -2.75;
     }
+
     std::uint32_t throwError()
     {
         throw 42;
     }
+
     void hold()
     {
         s_Entered.count_down();
         s_Return.wait();
     }
 }
+
 int main()
 {
     blackout::ModAPI api{};

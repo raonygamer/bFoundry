@@ -10,15 +10,18 @@
 #include <blackout/OptionGroup.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <blackout/SetupOptions.hpp>
+
 namespace input
 {
     const blackout::PreferenceFile* InputMenus::s_File{};
+
     void InputMenus::resetKeyboard()
     {
         KeyboardSettings::controls().reset();
         KeyboardMapping::reset();
         s_File->save();
     }
+
     void InputMenus::resetController()
     {
         ControllerSettings::controls().reset();
@@ -27,6 +30,7 @@ namespace input
         Bindings::reset();
         s_File->save();
     }
+
     bool InputMenus::publish(const blackout::ModAPI& api)
     {
         constexpr std::uint32_t inputSetupID = 0x9EECB8E3;

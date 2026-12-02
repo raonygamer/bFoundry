@@ -10,6 +10,7 @@ namespace ui
 {
     using namespace blackout::movie;
     using MenuBounds = blackout::ClipBounds;
+
     class MenuOpeningGeometry
     {
     public:
@@ -21,6 +22,7 @@ namespace ui
         {
             float X, Y;
         };
+
         struct Track
         {
             int Depth = -1;
@@ -30,6 +32,7 @@ namespace ui
             MenuSweepAxis Horizontal, Vertical;
             void fitEdges(float strokeWeight);
         };
+
         uint32_t m_LastSearchFrame = UINT32_MAX;
         MenuBounds rowBounds(ClipHandle row) const;
         std::array<float, 4> m_Axes{ 1, 0, 0, 1 };

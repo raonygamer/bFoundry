@@ -10,6 +10,7 @@ namespace ui
     {
     public:
         static void place(const blackout::MenuFrame& frame, float inset);
+        static float rightEdge(blackout::movie::ClipHandle selector);
         static void measure(blackout::movie::ClipHandle selector, float& left, float& right);
 
     private:

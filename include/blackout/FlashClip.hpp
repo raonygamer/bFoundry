@@ -12,20 +12,24 @@ namespace blackout::movie
         char Text[1];
     };
     struct Clip;
+
     struct ChildList
     {
         blackout::GPointer<Clip> Head;
     };
+
     struct FrameCommand
     {
         std::uint32_t Type, Flags, Depth, Character;
         blackout::ClipTransform Transform;
     };
+
     struct TimelineFrame
     {
         std::uint32_t Count;
         blackout::GPointer<blackout::GPointer<FrameCommand>> Commands;
     };
+
     struct SpriteCharacter
     {
         blackout::Padding<8> Header;
@@ -34,6 +38,7 @@ namespace blackout::movie
         blackout::Padding<0x24 - 0x10> BeforeDuration;
         std::uint32_t FrameMilliseconds;
     };
+
     struct SpriteData
     {
         blackout::Padding<0x0C> Unknown;
@@ -44,6 +49,7 @@ namespace blackout::movie
         blackout::Padding<4> BeforeChildren;
         blackout::GPointer<ChildList> Children;
     };
+
     struct Clip
     {
         blackout::Padding<4> Unknown;
@@ -58,6 +64,7 @@ namespace blackout::movie
         std::uint32_t Depth;
         std::uint32_t Flags;
     };
+
     static_assert(offsetof(SpriteCharacter, FrameMilliseconds) == 0x24);
     static_assert(sizeof(TimelineFrame) == 8 && offsetof(FrameCommand, Transform) == 16);
     static_assert(offsetof(SpriteCharacter, Frames) == 12 && offsetof(SpriteData, Frame) == 0x18);
@@ -69,24 +76,29 @@ namespace blackout::movie
     inline constexpr unsigned SpriteType = 0x0D, MovieType = 0x12, ShownFlag = 0x100000, PlayingFlag = 0x2000000;
     inline constexpr unsigned DefinedFlag = 0x10, TypeShift = 25, FirstClipType = 0x0C, NoData = 0xBAADF00D;
     using ClipHandle = blackout::GPointer<Clip>;
+
     inline unsigned clipType(ClipHandle clip)
     {
         return clip && (clip->ValueFlags & DefinedFlag) ? clip->ValueFlags >> TypeShift : 0;
     }
+
     inline blackout::GPointer<SpriteCharacter> character(ClipHandle clip)
     {
         return (clipType(clip) == SpriteType || clipType(clip) == MovieType) && clip->Data && clip->Data.address() != NoData ? clip->Data->Character : blackout::GPointer<SpriteCharacter>{};
     }
+
     inline ClipHandle firstChild(ClipHandle clip)
     {
         if (!character(clip) || !clip->Data->Children || !clip->Data->Children->Head)
             return {};
         return clip->Data->Children->Head->Next;
     }
+
     inline int depth(ClipHandle clip)
     {
         return static_cast<std::int32_t>(clip->Depth << 15) >> 15;
     }
+
     inline ClipHandle childAtDepth(ClipHandle clip, int targetDepth)
     {
         for (auto child = firstChild(clip); child; child = child->Next)
@@ -94,10 +106,12 @@ namespace blackout::movie
                 return child;
         return {};
     }
+
     inline bool named(ClipHandle clip)
     {
         return clip->Name && *clip->Name->Text;
     }
+
     inline void showClip(ClipHandle clip, bool visible)
     {
         if (visible)

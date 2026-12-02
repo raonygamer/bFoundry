@@ -1,6 +1,7 @@
 #pragma once
 #include <iterator>
 #include <string_view>
+
 namespace input
 {
     struct KeyboardAction
@@ -9,6 +10,7 @@ namespace input
         const char* Defaults;
         int Button;
     };
+
     struct KeyboardLayout
     {
         static constexpr int HostKey = -2, Walk = -3;
@@ -40,6 +42,7 @@ namespace input
             { "look_left", "Left", 22 },
             { "look_right", "Right", 23 },
         };
+
         static consteval std::size_t indexOf(std::string_view id)
         {
             for (std::size_t i = 0; i < std::size(Actions); ++i)

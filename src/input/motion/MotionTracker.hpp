@@ -1,5 +1,6 @@
 #pragma once
 #include <blackout/ControllerMotion.hpp>
+
 namespace input
 {
     struct GyroOptions
@@ -32,10 +33,12 @@ namespace input
         void button(std::uint32_t device, blackout::AuxiliaryButton key, bool down);
         void disconnect(std::uint32_t device);
         void calibrate();
+
         bool calibrating() const
         {
             return m_Calibrating;
         }
+
         blackout::CameraTurn take(const GyroOptions& options, std::uint64_t ns);
 
     private:
@@ -46,6 +49,7 @@ namespace input
             void include(Sample value);
             float width() const;
         };
+
         struct RestWindow
         {
             Spread Angular, Acceleration;
@@ -53,6 +57,7 @@ namespace input
             unsigned Count{};
             float Seconds{};
         };
+
         void updateDrift(Sample rate, float dt);
         void integrate(Sample radians, float dt);
         Sample m_Gravity{}, m_Drift{}, m_Smoothed{};

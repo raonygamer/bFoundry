@@ -2,6 +2,7 @@
 #include <blackout/ModAPI.hpp>
 #include <string>
 #include <vector>
+
 namespace ui
 {
     struct OptionsLink
@@ -10,6 +11,7 @@ namespace ui
         int Order;
         bool operator==(const OptionsLink&) const = default;
     };
+
     class OptionsEntries
     {
     public:

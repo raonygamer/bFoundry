@@ -2,6 +2,7 @@
 #include "../timing/FrameClock.hpp"
 #include <blackout/Context.hpp>
 #include <blackout/GuestProbe.hpp>
+
 namespace simulation
 {
     namespace
@@ -12,6 +13,7 @@ namespace simulation
             blackout::Padding<0xF4> BeforeAngle;
             float Angle;
         };
+
         class FrameCounter
         {
         public:
@@ -27,15 +29,18 @@ namespace simulation
         private:
             float m_Phase{};
         };
+
         FrameCounter s_Shards, s_Sound;
         bool s_Tick{};
         blackout::GuestFunction s_Update;
+
         void update(X86Context* cpu, std::uint8_t* base)
         {
             s_Tick = s_Shards.advance();
             s_Update(cpu, base);
         }
     }
+
     bool Debris::start(const blackout::ModAPI& api)
     {
         s_Shards = {};

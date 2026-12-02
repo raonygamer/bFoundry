@@ -11,6 +11,7 @@ namespace simulation
         if (m_Secondary)
             m_Reserve = m_Secondary->Reserve;
     }
+
     bool WeaponDischarge::occurred(const retail::WeaponInstance& weapon) const
     {
         return (m_Primary && m_Primary == weapon.Primary && m_Primary->Rounds + 1 == m_Rounds) ||

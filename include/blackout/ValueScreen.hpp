@@ -34,6 +34,7 @@ namespace blackout
     private:
         static inline const ModAPI* s_API{};
         static inline const SettingValues* s_Controls{};
+
         static OptionRow row(std::size_t index)
         {
             if (index >= std::size(Items))
@@ -44,6 +45,7 @@ namespace blackout
             s_Controls->value(item.Control, 0, text, sizeof(text));
             return { item.Label, text };
         }
+
         static bool activate(std::size_t index, OptionAction action)
         {
             if (index >= std::size(Items))

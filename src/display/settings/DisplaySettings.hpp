@@ -4,6 +4,7 @@
 #include <blackout/OptionActions.hpp>
 #include <blackout/Presentation.hpp>
 #include <blackout/SettingValues.hpp>
+
 namespace display
 {
     class DisplaySettings
@@ -35,6 +36,7 @@ namespace display
             Resolution Size;
             bool operator==(const Placement&) const = default;
         };
+
         static DisplaySettings s_Instance;
         const blackout::ModAPI* m_API{};
         MonitorList m_Monitors;

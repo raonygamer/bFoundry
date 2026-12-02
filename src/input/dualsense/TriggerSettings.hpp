@@ -24,11 +24,13 @@ namespace input
             Recoil,
             Duration
         };
+
         struct Selection
         {
             TriggerProfile Profile;
             bool Effects;
         };
+
         static constexpr char Service[] = "input.trigger.settings.1";
         static bool publish(const blackout::ModAPI& api);
         static const blackout::SettingValues& controls();

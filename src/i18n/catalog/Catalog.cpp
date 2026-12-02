@@ -1,6 +1,7 @@
 #include "Catalog.hpp"
 #include "Message.hpp"
 #include <algorithm>
+
 namespace localization
 {
     namespace
@@ -17,16 +18,19 @@ namespace localization
                 return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' || c == '/';
             });
         }
+
         bool owns(std::string_view id, const char* key)
         {
             return validKey(key) && std::string_view(key).starts_with(id) && key[id.size()] == '/';
         }
     }
+
     Catalog& Catalog::instance()
     {
         static Catalog s_Catalog;
         return s_Catalog;
     }
+
     Catalog::Owner Catalog::attach(std::string id, std::filesystem::path directory)
     {
         std::lock_guard lock(m_Mutex);
@@ -39,12 +43,14 @@ namespace localization
         m_Sources.emplace(owner, Source{ std::move(id), std::move(directory), {} });
         return owner;
     }
+
     void Catalog::detach(Owner owner)
     {
         std::lock_guard lock(m_Mutex);
         if (m_Sources.erase(owner))
             rebuild();
     }
+
     void Catalog::clear(Owner owner)
     {
         std::lock_guard lock(m_Mutex);
@@ -54,6 +60,7 @@ namespace localization
         it->second.Data = {};
         rebuild();
     }
+
     bool Catalog::language(Owner owner, const blackout::Language& value)
     {
         auto tag = Message::canonical(value.ID);
@@ -69,6 +76,7 @@ namespace localization
         rebuild();
         return true;
     }
+
     bool Catalog::keys(Owner owner, std::span<const blackout::TextKey> values)
     {
         std::lock_guard lock(m_Mutex);
@@ -82,6 +90,7 @@ namespace localization
         rebuild();
         return true;
     }
+
     bool Catalog::translations(Owner owner, const char* language, std::span<const blackout::Translation> values, int priority)
     {
         auto tag = Message::canonical(language);
@@ -98,6 +107,7 @@ namespace localization
         rebuild();
         return true;
     }
+
     bool Catalog::resources(Owner owner, const char* language, std::span<const blackout::LanguageResource> values, int priority)
     {
         auto tag = Message::canonical(language);
@@ -115,6 +125,7 @@ namespace localization
         rebuild();
         return true;
     }
+
     void Catalog::rebuild()
     {
         Contribution next;
@@ -160,6 +171,7 @@ namespace localization
             }
         ++m_Revision;
     }
+
     std::vector<std::string> Catalog::fallback(std::string tag) const
     {
         std::vector<std::string> chain;
@@ -178,6 +190,7 @@ namespace localization
         append(append, "en-US");
         return chain;
     }
+
     std::vector<LanguageInfo> Catalog::languages() const
     {
         std::lock_guard lock(m_Mutex);
@@ -185,15 +198,18 @@ namespace localization
         for (const auto& [id, info] : m_Index.Languages) result.push_back(info);
         return result;
     }
+
     std::string Catalog::active() const
     {
         std::lock_guard lock(m_Mutex);
         return m_Active;
     }
+
     std::uint64_t Catalog::revision() const
     {
         return m_Revision.load();
     }
+
     void Catalog::prefer(std::string tag)
     {
         std::lock_guard lock(m_Mutex);
@@ -203,16 +219,19 @@ namespace localization
             rebuild();
         }
     }
+
     decltype(Contribution::Keys) Catalog::defaults() const
     {
         std::lock_guard lock(m_Mutex);
         return m_Index.Keys;
     }
+
     bool Catalog::hasKey(const char* key) const
     {
         std::lock_guard lock(m_Mutex);
         return key && m_Index.Keys.contains(key);
     }
+
     bool Catalog::hasTranslation(const char* language, const char* key) const
     {
         if (!key)
@@ -221,6 +240,7 @@ namespace localization
         std::lock_guard lock(m_Mutex);
         return m_Index.Translations.contains({ tag, key });
     }
+
     std::string Catalog::text(const char* language, const char* key, std::span<const blackout::FormatArgument> args, bool& found) const
     {
         found = false;
@@ -258,6 +278,7 @@ namespace localization
                 return *text;
         return base;
     }
+
     std::string Catalog::resource(const char* language, const char* key, blackout::LocalizationDomain domain) const
     {
         if (!key)

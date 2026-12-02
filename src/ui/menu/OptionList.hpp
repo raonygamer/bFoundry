@@ -14,6 +14,7 @@
 namespace ui
 {
     using namespace blackout::movie;
+
     class OptionList
     {
     public:
@@ -21,6 +22,7 @@ namespace ui
         {
             m_InitialFocus = index;
         }
+
         bool commit(const blackout::MenuFrame& frame);
         bool layout(const blackout::MenuFrame& frame, RowReveal& reveal);
         bool draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const OptionLayout& layout, const char* backPage, const blackout::RetailOptionRows* native, const blackout::MenuFont* metrics, const blackout::TextPresentation* captions, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected);
@@ -35,6 +37,7 @@ namespace ui
             blackout::FlashText Label, Setting;
             OptionColumns Columns;
         };
+
         bool build(const blackout::MenuScript& script, const blackout::OptionScreen& screen, std::uint32_t holder, std::uint32_t menu, const char* backPage, const blackout::RetailOptionRows* native);
         bool input(const blackout::MenuScript& script, const blackout::OptionScreen& screen, std::uint32_t menu, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected);
         void render(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const blackout::MenuFont* metrics, const blackout::TextPresentation* captions, std::uint32_t focus, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs);

@@ -9,6 +9,7 @@
 namespace ui
 {
     using namespace blackout::movie;
+
     FlashService& FlashService::instance()
     {
         static FlashService s_Service;
@@ -114,11 +115,13 @@ namespace ui
     {
         if (!name)
             return 0;
+
         struct Lookup
         {
             const char* Name;
             std::uint32_t Found;
         } lookup{ name, 0 };
+
         visitChildren(parent, &lookup, [](void* state, std::uint32_t child, const char* childName, const blackout::ClipTransform&)
         {
             auto& lookup = *static_cast<Lookup*>(state);
@@ -156,11 +159,13 @@ namespace ui
         };
         return s_UI;
     }
+
     bool FlashService::publish(const blackout::ModAPI& api)
     {
         m_API = &api;
         return blackout::bindGuestMemory(api) && api.publishService(blackout::NativeUIService, &service());
     }
+
     void FlashService::release()
     {
         m_API = nullptr;

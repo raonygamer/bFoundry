@@ -3,14 +3,17 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+
 namespace ui
 {
     using namespace blackout::movie;
+
     MovieInterpolation& MovieInterpolation::instance()
     {
         static MovieInterpolation s_Motion;
         return s_Motion;
     }
+
     bool MovieInterpolation::publish(const blackout::ModAPI& api)
     {
         static constexpr blackout::ClipMotion s_Service{ [](const blackout::MenuDraw& draw, bool enabled)
@@ -22,6 +25,7 @@ namespace ui
         } };
         return api.publishService(blackout::ClipMotionService, &s_Service);
     }
+
     const MovieInterpolation::Transform& MovieInterpolation::ClipPose::latest() const
     {
         return Changes.empty() ? Values : Changes.back().Values;
@@ -43,6 +47,7 @@ namespace ui
     {
         return Data == other.Data && Parent == other.Parent && Depth == other.Depth;
     }
+
     MovieInterpolation::Transform MovieInterpolation::read(ClipHandle clip)
     {
         Transform values;
@@ -50,11 +55,13 @@ namespace ui
         std::memcpy(values.data() + 6, clip->Colours, sizeof(clip->Colours));
         return values;
     }
+
     void MovieInterpolation::write(ClipHandle clip, const Transform& values)
     {
         std::memcpy(&clip->Transform, values.data(), sizeof(clip->Transform));
         std::memcpy(clip->Colours, values.data() + 6, sizeof(clip->Colours));
     }
+
     void MovieInterpolation::begin(const blackout::MenuDraw& draw, bool enabled)
     {
         const auto root = enabled ? draw.Root : 0, interval = draw.Interval, tick = draw.Tick;

@@ -33,23 +33,27 @@ namespace mods
     namespace
     {
         namespace fs = std::filesystem;
+
         struct Patch
         {
             uint32_t Address;
             std::vector<uint8_t> Before, After;
         };
+
         struct Module
         {
             HMODULE Library{};
             blackout::EventFunction Event{};
             blackout::UnloadFunction Unload{};
             std::vector<std::shared_ptr<Module>> Dependencies;
+
             ~Module()
             {
                 if (Library)
                     FreeLibrary(Library);
             }
         };
+
         struct Mod
         {
             Manifest Info;
@@ -64,14 +68,17 @@ namespace mods
             std::map<blackout::Handle, void*> Hooks;
             std::map<blackout::Handle, uint32_t> Callbacks;
             std::map<blackout::Handle, Patch> Patches;
+
             struct Registration
             {
                 std::shared_ptr<const void> Provider;
                 void* Value;
                 void (*Release)(void*);
             };
+
             std::map<blackout::Handle, Registration> Registrations;
         };
+
         std::map<std::string, Mod> s_Mods;
         BlackModApi s_LegacyAPI{};
         LoadPlan s_Plan;
@@ -86,18 +93,22 @@ namespace mods
         SymbolRegistry s_Registry;
         blackout::EventInfo s_Context{ blackout::Event::Frame, false, true, -1, nullptr };
         bool s_Ready{}, s_Shutdown{}, s_Dirty = true;
+
         struct CallerScope
         {
             Mod* Previous;
+
             explicit CallerScope(Mod& mod) :
                 Previous(std::exchange(s_Caller, &mod))
             {
             }
+
             ~CallerScope()
             {
                 s_Caller = Previous;
             }
         };
+
         const char* loadedVersion(const char* uuid)
         {
             if (!uuid)
@@ -473,10 +484,12 @@ namespace mods
     {
         return *s_Host;
     }
+
     const fs::path& modsDirectory()
     {
         return s_ModsDirectory;
     }
+
     bool start(const blackout::RuntimeHost* host, const char* directory, const char* ownDirectory)
     {
         std::lock_guard lock(s_Lifecycle);
@@ -605,6 +618,7 @@ namespace mods
         std::lock_guard lock(s_Lifecycle);
         return s_Preferences;
     }
+
     unsigned commitImport(PackageImport& package)
     {
         std::lock_guard lock(s_Lifecycle);
@@ -642,6 +656,7 @@ namespace mods
         s_Dirty = true;
         return true;
     }
+
     bool pendingActivationChanges()
     {
         std::lock_guard lock(s_Lifecycle);
@@ -650,6 +665,7 @@ namespace mods
             return s_Activation.effective(pair.first, pair.second.Enabled) != pair.second.Enabled;
         });
     }
+
     std::vector<ModInfo> list()
     {
         std::lock_guard lock(s_Lifecycle);
@@ -698,6 +714,7 @@ namespace mods
             broadcast(focused ? blackout::Event::FocusGained : blackout::Event::FocusLost);
         broadcast(blackout::Event::Frame);
     }
+
     void shutdown()
     {
         std::unique_lock lock(s_Lifecycle);

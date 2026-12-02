@@ -9,10 +9,12 @@ namespace fonts
     {
         RECT Bounds{};
         std::vector<std::uint8_t> Coverage;
+
         std::uint32_t width() const
         {
             return static_cast<std::uint32_t>(Bounds.right - Bounds.left);
         }
+
         std::uint32_t height() const
         {
             return static_cast<std::uint32_t>(Bounds.bottom - Bounds.top);

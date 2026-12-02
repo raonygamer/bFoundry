@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <blackout/ServiceRef.hpp>
 #include <cctype>
+
 namespace input
 {
     namespace
     {
         constexpr char s_Table[] = "keys";
+
         const char* borrow(std::string value)
         {
             thread_local std::string s_Text;
@@ -15,7 +17,9 @@ namespace input
             return s_Text.c_str();
         }
     }
+
     KeyboardMapping KeyboardMapping::s_Instance;
+
     KeyboardMapping::Keys KeyboardMapping::parse(std::string_view list) const
     {
         Keys keys;
@@ -30,12 +34,14 @@ namespace input
         }
         return keys;
     }
+
     KeyboardMapping::Layout KeyboardMapping::defaults() const
     {
         Layout result;
         for (std::size_t i = 0; i < result.size(); ++i) result[i] = parse(KeyboardLayout::Actions[i].Defaults);
         return result;
     }
+
     std::string KeyboardMapping::join(const Keys& keys, bool labels) const
     {
         std::string result;
@@ -47,6 +53,7 @@ namespace input
         }
         return result;
     }
+
     void KeyboardMapping::change(std::size_t action, int key, int slot)
     {
         if (action >= std::size(KeyboardLayout::Actions) || slot < -1 || slot > 1 ||
@@ -73,6 +80,7 @@ namespace input
         }
         m_File->save();
     }
+
     void KeyboardMapping::reset()
     {
         auto& self = s_Instance;
@@ -80,6 +88,7 @@ namespace input
         for (const auto& action : KeyboardLayout::Actions) self.m_Preferences->set(s_Table, action.ID, nullptr);
         self.m_Layout.store(std::make_shared<Layout>(self.defaults()));
     }
+
     std::string KeyboardMapping::buttonKey(int button) const
     {
         const auto layout = m_Layout.load();
@@ -97,6 +106,7 @@ namespace input
         }
         return {};
     }
+
     bool KeyboardMapping::anyHeld() const
     {
         auto layout = m_Layout.load();
@@ -108,6 +118,7 @@ namespace input
                 return true;
         return false;
     }
+
     blackout::KeyboardSample KeyboardMapping::sample(bool playing, bool menu, bool typing) const
     {
         blackout::KeyboardSample result{};
@@ -147,6 +158,7 @@ namespace input
         result.RY = std::int16_t((directions[4] - directions[5]) * full);
         return result;
     }
+
     bool KeyboardMapping::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::KeyboardHardware> hardware(api, blackout::KeyboardHardwareService);
@@ -172,6 +184,7 @@ namespace input
         self.m_Layout.store(std::move(layout));
         return api.publishService(blackout::KeyboardBindingsService, &operations());
     }
+
     const blackout::KeyboardBindings& KeyboardMapping::operations()
     {
         static constexpr blackout::KeyboardBindings s_Operations{

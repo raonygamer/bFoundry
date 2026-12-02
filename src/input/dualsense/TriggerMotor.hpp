@@ -1,6 +1,7 @@
 #pragma once
 #include "TriggerProfile.hpp"
 #include <blackout/GamepadEffects.hpp>
+
 namespace input
 {
     class TriggerMotor
@@ -8,6 +9,7 @@ namespace input
     public:
         void update(const blackout::GamepadOutput& output, std::uint32_t device, bool effects, const char* layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, blackout::TriggerGauges& gauges);
         void release(const blackout::GamepadOutput& output);
+
         std::uint32_t feedbackDevice() const
         {
             return m_FeedbackDevice;

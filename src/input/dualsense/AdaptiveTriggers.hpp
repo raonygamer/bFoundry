@@ -5,6 +5,7 @@
 #include <blackout/ModAPI.hpp>
 #include <blackout/WeaponEvents.hpp>
 #include <mutex>
+
 namespace input
 {
     class AdaptiveTriggers

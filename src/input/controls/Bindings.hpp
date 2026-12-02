@@ -4,6 +4,7 @@
 #include <blackout/PreferenceStrings.hpp>
 #include <blackout/Preferences.hpp>
 #include <mutex>
+
 namespace input
 {
     class Bindings

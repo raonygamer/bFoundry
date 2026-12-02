@@ -1,4 +1,5 @@
 #pragma once
+
 namespace blackout
 {
     enum class ControlKind
@@ -7,6 +8,7 @@ namespace blackout
         Bind,
         PadBind
     };
+
     struct MenuItem
     {
         int Page, GroupOrder, Order;
@@ -15,6 +17,7 @@ namespace blackout
         int Control;
         // SettingValues service for stepped controls.
         const char* Provider;
+
         template <class T>
         constexpr MenuItem(int page, int groupOrder, int order, const char* group, const char* label, ControlKind kind, T control, const char* provider = nullptr) :
             Page(page),

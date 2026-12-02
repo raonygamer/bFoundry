@@ -5,6 +5,7 @@
 #include <blackout/Preferences.hpp>
 #include <blackout/SettingValues.hpp>
 #include <mutex>
+
 namespace presentation
 {
     class InterfaceSettings

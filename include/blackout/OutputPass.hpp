@@ -26,23 +26,28 @@ namespace blackout
         void* Context;
         bool (*Allocate)(void*, std::uint64_t, std::uint32_t, FrameUpload&);
         void (*Retain)(void*, IUnknown*);
+
         bool allocate(std::uint64_t bytes, std::uint32_t alignment, FrameUpload& allocation) const
         {
             return Allocate(Context, bytes, alignment, allocation);
         }
+
         // Hold a GPU dependency through completion of this command list.
         void retain(IUnknown* object) const
         {
             Retain(Context, object);
         }
     };
+
     struct OutputPass
     {
         void (*Record)(const OutputFrame&);
+
         void record(const OutputFrame& frame) const
         {
             Record(frame);
         }
     };
+
     inline constexpr char OutputPassPrefix[] = "render.output.1.";
 }

@@ -13,21 +13,25 @@ namespace fonts
                 m_Result(result)
             {
             }
+
             HRESULT STDMETHODCALLTYPE IsPixelSnappingDisabled(void*, BOOL* disabled) noexcept override
             {
                 *disabled = TRUE;
                 return S_OK;
             }
+
             HRESULT STDMETHODCALLTYPE GetCurrentTransform(void*, DWRITE_MATRIX* transform) noexcept override
             {
                 *transform = { 1, 0, 0, 1, 0, 0 };
                 return S_OK;
             }
+
             HRESULT STDMETHODCALLTYPE GetPixelsPerDip(void*, FLOAT* scale) noexcept override
             {
                 *scale = 1;
                 return S_OK;
             }
+
             HRESULT STDMETHODCALLTYPE DrawGlyphRun(void*, FLOAT x, FLOAT y, DWRITE_MEASURING_MODE, const DWRITE_GLYPH_RUN* run, const DWRITE_GLYPH_RUN_DESCRIPTION*, IUnknown*) noexcept override
             {
                 if (!run || !run->fontFace)
@@ -65,14 +69,17 @@ namespace fonts
                     return E_OUTOFMEMORY;
                 }
             }
+
             HRESULT STDMETHODCALLTYPE DrawUnderline(void*, FLOAT, FLOAT, const DWRITE_UNDERLINE*, IUnknown*) noexcept override
             {
                 return E_NOTIMPL;
             }
+
             HRESULT STDMETHODCALLTYPE DrawStrikethrough(void*, FLOAT, FLOAT, const DWRITE_STRIKETHROUGH*, IUnknown*) noexcept override
             {
                 return E_NOTIMPL;
             }
+
             HRESULT STDMETHODCALLTYPE DrawInlineObject(void*, FLOAT, FLOAT, IDWriteInlineObject*, BOOL, BOOL, IUnknown*) noexcept override
             {
                 return E_NOTIMPL;
@@ -83,6 +90,7 @@ namespace fonts
             std::vector<GlyphRun>& m_Result;
         };
     }
+
     bool GlyphPlacement::collect(IDWriteFactory5& factory, IDWriteTextLayout& layout, std::vector<GlyphRun>& result)
     {
         auto renderer = Microsoft::WRL::Make<RunCollector>(factory, result);

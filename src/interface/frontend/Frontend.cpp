@@ -8,6 +8,7 @@
 #include <blackout/ModAPI.hpp>
 #include <blackout/PresentationServices.hpp>
 #include <cstring>
+
 namespace
 {
     constexpr mods::FrontendPresentation s_Timing{ [](uint32_t elapsed)
@@ -15,7 +16,9 @@ namespace
         return elapsed + 5 * std::min(elapsed, 50u);
     }, presentation::InterfaceSettings::menuAnimations };
 }
+
 bool presentation::Frontend::s_IntroFinished;
+
 void presentation::Frontend::release()
 {
     s_IntroFinished = false;
@@ -31,6 +34,7 @@ bool presentation::Frontend::introPlaying(const blackout::MenuTimeline& timeline
     ClipHandle main(timeline.member(timeline.root(), "Main"));
     return playing(main) || playing(ClipHandle(timeline.member(main.address(), "TextAnim")));
 }
+
 std::uint32_t presentation::Frontend::advance(const blackout::MenuTimeline& timeline, std::uint32_t elapsed)
 {
     if (!timeline.Page)
@@ -67,6 +71,7 @@ std::uint32_t presentation::Frontend::advance(const blackout::MenuTimeline& time
         s_IntroFinished = true;
     return steps ? 0 : elapsed;
 }
+
 bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
 {
     static constexpr blackout::MenuDrawProvider s_Draw{ [](const blackout::MenuDraw& draw)

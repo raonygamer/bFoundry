@@ -12,12 +12,14 @@
 #include <blackout/SharedOptions.hpp>
 #include <cstdio>
 #include <windows.h>
+
 namespace localization
 {
     const blackout::ModAPI* Selection::s_API{};
     std::string Selection::s_Preference;
     std::mutex Selection::s_Mutex;
     std::atomic<std::uint64_t> Selection::s_Notified{};
+
     std::string Selection::system()
     {
         wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
@@ -28,6 +30,7 @@ namespace localization
             return "en-US";
         return Message::canonical(tag);
     }
+
     bool Selection::select(const char* id)
     {
         if (!id || !s_API)
@@ -52,6 +55,7 @@ namespace localization
         notify();
         return true;
     }
+
     void Selection::notify()
     {
         if (!s_API)
@@ -77,6 +81,7 @@ namespace localization
                     observer->Changed(static_cast<std::string*>(data)->c_str());
             });
     }
+
     bool Selection::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::PreferenceStrings> prefs(api, blackout::PreferenceStringsService);

@@ -1,4 +1,5 @@
 #pragma once
+
 namespace decoders
 {
     inline constexpr char VideoShader[] = R"(

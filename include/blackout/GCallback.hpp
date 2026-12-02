@@ -10,6 +10,7 @@ namespace blackout
     {
         Handle Registration{};
         GFunction<Signature> Function{};
+
         explicit operator bool() const
         {
             return Registration != 0;
@@ -37,6 +38,7 @@ namespace blackout
 
         template <auto Function>
         struct GuestCallbackAdapter;
+
         template <class R, GuestScalar... Args, R (*Function)(Args...)>
         struct GuestCallbackAdapter<Function>
         {

@@ -16,6 +16,7 @@ namespace blackout
             m_Selector(selector)
         {
         }
+
         void place(std::uint32_t clip, float x, float y, float scale = 1.f) const
         {
             if (!clip)
@@ -25,6 +26,7 @@ namespace blackout
             if (m_Selector && clip == m_Focused)
                 m_Stage.place(m_Selector, x, y, scale);
         }
+
         void cover(std::uint32_t clip, const float* bounds, float width, float height, float centreX, float centreY) const
         {
             if (!clip || bounds[2] <= bounds[0] || bounds[3] <= bounds[1])
