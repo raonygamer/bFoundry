@@ -3,7 +3,7 @@
 
 namespace blackout
 {
-    inline constexpr std::uint32_t RuntimeABIVersion = 3;
+    inline constexpr std::uint32_t RuntimeABIVersion = 4;
 
     struct RuntimeGuest
     {
@@ -44,6 +44,8 @@ namespace blackout
         bool (*Restart)();
         // The dispatcher retains entries through process exit. Only expose resident runtime code.
         std::uint32_t (*ExposeGuestEntry)(RuntimeGuestEntry);
+        // Optional XNet directed system-link search endpoint, copied during configuration.
+        void (*SetSystemLinkEndpoint)(const char*);
     };
 
     struct Runtime

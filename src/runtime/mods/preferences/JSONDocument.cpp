@@ -69,6 +69,39 @@ namespace mods
             int m_Directory = -1;
 #endif
         };
+
+        JSONDocument::Result replace(const fs::path& path, const JSONDocument::JSON& document)
+        {
+            using Result = JSONDocument::Result;
+            std::error_code error;
+            std::string bytes;
+            try
+            {
+                bytes = document.dump(2);
+            }
+            catch (const JSONDocument::JSON::exception&)
+            {
+                return Result::InvalidData;
+            }
+            auto temporary = path;
+            temporary += ".tmp";
+            std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
+            output << bytes << '\n';
+            output.close();
+            if (output)
+            {
+#ifdef _WIN32
+                if (MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                    return Result::Success;
+#else
+                fs::rename(temporary, path, error);
+                if (!error)
+                    return Result::Success;
+#endif
+            }
+            fs::remove(temporary, error);
+            return Result::Unavailable;
+        }
     }
 
     JSONDocument::Result JSONDocument::read(const fs::path& path, JSON& value)
@@ -88,6 +121,19 @@ namespace mods
         return Result::Success;
     }
 
+    JSONDocument::Result JSONDocument::initialize(const fs::path& path, JSON& value)
+    {
+        std::error_code error;
+        fs::create_directories(path.parent_path(), error);
+        if (error || !value.is_object())
+            return Result::Unavailable;
+        WriteLock lock(path);
+        if (!lock)
+            return Result::Unavailable;
+        const auto state = read(path, value);
+        return state == Result::Missing ? replace(path, value) : state;
+    }
+
     JSONDocument::Result JSONDocument::update(const fs::path& path, const std::function<bool(JSON&)>& edit)
     {
         std::error_code error;
@@ -103,23 +149,6 @@ namespace mods
             return state;
         if (!edit(document) || !document.is_object())
             return Result::InvalidData;
-        auto temporary = path;
-        temporary += ".tmp";
-        std::ofstream output(temporary, std::ios::binary | std::ios::trunc);
-        output << document.dump(2) << '\n';
-        output.close();
-        if (output)
-        {
-#ifdef _WIN32
-            if (MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-                return Result::Success;
-#else
-            fs::rename(temporary, path, error);
-            if (!error)
-                return Result::Success;
-#endif
-        }
-        fs::remove(temporary, error);
-        return Result::Unavailable;
+        return replace(path, document);
     }
 }

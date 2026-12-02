@@ -2,7 +2,9 @@
 
 Runtime provides the baseline PC integration and the C++23 mod SDK for the Blackout recompilation of **BLACK**. The baseline installs in `mods/bundled/blackout-runtime/`. It appears as one always-active module in the Mods menu. The host discovers providers by their `is_runtime` manifest property and negotiates `BlackoutQueryRuntime`. A newer compatible external copy can be selected from `mods/`. [Blackout](https://github.com/raonygamer/blackout)
 
-Runtime 2.9 supports bootstrap ABIs 2 and 3. ABI 3 hands physical port reports and device activity to Runtime Input, which selects the active device, applies bindings, merges keyboard controls, and routes rumble. The host calls startup and shutdown. Runtime registers its frame, native menu input, timeline and draw hooks through the mod API. Its localization subsystem selects the retail text language at game initialization and the speech bank for each mission when the game builds its filenames. Cinematic timing and skip requests run on the original film player’s update. Runtime applies cinematic framing to the destination rectangle prepared by the retail movie renderer. Mods continue to use mod API version 2. Runtime 2.7 publishes the optional `guest.probes.1` service for callbacks that run before a translated instruction block.
+Runtime 2.10 supports bootstrap ABIs 2 through 4. ABI 3 hands physical ports and device activity to Runtime Input. ABI 4 also gives Runtime ownership of shared settings.
+
+The host calls startup and shutdown. Runtime registers its frame, native menu input, timeline and draw hooks through the mod API. Its localization subsystem selects the retail text language at game initialization and the speech bank for each mission when the game builds its filenames. Cinematic timing and skip requests run on the original film player’s update. Runtime applies cinematic framing to the destination rectangle prepared by the retail movie renderer. Mods continue to use mod API version 2. Runtime 2.7 publishes the optional `guest.probes.1` service for callbacks that run before a translated instruction block.
 
 Enabling **Pause on Focus Loss** suspends the guest at presentation and holds the audio device and vertical-blank clock until focus returns. Mods with their own media clocks can acquire `blackout::PlaybackStateService` from `<blackout/PlaybackState.hpp>`. Compare `revision()` across samples to detect a pause and resume between updates. An odd revision means playback is currently suspended.
 
@@ -19,6 +21,9 @@ Enabling **Pause on Focus Loss** suspends the guest at presentation and holds th
 | `src/decoders/`, `src/cinematics/` | Hardware video decoding, audio decoding and native cinematic playback integration |
 
 ## Player settings
+
+On ABI 4 hosts, the first launch imports `black.toml` into `data/mods/blackout-runtime/settings.json`. Runtime subsequently loads the JSON file. With an ABI 2 or 3 host, the host continues to supply its existing preference storage.
+
 
 Under **Options → Interface**, Menu Animations controls page transitions. Animations Speed ranges from 1× to 5× and becomes available when transitions are enabled. Text settings are on the Text page. Optional mods can contribute their own Interface pages. Under **Display**, Monitor controls the output and render resolution, VSync, HDR and frame limit. Camera controls world and viewmodel FOV. The optional Graphics mod adds its own page under Display.
 

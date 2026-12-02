@@ -12,7 +12,7 @@ FetchContent_Declare(safetyhook GIT_REPOSITORY https://github.com/cursey/safetyh
 FetchContent_Declare(miniz GIT_REPOSITORY https://github.com/richgel999/miniz.git
                      GIT_TAG d10b03cc73475af673df40f06e5cefd1d5f940d9)
 FetchContent_MakeAvailable(safetyhook miniz)
-foreach(dependency safetyhook semver miniz)
+foreach(dependency safetyhook semver miniz tomlplusplus)
     configure_file("${${dependency}_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_BINARY_DIR}/${dependency}-LICENSE.txt" COPYONLY)
     list(APPEND runtime_licenses "${CMAKE_CURRENT_BINARY_DIR}/${dependency}-LICENSE.txt")
 endforeach()
@@ -44,7 +44,7 @@ target_include_directories(blackout-runtime-module BEFORE PRIVATE "${CMAKE_CURRE
 target_include_directories(blackout-runtime-module PRIVATE "${tomlplusplus_SOURCE_DIR}/vendor"
     "${blackout_icu_SOURCE_DIR}/include" "${BLACKOUT_FFMPEG_SDK}/include")
 target_include_directories(blackout-runtime-module SYSTEM PRIVATE "${blackout_bcdec_SOURCE_DIR}")
-target_link_libraries(blackout-runtime-module PRIVATE safetyhook semver miniz comdlg32 blackout-potrace shell32 ole32
+target_link_libraries(blackout-runtime-module PRIVATE tomlplusplus::tomlplusplus safetyhook semver miniz comdlg32 blackout-potrace shell32 ole32
     dwrite d3d12 dxgi d3dcompiler user32 gdi32 windowscodecs
     "${blackout_icu_SOURCE_DIR}/lib64/icuin.lib" "${blackout_icu_SOURCE_DIR}/lib64/icuuc.lib")
 foreach(library IN LISTS libraries)

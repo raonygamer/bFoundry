@@ -17,6 +17,7 @@
 #include "runtime/mods/lifecycle/GameFrames.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
 #include "runtime/mods/preferences/ModStorage.hpp"
+#include "runtime/mods/preferences/SharedPreferences.hpp"
 #include "simulation/Simulation.hpp"
 #include "symbols/Symbols.hpp"
 #include "truetype/TrueType.hpp"
@@ -32,7 +33,7 @@ namespace runtime
                 api.log(failure);
             return success;
         };
-        if (!blackout::bindGuestMemory(api))
+        if (!blackout::bindGuestMemory(api) || !mods::SharedPreferences::start(api))
             return false;
         if (!presentation::PromptAtlas::instance().start(api))
             api.log("Prompt artwork unavailable. Using button labels.");

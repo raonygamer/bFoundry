@@ -12,6 +12,8 @@ namespace mods
         using Result = blackout::PreferenceResult;
         using JSON = nlohmann::json;
         static Result read(const std::filesystem::path& path, JSON& value);
+        // Atomically install the initial object or load the winner of a concurrent initialization.
+        static Result initialize(const std::filesystem::path& path, JSON& value);
         static Result update(const std::filesystem::path& path, const std::function<bool(JSON&)>& edit);
     };
 }
