@@ -301,7 +301,7 @@ namespace runtime
         legend(Confirm, "CONFIRM", "K:ENTER", 0);
         legend(Select, dialog ? "" : m_Actions && m_Lines.size() > BrowserView::DetailCount ? "SCROLL"
                                                                                             : "SELECT",
-               "K:LURD", 8);
+               "K:UP+DOWN", 8);
         m_View.text(s, Cancel, dialog ? "CANCEL" : "", true);
         m_View.text(s, Accept, dialog ? (m_Dialog == Dialog::Import ? "APPLY" : "RESTART") : "", true);
         for (std::size_t i = 0; i < BrowserView::DetailCount; ++i)
