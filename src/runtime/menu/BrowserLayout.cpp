@@ -15,7 +15,7 @@ namespace runtime
         m_Measured = frame.stageBounds(m_Backdrop.address(), m_Bounds, true) && m_Bounds[2] > m_Bounds[0] && m_Bounds[3] > m_Bounds[1];
     }
 
-    void BrowserView::layout(const blackout::MenuFrame& frame, blackout::MenuRowLayout& rows, const blackout::NativeStage& stage, float inset, bool actions, bool dialog, std::size_t detailOffset)
+    void BrowserView::layout(const blackout::MenuFrame& frame, blackout::MenuRowLayout& rows, const blackout::NativeStage& stage, float inset, bool dialog, std::size_t detailOffset)
     {
         if (frame.Main != m_Main.address())
             return;
@@ -55,7 +55,7 @@ namespace runtime
         page.place(field(Restart), right + 25, 454, .9f);
         page.place(field(Cancel), right, 305);
         page.place(field(Accept), right, 332);
-        const float width = (dialog || actions) ? 160.f : right - left - 18.f;
+        const float width = slot(focus) < m_Count ? right - left - 18.f : 160.f;
         blackout::SelectionBox::fit(frame, m_Selector, -5.f, width + 5.f);
         if (m_Title)
         {

@@ -54,7 +54,7 @@ namespace runtime
             [](const auto& f, auto& rows)
         {
             auto& b = s_Instance;
-            b.m_View.layout(f, rows, *b.m_Stage, b.m_Font->horizontalInset(), b.m_Actions, b.m_Dialog != Dialog::None, b.m_Scroll);
+            b.m_View.layout(f, rows, *b.m_Stage, b.m_Font->horizontalInset(), b.m_Dialog != Dialog::None, b.m_Scroll);
         },
             [](std::uint32_t clip)
         {

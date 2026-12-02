@@ -35,7 +35,7 @@ namespace runtime
         static constexpr std::size_t MaxRows = 8, DetailCount = 10;
         bool build(const blackout::FullscreenMovie&, const blackout::MenuScript&, std::size_t count);
         void resize(const blackout::MenuScript&, std::size_t count);
-        void layout(const blackout::MenuFrame&, blackout::MenuRowLayout&, const blackout::NativeStage&, float inset, bool action, bool dialog, std::size_t detailOffset);
+        void layout(const blackout::MenuFrame&, blackout::MenuRowLayout&, const blackout::NativeStage&, float inset, bool dialog, std::size_t detailOffset);
         void row(const blackout::MenuScript&, std::size_t slot, const char* name, const char* status);
         void text(const blackout::MenuScript&, Field field, const char* value, bool localized = false);
         void legend(const blackout::MenuScript&, const blackout::MenuGlyphs&, Field, const char* label, const char* icon);

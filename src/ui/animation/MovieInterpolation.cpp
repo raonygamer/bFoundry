@@ -108,12 +108,16 @@ namespace ui
     {
         const auto window = ClipViewport::find(clip);
         const bool shown = (clip->Flags & ShownFlag) != 0;
-        const bool culled = window && !window->contains(clip->Transform.Y);
+        const bool culled = window && !window->Window.contains(clip->Transform.Y);
         if (!shown && !culled && !draw.isAnchor(clip.address()))
             return;
         const auto character = blackout::movie::character(clip);
         const auto frame = character ? clip->Data->Frame : 0;
         ClipPose pose{ clip->Data.address(), clip->Parent.address(), static_cast<std::uint32_t>(depth(clip)), frame, read(clip) };
+        const auto original = pose.Values;
+        // Alignment belongs to the currently bound caption. Sample only the movie motion.
+        const float contentX = window ? window->ContentX : 0.f;
+        pose.Values[4] -= contentX;
         auto before = m_Previous.find(clip.address());
         auto after = m_Current.find(clip.address());
         auto& lastSamples = capture ? m_Previous : m_Current;
@@ -141,8 +145,10 @@ namespace ui
         {
             if (after->second.Values != pose.Values)
             {
-                m_Changes.push_back({ clip, pose.Values });
-                write(clip, after->second.Values);
+                m_Changes.push_back({ clip, original });
+                auto matrix = after->second.Values;
+                matrix[4] += contentX;
+                write(clip, matrix);
             }
         }
         else
@@ -179,14 +185,17 @@ namespace ui
                         to = from + step;
                 }
                 if (!saved)
-                    m_Changes.push_back({ clip, pose.Values });
+                    m_Changes.push_back({ clip, original });
                 saved = true;
                 matrix[i] = std::lerp(from, to, end > start ? std::clamp(float(elapsed - start) / float(end - start), 0.f, 1.f) : 1.f);
             }
             if (saved)
+            {
+                matrix[4] += contentX;
                 write(clip, matrix);
+            }
         }
-        if (window && (shown || culled) && window->contains(clip->Transform.Y) != shown)
+        if (window && (shown || culled) && window->Window.contains(clip->Transform.Y) != shown)
         {
             m_VisibilityChanges.push_back({ clip, shown });
             showClip(clip, !shown);

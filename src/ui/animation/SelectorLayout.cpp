@@ -24,8 +24,37 @@ namespace ui
 
     SelectorLayout SelectorLayout::s_Instance;
 
-    void SelectorLayout::bind(Clip selector)
+    void SelectorLayout::bind(Clip selector, Clip anchor)
     {
+        m_RowOrigin.reset();
+        // The pause timeline slides individual children inside Main. Its first frame
+        // with a page action is the interactive pose, before the outgoing sequence.
+        // Measure the row there so its two columns travel together on both slides.
+        if (anchor && selector && anchor->Parent == selector->Parent)
+        {
+            const auto page = character(anchor->Parent);
+            std::optional<float> rowX;
+            for (unsigned i = 0; page && page->Frames && i < page->Count; ++i)
+            {
+                const auto& frame = page->Frames[i];
+                bool action = false;
+                for (unsigned j = 0; frame.Commands && j < frame.Count; ++j)
+                {
+                    const auto command = frame.Commands[j];
+                    if (!command)
+                        continue;
+                    if (command->Type == 1)
+                        action = true;
+                    else if (command->Type == 3 && (command->Flags & 4) && command->Depth == static_cast<unsigned>(depth(anchor)))
+                        rowX = command->Transform.X;
+                }
+                if (action && rowX)
+                {
+                    m_RowOrigin = rowX;
+                    break;
+                }
+            }
+        }
         m_Selector = selector;
         m_Character = character(selector);
         m_Poses.clear();
@@ -53,7 +82,7 @@ namespace ui
         auto& self = s_Instance;
         Clip selector(frame.member(frame.Main, "ButtonSelector"));
         if (selector != self.m_Selector || character(selector) != self.m_Character)
-            self.bind(selector);
+            self.bind(selector, Clip(frame.member(frame.Main, "ToggleCrouch")));
         self.m_Fitted = false;
         if (!self.m_Poses.empty() && selector->Data->Frame < self.m_Poses.size())
             self.fit(frame, inset);
@@ -85,7 +114,7 @@ namespace ui
             const auto& m = node->Transform;
             if (m.B != 0 || m.C != 0 || m.A <= 0)
                 return;
-            origin = m.A * origin + m.X;
+            origin = m.A * origin + (node == m_Selector ? m_RowOrigin.value_or(m.X) : m.X);
             scale *= m.A;
         }
         const float outerLeft = open[LeftArm].X + m_ArmBounds[0].Left * open[LeftArm].A;

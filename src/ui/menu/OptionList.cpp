@@ -194,7 +194,7 @@ namespace ui
                 clip->Transform.A = clip->Transform.D = m_Layout->Scale;
                 clip->Transform.X = m_Anchor->Transform.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
                 clip->Transform.Y = m_Anchor->Transform.Y + m_Layout->Pitch * (float(row.Line) - float(m_Top));
-                showClip(clip, m_Window.place(clip, { first, last }));
+                showClip(clip, m_Window.place(clip, { first, last }, clip == row.Value ? row.Columns.valueX() : 0.f));
                 row.Columns.copyColours(m_Anchor, clip);
             }
             auto firstChild = [](ClipPointer clip) -> ClipPointer

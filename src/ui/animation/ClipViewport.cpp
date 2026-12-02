@@ -25,18 +25,18 @@ namespace ui
         s_Active = this;
     }
 
-    bool ClipViewport::place(Clip clip, Range range)
+    bool ClipViewport::place(Clip clip, Range range, float contentX)
     {
-        m_Parts.insert_or_assign(clip.address(), Part{ clip->Data.address(), range });
+        m_Parts.insert_or_assign(clip.address(), Part{ clip->Data.address(), range, contentX });
         return range.contains(clip->Transform.Y);
     }
 
-    const ClipViewport::Range* ClipViewport::find(Clip clip)
+    const ClipViewport::Part* ClipViewport::find(Clip clip)
     {
         if (!s_Active || clip->Parent != s_Active->m_Holder)
             return nullptr;
         const auto& parts = s_Active->m_Parts;
         const auto part = parts.find(clip.address());
-        return part != parts.end() && part->second.Data == clip->Data.address() ? &part->second.Window : nullptr;
+        return part != parts.end() && part->second.Data == clip->Data.address() ? &part->second : nullptr;
     }
 }

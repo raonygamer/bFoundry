@@ -61,6 +61,21 @@ namespace
             return blackout::movie::ClipHandle(s_ClipAddress);
         }
 
+        void checkCaption(ui::ClipViewport& window, unsigned tick, unsigned remainder, float motion, float content, float expectedMotion)
+        {
+            window.place(row(), { -100.f, 100.f }, content);
+            m_Clip->Transform.X = motion + content;
+            s_Motion->begin({ m_Root, 0, tick, 32, remainder, [](std::uint32_t)
+            {
+                return false;
+            } },
+                            true);
+            const auto rendered = m_Clip->Transform.X;
+            s_Motion->end();
+            if (std::abs(rendered - expectedMotion - content) > .0001f || m_Clip->Transform.X != motion + content)
+                throw std::runtime_error("A changed caption must keep its alignment throughout the slide");
+        }
+
         void setVisible(bool visible)
         {
             blackout::movie::showClip(blackout::movie::ClipHandle(s_ClipAddress), visible);
@@ -162,4 +177,11 @@ int main()
     movie.check(576, 16, 30, 20, true, 1);
     movie.check(576, 24, 30, 25, true, 0);
     movie.check(608, 0, 10, 10, true, 0);
+    movie.check(608, 0, 10, 10, false);
+    movie.setVisible(true);
+    movie.checkCaption(window, 640, 0, 80, 120, 80);
+    movie.checkCaption(window, 672, 0, 40, 120, 80);
+    movie.checkCaption(window, 672, 16, 40, 15, 60);
+    movie.checkCaption(window, 672, 24, 40, 180, 50);
+    movie.checkCaption(window, 704, 0, 0, 180, 40);
 }

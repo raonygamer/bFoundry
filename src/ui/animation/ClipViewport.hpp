@@ -22,16 +22,18 @@ namespace ui
         ClipViewport& operator=(ClipViewport&&) = default;
         ~ClipViewport();
         void bind(Clip holder);
-        bool place(Clip clip, Range range);
-        static const Range* find(Clip clip);
+        bool place(Clip clip, Range range, float contentX = 0.f);
 
-    private:
         struct Part
         {
             std::uint32_t Data;
             Range Window;
+            float ContentX;
         };
 
+        static const Part* find(Clip clip);
+
+    private:
         static ClipViewport* s_Active;
         Clip m_Holder;
         std::unordered_map<std::uint32_t, Part> m_Parts;

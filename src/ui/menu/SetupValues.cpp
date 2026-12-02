@@ -210,7 +210,7 @@ namespace ui
                 clip->Transform.A = clip->Transform.D = m_Scale;
                 clip->Transform.Y = m_Origins[stock + i] - offset;
                 row.Columns.copyColours(source, clip);
-                showClip(clip, m_Window.place(clip, { first, first + available }));
+                showClip(clip, m_Window.place(clip, { first, first + available }, clip == row.Value ? row.Columns.valueX() : 0.f));
             }
             auto label = firstChild(row.Label), value = firstChild(row.Value);
             if (label && value)
