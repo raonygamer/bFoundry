@@ -113,6 +113,10 @@ float4 sampleMaterial(Texture2D data, SamplerState samplerState,float2 uv) {
         area+=curveCoverage(a,b,c,strength>0);
     }
     float coverage=saturate(abs(area));
+#ifdef BLACKOUT_MATERIAL_PARAMETERS
+    // Steepen partial coverage around the contour while preserving its midpoint.
+    coverage=lerp(coverage,smoothstep(0,1,coverage),materialParameters().y);
+#endif
     return float4(1,1,1,coverage);
 }
 )";

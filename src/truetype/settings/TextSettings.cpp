@@ -17,10 +17,23 @@ namespace fonts
         using enum blackout::PreferenceType;
         constexpr std::array s_Defaults{
             blackout::Preference{ "scalable_fonts", Boolean, 1 },
-            blackout::Preference{ "font_aa_strength", Integer, 100 },
-            blackout::Preference{ "font_glyph_spacing", Boolean, 1 }
+            blackout::Preference{ "font_aa_strength", Integer, 50 },
+            blackout::Preference{ "font_glyph_spacing", Boolean, 1 },
+            blackout::Preference{ "font_sharpness_strength", Integer, 0 }
         };
-        constexpr int s_AAStep = 25, s_MaxAA = 200;
+        constexpr int s_PercentStep = 25, s_MaxAA = 200, s_MaxSharpness = 100;
+
+        int readPercent(std::int64_t value, int maximum)
+        {
+            const auto bounded = std::clamp<std::int64_t>(value, 0, maximum);
+            return static_cast<int>((bounded + s_PercentStep / 2) / s_PercentStep * s_PercentStep);
+        }
+
+        int stepPercent(int value, int step, int maximum)
+        {
+            const int count = maximum / s_PercentStep + 1;
+            return ((value / s_PercentStep + step % count + count) % count) * s_PercentStep;
+        }
     }
 
     TextSettings TextSettings::s_Instance;
@@ -39,15 +52,16 @@ namespace fonts
         auto& self = s_Instance;
         self.m_API = &api;
         self.m_ScalableFonts = saved[0].Value != 0;
-        const auto percent = std::clamp<std::int64_t>(saved[1].Value, 0, s_MaxAA);
-        self.m_AA = static_cast<int>((percent + s_AAStep / 2) / s_AAStep * s_AAStep);
+        self.m_AA = readPercent(saved[1].Value, s_MaxAA);
+        self.m_Sharpness = readPercent(saved[3].Value, s_MaxSharpness);
         self.m_Spacing = saved[2].Value != 0;
         self.apply();
 
         static constexpr blackout::MenuItem s_Rows[]{
             { 0, 6, 0, "TEXT", "blackout-truetype/scalable_fonts", blackout::ControlKind::Value, Control::ScalableFonts, s_Service },
             { 0, 6, 1, "TEXT", "blackout-truetype/aa_strength", blackout::ControlKind::Value, Control::AAStrength, s_Service },
-            { 0, 6, 2, "TEXT", "blackout-truetype/glyph_spacing", blackout::ControlKind::Value, Control::GlyphSpacing, s_Service }
+            { 0, 6, 2, "TEXT", "blackout-truetype/sharpness_strength", blackout::ControlKind::Value, Control::SharpnessStrength, s_Service },
+            { 0, 6, 3, "TEXT", "blackout-truetype/glyph_spacing", blackout::ControlKind::Value, Control::GlyphSpacing, s_Service }
         };
         static constexpr blackout::SharedOptions s_Text{ "text", "TEXT", 6, s_Rows, std::size(s_Rows) };
         static constexpr blackout::SettingValues s_Values{ value, reset };
@@ -62,6 +76,7 @@ namespace fonts
         {
         case Control::ScalableFonts:
             return binding.available();
+        case Control::SharpnessStrength:
         case Control::AAStrength:
             return s_Instance.m_ScalableFonts && binding.adjustableAA();
         case Control::GlyphSpacing:
@@ -74,6 +89,7 @@ namespace fonts
     {
         auto& binding = retail::FontBinding::instance();
         binding.setAAStrength(m_AA);
+        binding.setSharpnessStrength(m_Sharpness);
         binding.setGlyphSpacing(m_Spacing);
         binding.setScalableFonts(m_ScalableFonts);
     }
@@ -87,6 +103,7 @@ namespace fonts
             values[0].Value = m_ScalableFonts;
             values[1].Value = m_AA;
             values[2].Value = m_Spacing;
+            values[3].Value = m_Sharpness;
             preferences->write(values);
         }
     }
@@ -107,11 +124,13 @@ namespace fonts
             break;
         case Control::AAStrength:
             if (change)
-            {
-                constexpr int count = s_MaxAA / s_AAStep + 1;
-                self.m_AA = ((self.m_AA / s_AAStep + step % count + count) % count) * s_AAStep;
-            }
+                self.m_AA = stepPercent(self.m_AA, step, s_MaxAA);
             std::snprintf(text, size, "%d%%", self.m_AA);
+            break;
+        case Control::SharpnessStrength:
+            if (change)
+                self.m_Sharpness = stepPercent(self.m_Sharpness, step, s_MaxSharpness);
+            std::snprintf(text, size, "%d%%", self.m_Sharpness);
             break;
         case Control::GlyphSpacing:
             if (change)
@@ -134,6 +153,7 @@ namespace fonts
         self.m_ScalableFonts = s_Defaults[0].Value != 0;
         self.m_AA = static_cast<int>(s_Defaults[1].Value);
         self.m_Spacing = s_Defaults[2].Value != 0;
+        self.m_Sharpness = static_cast<int>(s_Defaults[3].Value);
         self.apply();
         self.save();
     }

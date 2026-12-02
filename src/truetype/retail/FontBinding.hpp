@@ -38,6 +38,11 @@ namespace retail
             m_AAStrength.store(percent, std::memory_order_relaxed);
         }
 
+        void setSharpnessStrength(int percent)
+        {
+            m_SharpnessStrength.store(percent, std::memory_order_relaxed);
+        }
+
         void setGlyphSpacing(bool enabled)
         {
             m_GlyphSpacing.store(enabled, std::memory_order_relaxed);
@@ -70,9 +75,9 @@ namespace retail
         std::array<Slot, 2> m_Slots;
         std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterial>> m_Materials;
         std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterialParameters>> m_Parameters;
-        std::atomic<int> m_AAStrength{ 100 };
+        std::atomic<int> m_AAStrength{ 50 }, m_SharpnessStrength{};
         std::atomic<bool> m_GlyphSpacing{ true }, m_ScalableFonts{ true };
-        int m_AppliedAA{ 100 };
+        int m_AppliedAA{ 50 }, m_AppliedSharpness{};
         bool m_AppliedSpacing{};
         Sources m_Observed{};
 

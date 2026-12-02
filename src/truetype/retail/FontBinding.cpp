@@ -164,12 +164,14 @@ namespace retail
         const bool enabled = scalableEnabled();
         const bool spacing = enabled && m_GlyphSpacing.load(std::memory_order_relaxed);
         const int aa = m_AAStrength.load(std::memory_order_relaxed);
-        const auto applyAA = [&](const FontAtlas& atlas)
+        const int sharpness = m_SharpnessStrength.load(std::memory_order_relaxed);
+        const bool coverageChanged = aa != m_AppliedAA || sharpness != m_AppliedSharpness;
+        const auto applyCoverage = [&](const FontAtlas& atlas)
         {
             if (adjustableAA())
-                (*m_Parameters)->set(atlas.address(), { aa * .01f - 1.f });
+                (*m_Parameters)->set(atlas.address(), { aa * .01f - 1.f, sharpness * .01f });
         };
-        if (enabled != m_UsingScalableFonts.load(std::memory_order_relaxed) || spacing != m_AppliedSpacing || aa != m_AppliedAA)
+        if (enabled != m_UsingScalableFonts.load(std::memory_order_relaxed) || spacing != m_AppliedSpacing || coverageChanged)
         {
             std::lock_guard lock(m_BindLock);
             for (unsigned i = 0; i < m_Active.size(); ++i)
@@ -177,11 +179,12 @@ namespace retail
                 {
                     if (spacing != m_AppliedSpacing)
                         m_Active[i]->setSpacing(*m_API, headers[i], spacing);
-                    if (aa != m_AppliedAA)
-                        applyAA(*m_Active[i]);
+                    if (coverageChanged)
+                        applyCoverage(*m_Active[i]);
                 }
             m_AppliedSpacing = spacing;
             m_AppliedAA = aa;
+            m_AppliedSharpness = sharpness;
             m_UsingScalableFonts.store(enabled, std::memory_order_release);
         }
         if (m_Work.valid())
@@ -203,7 +206,7 @@ namespace retail
                 if (atlas)
                 {
                     atlas->setSpacing(*m_API, headers[i], spacing);
-                    applyAA(*atlas);
+                    applyCoverage(*atlas);
                     installed = true;
                 }
                 m_Slots[i].Replacement.store(atlas ? atlas->address() : 0, std::memory_order_release);

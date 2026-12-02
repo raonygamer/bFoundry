@@ -43,6 +43,10 @@ File, package asset and in-memory font registration use the same font library. A
 
 **Options → Text → Scalable Fonts** reconstructs the two menu faces from the running US game's bitmap atlases. A worker fits outlines to the glyphs and builds a TrueType face in memory. Controller symbols and artwork retain their original pixels. Turn the option off to use the original bitmap text.
 
-**AA Strength** controls the edge filter from 0% to 200% in 25% steps. At the default of 100%, each pixel integrates the outline across one output pixel. At 0%, each pixel samples its center. **Glyph Spacing** defaults to On and measures the visible edges across the height of each letter to set its side bearings. Turning it off restores the authored spacing.
+**AA Strength** controls the edge filter from 0% to 200% in 25% steps. The default is 50%. At 100%, each pixel integrates the outline across one output pixel. At 0%, each pixel samples its center.
+
+**Sharpness Strength** adjusts the contrast of partially covered glyph edges after AA. It ranges from 0% (the default) to 100% in 25% steps. Changes take effect while the menu is open.
+
+**Glyph Spacing** defaults to On and measures the visible edges across the height of each letter to set its side bearings. Turning it off restores the authored spacing.
 
 Mods can look up the selected scalable faces through `blackout::BigFont` and `blackout::SmallFont`. Locally registered TTF and OTF faces remain available through the public font service.
