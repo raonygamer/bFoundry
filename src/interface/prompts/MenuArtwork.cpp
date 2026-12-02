@@ -7,9 +7,6 @@
 #include <algorithm>
 #include <bit>
 #include <blackout/FlashClip.hpp>
-#include <blackout/GAllocator.hpp>
-#include <blackout/GFunction.hpp>
-#include <blackout/MenuFrame.hpp>
 #include <blackout/MenuGlyphs.hpp>
 #include <blackout/MovieSprites.hpp>
 #include <cmath>
@@ -49,34 +46,6 @@ namespace presentation
 
         std::vector<Anchor> s_Anchors;
         std::vector<blackout::ViewSprite> s_Frame;
-        blackout::GPointer<blackout::ClipBounds> s_Bounds;
-
-        bool stageBounds(ClipHandle clip, float (&out)[4])
-        {
-            auto node = clip;
-            for (unsigned depth = 0; node && depth < 32; ++depth, node = node->Parent)
-                if (!(node->Flags & ShownFlag))
-                    return false;
-            if (node)
-                return false;
-            if (!s_Bounds)
-                s_Bounds = blackout::GAllocator::allocate<blackout::ClipBounds>();
-            if (!s_Bounds)
-                return false;
-            static constexpr blackout::GFunction<void()> s_Measure{ 0xe9310 };
-            s_Measure.withRegisters({ { blackout::GuestRegister::EAX, s_Bounds.address() }, { blackout::GuestRegister::ECX, clip.address() } });
-            const auto b = *s_Bounds;
-            if (!(b.Right >= b.Left && b.Bottom >= b.Top))
-                return false;
-            const auto m = ui::StageGeometry::parentTransform(clip);
-            const float x0 = m.A * b.Left, x1 = m.A * b.Right, y0 = m.C * b.Top, y1 = m.C * b.Bottom;
-            const float u0 = m.B * b.Left, u1 = m.B * b.Right, v0 = m.D * b.Top, v1 = m.D * b.Bottom;
-            out[0] = std::min(x0, x1) + std::min(y0, y1) + m.X;
-            out[2] = std::max(x0, x1) + std::max(y0, y1) + m.X;
-            out[1] = std::min(u0, u1) + std::min(v0, v1) + m.Y;
-            out[3] = std::max(u0, u1) + std::max(v0, v1) + m.Y;
-            return true;
-        }
 
         ClipHandle firstField(ClipHandle clip, unsigned depth)
         {
@@ -158,8 +127,6 @@ namespace presentation
     {
         clear();
         s_Frame.clear();
-        blackout::GAllocator::free(s_Bounds);
-        s_Bounds = {};
     }
 
     const blackout::MenuGlyphs& MenuArtwork::service()
@@ -198,7 +165,10 @@ namespace presentation
         ui::StageProjection stage{};
         const auto opacity = ui::FullscreenScenes::opacity();
         if (!s_Anchors.empty() && page && page->Page[0] && clipType(movie) == MovieType && depth(movie) == 4 && opacity > 0 && ui::StageProjection::forPage(*page, stage))
-            collect(stage, movie, opacity, GameCanvas::aspect(), stageBounds, [](const blackout::ViewSprite& sprite)
+            collect(stage, movie, opacity, GameCanvas::aspect(), [](ClipHandle clip, float (&box)[4])
+            {
+                return ui::StageGeometry::stageBounds(clip, box);
+            }, [](const blackout::ViewSprite& sprite)
             {
                 s_Frame.push_back(sprite);
             });

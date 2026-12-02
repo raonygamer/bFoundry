@@ -1,16 +1,22 @@
 #pragma once
-#include <blackout/ModAPI.hpp>
 #include <chrono>
+#include <cstdint>
 
 namespace ui
 {
     class MovieClock
     {
     public:
-        static bool start(const blackout::ModAPI& api);
+        static MovieClock& instance();
+        void sample();
+
+        std::uint32_t milliseconds() const
+        {
+            return m_Milliseconds;
+        }
 
     private:
-        std::uint32_t advance();
+        std::uint32_t m_Milliseconds{};
         std::chrono::steady_clock::time_point m_Previous{};
         double m_Fraction{};
     };

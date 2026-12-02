@@ -1,6 +1,8 @@
 #include "StageGeometry.hpp"
 #include <algorithm>
 #include <bit>
+#include <blackout/GAllocator.hpp>
+#include <blackout/GFunction.hpp>
 #include <blackout/MenuSurface.hpp>
 #include <blackout/NativeStage.hpp>
 #include <cmath>
@@ -9,6 +11,8 @@ namespace ui
 {
     namespace
     {
+        blackout::GPointer<blackout::ClipBounds> s_Bounds;
+
         struct Stage
         {
             static constexpr blackout::GPointer<const float> HorizontalInset{ 0x295DA4 };
@@ -33,6 +37,46 @@ namespace ui
                        m.A * result.X + m.C * result.Y + m.X, m.B * result.X + m.D * result.Y + m.Y };
         }
         return result;
+    }
+
+    blackout::ClipBounds StageGeometry::parentBounds(blackout::movie::ClipHandle clip)
+    {
+        if (!clip)
+            return {};
+        if (!s_Bounds)
+            s_Bounds = blackout::GAllocator::allocate<blackout::ClipBounds>();
+        if (!s_Bounds)
+            return {};
+        static constexpr blackout::GFunction<void()> s_Measure{ 0xe9310 };
+        s_Measure.withRegisters({ { blackout::GuestRegister::EAX, s_Bounds.address() }, { blackout::GuestRegister::ECX, clip.address() } });
+        return *s_Bounds;
+    }
+
+    bool StageGeometry::stageBounds(blackout::movie::ClipHandle clip, float* out, bool ignoreSelf)
+    {
+        if (!clip || !out)
+            return false;
+        const auto b = parentBounds(clip);
+        if (!s_Bounds || !(b.Right >= b.Left && b.Bottom >= b.Top))
+            return false;
+        const auto m = parentTransform(clip);
+        const float x0 = m.A * b.Left, x1 = m.A * b.Right, y0 = m.C * b.Top, y1 = m.C * b.Bottom;
+        const float u0 = m.B * b.Left, u1 = m.B * b.Right, v0 = m.D * b.Top, v1 = m.D * b.Bottom;
+        out[0] = std::min(x0, x1) + std::min(y0, y1) + m.X;
+        out[2] = std::max(x0, x1) + std::max(y0, y1) + m.X;
+        out[1] = std::min(u0, u1) + std::min(v0, v1) + m.Y;
+        out[3] = std::max(u0, u1) + std::max(v0, v1) + m.Y;
+        auto node = ignoreSelf ? clip->Parent : clip;
+        for (unsigned depth = 0; node && depth < 32; ++depth, node = node->Parent)
+            if (!(node->Flags & blackout::movie::ShownFlag))
+                return false;
+        return !node;
+    }
+
+    void StageGeometry::release()
+    {
+        blackout::GAllocator::free(s_Bounds);
+        s_Bounds = {};
     }
 
     void StageGeometry::place(std::uint32_t address, float x, float y, float scale)

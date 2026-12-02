@@ -1,5 +1,6 @@
 target_sources(blackout-runtime-module PRIVATE
     Baseline.cpp
+    mods/lifecycle/GameFrames.cpp
     mods/callbacks/GuestDispatchHook.cpp
     mods/callbacks/RawCallbackEntries.cpp
     mods/callbacks/GuestCallbacks.cpp

@@ -1,6 +1,8 @@
 #pragma once
+#include <array>
 #include <atomic>
 #include <blackout/GPointer.hpp>
+#include <forward_list>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -18,6 +20,8 @@ namespace localization
         bool bind(std::uint32_t stringID, const char* key);
         bool bindLiteral(std::uint32_t stringID, const char* literal);
 
+        blackout::GPointer<char> bindBuffer(std::uint32_t id, const char* name, std::size_t capacity);
+
         struct Substitution
         {
             std::string_view (*Argument)(std::uint32_t id);
@@ -28,6 +32,18 @@ namespace localization
         void stop();
 
     private:
+        struct Buffer
+        {
+            std::uint32_t ID;
+            std::string Name;
+            std::size_t Capacity;
+            blackout::GPointer<char> Text;
+            const Buffer* Next;
+        };
+
+        std::forward_list<Buffer> m_Buffers;
+        std::array<std::atomic<const Buffer*>, 256> m_Buckets{};
+
         struct BoundSubstitution
         {
             Substitution Rule;

@@ -1,7 +1,6 @@
 #include "MenuPointer.hpp"
 #include "input/keyboard/KeyboardPad.hpp"
 #include "ui/menu/FullscreenScenes.hpp"
-#include <blackout/Context.hpp>
 #include <blackout/ServiceRef.hpp>
 
 namespace input
@@ -33,7 +32,7 @@ namespace input
 
     void MenuPointer::update(const blackout::MovieInputFrame& frame)
     {
-        const blackout::GPointer<ui::MovieFrontend> frontend(frame.Frame.CPU.ebp);
+        const blackout::GPointer<ui::MovieFrontend> frontend(frame.Frontend);
         const bool menu = m_Page.update(frontend.resolve(), m_Snapshot);
         m_Window->setMenuMode(menu);
         const auto wheel = m_Window->takeWheel();

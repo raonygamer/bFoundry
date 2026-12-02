@@ -2,6 +2,8 @@
 
 Runtime provides the baseline PC integration and the C++23 mod SDK for the Blackout recompilation of **BLACK**. The baseline installs in `mods/bundled/blackout-runtime/`. It appears as one always-active module in the Mods menu. The host discovers providers by their `is_runtime` manifest property and negotiates `BlackoutQueryRuntime`. A newer compatible external copy can be selected from `mods/`. [Blackout](https://github.com/raonygamer/blackout)
 
+The runtime bootstrap uses ABI 2. The host calls startup and shutdown. Runtime registers its frame, native menu input, timeline and draw hooks through the mod API. Mods continue to use mod API version 2.
+
 ## Subsystems
 
 | Source | Responsibility |

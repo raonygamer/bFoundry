@@ -1,13 +1,17 @@
 #include "MovieClock.hpp"
 #include "simulation/timing/FrameClock.hpp"
 #include <algorithm>
-#include <blackout/Context.hpp>
-#include <blackout/GuestProbe.hpp>
 #include <blackout/RetailGameState.hpp>
 
 namespace ui
 {
-    std::uint32_t MovieClock::advance()
+    MovieClock& MovieClock::instance()
+    {
+        static MovieClock s_Clock;
+        return s_Clock;
+    }
+
+    void MovieClock::sample()
     {
         using Clock = std::chrono::steady_clock;
         const auto game = *retail::Game::Current;
@@ -18,20 +22,7 @@ namespace ui
         m_Previous = now;
         // Frontend timelines can catch up after a slow frame. In-level HUD movies follow the simulation cap.
         m_Fraction += 1000. * std::clamp(elapsed, 0., playing ? std::max(0., double(retailDelta)) : .25);
-        const auto milliseconds = static_cast<std::uint32_t>(m_Fraction);
-        m_Fraction -= milliseconds;
-        return milliseconds;
-    }
-
-    bool MovieClock::start(const blackout::ModAPI& api)
-    {
-        static MovieClock s_Clock;
-        s_Clock = {};
-        static constexpr blackout::GuestProbe s_Tick{ [](X86Context& cpu)
-        {
-            cpu.eax = s_Clock.advance();
-            return true;
-        } };
-        return s_Tick.publish(api, "MenuTick");
+        m_Milliseconds = static_cast<std::uint32_t>(m_Fraction);
+        m_Fraction -= m_Milliseconds;
     }
 }

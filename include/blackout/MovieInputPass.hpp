@@ -11,6 +11,8 @@ namespace blackout
         std::uint32_t (*Members)(X86Context&, std::uint32_t);
         std::uint32_t (*Find)(std::uint32_t, const char*);
 
+        std::uint32_t Frontend;
+
         std::uint32_t members(std::uint32_t object) const
         {
             return Members(Frame.CPU, object);
@@ -32,5 +34,5 @@ namespace blackout
         }
     };
 
-    inline constexpr char MovieInputPassService[] = "menu.movie.input.1";
+    inline constexpr char MovieInputPassService[] = "menu.movie.input.2";
 }

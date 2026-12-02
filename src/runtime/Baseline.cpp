@@ -13,6 +13,7 @@
 #include "interface/prompts/MenuArtwork.hpp"
 #include "interface/prompts/MenuLegends.hpp"
 #include "runtime/browser/Browser.hpp"
+#include "runtime/mods/lifecycle/GameFrames.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
 #include "runtime/mods/preferences/ModStorage.hpp"
 #include "simulation/Simulation.hpp"
@@ -52,7 +53,7 @@ namespace runtime
                ready(cinematics::Cinematics::start(api, input::MovieInput::commands()), "Cinematic initialization failed") &&
                api.publishService(blackout::ModImportService, &mods::ModManagement::imports()) &&
                api.publishService("menu.mods.2", &mods::ModManagement::service()) &&
-               api.publishService(blackout::ModsMenuService, &mods::ModManagement::service()) && Browser::publish(api);
+               api.publishService(blackout::ModsMenuService, &mods::ModManagement::service()) && Browser::publish(api) && mods::GameFrames::start(api);
     }
 
     void Baseline::event(const blackout::EventInfo* event)

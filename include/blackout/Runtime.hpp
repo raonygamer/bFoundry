@@ -3,7 +3,7 @@
 
 namespace blackout
 {
-    inline constexpr std::uint32_t RuntimeABIVersion = 1;
+    inline constexpr std::uint32_t RuntimeABIVersion = 2;
 
     struct RuntimeGuest
     {
@@ -51,7 +51,6 @@ namespace blackout
         std::uint32_t Version, Size;
         // All paths are absolute UTF-8. The selected DLL stays mapped through process exit.
         bool (*Start)(const RuntimeHost*, const char* modsDirectory, const char* ownDirectory);
-        void (*Tick)(bool gameplay, bool focused, int level);
         void (*Shutdown)();
     };
 

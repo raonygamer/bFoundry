@@ -16,6 +16,7 @@ namespace ui
         static std::optional<int> integer(std::uint32_t value);
         static std::string_view text(std::uint32_t value);
         bool setString(std::string_view path, std::string_view value);
+        bool setMemberString(X86Context& cpu, std::uint32_t clip, const char* key, const char* value);
         bool call(std::string_view path, std::string_view method);
         void release();
 

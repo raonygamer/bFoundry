@@ -47,6 +47,25 @@ namespace localization
         return inserted;
     }
 
+    blackout::GPointer<char> RetailText::bindBuffer(std::uint32_t id, const char* name, std::size_t capacity)
+    {
+        std::lock_guard lock(m_Mutex);
+        if (!name || !capacity || m_Rows.contains(id))
+            return {};
+        auto& bucket = m_Buckets[id % m_Buckets.size()];
+        for (auto* buffer = bucket.load(std::memory_order_relaxed); buffer; buffer = buffer->Next)
+            if (buffer->ID == id)
+                return buffer->Name == name && buffer->Capacity == capacity ? buffer->Text : blackout::GPointer<char>{};
+        auto text = blackout::GAllocator::allocate<char>(capacity);
+        if (text)
+        {
+            *text = 0;
+            const auto& entry = m_Buffers.emplace_front(id, name, capacity, text, bucket.load(std::memory_order_relaxed));
+            bucket.store(&entry, std::memory_order_release);
+        }
+        return text;
+    }
+
     bool RetailText::bindSubstitution(std::span<const std::uint32_t> ids, Substitution substitution)
     {
         if (!substitution.Format)
@@ -87,6 +106,12 @@ namespace localization
         auto& text = instance();
         const auto id = blackout::GPointer<LookupFrame>(cpu->esp)->StringID;
         text.m_Lookup(cpu, base);
+        for (auto* buffer = text.m_Buckets[id % text.m_Buckets.size()].load(std::memory_order_acquire); buffer; buffer = buffer->Next)
+            if (buffer->ID == id)
+            {
+                cpu->eax = buffer->Text.address();
+                return;
+            }
         auto entry = text.m_Rows.find(id);
         if (entry == text.m_Rows.end() || (!cpu->eax && !entry->second.Literal))
             return;
@@ -135,5 +160,10 @@ namespace localization
             blackout::GAllocator::free(buffer);
         m_Strings.clear();
         m_Rows.clear();
+        for (auto& bucket : m_Buckets)
+            bucket.store(nullptr, std::memory_order_release);
+        for (const auto& buffer : m_Buffers)
+            blackout::GAllocator::free(buffer.Text);
+        m_Buffers.clear();
     }
 }

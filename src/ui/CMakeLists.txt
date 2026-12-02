@@ -25,6 +25,10 @@ target_sources(blackout-runtime-module PRIVATE
     menu/SharedCategories.cpp
     menu/OptionScenes.cpp
     flash/MenuFont.cpp
+    flash/MovieMembers.cpp
+    flash/MovieBindings.cpp
+    menu/MoviePages.cpp
+    flash/MoviePlayback.cpp
     flash/StageProjection.cpp
     flash/StageGeometry.cpp
     flash/MovieScript.cpp

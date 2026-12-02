@@ -1,4 +1,5 @@
 #include "MovieScript.hpp"
+#include "MovieMembers.hpp"
 #include <algorithm>
 #include <bit>
 #include <blackout/FlashClip.hpp>
@@ -41,6 +42,7 @@ namespace ui
         struct ScriptVM
         {
             using Text = blackout::GPointer<const char>;
+            static constexpr blackout::GFunction<std::uint32_t(Text)> NewString{ 0xf5600 };
             static constexpr blackout::GFunction<void(Text, Text)> SetString{ 0x101790 };
             static constexpr blackout::GFunction<void(Text, std::uint32_t, std::uint32_t)> Call{ 0x101420 };
         };
@@ -119,6 +121,14 @@ namespace ui
             return false;
         ScriptVM::SetString(m_First, m_Second);
         return true;
+    }
+
+    bool MovieScript::setMemberString(X86Context& cpu, std::uint32_t clip, const char* key, const char* value)
+    {
+        if (!clip || !value || !prepare(value, {}))
+            return false;
+        const auto string = ScriptVM::NewString(m_First);
+        return string && MovieMembers::set(cpu, clip, key, string);
     }
 
     bool MovieScript::call(std::string_view path, std::string_view method)

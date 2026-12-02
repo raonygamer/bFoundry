@@ -6,6 +6,7 @@ namespace ui
     struct MoviePlayer
     {
         static const blackout::GPointer<blackout::GPointer<const MoviePlayer>> Current;
+        static constexpr blackout::GPointer<const unsigned> Ready{ 0x2ed408 };
         blackout::Padding<0x18> BeforeMovies;
         blackout::GPointer<const blackout::movie::ClipHandle> Movies;
 

@@ -2,6 +2,6 @@
 
 BLACKOUT_EXPORT const blackout::Runtime* BlackoutQueryRuntime(std::uint32_t version)
 {
-    static constexpr blackout::Runtime s_Runtime{ blackout::RuntimeABIVersion, sizeof(blackout::Runtime), mods::start, mods::tick, mods::shutdown };
+    static constexpr blackout::Runtime s_Runtime{ blackout::RuntimeABIVersion, sizeof(blackout::Runtime), mods::start, mods::shutdown };
     return version == s_Runtime.Version ? &s_Runtime : nullptr;
 }
