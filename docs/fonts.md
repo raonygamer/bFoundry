@@ -45,7 +45,7 @@ File, package asset and in-memory font registration use the same font library. A
 
 **AA Strength** controls the edge filter from 0% to 200% in 25% steps. The default is 150%. At 100%, each pixel integrates the outline across one output pixel. At 0%, each pixel samples its center.
 
-**Sharpness Strength** adjusts the contrast of partially covered glyph edges after AA. It ranges from 0% to 100% (the default) in 25% steps. Changes take effect while the menu is open.
+**Sharpness Strength** adjusts the contrast of partially covered glyph edges after AA. It ranges from 0% (the default) to 100% in 25% steps. Changes take effect while the menu is open.
 
 **Glyph Spacing** defaults to On and measures the visible edges across the height of each letter to set its side bearings. Turning it off restores the authored spacing.
 

@@ -88,6 +88,7 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
     },
                                                         []
     {
+        MenuArtwork::draw();
         ui::MovieInterpolation::instance().end();
     } };
     static constexpr blackout::MenuTimelineProvider s_Timeline{ advance, MenuRails::place };

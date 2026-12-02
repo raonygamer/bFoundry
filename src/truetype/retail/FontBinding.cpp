@@ -302,7 +302,7 @@ namespace retail
         m_AppliedSpacing = false;
         m_FontDirectory.clear();
         m_AppliedAA = 100;
-        m_AppliedSharpness = 100;
+        m_AppliedSharpness = 0;
         m_API = nullptr;
     }
 }

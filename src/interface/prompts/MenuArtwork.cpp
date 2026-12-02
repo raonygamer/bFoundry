@@ -174,17 +174,14 @@ namespace presentation
             });
     }
 
+    void MenuArtwork::draw()
+    {
+        GameCanvas::instance().drawMovieSprites(s_Frame);
+        s_Frame.clear();
+    }
+
     bool MenuArtwork::publish(const blackout::ModAPI& api)
     {
-        static constexpr blackout::HUDLayer s_Layer{ []
-        {
-            return !s_Frame.empty();
-        }, [](const blackout::HUDCanvas& canvas)
-        {
-            for (const auto& sprite : s_Frame)
-                GameCanvas::instance().sprite(sprite.Image, sprite.X * canvas.Width, sprite.Y * 480, sprite.Width * canvas.Width, sprite.Height * 480, sprite.Opacity);
-            s_Frame.clear();
-        } };
         static constexpr blackout::MovieSprites s_Sprites{ isAnchor, []
         {
             return !s_Anchors.empty() && ui::FullscreenScenes::opacity() > 0;
@@ -199,6 +196,6 @@ namespace presentation
                     return frame.stageBounds(clip.address(), box);
                 }, frame.Submit);
         } };
-        return api.publishService(blackout::MovieSpritesService, &s_Sprites) && api.publishService(blackout::MenuGlyphsService, &service()) && api.publishService("hud.layer.blackout-runtime.menu-artwork", &s_Layer);
+        return api.publishService(blackout::MovieSpritesService, &s_Sprites) && api.publishService(blackout::MenuGlyphsService, &service());
     }
 }

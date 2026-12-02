@@ -19,7 +19,7 @@ namespace fonts
             blackout::Preference{ "scalable_fonts", Boolean, 1 },
             blackout::Preference{ "font_aa_strength", Integer, 150 },
             blackout::Preference{ "font_glyph_spacing", Boolean, 1 },
-            blackout::Preference{ "font_sharpness_strength", Integer, 100 }
+            blackout::Preference{ "font_sharpness_strength", Integer, 0 }
         };
         constexpr int s_PercentStep = 25, s_MaxAA = 200, s_MaxSharpness = 100;
 

@@ -61,11 +61,10 @@ namespace presentation
         return display::RetailDisplay::aspect();
     }
 
-    bool GameCanvas::begin()
+    bool GameCanvas::prepare()
     {
         const auto view = Viewport::Current;
-        m_Font = *Drawing::Small;
-        if (!m_Font || !view->Width || !view->Height)
+        if (!view->Width || !view->Height)
             return false;
         if (!m_Scratch)
             m_Scratch = blackout::GAllocator::allocate<Scratch>();
@@ -74,6 +73,27 @@ namespace presentation
         m_Scratch->Origin = {};
         m_Unit = view->Height / 480.f;
         m_Narrow = float(view->Width) / view->Height / aspect();
+        return true;
+    }
+
+    // The Flash player already owns a retail 2D pass. Submit its legends before
+    // that pass ends so pause pages and frontend pages share draw order and fades.
+    void GameCanvas::drawMovieSprites(std::span<const blackout::ViewSprite> sprites)
+    {
+        if (sprites.empty() || !prepare())
+            return;
+        const auto material = *Drawing::Material;
+        const auto width = aspect() * 480.f;
+        for (const auto& icon : sprites)
+            sprite(icon.Image, icon.X * width, icon.Y * 480.f, icon.Width * width, icon.Height * 480.f, icon.Opacity);
+        bind(material);
+    }
+
+    bool GameCanvas::begin()
+    {
+        m_Font = *Drawing::Small;
+        if (!m_Font || !prepare())
+            return false;
         Drawing::Begin();
         m_ScaleX = m_Font->ScaleX;
         m_Font->ScaleX *= m_Narrow;

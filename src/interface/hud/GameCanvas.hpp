@@ -2,6 +2,7 @@
 #include "core/game/GameFonts.hpp"
 #include "interface/artwork/PromptAtlas.hpp"
 #include <blackout/HUDLayer.hpp>
+#include <span>
 #include <string_view>
 
 namespace presentation
@@ -13,6 +14,7 @@ namespace presentation
         static std::array<unsigned, 2> viewport();
         static float aspect();
         bool begin();
+        void drawMovieSprites(std::span<const blackout::ViewSprite> sprites);
         void end();
         void release();
         blackout::HUDCanvas canvas();
@@ -29,6 +31,7 @@ namespace presentation
         blackout::GPointer<Scratch> m_Scratch;
         blackout::GPointer<retail::Font> m_Font;
         float m_Unit{}, m_Narrow{}, m_ScaleX{};
+        bool prepare();
         unsigned convert(const char* text);
     };
 }
