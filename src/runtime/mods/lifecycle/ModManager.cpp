@@ -185,19 +185,34 @@ namespace mods
             return 0;
         }
 
-        blackout::Handle registerHook(void* owner, uint32_t address, blackout::GuestFunction replacement, blackout::GuestFunction* original)
+        blackout::Handle addHook(void* owner, uint32_t address, GuestInterception interception, blackout::GuestFunction* original)
         {
-            if (!authorized(owner) || !replacement || !original)
+            if (!authorized(owner))
                 return 0;
             void* target = reinterpret_cast<void*>(s_Registry.resolve(address));
             if (!target)
                 return 0;
             const auto handle = s_NextHandle++;
             s_Caller->Hooks.emplace(handle, target);
-            if (installHook(target, replacement, original, s_Caller->Code, &s_Caller->Loaded))
+            if (installHook(target, interception, original, s_Caller->Code, &s_Caller->Loaded))
                 return handle;
             s_Caller->Hooks.erase(handle);
             return 0;
+        }
+
+        blackout::Handle registerHook(void* owner, uint32_t address, blackout::GuestFunction replacement, blackout::GuestFunction* original)
+        {
+            return replacement && original ? addHook(owner, address, { replacement }, original) : 0;
+        }
+
+        blackout::Handle registerGuestProbe(void* owner, uint32_t address, blackout::GuestCondition condition, uint32_t alternate)
+        {
+            if (!authorized(owner) || !condition || (alternate && alternate == address))
+                return 0;
+            auto next = alternate ? s_Registry.resolve(alternate) : nullptr;
+            if (alternate && !next)
+                return 0;
+            return addHook(owner, address, { nullptr, condition, next }, nullptr);
         }
 
         blackout::Handle patchGuest(void* owner, uint32_t address, const void* expected, const void* bytes, size_t size)
@@ -371,7 +386,8 @@ namespace mods
                     {
                         mod.Code->Event = runtime::Baseline::event;
                         mod.Code->Unload = runtime::Baseline::stop;
-                        ok = runtime::Baseline::start(mod.API);
+                        static constexpr blackout::GuestProbes s_Probes{ registerGuestProbe };
+                        ok = mod.API.publishService(blackout::GuestProbesService, &s_Probes) && runtime::Baseline::start(mod.API, s_Probes);
                     }
                     else if (mod.Info.APIVersion == 1)
                     {

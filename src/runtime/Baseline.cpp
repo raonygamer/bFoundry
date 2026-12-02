@@ -24,7 +24,7 @@
 
 namespace runtime
 {
-    bool Baseline::start(const blackout::ModAPI& api)
+    bool Baseline::start(const blackout::ModAPI& api, const blackout::GuestProbes& probes)
     {
         auto ready = [&](bool success, const char* failure)
         {
@@ -47,7 +47,7 @@ namespace runtime
                ready(audio::Audio::start(api, presentation::FocusPause::state()), "Audio initialization failed") &&
                ready(display::Display::start(api), "Display initialization failed") &&
                ready(input::Input::start(api), "Input initialization failed") &&
-               ready(simulation::Simulation::start(api, input::AdaptiveTriggers::weaponEvents()), "Simulation initialization failed") &&
+               ready(simulation::Simulation::start(api, probes, input::AdaptiveTriggers::weaponEvents()), "Simulation initialization failed") &&
                ready(presentation::Interface::start(api), "Interface initialization failed") &&
                ready(fonts::TrueType::start(api), "TrueType initialization failed") &&
                ready(decoders::Decoders::start(api), "Decoder initialization failed") &&

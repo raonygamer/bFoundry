@@ -12,7 +12,7 @@ namespace mods
         struct Binding
         {
             std::shared_ptr<void> Owner;
-            blackout::GuestFunction Replacement;
+            GuestInterception Interception;
             const std::atomic<bool>* Active;
         };
 
@@ -23,7 +23,7 @@ namespace mods
         };
 
         // Each bridge retains its target's trampoline. A thread already redirected into
-        // the bridge can Finish even if disable has just restored the original code.
+        // the bridge can finish even if disable has just restored the original code.
         constexpr size_t s_SlotCount = 512;
         std::array<Slot, s_SlotCount> s_Slots;
         std::map<void*, size_t> s_Assigned;
@@ -32,11 +32,24 @@ namespace mods
         void dispatch(X86Context* cpu, uint8_t* base)
         {
             auto& slot = s_Slots[Index];
-            auto binding = slot.Current.load();
-            if (binding && binding->Active->load())
-                binding->Replacement(cpu, base);
-            else
-                slot.Hook.original<blackout::GuestFunction>()(cpu, base);
+            auto next = slot.Hook.original<blackout::GuestFunction>();
+            {
+                auto binding = slot.Current.load();
+                if (binding && binding->Active->load())
+                {
+                    const auto& hook = binding->Interception;
+                    if (hook.Replacement)
+                        return hook.Replacement(cpu, base);
+                    if (!hook.Condition(*cpu) && hook.Alternate)
+                        next = hook.Alternate;
+                }
+            }
+            // Release the module lease before tail-dispatching the retail block.
+            // A guest loop can revisit this entry once for every visible object.
+#ifdef __clang__
+            [[clang::musttail]]
+#endif
+            return next(cpu, base);
         }
 
         template <size_t... Index>
@@ -48,7 +61,7 @@ namespace mods
         constexpr auto s_Bridges = bridges(std::make_index_sequence<s_SlotCount>{});
     }
 
-    bool installHook(void* target, blackout::GuestFunction replacement, blackout::GuestFunction* original, const std::shared_ptr<void>& owner, const std::atomic<bool>* active)
+    bool installHook(void* target, GuestInterception interception, blackout::GuestFunction* original, const std::shared_ptr<void>& owner, const std::atomic<bool>* active)
     {
         auto found = s_Assigned.find(target);
         size_t index = found == s_Assigned.end() ? s_Assigned.size() : found->second;
@@ -65,8 +78,9 @@ namespace mods
             slot.Hook = std::move(*hook);
             s_Assigned.emplace(target, index);
         }
-        *original = slot.Hook.original<blackout::GuestFunction>();
-        slot.Current.store(std::make_shared<Binding>(Binding{ owner, replacement, active }));
+        if (original)
+            *original = slot.Hook.original<blackout::GuestFunction>();
+        slot.Current.store(std::make_shared<Binding>(Binding{ owner, interception, active }));
         if (slot.Hook.enable())
             return true;
         slot.Current.store(nullptr);

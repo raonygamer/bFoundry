@@ -1,5 +1,5 @@
 #pragma once
-#include <blackout/ModAPI.hpp>
+#include <blackout/GuestProbe.hpp>
 #include <blackout/WeaponEvents.hpp>
 
 namespace simulation
@@ -7,6 +7,6 @@ namespace simulation
     class Simulation
     {
     public:
-        static bool start(const blackout::ModAPI& api, const blackout::WeaponEvents& weapons);
+        static bool start(const blackout::ModAPI& api, const blackout::GuestProbes& probes, const blackout::WeaponEvents& weapons);
     };
 }

@@ -1,18 +1,30 @@
 #pragma once
-#include <blackout/ModAPI.hpp>
-#include <string>
+#include <blackout/ServiceRef.hpp>
 
 namespace blackout
 {
-    // A named instruction boundary exported by a recompiled image. False chooses the
-    // configured alternate branch at conditional sites. Unregistered sites continue normally.
+    using GuestCondition = bool (*)(X86Context&);
+
+    struct GuestProbes
+    {
+        Handle (*Install)(void* owner, std::uint32_t entry, GuestCondition condition, std::uint32_t alternate);
+
+        Handle install(const ModAPI& owner, std::uint32_t entry, GuestCondition condition, std::uint32_t alternate = 0) const
+        {
+            return Install(owner.Owner, entry, condition, alternate);
+        }
+    };
+
+    inline constexpr char GuestProbesService[] = "guest.probes.1";
+
     struct GuestProbe
     {
-        bool (*Invoke)(X86Context&);
+        GuestCondition Invoke;
 
-        bool publish(const ModAPI& api, const char* site) const
+        Handle install(const ModAPI& api, std::uint32_t entry, std::uint32_t alternate = 0) const
         {
-            return api.publishService((std::string("guest.probe.") + site).c_str(), this);
+            ServiceRef<GuestProbes> probes(api, GuestProbesService);
+            return probes ? probes->install(api, entry, Invoke, alternate) : 0;
         }
     };
 }

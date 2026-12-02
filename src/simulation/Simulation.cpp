@@ -19,9 +19,9 @@ namespace simulation
         }
     }
 
-    bool Simulation::start(const blackout::ModAPI& api, const blackout::WeaponEvents& weapons)
+    bool Simulation::start(const blackout::ModAPI& api, const blackout::GuestProbes& probes, const blackout::WeaponEvents& weapons)
     {
-        return FrameClock::start(api) && SoundCountdown::start(api) && Physics::start(api) && Debris::start(api) &&
+        return FrameClock::start(api) && SoundCountdown::start(api) && Physics::start(api) && Debris::start(api, probes) &&
                WeaponTiming::start(api, weapons) && MovementSpeed::install<easeMovement>(api);
     }
 }
