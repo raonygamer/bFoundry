@@ -79,6 +79,7 @@ namespace runtime
         fonts::TrueType::stop();
         presentation::Interface::stop();
         input::Input::stop();
+        display::Display::stop();
         localization::Internationalization::stop();
         ui::UI::stop();
     }

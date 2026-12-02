@@ -13,12 +13,12 @@ namespace display
             World,
             Model
         };
+        static void transform(float zoom, float aimedZoom, blackout::Projection& projection);
         static bool publish(const blackout::ModAPI& api);
         static const blackout::SettingValues& controls();
 
     private:
         static void reset();
         static void value(int control, int step, char* text, std::size_t size);
-        static void transform(float zoom, float aimedZoom, blackout::Projection& projection);
     };
 }
