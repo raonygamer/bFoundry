@@ -44,15 +44,16 @@ namespace runtime
             else if (!dialog && detailOffset + i == 2)
                 stage.tint(clip, .76f, .87f, .94f);
         }
-        page.place(field(Toggle), right + 25, 336);
-        page.place(field(Confirm), right, 393, .9f);
-        page.place(field(Back), right, 421, .9f);
-        page.place(field(Select), right + 25, 365, .9f);
+        constexpr float legendX = right + 25.f;
+        page.place(field(Toggle), legendX, 336);
+        page.place(field(Confirm), legendX, 393, .9f);
+        page.place(field(Back), legendX, 421, .9f);
+        page.place(field(Select), legendX, 365, .9f);
         page.place(field(Import), left + 25, 393, .9f);
         page.place(field(Warning), left, 454, .75f);
         stage.tint(field(Warning), 2.3f, 1.55f, .3f);
         page.place(field(Message), left, 420, .75f);
-        page.place(field(Restart), right + 25, 454, .9f);
+        page.place(field(Restart), legendX, 454, .9f);
         page.place(field(Cancel), right, 305);
         page.place(field(Accept), right, 332);
         const float width = slot(focus) < m_Count ? right - left - 18.f : 160.f;

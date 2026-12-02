@@ -49,13 +49,7 @@ namespace runtime
         for (std::size_t i = 0; i < FieldCount; ++i)
         {
             auto& item = m_Fields[i];
-            if (i == Confirm || i == Back)
-            {
-                item.Handle = Clip(s.member(m_Main.address(), i == Confirm ? "ConfirmPrompt" : "BackPrompt"));
-                if (item.Handle)
-                    item.Text = s.bindText(s.member(item.Handle.address(), "Text"), nullptr, ("$BO_ModLegend" + std::to_string(i)).c_str());
-            }
-            if (!item.Text && !copy(item, "BO_ModField", i, 288 + i))
+            if (!copy(item, "BO_ModField", i, 288 + i))
                 return false;
         }
         s.runActions();
@@ -120,7 +114,7 @@ namespace runtime
     void BrowserView::legend(const blackout::MenuScript& s, const blackout::MenuGlyphs& glyphs, Field i, const char* label, const char* icon)
     {
         text(s, i, label, true);
-        if (*label && !s.member(field(i), "Button"))
+        if (*label)
             glyphs.place(s.CPU, field(i), icon);
     }
 
