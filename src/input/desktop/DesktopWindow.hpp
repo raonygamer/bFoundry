@@ -4,6 +4,9 @@
 #include <blackout/ModAPI.hpp>
 #include <blackout/PresentationArea.hpp>
 #include <blackout/RasterLayers.hpp>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 
 namespace input

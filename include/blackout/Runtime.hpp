@@ -55,6 +55,34 @@ namespace blackout
         bool (*Start)(const RuntimeHost*, const char* modsDirectory, const char* ownDirectory);
         void (*Shutdown)();
         bool (*WindowMessage)(void* window, std::uint32_t message, std::uintptr_t wParam, std::intptr_t lParam, std::intptr_t* result);
+        // Optional, side-effect-free package validation before Start. A rejected DLL can be unmapped.
+        using Report = void (*)(const char*);
+        bool (*AcceptsPackage)(const char* directory, Report report){};
+
+        bool compatible(std::uint32_t version) const
+        {
+            return Version == version && Size >= offsetof(Runtime, AcceptsPackage) && Start && Shutdown;
+        }
+
+        bool acceptsPackage(const char* directory, Report report) const
+        {
+            return Size < offsetof(Runtime, AcceptsPackage) + sizeof(AcceptsPackage) || !AcceptsPackage || AcceptsPackage(directory, report);
+        }
+
+        bool start(const RuntimeHost& host, const char* modsDirectory, const char* ownDirectory) const
+        {
+            return Start(&host, modsDirectory, ownDirectory);
+        }
+
+        void shutdown() const
+        {
+            Shutdown();
+        }
+
+        bool windowMessage(void* window, std::uint32_t message, std::uintptr_t wParam, std::intptr_t lParam, std::intptr_t* result) const
+        {
+            return WindowMessage && WindowMessage(window, message, wParam, lParam, result);
+        }
     };
 
     using QueryRuntime = const Runtime* (*)(std::uint32_t);
