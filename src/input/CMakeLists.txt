@@ -11,6 +11,7 @@ target_sources(blackout-runtime-module PRIVATE
     settings/InputValue.cpp
     settings/ControllerSettings.cpp
     settings/KeyboardSettings.cpp
+    controls/ControllerPorts.cpp
     controls/Bindings.cpp
     controls/MovieInput.cpp
     dualsense/AdaptiveTriggers.cpp

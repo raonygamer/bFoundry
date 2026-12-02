@@ -1,4 +1,5 @@
 #include "ControllerSettings.hpp"
+#include "../controls/ControllerPorts.hpp"
 #include <algorithm>
 #include <blackout/ControllerInput.hpp>
 #include <blackout/SettingValues.hpp>
@@ -73,6 +74,6 @@ namespace input
         {
             return s_Options.read(Control::AimAssist).Value != 0;
         } };
-        return api.publishService(blackout::ControllerInputService, &s_Response) && api.publishService(Service, &controls());
+        return api.publishService(blackout::ControllerInputService, &s_Response) && api.publishService(Service, &controls()) && ControllerPorts::publish(api, s_Response);
     }
 }

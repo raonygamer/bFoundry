@@ -38,5 +38,23 @@ namespace blackout
         }
     };
 
+    struct ControllerPorts
+    {
+        ControllerInput Response;
+        void (*PrepareTriggers)(int port, bool connected, std::uint8_t& left, std::uint8_t& right);
+        void (*Rumble)(int port, std::uint16_t& left, std::uint16_t& right);
+
+        void prepareTriggers(int port, bool connected, std::uint8_t& left, std::uint8_t& right) const
+        {
+            PrepareTriggers(port, connected, left, right);
+        }
+
+        void rumble(int port, std::uint16_t& left, std::uint16_t& right) const
+        {
+            Rumble(port, left, right);
+        }
+    };
+
+    inline constexpr char ControllerPortsService[] = "input.controller.ports.1";
     inline constexpr char ControllerInputService[] = "input.controller.response.1";
 }
