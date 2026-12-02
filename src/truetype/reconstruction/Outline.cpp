@@ -37,7 +37,7 @@ namespace fonts
             // Degree reduction with a subpixel error bound in source texels.
             const Point q{ (3 * (b.X + c.X) - a.X - d.X) * .25, (3 * (b.Y + c.Y) - a.Y - d.Y) * .25 };
             const auto error = std::hypot(d.X - 3 * c.X + 3 * b.X - a.X, d.Y - 3 * c.Y + 3 * b.Y - a.Y);
-            if (error <= .65 || depth == 8)
+            if (error <= .8 || depth == 8)
             {
                 contour.push_back({ q.X, q.Y, false });
                 contour.push_back({ d.X, d.Y, true });
@@ -71,8 +71,8 @@ namespace fonts
             return {};
         // Discard isolated contours smaller than one quarter of a source texel.
         params->turdsize = s_Density * s_Density / 4;
-        params->alphamax = .65;
-        params->opttolerance = .15 * s_Density;
+        params->alphamax = .60;
+        params->opttolerance = .05 * s_Density;
         std::unique_ptr<potrace_state_t, decltype(&potrace_state_free)> result(potrace_trace(params.get(), &bitmap), potrace_state_free);
         if (!result || result->status != POTRACE_STATUS_OK || !result->plist)
             return {};

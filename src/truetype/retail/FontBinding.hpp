@@ -67,7 +67,7 @@ namespace retail
         std::array<Slot, 2> m_Slots;
         std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterial>> m_Materials;
         std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterialParameters>> m_Parameters;
-        std::atomic<int> m_AAStrength{};
+        std::atomic<int> m_AAStrength{ 100 };
         std::atomic<bool> m_GlyphSpacing{ true }, m_ScalableFonts{ true };
         int m_AppliedAA{ 100 };
         bool m_AppliedSpacing{};

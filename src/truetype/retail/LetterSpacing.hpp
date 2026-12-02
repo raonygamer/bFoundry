@@ -1,4 +1,5 @@
 #pragma once
+#include "truetype/reconstruction/BitmapFace.hpp"
 #include <blackout/GPointer.hpp>
 #include <vector>
 
@@ -22,7 +23,7 @@ namespace retail
         {
         }
 
-        void add(LetterTarget target, float inkLeft, float inkWidth, int atlasWidth);
+        void add(LetterTarget target, const fonts::BitmapFace& face, fonts::GlyphCell cell, float inkLeft, float inkRight);
         void setEnabled(const blackout::ModAPI& api, const Font& font, bool enabled);
 
     private:

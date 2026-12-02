@@ -88,7 +88,7 @@ namespace retail
             for (int y = cell.Y; y < cell.Y + cell.H; ++y)
                 std::fill_n(data.begin() + (1 + h + y) * w + cell.X, cell.W, record);
             const auto [first, last] = source.Letters.equal_range(cell);
-            for (auto it = first; it != last; ++it) atlas->m_Spacing.add(it->second, left + ink.Left * scaleX, (ink.Right - ink.Left) * scaleX, w);
+            for (auto it = first; it != last; ++it) atlas->m_Spacing.add(it->second, source, cell, left + ink.Left * scaleX, left + ink.Right * scaleX);
         }
         if (data.size() == initial)
             return {};
