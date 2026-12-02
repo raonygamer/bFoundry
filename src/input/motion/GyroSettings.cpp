@@ -124,6 +124,12 @@ namespace input
         return s_Menu;
     }
 
+    blackout::CameraTurn GyroSettings::take(std::uint64_t ns)
+    {
+        std::lock_guard lock(s_Instance.m_Mutex);
+        return s_Instance.m_Motion.take(s_Instance.m_Options, ns);
+    }
+
     bool GyroSettings::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::Preferences> prefs(api, blackout::PreferencesService);
@@ -155,11 +161,7 @@ namespace input
             s_Instance.m_Motion.disconnect(id);
         }
         };
-        static constexpr blackout::CameraMotion s_Camera{ [](std::uint64_t ns)
-        {
-            std::lock_guard lock(s_Instance.m_Mutex);
-            return s_Instance.m_Motion.take(s_Instance.m_Options, ns);
-        } };
+        static constexpr blackout::CameraMotion s_Camera{ take };
 
         return api.publishService(blackout::ControllerSensorsService, &s_Sensors) && api.publishService(blackout::CameraMotionService, &s_Camera) && api.publishService(Service, &controls());
     }

@@ -40,22 +40,26 @@ namespace input
         return float(s_Options.read(Control::WalkSpeed).Value) / 100.f;
     }
 
+    void KeyboardSettings::mouseMotion(float& x, float& y, bool aiming)
+    {
+        s_Options.look(x, y, aiming);
+        if (s_Options.read(Control::InvertX).Value)
+            x = -x;
+        if (s_Options.read(Control::InvertY).Value)
+            y = -y;
+    }
+
+    bool KeyboardSettings::holdAim()
+    {
+        return s_Options.read(Control::HoldAim).Value != 0;
+    }
+
     bool KeyboardSettings::publish(const blackout::ModAPI& api)
     {
         if (!s_Options.load(api))
             return false;
 
-        static constexpr mods::KeyboardResponse s_Response{ [](float& x, float& y, bool aiming)
-        {
-            s_Options.look(x, y, aiming);
-            if (s_Options.read(Control::InvertX).Value)
-                x = -x;
-            if (s_Options.read(Control::InvertY).Value)
-                y = -y;
-        }, walkMultiplier, []
-        {
-            return s_Options.read(Control::HoldAim).Value != 0;
-        } };
+        static constexpr mods::KeyboardResponse s_Response{ mouseMotion, walkMultiplier, holdAim };
         return api.publishService(mods::KeyboardResponseService, &s_Response) && api.publishService(Service, &controls());
     }
 }

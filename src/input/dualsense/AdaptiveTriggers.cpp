@@ -108,6 +108,11 @@ namespace input
         return s_Weapons;
     }
 
+    blackout::AimPressure AdaptiveTriggers::aim()
+    {
+        return s_Instance.m_Aim.load();
+    }
+
     bool AdaptiveTriggers::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::GamepadOutput> output(api, blackout::GamepadOutputService);
@@ -124,10 +129,7 @@ namespace input
         {
             return s_Instance.update(device, bindings, playing);
         },
-            []
-        {
-            return s_Instance.m_Aim.load();
-        }
+            aim
         };
         return api.publishService(blackout::WeaponEventsService, &weaponEvents()) && api.publishService(blackout::GamepadEffectsService, &s_Effects);
     }

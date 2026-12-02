@@ -11,6 +11,7 @@ namespace input
     class AdaptiveTriggers
     {
     public:
+        static blackout::AimPressure aim();
         static bool publish(const blackout::ModAPI& api);
         static void release();
         static const blackout::WeaponEvents& weaponEvents();

@@ -22,6 +22,8 @@ namespace input
         static constexpr char Service[] = "input.keyboard.settings.1";
         static const blackout::SettingValues& controls();
         static float walkMultiplier();
+        static void mouseMotion(float& x, float& y, bool aiming);
+        static bool holdAim();
         static bool publish(const blackout::ModAPI& api);
 
     private:

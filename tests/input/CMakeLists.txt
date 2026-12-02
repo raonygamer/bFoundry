@@ -5,3 +5,7 @@ add_executable(KeyboardPadTest KeyboardPadTest.cpp ../../src/input/keyboard/Keyb
 target_compile_features(KeyboardPadTest PRIVATE cxx_std_23)
 target_include_directories(KeyboardPadTest PRIVATE ../../src ../../include)
 add_test(NAME KeyboardPad COMMAND KeyboardPadTest)
+add_executable(LookControllerTest LookControllerTest.cpp ../../src/input/camera/LookController.cpp)
+target_compile_features(LookControllerTest PRIVATE cxx_std_23)
+target_include_directories(LookControllerTest PRIVATE ../../src ../../include)
+add_test(NAME LookController COMMAND LookControllerTest)

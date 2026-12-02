@@ -1,4 +1,5 @@
 #include "Input.hpp"
+#include "camera/CameraInput.hpp"
 #include "controls/Bindings.hpp"
 #include "controls/MovieInput.hpp"
 #include "dualsense/AdaptiveTriggers.hpp"
@@ -23,7 +24,7 @@ bool input::Input::start(const blackout::ModAPI& api)
         return false;
     if (!input::AdaptiveTriggers::publish(api))
         return false;
-    return ProfileKeyboard::start(api);
+    return CameraInput::start(api) && ProfileKeyboard::start(api);
 }
 
 void input::Input::stop()

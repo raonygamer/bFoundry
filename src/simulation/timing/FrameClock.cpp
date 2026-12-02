@@ -44,11 +44,6 @@ namespace simulation
         }
     }
 
-    double GameTimer::steps() const
-    {
-        return WholeSteps + static_cast<double>(PartialSteps) / std::max(Divisor, 1u);
-    }
-
     bool FrameClock::start(const blackout::ModAPI& api)
     {
         s_Last = {};

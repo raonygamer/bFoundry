@@ -22,6 +22,9 @@ namespace input
         };
         static constexpr char Service[] = "input.controller.settings.1";
         static const blackout::SettingValues& controls();
+        static void look(float& x, float& y, bool aiming);
+        static bool holdAim();
+        static bool aimAssist();
         static bool publish(const blackout::ModAPI& api);
 
     private:

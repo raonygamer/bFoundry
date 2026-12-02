@@ -47,6 +47,21 @@ namespace input
         return s_Values;
     }
 
+    void ControllerSettings::look(float& x, float& y, bool aiming)
+    {
+        s_Options.look(x, y, aiming);
+    }
+
+    bool ControllerSettings::holdAim()
+    {
+        return s_Options.read(Control::HoldAim).Value != 0;
+    }
+
+    bool ControllerSettings::aimAssist()
+    {
+        return s_Options.read(Control::AimAssist).Value != 0;
+    }
+
     bool ControllerSettings::publish(const blackout::ModAPI& api)
     {
         if (!s_Options.load(api))
@@ -59,21 +74,12 @@ namespace input
             const auto zone = float(s_Options.read(Control::DeadZone).asFloat());
             if (zone > 0 && zone != InputValue::RetailDeadZone)
                 for (auto axis : { &lx, &ly, &rx, &ry }) *axis = moveDeadZone(*axis, zone);
-        }, [](float& x, float& y, bool aiming)
-        {
-            s_Options.look(x, y, aiming);
-        }, [](std::uint16_t& left, std::uint16_t& right)
+        }, look, [](std::uint16_t& left, std::uint16_t& right)
         {
             const auto percent = static_cast<unsigned>(std::clamp<std::int64_t>(s_Options.read(Control::Rumble).Value, 10, 200));
             left = static_cast<std::uint16_t>(std::min(left * percent / 100, 65535u));
             right = static_cast<std::uint16_t>(std::min(right * percent / 100, 65535u));
-        }, []
-        {
-            return s_Options.read(Control::HoldAim).Value != 0;
-        }, []
-        {
-            return s_Options.read(Control::AimAssist).Value != 0;
-        } };
+        }, holdAim, aimAssist };
         return api.publishService(blackout::ControllerInputService, &s_Response) && api.publishService(Service, &controls()) && ControllerPorts::publish(api, s_Response);
     }
 }
