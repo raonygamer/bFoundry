@@ -9,6 +9,7 @@ namespace ui
     {
     public:
         static const blackout::NativeStage& service();
+        static float horizontalInset();
         static blackout::ClipTransform parentTransform(blackout::movie::ClipHandle clip);
 
     private:

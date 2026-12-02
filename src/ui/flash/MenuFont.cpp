@@ -1,4 +1,5 @@
 #include "MenuFont.hpp"
+#include "StageGeometry.hpp"
 #include "core/game/GameFonts.hpp"
 #include <algorithm>
 #include <blackout/MenuFont.hpp>
@@ -9,11 +10,6 @@ namespace ui
 {
     namespace
     {
-        struct Stage
-        {
-            static constexpr blackout::GPointer<const float> HorizontalInset{ 0x295DA4 };
-        };
-
         std::uint16_t nextCharacter(std::string_view& text)
         {
             // A retail glyph key holds one BMP code point.
@@ -50,7 +46,7 @@ namespace ui
             return game ? game->menuFont().address() : 0u;
         }, measure, []
         {
-            return *Stage::HorizontalInset;
+            return StageGeometry::horizontalInset();
         } };
         return s_Service;
     }

@@ -2,6 +2,7 @@ target_sources(blackout-runtime-module PRIVATE
     Input.cpp
     camera/CameraInput.cpp
     camera/LookController.cpp
+    pointer/MenuPointer.cpp
     keyboard/KeyboardMapping.cpp
     keyboard/KeyboardPad.cpp
     keyboard/ProfileKeyboard.cpp

@@ -55,6 +55,14 @@ namespace ui
         return string && string->Length <= string->Capacity ? std::string_view(string->Text, string->Length) : std::string_view{};
     }
 
+    float MovieScript::number(std::uint32_t address)
+    {
+        const blackout::GPointer<const ScriptValue> value(address);
+        if (value && value->type() == ScriptValue::Type::Integer)
+            return static_cast<float>(std::bit_cast<std::int32_t>(value->Payload));
+        return value && value->type() == ScriptValue::Type::Float ? std::bit_cast<float>(value->Payload) : 0.f;
+    }
+
     std::optional<int> MovieScript::integer(std::uint32_t address)
     {
         const blackout::GPointer<const ScriptValue> value(address);

@@ -12,6 +12,7 @@ namespace ui
         MovieScript(const MovieScript&) = delete;
         MovieScript& operator=(const MovieScript&) = delete;
 
+        static float number(std::uint32_t value);
         static std::optional<int> integer(std::uint32_t value);
         static std::string_view text(std::uint32_t value);
         bool setString(std::string_view path, std::string_view value);

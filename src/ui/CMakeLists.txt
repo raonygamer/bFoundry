@@ -9,6 +9,9 @@ target_sources(blackout-runtime-module PRIVATE
     animation/SelectorLayout.cpp
     animation/RowReveal.cpp
     menu/FullscreenScenes.cpp
+    menu/MoviePageState.cpp
+    menu/FocusGraph.cpp
+    menu/PointerNavigation.cpp
     menu/MenuControls.cpp
     menu/OptionsEntries.cpp
     menu/OptionsViewport.cpp

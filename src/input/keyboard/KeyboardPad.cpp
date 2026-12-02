@@ -49,6 +49,12 @@ namespace input
         return result;
     }
 
+    void KeyboardPad::tapConfirm()
+    {
+        std::lock_guard lock(s_Instance.m_Mutex);
+        s_Instance.m_ConfirmUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(80);
+    }
+
     bool KeyboardPad::publish(const blackout::ModAPI& api, const blackout::KeyboardHardware& hardware, const blackout::KeyboardBindings& bindings)
     {
         auto& pad = s_Instance;
@@ -76,11 +82,7 @@ namespace input
         {
             std::lock_guard lock(s_Instance.m_Mutex);
             return !s_Instance.m_WaitForRelease;
-        }, []
-        {
-            std::lock_guard lock(s_Instance.m_Mutex);
-            s_Instance.m_ConfirmUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(80);
-        } };
+        }, tapConfirm };
         return api.publishService(blackout::KeyboardPadService, &s_Pad);
     }
 }

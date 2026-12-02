@@ -12,7 +12,12 @@ namespace retail
         static const blackout::GPointer<blackout::GPointer<MenuRequest>> Current;
         blackout::Padding<0x374> BeforeCall;
         std::uint32_t CallPending;
-        blackout::Padding<0x381C - 0x378> BeforePageState;
+        blackout::Padding<0x44C - 0x378> BeforeInput;
+        std::uint32_t Input, WaitingForStart;
+        std::uint8_t InputEnabled, InputHeldOff;
+        blackout::Padding<0x3710 - 0x456> BeforeScale;
+        float StageScaleX, StageScaleY;
+        blackout::Padding<0x381C - 0x3718> BeforePageState;
         std::uint32_t PageState;
         char TargetPage[32];
         char Page[32];
@@ -39,6 +44,8 @@ namespace retail
     };
 
     inline constexpr blackout::GPointer<blackout::GPointer<MenuRequest>> MenuRequest::Current{ 0x2D199C };
+    static_assert(offsetof(MenuRequest, Input) == 0x44C && offsetof(MenuRequest, InputHeldOff) == 0x455);
+    static_assert(offsetof(MenuRequest, StageScaleX) == 0x3710 && sizeof(MenuRequest) == 0x3890);
     static_assert(offsetof(MenuRequest, CallPending) == 0x374 && offsetof(MenuRequest, PageState) == 0x381C);
     static_assert(offsetof(MenuRequest, Page) == 0x3840 && offsetof(MenuRequest, Leaving) == 0x388C);
     static_assert(offsetof(MenuRequest, TargetPage) == 0x3820 && offsetof(MenuRequest, Requested) == 0x3884);

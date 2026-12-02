@@ -5,6 +5,7 @@
 #include "dualsense/AdaptiveTriggers.hpp"
 #include "keyboard/KeyboardMapping.hpp"
 #include "keyboard/ProfileKeyboard.hpp"
+#include "pointer/MenuPointer.hpp"
 #include "settings/InputMenus.hpp"
 #include "settings/SettingsMenu.hpp"
 #include <blackout/ModAPI.hpp>
@@ -24,12 +25,13 @@ bool input::Input::start(const blackout::ModAPI& api)
         return false;
     if (!input::AdaptiveTriggers::publish(api))
         return false;
-    return CameraInput::start(api) && ProfileKeyboard::start(api);
+    return CameraInput::start(api) && MenuPointer::start(api) && ProfileKeyboard::start(api);
 }
 
 void input::Input::stop()
 {
     ProfileKeyboard::stop();
+    MenuPointer::stop();
     input::AdaptiveTriggers::release();
 }
 

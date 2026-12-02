@@ -7,6 +7,20 @@
 
 namespace ui
 {
+    namespace
+    {
+        struct Stage
+        {
+            static constexpr blackout::GPointer<const float> HorizontalInset{ 0x295DA4 };
+        };
+
+    }
+
+    float StageGeometry::horizontalInset()
+    {
+        return *Stage::HorizontalInset;
+    }
+
     blackout::ClipTransform StageGeometry::parentTransform(blackout::movie::ClipHandle clip)
     {
         blackout::ClipTransform result{ 1, 0, 0, 1, 0, 0 };
