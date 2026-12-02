@@ -184,7 +184,8 @@ int main(int argc, char** argv)
     auto openMovie = [&](const std::string& name)
     {
         *open = { 0, 0, path, result };
-        std::strcpy(path.resolve(), name.c_str());
+        assert(name.size() < result.address() - path.address());
+        std::memcpy(path.resolve(), name.c_str(), name.size() + 1);
         invoke(XMV::Open, sizeof(OpenFrame));
     };
     blackout::GPointer<NextFrame> next(0x1000);
@@ -294,5 +295,5 @@ int main(int argc, char** argv)
     assert(held.Lease && held.Frame.Width == 2560);
     textures.release(held.Lease);
     s_Registrations.clear();
-    std::printf("Verified %u native callback paths, frame timing, errors, rewind, early stop and EOF.\n", count);
+    std::printf("Verified frame timing, native callbacks, errors, rewind, early stop and EOF across %u movies.\n", count);
 }

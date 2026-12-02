@@ -54,6 +54,10 @@ cmake --build out/build --target blackout-runtime --parallel 2
 
 CMake downloads pinned third-party sources and binary SDKs. The Linux VA-API companion also needs an x86-64 Linux C++23 compiler. For a Windows build, supply a matching prebuilt companion with `BLACKOUT_LINUX_COMPANION`. The versioned `.bmod` includes the PE module, ELF companion, FFmpeg libraries for both platforms, ICU, licenses and baseline assets. Replacement movies are supplied by asset-owning mods.
 
+### Cinematic playback test
+
+In a standalone Runtime build, build the `blackout-movie-playback-test` target. Place its executable beside the libraries from the extracted Runtime package and pass the extracted Enhanced FMVs directory as its only argument. The test uses the packaged movies and requires a working hardware decoder. It checks frame delivery to mod-owned pixel memory, D3D12 presentation where available, and the retail movie callbacks for start, rewind, end of playback and early release.
+
 ## License
 
 Blackout project code in this repository is licensed under the GNU General Public License version 3 (GPL-3.0-only). Third-party code and assets retain their respective licenses. [License](LICENSE)
