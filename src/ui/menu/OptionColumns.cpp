@@ -1,5 +1,6 @@
 #include "OptionColumns.hpp"
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 
@@ -21,6 +22,7 @@ namespace ui
             return result;
         }
     }
+
     void OptionColumns::Text::measure(std::string caption, const blackout::MenuFont* metrics, std::uint32_t font, bool force)
     {
         // The native font may publish new glyph advances while the page stays open.
@@ -65,6 +67,13 @@ namespace ui
         const auto last = std::upper_bound(Ends.begin() + first, Ends.end(), (offset + room + .001f) / scale) - Ends.begin() - 1;
         X = begin + Ends[first] * scale - offset;
         Visible.assign(Caption, Bytes[first], Bytes[std::max(first, last)] - Bytes[first]);
+    }
+
+    void OptionColumns::copyColours(blackout::movie::ClipHandle source, blackout::movie::ClipHandle target) const
+    {
+        std::copy_n(source->Colours, std::size(source->Colours), target->Colours);
+        if (!m_Enabled)
+            target->Colours[0] = std::bit_cast<std::uint32_t>(.45f * std::bit_cast<float>(source->Colours[0]));
     }
 
     void OptionColumns::draw(const blackout::MenuScript& script, const blackout::MenuFont* metrics, std::uint32_t font, const blackout::TextPresentation* captions, blackout::FlashText label, blackout::FlashText value, const char* name, const char* setting, float scale, float room, bool icon, bool focused)

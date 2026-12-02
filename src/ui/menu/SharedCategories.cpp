@@ -3,6 +3,7 @@
 #include <blackout/Preferences.hpp>
 #include <blackout/ServiceDirectory.hpp>
 #include <blackout/ServiceRef.hpp>
+#include <blackout/SettingAvailability.hpp>
 #include <blackout/SettingValues.hpp>
 #include <blackout/SetupOptions.hpp>
 #include <tuple>
@@ -41,7 +42,12 @@ namespace ui
                 continue;
             const auto id = std::string(item.Provider) + "." + std::to_string(item.Control);
             if (std::ranges::find(category.Rows, id, &Row::ID) == category.Rows.end())
-                category.Rows.push_back({ id, item.Label, item.Provider, item.Control, item.Order });
+            {
+                auto availability = blackout::SettingAvailability::serviceName(item.Provider);
+                if (!blackout::ServiceRef<blackout::SettingAvailability>(*s_API, availability.c_str()))
+                    availability.clear();
+                category.Rows.push_back({ id, item.Label, item.Provider, std::move(availability), item.Control, item.Order });
+            }
         }
     }
 
@@ -116,10 +122,24 @@ namespace ui
         return { item.Label.c_str(), value };
     }
 
+    bool SharedCategories::enabled(const blackout::OptionScreen& screen, std::size_t index)
+    {
+        auto& self = s_Instance;
+        if (&screen != &self.m_Screen)
+            return true;
+        if (!self.m_Selected || index >= self.m_Selected->Rows.size())
+            return false;
+        const auto& item = self.m_Selected->Rows[index];
+        if (item.Availability.empty())
+            return true;
+        blackout::ServiceRef<blackout::SettingAvailability> state(*s_API, item.Availability.c_str());
+        return state && state->enabled(item.Control);
+    }
+
     bool SharedCategories::activate(std::size_t index, blackout::OptionAction action)
     {
         auto& self = s_Instance;
-        if (!self.m_Selected || index >= self.m_Selected->Rows.size())
+        if (!enabled(self.m_Screen, index))
             return false;
         const auto& item = self.m_Selected->Rows[index];
         blackout::ServiceRef<blackout::SettingValues> provider(*s_API, item.Provider.c_str());

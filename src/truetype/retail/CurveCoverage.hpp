@@ -60,7 +60,12 @@ float4 sampleMaterial(Texture2D data, SamplerState samplerState,float2 uv) {
     }
     float determinant=cross2(dx,dy);
     if(abs(determinant)<1e-12) return 0;
-    float inv=1/determinant,area=0;
+    float strength=1;
+#ifdef BLACKOUT_MATERIAL_PARAMETERS
+    strength=1+materialParameters().x;
+#endif
+    // Integrate the same outline across a footprint measured in output pixels.
+    float inv=1/(determinant*(strength>0 ? strength : 1)),area=0;
     uint count=word(data,width,record++);
     [loop] for(uint edge=0;edge<count;++edge) {
         float2 a=devicePoint(pointAt(data,width,record)-p,dx,dy,inv);
@@ -69,7 +74,8 @@ float4 sampleMaterial(Texture2D data, SamplerState samplerState,float2 uv) {
         record+=3;
         area+=curveArea(a,b,c);
     }
-    return float4(1,1,1,saturate(abs(area)));
+    float coverage=saturate(abs(area));
+    return float4(1,1,1,strength>0 ? coverage : step(.5,coverage));
 }
 )";
 }

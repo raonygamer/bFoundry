@@ -49,6 +49,7 @@ namespace retail
             return;
         }
         m_Materials = std::make_unique<blackout::ServiceRef<blackout::GuestMaterial>>(api, blackout::GuestMaterialService);
+        m_Parameters = std::make_unique<blackout::ServiceRef<blackout::GuestMaterialParameters>>(api, blackout::GuestMaterialParametersService);
         m_API = &api;
     }
 
@@ -117,12 +118,26 @@ namespace retail
             m_Observed = current;
         }
         const bool enabled = reconstructionEnabled();
-        if (enabled != m_UsingReconstruction.load(std::memory_order_relaxed))
+        const bool spacing = enabled && m_GlyphSpacing.load(std::memory_order_relaxed);
+        const int aa = m_AAStrength.load(std::memory_order_relaxed);
+        const auto applyAA = [&](const FontAtlas& atlas)
+        {
+            if (adjustableAA())
+                (*m_Parameters)->set(atlas.address(), { aa * .01f - 1.f });
+        };
+        if (enabled != m_UsingReconstruction.load(std::memory_order_relaxed) || spacing != m_AppliedSpacing || aa != m_AppliedAA)
         {
             std::lock_guard lock(m_BindLock);
             for (unsigned i = 0; i < m_Active.size(); ++i)
                 if (m_Active[i])
-                    m_Active[i]->setSpacing(*m_API, headers[i], enabled);
+                {
+                    if (spacing != m_AppliedSpacing)
+                        m_Active[i]->setSpacing(*m_API, headers[i], spacing);
+                    if (aa != m_AppliedAA)
+                        applyAA(*m_Active[i]);
+                }
+            m_AppliedSpacing = spacing;
+            m_AppliedAA = aa;
             m_UsingReconstruction.store(enabled, std::memory_order_release);
         }
         if (m_Work.valid())
@@ -143,7 +158,8 @@ namespace retail
                             continue;
                         if (m_Active[i])
                             m_Active[i]->setSpacing(*m_API, headers[i], false);
-                        atlas->setSpacing(*m_API, headers[i], enabled);
+                        atlas->setSpacing(*m_API, headers[i], spacing);
+                        applyAA(*atlas);
                         m_Slots[i].Replacement.store(atlas->address(), std::memory_order_release);
                         m_Slots[i].Original.store(current[i].Material, std::memory_order_release);
                         atlas.swap(m_Active[i]);
@@ -206,7 +222,11 @@ namespace retail
         m_Sources = {};
         m_Requested = m_Observed = {};
         m_Memory.reset();
+        m_Parameters.reset();
         m_Materials.reset();
+        m_UsingReconstruction.store(false, std::memory_order_release);
+        m_AppliedSpacing = false;
+        m_AppliedAA = 100;
         m_API = nullptr;
     }
 }

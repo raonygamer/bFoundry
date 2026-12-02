@@ -1,4 +1,5 @@
 #include "OptionList.hpp"
+#include "SharedCategories.hpp"
 #include "../animation/MenuAnimation.hpp"
 #include "../animation/SelectorLayout.hpp"
 #include <algorithm>
@@ -124,6 +125,8 @@ namespace ui
             if (i < m_NativeCount)
                 return false;
             const auto index = i - m_NativeCount;
+            if (!m_Rows[i].Columns.enabled() && (script.Input == blackout::menu::Confirm || script.Input == blackout::menu::Left || script.Input == blackout::menu::Right))
+                return true;
             using enum blackout::OptionAction;
             if (script.Input == blackout::menu::Confirm)
             {
@@ -150,6 +153,7 @@ namespace ui
         {
             auto& row = m_Rows[m_NativeCount + i];
             auto content = screen.Row(i);
+            row.Columns.setEnabled(SharedCategories::enabled(screen, i));
             const auto icon = widgets && glyphs ? widgets->icon(i) : nullptr;
             row.Columns.draw(script, metrics, m_Font, captions, row.Label, row.Setting, content.Label, content.Value, m_Layout->Scale, right - 10.f, icon != nullptr, focus == row.Button);
             if (icon)
@@ -190,7 +194,7 @@ namespace ui
                 clip->Transform.X = m_Anchor->Transform.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
                 clip->Transform.Y = m_Anchor->Transform.Y + m_Layout->Pitch * (float(row.Line) - float(m_Top));
                 showClip(clip, m_Window.place(clip, { first, last }));
-                std::copy_n(m_Anchor->Colours, std::size(m_Anchor->Colours), clip->Colours);
+                row.Columns.copyColours(m_Anchor, clip);
             }
             auto firstChild = [](ClipPointer clip) -> ClipPointer
             {

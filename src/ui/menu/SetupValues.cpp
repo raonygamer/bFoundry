@@ -210,7 +210,7 @@ namespace ui
                 clip->Transform.X = source->Transform.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
                 clip->Transform.A = clip->Transform.D = m_Scale;
                 clip->Transform.Y = m_Origins[stock + i] - offset;
-                std::copy_n(source->Colours, std::size(source->Colours), clip->Colours);
+                row.Columns.copyColours(source, clip);
                 showClip(clip, m_Window.place(clip, { first, first + available }));
             }
             auto label = firstChild(row.Label), value = firstChild(row.Value);
@@ -259,6 +259,7 @@ namespace ui
         {
             const auto content = screen.Row(i);
             auto& row = m_Rows[i];
+            row.Columns.setEnabled(SharedCategories::enabled(screen, i));
             row.Columns.draw(script, OptionScenes::fontMetrics(), m_Font, captions ? &*captions : nullptr, row.Caption, row.Setting, content.Label, content.Value, m_Scale, m_Room > 0.f ? m_Room : 285.f, false, index == stock + i);
         }
         if (script.Input == blackout::menu::Up || script.Input == blackout::menu::Down)

@@ -15,7 +15,7 @@ namespace retail
 
         bool available() const
         {
-            return m_API != nullptr;
+            return m_API && m_Materials && *m_Materials;
         }
 
         bool reconstructionEnabled() const
@@ -26,6 +26,21 @@ namespace retail
         void setReconstruction(bool enabled)
         {
             m_Reconstruction.store(enabled, std::memory_order_relaxed);
+        }
+
+        bool adjustableAA() const
+        {
+            return available() && m_Parameters && *m_Parameters;
+        }
+
+        void setAAStrength(int percent)
+        {
+            m_AAStrength.store(percent, std::memory_order_relaxed);
+        }
+
+        void setGlyphSpacing(bool enabled)
+        {
+            m_GlyphSpacing.store(enabled, std::memory_order_relaxed);
         }
 
         void tick();
@@ -51,7 +66,11 @@ namespace retail
         std::unique_ptr<blackout::ServiceRef<blackout::GuestGraphicsMemory>> m_Memory;
         std::array<Slot, 2> m_Slots;
         std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterial>> m_Materials;
-        std::atomic<bool> m_Reconstruction{ true };
+        std::unique_ptr<blackout::ServiceRef<blackout::GuestMaterialParameters>> m_Parameters;
+        std::atomic<int> m_AAStrength{ 100 };
+        std::atomic<bool> m_GlyphSpacing{ true }, m_Reconstruction{ true };
+        int m_AppliedAA{ 100 };
+        bool m_AppliedSpacing{};
         Sources m_Requested{}, m_Observed{};
 
         using Faces = std::array<std::shared_ptr<fonts::FontFace>, 2>;

@@ -1,24 +1,34 @@
 {
   "keys": {
     "blackout-truetype/text": "TEXT",
-    "blackout-truetype/font_reconstruction": "FONT RECONSTRUCTION"
+    "blackout-truetype/font_reconstruction": "FONT RECONSTRUCTION",
+    "blackout-truetype/aa_strength": "AA STRENGTH",
+    "blackout-truetype/glyph_spacing": "GLYPH SPACING"
   },
   "translations": {
     "fr": {
       "blackout-truetype/text": "Texte",
-      "blackout-truetype/font_reconstruction": "Reconstruction des polices"
+      "blackout-truetype/font_reconstruction": "Reconstruction des polices",
+      "blackout-truetype/aa_strength": "Intensité du lissage",
+      "blackout-truetype/glyph_spacing": "Espacement des glyphes"
     },
     "de": {
       "blackout-truetype/text": "Text",
-      "blackout-truetype/font_reconstruction": "Schriftrekonstruktion"
+      "blackout-truetype/font_reconstruction": "Schriftrekonstruktion",
+      "blackout-truetype/aa_strength": "Kantenglättung",
+      "blackout-truetype/glyph_spacing": "Zeichenabstand"
     },
     "it": {
       "blackout-truetype/text": "Testo",
-      "blackout-truetype/font_reconstruction": "Ricostruzione dei caratteri"
+      "blackout-truetype/font_reconstruction": "Ricostruzione dei caratteri",
+      "blackout-truetype/aa_strength": "Intensità antialiasing",
+      "blackout-truetype/glyph_spacing": "Spaziatura dei caratteri"
     },
     "es": {
       "blackout-truetype/text": "Texto",
-      "blackout-truetype/font_reconstruction": "Reconstrucción de fuentes"
+      "blackout-truetype/font_reconstruction": "Reconstrucción de fuentes",
+      "blackout-truetype/aa_strength": "Intensidad del suavizado",
+      "blackout-truetype/glyph_spacing": "Espaciado de caracteres"
     }
   }
 }

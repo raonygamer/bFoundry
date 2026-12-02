@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 
 namespace blackout
@@ -16,5 +17,19 @@ namespace blackout
         }
     };
 
+    // Per-material pixel shader constants. A draw snapshots the four values together.
+    // Shaders may use materialParameters() when BLACKOUT_MATERIAL_PARAMETERS is defined.
+    struct GuestMaterialParameters
+    {
+        using Values = std::array<float, 4>;
+        bool (*Set)(std::uint32_t texture, const Values& values);
+
+        bool set(std::uint32_t texture, const Values& values) const
+        {
+            return Set(texture, values);
+        }
+    };
+
+    inline constexpr char GuestMaterialParametersService[] = "guest.texture.material.parameters.1";
     inline constexpr char GuestMaterialService[] = "guest.texture.material.1";
 }

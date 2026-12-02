@@ -9,9 +9,21 @@ namespace fonts
         static bool publish(const blackout::ModAPI& api);
 
     private:
+        enum class Control
+        {
+            Reconstruction,
+            AAStrength,
+            GlyphSpacing
+        };
+
+        static bool enabled(int control);
         static void value(int control, int step, char* text, std::size_t size);
         static void reset();
-        static void setReconstruction(bool enabled);
-        static const blackout::ModAPI* s_API;
+        void apply() const;
+        void save() const;
+        static TextSettings s_Instance;
+        const blackout::ModAPI* m_API{};
+        bool m_Reconstruction{ true }, m_Spacing{ true };
+        int m_AA{ 100 };
     };
 }

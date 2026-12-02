@@ -12,14 +12,16 @@ namespace ui
     {
     public:
         static bool publish(const blackout::ModAPI& api);
+        static bool enabled(const blackout::OptionScreen& screen, std::size_t index);
         static const blackout::OptionScreen* open(const char* service, bool entering = false);
 
     private:
         struct Row
         {
-            std::string ID, Label, Provider;
+            std::string ID, Label, Provider, Availability;
             int Control, Order;
         };
+
         struct Category
         {
             std::string Title;
@@ -27,6 +29,7 @@ namespace ui
             std::vector<Row> Rows;
             std::vector<std::string> Contributors;
         };
+
         void refresh();
         void collect(const char* name);
         static void visit(void* context, blackout::OptionCategories::Visitor visitor, bool attached);
