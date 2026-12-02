@@ -17,7 +17,7 @@ namespace fonts
         using enum blackout::PreferenceType;
         constexpr std::array s_Defaults{
             blackout::Preference{ "scalable_fonts", Boolean, 1 },
-            blackout::Preference{ "font_aa_strength", Integer, 100 },
+            blackout::Preference{ "font_aa_strength", Integer, 150 },
             blackout::Preference{ "font_glyph_spacing", Boolean, 1 },
             blackout::Preference{ "font_sharpness_strength", Integer, 100 }
         };

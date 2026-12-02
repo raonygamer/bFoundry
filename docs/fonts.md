@@ -43,7 +43,7 @@ File, package asset and in-memory font registration use the same font library. A
 
 **Options → Interface → Text → Scalable Fonts** reconstructs the two menu faces from the running US game's bitmap atlases. A worker decodes the bitmap, fits glyph outlines and builds a TrueType face. It reuses validated `Big.ttf` and `Small.ttf` files under `data/mods/blackout-runtime/fonts/` on subsequent launches. A changed bitmap, metrics, or reconstruction revision invalidates the corresponding face. Controller symbols and artwork retain their original pixels. Turn the option off to use the original bitmap text.
 
-**AA Strength** controls the edge filter from 0% to 200% in 25% steps. At the 100% default, each pixel integrates the outline across one output pixel. At 0%, each pixel samples its center.
+**AA Strength** controls the edge filter from 0% to 200% in 25% steps. The default is 150%. At 100%, each pixel integrates the outline across one output pixel. At 0%, each pixel samples its center.
 
 **Sharpness Strength** adjusts the contrast of partially covered glyph edges after AA. It ranges from 0% to 100% (the default) in 25% steps. Changes take effect while the menu is open.
 
