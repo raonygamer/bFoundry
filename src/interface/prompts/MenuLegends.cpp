@@ -3,9 +3,9 @@
 #include "ControllerArtwork.hpp"
 #include "InlinePrompts.hpp"
 #include "MenuArtwork.hpp"
+#include "ui/flash/MoviePlayer.hpp"
 #include "ui/menu/FullscreenScenes.hpp"
 #include <blackout/FlashClip.hpp>
-#include <blackout/MenuGlyphs.hpp>
 #include <blackout/MovieDecorations.hpp>
 #include <blackout/PointerInput.hpp>
 #include <blackout/ServiceRef.hpp>
@@ -17,7 +17,6 @@ namespace presentation
     namespace
     {
         using namespace blackout::movie;
-        const blackout::MenuGlyphs* s_Glyphs{};
         const blackout::PointerInput* s_Pointer{};
 
         const char* textVariable(ClipHandle clip, unsigned depth)
@@ -46,7 +45,7 @@ namespace presentation
             return ButtonPrompts::legend(id.c_str());
         }
 
-        void place(X86Context& cpu, ClipHandle root, bool keyboard, unsigned depth)
+        void place(ClipHandle root, bool keyboard, unsigned depth)
         {
             unsigned remaining = 4096;
             for (auto group = firstChild(root); group && remaining; group = group->Next)
@@ -67,7 +66,7 @@ namespace presentation
 
                 if (!icon && text && action(group, text) == 8)
                 {
-                    if (s_Glyphs->place(cpu, text.address(), ControllerArtwork::legend(8, "K:UP+DOWN", keyboard)))
+                    if (MenuArtwork::place(text.address(), ControllerArtwork::legend(8, "K:UP+DOWN", keyboard)))
                     {
                         unsigned budget = 4096;
                         for (auto part = firstChild(group); part && budget--; part = part->Next)
@@ -79,7 +78,7 @@ namespace presentation
                 if (!icon || !text)
                 {
                     if (depth)
-                        place(cpu, group, keyboard, depth - 1);
+                        place(group, keyboard, depth - 1);
                     continue;
                 }
                 const int custom = ui::FullscreenScenes::legend(group.address());
@@ -88,27 +87,36 @@ namespace presentation
                     continue;
                 const char* key = button == 8 ? "K:UP+DOWN" : button == 1 ? (custom == 1 ? "K:BACKSPACE" : "K:ESCAPE")
                                                                           : "K:ENTER";
-                if (s_Glyphs->place(cpu, text.address(), ControllerArtwork::legend(button, key, keyboard)))
+                if (MenuArtwork::place(text.address(), ControllerArtwork::legend(button, key, keyboard)))
                     showClip(icon, false);
             }
         }
     }
 
-    bool MenuLegends::publish(const blackout::ModAPI& api)
+    void MenuLegends::decorate(std::uint32_t address)
     {
+        const ClipHandle root(address);
+        const bool keyboard = s_Pointer->keyboardActive();
+        InlinePrompts::update(keyboard);
+        MenuArtwork::clear();
+        place(root, keyboard, 8);
+    }
 
+    bool MenuLegends::start(const blackout::ModAPI& api)
+    {
         blackout::ServiceRef<blackout::PointerInput> pointer(api, blackout::PointerInputService);
         if (!pointer)
             return false;
-        s_Glyphs = &MenuArtwork::service();
         s_Pointer = &*pointer;
-        static constexpr blackout::MovieDecorations s_Pass{ [](X86Context& cpu, std::uint32_t root)
+        static constexpr blackout::MovieDecorations s_Service{ [](X86Context&, std::uint32_t root)
         {
-            const bool keyboard = s_Pointer->keyboardActive();
-            InlinePrompts::update(keyboard);
-            MenuArtwork::clear();
-            place(cpu, ClipHandle(root), keyboard, 8);
+            decorate(root);
         } };
-        return api.publishService(blackout::MovieDecorationsService, &s_Pass);
+        return api.publishService(blackout::MovieDecorationsService, &s_Service);
+    }
+
+    void MenuLegends::update()
+    {
+        decorate(ui::MoviePlayer::level(4).address());
     }
 }

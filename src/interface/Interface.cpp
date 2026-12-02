@@ -25,7 +25,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
         return false;
     if (!ProfileMessages::start(api) || !presentation::TitleMenu::publish(api))
         return false;
-    if (!presentation::ControllerArtwork::publish(api) || !presentation::ButtonPrompts::publish(api, api.Directory) || !InlinePrompts::start(api) || !MenuLegends::publish(api) || !PromptWording::start(api))
+    if (!presentation::ControllerArtwork::publish(api) || !presentation::ButtonPrompts::publish(api, api.Directory) || !InlinePrompts::start(api) || !MenuLegends::start(api) || !PromptWording::start(api))
         return false;
     if (!InlineRenderer::start(api))
         return false;

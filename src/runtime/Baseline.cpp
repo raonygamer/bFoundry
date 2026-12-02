@@ -11,6 +11,7 @@
 #include "interface/Interface.hpp"
 #include "interface/artwork/PromptAtlas.hpp"
 #include "interface/prompts/MenuArtwork.hpp"
+#include "interface/prompts/MenuLegends.hpp"
 #include "runtime/browser/Browser.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
 #include "runtime/mods/preferences/ModStorage.hpp"
@@ -63,6 +64,8 @@ namespace runtime
         localization::Internationalization::event(*event);
         fonts::TrueType::event(*event);
         input::Input::event(*event);
+        if (event->Type == blackout::Event::Frame)
+            presentation::MenuLegends::update();
     }
 
     void Baseline::stop()

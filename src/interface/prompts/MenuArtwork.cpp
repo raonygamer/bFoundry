@@ -117,7 +117,7 @@ namespace presentation
             return true;
         }
 
-        void collect(const ui::StageProjection& stage, ClipHandle parent, float opacity, float aspect)
+        void collect(const ui::StageProjection& stage, ClipHandle parent, float opacity, float aspect, const auto& bounds, const auto& submit)
         {
             for (auto child = firstChild(parent); child; child = child->Next)
             {
@@ -128,7 +128,7 @@ namespace presentation
                     if (anchor.Clip != child || anchor.Parent != parent || anchor.Data != child->Data)
                         continue;
                     float box[4];
-                    if (!stageBounds(child, box))
+                    if (!bounds(child, box))
                         continue;
                     const auto height = box[3] - box[1];
                     if (!(height > 0 && std::isfinite(height)))
@@ -142,9 +142,9 @@ namespace presentation
                     float alpha = 1.f;
                     for (auto node = child; node; node = node->Parent)
                         alpha *= std::bit_cast<float>(node->Colours[0]);
-                    s_Frame.push_back({ anchor.Image, x + (size * stage.ScaleX - w) * .5f, y, w, h, std::clamp(std::min(alpha, opacity), 0.f, 1.f) });
+                    submit(blackout::ViewSprite{ anchor.Image, x + (size * stage.ScaleX - w) * .5f, y, w, h, std::clamp(std::min(alpha, opacity), 0.f, 1.f) });
                 }
-                collect(stage, child, opacity, aspect);
+                collect(stage, child, opacity, aspect, bounds, submit);
             }
         }
     }
@@ -166,18 +166,23 @@ namespace presentation
     {
         static constexpr blackout::MenuGlyphs s_Glyphs{ [](X86Context&, std::uint32_t address, const char* name)
         {
-            ClipHandle clip(address);
-            if (!clip || !name)
-                return false;
-            auto image = PromptAtlas::names().find(name);
-            if (!image && std::string_view(name).starts_with("K:"))
-                image = PromptAtlas::names().find("K:KEY");
-            if (!image)
-                return false;
-            s_Anchors.push_back({ clip, clip->Parent, firstField(clip, 4), clip->Data, image });
-            return true;
+            return place(address, name);
         } };
         return s_Glyphs;
+    }
+
+    bool MenuArtwork::place(std::uint32_t address, const char* name)
+    {
+        ClipHandle clip(address);
+        if (!clip || !name)
+            return false;
+        auto image = PromptAtlas::names().find(name);
+        if (!image && std::string_view(name).starts_with("K:"))
+            image = PromptAtlas::names().find("K:KEY");
+        if (!image)
+            return false;
+        s_Anchors.push_back({ clip, clip->Parent, firstField(clip, 4), clip->Data, image });
+        return true;
     }
 
     bool MenuArtwork::isAnchor(std::uint32_t clip)
@@ -193,7 +198,10 @@ namespace presentation
         ui::StageProjection stage{};
         const auto opacity = ui::FullscreenScenes::opacity();
         if (!s_Anchors.empty() && page && page->Page[0] && clipType(movie) == MovieType && depth(movie) == 4 && opacity > 0 && ui::StageProjection::forPage(*page, stage))
-            collect(stage, movie, opacity, GameCanvas::aspect());
+            collect(stage, movie, opacity, GameCanvas::aspect(), stageBounds, [](const blackout::ViewSprite& sprite)
+            {
+                s_Frame.push_back(sprite);
+            });
     }
 
     bool MenuArtwork::publish(const blackout::ModAPI& api)
@@ -207,6 +215,20 @@ namespace presentation
                 GameCanvas::instance().sprite(sprite.Image, sprite.X * canvas.Width, sprite.Y * 480, sprite.Width * canvas.Width, sprite.Height * 480, sprite.Opacity);
             s_Frame.clear();
         } };
-        return api.publishService(blackout::MenuGlyphsService, &service()) && api.publishService("hud.layer.blackout-runtime.menu-artwork", &s_Layer);
+        static constexpr blackout::MovieSprites s_Sprites{ isAnchor, []
+        {
+            return !s_Anchors.empty() && ui::FullscreenScenes::opacity() > 0;
+        }, [](const blackout::MovieSpriteFrame& frame)
+        {
+            const auto page = *retail::MenuRequest::Current;
+            ui::StageProjection stage{};
+            const auto opacity = ui::FullscreenScenes::opacity();
+            if (page && frame.Root && frame.Aspect > 0 && opacity > 0 && !s_Anchors.empty() && ui::StageProjection::forPage(*page, stage))
+                collect(stage, ClipHandle(frame.Root), opacity, frame.Aspect, [&](ClipHandle clip, float (&box)[4])
+                {
+                    return frame.stageBounds(clip.address(), box);
+                }, frame.Submit);
+        } };
+        return api.publishService(blackout::MovieSpritesService, &s_Sprites) && api.publishService(blackout::MenuGlyphsService, &service()) && api.publishService("hud.layer.blackout-runtime.menu-artwork", &s_Layer);
     }
 }

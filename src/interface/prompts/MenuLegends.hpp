@@ -6,6 +6,10 @@ namespace presentation
     class MenuLegends
     {
     public:
-        static bool publish(const blackout::ModAPI& api);
+        static void update();
+        static bool start(const blackout::ModAPI& api);
+
+    private:
+        static void decorate(std::uint32_t root);
     };
 }
