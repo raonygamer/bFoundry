@@ -16,35 +16,66 @@ float cross2(float2 a,float2 b) { return a.x*b.y-a.y*b.x; }
 float2 devicePoint(float2 p,float2 dx,float2 dy,float inv) {
     return float2(cross2(p,dy),cross2(dx,p))*inv;
 }
-float lineArea(float2 a,float2 b) {
-    float2 v=b-a;
-    if (abs(v.y)<1e-8) return 0;
-    float y0=clamp(a.y,-.5,.5), y1=clamp(b.y,-.5,.5);
-    if (y0==y1) return 0;
-    float x0=a.x+(y0-a.y)*v.x/v.y+.5, x1=a.x+(y1-a.y)*v.x/v.y+.5;
-    float lo=min(x0,x1), hi=max(x0,x1);
-    if (lo>=1) return y1-y0;
-    if (hi<=0) return 0;
-    if (hi-lo<1e-5) return (y1-y0)*saturate(.5*(lo+hi));
-    float left=saturate(lo), right=saturate(hi);
-    return (y1-y0)*((right-left)*.5*(right+left)+max(0,hi-1))/(hi-lo);
+float2 bezier(float2 a,float2 b,float2 c,float t) {
+    return lerp(lerp(a,b,t),lerp(b,c,t),t);
 }
-float curveArea(float2 a,float2 b,float2 c) {
-    float2 lo=min(a,min(b,c)),hi=max(a,max(b,c));
-    if(hi.x<=-.5 || hi.y<=-.5 || lo.y>=.5) return 0;
-    if(lo.x>=.5) return clamp(c.y,-.5,.5)-clamp(a.y,-.5,.5);
-    float2 bend=a-2*b+c;
-    // A quadratic deviates from a chord by |bend|/(4*n*n) device pixels.
-    int steps=(int)clamp(ceil(sqrt(4*length(bend))),1,128);
-    float area=0;
-    float2 last=a;
-    [loop] for(int n=1;n<=steps;++n) {
-        float t=(float)n/steps;
-        float2 next=a+t*(2*(b-a)+t*bend);
-        area+=lineArea(last,next);
-        last=next;
+// Parameter of a coordinate on a monotone Bezier span, clamped to its endpoints.
+float crossing(float a,float b,float c,float value) {
+    if (a==c) return 0;
+    float u=saturate((value-a)/(c-a));
+    if (u==0 || u==1) return u;
+    float m=saturate((b-a)/(c-a));
+    return u/(m+sqrt(lerp(m*m,(1-m)*(1-m),u)));
+}
+float spanCoverage(float2 a,float2 b,float2 c,bool filtered) {
+    if(a.y==c.y) return 0;
+    if(!filtered) {
+        // A shared vertex belongs only to the span that starts at its lower y.
+        if (min(a.y,c.y)>0 || max(a.y,c.y)<=0) return 0;
+        float t=crossing(a.y,b.y,c.y,0);
+        return bezier(a,b,c,t).x>0 ? sign(c.y-a.y) : 0;
     }
-    return area;
+    float y0=clamp(a.y,-.5,.5), y1=clamp(c.y,-.5,.5);
+    if (y0==y1 || max(a.x,c.x)<=-.5) return 0;
+    if (min(a.x,c.x)>=.5) return y1-y0;
+    if (a.x==c.x) return saturate(a.x+.5)*(y1-y0);
+    float start=crossing(a.y,b.y,c.y,y0), end=crossing(a.y,b.y,c.y,y1);
+    float left=clamp(crossing(a.x,b.x,c.x,-.5),start,end);
+    float right=clamp(crossing(a.x,b.x,c.x,.5),start,end);
+    float t0=min(left,right), t1=max(left,right);
+    float2 p=bezier(a,b,c,t0), r=bezier(a,b,c,t1);
+    // The part to the right of the pixel contributes its full signed height.
+    float area=(c.x>a.x) ? y1-r.y : p.y-y0;
+    // Integral of (x+.5) dy over the interior. Simpson's rule is exact for
+    // this cubic integrand. q is the middle control of the clipped quadratic.
+    float2 q=lerp(lerp(a,b,t0),lerp(b,c,t0),t1);
+    float mid=.25*(p.x+2*q.x+r.x)+.5;
+    return area+((p.x+.5)*(q.y-p.y)+2*mid*(r.y-p.y)+(r.x+.5)*(r.y-q.y))/3;
+}
+float extremum(float a,float b,float c) {
+    float ab=b-a, bc=c-b;
+    return ((ab>0 && bc<0) || (ab<0 && bc>0)) ? ab/(ab-bc) : 1;
+}
+float curveCoverage(float2 a,float2 b,float2 c,bool filtered) {
+    float halfWidth=filtered ? .5 : 0;
+    float2 low=min(a,min(b,c)), high=max(a,max(b,c));
+    if(high.x<=-halfWidth || high.y< -halfWidth || low.y>halfWidth) return 0;
+    if(low.x>halfWidth)
+        return filtered ? clamp(c.y,-.5,.5)-clamp(a.y,-.5,.5)
+                        : float(c.y>0)-float(a.y>0);
+    float tx=filtered ? extremum(a.x,b.x,c.x) : 1;
+    float ty=extremum(a.y,b.y,c.y);
+    float first=min(tx,ty), second=max(tx,ty);
+    if(first>=1) return spanCoverage(a,b,c,filtered);
+    float2 p=lerp(a,b,first), q=lerp(b,c,first), split=lerp(p,q,first);
+    float area=spanCoverage(a,p,split,filtered);
+    if(second>first && second<1) {
+        float t=(second-first)/(1-first);
+        float2 u=lerp(split,q,t), v=lerp(q,c,t), middle=lerp(u,v,t);
+        area+=spanCoverage(split,u,middle,filtered);
+        return area+spanCoverage(middle,v,c,filtered);
+    }
+    return area+spanCoverage(split,q,c,filtered);
 }
 float4 sampleMaterial(Texture2D data, SamplerState samplerState,float2 uv) {
     uint width,height;
@@ -72,10 +103,10 @@ float4 sampleMaterial(Texture2D data, SamplerState samplerState,float2 uv) {
         float2 b=devicePoint(pointAt(data,width,record+1)-p,dx,dy,inv);
         float2 c=devicePoint(pointAt(data,width,record+2)-p,dx,dy,inv);
         record+=3;
-        area+=curveArea(a,b,c);
+        area+=curveCoverage(a,b,c,strength>0);
     }
     float coverage=saturate(abs(area));
-    return float4(1,1,1,strength>0 ? coverage : step(.5,coverage));
+    return float4(1,1,1,coverage);
 }
 )";
 }

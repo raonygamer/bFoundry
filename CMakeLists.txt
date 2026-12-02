@@ -20,16 +20,7 @@ include(cmake/FFmpeg.cmake)
 include(cmake/ICU.cmake)
 include(cmake/Fonts.cmake)
 
-# Local retail face subsets are optional. Each missing face uses its original bitmap.
-file(GLOB retail_fonts CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/assets"
-    "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Big.ttf" "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Small.ttf")
-
-if(retail_fonts)
-    list(APPEND retail_fonts "fonts/FONT_NOTICE.md")
-endif()
-
 blackout_add_package(blackout-runtime src/Mod.cpp
-    ASSETS ${retail_fonts}
     FILES LICENSE
         assets/subtitles.en_US.json
         assets/translations/audio.json

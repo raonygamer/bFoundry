@@ -18,8 +18,7 @@ namespace fonts
         constexpr std::array s_Defaults{
             blackout::Preference{ "scalable_fonts", Boolean, 1 },
             blackout::Preference{ "font_aa_strength", Integer, 0 },
-            blackout::Preference{ "font_glyph_spacing", Boolean, 1 },
-            blackout::Preference{ "reconstruct_scalable_fonts", Boolean, 0 }
+            blackout::Preference{ "font_glyph_spacing", Boolean, 1 }
         };
         constexpr int s_AAStep = 25, s_MaxAA = 200;
     }
@@ -43,14 +42,12 @@ namespace fonts
         const auto percent = std::clamp<std::int64_t>(saved[1].Value, 0, s_MaxAA);
         self.m_AA = static_cast<int>((percent + s_AAStep / 2) / s_AAStep * s_AAStep);
         self.m_Spacing = saved[2].Value != 0;
-        self.m_Reconstruct = saved[3].Value != 0;
         self.apply();
 
         static constexpr blackout::MenuItem s_Rows[]{
             { 0, 6, 0, "TEXT", "blackout-truetype/scalable_fonts", blackout::ControlKind::Value, Control::ScalableFonts, s_Service },
-            { 0, 6, 1, "TEXT", "blackout-truetype/font_source", blackout::ControlKind::Value, Control::FontSource, s_Service },
-            { 0, 6, 2, "TEXT", "blackout-truetype/aa_strength", blackout::ControlKind::Value, Control::AAStrength, s_Service },
-            { 0, 6, 3, "TEXT", "blackout-truetype/glyph_spacing", blackout::ControlKind::Value, Control::GlyphSpacing, s_Service }
+            { 0, 6, 1, "TEXT", "blackout-truetype/aa_strength", blackout::ControlKind::Value, Control::AAStrength, s_Service },
+            { 0, 6, 2, "TEXT", "blackout-truetype/glyph_spacing", blackout::ControlKind::Value, Control::GlyphSpacing, s_Service }
         };
         static constexpr blackout::SharedOptions s_Text{ "text", "TEXT", 6, s_Rows, std::size(s_Rows) };
         static constexpr blackout::SettingValues s_Values{ value, reset };
@@ -67,7 +64,6 @@ namespace fonts
             return binding.available();
         case Control::AAStrength:
             return s_Instance.m_ScalableFonts && binding.adjustableAA();
-        case Control::FontSource:
         case Control::GlyphSpacing:
             return s_Instance.m_ScalableFonts && binding.available();
         }
@@ -77,7 +73,6 @@ namespace fonts
     void TextSettings::apply() const
     {
         auto& binding = retail::FontBinding::instance();
-        binding.setOrigin(m_Reconstruct ? retail::FontOrigin::Reconstructed : retail::FontOrigin::File);
         binding.setAAStrength(m_AA);
         binding.setGlyphSpacing(m_Spacing);
         binding.setScalableFonts(m_ScalableFonts);
@@ -92,7 +87,6 @@ namespace fonts
             values[0].Value = m_ScalableFonts;
             values[1].Value = m_AA;
             values[2].Value = m_Spacing;
-            values[3].Value = m_Reconstruct;
             preferences->write(values);
         }
     }
@@ -119,11 +113,6 @@ namespace fonts
             }
             std::snprintf(text, size, "%d%%", self.m_AA);
             break;
-        case Control::FontSource:
-            if (change)
-                self.m_Reconstruct = !self.m_Reconstruct;
-            std::snprintf(text, size, "%s", self.m_Reconstruct ? "blackout-truetype/reconstructed" : "TRUETYPE");
-            break;
         case Control::GlyphSpacing:
             if (change)
                 self.m_Spacing = !self.m_Spacing;
@@ -145,7 +134,6 @@ namespace fonts
         self.m_ScalableFonts = s_Defaults[0].Value != 0;
         self.m_AA = static_cast<int>(s_Defaults[1].Value);
         self.m_Spacing = s_Defaults[2].Value != 0;
-        self.m_Reconstruct = s_Defaults[3].Value != 0;
         self.apply();
         self.save();
     }

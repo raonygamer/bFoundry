@@ -41,11 +41,8 @@ File, package asset and in-memory font registration use the same font library. A
 
 ## Retail fonts
 
-**Options → Text → Scalable Fonts** enables scalable text in the US game menus. Switch it off to see the original bitmaps. With it on, **Font Source** selects between two sources at runtime.
+**Options → Text → Scalable Fonts** reconstructs the two menu faces from the running US game's bitmap atlases. A worker fits outlines to the glyphs and builds a TrueType face in memory. Controller symbols and artwork retain their original pixels. Turn the option off to use the original bitmap text.
 
-- **TrueType** is the existing default. Runtime loads `assets/fonts/Big.ttf` and `assets/fonts/Small.ttf` from its installation directory. Each face uses the original glyph cells for placement. If a file is missing, its corresponding game font uses the bitmap.
-- **Reconstructed** reads each bitmap atlas and its character metrics from the running game. A background worker fits contours and builds a TrueType face in memory. Runtime reuses that face when switching back to it in the same session. No font file is needed for reconstruction.
-
-Both sources render their outlines at display resolution. Controller symbols, artwork and unmapped glyphs use their original pixels. **AA Strength** ranges from 0% (hard edges, the default) to 200% in 25% steps. **Glyph Spacing** defaults to On and uses the visible glyph edges to set spacing. Turning it off restores the authored spacing. Settings persist between launches.
+**AA Strength** controls the edge filter from 0% to 200% in 25% steps. At the default of 0%, each pixel samples its center. At 100%, each pixel integrates the outline across one output pixel. **Glyph Spacing** defaults to On and uses the visible edges to space adjacent letters. Turning it off restores the authored spacing.
 
 Mods can look up the selected scalable faces through `blackout::BigFont` and `blackout::SmallFont`. Locally registered TTF and OTF faces remain available through the public font service.

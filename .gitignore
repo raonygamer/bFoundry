@@ -1,6 +1,6 @@
 /out/
 /build/
-/assets/fonts/*.ttf
-/assets/fonts/*.otf
 *.[xX][bB][eE]
 *.[iI][sS][oO]
+/assets/fonts/Big.ttf
+/assets/fonts/Small.ttf

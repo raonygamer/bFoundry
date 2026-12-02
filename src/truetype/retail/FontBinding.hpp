@@ -28,11 +28,6 @@ namespace retail
             m_ScalableFonts.store(enabled, std::memory_order_relaxed);
         }
 
-        void setOrigin(FontOrigin origin)
-        {
-            m_Origin.store(origin, std::memory_order_relaxed);
-        }
-
         bool adjustableAA() const
         {
             return available() && m_Parameters && *m_Parameters;
@@ -78,8 +73,6 @@ namespace retail
         bool m_AppliedSpacing{};
         Sources m_Requested{}, m_Observed{};
 
-        using Faces = std::array<std::shared_ptr<fonts::FontFace>, 2>;
-
         struct PreparedFont
         {
             std::shared_ptr<const FontSource> Source;
@@ -88,13 +81,9 @@ namespace retail
         };
 
         using PreparedFonts = std::array<PreparedFont, 2>;
-        void prepare(FontOrigin origin);
+        void prepare();
 
         std::array<std::shared_ptr<const FontSource>, 2> m_Sources;
-        Faces m_FileFaces, m_ReconstructedFaces;
-        std::atomic<FontOrigin> m_Origin{ FontOrigin::File };
-        FontOrigin m_RequestedOrigin{};
-        std::array<FontOrigin, 2> m_ActiveOrigins{};
         std::future<PreparedFonts> m_Work;
         Pair m_Active;
         std::mutex m_BindLock;

@@ -9,12 +9,6 @@
 
 namespace retail
 {
-    enum class FontOrigin
-    {
-        File,
-        Reconstructed
-    };
-
     struct FontSource : fonts::BitmapFace
     {
         Texture Descriptor{};

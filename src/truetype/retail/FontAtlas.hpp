@@ -13,7 +13,7 @@ namespace retail
     public:
         FontAtlas(const FontAtlas&) = delete;
         ~FontAtlas();
-        static std::unique_ptr<FontAtlas> create(const blackout::GuestGraphicsMemory& memory, const blackout::GuestMaterial& materials, const FontSource& source, const fonts::FontFace& face, FontOrigin origin);
+        static std::unique_ptr<FontAtlas> create(const blackout::GuestGraphicsMemory& memory, const blackout::GuestMaterial& materials, const FontSource& source, const fonts::FontFace& face);
 
         std::uint32_t address() const
         {

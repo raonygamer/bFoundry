@@ -50,11 +50,11 @@ namespace retail
             m_Memory.free(m_Address);
     }
 
-    std::unique_ptr<FontAtlas> FontAtlas::create(const blackout::GuestGraphicsMemory& memory, const blackout::GuestMaterial& materials, const FontSource& source, const fonts::FontFace& face, FontOrigin origin)
+    std::unique_ptr<FontAtlas> FontAtlas::create(const blackout::GuestGraphicsMemory& memory, const blackout::GuestMaterial& materials, const FontSource& source, const fonts::FontFace& face)
     {
         const auto w = source.Width, h = source.Height;
-        const bool reconstructed = origin == FontOrigin::Reconstructed;
-        const float baseline = reconstructed ? source.baseline() : 0.f;
+        const float baseline = source.baseline();
+        const float scaleX = w / source.ScaleX, scaleY = h / source.ScaleY;
         auto atlas = std::unique_ptr<FontAtlas>(new FontAtlas(memory, source.TableEnd));
         std::vector<Pixel> data((1 + 2 * h) * w);
         data.front() = word(h);
@@ -76,11 +76,8 @@ namespace retail
             const auto& ink = metrics.Ink;
             if (!(ink.Right > ink.Left && ink.Bottom > ink.Top))
                 continue;
-            // Generated outlines already carry the bitmap bearings and em scale.
-            const float scaleX = reconstructed ? w / source.ScaleX : cell.W / (ink.Right - ink.Left);
-            const float scaleY = reconstructed ? h / source.ScaleY : cell.H / (ink.Bottom - ink.Top);
-            const float left = reconstructed ? -glyph.Left * w : -ink.Left * scaleX;
-            const float top = reconstructed ? (baseline / source.ScaleY - glyph.Top) * h : -ink.Top * scaleY;
+            const float left = -glyph.Left * w;
+            const float top = (baseline / source.ScaleY - glyph.Top) * h;
             const float originX = cell.X + left, originY = cell.Y + top;
             reserved.insert(cell);
             const auto record = word(static_cast<std::uint32_t>(data.size()));
@@ -91,7 +88,7 @@ namespace retail
             for (int y = cell.Y; y < cell.Y + cell.H; ++y)
                 std::fill_n(data.begin() + (1 + h + y) * w + cell.X, cell.W, record);
             const auto [first, last] = source.Letters.equal_range(cell);
-            for (auto it = first; it != last; ++it) atlas->m_Spacing.add(it->second, reconstructed ? left + ink.Left * scaleX : 0.f, reconstructed ? (ink.Right - ink.Left) * scaleX : cell.W, w);
+            for (auto it = first; it != last; ++it) atlas->m_Spacing.add(it->second, left + ink.Left * scaleX, (ink.Right - ink.Left) * scaleX, w);
         }
         if (data.size() == initial)
             return {};
