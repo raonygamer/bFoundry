@@ -41,7 +41,7 @@ File, package asset and in-memory font registration use the same font library. A
 
 ## Retail fonts
 
-Runtime loads the optional `assets/fonts/Big.ttf` and `assets/fonts/Small.ttf` from its own directory. The local Big subset uses Machine and the Small subset uses Eurostile. A missing or unreadable face leaves its game font on the original bitmap. Place the files under `assets/fonts/` in a Runtime checkout before configuring a local build to include them in its package. Additional TTF and OTF faces can still be registered independently through the public font service.
+Runtime loads the optional `assets/fonts/Big.ttf` and `assets/fonts/Small.ttf` from its own directory. Each file is a subset of a source typeface, with its character map selected from the corresponding game bitmap table. A missing or unreadable face leaves its game font on the original bitmap. Place the files under `assets/fonts/` in a Runtime checkout before configuring a local build to include them in its package. Additional TTF and OTF faces can still be registered independently through the public font service.
 
 The US game supplies the glyph cells, glyph codes, bearings, advances and baseline for its two native text materials. The material samples outlines from the loaded TrueType face at the display resolution. Controller symbols, artwork and unmapped glyphs retain the game’s original bitmap pixels. Mods can look up available faces by `blackout::BigFont` and `blackout::SmallFont`.
 
