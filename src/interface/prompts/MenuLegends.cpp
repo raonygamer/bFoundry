@@ -1,6 +1,7 @@
 #include "MenuLegends.hpp"
 #include "ButtonPrompts.hpp"
 #include "ControllerArtwork.hpp"
+#include "MenuArtwork.hpp"
 #include "ui/menu/FullscreenScenes.hpp"
 #include <blackout/FlashClip.hpp>
 #include <blackout/MenuGlyphs.hpp>
@@ -94,14 +95,15 @@ namespace presentation
 
     bool MenuLegends::publish(const blackout::ModAPI& api)
     {
-        blackout::ServiceRef<blackout::MenuGlyphs> glyphs(api, blackout::MenuGlyphsService);
+
         blackout::ServiceRef<blackout::PointerInput> pointer(api, blackout::PointerInputService);
-        if (!glyphs || !pointer)
+        if (!pointer)
             return false;
-        s_Glyphs = &*glyphs;
+        s_Glyphs = &MenuArtwork::service();
         s_Pointer = &*pointer;
         static constexpr blackout::MovieDecorations s_Pass{ [](X86Context& cpu, std::uint32_t root)
         {
+            MenuArtwork::clear();
             place(cpu, ClipHandle(root), s_Pointer->keyboardActive(), 8);
         } };
         return api.publishService(blackout::MovieDecorationsService, &s_Pass);

@@ -9,6 +9,7 @@
 #include "prompts/ButtonPrompts.hpp"
 #include "prompts/ControllerArtwork.hpp"
 #include "prompts/MenuLegends.hpp"
+#include "prompts/MenuArtwork.hpp"
 #include "prompts/PromptWording.hpp"
 #include "settings/SettingsMenu.hpp"
 #include "subtitles/CaptionRenderer.hpp"
@@ -41,6 +42,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
 
 void presentation::Interface::stop()
 {
+    MenuArtwork::stop();
     PromptWording::stop();
     presentation::Frontend::release();
     presentation::MenuOverlay::release();

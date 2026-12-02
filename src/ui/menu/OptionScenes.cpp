@@ -15,7 +15,6 @@ namespace ui
     bool OptionScenes::publish(const blackout::ModAPI& api)
     {
         s_Instance.m_API = &api;
-        s_Instance.m_Glyphs = api.acquireService(blackout::MenuGlyphsService);
         static constexpr blackout::NativeOptions s_Options{ open };
         static constexpr blackout::MenuNavigation s_Navigation{ openFrom };
         static constexpr blackout::NativeSceneProvider s_Provider{ []
@@ -32,9 +31,7 @@ namespace ui
 
     void OptionScenes::release()
     {
-        if (s_Instance.m_Glyphs.Token)
-            s_Instance.m_API->releaseService(s_Instance.m_Glyphs);
-        s_Instance.m_Glyphs = {};
+        s_Instance.m_API = nullptr;
     }
 
     bool OptionScenes::active()
@@ -195,7 +192,8 @@ namespace ui
         std::size_t selected = screen->Count;
         blackout::ServiceRef<blackout::TextPresentation> captions(*self.m_API, blackout::TextPresentationService);
         const auto* targets = links ? &*links : SharedCategories::links(*screen);
-        const bool consumed = self.m_List.draw(script, *screen, *self.m_Layout, self.m_Parents.empty() ? self.m_BackPage.c_str() : self.m_Layout->Page, native ? &*native : nullptr, &MenuFont::service(), captions ? &*captions : nullptr, widgets ? &*widgets : nullptr, static_cast<const blackout::MenuGlyphs*>(self.m_Glyphs.Interface), commands ? &*commands : nullptr, targets, selected);
+        blackout::ServiceRef<blackout::MenuGlyphs> glyphs(*self.m_API, blackout::MenuGlyphsService);
+        const bool consumed = self.m_List.draw(script, *screen, *self.m_Layout, self.m_Parents.empty() ? self.m_BackPage.c_str() : self.m_Layout->Page, native ? &*native : nullptr, &MenuFont::service(), captions ? &*captions : nullptr, widgets ? &*widgets : nullptr, glyphs ? &*glyphs : nullptr, commands ? &*commands : nullptr, targets, selected);
         blackout::ServiceRef<blackout::OptionActions> actions(*self.m_API, self.m_Actions.c_str());
         if (!consumed && actions && self.m_Footer.tick(*self.m_API, script, *actions))
             return Consume;

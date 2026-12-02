@@ -9,6 +9,7 @@
 #include "input/controls/MovieInput.hpp"
 #include "input/dualsense/AdaptiveTriggers.hpp"
 #include "interface/Interface.hpp"
+#include "interface/prompts/MenuArtwork.hpp"
 #include "runtime/browser/Browser.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
 #include "runtime/mods/preferences/ModStorage.hpp"
@@ -30,6 +31,7 @@ namespace runtime
         return api.publishService(blackout::ModDataService, &mods::ModStorage::directories()) && api.publishService(blackout::JSONPreferencesService, &mods::ModStorage::service()) &&
                ready(core::Core::start(api), "Core initialization failed") &&
                ready(symbols::Symbols::start(api), "Symbol registration failed") &&
+               ready(presentation::MenuArtwork::publish(api), "Menu artwork initialization failed") &&
                ready(ui::UI::start(api), "UI initialization failed") &&
                ready(localization::Internationalization::start(api), "Localization initialization failed") &&
                ready(audio::Audio::start(api), "Audio initialization failed") &&

@@ -15,6 +15,7 @@ namespace ui
         static bool publish(const blackout::ModAPI& api);
         static bool open(const char* screen, const OptionLayout& layout, const blackout::MenuScript& script);
         static bool active();
+        static float opacity();
         static int legend(std::uint32_t clip);
         static void release();
         static blackout::SceneResult tick(const char* page, const blackout::MenuScript& script);
@@ -23,7 +24,6 @@ namespace ui
     private:
         using Clock = std::chrono::steady_clock;
         static FullscreenScenes s_Instance;
-        static float opacity();
         const blackout::ModAPI* m_API{};
         blackout::ServiceLease m_Lease{};
         const blackout::FullscreenPage* page() const;

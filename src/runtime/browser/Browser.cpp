@@ -1,5 +1,6 @@
 #include "Browser.hpp"
 #include "interface/prompts/ControllerArtwork.hpp"
+#include "interface/prompts/MenuArtwork.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
 #include "ui/flash/MenuFont.hpp"
 #include "ui/flash/StageGeometry.hpp"
@@ -35,7 +36,7 @@ namespace runtime
         b.m_Import = &mods::ModManagement::imports();
         b.m_Stage = &ui::StageGeometry::service();
         b.m_Font = &ui::MenuFont::service();
-        b.m_Glyphs = host<blackout::MenuGlyphs>(api, blackout::MenuGlyphsService);
+        b.m_Glyphs = &presentation::MenuArtwork::service();
         b.m_Keyboard = host<blackout::KeyboardHardware>(api, blackout::KeyboardHardwareService);
         b.m_Ports = host<blackout::InputPolling>(api, blackout::InputPollingService);
         b.m_Pointer = host<blackout::PointerInput>(api, blackout::PointerInputService);

@@ -1,5 +1,5 @@
 #include "MoviePageState.hpp"
-#include "ui/flash/StageGeometry.hpp"
+#include "ui/flash/StageProjection.hpp"
 #include <blackout/RetailGameState.hpp>
 #include <cstring>
 
@@ -7,27 +7,6 @@ namespace ui
 {
     namespace
     {
-        struct RetailDisplay
-        {
-            static const blackout::GPointer<blackout::GPointer<const RetailDisplay>> Current;
-            blackout::Padding<0x0C> BeforeMode;
-            std::uint8_t Widescreen;
-            blackout::Padding<0xD428 - 0x0D> BeforeSize;
-            std::int32_t Width, Height;
-
-            bool toStage(const retail::MenuRequest& page, float& x, float& y) const
-            {
-                if (!(page.StageScaleX > 0 && page.StageScaleY > 0))
-                    return false;
-                x = x * Width / page.StageScaleX - (Widescreen ? StageGeometry::horizontalInset() : 0.f);
-                y = y * Height / page.StageScaleY;
-                return true;
-            }
-        };
-
-        constexpr blackout::GPointer<blackout::GPointer<const RetailDisplay>> RetailDisplay::Current{ 0x2D67F4 };
-        static_assert(offsetof(RetailDisplay, Widescreen) == 0x0C && offsetof(RetailDisplay, Width) == 0xD428);
-
         bool interactive(const char* page)
         {
             static constexpr const char* s_Films[] = { "FMVPlayer", "BootSequence", "IntroCredits", "BlackIntroSequence" };
@@ -40,8 +19,12 @@ namespace ui
 
     bool MovieFrontend::toStage(float& x, float& y) const
     {
-        const auto display = *RetailDisplay::Current;
-        return display && display->toStage(Page, x, y);
+        StageProjection projection{};
+        if (!StageProjection::forPage(Page, projection))
+            return false;
+        x = x / projection.ScaleX - projection.Inset;
+        y /= projection.ScaleY;
+        return true;
     }
 
     bool MoviePageState::update(const MovieFrontend* frontend, const blackout::SceneSnapshot* snapshot)

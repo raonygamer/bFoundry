@@ -38,7 +38,6 @@ namespace ui
         std::uint32_t m_OutboundMain{};
         std::size_t m_ScreenCount{};
         bool m_Entered{}, m_ReturnFocus{};
-        blackout::ServiceLease m_Glyphs{};
         const OptionLayout* m_Layout{};
         OptionList m_List;
         OptionFooter m_Footer;

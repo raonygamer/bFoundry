@@ -25,6 +25,7 @@ target_sources(blackout-runtime-module PRIVATE
     menu/SharedCategories.cpp
     menu/OptionScenes.cpp
     flash/MenuFont.cpp
+    flash/StageProjection.cpp
     flash/StageGeometry.cpp
     flash/MovieScript.cpp
     flash/FlashService.cpp
