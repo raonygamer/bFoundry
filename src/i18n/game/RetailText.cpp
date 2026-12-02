@@ -47,17 +47,51 @@ namespace localization
         return inserted;
     }
 
+    bool RetailText::bindSubstitution(std::span<const std::uint32_t> ids, Substitution substitution)
+    {
+        if (!substitution.Format)
+            return false;
+        for (auto id : ids)
+        {
+            auto [entry, inserted] = m_Rows.try_emplace(id);
+            if (!inserted)
+                return false;
+            entry->second.Expansion.emplace(BoundSubstitution{ substitution });
+        }
+        return true;
+    }
+
+    std::uint32_t RetailText::substitute(BoundSubstitution& row, blackout::GPointer<const char> original)
+    {
+        const auto argument = row.Rule.Argument ? row.Rule.Argument() : std::string_view{};
+        if (row.Rule.Argument && argument.empty())
+            return 0;
+        const std::string_view source(original.resolve());
+        std::lock_guard lock(m_Mutex);
+        if (row.Source == source && row.Argument == argument)
+            return row.Address;
+        const auto formatted = row.Rule.Format(source, argument);
+        const auto replacement = formatted == source ? 0 : store(formatted);
+        if (formatted != source && !replacement)
+            return 0;
+        row.Source = source;
+        row.Argument = argument;
+        row.Address = replacement;
+        return replacement;
+    }
+
     void RetailText::lookup(X86Context* cpu, std::uint8_t* base)
     {
         auto& text = instance();
         const auto id = blackout::GPointer<LookupFrame>(cpu->esp)->StringID;
         text.m_Lookup(cpu, base);
-        auto row = text.m_Rows.find(id);
-        if (row != text.m_Rows.end() && (cpu->eax || row->second.Literal))
-        {
-            if (auto result = text.address(row->second))
-                cpu->eax = result;
-        }
+        auto entry = text.m_Rows.find(id);
+        if (entry == text.m_Rows.end() || (!cpu->eax && !entry->second.Literal))
+            return;
+        auto& row = entry->second;
+        const auto replacement = row.Expansion ? text.substitute(*row.Expansion, blackout::GPointer<const char>(cpu->eax)) : text.address(row);
+        if (replacement)
+            cpu->eax = replacement;
     }
 
     std::uint32_t RetailText::address(Row& row)
@@ -71,6 +105,17 @@ namespace localization
         const std::string value = row.Literal ? row.Literal : catalog.text(nullptr, row.Key, {}, found);
         if (!found || value.empty())
             return 0;
+        const auto stored = store(value);
+        if (stored)
+        {
+            row.Address.store(stored, std::memory_order_relaxed);
+            row.Revision.store(revision, std::memory_order_release);
+        }
+        return stored;
+    }
+
+    std::uint32_t RetailText::store(const std::string& value)
+    {
         auto& stored = m_Strings[value];
         if (!stored)
         {
@@ -79,8 +124,6 @@ namespace localization
                 return 0;
             std::memcpy(stored.resolve(), value.c_str(), value.size() + 1);
         }
-        row.Address.store(stored.address(), std::memory_order_relaxed);
-        row.Revision.store(revision, std::memory_order_release);
         return stored.address();
     }
 

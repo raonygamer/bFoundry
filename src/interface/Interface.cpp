@@ -7,6 +7,7 @@
 #include "menu/TitleMenu.hpp"
 #include "profile/ProfileMessages.hpp"
 #include "prompts/ButtonPrompts.hpp"
+#include "prompts/PromptWording.hpp"
 #include "settings/SettingsMenu.hpp"
 #include "subtitles/CaptionRenderer.hpp"
 #include "subtitles/SubtitlePlayback.hpp"
@@ -19,7 +20,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
         return false;
     if (!ProfileMessages::start(api) || !presentation::TitleMenu::publish(api))
         return false;
-    if (!presentation::ButtonPrompts::publish(api, api.Directory))
+    if (!presentation::ButtonPrompts::publish(api, api.Directory) || !PromptWording::start(api))
         return false;
     if (!presentation::ControlHUD::publish(api, api.Directory))
         return false;
@@ -38,6 +39,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
 
 void presentation::Interface::stop()
 {
+    PromptWording::stop();
     presentation::Frontend::release();
     presentation::MenuOverlay::release();
     presentation::TitleMenu::release();
