@@ -74,7 +74,7 @@ namespace retail
         std::atomic<bool> m_GlyphSpacing{ true }, m_ScalableFonts{ true };
         int m_AppliedAA{ 100 };
         bool m_AppliedSpacing{};
-        Sources m_Requested{}, m_Observed{};
+        Sources m_Observed{};
 
         struct PreparedFont
         {
@@ -86,7 +86,15 @@ namespace retail
         using PreparedFonts = std::array<PreparedFont, 2>;
         void prepare();
 
-        std::array<std::shared_ptr<const FontSource>, 2> m_Sources;
+        struct CachedFace
+        {
+            std::shared_ptr<const fonts::BitmapFace> Source;
+            std::shared_ptr<fonts::FontFace> Face;
+        };
+
+        // Only the preparation worker accesses these entries until shutdown joins it.
+        std::array<CachedFace, 2> m_Faces;
+        std::array<std::shared_ptr<const FontSource>, 2> m_Sources, m_Requested;
         std::future<PreparedFonts> m_Work;
         Pair m_Active;
         std::mutex m_BindLock;

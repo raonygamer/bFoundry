@@ -17,11 +17,13 @@ namespace fonts
         GlyphCell Cell;
         float Left{}, Top{}, Advance{};
         bool Artwork{};
+        bool operator==(const BitmapGlyph&) const = default;
     };
 
     struct BitmapPixel
     {
         std::uint8_t B, G, R, A;
+        bool operator==(const BitmapPixel&) const = default;
     };
 
     struct BitmapFace
@@ -30,6 +32,7 @@ namespace fonts
         float ScaleX{}, ScaleY{}, Spacing{}, LineSpacing{};
         std::map<std::uint16_t, BitmapGlyph> Glyphs;
         std::vector<BitmapPixel> Pixels;
+        bool operator==(const BitmapFace&) const = default;
         float baseline() const;
     };
 }

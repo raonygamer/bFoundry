@@ -1,8 +1,8 @@
 #include "FontBinding.hpp"
 #include "truetype/fonts/FontLibrary.hpp"
 #include "truetype/reconstruction/ScalableFont.hpp"
-#include <blackout/Context.hpp>
 #include <algorithm>
+#include <blackout/Context.hpp>
 #include <chrono>
 #include <cmath>
 
@@ -213,20 +213,20 @@ namespace retail
             if (installed)
                 m_API->log("Reconstructed retail font materials ready.");
         }
-        if (enabled && m_Requested != current)
+        if (enabled && m_Requested != m_Sources)
             prepare();
     }
 
     void FontBinding::prepare()
     {
-        m_Requested = m_Observed;
+        m_Requested = m_Sources;
         auto sources = m_Sources;
         for (unsigned i = 0; i < sources.size(); ++i)
             if (m_Active[i])
                 sources[i].reset();
         if ((!sources[0] && !sources[1]) || !*m_Materials)
             return;
-        m_Work = std::async(std::launch::async, [sources = std::move(sources), memory = &**m_Memory, materials = &**m_Materials, engine = &fonts::FontLibrary::instance().engine()]
+        m_Work = std::async(std::launch::async, [sources = std::move(sources), &faces = m_Faces, memory = &**m_Memory, materials = &**m_Materials, engine = &fonts::FontLibrary::instance().engine()]
         {
             PreparedFonts result;
             for (unsigned i = 0; i < sources.size(); ++i)
@@ -237,9 +237,17 @@ namespace retail
                 item.Source = sources[i];
                 try
                 {
-                    auto bytes = fonts::ScalableFont::build(*item.Source, i == 0 ? "Blackout Retail Big" : "Blackout Retail Small");
-                    if (!bytes.empty())
-                        item.Face = engine->fromMemory(bytes.data(), bytes.size(), 0);
+                    auto& cached = faces[i];
+                    if (cached.Source && *cached.Source == *item.Source)
+                        item.Face = cached.Face;
+                    else
+                    {
+                        auto bytes = fonts::ScalableFont::build(*item.Source, i == 0 ? "Blackout Retail Big" : "Blackout Retail Small");
+                        if (!bytes.empty())
+                            item.Face = engine->fromMemory(bytes.data(), bytes.size(), 0);
+                        if (item.Face)
+                            cached = { item.Source, item.Face };
+                    }
                     if (item.Face)
                         item.Atlas = FontAtlas::create(*memory, *materials, *item.Source, *item.Face);
                 }
@@ -271,8 +279,9 @@ namespace retail
             m_Work.wait();
         m_Work = {};
         m_Active = {};
-        m_Sources = {};
-        m_Requested = m_Observed = {};
+        m_Faces = {};
+        m_Sources = m_Requested = {};
+        m_Observed = {};
         m_Memory.reset();
         m_Parameters.reset();
         m_Materials.reset();
