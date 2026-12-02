@@ -135,5 +135,17 @@ namespace blackout
         }
     };
 
+    // Coalesces requests until the next render-thread begin callback.
+    struct RenderTraceControl
+    {
+        void (*Request)();
+
+        void request() const
+        {
+            Request();
+        }
+    };
+
+    inline constexpr char RenderTraceControlService[] = "render.trace.control.1";
     inline constexpr char RenderTraceService[] = "render.trace.1";
 }

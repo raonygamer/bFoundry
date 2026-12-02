@@ -94,6 +94,7 @@ namespace input
             { '9', "9" },
             { VK_F1, "F1" },
             { VK_F2, "F2" },
+            { VK_F3, "F3" },
             { VK_F4, "F4" },
             { VK_F5, "F5" },
             { VK_F6, "F6" },
