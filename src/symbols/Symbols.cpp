@@ -1,7 +1,7 @@
 #include "Symbols.hpp"
 #include "symbols/CRT.hpp"
-#include "symbols/GraphicsDevice.hpp"
 #include "symbols/FrontendBatch.hpp"
+#include "symbols/GraphicsDevice.hpp"
 #include "symbols/Movie.hpp"
 #include "symbols/MoviePlayer.hpp"
 #include "symbols/MovieStream.hpp"
