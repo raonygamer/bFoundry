@@ -16,6 +16,10 @@ namespace ui
     bool OptionScenes::publish(const blackout::ModAPI& api)
     {
         s_Instance.m_API = &api;
+        static constexpr blackout::NativeOptionsV1 s_LegacyOptions{ [](const char* provider)
+        {
+            return open(provider, 0);
+        } };
         static constexpr blackout::NativeOptions s_Options{ open };
         static constexpr blackout::MenuNavigation s_Navigation{ openFrom };
         static constexpr blackout::NativeSceneProvider s_Provider{ []
@@ -23,7 +27,7 @@ namespace ui
             return active() || s_Instance.m_ReturnFocus;
         }, tick };
         static constexpr blackout::InputReservation s_Reservation{ inputReserved };
-        return api.publishService(blackout::InputReservationService, &s_Reservation) && api.publishService(blackout::NativeSceneService, &s_Provider) && api.publishService(blackout::NativeOptionsService, &s_Options) && api.publishService(blackout::MenuNavigationService, &s_Navigation);
+        return api.publishService(blackout::InputReservationService, &s_Reservation) && api.publishService(blackout::NativeSceneService, &s_Provider) && api.publishService(blackout::NativeOptionsServiceV1, &s_LegacyOptions) && api.publishService(blackout::NativeOptionsService, &s_Options) && api.publishService(blackout::MenuNavigationService, &s_Navigation);
     }
 
     const blackout::MenuFont* OptionScenes::fontMetrics()
@@ -62,9 +66,9 @@ namespace ui
         return FullscreenScenes::layout(frame, reveal) || s_Instance.m_List.layout(frame, reveal);
     }
 
-    bool OptionScenes::open(const char* provider)
+    bool OptionScenes::open(const char* provider, std::size_t initialFocus)
     {
-        return s_Instance.begin(provider, OptionLayout::Title, nullptr);
+        return s_Instance.begin(provider, OptionLayout::Title, nullptr, initialFocus);
     }
 
     bool OptionScenes::openSetup(const char* provider, const char* parent, const char* button)
@@ -81,7 +85,7 @@ namespace ui
         return layout && s_Instance.begin(provider, *layout, parent);
     }
 
-    bool OptionScenes::begin(const char* provider, const OptionLayout& layout, const char* parent)
+    bool OptionScenes::begin(const char* provider, const OptionLayout& layout, const char* parent, std::size_t initialFocus)
     {
         auto request = *retail::MenuRequest::Current;
         if (!request || !provider || !m_Source.empty())
@@ -94,7 +98,7 @@ namespace ui
         m_Pending = {};
         m_OutboundMain = 0;
         m_Layout = &layout;
-        select({ provider, 0 });
+        select({ provider, initialFocus });
         m_BackPage = parent ? parent : screen->BackPage;
         m_BackButton = !parent && screen->BackButton ? screen->BackButton : "";
         m_ReturnFocus = m_Entered = false;

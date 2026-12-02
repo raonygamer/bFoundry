@@ -24,7 +24,7 @@ namespace blackout
         bool (*Activate)(std::size_t index, OptionAction action);
     };
 
-    struct NativeOptions
+    struct NativeOptionsV1
     {
         bool (*Open)(const char* screenService);
 
@@ -34,5 +34,17 @@ namespace blackout
         }
     };
 
-    inline constexpr char NativeOptionsService[] = "blackout-ui.options.1";
+    inline constexpr char NativeOptionsServiceV1[] = "blackout-ui.options.1";
+
+    struct NativeOptions
+    {
+        bool (*Open)(const char* screenService, std::size_t initialFocus);
+
+        bool open(const char* screenService, std::size_t initialFocus = 0) const
+        {
+            return Open(screenService, initialFocus);
+        }
+    };
+
+    inline constexpr char NativeOptionsService[] = "blackout-ui.options.2";
 }

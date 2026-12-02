@@ -21,7 +21,7 @@ namespace ui
         static bool publish(const blackout::ModAPI& api);
 
     private:
-        static bool open(const char* provider);
+        static bool open(const char* provider, std::size_t initialFocus);
         static bool openFrom(const char* provider, const char* parent);
 
         struct Location
@@ -31,7 +31,7 @@ namespace ui
         };
 
         void select(Location location);
-        bool begin(const char* provider, const OptionLayout& layout, const char* parent);
+        bool begin(const char* provider, const OptionLayout& layout, const char* parent, std::size_t initialFocus = 0);
         static blackout::SceneResult tick(const char* page, const blackout::MenuScript& script);
         blackout::SceneResult update(const char* page, const blackout::MenuScript& script, bool& reserved);
         static OptionScenes s_Instance;
