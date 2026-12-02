@@ -6,7 +6,9 @@
 #include "frontend/MenuOverlay.hpp"
 #include "hud/ControlHUD.hpp"
 #include "hud/ControlSurface.hpp"
+#include "hud/HUDGeometry.hpp"
 #include "hud/HUDLayers.hpp"
+#include "hud/HUDPlacement.hpp"
 #include "menu/TitleMenu.hpp"
 #include "profile/ProfileMessages.hpp"
 #include "prompts/ButtonPrompts.hpp"
@@ -27,7 +29,7 @@ bool presentation::Interface::start(const blackout::ModAPI& api)
         return false;
     if (!presentation::ControllerArtwork::publish(api) || !presentation::ButtonPrompts::publish(api, api.Directory) || !InlinePrompts::start(api) || !MenuLegends::start(api) || !PromptWording::start(api))
         return false;
-    if (!InlineRenderer::start(api))
+    if (!HUDPlacement::start(api) || !HUDGeometry::start(api) || !InlineRenderer::start(api))
         return false;
     if (!ControlSurface::publish(api) || !HUDLayers::start(api) || !presentation::ControlHUD::publish(api, api.Directory))
         return false;
@@ -46,6 +48,7 @@ void presentation::Interface::stop()
     ControlSurface::stop();
     HUDLayers::stop();
     InlineRenderer::stop();
+    HUDPlacement::stop();
     InlinePrompts::stop();
     PromptAtlas::instance().stop();
     MenuArtwork::stop();

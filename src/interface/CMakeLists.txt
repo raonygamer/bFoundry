@@ -12,6 +12,8 @@ target_sources(blackout-runtime-module PRIVATE
     prompts/MenuLegends.cpp
     prompts/MenuArtwork.cpp
     prompts/PromptWording.cpp
+    hud/HUDGeometry.cpp
+    hud/HUDPlacement.cpp
     hud/ControlHUD.cpp
     hud/ControlSurface.cpp
     hud/GameCanvas.cpp

@@ -1,5 +1,6 @@
 #include "InlineRenderer.hpp"
 #include "interface/hud/ControlSurface.hpp"
+#include "interface/hud/HUDGeometry.hpp"
 #include <algorithm>
 #include <blackout/Context.hpp>
 #include <blackout/GFunction.hpp>
@@ -138,7 +139,10 @@ namespace presentation
     void InlineRenderer::quads(X86Context* cpu, std::uint8_t* base)
     {
         ControlSurface::geometry();
-        auto original = s_Instance.m_Quads;
+        auto original = [](X86Context* context, std::uint8_t* memory)
+        {
+            HUDGeometry::quads(context, memory, s_Instance.m_Quads);
+        };
         if (!s_Inline && !s_Pickup)
             return original(cpu, base);
         auto& call = *blackout::GPointer<QuadCall>(cpu->esp);

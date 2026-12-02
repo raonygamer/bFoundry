@@ -24,7 +24,7 @@ Under **Options → Interface**, Menu Animations controls page transitions. Anim
 
 Gyro aiming can run continuously or only while aiming. Gyro Aim Gain scales gyro motion while aiming and leaves stick input independent. The controller settings also provide per-axis inversion, sensitivity down to 0.01 and stick deadzones in 0.01 steps. On DualSense, the adaptive trigger settings can drive recoil back across the weapon’s firing point.
 
-Runtime draws controller and keyboard artwork through BLACK’s native 2D renderer. Pickup prompts follow the game’s text layout, and menu legends use the positions of their Flash captions. Mods can contribute HUD layers through `blackout::HUDLayer`. Runtime draws them in service-name order.
+Runtime draws controller and keyboard artwork through BLACK’s native 2D renderer. It positions native HUD sprites using each component’s safe-area anchor and adjusts atlas sampling at the active render resolution. Pickup prompts follow the game’s text layout, and menu legends use the positions of their Flash captions. Mods can contribute HUD layers through `blackout::HUDLayer`. Runtime draws them in service-name order.
 
 ## Mod development
 

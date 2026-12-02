@@ -7,9 +7,14 @@ namespace display
     // US display state shared by the world camera and the native 2D stage.
     struct RetailDisplay
     {
-        static const blackout::GPointer<blackout::GPointer<const RetailDisplay>> Current;
-        blackout::Padding<0xD4C4> BeforeAspect;
-        float Aspect;
+        static const blackout::GPointer<blackout::GPointer<RetailDisplay>> Current;
+        std::uint32_t ViewportWidth;
+        blackout::Padding<8> BeforeWide;
+        std::uint8_t Wide;
+        blackout::Padding<0xD428 - 0x0D> BeforeWidth;
+        std::int32_t StageWidth;
+        blackout::Padding<0xD4C0 - 0xD42C> BeforeView;
+        float ViewWidth, Aspect;
 
         static float aspect()
         {
@@ -18,6 +23,6 @@ namespace display
         }
     };
 
-    inline constexpr blackout::GPointer<blackout::GPointer<const RetailDisplay>> RetailDisplay::Current{ 0x2D67F4 };
-    static_assert(offsetof(RetailDisplay, Aspect) == 0xD4C4);
+    inline constexpr blackout::GPointer<blackout::GPointer<RetailDisplay>> RetailDisplay::Current{ 0x2D67F4 };
+    static_assert(offsetof(RetailDisplay, Wide) == 0xC && offsetof(RetailDisplay, StageWidth) == 0xD428 && offsetof(RetailDisplay, ViewWidth) == 0xD4C0 && offsetof(RetailDisplay, Aspect) == 0xD4C4);
 }

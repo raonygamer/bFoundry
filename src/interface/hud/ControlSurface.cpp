@@ -1,6 +1,7 @@
 #include "ControlSurface.hpp"
 #include "ControlHUD.hpp"
 #include "GameCanvas.hpp"
+#include "HUDPlacement.hpp"
 #include "i18n/catalog/Captions.hpp"
 #include "input/controls/Bindings.hpp"
 #include "input/dualsense/AdaptiveTriggers.hpp"
@@ -43,10 +44,10 @@ namespace presentation
         void player(X86Context* cpu, std::uint8_t* base)
         {
             if (*blackout::GPointer<unsigned>(cpu->esp) != PlayerHUD::DrawPlayer)
-                return s_List(cpu, base);
+                return HUDPlacement::drawList(cpu, base, s_List, false);
             s_Player = true;
             s_Covered = s_Rendered = false;
-            s_List(cpu, base);
+            HUDPlacement::drawList(cpu, base, s_List, true);
             s_Player = false;
             s_VisibleUntil = s_Rendered && !s_Covered ? Clock::now() + std::chrono::milliseconds(200) : Clock::time_point{};
         }
