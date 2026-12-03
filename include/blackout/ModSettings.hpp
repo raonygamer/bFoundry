@@ -1,10 +1,12 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <blackout/JSONPreferences.hpp>
 #include <blackout/MenuItem.hpp>
 #include <blackout/ModAPI.hpp>
 #include <blackout/ModSettingsMenu.hpp>
+#include <blackout/OptionBranch.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <blackout/SettingActions.hpp>
 #include <blackout/SettingAvailability.hpp>
@@ -26,7 +28,8 @@ namespace blackout
         Range,
         Choice,
         Action, // a button: Confirm runs it
-        Status  // a line of text
+        Status, // a line of text
+        Tab     // a page of the rows that follow it
     };
 
     // One row of a mod's settings page. Every setting is an int: 0 or 1, a number, or the index of a choice. Buttons
@@ -66,9 +69,16 @@ namespace blackout
             return { key, label, ModSettingKind::Status, 0, 0, 0, 1, nullptr, "" };
         }
 
+        // The rows after this one, up to the next tab, are on a page of their own, opened from a row on the mod's page.
+        // The key names the page and is not saved. A tab with no rows is not shown.
+        static constexpr ModSetting tab(const char* key, const char* label)
+        {
+            return { key, label, ModSettingKind::Tab, 0, 0, 0, 1, nullptr, "" };
+        }
+
         constexpr bool saved() const
         {
-            return Kind != ModSettingKind::Action && Kind != ModSettingKind::Status;
+            return Kind != ModSettingKind::Action && Kind != ModSettingKind::Status && Kind != ModSettingKind::Tab;
         }
 
         // the nearest value the menu can show
@@ -110,6 +120,7 @@ namespace blackout
     {
     public:
         static constexpr std::size_t Count = std::size(Declarations);
+        static constexpr std::size_t Tabs = static_cast<std::size_t>(std::ranges::count(Declarations, ModSettingKind::Tab, &ModSetting::Kind));
         // after a setting changed, on the menu thread
         using Listener = void (*)(std::size_t index);
 
@@ -126,7 +137,7 @@ namespace blackout
             for (std::size_t i = 0; i < Count; ++i) s_Values[i] = load(i);
             static const SettingValues s_Provider{ describe, restore };
             static const auto s_Rows = rows(std::make_index_sequence<Count>{});
-            static const SharedOptions s_Tab{ api.ID, s_Title.c_str(), 0, s_Rows.data(), Count };
+            static const SharedOptions s_Tab{ api.ID, s_Title.c_str(), 0, s_Rows.data(), next(0) };
             ServiceRef<ModSettingsMenu> menu(api, ModSettingsMenuService);
             static constexpr SettingAvailability s_Availability{ [](int control)
             {
@@ -148,7 +159,7 @@ namespace blackout
             } };
             // the companions go first: the menu looks for them when it finds the tab
             return menu && s_Availability.publish(api, s_Service.c_str()) && s_Actions.publish(api, s_Service.c_str()) && s_Progress.publish(api, s_Service.c_str()) &&
-                   api.publishService(s_Service.c_str(), &s_Provider) && menu->addTab(api, s_Tab);
+                   api.publishService(s_Service.c_str(), &s_Provider) && publishTabs(api, s_Rows.data()) && menu->addTab(api, s_Tab);
         }
 
         static int value(std::size_t index)
@@ -195,11 +206,52 @@ namespace blackout
         static inline std::string s_Title;
         static inline std::string s_Service;
         static inline std::array<std::atomic<int>, Count> s_Values{};
+        static inline std::array<std::string, Tabs> s_TabIDs, s_TabCategories;
+        static inline std::array<SharedOptions, Tabs> s_TabPages{};
+        static inline std::array<OptionBranch, Tabs> s_Branches{};
+        static inline std::string s_Page;
 
         template <std::size_t... Index>
         static std::array<MenuItem, Count> rows(std::index_sequence<Index...>)
         {
-            return { MenuItem(0, 0, static_cast<int>(Index), s_Title.c_str(), Declarations[Index].Label, ControlKind::Value, static_cast<int>(Index), s_Service.c_str())... };
+            return { MenuItem(0, 0, static_cast<int>(Index), group(Index), Declarations[Index].Label, ControlKind::Value, static_cast<int>(Index), s_Service.c_str())... };
+        }
+
+        // the title of the page a row is on
+        static const char* group(std::size_t index)
+        {
+            for (std::size_t i = index + 1; i-- > 0;)
+                if (Declarations[i].Kind == ModSettingKind::Tab)
+                    return Declarations[i].Label;
+            return s_Title.c_str();
+        }
+
+        // the first tab at or after a row, Count when none is
+        static std::size_t next(std::size_t index)
+        {
+            while (index < Count && Declarations[index].Kind != ModSettingKind::Tab) ++index;
+            return index;
+        }
+
+        // each tab is a category of its rows, linked from the mod's page where the tab stands in the list
+        static bool publishTabs(const ModAPI& api, const MenuItem* rows)
+        {
+            s_Page = ModSettingsMenu::page(api.ID, api.ID);
+            std::size_t slot = 0;
+            for (std::size_t i = next(0); i < Count; i = next(i + 1))
+            {
+                const std::size_t count = next(i + 1) - i - 1;
+                if (!count)
+                    continue;
+                s_TabIDs[slot] = std::string(api.ID) + "." + Declarations[i].Key;
+                s_TabCategories[slot] = "menu.shared." + s_TabIDs[slot];
+                s_TabPages[slot] = { s_TabIDs[slot].c_str(), Declarations[i].Label, 0, rows + i + 1, count };
+                s_Branches[slot] = { s_Page.c_str(), s_TabCategories[slot].c_str(), Declarations[i].Label, static_cast<int>(i) };
+                if (!s_TabPages[slot].publish(api, api.ID) || !s_Branches[slot].publish(api))
+                    return false;
+                ++slot;
+            }
+            return true;
         }
 
         static std::string member(std::size_t index, int value)

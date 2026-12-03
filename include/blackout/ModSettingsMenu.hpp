@@ -1,6 +1,7 @@
 #pragma once
 #include <blackout/ServiceRef.hpp>
 #include <blackout/SharedOptions.hpp>
+#include <string>
 
 namespace blackout
 {
@@ -20,6 +21,15 @@ namespace blackout
         {
             return AddTab(&owner, &tab);
         }
+
+        // The category a tab opens, to hang pages of its own under it with OptionBranch. owner is the mod's ID, tab
+        // the tab's.
+        static std::string page(const char* owner, const char* tab)
+        {
+            return std::string(PagePrefix) + owner + "." + tab;
+        }
+
+        static constexpr char PagePrefix[] = "menu.shared.mod-tab.";
     };
 
     inline constexpr char ModSettingsMenuService[] = "blackout-ui.mod-settings.1";

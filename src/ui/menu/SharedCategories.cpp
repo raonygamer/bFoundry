@@ -17,7 +17,6 @@ namespace ui
     namespace
     {
         constexpr char s_ModSettings[] = "menu.shared.mod-settings";
-        constexpr char s_ModTabs[] = "menu.shared.mod-tab.";
         constexpr int s_ModSettingsOrder = 900; // below the game's own groups, above MODS
     }
 
@@ -60,7 +59,7 @@ namespace ui
         blackout::ServiceRef<blackout::SharedOptions> tab(*s_API, name);
         if (!tab || !tab->ID || !tab->Title || (tab->Count && !tab->Rows))
             return;
-        const auto id = std::string(s_ModTabs) + (name + std::strlen(blackout::ModSettingsMenu::TabPrefix));
+        const auto id = std::string(blackout::ModSettingsMenu::PagePrefix) + (name + std::strlen(blackout::ModSettingsMenu::TabPrefix));
         auto& category = m_Categories.try_emplace(id, Category{ tab->Title, tab->Order }).first->second;
         category.Nested = category.Persistent = true;
         category.Contributors.emplace_back(name);
