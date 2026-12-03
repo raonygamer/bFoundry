@@ -55,15 +55,22 @@ namespace blackout
         }
     };
 
-    // Plan is asked before a frame that follows one with a world, while the render size is not larger
+    // RenderRatio is the render size per output size the upscaler wants on each axis, or 0 to leave the
+    // player's RENDER RESOLUTION; asked on the render thread between frames. Plan is asked before a frame that follows one with a world, while the render size is not larger
     // than the output; false leaves that frame alone. Record fills the output, or returns false to have
     // the picture stretched as without an upscaler. Return the images in the states above. Descriptor
     // heaps, root signatures, pipelines and bindings may be left changed. Do not close, execute or reset
     // the command list.
     struct Upscaler
     {
+        float (*RenderRatio)();
         bool (*Plan)(const UpscaleSizes&, std::uint64_t frame, UpscalePlan&);
         bool (*Record)(const UpscaleFrame&);
+
+        float renderRatio() const
+        {
+            return RenderRatio();
+        }
 
         bool plan(const UpscaleSizes& sizes, std::uint64_t frame, UpscalePlan& out) const
         {
