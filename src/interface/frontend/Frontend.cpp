@@ -1,16 +1,20 @@
 #include "Frontend.hpp"
 #include "MenuOverlay.hpp"
 #include "MenuRails.hpp"
+#include "interface/hud/GameCanvas.hpp"
 #include "interface/prompts/MenuArtwork.hpp"
 #include "interface/settings/InterfaceSettings.hpp"
 #include "ui/animation/MovieInterpolation.hpp"
+#include "ui/menu/ProgressBars.hpp"
 #include <algorithm>
 #include <blackout/ClipMotion.hpp>
 #include <blackout/FlashClip.hpp>
 #include <blackout/MenuAnimationRate.hpp>
 #include <blackout/ModAPI.hpp>
 #include <blackout/PresentationServices.hpp>
+#include <blackout/RetailMenuRequest.hpp>
 #include <cstring>
+#include <utility>
 
 namespace
 {
@@ -18,6 +22,18 @@ namespace
     {
         return elapsed + 5 * std::min(elapsed, 50u);
     }, presentation::InterfaceSettings::menuAnimations };
+
+    // the movie being drawn holds the menu page
+    bool s_PageMovie{};
+
+    bool holdsPage(std::uint32_t root)
+    {
+        using namespace blackout::movie;
+        constexpr int menuLevel = 4;
+        const ClipHandle movie(root);
+        const auto page = *retail::MenuRequest::Current;
+        return page && page->Page[0] && clipType(movie) == MovieType && depth(movie) == menuLevel;
+    }
 }
 
 bool presentation::Frontend::s_IntroFinished;
@@ -85,10 +101,13 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
         ui::MovieInterpolation::instance().begin(movie, true);
         MenuArtwork::capture(movie.Root);
         MenuOverlay::onMovieDraw(draw.Root);
+        s_PageMovie = holdsPage(movie.Root);
     },
                                                         []
     {
         MenuArtwork::draw();
+        if (std::exchange(s_PageMovie, false) && ui::ProgressBars::visible())
+            presentation::GameCanvas::instance().drawInMovie(ui::ProgressBars::draw);
         ui::MovieInterpolation::instance().end();
     } };
     static constexpr blackout::MenuTimelineProvider s_Timeline{ advance, MenuRails::place };

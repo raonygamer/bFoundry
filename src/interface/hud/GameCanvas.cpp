@@ -89,6 +89,16 @@ namespace presentation
         bind(material);
     }
 
+    void GameCanvas::drawInMovie(void (*draw)(const blackout::HUDCanvas&))
+    {
+        if (!prepare())
+            return;
+        const auto material = *Drawing::Material;
+        bind(0);
+        draw(canvas());
+        bind(material);
+    }
+
     bool GameCanvas::begin()
     {
         m_Font = *Drawing::Small;

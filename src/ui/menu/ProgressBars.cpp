@@ -5,12 +5,6 @@ namespace ui
 {
     ProgressBars ProgressBars::s_Instance;
 
-    bool ProgressBars::publish(const blackout::ModAPI& api)
-    {
-        static constexpr blackout::HUDLayer s_Layer{ visible, draw };
-        return api.publishService("hud.layer.blackout-runtime.menu-progress", &s_Layer);
-    }
-
     void ProgressBars::clear()
     {
         std::lock_guard lock(s_Instance.m_Mutex);
