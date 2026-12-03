@@ -8,7 +8,8 @@ namespace blackout
     {
         Action,
         Choice,
-        Slider
+        Slider,
+        Header // a section title that takes no focus; HUDTabPanels only
     };
 
     struct PanelRow
@@ -46,7 +47,8 @@ namespace blackout
         Close,
         Activate,
         Select,
-        SetFraction
+        SetFraction,
+        Tab // HUDTabPanels only: Choice holds the requested tab
     };
 
     struct PanelResult
@@ -73,4 +75,24 @@ namespace blackout
     };
 
     inline constexpr char HUDPanelsService[] = "blackout-ui.hud-panels.1";
+
+    struct PanelTabs
+    {
+        const char* const* Labels{};
+        std::size_t Count{}, Active{};
+    };
+
+    // A panel with a tab bar and section headers. Click a tab, press Q or E, or pull a pad trigger to switch.
+    // Keep one PanelState per tab so that each one remembers its focus.
+    struct HUDTabPanels
+    {
+        PanelResult (*Draw)(const HUDCanvas&, const PanelTabs&, const PanelView&, PanelState&);
+
+        PanelResult draw(const HUDCanvas& canvas, const PanelTabs& tabs, const PanelView& view, PanelState& state) const
+        {
+            return Draw(canvas, tabs, view, state);
+        }
+    };
+
+    inline constexpr char HUDTabPanelsService[] = "blackout-ui.hud-tabs.1";
 }

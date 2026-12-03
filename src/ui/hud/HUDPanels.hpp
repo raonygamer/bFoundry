@@ -25,8 +25,10 @@ namespace ui
             unsigned Keys{};
         };
 
-        Input sample(blackout::PanelState&, float width) const;
+        Input sample(blackout::PanelState&, float width, bool tabbed) const;
         static blackout::PanelResult draw(const blackout::HUDCanvas&, const blackout::PanelView&, blackout::PanelState&);
+        static blackout::PanelResult drawTabbed(const blackout::HUDCanvas&, const blackout::PanelTabs&, const blackout::PanelView&, blackout::PanelState&);
+        static blackout::PanelResult present(const blackout::HUDCanvas&, const blackout::PanelTabs*, const blackout::PanelView&, blackout::PanelState&);
         static void notice(const blackout::HUDCanvas&, const char*, const char*);
     };
 }
