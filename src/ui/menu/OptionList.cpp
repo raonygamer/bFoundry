@@ -172,6 +172,15 @@ namespace ui
         }
     }
 
+    std::optional<std::size_t> OptionList::focused(const blackout::MenuScript& script) const
+    {
+        const auto focus = script.member(script.member(script.Root, "MyMenu"), "mFocusButton");
+        for (std::size_t i = m_NativeCount; i < m_Rows.size(); ++i)
+            if (m_Rows[i].Button == focus)
+                return i - m_NativeCount;
+        return std::nullopt;
+    }
+
     std::size_t OptionList::topFor(std::size_t index) const
     {
         const auto start = m_Rows[index].Line;

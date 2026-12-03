@@ -9,6 +9,7 @@
 #include <blackout/OptionScreen.hpp>
 #include <blackout/OptionWidgets.hpp>
 #include <blackout/RetailOptionRows.hpp>
+#include <optional>
 #include <vector>
 
 namespace ui
@@ -25,6 +26,8 @@ namespace ui
 
         bool commit(const blackout::MenuFrame& frame);
         bool layout(const blackout::MenuFrame& frame, RowReveal& reveal);
+        // the focused row among the screen's own rows
+        std::optional<std::size_t> focused(const blackout::MenuScript& script) const;
         bool draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const OptionLayout& layout, const char* backPage, const blackout::RetailOptionRows* native, const blackout::MenuFont* metrics, const blackout::TextPresentation* captions, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected);
 
     private:

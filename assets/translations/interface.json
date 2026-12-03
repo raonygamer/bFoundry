@@ -7,7 +7,8 @@
     "blackout-interface/deuteranopia": "DEUTERANOPIA",
     "blackout-interface/tritanopia": "TRITANOPIA",
     "blackout-interface/fps_counter": "FPS COUNTER",
-    "blackout-interface/animation_speed": "ANIMATIONS SPEED"
+    "blackout-interface/animation_speed": "ANIMATIONS SPEED",
+    "blackout-interface/settings": "SETTINGS"
   },
   "translations": {
     "fr": {
@@ -18,7 +19,8 @@
       "blackout-interface/deuteranopia": "Deutéranopie",
       "blackout-interface/tritanopia": "Tritanopie",
       "blackout-interface/fps_counter": "Compteur d'images par seconde",
-      "blackout-interface/animation_speed": "Vitesse des animations"
+      "blackout-interface/animation_speed": "Vitesse des animations",
+      "blackout-interface/settings": "PARAMÈTRES"
     },
     "de": {
       "blackout-interface/colour_blind_mode": "Farbenblindmodus",
@@ -28,7 +30,8 @@
       "blackout-interface/deuteranopia": "Deuteranopie",
       "blackout-interface/tritanopia": "Tritanopie",
       "blackout-interface/fps_counter": "FPS-Anzeige",
-      "blackout-interface/animation_speed": "Animationsgeschwindigkeit"
+      "blackout-interface/animation_speed": "Animationsgeschwindigkeit",
+      "blackout-interface/settings": "EINSTELLUNGEN"
     },
     "it": {
       "blackout-interface/colour_blind_mode": "Modalità daltonici",
@@ -38,7 +41,8 @@
       "blackout-interface/deuteranopia": "Deuteranopia",
       "blackout-interface/tritanopia": "Tritanopia",
       "blackout-interface/fps_counter": "Contatore FPS",
-      "blackout-interface/animation_speed": "Velocità animazioni"
+      "blackout-interface/animation_speed": "Velocità animazioni",
+      "blackout-interface/settings": "IMPOSTAZIONI"
     },
     "es": {
       "blackout-interface/colour_blind_mode": "Modo daltónico",
@@ -48,7 +52,8 @@
       "blackout-interface/deuteranopia": "Deuteranopía",
       "blackout-interface/tritanopia": "Tritanopía",
       "blackout-interface/fps_counter": "Contador de FPS",
-      "blackout-interface/animation_speed": "Velocidad de animación"
+      "blackout-interface/animation_speed": "Velocidad de animación",
+      "blackout-interface/settings": "AJUSTES"
     }
   }
 }

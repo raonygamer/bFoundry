@@ -223,8 +223,28 @@ namespace ui
         if (const blackout::ServiceRef<blackout::InputReservation> capture(*m_API, m_Reservation.c_str()); capture)
             reserved = capture->active();
         blackout::ServiceRef<blackout::OptionActions> actions(*m_API, m_Actions.c_str());
-        if (!consumed && actions && m_Footer.tick(*m_API, script, *actions))
-            return Consume;
+        if (!consumed && (actions || SharedCategories::hasDetails(*screen)))
+        {
+            const auto focus = m_List.focused(script);
+            const auto page = focus ? SharedCategories::details(*screen, *focus) : nullptr;
+            const auto result = m_Footer.tick(*m_API, script, actions ? &*actions : nullptr, page != nullptr);
+            if (result == OptionFooter::Result::Invoked)
+                return Consume;
+            if (result == OptionFooter::Result::Details)
+            {
+                // no row was confirmed, so the page transition is requested here
+                const std::string child = page;
+                if (auto request = *retail::MenuRequest::Current; SharedCategories::open(child.c_str(), true) && request && request->open(m_Layout->Page))
+                {
+                    script.changeSound();
+                    m_Parents.push_back({ m_Source, *focus });
+                    m_Pending = { child, 0 };
+                    m_OutboundMain = script.member(script.Root, "Main");
+                    reserved = false;
+                }
+                return Own;
+            }
+        }
         if (selected < screen->Count && targets)
         {
             auto child = targets->target(selected);

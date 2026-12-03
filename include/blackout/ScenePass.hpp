@@ -17,9 +17,9 @@ namespace blackout
     {
         ID3D12Device* Device;
         ID3D12GraphicsCommandList* Commands;
-        ID3D12Resource* Colour; // D3D12_RESOURCE_STATE_RENDER_TARGET, bound as the render target
-        ID3D12Resource* Depth;  // D3D12_RESOURCE_STATE_DEPTH_WRITE, R24G8_TYPELESS, not bound
-        std::uint64_t ColourView; // the render target view's D3D12_CPU_DESCRIPTOR_HANDLE
+        ID3D12Resource* Colour;     // D3D12_RESOURCE_STATE_RENDER_TARGET, bound as the render target
+        ID3D12Resource* Depth;      // D3D12_RESOURCE_STATE_DEPTH_WRITE, R24G8_TYPELESS, not bound
+        std::uint64_t ColourView;   // the render target view's D3D12_CPU_DESCRIPTOR_HANDLE
         std::uint32_t ColourFormat; // DXGI_FORMAT
         std::uint32_t Width, Height, Samples;
         // The camera's area of both images in physical pixels, and the depth range written into it.

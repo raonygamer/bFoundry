@@ -11,20 +11,20 @@
 
 namespace ui
 {
-    bool OptionFooter::tick(const blackout::ModAPI& api, const blackout::MenuScript& script, const blackout::OptionActions& actions)
+    OptionFooter::Result OptionFooter::tick(const blackout::ModAPI& api, const blackout::MenuScript& script, const blackout::OptionActions* actions, bool details)
     {
         using namespace blackout;
         using namespace blackout::movie;
         const auto main = script.member(script.Root, "Main");
         ClipHandle legend(script.member(main, "BackPrompt"));
         if (!legend)
-            return false;
+            return Result::Idle;
         ClipHandle anchor(script.member(legend.address(), "Text"));
         if (!anchor || !character(anchor))
-            return false;
+            return Result::Idle;
         ServiceRef<KeyboardHardware> keyboard(api, KeyboardHardwareService);
         if (!keyboard)
-            return false;
+            return Result::Idle;
         const char* names[]{ "BO_Apply", "BO_Defaults" };
         if (legend != m_Legend || script.member(legend.address(), names[0]) != m_Items[0].Clip.address())
         {
@@ -37,11 +37,11 @@ namespace ui
                 if (!item.Clip)
                     item.Clip = ClipHandle(script.duplicateClip(legend.address(), "_level4.Main.BackPrompt.Text", names[i], i ? "311" : "310"));
                 if (!character(item.Clip))
-                    return false;
+                    return Result::Idle;
                 item.Clip->Data->Flags &= ~PlayingFlag;
                 item.Field = script.bindText(item.Clip.address(), nullptr, i ? "$BO_OPTION_DEFAULTS" : "$BO_OPTION_APPLY");
                 if (!item.Field)
-                    return false;
+                    return Result::Idle;
                 char keyName[32]{};
                 if (prefs)
                     prefs->read(i ? "menu_defaults_key" : "menu_apply_key", keyName);
@@ -58,16 +58,23 @@ namespace ui
         ServiceRef<MenuGlyphs> glyphs(api, MenuGlyphsService);
         const auto buttons = ports ? ports->read(0).Physical : GamepadButtons{};
         const auto layout = mapping ? mapping->layout() : GamepadLayout{};
-        bool consumed = false;
+        auto result = Result::Idle;
         for (std::size_t i = 0; i < m_Items.size(); ++i)
         {
             const auto command = static_cast<OptionCommand>(i);
+            const bool offersPage = details && command == OptionCommand::Apply;
             auto& item = m_Items[i];
-            const auto label = actions.label(command);
+            const char* label = offersPage ? "blackout-interface/settings" : nullptr;
+            if (!offersPage && actions)
+                label = actions->label(command);
             showClip(item.Clip, label && *label);
             if (!label || !*label)
+            {
+                // a press that began while the prompt was hidden does not count
+                item.Held = true;
                 continue;
-            const bool enabled = actions.enabled(command);
+            }
+            const bool enabled = offersPage || actions->enabled(command);
             item.Clip->Transform = anchor->Transform;
             item.Clip->Transform.X += 110.f;
             item.Clip->Transform.Y -= i ? 0.f : 26.f;
@@ -77,12 +84,17 @@ namespace ui
             const int physical = layout.physical(logical);
             const bool pressed = physical < 8 ? buttons.Analog[physical] > 32 : (buttons.Digital & (1u << (physical - 8))) != 0;
             const bool held = keyboard->held(item.Key) || pressed;
-            if (enabled && held && !item.Held && actions.invoke(command))
+            if (enabled && held && !item.Held)
             {
-                if (ServiceRef<PreferenceFile> file(api, PreferenceFileService); file)
-                    file->save();
-                script.changeSound();
-                consumed = true;
+                if (offersPage)
+                    result = Result::Details;
+                else if (actions->invoke(command))
+                {
+                    if (ServiceRef<PreferenceFile> file(api, PreferenceFileService); file)
+                        file->save();
+                    script.changeSound();
+                    result = Result::Invoked;
+                }
             }
             item.Held = held;
             if (glyphs)
@@ -93,6 +105,6 @@ namespace ui
                     glyphs->place(script.CPU, item.Clip.address(), (std::string("K:") + key).c_str());
             }
         }
-        return consumed;
+        return result;
     }
 }

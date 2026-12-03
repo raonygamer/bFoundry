@@ -20,6 +20,10 @@ namespace ui
         static bool isAction(const blackout::OptionScreen& screen, std::size_t index);
         // 0 to 1, negative for a row without a bar
         static float progress(const blackout::OptionScreen& screen, std::size_t index);
+        // whether any row of the screen has a page of its own settings
+        static bool hasDetails(const blackout::OptionScreen& screen);
+        // that page, for a row that is enabled, or null
+        static const char* details(const blackout::OptionScreen& screen, std::size_t index);
         static const blackout::OptionScreen* open(const char* service, bool entering = false);
         // a category that exists and has nothing to show yet
         static bool empty(const char* service);
@@ -31,6 +35,7 @@ namespace ui
             int Control, Order;
             std::string Target;
             std::string Actions, Progress; // companions of the provider, empty without one
+            std::string Details{};         // the category holding the row's own settings, empty without one
         };
 
         struct Category
@@ -45,6 +50,7 @@ namespace ui
 
         void refresh();
         void attachBranch(const char* name);
+        void attachDetails();
         void collect(const char* name);
         void collectTab(const char* name);
         void collectRows(Category& category, const char* title, const blackout::SharedOptions& fragment);

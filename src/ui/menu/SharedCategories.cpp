@@ -6,6 +6,7 @@
 #include <blackout/ServiceRef.hpp>
 #include <blackout/SettingActions.hpp>
 #include <blackout/SettingAvailability.hpp>
+#include <blackout/SettingDetails.hpp>
 #include <blackout/SettingProgress.hpp>
 #include <blackout/SettingValues.hpp>
 #include <blackout/SetupOptions.hpp>
@@ -86,7 +87,12 @@ namespace ui
                 auto progress = blackout::SettingProgress::serviceName(item.Provider);
                 if (!blackout::ServiceRef<blackout::SettingProgress>(*s_API, progress.c_str()))
                     progress.clear();
-                category.Rows.push_back({ id, item.Label, item.Provider, std::move(availability), item.Control, item.Order, {}, std::move(actions), std::move(progress) });
+                std::string page;
+                const auto detailsService = blackout::SettingDetails::serviceName(item.Provider);
+                if (blackout::ServiceRef<blackout::SettingDetails> details(*s_API, detailsService.c_str()); details)
+                    if (const auto target = details->page(item.Control))
+                        page = target;
+                category.Rows.push_back({ id, item.Label, item.Provider, std::move(availability), item.Control, item.Order, {}, std::move(actions), std::move(progress), std::move(page) });
             }
         }
     }
@@ -107,6 +113,21 @@ namespace ui
         else if (!blackout::ServiceRef<blackout::OptionScreen>(*s_API, branch->Child))
             return;
         parent->second.Rows.push_back({ branch->Child, branch->Label, {}, {}, 0, branch->Order, branch->Child });
+    }
+
+    void SharedCategories::attachDetails()
+    {
+        for (auto& [id, category] : m_Categories)
+            for (auto& row : category.Rows)
+            {
+                if (row.Details.empty())
+                    continue;
+                const auto page = m_Categories.find(row.Details);
+                if (page == m_Categories.end() || &page->second == &category || page->second.Rows.empty())
+                    row.Details.clear();
+                else
+                    page->second.Nested = true;
+            }
     }
 
     void SharedCategories::refresh()
@@ -134,6 +155,7 @@ namespace ui
         });
         for (const auto& name : branches)
             attachBranch(name.c_str());
+        attachDetails();
         std::erase_if(m_Categories, [](const auto& pair)
         {
             return pair.second.Rows.empty() && !pair.second.Persistent;
@@ -255,6 +277,23 @@ namespace ui
         const auto& item = self.m_Selected->Rows[index];
         blackout::ServiceRef<blackout::SettingProgress> progress(*s_API, item.Progress.c_str());
         return progress ? progress->progress(item.Control) : -1.f;
+    }
+
+    bool SharedCategories::hasDetails(const blackout::OptionScreen& screen)
+    {
+        const auto category = s_Instance.m_Selected;
+        return &screen == &s_Instance.m_Screen && category && std::ranges::any_of(category->Rows, [](const Row& row)
+        {
+            return !row.Details.empty();
+        });
+    }
+
+    const char* SharedCategories::details(const blackout::OptionScreen& screen, std::size_t index)
+    {
+        const auto category = s_Instance.m_Selected;
+        if (&screen != &s_Instance.m_Screen || !category || index >= category->Rows.size() || category->Rows[index].Details.empty() || !enabled(screen, index))
+            return nullptr;
+        return category->Rows[index].Details.c_str();
     }
 
     bool SharedCategories::activate(std::size_t index, blackout::OptionAction action)
