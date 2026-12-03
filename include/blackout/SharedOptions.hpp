@@ -46,4 +46,7 @@ namespace blackout
 
     // Options > DISPLAY > GRAPHICS
     inline constexpr SharedCategory GraphicsCategory{ "graphics", "GRAPHICS", 1, "menu.shared.graphics" };
+
+    // Options > DISPLAY > MONITOR
+    inline constexpr SharedCategory MonitorCategory{ "monitor", "MONITOR", 0, "menu.shared.monitor" };
 }

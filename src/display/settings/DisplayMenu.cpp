@@ -26,7 +26,7 @@ namespace display
             { 0, 0, 12, "MONITOR", "blackout-display/hdr_output", Value, HDR, provider },
             { 0, 0, 13, "MONITOR", "blackout-display/max_frame_rate", Value, Limit, provider }
         };
-        static constexpr blackout::SharedOptions s_Monitor{ "monitor", "MONITOR", 0, s_MonitorRows, std::size(s_MonitorRows), DisplaySettings::begin };
+        static constexpr blackout::SharedOptions s_Monitor{ blackout::MonitorCategory.ID, blackout::MonitorCategory.Title, blackout::MonitorCategory.Order, s_MonitorRows, std::size(s_MonitorRows), DisplaySettings::begin };
         static constexpr blackout::MenuItem s_CameraRows[]{
             { 0, 0, 9, "CAMERA", "blackout-display/field_of_view", Value, WorldFOV, provider },
             { 0, 0, 10, "CAMERA", "blackout-display/viewmodel_field_of_view", Value, ModelFOV, provider }
@@ -50,7 +50,7 @@ namespace display
         }
         };
         static constexpr blackout::OptionBranch s_Branches[]{
-            { "menu.shared.display", "menu.shared.monitor", "blackout-display/monitor", 0 },
+            { "menu.shared.display", blackout::MonitorCategory.Screen, "blackout-display/monitor", 0 },
             { "menu.shared.display", "menu.shared.camera", "blackout-display/camera", 1 },
             { "menu.shared.display", blackout::GraphicsCategory.Screen, blackout::GraphicsCategory.Title, 2 }
         };
