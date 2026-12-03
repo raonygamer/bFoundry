@@ -46,6 +46,12 @@ def main():
         destination = target / source.relative_to(template)
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(text, encoding='utf-8')
+    # guidance for Claude Code and Codex, opened in the new project
+    skill = (SDK / 'templates/skill/SKILL.md').read_text(encoding='utf-8').replace('@BLACKOUT_SDK@', SDK.as_posix())
+    for assistant in ('.claude', '.agents'):
+        destination = target / assistant / 'skills/blackout-mod/SKILL.md'
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(skill, encoding='utf-8')
     print(f'Created {target}. Build it with:')
     print(f'    cmake -S {target} -B {target}/build -G Ninja -DCMAKE_BUILD_TYPE=Release')
     print(f'    cmake --build {target}/build')
