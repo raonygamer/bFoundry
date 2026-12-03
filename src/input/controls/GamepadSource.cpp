@@ -15,13 +15,24 @@ namespace input
         return -1;
     }
 
+    bool GamepadSource::hasTouchpad(unsigned vendor, unsigned product)
+    {
+        blackout::GamepadModel model;
+        if (!s_Transport->describe(vendor, product, model))
+            return false;
+        // A DualShock 4 or DualSense that is not open yet reports no touchpad. The DualShock 3 has none.
+        constexpr unsigned dualShock3 = 0x0268;
+        using enum blackout::GamepadFamily;
+        return model.Touchpads || model.Family == DualSense || (model.Family == PlayStation && product != dualShock3);
+    }
+
     bool GamepadSource::publish(const blackout::ModAPI& api)
     {
         blackout::ServiceRef<blackout::GamepadTransport> transport(api, blackout::GamepadTransportService);
         if (!transport)
             return false;
         s_Transport = &*transport;
-        static const blackout::GamepadSource source{ s_Transport->ReadPort, pressed, s_Transport->HasTouchpad };
+        static const blackout::GamepadSource source{ s_Transport->ReadPort, pressed, hasTouchpad };
         return api.publishService(blackout::GamepadSourceService, &source);
     }
 }

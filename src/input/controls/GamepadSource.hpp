@@ -13,5 +13,6 @@ namespace input
     private:
         static const blackout::GamepadTransport* s_Transport;
         static int pressed();
+        static bool hasTouchpad(unsigned vendor, unsigned product);
     };
 }
