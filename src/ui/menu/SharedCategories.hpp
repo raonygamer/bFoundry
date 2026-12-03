@@ -16,6 +16,10 @@ namespace ui
         static bool publish(const blackout::ModAPI& api);
         static const blackout::OptionLinks* links(const blackout::OptionScreen& screen);
         static bool enabled(const blackout::OptionScreen& screen, std::size_t index);
+        // a row Confirm runs, such as a button
+        static bool isAction(const blackout::OptionScreen& screen, std::size_t index);
+        // 0 to 1, negative for a row without a bar
+        static float progress(const blackout::OptionScreen& screen, std::size_t index);
         static const blackout::OptionScreen* open(const char* service, bool entering = false);
         // a category that exists and has nothing to show yet
         static bool empty(const char* service);
@@ -26,6 +30,7 @@ namespace ui
             std::string ID, Label, Provider, Availability;
             int Control, Order;
             std::string Target;
+            std::string Actions, Progress; // companions of the provider, empty without one
         };
 
         struct Category

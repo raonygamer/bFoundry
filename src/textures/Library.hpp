@@ -1,4 +1,5 @@
 #pragma once
+#include "Catalog.hpp"
 #include "Image.hpp"
 #include "Registry.hpp"
 #include <blackout/Textures.hpp>
@@ -27,21 +28,31 @@ namespace textures
 
         // render thread
         std::uint64_t revision();
+        std::uint64_t arrivals() const;
         blackout::TextureResolution resolve(const blackout::GuestTexture& texture, const blackout::TextureOriginal& original, std::uint64_t& key, blackout::ResolvedTexture& result);
         static void release(void* lease);
+        // any thread
+        Catalog& catalog();
 
     private:
-        using Files = std::unordered_map<std::uint64_t, std::filesystem::path>;
+        struct File
+        {
+            std::filesystem::path Path;
+            int Priority;
+        };
+
+        using Files = std::unordered_map<std::uint64_t, File>;
 
         struct Source
         {
             std::string Service;
             int Priority;
+            bool Files; // a TextureFiles table rather than a TextureSource
         };
 
         struct Candidate
         {
-            std::filesystem::path File; // empty for a source
+            std::filesystem::path File; // empty for a source that makes the image
             std::string Service;
             int Priority;
         };
@@ -64,6 +75,10 @@ namespace textures
 
         void run(std::stop_token stop);
         void scan(const std::vector<Folder>& folders, std::uint64_t generation, std::stop_token stop);
+        void index(const Folder& folder, const std::vector<std::filesystem::path>& found, Files& files);
+        void remap(const Folder& folder, Files& files);
+        void exportNext(ImageFiles& files);
+        void write(ImageFiles& files, const std::filesystem::path& folder, std::uint64_t key, const Image& image);
         void process(ImageFiles& files, Job& job);
         std::unique_ptr<Image> produce(ImageFiles& files, Job& job);
         void dump(ImageFiles& files, const Job& job);
@@ -72,11 +87,12 @@ namespace textures
         void restart();
 
         const blackout::ModAPI& m_API;
+        Catalog m_Catalog;
         // the render thread's
         Registry m_Registry;
         std::vector<Source> m_Sources;
         std::unordered_set<std::string> m_Dumped; // directory and key already queued
-        std::uint64_t m_Revision{ 1 };
+        std::uint64_t m_Revision{ 1 }, m_Arrivals{ 1 }, m_SeenArrivals{};
         // shared with the worker
         std::mutex m_Mutex;
         std::condition_variable_any m_Wake;
@@ -85,6 +101,8 @@ namespace textures
         std::shared_ptr<const Files> m_Files, m_Indexed;
         std::vector<Folder> m_ScanFolders;
         bool m_Scan{}, m_Scanning{};
+        std::vector<std::string> m_Export; // directories still to receive the disc's textures
+        std::size_t m_ExportNext{};
         std::uint64_t m_Generation{ 1 }, m_Order{};
         std::size_t m_Waiting{}; // bytes of finished images not yet picked up
         std::jthread m_Worker;

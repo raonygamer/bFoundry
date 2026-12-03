@@ -22,13 +22,16 @@ namespace textures
         bool empty() const;
         const std::vector<Folder>& folders() const;
         const std::vector<std::string>& sources() const;
+        const std::vector<std::string>& files() const;
         const std::vector<std::string>& dumps() const; // directories being written
+        // changes after a source of files added some
+        std::uint64_t arrivals() const;
 
     private:
         void collect(const blackout::ModAPI& api);
 
-        std::uint64_t m_Directory{}, m_State{};
+        std::uint64_t m_Directory{}, m_State{}, m_Arrivals{};
         std::vector<Folder> m_Folders;
-        std::vector<std::string> m_Sources, m_DumpServices, m_Dumps;
+        std::vector<std::string> m_Sources, m_Files, m_DumpServices, m_Dumps;
     };
 }

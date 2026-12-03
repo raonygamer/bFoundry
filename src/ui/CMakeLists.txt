@@ -17,6 +17,7 @@ target_sources(blackout-runtime-module PRIVATE
     menu/OptionsViewport.cpp
     menu/RootOptions.cpp
     menu/OptionList.cpp
+    menu/ProgressBars.cpp
     menu/OptionLayout.cpp
     menu/OptionColumns.cpp
     menu/OptionFooter.cpp

@@ -1,6 +1,7 @@
 #include "OptionList.hpp"
 #include "../animation/MenuAnimation.hpp"
 #include "../animation/SelectorLayout.hpp"
+#include "ProgressBars.hpp"
 #include "SharedCategories.hpp"
 #include <algorithm>
 #include <blackout/FlashClip.hpp>
@@ -140,8 +141,8 @@ namespace ui
                     }
                     selected = index;
                 }
-                else
-                    screen.activate(index, Confirm);
+                else if (screen.activate(index, Confirm) && SharedCategories::isAction(screen, index))
+                    script.changeSound();
             }
             if (script.Input == blackout::menu::Left || script.Input == blackout::menu::Right)
                 if (screen.activate(index, script.Input == blackout::menu::Left ? Previous : Next))
@@ -155,13 +156,17 @@ namespace ui
     {
         const float edge = SelectorLayout::rightEdge(m_Selector);
         const float right = edge > 0.f ? edge : m_Layout->RightEdge;
+        m_Room = right - 10.f;
         for (std::size_t i = 0; i < screen.Count; ++i)
         {
             auto& row = m_Rows[m_NativeCount + i];
             auto content = screen.row(i);
             row.Columns.setEnabled(SharedCategories::enabled(screen, i));
+            row.Progress = SharedCategories::progress(screen, i);
+            if (row.Progress >= 0.f)
+                content.Value = "";
             const auto icon = widgets && glyphs ? widgets->icon(i) : nullptr;
-            row.Columns.draw(script, metrics, m_Font, captions, row.Label, row.Setting, content.Label, content.Value, m_Layout->Scale, right - 10.f, icon != nullptr, focus == row.Button);
+            row.Columns.draw(script, metrics, m_Font, captions, row.Label, row.Setting, content.Label, content.Value, m_Layout->Scale, m_Room, icon != nullptr, focus == row.Button);
             if (icon)
                 glyphs->place(script.CPU, row.Value.address(), icon);
         }
@@ -234,7 +239,33 @@ namespace ui
         if (selected != m_Rows.end())
             m_Top = topFor(selected - m_Rows.begin());
         place();
+        placeBars();
         return true;
+    }
+
+    void OptionList::placeBars()
+    {
+        // a share of the row, ending where its value would
+        constexpr float width = 120.f, height = 11.f, drop = -6.f;
+        ProgressBars::clear();
+        const auto sourceField = firstChild(m_Anchor);
+        const float inset = sourceField ? sourceField->Transform.X * m_Layout->Scale : 0.f;
+        for (std::size_t i = m_NativeCount; i < m_Count; ++i)
+        {
+            const auto& row = m_Rows[i];
+            if (row.Progress < 0.f || row.Line < m_Top || row.Line >= m_Top + s_VisibleRows || !(row.Name->Flags & blackout::movie::ShownFlag))
+                continue;
+            ProgressBars::Bar bar{ m_Anchor->Transform.X + inset + m_Room - width, row.Name->Transform.Y + drop, width, height, row.Progress };
+            for (auto node = m_Anchor->Parent; node; node = node->Parent)
+            {
+                const auto& transform = node->Transform;
+                bar.Left = bar.Left * transform.A + transform.X;
+                bar.Top = bar.Top * transform.D + transform.Y;
+                bar.Width *= transform.A;
+                bar.Height *= transform.D;
+            }
+            ProgressBars::add(bar);
+        }
     }
 
     bool OptionList::layout(const blackout::MenuFrame& frame, RowReveal& reveal)
@@ -274,6 +305,7 @@ namespace ui
         }
         const bool consuming = built && widgets && widgets->poll();
         render(script, screen, metrics, captions, script.member(menu, "mFocusButton"), widgets, glyphs);
+        placeBars();
         return consuming || (built && input(script, screen, menu, commands, links, selected));
     }
 }

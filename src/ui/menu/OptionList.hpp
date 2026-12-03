@@ -36,6 +36,7 @@ namespace ui
             std::size_t Line{};
             blackout::FlashText Label, Setting;
             OptionColumns Columns;
+            float Progress{ -1.f };
         };
 
         bool build(const blackout::MenuScript& script, const blackout::OptionScreen& screen, std::uint32_t holder, std::uint32_t menu, const char* backPage, const blackout::RetailOptionRows* native);
@@ -47,10 +48,12 @@ namespace ui
         std::uint32_t m_Font{};
         std::vector<Row> m_Rows;
         void place();
+        void placeBars();
         std::size_t topFor(std::size_t index) const;
         static constexpr std::size_t s_VisibleRows = 8;
         blackout::GPointer<Clip> m_Anchor;
         std::uint32_t m_Holder{};
         std::size_t m_Count{}, m_NativeCount{}, m_Top{}, m_InitialFocus{};
+        float m_Room{};
     };
 }

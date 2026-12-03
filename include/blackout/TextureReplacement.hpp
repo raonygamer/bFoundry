@@ -44,7 +44,7 @@ namespace blackout
 
     enum class TextureResolution
     {
-        Original, // draw what the game has, and don't ask again until the revision or the texture changes
+        Original, // draw what the game has, and don't ask again until the revision, the arrivals or the texture change
         Pending,  // ask again on a later frame
         Replaced  // the result holds the image until it is released
     };
@@ -60,6 +60,8 @@ namespace blackout
     {
         // 0 when nothing replaces or records textures. A new value means every texture is asked again.
         std::uint64_t (*Revision)();
+        // A new value means replacements were added: textures drawn as the original are asked again, the rest keep theirs.
+        std::uint64_t (*Arrivals)();
         // key is 0 on the first call for some contents and keeps what was written until they change
         TextureResolution (*Resolve)(const GuestTexture& texture, const TextureOriginal& original, std::uint64_t* key, ResolvedTexture* result);
         void (*Release)(void* lease);
@@ -67,6 +69,11 @@ namespace blackout
         std::uint64_t revision() const
         {
             return Revision();
+        }
+
+        std::uint64_t arrivals() const
+        {
+            return Arrivals();
         }
 
         TextureResolution resolve(const GuestTexture& texture, const TextureOriginal& original, std::uint64_t& key, ResolvedTexture& result) const
@@ -80,5 +87,5 @@ namespace blackout
         }
     };
 
-    inline constexpr char TextureReplacementService[] = "graphics.texture-replacements.1";
+    inline constexpr char TextureReplacementService[] = "graphics.texture-replacements.2";
 }

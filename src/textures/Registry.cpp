@@ -31,9 +31,10 @@ namespace textures
             m_Directory = revision;
             const auto folders = m_Folders;
             const auto sources = m_Sources;
+            const auto files = m_Files;
             const auto dumps = m_DumpServices;
             collect(api);
-            changed = folders != m_Folders || sources != m_Sources || dumps != m_DumpServices;
+            changed = folders != m_Folders || sources != m_Sources || files != m_Files || dumps != m_DumpServices;
         }
         std::uint64_t state = 0xcbf29ce484222325ull;
         const auto mix = [&](std::uint64_t value)
@@ -43,6 +44,14 @@ namespace textures
         for (const auto& name : m_Sources)
             if (blackout::ServiceRef<blackout::TextureSource> source(api, name.c_str()); source && source->Revision)
                 mix(source->Revision());
+        std::uint64_t arrivals = 0;
+        for (const auto& name : m_Files)
+            if (blackout::ServiceRef<blackout::TextureFiles> files(api, name.c_str()); files)
+            {
+                mix(files->Revision());
+                arrivals += files->Arrivals();
+            }
+        m_Arrivals = arrivals;
         m_Dumps.clear();
         for (const auto& name : m_DumpServices)
             if (blackout::ServiceRef<blackout::TextureDump> dump(api, name.c_str()); dump && dump->Directory && dump->Enabled && dump->Enabled())
@@ -64,12 +73,13 @@ namespace textures
                 m_Folders.push_back({ folder->Directory, folder->Priority });
         std::ranges::stable_sort(m_Folders, std::ranges::greater{}, &Folder::Priority);
         m_Sources = names(*directory, blackout::TextureSource::Prefix);
+        m_Files = names(*directory, blackout::TextureFiles::Prefix);
         m_DumpServices = names(*directory, blackout::TextureDump::Prefix);
     }
 
     bool Registry::empty() const
     {
-        return m_Folders.empty() && m_Sources.empty() && m_Dumps.empty();
+        return m_Folders.empty() && m_Sources.empty() && m_Files.empty() && m_Dumps.empty();
     }
 
     const std::vector<Folder>& Registry::folders() const
@@ -80,6 +90,16 @@ namespace textures
     const std::vector<std::string>& Registry::sources() const
     {
         return m_Sources;
+    }
+
+    const std::vector<std::string>& Registry::files() const
+    {
+        return m_Files;
+    }
+
+    std::uint64_t Registry::arrivals() const
+    {
+        return m_Arrivals;
     }
 
     const std::vector<std::string>& Registry::dumps() const

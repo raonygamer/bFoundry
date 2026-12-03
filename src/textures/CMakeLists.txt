@@ -1,4 +1,5 @@
 target_sources(blackout-runtime-module PRIVATE
+    Catalog.cpp
     Image.cpp
     ImageFiles.cpp
     Registry.cpp

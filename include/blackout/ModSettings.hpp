@@ -6,6 +6,9 @@
 #include <blackout/ModAPI.hpp>
 #include <blackout/ModSettingsMenu.hpp>
 #include <blackout/ServiceRef.hpp>
+#include <blackout/SettingActions.hpp>
+#include <blackout/SettingAvailability.hpp>
+#include <blackout/SettingProgress.hpp>
 #include <blackout/SettingValues.hpp>
 #include <blackout/SharedOptions.hpp>
 #include <charconv>
@@ -21,10 +24,13 @@ namespace blackout
     {
         Toggle,
         Range,
-        Choice
+        Choice,
+        Action, // a button: Confirm runs it
+        Status  // a line of text
     };
 
-    // One row of a mod's settings page. Every setting is an int: 0 or 1, a number, or the index of a choice.
+    // One row of a mod's settings page. Every setting is an int: 0 or 1, a number, or the index of a choice. Buttons
+    // and status lines hold no value and are not saved.
     struct ModSetting
     {
         const char* Key;   // member of the mod's preferences.json, lowercase snake_case
@@ -50,6 +56,21 @@ namespace blackout
             return { key, label, ModSettingKind::Choice, selected, 0, static_cast<int>(N) - 1, 1, names, "" };
         }
 
+        static constexpr ModSetting action(const char* key, const char* label)
+        {
+            return { key, label, ModSettingKind::Action, 0, 0, 0, 1, nullptr, "" };
+        }
+
+        static constexpr ModSetting status(const char* key, const char* label)
+        {
+            return { key, label, ModSettingKind::Status, 0, 0, 0, 1, nullptr, "" };
+        }
+
+        constexpr bool saved() const
+        {
+            return Kind != ModSettingKind::Action && Kind != ModSettingKind::Status;
+        }
+
         // the nearest value the menu can show
         constexpr int nearest(int value) const
         {
@@ -67,6 +88,19 @@ namespace blackout
         }
     };
 
+    // What a page asks of its mod, on the menu thread and every frame the row shows. Any member may be null.
+    struct ModSettingHooks
+    {
+        // the text beside a button or on a status line
+        void (*Describe)(std::size_t index, char* text, std::size_t size);
+        // false greys the row out
+        bool (*Available)(std::size_t index);
+        // a button was confirmed
+        void (*Activate)(std::size_t index);
+        // 0 to 1 draws a bar in place of the text, negative none
+        float (*Progress)(std::size_t index);
+    };
+
     // A mod's tab under Options > MOD SETTINGS, saved in the mod's preferences.json. Declare an array with static storage,
     // name the page, call publish() from BlackoutLoad and read the values from any thread:
     //     constexpr ModSetting s_Settings[]{ ModSetting::toggle("glow", "GLOW", true) };
@@ -79,12 +113,14 @@ namespace blackout
         // after a setting changed, on the menu thread
         using Listener = void (*)(std::size_t index);
 
-        static bool publish(const ModAPI& api, const char* title, Listener changed = nullptr)
+        // hooks needs static storage
+        static bool publish(const ModAPI& api, const char* title, Listener changed = nullptr, const ModSettingHooks* hooks = nullptr)
         {
             if (!api.ID || !title || !*title)
                 return false;
             s_API = &api;
             s_Changed = changed;
+            s_Hooks = hooks;
             s_Title = title;
             s_Service = std::string(api.ID) + ".settings.1";
             for (std::size_t i = 0; i < Count; ++i) s_Values[i] = load(i);
@@ -92,7 +128,27 @@ namespace blackout
             static const auto s_Rows = rows(std::make_index_sequence<Count>{});
             static const SharedOptions s_Tab{ api.ID, s_Title.c_str(), 0, s_Rows.data(), Count };
             ServiceRef<ModSettingsMenu> menu(api, ModSettingsMenuService);
-            return menu && api.publishService(s_Service.c_str(), &s_Provider) && menu->addTab(api, s_Tab);
+            static constexpr SettingAvailability s_Availability{ [](int control)
+            {
+                return !s_Hooks || !s_Hooks->Available || !valid(control) || s_Hooks->Available(control);
+            } };
+            static constexpr SettingActions s_Actions{ [](int control)
+            {
+                return valid(control) && !Declarations[control].saved();
+            }, [](int control)
+            {
+                if (!valid(control) || Declarations[control].Kind != ModSettingKind::Action || !s_Hooks || !s_Hooks->Activate)
+                    return false;
+                s_Hooks->Activate(control);
+                return true;
+            } };
+            static constexpr SettingProgress s_Progress{ [](int control)
+            {
+                return s_Hooks && s_Hooks->Progress && valid(control) ? s_Hooks->Progress(control) : -1.f;
+            } };
+            // the companions go first: the menu looks for them when it finds the tab
+            return menu && s_Availability.publish(api, s_Service.c_str()) && s_Actions.publish(api, s_Service.c_str()) && s_Progress.publish(api, s_Service.c_str()) &&
+                   api.publishService(s_Service.c_str(), &s_Provider) && menu->addTab(api, s_Tab);
         }
 
         static int value(std::size_t index)
@@ -108,7 +164,7 @@ namespace blackout
         // saves and applies; false when the preferences cannot be written, leaving the value as it was
         static bool set(std::size_t index, int next)
         {
-            if (index >= Count || !s_API)
+            if (index >= Count || !s_API || !Declarations[index].saved())
                 return false;
             next = Declarations[index].nearest(next);
             if (!save("{" + member(index, next) + "}"))
@@ -122,15 +178,20 @@ namespace blackout
             if (!s_API)
                 return;
             std::string patch;
-            for (std::size_t i = 0; i < Count; ++i) patch += (i ? "," : "{") + member(i, Declarations[i].Default);
-            if (!save(patch + "}"))
+            for (std::size_t i = 0; i < Count; ++i)
+                if (Declarations[i].saved())
+                    patch += (patch.empty() ? "{" : ",") + member(i, Declarations[i].Default);
+            if (patch.empty() || !save(patch + "}"))
                 return;
-            for (std::size_t i = 0; i < Count; ++i) apply(i, Declarations[i].Default);
+            for (std::size_t i = 0; i < Count; ++i)
+                if (Declarations[i].saved())
+                    apply(i, Declarations[i].Default);
         }
 
     private:
         static inline const ModAPI* s_API{};
         static inline Listener s_Changed{};
+        static inline const ModSettingHooks* s_Hooks{};
         static inline std::string s_Title;
         static inline std::string s_Service;
         static inline std::array<std::atomic<int>, Count> s_Values{};
@@ -147,9 +208,16 @@ namespace blackout
             return '"' + std::string(setting.Key) + "\":" + (setting.Kind == ModSettingKind::Toggle ? std::string(value ? "true" : "false") : std::to_string(value));
         }
 
+        static bool valid(int control)
+        {
+            return control >= 0 && static_cast<std::size_t>(control) < Count;
+        }
+
         static int load(std::size_t index)
         {
             int result = Declarations[index].Default;
+            if (!Declarations[index].saved())
+                return result;
             ServiceRef<JSONPreferences> storage(*s_API, JSONPreferencesService);
             if (!storage)
                 return result;
@@ -186,6 +254,13 @@ namespace blackout
             if (control < 0 || static_cast<std::size_t>(control) >= Count || !text || !size)
                 return;
             const auto& setting = Declarations[control];
+            if (!setting.saved())
+            {
+                *text = 0;
+                if (s_Hooks && s_Hooks->Describe)
+                    s_Hooks->Describe(control, text, size);
+                return;
+            }
             if (step)
                 set(control, setting.stepped(value(control), step));
             const int current = value(control);

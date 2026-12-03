@@ -5,6 +5,8 @@
 #include <blackout/ServiceRef.hpp>
 #include <charconv>
 #include <cstdio>
+#include <fstream>
+#include <json.hpp>
 #include <windows.h>
 
 namespace textures
@@ -32,6 +34,12 @@ namespace textures
             std::uint64_t key = 0;
             const auto result = std::from_chars(end - 16, end, key, 16);
             return result.ec == std::errc{} && result.ptr == end ? key : 0;
+        }
+
+        std::string utf8(const fs::path& path)
+        {
+            const auto text = path.generic_u8string();
+            return { reinterpret_cast<const char*>(text.data()), text.size() };
         }
 
         bool imageFile(const fs::path& path)
@@ -79,10 +87,22 @@ namespace textures
             m_Sources.clear();
             for (const auto& name : m_Registry.sources())
                 if (blackout::ServiceRef<blackout::TextureSource> source(m_API, name.c_str()); source)
-                    m_Sources.push_back({ name, source->Priority });
+                    m_Sources.push_back({ name, source->Priority, false });
+            for (const auto& name : m_Registry.files())
+                if (blackout::ServiceRef<blackout::TextureFiles> source(m_API, name.c_str()); source)
+                    m_Sources.push_back({ name, source->Priority, true });
             restart();
         }
         std::lock_guard lock(m_Mutex);
+        if (m_Registry.arrivals() != m_SeenArrivals)
+        {
+            m_SeenArrivals = m_Registry.arrivals();
+            ++m_Arrivals;
+            std::erase_if(m_Entries, [](const auto& entry)
+            {
+                return entry.second.Missing;
+            });
+        }
         // nothing is asked until the folders have been read, so a first answer is never "no file" by mistake
         if (m_Registry.empty() || m_Scan || m_Scanning)
             return 0;
@@ -92,6 +112,16 @@ namespace textures
             ++m_Revision;
         }
         return m_Revision;
+    }
+
+    std::uint64_t Library::arrivals() const
+    {
+        return m_Arrivals;
+    }
+
+    Catalog& Library::catalog()
+    {
+        return m_Catalog;
     }
 
     void Library::restart()
@@ -104,6 +134,8 @@ namespace textures
             m_Waiting = 0;
             m_ScanFolders = m_Registry.folders();
             m_Scan = true;
+            m_Export = m_Registry.dumps();
+            m_ExportNext = 0;
         }
         m_Dumped.clear();
         ++m_Revision;
@@ -115,19 +147,18 @@ namespace textures
         std::vector<Candidate> result;
         if (m_Indexed)
             if (const auto file = m_Indexed->find(info.Key); file != m_Indexed->end())
-            {
-                int priority = 0;
-                for (const auto& folder : m_Registry.folders())
-                    if (file->second.native().starts_with(utf8Path(folder.Directory).native()))
-                    {
-                        priority = folder.Priority;
-                        break;
-                    }
-                result.push_back({ file->second, {}, priority });
-            }
+                result.push_back({ file->second.Path, {}, file->second.Priority });
         for (const auto& source : m_Sources)
-            if (blackout::ServiceRef<blackout::TextureSource> live(m_API, source.Service.c_str()); live && live->Wants(info))
+        {
+            if (source.Files)
+            {
+                char path[1024]{};
+                if (blackout::ServiceRef<blackout::TextureFiles> live(m_API, source.Service.c_str()); live && live->Path(info, path, sizeof(path)) && *path)
+                    result.push_back({ utf8Path(path), {}, source.Priority });
+            }
+            else if (blackout::ServiceRef<blackout::TextureSource> live(m_API, source.Service.c_str()); live && live->Wants(info))
                 result.push_back({ {}, source.Service, source.Priority });
+        }
         std::ranges::stable_sort(result, std::ranges::greater{}, &Candidate::Priority);
         return result;
     }
@@ -212,12 +243,12 @@ namespace textures
                 Job job;
                 std::vector<Folder> folders;
                 std::uint64_t generation{};
-                bool scanning{};
+                bool scanning{}, exporting{};
                 {
                     std::unique_lock lock(m_Mutex);
                     if (!m_Wake.wait(lock, stop, [&]
                     {
-                        return m_Scan || !m_Jobs.empty();
+                        return m_Scan || !m_Jobs.empty() || !m_Export.empty();
                     }))
                         break;
                     if (m_Scan)
@@ -227,16 +258,20 @@ namespace textures
                         folders = m_ScanFolders;
                         generation = m_Generation;
                     }
-                    else
+                    else if (!m_Jobs.empty())
                     {
                         job = std::move(m_Jobs.front());
                         m_Jobs.pop_front();
                     }
+                    else
+                        exporting = true;
                 }
                 try
                 {
                     if (scanning)
                         scan(folders, generation, stop);
+                    else if (exporting)
+                        exportNext(files);
                     else
                         process(files, job);
                 }
@@ -267,17 +302,148 @@ namespace textures
             {
                 if (stop.stop_requested())
                     return;
-                if (imageFile(entry->path()) && keyOf(entry->path()) && entry->is_regular_file(error))
+                if (imageFile(entry->path()) && entry->is_regular_file(error))
                     found.push_back(entry->path());
             }
             std::ranges::sort(found);
-            for (const auto& path : found) files->try_emplace(keyOf(path), path);
+            index(folder, found, *files);
+            remap(folder, *files);
             const auto message = "Textures: " + std::to_string(found.size()) + " replacement files in " + folder.Directory;
             m_API.log(message.c_str());
         }
         std::lock_guard lock(m_Mutex);
         if (generation == m_Generation)
             m_Files = std::move(files);
+    }
+
+    void Library::index(const Folder& folder, const std::vector<fs::path>& found, Files& files)
+    {
+        const auto root = utf8Path(folder.Directory);
+        std::vector<std::pair<std::string, const fs::path*>> named;
+        for (const auto& path : found)
+        {
+            if (const auto key = keyOf(path))
+                files.try_emplace(key, File{ path, folder.Priority });
+            else
+                named.emplace_back(utf8(path.lexically_relative(root).replace_extension()), &path);
+        }
+        if (named.empty())
+            return;
+        m_Catalog.entries(m_API);
+        // a file on a texture's own path wins over one that only carries its name
+        std::ranges::stable_partition(named, [](const auto& entry)
+        {
+            return entry.first.find('/') != std::string::npos;
+        });
+        for (const auto& [target, path] : named)
+            for (const auto key : m_Catalog.resolve(target)) files.try_emplace(key, File{ *path, folder.Priority });
+    }
+
+    void Library::remap(const Folder& folder, Files& files)
+    {
+        const auto root = utf8Path(folder.Directory);
+        std::ifstream stream(root / "remap.json", std::ios::binary);
+        if (!stream)
+            return;
+        const auto document = nlohmann::json::parse(stream, nullptr, false, true);
+        if (!document.is_object())
+        {
+            m_API.log(("Textures: remap.json is not a JSON object in " + folder.Directory).c_str());
+            return;
+        }
+        m_Catalog.entries(m_API);
+        for (const auto& [name, value] : document.items())
+        {
+            const auto path = root / utf8Path(name);
+            std::error_code error;
+            if (!imageFile(path) || !fs::is_regular_file(path, error))
+            {
+                m_API.log(("Textures: remap.json names a missing image, " + name).c_str());
+                continue;
+            }
+            const auto targets = value.is_array() ? value : nlohmann::json::array({ value });
+            for (const auto& entry : targets)
+            {
+                if (!entry.is_string())
+                    continue;
+                const auto target = entry.get<std::string>();
+                auto keys = m_Catalog.resolve(target);
+                if (keys.empty() && target.size() == 16)
+                    if (const auto key = keyOf(utf8Path(target)))
+                        keys.push_back(key);
+                if (keys.empty())
+                    m_API.log(("Textures: remap.json target matches no texture, " + target).c_str());
+                for (const auto key : keys) files.try_emplace(key, File{ path, folder.Priority });
+            }
+        }
+    }
+
+    void Library::exportNext(ImageFiles& files)
+    {
+        const auto& entries = m_Catalog.entries(m_API);
+        std::vector<std::string> directories;
+        std::size_t index{};
+        {
+            std::lock_guard lock(m_Mutex);
+            if (m_ExportNext >= entries.size())
+            {
+                m_Export.clear();
+                return;
+            }
+            index = m_ExportNext++;
+            directories = m_Export;
+        }
+        const auto& entry = entries[index];
+        Image image;
+        for (const auto& directory : directories)
+        {
+            const auto folder = utf8Path(directory);
+            std::error_code error;
+            if (std::ranges::all_of(entry.Paths, [&](const std::string& path)
+            {
+                return fs::exists(folder / utf8Path(path + ".png"), error);
+            }))
+                continue;
+            if (image.empty() && !m_Catalog.read(m_API, entry, image))
+                return;
+            write(files, folder, entry.Key, image);
+        }
+    }
+
+    void Library::write(ImageFiles& files, const fs::path& folder, std::uint64_t key, const Image& image)
+    {
+        std::vector<fs::path> paths;
+        if (const auto* entry = m_Catalog.find(key))
+            for (const auto& path : entry->Paths) paths.push_back(folder / utf8Path(path + ".png"));
+        else
+        {
+            const auto size = image.view();
+            std::array<char, 64> name{};
+            std::snprintf(name.data(), name.size(), "%ux%u.%016llx.png", size.Width, size.Height, static_cast<unsigned long long>(key));
+            paths.push_back(folder / "other" / name.data());
+        }
+        std::error_code error;
+        const auto existing = std::ranges::find_if(paths, [&](const fs::path& path)
+        {
+            return fs::exists(path, error);
+        });
+        const auto first = existing == paths.end() ? paths.front() : *existing;
+        fs::create_directories(first.parent_path(), error);
+        if (existing == paths.end() && !files.savePNG(first, image))
+        {
+            m_API.log(("Textures: cannot write " + utf8(first)).c_str());
+            return;
+        }
+        // one file under every name, or a copy where the file system has no hard links
+        for (const auto& path : paths)
+        {
+            if (fs::exists(path, error))
+                continue;
+            fs::create_directories(path.parent_path(), error);
+            fs::create_hard_link(first, path, error);
+            if (error)
+                fs::copy_file(first, path, error);
+        }
     }
 
     void Library::process(ImageFiles& files, Job& job)
@@ -335,17 +501,8 @@ namespace textures
     {
         if (job.Dumps.empty() || !job.Original)
             return;
-        std::array<char, 64> name{};
-        std::snprintf(name.data(), name.size(), "%ux%u_%016llx.png", job.Info.Width, job.Info.Height, static_cast<unsigned long long>(job.Info.Key));
-        for (const auto& directory : job.Dumps)
-        {
-            const auto folder = utf8Path(directory);
-            std::error_code error;
-            fs::create_directories(folder, error);
-            const auto path = folder / name.data();
-            if (!fs::exists(path, error) && !files.savePNG(path, *job.Original))
-                m_API.log((std::string("Textures: cannot write to ") + directory).c_str());
-        }
+        m_Catalog.entries(m_API);
+        for (const auto& directory : job.Dumps) write(files, utf8Path(directory), job.Info.Key, *job.Original);
     }
 
     void Library::trim()

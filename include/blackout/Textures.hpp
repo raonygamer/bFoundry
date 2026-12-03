@@ -10,7 +10,8 @@
 #include <system_error>
 
 // Texture replacement and dumping. Publish from BlackoutLoad; Runtime drops everything a mod published when the
-// mod unloads. A texture is named by its key, a hash of what the game stores:
+// mod unloads. A texture is identified by its key, a hash of what the game stores, so identical copies in different
+// levels are one texture. Those on the disc are also named, after their folder and their name there:
 //     blackout::TextureFolder::publish(*api, directory);                 // files in assets/textures
 //     static constexpr blackout::TextureSource s_Source{ 0, wants, load }; // images made by code
 //     s_Source.publish(*api, "tint");
@@ -56,9 +57,16 @@ namespace blackout
         bool Paletted;
     };
 
-    // A folder of replacement images, searched with its subfolders. A file replaces the texture whose key ends its
-    // name: "wall_0123456789abcdef.dds" or the name a dump gave it. DDS (BGRA8, RGBA8 and BC1 to BC7 including BC6H,
-    // with mips) and PNG are read. Compressed images go to the GPU as they are. Higher priority wins.
+    // A folder of replacement images, searched with its subfolders. A file replaces
+    //     the disc texture its path names, as a dump writes it: "levels/level_00/Wallbase1.dds"
+    //     the texture whose key ends its name: "Wallbase1.0123456789abcdef.png", how a dump tells apart different
+    //     textures of one name (the path without the key stands for all of them)
+    //     every disc texture of its name, for a file that is nowhere on the disc's paths: "Wallbase1.png"
+    // and any identical copy of that texture. A remap.json at the folder's root gives one file to many textures, each
+    // target a disc path, a bare name or a key:
+    //     { "shared/rust.dds": [ "levels/level_01/metal_rust1", "metal_rust2", "0123456789abcdef" ] }
+    // DDS (BGRA8, RGBA8 and BC1 to BC7 including BC6H, with mips) and PNG are read. Compressed images go to the GPU
+    // as they are. Higher priority wins.
     struct TextureFolder
     {
         const char* Directory; // absolute, UTF-8
@@ -136,8 +144,66 @@ namespace blackout
         }
     };
 
-    // Writes each texture the game draws to a folder as <width>x<height>_<key>.png, once. Edit one and move it into a
-    // texture folder to replace it.
+    // Replacement files chosen by code, such as a cache that fills while the game runs. Runtime reads and uploads them.
+    struct TextureFiles
+    {
+        int Priority;
+        // on the render thread: true with the file's absolute UTF-8 path when the texture has one. Answer quickly
+        bool (*Path)(const TextureInfo& texture, char* path, std::size_t size);
+        // a new value drops what was loaded, such as after files changed or were removed
+        std::uint64_t (*Revision)();
+        // a new value after files were added: textures without a replacement are asked again, the rest keep theirs
+        std::uint64_t (*Arrivals)();
+        static constexpr char Prefix[] = "graphics.textures.files.";
+
+        // the table needs static storage; name tells a mod's tables apart
+        bool publish(const ModAPI& api, const char* name) const
+        {
+            return api.ID && name && Path && Revision && Arrivals && api.publishService((std::string(Prefix) + api.ID + "." + name).c_str(), this);
+        }
+    };
+
+    // One distinct texture of the game disc.
+    struct CatalogTexture
+    {
+        std::uint64_t Key;
+        std::uint32_t Format, Width, Height; // Format is an Xbox D3DFORMAT
+        const char* const* Paths;            // every copy on the disc, such as levels/level_00/Wallbase1
+        std::uint32_t PathCount;
+    };
+
+    // Every texture on the game disc. The first call reads the disc and takes a while: call from a thread of your own.
+    // Pointers stay valid while Runtime is loaded.
+    //     ServiceRef<TextureCatalog> catalog(*api, TextureCatalogService);
+    //     for (std::uint32_t i = 0; i < catalog->count(); ++i) ...
+    struct TextureCatalog
+    {
+        std::uint32_t (*Count)();
+        bool (*Get)(std::uint32_t index, CatalogTexture* texture);
+        // the largest level as BGRA8
+        bool (*Read)(std::uint32_t index, void* receiver, TextureOriginal::Receiver receive);
+
+        std::uint32_t count() const
+        {
+            return Count();
+        }
+
+        bool get(std::uint32_t index, CatalogTexture& texture) const
+        {
+            return Get(index, &texture);
+        }
+
+        bool read(std::uint32_t index, void* receiver, TextureOriginal::Receiver receive) const
+        {
+            return Read(index, receiver, receive);
+        }
+    };
+
+    inline constexpr char TextureCatalogService[] = "graphics.textures.catalog.1";
+
+    // Writes the textures of the game to a folder as PNG, under the names a texture folder reads: every texture of the
+    // disc, and under other/ the ones the game makes while running. Identical copies are hard links of one file, so
+    // editing one edits them all. Move an edited file to the same path in a texture folder to replace it.
     struct TextureDump
     {
         const char* Directory; // absolute, UTF-8

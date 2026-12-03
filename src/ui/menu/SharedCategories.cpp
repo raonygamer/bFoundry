@@ -4,7 +4,9 @@
 #include <blackout/Preferences.hpp>
 #include <blackout/ServiceDirectory.hpp>
 #include <blackout/ServiceRef.hpp>
+#include <blackout/SettingActions.hpp>
 #include <blackout/SettingAvailability.hpp>
+#include <blackout/SettingProgress.hpp>
 #include <blackout/SettingValues.hpp>
 #include <blackout/SetupOptions.hpp>
 #include <cstring>
@@ -79,7 +81,13 @@ namespace ui
                 auto availability = blackout::SettingAvailability::serviceName(item.Provider);
                 if (!blackout::ServiceRef<blackout::SettingAvailability>(*s_API, availability.c_str()))
                     availability.clear();
-                category.Rows.push_back({ id, item.Label, item.Provider, std::move(availability), item.Control, item.Order });
+                auto actions = blackout::SettingActions::serviceName(item.Provider);
+                if (!blackout::ServiceRef<blackout::SettingActions>(*s_API, actions.c_str()))
+                    actions.clear();
+                auto progress = blackout::SettingProgress::serviceName(item.Provider);
+                if (!blackout::ServiceRef<blackout::SettingProgress>(*s_API, progress.c_str()))
+                    progress.clear();
+                category.Rows.push_back({ id, item.Label, item.Provider, std::move(availability), item.Control, item.Order, {}, std::move(actions), std::move(progress) });
             }
         }
     }
@@ -223,6 +231,26 @@ namespace ui
         return state && state->enabled(item.Control);
     }
 
+    bool SharedCategories::isAction(const blackout::OptionScreen& screen, std::size_t index)
+    {
+        auto& self = s_Instance;
+        if (&screen != &self.m_Screen || !self.m_Selected || index >= self.m_Selected->Rows.size() || self.m_Selected->Rows[index].Actions.empty())
+            return false;
+        const auto& item = self.m_Selected->Rows[index];
+        blackout::ServiceRef<blackout::SettingActions> actions(*s_API, item.Actions.c_str());
+        return actions && actions->isAction(item.Control);
+    }
+
+    float SharedCategories::progress(const blackout::OptionScreen& screen, std::size_t index)
+    {
+        auto& self = s_Instance;
+        if (&screen != &self.m_Screen || !self.m_Selected || index >= self.m_Selected->Rows.size() || self.m_Selected->Rows[index].Progress.empty())
+            return -1.f;
+        const auto& item = self.m_Selected->Rows[index];
+        blackout::ServiceRef<blackout::SettingProgress> progress(*s_API, item.Progress.c_str());
+        return progress ? progress->progress(item.Control) : -1.f;
+    }
+
     bool SharedCategories::activate(std::size_t index, blackout::OptionAction action)
     {
         auto& self = s_Instance;
@@ -231,6 +259,11 @@ namespace ui
         const auto& item = self.m_Selected->Rows[index];
         if (!item.Target.empty())
             return false;
+        if (isAction(self.m_Screen, index))
+        {
+            blackout::ServiceRef<blackout::SettingActions> actions(*s_API, item.Actions.c_str());
+            return action == blackout::OptionAction::Confirm && actions && actions->run(item.Control);
+        }
         blackout::ServiceRef<blackout::SettingValues> provider(*s_API, item.Provider.c_str());
         if (!provider)
             return false;
