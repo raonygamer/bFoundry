@@ -1,11 +1,16 @@
 #include "OptionScenes.hpp"
+#include "../animation/PreviewStage.hpp"
 #include "../flash/MenuFont.hpp"
 #include "FullscreenScenes.hpp"
 #include "SharedCategories.hpp"
+#include "preview/Preview.hpp"
+#include <algorithm>
 #include <blackout/InputReservation.hpp>
 #include <blackout/MenuNavigation.hpp>
+#include <blackout/OptionPreview.hpp>
 #include <blackout/RetailMenuRequest.hpp>
 #include <blackout/ServiceRef.hpp>
+#include <blackout/SharedOptions.hpp>
 #include <cstring>
 #include <utility>
 
@@ -39,6 +44,7 @@ namespace ui
     {
         releaseInput();
         s_Instance.m_API = nullptr;
+        PreviewStage::instance().clear();
     }
 
     bool OptionScenes::inputReserved()
@@ -63,7 +69,12 @@ namespace ui
 
     bool OptionScenes::layout(const blackout::MenuFrame& frame, RowReveal& reveal)
     {
-        return FullscreenScenes::layout(frame, reveal) || s_Instance.m_List.layout(frame, reveal);
+        if (FullscreenScenes::layout(frame, reveal))
+            return true;
+        const bool laid = s_Instance.m_List.layout(frame, reveal);
+        if (s_Instance.m_Layout && !s_Instance.m_Source.empty())
+            PreviewStage::instance().bind(frame, s_Instance.m_Layout->BackdropDepth, s_Instance.m_List.holder(), s_Instance.m_List.values());
+        return laid;
     }
 
     bool OptionScenes::open(const char* provider, std::size_t initialFocus)
@@ -132,6 +143,18 @@ namespace ui
         return result;
     }
 
+    bool OptionScenes::previews() const
+    {
+        constexpr std::string_view graphics = blackout::GraphicsCategory.Screen;
+        if (m_Source.empty() || (m_Source != graphics && std::ranges::none_of(m_Parents, [&](const Location& parent)
+        {
+            return parent.Service == graphics;
+        })))
+            return false;
+        const blackout::ServiceRef<blackout::OptionPreview> page(*m_API, blackout::OptionPreview::serviceName(m_Source.c_str()).c_str());
+        return !page || page->Shown;
+    }
+
     blackout::SceneResult OptionScenes::update(const char* page, const blackout::MenuScript& script, bool& reserved)
     {
         using enum blackout::SceneResult;
@@ -160,10 +183,16 @@ namespace ui
                     m_ReturnFocus = false;
                 }
             }
+            PreviewStage::instance().clear();
             return Pass;
         }
         if (m_Source.empty())
+        {
+            PreviewStage::instance().clear();
             return Pass;
+        }
+        // asked through page transitions too, so the window stays while one GRAPHICS page gives way to another
+        PreviewStage::instance().request(previews());
         if (!m_Pending.Service.empty())
         {
             if (script.RequestedPage && _stricmp(script.RequestedPage, m_Layout->Page))
@@ -223,13 +252,19 @@ namespace ui
         if (const blackout::ServiceRef<blackout::InputReservation> capture(*m_API, m_Reservation.c_str()); capture)
             reserved = capture->active();
         blackout::ServiceRef<blackout::OptionActions> actions(*m_API, m_Actions.c_str());
-        if (!consumed && (actions || SharedCategories::hasDetails(*screen)))
+        const bool previewing = previews();
+        if (!consumed && (previewing || actions || SharedCategories::hasDetails(*screen)))
         {
             const auto focus = m_List.focused(script);
             const auto page = focus ? SharedCategories::details(*screen, *focus) : nullptr;
-            const auto result = m_Footer.tick(*m_API, script, actions ? &*actions : nullptr, page != nullptr);
+            const auto result = m_Footer.tick(*m_API, script, actions ? &*actions : nullptr, page != nullptr, previewing);
             if (result == OptionFooter::Result::Invoked)
                 return Consume;
+            if (result == OptionFooter::Result::NextView)
+            {
+                preview::Preview::advance();
+                return Consume;
+            }
             if (result == OptionFooter::Result::Details)
             {
                 // no row was confirmed, so the page transition is requested here

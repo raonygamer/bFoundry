@@ -1,5 +1,6 @@
 target_sources(blackout-runtime-module PRIVATE
     Catalog.cpp
+    DiscTexture.cpp
     Image.cpp
     ImageFiles.cpp
     Registry.cpp

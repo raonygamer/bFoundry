@@ -14,6 +14,7 @@
 #include "interface/focus/FocusPause.hpp"
 #include "interface/prompts/MenuArtwork.hpp"
 #include "interface/prompts/MenuLegends.hpp"
+#include "preview/Preview.hpp"
 #include "runtime/browser/Browser.hpp"
 #include "runtime/mods/lifecycle/GameFrames.hpp"
 #include "runtime/mods/menu/ModManagement.hpp"
@@ -46,6 +47,7 @@ namespace runtime
                api.publishService(blackout::SpriteAtlasService, &presentation::PromptAtlas::names()) &&
                ready(presentation::MenuArtwork::publish(api), "Menu artwork initialization failed") &&
                ready(ui::UI::start(api), "UI initialization failed") &&
+               ready(preview::Preview::start(api), "Preview initialization failed") &&
                ready(localization::Internationalization::start(api), "Localization initialization failed") &&
                ready(audio::Audio::start(api, presentation::FocusPause::state()), "Audio initialization failed") &&
                ready(display::Display::start(api), "Display initialization failed") &&
@@ -70,6 +72,7 @@ namespace runtime
             presentation::FocusPause::stop();
             cinematics::Cinematics::stop();
             textures::Textures::stop();
+            preview::Preview::stop();
         }
         localization::Internationalization::event(*event);
         fonts::TrueType::event(*event);
@@ -80,6 +83,7 @@ namespace runtime
 
     void Baseline::stop()
     {
+        preview::Preview::stop();
         textures::Textures::stop();
         cinematics::Cinematics::stop();
         fonts::TrueType::stop();

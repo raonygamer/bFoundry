@@ -20,13 +20,14 @@ Enabling **Pause on Focus Loss** suspends the guest at presentation and holds th
 | `src/i18n/`, `src/truetype/` | Localization contributions and selection, registered fonts and native text integration |
 | `src/decoders/`, `src/cinematics/` | Hardware video decoding, audio decoding and native cinematic playback integration |
 | `src/textures/` | Texture packs, replacement sources and dumping |
+| `src/preview/` | The level view beside the graphics settings, read from the disc and drawn with Direct3D 12 |
 
 ## Player settings
 
 On ABI 4 and later hosts, the first launch imports `black.toml` into `data/mods/blackout-runtime/settings.json`. Runtime subsequently loads the JSON file. With an ABI 2 or 3 host, the host continues to supply its existing preference storage.
 
 
-Under **Options → Interface**, Menu Animations controls page transitions. Animations Speed ranges from 1× to 5× and becomes available when transitions are enabled. Text settings are on the Text page. Optional mods can contribute their own Interface pages. Under **Display**, Monitor controls the output and render resolution, VSync, HDR and frame limit. Monitor, display mode and output resolution take effect on Apply. If the saved monitor is disconnected at startup, Runtime uses the primary monitor. Camera controls world and viewmodel FOV. The optional Graphics mod adds its own page under Display.
+Under **Options → Interface**, Menu Animations controls page transitions. Animations Speed ranges from 1× to 5× and becomes available when transitions are enabled. Text settings are on the Text page. Optional mods can contribute their own Interface pages. Under **Display**, Monitor controls the output and render resolution, VSync, HDR and frame limit. Monitor, display mode and output resolution take effect on Apply. If the saved monitor is disconnected at startup, Runtime uses the primary monitor. Camera controls world and viewmodel FOV. On Graphics and the pages under it, the opening beside the menu widens into a view of a room or street from the disc's levels: the sheets around it darken, the options move right and their selector narrows. NEXT VIEW (V, or the controller button its prompt shows) fades to the next one. The view follows multisampling and texture filtering as they change. The optional Graphics mod adds its own page under Display.
 
 Runtime Interface loads custom menu pointer artwork from `cursor.png` or `cursor.dds` beside `BLACK.exe`. Runtime packages can supply the same filenames under `assets/`. The executable directory takes precedence. Image decoding uses Windows Imaging Component, so supported DDS encodings depend on the platform codec. The visible artwork scales with the presented frame height, and the system pointer is used when artwork is unavailable.
 

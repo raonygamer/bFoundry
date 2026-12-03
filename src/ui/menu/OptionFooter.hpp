@@ -13,11 +13,13 @@ namespace ui
         {
             Idle,
             Invoked, // one of the screen's actions ran
-            Details  // the player asked for the focused row's page
+            Details, // the player asked for the focused row's page
+            NextView // the player asked for the preview's next view
         };
 
-        // While the focused row has a page, offering it takes the place of the screen's apply action.
-        Result tick(const blackout::ModAPI& api, const blackout::MenuScript& script, const blackout::OptionActions* actions, bool details);
+        // While the focused row has a page, offering it takes the place of the screen's apply action. A page with a
+        // preview window also offers its next view.
+        Result tick(const blackout::ModAPI& api, const blackout::MenuScript& script, const blackout::OptionActions* actions, bool details, bool preview);
 
     private:
         struct Item
@@ -28,7 +30,7 @@ namespace ui
             bool Held{ true };
         };
 
-        std::array<Item, 2> m_Items{};
+        std::array<Item, 3> m_Items{}; // apply, defaults and the preview's next view
         blackout::movie::ClipHandle m_Legend;
     };
 }

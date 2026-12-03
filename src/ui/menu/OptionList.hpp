@@ -26,6 +26,14 @@ namespace ui
 
         bool commit(const blackout::MenuFrame& frame);
         bool layout(const blackout::MenuFrame& frame, RowReveal& reveal);
+
+        // what the rows hang from, and the clips of their values
+        std::uint32_t holder() const
+        {
+            return m_Holder;
+        }
+
+        std::vector<std::uint32_t> values() const;
         // the focused row among the screen's own rows
         std::optional<std::size_t> focused(const blackout::MenuScript& script) const;
         bool draw(const blackout::MenuScript& script, const blackout::OptionScreen& screen, const OptionLayout& layout, const char* backPage, const blackout::RetailOptionRows* native, const blackout::MenuFont* metrics, const blackout::TextPresentation* captions, const blackout::OptionWidgets* widgets, const blackout::MenuGlyphs* glyphs, const blackout::OptionRowCommands* commands, const blackout::OptionLinks* links, std::size_t& selected);

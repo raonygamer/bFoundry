@@ -26,6 +26,8 @@ namespace blackout
         void* Context;
         bool (*Allocate)(void*, std::uint64_t, std::uint32_t, FrameUpload&);
         void (*Retain)(void*, IUnknown*);
+        // The bound output's D3D12_CPU_DESCRIPTOR_HANDLE. Only frames given to TargetOutputPassPrefix carry it.
+        std::uint64_t Target;
 
         bool allocate(std::uint64_t bytes, std::uint32_t alignment, FrameUpload& allocation) const
         {
@@ -50,4 +52,7 @@ namespace blackout
     };
 
     inline constexpr char OutputPassPrefix[] = "render.output.1.";
+    // For a pass that draws elsewhere first and binds Target again afterwards. These run before the passes above,
+    // so overlays stay on top of them. A host that does not give the field never runs them.
+    inline constexpr char TargetOutputPassPrefix[] = "render.output.2.";
 }

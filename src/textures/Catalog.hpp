@@ -21,7 +21,7 @@ namespace textures
         {
             std::uint64_t Key;
             std::uint32_t Format, Width, Height, Levels; // Format is an Xbox D3DFORMAT
-            std::uint32_t Container, Data, Palette;      // where the first copy lies; Palette 0 without one
+            std::uint32_t Container, Header;             // where the first copy lies
             std::vector<std::string> Paths;              // every copy, such as levels/level_00/Wallbase1
             std::vector<const char*> Names;              // the same, for the SDK
             std::uint32_t Roles;                         // blackout::TextureRole, of every material that uses it

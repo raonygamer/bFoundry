@@ -5,6 +5,7 @@ target_sources(blackout-runtime-module PRIVATE
     animation/MovieInterpolation.cpp
     animation/MovieClock.cpp
     animation/MenuAnimation.cpp
+    animation/PreviewStage.cpp
     animation/MenuOpeningGeometry.cpp
     animation/SelectorLayout.cpp
     animation/RowReveal.cpp

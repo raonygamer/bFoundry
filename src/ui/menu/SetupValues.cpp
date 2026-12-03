@@ -68,7 +68,7 @@ namespace ui
             if (category && category->Screen)
             {
                 blackout::ServiceRef<blackout::OptionActions> actions(*s_API, blackout::OptionActions::serviceName(category->Screen).c_str());
-                if (actions && m_Footer.tick(*s_API, script, &*actions, false) == OptionFooter::Result::Invoked)
+                if (actions && m_Footer.tick(*s_API, script, &*actions, false, false) == OptionFooter::Result::Invoked)
                     return true;
             }
         }

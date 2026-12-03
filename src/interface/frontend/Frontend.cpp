@@ -5,6 +5,7 @@
 #include "interface/prompts/MenuArtwork.hpp"
 #include "interface/settings/InterfaceSettings.hpp"
 #include "ui/animation/MovieInterpolation.hpp"
+#include "ui/animation/PreviewStage.hpp"
 #include "ui/menu/ProgressBars.hpp"
 #include <algorithm>
 #include <blackout/ClipMotion.hpp>
@@ -99,6 +100,7 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
         auto movie = draw;
         movie.IsAnchor = MenuArtwork::isAnchor;
         ui::MovieInterpolation::instance().begin(movie, true);
+        ui::PreviewStage::instance().present(movie);
         MenuArtwork::capture(movie.Root);
         MenuOverlay::onMovieDraw(draw.Root);
         s_PageMovie = holdsPage(movie.Root);
@@ -113,6 +115,7 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
                     ui::ProgressBars::draw(canvas);
                 presentation::MenuOverlay::drawInPage(canvas);
             });
+        ui::PreviewStage::instance().restore();
         ui::MovieInterpolation::instance().end();
     } };
     static constexpr blackout::MenuTimelineProvider s_Timeline{ advance, MenuRails::place };

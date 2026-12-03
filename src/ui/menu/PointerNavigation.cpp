@@ -1,4 +1,5 @@
 #include "PointerNavigation.hpp"
+#include "ui/animation/PreviewStage.hpp"
 #include "ui/flash/MovieScript.hpp"
 #include <algorithm>
 #include <blackout/FlashClip.hpp>
@@ -22,6 +23,10 @@ namespace ui
             float box[4];
             if (!isClip(clip) || !frame.stageBounds(clip, box))
                 return false;
+            // the pointer is over the menu as drawn, which the preview moves over
+            const float moved = PreviewStage::instance().offset(clip);
+            box[0] += moved;
+            box[2] += moved;
             if (across)
                 *across = (x - box[0]) / std::max(box[2] - box[0], 1.f);
             return x >= box[0] - pad && x <= box[2] + pad && y >= box[1] - pad && y <= box[3] + pad;

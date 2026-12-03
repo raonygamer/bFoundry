@@ -277,6 +277,15 @@ namespace ui
         }
     }
 
+    std::vector<std::uint32_t> OptionList::values() const
+    {
+        std::vector<std::uint32_t> result;
+        for (const auto& row : m_Rows)
+            if (row.Value)
+                result.push_back(row.Value.address());
+        return result;
+    }
+
     bool OptionList::layout(const blackout::MenuFrame& frame, RowReveal& reveal)
     {
         if (!commit(frame))

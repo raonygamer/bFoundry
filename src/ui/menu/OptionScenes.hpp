@@ -31,6 +31,8 @@ namespace ui
         };
 
         void select(Location location);
+        // whether the page shown has the preview window
+        bool previews() const;
         bool begin(const char* provider, const OptionLayout& layout, const char* parent, std::size_t initialFocus = 0);
         static blackout::SceneResult tick(const char* page, const blackout::MenuScript& script);
         blackout::SceneResult update(const char* page, const blackout::MenuScript& script, bool& reserved);
