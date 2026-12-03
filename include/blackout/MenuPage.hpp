@@ -109,6 +109,14 @@ namespace blackout
         {
             PlayBackSound(CPU);
         }
+
+        void (*PlayErrorSound)(X86Context&);
+
+        // the sound of a choice the game refuses
+        void playErrorSound() const
+        {
+            PlayErrorSound(CPU);
+        }
     };
 
     enum class SceneResult

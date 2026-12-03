@@ -21,6 +21,7 @@ Read the page for the task, and the closest example in `docs/examples/`:
 | Options page, saved data | settings-and-data.md | hello-settings |
 | Text, movies, fonts | translations-and-assets.md | movie-pack |
 | Drawing, keys | hud-and-input.md | level-timer |
+| Texture packs, dumping, upscaling | textures.md | texture-swap |
 | Sharing between mods | services.md | session-clock, session-report |
 | Game memory | game-memory.md | guest-callback |
 | Changing game behaviour | hooks.md | no-reload-blur, guest-callback |

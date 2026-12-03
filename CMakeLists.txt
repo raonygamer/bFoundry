@@ -60,6 +60,7 @@ add_subdirectory(src/simulation)
 add_subdirectory(src/interface)
 add_subdirectory(src/truetype)
 add_subdirectory(src/cinematics)
+add_subdirectory(src/textures)
 add_subdirectory(src/runtime)
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)

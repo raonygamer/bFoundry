@@ -2,6 +2,7 @@
 #include "../animation/MenuAnimation.hpp"
 #include "FullscreenScenes.hpp"
 #include "OptionScenes.hpp"
+#include "SharedCategories.hpp"
 #include <algorithm>
 #include <blackout/MenuNavigation.hpp>
 #include <blackout/RetailMenuRequest.hpp>
@@ -214,6 +215,11 @@ namespace ui
             if (selected != m_Buttons.end())
             {
                 const auto& screen = m_Links[selected - m_Buttons.begin()].Screen;
+                if (SharedCategories::empty(screen.c_str()))
+                {
+                    script.playErrorSound();
+                    return true;
+                }
                 blackout::ServiceRef<blackout::MenuNavigation> nav(*m_API, blackout::MenuNavigationService);
                 if (!FullscreenScenes::open(screen.c_str(), layout, script) && (!nav || !nav->follow(screen.c_str(), layout.Page)))
                     return true;

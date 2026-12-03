@@ -4,6 +4,7 @@
 #include <blackout/JSONPreferences.hpp>
 #include <blackout/MenuItem.hpp>
 #include <blackout/ModAPI.hpp>
+#include <blackout/ModSettingsMenu.hpp>
 #include <blackout/ServiceRef.hpp>
 #include <blackout/SettingValues.hpp>
 #include <blackout/SharedOptions.hpp>
@@ -66,7 +67,7 @@ namespace blackout
         }
     };
 
-    // A page of settings under Options, saved in the mod's preferences.json. Declare an array with static storage,
+    // A mod's tab under Options > MOD SETTINGS, saved in the mod's preferences.json. Declare an array with static storage,
     // name the page, call publish() from BlackoutLoad and read the values from any thread:
     //     constexpr ModSetting s_Settings[]{ ModSetting::toggle("glow", "GLOW", true) };
     //     using Settings = ModSettingsPage<s_Settings>;
@@ -89,8 +90,9 @@ namespace blackout
             for (std::size_t i = 0; i < Count; ++i) s_Values[i] = load(i);
             static const SettingValues s_Provider{ describe, restore };
             static const auto s_Rows = rows(std::make_index_sequence<Count>{});
-            static const SharedOptions s_Category{ api.ID, s_Title.c_str(), 20, s_Rows.data(), Count };
-            return api.publishService(s_Service.c_str(), &s_Provider) && s_Category.publish(api, api.ID);
+            static const SharedOptions s_Tab{ api.ID, s_Title.c_str(), 0, s_Rows.data(), Count };
+            ServiceRef<ModSettingsMenu> menu(api, ModSettingsMenuService);
+            return menu && api.publishService(s_Service.c_str(), &s_Provider) && menu->addTab(api, s_Tab);
         }
 
         static int value(std::size_t index)

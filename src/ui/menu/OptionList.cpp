@@ -133,6 +133,11 @@ namespace ui
             {
                 if (links && links->target(index))
                 {
+                    if (SharedCategories::empty(links->target(index)))
+                    {
+                        script.playErrorSound();
+                        return true;
+                    }
                     selected = index;
                 }
                 else

@@ -161,6 +161,9 @@ namespace ui
         }, accepts ? request.Input : 0u, [](X86Context&)
         {
             MovieBindings::script().call("_level4.MyMenu", "PlayBackSound");
+        }, [](X86Context&)
+        {
+            MovieBindings::script().call("_level4.MyMenu", "PlayErrorSound");
         } };
         if (const ServiceRef<NativeSceneProvider> scene(*s_API, NativeSceneService); scene && scene->active())
             if (scene->tick(request.Page, script) == SceneResult::Consume)

@@ -3,7 +3,7 @@
 
 namespace
 {
-    // the rows of this mod's page under Options, saved between sessions
+    // the rows of this mod's page under Options > MOD SETTINGS, saved between sessions
     constexpr blackout::ModSetting s_Settings[]{
         blackout::ModSetting::toggle("greeting", "GREETING", true),
         blackout::ModSetting::range("strength", "STRENGTH", 100, 50, 150, 10, "%"),

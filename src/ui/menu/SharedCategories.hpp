@@ -1,4 +1,5 @@
 #pragma once
+#include <blackout/ModSettingsMenu.hpp>
 #include <blackout/OptionCategories.hpp>
 #include <blackout/OptionGroup.hpp>
 #include <blackout/OptionScreen.hpp>
@@ -16,6 +17,8 @@ namespace ui
         static const blackout::OptionLinks* links(const blackout::OptionScreen& screen);
         static bool enabled(const blackout::OptionScreen& screen, std::size_t index);
         static const blackout::OptionScreen* open(const char* service, bool entering = false);
+        // a category that exists and has nothing to show yet
+        static bool empty(const char* service);
 
     private:
         struct Row
@@ -32,10 +35,13 @@ namespace ui
             std::vector<Row> Rows;
             std::vector<std::string> Contributors;
             bool Nested{};
+            bool Persistent{}; // listed even without rows
         };
 
         void refresh();
         void collect(const char* name);
+        void collectTab(const char* name);
+        void collectRows(Category& category, const char* title, const blackout::SharedOptions& fragment);
         static void visit(void* context, blackout::OptionCategories::Visitor visitor, bool attached);
         static blackout::OptionRow row(std::size_t index);
         static bool activate(std::size_t index, blackout::OptionAction action);
@@ -44,6 +50,7 @@ namespace ui
         std::map<std::string, Category, std::less<>> m_Categories;
         std::uint64_t m_Revision{};
         const Category* m_Selected{};
+        std::string m_SelectedID;
         blackout::OptionScreen m_Screen{};
     };
 }

@@ -7,10 +7,18 @@
 #include <blackout/SettingAvailability.hpp>
 #include <blackout/SettingValues.hpp>
 #include <blackout/SetupOptions.hpp>
+#include <cstring>
 #include <tuple>
 
 namespace ui
 {
+    namespace
+    {
+        constexpr char s_ModSettings[] = "menu.shared.mod-settings";
+        constexpr char s_ModTabs[] = "menu.shared.mod-tab.";
+        constexpr int s_ModSettingsOrder = 900; // below the game's own groups, above MODS
+    }
+
     thread_local SharedCategories SharedCategories::s_Instance;
     const blackout::ModAPI* SharedCategories::s_API{};
 
@@ -25,7 +33,13 @@ namespace ui
         {
             visit(context, visitor, true);
         } };
-        return api.publishService(blackout::OptionCategoriesService, &s_Categories) && api.publishService(blackout::optionsPageCategories("PauseMenuOptionXbox").c_str(), &s_Pause);
+        static constexpr blackout::ModSettingsMenu s_Menu{ [](const blackout::ModAPI* owner, const blackout::SharedOptions* tab)
+        {
+            if (!owner || !owner->ID || !tab || !tab->ID || !*tab->ID || !tab->Title || !*tab->Title || (tab->Count && !tab->Rows))
+                return false;
+            return owner->publishService((std::string(blackout::ModSettingsMenu::TabPrefix) + owner->ID + "." + tab->ID).c_str(), tab);
+        } };
+        return api.publishService(blackout::ModSettingsMenuService, &s_Menu) && api.publishService(blackout::OptionCategoriesService, &s_Categories) && api.publishService(blackout::optionsPageCategories("PauseMenuOptionXbox").c_str(), &s_Pause);
     }
 
     void SharedCategories::collect(const char* name)
@@ -36,10 +50,28 @@ namespace ui
         auto& category = m_Categories.try_emplace(std::string("menu.shared.") + fragment->ID, Category{ fragment->Title, fragment->Order }).first->second;
         category.Order = std::min(category.Order, fragment->Order);
         category.Contributors.emplace_back(name);
-        for (std::size_t i = 0; i < fragment->Count; ++i)
+        collectRows(category, fragment->Title, *fragment);
+    }
+
+    void SharedCategories::collectTab(const char* name)
+    {
+        blackout::ServiceRef<blackout::SharedOptions> tab(*s_API, name);
+        if (!tab || !tab->ID || !tab->Title || (tab->Count && !tab->Rows))
+            return;
+        const auto id = std::string(s_ModTabs) + (name + std::strlen(blackout::ModSettingsMenu::TabPrefix));
+        auto& category = m_Categories.try_emplace(id, Category{ tab->Title, tab->Order }).first->second;
+        category.Nested = category.Persistent = true;
+        category.Contributors.emplace_back(name);
+        collectRows(category, tab->Title, *tab);
+        m_Categories.at(s_ModSettings).Rows.push_back({ id, tab->Title, {}, {}, 0, tab->Order, id });
+    }
+
+    void SharedCategories::collectRows(Category& category, const char* title, const blackout::SharedOptions& fragment)
+    {
+        for (std::size_t i = 0; i < fragment.Count; ++i)
         {
-            const auto& item = fragment->Rows[i];
-            if (!item.Group || std::string_view(item.Group) != fragment->Title || !item.Label || !item.Provider || item.Kind != blackout::ControlKind::Value || !blackout::ServiceRef<blackout::SettingValues>(*s_API, item.Provider))
+            const auto& item = fragment.Rows[i];
+            if (!item.Group || std::string_view(item.Group) != title || !item.Label || !item.Provider || item.Kind != blackout::ControlKind::Value || !blackout::ServiceRef<blackout::SettingValues>(*s_API, item.Provider))
                 continue;
             const auto id = std::string(item.Provider) + "." + std::to_string(item.Control);
             if (std::ranges::find(category.Rows, id, &Row::ID) == category.Rows.end())
@@ -60,6 +92,12 @@ namespace ui
         m_Revision = directory->revision();
         m_Selected = nullptr;
         m_Categories.clear();
+        auto& modSettings = m_Categories.try_emplace(s_ModSettings, Category{ "MOD SETTINGS", s_ModSettingsOrder }).first->second;
+        modSettings.Persistent = true;
+        directory->visit(blackout::ModSettingsMenu::TabPrefix, this, [](void* context, const char* name)
+        {
+            static_cast<SharedCategories*>(context)->collectTab(name);
+        });
         directory->visit(blackout::SharedOptions::Prefix, this, [](void* context, const char* name)
         {
             static_cast<SharedCategories*>(context)->collect(name);
@@ -84,7 +122,7 @@ namespace ui
         });
         std::erase_if(m_Categories, [](const auto& pair)
         {
-            return pair.second.Rows.empty();
+            return pair.second.Rows.empty() && !pair.second.Persistent;
         });
         for (auto& [id, category] : m_Categories)
             std::ranges::sort(category.Rows, [](const Row& a, const Row& b)
@@ -104,6 +142,21 @@ namespace ui
                     visitor(context, { attached && picture->Title ? picture->Title : category.Title.c_str(), id.c_str(), category.Order });
     }
 
+    bool SharedCategories::empty(const char* service)
+    {
+        auto& self = s_Instance;
+        if (!service || !std::string_view(service).starts_with("menu.shared."))
+            return false;
+        // refreshing forgets the open category, whose screen the list may still be reading
+        const std::string selected = self.m_SelectedID;
+        self.refresh();
+        if (!self.m_Selected && !selected.empty())
+            if (const auto open = self.m_Categories.find(selected); open != self.m_Categories.end())
+                self.m_Selected = &open->second;
+        const auto it = self.m_Categories.find(service);
+        return it != self.m_Categories.end() && it->second.Rows.empty();
+    }
+
     const blackout::OptionScreen* SharedCategories::open(const char* service, bool entering)
     {
         auto& self = s_Instance;
@@ -114,6 +167,7 @@ namespace ui
         if (it == self.m_Categories.end())
             return nullptr;
         self.m_Selected = &it->second;
+        self.m_SelectedID = it->first;
         if (entering)
             for (const auto& name : it->second.Contributors)
             {

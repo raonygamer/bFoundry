@@ -8,5 +8,5 @@
   "author": "@MOD_AUTHOR@",
   "description": "What @MOD_NAME@ does.",
   "default_enabled": true,
-  "dependencies": [{ "id": "blackout-runtime", "version": "^2.18.0" }]
+  "dependencies": [{ "id": "blackout-runtime", "version": "^2.19.0" }]
 }
