@@ -91,6 +91,52 @@ namespace ui
         }
     }
 
+    // A category that only branches into others has no rows of its own: the branch leading to it names it.
+    void SharedCategories::createBranchParents(const std::vector<std::string>& branches)
+    {
+        const auto missingParent = [this](const char* name)
+        {
+            blackout::ServiceRef<blackout::OptionBranch> branch(*s_API, name);
+            if (!branch || !branch->Parent || !branch->Child || m_Categories.contains(branch->Parent) ||
+                (!m_Categories.contains(branch->Child) && !blackout::ServiceRef<blackout::OptionScreen>(*s_API, branch->Child)))
+                return std::string();
+            return std::string(branch->Parent);
+        };
+        for (const auto& name : branches)
+        {
+            const auto parent = missingParent(name.c_str());
+            if (parent.empty())
+                continue;
+            for (const auto& other : branches)
+            {
+                blackout::ServiceRef<blackout::OptionBranch> into(*s_API, other.c_str());
+                if (into && into->Child && into->Label && parent == into->Child)
+                {
+                    m_Categories.try_emplace(parent, Category{ into->Label, into->Order });
+                    break;
+                }
+            }
+        }
+    }
+
+    void SharedCategories::attachBranch(const char* name)
+    {
+        blackout::ServiceRef<blackout::OptionBranch> branch(*s_API, name);
+        if (!branch || !branch->Parent || !branch->Child || !branch->Label)
+            return;
+        auto parent = m_Categories.find(branch->Parent);
+        if (parent == m_Categories.end())
+            return;
+        auto child = m_Categories.find(branch->Child);
+        if (child == parent)
+            return;
+        if (child != m_Categories.end())
+            child->second.Nested = true;
+        else if (!blackout::ServiceRef<blackout::OptionScreen>(*s_API, branch->Child))
+            return;
+        parent->second.Rows.push_back({ branch->Child, branch->Label, {}, {}, 0, branch->Order, branch->Child });
+    }
+
     void SharedCategories::refresh()
     {
         blackout::ServiceRef<blackout::ServiceDirectory> directory(*s_API, blackout::ServiceDirectoryService);
@@ -109,24 +155,14 @@ namespace ui
         {
             static_cast<SharedCategories*>(context)->collect(name);
         });
-        directory->visit(blackout::OptionBranch::Prefix, this, [](void* context, const char* name)
+        std::vector<std::string> branches;
+        directory->visit(blackout::OptionBranch::Prefix, &branches, [](void* context, const char* name)
         {
-            auto& self = *static_cast<SharedCategories*>(context);
-            blackout::ServiceRef<blackout::OptionBranch> branch(*s_API, name);
-            if (!branch || !branch->Parent || !branch->Child || !branch->Label)
-                return;
-            auto parent = self.m_Categories.find(branch->Parent);
-            if (parent == self.m_Categories.end())
-                return;
-            auto child = self.m_Categories.find(branch->Child);
-            if (child == parent)
-                return;
-            if (child != self.m_Categories.end())
-                child->second.Nested = true;
-            else if (!blackout::ServiceRef<blackout::OptionScreen>(*s_API, branch->Child))
-                return;
-            parent->second.Rows.push_back({ branch->Child, branch->Label, {}, {}, 0, branch->Order, branch->Child });
+            static_cast<std::vector<std::string>*>(context)->emplace_back(name);
         });
+        createBranchParents(branches);
+        for (const auto& name : branches)
+            attachBranch(name.c_str());
         std::erase_if(m_Categories, [](const auto& pair)
         {
             return pair.second.Rows.empty() && !pair.second.Persistent;
