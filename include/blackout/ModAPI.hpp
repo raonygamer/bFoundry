@@ -232,6 +232,12 @@ namespace blackout
         }
     };
 
+    // The first check of BlackoutLoad: the host speaks this SDK's API and its table is at least as long.
+    inline bool compatible(const ModAPI* api)
+    {
+        return api && api->Version == APIVersion && api->Size >= sizeof(ModAPI);
+    }
+
     using LoadFunction = bool (*)(const ModAPI*, const char*);
     using EventFunction = void (*)(const EventInfo*);
     using UnloadFunction = void (*)();

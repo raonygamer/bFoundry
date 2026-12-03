@@ -35,6 +35,8 @@ Runtime draws controller and keyboard artwork through BLACK’s native 2D render
 
 ## Mod development
 
+`python tools/new_mod.py my-mod` creates a buildable mod with its own saved options page. The same tool, template and headers ship in the `mod-sdk` folder beside the game. [Your first mod](https://github.com/raonygamer/blackout/blob/main/docs/native-mods.md#your-first-mod)
+
 Declare a required manifest dependency on `blackout-runtime` with a compatible version range such as `^2.0.0`. Include headers from `<blackout/*.hpp>` and acquire the service required for each operation. Existing service names such as `blackout-i18n.localization.1` identify APIs independently of package IDs.
 
 Runtime applies world and viewmodel FOV through the retail camera and draw-list hooks. A mod that submits geometry can use `blackout::RasterViewsService` to scope a draw group, XY projection scale and near-depth plane on the guest drawing thread. Restore the state returned by `exchange()` when the draw ends.

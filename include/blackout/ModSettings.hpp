@@ -1,0 +1,198 @@
+#pragma once
+#include <array>
+#include <atomic>
+#include <blackout/JSONPreferences.hpp>
+#include <blackout/MenuItem.hpp>
+#include <blackout/ModAPI.hpp>
+#include <blackout/ServiceRef.hpp>
+#include <blackout/SettingValues.hpp>
+#include <blackout/SharedOptions.hpp>
+#include <charconv>
+#include <cstdio>
+#include <iterator>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace blackout
+{
+    enum class ModSettingKind
+    {
+        Toggle,
+        Range,
+        Choice
+    };
+
+    // One row of a mod's settings page. Every setting is an int: 0 or 1, a number, or the index of a choice.
+    struct ModSetting
+    {
+        const char* Key;   // member of the mod's preferences.json, lowercase snake_case
+        const char* Label; // menu text or a localization key
+        ModSettingKind Kind;
+        int Default, Minimum, Maximum, Step;
+        const char* const* Names; // text of each choice
+        const char* Suffix;       // printed after a number
+
+        static constexpr ModSetting toggle(const char* key, const char* label, bool enabled = false)
+        {
+            return { key, label, ModSettingKind::Toggle, enabled, 0, 1, 1, nullptr, "" };
+        }
+
+        static constexpr ModSetting range(const char* key, const char* label, int value, int minimum, int maximum, int step = 1, const char* suffix = "")
+        {
+            return { key, label, ModSettingKind::Range, value, minimum, maximum, step, nullptr, suffix };
+        }
+
+        template <std::size_t N>
+        static constexpr ModSetting choice(const char* key, const char* label, const char* const (&names)[N], int selected = 0)
+        {
+            return { key, label, ModSettingKind::Choice, selected, 0, static_cast<int>(N) - 1, 1, names, "" };
+        }
+
+        // the nearest value the menu can show
+        constexpr int nearest(int value) const
+        {
+            const int bounded = value < Minimum ? Minimum : value > Maximum ? Maximum
+                                                                            : value;
+            return Minimum + (bounded - Minimum) / Step * Step;
+        }
+
+        // one press of left or right, wrapping at either end
+        constexpr int stepped(int value, int direction) const
+        {
+            const int positions = (Maximum - Minimum) / Step + 1;
+            const int position = (nearest(value) - Minimum) / Step;
+            return Minimum + ((position + direction % positions + positions) % positions) * Step;
+        }
+    };
+
+    // A page of settings under Options, saved in the mod's preferences.json. Declare an array with static storage,
+    // name the page, call publish() from BlackoutLoad and read the values from any thread:
+    //     constexpr ModSetting s_Settings[]{ ModSetting::toggle("glow", "GLOW", true) };
+    //     using Settings = ModSettingsPage<s_Settings>;
+    template <const auto& Declarations>
+    class ModSettingsPage
+    {
+    public:
+        static constexpr std::size_t Count = std::size(Declarations);
+        // after a setting changed, on the menu thread
+        using Listener = void (*)(std::size_t index);
+
+        static bool publish(const ModAPI& api, const char* title, Listener changed = nullptr)
+        {
+            if (!api.ID || !title || !*title)
+                return false;
+            s_API = &api;
+            s_Changed = changed;
+            s_Title = title;
+            s_Service = std::string(api.ID) + ".settings.1";
+            for (std::size_t i = 0; i < Count; ++i) s_Values[i] = load(i);
+            static const SettingValues s_Provider{ describe, restore };
+            static const auto s_Rows = rows(std::make_index_sequence<Count>{});
+            static const SharedOptions s_Category{ api.ID, s_Title.c_str(), 20, s_Rows.data(), Count };
+            return api.publishService(s_Service.c_str(), &s_Provider) && s_Category.publish(api, api.ID);
+        }
+
+        static int value(std::size_t index)
+        {
+            return index < Count ? s_Values[index].load(std::memory_order_relaxed) : 0;
+        }
+
+        static bool enabled(std::size_t index)
+        {
+            return value(index) != 0;
+        }
+
+        // saves and applies; false when the preferences cannot be written, leaving the value as it was
+        static bool set(std::size_t index, int next)
+        {
+            if (index >= Count || !s_API)
+                return false;
+            next = Declarations[index].nearest(next);
+            if (!save("{" + member(index, next) + "}"))
+                return false;
+            apply(index, next);
+            return true;
+        }
+
+        static void restore()
+        {
+            if (!s_API)
+                return;
+            std::string patch;
+            for (std::size_t i = 0; i < Count; ++i) patch += (i ? "," : "{") + member(i, Declarations[i].Default);
+            if (!save(patch + "}"))
+                return;
+            for (std::size_t i = 0; i < Count; ++i) apply(i, Declarations[i].Default);
+        }
+
+    private:
+        static inline const ModAPI* s_API{};
+        static inline Listener s_Changed{};
+        static inline std::string s_Title;
+        static inline std::string s_Service;
+        static inline std::array<std::atomic<int>, Count> s_Values{};
+
+        template <std::size_t... Index>
+        static std::array<MenuItem, Count> rows(std::index_sequence<Index...>)
+        {
+            return { MenuItem(0, 0, static_cast<int>(Index), s_Title.c_str(), Declarations[Index].Label, ControlKind::Value, static_cast<int>(Index), s_Service.c_str())... };
+        }
+
+        static std::string member(std::size_t index, int value)
+        {
+            const auto& setting = Declarations[index];
+            return '"' + std::string(setting.Key) + "\":" + (setting.Kind == ModSettingKind::Toggle ? std::string(value ? "true" : "false") : std::to_string(value));
+        }
+
+        static int load(std::size_t index)
+        {
+            int result = Declarations[index].Default;
+            ServiceRef<JSONPreferences> storage(*s_API, JSONPreferencesService);
+            if (!storage)
+                return result;
+            const auto pointer = '/' + std::string(Declarations[index].Key);
+            storage->read(*s_API, pointer.c_str(), &result, [](void* target, const char* bytes, std::size_t size)
+            {
+                const std::string_view text(bytes, size);
+                auto& number = *static_cast<int*>(target);
+                if (text == "true" || text == "false")
+                    number = text == "true";
+                else
+                    std::from_chars(text.data(), text.data() + text.size(), number);
+            });
+            return Declarations[index].nearest(result);
+        }
+
+        static bool save(const std::string& patch)
+        {
+            ServiceRef<JSONPreferences> storage(*s_API, JSONPreferencesService);
+            if (storage && storage->merge(*s_API, patch) == PreferenceResult::Success)
+                return true;
+            s_API->log("Could not save the mod's settings");
+            return false;
+        }
+
+        static void apply(std::size_t index, int next)
+        {
+            if (s_Values[index].exchange(next) != next && s_Changed)
+                s_Changed(index);
+        }
+
+        static void describe(int control, int step, char* text, std::size_t size)
+        {
+            if (control < 0 || static_cast<std::size_t>(control) >= Count || !text || !size)
+                return;
+            const auto& setting = Declarations[control];
+            if (step)
+                set(control, setting.stepped(value(control), step));
+            const int current = value(control);
+            if (setting.Kind == ModSettingKind::Toggle)
+                std::snprintf(text, size, "%s", current ? "ON" : "OFF");
+            else if (setting.Kind == ModSettingKind::Choice)
+                std::snprintf(text, size, "%s", setting.Names[current]);
+            else
+                std::snprintf(text, size, "%d%s", current, setting.Suffix);
+        }
+    };
+}
