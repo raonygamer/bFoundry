@@ -11,6 +11,12 @@
 
 namespace ui
 {
+    namespace
+    {
+        // between the legend's rows, in movie units
+        constexpr float s_RowPitch = 28.f;
+    }
+
     OptionFooter::Result OptionFooter::tick(const blackout::ModAPI& api, const blackout::MenuScript& script, const blackout::OptionActions* actions, bool details)
     {
         using namespace blackout;
@@ -77,7 +83,7 @@ namespace ui
             const bool enabled = offersPage || actions->enabled(command);
             item.Clip->Transform = anchor->Transform;
             item.Clip->Transform.X += 110.f;
-            item.Clip->Transform.Y -= i ? 0.f : 26.f;
+            item.Clip->Transform.Y -= i ? 0.f : s_RowPitch;
             item.Clip->Colours[0] = std::bit_cast<std::uint32_t>(enabled ? 1.f : .45f);
             script.writeText(item.Field, label, true);
             const int logical = 2 + int(i);
