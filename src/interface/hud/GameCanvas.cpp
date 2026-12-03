@@ -91,11 +91,17 @@ namespace presentation
 
     void GameCanvas::drawInMovie(void (*draw)(const blackout::HUDCanvas&))
     {
-        if (!prepare())
+        m_Font = *Drawing::Small;
+        if (!m_Font || !prepare())
             return;
         const auto material = *Drawing::Material;
+        const float scale = m_Font->ScaleX;
+        m_Font->ScaleX *= m_Narrow;
         bind(0);
         draw(canvas());
+        m_Font->ScaleX = scale;
+        if (*Drawing::Queued)
+            Drawing::Flush();
         bind(material);
     }
 

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <limits>
 #include <optional>
+#include <utility>
 
 namespace presentation
 {
@@ -30,12 +31,21 @@ namespace presentation
         };
 
         std::atomic<Anchor> s_Anchor{};
+        // the page's movie drew the counter this frame; guest thread
+        bool s_CounterInPage{};
         std::optional<blackout::ServiceRef<blackout::PresentationTiming>> s_Timing;
 
         const char* currentPage()
         {
             const auto ui = *retail::MenuRequest::Current;
             return ui ? ui->Page : "";
+        }
+
+        void counter(const blackout::HUDCanvas& canvas, float fps)
+        {
+            char text[32];
+            std::snprintf(text, sizeof(text), "FPS: %.1f", static_cast<double>(fps));
+            canvas.text(text, 8, 8, 15, 186 / 255.f, 1);
         }
 
         Title titlePage(const char* page)
@@ -103,15 +113,24 @@ namespace presentation
         return InterfaceSettings::fpsCounter() || (anchor.Page != Title::None && anchor.Page == titlePage(page));
     }
 
+    void MenuOverlay::drawInPage(const blackout::HUDCanvas& canvas)
+    {
+        if (!s_Timing || !*s_Timing || !InterfaceSettings::fpsCounter())
+            return;
+        counter(canvas, (*s_Timing)->frameRate());
+        s_CounterInPage = true;
+    }
+
     void MenuOverlay::draw(const blackout::HUDCanvas& canvas, float fps, const char* page)
     {
-        constexpr float ink = 186 / 255.f, size = 15;
         if (InterfaceSettings::fpsCounter())
-        {
-            char text[32];
-            std::snprintf(text, sizeof(text), "FPS: %.1f", static_cast<double>(fps));
-            canvas.text(text, 8, 8, size, ink, 1);
-        }
+            counter(canvas, fps);
+        drawTitle(canvas, page);
+    }
+
+    void MenuOverlay::drawTitle(const blackout::HUDCanvas& canvas, const char* page)
+    {
+        constexpr float ink = 186 / 255.f, size = 15;
         const auto anchor = s_Anchor.load(std::memory_order_relaxed);
         if (anchor.Page != Title::None && anchor.Page == titlePage(page))
         {
@@ -139,7 +158,11 @@ namespace presentation
             return visible(currentPage());
         }, [](const blackout::HUDCanvas& canvas)
         {
-            draw(canvas, (*s_Timing)->frameRate(), currentPage());
+            // the pause menu shows no HUD layer, so a page's movie draws the counter itself
+            if (std::exchange(s_CounterInPage, false))
+                drawTitle(canvas, currentPage());
+            else
+                draw(canvas, (*s_Timing)->frameRate(), currentPage());
         } };
         return api.publishService("hud.layer.blackout-runtime.frontend", &s_Layer);
     }

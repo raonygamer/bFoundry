@@ -15,7 +15,7 @@ namespace presentation
         static float aspect();
         bool begin();
         void drawMovieSprites(std::span<const blackout::ViewSprite> sprites);
-        // shapes only, within the movie's pass
+        // within the movie's pass
         void drawInMovie(void (*draw)(const blackout::HUDCanvas&));
         void end();
         void release();

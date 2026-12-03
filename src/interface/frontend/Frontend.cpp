@@ -106,8 +106,13 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
                                                         []
     {
         MenuArtwork::draw();
-        if (std::exchange(s_PageMovie, false) && ui::ProgressBars::visible())
-            presentation::GameCanvas::instance().drawInMovie(ui::ProgressBars::draw);
+        if (std::exchange(s_PageMovie, false))
+            presentation::GameCanvas::instance().drawInMovie([](const blackout::HUDCanvas& canvas)
+            {
+                if (ui::ProgressBars::visible())
+                    ui::ProgressBars::draw(canvas);
+                presentation::MenuOverlay::drawInPage(canvas);
+            });
         ui::MovieInterpolation::instance().end();
     } };
     static constexpr blackout::MenuTimelineProvider s_Timeline{ advance, MenuRails::place };
