@@ -32,7 +32,7 @@ namespace input
         if (!transport)
             return false;
         s_Transport = &*transport;
-        static const blackout::GamepadSource source{ s_Transport->ReadPort, pressed, hasTouchpad };
-        return api.publishService(blackout::GamepadSourceService, &source);
+        static const blackout::GamepadSource s_Source{ s_Transport->ReadPort, pressed, hasTouchpad };
+        return api.publishService(blackout::GamepadSourceService, &s_Source);
     }
 }
