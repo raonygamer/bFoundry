@@ -1,5 +1,6 @@
 #pragma once
 #include "Image.hpp"
+#include "usage/MaterialUsage.hpp"
 #include <blackout/ModAPI.hpp>
 #include <blackout/Textures.hpp>
 #include <cstdint>
@@ -23,6 +24,7 @@ namespace textures
             std::uint32_t Container, Data, Palette;      // where the first copy lies; Palette 0 without one
             std::vector<std::string> Paths;              // every copy, such as levels/level_00/Wallbase1
             std::vector<const char*> Names;              // the same, for the SDK
+            std::uint32_t Roles;                         // blackout::TextureRole, of every material that uses it
         };
 
         // the catalog of one process; built on the first call
@@ -39,7 +41,7 @@ namespace textures
         struct Record;
 
         void build(const blackout::ModAPI& api);
-        void scan(const blackout::ModAPI& api, std::uint32_t container, std::vector<Record>& records);
+        void scan(const blackout::ModAPI& api, std::uint32_t container, std::vector<Record>& records, MaterialUsage& usage);
         void name(std::vector<Record>& records);
 
         std::once_flag m_Built;

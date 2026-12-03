@@ -5,4 +5,6 @@ target_sources(blackout-runtime-module PRIVATE
     Registry.cpp
     Library.cpp
     Textures.cpp
+    usage/MaterialClasses.cpp
+    usage/MaterialUsage.cpp
 )

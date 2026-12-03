@@ -154,10 +154,16 @@ namespace textures
         }
         list(*disc, {}, 0, m_Containers);
         std::vector<Record> records;
-        for (std::uint32_t i = 0; i < m_Containers.size(); ++i) scan(api, i, records);
+        MaterialUsage usage;
+        for (std::uint32_t i = 0; i < m_Containers.size(); ++i) scan(api, i, records, usage);
         name(records);
+        const auto roles = usage.resolve();
         for (auto& entry : m_Entries)
+        {
             for (const auto& path : entry.Paths) entry.Names.push_back(path.c_str());
+            if (const auto found = roles.find(entry.Key); found != roles.end())
+                entry.Roles = found->second;
+        }
         {
             std::lock_guard lock(m_Mutex);
             m_Bytes = {};
@@ -167,7 +173,7 @@ namespace textures
         api.log(message.c_str());
     }
 
-    void Catalog::scan(const blackout::ModAPI& api, std::uint32_t container, std::vector<Record>& records)
+    void Catalog::scan(const blackout::ModAPI& api, std::uint32_t container, std::vector<Record>& records, MaterialUsage& usage)
     {
         blackout::ServiceRef<blackout::DiscReader> reader(api, blackout::DiscReaderService);
         if (!reader)
@@ -177,14 +183,17 @@ namespace textures
         {
             std::uint32_t Container;
             std::vector<Record>& Records;
+            MaterialUsage& Usage;
+            std::string_view Path;
             std::string Folder;
-        } context{ container, records, {} };
+        } context{ container, records, usage, m_Containers[container], {} };
 
         if (const auto end = m_Containers[container].rfind('/'); end != std::string::npos)
             context.Folder = m_Containers[container].substr(0, end + 1);
         reader->visit(m_Containers[container].c_str(), s_MaximumContainer, &context, [](void* target, const std::uint8_t* bytes, std::uint32_t size)
         {
             auto& context = *static_cast<Context*>(target);
+            std::vector<MaterialUsage::Texture> found;
             for (std::size_t at = 0; at + s_Header <= size; at += 4)
             {
                 const auto* header = bytes + at;
@@ -208,8 +217,11 @@ namespace textures
                 if (palette)
                     std::memcpy(colours, header + palette, s_PaletteBytes);
                 const blackout::GuestTexture texture{ format, width, height, packed >> 16 & 15, header + data, length, palette ? colours : nullptr };
-                context.Records.push_back({ { blackout::textureKey(texture), format, width, height, texture.Levels, context.Container, std::uint32_t(at + data), palette ? std::uint32_t(at + palette) : 0, {}, {} }, context.Folder + name });
+                const auto key = blackout::textureKey(texture);
+                context.Records.push_back({ { key, format, width, height, texture.Levels, context.Container, std::uint32_t(at + data), palette ? std::uint32_t(at + palette) : 0, {}, {}, 0 }, context.Folder + name });
+                found.push_back({ std::uint32_t(at), key, std::string(text, strnlen(text, s_NameSize)) });
             }
+            context.Usage.add(context.Path, { bytes, size }, found);
             return true;
         });
     }

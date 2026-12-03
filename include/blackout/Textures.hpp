@@ -201,6 +201,36 @@ namespace blackout
 
     inline constexpr char TextureCatalogService[] = "graphics.textures.catalog.1";
 
+    // What materials do with a texture, as flags. A texture shared by several materials has all of their roles, so
+    // anything that rewrites textures has to honour the most demanding one.
+    struct TextureRole
+    {
+        static constexpr std::uint32_t Colour = 1;         // a surface's picture
+        static constexpr std::uint32_t Lightmap = 2;       // baked light laid out for particular geometry: data
+        static constexpr std::uint32_t Reflection = 4;     // an image reflected by shiny surfaces
+        static constexpr std::uint32_t ReflectionMask = 8; // its alpha gates a reflection
+    };
+
+    struct TextureUsage
+    {
+        std::uint32_t Roles;  // TextureRole; 0 when no material the disc describes uses it, such as the interface
+        std::uint32_t Levels; // mips the game stores
+    };
+
+    // Read from every level, model and weapon on the disc, so it is complete before anything is drawn. Indices are
+    // those of TextureCatalog, and the first call takes as long as its first.
+    struct TextureUsages
+    {
+        bool (*Get)(std::uint32_t index, TextureUsage* usage);
+
+        bool get(std::uint32_t index, TextureUsage& usage) const
+        {
+            return Get(index, &usage);
+        }
+    };
+
+    inline constexpr char TextureUsageService[] = "graphics.textures.usage.1";
+
     // Writes the textures of the game to a folder as PNG, under the names a texture folder reads: every texture of the
     // disc, and under other/ the ones the game makes while running. Identical copies are hard links of one file, so
     // editing one edits them all. Move an edited file to the same path in a texture folder to replace it.

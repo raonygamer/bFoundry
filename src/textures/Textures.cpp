@@ -49,7 +49,18 @@ namespace textures
             receive(receiver, image.view());
             return true;
         } };
-        return api.publishService(blackout::TextureCatalogService, &s_Catalog) && api.publishService(blackout::TextureReplacementService, &s_Replacements);
+        static constexpr blackout::TextureUsages s_Usages{ [](std::uint32_t index, blackout::TextureUsage* usage)
+        {
+            if (!s_Library || !usage)
+                return false;
+            const auto& entries = s_Library->catalog().entries(*s_API);
+            if (index >= entries.size())
+                return false;
+            *usage = { entries[index].Roles, entries[index].Levels };
+            return true;
+        } };
+        return api.publishService(blackout::TextureCatalogService, &s_Catalog) && api.publishService(blackout::TextureUsageService, &s_Usages) &&
+               api.publishService(blackout::TextureReplacementService, &s_Replacements);
     }
 
     void Textures::stop()
