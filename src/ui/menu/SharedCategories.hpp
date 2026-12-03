@@ -44,7 +44,6 @@ namespace ui
         };
 
         void refresh();
-        void createBranchParents(const std::vector<std::string>& branches);
         void attachBranch(const char* name);
         void collect(const char* name);
         void collectTab(const char* name);

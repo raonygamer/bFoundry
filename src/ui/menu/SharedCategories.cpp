@@ -46,7 +46,7 @@ namespace ui
     void SharedCategories::collect(const char* name)
     {
         blackout::ServiceRef<blackout::SharedOptions> fragment(*s_API, name);
-        if (!fragment || !fragment->ID || !fragment->Title || !fragment->Rows)
+        if (!fragment || !fragment->ID || !fragment->Title || (fragment->Count && !fragment->Rows))
             return;
         auto& category = m_Categories.try_emplace(std::string("menu.shared.") + fragment->ID, Category{ fragment->Title, fragment->Order }).first->second;
         category.Order = std::min(category.Order, fragment->Order);
@@ -87,34 +87,6 @@ namespace ui
                 if (!blackout::ServiceRef<blackout::SettingProgress>(*s_API, progress.c_str()))
                     progress.clear();
                 category.Rows.push_back({ id, item.Label, item.Provider, std::move(availability), item.Control, item.Order, {}, std::move(actions), std::move(progress) });
-            }
-        }
-    }
-
-    // A category that only branches into others has no rows of its own: the branch leading to it names it.
-    void SharedCategories::createBranchParents(const std::vector<std::string>& branches)
-    {
-        const auto missingParent = [this](const char* name)
-        {
-            blackout::ServiceRef<blackout::OptionBranch> branch(*s_API, name);
-            if (!branch || !branch->Parent || !branch->Child || m_Categories.contains(branch->Parent) ||
-                (!m_Categories.contains(branch->Child) && !blackout::ServiceRef<blackout::OptionScreen>(*s_API, branch->Child)))
-                return std::string();
-            return std::string(branch->Parent);
-        };
-        for (const auto& name : branches)
-        {
-            const auto parent = missingParent(name.c_str());
-            if (parent.empty())
-                continue;
-            for (const auto& other : branches)
-            {
-                blackout::ServiceRef<blackout::OptionBranch> into(*s_API, other.c_str());
-                if (into && into->Child && into->Label && parent == into->Child)
-                {
-                    m_Categories.try_emplace(parent, Category{ into->Label, into->Order });
-                    break;
-                }
             }
         }
     }
@@ -160,7 +132,6 @@ namespace ui
         {
             static_cast<std::vector<std::string>*>(context)->emplace_back(name);
         });
-        createBranchParents(branches);
         for (const auto& name : branches)
             attachBranch(name.c_str());
         std::erase_if(m_Categories, [](const auto& pair)

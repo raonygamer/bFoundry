@@ -52,7 +52,7 @@ namespace display
         static constexpr blackout::OptionBranch s_Branches[]{
             { "menu.shared.display", "menu.shared.monitor", "blackout-display/monitor", 0 },
             { "menu.shared.display", "menu.shared.camera", "blackout-display/camera", 1 },
-            { "menu.shared.display", "menu.shared.graphics", "GRAPHICS", 2 }
+            { "menu.shared.display", blackout::GraphicsCategory.Screen, blackout::GraphicsCategory.Title, 2 }
         };
         static constexpr blackout::SetupCategory s_Picture{ "menu.shared.display", "blackout-display/picture_setup" };
         return DisplaySettings::publish(api) && DisplaySettings::actions().publish(api, "menu.shared.monitor") && s_CameraActions.publish(api, "menu.shared.camera") && s_Monitor.publish(api, "blackout-display") && s_Camera.publish(api, "blackout-display") && std::ranges::all_of(s_Branches, [&](const auto& branch)

@@ -41,6 +41,8 @@ Check every interface against its header. Do not invent SDK names.
 - Start `BlackoutLoad` with `blackout::compatible(api)` and return false when something required is missing.
 - Call `blackout::bindGuestMemory(*api)` before using guest pointers.
 - Never guess guest addresses or layouts. Use ones verified for the executable and check `GuestSHA1` from `game.image.1` first.
+- Refer to guest functions by a name found with `findSymbol`. Name one that has no symbol once with `registerSymbol` instead of repeating its address.
+- Declare shared menu categories such as `blackout::GraphicsCategory` in every mod that adds to them.
 - Guest pointers are `GPointer<T>`, guest structures use fixed-width fields and explicit padding, and memory the game keeps comes from `GAllocator`.
 - Events, drawing, input and menu callbacks run on different threads. Share state through atomics or a mutex and keep callbacks short.
 - Published tables need static storage. Hold services in `ServiceRef` and reset long-lived ones in `BlackoutUnload`.
