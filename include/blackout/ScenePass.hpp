@@ -11,8 +11,9 @@ namespace blackout
         float Projection[16]; // view to Direct3D clip space
     };
 
-    // Borrowed on the render thread after the world and its alpha geometry are drawn, before weapons,
-    // effects drawn over them and the interface. Once per presented frame at most.
+    // Borrowed on the render thread once the world is drawn and before the first-person weapon,
+    // effects drawn over them and the interface. In play the game draws the weapon right after the
+    // opaque world, so its blended geometry follows the pass. Once per presented frame at most.
     struct SceneFrame
     {
         ID3D12Device* Device;
