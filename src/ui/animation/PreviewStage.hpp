@@ -3,13 +3,15 @@
 #include <blackout/MenuDraw.hpp>
 #include <blackout/MenuFrame.hpp>
 #include <chrono>
+#include <optional>
 #include <vector>
 
 namespace ui
 {
     // Arranges an options page around the preview: the two curtains of the opening move apart and darken, and what
     // stands beside the opening moves over with it. Options keep their size and their values their place, so the
-    // selector narrows instead. Only the drawn pose changes; the menu itself keeps its own. Used on the game thread.
+    // selector narrows instead. While one page gives way to another the curtains stand still and only the options
+    // slide. Only the drawn pose changes; the menu itself keeps its own. Used on the game thread.
     class PreviewStage
     {
     public:
@@ -24,6 +26,12 @@ namespace ui
         bool requested() const
         {
             return m_Wanted;
+        }
+
+        // whether the window is on screen, drawn over the finished picture
+        bool showing() const
+        {
+            return m_Wanted || m_Time > 0;
         }
 
         // whether the menu stands over the game's world, which the window then shows
@@ -47,6 +55,18 @@ namespace ui
         using ClipHandle = blackout::movie::ClipHandle;
         using Clock = std::chrono::steady_clock;
 
+        // where the two curtains stand across their page
+        struct Curtains
+        {
+            float Left, Right;
+            bool closeTo(const Curtains& other, float within) const;
+        };
+
+        struct Page
+        {
+            ClipHandle Main, Left, Right;
+        };
+
         struct Change
         {
             ClipHandle Clip;
@@ -58,7 +78,11 @@ namespace ui
         float openness() const;
         // whether a clip stays while what is around it moves over
         bool stays(std::uint32_t clip) const;
-        void arrange(ClipHandle main, float open);
+        // the bound page among the movie's clips or, while the curtains are held, the page about to be bound
+        Page find(ClipHandle root) const;
+        // follows how the page's own curtains stand, learning their resting place and deciding whether to hold them
+        void hold(const Curtains& pose, bool bound, float seconds);
+        void arrange(const Page& page, const Curtains& base, float open);
         void keep(ClipHandle clip);
         void move(ClipHandle clip, float distance);
         void narrow(ClipHandle selector, float distance);
@@ -67,11 +91,16 @@ namespace ui
         std::vector<Change> m_Changes;
         std::uint32_t m_Main{}, m_Holder{};
         std::vector<std::uint32_t> m_Values;
-        // the opening's edges in stage units: the menu's own, and where they stand once open
-        float m_Left{}, m_Right{}, m_OpenLeft{}, m_OpenRight{};
+        // from a curtain's own place, scaled by its page, to the edge of the opening in stage units
+        float m_LeftEdge{}, m_RightEdge{};
         float m_Inset{}, m_Time{};
+        // how far what stands beside the opening was last drawn from its own place, in stage units
+        float m_Shift{};
+        std::optional<Curtains> m_Rest;
+        Curtains m_Seen{};
+        float m_Still{}, m_Unwanted{};
         int m_CurtainDepth{};
-        bool m_Wanted{}, m_WorldBehind{};
+        bool m_Wanted{}, m_WorldBehind{}, m_Held{};
         Clock::time_point m_Last{};
     };
 }

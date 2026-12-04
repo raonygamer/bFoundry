@@ -17,11 +17,32 @@ namespace ui
         // the opening once open, as fractions of the view's width
         constexpr float s_WindowLeft = 0.045f, s_WindowRight = 0.53f;
         constexpr int s_LeftCurtainDepth = 1;
-        constexpr char s_Selector[] = "ButtonSelector";
+        constexpr char s_Main[] = "Main", s_Selector[] = "ButtonSelector";
         // the selector's parts by depth; its box and the sweep over it span the two ticks
         constexpr int s_Box = 1, s_LeftArm = 3, s_RightTick = 7, s_LeftTick = 9, s_Sweep = 11;
+        // how long the curtains stand before that place counts as their rest; the menu's own overshoot pauses for less
+        constexpr float s_Resting = 0.5f;
+        // once the preview is gone, how long a page stands at rest before its curtains are its own again, and the
+        // longest they are held for it
+        constexpr float s_Arrived = 0.15f, s_Longest = 2.5f;
+        // in stage units
+        constexpr float s_Still = 0.05f, s_AtRest = 0.5f;
         // the curtains' translucent sheets, told from their solid rails by alpha, and how solid they become
         constexpr float s_SheetFrom = 0.5f, s_SheetTo = 0.98f, s_Darkened = 0.97f;
+
+        bool sheet(ClipHandle clip)
+        {
+            const float alpha = std::bit_cast<float>(clip->Colours[0]);
+            return alpha > s_SheetFrom && alpha < s_SheetTo;
+        }
+
+        bool sheeted(ClipHandle curtain)
+        {
+            for (auto child = firstChild(curtain); child; child = child->Next)
+                if (sheet(child))
+                    return true;
+            return false;
+        }
     }
 
     PreviewStage& PreviewStage::instance()
@@ -30,12 +51,17 @@ namespace ui
         return s_Stage;
     }
 
+    bool PreviewStage::Curtains::closeTo(const Curtains& other, float within) const
+    {
+        return std::abs(Left - other.Left) <= within && std::abs(Right - other.Right) <= within;
+    }
+
     void PreviewStage::clear()
     {
-        m_Wanted = false;
+        m_Wanted = m_Held = false;
         m_Main = 0;
         m_Values.clear();
-        m_Time = 0;
+        m_Time = m_Shift = 0;
         preview::Preview::hide();
     }
 
@@ -57,16 +83,19 @@ namespace ui
             m_Main = 0;
             return;
         }
+        // another menu's curtains rest elsewhere
+        if (m_CurtainDepth != curtainDepth)
+        {
+            m_Rest.reset();
+            m_Held = false;
+        }
         m_Main = frame.Main;
         m_Holder = holder;
         m_Values = std::move(values);
         m_CurtainDepth = curtainDepth;
         m_Inset = StageGeometry::horizontalInset();
-        const float width = s_StageWidth + 2 * m_Inset;
-        m_Left = first[2];
-        m_Right = second[0];
-        m_OpenLeft = std::min(m_Left, s_WindowLeft * width - m_Inset);
-        m_OpenRight = std::max(m_Right, s_WindowRight * width - m_Inset);
+        m_LeftEdge = first[2] - left->Transform.X * main->Transform.A;
+        m_RightEdge = second[0] - right->Transform.X * main->Transform.A;
     }
 
     float PreviewStage::openness() const
@@ -74,29 +103,74 @@ namespace ui
         return m_Time * m_Time * (3 - 2 * m_Time);
     }
 
+    PreviewStage::Page PreviewStage::find(ClipHandle root) const
+    {
+        // the page may have been rebuilt since the last step, so its clip is looked for among the live ones
+        Page rebuilt;
+        for (auto child = firstChild(root); child; child = child->Next)
+        {
+            const bool bound = child.address() == m_Main;
+            if (!bound && !(m_Held && named(child) && !std::strcmp(child->Name->Text, s_Main)))
+                continue;
+            const Page page{ child, childAtDepth(child, s_LeftCurtainDepth), childAtDepth(child, m_CurtainDepth) };
+            if (!page.Left || !page.Right || !(child->Transform.A > 0 && child->Transform.D > 0))
+                continue;
+            if (bound)
+                return page;
+            if (sheeted(page.Left) && sheeted(page.Right))
+                rebuilt = page;
+        }
+        return rebuilt;
+    }
+
+    void PreviewStage::hold(const Curtains& pose, bool bound, float seconds)
+    {
+        m_Still = pose.closeTo(m_Seen, s_Still) ? m_Still + seconds : 0;
+        m_Seen = pose;
+        m_Unwanted = m_Wanted || m_Time > 0 ? 0 : m_Unwanted + seconds;
+        if (m_Wanted)
+            m_Held = m_Rest.has_value();
+        else if (m_Held && !(m_Time > 0))
+            m_Held = !(bound && m_Still >= s_Arrived && pose.closeTo(*m_Rest, s_AtRest)) && m_Unwanted < s_Longest;
+        else if (!m_Held && bound && m_Still >= s_Resting)
+            m_Rest = pose;
+    }
+
     void PreviewStage::present(const blackout::MenuDraw& draw)
     {
+        if (!m_Main)
+            return;
+        const auto page = find(ClipHandle(draw.Root));
+        if (!page.Main)
+            return;
         const auto now = Clock::now();
         const float seconds = std::min(std::chrono::duration<float>(now - m_Last).count(), 0.1f);
         m_Last = now;
         m_Time = std::clamp(m_Time + (m_Wanted ? seconds : -seconds) / s_Seconds, 0.f, 1.f);
-        if (!m_Main || (!m_Wanted && m_Time <= 0))
+        const Curtains pose{ page.Left->Transform.X, page.Right->Transform.X };
+        hold(pose, page.Main.address() == m_Main, seconds);
+        const bool shown = showing();
+        m_Shift = 0;
+        if (!shown && !m_Held)
             return;
-        // the page may have been rebuilt since the last step, so its clip is looked for among the live ones
-        ClipHandle main;
-        for (auto child = firstChild(ClipHandle(draw.Root)); child && !main; child = child->Next)
-            if (child.address() == m_Main)
-                main = child;
-        if (!main || !(main->Transform.A > 0 && main->Transform.D > 0))
-            return;
+        const Curtains base = m_Held ? *m_Rest : pose;
+        const float scale = page.Main->Transform.A, width = s_StageWidth + 2 * m_Inset;
+        const float left = m_LeftEdge + base.Left * scale, right = m_RightEdge + base.Right * scale;
+        const float openLeft = std::min(left, s_WindowLeft * width - m_Inset), openRight = std::max(right, s_WindowRight * width - m_Inset);
         const float open = openness();
-        arrange(main, open);
-        const float width = s_StageWidth + 2 * m_Inset;
+        // the page beside the opening goes where the right curtain goes; held, it also stops short of the window
+        // where the menu's own slide would overshoot into it
+        m_Shift = (openRight - right) * open;
+        if (m_Held)
+            m_Shift += std::max(0.f, base.Right - pose.Right) * scale;
+        arrange(page, { base.Left + (openLeft - left) * open / scale, base.Right + (openRight - right) * open / scale }, open);
+        if (!shown)
+            return;
         const auto across = [&](float x)
         {
             return (x + m_Inset) / width;
         };
-        preview::Preview::show({ across(std::lerp(m_Left, m_OpenLeft, open)), across(std::lerp(m_Right, m_OpenRight, open)), across(m_OpenLeft), across(m_OpenRight), open, m_WorldBehind });
+        preview::Preview::show({ across(std::lerp(left, openLeft, open)), across(std::lerp(right, openRight, open)), across(openLeft), across(openRight), open, m_WorldBehind });
     }
 
     bool PreviewStage::stays(std::uint32_t clip) const
@@ -104,22 +178,15 @@ namespace ui
         return std::ranges::find(m_Values, clip) != m_Values.end();
     }
 
-    void PreviewStage::arrange(ClipHandle main, float open)
+    void PreviewStage::arrange(const Page& page, const Curtains& curtains, float open)
     {
-        const auto scale = main->Transform.A;
-        // the page beside the opening goes where the right curtain goes
-        const float slide = (m_OpenRight - m_Right) * open / scale;
+        const auto main = page.Main;
+        const float slide = m_Shift / main->Transform.A;
         for (auto child = firstChild(main); child; child = child->Next)
         {
-            const int layer = depth(child);
-            if (layer == s_LeftCurtainDepth)
+            if (child == page.Left || child == page.Right)
             {
-                move(child, (m_OpenLeft - m_Left) * open / scale);
-                darken(child, open);
-            }
-            else if (layer == m_CurtainDepth)
-            {
-                move(child, slide);
+                move(child, (child == page.Left ? curtains.Left : curtains.Right) - child->Transform.X);
                 darken(child, open);
             }
             else if (named(child) && !std::strcmp(child->Name->Text, s_Selector))
@@ -170,9 +237,9 @@ namespace ui
     {
         for (auto child = firstChild(curtain); child; child = child->Next)
         {
-            const float alpha = std::bit_cast<float>(child->Colours[0]);
-            if (!(alpha > s_SheetFrom && alpha < s_SheetTo))
+            if (!sheet(child))
                 continue;
+            const float alpha = std::bit_cast<float>(child->Colours[0]);
             keep(child);
             child->Colours[0] = std::bit_cast<std::uint32_t>(std::lerp(alpha, std::max(alpha, s_Darkened), open));
         }
@@ -205,7 +272,7 @@ namespace ui
             if (node->Parent.address() != m_Main)
                 continue;
             const int layer = depth(node);
-            return layer == s_LeftCurtainDepth || layer == m_CurtainDepth ? 0.f : (m_OpenRight - m_Right) * openness();
+            return layer == s_LeftCurtainDepth || layer == m_CurtainDepth ? 0.f : m_Shift;
         }
         return 0;
     }

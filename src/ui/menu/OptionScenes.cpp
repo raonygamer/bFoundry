@@ -143,15 +143,15 @@ namespace ui
         return result;
     }
 
-    bool OptionScenes::previews() const
+    bool OptionScenes::previews(const std::string& source) const
     {
         constexpr std::string_view graphics = blackout::GraphicsCategory.Screen;
-        if (m_Source.empty() || (m_Source != graphics && std::ranges::none_of(m_Parents, [&](const Location& parent)
+        if (source.empty() || (source != graphics && std::ranges::none_of(m_Parents, [&](const Location& parent)
         {
             return parent.Service == graphics;
         })))
             return false;
-        const blackout::ServiceRef<blackout::OptionPreview> page(*m_API, blackout::OptionPreview::serviceName(m_Source.c_str()).c_str());
+        const blackout::ServiceRef<blackout::OptionPreview> page(*m_API, blackout::OptionPreview::serviceName(source.c_str()).c_str());
         return !page || page->Shown;
     }
 
@@ -191,8 +191,9 @@ namespace ui
             PreviewStage::instance().clear();
             return Pass;
         }
-        // asked through page transitions too, so the window stays while one GRAPHICS page gives way to another
-        PreviewStage::instance().request(previews());
+        // asked for the page being opened as soon as it is chosen, so the window stays while one GRAPHICS page gives
+        // way to another and widens or narrows while the options slide
+        PreviewStage::instance().request(previews(m_Pending.Service.empty() ? m_Source : m_Pending.Service));
         if (!m_Pending.Service.empty())
         {
             if (script.RequestedPage && _stricmp(script.RequestedPage, m_Layout->Page))
@@ -252,7 +253,7 @@ namespace ui
         if (const blackout::ServiceRef<blackout::InputReservation> capture(*m_API, m_Reservation.c_str()); capture)
             reserved = capture->active();
         blackout::ServiceRef<blackout::OptionActions> actions(*m_API, m_Actions.c_str());
-        const bool previewing = previews();
+        const bool previewing = previews(m_Source);
         if (!consumed && (previewing || actions || SharedCategories::hasDetails(*screen)))
         {
             const auto focus = m_List.focused(script);
