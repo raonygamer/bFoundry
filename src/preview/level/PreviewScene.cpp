@@ -189,6 +189,11 @@ namespace preview
         {
             found->second = std::int32_t(Textures.size());
             Textures.push_back(std::move(image));
+            // the key the renderer gives the same texture when the game draws it
+            const auto palette = textures::discPalette(container, *header);
+            const blackout::GuestTexture guest{ header->Format, header->Width, header->Height, header->Levels, container.data() + header->Data, header->DataBytes,
+                                                header->Palette ? palette.data() : nullptr };
+            Identities.push_back({ blackout::textureKey(guest), header->Width, header->Height, header->Levels, header->Format, header->Palette != 0 });
         }
         return found->second;
     }

@@ -1,6 +1,7 @@
 #pragma once
 #include "textures/Image.hpp"
 #include <array>
+#include <blackout/Textures.hpp>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -44,6 +45,7 @@ namespace preview
         std::vector<std::uint16_t> Indices;
         std::vector<SceneDraw> Draws;
         std::vector<textures::Image> Textures;
+        std::vector<blackout::TextureInfo> Identities; // of each texture as the game knows it, for its replacements
         std::int32_t Sky{ -1 };
         std::array<float, 3> Haze{}; // the sky's colour at the horizon, red first
 

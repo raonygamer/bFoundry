@@ -142,6 +142,11 @@ namespace textures
         m_Wake.notify_all();
     }
 
+    Library::Choices Library::choose(const blackout::TextureInfo& info)
+    {
+        return candidates(info);
+    }
+
     std::vector<Library::Candidate> Library::candidates(const blackout::TextureInfo& info)
     {
         std::vector<Candidate> result;
@@ -453,7 +458,7 @@ namespace textures
         dump(files, job);
         if (job.Candidates.empty())
             return;
-        auto image = produce(files, job);
+        auto image = produce(m_API, files, job.Info, job.Candidates, job.Original.get());
         std::lock_guard lock(m_Mutex);
         if (job.Generation != m_Generation)
             return;
@@ -468,9 +473,9 @@ namespace textures
         trim();
     }
 
-    std::unique_ptr<Image> Library::produce(ImageFiles& files, Job& job)
+    std::unique_ptr<Image> Library::produce(const blackout::ModAPI& api, ImageFiles& files, const blackout::TextureInfo& info, const Choices& choices, const Image* original)
     {
-        for (const auto& candidate : job.Candidates)
+        for (const auto& candidate : choices)
         {
             auto image = std::make_unique<Image>();
             if (!candidate.File.empty())
@@ -478,17 +483,17 @@ namespace textures
                 if (files.load(candidate.File, *image))
                     return image;
                 const auto name = candidate.File.u8string();
-                m_API.log((std::string("Textures: cannot read ") + reinterpret_cast<const char*>(name.c_str())).c_str());
+                api.log((std::string("Textures: cannot read ") + reinterpret_cast<const char*>(name.c_str())).c_str());
                 continue;
             }
-            blackout::ServiceRef<blackout::TextureSource> source(m_API, candidate.Service.c_str());
-            if (!source || !job.Original)
+            blackout::ServiceRef<blackout::TextureSource> source(api, candidate.Service.c_str());
+            if (!source || !original)
                 continue;
             const blackout::TextureOutput output{ image.get(), [](void* context, const blackout::TextureImage& submitted)
             {
                 return static_cast<Image*>(context)->assign(submitted);
             } };
-            if (source->Load(job.Info, job.Original->view(), output) && !image->empty())
+            if (source->Load(info, original->view(), output) && !image->empty())
             {
                 image->buildMips();
                 return image;

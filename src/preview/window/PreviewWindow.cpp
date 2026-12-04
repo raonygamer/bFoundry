@@ -1,4 +1,6 @@
 #include "PreviewWindow.hpp"
+#include "textures/Library.hpp"
+#include "textures/Textures.hpp"
 #include <algorithm>
 #include <blackout/RasterSampling.hpp>
 #include <blackout/ServiceRef.hpp>
@@ -19,6 +21,8 @@ namespace preview
         constexpr auto s_Silence = std::chrono::milliseconds(300);
         // the view drifts this far to either side, over this long
         constexpr float s_Drift = 4 * s_Degree, s_DriftSeconds = 24;
+        // a view is read again for changed replacements at most this often, as caches fill while the game runs
+        constexpr auto s_RefreshEvery = std::chrono::seconds(2);
     }
 
     PreviewWindow::PreviewWindow(const blackout::ModAPI& api) :
@@ -67,6 +71,7 @@ namespace preview
                 m_Ready.reset();
                 m_Loader.take();
             }
+            m_Refreshing = false;
             m_Appeared = 0;
             m_Open = false;
             return;
@@ -115,6 +120,7 @@ namespace preview
         m_Brightness = std::clamp(m_Brightness + (leaving ? -seconds : seconds) / s_FadeSeconds, 0.f, 1.f);
         if (m_View == s_World)
         {
+            m_Refreshing = false;
             m_Ready.reset();
             m_Loader.take();
             m_Requested.reset();
@@ -127,22 +133,44 @@ namespace preview
             }
             return;
         }
+        const auto now = Clock::now();
         if (m_Requested != m_View && m_Shown != m_View)
         {
             m_Loader.request(m_View);
             m_Requested = m_View;
+            m_Refreshing = false;
+        }
+        else if (m_Shown == m_View && !m_Refreshing && now - m_Refreshed >= s_RefreshEvery && replacements() != m_ShownStamp)
+        {
+            m_Loader.request(m_View);
+            m_Refreshing = true;
+            m_Refreshed = now;
         }
         if (auto loaded = m_Loader.take(); loaded && loaded->View == m_View)
             m_Ready = std::move(loaded);
+        // a scene read from the disc is given the textures the game would draw in its place
+        if (m_Ready && m_Ready->Scene && !m_Ready->Replaced)
+        {
+            m_Chosen = replacements();
+            if (auto choices = choose(*m_Ready->Scene))
+            {
+                m_Loader.replace(std::move(*m_Ready), std::move(*choices));
+                m_Ready.reset();
+                return;
+            }
+            m_Ready->Replaced = true;
+        }
         if (!m_Ready || (leaving && m_Brightness > 0))
             return;
         if (m_Ready->View == m_View)
         {
             if (m_Ready->Scene && m_Renderer.show(frame, *m_Ready->Scene))
             {
-                // the first view has nothing to come up from
-                m_Brightness = m_Shown ? 0.f : 1.f;
+                // the first view has nothing to come up from, and a view read again stays as bright as it is
+                if (!m_Refreshing)
+                    m_Brightness = m_Shown ? 0.f : 1.f;
                 m_Shown = m_Ready->View;
+                m_ShownStamp = m_Chosen;
             }
             else
             {
@@ -152,7 +180,28 @@ namespace preview
                     m_View = *m_Shown;
             }
         }
+        m_Refreshing = false;
         m_Ready.reset();
+    }
+
+    PreviewWindow::Stamp PreviewWindow::replacements()
+    {
+        auto* library = textures::Textures::library();
+        return library ? Stamp{ library->revision(), library->arrivals() } : Stamp{};
+    }
+
+    std::optional<SceneLoader::Choices> PreviewWindow::choose(const PreviewScene& scene)
+    {
+        auto* library = textures::Textures::library();
+        // nothing replaces textures, or the library is still reading its folders
+        if (!library || !library->revision())
+            return std::nullopt;
+        SceneLoader::Choices choices;
+        choices.reserve(scene.Identities.size());
+        bool any{};
+        for (const auto& identity : scene.Identities)
+            any |= !choices.emplace_back(library->choose(identity)).empty();
+        return any ? std::optional(std::move(choices)) : std::nullopt;
     }
 
     Quality PreviewWindow::quality() const

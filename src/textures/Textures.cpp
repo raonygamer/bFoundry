@@ -63,6 +63,11 @@ namespace textures
                api.publishService(blackout::TextureReplacementService, &s_Replacements);
     }
 
+    Library* Textures::library()
+    {
+        return s_Library.get();
+    }
+
     void Textures::stop()
     {
         s_Library.reset();

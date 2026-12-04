@@ -34,6 +34,21 @@ namespace textures
         // any thread
         Catalog& catalog();
 
+        struct Candidate
+        {
+            std::filesystem::path File; // empty for a source that makes the image
+            std::string Service;
+            int Priority;
+        };
+
+        using Choices = std::vector<Candidate>;
+
+        // render thread: what could stand in for a texture, best first, as the renderer would be answered
+        Choices choose(const blackout::TextureInfo& info);
+        // any thread that has initialized COM: the first choice that yields an image. original is BGRA8 with every level the
+        // texture has, needed only by choices that are sources
+        static std::unique_ptr<Image> produce(const blackout::ModAPI& api, ImageFiles& files, const blackout::TextureInfo& info, const Choices& choices, const Image* original);
+
     private:
         struct File
         {
@@ -48,13 +63,6 @@ namespace textures
             std::string Service;
             int Priority;
             bool Files; // a TextureFiles table rather than a TextureSource
-        };
-
-        struct Candidate
-        {
-            std::filesystem::path File; // empty for a source that makes the image
-            std::string Service;
-            int Priority;
         };
 
         struct Job
@@ -80,7 +88,6 @@ namespace textures
         void exportNext(ImageFiles& files);
         void write(ImageFiles& files, const std::filesystem::path& folder, std::uint64_t key, const Image& image);
         void process(ImageFiles& files, Job& job);
-        std::unique_ptr<Image> produce(ImageFiles& files, Job& job);
         void dump(ImageFiles& files, const Job& job);
         void trim();
         std::vector<Candidate> candidates(const blackout::TextureInfo& info);
