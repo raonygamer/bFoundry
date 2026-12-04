@@ -1,6 +1,6 @@
 # Blackout Runtime
 
-Runtime provides the baseline PC integration and the C++23 mod SDK for the Blackout recompilation of **BLACK**. The baseline installs in `mods/bundled/blackout-runtime/`. It appears as one always-active module in the Mods menu. The host discovers providers by their `is_runtime` manifest property and negotiates `BlackoutQueryRuntime`. A newer compatible external copy can be selected from `mods/`. [Blackout](https://github.com/raonygamer/blackout)
+Runtime provides the baseline PC integration and the C++23 mod SDK for the Blackout recompilation of **BLACK**. The baseline installs in `mods/bundled/blackout-runtime/`. It appears as one always-active module in the Mods menu. The host discovers providers by their `is_runtime` manifest property and negotiates `BlackoutQueryRuntime`. A newer compatible external copy can be selected from `mods/`. [Blackout](https://github.com/raonygamer/blackout-legacy)
 
 Runtime supports bootstrap ABIs 2 through 6, and 8. ABI 8 takes HDR grading, render target resampling and gamepad touchpad detection from Runtime, through newer versions of the host services, so an ABI 7 host keeps the Runtime it shipped with. ABI 3 hands physical ports and device activity to Runtime Input. ABI 4 gives Runtime ownership of shared settings. ABI 5 uses explicit input reservations during rebinding. ABI 6 forwards native window messages and physical gamepad reports to Runtime. ABI 7 supplies full-precision physical button pressures for controller rebinding. Runtime owns button selection and its trigger threshold. Runtime owns desktop key mapping, cursor handling, and raw mouse input.
 
@@ -36,17 +36,17 @@ Runtime draws controller and keyboard artwork through BLACK’s native 2D render
 
 ## Mod development
 
-`python tools/new_mod.py my-mod` creates a buildable mod with its own saved options page. The same tool, template and headers ship in the `mod-sdk` folder beside the game. [Getting started](https://github.com/raonygamer/blackout/tree/main/docs/modding/getting-started.md)
+`python tools/new_mod.py my-mod` creates a buildable mod with its own saved options page. The same tool, template and headers ship in the `mod-sdk` folder beside the game. [Getting started](https://github.com/raonygamer/blackout-legacy/tree/main/docs/modding/getting-started.md)
 
 Declare a required manifest dependency on `blackout-runtime` with a compatible version range such as `^2.0.0`. Include headers from `<blackout/*.hpp>` and acquire the service required for each operation. Existing service names such as `blackout-i18n.localization.1` identify APIs independently of package IDs.
 
 Runtime applies world and viewmodel FOV through the retail camera and draw-list hooks. A mod that submits geometry can use `blackout::RasterViewsService` to scope a draw group, XY projection scale and near-depth plane on the guest drawing thread. Restore the state returned by `exchange()` when the draw ends.
 
-Optional mods keep their settings in tabs of their own under **Options → MOD SETTINGS** through `blackout::ModSettingsPage` or `blackout::ModSettingsMenuService`; pages hold saved settings, buttons, status lines and progress bars, and can be split into further tabs. `<blackout/Textures.hpp>` publishes texture folders, sources that make images in code, tables of replacement files, a catalog of the disc's textures with what the game's materials use each for, and dumps of the originals. The renderer asks Runtime about the textures it draws, and file and image work runs on Runtime's texture thread. [Textures](https://github.com/raonygamer/blackout/tree/main/docs/modding/textures.md)
+Optional mods keep their settings in tabs of their own under **Options → MOD SETTINGS** through `blackout::ModSettingsPage` or `blackout::ModSettingsMenuService`; pages hold saved settings, buttons, status lines and progress bars, and can be split into further tabs. `<blackout/Textures.hpp>` publishes texture folders, sources that make images in code, tables of replacement files, a catalog of the disc's textures with what the game's materials use each for, and dumps of the originals. The renderer asks Runtime about the textures it draws, and file and image work runs on Runtime's texture thread. [Textures](https://github.com/raonygamer/blackout-legacy/tree/main/docs/modding/textures.md)
 
 Use `blackout::Cinematics::registerReplacement` to associate a retail movie path with a file under your own module’s `assets/`. The registration belongs to the calling mod. Runtime selects the highest priority and breaks ties by ascending mod ID. The optional Enhanced FMVs package provides the official replacement catalog. [Optional modules](https://github.com/raonygamer/blackout-mods)
 
-The SDK exposes guest pointers, guest allocation, typed function calls, scoped hooks, and guest-callable host callbacks. The modding guide includes an end-to-end example and explains registration and lifetime rules. [Modding guide](https://github.com/raonygamer/blackout/tree/main/docs/modding) · [Localization](docs/localization.md) · [Fonts](docs/fonts.md)
+The SDK exposes guest pointers, guest allocation, typed function calls, scoped hooks, and guest-callable host callbacks. The modding guide includes an end-to-end example and explains registration and lifetime rules. [Modding guide](https://github.com/raonygamer/blackout-legacy/tree/main/docs/modding) · [Localization](docs/localization.md) · [Fonts](docs/fonts.md)
 
 ## Building
 

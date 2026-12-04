@@ -9,7 +9,7 @@ A mod is a Windows x64 DLL plus `mod.json`, written in C++23 against header-only
 
 ## Locate the SDK and read before writing
 
-The SDK folder is `@BLACKOUT_SDK@` (the `BLACKOUT_SDK` cache variable in `CMakeLists.txt`). The guide is in its `docs/` folder, also at https://github.com/raonygamer/blackout/tree/main/docs/modding. Headers are in `include/blackout/`.
+The SDK folder is `@BLACKOUT_SDK@` (the `BLACKOUT_SDK` cache variable in `CMakeLists.txt`). The guide is in its `docs/` folder, also at https://github.com/raonygamer/blackout-legacy/tree/main/docs/modding. Headers are in `include/blackout/`.
 
 Read the page for the task, and the closest example in `docs/examples/`:
 
