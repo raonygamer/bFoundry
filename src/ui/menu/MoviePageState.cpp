@@ -34,7 +34,7 @@ namespace ui
         const auto game = *retail::Game::Current;
         const bool paused = menu && game && !game->inFrontend() && (m_Paused || _strnicmp(frontend->Page.Page, "Pause", 5) == 0);
         m_Paused = paused;
-        // the preview shows the world itself, so it is drawn again while a page asks for one
+        // a page that previews its settings on the world has it drawn again
         PreviewStage::instance().setWorldBehind(paused);
         const bool held = paused && !PreviewStage::instance().requested();
         if (snapshot && held != m_Held)

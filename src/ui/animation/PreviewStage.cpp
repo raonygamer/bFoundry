@@ -1,6 +1,5 @@
 #include "PreviewStage.hpp"
 #include "../flash/StageGeometry.hpp"
-#include "preview/Preview.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -62,16 +61,11 @@ namespace ui
         m_Main = 0;
         m_Values.clear();
         m_Time = m_Shift = 0;
-        preview::Preview::hide();
     }
 
     void PreviewStage::bind(const blackout::MenuFrame& frame, int curtainDepth, std::uint32_t holder, std::vector<std::uint32_t> values)
     {
         const ClipHandle main(frame.Main);
-        // the right curtain is the other clip of the page with translucent sheets
-        for (auto child = firstChild(main); child && !curtainDepth; child = child->Next)
-            if (depth(child) != s_LeftCurtainDepth && sheeted(child))
-                curtainDepth = depth(child);
         const auto left = childAtDepth(main, s_LeftCurtainDepth), right = childAtDepth(main, curtainDepth);
         float first[4]{}, second[4]{};
         if (!left || !right)
@@ -162,11 +156,8 @@ namespace ui
         m_Time = std::clamp(m_Time + (m_Wanted ? seconds : -seconds) / s_Seconds, 0.f, 1.f);
         const Curtains pose{ page.Left->Transform.X, page.Right->Transform.X };
         hold(pose, page.Main.address() == m_Main, seconds);
-        const bool shown = showing();
         m_Shift = 0;
-        if (!shown)
-            preview::Preview::hide();
-        if (!shown && !m_Held)
+        if (!m_Wanted && !(m_Time > 0) && !m_Held)
             return;
         const auto* rested = rest();
         const Curtains base = m_Held ? *rested : pose;
@@ -187,13 +178,6 @@ namespace ui
         else
             m_Shift = std::max(0.f, openRight - right) * open;
         arrange(page, { base.Left + (openLeft - left) * open / scale, base.Right + (openRight - right) * open / scale }, open);
-        if (!shown)
-            return;
-        const auto across = [&](float x)
-        {
-            return (x + m_Inset) / width;
-        };
-        preview::Preview::show({ across(std::lerp(left, openLeft, open)), across(std::lerp(right, openRight, open)), across(openLeft), across(openRight), open, m_WorldBehind });
     }
 
     bool PreviewStage::stays(std::uint32_t clip) const

@@ -3,7 +3,6 @@
 #include "../flash/MenuFont.hpp"
 #include "FullscreenScenes.hpp"
 #include "SharedCategories.hpp"
-#include "preview/Preview.hpp"
 #include <algorithm>
 #include <blackout/InputReservation.hpp>
 #include <blackout/MenuNavigation.hpp>
@@ -18,11 +17,6 @@
 namespace ui
 {
     OptionScenes OptionScenes::s_Instance;
-
-    namespace
-    {
-        constexpr char s_PictureSetup[] = "PictureSetupXbox";
-    }
 
     bool OptionScenes::publish(const blackout::ModAPI& api)
     {
@@ -149,17 +143,9 @@ namespace ui
         return result;
     }
 
-    const char* OptionScenes::displayScreen()
+    bool OptionScenes::previewAllowed(const char* service) const
     {
-        blackout::ServiceRef<blackout::SetupCategory> picture(*s_Instance.m_API, blackout::PictureSetupCategory);
-        return picture && picture->Screen ? picture->Screen : nullptr;
-    }
-
-    bool OptionScenes::previewAllowed(const char* service)
-    {
-        if (!service || !s_Instance.m_API)
-            return false;
-        const blackout::ServiceRef<blackout::OptionPreview> page(*s_Instance.m_API, blackout::OptionPreview::serviceName(service).c_str());
+        const blackout::ServiceRef<blackout::OptionPreview> page(*m_API, blackout::OptionPreview::serviceName(service).c_str());
         return !page || page->Shown;
     }
 
@@ -167,24 +153,23 @@ namespace ui
     {
         if (source.empty())
             return false;
-        // DISPLAY, GRAPHICS and the pages under them; in the title menu DISPLAY is the game's picture setup, the back page
-        // of a page opened from it
-        const auto* display = displayScreen();
+        // DISPLAY, GRAPHICS and the pages under them
+        const blackout::ServiceRef<blackout::SetupCategory> picture(*m_API, blackout::PictureSetupCategory);
+        const char* display = picture ? picture->Screen : nullptr;
         const auto root = [&](std::string_view service)
         {
             return service == blackout::GraphicsCategory.Screen || (display && service == display);
         };
-        const bool fromPicture = m_Parents.empty() && !_stricmp(m_BackPage.c_str(), s_PictureSetup);
-        if (!root(source) && !fromPicture && std::ranges::none_of(m_Parents, [&](const Location& parent)
+        if (!root(source) && std::ranges::none_of(m_Parents, [&](const Location& parent)
         {
             return root(parent.Service);
         }))
             return false;
         // a page that asks for no window keeps it closed on the pages under it too
-        return previewAllowed(source.c_str()) && std::ranges::all_of(m_Parents, [](const Location& parent)
+        return previewAllowed(source.c_str()) && std::ranges::all_of(m_Parents, [this](const Location& parent)
         {
             return previewAllowed(parent.Service.c_str());
-        }) && (!fromPicture || !display || previewAllowed(display));
+        });
     }
 
     blackout::SceneResult OptionScenes::update(const char* page, const blackout::MenuScript& script, bool& reserved)
@@ -215,9 +200,7 @@ namespace ui
                     m_ReturnFocus = false;
                 }
             }
-            // the title menu's picture setup asks for the window itself
-            if (_stricmp(page, s_PictureSetup))
-                PreviewStage::instance().close();
+            PreviewStage::instance().close();
             return Pass;
         }
         // left: the window stays as asked for the page being opened
@@ -247,11 +230,8 @@ namespace ui
         {
             if (m_Entered || (script.RequestedPage && _stricmp(script.RequestedPage, m_Layout->Page)))
             {
-                // leaving the options pages; the title menu's picture setup keeps the window open
-                const char* next = script.RequestedPage ? script.RequestedPage : m_BackPage.c_str();
-                const auto* display = displayScreen();
-                if (_stricmp(next, s_PictureSetup) || !display || !previewAllowed(display))
-                    PreviewStage::instance().close();
+                // leaving the options pages
+                PreviewStage::instance().close();
                 m_Source.clear();
                 m_Entered = false;
             }
@@ -290,19 +270,13 @@ namespace ui
         if (const blackout::ServiceRef<blackout::InputReservation> capture(*m_API, m_Reservation.c_str()); capture)
             reserved = capture->active();
         blackout::ServiceRef<blackout::OptionActions> actions(*m_API, m_Actions.c_str());
-        const bool previewing = previews(m_Source);
-        if (!consumed && (previewing || actions || SharedCategories::hasDetails(*screen)))
+        if (!consumed && (actions || SharedCategories::hasDetails(*screen)))
         {
             const auto focus = m_List.focused(script);
             const auto page = focus ? SharedCategories::details(*screen, *focus) : nullptr;
-            const auto result = m_Footer.tick(*m_API, script, actions ? &*actions : nullptr, page != nullptr, previewing);
+            const auto result = m_Footer.tick(*m_API, script, actions ? &*actions : nullptr, page != nullptr);
             if (result == OptionFooter::Result::Invoked)
                 return Consume;
-            if (result == OptionFooter::Result::NextView)
-            {
-                preview::Preview::advance();
-                return Consume;
-            }
             if (result == OptionFooter::Result::Details)
             {
                 // no row was confirmed, so the page transition is requested here

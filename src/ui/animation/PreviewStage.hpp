@@ -9,19 +9,20 @@
 
 namespace ui
 {
-    // Arranges an options page around the preview: the two curtains of the opening move apart and darken, and what
-    // stands beside the opening moves over with it. Options keep their size and their values their place, so the
-    // selector narrows instead. While one page gives way to another the curtains stand still and only the options
-    // slide. Only the drawn pose changes; the menu itself keeps its own. Used on the game thread.
+    // Widens the opening of a pause menu options page to preview the settings on the game's own world: the two
+    // curtains move apart and darken, and what stands beside the opening moves over with it. Options keep their size
+    // and their values their place, so the selector narrows instead. While one page gives way to another the curtains
+    // stand still and only the options slide. Only the drawn pose changes; the menu itself keeps its own. Used on the
+    // game thread.
     class PreviewStage
     {
     public:
         static PreviewStage& instance();
 
-        // whether the page shown wants the preview; the stage opens and closes over a moment
+        // whether the page shown wants the window; it opens over the paused world only, over a moment
         void request(bool shown)
         {
-            m_Wanted = shown;
+            m_Wanted = shown && m_WorldBehind;
         }
 
         bool requested() const
@@ -29,16 +30,11 @@ namespace ui
             return m_Wanted;
         }
 
-        // whether the window is on screen, drawn over the finished picture
-        bool showing() const
-        {
-            return m_Wanted || m_Time > 0;
-        }
-
-        // whether the menu stands over the game's world, which the window then shows
+        // whether the menu stands over the paused game's world, which the window shows
         void setWorldBehind(bool behind)
         {
             m_WorldBehind = behind;
+            m_Wanted = m_Wanted && behind;
         }
 
         // the page has gone, so nothing is left to close
@@ -50,8 +46,8 @@ namespace ui
             m_Wanted = m_Held = false;
         }
 
-        // once a menu step, of an options page whose right curtain stands at that depth (0 to find it), whose rows hang from the
-        // holder and whose value clips stay where they are
+        // once a menu step, of an options page whose right curtain stands at that depth, whose rows hang from the holder
+        // and whose value clips stay where they are
         void bind(const blackout::MenuFrame& frame, int curtainDepth, std::uint32_t holder, std::vector<std::uint32_t> values);
         // around the draw of a menu movie
         void present(const blackout::MenuDraw& draw);

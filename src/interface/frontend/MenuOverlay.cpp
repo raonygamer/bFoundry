@@ -1,13 +1,8 @@
 #include "MenuOverlay.hpp"
 #include "interface/settings/InterfaceSettings.hpp"
-#include "truetype/fonts/FontLibrary.hpp"
-#include "truetype/render/TextRenderer.hpp"
-#include "ui/animation/PreviewStage.hpp"
 #include "ui/flash/FlashService.hpp"
-#include <algorithm>
 #include <atomic>
 #include <blackout/FlashClip.hpp>
-#include <blackout/Fonts.hpp>
 #include <blackout/NativeUI.hpp>
 #include <blackout/Presentation.hpp>
 #include <blackout/RetailMenuRequest.hpp>
@@ -46,43 +41,11 @@ namespace presentation
             return ui ? ui->Page : "";
         }
 
-        // Text on the finished picture in the game's own small font, for pages whose preview window is drawn over
-        // everything the game draws. False while that font has no outlines.
-        bool drawOver(const char* text, float x, float y, float size, float tint, float width)
-        {
-            auto& library = fonts::FontLibrary::instance();
-            blackout::TextLayoutOptions options;
-            options.Font = library.find(blackout::SmallFont);
-            options.Size = size;
-            if (!options.Font)
-                return false;
-            const auto layout = fonts::TextLayout::create(library.engine(), library.face(options.Font), {}, text, options);
-            if (!layout)
-                return false;
-            // the game's text shader doubles the tint it is given
-            const auto level = static_cast<std::uint32_t>(std::clamp(tint * 2, 0.f, 1.f) * 255 + .5f);
-            blackout::TextPaint paint;
-            paint.ReferenceWidth = width;
-            paint.ReferenceHeight = 480;
-            // the shadow the game's text has, then the text
-            for (const auto& [offset, colour] : { std::pair{ 1.f, 0xff000000u }, std::pair{ 0.f, 0xff000000u | level * 0x010101u } })
-            {
-                paint.X = x + offset;
-                paint.Y = y + offset;
-                paint.RGBA = colour;
-                if (!fonts::TextRenderer::instance().enqueue(layout, paint))
-                    return false;
-            }
-            return true;
-        }
-
         void counter(const blackout::HUDCanvas& canvas, float fps)
         {
             char text[32];
             std::snprintf(text, sizeof(text), "FPS: %.1f", static_cast<double>(fps));
-            constexpr float at = 8, size = 15, ink = 186 / 255.f;
-            if (!ui::PreviewStage::instance().showing() || !drawOver(text, at, at, size, ink, canvas.Width))
-                canvas.text(text, at, at, size, ink, 1);
+            canvas.text(text, 8, 8, 15, 186 / 255.f, 1);
         }
 
         Title titlePage(const char* page)

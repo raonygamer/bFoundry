@@ -4,8 +4,8 @@
 
 namespace blackout
 {
-    // The GRAPHICS screen of DISPLAY and the pages under it widen the opening beside the menu into a window that shows
-    // a rendered view of a level. A page publishes this to keep the opening as it is:
+    // In the pause menu, the GRAPHICS screen of DISPLAY and the pages under it widen the opening beside the menu into a
+    // window on the paused game's world. A page publishes this to keep the opening as it is:
     //     static constexpr blackout::OptionPreview s_Preview{ false };
     //     s_Preview.publish(*api, "menu.shared.my-page");
     struct OptionPreview
