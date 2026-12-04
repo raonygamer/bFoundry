@@ -21,6 +21,17 @@ namespace ui
             m_Wanted = shown;
         }
 
+        bool requested() const
+        {
+            return m_Wanted;
+        }
+
+        // whether the menu stands over the game's world, which the window then shows
+        void setWorldBehind(bool behind)
+        {
+            m_WorldBehind = behind;
+        }
+
         // the page has gone, so nothing is left to close
         void clear();
         // once a menu step, of an options page whose right curtain stands at that depth, whose rows hang from the
@@ -60,7 +71,7 @@ namespace ui
         float m_Left{}, m_Right{}, m_OpenLeft{}, m_OpenRight{};
         float m_Inset{}, m_Time{};
         int m_CurtainDepth{};
-        bool m_Wanted{};
+        bool m_Wanted{}, m_WorldBehind{};
         Clock::time_point m_Last{};
     };
 }

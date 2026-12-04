@@ -1,4 +1,5 @@
 #include "MoviePageState.hpp"
+#include "ui/animation/PreviewStage.hpp"
 #include "ui/flash/StageProjection.hpp"
 #include <blackout/RetailGameState.hpp>
 #include <cstring>
@@ -32,16 +33,20 @@ namespace ui
         const bool menu = frontend && interactive(frontend->Page.Page);
         const auto game = *retail::Game::Current;
         const bool paused = menu && game && !game->inFrontend() && (m_Paused || _strnicmp(frontend->Page.Page, "Pause", 5) == 0);
-        if (snapshot && paused != m_Paused)
-            snapshot->hold(paused);
         m_Paused = paused;
+        // the preview shows the world itself, so it is drawn again while a page asks for one
+        PreviewStage::instance().setWorldBehind(paused);
+        const bool held = paused && !PreviewStage::instance().requested();
+        if (snapshot && held != m_Held)
+            snapshot->hold(held);
+        m_Held = held;
         return menu;
     }
 
     void MoviePageState::release(const blackout::SceneSnapshot* snapshot)
     {
-        if (snapshot && m_Paused)
+        if (snapshot && m_Held)
             snapshot->hold(false);
-        m_Paused = false;
+        m_Paused = m_Held = false;
     }
 }

@@ -9,6 +9,7 @@ namespace preview
         float Left, Right;         // as it stands
         float FullLeft, FullRight; // and once open
         float Open;                // 0 closed to 1 open
+        bool WorldBehind;          // the game's own world is drawn behind the window, and is its first view
     };
 
     // The window the GRAPHICS pages show a level in. The menu says on the game thread where it is; the window is

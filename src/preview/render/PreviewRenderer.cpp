@@ -33,15 +33,18 @@ namespace preview
             Opaque,
             CutOut,
             Blended,
-            Composite
+            Composite,
+            Cover
         };
 
         ComPtr<ID3D12PipelineState> pipeline(ID3D12Device& device, ID3D12RootSignature& root, Pass pass, std::uint32_t samples)
         {
-            const bool screen = pass == Pass::Sky || pass == Pass::Composite;
+            const bool output = pass == Pass::Composite || pass == Pass::Cover;
+            const bool screen = pass == Pass::Sky || output;
             const char* pixel = pass == Pass::Sky ? "psSky" : pass == Pass::Opaque ? "psOpaque"
                                                           : pass == Pass::CutOut   ? "psCutOut"
                                                           : pass == Pass::Blended  ? "psBlended"
+                                                          : pass == Pass::Cover    ? "psCover"
                                                                                    : "psComposite";
             const auto vs = compile(screen ? "vsScreen" : "vsSurface", "vs_5_0"), ps = compile(pixel, "ps_5_0");
             if (!vs || !ps)
@@ -64,7 +67,7 @@ namespace preview
             state.RasterizerState.MultisampleEnable = samples > 1;
             auto& blend = state.BlendState.RenderTarget[0];
             blend = { FALSE, FALSE, D3D12_BLEND_ONE, D3D12_BLEND_ZERO, D3D12_BLEND_OP_ADD, D3D12_BLEND_ONE, D3D12_BLEND_ZERO, D3D12_BLEND_OP_ADD, D3D12_LOGIC_OP_NOOP, D3D12_COLOR_WRITE_ENABLE_ALL };
-            if (pass == Pass::Blended || pass == Pass::Composite)
+            if (pass == Pass::Blended || output)
             {
                 blend.BlendEnable = TRUE;
                 blend.SrcBlend = pass == Pass::Blended ? D3D12_BLEND_SRC_ALPHA : D3D12_BLEND_ONE;
@@ -79,8 +82,8 @@ namespace preview
             }
             state.SampleMask = UINT_MAX;
             state.NumRenderTargets = 1;
-            state.RTVFormats[0] = pass == Pass::Composite ? s_Output : s_Colour;
-            state.DSVFormat = pass == Pass::Composite ? DXGI_FORMAT_UNKNOWN : s_Depth;
+            state.RTVFormats[0] = output ? s_Output : s_Colour;
+            state.DSVFormat = output ? DXGI_FORMAT_UNKNOWN : s_Depth;
             state.SampleDesc.Count = samples;
             state.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
             ComPtr<ID3D12PipelineState> result;
@@ -92,7 +95,7 @@ namespace preview
     bool PreviewRenderer::initialize(ID3D12Device& device)
     {
         if (m_Device == &device)
-            return m_Composite != nullptr;
+            return m_Composite && m_Cover;
         *this = {};
         m_Device = &device;
         const D3D12_DESCRIPTOR_RANGE colour{ D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 }, light{ D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 1, 0, 0 },
@@ -137,7 +140,8 @@ namespace preview
             device.CreateSampler(&description, descriptor);
         }
         m_Composite = pipeline(device, *m_Root.Get(), Pass::Composite, 1);
-        return m_Composite != nullptr;
+        m_Cover = pipeline(device, *m_Root.Get(), Pass::Cover, 1);
+        return m_Composite && m_Cover;
     }
 
     const PreviewRenderer::Pipelines* PreviewRenderer::pipelines(ID3D12Device& device, std::uint32_t samples)
@@ -215,6 +219,27 @@ namespace preview
         for (IUnknown* object : { static_cast<IUnknown*>(set->Sky.Get()), static_cast<IUnknown*>(set->Opaque.Get()), static_cast<IUnknown*>(set->CutOut.Get()), static_cast<IUnknown*>(set->Blended.Get()) })
             frame.retain(object);
         return true;
+    }
+
+    void PreviewRenderer::cover(const blackout::OutputFrame& frame, const Area& clip, float opacity)
+    {
+        const D3D12_RECT scissor{ std::max<LONG>(clip.Left, 0), std::max<LONG>(clip.Top, 0), std::min<LONG>(clip.Right, frame.Width), std::min<LONG>(clip.Bottom, frame.Height) };
+        if (opacity <= 0 || scissor.right <= scissor.left || scissor.bottom <= scissor.top || !initialize(*frame.Device))
+            return;
+        auto& commands = *frame.Commands;
+        const D3D12_CPU_DESCRIPTOR_HANDLE output{ SIZE_T(frame.Target) };
+        commands.OMSetRenderTargets(1, &output, FALSE, nullptr);
+        const D3D12_VIEWPORT viewport{ 0, 0, float(frame.Width), float(frame.Height), 0, 1 };
+        commands.RSSetViewports(1, &viewport);
+        commands.RSSetScissorRects(1, &scissor);
+        commands.SetGraphicsRootSignature(m_Root.Get());
+        commands.SetPipelineState(m_Cover.Get());
+        const float surface[s_SurfaceConstants]{ 0, std::min(opacity, 1.f) };
+        commands.SetGraphicsRoot32BitConstants(s_Surface, s_SurfaceConstants, surface, 0);
+        commands.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        commands.DrawInstanced(3, 1, 0, 0);
+        frame.retain(m_Root.Get());
+        frame.retain(m_Cover.Get());
     }
 
     void PreviewRenderer::record(ID3D12GraphicsCommandList& commands, const Pipelines& pipelines, const Camera& camera, std::uint32_t anisotropy) const

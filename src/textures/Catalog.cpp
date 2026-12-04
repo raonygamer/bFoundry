@@ -155,10 +155,8 @@ namespace textures
                 const auto name = safeName(header->Name);
                 if (name.empty())
                     continue;
-                std::uint32_t colours[256];
-                if (header->Palette)
-                    std::memcpy(colours, bytes + header->Palette, sizeof(colours));
-                const blackout::GuestTexture texture{ header->Format, header->Width, header->Height, header->Levels, bytes + header->Data, header->DataBytes, header->Palette ? colours : nullptr };
+                const auto colours = discPalette(container, *header);
+                const blackout::GuestTexture texture{ header->Format, header->Width, header->Height, header->Levels, bytes + header->Data, header->DataBytes, header->Palette ? colours.data() : nullptr };
                 const auto key = blackout::textureKey(texture);
                 context.Records.push_back({ { key, header->Format, header->Width, header->Height, texture.Levels, context.Container, std::uint32_t(at), {}, {}, 0 }, context.Folder + name });
                 found.push_back({ std::uint32_t(at), key, std::string(header->Name) });

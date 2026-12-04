@@ -7,12 +7,14 @@ namespace textures
 {
     namespace
     {
-        // The US disc stores each texture behind a D3DTexture header: Common, Data (relative to the header), Lock,
-        // Format and Size, the palette's offset at 0x14, then the format again, the size and the name.
+        // The US disc stores each texture behind a D3DTexture header: Common, Data, Lock, Format and Size, the offset of
+        // a D3DPalette header at 0x14, then the format again, the size and the name. A palette header is Common, with the
+        // size code in its top two bits, and Data. Every offset counts from the texture header.
         constexpr std::uint32_t s_Common = 0x00040001;
         constexpr std::size_t s_Header = 0x64, s_NameAt = 0x44, s_NameSize = 0x20;
         constexpr std::uint32_t s_A8R8G8B8 = 0x06, s_P8 = 0x0B, s_DXT1 = 0x0C, s_DXT3 = 0x0E, s_DXT5 = 0x0F, s_A8B8G8R8 = 0x3A;
-        constexpr std::size_t s_PaletteBytes = 256 * 4;
+        constexpr std::size_t s_PaletteHeader = 8, s_PaletteData = 4;
+        constexpr std::uint32_t s_PaletteSizeShift = 30;
 
         std::uint32_t word(const std::uint8_t* at)
         {
@@ -76,12 +78,33 @@ namespace textures
             width != 1u << (packed >> 20 & 15) || height != 1u << (packed >> 24 & 15))
             return std::nullopt;
         const auto length = levelBytes(format, width, height);
-        const auto palette = format == s_P8 ? word(header + 0x14) : 0;
-        if (!length || data < s_Header || at + data + length > container.size() ||
-            (format == s_P8 && (palette < s_Header || at + palette + s_PaletteBytes > container.size())))
+        if (!length || data < s_Header || at + data + length > container.size())
             return std::nullopt;
+        std::size_t palette = 0;
+        std::uint32_t colours = 0;
+        if (format == s_P8)
+        {
+            const auto described = word(header + 0x14);
+            if (described < s_Header || at + described + s_PaletteHeader > container.size())
+                return std::nullopt;
+            const auto* paletteHeader = container.data() + at + described;
+            const auto stored = word(paletteHeader + s_PaletteData);
+            colours = std::uint32_t(DiscPalette{}.size()) >> (word(paletteHeader) >> s_PaletteSizeShift);
+            if (stored < s_Header || at + stored + std::size_t(colours) * 4 > container.size())
+                return std::nullopt;
+            palette = at + stored;
+        }
         const auto* name = reinterpret_cast<const char*>(header + s_NameAt);
-        return DiscTexture{ format, width, height, packed >> 16 & 15, at + data, length, palette ? at + palette : 0, { name, strnlen(name, s_NameSize) } };
+        return DiscTexture{ format, width, height, packed >> 16 & 15, at + data, length, palette, colours, { name, strnlen(name, s_NameSize) } };
+    }
+
+    DiscPalette discPalette(std::span<const std::uint8_t> container, const DiscTexture& texture)
+    {
+        DiscPalette result{};
+        const auto bytes = std::size_t(texture.Colours) * 4;
+        if (texture.Palette && texture.Palette <= container.size() && bytes <= container.size() - texture.Palette)
+            std::memcpy(result.data(), container.data() + texture.Palette, bytes);
+        return result;
     }
 
     bool readDiscTexture(std::span<const std::uint8_t> container, const DiscTexture& texture, std::uint32_t levels, Image& image)
@@ -89,11 +112,10 @@ namespace textures
         // block compressed textures are stored in rows of blocks, and their first level covers whole blocks
         if (blocks(texture.Format) && (texture.Width < 4 || texture.Height < 4))
             return false;
-        if (texture.Palette && texture.Palette + s_PaletteBytes > container.size())
-            return false;
         const auto stored = blocks(texture.Format) ? texture.Format == s_DXT1 ? format::BC1 : texture.Format == s_DXT3 ? format::BC2
                                                                                                                        : format::BC3
                                                    : format::BGRA8;
+        const auto palette = discPalette(container, texture);
         image.reset(stored, texture.Width, texture.Height);
         auto offset = texture.Data;
         const auto count = std::clamp(levels, 1u, std::max(texture.Levels, 1u));
@@ -115,7 +137,7 @@ namespace textures
                 for (std::uint32_t x = 0; x < width; ++x, out += 4)
                 {
                     const auto texel = swizzled(x, y, width, height);
-                    const auto* from = texture.Format == s_P8 ? container.data() + texture.Palette + data[texel] * 4 : data + texel * 4;
+                    const auto* from = texture.Format == s_P8 ? reinterpret_cast<const std::uint8_t*>(&palette[data[texel]]) : data + texel * 4;
                     std::memcpy(out, from, 4);
                     if (texture.Format == s_A8B8G8R8)
                         std::swap(out[0], out[2]);

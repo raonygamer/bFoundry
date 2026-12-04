@@ -20,7 +20,7 @@ Enabling **Pause on Focus Loss** suspends the guest at presentation and holds th
 | `src/i18n/`, `src/truetype/` | Localization contributions and selection, registered fonts and native text integration |
 | `src/decoders/`, `src/cinematics/` | Hardware video decoding, audio decoding and native cinematic playback integration |
 | `src/textures/` | Texture packs, replacement sources and dumping |
-| `src/preview/` | The level view beside the graphics settings, read from the disc and drawn with Direct3D 12 |
+| `src/preview/` | The window beside the graphics settings: the game's own world while paused, and levels read from the disc and drawn with Direct3D 12 |
 
 ## Player settings
 

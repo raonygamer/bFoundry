@@ -96,7 +96,7 @@ namespace ui
         {
             return (x + m_Inset) / width;
         };
-        preview::Preview::show({ across(std::lerp(m_Left, m_OpenLeft, open)), across(std::lerp(m_Right, m_OpenRight, open)), across(m_OpenLeft), across(m_OpenRight), open });
+        preview::Preview::show({ across(std::lerp(m_Left, m_OpenLeft, open)), across(std::lerp(m_Right, m_OpenRight, open)), across(m_OpenLeft), across(m_OpenRight), open, m_WorldBehind });
     }
 
     bool PreviewStage::stays(std::uint32_t clip) const

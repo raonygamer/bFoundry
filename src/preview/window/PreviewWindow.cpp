@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iterator>
 #include <string>
+#include <utility>
 
 namespace preview
 {
@@ -12,6 +13,8 @@ namespace preview
     {
         // the first view appears, and one view gives way to the next, over these
         constexpr float s_AppearSeconds = 0.3f, s_FadeSeconds = 0.25f;
+        // the view after the viewpoints: what the game itself draws behind the window
+        constexpr std::size_t s_World = std::size(s_Viewpoints);
         // a menu that stops asking has gone
         constexpr auto s_Silence = std::chrono::milliseconds(300);
         // the view drifts this far to either side, over this long
@@ -65,34 +68,65 @@ namespace preview
                 m_Loader.take();
             }
             m_Appeared = 0;
+            m_Open = false;
             return;
         }
-        follow(frame, seconds);
+        // a window over the world opens on it; elsewhere it returns to the view last shown
+        if (!std::exchange(m_Open, true))
+        {
+            if (opening.WorldBehind)
+                m_View = s_World;
+            else if (m_View == s_World)
+                m_View = 0;
+        }
+        follow(frame, opening.WorldBehind, seconds);
         if (!m_Shown)
             return;
-        m_Appeared = std::min(m_Appeared + seconds / s_AppearSeconds, 1.f);
-        auto camera = s_Viewpoints[*m_Shown].View;
-        const float turn = std::fmod(std::chrono::duration<float>(now.time_since_epoch()).count(), s_DriftSeconds) / s_DriftSeconds;
-        camera.Yaw += s_Drift * std::sin(turn * 6.28318531f);
         const auto across = [&](float fraction)
         {
             return std::int32_t(std::lround(frame.ViewLeft + fraction * frame.ViewWidth));
         };
         const auto top = std::int32_t(std::lround(frame.ViewTop)), bottom = std::int32_t(std::lround(frame.ViewTop + frame.ViewHeight));
+        const Area clip{ across(opening.Left), top, across(opening.Right), bottom };
+        if (*m_Shown == s_World)
+        {
+            // the world is in the frame already, and only has to come up from the dark
+            m_Appeared = 1;
+            m_Renderer.cover(frame, clip, opening.Open * (1 - m_Brightness));
+            return;
+        }
+        m_Appeared = std::min(m_Appeared + seconds / s_AppearSeconds, 1.f);
+        auto camera = s_Viewpoints[*m_Shown].View;
+        const float turn = std::fmod(std::chrono::duration<float>(now.time_since_epoch()).count(), s_DriftSeconds) / s_DriftSeconds;
+        camera.Yaw += s_Drift * std::sin(turn * 6.28318531f);
         // drawn at the open window's size, so its images last while the curtains travel, and shown between them
-        m_Renderer.draw(frame, camera, quality(), { across(opening.FullLeft), top, across(opening.FullRight), bottom }, { across(opening.Left), top, across(opening.Right), bottom }, opening.Open * m_Appeared, m_Brightness);
+        m_Renderer.draw(frame, camera, quality(), { across(opening.FullLeft), top, across(opening.FullRight), bottom }, clip, opening.Open * m_Appeared, m_Brightness);
     }
 
-    void PreviewWindow::follow(const blackout::OutputFrame& frame, float seconds)
+    void PreviewWindow::follow(const blackout::OutputFrame& frame, bool worldBehind, float seconds)
     {
         if (const auto advances = m_Advances.load(); advances != m_Seen)
         {
-            m_View = (m_View + (advances - m_Seen)) % std::size(s_Viewpoints);
+            m_View = (m_View + (advances - m_Seen)) % (std::size(s_Viewpoints) + (worldBehind ? 1 : 0));
             m_Seen = advances;
         }
         // the view on screen goes dark while the next one is read, and the next comes up from the dark
         const bool leaving = m_Shown && *m_Shown != m_View;
         m_Brightness = std::clamp(m_Brightness + (leaving ? -seconds : seconds) / s_FadeSeconds, 0.f, 1.f);
+        if (m_View == s_World)
+        {
+            m_Ready.reset();
+            m_Loader.take();
+            m_Requested.reset();
+            if (m_Shown != m_View && (!leaving || m_Brightness <= 0))
+            {
+                // the world needs nothing read, and the first view nothing to come up from
+                m_Brightness = m_Shown ? 0.f : 1.f;
+                m_Renderer.release(frame);
+                m_Shown = m_View;
+            }
+            return;
+        }
         if (m_Requested != m_View && m_Shown != m_View)
         {
             m_Loader.request(m_View);

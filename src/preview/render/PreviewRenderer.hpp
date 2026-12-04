@@ -43,6 +43,8 @@ namespace preview
         // draws the scene filling the area, shown within the clip at that opacity and brightness; false leaves the
         // output alone
         bool draw(const blackout::OutputFrame& frame, const Camera& camera, const Quality& quality, const Area& area, const Area& clip, float opacity, float brightness);
+        // darkens what the output already holds within the clip
+        void cover(const blackout::OutputFrame& frame, const Area& clip, float opacity);
         // lets the scene and the images go, keeping the pipelines
         void release(const blackout::OutputFrame& frame);
 
@@ -58,7 +60,7 @@ namespace preview
 
         ID3D12Device* m_Device{};
         ComPtr<ID3D12RootSignature> m_Root;
-        ComPtr<ID3D12PipelineState> m_Composite;
+        ComPtr<ID3D12PipelineState> m_Composite, m_Cover;
         ComPtr<ID3D12DescriptorHeap> m_Samplers; // by the power of two of the anisotropy
         std::array<Pipelines, 4> m_Pipelines;    // by the power of two of the sample count
         std::unique_ptr<SceneResources> m_Scene;

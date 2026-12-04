@@ -67,6 +67,8 @@ namespace preview
         return float4(colourMap.SampleLevel(surfaceSampler, uv, 0).rgb, 1);
     }
 
+    float4 psCover(Screen s) : SV_TARGET { return float4(0, 0, 0, opacity); }
+
     float4 psComposite(Screen s) : SV_TARGET {
         float2 uv = s.ndc * float2(0.5, -0.5) + 0.5;
         float3 c = colourMap.SampleLevel(clampSampler, uv, 0).rgb;

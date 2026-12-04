@@ -23,7 +23,7 @@ namespace preview
     private:
         using Clock = std::chrono::steady_clock;
 
-        void follow(const blackout::OutputFrame& frame, float seconds);
+        void follow(const blackout::OutputFrame& frame, bool worldBehind, float seconds);
         Quality quality() const;
 
         const blackout::ModAPI& m_API;
@@ -33,9 +33,10 @@ namespace preview
         std::atomic<unsigned> m_Advances{};
         SceneLoader m_Loader;
         PreviewRenderer m_Renderer;
-        std::optional<std::size_t> m_Requested, m_Shown; // viewpoints
+        std::optional<std::size_t> m_Requested, m_Shown; // views: the viewpoints, then the game's world
         unsigned m_Seen{};
         std::size_t m_View{};
+        bool m_Open{};
         // how far the first view has appeared, and how bright the one on screen is
         float m_Appeared{}, m_Brightness{};
         std::optional<SceneLoader::Result> m_Ready; // read and waiting for the view on screen to go dark

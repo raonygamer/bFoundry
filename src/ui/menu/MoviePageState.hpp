@@ -27,6 +27,6 @@ namespace ui
         void release(const blackout::SceneSnapshot* snapshot);
 
     private:
-        bool m_Paused{};
+        bool m_Paused{}, m_Held{};
     };
 }
