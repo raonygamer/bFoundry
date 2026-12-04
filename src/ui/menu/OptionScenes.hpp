@@ -19,6 +19,7 @@ namespace ui
         static const blackout::MenuFont* fontMetrics();
         static bool openSetup(const char* provider, const char* parent, const char* button);
         static bool publish(const blackout::ModAPI& api);
+
     private:
         static bool open(const char* provider, std::size_t initialFocus);
         static bool openFrom(const char* provider, const char* parent);

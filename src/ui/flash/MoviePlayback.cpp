@@ -4,12 +4,14 @@
 #include "StageGeometry.hpp"
 #include "ui/animation/MovieClock.hpp"
 #include <blackout/Context.hpp>
+#include <blackout/FrameRepeat.hpp>
 #include <blackout/GFunction.hpp>
 #include <blackout/MenuDraw.hpp>
 #include <blackout/MenuLayoutPass.hpp>
 #include <blackout/MenuTimeline.hpp>
 #include <blackout/RetailMenuRequest.hpp>
 #include <blackout/ServiceRef.hpp>
+#include <chrono>
 
 namespace ui
 {
@@ -122,6 +124,23 @@ namespace ui
         }
     }
 
+    // Between one page's movie and the next the menu has nothing to draw while the next loads, which would flash what is
+    // behind it. The page before stays on screen until the next is there, or too long to be a change of page.
+    void MoviePlayback::bridge(ClipHandle page)
+    {
+        using Clock = std::chrono::steady_clock;
+        constexpr auto longest = std::chrono::milliseconds(500);
+        static Clock::time_point s_Shown{};
+        const auto frontend = *retail::MenuRequest::Current;
+        if (!frontend || !frontend->Page[0])
+            s_Shown = {};
+        else if (page)
+            s_Shown = Clock::now();
+        else if (Clock::now() - s_Shown < longest)
+            if (const ServiceRef<FrameRepeat> host(*s_API, FrameRepeatService); host)
+                host->repeat();
+    }
+
     void MoviePlayback::draw(X86Context* cpu, std::uint8_t* base)
     {
         if (*GPointer<const unsigned>(cpu->esp) != PlayerCode::FrontendDisplayReturn)
@@ -133,6 +152,7 @@ namespace ui
             if (const auto main = MovieMembers::get(scratch, page.address(), "Main"))
                 layout->commit(frame(scratch, page.address(), main));
         }
+        bridge(page);
         const ServiceRef<MenuDrawProvider> interpolation(*s_API, MenuDrawService);
         if (!interpolation)
             return s_Draw(cpu, base);

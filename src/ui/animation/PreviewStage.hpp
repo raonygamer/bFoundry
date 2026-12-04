@@ -37,6 +37,11 @@ namespace ui
             m_Wanted = m_Wanted && behind;
         }
 
+        bool worldBehind() const
+        {
+            return m_WorldBehind;
+        }
+
         // the page has gone, so nothing is left to close
         void clear();
 

@@ -54,4 +54,7 @@ namespace blackout
 
     // Register under this prefix followed by the module ID. Drawing is ordered by service name.
     inline constexpr char HUDLayerPrefix[] = "hud.layer.";
+    // The same for what belongs to the game's own HUD, such as subtitles: these are drawn before the layers above and,
+    // while the pause menu is up, beneath it. Needs Runtime 2.32.0.
+    inline constexpr char HUDGamePrefix[] = "hud.game.";
 }

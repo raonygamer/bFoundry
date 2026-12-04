@@ -2,6 +2,7 @@
 #include "MenuOverlay.hpp"
 #include "MenuRails.hpp"
 #include "interface/hud/GameCanvas.hpp"
+#include "interface/hud/HUDLayers.hpp"
 #include "interface/prompts/MenuArtwork.hpp"
 #include "interface/settings/InterfaceSettings.hpp"
 #include "ui/animation/MovieInterpolation.hpp"
@@ -104,6 +105,9 @@ bool presentation::Frontend::publish(const blackout::ModAPI& api, const char*)
         MenuArtwork::capture(movie.Root);
         MenuOverlay::onMovieDraw(draw.Root);
         s_PageMovie = holdsPage(movie.Root);
+        // the pause menu stands over the game's HUD
+        if (s_PageMovie && ui::PreviewStage::instance().worldBehind())
+            HUDLayers::drawBeneathMenu();
     },
                                                         []
     {
