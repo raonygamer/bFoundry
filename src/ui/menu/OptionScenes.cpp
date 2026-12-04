@@ -10,6 +10,7 @@
 #include <blackout/OptionPreview.hpp>
 #include <blackout/RetailMenuRequest.hpp>
 #include <blackout/ServiceRef.hpp>
+#include <blackout/SetupOptions.hpp>
 #include <blackout/SharedOptions.hpp>
 #include <cstring>
 #include <utility>
@@ -17,6 +18,11 @@
 namespace ui
 {
     OptionScenes OptionScenes::s_Instance;
+
+    namespace
+    {
+        constexpr char s_PictureSetup[] = "PictureSetupXbox";
+    }
 
     bool OptionScenes::publish(const blackout::ModAPI& api)
     {
@@ -143,16 +149,42 @@ namespace ui
         return result;
     }
 
+    const char* OptionScenes::displayScreen()
+    {
+        blackout::ServiceRef<blackout::SetupCategory> picture(*s_Instance.m_API, blackout::PictureSetupCategory);
+        return picture && picture->Screen ? picture->Screen : nullptr;
+    }
+
+    bool OptionScenes::previewAllowed(const char* service)
+    {
+        if (!service || !s_Instance.m_API)
+            return false;
+        const blackout::ServiceRef<blackout::OptionPreview> page(*s_Instance.m_API, blackout::OptionPreview::serviceName(service).c_str());
+        return !page || page->Shown;
+    }
+
     bool OptionScenes::previews(const std::string& source) const
     {
-        constexpr std::string_view graphics = blackout::GraphicsCategory.Screen;
-        if (source.empty() || (source != graphics && std::ranges::none_of(m_Parents, [&](const Location& parent)
-        {
-            return parent.Service == graphics;
-        })))
+        if (source.empty())
             return false;
-        const blackout::ServiceRef<blackout::OptionPreview> page(*m_API, blackout::OptionPreview::serviceName(source.c_str()).c_str());
-        return !page || page->Shown;
+        // DISPLAY, GRAPHICS and the pages under them; in the title menu DISPLAY is the game's picture setup, the back page
+        // of a page opened from it
+        const auto* display = displayScreen();
+        const auto root = [&](std::string_view service)
+        {
+            return service == blackout::GraphicsCategory.Screen || (display && service == display);
+        };
+        const bool fromPicture = m_Parents.empty() && !_stricmp(m_BackPage.c_str(), s_PictureSetup);
+        if (!root(source) && !fromPicture && std::ranges::none_of(m_Parents, [&](const Location& parent)
+        {
+            return root(parent.Service);
+        }))
+            return false;
+        // a page that asks for no window keeps it closed on the pages under it too
+        return previewAllowed(source.c_str()) && std::ranges::all_of(m_Parents, [](const Location& parent)
+        {
+            return previewAllowed(parent.Service.c_str());
+        }) && (!fromPicture || !display || previewAllowed(display));
     }
 
     blackout::SceneResult OptionScenes::update(const char* page, const blackout::MenuScript& script, bool& reserved)
@@ -183,14 +215,14 @@ namespace ui
                     m_ReturnFocus = false;
                 }
             }
-            PreviewStage::instance().clear();
+            // the title menu's picture setup asks for the window itself
+            if (_stricmp(page, s_PictureSetup))
+                PreviewStage::instance().close();
             return Pass;
         }
+        // left: the window stays as asked for the page being opened
         if (m_Source.empty())
-        {
-            PreviewStage::instance().clear();
             return Pass;
-        }
         // asked for the page being opened as soon as it is chosen, so the window stays while one GRAPHICS page gives
         // way to another and widens or narrows while the options slide
         PreviewStage::instance().request(previews(m_Pending.Service.empty() ? m_Source : m_Pending.Service));
@@ -215,6 +247,11 @@ namespace ui
         {
             if (m_Entered || (script.RequestedPage && _stricmp(script.RequestedPage, m_Layout->Page)))
             {
+                // leaving the options pages; the title menu's picture setup keeps the window open
+                const char* next = script.RequestedPage ? script.RequestedPage : m_BackPage.c_str();
+                const auto* display = displayScreen();
+                if (_stricmp(next, s_PictureSetup) || !display || !previewAllowed(display))
+                    PreviewStage::instance().close();
                 m_Source.clear();
                 m_Entered = false;
             }

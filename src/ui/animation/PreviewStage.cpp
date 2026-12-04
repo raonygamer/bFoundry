@@ -68,6 +68,10 @@ namespace ui
     void PreviewStage::bind(const blackout::MenuFrame& frame, int curtainDepth, std::uint32_t holder, std::vector<std::uint32_t> values)
     {
         const ClipHandle main(frame.Main);
+        // the right curtain is the other clip of the page with translucent sheets
+        for (auto child = firstChild(main); child && !curtainDepth; child = child->Next)
+            if (depth(child) != s_LeftCurtainDepth && sheeted(child))
+                curtainDepth = depth(child);
         const auto left = childAtDepth(main, s_LeftCurtainDepth), right = childAtDepth(main, curtainDepth);
         float first[4]{}, second[4]{};
         if (!left || !right)
@@ -142,7 +146,12 @@ namespace ui
             return;
         const auto page = find(ClipHandle(draw.Root));
         if (!page.Main)
+        {
+            // gone before the window closed over it
+            if (!m_Wanted)
+                clear();
             return;
+        }
         const auto now = Clock::now();
         const float seconds = std::min(std::chrono::duration<float>(now - m_Last).count(), 0.1f);
         m_Last = now;
@@ -151,6 +160,8 @@ namespace ui
         hold(pose, page.Main.address() == m_Main, seconds);
         const bool shown = showing();
         m_Shift = 0;
+        if (!shown)
+            preview::Preview::hide();
         if (!shown && !m_Held)
             return;
         const Curtains base = m_Held ? *m_Rest : pose;

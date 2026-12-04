@@ -1,5 +1,6 @@
 #include "SetupValues.hpp"
 #include "../animation/MenuAnimation.hpp"
+#include "../animation/PreviewStage.hpp"
 #include "../animation/SelectorLayout.hpp"
 #include "OptionScenes.hpp"
 #include "SharedCategories.hpp"
@@ -35,8 +36,16 @@ namespace ui
     {
         if (script.Leaving || script.RequestedPage)
         {
+            // the window stays for a page opened from here, which asks for it in turn, and closes for the rest
+            if (m_Picture && !OptionScenes::active())
+                PreviewStage::instance().close();
             m_Initialized = false;
             return false;
+        }
+        if (m_Picture)
+        {
+            const auto* display = OptionScenes::displayScreen();
+            PreviewStage::instance().request(display && OptionScenes::previewAllowed(display));
         }
         std::optional<blackout::ServiceRef<blackout::OptionScreen>> audio;
         const blackout::OptionScreen* screen{};
@@ -177,6 +186,12 @@ namespace ui
             const auto found = std::ranges::find(page->m_Buttons, focus);
             if (found != page->m_Buttons.end())
                 page->place(found - page->m_Buttons.begin());
+            if (page->m_Picture)
+            {
+                std::vector<std::uint32_t> values;
+                for (const auto& row : page->m_Rows) values.push_back(row.Value.address());
+                PreviewStage::instance().bind(frame, 0, page->m_Holder.address(), std::move(values));
+            }
         }
     }
 

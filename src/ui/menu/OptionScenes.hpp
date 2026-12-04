@@ -19,6 +19,10 @@ namespace ui
         static const blackout::MenuFont* fontMetrics();
         static bool openSetup(const char* provider, const char* parent, const char* button);
         static bool publish(const blackout::ModAPI& api);
+        // whether a page of options that sits under DISPLAY or GRAPHICS lets the preview window open beside it
+        static bool previewAllowed(const char* service);
+        // the service of the DISPLAY page, which in the title menu is the game's own picture setup
+        static const char* displayScreen();
 
     private:
         static bool open(const char* provider, std::size_t initialFocus);

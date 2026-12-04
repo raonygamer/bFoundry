@@ -42,7 +42,14 @@ namespace ui
 
         // the page has gone, so nothing is left to close
         void clear();
-        // once a menu step, of an options page whose right curtain stands at that depth, whose rows hang from the
+
+        // the menu leaves for a page without the window: it closes over the page going, which keeps its own curtains
+        void close()
+        {
+            m_Wanted = m_Held = false;
+        }
+
+        // once a menu step, of an options page whose right curtain stands at that depth (0 to find it), whose rows hang from the
         // holder and whose value clips stay where they are
         void bind(const blackout::MenuFrame& frame, int curtainDepth, std::uint32_t holder, std::vector<std::uint32_t> values);
         // around the draw of a menu movie
