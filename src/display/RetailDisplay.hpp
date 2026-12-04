@@ -15,6 +15,9 @@ namespace display
         std::int32_t StageWidth;
         blackout::Padding<0xD4C0 - 0xD42C> BeforeView;
         float ViewWidth, Aspect;
+        blackout::Padding<0xD5B4 - 0xD4C8> BeforeBrightness;
+        // the picture setup's brightness, from 0 to 1, which the gamma ramp is built from
+        float Brightness;
 
         static float aspect()
         {
@@ -24,5 +27,5 @@ namespace display
     };
 
     inline constexpr blackout::GPointer<blackout::GPointer<RetailDisplay>> RetailDisplay::Current{ 0x2D67F4 };
-    static_assert(offsetof(RetailDisplay, Wide) == 0xC && offsetof(RetailDisplay, StageWidth) == 0xD428 && offsetof(RetailDisplay, ViewWidth) == 0xD4C0 && offsetof(RetailDisplay, Aspect) == 0xD4C4);
+    static_assert(offsetof(RetailDisplay, Wide) == 0xC && offsetof(RetailDisplay, StageWidth) == 0xD428 && offsetof(RetailDisplay, ViewWidth) == 0xD4C0 && offsetof(RetailDisplay, Aspect) == 0xD4C4 && offsetof(RetailDisplay, Brightness) == 0xD5B4);
 }

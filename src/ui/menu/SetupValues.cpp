@@ -97,7 +97,8 @@ namespace ui
         if (!first || !firstClip || script.member(first, "movieClip") != firstClip)
             return false;
         auto button = first;
-        for (unsigned i = 0; i < nativeCount; ++i)
+        // the picture setup's brightness is on MONITOR, so its controls only lend the rows their look
+        for (unsigned i = 0; i < nativeCount && !m_Picture; ++i)
         {
             Clip label(script.member(holder.address(), controls[i][0]));
             if (!label || script.member(button, "movieClip") != label.address())
@@ -117,18 +118,22 @@ namespace ui
         float firstAdded{};
         if (m_Picture)
         {
-            auto calibration = childAtDepth(holder, 105);
-            if (calibration)
-                m_Parts.push_back({ calibration, calibration->Transform.Y, 0 });
+            for (const auto* name : controls[0])
+                if (Clip part{ script.member(holder.address(), name) })
+                    m_Hidden.push_back(part);
+            if (auto calibration = childAtDepth(holder, 105))
+                m_Hidden.push_back(calibration);
             Clip legend(script.member(script.member(script.Root, "Main"), "SelectPrompt"));
-            if (!legend)
+            if (m_Hidden.size() < 2 || !legend)
                 return false;
+            m_Template = m_Hidden.front();
             m_Pitch = 26.f;
-            m_Available = legend->Transform.Y - holder->Transform.Y - m_Origins.front() - m_Pitch;
-            firstAdded = m_Parts[1].Y + 2 * m_Pitch;
+            firstAdded = m_Template->Transform.Y;
+            m_Available = legend->Transform.Y - holder->Transform.Y - firstAdded - m_Pitch;
         }
         else
         {
+            m_Template = m_Parts.front().Handle;
             m_Pitch = m_Origins.back() - m_Origins[m_Origins.size() - 2];
             m_Available = m_Origins.back() - m_Origins.front();
             firstAdded = m_Origins.back() + m_Pitch;
@@ -164,13 +169,18 @@ namespace ui
                 return false;
         for (const auto& row : m_Rows)
         {
-            script.link(m_Buttons.back(), row.Label.address());
+            if (!m_Buttons.empty())
+                script.link(m_Buttons.back(), row.Label.address());
             m_Buttons.push_back(row.Label.address());
         }
-        script.link(m_Buttons.back(), first);
+        if (m_Buttons.empty())
+            return false;
+        script.link(m_Buttons.back(), m_Buttons.front());
+        if (m_Picture)
+            script.setFocus(m_Buttons.front());
         const auto metrics = OptionScenes::fontMetrics();
         m_Font = metrics ? metrics->current(script.CPU) : 0;
-        m_Scale = m_Parts.front().Handle->Transform.A;
+        m_Scale = m_Template->Transform.A;
         m_Selector = Clip(script.member(script.member(script.Root, "Main"), "ButtonSelector"));
         m_Holder = holder;
         return true;
@@ -215,7 +225,9 @@ namespace ui
             const auto origin = first + part.Y - m_Origins[part.Row];
             showClip(part.Handle, m_Window.place(part.Handle, { origin, origin + available }));
         }
-        auto source = m_Parts.front().Handle;
+        for (auto clip : m_Hidden)
+            showClip(clip, false);
+        const auto source = m_Template;
         for (std::size_t i = 0; i < m_Rows.size(); ++i)
         {
             auto& row = m_Rows[i];

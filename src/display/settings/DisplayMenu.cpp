@@ -24,7 +24,8 @@ namespace display
             { 0, 0, 4, "MONITOR", "blackout-display/render_resolution", Value, Render, provider },
             { 0, 0, 11, "MONITOR", "blackout-display/vertical_sync", Value, VSync, provider },
             { 0, 0, 12, "MONITOR", "blackout-display/hdr_output", Value, HDR, provider },
-            { 0, 0, 13, "MONITOR", "blackout-display/max_frame_rate", Value, Limit, provider }
+            { 0, 0, 13, "MONITOR", "blackout-display/max_frame_rate", Value, Limit, provider },
+            { 0, 0, 14, "MONITOR", "blackout-display/brightness", Value, Brightness, provider }
         };
         static constexpr blackout::SharedOptions s_Monitor{ blackout::MonitorCategory.ID, blackout::MonitorCategory.Title, blackout::MonitorCategory.Order, s_MonitorRows, std::size(s_MonitorRows), DisplaySettings::begin };
         static constexpr blackout::MenuItem s_CameraRows[]{

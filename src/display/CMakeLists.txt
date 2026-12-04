@@ -7,5 +7,6 @@ target_sources(blackout-runtime-module PRIVATE
     output/PostProcessSampling.cpp
     settings/DisplayMenu.cpp
     settings/DisplaySettings.cpp
+    settings/GameBrightness.cpp
     settings/MonitorList.cpp
 )

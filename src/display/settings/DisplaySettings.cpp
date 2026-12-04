@@ -1,5 +1,6 @@
 #include "DisplaySettings.hpp"
 #include "../camera/CameraLens.hpp"
+#include "GameBrightness.hpp"
 #include <algorithm>
 #include <array>
 #include <blackout/PreferenceStrings.hpp>
@@ -104,6 +105,7 @@ namespace display
         m_Scale = 100;
         m_Limit = 1;
         m_VSync = m_HDR = true;
+        GameBrightness::set(GameBrightness::Default);
         applyFrame();
         applyPlacement();
         persist();
@@ -218,6 +220,22 @@ namespace display
             else
                 std::snprintf(text, size, "%s", m_Limit ? "REFRESH RATE" : "UNLIMITED");
             break;
+        }
+        case Brightness: {
+            // the game's own setting, saved with its profile
+            auto level = GameBrightness::percent();
+            if (level < 0)
+            {
+                std::snprintf(text, size, "-");
+                return;
+            }
+            if (step)
+            {
+                level = std::clamp(level + step * GameBrightness::Step, 0, 100);
+                GameBrightness::set(level);
+            }
+            std::snprintf(text, size, "%d%%", level);
+            return;
         }
         case HDR:
         case VSync: {

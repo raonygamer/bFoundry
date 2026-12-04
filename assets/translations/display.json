@@ -1,6 +1,7 @@
 {
   "keys": {
     "blackout-display/borderless": "BORDERLESS",
+    "blackout-display/brightness": "BRIGHTNESS",
     "blackout-display/display": "DISPLAY",
     "blackout-display/display_mode": "DISPLAY MODE",
     "blackout-display/field_of_view": "FOV",
@@ -24,6 +25,7 @@
   "translations": {
     "fr": {
       "blackout-display/borderless": "Fenêtré sans bordure",
+      "blackout-display/brightness": "LUMINOSITÉ",
       "blackout-display/display": "Affichage",
       "blackout-display/display_mode": "Mode d'affichage",
       "blackout-display/field_of_view": "FOV",
@@ -46,6 +48,7 @@
     },
     "de": {
       "blackout-display/borderless": "Randloses Fenster",
+      "blackout-display/brightness": "HELLIGKEIT",
       "blackout-display/display": "Anzeige",
       "blackout-display/display_mode": "Anzeigemodus",
       "blackout-display/field_of_view": "FOV",
@@ -68,6 +71,7 @@
     },
     "it": {
       "blackout-display/borderless": "Finestra senza bordi",
+      "blackout-display/brightness": "LUMINOSITÀ",
       "blackout-display/display": "Video",
       "blackout-display/display_mode": "Modalità schermo",
       "blackout-display/field_of_view": "FOV",
@@ -90,6 +94,7 @@
     },
     "es": {
       "blackout-display/borderless": "Ventana sin bordes",
+      "blackout-display/brightness": "BRILLO",
       "blackout-display/display": "Pantalla",
       "blackout-display/display_mode": "Modo de pantalla",
       "blackout-display/field_of_view": "FOV",

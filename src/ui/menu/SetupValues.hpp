@@ -48,8 +48,11 @@ namespace ui
         float offsetFor(std::size_t index) const;
         ClipViewport m_Window;
         OptionFooter m_Footer;
-        Clip m_Holder, m_Selector;
+        // the retail row the added rows copy their place and colours from
+        Clip m_Holder, m_Selector, m_Template;
         std::vector<Part> m_Parts;
+        // retail controls taken off the page
+        std::vector<Clip> m_Hidden;
         std::vector<Row> m_Rows;
         std::vector<unsigned> m_Buttons;
         std::vector<float> m_Origins;

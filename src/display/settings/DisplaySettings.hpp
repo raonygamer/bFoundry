@@ -20,7 +20,8 @@ namespace display
             ModelFOV,
             VSync,
             HDR,
-            Limit
+            Limit,
+            Brightness
         };
         static constexpr char Service[] = "display.settings.1";
         static bool publish(const blackout::ModAPI& api);
