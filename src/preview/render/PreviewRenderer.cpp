@@ -157,20 +157,24 @@ namespace preview
         return set.Sky && set.Opaque && set.CutOut && set.Blended ? &set : nullptr;
     }
 
-    bool PreviewRenderer::show(const blackout::OutputFrame& frame, const PreviewScene& scene)
+    bool PreviewRenderer::show(const blackout::OutputFrame& frame, std::unique_ptr<SceneResources> scene)
     {
-        if (!initialize(*frame.Device))
+        if (!scene || !initialize(*frame.Device))
             return false;
-        auto resources = std::make_unique<SceneResources>();
-        const bool uploaded = resources->upload(frame, scene);
+        const bool recorded = scene->record(frame);
         // copies already recorded into this command list name the resources, whether or not the rest succeeded
-        resources->retain(frame);
-        if (!uploaded)
+        scene->retain(frame);
+        if (!recorded)
             return false;
         if (m_Scene)
             m_Scene->retain(frame);
-        m_Scene = std::move(resources);
+        m_Scene = std::move(scene);
         return true;
+    }
+
+    bool PreviewRenderer::replace(const blackout::OutputFrame& frame, TextureUpload& textures)
+    {
+        return m_Scene && m_Scene->replace(frame, textures);
     }
 
     bool PreviewRenderer::draw(const blackout::OutputFrame& frame, const Camera& camera, const Quality& quality, const Area& area, const Area& clip, float opacity, float brightness)

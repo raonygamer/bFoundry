@@ -1,8 +1,11 @@
 #pragma once
+#include "TextureUpload.hpp"
 #include "preview/level/PreviewScene.hpp"
 #include <array>
 #include <blackout/OutputPass.hpp>
 #include <d3d12.h>
+#include <memory>
+#include <span>
 #include <vector>
 #include <wrl/client.h>
 
@@ -10,14 +13,24 @@ namespace preview
 {
     using Microsoft::WRL::ComPtr;
 
-    // A scene on the GPU: its geometry, its textures and their descriptors. Built in one command list.
+    // A scene on the GPU: its geometry, its textures and their descriptors. Its resources are made and filled on any
+    // thread; the render thread records the copies and can later put new textures in place of some.
     class SceneResources
     {
     public:
-        // records the copies into the frame; the object may be drawn from the same command list
-        bool upload(const blackout::OutputFrame& frame, const PreviewScene& scene);
+        // any thread: the scene with these images in place of its textures, one for each
+        bool prepare(ID3D12Device& device, const PreviewScene& scene, std::span<const textures::Image* const> images);
+        // render thread, once, before the scene is drawn
+        bool record(const blackout::OutputFrame& frame);
+        // render thread: textures made ready for slots of this scene, counted from 0 as the scene counts them
+        bool replace(const blackout::OutputFrame& frame, TextureUpload& textures);
         // keeps every resource alive through this command list, for an owner about to let go
         void retain(const blackout::OutputFrame& frame) const;
+
+        ID3D12Device* device() const
+        {
+            return m_Device;
+        }
 
         ID3D12DescriptorHeap* heap() const
         {
@@ -59,9 +72,15 @@ namespace preview
         }
 
     private:
+        // the shader visible heap made again from the views, the one replaced held through this command list
+        bool publishViews(const blackout::OutputFrame& frame);
+
+        ID3D12Device* m_Device{};
+        std::unique_ptr<TextureUpload> m_Upload; // until recorded
+        std::uint64_t m_GeometryBytes{};
         ComPtr<ID3D12Resource> m_Geometry;
         std::vector<ComPtr<ID3D12Resource>> m_Textures; // white first
-        ComPtr<ID3D12DescriptorHeap> m_Heap;
+        ComPtr<ID3D12DescriptorHeap> m_Views, m_Heap;   // the views of the textures in order, then those the shaders see
         D3D12_VERTEX_BUFFER_VIEW m_VertexView{};
         D3D12_INDEX_BUFFER_VIEW m_IndexView{};
         std::vector<SceneDraw> m_Draws;

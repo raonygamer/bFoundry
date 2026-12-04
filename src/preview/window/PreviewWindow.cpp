@@ -21,8 +21,8 @@ namespace preview
         constexpr auto s_Silence = std::chrono::milliseconds(300);
         // the view drifts this far to either side, over this long
         constexpr float s_Drift = 4 * s_Degree, s_DriftSeconds = 24;
-        // a view is read again for changed replacements at most this often, as caches fill while the game runs
-        constexpr auto s_RefreshEvery = std::chrono::seconds(2);
+        // images that arrive as the replacement caches fill are looked for at most this often
+        constexpr auto s_RefreshEvery = std::chrono::seconds(1);
     }
 
     PreviewWindow::PreviewWindow(const blackout::ModAPI& api) :
@@ -69,9 +69,8 @@ namespace preview
                 m_Shown.reset();
                 m_Requested.reset();
                 m_Ready.reset();
-                m_Loader.take();
+                m_Loader.clear();
             }
-            m_Refreshing = false;
             m_Appeared = 0;
             m_Open = false;
             return;
@@ -115,15 +114,15 @@ namespace preview
             m_View = (m_View + (advances - m_Seen)) % (std::size(s_Viewpoints) + (worldBehind ? 1 : 0));
             m_Seen = advances;
         }
-        // the view on screen goes dark while the next one is read, and the next comes up from the dark
+        // the view on screen goes dark while the next one is made ready, and the next comes up from the dark
         const bool leaving = m_Shown && *m_Shown != m_View;
         m_Brightness = std::clamp(m_Brightness + (leaving ? -seconds : seconds) / s_FadeSeconds, 0.f, 1.f);
         if (m_View == s_World)
         {
-            m_Refreshing = false;
-            m_Ready.reset();
-            m_Loader.take();
+            if (m_Requested)
+                m_Loader.clear();
             m_Requested.reset();
+            m_Ready.reset();
             if (m_Shown != m_View && (!leaving || m_Brightness <= 0))
             {
                 // the world needs nothing read, and the first view nothing to come up from
@@ -133,55 +132,91 @@ namespace preview
             }
             return;
         }
-        const auto now = Clock::now();
         if (m_Requested != m_View && m_Shown != m_View)
         {
-            m_Loader.request(m_View);
+            m_Loader.load(m_View);
             m_Requested = m_View;
-            m_Refreshing = false;
+            m_Ready.reset();
         }
-        else if (m_Shown == m_View && !m_Refreshing && now - m_Refreshed >= s_RefreshEvery && replacements() != m_ShownStamp)
+        collect(frame);
+        if (m_Ready && *m_ReadyView == m_View && (!leaving || m_Brightness <= 0))
         {
-            m_Loader.request(m_View);
-            m_Refreshing = true;
-            m_Refreshed = now;
-        }
-        if (auto loaded = m_Loader.take(); loaded && loaded->View == m_View)
-            m_Ready = std::move(loaded);
-        // a scene read from the disc is given the textures the game would draw in its place
-        if (m_Ready && m_Ready->Scene && !m_Ready->Replaced)
-        {
-            m_Chosen = replacements();
-            if (auto choices = choose(*m_Ready->Scene))
+            if (m_Renderer.show(frame, std::move(m_Ready)))
             {
-                m_Loader.replace(std::move(*m_Ready), std::move(*choices));
-                m_Ready.reset();
-                return;
-            }
-            m_Ready->Replaced = true;
-        }
-        if (!m_Ready || (leaving && m_Brightness > 0))
-            return;
-        if (m_Ready->View == m_View)
-        {
-            if (m_Ready->Scene && m_Renderer.show(frame, *m_Ready->Scene))
-            {
-                // the first view has nothing to come up from, and a view read again stays as bright as it is
-                if (!m_Refreshing)
-                    m_Brightness = m_Shown ? 0.f : 1.f;
-                m_Shown = m_Ready->View;
-                m_ShownStamp = m_Chosen;
+                // the first view has nothing to come up from
+                m_Brightness = m_Shown ? 0.f : 1.f;
+                m_Shown = m_View;
             }
             else
             {
-                m_API.log(("Preview: view " + std::to_string(m_Ready->View) + " could not be shown").c_str());
+                m_API.log(("Preview: view " + std::to_string(m_View) + " could not be shown").c_str());
                 // the view on screen stays, and is the one shown again
                 if (m_Shown)
                     m_View = *m_Shown;
             }
+            m_Ready.reset();
         }
-        m_Refreshing = false;
-        m_Ready.reset();
+        if (m_Shown == m_View)
+            refresh(frame);
+    }
+
+    void PreviewWindow::collect(const blackout::OutputFrame& frame)
+    {
+        while (auto result = m_Loader.take())
+        {
+            if (auto* read = std::get_if<SceneLoader::Read>(&*result))
+            {
+                if (read->View != m_View)
+                    continue;
+                if (read->Identities.empty())
+                {
+                    m_API.log(("Preview: view " + std::to_string(read->View) + " has nothing to draw").c_str());
+                    m_View = m_Shown.value_or(m_View);
+                    continue;
+                }
+                // the textures the game would draw in place of the disc's
+                m_Identities = std::move(read->Identities);
+                m_ChosenStamp = replacements();
+                m_Chosen = choose(m_Identities);
+                m_Checked = Clock::now();
+                m_Loader.prepare(read->View, frame.Device, m_Chosen);
+            }
+            else if (auto* prepared = std::get_if<SceneLoader::Prepared>(&*result))
+            {
+                if (prepared->View != m_View)
+                    continue;
+                if (!prepared->Scene)
+                {
+                    m_API.log(("Preview: view " + std::to_string(prepared->View) + " could not be made ready").c_str());
+                    m_View = m_Shown.value_or(m_View);
+                    continue;
+                }
+                m_Ready = std::move(prepared->Scene);
+                m_ReadyView = prepared->View;
+            }
+            else if (auto* patched = std::get_if<SceneLoader::Patched>(&*result); patched && m_Shown == patched->View && m_Renderer.hasScene())
+                m_Renderer.replace(frame, *patched->Textures);
+        }
+    }
+
+    void PreviewWindow::refresh(const blackout::OutputFrame& frame)
+    {
+        // a changed setting changes the library's revision and is followed at once; images that arrive as caches
+        // fill only change the arrivals, which are looked at less often
+        const auto stamp = replacements();
+        const auto now = Clock::now();
+        if (stamp == m_ChosenStamp || (stamp.first == m_ChosenStamp.first && now - m_Checked < s_RefreshEvery))
+            return;
+        m_ChosenStamp = stamp;
+        m_Checked = now;
+        auto chosen = choose(m_Identities);
+        std::vector<SceneLoader::Change> changes;
+        for (std::uint32_t i = 0; i < chosen.size() && i < m_Chosen.size(); ++i)
+            if (chosen[i] != m_Chosen[i])
+                changes.emplace_back(i, chosen[i]);
+        m_Chosen = std::move(chosen);
+        if (!changes.empty())
+            m_Loader.patch(*m_Shown, frame.Device, std::move(changes));
     }
 
     PreviewWindow::Stamp PreviewWindow::replacements()
@@ -190,18 +225,14 @@ namespace preview
         return library ? Stamp{ library->revision(), library->arrivals() } : Stamp{};
     }
 
-    std::optional<SceneLoader::Choices> PreviewWindow::choose(const PreviewScene& scene)
+    SceneLoader::Choices PreviewWindow::choose(const std::vector<blackout::TextureInfo>& identities)
     {
+        SceneLoader::Choices choices(identities.size());
         auto* library = textures::Textures::library();
-        // nothing replaces textures, or the library is still reading its folders
-        if (!library || !library->revision())
-            return std::nullopt;
-        SceneLoader::Choices choices;
-        choices.reserve(scene.Identities.size());
-        bool any{};
-        for (const auto& identity : scene.Identities)
-            any |= !choices.emplace_back(library->choose(identity)).empty();
-        return any ? std::optional(std::move(choices)) : std::nullopt;
+        if (!library)
+            return choices;
+        for (std::size_t i = 0; i < identities.size(); ++i) choices[i] = library->choose(identities[i]);
+        return choices;
     }
 
     Quality PreviewWindow::quality() const

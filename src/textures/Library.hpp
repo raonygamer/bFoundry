@@ -39,6 +39,7 @@ namespace textures
             std::filesystem::path File; // empty for a source that makes the image
             std::string Service;
             int Priority;
+            bool operator==(const Candidate&) const = default;
         };
 
         using Choices = std::vector<Candidate>;

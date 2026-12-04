@@ -32,8 +32,10 @@ namespace preview
     class PreviewRenderer
     {
     public:
-        // replaces the scene shown
-        bool show(const blackout::OutputFrame& frame, const PreviewScene& scene);
+        // replaces the scene shown with one made ready off this thread
+        bool show(const blackout::OutputFrame& frame, std::unique_ptr<SceneResources> scene);
+        // puts textures made ready off this thread in place of some of the scene's
+        bool replace(const blackout::OutputFrame& frame, TextureUpload& textures);
 
         bool hasScene() const
         {

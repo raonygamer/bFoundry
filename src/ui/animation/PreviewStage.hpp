@@ -4,6 +4,7 @@
 #include <blackout/MenuFrame.hpp>
 #include <chrono>
 #include <optional>
+#include <unordered_map>
 #include <vector>
 
 namespace ui
@@ -103,7 +104,9 @@ namespace ui
         float m_Inset{}, m_Time{};
         // how far what stands beside the opening was last drawn from its own place, in stage units
         float m_Shift{};
-        std::optional<Curtains> m_Rest;
+        // where the curtains of each layout, by the depth of the right one, stand once a page has settled
+        std::unordered_map<int, Curtains> m_Rests;
+        const Curtains* rest() const;
         Curtains m_Seen{};
         float m_Still{}, m_Unwanted{};
         int m_CurtainDepth{};

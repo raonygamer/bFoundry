@@ -11,86 +11,39 @@ namespace preview
         {
             return (value + alignment - 1) / alignment * alignment;
         }
-
-        struct Pending
-        {
-            blackout::TextureImage Image;
-            std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> Footprints;
-        };
     }
 
-    bool SceneResources::upload(const blackout::OutputFrame& frame, const PreviewScene& scene)
+    bool SceneResources::prepare(ID3D12Device& device, const PreviewScene& scene, std::span<const textures::Image* const> images)
     {
-        auto& device = *frame.Device;
-        auto& commands = *frame.Commands;
         const std::uint64_t vertexBytes = scene.Vertices.size() * sizeof(SceneVertex), indexBytes = scene.Indices.size() * 2;
-        if (!vertexBytes || !indexBytes)
+        if (!vertexBytes || !indexBytes || images.size() != scene.Textures.size())
             return false;
+        m_Device = &device;
         static constexpr std::uint8_t s_White[]{ 255, 255, 255, 255 };
         static constexpr blackout::TextureLevel s_WhiteLevel{ s_White, 4, 1 };
-        std::vector<Pending> pending(scene.Textures.size() + 1);
-        pending[0].Image = { textures::format::BGRA8, 1, 1, 1, &s_WhiteLevel };
-        for (std::size_t i = 0; i < scene.Textures.size(); ++i) pending[i + 1].Image = scene.Textures[i].view();
+        std::vector<TextureUpload::Entry> entries;
+        entries.reserve(images.size() + 1);
+        entries.push_back({ 0, { textures::format::BGRA8, 1, 1, 1, &s_WhiteLevel } });
+        for (std::size_t i = 0; i < images.size(); ++i) entries.push_back({ std::uint32_t(i + 1), images[i]->view() });
 
         // one upload buffer holds the geometry and after it every level of every texture
-        const std::uint64_t geometryBytes = align(vertexBytes, 4) + indexBytes;
-        std::uint64_t total = geometryBytes;
-        m_Textures.resize(pending.size());
-        for (std::size_t i = 0; i < pending.size(); ++i)
-        {
-            const auto& image = pending[i].Image;
-            D3D12_RESOURCE_DESC description{};
-            description.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-            description.Width = image.Width;
-            description.Height = image.Height;
-            description.DepthOrArraySize = 1;
-            description.MipLevels = std::uint16_t(image.LevelCount);
-            description.Format = DXGI_FORMAT(image.Format);
-            description.SampleDesc.Count = 1;
-            const D3D12_HEAP_PROPERTIES properties{ D3D12_HEAP_TYPE_DEFAULT };
-            if (FAILED(device.CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &description, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&m_Textures[i]))))
-                return false;
-            total = align(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
-            pending[i].Footprints.resize(image.LevelCount);
-            std::uint64_t bytes{};
-            device.GetCopyableFootprints(&description, 0, image.LevelCount, total, pending[i].Footprints.data(), nullptr, nullptr, &bytes);
-            total += bytes;
-        }
-        const auto source = createBuffer(device, D3D12_HEAP_TYPE_UPLOAD, total, D3D12_RESOURCE_STATE_GENERIC_READ);
-        m_Geometry = createBuffer(device, D3D12_HEAP_TYPE_DEFAULT, geometryBytes, D3D12_RESOURCE_STATE_COPY_DEST);
-        m_Heap = createDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, std::uint32_t(pending.size()), true);
-        std::uint8_t* mapped{};
-        const D3D12_RANGE none{};
-        if (!source || !m_Geometry || !m_Heap || FAILED(source->Map(0, &none, reinterpret_cast<void**>(&mapped))))
+        m_GeometryBytes = align(vertexBytes, 4) + indexBytes;
+        m_Upload = std::make_unique<TextureUpload>();
+        m_Geometry = createBuffer(device, D3D12_HEAP_TYPE_DEFAULT, m_GeometryBytes, D3D12_RESOURCE_STATE_COPY_DEST);
+        m_Views = createDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, std::uint32_t(entries.size()), false);
+        if (!m_Geometry || !m_Views || !m_Upload->prepare(device, entries, m_GeometryBytes))
             return false;
-        std::memcpy(mapped, scene.Vertices.data(), vertexBytes);
-        std::memcpy(mapped + align(vertexBytes, 4), scene.Indices.data(), indexBytes);
+        std::memcpy(m_Upload->leading(), scene.Vertices.data(), vertexBytes);
+        std::memcpy(m_Upload->leading() + align(vertexBytes, 4), scene.Indices.data(), indexBytes);
 
         m_DescriptorSize = device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-        auto descriptor = m_Heap->GetCPUDescriptorHandleForHeapStart();
-        for (std::size_t i = 0; i < pending.size(); ++i, descriptor.ptr += m_DescriptorSize)
+        m_Textures.resize(entries.size());
+        auto view = m_Views->GetCPUDescriptorHandleForHeapStart();
+        for (std::size_t i = 0; i < m_Upload->size(); ++i, view.ptr += m_DescriptorSize)
         {
-            const auto& image = pending[i].Image;
-            for (std::uint32_t level = 0; level < image.LevelCount; ++level)
-            {
-                const auto& footprint = pending[i].Footprints[level];
-                const auto& from = image.Levels[level];
-                for (std::uint32_t row = 0; row < from.Rows; ++row)
-                    std::memcpy(mapped + footprint.Offset + std::size_t(row) * footprint.Footprint.RowPitch, from.Data + std::size_t(row) * from.Pitch, from.Pitch);
-                D3D12_TEXTURE_COPY_LOCATION to{ m_Textures[i].Get(), D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX };
-                to.SubresourceIndex = level;
-                D3D12_TEXTURE_COPY_LOCATION copy{ source.Get(), D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT };
-                copy.PlacedFootprint = footprint;
-                commands.CopyTextureRegion(&to, 0, 0, 0, &copy, nullptr);
-            }
-            transition(commands, *m_Textures[i].Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-            device.CreateShaderResourceView(m_Textures[i].Get(), nullptr, descriptor);
+            m_Textures[i] = m_Upload->texture(i);
+            device.CopyDescriptorsSimple(1, view, m_Upload->view(i), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         }
-        source->Unmap(0, nullptr);
-        commands.CopyBufferRegion(m_Geometry.Get(), 0, source.Get(), 0, geometryBytes);
-        transition(commands, *m_Geometry.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER | D3D12_RESOURCE_STATE_INDEX_BUFFER);
-        frame.retain(source.Get());
-
         const auto address = m_Geometry->GetGPUVirtualAddress();
         m_VertexView = { address, std::uint32_t(vertexBytes), sizeof(SceneVertex) };
         m_IndexView = { address + align(vertexBytes, 4), std::uint32_t(indexBytes), DXGI_FORMAT_R16_UINT };
@@ -99,6 +52,50 @@ namespace preview
         std::ranges::stable_sort(m_Draws, {}, &SceneDraw::Surface);
         m_Sky = scene.Sky;
         m_Haze = scene.Haze;
+        return true;
+    }
+
+    bool SceneResources::record(const blackout::OutputFrame& frame)
+    {
+        if (!m_Upload || frame.Device != m_Device)
+            return false;
+        auto& commands = *frame.Commands;
+        m_Upload->record(frame);
+        commands.CopyBufferRegion(m_Geometry.Get(), 0, m_Upload->source(), 0, m_GeometryBytes);
+        transition(commands, *m_Geometry.Get(), D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER | D3D12_RESOURCE_STATE_INDEX_BUFFER);
+        m_Upload.reset();
+        return publishViews(frame);
+    }
+
+    bool SceneResources::replace(const blackout::OutputFrame& frame, TextureUpload& textures)
+    {
+        if (m_Upload || !m_Heap || textures.device() != m_Device || frame.Device != m_Device)
+            return false;
+        textures.record(frame);
+        for (std::size_t i = 0; i < textures.size(); ++i)
+        {
+            const auto slot = textures.slot(i) + 1;
+            if (slot >= m_Textures.size())
+                continue;
+            if (m_Textures[slot])
+                frame.retain(m_Textures[slot].Get());
+            m_Textures[slot] = textures.texture(i);
+            auto view = m_Views->GetCPUDescriptorHandleForHeapStart();
+            view.ptr += std::uint64_t(slot) * m_DescriptorSize;
+            m_Device->CopyDescriptorsSimple(1, view, textures.view(i), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        }
+        return publishViews(frame);
+    }
+
+    bool SceneResources::publishViews(const blackout::OutputFrame& frame)
+    {
+        // a heap a command list has bound is not written again, so the shaders are given a new one
+        if (m_Heap)
+            frame.retain(m_Heap.Get());
+        m_Heap = createDescriptorHeap(*m_Device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, std::uint32_t(m_Textures.size()), true);
+        if (!m_Heap)
+            return false;
+        m_Device->CopyDescriptorsSimple(std::uint32_t(m_Textures.size()), m_Heap->GetCPUDescriptorHandleForHeapStart(), m_Views->GetCPUDescriptorHandleForHeapStart(), D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         return true;
     }
 

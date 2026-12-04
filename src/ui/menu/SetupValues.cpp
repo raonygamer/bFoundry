@@ -4,6 +4,7 @@
 #include "../animation/SelectorLayout.hpp"
 #include "OptionScenes.hpp"
 #include "SharedCategories.hpp"
+#include "preview/Preview.hpp"
 #include <algorithm>
 #include <blackout/MenuNavigation.hpp>
 #include <blackout/RetailMenuRequest.hpp>
@@ -77,8 +78,16 @@ namespace ui
             if (category && category->Screen)
             {
                 blackout::ServiceRef<blackout::OptionActions> actions(*s_API, blackout::OptionActions::serviceName(category->Screen).c_str());
-                if (actions && m_Footer.tick(*s_API, script, &*actions, false, false) == OptionFooter::Result::Invoked)
-                    return true;
+                // the window beside the page offers its next view, as on the pages under it
+                const bool previewing = PreviewStage::instance().requested();
+                if (actions || previewing)
+                {
+                    const auto result = m_Footer.tick(*s_API, script, actions ? &*actions : nullptr, false, previewing);
+                    if (result == OptionFooter::Result::NextView)
+                        preview::Preview::advance();
+                    if (result == OptionFooter::Result::Invoked || result == OptionFooter::Result::NextView)
+                        return true;
+                }
             }
         }
         return changed;

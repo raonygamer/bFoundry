@@ -4,6 +4,7 @@ set(sources
     render/PreviewRenderer.cpp
     render/Resources.cpp
     render/SceneResources.cpp
+    render/TextureUpload.cpp
     render/ViewTargets.cpp
     window/PreviewWindow.cpp
     window/SceneLoader.cpp

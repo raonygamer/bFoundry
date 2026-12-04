@@ -87,12 +87,9 @@ namespace ui
             m_Main = 0;
             return;
         }
-        // another menu's curtains rest elsewhere
+        // another layout's curtains are not held where these rest
         if (m_CurtainDepth != curtainDepth)
-        {
-            m_Rest.reset();
             m_Held = false;
-        }
         m_Main = frame.Main;
         m_Holder = holder;
         m_Values = std::move(values);
@@ -100,6 +97,12 @@ namespace ui
         m_Inset = StageGeometry::horizontalInset();
         m_LeftEdge = first[2] - left->Transform.X * main->Transform.A;
         m_RightEdge = second[0] - right->Transform.X * main->Transform.A;
+    }
+
+    const PreviewStage::Curtains* PreviewStage::rest() const
+    {
+        const auto found = m_Rests.find(m_CurtainDepth);
+        return found == m_Rests.end() ? nullptr : &found->second;
     }
 
     float PreviewStage::openness() const
@@ -132,12 +135,13 @@ namespace ui
         m_Still = pose.closeTo(m_Seen, s_Still) ? m_Still + seconds : 0;
         m_Seen = pose;
         m_Unwanted = m_Wanted || m_Time > 0 ? 0 : m_Unwanted + seconds;
+        // a page standing still is at its rest, with or without the window: the menu's own overshoot pauses for less
+        if (bound && m_Still >= s_Resting)
+            m_Rests[m_CurtainDepth] = pose;
         if (m_Wanted)
-            m_Held = m_Rest.has_value();
+            m_Held = rest() != nullptr;
         else if (m_Held && !(m_Time > 0))
-            m_Held = !(bound && m_Still >= s_Arrived && pose.closeTo(*m_Rest, s_AtRest)) && m_Unwanted < s_Longest;
-        else if (!m_Held && bound && m_Still >= s_Resting)
-            m_Rest = pose;
+            m_Held = !(bound && m_Still >= s_Arrived && pose.closeTo(*rest(), s_AtRest)) && m_Unwanted < s_Longest;
     }
 
     void PreviewStage::present(const blackout::MenuDraw& draw)
@@ -164,16 +168,24 @@ namespace ui
             preview::Preview::hide();
         if (!shown && !m_Held)
             return;
-        const Curtains base = m_Held ? *m_Rest : pose;
+        const auto* rested = rest();
+        const Curtains base = m_Held ? *rested : pose;
         const float scale = page.Main->Transform.A, width = s_StageWidth + 2 * m_Inset;
         const float left = m_LeftEdge + base.Left * scale, right = m_RightEdge + base.Right * scale;
-        const float openLeft = std::min(left, s_WindowLeft * width - m_Inset), openRight = std::max(right, s_WindowRight * width - m_Inset);
+        // open, the curtains stand at the window's edges whatever the page's own do, so while pages change under the
+        // window only the options slide
+        const float openLeft = s_WindowLeft * width - m_Inset, openRight = s_WindowRight * width - m_Inset;
         const float open = openness();
-        // the page beside the opening goes where the right curtain goes; held, it also stops short of the window
-        // where the menu's own slide would overshoot into it
-        m_Shift = (openRight - right) * open;
-        if (m_Held)
-            m_Shift += std::max(0.f, base.Right - pose.Right) * scale;
+        // the options move over by as much as their page's curtain at rest is short of the window, and keep their own
+        // slide; they stop short of the window where the menu's own slide would overshoot into it. A layout not yet
+        // seen at rest keeps its options out of the window
+        if (rested)
+        {
+            m_Shift = (openRight - (m_RightEdge + rested->Right * scale)) * open;
+            m_Shift += std::max(0.f, rested->Right - pose.Right) * scale * (m_Held ? 1.f : open);
+        }
+        else
+            m_Shift = std::max(0.f, openRight - right) * open;
         arrange(page, { base.Left + (openLeft - left) * open / scale, base.Right + (openRight - right) * open / scale }, open);
         if (!shown)
             return;
