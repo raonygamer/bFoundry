@@ -5,7 +5,7 @@ namespace preview
     // The level materials as the game combines them: a lit surface is (colour - lightmap.rgb) * lightmap.a
     // (pixel shader 0x2AA030), the others the colour times the vertex colour.
     inline constexpr char s_Shaders[] = R"(
-    cbuffer View : register(b0) {float4 rowX, rowY, rowW; float4 depth;};
+    cbuffer View : register(b0) {float4 rowX, rowY, rowZ, rowW;};
     cbuffer Surface : register(b1) {uint lit; float opacity; float hazeRed, hazeGreen, hazeBlue, hazeDensity; float brightness;};
     Texture2D colourMap : register(t0);
     Texture2D lightMap : register(t1);
@@ -18,7 +18,7 @@ namespace preview
     Fragment vsSurface(Vertex v) {
         Fragment f;
         float4 p = float4(v.position, 1);
-        f.position = float4(dot(p, rowX), dot(p, rowY), depth.x, dot(p, rowW));
+        f.position = float4(dot(p, rowX), dot(p, rowY), dot(p, rowZ), dot(p, rowW));
         f.uv = v.uv; f.lightUV = v.lightUV; f.colour = v.colour; f.distance = f.position.w;
         return f;
     }
@@ -54,7 +54,7 @@ namespace preview
     Screen vsScreen(uint id : SV_VertexID) {
         Screen s;
         s.ndc = float2(id == 1 ? 3 : -1, id == 2 ? 3 : -1);
-        s.position = float4(s.ndc, 0, 1);
+        s.position = float4(s.ndc, 1, 1);
         return s;
     }
 

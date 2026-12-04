@@ -1,4 +1,5 @@
 #pragma once
+#include "PreviewPasses.hpp"
 #include "SceneResources.hpp"
 #include "ViewTargets.hpp"
 #include <array>
@@ -42,9 +43,9 @@ namespace preview
             return bool(m_Scene);
         }
 
-        // draws the scene filling the area, shown within the clip at that opacity and brightness; false leaves the
-        // output alone
-        bool draw(const blackout::OutputFrame& frame, const Camera& camera, const Quality& quality, const Area& area, const Area& clip, float opacity, float brightness);
+        // draws the scene filling the area, with the passes over it, shown within the clip at that opacity and
+        // brightness; false leaves the output alone
+        bool draw(const blackout::OutputFrame& frame, PreviewPasses& passes, const Camera& camera, const Quality& quality, const Area& area, const Area& clip, float opacity, float brightness);
         // darkens what the output already holds within the clip
         void cover(const blackout::OutputFrame& frame, const Area& clip, float opacity);
         // lets the scene and the images go, keeping the pipelines
@@ -56,9 +57,19 @@ namespace preview
             ComPtr<ID3D12PipelineState> Sky, Opaque, CutOut, Blended;
         };
 
+        // the camera's axes in the level, and how far the view reaches across and up at one metre ahead
+        struct Basis
+        {
+            std::array<float, 3> Right, Up, Forward;
+            float Tall, Wide;
+        };
+
+        Basis basis(const Camera& camera) const;
+        // the matrices of a scene pass, for the images' shape
+        blackout::SceneCamera sceneCamera(const Camera& camera) const;
         bool initialize(ID3D12Device& device);
         const Pipelines* pipelines(ID3D12Device& device, std::uint32_t samples);
-        void record(ID3D12GraphicsCommandList& commands, const Pipelines& pipelines, const Camera& camera, std::uint32_t anisotropy) const;
+        void record(ID3D12GraphicsCommandList& commands, const Pipelines& pipelines, const Camera& camera, const blackout::SceneCamera& view, std::uint32_t anisotropy) const;
 
         ID3D12Device* m_Device{};
         ComPtr<ID3D12RootSignature> m_Root;
@@ -67,5 +78,6 @@ namespace preview
         std::array<Pipelines, 4> m_Pipelines;    // by the power of two of the sample count
         std::unique_ptr<SceneResources> m_Scene;
         ViewTargets m_Targets;
+        std::uint64_t m_Revision{}, m_Frame{}; // of the scene shown, and of the frames drawn
     };
 }

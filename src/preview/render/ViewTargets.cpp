@@ -7,7 +7,8 @@ namespace preview
 {
     namespace
     {
-        constexpr DXGI_FORMAT s_Colour = DXGI_FORMAT_R8G8B8A8_UNORM, s_Depth = DXGI_FORMAT_D32_FLOAT;
+        // typeless, so passes can read the depth as the game's
+        constexpr DXGI_FORMAT s_DepthImage = DXGI_FORMAT_R24G8_TYPELESS;
 
         ComPtr<ID3D12Resource> image(ID3D12Device& device, std::uint32_t width, std::uint32_t height, DXGI_FORMAT format, std::uint32_t samples, D3D12_RESOURCE_FLAGS flags, D3D12_RESOURCE_STATES state)
         {
@@ -20,11 +21,11 @@ namespace preview
             description.Format = format;
             description.SampleDesc.Count = samples;
             description.Flags = flags;
-            D3D12_CLEAR_VALUE clear{ format };
-            const bool target = flags & (D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL);
+            const bool depth = flags & D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+            D3D12_CLEAR_VALUE clear{ s_ViewDepth };
+            clear.DepthStencil.Depth = 1;
             ComPtr<ID3D12Resource> result;
-            // reversed depth: far is 0, which the zeroed clear value already says
-            device.CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &description, state, target && format == s_Depth ? &clear : nullptr, IID_PPV_ARGS(&result));
+            device.CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &description, state, depth ? &clear : nullptr, IID_PPV_ARGS(&result));
             return result;
         }
     }
@@ -37,10 +38,10 @@ namespace preview
         *this = {};
         auto& device = *frame.Device;
         const bool resolves = samples > 1;
-        m_Picture = image(device, width, height, s_Colour, 1, resolves ? D3D12_RESOURCE_FLAG_NONE : D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+        m_Picture = image(device, width, height, s_ViewColour, 1, resolves ? D3D12_RESOURCE_FLAG_NONE : D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         if (resolves)
-            m_Colour = image(device, width, height, s_Colour, samples, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_STATE_RENDER_TARGET);
-        m_Depth = image(device, width, height, s_Depth, samples, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+            m_Colour = image(device, width, height, s_ViewColour, samples, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        m_Depth = image(device, width, height, s_DepthImage, samples, D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL, D3D12_RESOURCE_STATE_DEPTH_WRITE);
         m_Targets = createDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1, false);
         m_DepthTarget = createDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1, false);
         auto heap = createDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1, true);
@@ -50,7 +51,8 @@ namespace preview
             return false;
         }
         device.CreateRenderTargetView(resolves ? m_Colour.Get() : m_Picture.Get(), nullptr, m_Targets->GetCPUDescriptorHandleForHeapStart());
-        device.CreateDepthStencilView(m_Depth.Get(), nullptr, m_DepthTarget->GetCPUDescriptorHandleForHeapStart());
+        D3D12_DEPTH_STENCIL_VIEW_DESC depthView{ s_ViewDepth, resolves ? D3D12_DSV_DIMENSION_TEXTURE2DMS : D3D12_DSV_DIMENSION_TEXTURE2D };
+        device.CreateDepthStencilView(m_Depth.Get(), &depthView, m_DepthTarget->GetCPUDescriptorHandleForHeapStart());
         device.CreateShaderResourceView(m_Picture.Get(), nullptr, heap->GetCPUDescriptorHandleForHeapStart());
         m_Heap = std::move(heap);
         m_Width = width;
@@ -70,11 +72,16 @@ namespace preview
     {
         if (!m_Colour)
             transition(commands, *m_Picture.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        bind(commands);
+        commands.ClearRenderTargetView(m_Targets->GetCPUDescriptorHandleForHeapStart(), clear, 0, nullptr);
+        commands.ClearDepthStencilView(m_DepthTarget->GetCPUDescriptorHandleForHeapStart(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1, 0, 0, nullptr);
+    }
+
+    void ViewTargets::bind(ID3D12GraphicsCommandList& commands) const
+    {
         const auto colour = m_Targets->GetCPUDescriptorHandleForHeapStart();
         const auto depth = m_DepthTarget->GetCPUDescriptorHandleForHeapStart();
         commands.OMSetRenderTargets(1, &colour, FALSE, &depth);
-        commands.ClearRenderTargetView(colour, clear, 0, nullptr);
-        commands.ClearDepthStencilView(depth, D3D12_CLEAR_FLAG_DEPTH, 0, 0, 0, nullptr);
         const D3D12_VIEWPORT viewport{ 0, 0, float(m_Width), float(m_Height), 0, 1 };
         const D3D12_RECT scissor{ 0, 0, LONG(m_Width), LONG(m_Height) };
         commands.RSSetViewports(1, &viewport);
@@ -90,7 +97,7 @@ namespace preview
         }
         transition(commands, *m_Colour.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_RESOLVE_SOURCE);
         transition(commands, *m_Picture.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RESOLVE_DEST);
-        commands.ResolveSubresource(m_Picture.Get(), 0, m_Colour.Get(), 0, s_Colour);
+        commands.ResolveSubresource(m_Picture.Get(), 0, m_Colour.Get(), 0, s_ViewColour);
         transition(commands, *m_Picture.Get(), D3D12_RESOURCE_STATE_RESOLVE_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         transition(commands, *m_Colour.Get(), D3D12_RESOURCE_STATE_RESOLVE_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
     }

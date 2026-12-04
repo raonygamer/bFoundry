@@ -3,6 +3,7 @@
 #include "preview/level/PreviewScene.hpp"
 #include <array>
 #include <blackout/OutputPass.hpp>
+#include <blackout/PreviewPass.hpp>
 #include <d3d12.h>
 #include <memory>
 #include <span>
@@ -12,6 +13,9 @@
 namespace preview
 {
     using Microsoft::WRL::ComPtr;
+
+    // what the geometry is held in once recorded: vertices and indices to draw, and to build and trace from
+    inline constexpr D3D12_RESOURCE_STATES s_GeometryRead = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER | D3D12_RESOURCE_STATE_INDEX_BUFFER | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 
     // A scene on the GPU: its geometry, its textures and their descriptors. Its resources are made and filled on any
     // thread; the render thread records the copies and can later put new textures in place of some.
@@ -24,6 +28,8 @@ namespace preview
         bool record(const blackout::OutputFrame& frame);
         // render thread: textures made ready for slots of this scene, counted from 0 as the scene counts them
         bool replace(const blackout::OutputFrame& frame, TextureUpload& textures);
+        // once recorded, the opaque surfaces for preview passes, leaving the revision as it is; false without any
+        bool traced(blackout::PreviewGeometry& geometry) const;
         // keeps every resource alive through this command list, for an owner about to let go
         void retain(const blackout::OutputFrame& frame) const;
 
@@ -77,7 +83,8 @@ namespace preview
 
         ID3D12Device* m_Device{};
         std::unique_ptr<TextureUpload> m_Upload; // until recorded
-        std::uint64_t m_GeometryBytes{};
+        std::uint64_t m_GeometryBytes{}, m_TracedOffset{};
+        std::uint32_t m_VertexCount{}, m_TracedCount{};
         ComPtr<ID3D12Resource> m_Geometry;
         std::vector<ComPtr<ID3D12Resource>> m_Textures; // white first
         ComPtr<ID3D12DescriptorHeap> m_Views, m_Heap;   // the views of the textures in order, then those the shaders see

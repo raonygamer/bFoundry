@@ -10,9 +10,10 @@ namespace preview
 {
     namespace
     {
-        constexpr DXGI_FORMAT s_Colour = DXGI_FORMAT_R8G8B8A8_UNORM, s_Depth = DXGI_FORMAT_D32_FLOAT, s_Output = DXGI_FORMAT_B8G8R8A8_UNORM;
+        constexpr DXGI_FORMAT s_Output = DXGI_FORMAT_B8G8R8A8_UNORM;
         constexpr std::uint32_t s_AnisotropyLevels = 5; // 1 to 16
-        constexpr float s_Near = 0.1f;
+        // in metres; the haze has hidden the level well before the far plane
+        constexpr float s_Near = 0.2f, s_Far = 3000;
 
         constexpr std::uint32_t s_SurfaceConstants = 7; // lit, opacity, the haze colour and density and the brightness
         constexpr float s_HazeDensity = 0.0028f;
@@ -77,13 +78,14 @@ namespace preview
             if (!screen)
             {
                 state.DepthStencilState.DepthEnable = TRUE;
-                state.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_GREATER_EQUAL;
+                state.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
                 state.DepthStencilState.DepthWriteMask = pass == Pass::Blended ? D3D12_DEPTH_WRITE_MASK_ZERO : D3D12_DEPTH_WRITE_MASK_ALL;
             }
             state.SampleMask = UINT_MAX;
             state.NumRenderTargets = 1;
-            state.RTVFormats[0] = output ? s_Output : s_Colour;
-            state.DSVFormat = output ? DXGI_FORMAT_UNKNOWN : s_Depth;
+            state.RTVFormats[0] = output ? s_Output : s_ViewColour;
+            // the sky draws where nothing else is, without depth, but into the same targets
+            state.DSVFormat = output ? DXGI_FORMAT_UNKNOWN : s_ViewDepth;
             state.SampleDesc.Count = samples;
             state.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
             ComPtr<ID3D12PipelineState> result;
@@ -96,7 +98,10 @@ namespace preview
     {
         if (m_Device == &device)
             return m_Composite && m_Cover;
+        // passes are told of other geometry by another revision, whatever the device
+        const auto revision = m_Revision;
         *this = {};
+        m_Revision = revision;
         m_Device = &device;
         const D3D12_DESCRIPTOR_RANGE colour{ D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0 }, light{ D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 1, 0, 0 },
             sampler{ D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER, 1, 0, 0, 0 };
@@ -169,6 +174,9 @@ namespace preview
         if (m_Scene)
             m_Scene->retain(frame);
         m_Scene = std::move(scene);
+        // what passes keep across frames starts again with another level
+        ++m_Revision;
+        m_Frame += 2;
         return true;
     }
 
@@ -177,7 +185,7 @@ namespace preview
         return m_Scene && m_Scene->replace(frame, textures);
     }
 
-    bool PreviewRenderer::draw(const blackout::OutputFrame& frame, const Camera& camera, const Quality& quality, const Area& area, const Area& clip, float opacity, float brightness)
+    bool PreviewRenderer::draw(const blackout::OutputFrame& frame, PreviewPasses& passes, const Camera& camera, const Quality& quality, const Area& area, const Area& clip, float opacity, float brightness)
     {
         const auto width = area.Right - area.Left, height = area.Bottom - area.Top;
         if (!m_Scene || m_Device != frame.Device || width <= 0 || height <= 0 || width > 8192 || height > 8192 || opacity <= 0)
@@ -195,7 +203,18 @@ namespace preview
         auto& commands = *frame.Commands;
         static constexpr float s_Clear[4]{ 0, 0, 0, 0 };
         m_Targets.begin(commands, s_Clear);
-        record(commands, *set, camera, quality.Anisotropy);
+        const auto view = sceneCamera(camera);
+        record(commands, *set, camera, view, quality.Anisotropy);
+        ++m_Frame;
+        blackout::PreviewFrame passFrame{};
+        passFrame.Geometry.Revision = m_Revision;
+        if (m_Scene->traced(passFrame.Geometry))
+        {
+            passFrame.Scene = { frame.Device, frame.Commands, m_Targets.colour(), m_Targets.depth(), m_Targets.colourView().ptr, s_ViewColour,
+                                m_Targets.width(), m_Targets.height(), m_Targets.samples(), 0, 0, float(m_Targets.width()), float(m_Targets.height()), 0, 1,
+                                m_Frame, view, frame.Context, frame.Allocate, frame.Retain };
+            passes.record(passFrame);
+        }
         m_Targets.end(commands);
 
         const D3D12_CPU_DESCRIPTOR_HANDLE output{ SIZE_T(frame.Target) };
@@ -246,15 +265,46 @@ namespace preview
         frame.retain(m_Cover.Get());
     }
 
-    void PreviewRenderer::record(ID3D12GraphicsCommandList& commands, const Pipelines& pipelines, const Camera& camera, std::uint32_t anisotropy) const
+    PreviewRenderer::Basis PreviewRenderer::basis(const Camera& camera) const
     {
-        const float cosine = std::cos(camera.Pitch);
-        const float forward[]{ cosine * std::sin(camera.Yaw), std::sin(camera.Pitch), cosine * std::cos(camera.Yaw) };
+        const float cosine = std::cos(camera.Pitch), sine = std::sin(camera.Pitch);
+        Basis result;
         // the world is drawn as the game draws it: looking along +Z, +X lies to the left
-        const float right[]{ -std::cos(camera.Yaw), 0, std::sin(camera.Yaw) };
-        const float sine = std::sin(camera.Pitch);
-        const float up[]{ -sine * std::sin(camera.Yaw), cosine, -sine * std::cos(camera.Yaw) };
-        const float tall = std::tan(camera.FieldOfView / 2), wide = tall * float(m_Targets.width()) / float(m_Targets.height());
+        result.Right = { -std::cos(camera.Yaw), 0, std::sin(camera.Yaw) };
+        result.Up = { -sine * std::sin(camera.Yaw), cosine, -sine * std::cos(camera.Yaw) };
+        result.Forward = { cosine * std::sin(camera.Yaw), sine, cosine * std::cos(camera.Yaw) };
+        result.Tall = std::tan(camera.FieldOfView / 2);
+        result.Wide = result.Tall * float(m_Targets.width()) / float(m_Targets.height());
+        return result;
+    }
+
+    blackout::SceneCamera PreviewRenderer::sceneCamera(const Camera& camera) const
+    {
+        const auto axes = basis(camera);
+        blackout::SceneCamera result{};
+        // row vectors: a world position times the view gives right, up and forward distances from the camera
+        const std::array<float, 3>* columns[]{ &axes.Right, &axes.Up, &axes.Forward };
+        for (int column = 0; column < 3; ++column)
+        {
+            const auto& axis = *columns[column];
+            for (int row = 0; row < 3; ++row) result.View[row * 4 + column] = axis[row];
+            result.View[12 + column] = -(axis[0] * camera.Position[0] + axis[1] * camera.Position[1] + axis[2] * camera.Position[2]);
+        }
+        result.View[15] = 1;
+        auto& p = result.Projection;
+        p[0] = 1 / axes.Wide;
+        p[5] = 1 / axes.Tall;
+        p[10] = s_Far / (s_Far - s_Near);
+        p[11] = 1;
+        p[14] = -s_Near * s_Far / (s_Far - s_Near);
+        return result;
+    }
+
+    void PreviewRenderer::record(ID3D12GraphicsCommandList& commands, const Pipelines& pipelines, const Camera& camera, const blackout::SceneCamera& view, std::uint32_t anisotropy) const
+    {
+        const auto axes = basis(camera);
+        const auto &right = axes.Right, &up = axes.Up, &forward = axes.Forward;
+        const float tall = axes.Tall, wide = axes.Wide;
 
         ID3D12DescriptorHeap* heaps[]{ m_Scene->heap(), m_Samplers.Get() };
         commands.SetDescriptorHeaps(2, heaps);
@@ -264,7 +314,7 @@ namespace preview
         commands.SetGraphicsRootDescriptorTable(s_Sampler, sampler);
         commands.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
-        float view[16]{};
+        float rows[16]{};
         const auto& haze = m_Scene->haze();
         const float surface[s_SurfaceConstants]{ 0, 1, haze[0], haze[1], haze[2], m_Scene->hasSky() ? s_HazeDensity : 0.f };
         commands.SetGraphicsRoot32BitConstants(s_Surface, s_SurfaceConstants, surface, 0);
@@ -273,27 +323,26 @@ namespace preview
             // the ray through a pixel: forward, plus the screen position along the stretched right and up
             for (int i = 0; i < 3; ++i)
             {
-                view[i] = right[i] * wide;
-                view[4 + i] = up[i] * tall;
-                view[8 + i] = forward[i];
+                rows[i] = right[i] * wide;
+                rows[4 + i] = up[i] * tall;
+                rows[12 + i] = forward[i];
             }
             commands.SetPipelineState(pipelines.Sky.Get());
-            commands.SetGraphicsRoot32BitConstants(s_View, 16, view, 0);
+            commands.SetGraphicsRoot32BitConstants(s_View, 16, rows, 0);
             commands.SetGraphicsRootDescriptorTable(s_ColourMap, m_Scene->sky());
             commands.SetGraphicsRootDescriptorTable(s_LightMap, m_Scene->sky());
             commands.DrawInstanced(3, 1, 0, 0);
         }
 
-        const auto row = [&](float* to, const float (&axis)[3], float scale)
-        {
-            for (int i = 0; i < 3; ++i) to[i] = axis[i] / scale;
-            to[3] = -(axis[0] * camera.Position[0] + axis[1] * camera.Position[1] + axis[2] * camera.Position[2]) / scale;
-        };
-        row(view, right, wide);
-        row(view + 4, up, tall);
-        row(view + 8, forward, 1);
-        view[12] = s_Near; // reversed depth with the far plane at infinity
-        commands.SetGraphicsRoot32BitConstants(s_View, 16, view, 0);
+        // the shaders take the columns of view times projection, so passes see the camera the world was drawn with
+        for (int column = 0; column < 4; ++column)
+            for (int row = 0; row < 4; ++row)
+            {
+                float sum = 0;
+                for (int k = 0; k < 4; ++k) sum += view.View[row * 4 + k] * view.Projection[k * 4 + column];
+                rows[column * 4 + row] = sum;
+            }
+        commands.SetGraphicsRoot32BitConstants(s_View, 16, rows, 0);
         commands.IASetVertexBuffers(0, 1, &m_Scene->vertices());
         commands.IASetIndexBuffer(&m_Scene->indices());
         commands.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);

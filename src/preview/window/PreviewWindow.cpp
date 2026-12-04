@@ -27,7 +27,8 @@ namespace preview
 
     PreviewWindow::PreviewWindow(const blackout::ModAPI& api) :
         m_API(api),
-        m_Loader(api)
+        m_Loader(api),
+        m_Passes(api)
     {
     }
 
@@ -104,7 +105,7 @@ namespace preview
         const float turn = std::fmod(std::chrono::duration<float>(now.time_since_epoch()).count(), s_DriftSeconds) / s_DriftSeconds;
         camera.Yaw += s_Drift * std::sin(turn * 6.28318531f);
         // drawn at the open window's size, so its images last while the curtains travel, and shown between them
-        m_Renderer.draw(frame, camera, quality(), { across(opening.FullLeft), top, across(opening.FullRight), bottom }, clip, opening.Open * m_Appeared, m_Brightness);
+        m_Renderer.draw(frame, m_Passes, camera, quality(), { across(opening.FullLeft), top, across(opening.FullRight), bottom }, clip, opening.Open * m_Appeared, m_Brightness);
     }
 
     void PreviewWindow::follow(const blackout::OutputFrame& frame, bool worldBehind, float seconds)

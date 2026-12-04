@@ -44,6 +44,7 @@ namespace preview
         std::atomic<unsigned> m_Advances{};
         SceneLoader m_Loader;
         PreviewRenderer m_Renderer;
+        PreviewPasses m_Passes;
         std::optional<std::size_t> m_Requested, m_Shown; // views: the viewpoints, then the game's world
         unsigned m_Seen{};
         std::size_t m_View{};

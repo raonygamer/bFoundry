@@ -1,6 +1,7 @@
 set(sources
     Preview.cpp
     level/PreviewScene.cpp
+    render/PreviewPasses.cpp
     render/PreviewRenderer.cpp
     render/Resources.cpp
     render/SceneResources.cpp
