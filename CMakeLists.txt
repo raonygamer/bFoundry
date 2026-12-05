@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR.
-project(BlackoutRuntime VERSION 4.0.0 LANGUAGES CXX)
+project(BlackoutRuntime VERSION 5.0.0 LANGUAGES CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")

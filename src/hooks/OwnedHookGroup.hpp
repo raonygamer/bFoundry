@@ -25,6 +25,10 @@ namespace blackout::hooks
         OwnedHookGroup(const OwnedHookGroup&) = delete;
         OwnedHookGroup& operator=(const OwnedHookGroup&) = delete;
 
+        using HookGroup::hookFunction;
+        using HookGroup::hookInstruction;
+        using HookGroup::hookReturn;
+
         void hookInstruction(bjit::Address address, bjit::InstructionHook hook) override;
         void hookFunction(bjit::Address address, bjit::HostFunction function, bjit::CallingConvention convention, std::uint32_t argumentCount) override;
         void hookReturn(bjit::Address address, bjit::HostFunction after, bjit::CallingConvention convention, std::uint32_t argumentCount) override;

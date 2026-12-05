@@ -1,7 +1,8 @@
 #pragma once
 
+#include <blackout/GSymbol.hpp>
 #include <blackout/HookGroup.hpp>
-#include <blackout/Symbols.hpp>
+#include <blackout/Title.hpp>
 #include <brunner/RunnerContext.hpp>
 
 #include <cstddef>
@@ -25,13 +26,13 @@
 // A mod works on the game through what it is handed: it hooks the title's code through
 // its HookGroup, finds what it works on by name in the symbol table, and calls and reads
 // the title through GFunction, GPointer and GAllocator once its Start has called
-// bindTitle(*context.Runner.Recompiler, context.Symbols). It builds against the runtime's,
+// Mod::initialize(context). It builds against the runtime's,
 // bRunner's and bJIT's headers and links bJIT's shared library, which is bRunner's own
 // once loaded.
 namespace blackout
 {
     // The manifest's "api_version" for this ABI.
-    inline constexpr std::uint32_t ModABIVersion = 4;
+    inline constexpr std::uint32_t ModABIVersion = 5;
 
     // What mods offer each other, by name: a name says which interface a service has, and
     // a new interface takes a new name, as "example.service.2". Thread-safe.
@@ -66,9 +67,9 @@ namespace blackout
         // A folder for what the mod keeps between runs, made if missing.
         std::filesystem::path DataDirectory;
         ServiceRegistry& Services;
-        // The game's symbols, which the runtime and the mods name; those the mod names
+        // The game's symbols, which the runtime and the mods name; the aliases the mod gives
         // go when it stops.
-        SymbolTable& Symbols;
+        GSymbolTable& Symbols;
         // The mod's hooks, removed after its Stop.
         HookGroup& Hooks;
     };
@@ -88,6 +89,17 @@ namespace blackout
         bool compatible() const noexcept
         {
             return Version == ModABIVersion && Size >= sizeof(ModModule) && Start && Stop;
+        }
+    };
+
+    // What a mod does with the runtime itself.
+    struct Mod
+    {
+        // Sets up the mod's GFunction, GAllocator and symbol lookups, which each library
+        // has its own of. Called first in a mod's Start.
+        static void initialize(const ModContext& context) noexcept
+        {
+            detail::initialize(*context.Runner.Recompiler, context.Symbols);
         }
     };
 

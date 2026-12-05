@@ -20,7 +20,7 @@ namespace blackout::symbols
             game::CodeSite Site;
         };
 
-        constexpr std::array<GameSymbol, 8> s_Symbols{ {
+        constexpr std::array<GameSymbol, 8> KnownSymbols{ {
             // The C runtime's heap, cdecl: malloc(size), realloc(block, size), free(block).
             { "CRT::malloc", SymbolKind::Function, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } },
             { "CRT::realloc", SymbolKind::Function, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } },
@@ -38,11 +38,11 @@ namespace blackout::symbols
         } };
     }
 
-    void defineGameSymbols(const game::CodeSearch& code, SymbolTable& table)
+    void defineGameSymbols(const game::CodeSearch& code, GSymbolTable& table)
     {
-        for (const GameSymbol& symbol : s_Symbols)
+        for (const GameSymbol& symbol : KnownSymbols)
         {
-            if (game::present(code, symbol.Name, std::span(&symbol.Site, 1)) && !table.define(symbol.Name, { symbol.Site.Address, symbol.Kind }))
+            if (game::present(code, symbol.Name, std::span(&symbol.Site, 1)) && !table.define(symbol.Name, symbol.Site.Address, symbol.Kind))
             {
                 logLine("runtime: {} is named twice", symbol.Name);
             }

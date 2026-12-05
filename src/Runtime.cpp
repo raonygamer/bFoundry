@@ -15,7 +15,7 @@ namespace blackout
         m_Features(*runner.Recompiler, mods / "data" / manifest.ID / "settings.json"),
         m_Mods(runner, mods, std::move(manifest), m_Symbols)
     {
-        bindTitle(*runner.Recompiler, m_OwnSymbols);
+        detail::initialize(*runner.Recompiler, m_OwnSymbols);
         symbols::defineGameSymbols(game::CodeSearch(*runner.Recompiler), m_OwnSymbols);
         m_Mods.start();
     }

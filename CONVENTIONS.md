@@ -12,6 +12,9 @@ Use C++23 for the runtime, as bRunner, bJIT and bKRNL do.
 | Public data member, including static members and function-pointer fields | PascalCase | `ImageSHA1`, `RegisterHook` |
 | Non-public instance data | `m_` followed by PascalCase | `m_ThreadID` |
 | Non-public static members and internal variables with static storage | `s_` followed by PascalCase | `s_ActiveHUD` |
+| `constexpr` variable, at any scope: namespace, class, function or template | PascalCase, without `s_` | `ModABIVersion`, `MaxAliasLength` |
+
+A `constexpr` variable is named in PascalCase wherever it is declared, as a value fixed at compile time, rather than by the rules for its scope.
 
 Reserve PascalCase function names for plain freestanding functions in the global namespace. Determine scope at the declaration, even when a call site uses an unqualified name. Constructors, destructors, operators and externally mandated entry point spellings retain their language or ABI names.
 
@@ -39,6 +42,16 @@ Where original symbols are missing, use a descriptive name supported by observed
 ## Game functions
 
 Always refer to a game function by a named symbol. Give each function that code calls, replaces or looks up a descriptive name, define it once with the evidence for it, and use that name instead of a raw address or `sub_XXXXXXXX`.
+
+## Guest types
+
+Describe what is in the game with the SDK's guest types, not with raw addresses:
+
+- a game function with `GFunction<R(Args...)>`, which carries its signature: to call it, hook it (`HookGroup::hookFunction` takes one and gives the hook typed arguments) or store it;
+- a pointer into game memory with `GPointer<T>`, in layouts and in host code alike;
+- the game's heap with `GAllocator`.
+
+Where a `GFunction` cannot describe a symbol, as data, a function whose signature is not known yet or one hooked untyped, use the `GSymbol` the symbol table gives for it, and pass it on as `const GSymbol&`. A raw `bjit::Address` is for an instruction site within a function, which neither describes, and for adapters to bJIT. The SDK enforces this where its types can: typed hooks take only a `GFunction` or a `GSymbol`, and the symbol table hands out `GSymbol` references.
 
 ## Building
 

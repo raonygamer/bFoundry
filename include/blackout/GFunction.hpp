@@ -19,25 +19,29 @@ namespace blackout
     namespace detail
     {
         template <typename T>
-        inline constexpr bool s_TitleAddress = false;
+        inline constexpr bool IsTitleAddress = false;
         template <typename T>
-        inline constexpr bool s_TitleAddress<GPointer<T>> = true;
+        inline constexpr bool IsTitleAddress<GPointer<T>> = true;
         template <typename T>
-        inline constexpr bool s_TitleAddress<GFunction<T>> = true;
+        inline constexpr bool IsTitleAddress<GFunction<T>> = true;
 
         // What a title function takes on its stack.
         template <typename T>
-        concept TitleArgument = s_TitleAddress<T> || ((std::is_integral_v<T> || std::is_enum_v<T>) && sizeof(T) <= 8) || std::same_as<T, float> || std::same_as<T, double>;
+        concept TitleArgument = IsTitleAddress<T> || ((std::is_integral_v<T> || std::is_enum_v<T>) && sizeof(T) <= 8) || std::same_as<T, float> || std::same_as<T, double>;
 
         // What a title function returns in EAX, or EDX:EAX. Results in x87's ST(0) are not
         // returned by bJIT's calls.
         template <typename T>
-        concept TitleResult = std::is_void_v<T> || s_TitleAddress<T> || ((std::is_integral_v<T> || std::is_enum_v<T>) && sizeof(T) <= 8);
+        concept TitleResult = std::is_void_v<T> || IsTitleAddress<T> || ((std::is_integral_v<T> || std::is_enum_v<T>) && sizeof(T) <= 8);
+
+        // The 32-bit stack slots an argument takes.
+        template <TitleArgument T>
+        inline constexpr std::uint32_t ArgumentWords = (sizeof(T) + 3) / 4;
 
         template <TitleArgument T>
         constexpr std::uint64_t packArgument(T value) noexcept
         {
-            if constexpr (s_TitleAddress<T>)
+            if constexpr (IsTitleAddress<T>)
             {
                 return value.address();
             }
@@ -58,7 +62,7 @@ namespace blackout
         template <TitleResult T>
         T unpackResult(const bjit::TitleCallResult& result) noexcept
         {
-            if constexpr (s_TitleAddress<T>)
+            if constexpr (IsTitleAddress<T>)
             {
                 return T(result.EAX);
             }
@@ -81,7 +85,7 @@ namespace blackout
     // thread from a hook, it runs on that thread, which goes on as it was; on any other,
     // through bJIT's attached threads. The arguments go on the stack as stdcall and cdecl
     // expect, and withRegisters sets those a function takes in registers. Throws
-    // TitleCallEnded where the call does not return. Needs bindTitle.
+    // TitleCallEnded where the call does not return. Needs Mod::initialize.
     template <detail::TitleResult R, detail::TitleArgument... Arguments>
     class GFunction<R(Arguments...)>
     {
@@ -116,9 +120,9 @@ namespace blackout
 
         R withRegisters(std::initializer_list<bjit::RegisterValue> registers, Arguments... arguments) const
         {
-            constexpr std::size_t s_Words = (std::size_t{ 0 } + ... + ((sizeof(Arguments) + 3) / 4));
-            std::array<std::uint32_t, s_Words> stack{};
-            if constexpr (s_Words != 0)
+            constexpr std::size_t Words = (std::size_t{ 0 } + ... + detail::ArgumentWords<Arguments>);
+            std::array<std::uint32_t, Words> stack{};
+            if constexpr (Words != 0)
             {
                 std::size_t index = 0;
                 const auto push = [&]<typename T>(T argument)

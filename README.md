@@ -37,13 +37,23 @@ A mod is a folder in the mods folder with a `mod.json` and its library, `mod.so`
 }
 ```
 
-`os` lists the systems the package has a library for; a manifest without it is one made for Windows. `api_version` 4 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, the mod's `HookGroup`, the symbol table and a registry of services mods offer each other. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
+`os` lists the systems the package has a library for; a manifest without it is one made for Windows. `api_version` 5 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, the mod's `HookGroup`, the symbol table and a registry of services mods offer each other. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
 
-Mods find what they work on in the game through `ModContext::Symbols`, a table of names for the game's functions and data, such as `CRT::malloc` or `MoviePlayer::preparePath`, at their addresses in the release being run ([include/blackout/Symbols.hpp](include/blackout/Symbols.hpp)). The runtime names what it knows of the game where the game's code shows it is there; a mod may name what it finds for others, until it stops.
+Mods find what they work on in the game through `ModContext::Symbols`, a `GSymbolTable` of the game's functions and data at their addresses in the release being run ([include/blackout/GSymbol.hpp](include/blackout/GSymbol.hpp)). Each address has one `GSymbol`, found at once by its address or any of its aliases, such as `CRT::malloc` or `MoviePlayer::preparePath`. `name()` gives its name by address alone, `sub_000A1E2F`, `alias(i)` its aliases in the order they were given, and `function<R(Args...)>()` and `pointer<T>()` what it is. The table holds each symbol for as long as it lives, so references to one stay valid; symbols are neither copied nor moved, while the runtime and the mods add aliases and take back their own. The runtime names what it knows of the game where the game's code shows it is there; a mod's aliases go when it stops.
 
-A mod hooks the game's code through `ModContext::Hooks` ([include/blackout/HookGroup.hpp](include/blackout/HookGroup.hpp)): at an instruction, in place of a function, or after one returns. Its hooks are removed once it stops.
+A mod hooks the game's code through `ModContext::Hooks` ([include/blackout/HookGroup.hpp](include/blackout/HookGroup.hpp)): at an instruction, in place of a function, or after one returns, each by a `GSymbol` or an address. A typed function hook takes the function's signature and gets its arguments as their types, with a `GOriginal` that runs what it replaces, and returns its result:
 
-Once its `Start` has called `blackout::bindTitle(*context.Runner.Recompiler, context.Symbols)`, a mod works with the game's own code and memory through three types:
+```cpp
+const auto applyDamage = context.Symbols.function<int(GPointer<Actor>, float)>("Actor::applyDamage");
+context.Hooks.hookFunction(applyDamage, [](GOriginal<int(GPointer<Actor>, float)>& original, GPointer<Actor> target, float amount)
+{
+    return original(target, amount * 2.0f);
+}, bjit::CallingConvention::Stdcall);
+```
+
+Its hooks are removed once it stops.
+
+Once its `Start` has called `blackout::Mod::initialize(context)`, a mod works with the game's own code and memory through three types:
 
 - `GPointer<T>` ([include/blackout/GPointer.hpp](include/blackout/GPointer.hpp)) is a pointer as the game stores it, four bytes wide, for the layouts of the game's structures; it reads as a host pointer, and a null one reads as null.
 - `GFunction<R(Args...)>` ([include/blackout/GFunction.hpp](include/blackout/GFunction.hpp)) calls a game function, from a hook or from any thread of the mod's own: a thread that is not the game's gets a kernel thread of its own on its first call. `withRegisters` sets the registers a function takes besides its arguments. A call the game unwinds past throws `TitleCallEnded`, which the hook it was made from catches.
