@@ -1,12 +1,18 @@
 #pragma once
 
 #include "hooks/OwnedHookGroup.hpp"
+#include "interface/ColourVision.hpp"
 #include "interface/Interface.hpp"
 #include "settings/Settings.hpp"
 
 #include <blackout/GSymbol.hpp>
 
 #include <filesystem>
+
+namespace brunner
+{
+    class Presentation;
+}
 
 namespace blackout::ui::options
 {
@@ -25,7 +31,8 @@ namespace blackout
     public:
         // settings is the runtime's settings file, which gains the settings it lacks. The
         // pages added to options refer to the features, which must outlive the menu.
-        Features(bjit::Recompiler& recompiler, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
+        // presentation is bRunner's, or null where it shows no frames.
+        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
 
         const interface::Interface& interface() const noexcept
         {
@@ -33,8 +40,13 @@ namespace blackout
         }
 
     private:
+        void setPauseUnfocused(bool pausing);
+
         hooks::OwnedHookGroup m_Hooks;
         Settings m_Settings;
+        brunner::Presentation* m_Presentation;
+        bool m_PauseUnfocused = true;
+        interface::ColourVision m_ColourVision;
         interface::Interface m_Interface;
     };
 }

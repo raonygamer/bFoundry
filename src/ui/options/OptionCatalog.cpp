@@ -5,7 +5,7 @@
 
 namespace blackout::ui::options
 {
-    OptionRow::OptionRow(std::string label, std::variant<Toggle, Range> kind) :
+    OptionRow::OptionRow(std::string label, Kind kind) :
         m_Label(std::move(label)),
         m_Kind(std::move(kind))
     {
@@ -21,11 +21,21 @@ namespace blackout::ui::options
         return OptionRow(std::move(label), Range{ least, std::max(least, most), std::max(step, 1), std::move(unit), std::move(read), std::move(write) });
     }
 
+    OptionRow OptionRow::choice(std::string label, std::vector<std::string> names, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write)
+    {
+        return OptionRow(std::move(label), Choice{ std::move(names), std::move(read), std::move(write) });
+    }
+
     std::string OptionRow::value() const
     {
         if (const auto* toggle = std::get_if<Toggle>(&m_Kind))
         {
             return toggle->Read() ? "ON" : "OFF";
+        }
+        if (const auto* choice = std::get_if<Choice>(&m_Kind))
+        {
+            const std::int32_t index = choice->Read();
+            return index >= 0 && static_cast<std::size_t>(index) < choice->Names.size() ? choice->Names[static_cast<std::size_t>(index)] : std::string();
         }
         const auto& range = std::get<Range>(m_Kind);
         return std::to_string(range.Read()) + range.Unit;
@@ -36,6 +46,16 @@ namespace blackout::ui::options
         if (std::holds_alternative<Toggle>(m_Kind))
         {
             return press();
+        }
+        if (auto* choice = std::get_if<Choice>(&m_Kind))
+        {
+            const auto count = static_cast<std::int32_t>(choice->Names.size());
+            if (count < 2)
+            {
+                return false;
+            }
+            choice->Write(((choice->Read() + (direction > 0 ? 1 : -1)) % count + count) % count);
+            return true;
         }
         auto& range = std::get<Range>(m_Kind);
         const std::int32_t current = range.Read();
@@ -58,6 +78,10 @@ namespace blackout::ui::options
         {
             toggle->Write(!toggle->Read());
             return true;
+        }
+        if (std::holds_alternative<Choice>(m_Kind))
+        {
+            return step(1);
         }
         return false;
     }

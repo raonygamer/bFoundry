@@ -80,6 +80,7 @@ add_library(BlackoutRuntime MODULE
     src/game/CodeSite.cpp
     src/hooks/OwnedHookGroup.cpp
     src/interface/HUDPlacement.cpp
+    src/interface/ColourVision.cpp
     src/interface/Interface.cpp
     src/interface/MenuRails.cpp
     src/interface/MenuTiming.cpp

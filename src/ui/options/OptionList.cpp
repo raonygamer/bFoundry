@@ -177,7 +177,10 @@ namespace blackout::ui::options
             {
                 focused = index;
             }
-            row.Columns.draw(font, row.Label, row.Setting, page.Rows[index].label(), page.Rows[index].value(), layout.Scale, room, hasFocus);
+            // The texts are drawn at the label's scale too, which the highlight enlarges.
+            const GPointer<apt::CIH> label = row.Name->firstChild();
+            const float highlight = label && label->Matrix.A > 0.f ? label->Matrix.A : 1.f;
+            row.Columns.draw(font, row.Label, row.Setting, page.Rows[index].label(), page.Rows[index].value(), layout.Scale * highlight, room, hasFocus);
         }
         if (focused < m_Rows.size())
         {

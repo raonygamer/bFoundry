@@ -13,6 +13,7 @@ Use C++23 for the runtime, as bRunner, bJIT and bKRNL do.
 | Non-public instance data | `m_` followed by PascalCase | `m_ThreadID` |
 | Non-public static members and internal variables with static storage | `s_` followed by PascalCase | `s_ActiveHUD` |
 | `constexpr` variable, at any scope: namespace, class, function or template | PascalCase, without `s_` | `ModABIVersion`, `MaxAliasLength` |
+| Preprocessor macro, including include guards and build definitions | SCREAMING_SNAKE_CASE | `BLACKOUT_EXPORT`, `THIS_IS_A_DEFINE` |
 
 A `constexpr` variable is named in PascalCase wherever it is declared, as a value fixed at compile time, rather than by the rules for its scope.
 

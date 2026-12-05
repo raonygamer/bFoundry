@@ -21,6 +21,9 @@ namespace blackout::ui::options
         // A whole number from least to most, in steps of step, shown with unit after it.
         static OptionRow range(std::string label, std::int32_t least, std::int32_t most, std::int32_t step, std::string unit, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
 
+        // One of names, by its index; left and right go round them, as a press goes on.
+        static OptionRow choice(std::string label, std::vector<std::string> names, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
+
         const std::string& label() const noexcept
         {
             return m_Label;
@@ -50,10 +53,19 @@ namespace blackout::ui::options
             std::function<void(std::int32_t)> Write;
         };
 
-        OptionRow(std::string label, std::variant<Toggle, Range> kind);
+        struct Choice
+        {
+            std::vector<std::string> Names;
+            std::function<std::int32_t()> Read;
+            std::function<void(std::int32_t)> Write;
+        };
+
+        using Kind = std::variant<Toggle, Range, Choice>;
+
+        OptionRow(std::string label, Kind kind);
 
         std::string m_Label;
-        std::variant<Toggle, Range> m_Kind;
+        Kind m_Kind;
     };
 
     // A page of options, as an entry of the game's options menu opens it.
