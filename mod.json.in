@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "api_version": 3,
+  "id": "blackout-runtime",
+  "uuid": "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd",
+  "name": "Runtime",
+  "version": "@PROJECT_VERSION@",
+  "author": "rydev",
+  "description": "Fixes what BLACK assumed of the console and loads bRunner's mods.",
+  "os": ["@BLACKOUT_SYSTEM@"],
+  "dependencies": [],
+  "default_enabled": true,
+  "always_active": true,
+  "is_runtime": true,
+  "supersedes": [
+    "9cad2c4a-397d-4f30-928a-4b860805e0fb",
+    "8e2ed999-a5d7-46b2-af62-1f1befcb99b0",
+    "dd8cd5e7-f02b-4db6-8ee0-af965833a868",
+    "c4b3d046-bffd-4e6b-97c7-a8bad92edf06",
+    "386068b1-886e-46cb-b50d-a88422ae80b2",
+    "5eb004a5-11a4-47dc-99be-641858f06aa6",
+    "38431a26-894e-4971-8989-5059784b3176",
+    "24973a86-bf27-4831-931d-a5eb82a97c65",
+    "d481e88b-d88e-43e8-8f12-453354ed1402",
+    "d8c39bd1-3741-4ffc-a5e9-3f9e77349438",
+    "db5efc64-3f1a-42ee-b179-6010dfb740de"
+  ]
+}

@@ -1,68 +1,105 @@
 cmake_minimum_required(VERSION 3.25)
-if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    project(BlackoutRuntime LANGUAGES C CXX)
-    set(bundled_packages blackout-runtime)
-    include(cmake/BlackoutSDK.cmake)
+
+# The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
+# other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
+# bRunner checkout given as BRUNNER_SOURCE_DIR.
+project(BlackoutRuntime VERSION 3.0.0 LANGUAGES CXX)
+
+if(NOT TARGET bRunner::SDK)
+    set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
+    if(NOT EXISTS "${BRUNNER_SOURCE_DIR}/include/brunner/RunnerContext.hpp")
+        message(FATAL_ERROR "Build the runtime as part of bRunner, or set BRUNNER_SOURCE_DIR to a bRunner checkout")
+    endif()
+    # The same bJIT as bRunner's, as a shared library: the mod links it, and once loaded it
+    # is bRunner's own.
+    set(BJIT_BUILD_SHARED ON CACHE BOOL "" FORCE)
+    set(BJIT_BUILD_RUNNER OFF CACHE BOOL "" FORCE)
+    set(BJIT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    add_subdirectory("${BRUNNER_SOURCE_DIR}/vendor/bJIT" bJIT EXCLUDE_FROM_ALL)
+    set(JSON_BuildTests OFF CACHE INTERNAL "")
+    set(JSON_Install OFF CACHE INTERNAL "")
+    add_subdirectory("${BRUNNER_SOURCE_DIR}/vendor/json" json EXCLUDE_FROM_ALL SYSTEM)
+    add_library(bRunnerSDK INTERFACE)
+    add_library(bRunner::SDK ALIAS bRunnerSDK)
+    target_include_directories(bRunnerSDK INTERFACE "${BRUNNER_SOURCE_DIR}/include")
+    target_link_libraries(bRunnerSDK INTERFACE bJIT::Shared)
 endif()
-include(cmake/Semver.cmake)
-include(cmake/JSON.cmake)
-include(FetchContent)
-FetchContent_Declare(safetyhook GIT_REPOSITORY https://github.com/cursey/safetyhook.git
-                     GIT_TAG c3f3f306a0f12d1811c0b713ad2ed2a8ddc6cf55)
-FetchContent_Declare(miniz GIT_REPOSITORY https://github.com/richgel999/miniz.git
-                     GIT_TAG d10b03cc73475af673df40f06e5cefd1d5f940d9)
-FetchContent_MakeAvailable(safetyhook miniz)
-foreach(dependency safetyhook semver miniz tomlplusplus)
-    configure_file("${${dependency}_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_BINARY_DIR}/${dependency}-LICENSE.txt" COPYONLY)
-    list(APPEND runtime_licenses "${CMAKE_CURRENT_BINARY_DIR}/${dependency}-LICENSE.txt")
-endforeach()
-include(cmake/FFmpeg.cmake)
-include(cmake/ICU.cmake)
-include(cmake/Fonts.cmake)
 
-blackout_add_package(blackout-runtime src/Mod.cpp
-    ASSETS prompts/icons.bin prompts/KenneyInputPrompts.txt prompts/PromptFont.txt
-    FILES LICENSE
-        assets/translations/audio.json
-        assets/translations/cinematics.json
-        assets/translations/display.json
-        assets/translations/i18n.json
-        assets/translations/input.json
-        assets/translations/interface.json
-        assets/translations/truetype.json
-    RUNTIME_FILES
-        ${payload} ${linux_libraries} ${runtime_licenses}
-        "${CMAKE_CURRENT_BINARY_DIR}/bcdec-LICENSE.txt"
-        "${CMAKE_CURRENT_BINARY_DIR}/Potrace-LICENSE.txt"
-        "${CMAKE_CURRENT_BINARY_DIR}/ICU-LICENSE.txt"
-        "${blackout_icu_SOURCE_DIR}/bin64/icudt77.dll"
-        "${blackout_icu_SOURCE_DIR}/bin64/icuuc77.dll"
-        "${blackout_icu_SOURCE_DIR}/bin64/icuin77.dll"
-    GENERATED_RUNTIME_FILES "${linux_companion}")
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/libhat/CMakeLists.txt")
+    message(FATAL_ERROR "Missing vendor/libhat. Run: git submodule update --init")
+endif()
+# libhat finds the game's code by its bytes, for the hooks the fixes place in it.
+set(LIBHAT_INSTALL_TARGET OFF CACHE BOOL "" FORCE)
+set(LIBHAT_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LIBHAT_TESTING OFF CACHE BOOL "" FORCE)
+add_subdirectory(vendor/libhat EXCLUDE_FROM_ALL SYSTEM)
+set_target_properties(libhat PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-target_include_directories(blackout-runtime-module BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_include_directories(blackout-runtime-module PRIVATE "${tomlplusplus_SOURCE_DIR}/vendor"
-    "${blackout_icu_SOURCE_DIR}/include")
-target_include_directories(blackout-runtime-module SYSTEM PRIVATE "${blackout_bcdec_SOURCE_DIR}")
-target_link_libraries(blackout-runtime-module PRIVATE tomlplusplus::tomlplusplus safetyhook semver miniz comdlg32 blackout-potrace shell32 ole32
-    dwrite d3d12 dxgi d3dcompiler user32 gdi32 windowscodecs
-    "${blackout_icu_SOURCE_DIR}/lib64/icuin.lib" "${blackout_icu_SOURCE_DIR}/lib64/icuuc.lib")
+# What mods build against: the mod ABI, with bRunner's headers and bJIT.
+add_library(BlackoutModSDK INTERFACE)
+add_library(blackout::ModSDK ALIAS BlackoutModSDK)
+target_include_directories(BlackoutModSDK INTERFACE "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(BlackoutModSDK INTERFACE bRunner::SDK)
 
-add_subdirectory(src/core)
-add_subdirectory(src/symbols)
-add_subdirectory(src/ui)
-add_subdirectory(src/i18n)
-add_subdirectory(src/decoders)
-add_subdirectory(src/audio)
-add_subdirectory(src/display)
-add_subdirectory(src/input)
-add_subdirectory(src/simulation)
-add_subdirectory(src/interface)
-add_subdirectory(src/truetype)
-add_subdirectory(src/cinematics)
-add_subdirectory(src/textures)
-add_subdirectory(src/runtime)
+# The package: mod.json and the library, in a folder of its own in the mods folder's
+# bundled folder, beside bRunner's executable where it is built with bRunner.
+if(CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+    set(BLACKOUT_RUNTIME_PACKAGE_DEFAULT "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods/bundled/blackout-runtime")
+else()
+    set(BLACKOUT_RUNTIME_PACKAGE_DEFAULT "${CMAKE_BINARY_DIR}/mods/bundled/blackout-runtime")
+endif()
+set(BLACKOUT_RUNTIME_PACKAGE_DIR "${BLACKOUT_RUNTIME_PACKAGE_DEFAULT}" CACHE PATH "Where the runtime's package is built")
+if(WIN32)
+    set(BLACKOUT_SYSTEM windows)
+else()
+    set(BLACKOUT_SYSTEM linux)
+endif()
+configure_file(mod.json.in "${BLACKOUT_RUNTIME_PACKAGE_DIR}/mod.json" @ONLY)
 
-if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    add_subdirectory(tests/cinematics EXCLUDE_FROM_ALL)
+add_library(BlackoutRuntime MODULE
+    src/Module.cpp
+    src/Runner.cpp
+    src/Runtime.cpp
+    src/fixes/FrameClock.cpp
+    src/fixes/FrontEnd.cpp
+    src/fixes/GameFixes.cpp
+    src/fixes/LoaderWait.cpp
+    src/fixes/Physics.cpp
+    src/fixes/PhysicsLayout.cpp
+    src/fixes/ProfileMessages.cpp
+    src/fixes/SoundCountdowns.cpp
+    src/fixes/Weapons.cpp
+    src/game/CodeSearch.cpp
+    src/game/CodeSite.cpp
+    src/hooks/HookGroup.cpp
+    src/mods/LoadOrder.cpp
+    src/mods/Manifest.cpp
+    src/mods/ModDiscovery.cpp
+    src/mods/ModManager.cpp
+    src/mods/ModPreferences.cpp
+    src/mods/ModVersion.cpp
+    src/mods/ServiceTable.cpp
+    src/mods/VersionRange.cpp
+    src/platform/SharedLibrary.cpp
+)
+target_include_directories(BlackoutRuntime PRIVATE src)
+target_link_libraries(BlackoutRuntime PRIVATE blackout::ModSDK nlohmann_json::nlohmann_json libhat::libhat ${CMAKE_DL_LIBS})
+target_compile_features(BlackoutRuntime PRIVATE cxx_std_23)
+set_target_properties(BlackoutRuntime PROPERTIES
+    PREFIX ""
+    OUTPUT_NAME mod
+    CXX_EXTENSIONS OFF
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+    LIBRARY_OUTPUT_DIRECTORY "$<1:${BLACKOUT_RUNTIME_PACKAGE_DIR}>"
+    RUNTIME_OUTPUT_DIRECTORY "$<1:${BLACKOUT_RUNTIME_PACKAGE_DIR}>"
+)
+if(MSVC)
+    target_compile_options(BlackoutRuntime PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(BlackoutRuntime PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+if(UNIX AND NOT APPLE)
+    # Everything it calls is in itself, bJIT or the system.
+    target_link_options(BlackoutRuntime PRIVATE "LINKER:--no-undefined")
 endif()

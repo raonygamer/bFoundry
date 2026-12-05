@@ -1,0 +1,52 @@
+#include "Log.hpp"
+#include "Runner.hpp"
+#include "Runtime.hpp"
+
+#include <blackout/Mod.hpp>
+#include <brunner/RuntimeModule.hpp>
+
+#include <exception>
+#include <memory>
+
+namespace
+{
+    std::unique_ptr<blackout::Runtime> s_Runtime;
+
+    bool start(brunner::RunnerContext& runner, const std::filesystem::path& mods, const std::filesystem::path& own)
+    {
+        if (runner.Version != brunner::RunnerContext::CurrentVersion || !runner.Recompiler || !runner.Log)
+        {
+            return false;
+        }
+        blackout::setRunner(runner);
+        std::expected<blackout::mods::Manifest, std::string> manifest = blackout::mods::Manifest::read(own / "mod.json");
+        if (!manifest)
+        {
+            blackout::logLine("runtime: its mod.json {}", manifest.error());
+            return false;
+        }
+        try
+        {
+            s_Runtime = std::make_unique<blackout::Runtime>(runner, mods, std::move(*manifest));
+        }
+        catch (const std::exception& error)
+        {
+            blackout::logLine("runtime: {}", error.what());
+            return false;
+        }
+        runner.FrameTime = s_Runtime->frameTime();
+        return true;
+    }
+
+    void stop()
+    {
+        s_Runtime.reset();
+    }
+
+    constexpr brunner::RuntimeModule s_Module{ brunner::RuntimeABIVersion, sizeof(brunner::RuntimeModule), &start, &stop };
+}
+
+BLACKOUT_EXPORT const brunner::RuntimeModule* BlackoutQueryRuntime(std::uint32_t version)
+{
+    return version == s_Module.Version ? &s_Module : nullptr;
+}

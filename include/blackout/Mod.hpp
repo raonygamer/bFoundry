@@ -1,0 +1,88 @@
+#pragma once
+
+#include <brunner/RunnerContext.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string_view>
+
+#if defined(_WIN32)
+#define BLACKOUT_EXPORT extern "C" __declspec(dllexport)
+#else
+#define BLACKOUT_EXPORT extern "C" __attribute__((visibility("default")))
+#endif
+
+// A mod: a package in bRunner's mods folder that the runtime loads. Its mod.json names it
+// ("id", a lowercase name, and "uuid"), gives its "version", the systems it is built for in
+// "os" ("linux", "windows"), the mod ABI it is built for in "api_version", and what it
+// needs in "dependencies". Its library, mod.so on Linux and mod.dll on Windows, exports
+// BlackoutQueryMod, which the runtime calls with ModABIVersion.
+//
+// A mod works on the game through the runner it is handed: it hooks and calls the title
+// through bJIT's Recompiler, the one bRunner runs the game with, and reads the title's
+// memory with bJIT's toPointer and load. It builds against bRunner's and bJIT's headers
+// and links bJIT's shared library, which is bRunner's own once loaded.
+namespace blackout
+{
+    // The manifest's "api_version" for this ABI.
+    inline constexpr std::uint32_t ModABIVersion = 3;
+
+    // What mods offer each other, by name: a name says which interface a service has, and
+    // a new interface takes a new name, as "example.service.2". Thread-safe.
+    class ServiceRegistry
+    {
+    public:
+        virtual ~ServiceRegistry() = default;
+
+        // Offers service under name, until the mod that offers it stops. False where the
+        // name is taken.
+        virtual bool publish(std::string_view name, std::shared_ptr<const void> service) = 0;
+
+        // The service offered under name, or null. The service stays usable for as long as
+        // it is held, though its mod may stop offering it.
+        virtual std::shared_ptr<const void> find(std::string_view name) const = 0;
+
+        template <typename Service>
+        std::shared_ptr<const Service> find(std::string_view name) const
+        {
+            return std::static_pointer_cast<const Service>(find(name));
+        }
+    };
+
+    // What a mod is started with. Valid until the mod stops.
+    struct ModContext
+    {
+        brunner::RunnerContext& Runner;
+        // The mod's manifest's "id".
+        std::string_view ID;
+        // The mod's package.
+        std::filesystem::path Directory;
+        // A folder for what the mod keeps between runs, made if missing.
+        std::filesystem::path DataDirectory;
+        ServiceRegistry& Services;
+    };
+
+    struct ModModule
+    {
+        std::uint32_t Version;
+        std::uint32_t Size;
+        // Called once, before the title runs and after the mods it depends on have started.
+        // Returns whether the mod started; one that did not is not stopped.
+        bool (*Start)(ModContext& context);
+        // Called once the title has stopped, in the reverse of the order mods started in.
+        // The mod removes its hooks; its library stays loaded until the process exits.
+        void (*Stop)();
+
+        bool compatible() const noexcept
+        {
+            return Version == ModABIVersion && Size >= sizeof(ModModule) && Start && Stop;
+        }
+    };
+
+    // BlackoutQueryMod: the mod for version, or none where it supports no such version.
+    using QueryMod = const ModModule* (*)(std::uint32_t version);
+
+    inline constexpr const char* QueryModSymbol = "BlackoutQueryMod";
+}

@@ -1,0 +1,32 @@
+#pragma once
+
+#include "fixes/GameFixes.hpp"
+#include "mods/Manifest.hpp"
+#include "mods/ModManager.hpp"
+
+#include <brunner/RunnerContext.hpp>
+
+#include <filesystem>
+
+namespace blackout
+{
+    // The runtime, as bRunner starts it: it fixes what BLACK assumed of the console, then
+    // loads the mods. Made before the title runs and destroyed once it has stopped, when
+    // the mods stop first and the fixes' hooks go after.
+    class Runtime
+    {
+    public:
+        // manifest is the runtime's own; mods is the mods folder.
+        Runtime(brunner::RunnerContext& runner, const std::filesystem::path& mods, mods::Manifest manifest);
+
+        // Whether the game's clock follows the time frames take.
+        bool frameTime() const noexcept
+        {
+            return m_Fixes.frameTime();
+        }
+
+    private:
+        fixes::GameFixes m_Fixes;
+        mods::ModManager m_Mods;
+    };
+}

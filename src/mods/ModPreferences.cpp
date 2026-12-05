@@ -1,0 +1,78 @@
+#include "mods/ModPreferences.hpp"
+
+#include "Log.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <fstream>
+
+namespace blackout::mods
+{
+    namespace
+    {
+        std::string lowercase(std::string text)
+        {
+            std::ranges::transform(text, text.begin(), [](unsigned char c)
+            {
+                return static_cast<char>(std::tolower(c));
+            });
+            return text;
+        }
+    }
+
+    ModPreferences ModPreferences::load(const std::filesystem::path& mods)
+    {
+        ModPreferences preferences;
+        const std::filesystem::path path = mods / "enabled.json";
+        std::ifstream input(path);
+        if (!input)
+        {
+            return preferences;
+        }
+        const nlohmann::json document = nlohmann::json::parse(input, nullptr, false);
+        const auto section = [&document](const char* name)
+        {
+            return document.is_object() && document.contains(name) && document.at(name).is_object() ? &document.at(name) : nullptr;
+        };
+        if (document.is_discarded() || !document.is_object())
+        {
+            logLine("mods: {} is no JSON object; every mod keeps its default", path.string());
+            return preferences;
+        }
+        if (const nlohmann::json* enabled = section("enabled"))
+        {
+            for (const auto& [uuid, on] : enabled->items())
+            {
+                if (on.is_boolean())
+                {
+                    preferences.m_Enabled.emplace(lowercase(uuid), on.get<bool>());
+                }
+            }
+        }
+        if (const nlohmann::json* versions = section("versions"))
+        {
+            for (const auto& [uuid, version] : versions->items())
+            {
+                if (version.is_string())
+                {
+                    preferences.m_Versions.emplace(lowercase(uuid), version.get<std::string>());
+                }
+            }
+        }
+        return preferences;
+    }
+
+    bool ModPreferences::enabled(const std::string& uuid, bool byDefault) const
+    {
+        const auto found = m_Enabled.find(uuid);
+        return found == m_Enabled.end() ? byDefault : found->second;
+    }
+
+    const std::string* ModPreferences::pinnedVersion(const std::string& uuid) const
+    {
+        const auto found = m_Versions.find(uuid);
+        return found == m_Versions.end() ? nullptr : &found->second;
+    }
+}

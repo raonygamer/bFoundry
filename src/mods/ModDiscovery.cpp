@@ -1,0 +1,107 @@
+#include "mods/ModDiscovery.hpp"
+
+#include "Log.hpp"
+#include "mods/ModPreferences.hpp"
+#include "platform/SharedLibrary.hpp"
+
+#include <algorithm>
+#include <utility>
+#include <vector>
+
+namespace blackout::mods
+{
+    namespace
+    {
+        namespace fs = std::filesystem;
+
+        void scan(const fs::path& root, bool bundled, const Manifest& runtime, std::map<std::string, std::vector<InstalledMod>>& versions)
+        {
+            std::error_code error;
+            for (fs::directory_iterator entry(root, error), end; !error && entry != end; entry.increment(error))
+            {
+                const fs::path folder = entry->path();
+                if (!entry->is_directory() || !fs::is_regular_file(folder / "mod.json"))
+                {
+                    continue;
+                }
+                std::expected<Manifest, std::string> manifest = Manifest::read(folder / "mod.json");
+                if (!manifest)
+                {
+                    logLine("mods: {}: mod.json {}", folder.string(), manifest.error());
+                    continue;
+                }
+                if (manifest->IsRuntime || manifest->UUID == runtime.UUID || manifest->ID == runtime.ID)
+                {
+                    continue;
+                }
+                if (std::ranges::contains(runtime.Supersedes, manifest->UUID))
+                {
+                    logLine("mods: {} is part of the runtime now", manifest->ID.empty() ? manifest->UUID : manifest->ID);
+                    continue;
+                }
+                if (!manifest->runsHere())
+                {
+                    logLine("mods: {} {} is not built for {}", manifest->Name, manifest->VersionText, platform::SharedLibrary::systemName());
+                    continue;
+                }
+                InstalledMod mod{ std::move(*manifest), folder, folder / platform::SharedLibrary::fileName("mod"), bundled };
+                if (!fs::is_regular_file(mod.Library))
+                {
+                    logLine("mods: {} has no {}", folder.string(), mod.Library.filename().string());
+                    continue;
+                }
+                versions[mod.Info.UUID].push_back(std::move(mod));
+            }
+        }
+    }
+
+    std::map<std::string, InstalledMod> ModDiscovery::find(const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences)
+    {
+        std::map<std::string, std::vector<InstalledMod>> versions;
+        scan(mods / "bundled", true, runtime, versions);
+        scan(mods, false, runtime, versions);
+        std::map<std::string, InstalledMod> selected;
+        std::map<std::string, std::string> byID;
+        for (auto& [uuid, copies] : versions)
+        {
+            const std::string* pin = preferences.pinnedVersion(uuid);
+            std::ranges::sort(copies, [pin](const InstalledMod& a, const InstalledMod& b)
+            {
+                const bool aPinned = pin && a.Info.VersionText == *pin;
+                const bool bPinned = pin && b.Info.VersionText == *pin;
+                if (aPinned != bPinned)
+                {
+                    return aPinned;
+                }
+                if (a.Info.Version != b.Info.Version)
+                {
+                    return a.Info.Version > b.Info.Version;
+                }
+                if (a.Bundled != b.Bundled)
+                {
+                    return !a.Bundled;
+                }
+                return a.Directory < b.Directory;
+            });
+            InstalledMod& chosen = copies.front();
+            if (std::ranges::any_of(copies, [&chosen](const InstalledMod& copy)
+            {
+                return copy.Info.ID != chosen.Info.ID;
+            }))
+            {
+                logLine("mods: the copies of {} disagree on its ID; none is loaded", uuid);
+                continue;
+            }
+            if (!chosen.Info.ID.empty())
+            {
+                if (const auto [owner, added] = byID.try_emplace(chosen.Info.ID, uuid); !added)
+                {
+                    logLine("mods: {} and {} are both named {}; {} is not loaded", owner->second, uuid, chosen.Info.ID, uuid);
+                    continue;
+                }
+            }
+            selected.emplace(uuid, std::move(chosen));
+        }
+        return selected;
+    }
+}
