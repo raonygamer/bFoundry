@@ -34,10 +34,7 @@ namespace blackout::platform
         // hooks, services. Its functions are no longer looked up after.
         void keep() noexcept;
 
-        // The file name a library has on this system: mod.so or mod.dll for "mod".
-        static std::string fileName(std::string_view stem);
-
-        // This system as mods' manifests name it in their "os" lists: "linux" or "windows".
+        // This system as mods' manifests name it in their "executables": "linux" or "windows".
         static std::string_view systemName() noexcept;
 
     private:

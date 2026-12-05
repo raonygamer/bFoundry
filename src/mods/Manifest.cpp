@@ -118,24 +118,22 @@ namespace blackout::mods
             manifest.Description = text(document, "description");
             manifest.VersionText = text(document, "version");
             manifest.Version = version(manifest.VersionText);
-            if (!document.contains("os"))
+            if (document.contains("executables"))
             {
-                manifest.Systems = { "windows" };
-            }
-            else if (document.at("os").is_array())
-            {
-                for (const JSON& system : document.at("os"))
+                if (!document.at("executables").is_object())
                 {
-                    if (!system.is_string())
-                    {
-                        throw ManifestError("\"os\" lists systems by name");
-                    }
-                    manifest.Systems.push_back(system.get<std::string>());
+                    throw ManifestError("\"executables\" names each system's library");
                 }
-            }
-            else
-            {
-                throw ManifestError("\"os\" is a list");
+                for (const auto& [system, file] : document.at("executables").items())
+                {
+                    // A file in the package's own folder.
+                    const std::string name = file.is_string() ? file.get<std::string>() : std::string();
+                    if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
+                    {
+                        throw ManifestError(std::format("\"executables\" names no file in the package for {}", system));
+                    }
+                    manifest.Executables.emplace(system, name);
+                }
             }
             if (document.contains("supersedes"))
             {
@@ -212,8 +210,9 @@ namespace blackout::mods
         }
     }
 
-    bool Manifest::runsHere() const
+    std::optional<std::string> Manifest::executable() const
     {
-        return std::ranges::find(Systems, platform::SharedLibrary::systemName()) != Systems.end();
+        const auto found = Executables.find(std::string(platform::SharedLibrary::systemName()));
+        return found != Executables.end() ? std::optional(found->second) : std::nullopt;
     }
 }

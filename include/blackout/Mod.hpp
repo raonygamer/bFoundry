@@ -19,10 +19,13 @@
 #endif
 
 // A mod: a package in bRunner's mods folder that the runtime loads. Its mod.json names it
-// ("id", a lowercase name, and "uuid"), gives its "version", the systems it is built for in
-// "os" ("linux", "windows"), the mod ABI it is built for in "api_version", and what it
-// needs in "dependencies". Its library is named after its id, <id>.so on Linux and <id>.dll
-// on Windows, and exports BlackoutQueryMod, which the runtime calls with ModABIVersion.
+// ("id", a lowercase name, and "uuid"), gives its "version", its library for each system it
+// is built for in "executables" ("linux", "windows"), the mod ABI it is built for in
+// "api_version", and what it needs in "dependencies"; its build makes it from a mod.json.in
+// through blackout_add_mod (cmake/BlackoutMod.cmake), which also hands the mod's code its id,
+// version and the rest as BLACKOUT_MOD_ definitions. Its library is named after its id
+// without its hyphens, lib<id>.so on Linux and <id>.dll on Windows, and exports
+// BlackoutQueryMod, which the runtime calls with ModABIVersion.
 //
 // A mod may link against the libraries of the mods it depends on, and does link the
 // runtime's, blackout-runtime, and bRunner's: they are loaded before it, in the order of

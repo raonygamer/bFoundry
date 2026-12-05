@@ -1,0 +1,109 @@
+# blackout_add_mod(<target> ID <id> UUID <uuid> NAME <name> AUTHOR <author>
+#                  DESCRIPTION <text> MANIFEST <mod.json.in>
+#                  [VERSION <x.y.z>] [PACKAGE_DIR <dir>])
+#
+# Makes <target>, a shared library, a mod's. Its library is named after the mod's id without
+# its hyphens, as each system names libraries (lib<id>.so on Linux, <id>.dll on Windows), and
+# is built into the mod's package, PACKAGE_DIR, by default mods/<id> in the build. VERSION is
+# the project's unless given.
+#
+# The package's mod.json is made from MANIFEST, in which CMake replaces @MOD_ID@, @MOD_UUID@,
+# @MOD_NAME@, @MOD_AUTHOR@, @MOD_DESCRIPTION@ and @MOD_VERSION@; @MOD_API_VERSION@, the mod
+# ABI it builds against (ModABIVersion in blackout/Mod.hpp); and @MOD_EXECUTABLES@, the
+# "executables" object naming each system's library. The rest of the manifest, as its
+# dependencies, is the template's own.
+#
+# The mod's code gets the same as definitions: BLACKOUT_MOD_ID, BLACKOUT_MOD_UUID,
+# BLACKOUT_MOD_NAME, BLACKOUT_MOD_AUTHOR, BLACKOUT_MOD_DESCRIPTION, BLACKOUT_MOD_VERSION and
+# BLACKOUT_MOD_LIBRARY as strings, and BLACKOUT_MOD_VERSION_MAJOR, _MINOR and _PATCH and
+# BLACKOUT_MOD_API_VERSION as numbers.
+#
+# Libraries in the package that are not the mod's, as those of an earlier build, are removed.
+
+set(BLACKOUT_MOD_HEADER "${CMAKE_CURRENT_LIST_DIR}/../include/blackout/Mod.hpp")
+file(STRINGS "${BLACKOUT_MOD_HEADER}" BLACKOUT_MOD_ABI_LINE REGEX "ModABIVersion = [0-9]+;")
+string(REGEX MATCH "ModABIVersion = ([0-9]+)" BLACKOUT_MOD_ABI_MATCH "${BLACKOUT_MOD_ABI_LINE}")
+set(BLACKOUT_MOD_API_VERSION "${CMAKE_MATCH_1}")
+if(NOT BLACKOUT_MOD_API_VERSION)
+    message(FATAL_ERROR "No ModABIVersion in ${BLACKOUT_MOD_HEADER}")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${BLACKOUT_MOD_HEADER}")
+
+function(blackout_add_mod target)
+    cmake_parse_arguments(PARSE_ARGV 1 MOD "" "ID;UUID;NAME;AUTHOR;DESCRIPTION;VERSION;MANIFEST;PACKAGE_DIR" "")
+    foreach(field IN ITEMS ID UUID NAME AUTHOR DESCRIPTION MANIFEST)
+        if(NOT DEFINED MOD_${field} OR MOD_${field} STREQUAL "")
+            message(FATAL_ERROR "blackout_add_mod(${target}) needs ${field}")
+        endif()
+    endforeach()
+    if(NOT MOD_VERSION)
+        set(MOD_VERSION "${PROJECT_VERSION}")
+    endif()
+    if(NOT MOD_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
+        message(FATAL_ERROR "${MOD_VERSION} is no mod version: major.minor.patch")
+    endif()
+    set(major "${CMAKE_MATCH_1}")
+    set(minor "${CMAKE_MATCH_2}")
+    set(patch "${CMAKE_MATCH_3}")
+    string(TOLOWER "${MOD_UUID}" MOD_UUID)
+    if(NOT MOD_UUID MATCHES "^[0-9a-f]+(-[0-9a-f]+)+$")
+        message(FATAL_ERROR "${MOD_UUID} is no UUID")
+    endif()
+    if(NOT MOD_ID MATCHES "^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
+        message(FATAL_ERROR "${MOD_ID} is no mod ID: lowercase letters, digits and single hyphens, from a letter")
+    endif()
+    if(NOT MOD_PACKAGE_DIR)
+        if(CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+            set(MOD_PACKAGE_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods/${MOD_ID}")
+        else()
+            set(MOD_PACKAGE_DIR "${CMAKE_BINARY_DIR}/mods/${MOD_ID}")
+        endif()
+    endif()
+
+    string(REPLACE "-" "" stem "${MOD_ID}")
+    set(linux "lib${stem}.so")
+    set(windows "${stem}.dll")
+    if(WIN32)
+        set(library "${windows}")
+        set(prefix "")
+    else()
+        set(library "${linux}")
+        set(prefix "lib")
+    endif()
+    set_target_properties(${target} PROPERTIES
+        OUTPUT_NAME "${stem}"
+        PREFIX "${prefix}"
+        LIBRARY_OUTPUT_DIRECTORY "$<1:${MOD_PACKAGE_DIR}>"
+        RUNTIME_OUTPUT_DIRECTORY "$<1:${MOD_PACKAGE_DIR}>"
+    )
+
+    set(MOD_API_VERSION "${BLACKOUT_MOD_API_VERSION}")
+    set(MOD_EXECUTABLES "{ \"linux\": \"${linux}\", \"windows\": \"${windows}\" }")
+    # Escaped as JSON and C both take text, for the manifest and the definitions.
+    foreach(field IN ITEMS NAME AUTHOR DESCRIPTION)
+        string(REPLACE "\\" "\\\\" MOD_${field} "${MOD_${field}}")
+        string(REPLACE "\"" "\\\"" MOD_${field} "${MOD_${field}}")
+    endforeach()
+    target_compile_definitions(${target} PRIVATE
+        "BLACKOUT_MOD_ID=\"${MOD_ID}\""
+        "BLACKOUT_MOD_UUID=\"${MOD_UUID}\""
+        "BLACKOUT_MOD_NAME=\"${MOD_NAME}\""
+        "BLACKOUT_MOD_AUTHOR=\"${MOD_AUTHOR}\""
+        "BLACKOUT_MOD_DESCRIPTION=\"${MOD_DESCRIPTION}\""
+        "BLACKOUT_MOD_VERSION=\"${MOD_VERSION}\""
+        BLACKOUT_MOD_VERSION_MAJOR=${major}
+        BLACKOUT_MOD_VERSION_MINOR=${minor}
+        BLACKOUT_MOD_VERSION_PATCH=${patch}
+        BLACKOUT_MOD_API_VERSION=${MOD_API_VERSION}
+        "BLACKOUT_MOD_LIBRARY=\"${library}\""
+    )
+    configure_file("${MOD_MANIFEST}" "${MOD_PACKAGE_DIR}/mod.json" @ONLY)
+
+    file(GLOB stale LIST_DIRECTORIES false "${MOD_PACKAGE_DIR}/*.so" "${MOD_PACKAGE_DIR}/*.dll")
+    foreach(file IN LISTS stale)
+        get_filename_component(name "${file}" NAME)
+        if(NOT name STREQUAL library)
+            file(REMOVE "${file}")
+        endif()
+    endforeach()
+endfunction()

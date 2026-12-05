@@ -26,6 +26,8 @@ set(LIBHAT_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory(vendor/libhat EXCLUDE_FROM_ALL SYSTEM)
 set_target_properties(libhat PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# How mods are packaged: blackout_add_mod, which mods built against the runtime use too.
+include("${PROJECT_SOURCE_DIR}/cmake/BlackoutMod.cmake")
 
 # The package: mod.json and the library, in a folder of its own in the mods folder's
 # bundled folder, beside bRunner's executable where it is built with bRunner.
@@ -35,12 +37,6 @@ else()
     set(BLACKOUT_RUNTIME_PACKAGE_DEFAULT "${CMAKE_BINARY_DIR}/mods/bundled/blackout-runtime")
 endif()
 set(BLACKOUT_RUNTIME_PACKAGE_DIR "${BLACKOUT_RUNTIME_PACKAGE_DEFAULT}" CACHE PATH "Where the runtime's package is built")
-if(WIN32)
-    set(BLACKOUT_SYSTEM windows)
-else()
-    set(BLACKOUT_SYSTEM linux)
-endif()
-configure_file(mod.json.in "${BLACKOUT_RUNTIME_PACKAGE_DIR}/mod.json" @ONLY)
 # The translations, which the runtime reads from its package; copied again as they change.
 file(GLOB BLACKOUT_RUNTIME_TRANSLATIONS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/translations/*.json")
 foreach(translation IN LISTS BLACKOUT_RUNTIME_TRANSLATIONS)
@@ -168,14 +164,20 @@ add_library(blackout::ModSDK ALIAS BlackoutModSDK)
 target_link_libraries(BlackoutModSDK INTERFACE BlackoutRuntime)
 target_compile_features(BlackoutRuntime PRIVATE cxx_std_23)
 set_target_properties(BlackoutRuntime PROPERTIES
-    # Named after its id, as mods' libraries are, which is what their imports of it name.
-    PREFIX ""
-    OUTPUT_NAME blackout-runtime
     CXX_EXTENSIONS OFF
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
-    LIBRARY_OUTPUT_DIRECTORY "$<1:${BLACKOUT_RUNTIME_PACKAGE_DIR}>"
-    RUNTIME_OUTPUT_DIRECTORY "$<1:${BLACKOUT_RUNTIME_PACKAGE_DIR}>"
+)
+# A mod as the others are: its library is libblackoutruntime.so or blackoutruntime.dll, which
+# mods' imports name, and its mod.json is made from mod.json.in.
+blackout_add_mod(BlackoutRuntime
+    ID blackout-runtime
+    UUID 7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd
+    NAME Runtime
+    AUTHOR rydev
+    DESCRIPTION "Fixes what BLACK assumed of the console and loads bRunner's mods."
+    MANIFEST "${PROJECT_SOURCE_DIR}/mod.json.in"
+    PACKAGE_DIR "${BLACKOUT_RUNTIME_PACKAGE_DIR}"
 )
 if(MSVC)
     target_compile_options(BlackoutRuntime PRIVATE /W4 /permissive-)

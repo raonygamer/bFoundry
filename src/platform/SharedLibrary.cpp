@@ -85,15 +85,6 @@ namespace blackout::platform
         m_Handle = nullptr;
     }
 
-    std::string SharedLibrary::fileName(std::string_view stem)
-    {
-#ifdef _WIN32
-        return std::string(stem) + ".dll";
-#else
-        return std::string(stem) + ".so";
-#endif
-    }
-
     std::string_view SharedLibrary::systemName() noexcept
     {
 #ifdef _WIN32

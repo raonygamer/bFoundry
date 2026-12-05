@@ -24,25 +24,43 @@ The runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLA
 
 ## Mods
 
-A mod is a folder in the mods folder with a `mod.json` and its library, named after its id: `<id>.so` on Linux or `<id>.dll` on Windows, as `example-mod.so`:
+A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id without its hyphens: `libexamplemod.so` on Linux and `examplemod.dll` on Windows for `example-mod`. A mod's build makes both through `blackout_add_mod`, from [cmake/BlackoutMod.cmake](cmake/BlackoutMod.cmake), which the runtime's build includes:
+
+```cmake
+add_library(ExampleMod SHARED src/Mod.cpp)
+target_link_libraries(ExampleMod PRIVATE blackout::ModSDK)
+blackout_add_mod(ExampleMod
+    ID example-mod
+    UUID 00000000-0000-4000-8000-000000000001
+    NAME Example
+    AUTHOR you
+    DESCRIPTION "What it does."
+    VERSION 1.0.0
+    MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/mod.json.in"
+)
+```
+
+Its `mod.json.in` is the manifest with what the build fills in:
 
 ```json
 {
   "schema_version": 1,
-  "api_version": 6,
-  "id": "example-mod",
-  "uuid": "00000000-0000-4000-8000-000000000001",
-  "name": "Example",
-  "version": "1.0.0",
-  "author": "you",
-  "description": "What it does.",
-  "os": ["linux", "windows"],
+  "api_version": @MOD_API_VERSION@,
+  "id": "@MOD_ID@",
+  "uuid": "@MOD_UUID@",
+  "name": "@MOD_NAME@",
+  "version": "@MOD_VERSION@",
+  "author": "@MOD_AUTHOR@",
+  "description": "@MOD_DESCRIPTION@",
+  "executables": @MOD_EXECUTABLES@,
   "dependencies": [{ "id": "blackout-runtime", "version": "^5.0.0" }],
   "default_enabled": true
 }
 ```
 
-`os` lists the systems the package has a library for; a manifest without it is one made for Windows. `api_version` 6 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, the mod's `HookGroup`, the symbol table and a registry of services mods offer each other. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
+`executables` names the package's library for each system, as `{ "linux": "libexamplemod.so", "windows": "examplemod.dll" }`. The mod's code gets the same as definitions: `BLACKOUT_MOD_ID`, `BLACKOUT_MOD_UUID`, `BLACKOUT_MOD_NAME`, `BLACKOUT_MOD_AUTHOR`, `BLACKOUT_MOD_DESCRIPTION`, `BLACKOUT_MOD_VERSION` and `BLACKOUT_MOD_LIBRARY` as strings, and `BLACKOUT_MOD_VERSION_MAJOR`, `_MINOR`, `_PATCH` and `BLACKOUT_MOD_API_VERSION` as numbers. A build removes the libraries of earlier builds from the package.
+
+`api_version` 6 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, the mod's `HookGroup`, the symbol table and a registry of services mods offer each other. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
 
 Mods find what they work on in the game through `ModContext::Symbols`, a `GSymbolTable` of the game's functions and data at their addresses in the release being run ([include/blackout/GSymbol.hpp](include/blackout/GSymbol.hpp)). Each address has one `GSymbol`, found at once by its address or any of its aliases, such as `CRT::malloc` or `MoviePlayer::preparePath`. `name()` gives its name by address alone, `sub_000A1E2F`, `alias(i)` its aliases in the order they were given, and `function<R(Args...)>()` and `pointer<T>()` what it is. The table holds each symbol for as long as it lives, so references to one stay valid; symbols are neither copied nor moved, while the runtime and the mods add aliases and take back their own. The runtime names what it knows of the game where the game's code shows it is there; a mod's aliases go when it stops.
 

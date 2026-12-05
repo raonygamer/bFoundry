@@ -40,14 +40,13 @@ namespace blackout::mods
                     Logger::info("the mod {} is part of the runtime now", manifest->ID.empty() ? manifest->UUID : manifest->ID);
                     continue;
                 }
-                if (!manifest->runsHere())
+                const std::optional<std::string> executable = manifest->executable();
+                if (!executable)
                 {
                     Logger::warn("the mod {} {} is not built for {}", manifest->Name, manifest->VersionText, platform::SharedLibrary::systemName());
                     continue;
                 }
-                // Its library is named after its id, as what other mods link against.
-                const std::string library = platform::SharedLibrary::fileName(manifest->ID);
-                InstalledMod mod = { std::move(*manifest), folder, folder / library, bundled };
+                InstalledMod mod = { std::move(*manifest), folder, folder / *executable, bundled };
                 if (!fs::is_regular_file(mod.Library))
                 {
                     Logger::warn("the mod in {} has no {}", folder.string(), mod.Library.filename().string());
