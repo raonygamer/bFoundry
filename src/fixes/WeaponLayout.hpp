@@ -21,6 +21,15 @@ namespace blackout::fixes::layout
         std::uint32_t Reserve;
     };
 
+    struct WeaponOptics
+    {
+        std::byte Unknown0[0xB4];
+        // The magnification the sight aims at.
+        float Zoom;
+    };
+
+    static_assert(offsetof(WeaponOptics, Zoom) == 0xB4);
+
     struct WeaponInstance
     {
         std::byte Unknown0[0xD8];
@@ -29,7 +38,9 @@ namespace blackout::fixes::layout
         // The seconds before the weapon may fire again, which the fire update at 0x1EEFD0
         // counts down by the clock's step.
         float Wait;
-        std::byte UnknownE0[0xF0 - 0xE0];
+        std::byte UnknownE0[0xEC - 0xE0];
+        // The weapon's sight, if it has one to aim down.
+        bjit::Pointer32<WeaponOptics> Optics;
         bjit::Pointer32<Player> Owner;
         bjit::Pointer32<PrimaryFireMode> Primary;
         bjit::Pointer32<SecondaryFireMode> Secondary;
@@ -38,7 +49,7 @@ namespace blackout::fixes::layout
     };
 
     static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC);
-    static_assert(offsetof(WeaponInstance, Owner) == 0xF0 && offsetof(WeaponInstance, Primary) == 0xF4);
+    static_assert(offsetof(WeaponInstance, Optics) == 0xEC && offsetof(WeaponInstance, Owner) == 0xF0 && offsetof(WeaponInstance, Primary) == 0xF4);
     static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Aiming) == 0x105);
 
     // The weapon's motion in the view; the sway's update at 0x1E6392 has it in EAX.

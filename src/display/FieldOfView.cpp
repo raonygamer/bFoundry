@@ -1,0 +1,119 @@
+#include "display/FieldOfView.hpp"
+
+#include "Log.hpp"
+#include "fixes/WeaponLayout.hpp"
+#include "game/CodeSearch.hpp"
+#include "game/CodeSite.hpp"
+#include "hooks/HookGroup.hpp"
+#include "settings/Settings.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <numbers>
+
+namespace blackout::display
+{
+    namespace
+    {
+        // The camera, as far as its projection goes (USA default.xbe).
+        struct Camera
+        {
+            std::byte Unknown0[0x750];
+            // The vertical field of view, in degrees, which the zoom's update sets.
+            float FieldOfView;
+            std::byte Unknown754[0x16A0 - 0x754];
+            // The tangent of half the field of view, from which the culling planes are made.
+            float CullingTangent;
+        };
+
+        static_assert(offsetof(Camera, FieldOfView) == 0x750 && offsetof(Camera, CullingTangent) == 0x16A0);
+
+        // The view the particles are sized for, with the camera's field of view copied in.
+        struct ParticleView
+        {
+            std::byte Unknown0[0x6C];
+            float FieldOfView;
+        };
+
+        static_assert(offsetof(ParticleView, FieldOfView) == 0x6C);
+
+        // The zoom's update stores the field of view, 70 degrees over the magnification, in
+        // the camera in EAX, the weapon in ECX and the magnification in XMM0:
+        // movss [eax+0x750], xmm1; mov ecx, [ecx+0xF0].
+        constexpr game::CodeSite s_StoreView{ 0x001BB2D6, "F3 0F 11 88 50 07 00 00 8B 89 F0 00" };
+        // The camera's update makes its culling planes from the tangent it just stored, the
+        // camera in EBX: call ...; movaps xmm0, [eax]; movaps [esp+0x20], xmm0.
+        constexpr game::CodeSite s_CullingPlanes{ 0x002034D6, "E8 ? ? ? ? 0F 28 00 0F 29 44 24 20" };
+        // A particle's size on screen, its projection factor in XMM1 and the view in EAX:
+        // mulss xmm0, xmm1; movss [esp+0xC], xmm0.
+        constexpr game::CodeSite s_ParticleSize{ 0x0016DF4D, "F3 0F 59 C1 F3 0F 11 44 24 0C F3 0F" };
+
+        constexpr int s_ConsoleDegrees = 70;
+        constexpr float s_HalfRadians = std::numbers::pi_v<float> / 360.f;
+
+        // The tangent's scale from the console's view to the setting's.
+        float s_Widening = 1.f;
+
+        // The view the zoom's update last stored, on the thread that updates the camera,
+        // and how much wider than the game's it is.
+        struct View
+        {
+            float FieldOfView = 0.f;
+            float Widening = 1.f;
+        };
+
+        thread_local View s_View;
+
+        void storeView(bjit::InstructionContext& context)
+        {
+            float& degrees = context.xmm(1).F32[0];
+            const float zoom = context.xmm(0).F32[0];
+            const auto* weapon = bjit::toPointer<const fixes::layout::WeaponInstance>(context.registerValue(bjit::Register::ECX));
+            const float sight = weapon && weapon->Optics ? weapon->Optics->Zoom : 1.f;
+            // Wide at the hip, the sight's own view once aimed down.
+            const float hip = sight > 1.f ? std::clamp((sight - zoom) / (sight - 1.f), 0.f, 1.f) : 1.f;
+            const float widening = std::lerp(1.f, s_Widening, hip);
+            degrees = std::atan(std::tan(degrees * s_HalfRadians) * widening) / s_HalfRadians;
+            s_View = { degrees, widening };
+        }
+
+        void widenCulling(bjit::InstructionContext& context)
+        {
+            auto* camera = bjit::toPointer<Camera>(context.registerValue(bjit::Register::EBX));
+            if (camera->FieldOfView == s_View.FieldOfView)
+            {
+                camera->CullingTangent *= s_View.Widening;
+            }
+        }
+
+        void sizeParticles(bjit::InstructionContext& context)
+        {
+            const auto* view = bjit::toPointer<const ParticleView>(context.registerValue(bjit::Register::EAX));
+            if (view->FieldOfView == s_View.FieldOfView)
+            {
+                context.xmm(1).F32[0] /= s_View.Widening;
+            }
+        }
+    }
+
+    void widenView(HookGroup& hooks, Settings& settings)
+    {
+        const auto degrees = static_cast<int>(settings.integer("display", "fov", s_ConsoleDegrees, 45, 140));
+        if (degrees == s_ConsoleDegrees)
+        {
+            return;
+        }
+        constexpr std::array sites{ s_StoreView, s_CullingPlanes, s_ParticleSize };
+        if (!game::present(game::CodeSearch(hooks.recompiler()), "the field of view", sites))
+        {
+            return;
+        }
+        s_Widening = std::tan(static_cast<float>(degrees) * s_HalfRadians) / std::tan(static_cast<float>(s_ConsoleDegrees) * s_HalfRadians);
+        hooks.hookInstruction(s_StoreView.Address, &storeView);
+        hooks.hookInstruction(s_CullingPlanes.Address, &widenCulling);
+        hooks.hookInstruction(s_ParticleSize.Address, &sizeParticles);
+        logLine("runtime: a field of view of {} degrees", degrees);
+    }
+}

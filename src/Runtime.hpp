@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Features.hpp"
 #include "fixes/GameFixes.hpp"
 #include "mods/Manifest.hpp"
 #include "mods/ModManager.hpp"
@@ -10,9 +11,9 @@
 
 namespace blackout
 {
-    // The runtime, as bRunner starts it: it fixes what BLACK assumed of the console, then
-    // loads the mods. Made before the title runs and destroyed once it has stopped, when
-    // the mods stop first and the fixes' hooks go after.
+    // The runtime, as bRunner starts it: it fixes what BLACK assumed of the console, adds
+    // its features, then loads the mods. Made before the title runs and destroyed once it
+    // has stopped, when the mods stop first and the features' and fixes' hooks go after.
     class Runtime
     {
     public:
@@ -27,6 +28,7 @@ namespace blackout
 
     private:
         fixes::GameFixes m_Fixes;
+        Features m_Features;
         mods::ModManager m_Mods;
     };
 }

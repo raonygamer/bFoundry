@@ -1,0 +1,35 @@
+#pragma once
+
+#include <nlohmann/json.hpp>
+
+#include <cstdint>
+#include <filesystem>
+#include <string_view>
+
+namespace blackout
+{
+    // The runtime's settings, kept in a JSON file in its data folder: an object for each
+    // feature, holding its values by name. A value that is missing or out of range reads as
+    // its default, and save writes every value read, so that the file lists what may be set.
+    // Read and saved as the runtime starts, before the title runs.
+    class Settings
+    {
+    public:
+        // Reads file; a missing or unreadable file reads as empty, and is logged if unreadable.
+        explicit Settings(std::filesystem::path file);
+
+        bool flag(std::string_view feature, std::string_view name, bool fallback);
+        std::int64_t integer(std::string_view feature, std::string_view name, std::int64_t fallback, std::int64_t minimum, std::int64_t maximum);
+
+        // Writes the file where what was read changed it, through a temporary file renamed
+        // over it.
+        void save() const;
+
+    private:
+        nlohmann::json& value(std::string_view feature, std::string_view name);
+
+        std::filesystem::path m_File;
+        nlohmann::json m_Values = nlohmann::json::object();
+        bool m_Changed = false;
+    };
+}

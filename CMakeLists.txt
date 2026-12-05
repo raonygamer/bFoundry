@@ -57,9 +57,12 @@ endif()
 configure_file(mod.json.in "${BLACKOUT_RUNTIME_PACKAGE_DIR}/mod.json" @ONLY)
 
 add_library(BlackoutRuntime MODULE
+    src/Features.cpp
     src/Module.cpp
     src/Runner.cpp
     src/Runtime.cpp
+    src/cinematics/IntroSkip.cpp
+    src/display/FieldOfView.cpp
     src/fixes/FrameClock.cpp
     src/fixes/FrontEnd.cpp
     src/fixes/GameFixes.cpp
@@ -81,6 +84,7 @@ add_library(BlackoutRuntime MODULE
     src/mods/ServiceTable.cpp
     src/mods/VersionRange.cpp
     src/platform/SharedLibrary.cpp
+    src/settings/Settings.cpp
 )
 target_include_directories(BlackoutRuntime PRIVATE src)
 target_link_libraries(BlackoutRuntime PRIVATE blackout::ModSDK nlohmann_json::nlohmann_json libhat::libhat ${CMAKE_DL_LIBS})

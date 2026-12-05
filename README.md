@@ -5,6 +5,16 @@ The runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLA
 ## What it does
 
 - **The game's fixes.** BLACK advances its world a thirtieth of a second each frame. The runtime gives its clock the time each frame took, capped at the console's, and scales what the game counts per frame, so that physics, debris, sounds, weapons, movement, the menus, the films and the reload blur keep the console's speed at any frame rate. It also skips a wait the loader adds for nothing and shortens the profile messages' hold. Each fix checks the game's code where it changes it and is left out where the code differs, so both the USA and European releases are fixed. bRunner's `--console-timing` keeps the console's timing.
+- **Features, as settings ask.** A wider or narrower field of view, and skipping the intro films. Their settings are in `mods/data/blackout-runtime/settings.json`, which the runtime fills with the defaults it reads:
+
+  ```json
+  {
+      "display": { "fov": 70 },
+      "cinematics": { "skip_intros": false }
+  }
+  ```
+
+  `display.fov` is the field of view in degrees, from 45 to 140; the console's is 70. Aiming down a sight blends back to the sight's view. The weapon in hand is drawn with the world's field of view for now.
 - **Mods.** It finds the mods in bRunner's mods folder and its `bundled` folder, picks one version of each, orders them by their dependencies and starts them, then stops them in reverse once the game has stopped.
 
 ## Mods
@@ -44,7 +54,7 @@ Mods link the `blackout::ModSDK` target, which brings bRunner's and bJIT's heade
 
 ## Status
 
-The features the runtime had under Blackout Legacy's static recompiler (menus, input, display options, fonts, textures, cinematics) depended on Windows and that recompiler's hooks, and are being rebuilt on bJIT and bRunner.
+The features the runtime had under Blackout Legacy's static recompiler depended on Windows and that recompiler's hooks, and are being rebuilt on bJIT and bRunner. The field of view and skipping the intros are back. Still to come: the in-game settings menus, input, the rest of the display options, fonts, textures, translations, and the view model's own field of view, which needs bRunner to draw the weapon with a projection of its own.
 
 ## License
 
