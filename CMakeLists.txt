@@ -81,6 +81,7 @@ add_library(BlackoutRuntime MODULE
     src/hooks/OwnedHookGroup.cpp
     src/interface/HUDPlacement.cpp
     src/interface/ColourVision.cpp
+    src/interface/FrameCounter.cpp
     src/interface/Interface.cpp
     src/interface/MenuRails.cpp
     src/interface/MenuTiming.cpp

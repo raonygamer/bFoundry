@@ -22,11 +22,11 @@ namespace blackout::interface
 
         // The front end's update (0x124330) handing Apt the milliseconds of its step, the
         // front end in EBP: push ecx; call AptAdvance; mov eax, [ebp+0x381C]; add esp, 0x14.
-        constexpr game::CodeSite s_Advance = { 0x00124624, "51 E8 ? ? ? ? 8B 85 1C 38 00 00 83 C4 14" };
+        constexpr game::CodeSite Advance = { 0x00124624, "51 E8 ? ? ? ? 8B 85 1C 38 00 00 83 C4 14" };
         // Right after it.
-        constexpr game::CodeSite s_Advanced = { 0x0012462A, "8B 85 1C 38 00 00 83 C4 14 48" };
+        constexpr game::CodeSite Advanced = { 0x0012462A, "8B 85 1C 38 00 00 83 C4 14 48" };
         // The front end drawing Apt's movies: call AptDisplay; dec word [0x2F427C].
-        constexpr game::CodeSite s_Display = { 0x00121EC1, "E8 ? ? ? ? 66 FF 0D" };
+        constexpr game::CodeSite Display = { 0x00121EC1, "E8 ? ? ? ? 66 FF 0D" };
         constexpr game::Address DisplayReturn = { 0x00121EC6 };
         // Apt's clock, in milliseconds, at its last frame.
         constexpr game::Address AptTick = { 0x002EC9C8 };
@@ -58,19 +58,19 @@ namespace blackout::interface
 
     void Interface::installMenus(const GSymbolTable& symbols)
     {
-        constexpr std::array sites = { s_Advance, s_Advanced };
+        constexpr std::array sites = { Advance, Advanced };
         if (!m_AptAdvance || !symbols.find("AptCIH::measureBounds") || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", sites))
         {
             Logger::warn("the menus are left as the game times and lays them out");
             return;
         }
-        m_Hooks.hookInstruction(s_Advance.Address, [this](bjit::InstructionContext& context)
+        m_Hooks.hookInstruction(Advance.Address, [this](bjit::InstructionContext& context)
         {
             const auto* frontEnd = bjit::toPointer<const layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
             std::uint32_t& elapsed = context.registerValue(bjit::Register::ECX);
             elapsed = m_Timing.advance(*frontEnd, elapsed, m_AptAdvance);
         });
-        m_Hooks.hookInstruction(s_Advanced.Address, [this](bjit::InstructionContext&)
+        m_Hooks.hookInstruction(Advanced.Address, [this](bjit::InstructionContext&)
         {
             layOut();
         });
@@ -79,7 +79,7 @@ namespace blackout::interface
 
     void Interface::installDrawing(const GSymbolTable& symbols)
     {
-        constexpr std::array sites = { s_Display };
+        constexpr std::array sites = { Display };
         const GSymbol* const display = symbols.find("AptDisplay");
         if (!display || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' motion", sites))
         {
@@ -118,7 +118,9 @@ namespace blackout::interface
         const GPointer<apt::CIH> loading = pool && !menu ? pool->level(apt::AnimationPool::LoadingLevel) : nullptr;
         const GPointer<apt::CIH> page = pool ? pool->level(apt::AnimationPool::MenuLevel) : nullptr;
         ui::animation::MovieInterpolation::Draw draw;
-        draw.Root = loading ? loading : page ? page : menu ? first : nullptr;
+        draw.Root = loading ? loading : page ? page
+                                    : menu   ? first
+                                             : nullptr;
         draw.FirstMovie = menu ? first : nullptr;
         draw.Tick = bjit::load<std::uint32_t>(AptTick);
         if (const GPointer<const apt::Character> character = first ? first->character() : nullptr)

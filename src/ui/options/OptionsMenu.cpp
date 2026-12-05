@@ -19,7 +19,7 @@ namespace blackout::ui::options
         // The front end's update (0x124330), with the front end in EBP, right after it has
         // read the frame's press (call 0x118B70) and before it runs the page: cmp dword
         // [ebp+0x3884], 1; push ebx; jne.
-        constexpr game::CodeSite s_PageInput = { 0x00124374, "83 BD 84 38 00 00 01 53 0F 85" };
+        constexpr game::CodeSite PageInput = { 0x00124374, "83 BD 84 38 00 00 01 53 0F 85" };
     }
 
     OptionsMenu::OptionsMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, OptionCatalog& catalog, const animation::SelectorLayout& selector) :
@@ -32,12 +32,12 @@ namespace blackout::ui::options
         {
             return;
         }
-        constexpr std::array sites = { s_PageInput };
+        constexpr std::array sites = { PageInput };
         if (!game::present(game::CodeSearch(recompiler), "the options menus", sites) || !m_Texts.hook(m_Hooks, symbols))
         {
             return;
         }
-        m_Hooks.hookInstruction(s_PageInput.Address, [this](bjit::InstructionContext& context)
+        m_Hooks.hookInstruction(PageInput.Address, [this](bjit::InstructionContext& context)
         {
             update(*bjit::toPointer<layout::FrontEnd>(context.registerValue(bjit::Register::EBP)));
         });

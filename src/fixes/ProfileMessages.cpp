@@ -38,17 +38,17 @@ namespace blackout::fixes
 
         // Shows a message, the manager in ESI: xor ecx, ecx; cmp edx, ecx. Where it has set
         // the hold to 3.2 seconds, or none: mov dword [esi+0x500], -1.
-        constexpr game::CodeSite s_ShowMessage = { 0x001F3140, "33 C9 3B D1 8D 46 3A 66 89 08 66 89" };
-        constexpr game::CodeSite s_MessageShown = { 0x001F3178, "C7 86 00 05 00 00 FF FF FF FF C6 86" };
+        constexpr game::CodeSite ShowMessage = { 0x001F3140, "33 C9 3B D1 8D 46 3A 66 89 08 66 89" };
+        constexpr game::CodeSite MessageShown = { 0x001F3178, "C7 86 00 05 00 00 FF FF FF FF C6 86" };
         // Starts the manager's work, such as a save, the manager in EDI: push esi;
         // lea esi, [edi+0x588].
-        constexpr game::CodeSite s_StartWork = { 0x001FB560, "56 8D B7 88 05 00 00 6A 00 33 C0 8B" };
+        constexpr game::CodeSite StartWork = { 0x001FB560, "56 8D B7 88 05 00 00 6A 00 33 C0 8B" };
         // Whether the message's hold is over, the manager in EAX, the answer in AL; the
         // answer's end, with AL 1: pop esi; ret.
-        constexpr game::CodeSite s_HoldExpired = { 0x001FE1D0, "56 8B F0 F3 0F 10 86 04 05 00 00 0F" };
-        constexpr game::CodeSite s_HoldAnswered = { 0x001FE255, "5E C3 CC CC CC CC CC CC CC CC CC C6" };
+        constexpr game::CodeSite HoldExpired = { 0x001FE1D0, "56 8B F0 F3 0F 10 86 04 05 00 00 0F" };
+        constexpr game::CodeSite HoldAnswered = { 0x001FE255, "5E C3 CC CC CC CC CC CC CC CC CC C6" };
 
-        constexpr float s_HoldSeconds = 1.f;
+        constexpr float HoldSeconds = 1.f;
 
         // The manager whose work runs, until it shows its next message.
         std::atomic<bjit::Address> s_Working = 0;
@@ -66,7 +66,7 @@ namespace blackout::fixes
             auto* manager = bjit::toPointer<ProfileManager>(context.registerValue(bjit::Register::ESI));
             if (manager->SecondsLeft > 0.f)
             {
-                manager->SecondsLeft = s_HoldSeconds;
+                manager->SecondsLeft = HoldSeconds;
             }
         }
 
@@ -94,15 +94,15 @@ namespace blackout::fixes
 
     void shortenProfileMessages(HookGroup& hooks)
     {
-        constexpr std::array sites = { s_ShowMessage, s_MessageShown, s_StartWork, s_HoldExpired, s_HoldAnswered };
+        constexpr std::array sites = { ShowMessage, MessageShown, StartWork, HoldExpired, HoldAnswered };
         if (!game::present(game::CodeSearch(*runner().Recompiler), "profile messages' hold", sites))
         {
             return;
         }
-        hooks.hookInstruction(s_ShowMessage.Address, &showMessage);
-        hooks.hookInstruction(s_MessageShown.Address, &messageShown);
-        hooks.hookInstruction(s_StartWork.Address, &startWork);
-        hooks.hookInstruction(s_HoldExpired.Address, &checkHold);
-        hooks.hookInstruction(s_HoldAnswered.Address, &answerHold);
+        hooks.hookInstruction(ShowMessage.Address, &showMessage);
+        hooks.hookInstruction(MessageShown.Address, &messageShown);
+        hooks.hookInstruction(StartWork.Address, &startWork);
+        hooks.hookInstruction(HoldExpired.Address, &checkHold);
+        hooks.hookInstruction(HoldAnswered.Address, &answerHold);
     }
 }

@@ -21,12 +21,12 @@ namespace blackout::interface
     {
         // The items' draw (0x21260) calling an item's own draw, the item in EBX: call
         // [ebx+0x44]; mov ebx, [ebx]; add esp, 8; test ebx, ebx.
-        constexpr game::CodeSite s_ItemDraw = { 0x0002139D, "FF 53 44 8B 1B 83 C4 08 85 DB 0F 85" };
+        constexpr game::CodeSite ItemDraw = { 0x0002139D, "FF 53 44 8B 1B 83 C4 08 85 DB 0F 85" };
         // The front end's Flash beginning its 2D drawing: call Draw2D::begin; xor esi, esi.
-        constexpr game::CodeSite s_FlashBegin = { 0x00121E7D, "E8 ? ? ? ? 33 F6 E8" };
+        constexpr game::CodeSite FlashBegin = { 0x00121E7D, "E8 ? ? ? ? 33 F6 E8" };
         constexpr game::Address FlashBeginReturn = { 0x00121E82 };
         // The player's HUD drawing its list: call HUDList::draw; pop esi; mov esp, ebp.
-        constexpr game::CodeSite s_PlayerList = { 0x0013C02A, "E8 ? ? ? ? 5E 8B E5 5D C3" };
+        constexpr game::CodeSite PlayerList = { 0x0013C02A, "E8 ? ? ? ? 5E 8B E5 5D C3" };
         constexpr game::Address PlayerListReturn = { 0x0013C02F };
         // The title's fade, a rectangle over the whole screen, drawn as an item.
         constexpr game::Address TitleFade = { 0x000D71A0 };
@@ -50,7 +50,7 @@ namespace blackout::interface
 
     bool HUDPlacement::install(HookGroup& hooks, const GSymbolTable& symbols)
     {
-        constexpr std::array sites = { s_ItemDraw, s_FlashBegin, s_PlayerList };
+        constexpr std::array sites = { ItemDraw, FlashBegin, PlayerList };
         const std::array names = { "Draw2D::begin", "Draw2D::end", "HUDList::draw", "Batch2D::solidRectangles", "Batch2D::texturedStrip", "Batch2D::texturedRectangles" };
         for (const char* name : names)
         {
@@ -86,7 +86,7 @@ namespace blackout::interface
                 batch(frame, shape);
             }, CallingConvention::Cdecl, 3);
         }
-        hooks.hookInstruction(s_ItemDraw.Address, [this](bjit::InstructionContext& context)
+        hooks.hookInstruction(ItemDraw.Address, [this](bjit::InstructionContext& context)
         {
             drawItem(context.registerValue(bjit::Register::EBX));
         });

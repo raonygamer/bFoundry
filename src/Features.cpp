@@ -10,13 +10,15 @@
 namespace blackout
 {
     Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options) :
-        m_Hooks(recompiler),
         m_Settings(settings),
         m_Presentation(presentation),
         m_ColourVision(presentation),
-        m_Interface(recompiler, symbols)
+        m_FrameCounter(presentation),
+        m_Interface(recompiler, symbols),
+        m_Hooks(recompiler)
     {
         using interface::ColourVision;
+        using interface::FrameCounter;
         using interface::MenuTiming;
         using ui::options::OptionPage;
         using ui::options::OptionRow;
@@ -26,6 +28,7 @@ namespace blackout
         MenuTiming::setSpeed(static_cast<std::int32_t>(m_Settings.integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
         setPauseUnfocused(m_Settings.flag("interface", "pause_unfocused", true));
         m_ColourVision.setMode(static_cast<std::int32_t>(m_Settings.integer("interface", "colour_blind", ColourVision::Off, ColourVision::Off, ColourVision::ModeCount - 1)));
+        FrameCounter::setShown(m_Settings.flag("interface", "fps_counter", false));
         m_Settings.save();
         const auto save = [this]
         {
@@ -74,6 +77,14 @@ namespace blackout
             {
                 m_ColourVision.setMode(mode);
                 m_Settings.setInteger("interface", "colour_blind", m_ColourVision.mode());
+            }));
+        }
+        if (m_FrameCounter.install(m_Hooks, symbols))
+        {
+            interfacePage.Rows.push_back(OptionRow::toggle("FPS COUNTER", &FrameCounter::shown, [this](bool shown)
+            {
+                FrameCounter::setShown(shown);
+                m_Settings.setFlag("interface", "fps_counter", shown);
             }));
         }
         if (!interfacePage.Rows.empty())

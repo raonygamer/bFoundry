@@ -2,6 +2,7 @@
 
 #include "hooks/OwnedHookGroup.hpp"
 #include "interface/ColourVision.hpp"
+#include "interface/FrameCounter.hpp"
 #include "interface/Interface.hpp"
 #include "settings/Settings.hpp"
 
@@ -42,11 +43,13 @@ namespace blackout
     private:
         void setPauseUnfocused(bool pausing);
 
-        hooks::OwnedHookGroup m_Hooks;
         Settings m_Settings;
         brunner::Presentation* m_Presentation;
         bool m_PauseUnfocused = true;
         interface::ColourVision m_ColourVision;
+        interface::FrameCounter m_FrameCounter;
         interface::Interface m_Interface;
+        // Last, so that its hooks go first.
+        hooks::OwnedHookGroup m_Hooks;
     };
 }

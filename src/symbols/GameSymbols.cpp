@@ -22,7 +22,7 @@ namespace blackout::symbols
             game::CodeSite Site;
         };
 
-        constexpr std::array<GameSymbol, 29> KnownSymbols = { {
+        constexpr std::array<GameSymbol, 30> KnownSymbols = { {
             // The C runtime's heap, cdecl: malloc(size), realloc(block, size), free(block).
             { "CRT::malloc", SymbolKind::Function, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } },
             { "CRT::realloc", SymbolKind::Function, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } },
@@ -95,6 +95,10 @@ namespace blackout::symbols
             // void (), cdecl: begins the game's 2D drawing, the front end's Flash (from
             // 0x121E7D) and the HUD's; sets the 2D flags at 0x2F3694 and 0x2F3714.
             { "Draw2D::begin", SymbolKind::Function, { 0x000D99A0, "83 EC 20 B8 01 00 00 00 53 33 C9 56 A3 ? ? ? ? A2" } },
+            // void (font, text, x, y, size, colour), stdcall: queues text, UTF-16 and ended
+            // by a zero, in font at x and y in the viewport's pixels, size pixels high, in
+            // colour, four floats, red, green, blue and alpha.
+            { "Draw2D::text", SymbolKind::Function, { 0x000D9600, "55 8B EC 81 EC 9C 00 00 00 8B 45 0C 0F B7 00" } },
             // void (), cdecl: ends it (the Flash's from 0x121EDB).
             { "Draw2D::end", SymbolKind::Function, { 0x000D3740, "A1 ? ? ? ? 85 C0 8B 0D ? ? ? ? BA 01 00 00 00 75 18" } },
             // void (list), stdcall, ret 4, the list in ECX: draws a HUD's items, the player's

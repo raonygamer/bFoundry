@@ -16,11 +16,11 @@ namespace blackout::fixes
     {
         // The sound update (0x14B4F0), once it has serviced the mixer: xor eax, eax, to
         // count down the delays at 0x2AB27C.
-        constexpr game::CodeSite s_CountDown = { 0x0014B4F5, "33 C0 EB 07 8D A4 24 00 00 00 00 8B" };
+        constexpr game::CodeSite CountDown = { 0x0014B4F5, "33 C0 EB 07 8D A4 24 00 00 00 00 8B" };
         // Each delay's step, the next delay in EAX: dec ecx; mov [eax+0x2AB27C], ecx.
-        constexpr game::CodeSite s_StepDelay = { 0x0014B50A, "49 89 88 ? ? ? ? 83 C0 04 83 F8" };
+        constexpr game::CodeSite StepDelay = { 0x0014B50A, "49 89 88 ? ? ? ? 83 C0 04 83 F8" };
         // The four byte delays after them: dec al; mov [delay], al.
-        constexpr std::array<game::CodeSite, 4> s_StepByteDelays = { {
+        constexpr std::array<game::CodeSite, 4> StepByteDelays = { {
             { 0x0014B522, "FE C8 A2 ? ? ? ? A0 ? ? ? ? 84 C0" },
             { 0x0014B532, "FE C8 A2 ? ? ? ? A0 ? ? ? ? 84 C0" },
             { 0x0014B542, "FE C8 A2 ? ? ? ? A0 ? ? ? ? 84 C0" },
@@ -48,14 +48,14 @@ namespace blackout::fixes
 
     void countSoundsInConsoleFrames(HookGroup& hooks)
     {
-        constexpr std::array sites = { s_CountDown, s_StepDelay, s_StepByteDelays[0], s_StepByteDelays[1], s_StepByteDelays[2], s_StepByteDelays[3] };
+        constexpr std::array sites = { CountDown, StepDelay, StepByteDelays[0], StepByteDelays[1], StepByteDelays[2], StepByteDelays[3] };
         if (!game::present(game::CodeSearch(*runner().Recompiler), "the sounds' delays", sites))
         {
             return;
         }
-        hooks.hookInstruction(s_CountDown.Address, &startCount);
-        hooks.hookInstruction(s_StepDelay.Address, &holdDelay);
-        for (const game::CodeSite& site : s_StepByteDelays)
+        hooks.hookInstruction(CountDown.Address, &startCount);
+        hooks.hookInstruction(StepDelay.Address, &holdDelay);
+        for (const game::CodeSite& site : StepByteDelays)
         {
             hooks.hookInstruction(site.Address, &holdDelay);
         }
