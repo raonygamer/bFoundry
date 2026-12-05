@@ -24,8 +24,9 @@ namespace blackout::ui::options
 namespace blackout::display
 {
     // How bRunner shows the game, as MONITOR sets it: the display the window is on, its
-    // mode and resolution, which wait for APPLY, the render scale, vertical sync, the frame
-    // rate's limit and the game's brightness, which change at once. Read from the settings
+    // mode and resolution, which wait for APPLY, the render scale, vertical sync, HDR
+    // output, the frame rate's limit and the game's brightness, which change at once. HDR
+    // lifts the game's highlights toward the display's peak. Read from the settings
     // and applied as it is made, and kept in them. On the title's thread.
     class BLACKOUT_API DisplaySettings
     {
@@ -72,6 +73,8 @@ namespace blackout::display
         std::string brightnessLabel() const;
         bool stepBrightness(int steps);
         void setVerticalSync(bool on);
+        std::string hdrLabel() const;
+        bool toggleHDR();
 
         bool apply();
         bool reset();
@@ -86,5 +89,6 @@ namespace blackout::display
         Placement m_Pending;
         std::uint32_t m_FrameLimit = RefreshRate;
         bool m_VerticalSync = true;
+        bool m_HDR = true;
     };
 }

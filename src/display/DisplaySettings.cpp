@@ -48,8 +48,10 @@ namespace blackout::display
         m_Render.setPercent(static_cast<std::int32_t>(m_Settings.integer(Section, "render_percent", RenderResolution::DefaultPercent, RenderResolution::LeastPercent, RenderResolution::MostPercent)));
         m_FrameLimit = static_cast<std::uint32_t>(m_Settings.integer(Section, "fps_cap", RefreshRate, 0, std::numeric_limits<std::int32_t>::max()));
         m_VerticalSync = m_Settings.flag(Section, "vsync", true);
+        m_HDR = m_Settings.flag(Section, "hdr_output", true);
         m_Presentation.setFrameLimit(m_FrameLimit);
         m_Presentation.setVerticalSync(m_VerticalSync);
+        m_Presentation.setHDROutput(m_HDR, brunner::HDRGrading::ExpandHighlights);
         begin();
         applyPlacement();
     }
@@ -116,6 +118,17 @@ namespace blackout::display
             setVerticalSync(on);
         }),
                     11);
+        monitor.add(OptionRow::custom("blackout-display/hdr_output", [this]
+        {
+            return hdrLabel();
+        }, [this](int)
+        {
+            return toggleHDR();
+        }, [this]
+        {
+            return toggleHDR();
+        }),
+                    12);
         monitor.add(OptionRow::custom("blackout-display/max_frame_rate", [this]
         {
             return frameLimitLabel();
@@ -268,6 +281,27 @@ namespace blackout::display
         return true;
     }
 
+    std::string DisplaySettings::hdrLabel() const
+    {
+        if (!m_Presentation.hdrAvailable())
+        {
+            return "blackout-i18n/not_supported";
+        }
+        return m_HDR ? "blackout-i18n/on" : "blackout-i18n/off";
+    }
+
+    bool DisplaySettings::toggleHDR()
+    {
+        if (!m_Presentation.hdrAvailable())
+        {
+            return false;
+        }
+        m_HDR = !m_HDR;
+        m_Presentation.setHDROutput(m_HDR, brunner::HDRGrading::ExpandHighlights);
+        m_Settings.setFlag(Section, "hdr_output", m_HDR);
+        return true;
+    }
+
     void DisplaySettings::setVerticalSync(bool on)
     {
         m_VerticalSync = on;
@@ -296,6 +330,9 @@ namespace blackout::display
         m_Presentation.setFrameLimit(m_FrameLimit);
         m_Settings.setInteger(Section, "fps_cap", m_FrameLimit);
         setVerticalSync(true);
+        m_HDR = true;
+        m_Presentation.setHDROutput(m_HDR, brunner::HDRGrading::ExpandHighlights);
+        m_Settings.setFlag(Section, "hdr_output", m_HDR);
         brightness::setPercent(brightness::Default);
         applyPlacement();
         persistPlacement();
