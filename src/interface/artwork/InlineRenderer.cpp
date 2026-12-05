@@ -4,6 +4,7 @@
 #include "game/Address.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
+#include "interface/Draw2D.hpp"
 #include "interface/HUDPlacement.hpp"
 
 #include <blackout/GFunction.hpp>
@@ -26,15 +27,8 @@ namespace blackout::interface
         // Draw2D::text drawing its rectangles: call Batch2D::texturedRectangles; movss.
         constexpr game::CodeSite TextRectangles = { 0x000D987B, "E8 ? ? ? ? F3 0F 10 45 F8 F3 0F 10 4D A0" };
         constexpr game::Address TextRectanglesReturn = { 0x000D9880 };
-        // Draws what the 2D batch holds, where its material is about to change.
-        constexpr game::CodeSite FlushBatch = { 0x000D4C50, "F6 05 ? ? ? ? 10 75 15 56 57 B9 08 00 00 00 BE" };
-        // Sets the 2D drawing's texture from Material.
-        constexpr game::CodeSite ApplyMaterial = { 0x00029EF0, "51 A1 ? ? ? ? 53 55 33 DB 3B C3 56 57" };
         constexpr game::Address PickupPositions = { 0x002EDB00 };
         constexpr game::Address PickupCoordinates = { 0x002EEAE0 };
-        constexpr game::Address Material = { 0x0056EF30 };
-        // Whether the 2D batch holds anything.
-        constexpr game::Address Pending = { 0x002F3710 };
 
         // An image's size against the line's height, to match the keycaps' look.
         constexpr float ImageScale = 1.65f;
@@ -77,18 +71,18 @@ namespace blackout::interface
         // Binds material to the 2D drawing, drawing what it holds first.
         void bind(bjit::Address material)
         {
-            if (*GPointer<const std::uint32_t>(Pending) != 0)
+            if (*GPointer<const std::uint32_t>(draw2d::Pending) != 0)
             {
-                GFunction<void()>(FlushBatch.Address)();
+                GFunction<void()>(draw2d::FlushBatch.Address)();
             }
-            *GPointer<bjit::Address>(Material) = material;
-            GFunction<void()>(ApplyMaterial.Address)();
+            *GPointer<bjit::Address>(draw2d::Material) = material;
+            GFunction<void()>(draw2d::ApplyMaterial.Address)();
         }
     }
 
     bool InlineRenderer::install(HookGroup& hooks, const GSymbolTable& symbols, HUDPlacement& hud)
     {
-        constexpr std::array sites = { PickupLayout, TextRectangles, FlushBatch, ApplyMaterial };
+        constexpr std::array sites = { PickupLayout, TextRectangles, draw2d::FlushBatch, draw2d::ApplyMaterial };
         const GSymbol* const text = symbols.find("Draw2D::text");
         if (!text || !symbols.find("Batch2D::texturedRectangles"))
         {
@@ -205,7 +199,7 @@ namespace blackout::interface
             draw();
         };
         GPointer<TextureHeader> texture;
-        const bjit::Address previous = *GPointer<const bjit::Address>(Material);
+        const bjit::Address previous = *GPointer<const bjit::Address>(draw2d::Material);
         std::uint32_t start = 0;
         for (std::uint32_t index = 0; index < data.Count; ++index)
         {

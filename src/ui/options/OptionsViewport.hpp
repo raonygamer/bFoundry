@@ -17,9 +17,9 @@ namespace blackout::ui::options
     class OptionsViewport
     {
     public:
-        // Lays out holder's stock rows and extra after them. False where the page is not
-        // as layout has it.
-        bool bind(GPointer<apt::CIH> holder, const OptionLayout& layout, std::span<const GPointer<apt::CIH>> extra);
+        // Lays out holder's stock rows and extra after them, but for extra's first leading,
+        // which go before them. False where the page is not as layout has it.
+        bool bind(GPointer<apt::CIH> holder, const OptionLayout& layout, std::span<const GPointer<apt::CIH>> extra, std::size_t leading);
 
         // Places the row of label where it will show once the focus moves to it, for the
         // movie's selector to move to it.

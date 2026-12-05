@@ -2,9 +2,13 @@
 
 #include "apt/Script.hpp"
 #include "hooks/OwnedHookGroup.hpp"
+#include "interface/ControlSurface.hpp"
+#include "interface/GameCanvas.hpp"
 #include "interface/HUDPlacement.hpp"
 #include "interface/MenuTiming.hpp"
 #include "interface/artwork/InlineRenderer.hpp"
+#include "interface/prompts/MenuArtwork.hpp"
+#include "interface/prompts/MenuLegends.hpp"
 #include "ui/ClipGeometry.hpp"
 #include "ui/animation/MenuAnimation.hpp"
 #include "ui/animation/MovieInterpolation.hpp"
@@ -37,6 +41,11 @@ namespace blackout::interface
             m_HUD.setHidden(std::move(hidden));
         }
 
+        // The player's input, which the menus' footers and the controls beside the HUD show,
+        // and the captions their labels show in; before the title runs, and outliving the
+        // interface.
+        void setInput(input::Controls& controls, const i18n::Captions& captions) noexcept;
+
         // The menus' selector, as laid out for the display.
         const ui::animation::SelectorLayout& selector() const noexcept
         {
@@ -59,6 +68,10 @@ namespace blackout::interface
         ui::animation::MovieInterpolation m_Interpolation;
         HUDPlacement m_HUD;
         InlineRenderer m_Inline;
+        GameCanvas m_Canvas;
+        MenuArtwork m_MenuArtwork;
+        MenuLegends m_Legends;
+        ControlSurface m_Surface;
         bool m_Timed = false;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;

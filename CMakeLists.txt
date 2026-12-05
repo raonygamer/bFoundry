@@ -122,7 +122,9 @@ add_library(BlackoutRuntime MODULE
     src/input/settings/KeyboardSettings.cpp
     src/interface/HUDPlacement.cpp
     src/interface/ColourVision.cpp
+    src/interface/ControlSurface.cpp
     src/interface/FrameCounter.cpp
+    src/interface/GameCanvas.cpp
     src/interface/Interface.cpp
     src/interface/MenuRails.cpp
     src/interface/MenuTiming.cpp
@@ -131,6 +133,8 @@ add_library(BlackoutRuntime MODULE
     src/interface/artwork/PromptAtlas.cpp
     src/interface/prompts/ControllerArtwork.cpp
     src/interface/prompts/InlinePrompts.cpp
+    src/interface/prompts/MenuArtwork.cpp
+    src/interface/prompts/MenuLegends.cpp
     src/interface/prompts/PromptWording.cpp
     src/mods/LoadOrder.cpp
     src/mods/Manifest.cpp

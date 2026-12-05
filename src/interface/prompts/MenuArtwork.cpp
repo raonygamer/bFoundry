@@ -1,0 +1,177 @@
+#include "interface/prompts/MenuArtwork.hpp"
+
+#include "interface/GameCanvas.hpp"
+#include "interface/artwork/PromptAtlas.hpp"
+#include "ui/ClipGeometry.hpp"
+
+#include <blackout/Padding.hpp>
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+
+namespace blackout::interface
+{
+    namespace
+    {
+        // A text field's first line, as it lays its text out: in the field's own space.
+        struct TextLine
+        {
+            float Left, Top, Width, Height;
+        };
+
+        struct LineLayout
+        {
+            Padding<0x10> Unknown0;
+            GPointer<const TextLine> Line;
+        };
+
+        // A text field's instance data, as far as its layout goes.
+        struct TextLayout
+        {
+            Padding<0x20> Unknown0;
+            GPointer<const LineLayout> Layout;
+        };
+
+        // How deep in a clip a caption is looked for.
+        constexpr unsigned CaptionDepth = 4;
+        constexpr float LeastSize = 12.f;
+        constexpr float MostSize = 20.f;
+        // The gap between an image and its caption's text, or its clip.
+        constexpr float CaptionGap = 4.f;
+        constexpr float ClipGap = 2.f;
+        constexpr std::string_view AnyKey = "K:KEY";
+
+        GPointer<apt::CIH> firstField(GPointer<apt::CIH> clip, unsigned depth)
+        {
+            unsigned remaining = 256;
+            for (GPointer<apt::CIH> child = clip->firstChild(); child && remaining-- != 0; child = child->Next)
+            {
+                if (child->text())
+                {
+                    return child;
+                }
+                if (depth != 0)
+                {
+                    if (const GPointer<apt::CIH> field = firstField(child, depth - 1))
+                    {
+                        return field;
+                    }
+                }
+            }
+            return nullptr;
+        }
+
+        // Where the caption's first line starts, on the stage, across, and its middle.
+        bool captionOrigin(GPointer<apt::CIH> field, float& x, float& y)
+        {
+            if (!field || !field->text())
+            {
+                return false;
+            }
+            const GPointer<const LineLayout> layout = GPointer<const TextLayout>(field->Data)->Layout;
+            if (!layout || !layout->Line)
+            {
+                return false;
+            }
+            const TextLine& line = *layout->Line;
+            if (!(line.Height > 0.f && line.Height < 256.f))
+            {
+                return false;
+            }
+            const float middle = line.Top + .5f * line.Height;
+            const apt::Matrix& local = field->Matrix;
+            const float px = local.A * line.Left + local.C * middle + local.X;
+            const float py = local.B * line.Left + local.D * middle + local.Y;
+            const apt::Matrix parent = ui::ClipGeometry::parentTransform(field);
+            const float left = parent.A * px + parent.C * py + parent.X;
+            const float centre = parent.B * px + parent.D * py + parent.Y;
+            if (!std::isfinite(left) || !std::isfinite(centre))
+            {
+                return false;
+            }
+            x = left;
+            y = centre;
+            return true;
+        }
+    }
+
+    bool MenuArtwork::place(GPointer<apt::CIH> clip, std::string_view name)
+    {
+        if (!clip || name.empty())
+        {
+            return false;
+        }
+        std::uint32_t image = m_Atlas.find(name);
+        if (image == 0 && name.starts_with("K:"))
+        {
+            image = m_Atlas.find(AnyKey);
+        }
+        if (image == 0)
+        {
+            return false;
+        }
+        m_Anchors.push_back({ clip, clip->Parent, firstField(clip, CaptionDepth), clip->Data, image });
+        return true;
+    }
+
+    void MenuArtwork::capture(GPointer<apt::CIH> root)
+    {
+        m_Frame.clear();
+        if (!m_Anchors.empty() && root)
+        {
+            collect(root, ui::ClipGeometry::stageInset());
+        }
+    }
+
+    void MenuArtwork::collect(GPointer<apt::CIH> parent, float inset)
+    {
+        for (GPointer<apt::CIH> child = parent->firstChild(); child; child = child->Next)
+        {
+            if (!child->visible())
+            {
+                continue;
+            }
+            for (const Anchor& anchor : m_Anchors)
+            {
+                if (anchor.Clip != child || anchor.Parent != parent || anchor.Data != child->Data)
+                {
+                    continue;
+                }
+                const std::optional<apt::Bounds> box = m_Geometry.stageBounds(child);
+                const float height = box ? box->Bottom - box->Top : 0.f;
+                if (!(height > 0.f && std::isfinite(height)))
+                {
+                    continue;
+                }
+                const float size = std::clamp(height, LeastSize, MostSize);
+                float left = box->Left;
+                float middle = .5f * (box->Top + box->Bottom);
+                const bool captioned = captionOrigin(anchor.Field, left, middle);
+                float opacity = 1.f;
+                for (GPointer<apt::CIH> node = child; node; node = node->Parent)
+                {
+                    opacity *= std::bit_cast<float>(node->CXForm.Words[0]);
+                }
+                m_Frame.push_back({ anchor.Image, left - size - (captioned ? CaptionGap : ClipGap) + inset, middle - .5f * size, size, std::clamp(opacity, 0.f, 1.f) });
+            }
+            collect(child, inset);
+        }
+    }
+
+    void MenuArtwork::draw(GameCanvas& canvas)
+    {
+        if (m_Frame.empty())
+        {
+            return;
+        }
+        canvas.drawInMovie([this, &canvas]
+        {
+            for (const Sprite& sprite : m_Frame)
+            {
+                canvas.sprite(sprite.Image, sprite.X, sprite.Y, sprite.Size, sprite.Size, sprite.Opacity);
+            }
+        });
+        m_Frame.clear();
+    }
+}

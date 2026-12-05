@@ -28,7 +28,7 @@ namespace blackout::ui::options
         }
     }
 
-    bool OptionsViewport::bind(GPointer<apt::CIH> holder, const OptionLayout& layout, std::span<const GPointer<apt::CIH>> extra)
+    bool OptionsViewport::bind(GPointer<apt::CIH> holder, const OptionLayout& layout, std::span<const GPointer<apt::CIH>> extra, std::size_t leading)
     {
         m_Rows.clear();
         for (std::size_t index = 0; index < layout.StockCount; ++index)
@@ -88,12 +88,20 @@ namespace blackout::ui::options
             return false;
         }
         m_Anchor = m_Rows.front().Label;
+        const float top = m_Rows.front().Y;
         const float pitch = m_Rows.front().Height;
-        float y = m_Rows.back().Y + m_Rows.back().Height;
+        const std::size_t stockCount = m_Rows.size();
         for (const GPointer<apt::CIH> clip : extra)
         {
-            m_Rows.push_back({ clip, y, pitch, { { clip, 0.f } }, true, true });
-            y += pitch;
+            m_Rows.push_back({ clip, 0.f, pitch, { { clip, 0.f } }, true, true });
+        }
+        leading = std::min(leading, extra.size());
+        std::rotate(m_Rows.begin(), m_Rows.begin() + static_cast<std::ptrdiff_t>(stockCount), m_Rows.begin() + static_cast<std::ptrdiff_t>(stockCount + leading));
+        float y = top;
+        for (Row& row : m_Rows)
+        {
+            row.Y = y;
+            y += row.Height;
         }
         m_Offset = 0.f;
         return true;

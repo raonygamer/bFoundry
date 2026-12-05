@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <format>
+#include <span>
 
 namespace blackout::ui::options
 {
@@ -69,7 +70,12 @@ namespace blackout::ui::options
         {
             return false;
         }
-        if (!m_Viewport.bind(holder, layout, buttons))
+        // The entries ordered before the game's own lead the page, ahead of its rows.
+        const auto leading = static_cast<std::size_t>(std::ranges::count_if(pages, [&catalog](std::size_t index)
+        {
+            return catalog.pages()[index].Order < 0;
+        }));
+        if (!m_Viewport.bind(holder, layout, buttons, leading))
         {
             return false;
         }
@@ -82,12 +88,19 @@ namespace blackout::ui::options
                 return false;
             }
         }
-        // Into the ring after the last stock button.
-        for (const GPointer<apt::CIH> button : buttons)
+        // Into the ring after the last stock button, the leading entries last, before the
+        // first stock button.
+        const auto append = [&script, &previous](std::span<const GPointer<apt::CIH>> group)
         {
-            script.link(previous, button.as<apt::Value>());
-            previous = button.as<apt::Value>();
-        }
+            for (const GPointer<apt::CIH> button : group)
+            {
+                script.link(previous, button.as<apt::Value>());
+                previous = button.as<apt::Value>();
+            }
+        };
+        const std::span<const GPointer<apt::CIH>> ring = buttons;
+        append(ring.subspan(leading));
+        append(ring.first(leading));
         script.link(previous, first);
         m_Layout = &layout;
         m_Holder = holder;
@@ -116,6 +129,11 @@ namespace blackout::ui::options
                     break;
                 }
             }
+        }
+        else if (leading != 0 && MenuScript::focus() == first)
+        {
+            // The page opens on its first row, which is now a leading entry.
+            target = m_Buttons.front().as<apt::Value>();
         }
         if (target)
         {

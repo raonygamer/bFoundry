@@ -2,6 +2,8 @@
 
 #include <blackout/GSymbol.hpp>
 
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <span>
@@ -42,6 +44,20 @@ namespace blackout::interface
             m_Textured = std::move(batch);
         }
 
+        // While the runtime draws a 2D pass of its own, which it lays out for the display
+        // itself, as it begins and until it has ended.
+        void setRuntimePass(bool drawing) noexcept
+        {
+            m_RuntimePass = drawing;
+        }
+
+        // Whether the player's HUD was drawn lately, and not under the title's fade, which
+        // what stands over it follows.
+        bool playerHUDShown() const noexcept
+        {
+            return Clock::now().time_since_epoch().count() < m_ShownUntil.load(std::memory_order_relaxed);
+        }
+
         // Whether the player's HUD is hidden: its items, but for the title's fade, draw
         // nothing. Before the title runs; outlives the hooks.
         void setHidden(std::function<bool()> hidden)
@@ -50,6 +66,8 @@ namespace blackout::interface
         }
 
     private:
+        using Clock = std::chrono::steady_clock;
+
         enum class Shape
         {
             Solid,
@@ -67,7 +85,8 @@ namespace blackout::interface
         };
 
         void begin(bjit::CallFrame& frame);
-        void drawItem(bjit::Address item);
+        // The item and the stack its draw is called with.
+        void drawItem(bjit::Address item, bjit::Address stack);
         void drawList(bjit::CallFrame& frame);
         void batch(bjit::CallFrame& frame, Shape shape);
 
@@ -75,6 +94,12 @@ namespace blackout::interface
         std::function<bool()> m_Hidden;
         // Whether the item drawn now is the title's fade.
         bool m_Fade = false;
+        bool m_RuntimePass = false;
+        // While the player's HUD draws: whether it drew anything, and whether the title's
+        // fade covered it.
+        bool m_Rendered = false;
+        bool m_Covered = false;
+        std::atomic<Clock::rep> m_ShownUntil = 0;
         Placement m_Placement;
         // The player's HUD while its list draws.
         bjit::Address m_PlayerList = 0;

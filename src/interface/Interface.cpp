@@ -4,6 +4,7 @@
 #include "fixes/FrontEndLayout.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
+#include "input/Controls.hpp"
 #include "interface/MenuRails.hpp"
 #include "ui/MenuScript.hpp"
 
@@ -47,6 +48,10 @@ namespace blackout::interface
         m_Geometry(symbols),
         m_AptAdvance(symbols.function<void(std::uint32_t)>("AptAdvance")),
         m_Inline(atlas),
+        m_Canvas(symbols, atlas, m_HUD),
+        m_MenuArtwork(atlas, m_Geometry),
+        m_Legends(m_MenuArtwork),
+        m_Surface(m_Canvas, atlas, m_HUD),
         m_Hooks(recompiler)
     {
         installMenus(symbols);
@@ -60,6 +65,11 @@ namespace blackout::interface
         if (!placed || !m_Inline.install(m_Hooks, symbols, m_HUD))
         {
             Logger::warn("text shows no prompts' artwork");
+        }
+        // It follows the player's HUD as placed.
+        if (!placed || !m_Surface.install(m_Hooks))
+        {
+            Logger::warn("the controls are not shown beside the HUD");
         }
     }
 
@@ -96,6 +106,12 @@ namespace blackout::interface
         {
             draw(frame);
         }, bjit::CallingConvention::Stdcall, 2);
+    }
+
+    void Interface::setInput(input::Controls& controls, const i18n::Captions& captions) noexcept
+    {
+        m_Legends.setInput(&controls.artwork(), &controls.device());
+        m_Surface.setInput(&controls, &captions);
     }
 
     void Interface::layOut()
@@ -136,7 +152,18 @@ namespace blackout::interface
             draw.Remainder = bjit::load<std::uint32_t>(first->Data + MovieRemainder);
         }
         m_Interpolation.begin(draw);
+        // The footers' glyphs, laid out as the page shows now, drawn within the movies' pass.
+        const bool footers = page && m_Canvas.available();
+        if (footers)
+        {
+            m_Legends.decorate(page);
+            m_MenuArtwork.capture(page);
+        }
         frame.callOriginal();
+        if (footers)
+        {
+            m_MenuArtwork.draw(m_Canvas);
+        }
         m_Interpolation.end();
     }
 }

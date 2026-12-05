@@ -144,6 +144,7 @@ namespace blackout
             {
                 return m_Controls->ports().hudHidden();
             });
+            m_Interface.setInput(*m_Controls, texts.captions());
             m_Prompts.emplace(m_Atlas, *m_Controls, texts.catalog());
             if (m_Prompts->bind(texts.gameText()))
             {

@@ -46,6 +46,16 @@ namespace blackout::interface
         };
 
         static_assert(offsetof(BatchCall, Count) == 8);
+
+        // The title's fade's rectangle: where it is, and its colour.
+        struct FadeRectangle
+        {
+            float X, Y, Width, Height;
+            std::array<float, 4> Colour;
+        };
+
+        // How long what stands over the player's HUD stays after the HUD last drew.
+        constexpr std::chrono::milliseconds ShownFor{ 200 };
     }
 
     bool HUDPlacement::install(HookGroup& hooks, const GSymbolTable& symbols)
@@ -95,7 +105,7 @@ namespace blackout::interface
         }
         hooks.hookInstruction(ItemDraw.Address, [this](bjit::InstructionContext& context)
         {
-            drawItem(context.registerValue(bjit::Register::EBX));
+            drawItem(context.registerValue(bjit::Register::EBX), context.registerValue(bjit::Register::ESP));
         });
         return true;
     }
@@ -107,7 +117,7 @@ namespace blackout::interface
         const layout::Display* const display = layout::Display::current();
         const std::uint32_t width = layout::Viewport::current().Width;
         // The HUD over the whole view; not a split screen's halves.
-        const bool placed = !flash && display && display->Wide && width == display->ViewportWidth;
+        const bool placed = !flash && !m_RuntimePass && display && display->Wide && width == display->ViewportWidth;
         m_Placement = { placed ? Centre : -1.f, static_cast<float>(width), WideNarrowing };
     }
 
@@ -116,14 +126,35 @@ namespace blackout::interface
         const bjit::Address list = frame.returnAddress() == bjit::Address{ PlayerListReturn } ? frame.registerValue(bjit::Register::ECX) : 0;
         const bjit::Address previous = std::exchange(m_PlayerList, list);
         m_Fade = false;
+        if (list != 0)
+        {
+            m_Rendered = false;
+            m_Covered = false;
+        }
         frame.callOriginal();
         m_PlayerList = previous;
+        if (list != 0)
+        {
+            const Clock::time_point until = m_Rendered && !m_Covered ? Clock::now() + ShownFor : Clock::time_point();
+            m_ShownUntil.store(until.time_since_epoch().count(), std::memory_order_relaxed);
+        }
     }
 
-    void HUDPlacement::drawItem(bjit::Address address)
+    void HUDPlacement::drawItem(bjit::Address address, bjit::Address stack)
     {
         const layout::Item& item = *bjit::toPointer<const layout::Item>(address);
         m_Fade = item.Draw == bjit::Address{ TitleFade };
+        if (m_Fade && m_PlayerList != 0)
+        {
+            // The fade's rectangle, its first argument: covering most of the screen, and more
+            // opaque than not.
+            const GPointer<const FadeRectangle> fade(bjit::load<bjit::Address>(stack));
+            const layout::Viewport& view = layout::Viewport::current();
+            if (fade && fade->Width >= .9f * static_cast<float>(view.Width) && fade->Height >= .9f * static_cast<float>(view.Height) && fade->Colour[3] > .5f)
+            {
+                m_Covered = true;
+            }
+        }
         if (m_Placement.Anchor < 0.f)
         {
             return;
@@ -155,6 +186,10 @@ namespace blackout::interface
         if (m_PlayerList != 0 && !m_Fade && m_Hidden && m_Hidden())
         {
             return;
+        }
+        if (m_PlayerList != 0 && shape == Shape::Textured)
+        {
+            m_Rendered = true;
         }
         const Placement placement = m_Placement;
         const BatchCall& call = *bjit::toPointer<const BatchCall>(frame.registerValue(bjit::Register::ESP));
