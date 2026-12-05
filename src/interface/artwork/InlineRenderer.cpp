@@ -187,6 +187,10 @@ namespace blackout::interface
             return false;
         }
         const RectanglesCall data = call;
+        // Each part is drawn as the call was made: the colour is in ECX, which the drawing
+        // does not keep, nor EDX.
+        const std::uint32_t colour = frame.registerValue(bjit::Register::ECX);
+        const std::uint32_t edx = frame.registerValue(bjit::Register::EDX);
         const auto submit = [&](std::uint32_t first, std::uint32_t count)
         {
             if (count == 0)
@@ -194,6 +198,8 @@ namespace blackout::interface
                 return;
             }
             frame.registerValue(bjit::Register::EAX) = (points + first).address();
+            frame.registerValue(bjit::Register::ECX) = colour;
+            frame.registerValue(bjit::Register::EDX) = edx;
             call.UV = data.UV + first;
             call.Count = count;
             draw();
