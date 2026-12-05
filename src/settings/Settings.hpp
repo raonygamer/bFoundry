@@ -11,7 +11,8 @@ namespace blackout
     // The runtime's settings, kept in a JSON file in its data folder: an object for each
     // feature, holding its values by name. A value that is missing or out of range reads as
     // its default, and save writes every value read, so that the file lists what may be set.
-    // Read and saved as the runtime starts, before the title runs.
+    // Read as the runtime starts, before the title runs; the options menu changes values
+    // and saves them as its pages close, on the title's thread. Not thread-safe.
     class Settings
     {
     public:
@@ -21,9 +22,12 @@ namespace blackout
         bool flag(std::string_view feature, std::string_view name, bool fallback);
         std::int64_t integer(std::string_view feature, std::string_view name, std::int64_t fallback, std::int64_t minimum, std::int64_t maximum);
 
-        // Writes the file where what was read changed it, through a temporary file renamed
-        // over it.
-        void save() const;
+        void setFlag(std::string_view feature, std::string_view name, bool setting);
+        void setInteger(std::string_view feature, std::string_view name, std::int64_t setting);
+
+        // Writes the file where what was read or set changed it, through a temporary file
+        // renamed over it.
+        void save();
 
     private:
         nlohmann::json& value(std::string_view feature, std::string_view name);

@@ -60,7 +60,27 @@ namespace blackout
         return stored.get<std::int64_t>();
     }
 
-    void Settings::save() const
+    void Settings::setFlag(std::string_view feature, std::string_view name, bool setting)
+    {
+        nlohmann::json& stored = value(feature, name);
+        if (!stored.is_boolean() || stored.get<bool>() != setting)
+        {
+            stored = setting;
+            m_Changed = true;
+        }
+    }
+
+    void Settings::setInteger(std::string_view feature, std::string_view name, std::int64_t setting)
+    {
+        nlohmann::json& stored = value(feature, name);
+        if (!stored.is_number_integer() || stored.get<std::int64_t>() != setting)
+        {
+            stored = setting;
+            m_Changed = true;
+        }
+    }
+
+    void Settings::save()
     {
         if (!m_Changed)
         {
@@ -83,6 +103,8 @@ namespace blackout
         if (error)
         {
             Logger::error("cannot write {}: {}", m_File.string(), error.message());
+            return;
         }
+        m_Changed = false;
     }
 }

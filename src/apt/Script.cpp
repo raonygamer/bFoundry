@@ -126,6 +126,17 @@ namespace blackout::apt
         return m_SetVariable.withRegisters({ { bjit::Register::EAX, value.address() }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
     }
 
+    bool Script::clearMember(GPointer<Value> object, std::string_view name)
+    {
+        const GPointer<const EAString> key = m_Names.intern(name);
+        if (!m_SetVariable || !object || !key)
+        {
+            return false;
+        }
+        const GPointer<ActionInterpreter> interpreter(ActionInterpreter::Global);
+        return m_SetVariable.withRegisters({ { bjit::Register::EAX, 0 }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
+    }
+
     bool Script::setMember(GPointer<Value> object, std::string_view name, std::string_view text)
     {
         const GPointer<String> string = newString(text);

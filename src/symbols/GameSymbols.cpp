@@ -22,7 +22,7 @@ namespace blackout::symbols
             game::CodeSite Site;
         };
 
-        constexpr std::array<GameSymbol, 17> KnownSymbols{ {
+        constexpr std::array<GameSymbol, 20> KnownSymbols{ {
             // The C runtime's heap, cdecl: malloc(size), realloc(block, size), free(block).
             { "CRT::malloc", SymbolKind::Function, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } },
             { "CRT::realloc", SymbolKind::Function, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } },
@@ -69,6 +69,18 @@ namespace blackout::symbols
             { "AptSetVariable", SymbolKind::Function, { 0x00101790, "51 53 56 8B 35 ? ? ? ? 33 DB 3B F3 57 0F 84" } },
             // AptCIH* _AptGetAnimationAtLevel(), the level in EAX: walks gpPool's levels.
             { "_AptGetAnimationAtLevel", SymbolKind::Function, { 0x000F3E20, "57 8B F8 A1 ? ? ? ? 85 C0 0F 84" } },
+            // void (path, method, result, count, ...), cdecl, which Castaway's Apt no longer
+            // has, so named for what it does: AptCallFunction with AptValue* arguments, which
+            // it pushes on the interpreter's stack as they are, each AddRef'd (0x10130A).
+            // The target's path in EAX.
+            { "AptCallFunctionWithValues", SymbolKind::Function, { 0x00101260, "81 EC 88 00 00 00 85 C0 53 55 56 57 74 ? 50 8D 5C 24 14 E8" } },
+            // void AptAnimationPoolData::runActions(), with the pool as its one argument,
+            // stdcall, ret 4: runs the actions queued in the pool's action queue at +0x80.
+            { "AptAnimationPoolData::runActions", SymbolKind::Function, { 0x0010F180, "83 EC 08 8B 44 24 0C 53 56 8B B0 80 00 00 00 8B 5E 04 3B 5E 08" } },
+            // The game's string table: const char* lookup(id), thiscall, ret 4, the table in
+            // ECX: the string with the ID in the language tables at +0xCE8, of which there are
+            // 11, or null; null while the table is not loaded (the byte at 0x2F3B0E).
+            { "StringTable::lookup", SymbolKind::Function, { 0x001F3A80, "A0 ? ? ? ? 84 C0 53 8B 5C 24 08 75 06 33 C0 5B C2 04 00 56 57 8B F1" } },
         } };
     }
 

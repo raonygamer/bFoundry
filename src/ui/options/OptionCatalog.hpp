@@ -1,0 +1,84 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <span>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace blackout::ui::options
+{
+    // One row of an options page: a setting the player changes with left and right, or
+    // with a press. Its getter and setter are the feature's own, and run on the title's
+    // thread, from the front end's update.
+    class OptionRow
+    {
+    public:
+        // On or off; a press, left or right turns it.
+        static OptionRow toggle(std::string label, std::function<bool()> read, std::function<void(bool)> write);
+
+        // A whole number from least to most, in steps of step, shown with unit after it.
+        static OptionRow range(std::string label, std::int32_t least, std::int32_t most, std::int32_t step, std::string unit, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
+
+        const std::string& label() const noexcept
+        {
+            return m_Label;
+        }
+
+        // The value as the row shows it.
+        std::string value() const;
+
+        // Left (direction -1) or right (1); whether the value changed.
+        bool step(int direction);
+
+        // A press; whether the value changed.
+        bool press();
+
+    private:
+        struct Toggle
+        {
+            std::function<bool()> Read;
+            std::function<void(bool)> Write;
+        };
+
+        struct Range
+        {
+            std::int32_t Least, Most, Step;
+            std::string Unit;
+            std::function<std::int32_t()> Read;
+            std::function<void(std::int32_t)> Write;
+        };
+
+        OptionRow(std::string label, std::variant<Toggle, Range> kind);
+
+        std::string m_Label;
+        std::variant<Toggle, Range> m_Kind;
+    };
+
+    // A page of options, as an entry of the game's options menu opens it.
+    struct OptionPage
+    {
+        // Its entry's label and the page's title, in the menus' capitals.
+        std::string Title;
+        std::vector<OptionRow> Rows;
+        // Runs as the page closes, to keep what changed.
+        std::function<void()> Closed;
+    };
+
+    // The pages the options menu adds, in the order of their entries. Filled before the
+    // title runs; read on the title's thread after.
+    class OptionCatalog
+    {
+    public:
+        void add(OptionPage page);
+
+        std::span<OptionPage> pages() noexcept
+        {
+            return m_Pages;
+        }
+
+    private:
+        std::vector<OptionPage> m_Pages;
+    };
+}

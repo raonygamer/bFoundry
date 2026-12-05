@@ -4,7 +4,6 @@
 #include "fixes/WeaponLayout.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "settings/Settings.hpp"
 
 #include <blackout/HookGroup.hpp>
 #include <blackout/Logger.hpp>
@@ -12,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
@@ -53,11 +53,12 @@ namespace blackout::display
         // mulss xmm0, xmm1; movss [esp+0xC], xmm0.
         constexpr game::CodeSite s_ParticleSize{ 0x0016DF4D, "F3 0F 59 C1 F3 0F 11 44 24 0C F3 0F" };
 
-        constexpr int s_ConsoleDegrees = 70;
-        constexpr float s_HalfRadians = std::numbers::pi_v<float> / 360.f;
+        constexpr float HalfRadians = std::numbers::pi_v<float> / 360.f;
 
-        // The tangent's scale from the console's view to the setting's.
-        float s_Widening = 1.f;
+        // The tangent's scale from the console's view to the setting's, which the options
+        // menu changes while the game runs.
+        std::atomic<float> s_Widening = 1.f;
+        std::atomic<int> s_Degrees = ConsoleFieldOfView;
 
         // The view the zoom's update last stored, on the thread that updates the camera,
         // and how much wider than the game's it is.
@@ -77,8 +78,11 @@ namespace blackout::display
             const float sight = weapon && weapon->Optics ? weapon->Optics->Zoom : 1.f;
             // Wide at the hip, the sight's own view once aimed down.
             const float hip = sight > 1.f ? std::clamp((sight - zoom) / (sight - 1.f), 0.f, 1.f) : 1.f;
-            const float widening = std::lerp(1.f, s_Widening, hip);
-            degrees = std::atan(std::tan(degrees * s_HalfRadians) * widening) / s_HalfRadians;
+            const float widening = std::lerp(1.f, s_Widening.load(std::memory_order_relaxed), hip);
+            if (widening != 1.f)
+            {
+                degrees = std::atan(std::tan(degrees * HalfRadians) * widening) / HalfRadians;
+            }
             s_View = { degrees, widening };
         }
 
@@ -101,22 +105,32 @@ namespace blackout::display
         }
     }
 
-    void widenView(HookGroup& hooks, Settings& settings)
+    bool widenView(HookGroup& hooks)
     {
-        const auto degrees = static_cast<int>(settings.integer("display", "fov", s_ConsoleDegrees, 45, 140));
-        if (degrees == s_ConsoleDegrees)
-        {
-            return;
-        }
         constexpr std::array sites{ s_StoreView, s_CullingPlanes, s_ParticleSize };
         if (!game::present(game::CodeSearch(*runner().Recompiler), "the field of view", sites))
         {
-            return;
+            return false;
         }
-        s_Widening = std::tan(static_cast<float>(degrees) * s_HalfRadians) / std::tan(static_cast<float>(s_ConsoleDegrees) * s_HalfRadians);
         hooks.hookInstruction(s_StoreView.Address, &storeView);
         hooks.hookInstruction(s_CullingPlanes.Address, &widenCulling);
         hooks.hookInstruction(s_ParticleSize.Address, &sizeParticles);
+        return true;
+    }
+
+    void setFieldOfView(int degrees)
+    {
+        degrees = std::clamp(degrees, LeastFieldOfView, MostFieldOfView);
+        if (s_Degrees.exchange(degrees) == degrees)
+        {
+            return;
+        }
+        s_Widening = std::tan(static_cast<float>(degrees) * HalfRadians) / std::tan(static_cast<float>(ConsoleFieldOfView) * HalfRadians);
         Logger::info("a field of view of {} degrees", degrees);
+    }
+
+    int fieldOfView() noexcept
+    {
+        return s_Degrees.load(std::memory_order_relaxed);
     }
 }

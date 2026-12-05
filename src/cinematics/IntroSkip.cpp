@@ -4,12 +4,12 @@
 #include "fixes/FrontEndLayout.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "settings/Settings.hpp"
 
 #include <blackout/HookGroup.hpp>
 #include <blackout/Logger.hpp>
 
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <string_view>
 
@@ -28,8 +28,14 @@ namespace blackout::cinematics
 
         constexpr std::array<std::string_view, 2> s_Intros{ "LO_", "02_" };
 
+        std::atomic<bool> s_Skipping = false;
+
         void skipIntro(bjit::InstructionContext& context)
         {
+            if (!s_Skipping.load(std::memory_order_relaxed))
+            {
+                return;
+            }
             auto* frontEnd = bjit::toPointer<layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
             layout::FilmPlayer& player = frontEnd->Films;
             if (player.State < s_FirstState || player.State > s_LastState || frontEnd->Film >= layout::FilmCount)
@@ -57,16 +63,24 @@ namespace blackout::cinematics
         }
     }
 
-    void skipIntros(HookGroup& hooks, Settings& settings)
+    bool skipIntros(HookGroup& hooks)
     {
-        if (!settings.flag("cinematics", "skip_intros", false))
-        {
-            return;
-        }
         constexpr std::array sites{ s_FilmUpdate };
-        if (game::present(game::CodeSearch(*runner().Recompiler), "skipping the intros", sites))
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "skipping the intros", sites))
         {
-            hooks.hookInstruction(s_FilmUpdate.Address, &skipIntro);
+            return false;
         }
+        hooks.hookInstruction(s_FilmUpdate.Address, &skipIntro);
+        return true;
+    }
+
+    void setSkipIntros(bool skipping) noexcept
+    {
+        s_Skipping = skipping;
+    }
+
+    bool skipsIntros() noexcept
+    {
+        return s_Skipping.load(std::memory_order_relaxed);
     }
 }

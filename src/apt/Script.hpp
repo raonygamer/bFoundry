@@ -40,6 +40,9 @@ namespace blackout::apt
 
         // object.name = value.
         bool setMember(GPointer<Value> object, std::string_view name, GPointer<Value> value);
+        // object.name = null, which setVariable stores as undefined (it tests the value
+        // for null at 0x100EE9). Not for _global, whose path reads the value unchecked.
+        bool clearMember(GPointer<Value> object, std::string_view name);
         // object.name = text, as a new string.
         bool setMember(GPointer<Value> object, std::string_view name, std::string_view text);
 

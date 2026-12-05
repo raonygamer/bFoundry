@@ -91,6 +91,16 @@ add_library(BlackoutRuntime MODULE
     src/settings/Settings.cpp
     src/symbols/GameSymbols.cpp
     src/symbols/SymbolRegistry.cpp
+    src/ui/MenuFont.cpp
+    src/ui/MenuScript.cpp
+    src/ui/TextBindings.cpp
+    src/ui/options/OptionCatalog.cpp
+    src/ui/options/OptionColumns.cpp
+    src/ui/options/OptionLayout.cpp
+    src/ui/options/OptionList.cpp
+    src/ui/options/OptionsMenu.cpp
+    src/ui/options/OptionsViewport.cpp
+    src/ui/options/RootOptions.cpp
 )
 target_include_directories(BlackoutRuntime PRIVATE src)
 target_link_libraries(BlackoutRuntime PRIVATE blackout::ModSDK nlohmann_json::nlohmann_json libhat::libhat ${CMAKE_DL_LIBS})

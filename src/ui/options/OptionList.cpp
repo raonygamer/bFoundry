@@ -1,0 +1,203 @@
+#include "ui/options/OptionList.hpp"
+
+#include "ui/MenuScript.hpp"
+#include "ui/options/OptionCatalog.hpp"
+
+#include <blackout/Logger.hpp>
+
+#include <algorithm>
+#include <format>
+
+namespace blackout::ui::options
+{
+    namespace
+    {
+        using fixes::layout::MenuInput;
+
+        constexpr std::size_t VisibleRows = 8;
+        // The depths the rows' clips are duplicated at: above the movie's own.
+        constexpr std::int32_t FirstDepth = 256;
+        // Where a row's value ends, short of the row's right edge.
+        constexpr float ValueMargin = 10.f;
+        constexpr float Tolerance = .001f;
+    }
+
+    void OptionList::reset() noexcept
+    {
+        m_Layout = nullptr;
+        m_Holder = nullptr;
+        m_Anchor = nullptr;
+        m_Rows.clear();
+        m_Top = 0;
+    }
+
+    bool OptionList::build(MenuScript& script, TextBindings& texts, OptionPage& page, GPointer<apt::CIH> holder)
+    {
+        const GPointer<apt::CIH> root = MenuScript::root();
+        const GPointer<apt::Value> first = MenuScript::member(root, m_Layout->FirstButton);
+        const GPointer<apt::Value> select = MenuScript::member(first, "Select");
+        const GPointer<apt::Value> menu = MenuScript::menu();
+        m_Anchor = MenuScript::clip(holder.as<apt::Value>(), m_Layout->Anchor);
+        if (!first || !select || !menu || !m_Anchor || page.Rows.empty())
+        {
+            return false;
+        }
+        m_Rows.clear();
+        m_Rows.resize(page.Rows.size());
+        for (std::size_t index = 0; index < m_Rows.size(); ++index)
+        {
+            Row& row = m_Rows[index];
+            const auto depth = FirstDepth + 2 * static_cast<std::int32_t>(index);
+            row.Name = script.copyClip(holder, m_Layout->SourceClip, std::format("BO_Row{}", index), depth);
+            row.Value = script.copyClip(holder, m_Layout->SourceClip, std::format("BO_Value{}", index), depth + 1);
+            if (!row.Name || !row.Value)
+            {
+                return false;
+            }
+            row.Label = texts.bind(script.script(), row.Name, "", std::format("$BO_UI_ROW_{}", index));
+            row.Setting = texts.bind(script.script(), row.Value, "", std::format("$BO_UI_VALUE_{}", index));
+            if (!row.Label || !row.Setting)
+            {
+                return false;
+            }
+        }
+        // The copies' frame actions, before they are made buttons.
+        script.runActions();
+        for (std::size_t index = 0; index < m_Rows.size(); ++index)
+        {
+            const GPointer<apt::Value> button = m_Rows[index].Name.as<apt::Value>();
+            // A row's own press is the runtime's: the movie's Select does nothing of its own.
+            if (!script.makeButton(m_Rows[index].Name, first) || !script.script().setMember(button, "actionSelectFunction", select))
+            {
+                return false;
+            }
+            script.link(m_Rows[index == 0 ? m_Rows.size() - 1 : index - 1].Name.as<apt::Value>(), button);
+        }
+        const TextBindings::Binding title = texts.bind(script.script(), holder, "$FE_OPTIONS", "$BO_UI_TITLE");
+        TextBindings::write(title, page.Title);
+        // Back goes to the game page this one is shown over.
+        if (!script.script().clearMember(menu, "mfuncFunctionBack") || !script.script().setMember(menu, "mstrPageBack", m_Layout->Page))
+        {
+            return false;
+        }
+        for (std::size_t index = 0; index < m_Layout->StockCount; ++index)
+        {
+            for (const std::string_view name : m_Layout->Stock[index])
+            {
+                if (const GPointer<apt::CIH> clip = name.empty() ? nullptr : MenuScript::clip(holder.as<apt::Value>(), name))
+                {
+                    clip->setVisible(false);
+                }
+            }
+        }
+        m_Holder = holder;
+        m_Top = 0;
+        place();
+        script.setFocus(m_Rows.front().Name.as<apt::Value>());
+        return true;
+    }
+
+    std::size_t OptionList::topFor(std::size_t index) const noexcept
+    {
+        return std::clamp(m_Top, index + 1 > VisibleRows ? index + 1 - VisibleRows : 0, index);
+    }
+
+    void OptionList::place()
+    {
+        const float first = m_Anchor->Matrix.Y;
+        const float last = first + static_cast<float>(VisibleRows - 1) * m_Layout->Pitch;
+        // Where the stock row's text field sits in its clip, which the copies' start at.
+        const GPointer<apt::CIH> anchorField = m_Anchor->firstChild();
+        const float origin = anchorField ? anchorField->Matrix.X : 0.f;
+        for (std::size_t index = 0; index < m_Rows.size(); ++index)
+        {
+            Row& row = m_Rows[index];
+            const float y = first + m_Layout->Pitch * (static_cast<float>(index) - static_cast<float>(m_Top));
+            const bool shown = y >= first - Tolerance && y <= last + Tolerance;
+            for (const GPointer<apt::CIH> clip : { row.Name, row.Value })
+            {
+                clip->Matrix.A = clip->Matrix.D = m_Layout->Scale;
+                clip->Matrix.X = m_Anchor->Matrix.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
+                clip->Matrix.Y = y;
+                clip->CXForm = m_Anchor->CXForm;
+                clip->setVisible(shown);
+            }
+            const GPointer<apt::CIH> label = row.Name->firstChild();
+            const GPointer<apt::CIH> value = row.Value->firstChild();
+            if (label && value)
+            {
+                label->Matrix.A = label->Matrix.D = 1.f;
+                label->Matrix.X = origin + row.Columns.labelX() / m_Layout->Scale;
+                value->Matrix = label->Matrix;
+                value->Matrix.X = origin;
+                value->CXForm = label->CXForm;
+            }
+        }
+    }
+
+    bool OptionList::update(MenuScript& script, TextBindings& texts, OptionPage& page, const OptionLayout& layout, MenuInput input)
+    {
+        const GPointer<apt::CIH> main = MenuScript::clip(MenuScript::root().as<apt::Value>(), "Main");
+        const GPointer<apt::CIH> holder = layout.Holder.empty() ? main : MenuScript::clip(main.as<apt::Value>(), layout.Holder);
+        if (!holder)
+        {
+            return false;
+        }
+        const bool built = m_Layout == &layout && holder == m_Holder && !m_Rows.empty() && MenuScript::clip(holder.as<apt::Value>(), "BO_Row0") == m_Rows.front().Name;
+        if (!built)
+        {
+            m_Layout = &layout;
+            if (!build(script, texts, page, holder))
+            {
+                Logger::warn("the options page {} cannot be shown over {}", page.Title, layout.Page);
+                reset();
+                return false;
+            }
+        }
+        const GPointer<apt::Value> focus = MenuScript::focus();
+        const GPointer<const Font> font = GameFonts::menu();
+        const float room = layout.RightEdge - ValueMargin;
+        std::size_t focused = m_Rows.size();
+        for (std::size_t index = 0; index < m_Rows.size(); ++index)
+        {
+            Row& row = m_Rows[index];
+            const bool hasFocus = focus == row.Name.as<apt::Value>();
+            if (hasFocus)
+            {
+                focused = index;
+            }
+            row.Columns.draw(font, row.Label, row.Setting, page.Rows[index].label(), page.Rows[index].value(), layout.Scale, room, hasFocus);
+        }
+        if (focused < m_Rows.size())
+        {
+            m_Top = topFor(focused);
+            OptionRow& option = page.Rows[focused];
+            bool changed = false;
+            switch (input)
+            {
+            case MenuInput::Up:
+            case MenuInput::Down: {
+                // Where the next row will show, for the movie's selector to move to it.
+                const std::size_t next = (focused + (input == MenuInput::Up ? m_Rows.size() - 1 : 1)) % m_Rows.size();
+                m_Rows[next].Name->Matrix.Y = m_Anchor->Matrix.Y + m_Layout->Pitch * (static_cast<float>(next) - static_cast<float>(topFor(next)));
+                break;
+            }
+            case MenuInput::Left:
+            case MenuInput::Right:
+                changed = option.step(input == MenuInput::Left ? -1 : 1);
+                break;
+            case MenuInput::Confirm:
+                changed = option.press();
+                break;
+            default:
+                break;
+            }
+            if (changed)
+            {
+                script.playChange();
+            }
+        }
+        place();
+        return true;
+    }
+}

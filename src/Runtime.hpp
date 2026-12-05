@@ -5,6 +5,8 @@
 #include "mods/Manifest.hpp"
 #include "mods/ModManager.hpp"
 #include "symbols/SymbolRegistry.hpp"
+#include "ui/options/OptionCatalog.hpp"
+#include "ui/options/OptionsMenu.hpp"
 
 #include <brunner/RunnerContext.hpp>
 
@@ -13,7 +15,8 @@
 namespace blackout
 {
     // The runtime, as bRunner starts it: it names what it knows of the game, fixes what
-    // BLACK assumed of the console, adds its features, then loads the mods. Made before the
+    // BLACK assumed of the console, adds its features and their options to the game's
+    // options menus, then loads the mods. Made before the
     // title runs and destroyed once it has stopped, when the mods stop first and the
     // features' and fixes' hooks go after.
     class Runtime
@@ -33,7 +36,10 @@ namespace blackout
         // The runtime's own names in it.
         symbols::OwnedSymbols m_OwnSymbols{ m_Symbols, this };
         fixes::GameFixes m_Fixes;
+        // The pages the features add to the options menu, which outlive it.
+        ui::options::OptionCatalog m_Options;
         Features m_Features;
+        ui::options::OptionsMenu m_OptionsMenu;
         mods::ModManager m_Mods;
     };
 }
