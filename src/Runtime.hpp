@@ -5,6 +5,7 @@
 #include "mods/Manifest.hpp"
 #include "mods/ModManager.hpp"
 #include "symbols/SymbolRegistry.hpp"
+#include "ui/FrontEndUpdate.hpp"
 #include "ui/TitleMenu.hpp"
 #include "ui/options/OptionCatalog.hpp"
 #include "ui/options/OptionsMenu.hpp"
@@ -37,6 +38,8 @@ namespace blackout
         // The runtime's own names in it.
         symbols::OwnedSymbols m_OwnSymbols = { m_Symbols, this };
         fixes::GameFixes m_Fixes;
+        // Before what it runs, which it outlives.
+        ui::FrontEndUpdate m_FrontEnd;
         // The pages the features add to the options menu, which outlive it.
         ui::options::OptionCatalog m_Options;
         Features m_Features;

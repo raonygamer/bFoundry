@@ -2,6 +2,7 @@
 
 #include "fixes/FrontEndLayout.hpp"
 #include "hooks/OwnedHookGroup.hpp"
+#include "ui/FrontEndUpdate.hpp"
 #include "ui/MenuScript.hpp"
 #include "ui/TextBindings.hpp"
 #include "ui/options/OptionList.hpp"
@@ -33,7 +34,7 @@ namespace blackout::ui::options
     public:
         // selector is the menus' selector as laid out, which the rows' values align to; it
         // must outlive the menu.
-        OptionsMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, OptionCatalog& catalog, const animation::SelectorLayout& selector);
+        OptionsMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, FrontEndUpdate& frontEnd, OptionCatalog& catalog, const animation::SelectorLayout& selector);
 
     private:
         void update(fixes::layout::FrontEnd& frontEnd);

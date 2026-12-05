@@ -30,7 +30,8 @@ namespace blackout::input
         ),
         m_Ports(input, { m_Device, m_Bindings, m_Triggers, m_ControllerSettings, m_Pad, m_Window, m_Gyro }),
         m_Camera({ m_Device, m_Window, m_Gyro, m_Triggers, m_KeyboardSettings, m_ControllerSettings }),
-        m_Pointer(symbols, m_Window, m_Pad)
+        m_Pointer(symbols, m_Window, m_Pad),
+        m_ProfileKeyboard(symbols, m_Window)
     {
     }
 
@@ -44,13 +45,14 @@ namespace blackout::input
         }
     }
 
-    bool Controls::install(HookGroup& hooks)
+    bool Controls::install(HookGroup& hooks, ui::FrontEndUpdate& frontEnd)
     {
         m_Installed = true;
         m_Input.setControllerFilter(&m_Ports);
         fixes::setWeaponEvents(this);
-        const bool pointing = m_Pointer.install(hooks);
-        return m_Camera.install(hooks) && pointing;
+        const bool pointing = m_Pointer.install(frontEnd);
+        const bool typing = m_ProfileKeyboard.install(frontEnd);
+        return m_Camera.install(hooks) && pointing && typing;
     }
 
     void Controls::zoom(fixes::layout::WeaponInstance& weapon, float previous, float& next, float frameShare)

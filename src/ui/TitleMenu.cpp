@@ -2,6 +2,7 @@
 
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
+#include "ui/FrontEndUpdate.hpp"
 #include "ui/TextBindings.hpp"
 
 #include <brunner/Presentation.hpp>
@@ -17,10 +18,6 @@ namespace blackout::ui
     {
         namespace layout = fixes::layout;
 
-        // The front end's update (0x124330), with the front end in EBP, right after it has
-        // read the frame's press (call 0x118B70) and before it runs the page: cmp dword
-        // [ebp+0x3884], 1; push ebx; jne.
-        constexpr game::CodeSite PageInput = { 0x00124374, "83 BD 84 38 00 00 01 53 0F 85" };
         // Sets one of ConfirmWarning's texts, with the text binding in EAX and the text in
         // EBX, as SetupConfirmWarning (0x11A660) does: push esi; xor edx, edx; test ebx, ebx.
         constexpr game::CodeSite SetConfirmText = { 0x0011A4A0, "56 33 D2 85 DB 57 8B F8 8B CB 74" };
@@ -51,21 +48,24 @@ namespace blackout::ui
         { "blacktitlemenu2", "options_text", "_level4.Main.TextAnim.options_text", "startButton", "optionsButton" },
     };
 
-    TitleMenu::TitleMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, brunner::Presentation* presentation) :
+    TitleMenu::TitleMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, FrontEndUpdate& frontEnd, brunner::Presentation* presentation) :
         m_Presentation(presentation),
         m_Script(symbols),
         m_Lookup(symbols.function<GPointer<const char>(std::uint32_t)>("StringTable::lookup")),
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { PageInput, SetConfirmText, PlaySound };
+        constexpr std::array sites = { SetConfirmText, PlaySound };
         if (!m_Presentation || !m_Lookup || !game::present(game::CodeSearch(recompiler), "the title menu's QUIT", sites))
         {
             return;
         }
-        m_Hooks.hookInstruction(PageInput.Address, [this](bjit::InstructionContext& context)
+        if (!frontEnd.add("the title menu's QUIT", [this](layout::FrontEnd& page)
         {
-            update(*bjit::toPointer<layout::FrontEnd>(context.registerValue(bjit::Register::EBP)));
-        });
+            update(page);
+        }))
+        {
+            return;
+        }
         m_Hooks.hookInstruction(PlaySound.Address, [this](bjit::InstructionContext& context)
         {
             const bjit::Address argument = context.registerValue(bjit::Register::ESP) + 4;

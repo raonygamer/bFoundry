@@ -6,9 +6,9 @@
 
 #include <blackout/GSymbol.hpp>
 
-namespace blackout
+namespace blackout::ui
 {
-    class HookGroup;
+    class FrontEndUpdate;
 }
 
 namespace blackout::input
@@ -25,8 +25,8 @@ namespace blackout::input
     public:
         MenuPointer(const GSymbolTable& symbols, DesktopWindow& window, KeyboardPad& pad);
 
-        // Places the hook where the game's code is as it expects; false where it is not.
-        bool install(HookGroup& hooks);
+        // Runs on each of the front end's updates; false where they are not hooked.
+        bool install(ui::FrontEndUpdate& frontEnd);
 
     private:
         void update(fixes::layout::FrontEnd& frontEnd);

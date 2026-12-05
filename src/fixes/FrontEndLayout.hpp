@@ -80,7 +80,11 @@ namespace blackout::fixes::layout
         Padding<0x20C - 0x4C - sizeof(FilmPlayer)> Unknown208;
         // The film playing: an index into FilmTable.
         std::uint32_t Film;
-        Padding<0x44C - 0x210> Unknown210;
+        Padding<0x374 - 0x210> Unknown210;
+        // Nonzero while a call a page's script made to the front end waits to be handled,
+        // as the virtual keyboard's UpdateString makes.
+        std::uint32_t CallPending;
+        Padding<0x44C - 0x378> Unknown378;
         // This frame's press, which the update at 0x124330 reads into the page after the
         // input read; None once taken.
         MenuInput Input;
@@ -147,6 +151,7 @@ namespace blackout::fixes::layout
     static_assert(offsetof(FrontEnd, Films) == 0x4C);
     static_assert(offsetof(FrontEnd, Films) + offsetof(FilmPlayer, State) == 0x1F4);
     static_assert(offsetof(FrontEnd, Film) == 0x20C);
+    static_assert(offsetof(FrontEnd, CallPending) == 0x374);
     static_assert(offsetof(FrontEnd, Input) == 0x44C && offsetof(FrontEnd, WaitingForStart) == 0x450 && offsetof(FrontEnd, InputHeldOff) == 0x455);
     static_assert(offsetof(FrontEnd, StageScaleX) == 0x3710 && offsetof(FrontEnd, StageScaleY) == 0x3714);
     static_assert(offsetof(FrontEnd, PageState) == 0x381C && offsetof(FrontEnd, Page) == 0x3840);

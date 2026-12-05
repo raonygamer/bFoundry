@@ -2,6 +2,7 @@
 
 #include "fixes/FrontEndLayout.hpp"
 #include "hooks/OwnedHookGroup.hpp"
+#include "ui/FrontEndUpdate.hpp"
 #include "ui/MenuScript.hpp"
 
 #include <blackout/GSymbol.hpp>
@@ -24,7 +25,7 @@ namespace blackout::ui
     class TitleMenu
     {
     public:
-        TitleMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, brunner::Presentation* presentation);
+        TitleMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, FrontEndUpdate& frontEnd, brunner::Presentation* presentation);
 
     private:
         // A title page's buttons, as its movie lays them out: QUIT copies the last row, and

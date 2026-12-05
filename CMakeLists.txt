@@ -95,6 +95,7 @@ add_library(BlackoutRuntime MODULE
     src/input/dualsense/WeaponAim.cpp
     src/input/keyboard/KeyboardMapping.cpp
     src/input/keyboard/KeyboardPad.cpp
+    src/input/keyboard/ProfileKeyboard.cpp
     src/input/motion/GyroSettings.cpp
     src/input/motion/MotionTracker.cpp
     src/input/pointer/MenuPointer.cpp
@@ -121,6 +122,7 @@ add_library(BlackoutRuntime MODULE
     src/symbols/SymbolRegistry.cpp
     src/ui/ClipGeometry.cpp
     src/ui/FocusGraph.cpp
+    src/ui/FrontEndUpdate.cpp
     src/ui/MenuFont.cpp
     src/ui/MenuScript.cpp
     src/ui/PointerNavigation.cpp

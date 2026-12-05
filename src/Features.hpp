@@ -18,6 +18,11 @@ namespace brunner
     class Presentation;
 }
 
+namespace blackout::ui
+{
+    class FrontEndUpdate;
+}
+
 namespace blackout::ui::options
 {
     class OptionCatalog;
@@ -37,7 +42,7 @@ namespace blackout
         // pages added to options refer to the features, which must outlive the menu.
         // presentation and input are bRunner's, or null where it shows no frames or reads
         // no input.
-        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
+        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
 
         const interface::Interface& interface() const noexcept
         {

@@ -9,7 +9,7 @@
 
 namespace blackout
 {
-    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, const std::filesystem::path& settings, ui::options::OptionCatalog& options) :
         m_Settings(settings),
         m_Presentation(presentation),
         m_ColourVision(presentation),
@@ -107,7 +107,7 @@ namespace blackout
         }
         if (m_Controls)
         {
-            m_Controls->install(m_Hooks);
+            m_Controls->install(m_Hooks, frontEnd);
         }
     }
 

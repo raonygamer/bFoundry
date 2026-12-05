@@ -1,13 +1,9 @@
 #include "input/pointer/MenuPointer.hpp"
 
-#include "Runner.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
 #include "input/desktop/DesktopWindow.hpp"
 #include "input/keyboard/KeyboardPad.hpp"
 #include "interface/HUDLayout.hpp"
-
-#include <blackout/HookGroup.hpp>
+#include "ui/FrontEndUpdate.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,11 +14,6 @@ namespace blackout::input
     namespace
     {
         namespace layout = fixes::layout;
-
-        // The front end's update (0x124330), with the front end in EBP, right after it has
-        // read the frame's press (call 0x118B70) and before it runs the page: cmp dword
-        // [ebp+0x3884], 1; push ebx; jne.
-        constexpr game::CodeSite PageInput = { 0x00124374, "83 BD 84 38 00 00 01 53 0F 85" };
 
         bool startsWith(std::string_view page, std::string_view prefix)
         {
@@ -70,18 +61,12 @@ namespace blackout::input
     {
     }
 
-    bool MenuPointer::install(HookGroup& hooks)
+    bool MenuPointer::install(ui::FrontEndUpdate& frontEnd)
     {
-        constexpr std::array sites = { PageInput };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the menus' pointer", sites))
+        return frontEnd.add("the menus' pointer", [this](fixes::layout::FrontEnd& page)
         {
-            return false;
-        }
-        hooks.hookInstruction(PageInput.Address, [this](bjit::InstructionContext& context)
-        {
-            update(*bjit::toPointer<layout::FrontEnd>(context.registerValue(bjit::Register::EBP)));
+            update(page);
         });
-        return true;
     }
 
     void MenuPointer::update(layout::FrontEnd& frontEnd)

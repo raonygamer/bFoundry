@@ -11,6 +11,7 @@
 #include "input/dualsense/TriggerSettings.hpp"
 #include "input/keyboard/KeyboardMapping.hpp"
 #include "input/keyboard/KeyboardPad.hpp"
+#include "input/keyboard/ProfileKeyboard.hpp"
 #include "input/motion/GyroSettings.hpp"
 #include "input/pointer/MenuPointer.hpp"
 #include "input/settings/ControllerSettings.hpp"
@@ -27,6 +28,11 @@ namespace blackout
     class Settings;
 }
 
+namespace blackout::ui
+{
+    class FrontEndUpdate;
+}
+
 namespace blackout::input
 {
     // The player's input: the keyboard and mouse played as the console's first controller,
@@ -41,9 +47,10 @@ namespace blackout::input
         Controls(const Controls&) = delete;
         Controls& operator=(const Controls&) = delete;
 
-        // Sets the controllers' filter, and places the camera's hooks where the game's code
-        // is as they expect: false where it is not, when the rest still plays.
-        bool install(HookGroup& hooks);
+        // Sets the controllers' filter, places the camera's hooks where the game's code is as
+        // they expect, and runs the menus' pointer and typing on the front end's updates:
+        // false where any is left out, when the rest still plays.
+        bool install(HookGroup& hooks, ui::FrontEndUpdate& frontEnd);
 
         brunner::Input& input() noexcept
         {
@@ -129,6 +136,7 @@ namespace blackout::input
         ControllerPorts m_Ports;
         CameraInput m_Camera;
         MenuPointer m_Pointer;
+        ProfileKeyboard m_ProfileKeyboard;
         bool m_Installed = false;
     };
 }
