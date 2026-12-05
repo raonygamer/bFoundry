@@ -43,9 +43,7 @@ namespace blackout
         display::setFieldOfView(static_cast<int>(m_Settings.integer("display", "fov", display::ConsoleFieldOfView, display::LeastFieldOfView, display::MostFieldOfView)));
         if (presentation)
         {
-            using display::RenderResolution;
-            m_RenderResolution.emplace(*presentation);
-            m_RenderResolution->setPercent(static_cast<std::int32_t>(m_Settings.integer("display", "render_percent", RenderResolution::DefaultPercent, RenderResolution::LeastPercent, RenderResolution::MostPercent)));
+            m_Display.emplace(*presentation, m_Settings);
         }
         MenuTiming::setAnimations(m_Settings.flag("interface", "menu_animations", true));
         MenuTiming::setSpeed(static_cast<std::int32_t>(m_Settings.integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
@@ -152,21 +150,9 @@ namespace blackout
             }),
                              16);
         }
-        if (m_RenderResolution)
+        if (m_Display)
         {
-            shared(pages::Monitor)->add(OptionRow::custom("blackout-display/render_resolution", [this]
-            {
-                return m_RenderResolution->label();
-            }, [this](int steps)
-            {
-                m_RenderResolution->step(steps);
-                m_Settings.setInteger("display", "render_percent", m_RenderResolution->percent());
-                return true;
-            }, []
-            {
-                return false;
-            }),
-                                        4);
+            m_Display->add(*shared(pages::Monitor));
         }
         if (display::widenView(m_Hooks))
         {

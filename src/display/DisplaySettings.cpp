@@ -1,0 +1,318 @@
+#include <blackout/display/DisplaySettings.hpp>
+
+#include <blackout/display/GameBrightness.hpp>
+#include <blackout/settings/Settings.hpp>
+#include <blackout/ui/options/OptionCatalog.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdlib>
+#include <format>
+#include <limits>
+#include <string_view>
+
+namespace blackout::display
+{
+    namespace
+    {
+        constexpr std::string_view Section = "display";
+
+        // By brunner::WindowMode's order: as the settings keep them, and as MONITOR shows them.
+        constexpr std::array<std::string_view, 3> ModeKeys = { "fullscreen", "borderless", "windowed" };
+        constexpr std::array<std::string_view, 3> ModeNames = { "FULLSCREEN", "BORDERLESS", "WINDOWED" };
+
+        int cycle(int index, int steps, int count)
+        {
+            return ((index + steps) % count + count) % count;
+        }
+    }
+
+    DisplaySettings::DisplaySettings(brunner::Presentation& presentation, Settings& settings) :
+        m_Presentation(presentation),
+        m_Settings(settings),
+        m_Render(presentation)
+    {
+        m_Active.Display = m_Settings.text(Section, "monitor", "");
+        const std::string mode = m_Settings.text(Section, "display_mode", ModeKeys[static_cast<std::size_t>(brunner::WindowMode::Borderless)]);
+        if (const auto known = std::ranges::find(ModeKeys, mode); known != ModeKeys.end())
+        {
+            m_Active.Mode = static_cast<brunner::WindowMode>(known - ModeKeys.begin());
+        }
+        constexpr std::int64_t most = std::numeric_limits<std::uint32_t>::max();
+        const auto width = static_cast<std::uint32_t>(m_Settings.integer(Section, "width", 0, 0, most));
+        const auto height = static_cast<std::uint32_t>(m_Settings.integer(Section, "height", 0, 0, most));
+        if (width != 0 && height != 0)
+        {
+            m_Active.Size = { width, height };
+        }
+        m_Render.setPercent(static_cast<std::int32_t>(m_Settings.integer(Section, "render_percent", RenderResolution::DefaultPercent, RenderResolution::LeastPercent, RenderResolution::MostPercent)));
+        m_FrameLimit = static_cast<std::uint32_t>(m_Settings.integer(Section, "fps_cap", RefreshRate, 0, std::numeric_limits<std::int32_t>::max()));
+        m_VerticalSync = m_Settings.flag(Section, "vsync", true);
+        m_Presentation.setFrameLimit(m_FrameLimit);
+        m_Presentation.setVerticalSync(m_VerticalSync);
+        begin();
+        applyPlacement();
+    }
+
+    void DisplaySettings::add(ui::options::OptionPage& monitor)
+    {
+        using ui::options::OptionCommand;
+        using ui::options::OptionRow;
+        monitor.Opened = [this]
+        {
+            begin();
+        };
+        monitor.add(OptionRow::custom("blackout-display/monitor", [this]
+        {
+            return monitorLabel();
+        }, [this](int steps)
+        {
+            return stepMonitor(steps);
+        }, []
+        {
+            return false;
+        }),
+                    1);
+        monitor.add(OptionRow::custom("blackout-display/display_mode", [this]
+        {
+            return modeLabel();
+        }, [this](int steps)
+        {
+            return stepMode(steps);
+        }, []
+        {
+            return false;
+        }),
+                    2);
+        monitor.add(OptionRow::custom("blackout-display/resolution", [this]
+        {
+            return resolutionLabel();
+        }, [this](int steps)
+        {
+            return stepResolution(steps);
+        }, []
+        {
+            return false;
+        }),
+                    3);
+        monitor.add(OptionRow::custom("blackout-display/render_resolution", [this]
+        {
+            return m_Render.label();
+        }, [this](int steps)
+        {
+            m_Render.step(steps);
+            m_Settings.setInteger(Section, "render_percent", m_Render.percent());
+            return true;
+        }, []
+        {
+            return false;
+        }),
+                    4);
+        monitor.add(OptionRow::toggle("blackout-display/vertical_sync", [this]
+        {
+            return m_VerticalSync;
+        }, [this](bool on)
+        {
+            setVerticalSync(on);
+        }),
+                    11);
+        monitor.add(OptionRow::custom("blackout-display/max_frame_rate", [this]
+        {
+            return frameLimitLabel();
+        }, [this](int steps)
+        {
+            return stepFrameLimit(steps);
+        }, []
+        {
+            return false;
+        }),
+                    13);
+        monitor.add(OptionRow::custom("blackout-display/brightness", [this]
+        {
+            return brightnessLabel();
+        }, [this](int steps)
+        {
+            return stepBrightness(steps);
+        }, []
+        {
+            return false;
+        }),
+                    14);
+        monitor.Actions[static_cast<std::size_t>(OptionCommand::Apply)] = { "blackout-display/apply", [this]
+        {
+            return m_Pending != m_Active;
+        }, [this]
+        {
+            return apply();
+        } };
+        monitor.Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "blackout-display/defaults", {}, [this]
+        {
+            return reset();
+        } };
+    }
+
+    void DisplaySettings::begin()
+    {
+        m_Displays = m_Presentation.displays();
+        m_Pending = m_Active;
+    }
+
+    const brunner::DisplayInfo* DisplaySettings::display(const std::string& name, int steps) const
+    {
+        if (m_Displays.empty())
+        {
+            return nullptr;
+        }
+        auto found = std::ranges::find(m_Displays, name, &brunner::DisplayInfo::Name);
+        if (found == m_Displays.end())
+        {
+            found = std::ranges::find(m_Displays, true, &brunner::DisplayInfo::Primary);
+        }
+        const int index = found == m_Displays.end() ? 0 : static_cast<int>(found - m_Displays.begin());
+        return &m_Displays[static_cast<std::size_t>(cycle(index, steps, static_cast<int>(m_Displays.size())))];
+    }
+
+    std::string DisplaySettings::monitorLabel() const
+    {
+        const brunner::DisplayInfo* const shown = display(m_Pending.Display);
+        if (!shown)
+        {
+            return "PRIMARY";
+        }
+        return std::format("{}: {}x{}{}", shown->Number, shown->Desktop[0], shown->Desktop[1], shown->Primary ? " (PRIMARY)" : "");
+    }
+
+    bool DisplaySettings::stepMonitor(int steps)
+    {
+        const brunner::DisplayInfo* const shown = display(m_Pending.Display);
+        const brunner::DisplayInfo* const next = display(m_Pending.Display, steps);
+        if (!next || next == shown)
+        {
+            return false;
+        }
+        m_Pending.Display = next->Name;
+        m_Pending.Size = {};
+        return true;
+    }
+
+    std::string DisplaySettings::modeLabel() const
+    {
+        return std::string(ModeNames[static_cast<std::size_t>(m_Pending.Mode)]);
+    }
+
+    bool DisplaySettings::stepMode(int steps)
+    {
+        m_Pending.Mode = static_cast<brunner::WindowMode>(cycle(static_cast<int>(m_Pending.Mode), steps, static_cast<int>(ModeKeys.size())));
+        return true;
+    }
+
+    std::string DisplaySettings::resolutionLabel() const
+    {
+        const brunner::DisplayInfo* const shown = display(m_Pending.Display);
+        const std::array<std::uint32_t, 2> size = m_Pending.Size[0] == 0 && shown ? shown->Desktop : m_Pending.Size;
+        return std::format("{}x{}", size[0], size[1]);
+    }
+
+    bool DisplaySettings::stepResolution(int steps)
+    {
+        const brunner::DisplayInfo* const shown = display(m_Pending.Display);
+        if (!shown || shown->Modes.empty())
+        {
+            return false;
+        }
+        const std::array<std::uint32_t, 2> size = m_Pending.Size[0] == 0 ? shown->Desktop : m_Pending.Size;
+        const auto found = std::ranges::find(shown->Modes, size);
+        const int index = found == shown->Modes.end() ? 0 : static_cast<int>(found - shown->Modes.begin());
+        const std::array<std::uint32_t, 2> next = shown->Modes[static_cast<std::size_t>(cycle(index, steps, static_cast<int>(shown->Modes.size())))];
+        m_Pending.Size = next == shown->Desktop ? std::array<std::uint32_t, 2>{} : next;
+        return true;
+    }
+
+    std::string DisplaySettings::frameLimitLabel() const
+    {
+        if (m_FrameLimit > RefreshRate)
+        {
+            return std::to_string(m_FrameLimit);
+        }
+        return m_FrameLimit == RefreshRate ? "REFRESH RATE" : "UNLIMITED";
+    }
+
+    bool DisplaySettings::stepFrameLimit(int steps)
+    {
+        // From the offered limit nearest the one kept, which the settings may set to any.
+        const auto nearest = std::ranges::min_element(FrameLimits, {}, [this](std::uint32_t limit)
+        {
+            return std::llabs(static_cast<long long>(limit) - static_cast<long long>(m_FrameLimit));
+        });
+        m_FrameLimit = FrameLimits[static_cast<std::size_t>(cycle(static_cast<int>(nearest - FrameLimits.begin()), steps, static_cast<int>(FrameLimits.size())))];
+        m_Presentation.setFrameLimit(m_FrameLimit);
+        m_Settings.setInteger(Section, "fps_cap", m_FrameLimit);
+        return true;
+    }
+
+    std::string DisplaySettings::brightnessLabel() const
+    {
+        const std::int32_t level = brightness::percent();
+        return level < 0 ? "-" : std::format("{}%", level);
+    }
+
+    bool DisplaySettings::stepBrightness(int steps)
+    {
+        // The game's own setting, kept with its profile.
+        const std::int32_t level = brightness::percent();
+        if (level < 0)
+        {
+            return false;
+        }
+        brightness::setPercent(level + steps * brightness::Step);
+        return true;
+    }
+
+    void DisplaySettings::setVerticalSync(bool on)
+    {
+        m_VerticalSync = on;
+        m_Presentation.setVerticalSync(on);
+        m_Settings.setFlag(Section, "vsync", on);
+    }
+
+    bool DisplaySettings::apply()
+    {
+        if (m_Pending == m_Active)
+        {
+            return false;
+        }
+        m_Active = m_Pending;
+        applyPlacement();
+        persistPlacement();
+        return true;
+    }
+
+    bool DisplaySettings::reset()
+    {
+        m_Active = m_Pending = {};
+        m_Render.setPercent(RenderResolution::DefaultPercent);
+        m_Settings.setInteger(Section, "render_percent", m_Render.percent());
+        m_FrameLimit = RefreshRate;
+        m_Presentation.setFrameLimit(m_FrameLimit);
+        m_Settings.setInteger(Section, "fps_cap", m_FrameLimit);
+        setVerticalSync(true);
+        brightness::setPercent(brightness::Default);
+        applyPlacement();
+        persistPlacement();
+        return true;
+    }
+
+    void DisplaySettings::applyPlacement()
+    {
+        const brunner::DisplayInfo* const shown = display(m_Active.Display);
+        m_Presentation.placeWindow({ shown ? shown->Name : std::string(), m_Active.Mode, m_Active.Size });
+    }
+
+    void DisplaySettings::persistPlacement()
+    {
+        m_Settings.setInteger(Section, "width", m_Active.Size[0]);
+        m_Settings.setInteger(Section, "height", m_Active.Size[1]);
+        m_Settings.setText(Section, "monitor", m_Active.Display);
+        m_Settings.setText(Section, "display_mode", ModeKeys[static_cast<std::size_t>(m_Active.Mode)]);
+    }
+}

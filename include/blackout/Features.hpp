@@ -2,7 +2,7 @@
 
 #include <blackout/Export.hpp>
 
-#include <blackout/display/RenderResolution.hpp>
+#include <blackout/display/DisplaySettings.hpp>
 #include <blackout/hooks/OwnedHookGroup.hpp>
 #include <blackout/i18n/LanguageSetting.hpp>
 #include <blackout/input/Controls.hpp>
@@ -101,8 +101,8 @@ namespace blackout
         i18n::Internationalization& m_Texts;
         i18n::LanguageSetting m_Language;
         brunner::Presentation* m_Presentation;
-        // Where bRunner shows the game.
-        std::optional<display::RenderResolution> m_RenderResolution;
+        // Where and how bRunner shows the game.
+        std::optional<display::DisplaySettings> m_Display;
         bool m_PauseUnfocused = true;
         interface::ColourVision m_ColourVision;
         interface::FrameCounter m_FrameCounter;
