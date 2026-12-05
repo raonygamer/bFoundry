@@ -23,8 +23,8 @@
 // is built for in "executables" ("linux", "windows"), the mod ABI it is built for in
 // "api_version", and what it needs in "dependencies"; its build makes it from a mod.json.in
 // through blackout_add_mod (cmake/BlackoutMod.cmake), which also hands the mod's code its id,
-// version and the rest as BLACKOUT_MOD_ definitions. Its library is named after its id
-// without its hyphens, lib<id>.so on Linux and <id>.dll on Windows, and exports
+// version and the rest as BLACKOUT_MOD_ definitions. Its library is named after its id in
+// PascalCase, libMyMod.so on Linux and MyMod.dll on Windows for my-mod, and exports
 // BlackoutQueryMod, which the runtime calls with ModABIVersion.
 //
 // A mod may link against the libraries of the mods it depends on, and does link the

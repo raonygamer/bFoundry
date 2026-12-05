@@ -24,7 +24,7 @@ The runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLA
 
 ## Mods
 
-A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id without its hyphens: `libexamplemod.so` on Linux and `examplemod.dll` on Windows for `example-mod`. A mod's build makes both through `blackout_add_mod`, from [cmake/BlackoutMod.cmake](cmake/BlackoutMod.cmake), which the runtime's build includes:
+A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id in PascalCase: `libExampleMod.so` on Linux and `ExampleMod.dll` on Windows for `example-mod`. A mod's build makes both through `blackout_add_mod`, from [cmake/BlackoutMod.cmake](cmake/BlackoutMod.cmake), which the runtime's build includes:
 
 ```cmake
 add_library(ExampleMod SHARED src/Mod.cpp)
@@ -58,7 +58,7 @@ Its `mod.json.in` is the manifest with what the build fills in:
 }
 ```
 
-`executables` names the package's library for each system, as `{ "linux": "libexamplemod.so", "windows": "examplemod.dll" }`. The mod's code gets the same as definitions: `BLACKOUT_MOD_ID`, `BLACKOUT_MOD_UUID`, `BLACKOUT_MOD_NAME`, `BLACKOUT_MOD_AUTHOR`, `BLACKOUT_MOD_DESCRIPTION`, `BLACKOUT_MOD_VERSION` and `BLACKOUT_MOD_LIBRARY` as strings, and `BLACKOUT_MOD_VERSION_MAJOR`, `_MINOR`, `_PATCH` and `BLACKOUT_MOD_API_VERSION` as numbers. A build removes the libraries of earlier builds from the package.
+`executables` names the package's library for each system, as `{ "linux": "libExampleMod.so", "windows": "ExampleMod.dll" }`. The mod's code gets the same as definitions: `BLACKOUT_MOD_ID`, `BLACKOUT_MOD_UUID`, `BLACKOUT_MOD_NAME`, `BLACKOUT_MOD_AUTHOR`, `BLACKOUT_MOD_DESCRIPTION`, `BLACKOUT_MOD_VERSION` and `BLACKOUT_MOD_LIBRARY` as strings, and `BLACKOUT_MOD_VERSION_MAJOR`, `_MINOR`, `_PATCH` and `BLACKOUT_MOD_API_VERSION` as numbers. A build removes the libraries of earlier builds from the package.
 
 `api_version` 6 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, the mod's `HookGroup`, the symbol table and a registry of services mods offer each other. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
 

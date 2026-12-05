@@ -2,10 +2,10 @@
 #                  DESCRIPTION <text> MANIFEST <mod.json.in>
 #                  [VERSION <x.y.z>] [PACKAGE_DIR <dir>])
 #
-# Makes <target>, a shared library, a mod's. Its library is named after the mod's id without
-# its hyphens, as each system names libraries (lib<id>.so on Linux, <id>.dll on Windows), and
-# is built into the mod's package, PACKAGE_DIR, by default mods/<id> in the build. VERSION is
-# the project's unless given.
+# Makes <target>, a shared library, a mod's. Its library is named after the mod's id in
+# PascalCase, as each system names libraries: libMyMod.so on Linux and MyMod.dll on Windows
+# for my-mod. It is built into the mod's package, PACKAGE_DIR, by default mods/<id> in the
+# build. VERSION is the project's unless given.
 #
 # The package's mod.json is made from MANIFEST, in which CMake replaces @MOD_ID@, @MOD_UUID@,
 # @MOD_NAME@, @MOD_AUTHOR@, @MOD_DESCRIPTION@ and @MOD_VERSION@; @MOD_API_VERSION@, the mod
@@ -60,7 +60,15 @@ function(blackout_add_mod target)
         endif()
     endif()
 
-    string(REPLACE "-" "" stem "${MOD_ID}")
+    # The id in PascalCase: each word after a special character, and the first, capitalised.
+    string(REGEX REPLACE "[^a-zA-Z0-9]+" ";" words "${MOD_ID}")
+    set(stem "")
+    foreach(word IN LISTS words)
+        string(SUBSTRING "${word}" 0 1 first)
+        string(SUBSTRING "${word}" 1 -1 rest)
+        string(TOUPPER "${first}" first)
+        string(APPEND stem "${first}${rest}")
+    endforeach()
     set(linux "lib${stem}.so")
     set(windows "${stem}.dll")
     if(WIN32)

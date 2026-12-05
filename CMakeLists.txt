@@ -168,7 +168,7 @@ set_target_properties(BlackoutRuntime PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
 )
-# A mod as the others are: its library is libblackoutruntime.so or blackoutruntime.dll, which
+# A mod as the others are: its library is libBlackoutRuntime.so or BlackoutRuntime.dll, which
 # mods' imports name, and its mod.json is made from mod.json.in.
 blackout_add_mod(BlackoutRuntime
     ID blackout-runtime
