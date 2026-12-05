@@ -151,7 +151,7 @@ namespace blackout::ui::options
         m_ControlSetup = std::move(page);
     }
 
-    OptionCatalog::NamedPage* OptionCatalog::find(std::string_view id) noexcept
+    OptionCatalog::NamedPage* OptionCatalog::named(std::string_view id) noexcept
     {
         const auto found = std::ranges::find(m_Pages, id, &NamedPage::ID);
         return found == m_Pages.end() ? nullptr : &*found;
@@ -160,10 +160,10 @@ namespace blackout::ui::options
     std::shared_ptr<OptionPage> OptionCatalog::page(std::string_view id, std::string title, std::int32_t order)
     {
         m_Linked = false;
-        if (NamedPage* const named = find(id))
+        if (NamedPage* const existing = named(id))
         {
-            named->Page->Order = std::min(named->Page->Order, order);
-            return named->Page;
+            existing->Page->Order = std::min(existing->Page->Order, order);
+            return existing->Page;
         }
         auto made = std::make_shared<OptionPage>();
         made->Title = std::move(title);
@@ -184,7 +184,7 @@ namespace blackout::ui::options
         {
             return std::ranges::any_of(m_Branches, [&](const Branch& branch)
             {
-                const NamedPage* const child = find(branch.Child);
+                const NamedPage* const child = named(branch.Child);
                 return child && child->Page.get() == page;
             });
         };
@@ -205,8 +205,8 @@ namespace blackout::ui::options
             for (std::size_t index = 0; index < m_Branches.size(); ++index)
             {
                 const Branch& branch = m_Branches[index];
-                NamedPage* const parent = find(branch.Parent);
-                NamedPage* const child = find(branch.Child);
+                NamedPage* const parent = named(branch.Parent);
+                NamedPage* const child = named(branch.Child);
                 if (added[index] || !parent || !child || parent == child || child->Page->Rows.empty())
                 {
                     continue;
@@ -225,6 +225,16 @@ namespace blackout::ui::options
         }
         std::ranges::stable_sort(m_Entries, {}, &OptionPage::Order);
         m_Linked = true;
+    }
+
+    OptionPage* OptionCatalog::find(std::string_view id)
+    {
+        if (!m_Linked)
+        {
+            link();
+        }
+        NamedPage* const found = named(id);
+        return found ? found->Page.get() : nullptr;
     }
 
     std::span<OptionPage* const> OptionCatalog::entries()

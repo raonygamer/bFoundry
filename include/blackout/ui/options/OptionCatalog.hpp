@@ -167,6 +167,9 @@ namespace blackout::ui::options
         // pages are left out of their pages' rows.
         std::span<OptionPage* const> entries();
 
+        // The page id names, its links as entries() leaves them; null where there is none.
+        OptionPage* find(std::string_view id);
+
         // Whether any page has been made.
         bool empty() const noexcept
         {
@@ -196,7 +199,7 @@ namespace blackout::ui::options
             std::int32_t Order;
         };
 
-        NamedPage* find(std::string_view id) noexcept;
+        NamedPage* named(std::string_view id) noexcept;
         void link();
 
         std::vector<NamedPage> m_Pages;

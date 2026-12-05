@@ -5,10 +5,12 @@
 #include <blackout/ui/FrontEndUpdate.hpp>
 #include <blackout/ui/options/OptionCatalog.hpp>
 #include <blackout/ui/options/OptionLayout.hpp>
+#include <blackout/ui/options/SharedPages.hpp>
 
 #include <blackout/Logger.hpp>
 
 #include <array>
+#include <utility>
 
 namespace blackout::ui::options
 {
@@ -34,14 +36,14 @@ namespace blackout::ui::options
         });
     }
 
-    void OptionsMenu::open(OptionPage& page, const OptionLayout& layout, std::string_view backPage, std::string_view backButton)
+    void OptionsMenu::open(OptionPage& page, const OptionLayout& layout, std::string_view backPage, std::string_view backButton, std::size_t focus)
     {
         m_Layout = &layout;
         m_Parents.clear();
         m_BackPage = backPage;
         m_BackButton = backButton;
         m_ReturnFocus = false;
-        show(page, 0);
+        show(page, focus);
     }
 
     void OptionsMenu::show(OptionPage& page, std::size_t focus)
@@ -111,6 +113,18 @@ namespace blackout::ui::options
         {
             return;
         }
+        if (apt::sameName(page, OptionLayout::Picture.Page))
+        {
+            // The game's own page, its brightness row given way to the runtime's PICTURE
+            // SETUP, whose Back goes where the page's own does.
+            OptionPage* const picture = m_PictureDeclined ? nullptr : m_Catalog.find(pages::Display.ID);
+            if (picture && !picture->Rows.empty())
+            {
+                open(*picture, OptionLayout::Picture, OptionLayout::Title.Page, {}, std::exchange(m_PictureFocus, 0));
+            }
+            return;
+        }
+        m_PictureDeclined = false;
         if (m_ReturnFocus && apt::sameName(page, m_BackPage))
         {
             returnFocus();
@@ -158,6 +172,13 @@ namespace blackout::ui::options
         }
         const std::string_view backPage = m_Parents.empty() ? m_BackPage : m_Layout->Page;
         const OptionList::Result result = m_List.update(m_Script, m_Texts, m_Captions, *m_Page, *m_Layout, m_Selector, backPage, input);
+        if (!result.Shown && m_Layout == &OptionLayout::Picture && m_Parents.empty())
+        {
+            // The game's PICTURE SETUP stays its own.
+            close();
+            m_PictureDeclined = true;
+            return;
+        }
         if (!result.Shown)
         {
             // Back to the game page it was opened from.
@@ -176,6 +197,14 @@ namespace blackout::ui::options
             if (m_Page->Closed)
             {
                 m_Page->Closed();
+            }
+            if (m_Layout->Links)
+            {
+                // Over the game page its links show over, whose Back returns here, to the
+                // row.
+                m_PictureFocus = m_List.focused();
+                open(*result.Opened, *m_Layout->Links, m_Layout->Page, {});
+                return;
             }
             m_Parents.push_back({ m_Page, m_List.focused() });
             show(*result.Opened, 0);

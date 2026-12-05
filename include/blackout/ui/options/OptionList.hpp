@@ -84,6 +84,9 @@ namespace blackout::ui::options
         std::vector<Row> m_Rows;
         TextBindings::Binding m_Title;
         std::size_t m_Top = 0;
+        // The rows that fit on the page, and their scale.
+        std::size_t m_Visible = 1;
+        float m_Scale = 1.f;
         std::size_t m_Restore = 0;
         std::size_t m_Focused = 0;
     };

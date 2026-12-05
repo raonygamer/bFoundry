@@ -2,6 +2,7 @@
 
 #include <blackout/cinematics/IntroSkip.hpp>
 #include <blackout/display/FieldOfView.hpp>
+#include <blackout/i18n/GameText.hpp>
 #include <blackout/i18n/Internationalization.hpp>
 #include <blackout/interface/MenuTiming.hpp>
 #include <blackout/interface/prompts/PromptWording.hpp>
@@ -11,10 +12,17 @@
 
 #include <brunner/Presentation.hpp>
 
+#include <cstdint>
 #include <string>
 
 namespace blackout
 {
+    namespace
+    {
+        // The game's text of its PICTURE SETUP.
+        constexpr std::uint32_t PictureSetupText = 0xD1F0D39A;
+    }
+
     Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
         m_Settings(settings),
         m_Texts(texts),
@@ -117,7 +125,10 @@ namespace blackout
             }),
                                2);
         }
+        // The title menu's own PICTURE SETUP shows it; the pause menu has none, and lists it.
         const auto displayPage = shared(pages::Display);
+        displayPage->Menus = ui::options::OptionMenus::Pause;
+        texts.gameText().bind(PictureSetupText, "blackout-display/picture_setup");
         if (m_FrameCounter.install(m_Hooks, symbols))
         {
             displayPage->add(OptionRow::toggle("blackout-interface/fps_counter", &FrameCounter::shown, [this](bool shown)

@@ -35,8 +35,9 @@ namespace blackout::ui::options
 
     // The runtime's options in the game's own options menus, the title menu's and the pause
     // menu's: an entry on the game's page for each of catalog's pages on it, which opens the
-    // page over the game's, and rows on the title menu's CONTROLLER SETUP for the links of
-    // catalog's control setup, which open theirs over the title's options page. A page's
+    // page over the game's, rows on the title menu's CONTROLLER SETUP for the links of
+    // catalog's control setup, which open theirs over the title's options page, and the
+    // title menu's PICTURE SETUP taken over by the catalog's PICTURE SETUP. A page's
     // links open pages over the same game page, whose Back returns to the page they were
     // opened from, with its row focused. Runs in the front end's update, on the title's thread, once it has
     // read the frame's press and before the page's movie takes it. Placed as it is made,
@@ -61,7 +62,7 @@ namespace blackout::ui::options
         void updatePage(fixes::layout::FrontEnd& frontEnd, fixes::layout::MenuInput input);
         // Opens page over layout's game page, whose Back goes to backPage, a game page, and
         // focuses backButton there, a button in the movie's root, if any.
-        void open(OptionPage& page, const OptionLayout& layout, std::string_view backPage, std::string_view backButton);
+        void open(OptionPage& page, const OptionLayout& layout, std::string_view backPage, std::string_view backButton, std::size_t focus = 0);
         // Shows page in place of the one open, as the game page reloads.
         void show(OptionPage& page, std::size_t focus);
         void close();
@@ -86,5 +87,10 @@ namespace blackout::ui::options
         bool m_ReturnFocus = false;
         // Whether the open page has shown: until then, the game page reloads for it.
         bool m_Entered = false;
+        // Whether the game's PICTURE SETUP keeps its own row while it shows, the runtime's
+        // rows not added to it.
+        bool m_PictureDeclined = false;
+        // The PICTURE SETUP row to focus as it shows again, from the page its link opened.
+        std::size_t m_PictureFocus = 0;
     };
 }

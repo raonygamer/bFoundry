@@ -31,6 +31,27 @@ namespace blackout::ui::options
         5,
     };
 
+    // USA default.xbe's PictureSetupXbox: its one row, the gamma's label, button and slider,
+    // and the calibration picture beside it, are hidden; the runtime's rows take the row's
+    // place and end above the page's prompts, as Blackout Legacy laid them.
+    const OptionLayout OptionLayout::Picture = {
+        "PictureSetupXbox",
+        "TextAnim",
+        "gammaButton",
+        "Gamma_Text",
+        "_level4.Main.TextAnim.Gamma_Text",
+        0.f,
+        26.f,
+        285.f,
+        { { { "Gamma_Text", "Gamma_Level" } } },
+        1,
+        "",
+        "SelectPrompt",
+        8,
+        105,
+        &Title,
+    };
+
     const OptionLayout* OptionLayout::find(std::string_view page) noexcept
     {
         for (const OptionLayout* layout : { &Title, &Pause })

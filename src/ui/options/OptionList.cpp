@@ -16,7 +16,6 @@ namespace blackout::ui::options
     {
         using fixes::layout::MenuInput;
 
-        constexpr std::size_t VisibleRows = 8;
         // The depths the rows' clips are duplicated at: above the movie's own.
         constexpr std::int32_t FirstDepth = 256;
         // Where a row's value ends, short of the row's right edge.
@@ -46,6 +45,19 @@ namespace blackout::ui::options
         if (!first || !select || !menu || !m_Anchor || page.Rows.empty())
         {
             return false;
+        }
+        m_Scale = m_Layout->Scale > 0.f ? m_Layout->Scale : m_Anchor->Matrix.A;
+        m_Visible = m_Layout->VisibleRows;
+        if (!m_Layout->Legend.empty())
+        {
+            // As many as fit between the first row and the prompts.
+            const GPointer<apt::CIH> legend = MenuScript::clip(MenuScript::clip(root.as<apt::Value>(), "Main").as<apt::Value>(), m_Layout->Legend);
+            if (!legend || m_Scale <= 0.f)
+            {
+                return false;
+            }
+            const float room = legend->Matrix.Y - holder->Matrix.Y - m_Anchor->Matrix.Y;
+            m_Visible = room >= m_Layout->Pitch ? static_cast<std::size_t>(room / m_Layout->Pitch) : 1;
         }
         m_Rows.clear();
         m_Rows.resize(page.Rows.size());
@@ -85,12 +97,19 @@ namespace blackout::ui::options
             }
             script.link(m_Rows[index == 0 ? m_Rows.size() - 1 : index - 1].Name.as<apt::Value>(), button);
         }
-        m_Title = texts.bind(script.script(), holder, "$FE_OPTIONS", "$BO_UI_TITLE");
+        m_Title = m_Layout->TitleField.empty() ? TextBindings::Binding{} : texts.bind(script.script(), holder, m_Layout->TitleField, "$BO_UI_TITLE");
         TextBindings::write(m_Title, captions.render(page.Title, true));
         // Back goes to the game page asked for.
         if (!script.script().clearMember(menu, "mfuncFunctionBack") || !script.script().setMember(menu, "mstrPageBack", backPage))
         {
             return false;
+        }
+        if (m_Layout->HiddenDepth != 0)
+        {
+            if (const GPointer<apt::CIH> clip = holder->childAtDepth(m_Layout->HiddenDepth))
+            {
+                clip->setVisible(false);
+            }
         }
         for (std::size_t index = 0; index < m_Layout->StockCount; ++index)
         {
@@ -114,13 +133,13 @@ namespace blackout::ui::options
 
     std::size_t OptionList::topFor(std::size_t index) const noexcept
     {
-        return std::clamp(m_Top, index + 1 > VisibleRows ? index + 1 - VisibleRows : 0, index);
+        return std::clamp(m_Top, index + 1 > m_Visible ? index + 1 - m_Visible : 0, index);
     }
 
     void OptionList::place()
     {
         const float first = m_Anchor->Matrix.Y;
-        const float last = first + static_cast<float>(VisibleRows - 1) * m_Layout->Pitch;
+        const float last = first + static_cast<float>(m_Visible - 1) * m_Layout->Pitch;
         // Where the stock row's text field sits in its clip, which the copies' start at.
         const GPointer<apt::CIH> anchorField = m_Anchor->firstChild();
         const float origin = anchorField ? anchorField->Matrix.X : 0.f;
@@ -131,7 +150,7 @@ namespace blackout::ui::options
             const bool shown = y >= first - Tolerance && y <= last + Tolerance;
             for (const GPointer<apt::CIH> clip : { row.Name, row.Value })
             {
-                clip->Matrix.A = clip->Matrix.D = m_Layout->Scale;
+                clip->Matrix.A = clip->Matrix.D = m_Scale;
                 clip->Matrix.X = m_Anchor->Matrix.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
                 clip->Matrix.Y = y;
                 clip->CXForm = m_Anchor->CXForm;
@@ -142,7 +161,7 @@ namespace blackout::ui::options
             if (label && value)
             {
                 // Its scale is the highlight's, which enlarges it as the row takes the focus.
-                label->Matrix.X = origin + row.Columns.labelX() / m_Layout->Scale;
+                label->Matrix.X = origin + row.Columns.labelX() / m_Scale;
                 value->Matrix = label->Matrix;
                 value->Matrix.X = origin;
                 value->CXForm = label->CXForm;
@@ -192,7 +211,7 @@ namespace blackout::ui::options
             // The texts are drawn at the label's scale too, which the highlight enlarges.
             const GPointer<apt::CIH> label = row.Name->firstChild();
             const float highlight = label && label->Matrix.A > 0.f ? label->Matrix.A : 1.f;
-            row.Columns.draw(font, row.Label, row.Setting, captions.render(page.Rows[index].label(), true), captions.render(page.Rows[index].value(), true), layout.Scale * highlight, room, hasFocus);
+            row.Columns.draw(font, row.Label, row.Setting, captions.render(page.Rows[index].label(), true), captions.render(page.Rows[index].value(), true), m_Scale * highlight, room, hasFocus);
         }
         if (focused < m_Rows.size())
         {
@@ -221,10 +240,10 @@ namespace blackout::ui::options
             case MenuInput::Confirm:
                 if (OptionPage* const linked = option.linked())
                 {
-                    // The movie's press reloads the game page, for the linked page to show
-                    // over it.
+                    // The movie's press loads the game page the linked page shows over.
                     const GPointer<apt::Value> button = m_Rows[focused].Name.as<apt::Value>();
-                    if (script.script().setMember(button, "actionSelectPage", m_Layout->Page) && script.script().clearMember(button, "actionSelectFunction"))
+                    const OptionLayout& over = m_Layout->Links ? *m_Layout->Links : *m_Layout;
+                    if (script.script().setMember(button, "actionSelectPage", over.Page) && script.script().clearMember(button, "actionSelectFunction"))
                     {
                         result.Opened = linked;
                     }
