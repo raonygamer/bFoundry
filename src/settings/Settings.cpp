@@ -60,6 +60,28 @@ namespace blackout
         return stored.get<std::int64_t>();
     }
 
+    double Settings::real(std::string_view feature, std::string_view name, double fallback)
+    {
+        nlohmann::json& stored = value(feature, name);
+        if (!stored.is_number())
+        {
+            stored = fallback;
+            m_Changed = true;
+        }
+        return stored.get<double>();
+    }
+
+    std::string Settings::text(std::string_view feature, std::string_view name, std::string_view fallback)
+    {
+        nlohmann::json& stored = value(feature, name);
+        if (!stored.is_string())
+        {
+            stored = std::string(fallback);
+            m_Changed = true;
+        }
+        return stored.get<std::string>();
+    }
+
     void Settings::setFlag(std::string_view feature, std::string_view name, bool setting)
     {
         nlohmann::json& stored = value(feature, name);
@@ -76,6 +98,26 @@ namespace blackout
         if (!stored.is_number_integer() || stored.get<std::int64_t>() != setting)
         {
             stored = setting;
+            m_Changed = true;
+        }
+    }
+
+    void Settings::setReal(std::string_view feature, std::string_view name, double setting)
+    {
+        nlohmann::json& stored = value(feature, name);
+        if (!stored.is_number() || stored.get<double>() != setting)
+        {
+            stored = setting;
+            m_Changed = true;
+        }
+    }
+
+    void Settings::setText(std::string_view feature, std::string_view name, std::string_view setting)
+    {
+        nlohmann::json& stored = value(feature, name);
+        if (!stored.is_string() || stored.get<std::string>() != setting)
+        {
+            stored = std::string(setting);
             m_Changed = true;
         }
     }

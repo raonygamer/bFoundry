@@ -9,7 +9,7 @@
 
 namespace blackout
 {
-    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options) :
         m_Settings(settings),
         m_Presentation(presentation),
         m_ColourVision(presentation),
@@ -29,6 +29,10 @@ namespace blackout
         setPauseUnfocused(m_Settings.flag("interface", "pause_unfocused", true));
         m_ColourVision.setMode(static_cast<std::int32_t>(m_Settings.integer("interface", "colour_blind", ColourVision::Off, ColourVision::Off, ColourVision::ModeCount - 1)));
         FrameCounter::setShown(m_Settings.flag("interface", "fps_counter", false));
+        if (input)
+        {
+            m_Controls.emplace(*input, m_Settings, symbols);
+        }
         m_Settings.save();
         const auto save = [this]
         {
@@ -100,6 +104,10 @@ namespace blackout
                 m_Settings.setInteger("display", "fov", display::fieldOfView());
             }));
             options.add(std::move(displayPage));
+        }
+        if (m_Controls)
+        {
+            m_Controls->install(m_Hooks);
         }
     }
 

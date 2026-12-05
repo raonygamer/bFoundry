@@ -84,11 +84,16 @@ namespace blackout::fixes::layout
         // This frame's press, which the update at 0x124330 reads into the page after the
         // input read; None once taken.
         MenuInput Input;
-        Padding<0x454 - 0x450> Unknown450;
+        // Nonzero while a page waits for a press to start, as the title screen does.
+        std::uint32_t WaitingForStart;
         std::uint8_t InputEnabled;
         // Set while a press is held off, as between pages.
         std::uint8_t InputHeldOff;
-        Padding<0x381C - 0x456> Unknown456;
+        Padding<0x3710 - 0x456> Unknown456;
+        // The page's stage in the frame's pixels per stage unit.
+        float StageScaleX;
+        float StageScaleY;
+        Padding<0x381C - 0x3718> Unknown3718;
         std::uint32_t PageState;
         // The page asked for, once Requested is 1.
         char TargetPage[32];
@@ -142,7 +147,8 @@ namespace blackout::fixes::layout
     static_assert(offsetof(FrontEnd, Films) == 0x4C);
     static_assert(offsetof(FrontEnd, Films) + offsetof(FilmPlayer, State) == 0x1F4);
     static_assert(offsetof(FrontEnd, Film) == 0x20C);
-    static_assert(offsetof(FrontEnd, Input) == 0x44C && offsetof(FrontEnd, InputHeldOff) == 0x455);
+    static_assert(offsetof(FrontEnd, Input) == 0x44C && offsetof(FrontEnd, WaitingForStart) == 0x450 && offsetof(FrontEnd, InputHeldOff) == 0x455);
+    static_assert(offsetof(FrontEnd, StageScaleX) == 0x3710 && offsetof(FrontEnd, StageScaleY) == 0x3714);
     static_assert(offsetof(FrontEnd, PageState) == 0x381C && offsetof(FrontEnd, Page) == 0x3840);
     static_assert(offsetof(FrontEnd, Requested) == 0x3884 && offsetof(FrontEnd, Leaving) == 0x388C);
     static_assert(offsetof(FrontEnd, Ready) == 0x390F);

@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <string_view>
 
 namespace blackout
@@ -21,9 +22,14 @@ namespace blackout
 
         bool flag(std::string_view feature, std::string_view name, bool fallback);
         std::int64_t integer(std::string_view feature, std::string_view name, std::int64_t fallback, std::int64_t minimum, std::int64_t maximum);
+        // Any number; fallback where it is not one.
+        double real(std::string_view feature, std::string_view name, double fallback);
+        std::string text(std::string_view feature, std::string_view name, std::string_view fallback);
 
         void setFlag(std::string_view feature, std::string_view name, bool setting);
         void setInteger(std::string_view feature, std::string_view name, std::int64_t setting);
+        void setReal(std::string_view feature, std::string_view name, double setting);
+        void setText(std::string_view feature, std::string_view name, std::string_view setting);
 
         // Writes the file where what was read or set changed it, through a temporary file
         // renamed over it.

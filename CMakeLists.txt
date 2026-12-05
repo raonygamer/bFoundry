@@ -79,6 +79,28 @@ add_library(BlackoutRuntime MODULE
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
     src/hooks/OwnedHookGroup.cpp
+    src/input/Controls.cpp
+    src/input/camera/CameraInput.cpp
+    src/input/camera/LookController.cpp
+    src/input/controls/ActiveDevice.cpp
+    src/input/controls/Bindings.cpp
+    src/input/controls/ControllerPorts.cpp
+    src/input/desktop/DesktopKeys.cpp
+    src/input/desktop/DesktopWindow.cpp
+    src/input/dualsense/AdaptiveTriggers.cpp
+    src/input/dualsense/DualSense.cpp
+    src/input/dualsense/TriggerGate.cpp
+    src/input/dualsense/TriggerMotor.cpp
+    src/input/dualsense/TriggerSettings.cpp
+    src/input/dualsense/WeaponAim.cpp
+    src/input/keyboard/KeyboardMapping.cpp
+    src/input/keyboard/KeyboardPad.cpp
+    src/input/motion/GyroSettings.cpp
+    src/input/motion/MotionTracker.cpp
+    src/input/pointer/MenuPointer.cpp
+    src/input/settings/ControllerSettings.cpp
+    src/input/settings/InputValue.cpp
+    src/input/settings/KeyboardSettings.cpp
     src/interface/HUDPlacement.cpp
     src/interface/ColourVision.cpp
     src/interface/FrameCounter.cpp
@@ -98,8 +120,10 @@ add_library(BlackoutRuntime MODULE
     src/symbols/GameSymbols.cpp
     src/symbols/SymbolRegistry.cpp
     src/ui/ClipGeometry.cpp
+    src/ui/FocusGraph.cpp
     src/ui/MenuFont.cpp
     src/ui/MenuScript.cpp
+    src/ui/PointerNavigation.cpp
     src/ui/TextBindings.cpp
     src/ui/TitleMenu.cpp
     src/ui/animation/MenuAnimation.cpp

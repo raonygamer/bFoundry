@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hooks/OwnedHookGroup.hpp"
+#include "input/Controls.hpp"
 #include "interface/ColourVision.hpp"
 #include "interface/FrameCounter.hpp"
 #include "interface/Interface.hpp"
@@ -9,9 +10,11 @@
 #include <blackout/GSymbol.hpp>
 
 #include <filesystem>
+#include <optional>
 
 namespace brunner
 {
+    class Input;
     class Presentation;
 }
 
@@ -32,8 +35,9 @@ namespace blackout
     public:
         // settings is the runtime's settings file, which gains the settings it lacks. The
         // pages added to options refer to the features, which must outlive the menu.
-        // presentation is bRunner's, or null where it shows no frames.
-        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
+        // presentation and input are bRunner's, or null where it shows no frames or reads
+        // no input.
+        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
 
         const interface::Interface& interface() const noexcept
         {
@@ -49,6 +53,7 @@ namespace blackout
         interface::ColourVision m_ColourVision;
         interface::FrameCounter m_FrameCounter;
         interface::Interface m_Interface;
+        std::optional<input::Controls> m_Controls;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;
     };

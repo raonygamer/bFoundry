@@ -22,6 +22,10 @@ namespace blackout::interface::layout
         Padding<0x0C - 0x04> Unknown4;
         // Nonzero for a widescreen TV: the view setup then draws at 16:9.
         std::uint8_t Wide;
+        Padding<0xD428 - 0x0D> UnknownD;
+        // The frame's size in pixels.
+        std::int32_t Width;
+        std::int32_t Height;
 
         static Display* current() noexcept
         {
@@ -30,7 +34,7 @@ namespace blackout::interface::layout
         }
     };
 
-    static_assert(offsetof(Display, Wide) == 0x0C);
+    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C);
 
     // The viewport the game draws into, in pixels of its 640 by 480 frame.
     struct Viewport

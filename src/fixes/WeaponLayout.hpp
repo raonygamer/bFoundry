@@ -26,15 +26,23 @@ namespace blackout::fixes::layout
     struct WeaponOptics
     {
         Padding<0xB4> Unknown0;
-        // The magnification the sight aims at.
+        // The magnification the sight aims at, a scope's second step's, and the share it
+        // closes on its zoom in a step.
         float Zoom;
+        float HighZoom;
+        float Rate;
+        // Whether the sight is a scope, which zooms in steps.
+        std::uint8_t Scoped;
     };
 
-    static_assert(offsetof(WeaponOptics, Zoom) == 0xB4);
+    static_assert(offsetof(WeaponOptics, Zoom) == 0xB4 && offsetof(WeaponOptics, HighZoom) == 0xB8);
+    static_assert(offsetof(WeaponOptics, Rate) == 0xBC && offsetof(WeaponOptics, Scoped) == 0xC0);
 
     struct WeaponInstance
     {
-        Padding<0xD8> Unknown0;
+        // The weapon's number, as the trigger profiles list them.
+        std::uint8_t ID;
+        Padding<0xD8 - 0x1> Unknown1;
         // 1 while the weapon is ready to fire.
         std::uint32_t State;
         // The seconds before the weapon may fire again, which the fire update at 0x1EEFD0
@@ -46,13 +54,20 @@ namespace blackout::fixes::layout
         bjit::Pointer32<Player> Owner;
         bjit::Pointer32<PrimaryFireMode> Primary;
         bjit::Pointer32<SecondaryFireMode> Secondary;
-        Padding<0x105 - 0xFC> UnknownFC;
+        Padding<0x102 - 0xFC> UnknownFC;
+        // A scope's zoom step, 1 or 2.
+        std::uint8_t Stage;
+        Padding<0x105 - 0x103> Unknown103;
         std::uint8_t Aiming;
+        Padding<1> Unknown106;
+        // Whether the scope is up, ready to zoom.
+        std::uint8_t ScopeReady;
     };
 
     static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC);
     static_assert(offsetof(WeaponInstance, Optics) == 0xEC && offsetof(WeaponInstance, Owner) == 0xF0 && offsetof(WeaponInstance, Primary) == 0xF4);
-    static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Aiming) == 0x105);
+    static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Stage) == 0x102);
+    static_assert(offsetof(WeaponInstance, Aiming) == 0x105 && offsetof(WeaponInstance, ScopeReady) == 0x107);
 
     // The weapon's motion in the view; the sway's update at 0x1E6392 has it in EAX.
     struct WeaponMotion

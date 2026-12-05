@@ -15,6 +15,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <mutex>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -56,12 +58,40 @@ namespace blackout::fixes
         // A firing loop's animation.
         constexpr std::uint32_t LoopAnimation = 3;
 
+        // A shot is a round gone from the primary's magazine, or one from the secondary's
+        // reserve.
+        struct Discharge
+        {
+            layout::PrimaryFireMode* Primary = nullptr;
+            layout::SecondaryFireMode* Secondary = nullptr;
+            std::uint16_t Rounds = 0;
+            std::uint32_t Reserve = 0;
+
+            explicit Discharge(const layout::WeaponInstance& weapon) :
+                Primary(weapon.Primary.get()),
+                Secondary(weapon.Secondary.get()),
+                Rounds(weapon.Primary ? weapon.Primary->Rounds : 0),
+                Reserve(weapon.Secondary ? weapon.Secondary->Reserve : 0)
+            {
+            }
+
+            bool occurred(const layout::WeaponInstance& weapon) const
+            {
+                return (Primary && Primary == weapon.Primary.get() && Primary->Rounds + 1 == Rounds) || (Secondary && Secondary == weapon.Secondary.get() && Reserve != 0 && Secondary->Reserve == Reserve - 1);
+            }
+        };
+
         struct Fire
         {
             layout::WeaponInstance* Weapon = nullptr;
             float Wait = 0.f;
             float Delta = 0.f;
+            // The local player's weapon in hand.
+            std::optional<Discharge> Shot;
         };
+
+        std::mutex s_EventsMutex;
+        WeaponEvents* s_Events = nullptr;
 
         struct Animation
         {
@@ -88,10 +118,26 @@ namespace blackout::fixes
             return world && player && player == &world->Local;
         }
 
+        // Whether weapon is the local player's, in hand.
+        bool inHand(const layout::WeaponInstance& weapon)
+        {
+            const layout::Player* owner = weapon.Owner ? weapon.Owner.get() : nullptr;
+            return local(owner) && owner->Weapon.get() == &weapon;
+        }
+
         Fire startFire(GPointer<layout::WeaponInstance> weapon)
         {
             const layout::World* world = layout::World::get();
-            return weapon && world ? Fire{ weapon.get(), weapon->Wait, world->Timer.Delta } : Fire{};
+            if (!weapon || !world)
+            {
+                return {};
+            }
+            Fire fire = { weapon.get(), weapon->Wait, world->Timer.Delta, std::nullopt };
+            if (inHand(*weapon))
+            {
+                fire.Shot.emplace(*weapon);
+            }
+            return fire;
         }
 
         void finishFire(const Fire& fire)
@@ -100,6 +146,14 @@ namespace blackout::fixes
             if (!weapon)
             {
                 return;
+            }
+            if (fire.Shot && fire.Shot->occurred(*weapon))
+            {
+                std::scoped_lock lock(s_EventsMutex);
+                if (s_Events)
+                {
+                    s_Events->shot(*weapon, weapon->Wait);
+                }
             }
             if (layout::Player* owner = weapon->Owner.get(); weapon->Owner && local(owner))
             {
@@ -171,16 +225,27 @@ namespace blackout::fixes
 
         void zoom(bjit::InstructionContext& context)
         {
-            const auto* weapon = bjit::toPointer<const layout::WeaponInstance>(context.registerValue(bjit::Register::ECX));
+            auto* weapon = bjit::toPointer<layout::WeaponInstance>(context.registerValue(bjit::Register::ECX));
             const layout::Player* owner = weapon->Owner ? weapon->Owner.get() : nullptr;
             const float old = owner ? owner->Zoom : 0.f;
             float& next = context.xmm(0).F32[0];
-            if (!(old > 0.f) || next == old)
+            if (!(old > 0.f))
             {
                 return;
             }
             const float share = FrameClock::share();
-            next = !weapon->Aiming && old > 1.f ? 1.f + (old - 1.f) * std::pow((next - 1.f) / (old - 1.f), share) : old * std::pow(next / old, share);
+            if (next != old)
+            {
+                next = !weapon->Aiming && old > 1.f ? 1.f + (old - 1.f) * std::pow((next - 1.f) / (old - 1.f), share) : old * std::pow(next / old, share);
+            }
+            if (inHand(*weapon))
+            {
+                std::scoped_lock lock(s_EventsMutex);
+                if (s_Events)
+                {
+                    s_Events->zoom(*weapon, old, next, share);
+                }
+            }
         }
 
         void recoil(bjit::InstructionContext& context)
@@ -273,5 +338,11 @@ namespace blackout::fixes
         {
             hooks.hookInstruction(Movement.Address, &move);
         }
+    }
+
+    void setWeaponEvents(WeaponEvents* events)
+    {
+        std::scoped_lock lock(s_EventsMutex);
+        s_Events = events;
     }
 }
