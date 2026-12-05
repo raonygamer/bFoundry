@@ -1,8 +1,8 @@
 #include "ui/animation/MovieInterpolation.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <bit>
+#include <cmath>
 #include <string_view>
 
 namespace blackout::ui::animation
