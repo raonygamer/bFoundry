@@ -27,6 +27,14 @@ namespace blackout
         {
         }
 
+        // From a pointer that converts as a host pointer does, as T* to const T*.
+        template <typename U>
+            requires(!std::is_same_v<U, T> && std::is_convertible_v<U*, T*>)
+        constexpr GPointer(GPointer<U> other) noexcept :
+            m_Address(other.address())
+        {
+        }
+
         constexpr bjit::Address address() const noexcept
         {
             return m_Address;

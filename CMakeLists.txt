@@ -61,6 +61,10 @@ add_library(BlackoutRuntime MODULE
     src/Module.cpp
     src/Runner.cpp
     src/Runtime.cpp
+    src/apt/AptCharacter.cpp
+    src/apt/AptValue.cpp
+    src/apt/NameTable.cpp
+    src/apt/Script.cpp
     src/cinematics/IntroSkip.cpp
     src/display/FieldOfView.cpp
     src/fixes/FrameClock.cpp
@@ -72,7 +76,6 @@ add_library(BlackoutRuntime MODULE
     src/fixes/ProfileMessages.cpp
     src/fixes/SoundCountdowns.cpp
     src/fixes/Weapons.cpp
-    src/flash/FlashLayout.cpp
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
     src/hooks/OwnedHookGroup.cpp

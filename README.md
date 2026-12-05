@@ -15,6 +15,7 @@ The runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLA
   ```
 
   `display.fov` is the field of view in degrees, from 45 to 140; the console's is 70. Aiming down a sight blends back to the sight's view. The weapon in hand is drawn with the world's field of view for now.
+- **The front end's Flash player.** BLACK's menus run on EA's Apt, a Flash player. The runtime names Apt's functions by Apt's own names, which the debug information of another game built on Apt gives (The Sims 2: Castaway, decompiled in [HaydnTrigg/Castaway](https://github.com/HaydnTrigg/Castaway)), and lays out its values and clips in `src/apt/`. Through them it sets and reads ActionScript variables and members, makes strings, calls methods and duplicates clips, as the game's own code does: the ground for the settings menus to come.
 - **Mods.** It finds the mods in bRunner's mods folder and its `bundled` folder, picks one version of each, orders them by their dependencies and starts them, then stops them in reverse once the game has stopped.
 
 ## Mods
@@ -55,7 +56,7 @@ Its hooks are removed once it stops.
 
 Once its `Start` has called `blackout::Mod::initialize(context)`, a mod works with the game's own code and memory through three types:
 
-- `GPointer<T>` ([include/blackout/GPointer.hpp](include/blackout/GPointer.hpp)) is a pointer as the game stores it, four bytes wide, for the layouts of the game's structures; it reads as a host pointer, and a null one reads as null.
+- `GPointer<T>` ([include/blackout/GPointer.hpp](include/blackout/GPointer.hpp)) is a pointer as the game stores it, four bytes wide, for the layouts of the game's structures; it reads as a host pointer, converts as one does, `GPointer<T>` to `GPointer<const T>`, and a null one reads as null.
 - `GFunction<R(Args...)>` ([include/blackout/GFunction.hpp](include/blackout/GFunction.hpp)) calls a game function, from a hook or from any thread of the mod's own: a thread that is not the game's gets a kernel thread of its own on its first call. `withRegisters` sets the registers a function takes besides its arguments. A call the game unwinds past throws `TitleCallEnded`, which the hook it was made from catches.
 - `GAllocator` ([include/blackout/GAllocator.hpp](include/blackout/GAllocator.hpp)) allocates and frees on the game's heap, through `CRT::malloc`, `CRT::realloc` and `CRT::free`, for memory the game takes as its own.
 
@@ -78,7 +79,7 @@ Mods link the `blackout::ModSDK` target, which brings bRunner's and bJIT's heade
 
 ## Status
 
-The features the runtime had under Blackout Legacy's static recompiler depended on Windows and that recompiler's hooks, and are being rebuilt on bJIT and bRunner. The field of view and skipping the intros are back. Still to come: the in-game settings menus, input, the rest of the display options, fonts, textures, translations, and the view model's own field of view, which needs bRunner to draw the weapon with a projection of its own.
+The features the runtime had under Blackout Legacy's static recompiler depended on Windows and that recompiler's hooks, and are being rebuilt on bJIT and bRunner. The field of view and skipping the intros are back, and the Flash player's layouts and calls are in place for the menus. Still to come: the in-game settings menus, input, the rest of the display options, fonts, textures, translations, and the view model's own field of view, which needs bRunner to draw the weapon with a projection of its own.
 
 ## License
 

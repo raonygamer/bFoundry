@@ -22,7 +22,7 @@ namespace blackout::symbols
             game::CodeSite Site;
         };
 
-        constexpr std::array<GameSymbol, 11> KnownSymbols{ {
+        constexpr std::array<GameSymbol, 17> KnownSymbols{ {
             // The C runtime's heap, cdecl: malloc(size), realloc(block, size), free(block).
             { "CRT::malloc", SymbolKind::Function, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } },
             { "CRT::realloc", SymbolKind::Function, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } },
@@ -47,6 +47,28 @@ namespace blackout::symbols
             // A player's animation update, stdcall with the controller as its one argument:
             // sub esp, 8; push ebp; mov ebp, [esp+0x10]. Returns with ret 4.
             { "AnimationController::update", SymbolKind::Function, { 0x0017B130, "83 EC 08 55 8B 6C 24 10 33 C0 8B CD" } },
+            // EA's Apt, the front end's Flash player, by Apt's own names (see apt/AptValue.hpp).
+            // bool AptActionInterpreter::setVariable(this, context, global,
+            // lookInFunctionScope, member): stdcall, ret 0x14, the value in EAX and the
+            // EAStringC name in EDX; holds an empty EAStringC (inc word [0x2AC7EC]) and reads
+            // the interpreter's mpCurrentFunction at +0x30.
+            { "AptActionInterpreter::setVariable", SymbolKind::Function, { 0x00100DB0, "51 66 FF 05 ? ? ? ? 53 55 8B 6C 24 14 8B D8" } },
+            // AptValue* AptActionInterpreter::getVariable(context, with, name, global,
+            // lookInFunctionScope, member): thiscall, ret 0x18.
+            { "AptActionInterpreter::getVariable", SymbolKind::Function, { 0x000F8A90, "83 EC 0C 66 FF 05 ? ? ? ? 53 55 56 89 4C 24 10 8B 4C 24 24" } },
+            // void AptCallFunction(method, result, count, ...): cdecl, the target's path in
+            // EAX; makes an AptString of each argument and pushes them on the interpreter's
+            // stack, then strcpy's the result into result where it is not null.
+            { "AptCallFunction", SymbolKind::Function, { 0x00101420, "81 EC 94 00 00 00 85 C0 53 56 57 74" } },
+            // AptString* AptString::Create(text): cdecl; takes a string from the free list at
+            // 0x2F4310, or allocates 0x10 bytes.
+            { "AptString::Create", SymbolKind::Function, { 0x000F5600, "55 8B 6C 24 08 56 57 8B 3D ? ? ? ? 85 FF 0F 84" } },
+            // void (path, text), cdecl, which Castaway's Apt no longer has, so named for what it
+            // does: makes an AptString of text and sets the variable at path from level 0
+            // through setVariable (0x101881).
+            { "AptSetVariable", SymbolKind::Function, { 0x00101790, "51 53 56 8B 35 ? ? ? ? 33 DB 3B F3 57 0F 84" } },
+            // AptCIH* _AptGetAnimationAtLevel(), the level in EAX: walks gpPool's levels.
+            { "_AptGetAnimationAtLevel", SymbolKind::Function, { 0x000F3E20, "57 8B F8 A1 ? ? ? ? 85 C0 0F 84" } },
         } };
     }
 
