@@ -26,7 +26,10 @@ namespace blackout::interface::layout
         // The frame's size in pixels.
         std::int32_t Width;
         std::int32_t Height;
-        Padding<0xD5B4 - 0xD430> UnknownD430;
+        Padding<0xD4C4 - 0xD430> UnknownD430;
+        // The width over the height the views are drawn at: 4:3, or 16:9 when Wide.
+        float Aspect;
+        Padding<0xD5B4 - 0xD4C8> UnknownD4C8;
         // The picture setup's brightness, from 0 to 1, which the gamma ramp is built from.
         float Brightness;
 
@@ -37,7 +40,7 @@ namespace blackout::interface::layout
         }
     };
 
-    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Brightness) == 0xD5B4);
+    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4 && offsetof(Display, Brightness) == 0xD5B4);
 
     // The viewport the game draws into, in pixels of its 640 by 480 frame.
     struct Viewport

@@ -1,5 +1,6 @@
 #include <blackout/Features.hpp>
 
+#include <blackout/cinematics/FilmFrame.hpp>
 #include <blackout/cinematics/IntroSkip.hpp>
 #include <blackout/display/FieldOfView.hpp>
 #include <blackout/i18n/GameText.hpp>
@@ -40,6 +41,7 @@ namespace blackout
         using ui::options::OptionCommand;
         using ui::options::OptionRow;
         cinematics::setSkipIntros(m_Settings.flag("cinematics", "skip_intros", false));
+        cinematics::setFilmScale(static_cast<cinematics::FilmScale>(m_Settings.integer("cinematics", "fmv_scale", 0, 0, 1)));
         display::setFieldOfView(static_cast<int>(m_Settings.integer("display", "fov", display::ConsoleFieldOfView, display::LeastFieldOfView, display::MostFieldOfView)));
         if (presentation)
         {
@@ -136,6 +138,18 @@ namespace blackout
                 m_Settings.setFlag("interface", "fps_counter", shown);
             }),
                              14);
+        }
+        if (cinematics::fitFilms(m_Hooks))
+        {
+            displayPage->add(OptionRow::choice("blackout-cinematics/fmv_scale", { "blackout-cinematics/fill", "4:3" }, []
+            {
+                return static_cast<std::int32_t>(cinematics::filmScale());
+            }, [this](std::int32_t scale)
+            {
+                cinematics::setFilmScale(static_cast<cinematics::FilmScale>(scale));
+                m_Settings.setInteger("cinematics", "fmv_scale", scale);
+            }),
+                             15);
         }
         if (m_Presentation)
         {

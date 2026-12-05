@@ -57,6 +57,7 @@ add_library(BlackoutRuntime SHARED
     src/apt/AptValue.cpp
     src/apt/NameTable.cpp
     src/apt/Script.cpp
+    src/cinematics/FilmFrame.cpp
     src/cinematics/IntroSkip.cpp
     src/display/DisplaySettings.cpp
     src/display/FieldOfView.cpp
