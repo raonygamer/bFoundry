@@ -13,10 +13,11 @@
 
 namespace blackout::mods
 {
-    ModManager::ModManager(brunner::RunnerContext& runner, std::filesystem::path mods, Manifest runtime) :
+    ModManager::ModManager(brunner::RunnerContext& runner, std::filesystem::path mods, Manifest runtime, symbols::SymbolRegistry& symbols) :
         m_Runner(runner),
         m_Mods(std::move(mods)),
-        m_Runtime(std::move(runtime))
+        m_Runtime(std::move(runtime)),
+        m_Symbols(symbols)
     {
     }
 
@@ -26,6 +27,7 @@ namespace blackout::mods
         {
             mod->Module->Stop();
             m_Services.withdraw(mod.get());
+            m_Symbols.withdraw(mod.get());
         }
     }
 
@@ -78,15 +80,17 @@ namespace blackout::mods
         loaded->Package = mod;
         loaded->Module = module;
         loaded->Services = std::make_unique<ModServices>(m_Services, loaded.get());
+        loaded->Symbols = std::make_unique<symbols::OwnedSymbols>(m_Symbols, loaded.get());
         const std::string& name = loaded->Package.Info.ID.empty() ? loaded->Package.Info.UUID : loaded->Package.Info.ID;
         std::filesystem::path data = m_Mods / "data" / name;
         std::error_code error;
         std::filesystem::create_directories(data, error);
-        loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), *loaded->Services });
+        loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), *loaded->Services, *loaded->Symbols });
         if (!module->Start(*loaded->Context))
         {
             logLine("mods: {} {} did not start", mod.Info.Name, mod.Info.VersionText);
             m_Services.withdraw(loaded.get());
+            m_Symbols.withdraw(loaded.get());
             return false;
         }
         logLine("mods: {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? ", bundled" : "");

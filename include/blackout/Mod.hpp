@@ -1,5 +1,6 @@
 #pragma once
 
+#include <blackout/Symbols.hpp>
 #include <brunner/RunnerContext.hpp>
 
 #include <cstddef>
@@ -22,7 +23,8 @@
 //
 // A mod works on the game through the runner it is handed: it hooks and calls the title
 // through bJIT's Recompiler, the one bRunner runs the game with, and reads the title's
-// memory with bJIT's toPointer and load. It builds against bRunner's and bJIT's headers
+// memory with bJIT's toPointer and load. It finds what it works on by name in the symbol
+// table. It builds against bRunner's and bJIT's headers
 // and links bJIT's shared library, which is bRunner's own once loaded.
 namespace blackout
 {
@@ -62,6 +64,9 @@ namespace blackout
         // A folder for what the mod keeps between runs, made if missing.
         std::filesystem::path DataDirectory;
         ServiceRegistry& Services;
+        // The game's symbols, which the runtime and the mods name; those the mod names
+        // go when it stops.
+        SymbolTable& Symbols;
     };
 
     struct ModModule

@@ -11,7 +11,7 @@ namespace blackout::game
         {
             if (!code.matches(site.Address, site.Code))
             {
-                logLine("fixes: {} left out: the game's code at {:#010x} differs", fix, bjit::Address{ site.Address });
+                logLine("runtime: {} left out: the game's code at {:#010x} differs", fix, bjit::Address{ site.Address });
                 return false;
             }
         }

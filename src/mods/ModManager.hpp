@@ -3,6 +3,7 @@
 #include "mods/Manifest.hpp"
 #include "mods/ModDiscovery.hpp"
 #include "mods/ServiceTable.hpp"
+#include "symbols/SymbolRegistry.hpp"
 
 #include <blackout/Mod.hpp>
 
@@ -19,8 +20,9 @@ namespace blackout::mods
     class ModManager
     {
     public:
-        // runtime is the runtime's own manifest, which mods depend on by its ID.
-        ModManager(brunner::RunnerContext& runner, std::filesystem::path mods, Manifest runtime);
+        // runtime is the runtime's own manifest, which mods depend on by its ID; symbols
+        // is the game's symbol table, which mods name symbols in.
+        ModManager(brunner::RunnerContext& runner, std::filesystem::path mods, Manifest runtime, symbols::SymbolRegistry& symbols);
         ~ModManager();
         ModManager(const ModManager&) = delete;
         ModManager& operator=(const ModManager&) = delete;
@@ -40,6 +42,7 @@ namespace blackout::mods
         {
             InstalledMod Package;
             std::unique_ptr<ModServices> Services;
+            std::unique_ptr<symbols::OwnedSymbols> Symbols;
             std::unique_ptr<ModContext> Context;
             const ModModule* Module = nullptr;
         };
@@ -50,6 +53,7 @@ namespace blackout::mods
         brunner::RunnerContext& m_Runner;
         std::filesystem::path m_Mods;
         Manifest m_Runtime;
+        symbols::SymbolRegistry& m_Symbols;
         ServiceTable m_Services;
         // In the order they started.
         std::vector<std::unique_ptr<LoadedMod>> m_Started;

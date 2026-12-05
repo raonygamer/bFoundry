@@ -39,6 +39,8 @@ A mod is a folder in the mods folder with a `mod.json` and its library, `mod.so`
 
 `os` lists the systems the package has a library for; a manifest without it is one made for Windows. `api_version` 3 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, through which it hooks and calls the game with bJIT, and a registry of services mods offer each other. Mods built for the earlier `X86Context` API (`api_version` 2) need porting.
 
+Mods find what they work on in the game through `ModContext::Symbols`, a table of names for the game's functions and data, such as `CRT::malloc` or `MoviePlayer::preparePath`, at their addresses in the release being run ([include/blackout/Symbols.hpp](include/blackout/Symbols.hpp)). The runtime names what it knows of the game where the game's code shows it is there; a mod may name what it finds for others, until it stops.
+
 `enabled.json` in the mods folder holds the user's choices: `enabled`, by UUID, and `versions`, the version to load where several are installed.
 
 ## Building

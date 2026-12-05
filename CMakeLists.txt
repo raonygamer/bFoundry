@@ -85,6 +85,8 @@ add_library(BlackoutRuntime MODULE
     src/mods/VersionRange.cpp
     src/platform/SharedLibrary.cpp
     src/settings/Settings.cpp
+    src/symbols/GameSymbols.cpp
+    src/symbols/SymbolRegistry.cpp
 )
 target_include_directories(BlackoutRuntime PRIVATE src)
 target_link_libraries(BlackoutRuntime PRIVATE blackout::ModSDK nlohmann_json::nlohmann_json libhat::libhat ${CMAKE_DL_LIBS})

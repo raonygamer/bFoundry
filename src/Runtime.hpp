@@ -4,6 +4,7 @@
 #include "fixes/GameFixes.hpp"
 #include "mods/Manifest.hpp"
 #include "mods/ModManager.hpp"
+#include "symbols/SymbolRegistry.hpp"
 
 #include <brunner/RunnerContext.hpp>
 
@@ -11,8 +12,8 @@
 
 namespace blackout
 {
-    // The runtime, as bRunner starts it: it fixes what BLACK assumed of the console, adds
-    // its features, then loads the mods. Made before the title runs and destroyed once it
+    // The runtime, as bRunner starts it: it names what it knows of the game, fixes what
+    // BLACK assumed of the console, adds its features, then loads the mods. Made before the title runs and destroyed once it
     // has stopped, when the mods stop first and the features' and fixes' hooks go after.
     class Runtime
     {
@@ -27,6 +28,7 @@ namespace blackout
         }
 
     private:
+        symbols::SymbolRegistry m_Symbols;
         fixes::GameFixes m_Fixes;
         Features m_Features;
         mods::ModManager m_Mods;
