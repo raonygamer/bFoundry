@@ -60,7 +60,7 @@ namespace blackout::input
         return m_Input.controller(0);
     }
 
-    std::int32_t ControllerPorts::pressed() const
+    brunner::ControllerPad ControllerPorts::activePad() const
     {
         const brunner::ControllerInfo active = activeController();
         std::uint32_t port = 0;
@@ -71,27 +71,32 @@ namespace blackout::input
                 port = i;
             }
         }
-        ControllerPad pad;
+        std::scoped_lock lock(m_PhysicalMutex);
+        return m_Physical[port];
+    }
+
+    std::int32_t ControllerPorts::pressed() const
+    {
+        const ControllerPad pad = activePad();
+        for (std::int32_t i = 0; i < 16; i++)
         {
-            std::scoped_lock lock(m_PhysicalMutex);
-            pad = m_Physical[port];
-        }
-        // Past a quarter of the analog buttons' travel.
-        for (std::int32_t i = 0; i < 8; i++)
-        {
-            if (pad.Analog[i] >= 64)
+            if (held(pad, i))
             {
                 return i;
             }
         }
-        for (std::int32_t i = 0; i < 8; i++)
-        {
-            if ((pad.Buttons >> i & 1) != 0)
-            {
-                return 8 + i;
-            }
-        }
         return -1;
+    }
+
+    bool ControllerPorts::held(std::int32_t button) const
+    {
+        return button >= 0 && button < 16 && held(activePad(), button);
+    }
+
+    bool ControllerPorts::held(const brunner::ControllerPad& pad, std::int32_t button) noexcept
+    {
+        // Past a quarter of the analog buttons' travel.
+        return button < 8 ? pad.Analog[button] >= 64 : (pad.Buttons >> (button - 8) & 1) != 0;
     }
 
     void ControllerPorts::prepareTriggers(std::uint32_t port, bool connected, std::uint8_t& left, std::uint8_t& right)

@@ -7,7 +7,9 @@
 #include <blackout/GPointer.hpp>
 
 #include <cstdint>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace blackout::input
 {
@@ -43,15 +45,31 @@ namespace blackout::interface
         // The button a footer's names say it is for, by the console's controller's order, or -1.
         static std::int32_t legend(std::string_view names) noexcept;
 
+        // Shows button's glyph, by the console's controller's order, or key's while the
+        // keyboard is used, left of text, a clip the runtime added to a footer, until shown
+        // again or hidden. Placed only while text is in the movie decorated.
+        void show(GPointer<apt::CIH> text, std::int32_t button, std::string key);
+        void hide(GPointer<apt::CIH> text);
+
         // Places the glyphs of the footers under root, the menus' movie.
         void decorate(GPointer<apt::CIH> root);
 
     private:
+        struct Command
+        {
+            GPointer<apt::CIH> Text;
+            std::int32_t Button;
+            std::string Key;
+        };
+
+        // Places clip's glyph, where it is a command's: whether it is.
+        bool placeCommand(GPointer<apt::CIH> clip, bool keyboard);
         void place(GPointer<apt::CIH> root, bool keyboard, unsigned depth);
         std::int32_t action(GPointer<apt::CIH> group, GPointer<apt::CIH> text) const;
 
         MenuArtwork& m_Artwork;
         const ControllerArtwork* m_Controllers = nullptr;
         const input::ActiveDevice* m_Device = nullptr;
+        std::vector<Command> m_Commands;
     };
 }

@@ -192,6 +192,11 @@ namespace blackout::ui::options
             frontEnd.Input = layout::MenuInput::None;
             return;
         }
+        if (m_FooterControls && m_Footer.update(m_Script, m_Texts, m_Captions, *m_Page, *m_FooterControls))
+        {
+            frontEnd.Input = layout::MenuInput::None;
+            return;
+        }
         if (result.Opened)
         {
             if (m_Page->Closed)

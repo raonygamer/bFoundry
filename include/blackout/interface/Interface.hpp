@@ -48,6 +48,12 @@ namespace blackout::interface
         // interface.
         void setInput(input::Controls& controls, const i18n::Captions& captions) noexcept;
 
+        // The menus' footers' glyphs.
+        MenuLegends& legends() noexcept
+        {
+            return m_Legends;
+        }
+
         // The menus' selector, as laid out for the display.
         const ui::animation::SelectorLayout& selector() const noexcept
         {

@@ -48,6 +48,8 @@ namespace blackout::input
 
         // The button held on the controller in use, by GamepadLayout's order, or -1.
         std::int32_t pressed() const;
+        // Whether the button, by GamepadLayout's order, is held on the controller in use.
+        bool held(std::int32_t button) const;
 
         // The host's controller in use, or the first port's.
         brunner::ControllerInfo activeController() const;
@@ -64,6 +66,9 @@ namespace blackout::input
         // Zeroes a trigger reported pulled before it has been let go since its controller
         // connected, as a new controller can.
         void prepareTriggers(std::uint32_t port, bool connected, std::uint8_t& left, std::uint8_t& right);
+        // The controller in use's buttons, as it reported them.
+        brunner::ControllerPad activePad() const;
+        static bool held(const brunner::ControllerPad& pad, std::int32_t button) noexcept;
 
         brunner::Input& m_Input;
         Parts m_Parts;

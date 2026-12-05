@@ -12,6 +12,7 @@
 #include <blackout/interface/Interface.hpp>
 #include <blackout/interface/artwork/PromptAtlas.hpp>
 #include <blackout/interface/prompts/InlinePrompts.hpp>
+#include <blackout/interface/prompts/OptionPrompts.hpp>
 #include <blackout/settings/Settings.hpp>
 
 #include <blackout/GSymbol.hpp>
@@ -76,6 +77,12 @@ namespace blackout
             return m_Controls ? &*m_Controls : nullptr;
         }
 
+        // How the options pages' commands are pressed and shown; none without controls.
+        interface::OptionPrompts* optionPrompts() noexcept
+        {
+            return m_OptionPrompts ? &*m_OptionPrompts : nullptr;
+        }
+
         interface::PromptAtlas& atlas() noexcept
         {
             return m_Atlas;
@@ -104,6 +111,7 @@ namespace blackout
         std::optional<input::Controls> m_Controls;
         std::optional<input::InputMenus> m_InputMenus;
         std::optional<interface::InlinePrompts> m_Prompts;
+        std::optional<interface::OptionPrompts> m_OptionPrompts;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;
     };

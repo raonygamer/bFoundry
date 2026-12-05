@@ -29,6 +29,7 @@ namespace blackout
     {
         // The runtime's own service, which outlives the mods; the table holds no reference.
         s_Current = this;
+        m_OptionsMenu.setFooterControls(m_Features.optionPrompts());
         m_Mods.services().publish(this, I18NService, std::shared_ptr<const void>(std::shared_ptr<void>(), static_cast<const I18N*>(&m_Texts)));
         m_Mods.start();
     }

@@ -37,6 +37,7 @@ namespace blackout
         using interface::ColourVision;
         using interface::FrameCounter;
         using interface::MenuTiming;
+        using ui::options::OptionCommand;
         using ui::options::OptionRow;
         cinematics::setSkipIntros(m_Settings.flag("cinematics", "skip_intros", false));
         display::setFieldOfView(static_cast<int>(m_Settings.integer("display", "fov", display::ConsoleFieldOfView, display::LeastFieldOfView, display::MostFieldOfView)));
@@ -175,6 +176,12 @@ namespace blackout
                 m_Settings.setInteger("display", "fov", display::fieldOfView());
             }),
                                        9);
+            shared(pages::Camera)->Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "blackout-display/defaults", {}, [this]
+            {
+                display::setFieldOfView(display::ConsoleFieldOfView);
+                m_Settings.setInteger("display", "fov", display::fieldOfView());
+                return true;
+            } };
         }
         if (m_Controls)
         {
@@ -187,6 +194,7 @@ namespace blackout
                 return m_Controls->ports().hudHidden();
             });
             m_Interface.setInput(*m_Controls, texts.captions());
+            m_OptionPrompts.emplace(*m_Controls, m_Interface.legends(), m_Settings);
             m_Prompts.emplace(m_Atlas, *m_Controls, texts.catalog());
             if (m_Prompts->bind(texts.gameText()))
             {

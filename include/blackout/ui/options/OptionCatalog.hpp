@@ -4,6 +4,7 @@
 
 #include <blackout/fixes/FrontEndLayout.hpp>
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -124,6 +125,23 @@ namespace blackout::ui::options
         Both = 3
     };
 
+    // A page's commands, offered beside the menus' prompts: APPLY and DEFAULTS.
+    enum class OptionCommand : std::uint8_t
+    {
+        Apply,
+        Defaults
+    };
+
+    struct OptionAction
+    {
+        // Its label; the command is not offered without one.
+        std::string Label;
+        // Whether it can run now: dimmed where not. Always where null.
+        std::function<bool()> Enabled;
+        // Runs it: whether it changed anything, to keep.
+        std::function<bool()> Run;
+    };
+
     // A page of options, as an entry of the game's options menu, or a link, opens it.
     struct OptionPage
     {
@@ -139,6 +157,8 @@ namespace blackout::ui::options
         // row focused and the press: true where the page takes the frame's press itself, as
         // while it waits for a key to bind, when the menus see none.
         std::function<bool(std::size_t row, fixes::layout::MenuInput input)> Command;
+        // Its commands, by OptionCommand's order.
+        std::array<OptionAction, 2> Actions;
         // Where its entry is, as a page of the catalog's.
         OptionMenus Menus = OptionMenus::Both;
         // Where its entry is among the catalog's, the least first; pages of one order keep

@@ -96,6 +96,37 @@ namespace blackout::interface
         return legend(id);
     }
 
+    void MenuLegends::show(GPointer<apt::CIH> text, std::int32_t button, std::string key)
+    {
+        const auto command = std::ranges::find(m_Commands, text, &Command::Text);
+        if (command != m_Commands.end())
+        {
+            command->Button = button;
+            command->Key = std::move(key);
+            return;
+        }
+        m_Commands.push_back({ text, button, std::move(key) });
+    }
+
+    void MenuLegends::hide(GPointer<apt::CIH> text)
+    {
+        std::erase_if(m_Commands, [text](const Command& command)
+        {
+            return command.Text == text;
+        });
+    }
+
+    bool MenuLegends::placeCommand(GPointer<apt::CIH> clip, bool keyboard)
+    {
+        const auto command = std::ranges::find(m_Commands, clip, &Command::Text);
+        if (command == m_Commands.end())
+        {
+            return false;
+        }
+        m_Artwork.place(clip, m_Controllers->legend(command->Button, command->Key, keyboard));
+        return true;
+    }
+
     void MenuLegends::decorate(GPointer<apt::CIH> root)
     {
         m_Artwork.clear();
@@ -111,12 +142,16 @@ namespace blackout::interface
         for (GPointer<apt::CIH> group = root->firstChild(); group && remaining != 0; group = group->Next)
         {
             --remaining;
+            if (placeCommand(group, keyboard))
+            {
+                continue;
+            }
             GPointer<apt::CIH> icon;
             GPointer<apt::CIH> text;
             for (GPointer<apt::CIH> part = group->firstChild(); part && remaining != 0; part = part->Next)
             {
                 --remaining;
-                if (part->name().empty() || !character(part))
+                if (part->name().empty() || !character(part) || placeCommand(part, keyboard))
                 {
                     continue;
                 }

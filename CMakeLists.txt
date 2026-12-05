@@ -118,6 +118,7 @@ add_library(BlackoutRuntime SHARED
     src/interface/prompts/InlinePrompts.cpp
     src/interface/prompts/MenuArtwork.cpp
     src/interface/prompts/MenuLegends.cpp
+    src/interface/prompts/OptionPrompts.cpp
     src/interface/prompts/PromptWording.cpp
     src/mods/LoadOrder.cpp
     src/mods/Manifest.cpp
@@ -148,6 +149,7 @@ add_library(BlackoutRuntime SHARED
     src/ui/options/ControlSetup.cpp
     src/ui/options/OptionCatalog.cpp
     src/ui/options/OptionColumns.cpp
+    src/ui/options/OptionFooter.cpp
     src/ui/options/OptionLayout.cpp
     src/ui/options/OptionList.cpp
     src/ui/options/OptionsMenu.cpp

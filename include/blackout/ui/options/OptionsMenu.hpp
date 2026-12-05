@@ -7,6 +7,7 @@
 #include <blackout/ui/MenuScript.hpp>
 #include <blackout/ui/TextBindings.hpp>
 #include <blackout/ui/options/ControlSetup.hpp>
+#include <blackout/ui/options/OptionFooter.hpp>
 #include <blackout/ui/options/OptionList.hpp>
 #include <blackout/ui/options/RootOptions.hpp>
 
@@ -51,6 +52,13 @@ namespace blackout::ui::options
         // Its labels, titles and values show in the player's language, through texts.
         OptionsMenu(const GSymbolTable& symbols, FrontEndUpdate& frontEnd, i18n::Internationalization& texts, OptionCatalog& catalog, const animation::SelectorLayout& selector);
 
+        // How the pages' commands are pressed and shown, without which they are not offered;
+        // before the title runs, outliving the menu.
+        void setFooterControls(FooterControls* controls) noexcept
+        {
+            m_FooterControls = controls;
+        }
+
     private:
         struct Parent
         {
@@ -77,6 +85,8 @@ namespace blackout::ui::options
         RootOptions m_Root;
         ControlSetup m_Setup;
         OptionList m_List;
+        OptionFooter m_Footer;
+        FooterControls* m_FooterControls = nullptr;
         // The page open, the game page it shows over, and the pages it was opened from.
         OptionPage* m_Page = nullptr;
         const OptionLayout* m_Layout = nullptr;
