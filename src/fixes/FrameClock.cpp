@@ -1,9 +1,11 @@
 #include "fixes/FrameClock.hpp"
 
+#include "Runner.hpp"
 #include "fixes/WorldLayout.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "hooks/HookGroup.hpp"
+
+#include <blackout/HookGroup.hpp>
 
 #include <algorithm>
 #include <array>
@@ -70,7 +72,7 @@ namespace blackout::fixes
     bool FrameClock::install(HookGroup& hooks)
     {
         constexpr std::array sites{ s_UpdateTimer, s_RetailStep, s_TimerUpdated };
-        if (!game::present(game::CodeSearch(hooks.recompiler()), "the frame clock", sites))
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the frame clock", sites))
         {
             return false;
         }

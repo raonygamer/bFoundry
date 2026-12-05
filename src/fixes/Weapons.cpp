@@ -1,10 +1,12 @@
 #include "fixes/Weapons.hpp"
 
+#include "Runner.hpp"
 #include "fixes/FrameClock.hpp"
 #include "fixes/WeaponLayout.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "hooks/HookGroup.hpp"
+
+#include <blackout/HookGroup.hpp>
 
 #include <algorithm>
 #include <array>
@@ -229,7 +231,7 @@ namespace blackout::fixes
     void timeWeaponsInFrameTime(HookGroup& hooks)
     {
         constexpr std::array sites{ s_FireUpdate, s_FireReturns[0], s_FireReturns[1], s_FireReturns[2], s_FireReturns[3], s_FireReturns[4], s_AnimationUpdate, s_AnimateReturns[0], s_AnimateReturns[1], s_AnimateReturns[2], s_HoldSound, s_Zoom, s_Recoil, s_BeginSway, s_EndSway, s_ReloadBlur };
-        if (!game::present(game::CodeSearch(hooks.recompiler()), "weapons' timing", sites))
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "weapons' timing", sites))
         {
             return;
         }
@@ -273,7 +275,7 @@ namespace blackout::fixes
     void movePlayerInFrameTime(HookGroup& hooks)
     {
         constexpr std::array sites{ s_Movement };
-        if (game::present(game::CodeSearch(hooks.recompiler()), "the player's movement", sites))
+        if (game::present(game::CodeSearch(*runner().Recompiler), "the player's movement", sites))
         {
             hooks.hookInstruction(s_Movement.Address, &move);
         }

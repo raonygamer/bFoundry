@@ -1,11 +1,13 @@
 #include "display/FieldOfView.hpp"
 
 #include "Log.hpp"
+#include "Runner.hpp"
 #include "fixes/WeaponLayout.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "hooks/HookGroup.hpp"
 #include "settings/Settings.hpp"
+
+#include <blackout/HookGroup.hpp>
 
 #include <algorithm>
 #include <array>
@@ -106,7 +108,7 @@ namespace blackout::display
             return;
         }
         constexpr std::array sites{ s_StoreView, s_CullingPlanes, s_ParticleSize };
-        if (!game::present(game::CodeSearch(hooks.recompiler()), "the field of view", sites))
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the field of view", sites))
         {
             return;
         }

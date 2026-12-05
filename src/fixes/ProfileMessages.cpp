@@ -1,8 +1,10 @@
 #include "fixes/ProfileMessages.hpp"
 
+#include "Runner.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "hooks/HookGroup.hpp"
+
+#include <blackout/HookGroup.hpp>
 
 #include <array>
 #include <atomic>
@@ -92,7 +94,7 @@ namespace blackout::fixes
     void shortenProfileMessages(HookGroup& hooks)
     {
         constexpr std::array sites{ s_ShowMessage, s_MessageShown, s_StartWork, s_HoldExpired, s_HoldAnswered };
-        if (!game::present(game::CodeSearch(hooks.recompiler()), "profile messages' hold", sites))
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "profile messages' hold", sites))
         {
             return;
         }

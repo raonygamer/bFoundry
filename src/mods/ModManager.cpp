@@ -26,6 +26,7 @@ namespace blackout::mods
         for (const std::unique_ptr<LoadedMod>& mod : m_Started | std::views::reverse)
         {
             mod->Module->Stop();
+            mod->Hooks.reset();
             m_Services.withdraw(mod.get());
             m_Symbols.withdraw(mod.get());
         }
@@ -81,16 +82,18 @@ namespace blackout::mods
         loaded->Module = module;
         loaded->Services = std::make_unique<ModServices>(m_Services, loaded.get());
         loaded->Symbols = std::make_unique<symbols::OwnedSymbols>(m_Symbols, loaded.get());
+        loaded->Hooks = std::make_unique<hooks::OwnedHookGroup>(*m_Runner.Recompiler);
         const std::string& name = loaded->Package.Info.ID.empty() ? loaded->Package.Info.UUID : loaded->Package.Info.ID;
         std::filesystem::path data = m_Mods / "data" / name;
         std::error_code error;
         std::filesystem::create_directories(data, error);
-        loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), *loaded->Services, *loaded->Symbols });
+        loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), *loaded->Services, *loaded->Symbols, *loaded->Hooks });
         if (!module->Start(*loaded->Context))
         {
             logLine("mods: {} {} did not start", mod.Info.Name, mod.Info.VersionText);
             m_Services.withdraw(loaded.get());
             m_Symbols.withdraw(loaded.get());
+            loaded->Hooks.reset();
             return false;
         }
         logLine("mods: {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? ", bundled" : "");

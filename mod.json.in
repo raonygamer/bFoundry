@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "api_version": 3,
+  "api_version": 4,
   "id": "blackout-runtime",
   "uuid": "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd",
   "name": "Runtime",

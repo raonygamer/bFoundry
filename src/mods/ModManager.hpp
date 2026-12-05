@@ -1,5 +1,6 @@
 #pragma once
 
+#include "hooks/OwnedHookGroup.hpp"
 #include "mods/Manifest.hpp"
 #include "mods/ModDiscovery.hpp"
 #include "mods/ServiceTable.hpp"
@@ -43,6 +44,7 @@ namespace blackout::mods
             InstalledMod Package;
             std::unique_ptr<ModServices> Services;
             std::unique_ptr<symbols::OwnedSymbols> Symbols;
+            std::unique_ptr<hooks::OwnedHookGroup> Hooks;
             std::unique_ptr<ModContext> Context;
             const ModModule* Module = nullptr;
         };

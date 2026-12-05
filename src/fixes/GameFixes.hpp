@@ -1,6 +1,6 @@
 #pragma once
 
-#include "hooks/HookGroup.hpp"
+#include "hooks/OwnedHookGroup.hpp"
 
 namespace blackout::fixes
 {
@@ -23,7 +23,7 @@ namespace blackout::fixes
         }
 
     private:
-        HookGroup m_Hooks;
+        hooks::OwnedHookGroup m_Hooks;
         bool m_FrameTime = false;
     };
 }

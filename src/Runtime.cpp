@@ -4,6 +4,7 @@
 #include "symbols/GameSymbols.hpp"
 
 #include <bjit/Recompiler.hpp>
+#include <blackout/Title.hpp>
 
 #include <utility>
 
@@ -14,8 +15,8 @@ namespace blackout
         m_Features(*runner.Recompiler, mods / "data" / manifest.ID / "settings.json"),
         m_Mods(runner, mods, std::move(manifest), m_Symbols)
     {
-        symbols::OwnedSymbols own(m_Symbols, this);
-        symbols::defineGameSymbols(game::CodeSearch(*runner.Recompiler), own);
+        bindTitle(*runner.Recompiler, m_OwnSymbols);
+        symbols::defineGameSymbols(game::CodeSearch(*runner.Recompiler), m_OwnSymbols);
         m_Mods.start();
     }
 }

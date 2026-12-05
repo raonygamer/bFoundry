@@ -1,10 +1,12 @@
 #include "fixes/Physics.hpp"
 
+#include "Runner.hpp"
 #include "fixes/FrameClock.hpp"
 #include "fixes/PhysicsLayout.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "hooks/HookGroup.hpp"
+
+#include <blackout/HookGroup.hpp>
 
 #include <array>
 #include <cmath>
@@ -159,7 +161,7 @@ namespace blackout::fixes
     void stepPhysicsInFrameTime(HookGroup& hooks)
     {
         constexpr std::array sites{ s_UpdateWorld, s_BodyDamping, s_LinearLimit, s_AngularLimit, s_CountRest, s_JointGap, s_JointReturn, s_FirstLow, s_FirstHigh, s_NextLow, s_NextHigh, s_ContactReach, s_FirstLookAhead, s_NextLookAhead };
-        if (!game::present(game::CodeSearch(hooks.recompiler()), "the dynamics' step", sites))
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the dynamics' step", sites))
         {
             return;
         }
@@ -237,7 +239,7 @@ namespace blackout::fixes
     void stepDebrisInFrameTime(HookGroup& hooks)
     {
         constexpr std::array sites{ s_UpdateDebris, s_ShardLifetime, s_ShardDelay, s_ShardSpin, s_ShardTurn, s_ShardVelocity, s_ShardPosition };
-        if (!game::present(game::CodeSearch(hooks.recompiler()), "debris' step", sites))
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "debris' step", sites))
         {
             return;
         }

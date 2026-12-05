@@ -1,9 +1,11 @@
 #include "fixes/SoundCountdowns.hpp"
 
+#include "Runner.hpp"
 #include "fixes/FrameClock.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "hooks/HookGroup.hpp"
+
+#include <blackout/HookGroup.hpp>
 
 #include <array>
 #include <atomic>
@@ -47,7 +49,7 @@ namespace blackout::fixes
     void countSoundsInConsoleFrames(HookGroup& hooks)
     {
         constexpr std::array sites{ s_CountDown, s_StepDelay, s_StepByteDelays[0], s_StepByteDelays[1], s_StepByteDelays[2], s_StepByteDelays[3] };
-        if (!game::present(game::CodeSearch(hooks.recompiler()), "the sounds' delays", sites))
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the sounds' delays", sites))
         {
             return;
         }

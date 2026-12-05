@@ -24,7 +24,7 @@ A mod is a folder in the mods folder with a `mod.json` and its library, `mod.so`
 ```json
 {
   "schema_version": 1,
-  "api_version": 3,
+  "api_version": 4,
   "id": "example-mod",
   "uuid": "00000000-0000-4000-8000-000000000001",
   "name": "Example",
@@ -32,14 +32,24 @@ A mod is a folder in the mods folder with a `mod.json` and its library, `mod.so`
   "author": "you",
   "description": "What it does.",
   "os": ["linux", "windows"],
-  "dependencies": [{ "id": "blackout-runtime", "version": "^3.0.0" }],
+  "dependencies": [{ "id": "blackout-runtime", "version": "^4.0.0" }],
   "default_enabled": true
 }
 ```
 
-`os` lists the systems the package has a library for; a manifest without it is one made for Windows. `api_version` 3 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, through which it hooks and calls the game with bJIT, and a registry of services mods offer each other. Mods built for the earlier `X86Context` API (`api_version` 2) need porting.
+`os` lists the systems the package has a library for; a manifest without it is one made for Windows. `api_version` 4 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, the mod's `HookGroup`, the symbol table and a registry of services mods offer each other. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
 
 Mods find what they work on in the game through `ModContext::Symbols`, a table of names for the game's functions and data, such as `CRT::malloc` or `MoviePlayer::preparePath`, at their addresses in the release being run ([include/blackout/Symbols.hpp](include/blackout/Symbols.hpp)). The runtime names what it knows of the game where the game's code shows it is there; a mod may name what it finds for others, until it stops.
+
+A mod hooks the game's code through `ModContext::Hooks` ([include/blackout/HookGroup.hpp](include/blackout/HookGroup.hpp)): at an instruction, in place of a function, or after one returns. Its hooks are removed once it stops.
+
+Once its `Start` has called `blackout::bindTitle(*context.Runner.Recompiler, context.Symbols)`, a mod works with the game's own code and memory through three types:
+
+- `GPointer<T>` ([include/blackout/GPointer.hpp](include/blackout/GPointer.hpp)) is a pointer as the game stores it, four bytes wide, for the layouts of the game's structures; it reads as a host pointer, and a null one reads as null.
+- `GFunction<R(Args...)>` ([include/blackout/GFunction.hpp](include/blackout/GFunction.hpp)) calls a game function, from a hook or from any thread of the mod's own: a thread that is not the game's gets a kernel thread of its own on its first call. `withRegisters` sets the registers a function takes besides its arguments. A call the game unwinds past throws `TitleCallEnded`, which the hook it was made from catches.
+- `GAllocator` ([include/blackout/GAllocator.hpp](include/blackout/GAllocator.hpp)) allocates and frees on the game's heap, through `CRT::malloc`, `CRT::realloc` and `CRT::free`, for memory the game takes as its own.
+
+Writes to the game's memory go through bJIT's `store`, so that what bRunner keeps of it, such as textures and vertices, follows.
 
 `enabled.json` in the mods folder holds the user's choices: `enabled`, by UUID, and `versions`, the version to load where several are installed.
 

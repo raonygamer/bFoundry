@@ -29,6 +29,8 @@ namespace blackout
 
     private:
         symbols::SymbolRegistry m_Symbols;
+        // The runtime's own names in it.
+        symbols::OwnedSymbols m_OwnSymbols{ m_Symbols, this };
         fixes::GameFixes m_Fixes;
         Features m_Features;
         mods::ModManager m_Mods;

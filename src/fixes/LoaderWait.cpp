@@ -1,8 +1,10 @@
 #include "fixes/LoaderWait.hpp"
 
+#include "Runner.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "hooks/HookGroup.hpp"
+
+#include <blackout/HookGroup.hpp>
 
 #include <array>
 
@@ -19,7 +21,7 @@ namespace blackout::fixes
     void skipLoaderWait(HookGroup& hooks)
     {
         constexpr std::array sites{ s_WaitForLoader };
-        if (game::present(game::CodeSearch(hooks.recompiler()), "the loader's wait", sites))
+        if (game::present(game::CodeSearch(*runner().Recompiler), "the loader's wait", sites))
         {
             // In place of the wait, which it never calls.
             hooks.hookFunction(s_WaitForLoader.Address, [](bjit::CallFrame&)

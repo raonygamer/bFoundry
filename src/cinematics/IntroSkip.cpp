@@ -1,11 +1,13 @@
 #include "cinematics/IntroSkip.hpp"
 
 #include "Log.hpp"
+#include "Runner.hpp"
 #include "fixes/FrontEndLayout.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "hooks/HookGroup.hpp"
 #include "settings/Settings.hpp"
+
+#include <blackout/HookGroup.hpp>
 
 #include <array>
 #include <cstring>
@@ -62,7 +64,7 @@ namespace blackout::cinematics
             return;
         }
         constexpr std::array sites{ s_FilmUpdate };
-        if (game::present(game::CodeSearch(hooks.recompiler()), "skipping the intros", sites))
+        if (game::present(game::CodeSearch(*runner().Recompiler), "skipping the intros", sites))
         {
             hooks.hookInstruction(s_FilmUpdate.Address, &skipIntro);
         }

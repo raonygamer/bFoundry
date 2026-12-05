@@ -1,11 +1,13 @@
 #include "fixes/FrontEnd.hpp"
 
+#include "Runner.hpp"
 #include "fixes/FrameClock.hpp"
 #include "fixes/FrontEndLayout.hpp"
 #include "fixes/WorldLayout.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
-#include "hooks/HookGroup.hpp"
+
+#include <blackout/HookGroup.hpp>
 
 #include <algorithm>
 #include <array>
@@ -62,7 +64,7 @@ namespace blackout::fixes
     void timeMenusInFrameTime(HookGroup& hooks)
     {
         constexpr std::array sites{ s_MenuStep };
-        if (game::present(game::CodeSearch(hooks.recompiler()), "the menus' timing", sites))
+        if (game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing", sites))
         {
             hooks.hookInstruction(s_MenuStep.Address, &stepMenus);
         }
@@ -71,7 +73,7 @@ namespace blackout::fixes
     void timeFilmsInFrameTime(HookGroup& hooks)
     {
         constexpr std::array sites{ s_FilmUpdate };
-        if (game::present(game::CodeSearch(hooks.recompiler()), "the films' timing", sites))
+        if (game::present(game::CodeSearch(*runner().Recompiler), "the films' timing", sites))
         {
             hooks.hookInstruction(s_FilmUpdate.Address, &timeFilm);
         }

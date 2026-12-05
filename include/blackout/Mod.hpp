@@ -1,5 +1,6 @@
 #pragma once
 
+#include <blackout/HookGroup.hpp>
 #include <blackout/Symbols.hpp>
 #include <brunner/RunnerContext.hpp>
 
@@ -21,15 +22,16 @@
 // needs in "dependencies". Its library, mod.so on Linux and mod.dll on Windows, exports
 // BlackoutQueryMod, which the runtime calls with ModABIVersion.
 //
-// A mod works on the game through the runner it is handed: it hooks and calls the title
-// through bJIT's Recompiler, the one bRunner runs the game with, and reads the title's
-// memory with bJIT's toPointer and load. It finds what it works on by name in the symbol
-// table. It builds against bRunner's and bJIT's headers
-// and links bJIT's shared library, which is bRunner's own once loaded.
+// A mod works on the game through what it is handed: it hooks the title's code through
+// its HookGroup, finds what it works on by name in the symbol table, and calls and reads
+// the title through GFunction, GPointer and GAllocator once its Start has called
+// bindTitle(*context.Runner.Recompiler, context.Symbols). It builds against the runtime's,
+// bRunner's and bJIT's headers and links bJIT's shared library, which is bRunner's own
+// once loaded.
 namespace blackout
 {
     // The manifest's "api_version" for this ABI.
-    inline constexpr std::uint32_t ModABIVersion = 3;
+    inline constexpr std::uint32_t ModABIVersion = 4;
 
     // What mods offer each other, by name: a name says which interface a service has, and
     // a new interface takes a new name, as "example.service.2". Thread-safe.
@@ -67,6 +69,8 @@ namespace blackout
         // The game's symbols, which the runtime and the mods name; those the mod names
         // go when it stops.
         SymbolTable& Symbols;
+        // The mod's hooks, removed after its Stop.
+        HookGroup& Hooks;
     };
 
     struct ModModule
@@ -77,7 +81,8 @@ namespace blackout
         // Returns whether the mod started; one that did not is not stopped.
         bool (*Start)(ModContext& context);
         // Called once the title has stopped, in the reverse of the order mods started in.
-        // The mod removes its hooks; its library stays loaded until the process exits.
+        // Its hooks are removed after it returns; its library stays loaded until the
+        // process exits.
         void (*Stop)();
 
         bool compatible() const noexcept

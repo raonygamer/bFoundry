@@ -1,6 +1,6 @@
 #pragma once
 
-#include "hooks/HookGroup.hpp"
+#include "hooks/OwnedHookGroup.hpp"
 
 #include <filesystem>
 
@@ -16,6 +16,6 @@ namespace blackout
         Features(bjit::Recompiler& recompiler, const std::filesystem::path& settings);
 
     private:
-        HookGroup m_Hooks;
+        hooks::OwnedHookGroup m_Hooks;
     };
 }
