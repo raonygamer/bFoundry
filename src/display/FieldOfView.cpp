@@ -8,6 +8,7 @@
 
 #include <blackout/HookGroup.hpp>
 #include <blackout/Logger.hpp>
+#include <blackout/Padding.hpp>
 
 #include <algorithm>
 #include <array>
@@ -22,10 +23,10 @@ namespace blackout::display
         // The camera, as far as its projection goes (USA default.xbe).
         struct Camera
         {
-            std::byte Unknown0[0x750];
+            Padding<0x750> Unknown0;
             // The vertical field of view, in degrees, which the zoom's update sets.
             float FieldOfView;
-            std::byte Unknown754[0x16A0 - 0x754];
+            Padding<0x16A0 - 0x754> Unknown754;
             // The tangent of half the field of view, from which the culling planes are made.
             float CullingTangent;
         };
@@ -35,7 +36,7 @@ namespace blackout::display
         // The view the particles are sized for, with the camera's field of view copied in.
         struct ParticleView
         {
-            std::byte Unknown0[0x6C];
+            Padding<0x6C> Unknown0;
             float FieldOfView;
         };
 

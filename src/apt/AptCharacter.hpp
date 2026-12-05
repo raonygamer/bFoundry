@@ -4,6 +4,7 @@
 #include "game/Address.hpp"
 
 #include <blackout/GPointer.hpp>
+#include <blackout/Padding.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -30,7 +31,7 @@ namespace blackout::apt
     // AptCharacter, what a character instance plays: as far as a sprite's goes.
     struct Character
     {
-        std::byte Unknown0[0x24];
+        Padding<0x24> Unknown0;
         // The length of a frame of a sprite's timeline.
         std::uint32_t FrameMilliseconds;
     };
@@ -49,9 +50,9 @@ namespace blackout::apt
     // Castaway's has it at 0x08.
     struct CharacterInst
     {
-        std::byte Unknown0[0x0C];
+        Padding<0x0C> Unknown0;
         GPointer<apt::Character> Character;
-        std::byte Unknown10[0x18 - 0x10];
+        Padding<0x18 - 0x10> Unknown10;
     };
 
     static_assert(sizeof(CharacterInst) == 0x18);
@@ -66,7 +67,7 @@ namespace blackout::apt
         std::uint32_t Frame;
         // nObjectClipActions, then bJustLoaded, bIsPlaying and nIsCustomControl.
         std::uint32_t Bits;
-        std::byte Unknown20[0x24 - 0x20];
+        Padding<0x24 - 0x20> Unknown20;
         // displayList: its children.
         GPointer<DisplayListState> Children;
     };
@@ -80,7 +81,7 @@ namespace blackout::apt
         EAString TextValue;
         // mVarValue: the variable the field shows.
         EAString VarValue;
-        std::byte Unknown20[0x6C - 0x20];
+        Padding<0x6C - 0x20> Unknown20;
         // eFlags.
         std::uint32_t Flags;
 
@@ -164,7 +165,7 @@ namespace blackout::apt
         // One once Apt has loaded its movies and runs them.
         static constexpr game::Address Ready{ 0x002ED408 };
 
-        std::byte Unknown0[0x18];
+        Padding<0x18> Unknown0;
         // displayList: the levels' movies, the first where its state points.
         GPointer<const GPointer<CIH>> Levels;
 

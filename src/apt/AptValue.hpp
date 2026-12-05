@@ -4,6 +4,7 @@
 
 #include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
+#include <blackout/Padding.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -88,7 +89,7 @@ namespace blackout::apt
     {
         GFunction<void()> AddRef;
         GFunction<void()> Release;
-        std::uint32_t Unknown8;
+        Padding<4> Unknown8;
         // GetNativeHashVirtual: the value's members, or null where it has none. Apt calls
         // it at 0x100ED1.
         GFunction<GPointer<NativeHash>()> GetNativeHash;
@@ -185,7 +186,7 @@ namespace blackout::apt
         static constexpr game::Address Global{ 0x00562C08 };
 
         ValueStack Stack;
-        std::byte UnknownC[0x30 - 0x0C];
+        Padding<0x30 - 0x0C> UnknownC;
         // mpCurrentFunction: the script function running, which setVariable reads at
         // 0x100EA3.
         bjit::Address CurrentFunction;

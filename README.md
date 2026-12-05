@@ -60,6 +60,8 @@ Once its `Start` has called `blackout::Mod::initialize(context)`, a mod works wi
 - `GFunction<R(Args...)>` ([include/blackout/GFunction.hpp](include/blackout/GFunction.hpp)) calls a game function, from a hook or from any thread of the mod's own: a thread that is not the game's gets a kernel thread of its own on its first call. `withRegisters` sets the registers a function takes besides its arguments. A call the game unwinds past throws `TitleCallEnded`, which the hook it was made from catches.
 - `GAllocator` ([include/blackout/GAllocator.hpp](include/blackout/GAllocator.hpp)) allocates and frees on the game's heap, through `CRT::malloc`, `CRT::realloc` and `CRT::free`, for memory the game takes as its own.
 
+A layout leaves the bytes it does not know as `Padding<Size>` ([include/blackout/Padding.hpp](include/blackout/Padding.hpp)), named `Unknown` and the offset they start at, as `Padding<0x24 - 0x20> Unknown20`.
+
 `Logger` ([include/blackout/Logger.hpp](include/blackout/Logger.hpp)) writes to bRunner's log, each line under the mod's ID: `Logger::info("loaded {} weapons", count)` gives `my-mod: loaded 3 weapons`, and `Logger::warn` and `Logger::error` mark theirs `warning:` and `error:`. The runtime's own lines go under `runtime`.
 
 Writes to the game's memory go through bJIT's `store`, so that what bRunner keeps of it, such as textures and vertices, follows.

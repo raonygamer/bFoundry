@@ -3,6 +3,7 @@
 #include "game/Address.hpp"
 
 #include <bjit/Memory.hpp>
+#include <blackout/Padding.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +18,7 @@ namespace blackout::fixes::layout
     // starts.
     struct FilmMovie
     {
-        std::byte Unknown0[0x54];
+        Padding<0x54> Unknown0;
         float FrameLength;
         float FrameTimestamp;
         float ClockStep;
@@ -31,14 +32,14 @@ namespace blackout::fixes::layout
     {
         // The playing film's decoder, if any.
         bjit::Pointer32<FilmMovie> Movie;
-        std::byte Unknown4[0x84 - 0x4];
+        Padding<0x84 - 0x4> Unknown4;
         // The film's file name, which 0x1F3640 copies in.
         char Name[8];
-        std::byte Unknown8C[0x1A8 - 0x8C];
+        Padding<0x1A8 - 0x8C> Unknown8C;
         // From 2 to 0x1C while a film plays (0x209D40, 0x1F3600); 0x37 once it is done.
         // From 4 on, its decoder runs.
         std::uint32_t State;
-        std::byte Unknown1AC[0x1B9 - 0x1AC];
+        Padding<0x1B9 - 0x1AC> Unknown1AC;
         // Ends the playing film, as a press does (0x1F3688).
         std::uint8_t Skip;
     };
@@ -49,11 +50,11 @@ namespace blackout::fixes::layout
 
     struct FrontEnd
     {
-        std::byte Unknown0[0x4C];
+        Padding<0x4C> Unknown0;
         // Updated by the front end's update at 0x20F0DE, which then reads its state
         // (0x20F0E6, as FrontEnd + 0x1F4).
         FilmPlayer Films;
-        std::byte Unknown206[0x20C - 0x4C - sizeof(FilmPlayer)];
+        Padding<0x20C - 0x4C - sizeof(FilmPlayer)> Unknown208;
         // The film playing: an index into FilmTable.
         std::uint32_t Film;
     };

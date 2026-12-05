@@ -3,6 +3,7 @@
 #include "game/Address.hpp"
 
 #include <bjit/Memory.hpp>
+#include <blackout/Padding.hpp>
 
 #include <array>
 #include <cstddef>
@@ -16,12 +17,12 @@ namespace blackout::fixes::layout
 
     struct PhysicsBody
     {
-        std::byte Unknown0[0x20];
+        Padding<0x20> Unknown0;
         // Per step, as is Angular: the world's integration does not divide by the step.
         Vector3 Linear;
         bjit::Pointer32<PhysicsBody> Next;
         Vector3 Angular;
-        std::byte Unknown3C[0x90 - 0x3C];
+        Padding<0x90 - 0x3C> Unknown3C;
         Vector3 Impulse;
         float ImpulseSquared;
         Vector3 Motion;
@@ -35,18 +36,18 @@ namespace blackout::fixes::layout
 
     struct PhysicsWorld
     {
-        std::byte Unknown0[0x270];
+        Padding<0x270> Unknown0;
         // Where the list of bodies ends: the last body's Next is the list's own address.
         std::byte BodyListEnd[0x2C];
         bjit::Pointer32<PhysicsBody> FirstBody;
-        std::byte Unknown2A0[0x360 - 0x2A0];
+        Padding<0x360 - 0x2A0> Unknown2A0;
         Vector4 Gravity;
         // Gravity over one step.
         Vector4 GravityStep;
         // The seconds of a step, and its inverse.
         float Step;
         float Rate;
-        std::byte Unknown388[0x390 - 0x388];
+        Padding<0x390 - 0x388> Unknown388;
         // The motion under which a body counts toward resting (0x77EDC).
         float RestLimit;
 
@@ -60,7 +61,7 @@ namespace blackout::fixes::layout
 
     struct PhysicsSolver
     {
-        std::byte Unknown0[0x18];
+        Padding<0x18> Unknown0;
         bjit::Pointer32<PhysicsWorld> World;
     };
 

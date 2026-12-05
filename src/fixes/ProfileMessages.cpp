@@ -5,6 +5,7 @@
 #include "game/CodeSite.hpp"
 
 #include <blackout/HookGroup.hpp>
+#include <blackout/Padding.hpp>
 
 #include <array>
 #include <atomic>
@@ -26,9 +27,9 @@ namespace blackout::fixes
                 Failed = 0x20,
             };
 
-            std::byte Unknown0[0x34];
+            Padding<0x34> Unknown0;
             Work State;
-            std::byte Unknown38[0x504 - 0x38];
+            Padding<0x504 - 0x38> Unknown38;
             // The seconds the message shown holds for.
             float SecondsLeft;
         };

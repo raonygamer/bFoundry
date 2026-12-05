@@ -37,7 +37,7 @@ Name C++ files after the principal type or responsibility using PascalCase and t
 
 Model game state with named types. Put verified game globals on their owning type, for example `Game::CurrentDifficulty` for a public field. Represent object fields with fixed-width members, 32-bit pointer fields (`bjit::Pointer32`) and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.
 
-Where original symbols are missing, use a descriptive name supported by observed behavior. Leave unknown regions as padding. Record the executable revision or evidence for inferred layouts, and check field offsets and structure sizes at compile time where known.
+Where original symbols are missing, use a descriptive name supported by observed behavior. Leave unknown regions as padding: a `Padding<Size>` member (`include/blackout/Padding.hpp`) named `Unknown` followed by its offset in uppercase hexadecimal without leading zeros, as `Padding<0x1B9 - 0x1AC> Unknown1AC;` or `Padding<0x24> Unknown0;`. Declare padding members public, as the layout's fields are: a struct whose data members differ in access is not standard-layout, and `offsetof` on its fields is then only conditionally supported. Record the executable revision or evidence for inferred layouts, and check field offsets and structure sizes at compile time where known.
 
 ## Game functions
 

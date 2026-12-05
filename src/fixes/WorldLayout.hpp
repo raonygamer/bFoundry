@@ -3,6 +3,7 @@
 #include "game/Address.hpp"
 
 #include <bjit/Memory.hpp>
+#include <blackout/Padding.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -26,10 +27,10 @@ namespace blackout::fixes::layout
         static constexpr game::Address RetailStep{ 0x002F3A38 };
 
         std::uint32_t LastFrame;
-        std::byte Unknown4[0xC - 0x4];
+        Padding<0xC - 0x4> Unknown4;
         std::uint32_t WholeSteps;
         std::uint32_t PartialSteps;
-        std::byte Unknown14[0x18 - 0x14];
+        Padding<0x18 - 0x14> Unknown14;
         // The steps a frame is divided in (0xBE427).
         std::uint32_t Divisor;
         // The seconds of a step, which the game's simulation advances by.
@@ -47,13 +48,13 @@ namespace blackout::fixes::layout
 
     struct Player
     {
-        std::byte Unknown0[0x29C];
+        Padding<0x29C> Unknown0;
         bjit::Pointer32<WeaponInstance> Weapon;
-        std::byte Unknown2A0[0x2A4 - 0x2A0];
+        Padding<0x2A4 - 0x2A0> Unknown2A0;
         // The view's magnification, which the zoom's update at 0x1BB2BA steps toward the
         // weapon's.
         float Zoom;
-        std::byte Unknown2A8[0x32C - 0x2A8];
+        Padding<0x32C - 0x2A8> Unknown2A8;
         // Set while the player asks to fire.
         std::uint32_t FireRequest;
     };
@@ -67,7 +68,7 @@ namespace blackout::fixes::layout
         static constexpr game::Address Current{ 0x002D45D4 };
 
         GameTimer Timer;
-        std::byte Unknown24[0x30 - sizeof(GameTimer)];
+        Padding<0x30 - sizeof(GameTimer)> Unknown24;
         Player Local;
 
         static World* get()
@@ -85,7 +86,7 @@ namespace blackout::fixes::layout
     {
         static constexpr game::Address Current{ 0x002D45F0 };
 
-        std::byte Unknown0[0x20120];
+        Padding<0x20120> Unknown0;
         GameTimer Timer;
 
         static Game* get()
