@@ -25,8 +25,8 @@ namespace blackout::ui::options
 {
     class OptionCatalog;
 
-    // The runtime's entries on a game options page, one for each of its pages, after the
-    // page's own rows and in their ring of buttons, scrolled with them. An entry's press
+    // The runtime's entries on a game options page, one for each of its pages that is on that
+    // menu, after the page's own rows and in their ring of buttons, scrolled with them. An entry's press
     // reloads the page, as its actionSelectPage, for the runtime's page to show over it.
     class RootOptions
     {
@@ -42,6 +42,8 @@ namespace blackout::ui::options
         GPointer<apt::CIH> m_Holder;
         GPointer<apt::CIH> m_Anchor;
         std::vector<GPointer<apt::CIH>> m_Buttons;
+        // The catalog's page of each entry.
+        std::vector<std::size_t> m_Pages;
         OptionsViewport m_Viewport;
         // The entry to focus as the page shows again: the one last pressed.
         std::optional<std::size_t> m_Return;

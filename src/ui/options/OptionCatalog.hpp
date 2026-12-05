@@ -1,7 +1,11 @@
 #pragma once
 
+#include "fixes/FrontEndLayout.hpp"
+
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <variant>
@@ -9,6 +13,8 @@
 
 namespace blackout::ui::options
 {
+    struct OptionPage;
+
     // One row of an options page: a setting the player changes with left and right, or
     // with a press. Its getter and setter are the feature's own, and run on the title's
     // thread, from the front end's update. Its label and value show as text in the language
@@ -28,6 +34,15 @@ namespace blackout::ui::options
         // A value of the feature's own: value shows it, step(-1 or 1) changes it with left
         // and right, and press with a press; each returns whether it changed.
         static OptionRow custom(std::string label, std::function<std::string()> value, std::function<bool(int)> step, std::function<bool()> press);
+
+        // Opens page, over the same game page, as a press does; Back returns.
+        static OptionRow link(std::string label, std::shared_ptr<OptionPage> page);
+
+        // Does what run does, as a press does.
+        static OptionRow action(std::string label, std::function<void()> run);
+
+        // The page a link opens, or null.
+        OptionPage* linked() const noexcept;
 
         const std::string& label() const noexcept
         {
@@ -72,7 +87,17 @@ namespace blackout::ui::options
             std::function<bool()> Press;
         };
 
-        using Kind = std::variant<Toggle, Range, Choice, Custom>;
+        struct Link
+        {
+            std::shared_ptr<OptionPage> Page;
+        };
+
+        struct Action
+        {
+            std::function<void()> Run;
+        };
+
+        using Kind = std::variant<Toggle, Range, Choice, Custom, Link, Action>;
 
         OptionRow(std::string label, Kind kind);
 
@@ -80,14 +105,33 @@ namespace blackout::ui::options
         Kind m_Kind;
     };
 
-    // A page of options, as an entry of the game's options menu opens it.
+    // Which of the game's options pages a page's entry is on.
+    enum class OptionMenus : std::uint32_t
+    {
+        Title = 1,
+        Pause = 2,
+        Both = 3
+    };
+
+    // A page of options, as an entry of the game's options menu, or a link, opens it.
     struct OptionPage
     {
         // Its entry's label and the page's title, in the menus' capitals.
         std::string Title;
         std::vector<OptionRow> Rows;
-        // Runs as the page closes, to keep what changed.
+        // Runs as the page closes, to keep what changed, and as another opens from it.
         std::function<void()> Closed;
+        // Runs as the page opens, and as it shows again from a page it opened.
+        std::function<void()> Opened;
+        // Runs each frame the page shows, before its rows take the frame's press, with the
+        // row focused and the press: true where the page takes the frame's press itself, as
+        // while it waits for a key to bind, when the menus see none.
+        std::function<bool(std::size_t row, fixes::layout::MenuInput input)> Command;
+        // Where its entry is, as a page of the catalog's.
+        OptionMenus Menus = OptionMenus::Both;
+        // Where its entry is among the catalog's, the least first; pages of one order keep
+        // the order they were added in.
+        std::int32_t Order = 0;
     };
 
     // The pages the options menu adds, in the order of their entries. Filled before the
@@ -102,7 +146,16 @@ namespace blackout::ui::options
             return m_Pages;
         }
 
+        // The page whose links are rows of the title menu's CONTROLLER SETUP page, if any.
+        void setControlSetup(OptionPage page);
+
+        OptionPage* controlSetup() noexcept
+        {
+            return m_ControlSetup ? &*m_ControlSetup : nullptr;
+        }
+
     private:
         std::vector<OptionPage> m_Pages;
+        std::optional<OptionPage> m_ControlSetup;
     };
 }

@@ -3,6 +3,7 @@
 #include "hooks/OwnedHookGroup.hpp"
 #include "i18n/LanguageSetting.hpp"
 #include "input/Controls.hpp"
+#include "input/settings/InputMenus.hpp"
 #include "interface/ColourVision.hpp"
 #include "interface/FrameCounter.hpp"
 #include "interface/Interface.hpp"
@@ -69,6 +70,7 @@ namespace blackout
         interface::FrameCounter m_FrameCounter;
         interface::Interface m_Interface;
         std::optional<input::Controls> m_Controls;
+        std::optional<input::InputMenus> m_InputMenus;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;
     };

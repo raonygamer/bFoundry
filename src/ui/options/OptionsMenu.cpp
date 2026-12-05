@@ -34,27 +34,55 @@ namespace blackout::ui::options
         });
     }
 
-    void OptionsMenu::open(std::size_t page, const OptionLayout& layout)
+    void OptionsMenu::open(OptionPage& page, const OptionLayout& layout, std::string_view backPage, std::string_view backButton)
     {
-        m_Page = page;
         m_Layout = &layout;
+        m_Parents.clear();
+        m_BackPage = backPage;
+        m_BackButton = backButton;
+        m_ReturnFocus = false;
+        show(page, 0);
+    }
+
+    void OptionsMenu::show(OptionPage& page, std::size_t focus)
+    {
+        m_Page = &page;
         m_Entered = false;
-        m_List.reset();
+        m_List.reset(focus);
+        if (page.Opened)
+        {
+            page.Opened();
+        }
     }
 
     void OptionsMenu::close()
     {
-        if (m_Page && *m_Page < m_Catalog.pages().size())
+        if (m_Page && m_Page->Closed)
         {
-            if (const auto& closed = m_Catalog.pages()[*m_Page].Closed)
-            {
-                closed();
-            }
+            m_Page->Closed();
         }
-        m_Page.reset();
+        m_Page = nullptr;
         m_Layout = nullptr;
+        m_Parents.clear();
         m_Entered = false;
         m_List.reset();
+    }
+
+    void OptionsMenu::returnFocus()
+    {
+        const GPointer<apt::CIH> root = MenuScript::root();
+        GPointer<apt::Value> button = MenuScript::member(root, m_BackButton);
+        if (!button)
+        {
+            const GPointer<apt::CIH> main = MenuScript::clip(root.as<apt::Value>(), "Main");
+            button = MenuScript::member(MenuScript::clip(main.as<apt::Value>(), "TextAnim"), m_BackButton);
+        }
+        // Once the page has made it a button again.
+        if (button && MenuScript::member(button, "buttonDown"))
+        {
+            m_Script.setFocus(button);
+            m_ReturnFocus = false;
+        }
     }
 
     void OptionsMenu::update(layout::FrontEnd& frontEnd)
@@ -65,48 +93,111 @@ namespace blackout::ui::options
         }
         const layout::MenuInput input = frontEnd.takesInput() ? frontEnd.Input : layout::MenuInput::None;
         const std::string_view page = frontEnd.page();
-        const std::string_view requested = frontEnd.requested();
-        const bool moving = frontEnd.Leaving != 0 || !requested.empty();
+        const bool moving = frontEnd.Leaving != 0 || !frontEnd.requested().empty();
         if (m_Page && !apt::sameName(page, m_Layout->Page))
         {
-            close();
-        }
-        if (m_Page)
-        {
-            if (moving)
+            // On the way to the page, from the one it was opened on, until it has shown.
+            if (m_Entered || !apt::sameName(page, m_BackPage))
             {
-                // Out of the page once it has shown; until then, the game page reloads for
-                // it.
-                if (m_Entered || (!requested.empty() && !apt::sameName(requested, m_Layout->Page)))
-                {
-                    close();
-                }
-                return;
-            }
-            m_Entered = true;
-            // A page of one row has nowhere to move: the movie would play the selector out
-            // and back in to the same row.
-            if ((input == layout::MenuInput::Up || input == layout::MenuInput::Down) && m_Catalog.pages()[*m_Page].Rows.size() < 2)
-            {
-                frontEnd.Input = layout::MenuInput::None;
-            }
-            if (!m_List.update(m_Script, m_Texts, m_Captions, m_Catalog.pages()[*m_Page], *m_Layout, m_Selector, input))
-            {
-                // Back to the game page as it was.
-                const std::string_view gamePage = m_Layout->Page;
                 close();
-                frontEnd.open(gamePage);
+            }
+        }
+        if (m_Page && apt::sameName(page, m_Layout->Page))
+        {
+            updatePage(frontEnd, input);
+            return;
+        }
+        if (m_Page || moving)
+        {
+            return;
+        }
+        if (m_ReturnFocus && apt::sameName(page, m_BackPage))
+        {
+            returnFocus();
+        }
+        if (const OptionLayout* const shown = OptionLayout::find(page))
+        {
+            if (const std::optional<std::size_t> pressed = m_Root.update(m_Script, m_Texts, m_Captions, m_Catalog, *shown, input))
+            {
+                open(m_Catalog.pages()[*pressed], *shown, shown->Page, {});
             }
             return;
         }
-        const OptionLayout* const shown = OptionLayout::find(page);
-        if (!shown || moving)
+        if (OptionPage* const setup = m_Catalog.controlSetup(); setup && apt::sameName(page, ControlSetup::Page))
+        {
+            if (const std::optional<std::size_t> pressed = m_Setup.update(m_Script, m_Texts, m_Captions, *setup, input))
+            {
+                if (OptionPage* const linked = setup->Rows[*pressed].linked())
+                {
+                    // The row's press goes to the title's options page, which the page shows
+                    // over.
+                    open(*linked, OptionLayout::Title, ControlSetup::Page, ControlSetup::buttonName(*pressed));
+                }
+            }
+        }
+    }
+
+    void OptionsMenu::updatePage(layout::FrontEnd& frontEnd, layout::MenuInput input)
+    {
+        const std::string_view requested = frontEnd.requested();
+        if (frontEnd.Leaving != 0 || !requested.empty())
+        {
+            // Out of the page once it has shown; until then, the game page reloads for it.
+            if (m_Entered || (!requested.empty() && !apt::sameName(requested, m_Layout->Page)))
+            {
+                close();
+            }
+            return;
+        }
+        m_Entered = true;
+        // A page of one row has nowhere to move: the movie would play the selector out and
+        // back in to the same row.
+        if ((input == layout::MenuInput::Up || input == layout::MenuInput::Down) && m_Page->Rows.size() < 2)
+        {
+            frontEnd.Input = layout::MenuInput::None;
+        }
+        const std::string_view backPage = m_Parents.empty() ? m_BackPage : m_Layout->Page;
+        const OptionList::Result result = m_List.update(m_Script, m_Texts, m_Captions, *m_Page, *m_Layout, m_Selector, backPage, input);
+        if (!result.Shown)
+        {
+            // Back to the game page it was opened from.
+            const std::string_view gamePage = m_BackPage;
+            close();
+            frontEnd.open(gamePage);
+            return;
+        }
+        if (result.Taken)
+        {
+            frontEnd.Input = layout::MenuInput::None;
+            return;
+        }
+        if (result.Opened)
+        {
+            if (m_Page->Closed)
+            {
+                m_Page->Closed();
+            }
+            m_Parents.push_back({ m_Page, m_List.focused() });
+            show(*result.Opened, 0);
+            return;
+        }
+        if (input != layout::MenuInput::Back)
         {
             return;
         }
-        if (const std::optional<std::size_t> pressed = m_Root.update(m_Script, m_Texts, m_Captions, m_Catalog, *shown, input))
+        if (m_Parents.empty())
         {
-            open(*pressed, *shown);
+            // Out to the game page, whose button the page was opened from takes the focus.
+            m_ReturnFocus = !m_BackButton.empty();
+            return;
         }
+        // The game page reloads, for the page this one was opened from.
+        if (m_Page->Closed)
+        {
+            m_Page->Closed();
+        }
+        const Parent parent = m_Parents.back();
+        m_Parents.pop_back();
+        show(*parent.Page, parent.Focus);
     }
 }

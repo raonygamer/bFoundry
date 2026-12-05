@@ -4,6 +4,7 @@
 #include "ui/FrontEndUpdate.hpp"
 #include "ui/MenuScript.hpp"
 #include "ui/TextBindings.hpp"
+#include "ui/options/ControlSetup.hpp"
 #include "ui/options/OptionList.hpp"
 #include "ui/options/RootOptions.hpp"
 
@@ -11,6 +12,8 @@
 
 #include <cstddef>
 #include <optional>
+#include <string_view>
+#include <vector>
 
 namespace blackout::i18n
 {
@@ -29,8 +32,11 @@ namespace blackout::ui::options
     struct OptionLayout;
 
     // The runtime's options in the game's own options menus, the title menu's and the pause
-    // menu's: an entry on the game's page for each of catalog's pages, which opens the page
-    // over the game's. Runs in the front end's update, on the title's thread, once it has
+    // menu's: an entry on the game's page for each of catalog's pages on it, which opens the
+    // page over the game's, and rows on the title menu's CONTROLLER SETUP for the links of
+    // catalog's control setup, which open theirs over the title's options page. A page's
+    // links open pages over the same game page, whose Back returns to the page they were
+    // opened from, with its row focused. Runs in the front end's update, on the title's thread, once it has
     // read the frame's press and before the page's movie takes it. Placed as it is made,
     // before the title runs, where the game's code is as it expects and catalog has pages,
     // and removed as it is destroyed. catalog must outlive it.
@@ -43,9 +49,22 @@ namespace blackout::ui::options
         OptionsMenu(const GSymbolTable& symbols, FrontEndUpdate& frontEnd, i18n::Internationalization& texts, OptionCatalog& catalog, const animation::SelectorLayout& selector);
 
     private:
+        struct Parent
+        {
+            OptionPage* Page;
+            std::size_t Focus;
+        };
+
         void update(fixes::layout::FrontEnd& frontEnd);
-        void open(std::size_t page, const OptionLayout& layout);
+        void updatePage(fixes::layout::FrontEnd& frontEnd, fixes::layout::MenuInput input);
+        // Opens page over layout's game page, whose Back goes to backPage, a game page, and
+        // focuses backButton there, a button in the movie's root, if any.
+        void open(OptionPage& page, const OptionLayout& layout, std::string_view backPage, std::string_view backButton);
+        // Shows page in place of the one open, as the game page reloads.
+        void show(OptionPage& page, std::size_t focus);
         void close();
+        // Focuses the button Back returns to, once its page shows.
+        void returnFocus();
 
         OptionCatalog& m_Catalog;
         const animation::SelectorLayout& m_Selector;
@@ -53,10 +72,16 @@ namespace blackout::ui::options
         TextBindings m_Texts;
         MenuScript m_Script;
         RootOptions m_Root;
+        ControlSetup m_Setup;
         OptionList m_List;
-        // The page open, and the game page it shows over.
-        std::optional<std::size_t> m_Page;
+        // The page open, the game page it shows over, and the pages it was opened from.
+        OptionPage* m_Page = nullptr;
         const OptionLayout* m_Layout = nullptr;
+        std::vector<Parent> m_Parents;
+        // Where Back goes from the first page opened, and the button it focuses there.
+        std::string_view m_BackPage;
+        std::string_view m_BackButton;
+        bool m_ReturnFocus = false;
         // Whether the open page has shown: until then, the game page reloads for it.
         bool m_Entered = false;
     };

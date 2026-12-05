@@ -16,6 +16,7 @@
 #include "input/pointer/MenuPointer.hpp"
 #include "input/settings/ControllerSettings.hpp"
 #include "input/settings/KeyboardSettings.hpp"
+#include "interface/prompts/ControllerArtwork.hpp"
 
 namespace brunner
 {
@@ -112,6 +113,11 @@ namespace blackout::input
             return m_Gyro;
         }
 
+        const interface::ControllerArtwork& artwork() const noexcept
+        {
+            return m_Artwork;
+        }
+
         ControllerPorts& ports() noexcept
         {
             return m_Ports;
@@ -133,6 +139,7 @@ namespace blackout::input
         AdaptiveTriggers m_Triggers;
         GyroSettings m_Gyro;
         Bindings m_Bindings;
+        interface::ControllerArtwork m_Artwork;
         ControllerPorts m_Ports;
         CameraInput m_Camera;
         MenuPointer m_Pointer;

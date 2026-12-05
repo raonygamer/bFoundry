@@ -24,8 +24,10 @@ namespace blackout::ui::options
         constexpr float Tolerance = .001f;
     }
 
-    void OptionList::reset() noexcept
+    void OptionList::reset(std::size_t focus) noexcept
     {
+        m_Restore = focus;
+        m_Focused = focus;
         m_Layout = nullptr;
         m_Holder = nullptr;
         m_Anchor = nullptr;
@@ -34,7 +36,7 @@ namespace blackout::ui::options
         m_Top = 0;
     }
 
-    bool OptionList::build(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionPage& page, GPointer<apt::CIH> holder)
+    bool OptionList::build(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionPage& page, GPointer<apt::CIH> holder, std::string_view backPage)
     {
         const GPointer<apt::CIH> root = MenuScript::root();
         const GPointer<apt::Value> first = MenuScript::member(root, m_Layout->FirstButton);
@@ -85,8 +87,8 @@ namespace blackout::ui::options
         }
         m_Title = texts.bind(script.script(), holder, "$FE_OPTIONS", "$BO_UI_TITLE");
         TextBindings::write(m_Title, captions.render(page.Title, true));
-        // Back goes to the game page this one is shown over.
-        if (!script.script().clearMember(menu, "mfuncFunctionBack") || !script.script().setMember(menu, "mstrPageBack", m_Layout->Page))
+        // Back goes to the game page asked for.
+        if (!script.script().clearMember(menu, "mfuncFunctionBack") || !script.script().setMember(menu, "mstrPageBack", backPage))
         {
             return false;
         }
@@ -101,9 +103,12 @@ namespace blackout::ui::options
             }
         }
         m_Holder = holder;
+        const std::size_t focus = std::min(m_Restore, m_Rows.size() - 1);
         m_Top = 0;
+        m_Top = topFor(focus);
+        m_Focused = focus;
         place();
-        script.setFocus(m_Rows.front().Name.as<apt::Value>());
+        script.setFocus(m_Rows[focus].Name.as<apt::Value>());
         return true;
     }
 
@@ -145,23 +150,26 @@ namespace blackout::ui::options
         }
     }
 
-    bool OptionList::update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionPage& page, const OptionLayout& layout, const animation::SelectorLayout& selector, MenuInput input)
+    OptionList::Result OptionList::update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionPage& page, const OptionLayout& layout, const animation::SelectorLayout& selector, std::string_view backPage, MenuInput input)
     {
+        Result result;
         const GPointer<apt::CIH> main = MenuScript::clip(MenuScript::root().as<apt::Value>(), "Main");
         const GPointer<apt::CIH> holder = layout.Holder.empty() ? main : MenuScript::clip(main.as<apt::Value>(), layout.Holder);
         if (!holder)
         {
-            return false;
+            result.Shown = false;
+            return result;
         }
         const bool built = m_Layout == &layout && holder == m_Holder && !m_Rows.empty() && MenuScript::clip(holder.as<apt::Value>(), "BO_Row0") == m_Rows.front().Name;
         if (!built)
         {
             m_Layout = &layout;
-            if (!build(script, texts, captions, page, holder))
+            if (!build(script, texts, captions, page, holder, backPage))
             {
                 Logger::warn("the options page {} cannot be shown over {}", page.Title, layout.Page);
                 reset();
-                return false;
+                result.Shown = false;
+                return result;
             }
         }
         // As the language shown changes.
@@ -188,6 +196,12 @@ namespace blackout::ui::options
         }
         if (focused < m_Rows.size())
         {
+            m_Focused = focused;
+            if (page.Command && page.Command(focused, input))
+            {
+                result.Taken = true;
+                input = MenuInput::None;
+            }
             m_Top = topFor(focused);
             OptionRow& option = page.Rows[focused];
             bool changed = false;
@@ -205,6 +219,17 @@ namespace blackout::ui::options
                 changed = option.step(input == MenuInput::Left ? -1 : 1);
                 break;
             case MenuInput::Confirm:
+                if (OptionPage* const linked = option.linked())
+                {
+                    // The movie's press reloads the game page, for the linked page to show
+                    // over it.
+                    const GPointer<apt::Value> button = m_Rows[focused].Name.as<apt::Value>();
+                    if (script.script().setMember(button, "actionSelectPage", m_Layout->Page) && script.script().clearMember(button, "actionSelectFunction"))
+                    {
+                        result.Opened = linked;
+                    }
+                    break;
+                }
                 changed = option.press();
                 break;
             default:
@@ -216,6 +241,6 @@ namespace blackout::ui::options
             }
         }
         place();
-        return true;
+        return result;
     }
 }

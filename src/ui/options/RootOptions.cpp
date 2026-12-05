@@ -37,10 +37,25 @@ namespace blackout::ui::options
             return false;
         }
         std::vector<GPointer<apt::CIH>> buttons;
+        std::vector<std::size_t> pages;
+        const auto menu = &layout == &OptionLayout::Pause ? OptionMenus::Pause : OptionMenus::Title;
+        std::vector<std::size_t> entries;
         for (std::size_t index = 0; index < catalog.pages().size(); ++index)
         {
-            const std::string name = std::format("BO_Option{}", index);
-            const GPointer<apt::CIH> clip = script.copyClip(holder, layout.SourceClip, name, FirstDepth + static_cast<std::int32_t>(index));
+            if ((static_cast<std::uint32_t>(catalog.pages()[index].Menus) & static_cast<std::uint32_t>(menu)) != 0)
+            {
+                entries.push_back(index);
+            }
+        }
+        std::ranges::stable_sort(entries, {}, [&catalog](std::size_t index)
+        {
+            return catalog.pages()[index].Order;
+        });
+        for (const std::size_t index : entries)
+        {
+            const std::size_t button = buttons.size();
+            const std::string name = std::format("BO_Option{}", button);
+            const GPointer<apt::CIH> clip = script.copyClip(holder, layout.SourceClip, name, FirstDepth + static_cast<std::int32_t>(button));
             const TextBindings::Binding text = clip ? texts.bind(script.script(), clip, "", "$" + name) : TextBindings::Binding{};
             if (!text)
             {
@@ -48,6 +63,11 @@ namespace blackout::ui::options
             }
             TextBindings::write(text, captions.render(catalog.pages()[index].Title, true));
             buttons.push_back(clip);
+            pages.push_back(index);
+        }
+        if (buttons.empty())
+        {
+            return false;
         }
         if (!m_Viewport.bind(holder, layout, buttons))
         {
@@ -73,6 +93,7 @@ namespace blackout::ui::options
         m_Holder = holder;
         m_Anchor = anchor;
         m_Buttons = std::move(buttons);
+        m_Pages = std::move(pages);
         GPointer<apt::Value> target;
         if (m_Return && *m_Return < m_Buttons.size())
         {
@@ -150,7 +171,7 @@ namespace blackout::ui::options
             if (pressed != m_Buttons.end())
             {
                 m_Return = static_cast<std::size_t>(pressed - m_Buttons.begin());
-                return m_Return;
+                return m_Pages[*m_Return];
             }
             const GPointer<apt::CIH> focusLabel = label(focus);
             for (std::size_t index = 0; index < layout.StockCount; ++index)

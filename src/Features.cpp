@@ -8,6 +8,8 @@
 
 #include <brunner/Presentation.hpp>
 
+#include <limits>
+
 namespace blackout
 {
     Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, ui::options::OptionCatalog& options) :
@@ -42,7 +44,11 @@ namespace blackout
             m_Settings.save();
         };
         m_Texts.setLanguageSetting(&m_Language);
-        OptionPage general = { .Title = "blackout-i18n/general", .Rows = {}, .Closed = save };
+        OptionPage general;
+        general.Title = "blackout-i18n/general";
+        general.Closed = save;
+        // First, as the language is.
+        general.Order = std::numeric_limits<std::int32_t>::min();
         general.Rows.push_back(OptionRow::custom("blackout-i18n/language", [this]
         {
             return m_Language.describe();
@@ -64,7 +70,9 @@ namespace blackout
             }));
         }
         options.add(std::move(general));
-        OptionPage interfacePage = { .Title = "INTERFACE", .Rows = {}, .Closed = save };
+        OptionPage interfacePage;
+        interfacePage.Title = "INTERFACE";
+        interfacePage.Closed = save;
         if (m_Interface.timed())
         {
             interfacePage.Rows.push_back(OptionRow::toggle("blackout-interface/menu_animations", &MenuTiming::animations, [this](bool playing)
@@ -113,7 +121,9 @@ namespace blackout
         }
         if (display::widenView(m_Hooks))
         {
-            OptionPage displayPage = { .Title = "blackout-display/display", .Rows = {}, .Closed = save };
+            OptionPage displayPage;
+            displayPage.Title = "blackout-display/display";
+            displayPage.Closed = save;
             displayPage.Rows.push_back(OptionRow::range("blackout-display/field_of_view", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::fieldOfView, [this](std::int32_t degrees)
             {
                 display::setFieldOfView(degrees);
@@ -124,6 +134,8 @@ namespace blackout
         if (m_Controls)
         {
             m_Controls->install(m_Hooks, frontEnd);
+            m_InputMenus.emplace(*m_Controls, m_Settings);
+            m_InputMenus->add(options, texts.gameText());
         }
     }
 

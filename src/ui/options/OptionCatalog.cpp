@@ -31,8 +31,28 @@ namespace blackout::ui::options
         return OptionRow(std::move(label), Custom{ std::move(value), std::move(step), std::move(press) });
     }
 
+    OptionRow OptionRow::link(std::string label, std::shared_ptr<OptionPage> page)
+    {
+        return OptionRow(std::move(label), Link{ std::move(page) });
+    }
+
+    OptionRow OptionRow::action(std::string label, std::function<void()> run)
+    {
+        return OptionRow(std::move(label), Action{ std::move(run) });
+    }
+
+    OptionPage* OptionRow::linked() const noexcept
+    {
+        const auto* link = std::get_if<Link>(&m_Kind);
+        return link ? link->Page.get() : nullptr;
+    }
+
     std::string OptionRow::value() const
     {
+        if (std::holds_alternative<Link>(m_Kind) || std::holds_alternative<Action>(m_Kind))
+        {
+            return {};
+        }
         if (const auto* custom = std::get_if<Custom>(&m_Kind))
         {
             return custom->Value ? custom->Value() : std::string();
@@ -52,6 +72,10 @@ namespace blackout::ui::options
 
     bool OptionRow::step(int direction)
     {
+        if (std::holds_alternative<Link>(m_Kind) || std::holds_alternative<Action>(m_Kind))
+        {
+            return false;
+        }
         if (auto* custom = std::get_if<Custom>(&m_Kind))
         {
             return custom->Step && custom->Step(direction > 0 ? 1 : -1);
@@ -87,6 +111,18 @@ namespace blackout::ui::options
 
     bool OptionRow::press()
     {
+        if (auto* action = std::get_if<Action>(&m_Kind))
+        {
+            if (action->Run)
+            {
+                action->Run();
+            }
+            return true;
+        }
+        if (std::holds_alternative<Link>(m_Kind))
+        {
+            return false;
+        }
         if (auto* custom = std::get_if<Custom>(&m_Kind))
         {
             return custom->Press && custom->Press();
@@ -101,6 +137,11 @@ namespace blackout::ui::options
             return step(1);
         }
         return false;
+    }
+
+    void OptionCatalog::setControlSetup(OptionPage page)
+    {
+        m_ControlSetup = std::move(page);
     }
 
     void OptionCatalog::add(OptionPage page)

@@ -113,6 +113,7 @@ add_library(BlackoutRuntime MODULE
     src/input/motion/MotionTracker.cpp
     src/input/pointer/MenuPointer.cpp
     src/input/settings/ControllerSettings.cpp
+    src/input/settings/InputMenus.cpp
     src/input/settings/InputValue.cpp
     src/input/settings/KeyboardSettings.cpp
     src/interface/HUDPlacement.cpp
@@ -121,6 +122,7 @@ add_library(BlackoutRuntime MODULE
     src/interface/Interface.cpp
     src/interface/MenuRails.cpp
     src/interface/MenuTiming.cpp
+    src/interface/prompts/ControllerArtwork.cpp
     src/mods/LoadOrder.cpp
     src/mods/Manifest.cpp
     src/mods/ModDiscovery.cpp
@@ -147,6 +149,7 @@ add_library(BlackoutRuntime MODULE
     src/ui/animation/MovieInterpolation.cpp
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
+    src/ui/options/ControlSetup.cpp
     src/ui/options/OptionCatalog.cpp
     src/ui/options/OptionColumns.cpp
     src/ui/options/OptionLayout.cpp
