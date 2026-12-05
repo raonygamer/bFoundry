@@ -59,6 +59,7 @@ add_library(BlackoutRuntime SHARED
     src/apt/Script.cpp
     src/cinematics/IntroSkip.cpp
     src/display/FieldOfView.cpp
+    src/display/RenderResolution.cpp
     src/fixes/FrameClock.cpp
     src/fixes/FrontEnd.cpp
     src/fixes/GameFixes.cpp

@@ -32,6 +32,12 @@ namespace blackout
         using ui::options::OptionRow;
         cinematics::setSkipIntros(m_Settings.flag("cinematics", "skip_intros", false));
         display::setFieldOfView(static_cast<int>(m_Settings.integer("display", "fov", display::ConsoleFieldOfView, display::LeastFieldOfView, display::MostFieldOfView)));
+        if (presentation)
+        {
+            using display::RenderResolution;
+            m_RenderResolution.emplace(*presentation);
+            m_RenderResolution->setPercent(static_cast<std::int32_t>(m_Settings.integer("display", "render_percent", RenderResolution::DefaultPercent, RenderResolution::LeastPercent, RenderResolution::MostPercent)));
+        }
         MenuTiming::setAnimations(m_Settings.flag("interface", "menu_animations", true));
         MenuTiming::setSpeed(static_cast<std::int32_t>(m_Settings.integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
         setPauseUnfocused(m_Settings.flag("interface", "pause_unfocused", true));
@@ -122,16 +128,34 @@ namespace blackout
         {
             options.add(std::move(interfacePage));
         }
+        OptionPage displayPage;
+        displayPage.Title = "blackout-display/display";
+        displayPage.Closed = save;
+        if (m_RenderResolution)
+        {
+            displayPage.Rows.push_back(OptionRow::custom("blackout-display/render_resolution", [this]
+            {
+                return m_RenderResolution->label();
+            }, [this](int steps)
+            {
+                m_RenderResolution->step(steps);
+                m_Settings.setInteger("display", "render_percent", m_RenderResolution->percent());
+                return true;
+            }, []
+            {
+                return false;
+            }));
+        }
         if (display::widenView(m_Hooks))
         {
-            OptionPage displayPage;
-            displayPage.Title = "blackout-display/display";
-            displayPage.Closed = save;
             displayPage.Rows.push_back(OptionRow::range("blackout-display/field_of_view", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::fieldOfView, [this](std::int32_t degrees)
             {
                 display::setFieldOfView(degrees);
                 m_Settings.setInteger("display", "fov", display::fieldOfView());
             }));
+        }
+        if (!displayPage.Rows.empty())
+        {
             options.add(std::move(displayPage));
         }
         if (m_Controls)
