@@ -1,6 +1,6 @@
-#include "i18n/GameText.hpp"
+#include <blackout/i18n/GameText.hpp>
 
-#include "i18n/Catalog.hpp"
+#include <blackout/i18n/Catalog.hpp>
 
 #include <blackout/GAllocator.hpp>
 #include <blackout/HookGroup.hpp>

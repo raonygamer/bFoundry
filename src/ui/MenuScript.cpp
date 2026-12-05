@@ -1,4 +1,4 @@
-#include "ui/MenuScript.hpp"
+#include <blackout/ui/MenuScript.hpp>
 
 #include <blackout/Logger.hpp>
 

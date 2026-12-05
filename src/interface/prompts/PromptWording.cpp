@@ -1,8 +1,8 @@
-#include "interface/prompts/PromptWording.hpp"
+#include <blackout/interface/prompts/PromptWording.hpp>
 
-#include "i18n/GameText.hpp"
-#include "input/controls/ActiveDevice.hpp"
-#include "interface/prompts/ControllerArtwork.hpp"
+#include <blackout/i18n/GameText.hpp>
+#include <blackout/input/controls/ActiveDevice.hpp>
+#include <blackout/interface/prompts/ControllerArtwork.hpp>
 
 #include <array>
 #include <string>

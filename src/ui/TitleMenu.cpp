@@ -1,9 +1,9 @@
-#include "ui/TitleMenu.hpp"
+#include <blackout/ui/TitleMenu.hpp>
 
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
-#include "ui/FrontEndUpdate.hpp"
-#include "ui/TextBindings.hpp"
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
+#include <blackout/ui/FrontEndUpdate.hpp>
+#include <blackout/ui/TextBindings.hpp>
 
 #include <brunner/Presentation.hpp>
 

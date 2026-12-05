@@ -1,9 +1,9 @@
-#include "input/settings/InputMenus.hpp"
+#include <blackout/input/settings/InputMenus.hpp>
 
-#include "i18n/GameText.hpp"
-#include "input/Controls.hpp"
-#include "settings/Settings.hpp"
-#include "ui/options/OptionCatalog.hpp"
+#include <blackout/i18n/GameText.hpp>
+#include <blackout/input/Controls.hpp>
+#include <blackout/settings/Settings.hpp>
+#include <blackout/ui/options/OptionCatalog.hpp>
 
 #include <array>
 #include <functional>

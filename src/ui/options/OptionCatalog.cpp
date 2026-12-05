@@ -1,4 +1,4 @@
-#include "ui/options/OptionCatalog.hpp"
+#include <blackout/ui/options/OptionCatalog.hpp>
 
 #include <algorithm>
 #include <utility>

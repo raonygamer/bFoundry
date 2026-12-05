@@ -1,7 +1,7 @@
-#include "ui/TextBindings.hpp"
+#include <blackout/ui/TextBindings.hpp>
 
-#include "game/Address.hpp"
-#include "i18n/GameText.hpp"
+#include <blackout/game/Address.hpp>
+#include <blackout/i18n/GameText.hpp>
 
 #include <algorithm>
 #include <cstring>

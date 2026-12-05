@@ -1,4 +1,4 @@
-#include "platform/SharedLibrary.hpp"
+#include <blackout/platform/SharedLibrary.hpp>
 
 #include <utility>
 

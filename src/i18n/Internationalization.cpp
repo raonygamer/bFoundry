@@ -1,6 +1,6 @@
-#include "i18n/Internationalization.hpp"
+#include <blackout/i18n/Internationalization.hpp>
 
-#include "i18n/LanguageSetting.hpp"
+#include <blackout/i18n/LanguageSetting.hpp>
 
 #include <blackout/Logger.hpp>
 

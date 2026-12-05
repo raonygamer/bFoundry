@@ -1,14 +1,14 @@
-#include "interface/prompts/InlinePrompts.hpp"
+#include <blackout/interface/prompts/InlinePrompts.hpp>
 
-#include "Runner.hpp"
-#include "game/Address.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
-#include "i18n/Catalog.hpp"
-#include "i18n/GameText.hpp"
-#include "i18n/Message.hpp"
-#include "input/Controls.hpp"
-#include "interface/artwork/PromptAtlas.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/game/Address.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
+#include <blackout/i18n/Catalog.hpp>
+#include <blackout/i18n/GameText.hpp>
+#include <blackout/i18n/Message.hpp>
+#include <blackout/input/Controls.hpp>
+#include <blackout/interface/artwork/PromptAtlas.hpp>
 
 #include <blackout/GAllocator.hpp>
 #include <blackout/GFunction.hpp>

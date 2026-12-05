@@ -1,4 +1,4 @@
-#include "input/dualsense/DualSense.hpp"
+#include <blackout/input/dualsense/DualSense.hpp>
 
 #include <algorithm>
 

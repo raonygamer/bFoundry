@@ -1,8 +1,8 @@
-#include "mods/ModManager.hpp"
+#include <blackout/mods/ModManager.hpp>
 
-#include "mods/LoadOrder.hpp"
-#include "mods/ModPreferences.hpp"
-#include "platform/SharedLibrary.hpp"
+#include <blackout/mods/LoadOrder.hpp>
+#include <blackout/mods/ModPreferences.hpp>
+#include <blackout/platform/SharedLibrary.hpp>
 
 #include <blackout/Logger.hpp>
 

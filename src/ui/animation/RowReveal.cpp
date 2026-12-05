@@ -1,7 +1,7 @@
-#include "ui/animation/RowReveal.hpp"
+#include <blackout/ui/animation/RowReveal.hpp>
 
-#include "apt/Script.hpp"
-#include "ui/ClipGeometry.hpp"
+#include <blackout/apt/Script.hpp>
+#include <blackout/ui/ClipGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>

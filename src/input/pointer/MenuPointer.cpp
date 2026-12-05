@@ -1,9 +1,9 @@
-#include "input/pointer/MenuPointer.hpp"
+#include <blackout/input/pointer/MenuPointer.hpp>
 
-#include "input/desktop/DesktopWindow.hpp"
-#include "input/keyboard/KeyboardPad.hpp"
-#include "interface/HUDLayout.hpp"
-#include "ui/FrontEndUpdate.hpp"
+#include <blackout/input/desktop/DesktopWindow.hpp>
+#include <blackout/input/keyboard/KeyboardPad.hpp>
+#include <blackout/interface/HUDLayout.hpp>
+#include <blackout/ui/FrontEndUpdate.hpp>
 
 #include <algorithm>
 #include <array>

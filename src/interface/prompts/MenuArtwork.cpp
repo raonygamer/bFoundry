@@ -1,8 +1,8 @@
-#include "interface/prompts/MenuArtwork.hpp"
+#include <blackout/interface/prompts/MenuArtwork.hpp>
 
-#include "interface/GameCanvas.hpp"
-#include "interface/artwork/PromptAtlas.hpp"
-#include "ui/ClipGeometry.hpp"
+#include <blackout/interface/GameCanvas.hpp>
+#include <blackout/interface/artwork/PromptAtlas.hpp>
+#include <blackout/ui/ClipGeometry.hpp>
 
 #include <blackout/Padding.hpp>
 

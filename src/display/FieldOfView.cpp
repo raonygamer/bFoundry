@@ -1,9 +1,9 @@
-#include "display/FieldOfView.hpp"
+#include <blackout/display/FieldOfView.hpp>
 
-#include "Runner.hpp"
-#include "fixes/WeaponLayout.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/fixes/WeaponLayout.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
 
 #include <blackout/HookGroup.hpp>
 #include <blackout/Logger.hpp>

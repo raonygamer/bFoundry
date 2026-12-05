@@ -24,12 +24,12 @@ The runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLA
 
 ## Mods
 
-A mod is a folder in the mods folder with a `mod.json` and its library, `mod.so` on Linux or `mod.dll` on Windows:
+A mod is a folder in the mods folder with a `mod.json` and its library, named after its id: `<id>.so` on Linux or `<id>.dll` on Windows, as `example-mod.so`:
 
 ```json
 {
   "schema_version": 1,
-  "api_version": 4,
+  "api_version": 6,
   "id": "example-mod",
   "uuid": "00000000-0000-4000-8000-000000000001",
   "name": "Example",
@@ -37,12 +37,12 @@ A mod is a folder in the mods folder with a `mod.json` and its library, `mod.so`
   "author": "you",
   "description": "What it does.",
   "os": ["linux", "windows"],
-  "dependencies": [{ "id": "blackout-runtime", "version": "^4.0.0" }],
+  "dependencies": [{ "id": "blackout-runtime", "version": "^5.0.0" }],
   "default_enabled": true
 }
 ```
 
-`os` lists the systems the package has a library for; a manifest without it is one made for Windows. `api_version` 5 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, the mod's `HookGroup`, the symbol table and a registry of services mods offer each other. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
+`os` lists the systems the package has a library for; a manifest without it is one made for Windows. `api_version` 6 is the mod ABI in [include/blackout/Mod.hpp](include/blackout/Mod.hpp): the library exports `BlackoutQueryMod`, and its `Start` gets a `ModContext` with bRunner's `RunnerContext`, the mod's `HookGroup`, the symbol table and a registry of services mods offer each other. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
 
 Mods find what they work on in the game through `ModContext::Symbols`, a `GSymbolTable` of the game's functions and data at their addresses in the release being run ([include/blackout/GSymbol.hpp](include/blackout/GSymbol.hpp)). Each address has one `GSymbol`, found at once by its address or any of its aliases, such as `CRT::malloc` or `MoviePlayer::preparePath`. `name()` gives its name by address alone, `sub_000A1E2F`, `alias(i)` its aliases in the order they were given, and `function<R(Args...)>()` and `pointer<T>()` what it is. The table holds each symbol for as long as it lives, so references to one stay valid; symbols are neither copied nor moved, while the runtime and the mods add aliases and take back their own. The runtime names what it knows of the game where the game's code shows it is there; a mod's aliases go when it stops.
 
@@ -83,7 +83,7 @@ cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBRUNNER_SOURCE_DIR
 cmake --build out/build -j $(( $(nproc) * 4 / 5 ))
 ```
 
-Mods link the `blackout::ModSDK` target, which brings bRunner's and bJIT's headers and bJIT's shared library.
+Mods link the `blackout::ModSDK` target, which brings the runtime's, bRunner's and bJIT's headers and shared libraries. The runtime is public: its headers are in `include/blackout/`, what `BLACKOUT_API` marks is exported, and `blackout::runtime()` gives a mod the runtime's parts, as its features, controls and options. A mod may link the libraries of the mods it depends on as well: mods load after those they depend on, so the system's loader finds each library it imports already loaded, by its name.
 
 ## Status
 

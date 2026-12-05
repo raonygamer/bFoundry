@@ -1,6 +1,6 @@
-#include "mods/LoadOrder.hpp"
+#include <blackout/mods/LoadOrder.hpp>
 
-#include "mods/ModPreferences.hpp"
+#include <blackout/mods/ModPreferences.hpp>
 
 #include <blackout/Logger.hpp>
 #include <blackout/Mod.hpp>

@@ -1,0 +1,61 @@
+#pragma once
+
+#include <blackout/Export.hpp>
+
+#include <blackout/interface/artwork/PromptAtlas.hpp>
+#include <blackout/ui/MenuFont.hpp>
+
+#include <blackout/GPointer.hpp>
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace blackout::interface
+{
+    // A copy of one of the game's fonts, in the game's memory, for one text that shows the
+    // prompts' artwork: the artwork's characters drawn from a second page of the font's
+    // texture, at U 1 and on, which the batch that draws them binds to the atlas; each as
+    // wide as the font's W, or as its last glyph where a pickup's line is laid out. The
+    // game keeps it while it draws, and it is made again for the next text.
+    class BLACKOUT_API InlineFont
+    {
+    public:
+        // A line of text as the pickups' layout takes it.
+        struct Run
+        {
+            GPointer<ui::Font> Face;
+            GPointer<const char16_t> String;
+            std::uint8_t Alignment;
+            std::uint8_t Filter;
+            std::uint16_t Limit;
+        };
+
+        // Whether text shows any of the artwork.
+        static bool containsArt(std::u16string_view text) noexcept;
+
+        // The image a glyph at uv shows, or -1 for the font's own.
+        static std::int32_t image(const SpriteRect& uv) noexcept;
+
+        // Makes the copy of source for text: false where the game's memory has no room.
+        bool prepare(GPointer<const ui::Font> source, std::u16string_view text, bool pickup);
+
+        GPointer<ui::Font> face() const noexcept;
+        GPointer<Run> run() const noexcept;
+
+    private:
+        struct Storage
+        {
+            ui::Font Face;
+            Run Layout;
+        };
+
+        GPointer<Storage> m_Block;
+        std::size_t m_Capacity = 0;
+        // The characters text shows and a space, which the game's word wrap measures, in
+        // the order of the font's buckets.
+        std::vector<char16_t> m_Codes;
+        std::u16string m_Text;
+    };
+}

@@ -1,11 +1,11 @@
-#include "interface/artwork/InlineRenderer.hpp"
+#include <blackout/interface/artwork/InlineRenderer.hpp>
 
-#include "Runner.hpp"
-#include "game/Address.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
-#include "interface/Draw2D.hpp"
-#include "interface/HUDPlacement.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/game/Address.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
+#include <blackout/interface/Draw2D.hpp>
+#include <blackout/interface/HUDPlacement.hpp>
 
 #include <blackout/GFunction.hpp>
 #include <blackout/HookGroup.hpp>

@@ -1,7 +1,7 @@
-#include "symbols/GameSymbols.hpp"
+#include <blackout/symbols/GameSymbols.hpp>
 
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
 
 #include <blackout/Logger.hpp>
 #include <blackout/Title.hpp>

@@ -1,4 +1,4 @@
-#include "ui/animation/MovieInterpolation.hpp"
+#include <blackout/ui/animation/MovieInterpolation.hpp>
 
 #include <algorithm>
 #include <bit>

@@ -1,6 +1,6 @@
-#include "ui/animation/MenuAnimation.hpp"
+#include <blackout/ui/animation/MenuAnimation.hpp>
 
-#include "ui/MenuScript.hpp"
+#include <blackout/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <array>

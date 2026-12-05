@@ -1,8 +1,8 @@
-#include "input/desktop/DesktopWindow.hpp"
+#include <blackout/input/desktop/DesktopWindow.hpp>
 
-#include "input/controls/ActiveDevice.hpp"
-#include "input/desktop/DesktopKeys.hpp"
-#include "input/keyboard/KeyboardPad.hpp"
+#include <blackout/input/controls/ActiveDevice.hpp>
+#include <blackout/input/desktop/DesktopKeys.hpp>
+#include <blackout/input/keyboard/KeyboardPad.hpp>
 
 #include <brunner/Input.hpp>
 

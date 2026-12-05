@@ -1,10 +1,10 @@
-#include "fixes/Physics.hpp"
+#include <blackout/fixes/Physics.hpp>
 
-#include "Runner.hpp"
-#include "fixes/FrameClock.hpp"
-#include "fixes/PhysicsLayout.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/fixes/FrameClock.hpp>
+#include <blackout/fixes/PhysicsLayout.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
 
 #include <blackout/HookGroup.hpp>
 

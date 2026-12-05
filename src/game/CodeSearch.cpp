@@ -1,4 +1,4 @@
-#include "game/CodeSearch.hpp"
+#include <blackout/game/CodeSearch.hpp>
 
 #include <blackout/Logger.hpp>
 

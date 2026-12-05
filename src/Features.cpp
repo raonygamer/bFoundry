@@ -1,12 +1,12 @@
-#include "Features.hpp"
+#include <blackout/Features.hpp>
 
-#include "cinematics/IntroSkip.hpp"
-#include "display/FieldOfView.hpp"
-#include "i18n/Internationalization.hpp"
-#include "interface/MenuTiming.hpp"
-#include "interface/prompts/PromptWording.hpp"
-#include "ui/FrontEndUpdate.hpp"
-#include "ui/options/OptionCatalog.hpp"
+#include <blackout/cinematics/IntroSkip.hpp>
+#include <blackout/display/FieldOfView.hpp>
+#include <blackout/i18n/Internationalization.hpp>
+#include <blackout/interface/MenuTiming.hpp>
+#include <blackout/interface/prompts/PromptWording.hpp>
+#include <blackout/ui/FrontEndUpdate.hpp>
+#include <blackout/ui/options/OptionCatalog.hpp>
 
 #include <brunner/Presentation.hpp>
 

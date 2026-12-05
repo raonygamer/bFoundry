@@ -21,19 +21,23 @@
 // A mod: a package in bRunner's mods folder that the runtime loads. Its mod.json names it
 // ("id", a lowercase name, and "uuid"), gives its "version", the systems it is built for in
 // "os" ("linux", "windows"), the mod ABI it is built for in "api_version", and what it
-// needs in "dependencies". Its library, mod.so on Linux and mod.dll on Windows, exports
-// BlackoutQueryMod, which the runtime calls with ModABIVersion.
+// needs in "dependencies". Its library is named after its id, <id>.so on Linux and <id>.dll
+// on Windows, and exports BlackoutQueryMod, which the runtime calls with ModABIVersion.
+//
+// A mod may link against the libraries of the mods it depends on, and does link the
+// runtime's, blackout-runtime, and bRunner's: they are loaded before it, in the order of
+// its dependencies, so that the system's loader finds each already loaded by its name.
 //
 // A mod works on the game through what it is handed: it hooks the title's code through
 // its HookGroup, finds what it works on by name in the symbol table, and calls and reads
 // the title through GFunction, GPointer and GAllocator, and writes to bRunner's log through
-// Logger, once its Start has called Mod::initialize(context). It builds against the runtime's,
-// bRunner's and bJIT's headers and links bJIT's shared library, which is bRunner's own
-// once loaded.
+// Logger, once its Start has called Mod::initialize(context). It reaches the runtime's parts
+// through blackout::runtime(), and bRunner's through the context's. It builds against the
+// runtime's, bRunner's and bJIT's headers and links their libraries through blackout::ModSDK.
 namespace blackout
 {
     // The manifest's "api_version" for this ABI.
-    inline constexpr std::uint32_t ModABIVersion = 5;
+    inline constexpr std::uint32_t ModABIVersion = 6;
 
     // What mods offer each other, by name: a name says which interface a service has, and
     // a new interface takes a new name, as "example.service.2". Thread-safe.

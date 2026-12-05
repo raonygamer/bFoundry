@@ -1,9 +1,9 @@
-#include "input/keyboard/ProfileKeyboard.hpp"
+#include <blackout/input/keyboard/ProfileKeyboard.hpp>
 
-#include "apt/AptValue.hpp"
-#include "input/desktop/DesktopWindow.hpp"
-#include "ui/FrontEndUpdate.hpp"
-#include "ui/MenuScript.hpp"
+#include <blackout/apt/AptValue.hpp>
+#include <blackout/input/desktop/DesktopWindow.hpp>
+#include <blackout/ui/FrontEndUpdate.hpp>
+#include <blackout/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <array>

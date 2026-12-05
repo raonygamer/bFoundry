@@ -1,4 +1,4 @@
-#include "hooks/OwnedHookGroup.hpp"
+#include <blackout/hooks/OwnedHookGroup.hpp>
 
 #include <blackout/Title.hpp>
 

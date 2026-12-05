@@ -1,6 +1,6 @@
-#include "ui/FocusGraph.hpp"
+#include <blackout/ui/FocusGraph.hpp>
 
-#include "ui/MenuScript.hpp"
+#include <blackout/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <string_view>

@@ -1,6 +1,6 @@
-#include "ui/ClipGeometry.hpp"
+#include <blackout/ui/ClipGeometry.hpp>
 
-#include "game/Address.hpp"
+#include <blackout/game/Address.hpp>
 
 #include <blackout/GAllocator.hpp>
 #include <blackout/Logger.hpp>

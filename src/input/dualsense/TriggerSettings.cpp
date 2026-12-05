@@ -1,6 +1,6 @@
-#include "input/dualsense/TriggerSettings.hpp"
+#include <blackout/input/dualsense/TriggerSettings.hpp>
 
-#include "settings/Settings.hpp"
+#include <blackout/settings/Settings.hpp>
 
 #include <algorithm>
 #include <format>

@@ -1,6 +1,6 @@
-#include "mods/Manifest.hpp"
+#include <blackout/mods/Manifest.hpp>
 
-#include "platform/SharedLibrary.hpp"
+#include <blackout/platform/SharedLibrary.hpp>
 
 #include <nlohmann/json.hpp>
 

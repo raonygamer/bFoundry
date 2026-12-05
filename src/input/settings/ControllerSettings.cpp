@@ -1,4 +1,4 @@
-#include "input/settings/ControllerSettings.hpp"
+#include <blackout/input/settings/ControllerSettings.hpp>
 
 #include <algorithm>
 #include <cmath>

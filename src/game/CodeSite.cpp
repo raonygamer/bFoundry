@@ -1,6 +1,6 @@
-#include "game/CodeSite.hpp"
+#include <blackout/game/CodeSite.hpp>
 
-#include "game/CodeSearch.hpp"
+#include <blackout/game/CodeSearch.hpp>
 
 #include <blackout/Logger.hpp>
 

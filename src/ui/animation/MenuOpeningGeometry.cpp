@@ -1,7 +1,7 @@
-#include "ui/animation/MenuOpeningGeometry.hpp"
+#include <blackout/ui/animation/MenuOpeningGeometry.hpp>
 
-#include "ui/ClipGeometry.hpp"
-#include "ui/animation/SelectorLayout.hpp"
+#include <blackout/ui/ClipGeometry.hpp>
+#include <blackout/ui/animation/SelectorLayout.hpp>
 
 #include <algorithm>
 #include <cmath>

@@ -1,6 +1,6 @@
-#include "input/motion/GyroSettings.hpp"
+#include <blackout/input/motion/GyroSettings.hpp>
 
-#include "settings/Settings.hpp"
+#include <blackout/settings/Settings.hpp>
 
 #include <algorithm>
 #include <array>

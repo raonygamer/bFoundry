@@ -1,4 +1,4 @@
-#include "input/motion/MotionTracker.hpp"
+#include <blackout/input/motion/MotionTracker.hpp>
 
 #include <algorithm>
 #include <cmath>

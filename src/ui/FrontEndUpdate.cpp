@@ -1,7 +1,7 @@
-#include "ui/FrontEndUpdate.hpp"
+#include <blackout/ui/FrontEndUpdate.hpp>
 
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
 
 #include <blackout/Logger.hpp>
 

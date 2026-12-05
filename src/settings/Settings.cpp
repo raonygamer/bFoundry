@@ -1,4 +1,4 @@
-#include "settings/Settings.hpp"
+#include <blackout/settings/Settings.hpp>
 
 #include <blackout/Logger.hpp>
 

@@ -1,6 +1,6 @@
-#include "ui/options/OptionLayout.hpp"
+#include <blackout/ui/options/OptionLayout.hpp>
 
-#include "apt/AptValue.hpp"
+#include <blackout/apt/AptValue.hpp>
 
 namespace blackout::ui::options
 {

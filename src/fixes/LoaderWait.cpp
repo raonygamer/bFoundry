@@ -1,4 +1,4 @@
-#include "fixes/LoaderWait.hpp"
+#include <blackout/fixes/LoaderWait.hpp>
 
 #include <blackout/GSymbol.hpp>
 #include <blackout/HookGroup.hpp>

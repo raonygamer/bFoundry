@@ -1,4 +1,4 @@
-#include "mods/ServiceTable.hpp"
+#include <blackout/mods/ServiceTable.hpp>
 
 #include <iterator>
 #include <utility>

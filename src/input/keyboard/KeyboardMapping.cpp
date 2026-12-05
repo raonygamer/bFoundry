@@ -1,7 +1,7 @@
-#include "input/keyboard/KeyboardMapping.hpp"
+#include <blackout/input/keyboard/KeyboardMapping.hpp>
 
-#include "input/settings/KeyboardSettings.hpp"
-#include "settings/Settings.hpp"
+#include <blackout/input/settings/KeyboardSettings.hpp>
+#include <blackout/settings/Settings.hpp>
 
 #include <algorithm>
 #include <cctype>

@@ -1,4 +1,4 @@
-#include "interface/ColourVision.hpp"
+#include <blackout/interface/ColourVision.hpp>
 
 #include <brunner/Presentation.hpp>
 

@@ -1,12 +1,12 @@
-#include "interface/Interface.hpp"
+#include <blackout/interface/Interface.hpp>
 
-#include "Runner.hpp"
-#include "fixes/FrontEndLayout.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
-#include "input/Controls.hpp"
-#include "interface/MenuRails.hpp"
-#include "ui/MenuScript.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/fixes/FrontEndLayout.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
+#include <blackout/input/Controls.hpp>
+#include <blackout/interface/MenuRails.hpp>
+#include <blackout/ui/MenuScript.hpp>
 
 #include <blackout/Logger.hpp>
 

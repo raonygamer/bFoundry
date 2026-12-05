@@ -1,9 +1,9 @@
-#include "ui/options/OptionList.hpp"
+#include <blackout/ui/options/OptionList.hpp>
 
-#include "i18n/Captions.hpp"
-#include "ui/MenuScript.hpp"
-#include "ui/animation/SelectorLayout.hpp"
-#include "ui/options/OptionCatalog.hpp"
+#include <blackout/i18n/Captions.hpp>
+#include <blackout/ui/MenuScript.hpp>
+#include <blackout/ui/animation/SelectorLayout.hpp>
+#include <blackout/ui/options/OptionCatalog.hpp>
 
 #include <blackout/Logger.hpp>
 

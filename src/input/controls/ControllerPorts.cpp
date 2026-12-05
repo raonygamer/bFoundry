@@ -1,12 +1,12 @@
-#include "input/controls/ControllerPorts.hpp"
+#include <blackout/input/controls/ControllerPorts.hpp>
 
-#include "input/controls/ActiveDevice.hpp"
-#include "input/controls/Bindings.hpp"
-#include "input/desktop/DesktopWindow.hpp"
-#include "input/dualsense/AdaptiveTriggers.hpp"
-#include "input/keyboard/KeyboardPad.hpp"
-#include "input/motion/GyroSettings.hpp"
-#include "input/settings/ControllerSettings.hpp"
+#include <blackout/input/controls/ActiveDevice.hpp>
+#include <blackout/input/controls/Bindings.hpp>
+#include <blackout/input/desktop/DesktopWindow.hpp>
+#include <blackout/input/dualsense/AdaptiveTriggers.hpp>
+#include <blackout/input/keyboard/KeyboardPad.hpp>
+#include <blackout/input/motion/GyroSettings.hpp>
+#include <blackout/input/settings/ControllerSettings.hpp>
 
 #include <blackout/Logger.hpp>
 

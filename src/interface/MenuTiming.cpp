@@ -1,8 +1,8 @@
-#include "interface/MenuTiming.hpp"
+#include <blackout/interface/MenuTiming.hpp>
 
-#include "apt/AptCharacter.hpp"
-#include "apt/NameTable.hpp"
-#include "ui/MenuScript.hpp"
+#include <blackout/apt/AptCharacter.hpp>
+#include <blackout/apt/NameTable.hpp>
+#include <blackout/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <atomic>

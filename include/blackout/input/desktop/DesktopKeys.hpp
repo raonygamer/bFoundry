@@ -1,0 +1,101 @@
+#pragma once
+
+#include <blackout/Export.hpp>
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace brunner
+{
+    class Input;
+}
+
+namespace blackout::input
+{
+    class ActiveDevice;
+
+    // A key a binding names: a keyboard key's USB HID usage, below MouseKeys, then the
+    // mouse's buttons and wheel, then the modifiers on either side.
+    using KeyCode = std::uint32_t;
+
+    namespace keys
+    {
+        constexpr KeyCode Enter = 0x28;
+        constexpr KeyCode Escape = 0x29;
+        constexpr KeyCode Backspace = 0x2A;
+        constexpr KeyCode Space = 0x2C;
+        constexpr KeyCode Delete = 0x4C;
+        constexpr KeyCode Right = 0x4F;
+        constexpr KeyCode Left = 0x50;
+        constexpr KeyCode Down = 0x51;
+        constexpr KeyCode Up = 0x52;
+        constexpr KeyCode LeftControl = 0xE0;
+        constexpr KeyCode LeftShift = 0xE1;
+        constexpr KeyCode LeftAlt = 0xE2;
+        constexpr KeyCode RightControl = 0xE4;
+        constexpr KeyCode RightShift = 0xE5;
+        constexpr KeyCode RightAlt = 0xE6;
+
+        // The mouse's buttons, in brunner::MouseButton's order, from here.
+        constexpr KeyCode MouseKeys = 0x200;
+        constexpr KeyCode LeftButton = MouseKeys;
+        constexpr KeyCode MiddleButton = MouseKeys + 1;
+        constexpr KeyCode RightButton = MouseKeys + 2;
+        constexpr KeyCode BackButton = MouseKeys + 3;
+        constexpr KeyCode ForwardButton = MouseKeys + 4;
+        // A notch of the wheel holds what is bound to it for a tap.
+        constexpr KeyCode WheelUp = MouseKeys + 0x10;
+        constexpr KeyCode WheelDown = MouseKeys + 0x11;
+        // Either side's.
+        constexpr KeyCode Shift = MouseKeys + 0x20;
+        constexpr KeyCode Control = MouseKeys + 0x21;
+        constexpr KeyCode Alt = MouseKeys + 0x22;
+    }
+
+    // The keyboard's keys and the mouse's buttons and wheel, by the names bindings give
+    // them, held as bRunner reads them. Keys are bound by where they sit, named as on a US
+    // keyboard, and labelled as the user's layout prints them. Thread-safe.
+    class BLACKOUT_API DesktopKeys
+    {
+    public:
+        DesktopKeys(brunner::Input& input, const ActiveDevice& device) noexcept;
+
+        // The key named name, case ignored, or 0.
+        static KeyCode code(std::string_view name) noexcept;
+        // The key's name, as bindings write it, or empty for none.
+        static std::string_view name(KeyCode key) noexcept;
+        static bool mouse(KeyCode key) noexcept;
+
+        static bool wheel(KeyCode key) noexcept
+        {
+            return key == keys::WheelUp || key == keys::WheelDown;
+        }
+
+        // The key as the user's keyboard labels it: what it types there where that differs
+        // from a US keyboard's, otherwise its name.
+        std::string label(KeyCode key) const;
+
+        // Whether the key is held. A notch of the wheel holds its key for a tap; the mouse's
+        // buttons a touchpad pressed are not held.
+        bool held(KeyCode key) const noexcept;
+
+        // The first named key held, or 0.
+        KeyCode pressed() const noexcept;
+
+        // The wheel turned notch notches, away from the user positive.
+        void turnWheel(std::int32_t notch) noexcept;
+
+    private:
+        using Clock = std::chrono::steady_clock;
+
+        brunner::Input& m_Input;
+        const ActiveDevice& m_Device;
+        // When the wheel last turned up and down.
+        std::array<std::atomic<Clock::rep>, 2> m_Notches = {};
+    };
+}

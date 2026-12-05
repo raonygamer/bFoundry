@@ -1,4 +1,4 @@
-#include "input/dualsense/TriggerGate.hpp"
+#include <blackout/input/dualsense/TriggerGate.hpp>
 
 #include <algorithm>
 

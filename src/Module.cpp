@@ -1,5 +1,5 @@
-#include "Runner.hpp"
-#include "Runtime.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/Runtime.hpp>
 
 #include <blackout/Logger.hpp>
 #include <blackout/Mod.hpp>

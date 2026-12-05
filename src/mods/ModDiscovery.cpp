@@ -1,7 +1,7 @@
-#include "mods/ModDiscovery.hpp"
+#include <blackout/mods/ModDiscovery.hpp>
 
-#include "mods/ModPreferences.hpp"
-#include "platform/SharedLibrary.hpp"
+#include <blackout/mods/ModPreferences.hpp>
+#include <blackout/platform/SharedLibrary.hpp>
 
 #include <blackout/Logger.hpp>
 
@@ -45,7 +45,9 @@ namespace blackout::mods
                     Logger::warn("the mod {} {} is not built for {}", manifest->Name, manifest->VersionText, platform::SharedLibrary::systemName());
                     continue;
                 }
-                InstalledMod mod = { std::move(*manifest), folder, folder / platform::SharedLibrary::fileName("mod"), bundled };
+                // Its library is named after its id, as what other mods link against.
+                const std::string library = platform::SharedLibrary::fileName(manifest->ID);
+                InstalledMod mod = { std::move(*manifest), folder, folder / library, bundled };
                 if (!fs::is_regular_file(mod.Library))
                 {
                     Logger::warn("the mod in {} has no {}", folder.string(), mod.Library.filename().string());

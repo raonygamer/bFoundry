@@ -1,10 +1,10 @@
-#include "fixes/Weapons.hpp"
+#include <blackout/fixes/Weapons.hpp>
 
-#include "Runner.hpp"
-#include "fixes/FrameClock.hpp"
-#include "fixes/WeaponLayout.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/fixes/FrameClock.hpp>
+#include <blackout/fixes/WeaponLayout.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
 
 #include <blackout/GSymbol.hpp>
 #include <blackout/HookGroup.hpp>

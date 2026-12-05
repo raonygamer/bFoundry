@@ -1,4 +1,4 @@
-#include "input/camera/LookController.hpp"
+#include <blackout/input/camera/LookController.hpp>
 
 #include <algorithm>
 #include <cmath>

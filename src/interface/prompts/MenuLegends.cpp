@@ -1,9 +1,9 @@
-#include "interface/prompts/MenuLegends.hpp"
+#include <blackout/interface/prompts/MenuLegends.hpp>
 
-#include "apt/AptValue.hpp"
-#include "input/controls/ActiveDevice.hpp"
-#include "interface/prompts/ControllerArtwork.hpp"
-#include "interface/prompts/MenuArtwork.hpp"
+#include <blackout/apt/AptValue.hpp>
+#include <blackout/input/controls/ActiveDevice.hpp>
+#include <blackout/interface/prompts/ControllerArtwork.hpp>
+#include <blackout/interface/prompts/MenuArtwork.hpp>
 
 #include <algorithm>
 #include <cctype>

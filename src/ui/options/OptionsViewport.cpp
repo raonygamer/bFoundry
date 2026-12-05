@@ -1,7 +1,7 @@
-#include "ui/options/OptionsViewport.hpp"
+#include <blackout/ui/options/OptionsViewport.hpp>
 
-#include "ui/MenuScript.hpp"
-#include "ui/TextBindings.hpp"
+#include <blackout/ui/MenuScript.hpp>
+#include <blackout/ui/TextBindings.hpp>
 
 #include <algorithm>
 

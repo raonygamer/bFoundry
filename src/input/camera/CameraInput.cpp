@@ -1,17 +1,17 @@
-#include "input/camera/CameraInput.hpp"
+#include <blackout/input/camera/CameraInput.hpp>
 
-#include "Runner.hpp"
-#include "fixes/WeaponLayout.hpp"
-#include "fixes/WorldLayout.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
-#include "input/camera/LookController.hpp"
-#include "input/controls/ActiveDevice.hpp"
-#include "input/desktop/DesktopWindow.hpp"
-#include "input/dualsense/AdaptiveTriggers.hpp"
-#include "input/motion/GyroSettings.hpp"
-#include "input/settings/ControllerSettings.hpp"
-#include "input/settings/KeyboardSettings.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/fixes/WeaponLayout.hpp>
+#include <blackout/fixes/WorldLayout.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
+#include <blackout/input/camera/LookController.hpp>
+#include <blackout/input/controls/ActiveDevice.hpp>
+#include <blackout/input/desktop/DesktopWindow.hpp>
+#include <blackout/input/dualsense/AdaptiveTriggers.hpp>
+#include <blackout/input/motion/GyroSettings.hpp>
+#include <blackout/input/settings/ControllerSettings.hpp>
+#include <blackout/input/settings/KeyboardSettings.hpp>
 
 #include <blackout/HookGroup.hpp>
 

@@ -1,9 +1,9 @@
-#include "interface/HUDPlacement.hpp"
+#include <blackout/interface/HUDPlacement.hpp>
 
-#include "Runner.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
-#include "interface/HUDLayout.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
+#include <blackout/interface/HUDLayout.hpp>
 
 #include <blackout/HookGroup.hpp>
 #include <blackout/Logger.hpp>

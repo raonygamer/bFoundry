@@ -1,4 +1,4 @@
-#include "input/keyboard/KeyboardPad.hpp"
+#include <blackout/input/keyboard/KeyboardPad.hpp>
 
 #include <array>
 

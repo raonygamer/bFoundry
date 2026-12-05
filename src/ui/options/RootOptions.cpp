@@ -1,9 +1,9 @@
-#include "ui/options/RootOptions.hpp"
+#include <blackout/ui/options/RootOptions.hpp>
 
-#include "i18n/Captions.hpp"
-#include "ui/MenuScript.hpp"
-#include "ui/TextBindings.hpp"
-#include "ui/options/OptionCatalog.hpp"
+#include <blackout/i18n/Captions.hpp>
+#include <blackout/ui/MenuScript.hpp>
+#include <blackout/ui/TextBindings.hpp>
+#include <blackout/ui/options/OptionCatalog.hpp>
 
 #include <blackout/Logger.hpp>
 

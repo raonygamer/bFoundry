@@ -1,9 +1,9 @@
-#include "i18n/LanguageSetting.hpp"
+#include <blackout/i18n/LanguageSetting.hpp>
 
-#include "i18n/Catalog.hpp"
-#include "i18n/GameLanguage.hpp"
-#include "platform/SystemLanguage.hpp"
-#include "settings/Settings.hpp"
+#include <blackout/i18n/Catalog.hpp>
+#include <blackout/i18n/GameLanguage.hpp>
+#include <blackout/platform/SystemLanguage.hpp>
+#include <blackout/settings/Settings.hpp>
 
 #include <algorithm>
 #include <utility>

@@ -1,4 +1,4 @@
-#include "i18n/Catalog.hpp"
+#include <blackout/i18n/Catalog.hpp>
 
 #include <nlohmann/json.hpp>
 

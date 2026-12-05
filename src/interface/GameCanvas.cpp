@@ -1,10 +1,10 @@
-#include "interface/GameCanvas.hpp"
+#include <blackout/interface/GameCanvas.hpp>
 
-#include "Runner.hpp"
-#include "game/CodeSearch.hpp"
-#include "interface/Draw2D.hpp"
-#include "interface/HUDLayout.hpp"
-#include "interface/HUDPlacement.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/interface/Draw2D.hpp>
+#include <blackout/interface/HUDLayout.hpp>
+#include <blackout/interface/HUDPlacement.hpp>
 
 #include <blackout/GAllocator.hpp>
 

@@ -1,4 +1,4 @@
-#include "mods/ModVersion.hpp"
+#include <blackout/mods/ModVersion.hpp>
 
 #include <charconv>
 #include <tuple>

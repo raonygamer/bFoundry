@@ -1,4 +1,4 @@
-#include "input/controls/ActiveDevice.hpp"
+#include <blackout/input/controls/ActiveDevice.hpp>
 
 #include <algorithm>
 

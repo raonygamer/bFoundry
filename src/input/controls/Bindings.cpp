@@ -1,6 +1,6 @@
-#include "input/controls/Bindings.hpp"
+#include <blackout/input/controls/Bindings.hpp>
 
-#include "settings/Settings.hpp"
+#include <blackout/settings/Settings.hpp>
 
 #include <string>
 

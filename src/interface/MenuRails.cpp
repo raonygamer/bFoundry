@@ -1,6 +1,6 @@
-#include "interface/MenuRails.hpp"
+#include <blackout/interface/MenuRails.hpp>
 
-#include "ui/ClipGeometry.hpp"
+#include <blackout/ui/ClipGeometry.hpp>
 
 #include <array>
 #include <cmath>

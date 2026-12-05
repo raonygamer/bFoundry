@@ -1,4 +1,4 @@
-#include "apt/NameTable.hpp"
+#include <blackout/apt/NameTable.hpp>
 
 #include <blackout/GAllocator.hpp>
 

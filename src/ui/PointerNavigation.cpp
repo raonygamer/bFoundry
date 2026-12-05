@@ -1,7 +1,7 @@
-#include "ui/PointerNavigation.hpp"
+#include <blackout/ui/PointerNavigation.hpp>
 
-#include "ui/ClipGeometry.hpp"
-#include "ui/MenuScript.hpp"
+#include <blackout/ui/ClipGeometry.hpp>
+#include <blackout/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <utility>

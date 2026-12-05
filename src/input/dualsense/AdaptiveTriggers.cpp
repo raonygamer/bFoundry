@@ -1,8 +1,8 @@
-#include "input/dualsense/AdaptiveTriggers.hpp"
+#include <blackout/input/dualsense/AdaptiveTriggers.hpp>
 
-#include "fixes/WeaponLayout.hpp"
-#include "input/dualsense/TriggerSettings.hpp"
-#include "input/dualsense/WeaponAim.hpp"
+#include <blackout/fixes/WeaponLayout.hpp>
+#include <blackout/input/dualsense/TriggerSettings.hpp>
+#include <blackout/input/dualsense/WeaponAim.hpp>
 
 #include <brunner/Input.hpp>
 

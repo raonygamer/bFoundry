@@ -1,4 +1,4 @@
-#include "interface/artwork/PromptAtlas.hpp"
+#include <blackout/interface/artwork/PromptAtlas.hpp>
 
 #include <blackout/GFunction.hpp>
 #include <blackout/Logger.hpp>

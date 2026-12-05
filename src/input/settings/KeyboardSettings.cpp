@@ -1,4 +1,4 @@
-#include "input/settings/KeyboardSettings.hpp"
+#include <blackout/input/settings/KeyboardSettings.hpp>
 
 namespace blackout::input
 {

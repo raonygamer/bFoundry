@@ -1,10 +1,10 @@
-#include "ui/options/OptionsMenu.hpp"
+#include <blackout/ui/options/OptionsMenu.hpp>
 
-#include "Runner.hpp"
-#include "i18n/Internationalization.hpp"
-#include "ui/FrontEndUpdate.hpp"
-#include "ui/options/OptionCatalog.hpp"
-#include "ui/options/OptionLayout.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/i18n/Internationalization.hpp>
+#include <blackout/ui/FrontEndUpdate.hpp>
+#include <blackout/ui/options/OptionCatalog.hpp>
+#include <blackout/ui/options/OptionLayout.hpp>
 
 #include <blackout/Logger.hpp>
 

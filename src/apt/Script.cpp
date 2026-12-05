@@ -1,4 +1,4 @@
-#include "apt/Script.hpp"
+#include <blackout/apt/Script.hpp>
 
 #include <blackout/GAllocator.hpp>
 #include <blackout/Logger.hpp>

@@ -1,12 +1,12 @@
-#include "fixes/GameFixes.hpp"
+#include <blackout/fixes/GameFixes.hpp>
 
-#include "fixes/FrameClock.hpp"
-#include "fixes/FrontEnd.hpp"
-#include "fixes/LoaderWait.hpp"
-#include "fixes/Physics.hpp"
-#include "fixes/ProfileMessages.hpp"
-#include "fixes/SoundCountdowns.hpp"
-#include "fixes/Weapons.hpp"
+#include <blackout/fixes/FrameClock.hpp>
+#include <blackout/fixes/FrontEnd.hpp>
+#include <blackout/fixes/LoaderWait.hpp>
+#include <blackout/fixes/Physics.hpp>
+#include <blackout/fixes/ProfileMessages.hpp>
+#include <blackout/fixes/SoundCountdowns.hpp>
+#include <blackout/fixes/Weapons.hpp>
 
 namespace blackout::fixes
 {

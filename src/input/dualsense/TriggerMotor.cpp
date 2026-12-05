@@ -1,6 +1,6 @@
-#include "input/dualsense/TriggerMotor.hpp"
+#include <blackout/input/dualsense/TriggerMotor.hpp>
 
-#include "input/dualsense/DualSense.hpp"
+#include <blackout/input/dualsense/DualSense.hpp>
 
 #include <brunner/Input.hpp>
 

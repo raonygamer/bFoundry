@@ -1,4 +1,4 @@
-#include "symbols/SymbolRegistry.hpp"
+#include <blackout/symbols/SymbolRegistry.hpp>
 
 #include <mutex>
 

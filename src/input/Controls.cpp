@@ -1,6 +1,6 @@
-#include "input/Controls.hpp"
+#include <blackout/input/Controls.hpp>
 
-#include "settings/Settings.hpp"
+#include <blackout/settings/Settings.hpp>
 
 #include <brunner/Input.hpp>
 

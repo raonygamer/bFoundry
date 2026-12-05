@@ -1,4 +1,4 @@
-#include "mods/ModPreferences.hpp"
+#include <blackout/mods/ModPreferences.hpp>
 
 #include <blackout/Logger.hpp>
 

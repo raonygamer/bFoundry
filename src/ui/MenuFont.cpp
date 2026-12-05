@@ -1,4 +1,4 @@
-#include "ui/MenuFont.hpp"
+#include <blackout/ui/MenuFont.hpp>
 
 #include <bjit/Memory.hpp>
 

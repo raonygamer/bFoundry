@@ -1,7 +1,7 @@
-#include "interface/prompts/ControllerArtwork.hpp"
+#include <blackout/interface/prompts/ControllerArtwork.hpp>
 
-#include "input/controls/Bindings.hpp"
-#include "input/controls/ControllerPorts.hpp"
+#include <blackout/input/controls/Bindings.hpp>
+#include <blackout/input/controls/ControllerPorts.hpp>
 
 #include <array>
 

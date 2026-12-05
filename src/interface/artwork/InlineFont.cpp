@@ -1,4 +1,4 @@
-#include "interface/artwork/InlineFont.hpp"
+#include <blackout/interface/artwork/InlineFont.hpp>
 
 #include <blackout/GAllocator.hpp>
 

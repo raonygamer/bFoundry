@@ -1,4 +1,4 @@
-#include "Runner.hpp"
+#include <blackout/Runner.hpp>
 
 namespace blackout
 {

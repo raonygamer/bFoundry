@@ -1,6 +1,6 @@
-#include "input/dualsense/WeaponAim.hpp"
+#include <blackout/input/dualsense/WeaponAim.hpp>
 
-#include "input/dualsense/TriggerProfile.hpp"
+#include <blackout/input/dualsense/TriggerProfile.hpp>
 
 #include <bjit/Memory.hpp>
 

@@ -1,4 +1,4 @@
-#include "i18n/Message.hpp"
+#include <blackout/i18n/Message.hpp>
 
 #include <algorithm>
 #include <format>

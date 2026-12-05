@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
-# bRunner checkout given as BRUNNER_SOURCE_DIR.
+# bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
 project(BlackoutRuntime VERSION 5.0.0 LANGUAGES CXX)
 
 if(NOT TARGET bRunner::SDK)
@@ -10,19 +10,10 @@ if(NOT TARGET bRunner::SDK)
     if(NOT EXISTS "${BRUNNER_SOURCE_DIR}/include/brunner/RunnerContext.hpp")
         message(FATAL_ERROR "Build the runtime as part of bRunner, or set BRUNNER_SOURCE_DIR to a bRunner checkout")
     endif()
-    # The same bJIT as bRunner's, as a shared library: the mod links it, and once loaded it
-    # is bRunner's own.
-    set(BJIT_BUILD_SHARED ON CACHE BOOL "" FORCE)
-    set(BJIT_BUILD_RUNNER OFF CACHE BOOL "" FORCE)
-    set(BJIT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    add_subdirectory("${BRUNNER_SOURCE_DIR}/vendor/bJIT" bJIT EXCLUDE_FROM_ALL)
-    set(JSON_BuildTests OFF CACHE INTERNAL "")
-    set(JSON_Install OFF CACHE INTERNAL "")
-    add_subdirectory("${BRUNNER_SOURCE_DIR}/vendor/json" json EXCLUDE_FROM_ALL SYSTEM)
-    add_library(bRunnerSDK INTERFACE)
-    add_library(bRunner::SDK ALIAS bRunnerSDK)
-    target_include_directories(bRunnerSDK INTERFACE "${BRUNNER_SOURCE_DIR}/include")
-    target_link_libraries(bRunnerSDK INTERFACE bJIT::Shared)
+    # bRunner's library, without the runtime it builds itself; and the bJIT it links, which
+    # the runtime shares.
+    set(BRUNNER_BUILD_RUNTIME OFF CACHE BOOL "" FORCE)
+    add_subdirectory("${BRUNNER_SOURCE_DIR}" bRunner EXCLUDE_FROM_ALL)
 endif()
 
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/libhat/CMakeLists.txt")
@@ -35,11 +26,6 @@ set(LIBHAT_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory(vendor/libhat EXCLUDE_FROM_ALL SYSTEM)
 set_target_properties(libhat PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# What mods build against: the mod ABI, with bRunner's headers and bJIT.
-add_library(BlackoutModSDK INTERFACE)
-add_library(blackout::ModSDK ALIAS BlackoutModSDK)
-target_include_directories(BlackoutModSDK INTERFACE "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(BlackoutModSDK INTERFACE bRunner::SDK)
 
 # The package: mod.json and the library, in a folder of its own in the mods folder's
 # bundled folder, beside bRunner's executable where it is built with bRunner.
@@ -66,7 +52,7 @@ foreach(prompt IN ITEMS icons.bin KenneyInputPrompts.txt PromptFont.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/prompts/${prompt}" "${BLACKOUT_RUNTIME_PACKAGE_DIR}/assets/prompts/${prompt}" COPYONLY)
 endforeach()
 
-add_library(BlackoutRuntime MODULE
+add_library(BlackoutRuntime SHARED
     src/Features.cpp
     src/Module.cpp
     src/Runner.cpp
@@ -171,12 +157,20 @@ add_library(BlackoutRuntime MODULE
     src/ui/options/OptionsViewport.cpp
     src/ui/options/RootOptions.cpp
 )
-target_include_directories(BlackoutRuntime PRIVATE src)
-target_link_libraries(BlackoutRuntime PRIVATE blackout::ModSDK nlohmann_json::nlohmann_json libhat::libhat ${CMAKE_DL_LIBS})
+# Its headers are public, in include/blackout: mods link it as they link bRunner's library.
+target_include_directories(BlackoutRuntime PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(BlackoutRuntime PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat ${CMAKE_DL_LIBS})
+target_compile_definitions(BlackoutRuntime PRIVATE BLACKOUT_BUILDING)
+
+# What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.
+add_library(BlackoutModSDK INTERFACE)
+add_library(blackout::ModSDK ALIAS BlackoutModSDK)
+target_link_libraries(BlackoutModSDK INTERFACE BlackoutRuntime)
 target_compile_features(BlackoutRuntime PRIVATE cxx_std_23)
 set_target_properties(BlackoutRuntime PROPERTIES
+    # Named after its id, as mods' libraries are, which is what their imports of it name.
     PREFIX ""
-    OUTPUT_NAME mod
+    OUTPUT_NAME blackout-runtime
     CXX_EXTENSIONS OFF
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -189,6 +183,6 @@ else()
     target_compile_options(BlackoutRuntime PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 if(UNIX AND NOT APPLE)
-    # Everything it calls is in itself, bJIT or the system.
-    target_link_options(BlackoutRuntime PRIVATE "LINKER:--no-undefined")
+    # Everything it calls is in itself, bRunner's library, bJIT or the system.
+    target_link_options(BlackoutRuntime PRIVATE "LINKER:--no-undefined" "LINKER:--exclude-libs,ALL")
 endif()

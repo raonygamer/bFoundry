@@ -1,4 +1,4 @@
-#include "input/settings/InputValue.hpp"
+#include <blackout/input/settings/InputValue.hpp>
 
 #include <algorithm>
 #include <cmath>

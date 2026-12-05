@@ -1,9 +1,9 @@
-#include "cinematics/IntroSkip.hpp"
+#include <blackout/cinematics/IntroSkip.hpp>
 
-#include "Runner.hpp"
-#include "fixes/FrontEndLayout.hpp"
-#include "game/CodeSearch.hpp"
-#include "game/CodeSite.hpp"
+#include <blackout/Runner.hpp>
+#include <blackout/fixes/FrontEndLayout.hpp>
+#include <blackout/game/CodeSearch.hpp>
+#include <blackout/game/CodeSite.hpp>
 
 #include <blackout/HookGroup.hpp>
 #include <blackout/Logger.hpp>

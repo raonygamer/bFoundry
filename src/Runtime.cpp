@@ -1,6 +1,6 @@
-#include "Runtime.hpp"
+#include <blackout/Runtime.hpp>
 
-#include "symbols/GameSymbols.hpp"
+#include <blackout/symbols/GameSymbols.hpp>
 
 #include <bjit/Recompiler.hpp>
 
@@ -8,6 +8,16 @@
 
 namespace blackout
 {
+    namespace
+    {
+        Runtime* s_Current = nullptr;
+    }
+
+    Runtime& runtime() noexcept
+    {
+        return *s_Current;
+    }
+
     Runtime::Runtime(brunner::RunnerContext& runner, const std::filesystem::path& mods, const std::filesystem::path& own, mods::Manifest manifest) :
         m_Fixes(*runner.Recompiler, symbols::nameGame(*runner.Recompiler, m_OwnSymbols), runner.Options.ConsoleTiming),
         m_FrontEnd(*runner.Recompiler),
@@ -18,6 +28,7 @@ namespace blackout
         m_Mods(runner, mods, std::move(manifest), m_Symbols)
     {
         // The runtime's own service, which outlives the mods; the table holds no reference.
+        s_Current = this;
         m_Mods.services().publish(this, I18NService, std::shared_ptr<const void>(std::shared_ptr<void>(), static_cast<const I18N*>(&m_Texts)));
         m_Mods.start();
     }

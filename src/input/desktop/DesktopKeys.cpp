@@ -1,6 +1,6 @@
-#include "input/desktop/DesktopKeys.hpp"
+#include <blackout/input/desktop/DesktopKeys.hpp>
 
-#include "input/controls/ActiveDevice.hpp"
+#include <blackout/input/controls/ActiveDevice.hpp>
 
 #include <brunner/Input.hpp>
 
