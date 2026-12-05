@@ -1,7 +1,6 @@
 #pragma once
 
 #include "fixes/FrontEndLayout.hpp"
-#include "hooks/OwnedHookGroup.hpp"
 #include "ui/FrontEndUpdate.hpp"
 #include "ui/MenuScript.hpp"
 #include "ui/TextBindings.hpp"
@@ -12,6 +11,12 @@
 
 #include <cstddef>
 #include <optional>
+
+namespace blackout::i18n
+{
+    class Captions;
+    class Internationalization;
+}
 
 namespace blackout::ui::animation
 {
@@ -34,7 +39,8 @@ namespace blackout::ui::options
     public:
         // selector is the menus' selector as laid out, which the rows' values align to; it
         // must outlive the menu.
-        OptionsMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, FrontEndUpdate& frontEnd, OptionCatalog& catalog, const animation::SelectorLayout& selector);
+        // Its labels, titles and values show in the player's language, through texts.
+        OptionsMenu(const GSymbolTable& symbols, FrontEndUpdate& frontEnd, i18n::Internationalization& texts, OptionCatalog& catalog, const animation::SelectorLayout& selector);
 
     private:
         void update(fixes::layout::FrontEnd& frontEnd);
@@ -43,6 +49,7 @@ namespace blackout::ui::options
 
         OptionCatalog& m_Catalog;
         const animation::SelectorLayout& m_Selector;
+        const i18n::Captions& m_Captions;
         TextBindings m_Texts;
         MenuScript m_Script;
         RootOptions m_Root;
@@ -52,7 +59,5 @@ namespace blackout::ui::options
         const OptionLayout* m_Layout = nullptr;
         // Whether the open page has shown: until then, the game page reloads for it.
         bool m_Entered = false;
-        // Last, so that its hooks go first.
-        hooks::OwnedHookGroup m_Hooks;
     };
 }

@@ -7,13 +7,11 @@
 #include <blackout/GSymbol.hpp>
 
 #include <cstdint>
-#include <shared_mutex>
 #include <string_view>
-#include <unordered_map>
 
-namespace blackout
+namespace blackout::i18n
 {
-    class HookGroup;
+    class GameText;
 }
 
 namespace blackout::ui
@@ -21,8 +19,8 @@ namespace blackout::ui
     // Text the runtime shows in the menus' text fields. A field shows the variable it is
     // bound to, and a variable "$NAME" is the game's string NAME, which the menus look up
     // in the game's string table by the hash of NAME. A binding gives a name of the
-    // runtime's own a buffer of its own, which the table's lookup returns for its hash,
-    // and binds the field to it: the field then shows what is written to the buffer.
+    // runtime's own a buffer of its own, which the game's text shows for its hash, and binds
+    // the field to it: the field then shows what is written to the buffer.
     class TextBindings
     {
     public:
@@ -40,14 +38,14 @@ namespace blackout::ui
             }
         };
 
-        TextBindings() = default;
+        // Until text has hooked the game's strings, nothing binds.
+        explicit TextBindings(i18n::GameText& text) noexcept :
+            m_Text(text)
+        {
+        }
+
         TextBindings(const TextBindings&) = delete;
         TextBindings& operator=(const TextBindings&) = delete;
-        ~TextBindings();
-
-        // Hooks the table's lookup, which symbols names as StringTable::lookup; until it
-        // has, nothing binds. The hook refers to the bindings, which must outlive it.
-        bool hook(HookGroup& hooks, const GSymbolTable& symbols);
 
         // Finds the text field in clip, or the clips in it, that shows original, or the
         // first where original is empty, and binds it to name, "$" and the name: an empty
@@ -66,13 +64,6 @@ namespace blackout::ui
         static std::uint32_t stringID(std::string_view name) noexcept;
 
     private:
-        // The table's lookup, thiscall: the string with an ID, or null.
-        using Lookup = GPointer<const char>(std::uint32_t);
-
-        GPointer<char> buffer(std::uint32_t id) const;
-
-        mutable std::shared_mutex m_Mutex;
-        std::unordered_map<std::uint32_t, GPointer<char>> m_Buffers;
-        bool m_Hooked = false;
+        i18n::GameText& m_Text;
     };
 }

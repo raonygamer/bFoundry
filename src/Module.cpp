@@ -28,7 +28,7 @@ namespace
         }
         try
         {
-            s_Runtime = std::make_unique<blackout::Runtime>(runner, mods, std::move(*manifest));
+            s_Runtime = std::make_unique<blackout::Runtime>(runner, mods, own, std::move(*manifest));
         }
         catch (const std::exception& error)
         {

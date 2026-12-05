@@ -55,6 +55,12 @@ else()
     set(BLACKOUT_SYSTEM linux)
 endif()
 configure_file(mod.json.in "${BLACKOUT_RUNTIME_PACKAGE_DIR}/mod.json" @ONLY)
+# The translations, which the runtime reads from its package; copied again as they change.
+file(GLOB BLACKOUT_RUNTIME_TRANSLATIONS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/translations/*.json")
+foreach(translation IN LISTS BLACKOUT_RUNTIME_TRANSLATIONS)
+    get_filename_component(name "${translation}" NAME)
+    configure_file("${translation}" "${BLACKOUT_RUNTIME_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
+endforeach()
 
 add_library(BlackoutRuntime MODULE
     src/Features.cpp
@@ -79,6 +85,13 @@ add_library(BlackoutRuntime MODULE
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
     src/hooks/OwnedHookGroup.cpp
+    src/i18n/Captions.cpp
+    src/i18n/Catalog.cpp
+    src/i18n/GameLanguage.cpp
+    src/i18n/GameText.cpp
+    src/i18n/Internationalization.cpp
+    src/i18n/LanguageSetting.cpp
+    src/i18n/Message.cpp
     src/input/Controls.cpp
     src/input/camera/CameraInput.cpp
     src/input/camera/LookController.cpp
@@ -117,6 +130,7 @@ add_library(BlackoutRuntime MODULE
     src/mods/ServiceTable.cpp
     src/mods/VersionRange.cpp
     src/platform/SharedLibrary.cpp
+    src/platform/SystemLanguage.cpp
     src/settings/Settings.cpp
     src/symbols/GameSymbols.cpp
     src/symbols/SymbolRegistry.cpp

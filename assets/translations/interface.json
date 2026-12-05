@@ -1,0 +1,59 @@
+{
+  "keys": {
+    "blackout-interface/colour_blind_mode": "COLOUR BLIND MODE",
+    "blackout-interface/pause_on_focus_loss": "PAUSE ON FOCUS LOSS",
+    "blackout-interface/menu_animations": "MENU ANIMATIONS",
+    "blackout-interface/protanopia": "PROTANOPIA",
+    "blackout-interface/deuteranopia": "DEUTERANOPIA",
+    "blackout-interface/tritanopia": "TRITANOPIA",
+    "blackout-interface/fps_counter": "FPS COUNTER",
+    "blackout-interface/animation_speed": "ANIMATIONS SPEED",
+    "blackout-interface/settings": "SETTINGS"
+  },
+  "translations": {
+    "fr": {
+      "blackout-interface/colour_blind_mode": "Mode daltonien",
+      "blackout-interface/pause_on_focus_loss": "Pause en arrière-plan",
+      "blackout-interface/menu_animations": "Animations des menus",
+      "blackout-interface/protanopia": "Protanopie",
+      "blackout-interface/deuteranopia": "Deutéranopie",
+      "blackout-interface/tritanopia": "Tritanopie",
+      "blackout-interface/fps_counter": "Compteur d'images par seconde",
+      "blackout-interface/animation_speed": "Vitesse des animations",
+      "blackout-interface/settings": "PARAMÈTRES"
+    },
+    "de": {
+      "blackout-interface/colour_blind_mode": "Farbenblindmodus",
+      "blackout-interface/pause_on_focus_loss": "Pause im Hintergrund",
+      "blackout-interface/menu_animations": "Menüanimationen",
+      "blackout-interface/protanopia": "Protanopie",
+      "blackout-interface/deuteranopia": "Deuteranopie",
+      "blackout-interface/tritanopia": "Tritanopie",
+      "blackout-interface/fps_counter": "FPS-Anzeige",
+      "blackout-interface/animation_speed": "Animationsgeschwindigkeit",
+      "blackout-interface/settings": "EINSTELLUNGEN"
+    },
+    "it": {
+      "blackout-interface/colour_blind_mode": "Modalità daltonici",
+      "blackout-interface/pause_on_focus_loss": "Pausa in background",
+      "blackout-interface/menu_animations": "Animazioni dei menu",
+      "blackout-interface/protanopia": "Protanopia",
+      "blackout-interface/deuteranopia": "Deuteranopia",
+      "blackout-interface/tritanopia": "Tritanopia",
+      "blackout-interface/fps_counter": "Contatore FPS",
+      "blackout-interface/animation_speed": "Velocità animazioni",
+      "blackout-interface/settings": "IMPOSTAZIONI"
+    },
+    "es": {
+      "blackout-interface/colour_blind_mode": "Modo daltónico",
+      "blackout-interface/pause_on_focus_loss": "Pausa en segundo plano",
+      "blackout-interface/menu_animations": "Animaciones de los menús",
+      "blackout-interface/protanopia": "Protanopía",
+      "blackout-interface/deuteranopia": "Deuteranopía",
+      "blackout-interface/tritanopia": "Tritanopía",
+      "blackout-interface/fps_counter": "Contador de FPS",
+      "blackout-interface/animation_speed": "Velocidad de animación",
+      "blackout-interface/settings": "AJUSTES"
+    }
+  }
+}

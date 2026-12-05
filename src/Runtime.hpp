@@ -2,6 +2,7 @@
 
 #include "Features.hpp"
 #include "fixes/GameFixes.hpp"
+#include "i18n/Internationalization.hpp"
 #include "mods/Manifest.hpp"
 #include "mods/ModManager.hpp"
 #include "symbols/SymbolRegistry.hpp"
@@ -25,7 +26,8 @@ namespace blackout
     {
     public:
         // manifest is the runtime's own; mods is the mods folder.
-        Runtime(brunner::RunnerContext& runner, const std::filesystem::path& mods, mods::Manifest manifest);
+        // own is the runtime's package.
+        Runtime(brunner::RunnerContext& runner, const std::filesystem::path& mods, const std::filesystem::path& own, mods::Manifest manifest);
 
         // Whether the game's clock follows the time frames take.
         bool frameTime() const noexcept
@@ -40,6 +42,8 @@ namespace blackout
         fixes::GameFixes m_Fixes;
         // Before what it runs, which it outlives.
         ui::FrontEndUpdate m_FrontEnd;
+        // Before what shows text, which it outlives.
+        i18n::Internationalization m_Texts;
         // The pages the features add to the options menu, which outlive it.
         ui::options::OptionCatalog m_Options;
         Features m_Features;

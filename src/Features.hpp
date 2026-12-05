@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hooks/OwnedHookGroup.hpp"
+#include "i18n/LanguageSetting.hpp"
 #include "input/Controls.hpp"
 #include "interface/ColourVision.hpp"
 #include "interface/FrameCounter.hpp"
@@ -28,6 +29,11 @@ namespace blackout::ui::options
     class OptionCatalog;
 }
 
+namespace blackout::i18n
+{
+    class Internationalization;
+}
+
 namespace blackout
 {
     // What the runtime adds to the game beyond fixing it, each as its settings ask: placed
@@ -42,7 +48,9 @@ namespace blackout
         // pages added to options refer to the features, which must outlive the menu.
         // presentation and input are bRunner's, or null where it shows no frames or reads
         // no input.
-        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
+        // texts takes the language chosen, which it must not use past the features.
+        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
+        ~Features();
 
         const interface::Interface& interface() const noexcept
         {
@@ -53,6 +61,8 @@ namespace blackout
         void setPauseUnfocused(bool pausing);
 
         Settings m_Settings;
+        i18n::Internationalization& m_Texts;
+        i18n::LanguageSetting m_Language;
         brunner::Presentation* m_Presentation;
         bool m_PauseUnfocused = true;
         interface::ColourVision m_ColourVision;

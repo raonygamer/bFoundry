@@ -2,6 +2,7 @@
 
 #include "cinematics/IntroSkip.hpp"
 #include "display/FieldOfView.hpp"
+#include "i18n/Internationalization.hpp"
 #include "interface/MenuTiming.hpp"
 #include "ui/options/OptionCatalog.hpp"
 
@@ -9,8 +10,10 @@
 
 namespace blackout
 {
-    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, const std::filesystem::path& settings, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, ui::options::OptionCatalog& options) :
         m_Settings(settings),
+        m_Texts(texts),
+        m_Language(texts.catalog(), m_Settings, &texts.gameLanguage()),
         m_Presentation(presentation),
         m_ColourVision(presentation),
         m_FrameCounter(presentation),
@@ -38,25 +41,38 @@ namespace blackout
         {
             m_Settings.save();
         };
+        m_Texts.setLanguageSetting(&m_Language);
+        OptionPage general = { .Title = "blackout-i18n/general", .Rows = {}, .Closed = save };
+        general.Rows.push_back(OptionRow::custom("blackout-i18n/language", [this]
+        {
+            return m_Language.describe();
+        }, [this](int direction)
+        {
+            m_Language.step(direction);
+            return true;
+        }, [this]
+        {
+            m_Language.step(1);
+            return true;
+        }));
         if (cinematics::skipIntros(m_Hooks))
         {
-            OptionPage general = { .Title = "GENERAL", .Rows = {}, .Closed = save };
-            general.Rows.push_back(OptionRow::toggle("SKIP INTRO FILMS", &cinematics::skipsIntros, [this](bool skipping)
+            general.Rows.push_back(OptionRow::toggle("blackout-cinematics/skip_intros", &cinematics::skipsIntros, [this](bool skipping)
             {
                 cinematics::setSkipIntros(skipping);
                 m_Settings.setFlag("cinematics", "skip_intros", skipping);
             }));
-            options.add(std::move(general));
         }
+        options.add(std::move(general));
         OptionPage interfacePage = { .Title = "INTERFACE", .Rows = {}, .Closed = save };
         if (m_Interface.timed())
         {
-            interfacePage.Rows.push_back(OptionRow::toggle("MENU ANIMATIONS", &MenuTiming::animations, [this](bool playing)
+            interfacePage.Rows.push_back(OptionRow::toggle("blackout-interface/menu_animations", &MenuTiming::animations, [this](bool playing)
             {
                 MenuTiming::setAnimations(playing);
                 m_Settings.setFlag("interface", "menu_animations", playing);
             }));
-            interfacePage.Rows.push_back(OptionRow::range("ANIMATION SPEED", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::speed, [this](std::int32_t speed)
+            interfacePage.Rows.push_back(OptionRow::range("blackout-interface/animation_speed", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::speed, [this](std::int32_t speed)
             {
                 MenuTiming::setSpeed(speed);
                 m_Settings.setInteger("interface", "animation_speed", MenuTiming::speed());
@@ -68,7 +84,7 @@ namespace blackout
             {
                 return m_PauseUnfocused;
             };
-            interfacePage.Rows.push_back(OptionRow::toggle("PAUSE WHEN UNFOCUSED", pausing, [this](bool pausing)
+            interfacePage.Rows.push_back(OptionRow::toggle("blackout-interface/pause_on_focus_loss", pausing, [this](bool pausing)
             {
                 setPauseUnfocused(pausing);
                 m_Settings.setFlag("interface", "pause_unfocused", pausing);
@@ -77,7 +93,7 @@ namespace blackout
             {
                 return static_cast<std::int32_t>(m_ColourVision.mode());
             };
-            interfacePage.Rows.push_back(OptionRow::choice("COLOUR BLIND MODE", ColourVision::names(), mode, [this](std::int32_t mode)
+            interfacePage.Rows.push_back(OptionRow::choice("blackout-interface/colour_blind_mode", ColourVision::names(), mode, [this](std::int32_t mode)
             {
                 m_ColourVision.setMode(mode);
                 m_Settings.setInteger("interface", "colour_blind", m_ColourVision.mode());
@@ -85,7 +101,7 @@ namespace blackout
         }
         if (m_FrameCounter.install(m_Hooks, symbols))
         {
-            interfacePage.Rows.push_back(OptionRow::toggle("FPS COUNTER", &FrameCounter::shown, [this](bool shown)
+            interfacePage.Rows.push_back(OptionRow::toggle("blackout-interface/fps_counter", &FrameCounter::shown, [this](bool shown)
             {
                 FrameCounter::setShown(shown);
                 m_Settings.setFlag("interface", "fps_counter", shown);
@@ -97,8 +113,8 @@ namespace blackout
         }
         if (display::widenView(m_Hooks))
         {
-            OptionPage displayPage = { .Title = "DISPLAY", .Rows = {}, .Closed = save };
-            displayPage.Rows.push_back(OptionRow::range("FIELD OF VIEW", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::fieldOfView, [this](std::int32_t degrees)
+            OptionPage displayPage = { .Title = "blackout-display/display", .Rows = {}, .Closed = save };
+            displayPage.Rows.push_back(OptionRow::range("blackout-display/field_of_view", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::fieldOfView, [this](std::int32_t degrees)
             {
                 display::setFieldOfView(degrees);
                 m_Settings.setInteger("display", "fov", display::fieldOfView());
@@ -109,6 +125,11 @@ namespace blackout
         {
             m_Controls->install(m_Hooks, frontEnd);
         }
+    }
+
+    Features::~Features()
+    {
+        m_Texts.setLanguageSetting(nullptr);
     }
 
     void Features::setPauseUnfocused(bool pausing)

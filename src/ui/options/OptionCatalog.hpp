@@ -11,7 +11,8 @@ namespace blackout::ui::options
 {
     // One row of an options page: a setting the player changes with left and right, or
     // with a press. Its getter and setter are the feature's own, and run on the title's
-    // thread, from the front end's update.
+    // thread, from the front end's update. Its label and value show as text in the language
+    // shown: a key's text, or English text with the phrases the translations have.
     class OptionRow
     {
     public:
@@ -23,6 +24,10 @@ namespace blackout::ui::options
 
         // One of names, by its index; left and right go round them, as a press goes on.
         static OptionRow choice(std::string label, std::vector<std::string> names, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
+
+        // A value of the feature's own: value shows it, step(-1 or 1) changes it with left
+        // and right, and press with a press; each returns whether it changed.
+        static OptionRow custom(std::string label, std::function<std::string()> value, std::function<bool(int)> step, std::function<bool()> press);
 
         const std::string& label() const noexcept
         {
@@ -60,7 +65,14 @@ namespace blackout::ui::options
             std::function<void(std::int32_t)> Write;
         };
 
-        using Kind = std::variant<Toggle, Range, Choice>;
+        struct Custom
+        {
+            std::function<std::string()> Value;
+            std::function<bool(int)> Step;
+            std::function<bool()> Press;
+        };
+
+        using Kind = std::variant<Toggle, Range, Choice, Custom>;
 
         OptionRow(std::string label, Kind kind);
 

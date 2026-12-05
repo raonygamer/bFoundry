@@ -1,14 +1,10 @@
 #include "ui/TextBindings.hpp"
 
 #include "game/Address.hpp"
-
-#include <blackout/GAllocator.hpp>
-#include <blackout/HookGroup.hpp>
-#include <blackout/Logger.hpp>
+#include "i18n/GameText.hpp"
 
 #include <algorithm>
 #include <cstring>
-#include <mutex>
 
 namespace blackout::ui
 {
@@ -44,29 +40,6 @@ namespace blackout::ui
         }
     }
 
-    bool TextBindings::hook(HookGroup& hooks, const GSymbolTable& symbols)
-    {
-        const GFunction<Lookup> lookup = symbols.function<Lookup>("StringTable::lookup");
-        m_Hooked = hooks.hookFunction(lookup, [this](GOriginal<Lookup>& original, std::uint32_t id)
-        {
-            const GPointer<char> bound = buffer(id);
-            return bound ? GPointer<const char>(bound) : original(id);
-        }, bjit::CallingConvention::Stdcall);
-        if (!m_Hooked)
-        {
-            Logger::warn("the menus' own text needs StringTable::lookup, which is not named");
-        }
-        return m_Hooked;
-    }
-
-    TextBindings::~TextBindings()
-    {
-        for (const auto& [id, text] : m_Buffers)
-        {
-            GAllocator::free(text);
-        }
-    }
-
     std::uint32_t TextBindings::stringID(std::string_view name) noexcept
     {
         const auto* table = bjit::toPointer<const std::uint32_t>(HashTable);
@@ -81,13 +54,6 @@ namespace blackout::ui
         return result;
     }
 
-    GPointer<char> TextBindings::buffer(std::uint32_t id) const
-    {
-        std::shared_lock lock(m_Mutex);
-        const auto found = m_Buffers.find(id);
-        return found != m_Buffers.end() ? found->second : nullptr;
-    }
-
     GPointer<apt::CIH> TextBindings::field(GPointer<apt::CIH> clip, std::string_view variable)
     {
         return search(clip, variable, 0);
@@ -95,7 +61,7 @@ namespace blackout::ui
 
     TextBindings::Binding TextBindings::bind(apt::Script& script, GPointer<apt::CIH> clip, std::string_view original, std::string_view name)
     {
-        if (!m_Hooked || name.size() < 2 || name.front() != '$')
+        if (!m_Text.hooked() || name.size() < 2 || name.front() != '$')
         {
             return {};
         }
@@ -104,18 +70,10 @@ namespace blackout::ui
         {
             return {};
         }
-        const std::uint32_t id = stringID(name.substr(1));
-        GPointer<char> text = buffer(id);
+        const GPointer<char> text = m_Text.buffer(stringID(name.substr(1)), Capacity);
         if (!text)
         {
-            text = GAllocator::allocate<char>(Capacity);
-            if (!text)
-            {
-                return {};
-            }
-            *text = '\0';
-            std::unique_lock lock(m_Mutex);
-            m_Buffers.emplace(id, text);
+            return {};
         }
         if (found->text()->VarValue.view() != name && !script.setMember(found.as<apt::Value>(), "variable", name))
         {

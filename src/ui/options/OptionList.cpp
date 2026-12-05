@@ -1,5 +1,6 @@
 #include "ui/options/OptionList.hpp"
 
+#include "i18n/Captions.hpp"
 #include "ui/MenuScript.hpp"
 #include "ui/animation/SelectorLayout.hpp"
 #include "ui/options/OptionCatalog.hpp"
@@ -29,10 +30,11 @@ namespace blackout::ui::options
         m_Holder = nullptr;
         m_Anchor = nullptr;
         m_Rows.clear();
+        m_Title = {};
         m_Top = 0;
     }
 
-    bool OptionList::build(MenuScript& script, TextBindings& texts, OptionPage& page, GPointer<apt::CIH> holder)
+    bool OptionList::build(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionPage& page, GPointer<apt::CIH> holder)
     {
         const GPointer<apt::CIH> root = MenuScript::root();
         const GPointer<apt::Value> first = MenuScript::member(root, m_Layout->FirstButton);
@@ -81,8 +83,8 @@ namespace blackout::ui::options
             }
             script.link(m_Rows[index == 0 ? m_Rows.size() - 1 : index - 1].Name.as<apt::Value>(), button);
         }
-        const TextBindings::Binding title = texts.bind(script.script(), holder, "$FE_OPTIONS", "$BO_UI_TITLE");
-        TextBindings::write(title, page.Title);
+        m_Title = texts.bind(script.script(), holder, "$FE_OPTIONS", "$BO_UI_TITLE");
+        TextBindings::write(m_Title, captions.render(page.Title, true));
         // Back goes to the game page this one is shown over.
         if (!script.script().clearMember(menu, "mfuncFunctionBack") || !script.script().setMember(menu, "mstrPageBack", m_Layout->Page))
         {
@@ -143,7 +145,7 @@ namespace blackout::ui::options
         }
     }
 
-    bool OptionList::update(MenuScript& script, TextBindings& texts, OptionPage& page, const OptionLayout& layout, const animation::SelectorLayout& selector, MenuInput input)
+    bool OptionList::update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionPage& page, const OptionLayout& layout, const animation::SelectorLayout& selector, MenuInput input)
     {
         const GPointer<apt::CIH> main = MenuScript::clip(MenuScript::root().as<apt::Value>(), "Main");
         const GPointer<apt::CIH> holder = layout.Holder.empty() ? main : MenuScript::clip(main.as<apt::Value>(), layout.Holder);
@@ -155,13 +157,15 @@ namespace blackout::ui::options
         if (!built)
         {
             m_Layout = &layout;
-            if (!build(script, texts, page, holder))
+            if (!build(script, texts, captions, page, holder))
             {
                 Logger::warn("the options page {} cannot be shown over {}", page.Title, layout.Page);
                 reset();
                 return false;
             }
         }
+        // As the language shown changes.
+        TextBindings::write(m_Title, captions.render(page.Title, true));
         const GPointer<apt::Value> focus = MenuScript::focus();
         const GPointer<const Font> font = GameFonts::menu();
         // The values end at the selector's right tick, which the layout moves out with the
@@ -180,7 +184,7 @@ namespace blackout::ui::options
             // The texts are drawn at the label's scale too, which the highlight enlarges.
             const GPointer<apt::CIH> label = row.Name->firstChild();
             const float highlight = label && label->Matrix.A > 0.f ? label->Matrix.A : 1.f;
-            row.Columns.draw(font, row.Label, row.Setting, page.Rows[index].label(), page.Rows[index].value(), layout.Scale * highlight, room, hasFocus);
+            row.Columns.draw(font, row.Label, row.Setting, captions.render(page.Rows[index].label(), true), captions.render(page.Rows[index].value(), true), layout.Scale * highlight, room, hasFocus);
         }
         if (focused < m_Rows.size())
         {

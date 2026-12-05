@@ -1,6 +1,7 @@
 #include "ui/options/OptionsMenu.hpp"
 
 #include "Runner.hpp"
+#include "i18n/Internationalization.hpp"
 #include "ui/FrontEndUpdate.hpp"
 #include "ui/options/OptionCatalog.hpp"
 #include "ui/options/OptionLayout.hpp"
@@ -16,17 +17,14 @@ namespace blackout::ui::options
         namespace layout = fixes::layout;
     }
 
-    OptionsMenu::OptionsMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, FrontEndUpdate& frontEnd, OptionCatalog& catalog, const animation::SelectorLayout& selector) :
+    OptionsMenu::OptionsMenu(const GSymbolTable& symbols, FrontEndUpdate& frontEnd, i18n::Internationalization& texts, OptionCatalog& catalog, const animation::SelectorLayout& selector) :
         m_Catalog(catalog),
         m_Selector(selector),
-        m_Script(symbols),
-        m_Hooks(recompiler)
+        m_Captions(texts.captions()),
+        m_Texts(texts.gameText()),
+        m_Script(symbols)
     {
-        if (m_Catalog.pages().empty())
-        {
-            return;
-        }
-        if (!m_Texts.hook(m_Hooks, symbols))
+        if (m_Catalog.pages().empty() || !texts.gameText().hooked())
         {
             return;
         }
@@ -92,7 +90,7 @@ namespace blackout::ui::options
             {
                 frontEnd.Input = layout::MenuInput::None;
             }
-            if (!m_List.update(m_Script, m_Texts, m_Catalog.pages()[*m_Page], *m_Layout, m_Selector, input))
+            if (!m_List.update(m_Script, m_Texts, m_Captions, m_Catalog.pages()[*m_Page], *m_Layout, m_Selector, input))
             {
                 // Back to the game page as it was.
                 const std::string_view gamePage = m_Layout->Page;
@@ -106,7 +104,7 @@ namespace blackout::ui::options
         {
             return;
         }
-        if (const std::optional<std::size_t> pressed = m_Root.update(m_Script, m_Texts, m_Catalog, *shown, input))
+        if (const std::optional<std::size_t> pressed = m_Root.update(m_Script, m_Texts, m_Captions, m_Catalog, *shown, input))
         {
             open(*pressed, *shown);
         }

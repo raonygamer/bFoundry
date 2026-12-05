@@ -1,5 +1,6 @@
 #include "ui/options/RootOptions.hpp"
 
+#include "i18n/Captions.hpp"
 #include "ui/MenuScript.hpp"
 #include "ui/TextBindings.hpp"
 #include "ui/options/OptionCatalog.hpp"
@@ -27,7 +28,7 @@ namespace blackout::ui::options
         }
     }
 
-    bool RootOptions::bind(MenuScript& script, TextBindings& texts, OptionCatalog& catalog, const OptionLayout& layout, GPointer<apt::CIH> holder, GPointer<apt::CIH> anchor)
+    bool RootOptions::bind(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, GPointer<apt::CIH> holder, GPointer<apt::CIH> anchor)
     {
         const GPointer<apt::Value> first = MenuScript::member(MenuScript::root(), layout.FirstButton);
         GPointer<apt::Value> previous = MenuScript::member(first, "buttonUp");
@@ -45,7 +46,7 @@ namespace blackout::ui::options
             {
                 return false;
             }
-            TextBindings::write(text, catalog.pages()[index].Title);
+            TextBindings::write(text, captions.render(catalog.pages()[index].Title, true));
             buttons.push_back(clip);
         }
         if (!m_Viewport.bind(holder, layout, buttons))
@@ -105,7 +106,7 @@ namespace blackout::ui::options
         return true;
     }
 
-    std::optional<std::size_t> RootOptions::update(MenuScript& script, TextBindings& texts, OptionCatalog& catalog, const OptionLayout& layout, MenuInput input)
+    std::optional<std::size_t> RootOptions::update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, MenuInput input)
     {
         if (catalog.pages().empty())
         {
@@ -126,7 +127,7 @@ namespace blackout::ui::options
             m_Holder = holder;
             m_Anchor = anchor;
             m_Layout = &layout;
-            if (!bind(script, texts, catalog, layout, holder, anchor))
+            if (!bind(script, texts, captions, catalog, layout, holder, anchor))
             {
                 Logger::warn("the runtime's options cannot be added to {}", layout.Page);
                 m_Buttons.clear();

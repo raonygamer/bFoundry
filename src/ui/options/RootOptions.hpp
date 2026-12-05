@@ -10,6 +10,11 @@
 #include <string_view>
 #include <vector>
 
+namespace blackout::i18n
+{
+    class Captions;
+}
+
 namespace blackout::ui
 {
     class MenuScript;
@@ -28,10 +33,10 @@ namespace blackout::ui::options
     public:
         // Adds the entries to the page shown, once, and keeps the rows scrolled to the
         // focus; the index of the page whose entry was pressed, if one was.
-        std::optional<std::size_t> update(MenuScript& script, TextBindings& texts, OptionCatalog& catalog, const OptionLayout& layout, fixes::layout::MenuInput input);
+        std::optional<std::size_t> update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, fixes::layout::MenuInput input);
 
     private:
-        bool bind(MenuScript& script, TextBindings& texts, OptionCatalog& catalog, const OptionLayout& layout, GPointer<apt::CIH> holder, GPointer<apt::CIH> anchor);
+        bool bind(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, GPointer<apt::CIH> holder, GPointer<apt::CIH> anchor);
 
         const OptionLayout* m_Layout = nullptr;
         GPointer<apt::CIH> m_Holder;

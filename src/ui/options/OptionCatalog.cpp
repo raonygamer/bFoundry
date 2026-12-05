@@ -26,11 +26,20 @@ namespace blackout::ui::options
         return OptionRow(std::move(label), Choice{ std::move(names), std::move(read), std::move(write) });
     }
 
+    OptionRow OptionRow::custom(std::string label, std::function<std::string()> value, std::function<bool(int)> step, std::function<bool()> press)
+    {
+        return OptionRow(std::move(label), Custom{ std::move(value), std::move(step), std::move(press) });
+    }
+
     std::string OptionRow::value() const
     {
+        if (const auto* custom = std::get_if<Custom>(&m_Kind))
+        {
+            return custom->Value ? custom->Value() : std::string();
+        }
         if (const auto* toggle = std::get_if<Toggle>(&m_Kind))
         {
-            return toggle->Read() ? "ON" : "OFF";
+            return toggle->Read() ? "blackout-i18n/on" : "blackout-i18n/off";
         }
         if (const auto* choice = std::get_if<Choice>(&m_Kind))
         {
@@ -43,6 +52,10 @@ namespace blackout::ui::options
 
     bool OptionRow::step(int direction)
     {
+        if (auto* custom = std::get_if<Custom>(&m_Kind))
+        {
+            return custom->Step && custom->Step(direction > 0 ? 1 : -1);
+        }
         if (std::holds_alternative<Toggle>(m_Kind))
         {
             return press();
@@ -74,6 +87,10 @@ namespace blackout::ui::options
 
     bool OptionRow::press()
     {
+        if (auto* custom = std::get_if<Custom>(&m_Kind))
+        {
+            return custom->Press && custom->Press();
+        }
         if (auto* toggle = std::get_if<Toggle>(&m_Kind))
         {
             toggle->Write(!toggle->Read());
