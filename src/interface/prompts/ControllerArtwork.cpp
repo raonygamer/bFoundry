@@ -1,10 +1,9 @@
 #include "interface/prompts/ControllerArtwork.hpp"
 
-#include "input/controls/ActiveDevice.hpp"
 #include "input/controls/Bindings.hpp"
+#include "input/controls/ControllerPorts.hpp"
 
 #include <array>
-#include <optional>
 
 namespace blackout::interface
 {
@@ -60,7 +59,6 @@ namespace blackout::interface
         constexpr std::int32_t RightThumb = 15;
         // The pad's up, which a footer shows as the pad's up and down.
         constexpr std::int32_t PadUp = 8;
-        constexpr std::uint32_t PortCount = 4;
     }
 
     ButtonPrompt ControllerArtwork::resolve(brunner::ControllerFamily family, std::int32_t button) noexcept
@@ -111,25 +109,7 @@ namespace blackout::interface
 
     brunner::ControllerFamily ControllerArtwork::family() const noexcept
     {
-        const std::uint32_t used = m_Device.selectedGamepad();
-        std::optional<brunner::ControllerFamily> first;
-        for (std::uint32_t port = 0; port < PortCount; port++)
-        {
-            const brunner::ControllerInfo info = m_Input.controller(port);
-            if (info.Device == 0)
-            {
-                continue;
-            }
-            if (info.Device == used)
-            {
-                return info.Family;
-            }
-            if (!first)
-            {
-                first = info.Family;
-            }
-        }
-        return first.value_or(brunner::ControllerFamily::Generic);
+        return m_Ports.activeController().Family;
     }
 
     ButtonPrompt ControllerArtwork::physical(std::int32_t button) const noexcept

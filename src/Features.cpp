@@ -4,6 +4,8 @@
 #include "display/FieldOfView.hpp"
 #include "i18n/Internationalization.hpp"
 #include "interface/MenuTiming.hpp"
+#include "interface/prompts/PromptWording.hpp"
+#include "ui/FrontEndUpdate.hpp"
 #include "ui/options/OptionCatalog.hpp"
 
 #include <brunner/Presentation.hpp>
@@ -12,14 +14,15 @@
 
 namespace blackout
 {
-    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
         m_Settings(settings),
         m_Texts(texts),
         m_Language(texts.catalog(), m_Settings, &texts.gameLanguage()),
         m_Presentation(presentation),
         m_ColourVision(presentation),
         m_FrameCounter(presentation),
-        m_Interface(recompiler, symbols),
+        m_Atlas(assets),
+        m_Interface(recompiler, symbols, m_Atlas),
         m_Hooks(recompiler)
     {
         using interface::ColourVision;
@@ -136,6 +139,19 @@ namespace blackout
             m_Controls->install(m_Hooks, frontEnd);
             m_InputMenus.emplace(*m_Controls, m_Settings);
             m_InputMenus->add(options, texts.gameText());
+            interface::PromptWording::bind(texts.gameText(), m_Controls->device(), m_Controls->artwork());
+            m_Interface.setHUDHidden([this]
+            {
+                return m_Controls->ports().hudHidden();
+            });
+            m_Prompts.emplace(m_Atlas, *m_Controls, texts.catalog());
+            if (m_Prompts->bind(texts.gameText()))
+            {
+                frontEnd.add("the pickups' prompts", [this](fixes::layout::FrontEnd&)
+                {
+                    m_Prompts->update();
+                });
+            }
         }
     }
 

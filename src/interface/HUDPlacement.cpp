@@ -83,6 +83,13 @@ namespace blackout::interface
         {
             hooks.hookFunction(*symbols.find(name), [this, shape](bjit::CallFrame& frame)
             {
+                if (shape == Shape::Textured && m_Textured && m_Textured(frame, [this, &frame]
+                {
+                    batch(frame, Shape::Textured);
+                }))
+                {
+                    return;
+                }
                 batch(frame, shape);
             }, CallingConvention::Cdecl, 3);
         }
@@ -108,19 +115,21 @@ namespace blackout::interface
     {
         const bjit::Address list = frame.returnAddress() == bjit::Address{ PlayerListReturn } ? frame.registerValue(bjit::Register::ECX) : 0;
         const bjit::Address previous = std::exchange(m_PlayerList, list);
+        m_Fade = false;
         frame.callOriginal();
         m_PlayerList = previous;
     }
 
     void HUDPlacement::drawItem(bjit::Address address)
     {
+        const layout::Item& item = *bjit::toPointer<const layout::Item>(address);
+        m_Fade = item.Draw == bjit::Address{ TitleFade };
         if (m_Placement.Anchor < 0.f)
         {
             return;
         }
-        const layout::Item& item = *bjit::toPointer<const layout::Item>(address);
         float anchor = Centre;
-        if (m_PlayerList != 0 && item.Draw != bjit::Address{ TitleFade })
+        if (m_PlayerList != 0 && !m_Fade)
         {
             const float middle = bjit::load<float>(layout::PlayerHUD::MiddleHeight);
             for (GPointer<layout::Component> component = layout::PlayerHUD::fromList(m_PlayerList)->Components; component; component = component->Next)
@@ -143,6 +152,10 @@ namespace blackout::interface
 
     void HUDPlacement::batch(bjit::CallFrame& frame, Shape shape)
     {
+        if (m_PlayerList != 0 && !m_Fade && m_Hidden && m_Hidden())
+        {
+            return;
+        }
         const Placement placement = m_Placement;
         const BatchCall& call = *bjit::toPointer<const BatchCall>(frame.registerValue(bjit::Register::ESP));
         if (placement.Anchor < 0.f || call.Count == 0 || !call.Offset)

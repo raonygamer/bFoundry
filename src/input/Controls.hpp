@@ -139,8 +139,8 @@ namespace blackout::input
         AdaptiveTriggers m_Triggers;
         GyroSettings m_Gyro;
         Bindings m_Bindings;
-        interface::ControllerArtwork m_Artwork;
         ControllerPorts m_Ports;
+        interface::ControllerArtwork m_Artwork;
         CameraInput m_Camera;
         MenuPointer m_Pointer;
         ProfileKeyboard m_ProfileKeyboard;

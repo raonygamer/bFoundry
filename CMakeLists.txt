@@ -61,6 +61,10 @@ foreach(translation IN LISTS BLACKOUT_RUNTIME_TRANSLATIONS)
     get_filename_component(name "${translation}" NAME)
     configure_file("${translation}" "${BLACKOUT_RUNTIME_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
 endforeach()
+# The prompts' artwork, and the licences it is under.
+foreach(prompt IN ITEMS icons.bin KenneyInputPrompts.txt PromptFont.txt)
+    configure_file("${PROJECT_SOURCE_DIR}/assets/prompts/${prompt}" "${BLACKOUT_RUNTIME_PACKAGE_DIR}/assets/prompts/${prompt}" COPYONLY)
+endforeach()
 
 add_library(BlackoutRuntime MODULE
     src/Features.cpp
@@ -122,7 +126,12 @@ add_library(BlackoutRuntime MODULE
     src/interface/Interface.cpp
     src/interface/MenuRails.cpp
     src/interface/MenuTiming.cpp
+    src/interface/artwork/InlineFont.cpp
+    src/interface/artwork/InlineRenderer.cpp
+    src/interface/artwork/PromptAtlas.cpp
     src/interface/prompts/ControllerArtwork.cpp
+    src/interface/prompts/InlinePrompts.cpp
+    src/interface/prompts/PromptWording.cpp
     src/mods/LoadOrder.cpp
     src/mods/Manifest.cpp
     src/mods/ModDiscovery.cpp

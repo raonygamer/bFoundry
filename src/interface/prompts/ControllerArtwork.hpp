@@ -7,8 +7,8 @@
 
 namespace blackout::input
 {
-    class ActiveDevice;
     class Bindings;
+    class ControllerPorts;
 }
 
 namespace blackout::interface
@@ -25,9 +25,8 @@ namespace blackout::interface
     class ControllerArtwork
     {
     public:
-        ControllerArtwork(const brunner::Input& input, const input::ActiveDevice& device, const input::Bindings& bindings) noexcept :
-            m_Input(input),
-            m_Device(device),
+        ControllerArtwork(const input::ControllerPorts& ports, const input::Bindings& bindings) noexcept :
+            m_Ports(ports),
             m_Bindings(bindings)
         {
         }
@@ -35,7 +34,7 @@ namespace blackout::interface
         // The button, by the console's controller's order, as family labels it.
         static ButtonPrompt resolve(brunner::ControllerFamily family, std::int32_t button) noexcept;
 
-        // The family of the host's controller used last, or of the first on a port.
+        // The family of the host's controller in use, or of the first port's.
         brunner::ControllerFamily family() const noexcept;
 
         // The button, as the controller used labels it.
@@ -48,8 +47,7 @@ namespace blackout::interface
         std::string_view legend(std::int32_t button, std::string_view key, bool keyboard) const noexcept;
 
     private:
-        const brunner::Input& m_Input;
-        const input::ActiveDevice& m_Device;
+        const input::ControllerPorts& m_Ports;
         const input::Bindings& m_Bindings;
     };
 }

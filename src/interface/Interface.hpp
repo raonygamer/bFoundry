@@ -4,6 +4,7 @@
 #include "hooks/OwnedHookGroup.hpp"
 #include "interface/HUDPlacement.hpp"
 #include "interface/MenuTiming.hpp"
+#include "interface/artwork/InlineRenderer.hpp"
 #include "ui/ClipGeometry.hpp"
 #include "ui/animation/MenuAnimation.hpp"
 #include "ui/animation/MovieInterpolation.hpp"
@@ -21,12 +22,19 @@ namespace blackout::interface
     class Interface
     {
     public:
-        Interface(bjit::Recompiler& recompiler, const GSymbolTable& symbols);
+        // atlas is the prompts' artwork, which text shows; it must outlive the interface.
+        Interface(bjit::Recompiler& recompiler, const GSymbolTable& symbols, PromptAtlas& atlas);
 
         // Whether the menus' timing was placed, which its settings change.
         bool timed() const noexcept
         {
             return m_Timed;
+        }
+
+        // Whether the player hid the HUD; before the title runs, and outliving the interface.
+        void setHUDHidden(std::function<bool()> hidden)
+        {
+            m_HUD.setHidden(std::move(hidden));
         }
 
         // The menus' selector, as laid out for the display.
@@ -50,6 +58,7 @@ namespace blackout::interface
         ui::animation::MenuAnimation m_Animation;
         ui::animation::MovieInterpolation m_Interpolation;
         HUDPlacement m_HUD;
+        InlineRenderer m_Inline;
         bool m_Timed = false;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;

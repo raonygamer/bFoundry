@@ -28,8 +28,8 @@ namespace blackout::input
         return m_Keys.held(keys::Escape);
     }
         ),
-        m_Artwork(input, m_Device, m_Bindings),
         m_Ports(input, { m_Device, m_Bindings, m_Triggers, m_ControllerSettings, m_Pad, m_Window, m_Gyro }),
+        m_Artwork(m_Ports, m_Bindings),
         m_Camera({ m_Device, m_Window, m_Gyro, m_Triggers, m_KeyboardSettings, m_ControllerSettings }),
         m_Pointer(symbols, m_Window, m_Pad),
         m_ProfileKeyboard(symbols, m_Window)

@@ -42,17 +42,24 @@ namespace blackout::interface
         }
     }
 
-    Interface::Interface(bjit::Recompiler& recompiler, const GSymbolTable& symbols) :
+    Interface::Interface(bjit::Recompiler& recompiler, const GSymbolTable& symbols, PromptAtlas& atlas) :
         m_Script(symbols),
         m_Geometry(symbols),
         m_AptAdvance(symbols.function<void(std::uint32_t)>("AptAdvance")),
+        m_Inline(atlas),
         m_Hooks(recompiler)
     {
         installMenus(symbols);
         installDrawing(symbols);
-        if (!m_HUD.install(m_Hooks, symbols))
+        const bool placed = m_HUD.install(m_Hooks, symbols);
+        if (!placed)
         {
             Logger::warn("the HUD is left as the game places it");
+        }
+        // Its artwork is drawn through the HUD's batches.
+        if (!placed || !m_Inline.install(m_Hooks, symbols, m_HUD))
+        {
+            Logger::warn("text shows no prompts' artwork");
         }
     }
 

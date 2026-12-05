@@ -50,6 +50,12 @@ namespace blackout::input
         // The host's controller in use, or the first port's.
         brunner::ControllerInfo activeController() const;
 
+        // Whether the player hid the HUD, with the key bound to it, which shows it again.
+        bool hudHidden() const noexcept
+        {
+            return m_HUDHidden.load(std::memory_order_relaxed);
+        }
+
     private:
         static constexpr std::uint32_t PortCount = 4;
 
@@ -68,5 +74,8 @@ namespace blackout::input
         std::array<brunner::ControllerPad, PortCount> m_Physical = {};
         std::mutex m_EventMutex;
         bool m_Sensors = false;
+        std::atomic<bool> m_HUDHidden = false;
+        // Whether the key that hides the HUD was held, as the first port was last read.
+        bool m_HideHeld = false;
     };
 }

@@ -7,6 +7,8 @@
 #include "interface/ColourVision.hpp"
 #include "interface/FrameCounter.hpp"
 #include "interface/Interface.hpp"
+#include "interface/artwork/PromptAtlas.hpp"
+#include "interface/prompts/InlinePrompts.hpp"
 #include "settings/Settings.hpp"
 
 #include <blackout/GSymbol.hpp>
@@ -49,8 +51,9 @@ namespace blackout
         // pages added to options refer to the features, which must outlive the menu.
         // presentation and input are bRunner's, or null where it shows no frames or reads
         // no input.
-        // texts takes the language chosen, which it must not use past the features.
-        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
+        // texts takes the language chosen, which it must not use past the features. assets
+        // is the runtime's package's assets folder.
+        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
         ~Features();
 
         const interface::Interface& interface() const noexcept
@@ -68,9 +71,11 @@ namespace blackout
         bool m_PauseUnfocused = true;
         interface::ColourVision m_ColourVision;
         interface::FrameCounter m_FrameCounter;
+        interface::PromptAtlas m_Atlas;
         interface::Interface m_Interface;
         std::optional<input::Controls> m_Controls;
         std::optional<input::InputMenus> m_InputMenus;
+        std::optional<interface::InlinePrompts> m_Prompts;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;
     };

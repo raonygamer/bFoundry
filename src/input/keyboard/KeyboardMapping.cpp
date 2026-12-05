@@ -195,16 +195,18 @@ namespace blackout::input
         for (std::size_t i = 0; i < layout->size(); i++)
         {
             const std::int32_t button = KeyboardLayout::Actions[i].Button;
-            if (button == KeyboardLayout::RuntimeKey)
-            {
-                continue;
-            }
             const bool held = std::ranges::any_of((*layout)[i], [&](KeyCode key)
             {
                 return !(menu && key == keys::Delete) && (playing || !DesktopKeys::wheel(key)) && m_Keys.held(key);
             });
             if (!held)
             {
+                continue;
+            }
+            // The runtime's own key, which presses nothing of the controller's.
+            if (button == KeyboardLayout::RuntimeKey)
+            {
+                result.HideHUD = !typing;
                 continue;
             }
             result.Used = true;

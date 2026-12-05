@@ -182,6 +182,13 @@ namespace blackout::input
             return;
         }
         const KeyboardSample keys = m_Parts.Pad.sample(context.RelativePointer, context.Menu, context.TextEntry);
+        // Not while an options page waits for a key to bind.
+        const bool hide = keys.HideHUD && !m_Parts.Window.inputReserved();
+        if (hide && !m_HideHeld)
+        {
+            m_HUDHidden.store(!m_HUDHidden.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        }
+        m_HideHeld = hide;
         for (std::size_t i = 0; i < pad.Analog.size(); i++)
         {
             if (keys.Pad.Analog[i] != 0)

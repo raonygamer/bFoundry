@@ -30,6 +30,8 @@ namespace blackout::input
         bool Pause = false;
         // A key bound to the controller is held.
         bool Used = false;
+        // The key that hides the HUD is held, while no text is typed.
+        bool HideHUD = false;
     };
 
     // The keys bound to each action, two at most, in the settings' "keys" section. Read on
