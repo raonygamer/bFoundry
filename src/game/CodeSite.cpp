@@ -1,7 +1,8 @@
 #include "game/CodeSite.hpp"
 
-#include "Log.hpp"
 #include "game/CodeSearch.hpp"
+
+#include <blackout/Logger.hpp>
 
 namespace blackout::game
 {
@@ -11,7 +12,7 @@ namespace blackout::game
         {
             if (!code.matches(site.Address, site.Code))
             {
-                logLine("runtime: {} left out: the game's code at {:#010x} differs", fix, bjit::Address{ site.Address });
+                Logger::warn("{} left out: the game's code at {:#010x} differs", fix, bjit::Address{ site.Address });
                 return false;
             }
         }

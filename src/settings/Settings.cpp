@@ -1,6 +1,6 @@
 #include "settings/Settings.hpp"
 
-#include "Log.hpp"
+#include <blackout/Logger.hpp>
 
 #include <algorithm>
 #include <fstream>
@@ -21,7 +21,7 @@ namespace blackout
         nlohmann::json values = nlohmann::json::parse(stream, nullptr, false);
         if (!values.is_object())
         {
-            logLine("runtime: {} is not a JSON object; its settings are the defaults", m_File.string());
+            Logger::warn("{} is not a JSON object; its settings are the defaults", m_File.string());
             return;
         }
         m_Values = std::move(values);
@@ -75,14 +75,14 @@ namespace blackout
             stream << m_Values.dump(4) << '\n';
             if (!stream)
             {
-                logLine("runtime: cannot write {}", written.string());
+                Logger::error("cannot write {}", written.string());
                 return;
             }
         }
         std::filesystem::rename(written, m_File, error);
         if (error)
         {
-            logLine("runtime: cannot write {}: {}", m_File.string(), error.message());
+            Logger::error("cannot write {}: {}", m_File.string(), error.message());
         }
     }
 }

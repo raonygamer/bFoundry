@@ -1,9 +1,10 @@
 #include "mods/ModManager.hpp"
 
-#include "Log.hpp"
 #include "mods/LoadOrder.hpp"
 #include "mods/ModPreferences.hpp"
 #include "platform/SharedLibrary.hpp"
+
+#include <blackout/Logger.hpp>
 
 #include <algorithm>
 #include <map>
@@ -49,7 +50,7 @@ namespace blackout::mods
             });
             if (missing != mod->Info.Dependencies.end())
             {
-                logLine("mods: {} {} is not started: {} did not start", mod->Info.Name, mod->Info.VersionText, missing->Reference);
+                Logger::warn("the mod {} {} is not started: {} did not start", mod->Info.Name, mod->Info.VersionText, missing->Reference);
                 failed.insert(mod->Info.UUID);
                 continue;
             }
@@ -65,14 +66,14 @@ namespace blackout::mods
         auto library = platform::SharedLibrary::open(mod.Library);
         if (!library)
         {
-            logLine("mods: cannot load {} {}: {}", mod.Info.Name, mod.Info.VersionText, library.error());
+            Logger::error("cannot load the mod {} {}: {}", mod.Info.Name, mod.Info.VersionText, library.error());
             return false;
         }
         const auto query = library->function<QueryMod>(QueryModSymbol);
         const ModModule* module = query ? query(ModABIVersion) : nullptr;
         if (!module || !module->compatible())
         {
-            logLine("mods: {} {} has no BlackoutQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
+            Logger::error("the mod {} {} has no BlackoutQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
             return false;
         }
         // From Start on, its hooks and services may run from the library.
@@ -90,13 +91,13 @@ namespace blackout::mods
         loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), *loaded->Services, *loaded->Symbols, *loaded->Hooks });
         if (!module->Start(*loaded->Context))
         {
-            logLine("mods: {} {} did not start", mod.Info.Name, mod.Info.VersionText);
+            Logger::error("the mod {} {} did not start", mod.Info.Name, mod.Info.VersionText);
             m_Services.withdraw(loaded.get());
             m_Symbols.withdraw(loaded.get());
             loaded->Hooks.reset();
             return false;
         }
-        logLine("mods: {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? ", bundled" : "");
+        Logger::info("started {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? ", bundled" : "");
         m_Started.push_back(std::move(loaded));
         return true;
     }

@@ -1,8 +1,10 @@
 #include "symbols/GameSymbols.hpp"
 
-#include "Log.hpp"
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
+
+#include <blackout/Logger.hpp>
+#include <blackout/Title.hpp>
 
 #include <array>
 #include <span>
@@ -20,7 +22,7 @@ namespace blackout::symbols
             game::CodeSite Site;
         };
 
-        constexpr std::array<GameSymbol, 8> KnownSymbols{ {
+        constexpr std::array<GameSymbol, 11> KnownSymbols{ {
             // The C runtime's heap, cdecl: malloc(size), realloc(block, size), free(block).
             { "CRT::malloc", SymbolKind::Function, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } },
             { "CRT::realloc", SymbolKind::Function, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } },
@@ -35,6 +37,16 @@ namespace blackout::symbols
             { "MovieStream::open", SymbolKind::Function, { 0x0023EC4D, "55 8B EC 83 EC 20 53 56 57" } },
             // The XDK's D3DDevice_SetTexture, left as the title's code by bRunner.
             { "D3DDevice::SetTexture", SymbolKind::Function, { 0x0026B370, "83 EC 08 53 8B 5C 24 10 55 8B 2D ? ? ? ? 57" } },
+            // stdcall, one argument, called at the end of each frame. Reads the world at
+            // World::Current; while its loader works, Sleep(16) or Sleep(6) (0x1F9183,
+            // 0x1F9190), and otherwise Sleep(1) on every third call (0x1F9195 to the ret 4).
+            { "World::waitForLoader", SymbolKind::Function, { 0x001F9130, "8B 0D ? ? ? ? 85 C9 74 5B 83 B9" } },
+            // A weapon's fire update, stdcall with eight arguments, the weapon the first:
+            // push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Returns with ret 0x20.
+            { "WeaponInstance::updateFire", SymbolKind::Function, { 0x001EEFD0, "51 53 55 8B 6C 24 10 8A D8 8B 85 F0" } },
+            // A player's animation update, stdcall with the controller as its one argument:
+            // sub esp, 8; push ebp; mov ebp, [esp+0x10]. Returns with ret 4.
+            { "AnimationController::update", SymbolKind::Function, { 0x0017B130, "83 EC 08 55 8B 6C 24 10 33 C0 8B CD" } },
         } };
     }
 
@@ -44,8 +56,15 @@ namespace blackout::symbols
         {
             if (game::present(code, symbol.Name, std::span(&symbol.Site, 1)) && !table.define(symbol.Name, symbol.Site.Address, symbol.Kind))
             {
-                logLine("runtime: {} is named twice", symbol.Name);
+                Logger::error("{} is named twice", symbol.Name);
             }
         }
+    }
+
+    const GSymbolTable& nameGame(bjit::Recompiler& recompiler, GSymbolTable& table)
+    {
+        detail::initialize(recompiler, table);
+        defineGameSymbols(game::CodeSearch(recompiler), table);
+        return table;
     }
 }

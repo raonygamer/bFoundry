@@ -1,6 +1,5 @@
 #include "cinematics/IntroSkip.hpp"
 
-#include "Log.hpp"
 #include "Runner.hpp"
 #include "fixes/FrontEndLayout.hpp"
 #include "game/CodeSearch.hpp"
@@ -8,6 +7,7 @@
 #include "settings/Settings.hpp"
 
 #include <blackout/HookGroup.hpp>
+#include <blackout/Logger.hpp>
 
 #include <array>
 #include <cstring>
@@ -48,7 +48,7 @@ namespace blackout::cinematics
                 {
                     if (!player.Skip)
                     {
-                        logLine("runtime: skipped the film {}", name);
+                        Logger::info("skipped the film {}", name);
                     }
                     player.Skip = 1;
                     return;

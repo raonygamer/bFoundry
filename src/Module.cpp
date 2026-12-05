@@ -1,7 +1,7 @@
-#include "Log.hpp"
 #include "Runner.hpp"
 #include "Runtime.hpp"
 
+#include <blackout/Logger.hpp>
 #include <blackout/Mod.hpp>
 #include <brunner/RuntimeModule.hpp>
 
@@ -19,10 +19,11 @@ namespace
             return false;
         }
         blackout::setRunner(runner);
+        blackout::detail::initializeLog("runtime", runner.Log);
         std::expected<blackout::mods::Manifest, std::string> manifest = blackout::mods::Manifest::read(own / "mod.json");
         if (!manifest)
         {
-            blackout::logLine("runtime: its mod.json {}", manifest.error());
+            blackout::Logger::error("its mod.json {}", manifest.error());
             return false;
         }
         try
@@ -31,7 +32,7 @@ namespace
         }
         catch (const std::exception& error)
         {
-            blackout::logLine("runtime: {}", error.what());
+            blackout::Logger::error("{}", error.what());
             return false;
         }
         runner.FrameTime = s_Runtime->frameTime();

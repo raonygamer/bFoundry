@@ -1,6 +1,6 @@
 #include "mods/ModPreferences.hpp"
 
-#include "Log.hpp"
+#include <blackout/Logger.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -38,7 +38,7 @@ namespace blackout::mods
         };
         if (document.is_discarded() || !document.is_object())
         {
-            logLine("mods: {} is no JSON object; every mod keeps its default", path.string());
+            Logger::warn("{} is no JSON object; every mod keeps its default", path.string());
             return preferences;
         }
         if (const nlohmann::json* enabled = section("enabled"))

@@ -2,6 +2,7 @@
 
 #include <blackout/GSymbol.hpp>
 #include <blackout/HookGroup.hpp>
+#include <blackout/Logger.hpp>
 #include <blackout/Title.hpp>
 #include <brunner/RunnerContext.hpp>
 
@@ -25,8 +26,8 @@
 //
 // A mod works on the game through what it is handed: it hooks the title's code through
 // its HookGroup, finds what it works on by name in the symbol table, and calls and reads
-// the title through GFunction, GPointer and GAllocator once its Start has called
-// Mod::initialize(context). It builds against the runtime's,
+// the title through GFunction, GPointer and GAllocator, and writes to bRunner's log through
+// Logger, once its Start has called Mod::initialize(context). It builds against the runtime's,
 // bRunner's and bJIT's headers and links bJIT's shared library, which is bRunner's own
 // once loaded.
 namespace blackout
@@ -95,11 +96,13 @@ namespace blackout
     // What a mod does with the runtime itself.
     struct Mod
     {
-        // Sets up the mod's GFunction, GAllocator and symbol lookups, which each library
-        // has its own of. Called first in a mod's Start.
-        static void initialize(const ModContext& context) noexcept
+        // Sets up the mod's GFunction, GAllocator and symbol lookups, and its Logger, whose
+        // lines go under the mod's ID, which each library has its own of. Called first in a
+        // mod's Start.
+        static void initialize(const ModContext& context)
         {
             detail::initialize(*context.Runner.Recompiler, context.Symbols);
+            detail::initializeLog(context.ID, context.Runner.Log);
         }
     };
 

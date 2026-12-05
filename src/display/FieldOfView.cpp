@@ -1,6 +1,5 @@
 #include "display/FieldOfView.hpp"
 
-#include "Log.hpp"
 #include "Runner.hpp"
 #include "fixes/WeaponLayout.hpp"
 #include "game/CodeSearch.hpp"
@@ -8,6 +7,7 @@
 #include "settings/Settings.hpp"
 
 #include <blackout/HookGroup.hpp>
+#include <blackout/Logger.hpp>
 
 #include <algorithm>
 #include <array>
@@ -116,6 +116,6 @@ namespace blackout::display
         hooks.hookInstruction(s_StoreView.Address, &storeView);
         hooks.hookInstruction(s_CullingPlanes.Address, &widenCulling);
         hooks.hookInstruction(s_ParticleSize.Address, &sizeParticles);
-        logLine("runtime: a field of view of {} degrees", degrees);
+        Logger::info("a field of view of {} degrees", degrees);
     }
 }

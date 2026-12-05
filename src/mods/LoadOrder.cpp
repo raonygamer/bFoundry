@@ -1,8 +1,8 @@
 #include "mods/LoadOrder.hpp"
 
-#include "Log.hpp"
 #include "mods/ModPreferences.hpp"
 
+#include <blackout/Logger.hpp>
 #include <blackout/Mod.hpp>
 
 #include <format>
@@ -131,7 +131,7 @@ namespace blackout::mods
             }
             if (const std::optional<std::string> problem = planner.add(mod))
             {
-                logLine("mods: {} {} is not loaded: {}", mod.Info.Name, mod.Info.VersionText, *problem);
+                Logger::warn("the mod {} {} is not loaded: {}", mod.Info.Name, mod.Info.VersionText, *problem);
             }
         }
         return planner.take();

@@ -13,8 +13,9 @@
 namespace blackout
 {
     // The runtime, as bRunner starts it: it names what it knows of the game, fixes what
-    // BLACK assumed of the console, adds its features, then loads the mods. Made before the title runs and destroyed once it
-    // has stopped, when the mods stop first and the features' and fixes' hooks go after.
+    // BLACK assumed of the console, adds its features, then loads the mods. Made before the
+    // title runs and destroyed once it has stopped, when the mods stop first and the
+    // features' and fixes' hooks go after.
     class Runtime
     {
     public:

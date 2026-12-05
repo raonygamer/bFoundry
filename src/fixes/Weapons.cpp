@@ -6,12 +6,15 @@
 #include "game/CodeSearch.hpp"
 #include "game/CodeSite.hpp"
 
+#include <blackout/GSymbol.hpp>
 #include <blackout/HookGroup.hpp>
+#include <blackout/Logger.hpp>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <string_view>
 #include <utility>
 
@@ -19,10 +22,9 @@ namespace blackout::fixes
 {
     namespace
     {
-        // A weapon's fire update, stdcall with 8 arguments, the weapon the first:
-        // push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Its returns, ret 0x20, which
-        // show it is the function the hook expects.
-        constexpr game::CodeSite s_FireUpdate{ 0x001EEFD0, "51 53 55 8B 6C 24 10 8A D8 8B 85 F0" };
+        // WeaponInstance::updateFire, the weapon its first argument; the other seven are not
+        // known yet. Its returns, ret 0x20, which show it is the function the hook expects.
+        using UpdateFire = void(GPointer<layout::WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
         constexpr std::array<game::CodeSite, 5> s_FireReturns{ {
             { 0x001EF142, "C2 20 00 C7 07 0A 00 00 00 C7 47 0C" },
             { 0x001EF687, "C2 20 00 8B 8F 98 00 00 00 89 48 14" },
@@ -30,9 +32,8 @@ namespace blackout::fixes
             { 0x001EFE1C, "C2 20 00 66 83 78 18 00 0F 8E D4 00" },
             { 0x001F014C, "C2 20 00 90" },
         } };
-        // A player's animation update, stdcall with the controller as its one argument:
-        // sub esp, 8; push ebp; mov ebp, [esp+0x10]. Its returns, ret 4, likewise.
-        constexpr game::CodeSite s_AnimationUpdate{ 0x0017B130, "83 EC 08 55 8B 6C 24 10 33 C0 8B CD" };
+        // AnimationController::update. Its returns, ret 4, likewise.
+        using UpdateAnimation = void(GPointer<layout::AnimationController>);
         constexpr std::array<game::CodeSite, 3> s_AnimateReturns{ {
             { 0x0017B2BC, "C2 04 00 8B F0 BF ? ? ? ? B9 04" },
             { 0x0017B2EB, "C2 04 00 6A 06 68 ? ? ? ? 53 E8" },
@@ -87,18 +88,10 @@ namespace blackout::fixes
             return world && player && player == &world->Local;
         }
 
-        template <typename T>
-        T* argument(const bjit::CallFrame& frame)
+        Fire startFire(GPointer<layout::WeaponInstance> weapon)
         {
-            const bjit::Address address = frame.argument(0);
-            return address ? bjit::toPointer<T>(address) : nullptr;
-        }
-
-        Fire startFire(const bjit::CallFrame& frame)
-        {
-            auto* weapon = argument<layout::WeaponInstance>(frame);
             const layout::World* world = layout::World::get();
-            return weapon && world ? Fire{ weapon, weapon->Wait, world->Timer.Delta } : Fire{};
+            return weapon && world ? Fire{ weapon.get(), weapon->Wait, world->Timer.Delta } : Fire{};
         }
 
         void finishFire(const Fire& fire)
@@ -135,12 +128,11 @@ namespace blackout::fixes
             });
         }
 
-        Animation startAnimation(const bjit::CallFrame& frame)
+        Animation startAnimation(GPointer<layout::AnimationController> controller)
         {
-            auto* controller = argument<layout::AnimationController>(frame);
             if (controller && controller->Owner && local(controller->Owner.get()) && controller->Clip)
             {
-                return { controller, controller->Clip.get(), controller->Previous ? controller->Previous.get() : nullptr, controller->Clip->FadeSlot };
+                return { controller.get(), controller->Clip.get(), controller->Previous ? controller->Previous.get() : nullptr, controller->Clip->FadeSlot };
             }
             return {};
         }
@@ -228,31 +220,33 @@ namespace blackout::fixes
         }
     }
 
-    void timeWeaponsInFrameTime(HookGroup& hooks)
+    void timeWeaponsInFrameTime(HookGroup& hooks, const GSymbolTable& symbols)
     {
-        constexpr std::array sites{ s_FireUpdate, s_FireReturns[0], s_FireReturns[1], s_FireReturns[2], s_FireReturns[3], s_FireReturns[4], s_AnimationUpdate, s_AnimateReturns[0], s_AnimateReturns[1], s_AnimateReturns[2], s_HoldSound, s_Zoom, s_Recoil, s_BeginSway, s_EndSway, s_ReloadBlur };
+        const GFunction updateFire = symbols.function<UpdateFire>("WeaponInstance::updateFire");
+        const GFunction updateAnimation = symbols.function<UpdateAnimation>("AnimationController::update");
+        if (!updateFire || !updateAnimation)
+        {
+            Logger::warn("weapons' timing left out: their updates are not named");
+            return;
+        }
+        constexpr std::array sites{ s_FireReturns[0], s_FireReturns[1], s_FireReturns[2], s_FireReturns[3], s_FireReturns[4], s_AnimateReturns[0], s_AnimateReturns[1], s_AnimateReturns[2], s_HoldSound, s_Zoom, s_Recoil, s_BeginSway, s_EndSway, s_ReloadBlur };
         if (!game::present(game::CodeSearch(*runner().Recompiler), "weapons' timing", sites))
         {
             return;
         }
-        hooks.hookFunction(s_FireUpdate.Address, [](bjit::CallFrame& frame)
+        // Where the update does not return, the hook ends with it, and nothing is finished.
+        hooks.hookFunction(updateFire, [](GOriginal<UpdateFire>& original, GPointer<layout::WeaponInstance> weapon, auto... rest)
         {
-            const Fire fire = startFire(frame);
-            frame.callOriginal();
-            if (!frame.ended())
-            {
-                finishFire(fire);
-            }
-        }, bjit::CallingConvention::Stdcall, 8);
-        hooks.hookFunction(s_AnimationUpdate.Address, [](bjit::CallFrame& frame)
+            const Fire fire = startFire(weapon);
+            original(weapon, rest...);
+            finishFire(fire);
+        }, bjit::CallingConvention::Stdcall);
+        hooks.hookFunction(updateAnimation, [](GOriginal<UpdateAnimation>& original, GPointer<layout::AnimationController> controller)
         {
-            const Animation animation = startAnimation(frame);
-            frame.callOriginal();
-            if (!frame.ended())
-            {
-                finishAnimation(animation);
-            }
-        }, bjit::CallingConvention::Stdcall, 1);
+            const Animation animation = startAnimation(controller);
+            original(controller);
+            finishAnimation(animation);
+        }, bjit::CallingConvention::Stdcall);
         hooks.hookInstruction(s_HoldSound.Address, &holdSound);
         hooks.hookInstruction(s_Zoom.Address, &zoom);
         hooks.hookInstruction(s_Recoil.Address, &recoil);

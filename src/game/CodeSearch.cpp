@@ -1,6 +1,6 @@
 #include "game/CodeSearch.hpp"
 
-#include "Log.hpp"
+#include <blackout/Logger.hpp>
 
 #include <bjit/Recompiler.hpp>
 
@@ -16,7 +16,7 @@ namespace blackout::game
         const auto parsed = hat::parse_signature(signature);
         if (!parsed.has_value())
         {
-            logLine("code search: the signature {} does not parse", signature);
+            Logger::error("the code signature {} does not parse", signature);
             return std::nullopt;
         }
         const bjit::XBEImage* image = m_Recompiler.image();
@@ -40,12 +40,12 @@ namespace blackout::game
             }
             if (hat::find_pattern(first.get() + 1, end, parsed.value()).has_result())
             {
-                logLine("code search: the signature {} matches more than once in {}", signature, section);
+                Logger::warn("the code signature {} matches more than once in {}", signature, section);
                 return std::nullopt;
             }
             return static_cast<bjit::Address>(bjit::toAddress(first.get()) + offset);
         }
-        logLine("code search: the signature {} does not match in {}", signature, section);
+        Logger::warn("the code signature {} does not match in {}", signature, section);
         return std::nullopt;
     }
 
@@ -54,7 +54,7 @@ namespace blackout::game
         const auto parsed = hat::parse_signature(signature);
         if (!parsed.has_value())
         {
-            logLine("code search: the signature {} does not parse", signature);
+            Logger::error("the code signature {} does not parse", signature);
             return false;
         }
         const bjit::XBEImage* image = m_Recompiler.image();
