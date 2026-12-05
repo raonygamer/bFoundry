@@ -28,15 +28,85 @@ namespace blackout::apt
 
     static_assert(sizeof(Matrix) == 0x18 && sizeof(CXForm) == 0x20);
 
+    // A clip's extent, in the space of the matrix it is measured through.
+    struct Bounds
+    {
+        float Left = 0.f, Top = 0.f, Right = 0.f, Bottom = 0.f;
+
+        bool valid() const noexcept
+        {
+            return Right > Left && Bottom > Top;
+        }
+    };
+
+    static_assert(sizeof(Bounds) == 0x10);
+
+    // One of the commands a frame of a sprite's timeline runs as it is reached: a
+    // PlaceObject places a character at a depth, with a matrix where its flags say so; an
+    // action runs ActionScript. As the menus' timelines hold them: the selector's frames
+    // place its parts at their odd depths with matrices that match the parts as played.
+    struct FrameCommand
+    {
+        static constexpr std::uint32_t ActionType = 1;
+        static constexpr std::uint32_t PlaceObjectType = 3;
+        // In a PlaceObject's Flags: Transform is set.
+        static constexpr std::uint32_t HasMatrix = 4;
+
+        std::uint32_t Type;
+        std::uint32_t Flags;
+        std::uint32_t Depth;
+        std::uint32_t Character;
+        Matrix Transform;
+
+        bool placesWithMatrix() const noexcept
+        {
+            return Type == PlaceObjectType && (Flags & HasMatrix) != 0;
+        }
+    };
+
+    static_assert(offsetof(FrameCommand, Depth) == 0x08 && offsetof(FrameCommand, Transform) == 0x10);
+
+    // A frame of a sprite's timeline: the commands it runs.
+    struct TimelineFrame
+    {
+        std::uint32_t Count;
+        GPointer<const GPointer<const FrameCommand>> Commands;
+    };
+
+    static_assert(sizeof(TimelineFrame) == 8);
+
     // AptCharacter, what a character instance plays: as far as a sprite's goes.
     struct Character
     {
-        Padding<0x24> Unknown0;
+        Padding<0x08> Unknown0;
+        // A sprite's timeline: its frames.
+        std::uint32_t Count;
+        GPointer<const TimelineFrame> Frames;
+        Padding<0x24 - 0x10> Unknown10;
         // The length of a frame of a sprite's timeline.
         std::uint32_t FrameMilliseconds;
+
+        // Runs visit(frame, command) for each PlaceObject command with a matrix in the
+        // first limit frames, in order, until it returns false.
+        template <typename Visitor>
+        void visitPlacements(std::uint32_t limit, Visitor visit) const
+        {
+            for (std::uint32_t frame = 0; Frames && frame < Count && frame < limit; ++frame)
+            {
+                const TimelineFrame& commands = Frames[frame];
+                for (std::uint32_t index = 0; commands.Commands && index < commands.Count; ++index)
+                {
+                    const GPointer<const FrameCommand> command = commands.Commands[index];
+                    if (command && command->placesWithMatrix() && !visit(frame, *command))
+                    {
+                        return;
+                    }
+                }
+            }
+        }
     };
 
-    static_assert(offsetof(Character, FrameMilliseconds) == 0x24);
+    static_assert(offsetof(Character, Count) == 0x08 && offsetof(Character, Frames) == 0x0C && offsetof(Character, FrameMilliseconds) == 0x24);
 
     struct CIH;
 
@@ -140,6 +210,10 @@ namespace blackout::apt
 
         // A sprite's or a movie's instance data, if it is one.
         GPointer<SpriteInst> sprite() const noexcept;
+        // What a sprite or a movie plays, if it is one.
+        GPointer<const Character> character() const noexcept;
+        // Whether a sprite's or a movie's timeline plays.
+        bool playing() const noexcept;
         // A text field's instance data, if it is one.
         GPointer<TextInst> text() const noexcept;
         // The first of a sprite's or a movie's children, if any.
@@ -161,9 +235,9 @@ namespace blackout::apt
         static constexpr std::int32_t LoadingLevel = 5;
 
         // gpPool, which _AptGetAnimationAtLevel reads at 0x0F3E23.
-        static constexpr game::Address Current{ 0x002EC988 };
+        static constexpr game::Address Current = { 0x002EC988 };
         // One once Apt has loaded its movies and runs them.
-        static constexpr game::Address Ready{ 0x002ED408 };
+        static constexpr game::Address Ready = { 0x002ED408 };
 
         Padding<0x18> Unknown0;
         // displayList: the levels' movies, the first where its state points.

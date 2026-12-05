@@ -1,0 +1,57 @@
+#pragma once
+
+#include "apt/Script.hpp"
+#include "hooks/OwnedHookGroup.hpp"
+#include "interface/HUDPlacement.hpp"
+#include "interface/MenuTiming.hpp"
+#include "ui/ClipGeometry.hpp"
+#include "ui/animation/MenuAnimation.hpp"
+#include "ui/animation/MovieInterpolation.hpp"
+
+#include <blackout/GFunction.hpp>
+#include <blackout/GSymbol.hpp>
+
+namespace blackout::interface
+{
+    // The game's interface on bRunner's display: the menus' movies timed as the settings
+    // ask, laid out for the widened screen, their openings played over the rows they show
+    // and their motion drawn between Apt's frames; the HUD kept in proportion on a
+    // widescreen TV. Each part is placed where the game's code is as it expects, as the
+    // interface is made, before the title runs, and removed as it is destroyed.
+    class Interface
+    {
+    public:
+        Interface(bjit::Recompiler& recompiler, const GSymbolTable& symbols);
+
+        // Whether the menus' timing was placed, which its settings change.
+        bool timed() const noexcept
+        {
+            return m_Timed;
+        }
+
+        // The menus' selector, as laid out for the display.
+        const ui::animation::SelectorLayout& selector() const noexcept
+        {
+            return m_Animation.selector();
+        }
+
+    private:
+        void installMenus(const GSymbolTable& symbols);
+        void installDrawing(const GSymbolTable& symbols);
+        // After Apt advances the menus.
+        void layOut();
+        // Around Apt's drawing of the front end's movies.
+        void draw(bjit::CallFrame& frame);
+
+        apt::Script m_Script;
+        ui::ClipGeometry m_Geometry;
+        GFunction<void(std::uint32_t)> m_AptAdvance;
+        MenuTiming m_Timing;
+        ui::animation::MenuAnimation m_Animation;
+        ui::animation::MovieInterpolation m_Interpolation;
+        HUDPlacement m_HUD;
+        bool m_Timed = false;
+        // Last, so that its hooks go first.
+        hooks::OwnedHookGroup m_Hooks;
+    };
+}

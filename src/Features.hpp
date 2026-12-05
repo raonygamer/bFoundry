@@ -1,7 +1,10 @@
 #pragma once
 
 #include "hooks/OwnedHookGroup.hpp"
+#include "interface/Interface.hpp"
 #include "settings/Settings.hpp"
+
+#include <blackout/GSymbol.hpp>
 
 #include <filesystem>
 
@@ -22,10 +25,16 @@ namespace blackout
     public:
         // settings is the runtime's settings file, which gains the settings it lacks. The
         // pages added to options refer to the features, which must outlive the menu.
-        Features(bjit::Recompiler& recompiler, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
+        Features(bjit::Recompiler& recompiler, const GSymbolTable& symbols, const std::filesystem::path& settings, ui::options::OptionCatalog& options);
+
+        const interface::Interface& interface() const noexcept
+        {
+            return m_Interface;
+        }
 
     private:
         hooks::OwnedHookGroup m_Hooks;
         Settings m_Settings;
+        interface::Interface m_Interface;
     };
 }

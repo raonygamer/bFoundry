@@ -19,11 +19,12 @@ namespace blackout::ui::options
         // The front end's update (0x124330), with the front end in EBP, right after it has
         // read the frame's press (call 0x118B70) and before it runs the page: cmp dword
         // [ebp+0x3884], 1; push ebx; jne.
-        constexpr game::CodeSite s_PageInput{ 0x00124374, "83 BD 84 38 00 00 01 53 0F 85" };
+        constexpr game::CodeSite s_PageInput = { 0x00124374, "83 BD 84 38 00 00 01 53 0F 85" };
     }
 
-    OptionsMenu::OptionsMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, OptionCatalog& catalog) :
+    OptionsMenu::OptionsMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, OptionCatalog& catalog, const animation::SelectorLayout& selector) :
         m_Catalog(catalog),
+        m_Selector(selector),
         m_Script(symbols),
         m_Hooks(recompiler)
     {
@@ -31,7 +32,7 @@ namespace blackout::ui::options
         {
             return;
         }
-        constexpr std::array sites{ s_PageInput };
+        constexpr std::array sites = { s_PageInput };
         if (!game::present(game::CodeSearch(recompiler), "the options menus", sites) || !m_Texts.hook(m_Hooks, symbols))
         {
             return;
@@ -92,7 +93,13 @@ namespace blackout::ui::options
                 return;
             }
             m_Entered = true;
-            if (!m_List.update(m_Script, m_Texts, m_Catalog.pages()[*m_Page], *m_Layout, input))
+            // A page of one row has nowhere to move: the movie would play the selector out
+            // and back in to the same row.
+            if ((input == layout::MenuInput::Up || input == layout::MenuInput::Down) && m_Catalog.pages()[*m_Page].Rows.size() < 2)
+            {
+                frontEnd.Input = layout::MenuInput::None;
+            }
+            if (!m_List.update(m_Script, m_Texts, m_Catalog.pages()[*m_Page], *m_Layout, m_Selector, input))
             {
                 // Back to the game page as it was.
                 const std::string_view gamePage = m_Layout->Page;

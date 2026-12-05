@@ -17,7 +17,7 @@ namespace blackout::ui
         // The table the string IDs hash by, 256 words, which the game's hash of a name
         // (0xBF2A0, which the lookup by name at 0x1F3AC0 calls) reads at 0xBF2BD (USA
         // default.xbe).
-        constexpr game::Address HashTable{ 0x002AC908 };
+        constexpr game::Address HashTable = { 0x002AC908 };
         // How deep a text field may sit in the clip searched: a row's text field is in a
         // sprite in the row.
         constexpr std::uint32_t MostDepth = 4;

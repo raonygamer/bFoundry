@@ -63,6 +63,8 @@ Format project C and C++ sources with clang-format 23.1.5 and the repository’s
 
 Separate adjacent definition blocks, including struct and class definitions, with one blank line. The shared clang-format preset enforces this spacing.
 
+Initialize a variable or a data member with ` = `, a braced list included: `constexpr game::Address TitleFade = { 0x000D71A0 };`, `std::array<float, 2> Travel = {};`, not `TitleFade{ 0x000D71A0 }`. Braces without ` = ` are for temporaries and constructor initializer lists, as `return { left, top };` or `m_Hooks(recompiler)`, and for types whose constructor is explicit.
+
 ## File references in agent sessions
 
 When an agent or session message refers to a file, folder or line, write it as a Markdown link with a path relative to the repository root, so it opens from the editor: `[Main.cpp](src/Main.cpp)`, `[Main.cpp:20](src/Main.cpp#L20)`, `[Main.cpp:20-27](src/Main.cpp#L20-L27)`, `[src/](src/)`. Do not use backticks or HTML tags in place of a link. Name a file outside the repository by its complete absolute path.

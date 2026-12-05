@@ -45,7 +45,7 @@ namespace blackout::ui
     // The fonts the game loads, of which the font lookup at 0x13CD0 searches two.
     struct GameFonts
     {
-        static constexpr game::Address Current{ 0x002D45F0 };
+        static constexpr game::Address Current = { 0x002D45F0 };
 
         Padding<0x2107C> Unknown0;
         std::array<GPointer<const Font>, 2> Fonts;

@@ -79,6 +79,10 @@ add_library(BlackoutRuntime MODULE
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
     src/hooks/OwnedHookGroup.cpp
+    src/interface/HUDPlacement.cpp
+    src/interface/Interface.cpp
+    src/interface/MenuRails.cpp
+    src/interface/MenuTiming.cpp
     src/mods/LoadOrder.cpp
     src/mods/Manifest.cpp
     src/mods/ModDiscovery.cpp
@@ -91,9 +95,15 @@ add_library(BlackoutRuntime MODULE
     src/settings/Settings.cpp
     src/symbols/GameSymbols.cpp
     src/symbols/SymbolRegistry.cpp
+    src/ui/ClipGeometry.cpp
     src/ui/MenuFont.cpp
     src/ui/MenuScript.cpp
     src/ui/TextBindings.cpp
+    src/ui/animation/MenuAnimation.cpp
+    src/ui/animation/MenuOpeningGeometry.cpp
+    src/ui/animation/MovieInterpolation.cpp
+    src/ui/animation/RowReveal.cpp
+    src/ui/animation/SelectorLayout.cpp
     src/ui/options/OptionCatalog.cpp
     src/ui/options/OptionColumns.cpp
     src/ui/options/OptionLayout.cpp

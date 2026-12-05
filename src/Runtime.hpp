@@ -34,7 +34,7 @@ namespace blackout
     private:
         symbols::SymbolRegistry m_Symbols;
         // The runtime's own names in it.
-        symbols::OwnedSymbols m_OwnSymbols{ m_Symbols, this };
+        symbols::OwnedSymbols m_OwnSymbols = { m_Symbols, this };
         fixes::GameFixes m_Fixes;
         // The pages the features add to the options menu, which outlive it.
         ui::options::OptionCatalog m_Options;

@@ -5,7 +5,7 @@
 namespace blackout::ui::options
 {
     // As the movies lay them out (USA default.xbe's OptionsMenuXbox and PauseMenuOptionXbox).
-    const OptionLayout OptionLayout::Title{
+    const OptionLayout OptionLayout::Title = {
         "OptionsMenuXbox",
         "TextAnim",
         "controllerButton",
@@ -18,7 +18,7 @@ namespace blackout::ui::options
         4,
     };
 
-    const OptionLayout OptionLayout::Pause{
+    const OptionLayout OptionLayout::Pause = {
         "PauseMenuOptionXbox",
         "",
         "toggleCrouchButton",

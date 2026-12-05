@@ -68,6 +68,10 @@ namespace blackout::fixes::layout
     {
         // PageState of a page that runs: loaded, and not in a transition.
         static constexpr std::uint32_t RunningPage = 2;
+        // Leaving while the page's movie plays out to its last frame.
+        static constexpr std::uint32_t PlayingOut = 2;
+        // The front end, while the game is in it: null in a mission.
+        static constexpr game::Address Current = { 0x002D199C };
 
         Padding<0x4C> Unknown0;
         // Updated by the front end's update at 0x20F0DE, which then reads its state
@@ -99,6 +103,12 @@ namespace blackout::fixes::layout
         Padding<0x390F - 0x3890> Unknown3890;
         // Nonzero once the front end has started (read at 0x124358).
         std::uint8_t Ready;
+
+        static FrontEnd* current() noexcept
+        {
+            const auto frontEnd = bjit::load<Address>(Current);
+            return frontEnd != 0 ? bjit::toPointer<FrontEnd>(frontEnd) : nullptr;
+        }
 
         std::string_view page() const noexcept
         {
@@ -149,6 +159,6 @@ namespace blackout::fixes::layout
 
     static_assert(sizeof(FilmEntry) == 12);
 
-    inline constexpr game::Address FilmTable{ 0x0029D9C8 };
+    inline constexpr game::Address FilmTable = { 0x0029D9C8 };
     inline constexpr std::uint32_t FilmCount = 26;
 }

@@ -121,7 +121,7 @@ namespace blackout
         R withRegisters(std::initializer_list<bjit::RegisterValue> registers, Arguments... arguments) const
         {
             constexpr std::size_t Words = (std::size_t{ 0 } + ... + detail::ArgumentWords<Arguments>);
-            std::array<std::uint32_t, Words> stack{};
+            std::array<std::uint32_t, Words> stack = {};
             if constexpr (Words != 0)
             {
                 std::size_t index = 0;

@@ -1,6 +1,7 @@
 #include "ui/options/OptionList.hpp"
 
 #include "ui/MenuScript.hpp"
+#include "ui/animation/SelectorLayout.hpp"
 #include "ui/options/OptionCatalog.hpp"
 
 #include <blackout/Logger.hpp>
@@ -63,6 +64,13 @@ namespace blackout::ui::options
         }
         // The copies' frame actions, before they are made buttons.
         script.runActions();
+        for (const Row& row : m_Rows)
+        {
+            if (const GPointer<apt::CIH> label = row.Name->firstChild())
+            {
+                label->Matrix.A = label->Matrix.D = 1.f;
+            }
+        }
         for (std::size_t index = 0; index < m_Rows.size(); ++index)
         {
             const GPointer<apt::Value> button = m_Rows[index].Name.as<apt::Value>();
@@ -126,7 +134,7 @@ namespace blackout::ui::options
             const GPointer<apt::CIH> value = row.Value->firstChild();
             if (label && value)
             {
-                label->Matrix.A = label->Matrix.D = 1.f;
+                // Its scale is the highlight's, which enlarges it as the row takes the focus.
                 label->Matrix.X = origin + row.Columns.labelX() / m_Layout->Scale;
                 value->Matrix = label->Matrix;
                 value->Matrix.X = origin;
@@ -135,7 +143,7 @@ namespace blackout::ui::options
         }
     }
 
-    bool OptionList::update(MenuScript& script, TextBindings& texts, OptionPage& page, const OptionLayout& layout, MenuInput input)
+    bool OptionList::update(MenuScript& script, TextBindings& texts, OptionPage& page, const OptionLayout& layout, const animation::SelectorLayout& selector, MenuInput input)
     {
         const GPointer<apt::CIH> main = MenuScript::clip(MenuScript::root().as<apt::Value>(), "Main");
         const GPointer<apt::CIH> holder = layout.Holder.empty() ? main : MenuScript::clip(main.as<apt::Value>(), layout.Holder);
@@ -156,7 +164,10 @@ namespace blackout::ui::options
         }
         const GPointer<apt::Value> focus = MenuScript::focus();
         const GPointer<const Font> font = GameFonts::menu();
-        const float room = layout.RightEdge - ValueMargin;
+        // The values end at the selector's right tick, which the layout moves out with the
+        // selector on a wide display.
+        const float edge = main ? selector.rightEdge(main->child("ButtonSelector")) : 0.f;
+        const float room = (edge > 0.f ? edge : layout.RightEdge) - ValueMargin;
         std::size_t focused = m_Rows.size();
         for (std::size_t index = 0; index < m_Rows.size(); ++index)
         {

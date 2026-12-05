@@ -45,7 +45,7 @@ namespace blackout::mods
                     Logger::warn("the mod {} {} is not built for {}", manifest->Name, manifest->VersionText, platform::SharedLibrary::systemName());
                     continue;
                 }
-                InstalledMod mod{ std::move(*manifest), folder, folder / platform::SharedLibrary::fileName("mod"), bundled };
+                InstalledMod mod = { std::move(*manifest), folder, folder / platform::SharedLibrary::fileName("mod"), bundled };
                 if (!fs::is_regular_file(mod.Library))
                 {
                     Logger::warn("the mod in {} has no {}", folder.string(), mod.Library.filename().string());

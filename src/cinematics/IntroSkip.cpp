@@ -21,12 +21,12 @@ namespace blackout::cinematics
 
         // The front end's update of its film player, with the front end in EBP: lea eax,
         // [ebp+0x4C]; call 0x209DC0; cmp dword [ebp+0x1F4], 0x37.
-        constexpr game::CodeSite s_FilmUpdate{ 0x0020F0DE, "8D 45 4C E8 ? ? ? ? 83 BD F4 01 00 00 37" };
+        constexpr game::CodeSite s_FilmUpdate = { 0x0020F0DE, "8D 45 4C E8 ? ? ? ? 83 BD F4 01 00 00 37" };
         // The film player's states from its film's start to its end.
         constexpr std::uint32_t s_FirstState = 2;
         constexpr std::uint32_t s_LastState = 0x1C;
 
-        constexpr std::array<std::string_view, 2> s_Intros{ "LO_", "02_" };
+        constexpr std::array<std::string_view, 2> s_Intros = { "LO_", "02_" };
 
         std::atomic<bool> s_Skipping = false;
 
@@ -65,7 +65,7 @@ namespace blackout::cinematics
 
     bool skipIntros(HookGroup& hooks)
     {
-        constexpr std::array sites{ s_FilmUpdate };
+        constexpr std::array sites = { s_FilmUpdate };
         if (!game::present(game::CodeSearch(*runner().Recompiler), "skipping the intros", sites))
         {
             return false;

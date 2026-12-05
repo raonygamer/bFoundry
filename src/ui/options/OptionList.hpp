@@ -14,6 +14,11 @@ namespace blackout::ui
     class MenuScript;
 }
 
+namespace blackout::ui::animation
+{
+    class SelectorLayout;
+}
+
 namespace blackout::ui::options
 {
     struct OptionPage;
@@ -27,7 +32,7 @@ namespace blackout::ui::options
     public:
         // Builds the rows over the page shown, once, then shows their values and changes
         // them with left, right and confirm. False where the page is not as layout has it.
-        bool update(MenuScript& script, TextBindings& texts, OptionPage& page, const OptionLayout& layout, fixes::layout::MenuInput input);
+        bool update(MenuScript& script, TextBindings& texts, OptionPage& page, const OptionLayout& layout, const animation::SelectorLayout& selector, fixes::layout::MenuInput input);
 
         // Forgets the rows, for the next page.
         void reset() noexcept;

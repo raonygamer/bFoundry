@@ -44,7 +44,7 @@ namespace
         s_Runtime.reset();
     }
 
-    constexpr brunner::RuntimeModule s_Module{ brunner::RuntimeABIVersion, sizeof(brunner::RuntimeModule), &start, &stop };
+    constexpr brunner::RuntimeModule s_Module = { brunner::RuntimeABIVersion, sizeof(brunner::RuntimeModule), &start, &stop };
 }
 
 BLACKOUT_EXPORT const brunner::RuntimeModule* BlackoutQueryRuntime(std::uint32_t version)

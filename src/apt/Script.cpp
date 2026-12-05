@@ -87,7 +87,7 @@ namespace blackout::apt
 
     bool Script::setVariable(std::string_view path, std::string_view text)
     {
-        std::array<Text, 2> staged{};
+        std::array<Text, 2> staged = {};
         if (!m_SetVariableText || !stage(std::array{ path, text }, staged))
         {
             return false;
@@ -145,7 +145,7 @@ namespace blackout::apt
 
     GPointer<String> Script::newString(std::string_view text)
     {
-        std::array<Text, 1> staged{};
+        std::array<Text, 1> staged = {};
         if (!m_CreateString || !stage(std::array{ text }, staged))
         {
             return nullptr;

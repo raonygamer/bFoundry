@@ -25,7 +25,7 @@ namespace blackout::fixes
         // WeaponInstance::updateFire, the weapon its first argument; the other seven are not
         // known yet. Its returns, ret 0x20, which show it is the function the hook expects.
         using UpdateFire = void(GPointer<layout::WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
-        constexpr std::array<game::CodeSite, 5> s_FireReturns{ {
+        constexpr std::array<game::CodeSite, 5> s_FireReturns = { {
             { 0x001EF142, "C2 20 00 C7 07 0A 00 00 00 C7 47 0C" },
             { 0x001EF687, "C2 20 00 8B 8F 98 00 00 00 89 48 14" },
             { 0x001EF6DB, "C2 20 00 89 58 14 84 D2 74 35 8B 85" },
@@ -34,25 +34,25 @@ namespace blackout::fixes
         } };
         // AnimationController::update. Its returns, ret 4, likewise.
         using UpdateAnimation = void(GPointer<layout::AnimationController>);
-        constexpr std::array<game::CodeSite, 3> s_AnimateReturns{ {
+        constexpr std::array<game::CodeSite, 3> s_AnimateReturns = { {
             { 0x0017B2BC, "C2 04 00 8B F0 BF ? ? ? ? B9 04" },
             { 0x0017B2EB, "C2 04 00 6A 06 68 ? ? ? ? 53 E8" },
             { 0x0017B3B1, "C2 04 00 CC CC CC CC" },
         } };
         // A weapon sound that holds for the seconds in its second stack argument:
         // push ebp; mov ebp, esp; mov ecx, [eax+0x58].
-        constexpr game::CodeSite s_HoldSound{ 0x0013FC20, "55 8B EC 8B 48 58 83 E4 F0 85 C9 74" };
+        constexpr game::CodeSite s_HoldSound = { 0x0013FC20, "55 8B EC 8B 48 58 83 E4 F0 85 C9 74" };
         // The zoom's update, the weapon in ECX and the next magnification in XMM0:
         // mov eax, [0x2D12B8]; mov dl, [eax+0x16A4].
-        constexpr game::CodeSite s_Zoom{ 0x001BB2BA, "A1 ? ? ? ? 8A 90 A4 16 00 00 84" };
+        constexpr game::CodeSite s_Zoom = { 0x001BB2BA, "A1 ? ? ? ? 8A 90 A4 16 00 00 84" };
         // The recoil's share kept each step in XMM0: mulss xmm0, [ebx+0x4C4].
-        constexpr game::CodeSite s_Recoil{ 0x001E5FB7, "F3 0F 59 83 C4 04 00 00 8B 83 24 03" };
+        constexpr game::CodeSite s_Recoil = { 0x001E5FB7, "F3 0F 59 83 C4 04 00 00 8B 83 24 03" };
         // The sway's update, the weapon's motion in EAX: movss xmm1, [eax+0xF4]; and its end.
-        constexpr game::CodeSite s_BeginSway{ 0x001E6392, "F3 0F 10 88 F4 00 00 00 F3 0F 10 80" };
-        constexpr game::CodeSite s_EndSway{ 0x001E644A, "89 44 24 1C C7 44 24 14 00 00 00 80" };
+        constexpr game::CodeSite s_BeginSway = { 0x001E6392, "F3 0F 10 88 F4 00 00 00 F3 0F 10 80" };
+        constexpr game::CodeSite s_EndSway = { 0x001E644A, "89 44 24 1C C7 44 24 14 00 00 00 80" };
 
         // The weapon's firing animations, which may start while it is ready to fire.
-        constexpr std::array<std::string_view, 6> s_ShotAnimations{ "S_100", "S_110", "S_114", "S_130", "S_170", "S_176" };
+        constexpr std::array<std::string_view, 6> s_ShotAnimations = { "S_100", "S_110", "S_114", "S_130", "S_170", "S_176" };
         // A firing loop's animation.
         constexpr std::uint32_t s_LoopAnimation = 3;
 
@@ -74,7 +74,7 @@ namespace blackout::fixes
         struct Sway
         {
             layout::WeaponMotion* Motion = nullptr;
-            std::array<float, 2> Gains{};
+            std::array<float, 2> Gains = {};
         };
 
         thread_local Sway s_Sway;
@@ -210,7 +210,7 @@ namespace blackout::fixes
 
         // A reload's blur, set in the player's animation update with the clip in ECX and
         // its frames times the game's step in XMM0: movss xmm1, [0x295C6C]; xorps xmm2, xmm2.
-        constexpr game::CodeSite s_ReloadBlur{ 0x0017B31C, "F3 0F 10 0D ? ? ? ? 0F 57 D2 F3 0F 59 C1" };
+        constexpr game::CodeSite s_ReloadBlur = { 0x0017B31C, "F3 0F 10 0D ? ? ? ? 0F 57 D2 F3 0F 59 C1" };
 
         // The blur holds for the clip's frames at the console's frame rate, not this frame's.
         void holdReloadBlur(bjit::InstructionContext& context)
@@ -229,7 +229,7 @@ namespace blackout::fixes
             Logger::warn("weapons' timing left out: their updates are not named");
             return;
         }
-        constexpr std::array sites{ s_FireReturns[0], s_FireReturns[1], s_FireReturns[2], s_FireReturns[3], s_FireReturns[4], s_AnimateReturns[0], s_AnimateReturns[1], s_AnimateReturns[2], s_HoldSound, s_Zoom, s_Recoil, s_BeginSway, s_EndSway, s_ReloadBlur };
+        constexpr std::array sites = { s_FireReturns[0], s_FireReturns[1], s_FireReturns[2], s_FireReturns[3], s_FireReturns[4], s_AnimateReturns[0], s_AnimateReturns[1], s_AnimateReturns[2], s_HoldSound, s_Zoom, s_Recoil, s_BeginSway, s_EndSway, s_ReloadBlur };
         if (!game::present(game::CodeSearch(*runner().Recompiler), "weapons' timing", sites))
         {
             return;
@@ -258,7 +258,7 @@ namespace blackout::fixes
     namespace
     {
         // The player's movement, its speed per step in XMM1: comiss xmm1, xmm0.
-        constexpr game::CodeSite s_Movement{ 0x001CC672, "0F 2F C8 0F 57 D2 76 10 8D 4C 24 1C" };
+        constexpr game::CodeSite s_Movement = { 0x001CC672, "0F 2F C8 0F 57 D2 76 10 8D 4C 24 1C" };
 
         void move(bjit::InstructionContext& context)
         {
@@ -268,7 +268,7 @@ namespace blackout::fixes
 
     void movePlayerInFrameTime(HookGroup& hooks)
     {
-        constexpr std::array sites{ s_Movement };
+        constexpr std::array sites = { s_Movement };
         if (game::present(game::CodeSearch(*runner().Recompiler), "the player's movement", sites))
         {
             hooks.hookInstruction(s_Movement.Address, &move);

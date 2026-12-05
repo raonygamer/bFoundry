@@ -20,6 +20,18 @@ namespace blackout::apt
         return GPointer<SpriteInst>(Data);
     }
 
+    GPointer<const Character> CIH::character() const noexcept
+    {
+        const GPointer<SpriteInst> data = sprite();
+        return data ? GPointer<const Character>(data->Instance.Character) : nullptr;
+    }
+
+    bool CIH::playing() const noexcept
+    {
+        const GPointer<SpriteInst> data = sprite();
+        return data && data->Instance.Character && (data->Bits & SpriteInst::PlayingFlag) != 0;
+    }
+
     GPointer<TextInst> CIH::text() const noexcept
     {
         if (Value.type() != ValueType::CharacterTextInst || Data == 0 || Data == NoData)

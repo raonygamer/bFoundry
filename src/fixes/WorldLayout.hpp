@@ -22,9 +22,9 @@ namespace blackout::fixes::layout
     struct GameTimer
     {
         // The frames shown, which the update compares with the last it saw (0xBE3F3).
-        static constexpr game::Address Frame{ 0x002F4368 };
+        static constexpr game::Address Frame = { 0x002F4368 };
         // The seconds of a step at the console's frame rate: a thirtieth.
-        static constexpr game::Address RetailStep{ 0x002F3A38 };
+        static constexpr game::Address RetailStep = { 0x002F3A38 };
 
         std::uint32_t LastFrame;
         Padding<0xC - 0x4> Unknown4;
@@ -65,7 +65,7 @@ namespace blackout::fixes::layout
     struct World
     {
         // Read as the world by the loader's wait at 0x1F9130.
-        static constexpr game::Address Current{ 0x002D45D4 };
+        static constexpr game::Address Current = { 0x002D45D4 };
 
         GameTimer Timer;
         Padding<0x30 - sizeof(GameTimer)> Unknown24;
@@ -84,7 +84,7 @@ namespace blackout::fixes::layout
     // take their steps from (0x17B314, 0x206180).
     struct Game
     {
-        static constexpr game::Address Current{ 0x002D45F0 };
+        static constexpr game::Address Current = { 0x002D45F0 };
 
         Padding<0x20120> Unknown0;
         GameTimer Timer;

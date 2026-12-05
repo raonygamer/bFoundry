@@ -56,7 +56,7 @@ namespace blackout::mods
                 }
                 if (test == "^" || test == "~")
                 {
-                    ModVersion upper{ version->Major, version->Minor + 1, 0, {} };
+                    ModVersion upper = { version->Major, version->Minor + 1, 0, {} };
                     if (test == "^" && version->Major != 0)
                     {
                         upper = { version->Major + 1, 0, 0, {} };
@@ -69,7 +69,7 @@ namespace blackout::mods
                     bounds.push_back({ Comparison::Less, upper });
                     continue;
                 }
-                constexpr std::pair<std::string_view, Comparison> tests[]{
+                constexpr std::pair<std::string_view, Comparison> tests[] = {
                     { "", Comparison::Equal },
                     { "=", Comparison::Equal },
                     { ">", Comparison::Greater },

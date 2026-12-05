@@ -50,7 +50,7 @@ namespace blackout::ui::options
 
         Text m_Label;
         Text m_Value;
-        Clock::time_point m_Start{};
+        Clock::time_point m_Start = {};
         GPointer<const Font> m_Font;
         bool m_Focused = false;
     };

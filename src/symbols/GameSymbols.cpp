@@ -22,7 +22,7 @@ namespace blackout::symbols
             game::CodeSite Site;
         };
 
-        constexpr std::array<GameSymbol, 20> KnownSymbols{ {
+        constexpr std::array<GameSymbol, 29> KnownSymbols = { {
             // The C runtime's heap, cdecl: malloc(size), realloc(block, size), free(block).
             { "CRT::malloc", SymbolKind::Function, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } },
             { "CRT::realloc", SymbolKind::Function, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } },
@@ -81,6 +81,32 @@ namespace blackout::symbols
             // ECX: the string with the ID in the language tables at +0xCE8, of which there are
             // 11, or null; null while the table is not loaded (the byte at 0x2F3B0E).
             { "StringTable::lookup", SymbolKind::Function, { 0x001F3A80, "A0 ? ? ? ? 84 C0 53 8B 5C 24 08 75 06 33 C0 5B C2 04 00 56 57 8B F1" } },
+            // void (milliseconds), cdecl, named for what it does: advances the movies Apt
+            // plays by milliseconds, running each frame their timelines reach; the front end
+            // calls it each update at 0x124625.
+            { "AptAdvance", SymbolKind::Function, { 0x00112520, "55 8B EC 83 E4 F8 81 EC 84 01 00 00 53 56 57 33 C0 B9 60 00 00 00" } },
+            // void (levels, a, b), thiscall, ret 8, the pool's display list in ECX, named for
+            // what it does: draws the movies Apt plays; the front end calls it at 0x121EC1.
+            { "AptDisplay", SymbolKind::Function, { 0x0010B400, "81 EC 84 00 00 00 8B 01 8B 08 A0 ? ? ? ? 55 56 33 F6" } },
+            // void (), named for what it does: the bounds of the clip in ECX, as drawn in its
+            // parent's space, into the four floats at EAX, left, top, right and bottom; starts
+            // them from the empty bounds at 0x295D10 and 0x296004.
+            { "AptCIH::measureBounds", SymbolKind::Function, { 0x000E9310, "F3 0F 10 05 ? ? ? ? F3 0F 10 0D ? ? ? ? 50 F3 0F 11 00" } },
+            // void (), cdecl: begins the game's 2D drawing, the front end's Flash (from
+            // 0x121E7D) and the HUD's; sets the 2D flags at 0x2F3694 and 0x2F3714.
+            { "Draw2D::begin", SymbolKind::Function, { 0x000D99A0, "83 EC 20 B8 01 00 00 00 53 33 C9 56 A3 ? ? ? ? A2" } },
+            // void (), cdecl: ends it (the Flash's from 0x121EDB).
+            { "Draw2D::end", SymbolKind::Function, { 0x000D3740, "A1 ? ? ? ? 85 C0 8B 0D ? ? ? ? BA 01 00 00 00 75 18" } },
+            // void (list), stdcall, ret 4, the list in ECX: draws a HUD's items, the player's
+            // from 0x13C02A; calls each item's draw at 0x2139D.
+            { "HUDList::draw", SymbolKind::Function, { 0x000DA4B0, "53 55 56 57 8B F9 8B F0 E8 ? ? ? ? BB 40 00 00 00 33 ED" } },
+            // The 2D batches, cdecl (offset, count, uv), the points in EAX, each {x, y}:
+            // solid rectangles, count pairs of corners.
+            { "Batch2D::solidRectangles", SymbolKind::Function, { 0x000D6AA0, "55 8B EC 83 EC 24 53 56 57 8B F8 A1 ? ? ? ? BE 02 00 00 00" } },
+            // A textured strip of count points.
+            { "Batch2D::texturedStrip", SymbolKind::Function, { 0x000D6850, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 03 00 00 00" } },
+            // Textured rectangles, count pairs of corners.
+            { "Batch2D::texturedRectangles", SymbolKind::Function, { 0x000D6C00, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 01 00 00 00" } },
         } };
     }
 

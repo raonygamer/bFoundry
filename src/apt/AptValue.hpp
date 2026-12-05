@@ -36,7 +36,7 @@ namespace blackout::apt
     {
         // EAStringC::s_EmptyInternalData, the buffer of every empty string, which also marks
         // a free item in a NativeHash.
-        static constexpr game::Address Empty{ 0x002AC7EC };
+        static constexpr game::Address Empty = { 0x002AC7EC };
 
         GPointer<StringData> Data;
 
@@ -183,7 +183,7 @@ namespace blackout::apt
     {
         // gAptActionInterpreter, whose stack AptCallFunction pushes its arguments on
         // (0x1015E0).
-        static constexpr game::Address Global{ 0x00562C08 };
+        static constexpr game::Address Global = { 0x00562C08 };
 
         ValueStack Stack;
         Padding<0x30 - 0x0C> UnknownC;

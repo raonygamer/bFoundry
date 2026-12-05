@@ -45,13 +45,13 @@ namespace blackout::display
         // The zoom's update stores the field of view, 70 degrees over the magnification, in
         // the camera in EAX, the weapon in ECX and the magnification in XMM0:
         // movss [eax+0x750], xmm1; mov ecx, [ecx+0xF0].
-        constexpr game::CodeSite s_StoreView{ 0x001BB2D6, "F3 0F 11 88 50 07 00 00 8B 89 F0 00" };
+        constexpr game::CodeSite s_StoreView = { 0x001BB2D6, "F3 0F 11 88 50 07 00 00 8B 89 F0 00" };
         // The camera's update makes its culling planes from the tangent it just stored, the
         // camera in EBX: call ...; movaps xmm0, [eax]; movaps [esp+0x20], xmm0.
-        constexpr game::CodeSite s_CullingPlanes{ 0x002034D6, "E8 ? ? ? ? 0F 28 00 0F 29 44 24 20" };
+        constexpr game::CodeSite s_CullingPlanes = { 0x002034D6, "E8 ? ? ? ? 0F 28 00 0F 29 44 24 20" };
         // A particle's size on screen, its projection factor in XMM1 and the view in EAX:
         // mulss xmm0, xmm1; movss [esp+0xC], xmm0.
-        constexpr game::CodeSite s_ParticleSize{ 0x0016DF4D, "F3 0F 59 C1 F3 0F 11 44 24 0C F3 0F" };
+        constexpr game::CodeSite s_ParticleSize = { 0x0016DF4D, "F3 0F 59 C1 F3 0F 11 44 24 0C F3 0F" };
 
         constexpr float HalfRadians = std::numbers::pi_v<float> / 360.f;
 
@@ -107,7 +107,7 @@ namespace blackout::display
 
     bool widenView(HookGroup& hooks)
     {
-        constexpr std::array sites{ s_StoreView, s_CullingPlanes, s_ParticleSize };
+        constexpr std::array sites = { s_StoreView, s_CullingPlanes, s_ParticleSize };
         if (!game::present(game::CodeSearch(*runner().Recompiler), "the field of view", sites))
         {
             return false;

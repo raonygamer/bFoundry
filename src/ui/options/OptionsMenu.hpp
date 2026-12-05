@@ -12,6 +12,11 @@
 #include <cstddef>
 #include <optional>
 
+namespace blackout::ui::animation
+{
+    class SelectorLayout;
+}
+
 namespace blackout::ui::options
 {
     class OptionCatalog;
@@ -26,7 +31,9 @@ namespace blackout::ui::options
     class OptionsMenu
     {
     public:
-        OptionsMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, OptionCatalog& catalog);
+        // selector is the menus' selector as laid out, which the rows' values align to; it
+        // must outlive the menu.
+        OptionsMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, OptionCatalog& catalog, const animation::SelectorLayout& selector);
 
     private:
         void update(fixes::layout::FrontEnd& frontEnd);
@@ -34,6 +41,7 @@ namespace blackout::ui::options
         void close();
 
         OptionCatalog& m_Catalog;
+        const animation::SelectorLayout& m_Selector;
         TextBindings m_Texts;
         MenuScript m_Script;
         RootOptions m_Root;

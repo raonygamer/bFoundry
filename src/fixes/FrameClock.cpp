@@ -22,12 +22,12 @@ namespace blackout::fixes
 
         // The clock's update, with the clock in ECX: mov eax, [ecx]; push esi; mov esi,
         // [GameTimer::Frame]; cmp eax, esi.
-        constexpr game::CodeSite s_UpdateTimer{ 0x000BE3F0, "8B 01 56 8B 35 ? ? ? ? 3B C6 74" };
+        constexpr game::CodeSite s_UpdateTimer = { 0x000BE3F0, "8B 01 56 8B 35 ? ? ? ? 3B C6 74" };
         // Where it sets the steps' seconds from RetailStep: movss xmm0, [0x2F3A38];
         // cvtsi2ss xmm1, [ecx+0x18].
-        constexpr game::CodeSite s_RetailStep{ 0x000BE45B, "F3 0F 10 05 ? ? ? ? F3 0F 2A 49 18" };
+        constexpr game::CodeSite s_RetailStep = { 0x000BE45B, "F3 0F 10 05 ? ? ? ? F3 0F 2A 49 18" };
         // Its end, with Time set: pop esi; ret.
-        constexpr game::CodeSite s_TimerUpdated{ 0x000BE48A, "5E C3 CC CC CC CC 8A 41 28 84 C0 74" };
+        constexpr game::CodeSite s_TimerUpdated = { 0x000BE48A, "5E C3 CC CC CC CC 8A 41 28 84 C0 74" };
 
         // The time of a frame, measured once for each of the game's frames.
         struct Sample
@@ -44,9 +44,9 @@ namespace blackout::fixes
             float Time = 0.f;
         };
 
-        std::atomic<Sample> s_Sample{};
+        std::atomic<Sample> s_Sample = {};
         std::mutex s_Measuring;
-        Clock::time_point s_LastFrame{};
+        Clock::time_point s_LastFrame = {};
         thread_local Update s_Update;
 
         void startUpdate(bjit::InstructionContext& context)
@@ -71,7 +71,7 @@ namespace blackout::fixes
 
     bool FrameClock::install(HookGroup& hooks)
     {
-        constexpr std::array sites{ s_UpdateTimer, s_RetailStep, s_TimerUpdated };
+        constexpr std::array sites = { s_UpdateTimer, s_RetailStep, s_TimerUpdated };
         if (!game::present(game::CodeSearch(*runner().Recompiler), "the frame clock", sites))
         {
             return false;

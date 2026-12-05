@@ -134,7 +134,7 @@ namespace blackout
         template <TitleArgument... Arguments>
         constexpr std::array<std::uint32_t, sizeof...(Arguments)> firstWords() noexcept
         {
-            std::array<std::uint32_t, sizeof...(Arguments)> first{};
+            std::array<std::uint32_t, sizeof...(Arguments)> first = {};
             [[maybe_unused]] std::uint32_t word = 0;
             [[maybe_unused]] std::size_t index = 0;
             ((first[index++] = word, word += ArgumentWords<Arguments>), ...);

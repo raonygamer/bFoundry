@@ -55,7 +55,7 @@ namespace blackout::apt
         bool call(std::string_view target, std::string_view method, const Arguments&... arguments)
         {
             const std::array<std::string_view, sizeof...(Arguments) + 2> texts{ target, method, std::string_view(arguments)... };
-            std::array<GPointer<const char>, texts.size()> staged{};
+            std::array<GPointer<const char>, texts.size()> staged = {};
             if (!m_CallFunction || !stage(texts, staged))
             {
                 return false;
