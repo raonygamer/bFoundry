@@ -7,9 +7,9 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -45,6 +45,12 @@ namespace blackout::ui::options
 
         // The page a link opens, or null.
         OptionPage* linked() const noexcept;
+
+        // Where the row is among its page's, the least first.
+        std::int32_t order() const noexcept
+        {
+            return m_Order;
+        }
 
         const std::string& label() const noexcept
         {
@@ -103,8 +109,11 @@ namespace blackout::ui::options
 
         OptionRow(std::string label, Kind kind);
 
+        friend struct OptionPage;
+
         std::string m_Label;
         Kind m_Kind;
+        std::int32_t m_Order = 0;
     };
 
     // Which of the game's options pages a page's entry is on.
@@ -120,6 +129,7 @@ namespace blackout::ui::options
     {
         // Its entry's label and the page's title, in the menus' capitals.
         std::string Title;
+        // In their order; rows of one order keep the order they were added in.
         std::vector<OptionRow> Rows;
         // Runs as the page closes, to keep what changed, and as another opens from it.
         std::function<void()> Closed;
@@ -134,30 +144,65 @@ namespace blackout::ui::options
         // Where its entry is among the catalog's, the least first; pages of one order keep
         // the order they were added in.
         std::int32_t Order = 0;
+
+        // Adds row at order among the rows.
+        void add(OptionRow row, std::int32_t order);
     };
 
-    // The pages the options menu adds, in the order of their entries. Filled before the
-    // title runs; read on the title's thread after.
+    // The pages the options menu adds. Features and mods share a page by its id, each adding
+    // its rows at their orders, and a page under another is a link among its rows rather than
+    // an entry of the menu. Filled before the title runs; read on the title's thread after.
     class BLACKOUT_API OptionCatalog
     {
     public:
-        void add(OptionPage page);
+        // The page id names, made with title and order where it is new. Its entry is at the
+        // least order any caller gave.
+        std::shared_ptr<OptionPage> page(std::string_view id, std::string title, std::int32_t order = 0);
 
-        std::span<OptionPage> pages() noexcept
+        // Shows the page child names under the page parent names, as a link labelled label at
+        // order among its rows, rather than as an entry of the menu.
+        void branch(std::string_view parent, std::string_view child, std::string label, std::int32_t order);
+
+        // The pages with entries, in their order, the empty ones left out; links to empty
+        // pages are left out of their pages' rows.
+        std::span<OptionPage* const> entries();
+
+        // Whether any page has been made.
+        bool empty() const noexcept
         {
-            return m_Pages;
+            return m_Pages.empty();
         }
 
         // The page whose links are rows of the title menu's CONTROLLER SETUP page, if any.
-        void setControlSetup(OptionPage page);
+        void setControlSetup(std::shared_ptr<OptionPage> page);
 
         OptionPage* controlSetup() noexcept
         {
-            return m_ControlSetup ? &*m_ControlSetup : nullptr;
+            return m_ControlSetup.get();
         }
 
     private:
-        std::vector<OptionPage> m_Pages;
-        std::optional<OptionPage> m_ControlSetup;
+        struct NamedPage
+        {
+            std::string ID;
+            std::shared_ptr<OptionPage> Page;
+        };
+
+        struct Branch
+        {
+            std::string Parent;
+            std::string Child;
+            std::string Label;
+            std::int32_t Order;
+        };
+
+        NamedPage* find(std::string_view id) noexcept;
+        void link();
+
+        std::vector<NamedPage> m_Pages;
+        std::vector<Branch> m_Branches;
+        std::vector<OptionPage*> m_Entries;
+        bool m_Linked = false;
+        std::shared_ptr<OptionPage> m_ControlSetup;
     };
 }

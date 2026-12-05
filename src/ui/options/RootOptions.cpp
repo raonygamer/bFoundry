@@ -38,22 +38,14 @@ namespace blackout::ui::options
             return false;
         }
         std::vector<GPointer<apt::CIH>> buttons;
-        std::vector<std::size_t> pages;
+        std::vector<OptionPage*> pages;
         const auto menu = &layout == &OptionLayout::Pause ? OptionMenus::Pause : OptionMenus::Title;
-        std::vector<std::size_t> entries;
-        for (std::size_t index = 0; index < catalog.pages().size(); ++index)
+        for (OptionPage* const page : catalog.entries())
         {
-            if ((static_cast<std::uint32_t>(catalog.pages()[index].Menus) & static_cast<std::uint32_t>(menu)) != 0)
+            if ((static_cast<std::uint32_t>(page->Menus) & static_cast<std::uint32_t>(menu)) == 0)
             {
-                entries.push_back(index);
+                continue;
             }
-        }
-        std::ranges::stable_sort(entries, {}, [&catalog](std::size_t index)
-        {
-            return catalog.pages()[index].Order;
-        });
-        for (const std::size_t index : entries)
-        {
             const std::size_t button = buttons.size();
             const std::string name = std::format("BO_Option{}", button);
             const GPointer<apt::CIH> clip = script.copyClip(holder, layout.SourceClip, name, FirstDepth + static_cast<std::int32_t>(button));
@@ -62,18 +54,18 @@ namespace blackout::ui::options
             {
                 return false;
             }
-            TextBindings::write(text, captions.render(catalog.pages()[index].Title, true));
+            TextBindings::write(text, captions.render(page->Title, true));
             buttons.push_back(clip);
-            pages.push_back(index);
+            pages.push_back(page);
         }
         if (buttons.empty())
         {
             return false;
         }
         // The entries ordered before the game's own lead the page, ahead of its rows.
-        const auto leading = static_cast<std::size_t>(std::ranges::count_if(pages, [&catalog](std::size_t index)
+        const auto leading = static_cast<std::size_t>(std::ranges::count_if(pages, [](const OptionPage* page)
         {
-            return catalog.pages()[index].Order < 0;
+            return page->Order < 0;
         }));
         if (!m_Viewport.bind(holder, layout, buttons, leading))
         {
@@ -145,18 +137,18 @@ namespace blackout::ui::options
         return true;
     }
 
-    std::optional<std::size_t> RootOptions::update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, MenuInput input)
+    OptionPage* RootOptions::update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, MenuInput input)
     {
-        if (catalog.pages().empty())
+        if (catalog.entries().empty())
         {
-            return std::nullopt;
+            return nullptr;
         }
         const GPointer<apt::CIH> main = MenuScript::clip(MenuScript::root().as<apt::Value>(), "Main");
         const GPointer<apt::CIH> holder = layout.Holder.empty() ? main : MenuScript::clip(main.as<apt::Value>(), layout.Holder);
         const GPointer<apt::CIH> anchor = holder ? MenuScript::clip(holder.as<apt::Value>(), layout.Anchor) : nullptr;
         if (!anchor)
         {
-            return std::nullopt;
+            return nullptr;
         }
         // Each time the page loads, its clips are new.
         const bool bound = m_Layout == &layout && holder == m_Holder && anchor == m_Anchor && !m_Buttons.empty() && MenuScript::clip(holder.as<apt::Value>(), "BO_Option0") == m_Buttons.front();
@@ -170,7 +162,7 @@ namespace blackout::ui::options
             {
                 Logger::warn("the runtime's options cannot be added to {}", layout.Page);
                 m_Buttons.clear();
-                return std::nullopt;
+                return nullptr;
             }
         }
         const GPointer<apt::Value> focus = MenuScript::focus();
@@ -205,6 +197,6 @@ namespace blackout::ui::options
         default:
             break;
         }
-        return std::nullopt;
+        return nullptr;
     }
 }

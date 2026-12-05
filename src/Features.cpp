@@ -7,10 +7,11 @@
 #include <blackout/interface/prompts/PromptWording.hpp>
 #include <blackout/ui/FrontEndUpdate.hpp>
 #include <blackout/ui/options/OptionCatalog.hpp>
+#include <blackout/ui/options/SharedPages.hpp>
 
 #include <brunner/Presentation.hpp>
 
-#include <limits>
+#include <string>
 
 namespace blackout
 {
@@ -28,7 +29,6 @@ namespace blackout
         using interface::ColourVision;
         using interface::FrameCounter;
         using interface::MenuTiming;
-        using ui::options::OptionPage;
         using ui::options::OptionRow;
         cinematics::setSkipIntros(m_Settings.flag("cinematics", "skip_intros", false));
         display::setFieldOfView(static_cast<int>(m_Settings.integer("display", "fov", display::ConsoleFieldOfView, display::LeastFieldOfView, display::MostFieldOfView)));
@@ -53,12 +53,20 @@ namespace blackout
             m_Settings.save();
         };
         m_Texts.setLanguageSetting(&m_Language);
-        OptionPage general;
-        general.Title = "blackout-i18n/general";
-        general.Closed = save;
-        // First, as the language is.
-        general.Order = std::numeric_limits<std::int32_t>::min();
-        general.Rows.push_back(OptionRow::custom("blackout-i18n/language", [this]
+        namespace pages = ui::options::pages;
+        const auto shared = [&options, &save](const pages::SharedPage& shared)
+        {
+            auto page = options.page(shared.ID, std::string(shared.Title), shared.Order);
+            page->Closed = save;
+            return page;
+        };
+        for (const pages::SharedPage* under : { &pages::Monitor, &pages::Camera, &pages::Graphics })
+        {
+            options.branch(pages::Display.ID, under->ID, std::string(under->Title), under->Order);
+        }
+        // Each row at the order Blackout Legacy gave it among the rows the features share.
+        const auto general = shared(pages::General);
+        general->add(OptionRow::custom("blackout-i18n/language", [this]
         {
             return m_Language.describe();
         }, [this](int direction)
@@ -69,31 +77,16 @@ namespace blackout
         {
             m_Language.step(1);
             return true;
-        }));
+        }),
+                     71);
         if (cinematics::skipIntros(m_Hooks))
         {
-            general.Rows.push_back(OptionRow::toggle("blackout-cinematics/skip_intros", &cinematics::skipsIntros, [this](bool skipping)
+            general->add(OptionRow::toggle("blackout-cinematics/skip_intros", &cinematics::skipsIntros, [this](bool skipping)
             {
                 cinematics::setSkipIntros(skipping);
                 m_Settings.setFlag("cinematics", "skip_intros", skipping);
-            }));
-        }
-        options.add(std::move(general));
-        OptionPage interfacePage;
-        interfacePage.Title = "INTERFACE";
-        interfacePage.Closed = save;
-        if (m_Interface.timed())
-        {
-            interfacePage.Rows.push_back(OptionRow::toggle("blackout-interface/menu_animations", &MenuTiming::animations, [this](bool playing)
-            {
-                MenuTiming::setAnimations(playing);
-                m_Settings.setFlag("interface", "menu_animations", playing);
-            }));
-            interfacePage.Rows.push_back(OptionRow::range("blackout-interface/animation_speed", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::speed, [this](std::int32_t speed)
-            {
-                MenuTiming::setSpeed(speed);
-                m_Settings.setInteger("interface", "animation_speed", MenuTiming::speed());
-            }));
+            }),
+                         68);
         }
         if (m_Presentation)
         {
@@ -101,39 +94,55 @@ namespace blackout
             {
                 return m_PauseUnfocused;
             };
-            interfacePage.Rows.push_back(OptionRow::toggle("blackout-interface/pause_on_focus_loss", pausing, [this](bool pausing)
+            general->add(OptionRow::toggle("blackout-interface/pause_on_focus_loss", pausing, [this](bool pausing)
             {
                 setPauseUnfocused(pausing);
                 m_Settings.setFlag("interface", "pause_unfocused", pausing);
-            }));
+            }),
+                         70);
+        }
+        if (m_Interface.timed())
+        {
+            const auto interfacePage = shared(pages::Interface);
+            interfacePage->add(OptionRow::toggle("blackout-interface/menu_animations", &MenuTiming::animations, [this](bool playing)
+            {
+                MenuTiming::setAnimations(playing);
+                m_Settings.setFlag("interface", "menu_animations", playing);
+            }),
+                               1);
+            interfacePage->add(OptionRow::range("blackout-interface/animation_speed", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::speed, [this](std::int32_t speed)
+            {
+                MenuTiming::setSpeed(speed);
+                m_Settings.setInteger("interface", "animation_speed", MenuTiming::speed());
+            }),
+                               2);
+        }
+        const auto displayPage = shared(pages::Display);
+        if (m_FrameCounter.install(m_Hooks, symbols))
+        {
+            displayPage->add(OptionRow::toggle("blackout-interface/fps_counter", &FrameCounter::shown, [this](bool shown)
+            {
+                FrameCounter::setShown(shown);
+                m_Settings.setFlag("interface", "fps_counter", shown);
+            }),
+                             14);
+        }
+        if (m_Presentation)
+        {
             const auto mode = [this]
             {
                 return static_cast<std::int32_t>(m_ColourVision.mode());
             };
-            interfacePage.Rows.push_back(OptionRow::choice("blackout-interface/colour_blind_mode", ColourVision::names(), mode, [this](std::int32_t mode)
+            displayPage->add(OptionRow::choice("blackout-interface/colour_blind_mode", ColourVision::names(), mode, [this](std::int32_t mode)
             {
                 m_ColourVision.setMode(mode);
                 m_Settings.setInteger("interface", "colour_blind", m_ColourVision.mode());
-            }));
+            }),
+                             16);
         }
-        if (m_FrameCounter.install(m_Hooks, symbols))
-        {
-            interfacePage.Rows.push_back(OptionRow::toggle("blackout-interface/fps_counter", &FrameCounter::shown, [this](bool shown)
-            {
-                FrameCounter::setShown(shown);
-                m_Settings.setFlag("interface", "fps_counter", shown);
-            }));
-        }
-        if (!interfacePage.Rows.empty())
-        {
-            options.add(std::move(interfacePage));
-        }
-        OptionPage displayPage;
-        displayPage.Title = "blackout-display/display";
-        displayPage.Closed = save;
         if (m_RenderResolution)
         {
-            displayPage.Rows.push_back(OptionRow::custom("blackout-display/render_resolution", [this]
+            shared(pages::Monitor)->add(OptionRow::custom("blackout-display/render_resolution", [this]
             {
                 return m_RenderResolution->label();
             }, [this](int steps)
@@ -144,19 +153,17 @@ namespace blackout
             }, []
             {
                 return false;
-            }));
+            }),
+                                        4);
         }
         if (display::widenView(m_Hooks))
         {
-            displayPage.Rows.push_back(OptionRow::range("blackout-display/field_of_view", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::fieldOfView, [this](std::int32_t degrees)
+            shared(pages::Camera)->add(OptionRow::range("blackout-display/field_of_view", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::fieldOfView, [this](std::int32_t degrees)
             {
                 display::setFieldOfView(degrees);
                 m_Settings.setInteger("display", "fov", display::fieldOfView());
-            }));
-        }
-        if (!displayPage.Rows.empty())
-        {
-            options.add(std::move(displayPage));
+            }),
+                                       9);
         }
         if (m_Controls)
         {

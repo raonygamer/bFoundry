@@ -26,6 +26,7 @@ namespace blackout::ui
 namespace blackout::ui::options
 {
     class OptionCatalog;
+    struct OptionPage;
 
     // The runtime's entries on a game options page, one for each of its pages that is on that
     // menu, after the page's own rows and in their ring of buttons, scrolled with them. An entry's press
@@ -34,8 +35,8 @@ namespace blackout::ui::options
     {
     public:
         // Adds the entries to the page shown, once, and keeps the rows scrolled to the
-        // focus; the index of the page whose entry was pressed, if one was.
-        std::optional<std::size_t> update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, fixes::layout::MenuInput input);
+        // focus; the page whose entry was pressed, if one was.
+        OptionPage* update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, fixes::layout::MenuInput input);
 
     private:
         bool bind(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, GPointer<apt::CIH> holder, GPointer<apt::CIH> anchor);
@@ -45,7 +46,7 @@ namespace blackout::ui::options
         GPointer<apt::CIH> m_Anchor;
         std::vector<GPointer<apt::CIH>> m_Buttons;
         // The catalog's page of each entry.
-        std::vector<std::size_t> m_Pages;
+        std::vector<OptionPage*> m_Pages;
         OptionsViewport m_Viewport;
         // The entry to focus as the page shows again: the one last pressed.
         std::optional<std::size_t> m_Return;

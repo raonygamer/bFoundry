@@ -22,7 +22,8 @@ namespace blackout::input
 
         // The game's text of its CONTROLLER SETUP.
         constexpr std::uint32_t ControlSetupText = 0x9EECB8E3;
-        // The pause menu's INPUT entry, after the game's own and the sound's.
+        // The pause menu's CONTROL SETUP entry, after the game's own and the sound's.
+        constexpr std::string_view ControlSetupPage = "blackout-input.control_setup";
         constexpr std::int32_t ControlSetupOrder = 4;
 
         // The KEYBOARD page's rows, KeyboardLayout::Actions' labels in its order.
@@ -150,15 +151,12 @@ namespace blackout::input
         {
             resetController();
         }));
-        OptionPage input;
-        input.Title = "blackout-input/control_setup";
-        input.Rows.push_back(OptionRow::link("blackout-input/mouse_and_keyboard", desktop));
-        input.Rows.push_back(OptionRow::link("blackout-input/controller", controller));
-        input.Closed = save;
-        input.Menus = OptionMenus::Pause;
-        input.Order = ControlSetupOrder;
+        auto input = options.page(ControlSetupPage, "blackout-input/control_setup", ControlSetupOrder);
+        input->Rows.push_back(OptionRow::link("blackout-input/mouse_and_keyboard", desktop));
+        input->Rows.push_back(OptionRow::link("blackout-input/controller", controller));
+        input->Closed = save;
+        input->Menus = OptionMenus::Pause;
         options.setControlSetup(input);
-        options.add(std::move(input));
         text.bind(ControlSetupText, "blackout-input/control_setup");
     }
 

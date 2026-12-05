@@ -24,7 +24,7 @@ namespace blackout::ui::options
         m_Texts(texts.gameText()),
         m_Script(symbols)
     {
-        if (m_Catalog.pages().empty() || !texts.gameText().hooked())
+        if (m_Catalog.empty() || !texts.gameText().hooked())
         {
             return;
         }
@@ -117,9 +117,9 @@ namespace blackout::ui::options
         }
         if (const OptionLayout* const shown = OptionLayout::find(page))
         {
-            if (const std::optional<std::size_t> pressed = m_Root.update(m_Script, m_Texts, m_Captions, m_Catalog, *shown, input))
+            if (OptionPage* const pressed = m_Root.update(m_Script, m_Texts, m_Captions, m_Catalog, *shown, input))
             {
-                open(m_Catalog.pages()[*pressed], *shown, shown->Page, {});
+                open(*pressed, *shown, shown->Page, {});
             }
             return;
         }

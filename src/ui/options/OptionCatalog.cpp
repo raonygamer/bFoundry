@@ -139,13 +139,100 @@ namespace blackout::ui::options
         return false;
     }
 
-    void OptionCatalog::setControlSetup(OptionPage page)
+    void OptionPage::add(OptionRow row, std::int32_t order)
+    {
+        row.m_Order = order;
+        const auto after = std::ranges::upper_bound(Rows, order, {}, &OptionRow::order);
+        Rows.insert(after, std::move(row));
+    }
+
+    void OptionCatalog::setControlSetup(std::shared_ptr<OptionPage> page)
     {
         m_ControlSetup = std::move(page);
     }
 
-    void OptionCatalog::add(OptionPage page)
+    OptionCatalog::NamedPage* OptionCatalog::find(std::string_view id) noexcept
     {
-        m_Pages.push_back(std::move(page));
+        const auto found = std::ranges::find(m_Pages, id, &NamedPage::ID);
+        return found == m_Pages.end() ? nullptr : &*found;
+    }
+
+    std::shared_ptr<OptionPage> OptionCatalog::page(std::string_view id, std::string title, std::int32_t order)
+    {
+        m_Linked = false;
+        if (NamedPage* const named = find(id))
+        {
+            named->Page->Order = std::min(named->Page->Order, order);
+            return named->Page;
+        }
+        auto made = std::make_shared<OptionPage>();
+        made->Title = std::move(title);
+        made->Order = order;
+        m_Pages.push_back({ std::string(id), made });
+        return made;
+    }
+
+    void OptionCatalog::branch(std::string_view parent, std::string_view child, std::string label, std::int32_t order)
+    {
+        m_Linked = false;
+        m_Branches.push_back({ std::string(parent), std::string(child), std::move(label), order });
+    }
+
+    void OptionCatalog::link()
+    {
+        const auto isBranch = [this](const OptionPage* page)
+        {
+            return std::ranges::any_of(m_Branches, [&](const Branch& branch)
+            {
+                const NamedPage* const child = find(branch.Child);
+                return child && child->Page.get() == page;
+            });
+        };
+        // Links made before are made again, as their pages may have filled since.
+        for (NamedPage& named : m_Pages)
+        {
+            std::erase_if(named.Page->Rows, [&](const OptionRow& row)
+            {
+                return row.linked() && isBranch(row.linked());
+            });
+        }
+        // A page of links only shows once a page it links to has rows, which may itself be
+        // one of links: as many passes as pages can nest.
+        std::vector<bool> added(m_Branches.size(), false);
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+            for (std::size_t index = 0; index < m_Branches.size(); ++index)
+            {
+                const Branch& branch = m_Branches[index];
+                NamedPage* const parent = find(branch.Parent);
+                NamedPage* const child = find(branch.Child);
+                if (added[index] || !parent || !child || parent == child || child->Page->Rows.empty())
+                {
+                    continue;
+                }
+                parent->Page->add(OptionRow::link(branch.Label, child->Page), branch.Order);
+                added[index] = changed = true;
+            }
+        }
+        m_Entries.clear();
+        for (NamedPage& named : m_Pages)
+        {
+            if (!named.Page->Rows.empty() && !isBranch(named.Page.get()))
+            {
+                m_Entries.push_back(named.Page.get());
+            }
+        }
+        std::ranges::stable_sort(m_Entries, {}, &OptionPage::Order);
+        m_Linked = true;
+    }
+
+    std::span<OptionPage* const> OptionCatalog::entries()
+    {
+        if (!m_Linked)
+        {
+            link();
+        }
+        return m_Entries;
     }
 }
