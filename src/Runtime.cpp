@@ -27,7 +27,7 @@ namespace blackout
         m_Fixes(*runner.Recompiler, symbols::nameGame(*runner.Recompiler, m_OwnSymbols), runner.Options.ConsoleTiming),
         m_FrontEnd(*runner.Recompiler),
         m_Texts(*runner.Recompiler, m_Symbols, runner.Disc, own),
-        m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_Symbols, m_FrontEnd, m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
+        m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_Symbols, m_FrontEnd, m_Fixes.films(), m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
         m_OptionsMenu(m_Symbols, m_FrontEnd, m_Texts, m_Options, m_Features.interface().selector()),
         m_TitleMenu(*runner.Recompiler, m_Symbols, m_FrontEnd, runner.Presentation),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),

@@ -2,6 +2,7 @@
 
 #include <blackout/Export.hpp>
 
+#include <blackout/fixes/FilmUpdate.hpp>
 #include <blackout/hooks/OwnedHookGroup.hpp>
 
 #include <blackout/GSymbol.hpp>
@@ -27,7 +28,14 @@ namespace blackout::fixes
             return m_FrameTime;
         }
 
+        // The front end's film update, which features that change the films add to.
+        FilmUpdate& films() noexcept
+        {
+            return m_Films;
+        }
+
     private:
+        FilmUpdate m_Films;
         hooks::OwnedHookGroup m_Hooks;
         bool m_FrameTime = false;
     };

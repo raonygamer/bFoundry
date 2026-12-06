@@ -12,6 +12,7 @@
 namespace blackout::fixes
 {
     GameFixes::GameFixes(bjit::Recompiler& recompiler, const GSymbolTable& symbols, bool consoleTiming) :
+        m_Films(recompiler),
         m_Hooks(recompiler)
     {
         postDiscJobsInOrder(m_Hooks);
@@ -29,6 +30,6 @@ namespace blackout::fixes
         timeWeaponsInFrameTime(m_Hooks, symbols);
         movePlayerInFrameTime(m_Hooks);
         timeMenusInFrameTime(m_Hooks);
-        timeFilmsInFrameTime(m_Hooks);
+        timeFilmsInFrameTime(m_Films);
     }
 }

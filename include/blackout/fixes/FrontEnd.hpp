@@ -9,6 +9,8 @@ namespace blackout
 
 namespace blackout::fixes
 {
+    class FilmUpdate;
+
     // The front end's Flash menus advance by the whole milliseconds of the front end's
     // step, its fraction dropped: a thirtieth lost a third of a millisecond, and above
     // the console's frame rate the menus slowed down, at hundreds of frames a second to
@@ -20,5 +22,5 @@ namespace blackout::fixes
     // with the frame clock is that one frame's: films played too fast or too slow. They
     // now keep the console's frame length and step their clock by the game's, frame by
     // frame. Needs the frame clock.
-    BLACKOUT_API void timeFilmsInFrameTime(HookGroup& hooks);
+    BLACKOUT_API void timeFilmsInFrameTime(FilmUpdate& films);
 }

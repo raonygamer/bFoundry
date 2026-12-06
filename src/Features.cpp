@@ -32,7 +32,7 @@ namespace blackout
         constexpr std::array<std::size_t, 2> PauseVolumes = { 3, 4 };
     }
 
-    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
         m_Settings(settings),
         m_Texts(texts),
         m_Language(texts.catalog(), m_Settings, &texts.gameLanguage()),
@@ -100,7 +100,7 @@ namespace blackout
             return true;
         }),
                      71);
-        if (cinematics::skipIntros(m_Hooks))
+        if (cinematics::skipIntros(films))
         {
             general->add(OptionRow::toggle("blackout-cinematics/skip_intros", &cinematics::skipsIntros, [this](bool skipping)
             {

@@ -28,6 +28,11 @@ namespace brunner
     class Presentation;
 }
 
+namespace blackout::fixes
+{
+    class FilmUpdate;
+}
+
 namespace blackout::ui
 {
     class FrontEndUpdate;
@@ -59,7 +64,7 @@ namespace blackout
         // plays no sound or reads no input.
         // texts takes the language chosen, which it must not use past the features. assets
         // is the runtime's package's assets folder.
-        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
+        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
         ~Features();
 
         interface::Interface& interface() noexcept

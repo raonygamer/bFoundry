@@ -1,6 +1,7 @@
 #include <blackout/fixes/FrontEnd.hpp>
 
 #include <blackout/Runner.hpp>
+#include <blackout/fixes/FilmUpdate.hpp>
 #include <blackout/fixes/FrameClock.hpp>
 #include <blackout/fixes/FrontEndLayout.hpp>
 #include <blackout/fixes/WorldLayout.hpp>
@@ -24,9 +25,6 @@ namespace blackout::fixes
         // [ebp+0x390F]. They go on to the Flash player's tick at 0x124625.
         constexpr game::CodeSite MenuStep = { 0x00124351, "89 44 24 0C 8A 85 0F 39 00 00 84 C0" };
 
-        // The front end's update of its film player, with the front end in EBP: lea eax,
-        // [ebp+0x4C]; call 0x209DC0; cmp dword [ebp+0x1F4], 0x37.
-        constexpr game::CodeSite FilmUpdate = { 0x0020F0DE, "8D 45 4C E8 ? ? ? ? 83 BD F4 01 00 00 37" };
         // The film player's states in which its decoder runs.
         constexpr std::uint32_t FirstDecodingState = 4;
         constexpr std::uint32_t LastPlayingState = 0x1C;
@@ -46,10 +44,9 @@ namespace blackout::fixes
             context.registerValue(bjit::Register::EAX) = milliseconds;
         }
 
-        void timeFilm(bjit::InstructionContext& context)
+        void timeFilm(layout::FrontEnd& frontEnd)
         {
-            const auto* frontEnd = bjit::toPointer<const layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
-            const layout::FilmPlayer& player = frontEnd->Films;
+            const layout::FilmPlayer& player = frontEnd.Films;
             const layout::Game* game = layout::Game::get();
             if (!game || !player.Movie || player.State < FirstDecodingState || player.State > LastPlayingState)
             {
@@ -70,12 +67,8 @@ namespace blackout::fixes
         }
     }
 
-    void timeFilmsInFrameTime(HookGroup& hooks)
+    void timeFilmsInFrameTime(FilmUpdate& films)
     {
-        constexpr std::array sites = { FilmUpdate };
-        if (game::present(game::CodeSearch(*runner().Recompiler), "the films' timing", sites))
-        {
-            hooks.hookInstruction(FilmUpdate.Address, &timeFilm);
-        }
+        films.add("the films' timing", &timeFilm);
     }
 }
