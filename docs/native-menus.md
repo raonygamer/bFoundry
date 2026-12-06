@@ -105,6 +105,10 @@ The runtime's QUIT is part of it: a copy of the last row's clip (`MovieClip::dup
 
 `ui::menus::PauseMenuScene` stands in for `PauseMenu`: CONTINUE, OBJECTIVES STATUS, RESTART MISSION, OPTIONS and QUIT, going round, under the current objective. It calls SetCurrentObjectives as it opens. CONTINUE and Back call ClosePauseMenu (0x1234B0); OBJECTIVES STATUS opens PauseMenuObjectives; OPTIONS opens PauseMenuOptionXbox on Xbox and PauseMenuOption elsewhere; RESTART MISSION and QUIT ask ConfirmWarning, whose YES calls RestartLevel (0x124250) or QuitLevel (0x124850) and whose NO comes back. While the game still loads the pause menus' other pages (`FELoadingPauseMenus`, FrontEnd+0x3920, cleared at 0x1209A4), it shows the loading message in place of the selector and prompts, as the page's ShowLoadingMessage and HideLoadingMessage did.
 
+## Objectives status
+
+`ui::menus::ObjectivesScene` stands in for `PauseMenuObjectives`: the secondary, blackmail, intel, recon and armament objectives, going round, the focus starting on blackmail. Each calls ChangeObjectiveHint with its number, from 1, as it takes the focus (BkMenuButton's `selectFunction` and `selectValue`, `MenuScene::Button::HighlightNative`), which shows its hint. It calls SetCurrentObjectives as it opens, which fills in the target and the ratings. By `FEDiffMode`, as SetMostVisible and SetDestructVisible did: on 1 the objectives but the secondary show Complete and the secondary Not Applicable, on 2 all show Complete, otherwise all Not Applicable. Back returns to PauseMenu.
+
 ## Mission failed
 
 `ui::menus::MissionFailedScene` stands in for `MissionFailed`. CONTINUE shows where `FE_LevelAllowContinue` lets it, its disabled art otherwise, and the focus starts on it or on RESTART MISSION. At Main's frame 39 it shakes the screen (the `Shake` native, as the script's `_root.ScreenShake`), and at frame 60 gives the buttons their actions: ContinueMission, and RESTART MISSION and QUIT through ConfirmWarning (RestartMission and QuitFromMissionFailed), as SetupButtons did.

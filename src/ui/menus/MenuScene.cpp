@@ -442,6 +442,10 @@ namespace foundry::ui::menus
 
     void MenuScene::highlight(const Button& button)
     {
+        if (!button.HighlightNative.empty())
+        {
+            m_Scripts.call(button.HighlightNative, { button.HighlightValue });
+        }
         if (button.Row)
         {
             lightRow(*button.Row, 1.f);

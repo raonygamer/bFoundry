@@ -66,6 +66,10 @@ namespace foundry::ui::menus
             std::function<bool()> Press;
             // A native Back calls while it has the focus (actionBackGameCode).
             std::string BackNative;
+            // A native the button calls with HighlightValue as it takes the focus
+            // (selectFunction and selectValue).
+            std::string HighlightNative;
+            std::string HighlightValue;
             // A row the scene draws in place of a clip, under the stage (parts::MenuRowView):
             // its view highlights it, and the selector goes to its origin.
             widgets::Widget* Row = nullptr;

@@ -5,6 +5,7 @@
 #include <foundry/ui/menus/ConfirmWarningScene.hpp>
 #include <foundry/ui/menus/LoadingScene.hpp>
 #include <foundry/ui/menus/MissionFailedScene.hpp>
+#include <foundry/ui/menus/ObjectivesScene.hpp>
 #include <foundry/ui/menus/PauseMenuScene.hpp>
 #include <foundry/ui/menus/PressStartScene.hpp>
 #include <foundry/ui/menus/TitleMenuScene.hpp>
@@ -82,6 +83,11 @@ namespace foundry
                 return scene->ready() ? std::move(scene) : nullptr;
             });
         }
+        m_PageScenes.replace(std::string(ui::menus::ObjectivesScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
+        {
+            auto scene = std::make_unique<ui::menus::ObjectivesScene>(m_PageScripts);
+            return scene->ready() ? std::move(scene) : nullptr;
+        });
         m_PageScenes.replace(std::string(ui::menus::PauseMenuScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
         {
             auto scene = std::make_unique<ui::menus::PauseMenuScene>(m_PageScripts, m_Confirmation);
