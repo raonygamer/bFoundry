@@ -372,7 +372,7 @@ namespace blackout::ui::options
         // As the language shown changes.
         TextBindings::write(m_Title, captions.render(page.Title, true));
         const GPointer<apt::Value> focus = MenuScript::focus();
-        const GPointer<const Font> font = GameFonts::menu();
+        const GPointer<const Font> font = menuFont();
         // The values end at the selector's right tick, which the layout moves out with the
         // selector on a wide display.
         const float edge = main ? selector.rightEdge(main->child("ButtonSelector")) : 0.f;

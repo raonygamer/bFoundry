@@ -1,6 +1,6 @@
 #pragma once
 
-#include <blackout/game/Address.hpp>
+#include <blackout/black/Black.hpp>
 
 #include <bjit/Memory.hpp>
 #include <blackout/Padding.hpp>
@@ -70,15 +70,12 @@ namespace blackout::fixes::layout
         static constexpr std::uint32_t RunningPage = 2;
         // Leaving while the page's movie plays out to its last frame.
         static constexpr std::uint32_t PlayingOut = 2;
-        // The front end, while the game is in it: null in a mission.
-        static constexpr game::Address Current = { 0x002D199C };
-
         Padding<0x4C> Unknown0;
         // Updated by the front end's update at 0x20F0DE, which then reads its state
         // (0x20F0E6, as FrontEnd + 0x1F4).
         FilmPlayer Films;
         Padding<0x20C - 0x4C - sizeof(FilmPlayer)> Unknown208;
-        // The film playing: an index into FilmTable.
+        // The film playing: an index into black::FrontEnd::films.
         std::uint32_t Film;
         Padding<0x374 - 0x210> Unknown210;
         // Nonzero while a call a page's script made to the front end waits to be handled,
@@ -115,8 +112,7 @@ namespace blackout::fixes::layout
 
         static FrontEnd* current() noexcept
         {
-            const auto frontEnd = bjit::load<Address>(Current);
-            return frontEnd != 0 ? bjit::toPointer<FrontEnd>(frontEnd) : nullptr;
+            return black::FrontEnd::current->get();
         }
 
         std::string_view page() const noexcept
@@ -170,6 +166,5 @@ namespace blackout::fixes::layout
 
     static_assert(sizeof(FilmEntry) == 12);
 
-    inline constexpr game::Address FilmTable = { 0x0029D9C8 };
     inline constexpr std::uint32_t FilmCount = 26;
 }

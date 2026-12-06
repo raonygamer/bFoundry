@@ -66,7 +66,7 @@ Format project C and C++ sources with clang-format 23.1.5 and the repository’s
 
 Separate adjacent definition blocks, including struct and class definitions, with one blank line. The shared clang-format preset enforces this spacing.
 
-Initialize a variable or a data member with ` = `, a braced list included: `constexpr game::Address TitleFade = { 0x000D71A0 };`, `std::array<float, 2> Travel = {};`, not `TitleFade{ 0x000D71A0 }`. Braces without ` = ` are for temporaries and constructor initializer lists, as `return { left, top };` or `m_Hooks(recompiler)`, and for types whose constructor is explicit.
+Initialize a variable or a data member with ` = `, a braced list included: `constexpr GAddress TitleFade = { 0x000D71A0 };`, `std::array<float, 2> Travel = {};`, not `TitleFade{ 0x000D71A0 }`. Braces without ` = ` are for temporaries and constructor initializer lists, as `return { left, top };` or `m_Hooks(recompiler)`, and for types whose constructor is explicit.
 
 ## Logs
 

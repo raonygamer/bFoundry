@@ -1,5 +1,7 @@
 #include <blackout/cinematics/IntroSkip.hpp>
 
+#include <blackout/black/Black.hpp>
+
 #include <blackout/fixes/FilmUpdate.hpp>
 #include <blackout/fixes/FrontEndLayout.hpp>
 
@@ -34,7 +36,7 @@ namespace blackout::cinematics
             {
                 return;
             }
-            const auto* films = bjit::toPointer<const layout::FilmEntry>(layout::FilmTable);
+            const layout::FilmEntry* const films = black::FrontEnd::films.get();
             if (films[frontEnd.Film].Background)
             {
                 return;

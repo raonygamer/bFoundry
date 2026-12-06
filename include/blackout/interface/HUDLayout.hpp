@@ -1,9 +1,9 @@
 #pragma once
 
-#include <blackout/game/Address.hpp>
+#include <blackout/GPointer.hpp>
+#include <blackout/black/Black.hpp>
 
 #include <bjit/Memory.hpp>
-#include <blackout/GPointer.hpp>
 #include <blackout/Padding.hpp>
 
 #include <cstddef>
@@ -15,9 +15,6 @@ namespace blackout::interface::layout
     // The display: the TV's shape, and the views and the 2D stage set up for it.
     struct Display
     {
-        // The display, which the view setup at 0x15A960 reads.
-        static constexpr game::Address Current = { 0x002D67F4 };
-
         std::uint32_t ViewportWidth;
         Padding<0x0C - 0x04> Unknown4;
         // Nonzero for a widescreen TV: the view setup then draws at 16:9.
@@ -35,8 +32,7 @@ namespace blackout::interface::layout
 
         static Display* current() noexcept
         {
-            const auto display = bjit::load<bjit::Address>(Current);
-            return display != 0 ? bjit::toPointer<Display>(display) : nullptr;
+            return black::Display::current->get();
         }
     };
 
@@ -45,13 +41,11 @@ namespace blackout::interface::layout
     // The viewport the game draws into, in pixels of its 640 by 480 frame.
     struct Viewport
     {
-        static constexpr game::Address Current = { 0x00279B50 + 0x0EE0 };
-
         std::uint32_t X, Y, Width, Height;
 
         static const Viewport& current() noexcept
         {
-            return *bjit::toPointer<const Viewport>(Current);
+            return *black::Display::viewport;
         }
     };
 
@@ -74,8 +68,14 @@ namespace blackout::interface::layout
 
     static_assert(offsetof(Item, Bounds) == 0x40 && offsetof(Item, Draw) == 0x44);
 
+    // Where one of the player HUD's anchors sits, X from 0 at the left to 1 at the right.
+    struct HUDAnchor
+    {
+        float X, Y;
+    };
+
     // One of the player HUD's components: the frame it places, and the anchor it places it
-    // by, an index into PlayerHUD::Anchors.
+    // by, an index into black::PlayerHUD::anchors.
     struct Component
     {
         Padding<0x04> Unknown0;
@@ -90,16 +90,6 @@ namespace blackout::interface::layout
     // The player's HUD, whose list of items HUDList::draw draws.
     struct PlayerHUD
     {
-        // Where each anchor sits, X from 0 at the left to 1 at the right.
-        struct Anchor
-        {
-            float X, Y;
-        };
-
-        static constexpr game::Address Anchors = { 0x002AD968 };
-        // The height of a frame placed at the middle anchors.
-        static constexpr game::Address MiddleHeight = { 0x002AD9BC };
-
         Padding<0x40> Unknown0;
         Padding<0x60> List;
         GPointer<Component> Components;
@@ -109,9 +99,9 @@ namespace blackout::interface::layout
             return bjit::toPointer<PlayerHUD>(list - static_cast<bjit::Address>(offsetof(PlayerHUD, List)));
         }
 
-        static Anchor anchor(std::uint32_t index) noexcept
+        static HUDAnchor anchor(std::uint32_t index) noexcept
         {
-            return bjit::load<Anchor>(Anchors + index * sizeof(Anchor));
+            return black::PlayerHUD::anchors[index];
         }
     };
 

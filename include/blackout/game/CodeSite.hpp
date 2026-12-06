@@ -2,7 +2,7 @@
 
 #include <blackout/Export.hpp>
 
-#include <blackout/game/Address.hpp>
+#include <blackout/GAddress.hpp>
 
 #include <span>
 #include <string_view>
@@ -16,7 +16,7 @@ namespace blackout::game
     // between the releases.
     struct CodeSite
     {
-        game::Address Address;
+        blackout::GAddress Address;
         std::string_view Code;
     };
 

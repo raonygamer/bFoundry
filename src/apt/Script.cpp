@@ -1,5 +1,7 @@
 #include <blackout/apt/Script.hpp>
 
+#include <blackout/black/Black.hpp>
+
 #include <blackout/GAllocator.hpp>
 #include <blackout/Logger.hpp>
 
@@ -83,7 +85,7 @@ namespace blackout::apt
         }
         // As the game reads a variable by its path at 0x101740: global, from the function's
         // scope, not as a member.
-        const auto interpreter = static_cast<bjit::Address>(ActionInterpreter::Global);
+        const bjit::Address interpreter = black::gAptActionInterpreter.address();
         return black::AptActionInterpreter::getVariable.withRegisters({ { bjit::Register::ECX, interpreter } }, root.as<Value>(), nullptr, name, 1, 1, 0);
     }
 
@@ -94,7 +96,7 @@ namespace blackout::apt
         {
             return false;
         }
-        const GPointer<ActionInterpreter> interpreter(ActionInterpreter::Global);
+        const GPointer<ActionInterpreter> interpreter = black::gAptActionInterpreter.pointer();
         return black::AptActionInterpreter::setVariable.withRegisters({ { bjit::Register::EAX, value.address() }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
     }
 
@@ -105,7 +107,7 @@ namespace blackout::apt
         {
             return false;
         }
-        const GPointer<ActionInterpreter> interpreter(ActionInterpreter::Global);
+        const GPointer<ActionInterpreter> interpreter = black::gAptActionInterpreter.pointer();
         return black::AptActionInterpreter::setVariable.withRegisters({ { bjit::Register::EAX, 0 }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
     }
 

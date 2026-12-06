@@ -4,7 +4,6 @@
 #include <blackout/fixes/DiscJobLayout.hpp>
 
 #include <blackout/Runner.hpp>
-#include <blackout/game/Address.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
 
@@ -20,10 +19,6 @@ namespace blackout::fixes
 {
     namespace
     {
-        // The sound streams' callbacks: a close's clears the slot's open and closing states,
-        // a read's its reading state.
-        constexpr game::Address CloseStream = { 0x00141040 };
-        constexpr game::Address FinishRead = { 0x00141090 };
 
         // The disc thread finishing a read, the job in EDI: it loads the callback, calls it,
         // then clears the read flag and returns.
@@ -50,7 +45,7 @@ namespace blackout::fixes
         {
             s_Streams.lock();
             const bjit::Address callback = bjit::toPointer<layout::DiscJob>(context.registerValue(job))->Callback;
-            if (callback == bjit::Address{ CloseStream } || callback == bjit::Address{ FinishRead })
+            if (callback == black::SoundStreams::closed.address() || callback == black::SoundStreams::readFinished.address())
             {
                 s_Holding = true;
                 return;
@@ -71,7 +66,7 @@ namespace blackout::fixes
     void serviceStreamsInTurn(HookGroup& hooks)
     {
         constexpr std::array sites = { ReadCallback, ReadDone, CloseCallback, CloseDone };
-        if (!black::SoundStreams::service || !game::present(game::CodeSearch(*runner().Recompiler), "the sound streams' turns", sites))
+        if (!black::SoundStreams::service || !black::SoundStreams::closed || !black::SoundStreams::readFinished || !game::present(game::CodeSearch(*runner().Recompiler), "the sound streams' turns", sites))
         {
             return;
         }

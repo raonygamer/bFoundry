@@ -27,15 +27,13 @@ namespace blackout::interface
         constexpr game::CodeSite ItemDraw = { 0x0002139D, "FF 53 44 8B 1B 83 C4 08 85 DB 0F 85" };
         // The front end's Flash beginning its 2D drawing: call Draw2D::begin; xor esi, esi.
         constexpr game::CodeSite FlashBegin = { 0x00121E7D, "E8 ? ? ? ? 33 F6 E8" };
-        constexpr game::Address FlashBeginReturn = { 0x00121E82 };
+        constexpr GAddress FlashBeginReturn = { 0x00121E82 };
         // The front end's Flash ending it: call Draw2D::end; mov [0x56EF30], 0.
         constexpr game::CodeSite FlashEnd = { 0x00121EDB, "E8 ? ? ? ? C7 05" };
-        constexpr game::Address FlashEndReturn = { 0x00121EE0 };
+        constexpr GAddress FlashEndReturn = { 0x00121EE0 };
         // The player's HUD drawing its list: call HUDList::draw; pop esi; mov esp, ebp.
         constexpr game::CodeSite PlayerList = { 0x0013C02A, "E8 ? ? ? ? 5E 8B E5 5D C3" };
-        constexpr game::Address PlayerListReturn = { 0x0013C02F };
-        // The title's fade, a rectangle over the whole screen, drawn as an item.
-        constexpr game::Address TitleFade = { 0x000D71A0 };
+        constexpr GAddress PlayerListReturn = { 0x0013C02F };
 
         // How wide 4:3 is at 16:9.
         constexpr float WideNarrowing = (4.f / 3.f) / (16.f / 9.f);
@@ -172,7 +170,8 @@ namespace blackout::interface
     void HUDPlacement::drawItem(bjit::Address address, bjit::Address stack)
     {
         const layout::Item& item = *bjit::toPointer<const layout::Item>(address);
-        m_Fade = item.Draw == bjit::Address{ TitleFade };
+        // The title's fade, a rectangle over the whole screen, drawn as an item.
+        m_Fade = item.Draw == black::Draw2D::solidRectangle.address();
         if (m_Fade && m_PlayerList != 0)
         {
             // The fade's rectangle, its first argument: covering most of the screen, and more
@@ -191,7 +190,7 @@ namespace blackout::interface
         float anchor = Centre;
         if (m_PlayerList != 0 && !m_Fade)
         {
-            const float middle = bjit::load<float>(layout::PlayerHUD::MiddleHeight);
+            const float middle = *black::PlayerHUD::middleHeight;
             for (GPointer<layout::Component> component = layout::PlayerHUD::fromList(m_PlayerList)->Components; component; component = component->Next)
             {
                 if (component->Bounds != item.Bounds)

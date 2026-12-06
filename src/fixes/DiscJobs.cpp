@@ -1,9 +1,10 @@
 #include <blackout/fixes/DiscJobs.hpp>
 
+#include <blackout/black/Black.hpp>
+
 #include <blackout/fixes/DiscJobLayout.hpp>
 
 #include <blackout/Runner.hpp>
-#include <blackout/game/Address.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
 
@@ -19,9 +20,6 @@ namespace blackout::fixes
     namespace
     {
         using layout::DiscJob;
-
-        // The sound streams' close callback.
-        constexpr game::Address CloseStream = { 0x00141040 };
 
         // The sound streams closing a slot's file, the job in EDX and the streams in EDI:
         // mov [edx+0x137], al; mov dword [edx+0x110], 0x141040; mov [edx+0x114], edi.
@@ -63,13 +61,13 @@ namespace blackout::fixes
         void postStreamClose(bjit::InstructionContext& context)
         {
             DiscJob& posted = job(context, bjit::Register::EDX);
-            posted.Callback = CloseStream;
+            posted.Callback = black::SoundStreams::closed.address();
             posted.Argument = context.registerValue(bjit::Register::EDI);
         }
 
         void postUpdateClose(bjit::InstructionContext& context)
         {
-            job(context, bjit::Register::EAX).Callback = CloseStream;
+            job(context, bjit::Register::EAX).Callback = black::SoundStreams::closed.address();
         }
 
         void postGeneralClose(bjit::InstructionContext& context)
@@ -104,7 +102,7 @@ namespace blackout::fixes
     void postDiscJobsInOrder(HookGroup& hooks)
     {
         constexpr std::array sites = { StreamClose, UpdateClose, GeneralClose, UpdateRead, GeneralRead };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the disc jobs' order", sites))
+        if (!black::SoundStreams::closed || !game::present(game::CodeSearch(*runner().Recompiler), "the disc jobs' order", sites))
         {
             return;
         }

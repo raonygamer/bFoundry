@@ -1,7 +1,6 @@
 #include <blackout/interface/prompts/InlinePrompts.hpp>
 
 #include <blackout/black/Black.hpp>
-#include <blackout/game/Address.hpp>
 #include <blackout/i18n/Catalog.hpp>
 #include <blackout/i18n/GameText.hpp>
 #include <blackout/i18n/Message.hpp>
@@ -41,11 +40,7 @@ namespace blackout::interface
 
         // The pickups' prompts: the text the HUD shows for each of these actions' buttons.
         constexpr std::array<std::int32_t, 4> PickupActions = { 3, 0, 1, 2 };
-        constexpr game::Address PickupTable = { 0x002AB72C };
         constexpr std::size_t SlotSize = 16;
-
-        constexpr game::Address FrontEndReady = { 0x002ED408 };
-        constexpr game::Address FrontEndPlayer = { 0x002EC988 };
 
         // The atlas's glyph for keys it has no keycap of.
         constexpr std::string_view AnyKey = "K:KEY";
@@ -146,7 +141,7 @@ namespace blackout::interface
         {
             return;
         }
-        auto& slots = *GPointer<std::array<GPointer<const char>, PickupActions.size()>>(PickupTable);
+        auto& slots = *black::Pickups::prompts;
         if (!m_Storage)
         {
             m_Storage = GAllocator::allocate<char>(static_cast<std::uint32_t>(SlotSize * slots.size()));
@@ -178,7 +173,7 @@ namespace blackout::interface
         }
         const bool refresh = m_Last.has_value();
         m_Last = next;
-        if (refresh && *GPointer<const std::uint32_t>(FrontEndReady) == 1 && *GPointer<const std::uint32_t>(FrontEndPlayer) != 0)
+        if (refresh && apt::AnimationPool::ready() && apt::AnimationPool::current())
         {
             black::FrontEnd::rebuildText();
         }

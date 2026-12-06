@@ -1,5 +1,7 @@
 #include <blackout/ui/MenuFont.hpp>
 
+#include <blackout/fixes/WorldLayout.hpp>
+
 #include <bjit/Memory.hpp>
 
 namespace blackout::ui
@@ -54,14 +56,14 @@ namespace blackout::ui
         return Last;
     }
 
-    GPointer<const Font> GameFonts::menu() noexcept
+    GPointer<const Font> menuFont() noexcept
     {
-        const auto fonts = bjit::load<GPointer<const GameFonts>>(Current);
-        if (!fonts)
+        const fixes::layout::Game* const game = fixes::layout::Game::get();
+        if (!game)
         {
             return nullptr;
         }
-        return fonts->Fonts[1] ? fonts->Fonts[1] : fonts->Fonts[0];
+        return game->Fonts[1] ? game->Fonts[1] : game->Fonts[0];
     }
 
     float measure(GPointer<const Font> font, std::string_view text) noexcept

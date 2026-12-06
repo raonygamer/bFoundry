@@ -1,15 +1,22 @@
 #pragma once
 
-#include <blackout/game/Address.hpp>
+#include <blackout/black/Black.hpp>
 
 #include <bjit/Memory.hpp>
+#include <blackout/GPointer.hpp>
 #include <blackout/Padding.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
 // BLACK's world and its clock (USA default.xbe), as far as the fixes use them.
+namespace blackout::ui
+{
+    struct Font;
+}
+
 namespace blackout::fixes::layout
 {
     using bjit::Address;
@@ -17,15 +24,11 @@ namespace blackout::fixes::layout
     struct WeaponInstance;
 
     // The game's clock, which counts the game's steps in the frames shown. Its update at
-    // 0xBE3F0 takes the clock in ECX: it adds the frames since the last update at Frame
-    // to the steps, and sets Time from them in steps of RetailStep (0xBE45B to 0xBE485).
+    // 0xBE3F0 takes the clock in ECX: it adds the frames since the last update at
+    // black::GameTimer::frame to the steps, and sets Time from them in steps of
+    // black::GameTimer::retailStep (0xBE45B to 0xBE485).
     struct GameTimer
     {
-        // The frames shown, which the update compares with the last it saw (0xBE3F3).
-        static constexpr game::Address Frame = { 0x002F4368 };
-        // The seconds of a step at the console's frame rate: a thirtieth.
-        static constexpr game::Address RetailStep = { 0x002F3A38 };
-
         std::uint32_t LastFrame;
         Padding<0xC - 0x4> Unknown4;
         std::uint32_t WholeSteps;
@@ -64,32 +67,30 @@ namespace blackout::fixes::layout
     // The world of the level being played, which starts with its clock.
     struct World
     {
-        // Read as the world by the loader's wait at 0x1F9130.
-        static constexpr game::Address Current = { 0x002D45D4 };
-
         GameTimer Timer;
         Padding<0x30 - sizeof(GameTimer)> Unknown24;
         Player Local;
 
         static World* get()
         {
-            const Address world = bjit::load<Address>(Current);
-            return world ? bjit::toPointer<World>(world) : nullptr;
+            return black::World::current->get();
         }
     };
 
     static_assert(sizeof(GameTimer) == 0x24 && offsetof(World, Local) == 0x30);
 
     // The game, which keeps the clock the front end's films and the player's animations
-    // take their steps from (0x17B314, 0x206180), and the state it is in, which its loop
-    // (0x20F6E5) updates each frame.
+    // take their steps from (0x17B314, 0x206180), the state it is in, which its loop
+    // (0x20F6E5) updates each frame, the profile's options and the fonts it loads.
     struct Game
     {
-        static constexpr game::Address Current = { 0x002D45F0 };
-
         Padding<0x20120> Unknown0;
         GameTimer Timer;
-        Padding<0x2020C - 0x20120 - sizeof(GameTimer)> Unknown20144;
+        Padding<0x20158 - 0x20120 - sizeof(GameTimer)> Unknown20144;
+        // The picture setup's brightness, from 0 to 1, which SetGammaLevel, its native,
+        // stores with black::PictureSetup::brightness and the display's.
+        float Brightness;
+        Padding<0x2020C - 0x2015C> Unknown2015C;
         // The level being played, or last played.
         std::uint8_t Level;
         Padding<0x20220 - 0x2020D> Unknown2020D;
@@ -98,11 +99,13 @@ namespace blackout::fixes::layout
         Padding<0x21070 - 0x20230> Unknown20230;
         // The state the game is in, which entering the next (0x20D3B7) changes.
         Address State;
+        Padding<0x2107C - 0x21074> Unknown21074;
+        // The fonts it loads, of which the font lookup at 0x13CD0 searches both.
+        std::array<GPointer<const ui::Font>, 2> Fonts;
 
         static Game* get()
         {
-            const Address game = bjit::load<Address>(Current);
-            return game ? bjit::toPointer<Game>(game) : nullptr;
+            return black::Game::current->get();
         }
 
         bool inFrontEnd() const noexcept
@@ -112,5 +115,5 @@ namespace blackout::fixes::layout
     };
 
     static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
-    static_assert(offsetof(Game, Level) == 0x2020C && offsetof(Game, FrontEndState) == 0x20220 && offsetof(Game, State) == 0x21070);
+    static_assert(offsetof(Game, Brightness) == 0x20158 && offsetof(Game, Fonts) == 0x2107C && offsetof(Game, Level) == 0x2020C && offsetof(Game, FrontEndState) == 0x20220 && offsetof(Game, State) == 0x21070);
 }

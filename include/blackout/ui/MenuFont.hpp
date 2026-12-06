@@ -2,8 +2,6 @@
 
 #include <blackout/Export.hpp>
 
-#include <blackout/game/Address.hpp>
-
 #include <blackout/GPointer.hpp>
 #include <blackout/Padding.hpp>
 
@@ -49,20 +47,9 @@ namespace blackout::ui
 
     static_assert(offsetof(Font, Material) == 0x4 && offsetof(Font, ScaleX) == 0x8 && offsetof(Font, Last) == 0x1C && offsetof(Font, Buckets) == 0x20);
 
-    // The fonts the game loads, of which the font lookup at 0x13CD0 searches two.
-    struct BLACKOUT_API GameFonts
-    {
-        static constexpr game::Address Current = { 0x002D45F0 };
-
-        Padding<0x2107C> Unknown0;
-        std::array<GPointer<const Font>, 2> Fonts;
-
-        // The menus' font: the second, or the first where there is no second; null while
-        // the game has none.
-        static GPointer<const Font> menu() noexcept;
-    };
-
-    static_assert(offsetof(GameFonts, Fonts) == 0x2107C);
+    // The menus' font: the game's second, or its first where there is no second; null while
+    // the game has none.
+    BLACKOUT_API GPointer<const Font> menuFont() noexcept;
 
     // The width text, UTF-8, takes in font, in the font's units, as the game lays a line out.
     BLACKOUT_API float measure(GPointer<const Font> font, std::string_view text) noexcept;

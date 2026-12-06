@@ -1,6 +1,6 @@
 #include <blackout/ui/TextBindings.hpp>
 
-#include <blackout/game/Address.hpp>
+#include <blackout/black/Black.hpp>
 #include <blackout/i18n/GameText.hpp>
 
 #include <algorithm>
@@ -10,10 +10,6 @@ namespace blackout::ui
 {
     namespace
     {
-        // The table the string IDs hash by, 256 words, which the game's hash of a name
-        // (0xBF2A0, which the lookup by name at 0x1F3AC0 calls) reads at 0xBF2BD (USA
-        // default.xbe).
-        constexpr game::Address HashTable = { 0x002AC908 };
         // How deep a text field may sit in the clip searched: a row's text field is in a
         // sprite in the row.
         constexpr std::uint32_t MostDepth = 4;
@@ -42,7 +38,7 @@ namespace blackout::ui
 
     std::uint32_t TextBindings::stringID(std::string_view name) noexcept
     {
-        const auto* table = bjit::toPointer<const std::uint32_t>(HashTable);
+        const std::uint32_t* const table = black::StringTable::hashTable.get();
         std::uint32_t result = ~0u;
         for (const char character : name)
         {

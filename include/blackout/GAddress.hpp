@@ -6,12 +6,11 @@
 
 #include <concepts>
 
-// The runtime names the game's functions and data by their addresses in the USA release, as
-// bRunner does; the release being run, the runner's, maps them to its own.
-namespace blackout::game
+namespace blackout
 {
-    // What the USA release has at Value, in the release being run.
-    struct Address
+    // An address in the game's USA release, by which the runtime names the game's code and
+    // data as bRunner does; the release being run, the runner's, maps it to its own.
+    struct GAddress
     {
         bjit::Address Value;
 
@@ -22,7 +21,7 @@ namespace blackout::game
         }
 
         template <std::integral T>
-        constexpr Address operator+(T offset) const noexcept
+        constexpr GAddress operator+(T offset) const noexcept
         {
             return { static_cast<bjit::Address>(Value + offset) };
         }

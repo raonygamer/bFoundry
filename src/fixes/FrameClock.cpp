@@ -1,5 +1,7 @@
 #include <blackout/fixes/FrameClock.hpp>
 
+#include <blackout/black/Black.hpp>
+
 #include <blackout/Runner.hpp>
 #include <blackout/fixes/WorldLayout.hpp>
 #include <blackout/game/CodeSearch.hpp>
@@ -21,9 +23,9 @@ namespace blackout::fixes
         using Clock = std::chrono::steady_clock;
 
         // The clock's update, with the clock in ECX: mov eax, [ecx]; push esi; mov esi,
-        // [GameTimer::Frame]; cmp eax, esi.
+        // [black::GameTimer::frame]; cmp eax, esi.
         constexpr game::CodeSite UpdateTimer = { 0x000BE3F0, "8B 01 56 8B 35 ? ? ? ? 3B C6 74" };
-        // Where it sets the steps' seconds from RetailStep: movss xmm0, [0x2F3A38];
+        // Where it sets the steps' seconds from black::GameTimer::retailStep: movss xmm0, [0x2F3A38];
         // cvtsi2ss xmm1, [ecx+0x18].
         constexpr game::CodeSite RetailStep = { 0x000BE45B, "F3 0F 10 05 ? ? ? ? F3 0F 2A 49 18" };
         // Its end, with Time set: pop esi; ret.
@@ -83,12 +85,12 @@ namespace blackout::fixes
 
     float FrameClock::retailSeconds()
     {
-        return bjit::load<float>(layout::GameTimer::RetailStep);
+        return *black::GameTimer::retailStep;
     }
 
     float FrameClock::seconds()
     {
-        const std::uint32_t frame = bjit::load<std::uint32_t>(layout::GameTimer::Frame);
+        const std::uint32_t frame = *black::GameTimer::frame;
         Sample sample = s_Sample.load(std::memory_order_acquire);
         if (sample.Frame == frame && sample.Seconds > 0.f)
         {

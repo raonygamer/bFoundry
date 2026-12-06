@@ -3,7 +3,6 @@
 #include <blackout/Export.hpp>
 
 #include <blackout/apt/AptValue.hpp>
-#include <blackout/game/Address.hpp>
 
 #include <blackout/GPointer.hpp>
 #include <blackout/Padding.hpp>
@@ -235,11 +234,6 @@ namespace blackout::apt
     {
         static constexpr std::int32_t MenuLevel = 4;
         static constexpr std::int32_t LoadingLevel = 5;
-
-        // gpPool, which _AptGetAnimationAtLevel reads at 0x0F3E23.
-        static constexpr game::Address Current = { 0x002EC988 };
-        // One once Apt has loaded its movies and runs them.
-        static constexpr game::Address Ready = { 0x002ED408 };
 
         Padding<0x18> Unknown0;
         // displayList: the levels' movies, the first where its state points.

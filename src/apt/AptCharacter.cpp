@@ -1,5 +1,7 @@
 #include <blackout/apt/AptCharacter.hpp>
 
+#include <blackout/black/Black.hpp>
+
 #include <bjit/Memory.hpp>
 
 namespace blackout::apt
@@ -79,12 +81,12 @@ namespace blackout::apt
 
     GPointer<AnimationPool> AnimationPool::current() noexcept
     {
-        return bjit::load<GPointer<AnimationPool>>(Current);
+        return *black::gpPool;
     }
 
     bool AnimationPool::ready() noexcept
     {
-        return bjit::load<std::uint32_t>(Ready) == 1;
+        return *black::aptReady == 1;
     }
 
     GPointer<CIH> AnimationPool::level(std::int32_t wanted) const noexcept

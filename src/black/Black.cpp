@@ -1,11 +1,85 @@
 #include <blackout/black/Black.hpp>
 
+#include <blackout/apt/AptCharacter.hpp>
+#include <blackout/apt/AptValue.hpp>
+#include <blackout/fixes/FrontEndLayout.hpp>
+#include <blackout/fixes/PhysicsLayout.hpp>
+#include <blackout/fixes/WorldLayout.hpp>
+#include <blackout/interface/Draw2D.hpp>
+#include <blackout/interface/HUDLayout.hpp>
+#include <blackout/ui/MenuFont.hpp>
+
 #include <array>
 
-// Each symbol's place in the USA release, the code that shows it is there in libhat's
-// notation, and the evidence for its name and signature.
+// Each symbol's place in the USA release, the code that shows a function is there in
+// libhat's notation, and the evidence for its name and signature.
 namespace black
 {
+    namespace layout = blackout::fixes::layout;
+    namespace hud = blackout::interface::layout;
+    namespace draw2d = blackout::interface::draw2d;
+    namespace apt = blackout::apt;
+
+    // Read as the game by its loop (0x20F6E5) and its clock's users (0x17B314, 0x206180).
+    constinit GPointer<GPointer<layout::Game>>::Resolved Game::current = { "Game::current", 0x002D45F0 };
+    // Read as the world by the loader's wait at 0x1F9130.
+    constinit GPointer<GPointer<layout::World>>::Resolved World::current = { "World::current", 0x002D45D4 };
+    // The clock's update at 0xBE3F0: cmp against [frame] at 0xBE3F3, movss xmm0, [retailStep]
+    // at 0xBE45B.
+    constinit GPointer<std::uint32_t>::Resolved GameTimer::frame = { "GameTimer::frame", 0x002F4368 };
+    constinit GPointer<float>::Resolved GameTimer::retailStep = { "GameTimer::retailStep", 0x002F3A38 };
+    constinit GPointer<GPointer<layout::PhysicsSystem>>::Resolved PhysicsSystem::current = { "PhysicsSystem::current", 0x002D45F4 };
+
+    constinit GPointer<GPointer<hud::Display>>::Resolved Display::current = { "Display::current", 0x002D67F4 };
+    // 0xEE0 into the device's state at 0x279B50.
+    constinit GPointer<hud::Viewport>::Resolved Display::viewport = { "Display::viewport", 0x0027AA30 };
+    constinit GPointer<float>::Resolved Display::stageInset = { "Display::stageInset", 0x00295DA4 };
+    // SetGammaLevel, the picture setup's native, stores the level here, over 100 in the
+    // game's options and in the display.
+    constinit GPointer<std::int32_t>::Resolved PictureSetup::brightness = { "PictureSetup::brightness", 0x002F417C };
+    constinit GPointer<std::uint32_t>::Resolved Language::current = { "Language::current", 0x002D0D78 };
+    constinit GPointer<std::uint32_t>::Resolved Language::speechSuffixes = { "Language::speechSuffixes", 0x002AB3D4 };
+
+    // Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to 0x20BC0A).
+    constinit GPointer<GPointer<layout::FrontEnd>>::Resolved FrontEnd::current = { "FrontEnd::current", 0x002D199C };
+    constinit GPointer<layout::FilmEntry>::Resolved FrontEnd::films = { "FrontEnd::films", 0x0029D9C8 };
+
+    // applyMaterial: mov eax, [esi*4+material]; cmp [esi*4+appliedTextures], eax (0x29FB0).
+    constinit GPointer<bjit::Address>::Resolved Draw2D::material = { "Draw2D::material", 0x0056EF30 };
+    constinit GPointer<bjit::Address>::Resolved Draw2D::appliedTextures = { "Draw2D::appliedTextures", 0x002B29B8 };
+    constinit GPointer<bjit::Address>::Resolved Draw2D::appliedMaterial = { "Draw2D::appliedMaterial", 0x002F36EC };
+    constinit GPointer<GPointer<blackout::ui::Font>>::Resolved Draw2D::textFont = { "Draw2D::textFont", 0x002F433C };
+    // The front end's draw tests vertexCount before its flush: mov eax, [0x2F3710] (0x121ECD).
+    constinit GPointer<std::uint32_t>::Resolved Batch2D::vertexCount = { "Batch2D::vertexCount", 0x002F3710 };
+    constinit GPointer<draw2d::BatchVertex>::Resolved Batch2D::vertices = { "Batch2D::vertices", 0x00563120 };
+    constinit GPointer<std::uint32_t>::Resolved Batch2D::primitive = { "Batch2D::primitive", 0x002F3640 };
+
+    constinit GPointer<hud::HUDAnchor>::Resolved PlayerHUD::anchors = { "PlayerHUD::anchors", 0x002AD968 };
+    constinit GPointer<float>::Resolved PlayerHUD::middleHeight = { "PlayerHUD::middleHeight", 0x002AD9BC };
+    // Drawn through Batch2D::texturedRectangles by Draw2D::text (0xD987B).
+    constinit GPointer<std::array<float, 2>>::Resolved Pickups::positions = { "Pickups::positions", 0x002EDB00 };
+    constinit GPointer<float>::Resolved Pickups::coordinates = { "Pickups::coordinates", 0x002EEAE0 };
+    constinit GPointer<std::array<GPointer<const char>, 4>>::Resolved Pickups::prompts = { "Pickups::prompts", 0x002AB72C };
+
+    // Called through a disc job's callback: (job, stream).
+    constinit GPointer<void>::Resolved SoundStreams::closed = { "SoundStreams::closed", { 0x00141040, "8B 44 24 04 8B 50 0C 53" }, SymbolKind::Function };
+    constinit GPointer<void>::Resolved SoundStreams::readFinished = { "SoundStreams::readFinished", { 0x00141090, "8B 44 24 04 8B 50 0C 56" }, SymbolKind::Function };
+
+    // StringTable::lookup is called on it (0x11A695).
+    constinit GPointer<bjit::Address>::Resolved StringTable::current = { "StringTable::current", 0x002D45D8 };
+    constinit GPointer<std::uint32_t>::Resolved StringTable::hashTable = { "StringTable::hashTable", 0x002AC908 };
+
+    constinit GPointer<void>::Resolved ConfirmWarning::title = { "ConfirmWarning::title", 0x002EC600 };
+    constinit GPointer<void>::Resolved ConfirmWarning::body = { "ConfirmWarning::body", 0x002EC8F8 };
+    // push esi; xor edx, edx; test ebx, ebx.
+    constinit GFunction<void()>::Resolved ConfirmWarning::setText = { "ConfirmWarning::setText", Cdecl, { 0x0011A4A0, "56 33 D2 85 DB 57 8B F8 8B CB 74" } };
+
+    constinit GPointer<apt::StringData>::Resolved EAStringC::s_EmptyInternalData = { "EAStringC::s_EmptyInternalData", 0x002AC7EC };
+    constinit GPointer<GPointer<apt::AnimationPool>>::Resolved gpPool = { "gpPool", 0x002EC988 };
+    constinit GPointer<apt::ActionInterpreter>::Resolved gAptActionInterpreter = { "gAptActionInterpreter", 0x00562C08 };
+    // FrontEnd::rebuildText runs while it is 1.
+    constinit GPointer<std::uint32_t>::Resolved aptReady = { "aptReady", 0x002ED408 };
+    constinit GPointer<std::uint32_t>::Resolved aptTick = { "aptTick", 0x002EC9C8 };
     // The C runtime's heap: malloc(size), realloc(block, size), free(block).
     constinit GFunction<GPointer<void>(std::uint32_t)>::Resolved Allocator::malloc = { "Allocator::malloc", Cdecl, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } };
     constinit GFunction<GPointer<void>(GPointer<void>, std::uint32_t)>::Resolved Allocator::realloc = { "Allocator::realloc", Cdecl, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } };
@@ -96,7 +170,7 @@ namespace black
 
     std::span<blackout::detail::ResolvedAddress* const> symbols() noexcept
     {
-        static constinit const std::array<blackout::detail::ResolvedAddress*, 36> All = {
+        static constinit const auto All = std::to_array<blackout::detail::ResolvedAddress*>({
             &Allocator::malloc,
             &Allocator::realloc,
             &Allocator::free,
@@ -133,7 +207,44 @@ namespace black
             &AptGetAnimationAtLevel,
             &AptAdvance,
             &AptDisplay,
-        };
+            &Game::current,
+            &World::current,
+            &GameTimer::frame,
+            &GameTimer::retailStep,
+            &PhysicsSystem::current,
+            &Display::current,
+            &Display::viewport,
+            &Display::stageInset,
+            &PictureSetup::brightness,
+            &Language::current,
+            &Language::speechSuffixes,
+            &FrontEnd::current,
+            &FrontEnd::films,
+            &Draw2D::material,
+            &Draw2D::appliedTextures,
+            &Draw2D::appliedMaterial,
+            &Draw2D::textFont,
+            &Batch2D::vertexCount,
+            &Batch2D::vertices,
+            &Batch2D::primitive,
+            &PlayerHUD::anchors,
+            &PlayerHUD::middleHeight,
+            &Pickups::positions,
+            &Pickups::coordinates,
+            &Pickups::prompts,
+            &SoundStreams::closed,
+            &SoundStreams::readFinished,
+            &StringTable::current,
+            &StringTable::hashTable,
+            &ConfirmWarning::title,
+            &ConfirmWarning::body,
+            &ConfirmWarning::setText,
+            &EAStringC::s_EmptyInternalData,
+            &gpPool,
+            &gAptActionInterpreter,
+            &aptReady,
+            &aptTick,
+        });
         return All;
     }
 }

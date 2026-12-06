@@ -19,19 +19,10 @@ namespace blackout::ui
     {
         namespace layout = fixes::layout;
 
-        // Sets one of ConfirmWarning's texts, with the text binding in EAX and the text in
-        // EBX, as SetupConfirmWarning (0x11A660) does: push esi; xor edx, edx; test ebx, ebx.
-        constexpr game::CodeSite SetConfirmText = { 0x0011A4A0, "56 33 D2 85 DB 57 8B F8 8B CB 74" };
         // The menus' sounds, by number, the first argument: mov eax, [0x2D0D60]; mov edx,
         // [esp+4].
         constexpr game::CodeSite PlaySound = { 0x0011A610, "A1 ? ? ? ? 8B 54 24 04 8B 88 C8 D3 00 00" };
 
-        // ConfirmWarning's title and body, which SetupConfirmWarning sets (0x11A6A3,
-        // 0x11A6BA).
-        constexpr game::Address TitleText = { 0x002EC600 };
-        constexpr game::Address BodyText = { 0x002EC8F8 };
-        // The game's string table, which StringTable::lookup is called on (0x11A695).
-        constexpr game::Address Strings = { 0x002D45D8 };
         // FE_QUIT, "quit", and "are you sure you want to quit?".
         constexpr std::uint32_t QuitTitle = 0x4A8272D7;
         constexpr std::uint32_t QuitBody = 0x50756353;
@@ -53,8 +44,8 @@ namespace blackout::ui
         m_Presentation(presentation),
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { SetConfirmText, PlaySound };
-        if (!m_Presentation || !black::StringTable::lookup || !game::present(game::CodeSearch(recompiler), "the title menu's QUIT", sites))
+        constexpr std::array sites = { PlaySound };
+        if (!m_Presentation || !black::StringTable::lookup || !black::ConfirmWarning::setText || !game::present(game::CodeSearch(recompiler), "the title menu's QUIT", sites))
         {
             return;
         }
@@ -102,8 +93,8 @@ namespace blackout::ui
             // The texts as the request goes out, before ConfirmWarning's movie shows them.
             if (apt::sameName(frontEnd.requested(), ConfirmPage) && !m_Return)
             {
-                setText(TitleText, QuitTitle);
-                setText(BodyText, QuitBody);
+                setText(black::ConfirmWarning::title.address(), QuitTitle);
+                setText(black::ConfirmWarning::body.address(), QuitBody);
                 m_Return = &title;
                 m_Routed = false;
             }
@@ -166,9 +157,8 @@ namespace blackout::ui
 
     void TitleMenu::setText(bjit::Address binding, std::uint32_t id)
     {
-        const GPointer<const char> text = black::StringTable::lookup.withRegisters({ { bjit::Register::ECX, bjit::load<bjit::Address>(Strings) } }, id);
-        const GFunction<void()> set(SetConfirmText.Address);
-        set.withRegisters({ { bjit::Register::EAX, binding }, { bjit::Register::EBX, text.address() } });
+        const GPointer<const char> text = black::StringTable::lookup.withRegisters({ { bjit::Register::ECX, *black::StringTable::current } }, id);
+        black::ConfirmWarning::setText.withRegisters({ { bjit::Register::EAX, binding }, { bjit::Register::EBX, text.address() } });
     }
 
     std::uint32_t TitleMenu::sound(std::uint32_t id) const noexcept

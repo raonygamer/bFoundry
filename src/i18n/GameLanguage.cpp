@@ -1,5 +1,7 @@
 #include <blackout/i18n/GameLanguage.hpp>
 
+#include <blackout/black/Black.hpp>
+
 #include <blackout/Runner.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
@@ -42,11 +44,6 @@ namespace blackout::i18n
         constexpr std::uint32_t LevelSlots = Missions.back() + 1;
 
         constexpr std::string_view MainText = "blackout-i18n/retail.main";
-
-        // The index of the language the game plays in.
-        constexpr game::Address CurrentLanguage = { 0x002D0D78 };
-        // The speech files' suffixes, by the language's index: "EN", "FR" and so on.
-        constexpr game::Address SpeechSuffixes = { 0x002AB3D4 };
 
         // As the game starts (0x1F8100, called at 0x20C27D), it sets English, mov dword
         // [0x2D0D78], 1, then goes on (jmp 0x1F8060), on either of two paths: the hooks are
@@ -94,7 +91,7 @@ namespace blackout::i18n
         }
         const auto suffix = [this](std::uint32_t mission)
         {
-            return bjit::load<std::uint32_t>(SpeechSuffixes + 4 * speechIndex(mission));
+            return black::Language::speechSuffixes[speechIndex(mission)];
         };
         hooks.hookInstruction(BankPath.Address + LevelLength, [suffix](bjit::InstructionContext& context)
         {
@@ -167,7 +164,7 @@ namespace blackout::i18n
             discover();
         });
         const std::uint32_t index = desiredIndex();
-        bjit::store<std::uint32_t>(CurrentLanguage, index);
+        *black::Language::current = index;
         m_StartIndex.store(static_cast<std::int32_t>(index), std::memory_order_relaxed);
     }
 

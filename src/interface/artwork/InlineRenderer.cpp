@@ -1,8 +1,8 @@
 #include <blackout/interface/artwork/InlineRenderer.hpp>
 
+#include <blackout/GAddress.hpp>
 #include <blackout/Runner.hpp>
 #include <blackout/black/Black.hpp>
-#include <blackout/game/Address.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
 #include <blackout/interface/Draw2D.hpp>
@@ -23,9 +23,7 @@ namespace blackout::interface
     {
         // Draw2D::text drawing its rectangles: call Batch2D::texturedRectangles; movss.
         constexpr game::CodeSite TextRectangles = { 0x000D987B, "E8 ? ? ? ? F3 0F 10 45 F8 F3 0F 10 4D A0" };
-        constexpr game::Address TextRectanglesReturn = { 0x000D9880 };
-        constexpr game::Address PickupPositions = { 0x002EDB00 };
-        constexpr game::Address PickupCoordinates = { 0x002EEAE0 };
+        constexpr GAddress TextRectanglesReturn = { 0x000D9880 };
 
         // Each thread's own, as the game draws text on more than one: while a text with the
         // artwork draws, and since a pickup's line with the artwork was laid out, until the
@@ -74,11 +72,11 @@ namespace blackout::interface
         // Binds material to the 2D drawing, drawing what it holds first.
         void bind(bjit::Address material)
         {
-            if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
+            if (*black::Batch2D::vertexCount != 0)
             {
                 black::Batch2D::flush();
             }
-            *GPointer<bjit::Address>(draw2d::Material) = material;
+            *black::Draw2D::material = material;
             black::Draw2D::applyMaterial();
         }
     }
@@ -182,7 +180,7 @@ namespace blackout::interface
         }
         RectanglesCall& call = *GPointer<RectanglesCall>(frame.registerValue(bjit::Register::ESP));
         const GPointer<SpriteRect> points(frame.registerValue(bjit::Register::EAX));
-        const bool pickup = s_Pickup && points.address() == bjit::Address{ PickupPositions } && call.UV.address() == bjit::Address{ PickupCoordinates };
+        const bool pickup = s_Pickup && points.address() == black::Pickups::positions.address() && call.UV.address() == black::Pickups::coordinates.address();
         if (!pickup && !(s_Inline && call.Return == bjit::Address{ TextRectanglesReturn }))
         {
             return false;
@@ -206,7 +204,7 @@ namespace blackout::interface
             draw();
         };
         GPointer<TextureHeader> texture;
-        const bjit::Address previous = *GPointer<const bjit::Address>(draw2d::Material);
+        const bjit::Address previous = *black::Draw2D::material;
         std::uint32_t start = 0;
         for (std::uint32_t index = 0; index < data.Count; ++index)
         {

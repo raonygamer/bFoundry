@@ -85,23 +85,23 @@ namespace blackout::interface
 
     void GameCanvas::bind(bjit::Address material)
     {
-        GPointer<bjit::Address> current(draw2d::Material);
+        const GPointer<bjit::Address> current = black::Draw2D::material.pointer();
         if (*current == material)
         {
             return;
         }
-        if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
+        if (*black::Batch2D::vertexCount != 0)
         {
             black::Batch2D::flush();
         }
         *current = material;
-        *GPointer<bjit::Address>(draw2d::AppliedMaterial) = material;
+        *black::Draw2D::appliedMaterial = material;
         black::Draw2D::applyMaterial();
     }
 
     bool GameCanvas::begin()
     {
-        m_Font = *GPointer<const GPointer<ui::Font>>(draw2d::TextFont);
+        m_Font = *black::Draw2D::textFont;
         if (!m_Font || !prepare())
         {
             return false;
@@ -116,30 +116,30 @@ namespace blackout::interface
     void GameCanvas::end()
     {
         m_Font->ScaleX = m_FontScale;
-        if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
+        if (*black::Batch2D::vertexCount != 0)
         {
             black::Batch2D::flush();
         }
         black::Draw2D::end();
         m_HUD.setRuntimePass(false);
-        *GPointer<bjit::Address>(draw2d::Material) = 0;
+        *black::Draw2D::material = 0;
         black::Draw2D::applyMaterial();
     }
 
     void GameCanvas::drawInMovie(const std::function<void()>& draw)
     {
-        m_Font = *GPointer<const GPointer<ui::Font>>(draw2d::TextFont);
+        m_Font = *black::Draw2D::textFont;
         if (!m_Font || !prepare())
         {
             return;
         }
-        const bjit::Address material = *GPointer<const bjit::Address>(draw2d::Material);
+        const bjit::Address material = *black::Draw2D::material;
         const float scale = m_Font->ScaleX;
         m_Font->ScaleX *= m_Narrow;
         bind(0);
         draw();
         m_Font->ScaleX = scale;
-        if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
+        if (*black::Batch2D::vertexCount != 0)
         {
             black::Batch2D::flush();
         }

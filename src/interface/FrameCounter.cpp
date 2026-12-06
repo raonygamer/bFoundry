@@ -24,10 +24,8 @@ namespace blackout::interface
     namespace
     {
         // The front end's 2D drawing, after Apt's movies, if any, and before it flushes and
-        // ends: mov eax, [0x2F3710]; test eax, eax; jbe; call flush; call Draw2D::end.
+        // ends: mov eax, [black::Batch2D::vertexCount]; test eax, eax; jbe; call flush; call Draw2D::end.
         constexpr game::CodeSite FlashEnding = { 0x00121ECD, "A1 ? ? ? ? 85 C0 76 05 E8 ? ? ? ? E8" };
-        // The font the game's 2D text draws in, which it sets at 0xC0400.
-        constexpr game::Address TextFont = { 0x002F433C };
         // A widescreen TV shows the 4:3 frame at 16:9: text drawn this much narrower keeps
         // its shape there.
         constexpr float WideNarrowing = (4.f / 3.f) / (16.f / 9.f);
@@ -83,7 +81,7 @@ namespace blackout::interface
 
     void FrameCounter::draw()
     {
-        const auto font = bjit::load<GPointer<ui::Font>>(TextFont);
+        const GPointer<ui::Font> font = *black::Draw2D::textFont;
         const layout::Viewport& viewport = layout::Viewport::current();
         if (!font || viewport.Height == 0)
         {

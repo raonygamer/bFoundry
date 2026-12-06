@@ -21,16 +21,12 @@ namespace blackout::interface
 {
     namespace
     {
-        namespace layout = fixes::layout;
-
         // The front end's update (0x124330) handing Apt the milliseconds of its step, the
         // front end in EBP: push ecx; call AptAdvance; mov eax, [ebp+0x381C]; add esp, 0x14.
         constexpr game::CodeSite Advance = { 0x00124624, "51 E8 ? ? ? ? 8B 85 1C 38 00 00 83 C4 14" };
         // The front end drawing Apt's movies: call AptDisplay; dec word [0x2F427C].
         constexpr game::CodeSite Display = { 0x00121EC1, "E8 ? ? ? ? 66 FF 0D" };
-        constexpr game::Address DisplayReturn = { 0x00121EC6 };
-        // Apt's clock, in milliseconds, at its last frame.
-        constexpr game::Address AptTick = { 0x002EC9C8 };
+        constexpr GAddress DisplayReturn = { 0x00121EC6 };
         // In a movie's instance data: the milliseconds since its last frame.
         constexpr bjit::Address MovieRemainder = 0x30;
         // The longest a menu is kept shown between two of its pages.
@@ -82,7 +78,7 @@ namespace blackout::interface
         }
         m_Hooks.hookInstruction(Advance.Address, [this](bjit::InstructionContext& context)
         {
-            const auto* frontEnd = bjit::toPointer<const layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
+            const auto* frontEnd = bjit::toPointer<const fixes::layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
             std::uint32_t& elapsed = context.registerValue(bjit::Register::ECX);
             elapsed = m_Timing.advance(*frontEnd, elapsed, black::AptAdvance.function());
         });
@@ -169,7 +165,7 @@ namespace blackout::interface
             frame.callOriginal();
             return;
         }
-        const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+        const fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
         const bool menu = frontEnd && !frontEnd->page().empty();
         const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current();
         const GPointer<apt::CIH> first = firstMovie();
@@ -180,7 +176,7 @@ namespace blackout::interface
                                     : menu   ? first
                                              : nullptr;
         draw.FirstMovie = menu ? first : nullptr;
-        draw.Tick = bjit::load<std::uint32_t>(AptTick);
+        draw.Tick = *black::aptTick;
         if (const GPointer<const apt::Character> character = first ? first->character() : nullptr)
         {
             draw.Interval = character->FrameMilliseconds;

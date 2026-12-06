@@ -2,7 +2,7 @@
 
 #include <blackout/Export.hpp>
 
-#include <blackout/game/Address.hpp>
+#include <blackout/black/Black.hpp>
 
 #include <bjit/Memory.hpp>
 #include <blackout/Padding.hpp>
@@ -71,14 +71,11 @@ namespace blackout::fixes::layout
 
     struct PhysicsSystem
     {
-        static constexpr game::Address Current = { 0x002D45F4 };
-
         bjit::Pointer32<PhysicsSolver> Active;
 
         static PhysicsSystem* get()
         {
-            const bjit::Address system = bjit::load<bjit::Address>(Current);
-            return system ? bjit::toPointer<PhysicsSystem>(system) : nullptr;
+            return black::PhysicsSystem::current->get();
         }
     };
 }

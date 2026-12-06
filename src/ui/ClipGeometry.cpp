@@ -1,7 +1,6 @@
 #include <blackout/ui/ClipGeometry.hpp>
 
 #include <blackout/black/Black.hpp>
-#include <blackout/game/Address.hpp>
 
 #include <blackout/GAllocator.hpp>
 
@@ -13,10 +12,6 @@ namespace blackout::ui
 {
     namespace
     {
-        // How far the Flash stage reaches past each side of 640 at the display's aspect:
-        // 106.67 = 320 × (16:9 ÷ 4:3 − 1) for a widescreen TV, which the view setup at
-        // 0x15A960 reads.
-        constexpr game::Address StageInset = { 0x00295DA4 };
         // Bounds the walks up a clip's parents in case the game's are broken.
         constexpr std::uint32_t MostParents = 32;
     }
@@ -28,7 +23,7 @@ namespace blackout::ui
 
     float ClipGeometry::stageInset() noexcept
     {
-        return bjit::load<float>(StageInset);
+        return *black::Display::stageInset;
     }
 
     apt::Bounds ClipGeometry::parentBounds(GPointer<apt::CIH> clip)

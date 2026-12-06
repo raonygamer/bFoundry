@@ -81,7 +81,7 @@ namespace blackout
         m_Index(std::make_shared<Index>())
     {
         detail::initialize(recompiler);
-        const game::CodeSearch code(recompiler);
+        const game::CodeSearch code{ recompiler };
         for (detail::ResolvedAddress* const symbol : black::symbols())
         {
             if (!symbol->resolve(code))
@@ -106,7 +106,7 @@ namespace blackout
             return nullptr;
         }
         // Before the lock, so that where it is let go last, its deleter runs after it.
-        std::shared_ptr<GSymbol> existing;
+        std::shared_ptr<GSymbol> existing = nullptr;
         std::scoped_lock lock(m_Index->Mutex);
         existing = Index::held(m_Index->ByName, name);
         if (!existing)
@@ -119,7 +119,7 @@ namespace blackout
             return same ? existing : nullptr;
         }
         // An entry whose symbol is dying is replaced; its deleter leaves the new one.
-        std::shared_ptr<GSymbol> symbol(new GSymbol(std::string(name), address, kind), Release(m_Index));
+        const std::shared_ptr<GSymbol> symbol = std::shared_ptr<GSymbol>(new GSymbol(std::string(name), address, kind), Release(m_Index));
         const Index::Entry entry = { symbol.get(), symbol };
         m_Index->ByName.insert_or_assign(symbol->m_Name, entry);
         m_Index->ByAddress.insert_or_assign(address, entry);
@@ -128,7 +128,7 @@ namespace blackout
 
     std::shared_ptr<GSymbol> GSymbolTable::find(std::string_view name) const
     {
-        std::shared_ptr<GSymbol> found;
+        std::shared_ptr<GSymbol> found = nullptr;
         {
             std::shared_lock lock(m_Index->Mutex);
             found = Index::held(m_Index->ByName, name);
@@ -138,7 +138,7 @@ namespace blackout
 
     std::shared_ptr<GSymbol> GSymbolTable::at(bjit::Address address) const
     {
-        std::shared_ptr<GSymbol> found;
+        std::shared_ptr<GSymbol> found = nullptr;
         {
             std::shared_lock lock(m_Index->Mutex);
             found = Index::held(m_Index->ByAddress, address);

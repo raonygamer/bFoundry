@@ -1,5 +1,7 @@
 #include <blackout/interface/prompts/MenuArtwork.hpp>
 
+#include <blackout/fixes/WorldLayout.hpp>
+
 #include <blackout/interface/GameCanvas.hpp>
 #include <blackout/interface/artwork/PromptAtlas.hpp>
 #include <blackout/ui/ClipGeometry.hpp>
@@ -77,7 +79,7 @@ namespace blackout::interface
         float capitalsMiddle(const TextLine& line)
         {
             constexpr std::uint16_t Capital = u'H';
-            const GPointer<const ui::GameFonts> fonts = bjit::load<GPointer<const ui::GameFonts>>(ui::GameFonts::Current);
+            const fixes::layout::Game* const fonts = fixes::layout::Game::get();
             if (!fonts || !line.Face || std::ranges::find(fonts->Fonts, line.Face) == fonts->Fonts.end())
             {
                 return .5f * line.Height;

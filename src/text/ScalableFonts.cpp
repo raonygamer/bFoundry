@@ -1,5 +1,7 @@
 #include <blackout/text/ScalableFonts.hpp>
 
+#include <blackout/fixes/WorldLayout.hpp>
+
 #include "CurveCoverage.hpp"
 #include "FontAtlas.hpp"
 #include "FontCache.hpp"
@@ -31,7 +33,7 @@ namespace blackout::text
         // The game's fonts, where it has loaded them.
         std::array<GPointer<const ui::Font>, 2> fontObjects()
         {
-            const GPointer<const ui::GameFonts> game = *GPointer<const GPointer<const ui::GameFonts>>(ui::GameFonts::Current);
+            const fixes::layout::Game* const game = fixes::layout::Game::get();
             if (!game)
             {
                 return {};
@@ -115,8 +117,8 @@ namespace blackout::text
         tick();
         // The batch's draw binds the texture the 2D drawing asks for first, where it differs
         // from the one it last bound, and keeps the bound one otherwise.
-        const bjit::Address asked = *GPointer<const bjit::Address>(draw2d::Material);
-        const bjit::Address texture = asked != *GPointer<const bjit::Address>(draw2d::AppliedTextures) ? asked : m_Bound;
+        const bjit::Address asked = *black::Draw2D::material;
+        const bjit::Address texture = asked != *black::Draw2D::appliedTextures ? asked : m_Bound;
         const Active* font = nullptr;
         for (std::size_t i = 0; i < m_Active.size(); ++i)
         {
@@ -125,15 +127,15 @@ namespace blackout::text
                 font = &m_Active[i];
             }
         }
-        const std::uint32_t count = *GPointer<const std::uint32_t>(draw2d::VertexCount);
-        const std::uint32_t primitive = *GPointer<const std::uint32_t>(draw2d::BatchPrimitive);
+        const std::uint32_t count = *black::Batch2D::vertexCount;
+        const std::uint32_t primitive = *black::Batch2D::primitive;
         // Without AA, each pixel samples its centre, which needs no fringe.
         if (!font || m_AAStrength <= 0 || count < 3 || count > draw2d::BatchCapacity || (primitive != draw2d::BatchQuads && primitive != draw2d::BatchStrip))
         {
             original();
             return;
         }
-        const std::span vertices(GPointer<draw2d::BatchVertex>(draw2d::BatchVertices).get(), draw2d::BatchCapacity);
+        const std::span<draw2d::BatchVertex> vertices = { black::Batch2D::vertices.get(), draw2d::BatchCapacity };
         std::array<draw2d::BatchVertex, draw2d::BatchCapacity> saved;
         std::copy_n(vertices.begin(), count, saved.begin());
         font->Atlas->batch().expand(primitive, std::span(saved).first(count), vertices.first(count));

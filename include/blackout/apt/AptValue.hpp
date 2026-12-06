@@ -2,7 +2,7 @@
 
 #include <blackout/Export.hpp>
 
-#include <blackout/game/Address.hpp>
+#include <blackout/black/Black.hpp>
 
 #include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
@@ -36,15 +36,11 @@ namespace blackout::apt
     // EAStringC: a string, as one pointer to its buffer.
     struct EAString
     {
-        // EAStringC::s_EmptyInternalData, the buffer of every empty string, which also marks
-        // a free item in a NativeHash.
-        static constexpr game::Address Empty = { 0x002AC7EC };
-
         GPointer<StringData> Data;
 
         bool empty() const noexcept
         {
-            return !Data || Data.address() == static_cast<bjit::Address>(Empty) || Data->Length == 0;
+            return !Data || Data.address() == black::EAStringC::s_EmptyInternalData.address() || Data->Length == 0;
         }
 
         std::string_view view() const noexcept
@@ -149,7 +145,7 @@ namespace blackout::apt
 
     static_assert(offsetof(Float, Number) == 0x08 && offsetof(Integer, Number) == 0x08);
 
-    // AptHashItem: one member. Key is EAString::Empty, or null, where the item is free.
+    // AptHashItem: one member. Key is black::EAStringC::s_EmptyInternalData, or null, where the item is free.
     struct HashItem
     {
         EAString Key;
@@ -183,10 +179,6 @@ namespace blackout::apt
     // AptActionInterpreter: Apt's ActionScript machine.
     struct ActionInterpreter
     {
-        // gAptActionInterpreter, whose stack AptCallFunction pushes its arguments on
-        // (0x1015E0).
-        static constexpr game::Address Global = { 0x00562C08 };
-
         ValueStack Stack;
         Padding<0x30 - 0x0C> UnknownC;
         // mpCurrentFunction: the script function running, which setVariable reads at

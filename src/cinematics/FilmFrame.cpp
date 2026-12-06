@@ -1,5 +1,7 @@
 #include <blackout/cinematics/FilmFrame.hpp>
 
+#include <blackout/black/Black.hpp>
+
 #include <blackout/Runner.hpp>
 #include <blackout/fixes/FrontEndLayout.hpp>
 #include <blackout/game/CodeSearch.hpp>
@@ -58,9 +60,9 @@ namespace blackout::cinematics
             {
                 return;
             }
-            const auto frontEnd = bjit::load<bjit::Address>(layout::FrontEnd::Current);
-            const std::uint32_t film = frontEnd != 0 ? bjit::toPointer<const layout::FrontEnd>(frontEnd)->Film : layout::FilmCount;
-            const auto* films = bjit::toPointer<const layout::FilmEntry>(layout::FilmTable);
+            const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+            const std::uint32_t film = frontEnd ? frontEnd->Film : layout::FilmCount;
+            const layout::FilmEntry* const films = black::FrontEnd::films.get();
             float x = Narrow / aspect;
             float y = 1.f;
             if (film < layout::FilmCount && films[film].Background)
