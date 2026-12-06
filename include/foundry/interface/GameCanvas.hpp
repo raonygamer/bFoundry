@@ -55,6 +55,13 @@ namespace foundry::interface
         // Runs draw within the front end's movies' pass, which it leaves as it was.
         void drawInMovie(const std::function<void()>& draw);
 
+        // Whether the game has its 2D drawing's font yet, which measure measures in where it
+        // is given no font of its own.
+        bool measures() const noexcept
+        {
+            return static_cast<bool>(font(0));
+        }
+
         // How wide text, UTF-8, is at size, in units: within a pass or outside one. In font,
         // the title-memory address of a ui::Font of the game's, or else in the one the game's
         // 2D drawing has.

@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <limits>
+#include <string_view>
 
 // The plain data a node of a scene's tree has: how it is laid out in its parent, and how it
 // is transformed from the slot that gives it. See NodeTree and docs/ui-scenes.md.
@@ -62,6 +63,24 @@ namespace foundry::ui::scene
         static constexpr Length fraction(float share) noexcept
         {
             return { Mode::Fraction, share };
+        }
+
+        // What it takes along its axis: of available, what its parent has for it there inside
+        // its margin, where it fills; of whole, all its parent has, where it is a fraction.
+        constexpr float resolve(float measured, float available, float whole) const noexcept
+        {
+            switch (Type)
+            {
+            case Mode::Fixed:
+                return Value;
+            case Mode::Fit:
+                return measured;
+            case Mode::Fraction:
+                return Value * whole;
+            case Mode::Fill:
+                break;
+            }
+            return available;
         }
 
         constexpr bool operator==(const Length&) const noexcept = default;
@@ -138,14 +157,31 @@ namespace foundry::ui::scene
         constexpr bool operator==(const ContentSpace&) const noexcept = default;
     };
 
+    // Measures text as it will be drawn, in the units of size: for the components that fit
+    // their text, as a scene's tree is laid out.
+    class TextMeasure
+    {
+    public:
+        virtual ~TextMeasure() = default;
+
+        virtual float width(std::string_view text, float size, GameFont font) const = 0;
+
+    protected:
+        TextMeasure() = default;
+        TextMeasure(const TextMeasure&) = default;
+        TextMeasure& operator=(const TextMeasure&) = default;
+    };
+
     // What a tree is shown on: its root's size, in the units the scene draws in, how many of
     // the display's pixels one of those units is, and the user's UI SCALE, by which a canvas
-    // scaler shrinks or grows its canvas's units.
+    // scaler shrinks or grows its canvas's units, and what measures its text, none where
+    // nothing draws it.
     struct Surface
     {
         Point Size;
         float PixelsPerUnit = 1.f;
         float UIScale = 1.f;
+        const TextMeasure* Text = nullptr;
 
         constexpr bool operator==(const Surface&) const noexcept = default;
     };

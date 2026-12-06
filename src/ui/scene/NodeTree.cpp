@@ -21,23 +21,6 @@ namespace foundry::ui::scene
             return length.Type == Length::Mode::Fixed ? length.Value : content;
         }
 
-        // What it takes of available, what its parent has for it inside its margin, of which
-        // whole is all its parent has.
-        float taken(const Length& length, float measured, float available, float whole) noexcept
-        {
-            switch (length.Type)
-            {
-            case Length::Mode::Fixed:
-                return length.Value;
-            case Length::Mode::Fit:
-                return measured;
-            case Length::Mode::Fraction:
-                return length.Value * whole;
-            case Length::Mode::Fill:
-                break;
-            }
-            return available;
-        }
     }
 
     NodeTree::NodeTree()
@@ -114,6 +97,10 @@ namespace foundry::ui::scene
         }
         for (std::size_t type = 0; type < m_Storages.size(); type++)
         {
+            if (!m_Storages[type])
+            {
+                continue;
+            }
             if (const std::uint32_t index = m_Storages[type]->indexOf(node.Index); index != ComponentStorage::None)
             {
                 removeComponent(static_cast<std::uint16_t>(type), node.Index, index);
@@ -196,7 +183,7 @@ namespace foundry::ui::scene
             const Layout& layout = m_Layouts[child];
             const Point available = { std::max(content.Width - layout.Margin.Left - layout.Margin.Right, 0.f), std::max(content.Height - layout.Margin.Top - layout.Margin.Bottom, 0.f) };
             const Point measured = m_Measured[child];
-            const Point size = { std::max(clamped(taken(layout.Width, measured.X, available.X, content.Width), layout.Minimum.X, layout.Maximum.X), 0.f), std::max(clamped(taken(layout.Height, measured.Y, available.Y, content.Height), layout.Minimum.Y, layout.Maximum.Y), 0.f) };
+            const Point size = { std::max(clamped(layout.Width.resolve(measured.X, available.X, content.Width), layout.Minimum.X, layout.Maximum.X), 0.f), std::max(clamped(layout.Height.resolve(measured.Y, available.Y, content.Height), layout.Minimum.Y, layout.Maximum.Y), 0.f) };
             place(idOf(child), { content.X + layout.Margin.Left + layout.Align.X * (available.X - size.X), content.Y + layout.Margin.Top + layout.Align.Y * (available.Y - size.Y), size.X, size.Y });
         }
     }
@@ -226,12 +213,15 @@ namespace foundry::ui::scene
         {
             markLayout(RootIndex);
         }
-        if (surface.PixelsPerUnit != m_Surface.PixelsPerUnit || surface.UIScale != m_Surface.UIScale)
+        const bool scaled = surface.PixelsPerUnit != m_Surface.PixelsPerUnit || surface.UIScale != m_Surface.UIScale;
+        const bool measured = surface.Text != m_Surface.Text;
+        if (scaled || measured)
         {
-            // Those that size their space by them, as canvas scalers do.
+            // Those that size their space by them, as canvas scalers do, and those that
+            // measure their text.
             for (const std::unique_ptr<ComponentStorage>& storage : m_Storages)
             {
-                if (storage->followsSurface())
+                if (storage && ((scaled && storage->followsSurface()) || (measured && storage->sizes())))
                 {
                     for (std::uint32_t index = 0; index < storage->size(); index++)
                     {
@@ -268,6 +258,10 @@ namespace foundry::ui::scene
         if (owner.Drawer == type)
         {
             owner.Drawer = NoType;
+            if (m_Storages[type]->sizes())
+            {
+                markLayout(node);
+            }
         }
         if (owner.Arranger == type)
         {
@@ -276,6 +270,17 @@ namespace foundry::ui::scene
         }
         m_Storages[type]->removeAt(index);
         m_DrawingChanged = true;
+    }
+
+    void NodeTree::dropStorage(std::uint16_t type) noexcept
+    {
+        ComponentStorage& storage = *m_Storages[type];
+        while (storage.size() != 0)
+        {
+            const auto last = static_cast<std::uint32_t>(storage.size() - 1);
+            removeComponent(type, storage.ownerAt(last), last);
+        }
+        m_Storages[type].reset();
     }
 
     void NodeTree::markLayout(std::uint32_t node) noexcept
@@ -316,10 +321,14 @@ namespace foundry::ui::scene
             const ComponentStorage& arranger = *m_Storages[measuring.Arranger];
             content = arranger.measureAt(arranger.indexOf(node), *this, idOf(node));
         }
-        else if (measuring.FirstChild == NodeID::NoIndex)
+        // Its own content, its text or image, which its children may outgrow.
+        Point own = m_ContentSizes[node];
+        if (measuring.Drawer != NoType && m_Storages[measuring.Drawer]->sizes())
         {
-            content = m_ContentSizes[node];
+            const ComponentStorage& drawer = *m_Storages[measuring.Drawer];
+            own = drawer.contentSizeAt(drawer.indexOf(node), *this);
         }
+        content = { std::max(content.X, own.X), std::max(content.Y, own.Y) };
         const Layout& layout = m_Layouts[node];
         content = content + layout.Padding.total();
         const Point wants = { clamped(wanted(layout.Width, content.X), layout.Minimum.X, layout.Maximum.X), clamped(wanted(layout.Height, content.Y), layout.Minimum.Y, layout.Maximum.Y) };

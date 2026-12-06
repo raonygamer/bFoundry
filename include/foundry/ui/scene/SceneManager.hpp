@@ -96,7 +96,8 @@ namespace foundry::ui::scene
         float width() const noexcept;
 
         // What the scenes' trees are shown on: the game canvas, the display's pixels in one
-        // of its units, as the picture is shown in the window now, and UI SCALE.
+        // of its units, as the picture is shown in the window now, UI SCALE, and the game's
+        // fonts to measure text in.
         Surface surface() const noexcept;
 
         // UI SCALE, by which canvas scalers shrink or grow their units: 1 as made.
@@ -142,6 +143,8 @@ namespace foundry::ui::scene
         runner::Input* m_Input;
         input::Controls* m_Controls;
         std::unique_ptr<InputSampler> m_Sampler;
+        // Measures the scenes' text in the game's fonts; none without the canvas.
+        std::unique_ptr<TextMeasure> m_TextMeasure;
         // Reused from frame to frame.
         std::unique_ptr<DrawList> m_DrawList;
         std::vector<std::unique_ptr<Scene>> m_Stack;

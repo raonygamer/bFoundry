@@ -239,18 +239,35 @@ Each node has a `Transform`, which moves it from its slot without laying anythin
 
 A component is any type, attached to a node with `add<T>(node, arguments...)`, read with `get<T>`, changed with `edit<T>` and taken off with `remove<T>`. Each type is kept in one dense array (`components<T>()`), so code that runs over every component of a type walks one array.
 
-Two kinds have a part in the passes, by what they declare:
+Components are plain data: public fields, no base class and nothing virtual. Those that have a part in the passes say so by the const functions they declare, which the tree calls through the type's array:
 
 ```cpp
 // Draws the node, in its own space: (0, 0) to size.
 void draw(Painter& painter, Point size) const;
 
+// What the node's content measures, as its text or image, for a node that fits it.
+Point contentSize(const NodeTree& tree) const;
+
 // Sizes and places the node's children.
 Point measure(const NodeTree& tree, NodeID node) const;
 void arrange(NodeTree& tree, NodeID node, Rect content) const;
+
+// Laid out again as the surface's pixels or UI SCALE change.
+static constexpr bool FollowsSurface = true;
 ```
 
-A node has at most one drawing component and one arranging component. `edit` of a drawing component marks the drawing changed, and of an arranging one the layout too. An arranger measures from its children's `measured` sizes and gives each child its slot with `place`.
+A node has at most one drawing component and one arranging component. `edit` of a drawing component marks the drawing changed, of one that sizes its node or arranges its children the layout too. An arranger measures from its children's `measured` sizes and gives each child its slot with `place`, or with `overlay` as a node without one does.
+
+Mods add components of their own the same way: any type, `tree.add<MyGlow>(node)`. The type's array and its code are then in the mod's library, so a mod whose library unloads, as a reloadable one does, calls `removeAll<T>()` in its `Stop` for each of its own types on a tree that outlives it.
+
+Those that come with the runtime, in `include/foundry/ui/scene/components/`:
+
+| Component | What it does |
+|---|---|
+| `Stack` | Lays its node's children out one after another, `Direction` vertical or horizontal, `Spacing` apart. Along it, each takes its fixed length, what it measures, its fraction of the stack's, or, where it fills, a share of what is left by its `Value` as a weight (1 where 0); where nothing fills, `Justify` places them together from the start (0) to the end (1). Across, each takes its slot by its own layout. It measures its children, so a stack can fit them |
+| `Fill` | Fills its node's slot with `Tint` |
+| `Text` | One line of UTF-8 `Value`, `Size` high in its node's units, in `Tint` and `Font`, with an optional `Shadow`, placed in the slot by `Align`. Its node fits the text as measured in the game's font, measured again as it is edited and once the game has its font; it does not wrap |
+| `Image` | Part (`UV`) of a texture the game has made, by its Direct3D header's address, or one of the prompts' artwork's images. `Stretch`ed over the slot, or at its `Natural` size's shape, `Contain`ed or, for a texture, `Cover`ing it around `Align`. Its node fits its `Natural` size |
 
 ### Blueprints
 
@@ -280,4 +297,4 @@ A tree is updated with its `Surface`: its root's size in the painter's units, ho
 
 ## Not now
 
-The layout containers, the drawing components (fill, image, text), focus and pointer, and the screens built on them come next. Clipping and images of a scene's own need the 2D pass to grow first (see "Painter").
+Focus and pointer, the selector and the screens built on them come next. Text wraps once its measure is given the width it may take, and images of a scene's own need texture loading. Clipping and images of a scene's own need the 2D pass to grow first (see "Painter").

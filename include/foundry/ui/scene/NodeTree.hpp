@@ -29,6 +29,14 @@ namespace foundry::ui::scene
         { component.draw(painter, size) } -> std::same_as<void>;
     };
 
+    // A drawing component that also says what its node's content measures, as text or an
+    // image does, in place of NodeTree::setContentSize: its node is laid out again as it is
+    // edited, and as the surface's text measure changes.
+    template <typename T>
+    concept SizingComponent = DrawingComponent<T> && requires(const T& component, const NodeTree& tree) {
+        { component.contentSize(tree) } -> std::same_as<Point>;
+    };
+
     // A component that lays its node's children out in place of the default, which places
     // each in the node's content box by its own layout. A node has one at most.
     //
@@ -78,9 +86,15 @@ namespace foundry::ui::scene
             return m_FollowsSurface;
         }
 
+        bool sizes() const noexcept
+        {
+            return m_Sizes;
+        }
+
     protected:
-        explicit ComponentStorage(bool followsSurface) noexcept :
-            m_FollowsSurface(followsSurface)
+        ComponentStorage(bool followsSurface, bool sizes) noexcept :
+            m_FollowsSurface(followsSurface),
+            m_Sizes(sizes)
         {
         }
 
@@ -93,6 +107,11 @@ namespace foundry::ui::scene
         }
 
         virtual Point measureAt(std::uint32_t, const NodeTree&, NodeID) const
+        {
+            return {};
+        }
+
+        virtual Point contentSizeAt(std::uint32_t, const NodeTree&) const
         {
             return {};
         }
@@ -133,6 +152,7 @@ namespace foundry::ui::scene
         std::vector<std::uint32_t> m_Sparse;
         std::vector<std::uint32_t> m_Owners;
         bool m_FollowsSurface;
+        bool m_Sizes;
     };
 
     template <typename T>
@@ -140,7 +160,7 @@ namespace foundry::ui::scene
     {
     public:
         ComponentArray() noexcept :
-            ComponentStorage(SurfaceComponent<T>)
+            ComponentStorage(SurfaceComponent<T>, SizingComponent<T>)
         {
         }
 
@@ -195,6 +215,15 @@ namespace foundry::ui::scene
             {
                 m_Dense[index].draw(painter, size);
             }
+        }
+
+        Point contentSizeAt(std::uint32_t index, const NodeTree& tree) const override
+        {
+            if constexpr (SizingComponent<T>)
+            {
+                return m_Dense[index].contentSize(tree);
+            }
+            return {};
         }
 
         Point measureAt(std::uint32_t index, const NodeTree& tree, NodeID node) const override
@@ -299,8 +328,8 @@ namespace foundry::ui::scene
             return m_Transforms[node.Index];
         }
 
-        // What a node with no children measures where its layout fits its content, as its
-        // components set it: the size of its text or its image.
+        // What a node measures where its layout fits its content, without a component that
+        // sizes it, its children's aside.
         void setContentSize(NodeID node, Point size) noexcept;
 
         // As last laid out: its slot in its parent's units, from the parent slot's origin.
@@ -378,6 +407,10 @@ namespace foundry::ui::scene
                 }
                 made.Drawer = type;
                 m_DrawingChanged = true;
+                if constexpr (SizingComponent<T>)
+                {
+                    markLayout(node.Index);
+                }
             }
             if constexpr (ArrangingComponent<T>)
             {
@@ -398,7 +431,8 @@ namespace foundry::ui::scene
             return array ? array->find(node.Index) : nullptr;
         }
 
-        // node's T to change: draws the tree again, and lays it out again where T arranges.
+        // node's T to change: draws the tree again, and lays it out again where T arranges or
+        // sizes its node.
         template <typename T>
         T* edit(NodeID node) noexcept
         {
@@ -407,7 +441,7 @@ namespace foundry::ui::scene
             if (found)
             {
                 m_DrawingChanged = true;
-                if constexpr (ArrangingComponent<T>)
+                if constexpr (ArrangingComponent<T> || SizingComponent<T>)
                 {
                     markLayout(node.Index);
                 }
@@ -424,6 +458,20 @@ namespace foundry::ui::scene
                 {
                     removeComponent(m_TypeOf.at(std::type_index(typeid(T))), node.Index, index);
                 }
+            }
+        }
+
+        // Removes every T and forgets the type. A mod whose library unloads, as a reloadable
+        // one does, calls it in its Stop for each component type of its own on a tree that
+        // outlives it, as its code and the type's name go with the library.
+        template <typename T>
+        void removeAll() noexcept
+        {
+            if (const auto found = m_TypeOf.find(std::type_index(typeid(T))); found != m_TypeOf.end())
+            {
+                const std::uint16_t type = found->second;
+                m_TypeOf.erase(found);
+                dropStorage(type);
             }
         }
 
@@ -485,6 +533,8 @@ namespace foundry::ui::scene
         }
 
         void removeComponent(std::uint16_t type, std::uint32_t node, std::uint32_t index) noexcept;
+        // Removes the type's components and its storage, whose slot stays empty.
+        void dropStorage(std::uint16_t type) noexcept;
         void markLayout(std::uint32_t node) noexcept;
         void markTransform(std::uint32_t node) noexcept;
         Point measure(std::uint32_t node);

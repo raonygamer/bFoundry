@@ -20,6 +20,23 @@ namespace foundry::ui::scene
     namespace
     {
         constexpr float LongestDelta = 0.1f;
+
+        class CanvasTextMeasure final : public TextMeasure
+        {
+        public:
+            explicit CanvasTextMeasure(interface::GameCanvas& canvas) noexcept :
+                m_Canvas(canvas)
+            {
+            }
+
+            float width(std::string_view text, float size, GameFont font) const override
+            {
+                return m_Canvas.measure(text, size, font);
+            }
+
+        private:
+            interface::GameCanvas& m_Canvas;
+        };
     }
 
     SceneManager::SceneManager(FrameEnd& frameEnd, interface::GameCanvas* canvas, runner::Presentation* presentation, runner::Input* input, input::Controls* controls) :
@@ -28,6 +45,7 @@ namespace foundry::ui::scene
         m_Input(input),
         m_Controls(controls),
         m_Sampler(std::make_unique<InputSampler>(input, controls)),
+        m_TextMeasure(canvas ? std::make_unique<CanvasTextMeasure>(*canvas) : nullptr),
         m_DrawList(std::make_unique<DrawList>()),
         m_Start(std::chrono::steady_clock::now()),
         m_Last(m_Start)
@@ -164,7 +182,10 @@ namespace foundry::ui::scene
         {
             pixels = static_cast<float>(interface::GameCanvas::viewport()[1]);
         }
-        return { .Size = { width(), Lines }, .PixelsPerUnit = pixels > 0.f ? pixels / Lines : 1.f, .UIScale = m_UIScale };
+        // Text is measured once the game has its font, and again then where it was laid out
+        // before.
+        const TextMeasure* const text = m_Canvas && m_Canvas->measures() ? m_TextMeasure.get() : nullptr;
+        return { .Size = { width(), Lines }, .PixelsPerUnit = pixels > 0.f ? pixels / Lines : 1.f, .UIScale = m_UIScale, .Text = text };
     }
 
     void SceneManager::add(std::unique_ptr<Scene> scene)
