@@ -208,6 +208,10 @@ namespace blackout::ui::options
         // listed though it has no rows yet, at order among the tabs.
         std::shared_ptr<OptionPage> modTab(std::string_view mod, std::string_view tab, std::string title, std::int32_t order = 0);
 
+        // Removes the mod's tabs and the links to them, as the mod stops: on the title's
+        // thread, while the menus do not show them.
+        void removeModTabs(std::string_view mod);
+
         // The pages with entries, in their order, the empty ones left out; links to empty
         // pages are left out of their pages' rows.
         std::span<OptionPage* const> entries();

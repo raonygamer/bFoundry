@@ -87,8 +87,9 @@ namespace blackout::ui::options
     };
 
     // A mod's tab under the options menus' MOD SETTINGS, its values kept in settings.json in
-    // the mod's data folder and read from any thread. Made in the mod's Start, before the
-    // title runs, and kept until its Stop; set and restore run on the title's thread.
+    // the mod's data folder and read from any thread. Made in the mod's Start and destroyed
+    // in its Stop at the latest, which removes the tab; set and restore run on the title's
+    // thread.
     class BLACKOUT_API ModSettingsPage
     {
     public:

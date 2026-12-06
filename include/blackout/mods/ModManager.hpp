@@ -8,15 +8,20 @@
 #include <blackout/mods/ModDiscovery.hpp>
 #include <blackout/mods/ModPreferences.hpp>
 #include <blackout/mods/ServiceTable.hpp>
+#include <blackout/platform/SharedLibrary.hpp>
 #include <blackout/symbols/SymbolRegistry.hpp>
 
 #include <blackout/Mod.hpp>
 
+#include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace blackout::mods
@@ -44,6 +49,12 @@ namespace blackout::mods
     // they need, loads each library and starts it with its ModContext, before the title
     // runs. They stop as it is destroyed, once the title has stopped, in the reverse order.
     // Their libraries stay loaded until the process exits.
+    //
+    // A mod whose manifest has "hot_reload" starts as the user turns it on while the title
+    // runs, where what it needs is loaded or starts too, and stops as the user turns it off,
+    // where no loaded mod names it: its library is closed on a thread of its own once no
+    // title thread runs its hooks, nobody holds its services, and the system lets it go.
+    // Where any of that fails, the library stays, and the mod waits for the next run.
     class BLACKOUT_API ModManager
     {
     public:
@@ -63,8 +74,9 @@ namespace blackout::mods
         std::vector<ModEntry> entries() const;
 
         // Turns the mod with uuid on, with what it needs, or off, for the next run, and
-        // keeps the choice: false where it cannot be, as for a mod always active or one
-        // another needs.
+        // keeps the choice: false where it cannot be, as for a mod always active, one
+        // another needs, or one whose library is still closing. Mods with "hot_reload"
+        // start or stop now.
         bool setEnabled(const std::string& uuid, bool on);
 
         // Whether the next run loads other mods than this one: after a choice or an import.
@@ -98,6 +110,8 @@ namespace blackout::mods
         struct LoadedMod
         {
             InstalledMod Package;
+            // A hot mod's, for it to be closed as it stops.
+            std::optional<platform::SharedLibrary> Library;
             std::unique_ptr<ModServices> Services;
             std::unique_ptr<symbols::OwnedSymbols> Symbols;
             std::unique_ptr<hooks::OwnedHookGroup> Hooks;
@@ -105,8 +119,34 @@ namespace blackout::mods
             const ModModule* Module = nullptr;
         };
 
+        // A hot mod's library closing after it stopped.
+        struct Unload
+        {
+            enum class State : std::uint8_t
+            {
+                Pending,
+                Closed,
+                // Kept loaded until the process exits.
+                Kept
+            };
+
+            std::string UUID;
+            std::atomic<State> Result = State::Pending;
+            std::jthread Worker;
+        };
+
         // Loads and starts mod; false, logged, where it does not start.
         bool startMod(const InstalledMod& mod);
+        // Starts the hot mods the preferences load and stops those they do not, where they
+        // can, as setEnabled has changed them.
+        void applyLive();
+        // Stops the started mod at index while the title runs and closes its library after.
+        void stopLive(std::size_t index);
+        // Withdraws a hot mod's services and symbols, its hooks removed, and closes its
+        // library on a thread of its own once nothing runs its code.
+        void closeLater(std::unique_ptr<LoadedMod> mod);
+        // Whether a library of uuid's mod is closing, or stays though it stopped.
+        bool closing(const std::string& uuid) const;
         // The name of a mod to load at the next run that needs uuid's mod, or empty.
         std::string blocker(const std::string& uuid, const LoadPlan& plan) const;
 
@@ -122,5 +162,6 @@ namespace blackout::mods
         std::set<std::string> m_Loaded;
         std::set<std::string> m_Failed;
         bool m_Imported = false;
+        std::vector<std::unique_ptr<Unload>> m_Unloads;
     };
 }

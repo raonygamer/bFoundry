@@ -20,7 +20,7 @@ namespace blackout::platform
         {
             return std::unexpected(std::string("Windows error ") + std::to_string(GetLastError()));
         }
-        return SharedLibrary(handle);
+        return SharedLibrary(handle, path);
 #else
         void* handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
         if (!handle)
@@ -28,12 +28,13 @@ namespace blackout::platform
             const char* error = dlerror();
             return std::unexpected(std::string(error ? error : "unknown error"));
         }
-        return SharedLibrary(handle);
+        return SharedLibrary(handle, path);
 #endif
     }
 
     SharedLibrary::SharedLibrary(SharedLibrary&& other) noexcept :
-        m_Handle(std::exchange(other.m_Handle, nullptr))
+        m_Handle(std::exchange(other.m_Handle, nullptr)),
+        m_Path(std::move(other.m_Path))
     {
     }
 
@@ -43,6 +44,7 @@ namespace blackout::platform
         {
             close();
             m_Handle = std::exchange(other.m_Handle, nullptr);
+            m_Path = std::move(other.m_Path);
         }
         return *this;
     }
@@ -83,6 +85,26 @@ namespace blackout::platform
         dlclose(m_Handle);
 #endif
         m_Handle = nullptr;
+    }
+
+    bool SharedLibrary::unload() noexcept
+    {
+        if (!m_Handle)
+        {
+            return false;
+        }
+        close();
+#ifdef _WIN32
+        return GetModuleHandleW(m_Path.c_str()) == nullptr;
+#else
+        // Opened again only where it is still there, then closed again.
+        void* const remaining = dlopen(m_Path.c_str(), RTLD_LAZY | RTLD_NOLOAD);
+        if (remaining)
+        {
+            dlclose(remaining);
+        }
+        return remaining == nullptr;
+#endif
     }
 
     std::string_view SharedLibrary::systemName() noexcept

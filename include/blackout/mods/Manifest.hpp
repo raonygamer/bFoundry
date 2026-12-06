@@ -50,6 +50,9 @@ namespace blackout::mods
         bool AlwaysActive = false;
         // Loaded unless the user turned it off.
         bool DefaultEnabled = false;
+        // Started and stopped as the user turns it on and off while the game runs, its
+        // library closed once stopped: see ModModule::Stop.
+        bool HotReload = false;
 
         // Reads the manifest at path, or says what is wrong with it.
         static std::expected<Manifest, std::string> read(const std::filesystem::path& path);

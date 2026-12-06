@@ -223,6 +223,43 @@ namespace blackout::ui::options
         return shown;
     }
 
+    void OptionCatalog::removeModTabs(std::string_view mod)
+    {
+        const std::string prefix = std::format("{}{}.", ModTabPrefix, mod);
+        const auto ofMod = [&prefix](std::string_view id)
+        {
+            return id.starts_with(prefix);
+        };
+        std::vector<const OptionPage*> removed;
+        for (const NamedPage& named : m_Pages)
+        {
+            if (ofMod(named.ID))
+            {
+                removed.push_back(named.Page.get());
+            }
+        }
+        if (removed.empty())
+        {
+            return;
+        }
+        for (NamedPage& named : m_Pages)
+        {
+            std::erase_if(named.Page->Rows, [&](const OptionRow& row)
+            {
+                return row.linked() && std::ranges::contains(removed, row.linked());
+            });
+        }
+        std::erase_if(m_Pages, [&](const NamedPage& named)
+        {
+            return ofMod(named.ID);
+        });
+        std::erase_if(m_Branches, [&](const Branch& branch)
+        {
+            return ofMod(branch.Child);
+        });
+        m_Linked = false;
+    }
+
     void OptionCatalog::link()
     {
         const auto isBranch = [this](const OptionPage* page)

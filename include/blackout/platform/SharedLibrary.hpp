@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace blackout::platform
 {
@@ -34,12 +35,18 @@ namespace blackout::platform
         // hooks, services. Its functions are no longer looked up after.
         void keep() noexcept;
 
+        // Closes the library now, as the destructor would, and says whether it left the
+        // process: not where something else holds it open, or the system keeps it, as for
+        // a library with unique symbols or thread-local destructors on Linux.
+        bool unload() noexcept;
+
         // This system as mods' manifests name it in their "executables": "linux" or "windows".
         static std::string_view systemName() noexcept;
 
     private:
-        explicit SharedLibrary(void* handle) noexcept :
-            m_Handle(handle)
+        SharedLibrary(void* handle, std::filesystem::path path) noexcept :
+            m_Handle(handle),
+            m_Path(std::move(path))
         {
         }
 
@@ -48,5 +55,6 @@ namespace blackout::platform
         void close() noexcept;
 
         void* m_Handle = nullptr;
+        std::filesystem::path m_Path;
     };
 }

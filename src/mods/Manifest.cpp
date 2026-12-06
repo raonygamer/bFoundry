@@ -103,6 +103,7 @@ namespace blackout::mods
             manifest.IsRuntime = document.value("is_runtime", false);
             manifest.AlwaysActive = document.value("always_active", false);
             manifest.DefaultEnabled = document.value("default_enabled", false);
+            manifest.HotReload = document.value("hot_reload", false);
             if (document.contains("uuid"))
             {
                 manifest.UUID = uuid(text(document, "uuid"));

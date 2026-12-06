@@ -9,6 +9,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace blackout::mods
 {
@@ -19,8 +20,8 @@ namespace blackout::mods
     public:
         bool publish(const void* owner, std::string_view name, std::shared_ptr<const void> service);
         std::shared_ptr<const void> find(std::string_view name) const;
-        // Withdraws what owner offered; those who hold one keep it.
-        void withdraw(const void* owner);
+        // Withdraws what owner offered, and gives it: those who hold one keep it.
+        std::vector<std::shared_ptr<const void>> withdraw(const void* owner);
 
     private:
         struct Entry

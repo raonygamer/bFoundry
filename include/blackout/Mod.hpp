@@ -86,12 +86,21 @@ namespace blackout
     {
         std::uint32_t Version;
         std::uint32_t Size;
-        // Called once, before the title runs and after the mods it depends on have started.
-        // Returns whether the mod started; one that did not is not stopped.
+        // Called once, before the title runs and after the mods it depends on have started;
+        // for a mod whose manifest has "hot_reload", also as the user turns it on while the
+        // title runs, on the title's thread. Returns whether the mod started; one that did
+        // not is not stopped.
         bool (*Start)(ModContext& context);
         // Called once the title has stopped, in the reverse of the order mods started in.
         // Its hooks are removed after it returns; its library stays loaded until the
         // process exits.
+        //
+        // A "hot_reload" mod is also stopped as the user turns it off while the title runs,
+        // on the title's thread, and its library is closed after, once no title thread runs
+        // its hooks: its Stop leaves nothing that runs its code. It destroys its
+        // ModSettingsPage, joins its own threads, and takes back whatever of it the runtime,
+        // bRunner or another mod would call, other than its hooks, services and symbols,
+        // which go by themselves. Its library may then be loaded again, its state anew.
         void (*Stop)();
 
         bool compatible() const noexcept

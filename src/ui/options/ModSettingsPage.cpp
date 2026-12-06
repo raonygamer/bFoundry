@@ -101,7 +101,11 @@ namespace blackout::ui::options
         };
     }
 
-    ModSettingsPage::~ModSettingsPage() = default;
+    ModSettingsPage::~ModSettingsPage()
+    {
+        // Its rows call into it, and into the mod's code.
+        runtime().options().removeModTabs(m_Section);
+    }
 
     void ModSettingsPage::addRows(OptionPage& page, std::size_t first, std::size_t end)
     {

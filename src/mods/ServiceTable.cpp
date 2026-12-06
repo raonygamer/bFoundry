@@ -22,12 +22,19 @@ namespace blackout::mods
         return found == m_Services.end() ? nullptr : found->second.Service;
     }
 
-    void ServiceTable::withdraw(const void* owner)
+    std::vector<std::shared_ptr<const void>> ServiceTable::withdraw(const void* owner)
     {
+        std::vector<std::shared_ptr<const void>> withdrawn;
         std::scoped_lock lock(m_Mutex);
-        std::erase_if(m_Services, [owner](const auto& entry)
+        std::erase_if(m_Services, [&](auto& entry)
         {
-            return entry.second.Owner == owner;
+            if (entry.second.Owner != owner)
+            {
+                return false;
+            }
+            withdrawn.push_back(std::move(entry.second.Service));
+            return true;
         });
+        return withdrawn;
     }
 }

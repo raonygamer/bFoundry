@@ -6,8 +6,11 @@
 
 #include <blackout/Logger.hpp>
 
+#include <bjit/HookManager.hpp>
+
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <format>
 #include <map>
 #include <ranges>
@@ -24,14 +27,30 @@ namespace blackout::mods
     {
     }
 
+    namespace
+    {
+        // Whether reference names mod, by its UUID or its ID.
+        bool names(const std::string& reference, const InstalledMod& mod)
+        {
+            return reference == mod.Info.UUID || (!mod.Info.ID.empty() && reference == mod.Info.ID);
+        }
+    }
+
     ModManager::~ModManager()
     {
+        // The libraries closing go first; the title has stopped, so their waits end at once.
+        m_Unloads.clear();
         for (const std::unique_ptr<LoadedMod>& mod : m_Started | std::views::reverse)
         {
             mod->Module->Stop();
             mod->Hooks.reset();
             m_Services.withdraw(mod.get());
             m_Symbols.withdraw(mod.get());
+            // bJIT keeps the functions of the hooks it removed until it goes, after this.
+            if (mod->Library)
+            {
+                mod->Library->keep();
+            }
         }
     }
 
@@ -144,6 +163,14 @@ namespace blackout::mods
         {
             return false;
         }
+        // Its library opened again while the last is still there would keep its state.
+        if (on && std::ranges::any_of(m_Unloads, [&](const std::unique_ptr<Unload>& unload)
+        {
+            return unload->UUID == uuid && unload->Result == Unload::State::Pending;
+        }))
+        {
+            return false;
+        }
         ModPreferences chosen = m_Preferences;
         if (on)
         {
@@ -189,7 +216,146 @@ namespace blackout::mods
             return false;
         }
         m_Preferences = std::move(chosen);
+        applyLive();
         return true;
+    }
+
+    bool ModManager::closing(const std::string& uuid) const
+    {
+        return std::ranges::any_of(m_Unloads, [&](const std::unique_ptr<Unload>& unload)
+        {
+            return unload->UUID == uuid && unload->Result != Unload::State::Closed;
+        });
+    }
+
+    void ModManager::applyLive()
+    {
+        std::erase_if(m_Unloads, [](const std::unique_ptr<Unload>& unload)
+        {
+            return unload->Result == Unload::State::Closed;
+        });
+        const LoadPlan plan = LoadOrder::plan(m_Installed, m_Runtime, m_Preferences);
+        // Off first, the last started first, so that what one needs goes after it. A mod
+        // that a loaded mod names, even as optional, may hold its code, and stays.
+        for (std::size_t index = m_Started.size(); index-- > 0;)
+        {
+            const InstalledMod& mod = m_Started[index]->Package;
+            if (!mod.Info.HotReload || LoadOrder::loads(plan, mod.Info.UUID))
+            {
+                continue;
+            }
+            const bool named = std::ranges::any_of(m_Started, [&](const std::unique_ptr<LoadedMod>& other)
+            {
+                return &other->Package != &mod && std::ranges::any_of(other->Package.Info.Dependencies, [&](const Dependency& dependency)
+                {
+                    return names(dependency.Reference, mod);
+                });
+            });
+            if (!named)
+            {
+                stopLive(index);
+            }
+        }
+        // A hot mod that failed is tried again once turned off and on.
+        for (const auto& [uuid, mod] : m_Installed)
+        {
+            if (mod.Info.HotReload && !LoadOrder::loads(plan, uuid))
+            {
+                m_Failed.erase(uuid);
+            }
+        }
+        const auto loaded = [this](const std::string& reference)
+        {
+            return reference == m_Runtime.ID || reference == m_Runtime.UUID || std::ranges::any_of(m_Started, [&](const std::unique_ptr<LoadedMod>& mod)
+            {
+                return names(reference, mod->Package);
+            });
+        };
+        // In the plan's order, so that what one needs has started before it.
+        for (const InstalledMod* mod : plan.Order)
+        {
+            const std::string& uuid = mod->Info.UUID;
+            if (!mod->Info.HotReload || m_Loaded.contains(uuid) || m_Failed.contains(uuid) || closing(uuid))
+            {
+                continue;
+            }
+            const bool ready = std::ranges::all_of(mod->Info.Dependencies, [&](const Dependency& dependency)
+            {
+                return dependency.Optional || loaded(dependency.Reference);
+            });
+            if (!ready)
+            {
+                continue;
+            }
+            if (startMod(*mod))
+            {
+                m_Loaded.insert(uuid);
+            }
+            else
+            {
+                m_Failed.insert(uuid);
+            }
+        }
+    }
+
+    void ModManager::stopLive(std::size_t index)
+    {
+        std::unique_ptr<LoadedMod> mod = std::move(m_Started[index]);
+        m_Started.erase(m_Started.begin() + static_cast<std::ptrdiff_t>(index));
+        const InstalledMod& package = mod->Package;
+        m_Loaded.erase(package.Info.UUID);
+        mod->Module->Stop();
+        mod->Hooks.reset();
+        Logger::info("stopped {} {}", package.Info.Name, package.Info.VersionText);
+        closeLater(std::move(mod));
+    }
+
+    void ModManager::closeLater(std::unique_ptr<LoadedMod> mod)
+    {
+        std::vector<std::shared_ptr<const void>> services = m_Services.withdraw(mod.get());
+        m_Symbols.withdraw(mod.get());
+        auto unload = std::make_unique<Unload>();
+        unload->UUID = mod->Package.Info.UUID;
+        Unload& state = *unload;
+        bjit::HookManager& hooks = m_Runner.Recompiler->hookManager();
+        // Its context and the rest go there too, after the wait, as its hooks may still use
+        // them on other threads.
+        unload->Worker = std::jthread([&state, &hooks, mod = std::move(mod), services = std::move(services)]() mutable
+        {
+            using namespace std::chrono_literals;
+            const std::string name = std::format("{} {}", mod->Package.Info.Name, mod->Package.Info.VersionText);
+            platform::SharedLibrary library = std::move(*mod->Library);
+            // The title's threads leave its hooks within a frame, unless one of them is in a
+            // hook that wraps a long call.
+            const bool left = hooks.waitForHooks(5s);
+            const bool held = std::ranges::any_of(services, [](const std::shared_ptr<const void>& service)
+            {
+                return service.use_count() > 1;
+            });
+            services.clear();
+            if (!left)
+            {
+                // A thread may still use its context in a hook: kept with the library.
+                (void)mod.release();
+            }
+            mod.reset();
+            if (!left || held)
+            {
+                library.keep();
+                Logger::warn("the library of {} stays loaded until the game exits: {}", name, !left ? "a thread is still in its hooks" : "its services are still held");
+                state.Result = Unload::State::Kept;
+                return;
+            }
+            if (!library.unload())
+            {
+                Logger::warn("the library of {} stays loaded until the game exits, as the system keeps it", name);
+                state.Result = Unload::State::Kept;
+                return;
+            }
+            Logger::info("closed the library of {}", name);
+            state.Result = Unload::State::Closed;
+        });
+        m_Unloads.push_back(std::move(unload));
     }
 
     bool ModManager::restartPending() const
@@ -219,9 +385,17 @@ namespace blackout::mods
             Logger::error("the mod {} {} has no BlackoutQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
             return false;
         }
-        // From Start on, its hooks and services may run from the library.
-        library->keep();
+        // From Start on, its hooks and services may run from the library: kept until the
+        // process exits, or closed once a hot mod has stopped.
         auto loaded = std::make_unique<LoadedMod>();
+        if (mod.Info.HotReload)
+        {
+            loaded->Library = std::move(*library);
+        }
+        else
+        {
+            library->keep();
+        }
         loaded->Package = mod;
         loaded->Module = module;
         loaded->Services = std::make_unique<ModServices>(m_Services, loaded.get());
@@ -235,9 +409,15 @@ namespace blackout::mods
         if (!module->Start(*loaded->Context))
         {
             Logger::error("the mod {} {} did not start", mod.Info.Name, mod.Info.VersionText);
+            loaded->Hooks.reset();
+            if (loaded->Library)
+            {
+                // Closed as when it stops, so that it may start anew.
+                closeLater(std::move(loaded));
+                return false;
+            }
             m_Services.withdraw(loaded.get());
             m_Symbols.withdraw(loaded.get());
-            loaded->Hooks.reset();
             return false;
         }
         Logger::info("started {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? ", bundled" : "");
