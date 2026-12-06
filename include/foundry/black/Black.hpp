@@ -17,6 +17,7 @@ namespace foundry::apt
     struct EAString;
     struct String;
     struct StringData;
+    struct UserFunctions;
     struct Value;
 }
 
@@ -137,6 +138,30 @@ namespace black
         FOUNDRY_API static GFunction<void()>::Resolved draw;
         // Makes the front end's text again, on its player.
         FOUNDRY_API static GFunction<void()>::Resolved rebuildText;
+        // Sets the front end up and starts Apt: installs gAptFuncs, starts Apt's allocator
+        // and calls AptInitialize. The front end in EDI.
+        FOUNDRY_API static GPointer<void>::Resolved startApt;
+        // Frees the movie slots, then AptShutdown and Apt's allocator. The front end in EBX.
+        FOUNDRY_API static GPointer<void>::Resolved stopApt;
+        // Registers a native ActionScript calls by name: the name in ECX, the function
+        // pushed.
+        FOUNDRY_API static GPointer<void>::Resolved registerNative;
+        // Binds a value to an extern variable's name hash in the front end's table: the front
+        // end in EDI, the hash in ESI, the value pushed.
+        FOUNDRY_API static GPointer<void>::Resolved bindVariable;
+        // The loaded movie with the name in EAX, or null.
+        FOUNDRY_API static GPointer<void>::Resolved findMovie;
+        // Copies the page to the previous page.
+        FOUNDRY_API static GPointer<void>::Resolved rememberPage;
+    };
+
+    // The game state the front end runs in. Its enter registers the natives that start the
+    // game and enters each of its page groups; see docs/apt.md.
+    struct FrontEndState
+    {
+        FOUNDRY_API static GPointer<void>::Resolved enter;
+        FOUNDRY_API static GPointer<void>::Resolved update;
+        FOUNDRY_API static GPointer<void>::Resolved leave;
     };
 
     // The game's 2D drawing.
@@ -324,6 +349,24 @@ namespace black
     FOUNDRY_API extern GPointer<std::uint32_t>::Resolved aptReady;
     // Apt's clock, in milliseconds, at its last frame.
     FOUNDRY_API extern GPointer<std::uint32_t>::Resolved aptTick;
+    // The game's callbacks, which AptInitialize keeps a pointer to.
+    FOUNDRY_API extern GPointer<foundry::apt::UserFunctions>::Resolved gAptFuncs;
+
+    // "Apt-0.19.02 built on Fri Apr 8 14:47:02 2005".
+    FOUNDRY_API extern GFunction<GPointer<const char>()>::Resolved AptGetVersion;
+    // (parms): starts Apt with the game's AptInitParmsT, after AptAllocatorInitialize.
+    FOUNDRY_API extern GPointer<void>::Resolved AptInitialize;
+    FOUNDRY_API extern GPointer<void>::Resolved AptShutdown;
+    // (four pool sizes): Apt's own allocator.
+    FOUNDRY_API extern GPointer<void>::Resolved AptAllocatorInitialize;
+    FOUNDRY_API extern GPointer<void>::Resolved AptAllocatorShutdown;
+    // Finishes loading a movie the game's pfnLoadAnimation found.
+    FOUNDRY_API extern GPointer<void>::Resolved AptCompleteAnimationAsyncLoad;
+    // Loads the movie named by the argument into the level whose target ("_level%d") is in
+    // EAX.
+    FOUNDRY_API extern GPointer<void>::Resolved aptLoadMovie;
+    // The value of the variable at a path such as "Main._currentframe".
+    FOUNDRY_API extern GPointer<void>::Resolved aptGetVariable;
 
     // (method, result, count, ...): calls method of the target whose path is in EAX with
     // count texts after it, and copies its result into result where that is not null.

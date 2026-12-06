@@ -2,6 +2,7 @@
 
 #include <foundry/apt/AptCharacter.hpp>
 #include <foundry/apt/AptValue.hpp>
+#include <foundry/apt/UserFunctions.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/fixes/PhysicsLayout.hpp>
 #include <foundry/fixes/WorldLayout.hpp>
@@ -80,6 +81,9 @@ namespace black
     // FrontEnd::rebuildText runs while it is 1.
     constinit GPointer<std::uint32_t>::Resolved aptReady = { "aptReady", 0x002ED408 };
     constinit GPointer<std::uint32_t>::Resolved aptTick = { "aptTick", 0x002EC9C8 };
+    // Castaway's AptUserFunctions; 0x121CB0 stores each, AptInitialize keeps the pointer at
+    // 0x2F4304.
+    constinit GPointer<apt::UserFunctions>::Resolved gAptFuncs = { "gAptFuncs", 0x00562B58 };
     // The C runtime's heap: malloc(size), realloc(block, size), free(block).
     constinit GFunction<GPointer<void>(std::uint32_t)>::Resolved Allocator::malloc = { "Allocator::malloc", Cdecl, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } };
     constinit GFunction<GPointer<void>(GPointer<void>, std::uint32_t)>::Resolved Allocator::realloc = { "Allocator::realloc", Cdecl, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } };
@@ -93,6 +97,27 @@ namespace black
     constinit GFunction<void()>::Resolved FrontEnd::draw = { "FrontEnd::draw", Cdecl, { 0x00121E60, "8A 87 0F 39 00 00 84 C0 56 0F 84 ? ? ? ? 8A 87 13 39 00 00 84 C0 0F 84" } };
     // On the player at 0x2ED40C, while the byte at 0x2ED408 is 1.
     constinit GFunction<void()>::Resolved FrontEnd::rebuildText = { "FrontEnd::rebuildText", Cdecl, { 0x000ECA90, "A1 ? ? ? ? 85 C0 74 1C 8B 40 18 8B 08 56 8B 71 50" } };
+    // Calls 0x121CB0, which stores the callbacks in gAptFuncs (0x122037), then
+    // AptAllocatorInitialize (0x12205C) and AptInitialize (0x1220F3).
+    constinit GPointer<void>::Resolved FrontEnd::startApt = { "FrontEnd::startApt", { 0x00121FC0, "55 8B EC 83 E4 F0 83 EC 48 A1 ? ? ? ? 0F" }, SymbolKind::Function };
+    // The four movie slots at +0x13A8, 0x8C4 apart, then AptShutdown (0x122265) and a jump to
+    // AptAllocatorShutdown (0x12226F).
+    constinit GPointer<void>::Resolved FrontEnd::stopApt = { "FrontEnd::stopApt", { 0x00122210, "56 57 8D B3 A8 13 00 00 BF 04 00 00 00" }, SymbolKind::Function };
+    // 77 calls, each after mov ecx, name and push function.
+    constinit GPointer<void>::Resolved FrontEnd::registerNative = { "FrontEnd::registerNative", { 0x00112FC0, "53 8B 5C 24 08 8B C1" }, SymbolKind::Function };
+    // Searches the 0x70 entries of 0x14 bytes at +0xC for the hash or a free one.
+    constinit GPointer<void>::Resolved FrontEnd::bindVariable = { "FrontEnd::bindVariable", { 0x001146A0, "33 C0 8D 4F 0C 8B 11 3B D6 74 13 83 FA FF 74 0E 40 83 C1 14 83 F8 70 7C EC" }, SymbolKind::Function };
+    // pfnLoadAnimation calls it first; the widescreen "%s_wide" lookup at 0x122421.
+    constinit GPointer<void>::Resolved FrontEnd::findMovie = { "FrontEnd::findMovie", { 0x00114280, "83 EC 08 53 55 56 57 8B F0" }, SymbolKind::Function };
+    // From +0x3840 to +0x3860.
+    constinit GPointer<void>::Resolved FrontEnd::rememberPage = { "FrontEnd::rememberPage", { 0x00112CA0, "8D ? ? ? ? 00 6A 20 51" }, SymbolKind::Function };
+    // Slot 0 of the state's vtable at 0x295314, which Game+0x20220 holds: registers
+    // StartGame and its kin, then slot 1 of the 14 groups (0x20F470 to 0x20F4EB).
+    constinit GPointer<void>::Resolved FrontEndState::enter = { "FrontEndState::enter", { 0x0020F280, "55 8B EC 83 E4 F0 51 53 8B D9 8B 43 04" }, SymbolKind::Function };
+    // Slot 1; calls slot 2 of the groups that update.
+    constinit GPointer<void>::Resolved FrontEndState::update = { "FrontEndState::update", { 0x0020ECF0, "55 8B EC 83 E4 F8 83 EC 10 53" }, SymbolKind::Function };
+    // Slot 3.
+    constinit GPointer<void>::Resolved FrontEndState::leave = { "FrontEndState::leave", { 0x0020CFC0, "55 8B EC 83 E4 F8 53 55 56 57 8B" }, SymbolKind::Function };
 
     // Sets the 2D flags at 0x2F3694 and 0x2F3714; the front end's (0x121E7D) and the HUD's.
     constinit GFunction<void()>::Resolved Draw2D::begin = { "Draw2D::begin", Cdecl, { 0x000D99A0, "83 EC 20 B8 01 00 00 00 53 33 C9 56 A3 ? ? ? ? A2" } };
@@ -168,6 +193,21 @@ namespace black
     // Thiscall, ret 8; the front end calls it at 0x121EC1.
     constinit GFunction<void(std::uint32_t, std::uint32_t)>::Resolved AptDisplay = { "AptDisplay", Stdcall, { 0x0010B400, "81 EC 84 00 00 00 8B 01 8B 08 A0 ? ? ? ? 55 56 33 F6" } };
 
+    // mov eax, the version text at 0x2942E4.
+    constinit GFunction<GPointer<const char>()>::Resolved AptGetVersion = { "AptGetVersion", Cdecl, { 0x000E1EF0, "B8 ? ? ? ? C3 CC CC CC CC CC CC CC CC CC CC 56 C6" } };
+    // Copies the 0x3C bytes of AptInitParmsT to 0x2AEA3C and keeps &gAptFuncs at 0x2F4304.
+    constinit GPointer<void>::Resolved AptInitialize = { "AptInitialize", { 0x0010CA20, "83 EC 3C 53 55 8B 6C 24 48 8D" }, SymbolKind::Function };
+    constinit GPointer<void>::Resolved AptShutdown = { "AptShutdown", { 0x0010D420, "A1 ? ? ? ? 55 33 ED 3B C5 56 C6" }, SymbolKind::Function };
+    // The front end passes 0x8000, 0x2000, 0x8000 and 0x2000 (0x12203C).
+    constinit GPointer<void>::Resolved AptAllocatorInitialize = { "AptAllocatorInitialize", { 0x000E62A0, "56 E8 ? ? ? ? 6A 20" }, SymbolKind::Function };
+    constinit GPointer<void>::Resolved AptAllocatorShutdown = { "AptAllocatorShutdown", { 0x000E6220, "53 8B 1D ? ? ? ? 8B 43" }, SymbolKind::Function };
+    // pfnLoadAnimation (0x121C30) calls it.
+    constinit GPointer<void>::Resolved AptCompleteAnimationAsyncLoad = { "AptCompleteAnimationAsyncLoad", { 0x0010BB30, "85 FF 53 55 8B 6C" }, SymbolKind::Function };
+    // 21 callers; the level unload at 0x122280 loads "Empty".
+    constinit GPointer<void>::Resolved aptLoadMovie = { "aptLoadMovie", { 0x00110760, "51 53 56 50 8D 5C 24 0C E8 ? ? ? ? 8B 74 24 08 51" }, SymbolKind::Function };
+    // Its callers pass "Main._currentframe", "%s._visible" and "%s.%s".
+    constinit GPointer<void>::Resolved aptGetVariable = { "aptGetVariable", { 0x00101720, "51 53 56 50 8D 5C 24 0C E8 ? ? ? ? 6A" }, SymbolKind::Function };
+
     std::span<foundry::detail::ResolvedAddress* const> symbols() noexcept
     {
         static constinit const auto All = std::to_array<foundry::detail::ResolvedAddress*>({
@@ -176,6 +216,15 @@ namespace black
             &Allocator::free,
             &FrontEnd::draw,
             &FrontEnd::rebuildText,
+            &FrontEnd::startApt,
+            &FrontEnd::stopApt,
+            &FrontEnd::registerNative,
+            &FrontEnd::bindVariable,
+            &FrontEnd::findMovie,
+            &FrontEnd::rememberPage,
+            &FrontEndState::enter,
+            &FrontEndState::update,
+            &FrontEndState::leave,
             &Draw2D::begin,
             &Draw2D::text,
             &Draw2D::end,
@@ -207,6 +256,14 @@ namespace black
             &AptGetAnimationAtLevel,
             &AptAdvance,
             &AptDisplay,
+            &AptGetVersion,
+            &AptInitialize,
+            &AptShutdown,
+            &AptAllocatorInitialize,
+            &AptAllocatorShutdown,
+            &AptCompleteAnimationAsyncLoad,
+            &aptLoadMovie,
+            &aptGetVariable,
             &Game::current,
             &World::current,
             &GameTimer::frame,
@@ -244,6 +301,7 @@ namespace black
             &gAptActionInterpreter,
             &aptReady,
             &aptTick,
+            &gAptFuncs,
         });
         return All;
     }
