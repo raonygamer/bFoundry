@@ -269,7 +269,7 @@ blackout_add_mod(BlackoutRuntime
     UUID 7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd
     NAME Runtime
     AUTHOR rydev
-    DESCRIPTION "Fixes what BLACK assumed of the console and loads bRunner's mods."
+    DESCRIPTION "Fixes what BLACK assumed of the console and loads mods."
     MANIFEST "${PROJECT_SOURCE_DIR}/mod.json.in"
     PACKAGE_DIR "${BLACKOUT_RUNTIME_PACKAGE_DIR}"
 )
