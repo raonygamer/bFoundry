@@ -69,7 +69,7 @@ namespace blackout::ui::animation
         fit(&Point::Y, &Point::X, Extent.Top, Extent.Bottom);
     }
 
-    void MenuOpeningGeometry::update(const MenuFrame& frame, const SelectorLayout& selectorLayout, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows)
+    void MenuOpeningGeometry::update(const MenuFrame& frame, const SelectorLayout& selectorLayout, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, float width, bool stageSpace)
     {
         const GPointer<apt::CIH> selector = frame.Main->child("ButtonSelector");
         if (!m_Row.valid())
@@ -101,11 +101,20 @@ namespace blackout::ui::animation
         }
         m_Axes = { 1.f, 0.f, 0.f, 1.f };
         m_Target = m_Row;
-        selectorLayout.measure(selector, m_Target.Left, m_Target.Right);
+        m_Target.Right = m_Row.Left + (m_Row.Right - m_Row.Left) * width;
+        const GPointer<apt::SpriteInst> selectorData = selector ? selector->sprite() : nullptr;
+        if (stageSpace)
+        {
+            // The rows are placed in the stage's units, the selector with them.
+            m_Target = ClipGeometry::transform(m_Target, rows.front()->Matrix);
+        }
+        else
+        {
+            selectorLayout.measure(selector, m_Target.Left, m_Target.Right);
+        }
         // The buttons' script places ButtonSelector in Main by the row's coordinates in its
         // own parent, which the flashes share: the row is taken into the holder's space.
-        const GPointer<apt::SpriteInst> selectorData = selector ? selector->sprite() : nullptr;
-        if (holder->Parent == frame.Main && selectorData && selectorData->Frame == OpenFrame)
+        if (!stageSpace && holder->Parent == frame.Main && selectorData && selectorData->Frame == OpenFrame)
         {
             const apt::Matrix& h = holder->Matrix;
             const float determinant = h.A * h.D - h.B * h.C;
@@ -231,6 +240,10 @@ namespace blackout::ui::animation
             if (!part || part->Value.type() != apt::ValueType::CharacterSpriteInst || part->character() != track.Character)
             {
                 continue;
+            }
+            if (stageSpace)
+            {
+                part->setVisible(true);
             }
             const Point point = track.Positions[std::min<std::size_t>(holderFrame, track.Positions.size() - 1)];
             // The stroke is measured about its pivot: measured where it was last placed, the

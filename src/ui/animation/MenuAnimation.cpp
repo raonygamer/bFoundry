@@ -46,9 +46,12 @@ namespace blackout::ui::animation
         });
     }
 
-    void MenuAnimation::layout(const MenuFrame& frame, bool animated)
+    void MenuAnimation::layout(const MenuFrame& frame, bool animated, bool fitSelector)
     {
-        m_Selector.place(frame);
+        if (fitSelector)
+        {
+            m_Selector.place(frame);
+        }
         GPointer<apt::CIH> holder = frame.Main->child("TextAnim");
         if (!holder)
         {
@@ -56,5 +59,10 @@ namespace blackout::ui::animation
         }
         collectRows(holder);
         m_Reveal.update(frame, m_Selector, holder, m_Rows, animated);
+    }
+
+    void MenuAnimation::reveal(const MenuFrame& frame, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, bool animated, const RowRevealStyle& style)
+    {
+        m_Reveal.update(frame, m_Selector, holder, rows, animated, style);
     }
 }

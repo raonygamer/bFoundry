@@ -8,6 +8,7 @@
 
 #include <blackout/GPointer.hpp>
 
+#include <span>
 #include <vector>
 
 namespace blackout::ui::animation
@@ -18,8 +19,13 @@ namespace blackout::ui::animation
     class BLACKOUT_API MenuAnimation
     {
     public:
-        // animated as the menus' animations are set.
-        void layout(const MenuFrame& frame, bool animated);
+        // animated as the menus' animations are set. The selector is fitted to the display
+        // where fitSelector, as it is but while a full-screen scene shows.
+        void layout(const MenuFrame& frame, bool animated, bool fitSelector = true);
+
+        // Plays the page's opening over rows, in holder, top to bottom, as style has it, in
+        // place of layout's rows, as a full-screen scene has it.
+        void reveal(const MenuFrame& frame, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, bool animated, const RowRevealStyle& style);
 
         const SelectorLayout& selector() const noexcept
         {

@@ -7,6 +7,7 @@
 #include <blackout/ui/MenuScript.hpp>
 #include <blackout/ui/TextBindings.hpp>
 #include <blackout/ui/options/ControlSetup.hpp>
+#include <blackout/ui/options/FullscreenScenes.hpp>
 #include <blackout/ui/options/OptionFooter.hpp>
 #include <blackout/ui/options/OptionList.hpp>
 #include <blackout/ui/options/RootOptions.hpp>
@@ -59,6 +60,12 @@ namespace blackout::ui::options
             m_FooterControls = controls;
         }
 
+        // The full-screen scene the pages' entries open, while it shows.
+        FullscreenScenes& scenes() noexcept
+        {
+            return m_Scenes;
+        }
+
     private:
         struct Parent
         {
@@ -86,6 +93,7 @@ namespace blackout::ui::options
         ControlSetup m_Setup;
         OptionList m_List;
         OptionFooter m_Footer;
+        FullscreenScenes m_Scenes;
         FooterControls* m_FooterControls = nullptr;
         // The page open, the game page it shows over, and the pages it was opened from.
         OptionPage* m_Page = nullptr;

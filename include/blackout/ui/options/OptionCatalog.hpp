@@ -16,6 +16,7 @@
 
 namespace blackout::ui::options
 {
+    class FullscreenScene;
     struct OptionLayout;
     struct OptionPage;
 
@@ -185,6 +186,9 @@ namespace blackout::ui::options
         // Where its entry is among the catalog's, the least first; pages of one order keep
         // the order they were added in.
         std::int32_t Order = 0;
+        // The full-screen scene its entry opens in place of its rows, as MODS does; it must
+        // outlive the page. Such a page is Persistent.
+        FullscreenScene* Scene = nullptr;
 
         // Adds row at order among the rows.
         void add(OptionRow row, std::int32_t order);

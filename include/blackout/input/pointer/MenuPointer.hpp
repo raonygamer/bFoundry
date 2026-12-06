@@ -8,6 +8,9 @@
 
 #include <blackout/GSymbol.hpp>
 
+#include <functional>
+#include <utility>
+
 namespace blackout::ui
 {
     class FrontEndUpdate;
@@ -30,6 +33,13 @@ namespace blackout::input
         // Runs on each of the front end's updates; false where they are not hooked.
         bool install(ui::FrontEndUpdate& frontEnd);
 
+        // While suspended returns true, the pointer leaves the menus to the keyboard and the
+        // controllers, as while a full-screen scene shows; before the title runs.
+        void setSuspended(std::function<bool()> suspended)
+        {
+            m_Suspended = std::move(suspended);
+        }
+
     private:
         void update(fixes::layout::FrontEnd& frontEnd);
 
@@ -37,6 +47,7 @@ namespace blackout::input
         KeyboardPad& m_Pad;
         ui::ClipGeometry m_Geometry;
         ui::PointerNavigation m_Navigation;
+        std::function<bool()> m_Suspended;
         bool m_Down = false;
     };
 }

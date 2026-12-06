@@ -23,8 +23,10 @@ namespace blackout::ui::animation
     class BLACKOUT_API MenuOpeningGeometry
     {
     public:
-        // Places the markers in holder, the clip of the page's rows, around rows.
-        void update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows);
+        // Places the markers in holder, the clip of the page's rows, around rows: rows width
+        // times the selector's row wide, and, in stageSpace, placed in the stage's units, the
+        // markers shown, rather than fitted to the selector laid out.
+        void update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, float width = 1.f, bool stageSpace = false);
         // Places the flash clip over row.
         void alignFlash(const MenuFrame& frame, GPointer<apt::CIH> clip, GPointer<apt::CIH> row) const;
 

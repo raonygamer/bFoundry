@@ -6,10 +6,12 @@
 #include <blackout/fixes/GameFixes.hpp>
 #include <blackout/i18n/Internationalization.hpp>
 #include <blackout/mods/Manifest.hpp>
+#include <blackout/mods/ModImports.hpp>
 #include <blackout/mods/ModManager.hpp>
 #include <blackout/symbols/SymbolRegistry.hpp>
 #include <blackout/ui/FrontEndUpdate.hpp>
 #include <blackout/ui/TitleMenu.hpp>
+#include <blackout/ui/mods/ModBrowser.hpp>
 #include <blackout/ui/options/OptionCatalog.hpp>
 #include <blackout/ui/options/OptionsMenu.hpp>
 
@@ -98,6 +100,8 @@ namespace blackout
         ui::options::OptionsMenu m_OptionsMenu;
         ui::TitleMenu m_TitleMenu;
         mods::ModManager m_Mods;
+        mods::ModImports m_Imports;
+        ui::mods::ModBrowser m_Browser;
     };
 
     // The runtime, from before the mods start until it stops: what mods reach its parts

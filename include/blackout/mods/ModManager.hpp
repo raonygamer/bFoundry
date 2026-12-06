@@ -87,6 +87,13 @@ namespace blackout::mods
         // Finds the mods again, once an import has installed some.
         void installed();
 
+        // Changes as entries() does: after a choice, an import, or as a mod's library has
+        // closed. Any thread.
+        std::uint64_t revision() const noexcept
+        {
+            return m_Revision.load(std::memory_order_acquire);
+        }
+
         const std::filesystem::path& folder() const noexcept
         {
             return m_Mods;
@@ -166,6 +173,8 @@ namespace blackout::mods
         std::set<std::string> m_Loaded;
         std::set<std::string> m_Failed;
         bool m_Imported = false;
+        std::atomic<std::uint64_t> m_Revision = 0;
+        // Last, so that their workers stop before what they use goes.
         std::vector<std::unique_ptr<Unload>> m_Unloads;
     };
 }

@@ -16,6 +16,13 @@ namespace blackout::ui::options
         245.f,
         { { { "ControllerSetup_Text" }, { "SoundSetup_Text" }, { "PictureSetup_Text" }, { "Playerprofile_Text" } } },
         4,
+        "$FE_OPTIONS",
+        "",
+        8,
+        0,
+        nullptr,
+        false,
+        122,
     };
 
     const OptionLayout OptionLayout::Pause = {
@@ -29,6 +36,13 @@ namespace blackout::ui::options
         343.55f,
         { { { "ToggleCrouch", "ToggleCrouchOn_Text", "ToggleCrouchOff_Text" }, { "InvertLook", "InvertLookOn_Text", "InvertLookOff_Text" }, { "Vibration", "VibrationOn_Text", "VibrationOff_Text" }, { "SFXVolume", "Sound_Volume" }, { "MusicVolume", "Music_Volume" } } },
         5,
+        "$FE_OPTIONS",
+        "",
+        8,
+        0,
+        nullptr,
+        false,
+        8,
     };
 
     // USA default.xbe's PictureSetupXbox: its one row, the gamma's label, button and slider,

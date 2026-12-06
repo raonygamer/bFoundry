@@ -1,9 +1,14 @@
 #include <blackout/Runtime.hpp>
 
+#include <blackout/input/Controls.hpp>
+#include <blackout/interface/MenuTiming.hpp>
 #include <blackout/symbols/GameSymbols.hpp>
+#include <blackout/ui/options/SharedPages.hpp>
 
 #include <bjit/Recompiler.hpp>
 
+#include <memory>
+#include <string>
 #include <utility>
 
 namespace blackout
@@ -25,11 +30,27 @@ namespace blackout
         m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_Symbols, m_FrontEnd, m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
         m_OptionsMenu(m_Symbols, m_FrontEnd, m_Texts, m_Options, m_Features.interface().selector()),
         m_TitleMenu(*runner.Recompiler, m_Symbols, m_FrontEnd, runner.Presentation),
-        m_Mods(runner, mods, std::move(manifest), m_Symbols)
+        m_Mods(runner, mods, std::move(manifest), m_Symbols),
+        m_Imports(m_Mods, runner.Window),
+        m_Browser(m_Texts, m_Mods, m_Imports, runner.Presentation)
     {
         // The runtime's own service, which outlives the mods; the table holds no reference.
         s_Current = this;
         m_OptionsMenu.setFooterControls(m_Features.optionPrompts());
+        ui::options::FullscreenScenes& scenes = m_OptionsMenu.scenes();
+        scenes.setTiming(&interface::MenuTiming::animations, &interface::MenuTiming::speed);
+        m_Features.interface().setScenes(&scenes);
+        if (input::Controls* const controls = m_Features.controls())
+        {
+            controls->menuPointer().setSuspended([&scenes]
+            {
+                return scenes.active();
+            });
+        }
+        m_Browser.setControls(m_Features.optionPrompts());
+        const std::shared_ptr<ui::options::OptionPage> modsPage = m_Options.page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
+        modsPage->Persistent = true;
+        modsPage->Scene = &m_Browser;
         m_Mods.services().publish(this, I18NService, std::shared_ptr<const void>(std::shared_ptr<void>(), static_cast<const I18N*>(&m_Texts)));
         m_Mods.start();
     }

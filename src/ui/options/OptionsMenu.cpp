@@ -116,6 +116,18 @@ namespace blackout::ui::options
             return;
         }
         const layout::MenuInput input = frontEnd.takesInput() ? frontEnd.Input : layout::MenuInput::None;
+        if (m_Scenes.active())
+        {
+            const FullscreenScenes::Result result = m_Scenes.tick(frontEnd, m_Script, input);
+            if (result == FullscreenScenes::Result::Consume)
+            {
+                frontEnd.Input = layout::MenuInput::None;
+            }
+            if (result != FullscreenScenes::Result::Pass)
+            {
+                return;
+            }
+        }
         const std::string_view page = frontEnd.page();
         const bool moving = frontEnd.Leaving != 0 || !frontEnd.requested().empty();
         if (m_Page && !apt::sameName(page, m_Layout->Page))
@@ -160,6 +172,12 @@ namespace blackout::ui::options
         {
             if (OptionPage* const pressed = m_Root.update(m_Script, m_Texts, m_Captions, m_Catalog, *shown, input))
             {
+                if (pressed->Scene)
+                {
+                    // The entry's press loads the page again, for the scene.
+                    m_Scenes.open(*pressed->Scene, *shown);
+                    return;
+                }
                 if (pressed->Rows.empty())
                 {
                     // A page listed without rows, as MOD SETTINGS without mods, does not open.

@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace blackout::interface
 {
@@ -51,6 +52,16 @@ namespace blackout::interface
     void OptionPrompts::showGlyph(GPointer<apt::CIH> text, ui::options::OptionCommand command)
     {
         m_Legends.show(text, button(command), "K:" + m_Controls.keys().label(m_Keys[static_cast<std::size_t>(command)]));
+    }
+
+    bool OptionPrompts::held(std::string_view key, std::int32_t button) const
+    {
+        return m_Controls.keys().held(input::DesktopKeys::code(key)) || m_Controls.ports().held(button);
+    }
+
+    void OptionPrompts::showGlyph(GPointer<apt::CIH> text, std::int32_t button, std::string label)
+    {
+        m_Legends.show(text, button, std::move(label));
     }
 
     void OptionPrompts::hideGlyph(GPointer<apt::CIH> text)

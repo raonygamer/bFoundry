@@ -97,7 +97,7 @@ namespace blackout::ui::animation
         }
     }
 
-    void RowReveal::update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, bool animated)
+    void RowReveal::update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, bool animated, const RowRevealStyle& style)
     {
         const GPointer<apt::SpriteInst> holderData = holder ? holder->sprite() : nullptr;
         if (!holderData || !holder->character() || rows.empty())
@@ -123,16 +123,23 @@ namespace blackout::ui::animation
             }
             return;
         }
-        m_Geometry.update(frame, selector, holder, rows);
+        m_Geometry.update(frame, selector, holder, rows, style.Width, style.StageSpace);
         if (!m_Character)
         {
             GPointer<apt::CIH> source;
-            for (GPointer<apt::CIH> part = holder->firstChild(); part; part = part->Next)
+            if (style.FlashDepth >= 0)
             {
-                if (looksLikeRowFlash(frame, part, rows, true))
+                source = holder->childAtDepth(style.FlashDepth);
+            }
+            else
+            {
+                for (GPointer<apt::CIH> part = holder->firstChild(); part; part = part->Next)
                 {
-                    source = part;
-                    break;
+                    if (looksLikeRowFlash(frame, part, rows, true))
+                    {
+                        source = part;
+                        break;
+                    }
                 }
             }
             const GPointer<apt::SpriteInst> sourceData = source ? source->sprite() : nullptr;

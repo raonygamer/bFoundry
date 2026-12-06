@@ -106,6 +106,11 @@ namespace blackout::ui
         m_Script.call(MenuPath, "PlayChangeSound");
     }
 
+    void MenuScript::playBack()
+    {
+        m_Script.call(MenuPath, "PlayBackSound");
+    }
+
     void MenuScript::playError()
     {
         m_Script.call(MenuPath, "PlayErrorSound");

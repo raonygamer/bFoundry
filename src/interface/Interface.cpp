@@ -124,7 +124,13 @@ namespace blackout::interface
         }
         const ui::animation::MenuFrame frame = { root, main, m_Script, m_Geometry };
         MenuRails::place(frame);
-        m_Animation.layout(frame, MenuTiming::animations());
+        const bool animated = MenuTiming::animations();
+        const bool scene = m_Scenes && m_Scenes->active();
+        if (scene && m_Scenes->layout(frame, m_Animation, animated))
+        {
+            return;
+        }
+        m_Animation.layout(frame, animated, !scene);
     }
 
     void Interface::draw(bjit::CallFrame& frame)

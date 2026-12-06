@@ -139,6 +139,7 @@ add_library(BlackoutRuntime SHARED
     src/mods/LoadOrder.cpp
     src/mods/Manifest.cpp
     src/mods/ModDiscovery.cpp
+    src/mods/ModImports.cpp
     src/mods/ModManager.cpp
     src/mods/ModPreferences.cpp
     src/mods/ModVersion.cpp
@@ -157,6 +158,7 @@ add_library(BlackoutRuntime SHARED
     src/ui/MenuFont.cpp
     src/ui/MenuScript.cpp
     src/ui/PointerNavigation.cpp
+    src/ui/StageLayout.cpp
     src/ui/TextBindings.cpp
     src/ui/TitleMenu.cpp
     src/ui/animation/MenuAnimation.cpp
@@ -164,7 +166,11 @@ add_library(BlackoutRuntime SHARED
     src/ui/animation/MovieInterpolation.cpp
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
+    src/ui/mods/BrowserView.cpp
+    src/ui/mods/ModBrowser.cpp
+    src/ui/mods/ModCatalog.cpp
     src/ui/options/ControlSetup.cpp
+    src/ui/options/FullscreenScenes.cpp
     src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp
     src/ui/options/OptionColumns.cpp

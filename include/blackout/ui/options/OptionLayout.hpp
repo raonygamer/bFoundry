@@ -50,6 +50,9 @@ namespace blackout::ui::options
         // runtime's rows following them at the pitch between the last two, scrolled within
         // the stock rows' span; otherwise they are hidden.
         bool KeepsStock = false;
+        // The depth in Main of the panel whose backdrop a full-screen scene shows, its other
+        // parts hidden; 0 for none.
+        std::int32_t BackdropDepth = 0;
 
         // The options page of the title menu.
         static const OptionLayout Title;

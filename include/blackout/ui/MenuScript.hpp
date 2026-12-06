@@ -64,6 +64,7 @@ namespace blackout::ui
         // MyMenu's sounds.
         void playChange();
         void playError();
+        void playBack();
 
         // Runs the actions queued by what the runtime has done, such as the frame actions
         // of clips it has duplicated, so that they are set up before they are used.

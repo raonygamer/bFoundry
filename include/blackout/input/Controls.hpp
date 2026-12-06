@@ -90,6 +90,11 @@ namespace blackout::input
             return m_Mapping;
         }
 
+        MenuPointer& menuPointer() noexcept
+        {
+            return m_Pointer;
+        }
+
         KeyboardPad& pad() noexcept
         {
             return m_Pad;

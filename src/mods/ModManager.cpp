@@ -249,6 +249,7 @@ namespace blackout::mods
         }
         m_Preferences = std::move(chosen);
         applyLive();
+        m_Revision.fetch_add(1, std::memory_order_release);
         return true;
     }
 
@@ -353,7 +354,7 @@ namespace blackout::mods
         bjit::HookManager& hooks = m_Runner.Recompiler->hookManager();
         // Its context and the rest go there too, after the wait, as its hooks may still use
         // them on other threads.
-        unload->Worker = std::jthread([&state, &hooks, mod = std::move(mod), services = std::move(services)]() mutable
+        unload->Worker = std::jthread([&state, &hooks, &revision = m_Revision, mod = std::move(mod), services = std::move(services)]() mutable
         {
             using namespace std::chrono_literals;
             const std::string name = std::format("{} {}", mod->Package.Info.Name, mod->Package.Info.VersionText);
@@ -377,16 +378,19 @@ namespace blackout::mods
                 library.keep();
                 Logger::warn("the library of {} stays loaded until the game exits: {}", name, !left ? "a thread is still in its hooks" : "its services are still held");
                 state.Result = Unload::State::Kept;
+                revision.fetch_add(1, std::memory_order_release);
                 return;
             }
             if (!library.unload())
             {
                 Logger::warn("the library of {} stays loaded until the game exits, as the system keeps it", name);
                 state.Result = Unload::State::Kept;
+                revision.fetch_add(1, std::memory_order_release);
                 return;
             }
             Logger::info("closed the library of {}", name);
             state.Result = Unload::State::Closed;
+            revision.fetch_add(1, std::memory_order_release);
         });
         m_Unloads.push_back(std::move(unload));
     }
@@ -401,6 +405,7 @@ namespace blackout::mods
         m_Preferences = ModPreferences::load(m_Mods);
         m_Installed = ModDiscovery::find(m_Mods, m_Runtime, m_Preferences);
         m_Imported = true;
+        m_Revision.fetch_add(1, std::memory_order_release);
     }
 
     bool ModManager::startMod(const InstalledMod& mod)

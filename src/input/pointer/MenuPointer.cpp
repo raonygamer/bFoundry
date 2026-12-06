@@ -75,7 +75,7 @@ namespace blackout::input
         m_Window.setMenu(menu);
         const std::int32_t wheel = m_Window.takeWheel();
         bool down = false;
-        const std::optional<std::array<float, 2>> pointer = menu ? m_Window.visible(down) : std::nullopt;
+        const std::optional<std::array<float, 2>> pointer = menu && !(m_Suspended && m_Suspended()) ? m_Window.visible(down) : std::nullopt;
         const bool click = down && !m_Down;
         m_Down = down;
         if (pointer && frontEnd.WaitingForStart != 0 && click)

@@ -34,4 +34,6 @@ namespace blackout::ui::options::pages
     // A tab for each mod that has settings, as OptionCatalog::modTab adds them; listed
     // without any, below the game's own entries.
     inline constexpr SharedPage ModSettings = { "mod-settings", "MOD SETTINGS", 900 };
+    // The installed mods, a full-screen scene in place of rows.
+    inline constexpr SharedPage Mods = { "mods", "MODS", 1000 };
 }
