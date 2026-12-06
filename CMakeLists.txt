@@ -250,6 +250,7 @@ add_library(bFoundry SHARED
     src/ui/menus/OptionsScene.cpp
     src/ui/menus/PauseMenuScene.cpp
     src/ui/menus/PressStartScene.cpp
+    src/ui/menus/ProfileOptionsScene.cpp
     src/ui/menus/TitleMenuScene.cpp
     src/ui/mods/ModCatalog.cpp
     src/ui/mods/ModsScene.cpp
