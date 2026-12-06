@@ -83,6 +83,8 @@ namespace blackout
         {
             options.branch(pages::Display.ID, under->ID, std::string(under->Title), under->Order);
         }
+        // Listed whether or not a mod has added a tab.
+        options.page(pages::ModSettings.ID, std::string(pages::ModSettings.Title), pages::ModSettings.Order)->Persistent = true;
         // Each row at the order Blackout Legacy gave it among the rows the features share.
         const auto general = shared(pages::General);
         general->add(OptionRow::custom("blackout-i18n/language", [this]

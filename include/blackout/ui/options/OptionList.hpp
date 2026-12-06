@@ -37,8 +37,9 @@ namespace blackout::ui::options
     // lead its rows, and a layout's kept stock rows stay where they are, the page's rows
     // following them; both work as the game has them. Back goes to the game page it is
     // given, as the movie's own Back; a link's press reloads the same game page, for the
-    // page it opens to show over it. The rows scroll with the focus within the page's
-    // window.
+    // page it opens to show over it, and plays the game's error sound where that page is
+    // empty. Rows that cannot change now are greyed out and take no presses. The rows
+    // scroll with the focus within the page's window.
     class BLACKOUT_API OptionList
     {
     public:
@@ -50,6 +51,8 @@ namespace blackout::ui::options
             bool Taken = false;
             // The page a link's press opens.
             OptionPage* Opened = nullptr;
+            // The focused row's page of its own settings, which the footer opens.
+            OptionPage* Details = nullptr;
         };
 
         // Builds the rows over the page shown, once, then shows their values and changes
@@ -91,6 +94,8 @@ namespace blackout::ui::options
             // comes in or goes out, and otherwise left as the movie has them, as it shows
             // only one of a setting's On and Off.
             bool Shown = false;
+            // Whether a row of the page's can change now; shown greyed out where not.
+            bool Available = true;
         };
 
         bool build(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionPage& page, GPointer<apt::CIH> holder, std::string_view backPage);

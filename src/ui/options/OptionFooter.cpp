@@ -21,6 +21,7 @@ namespace blackout::ui::options
         constexpr float RowPitch = 28.f;
         // The colour a command that cannot run now is shown at.
         constexpr float Dimmed = .45f;
+        constexpr std::string_view SettingsLabel = "blackout-interface/settings";
     }
 
     bool OptionFooter::bind(MenuScript& script, TextBindings& texts, GPointer<apt::CIH> legend, FooterControls& controls)
@@ -48,14 +49,14 @@ namespace blackout::ui::options
         return true;
     }
 
-    bool OptionFooter::update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionPage& page, FooterControls& controls)
+    OptionFooter::Outcome OptionFooter::update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionPage& page, const OptionPage* details, FooterControls& controls)
     {
         const GPointer<apt::CIH> main = MenuScript::clip(MenuScript::root().as<apt::Value>(), "Main");
         const GPointer<apt::CIH> legend = MenuScript::clip(main.as<apt::Value>(), "BackPrompt");
         const GPointer<apt::CIH> anchor = legend ? MenuScript::clip(legend.as<apt::Value>(), "Text") : nullptr;
         if (!anchor)
         {
-            return false;
+            return Outcome::None;
         }
         // Each time the page loads, its clips are new.
         if (legend != m_Legend || MenuScript::clip(legend.as<apt::Value>(), Names[0]) != m_Items[0].Clip)
@@ -64,16 +65,17 @@ namespace blackout::ui::options
             if (!bind(script, texts, legend, controls))
             {
                 m_Items = {};
-                return false;
+                return Outcome::None;
             }
         }
-        bool ran = false;
+        Outcome outcome = Outcome::None;
         for (std::size_t index = 0; index < m_Items.size(); ++index)
         {
             const auto command = static_cast<OptionCommand>(index);
             const OptionAction& action = page.Actions[index];
             Item& item = m_Items[index];
-            const bool offered = !action.Label.empty() && action.Run;
+            const bool offersDetails = details && command == OptionCommand::Apply;
+            const bool offered = offersDetails || (!action.Label.empty() && action.Run);
             item.Clip->setVisible(offered);
             const bool held = controls.held(command);
             if (!offered)
@@ -82,24 +84,31 @@ namespace blackout::ui::options
                 item.Held = true;
                 continue;
             }
-            const bool enabled = !action.Enabled || action.Enabled();
+            const bool enabled = offersDetails || !action.Enabled || action.Enabled();
             item.Clip->Matrix = anchor->Matrix;
             item.Clip->Matrix.X += Indent;
             item.Clip->Matrix.Y -= command == OptionCommand::Apply ? RowPitch : 0.f;
             item.Clip->CXForm.Words[0] = std::bit_cast<std::uint32_t>(enabled ? 1.f : Dimmed);
-            TextBindings::write(item.Field, captions.render(action.Label, true));
+            TextBindings::write(item.Field, captions.render(offersDetails ? SettingsLabel : std::string_view(action.Label), true));
             controls.showGlyph(item.Clip, command);
-            if (enabled && held && !item.Held && action.Run())
+            if (enabled && held && !item.Held)
             {
-                if (page.Closed)
+                if (offersDetails)
                 {
-                    page.Closed();
+                    outcome = Outcome::Details;
                 }
-                script.playChange();
-                ran = true;
+                else if (action.Run())
+                {
+                    if (page.Closed)
+                    {
+                        page.Closed();
+                    }
+                    script.playChange();
+                    outcome = Outcome::Ran;
+                }
             }
             item.Held = held;
         }
-        return ran;
+        return outcome;
     }
 }

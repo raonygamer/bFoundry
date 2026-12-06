@@ -150,6 +150,7 @@ add_library(BlackoutRuntime SHARED
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
     src/ui/options/ControlSetup.cpp
+    src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp
     src/ui/options/OptionColumns.cpp
     src/ui/options/OptionFooter.cpp

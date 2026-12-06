@@ -8,6 +8,7 @@
 #include <blackout/Logger.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <format>
 #include <numeric>
@@ -23,6 +24,8 @@ namespace blackout::ui::options
         // Where a row's value ends, short of the row's right edge.
         constexpr float ValueMargin = 10.f;
         constexpr float Tolerance = .001f;
+        // The share of its colour a row that cannot change now is shown at.
+        constexpr float Greyed = .45f;
         // Bounds the walk around the ring of buttons.
         constexpr std::size_t MostButtons = 64;
 
@@ -278,6 +281,10 @@ namespace blackout::ui::options
                 clip->Matrix.X = m_Anchor->Matrix.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
                 clip->Matrix.Y = y;
                 clip->CXForm = m_Anchor->CXForm;
+                if (!row.Available)
+                {
+                    clip->CXForm.Words[0] = std::bit_cast<std::uint32_t>(Greyed * std::bit_cast<float>(clip->CXForm.Words[0]));
+                }
                 clip->setVisible(shown);
             }
             const GPointer<apt::CIH> label = row.Name->firstChild();
@@ -344,6 +351,7 @@ namespace blackout::ui::options
             const GPointer<apt::CIH> label = row.Name->firstChild();
             const float highlight = label && label->Matrix.A > 0.f ? label->Matrix.A : 1.f;
             const OptionRow& option = page.Rows[index - m_Stock];
+            row.Available = option.available();
             row.Columns.draw(font, row.Label, row.Setting, captions.render(option.label(), true), captions.render(option.value(), true), m_Scale * highlight, room, hasFocus);
         }
         if (focused < m_Rows.size())
@@ -357,6 +365,16 @@ namespace blackout::ui::options
                 input = MenuInput::None;
             }
             m_Offset = offsetFor(focused);
+            if (own)
+            {
+                result.Details = page.Rows[focused - m_Stock].details();
+            }
+            const bool pressed = input == MenuInput::Left || input == MenuInput::Right || input == MenuInput::Confirm;
+            if (own && pressed && !m_Rows[focused].Available)
+            {
+                result.Taken = true;
+                input = MenuInput::None;
+            }
             bool changed = false;
             switch (input)
             {
@@ -381,6 +399,12 @@ namespace blackout::ui::options
                 }
                 if (OptionPage* const linked = page.Rows[focused - m_Stock].linked())
                 {
+                    if (linked->Rows.empty())
+                    {
+                        script.playError();
+                        result.Taken = true;
+                        break;
+                    }
                     // The movie's press loads the game page the linked page shows over.
                     const OptionLayout& over = m_Layout->Links ? *m_Layout->Links : *m_Layout;
                     if (script.script().setMember(m_Rows[focused].Button, "actionSelectPage", over.Page) && script.script().clearMember(m_Rows[focused].Button, "actionSelectFunction"))

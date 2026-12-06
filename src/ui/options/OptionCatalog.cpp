@@ -1,10 +1,19 @@
 #include <blackout/ui/options/OptionCatalog.hpp>
 
+#include <blackout/ui/options/SharedPages.hpp>
+
 #include <algorithm>
+#include <format>
 #include <utility>
 
 namespace blackout::ui::options
 {
+    namespace
+    {
+        // The ids of mods' tabs, ahead of the mod's ID and the tab's.
+        constexpr std::string_view ModTabPrefix = "mod-tab.";
+    }
+
     OptionRow::OptionRow(std::string label, Kind kind) :
         m_Label(std::move(label)),
         m_Kind(std::move(kind))
@@ -45,6 +54,26 @@ namespace blackout::ui::options
     {
         const auto* link = std::get_if<Link>(&m_Kind);
         return link ? link->Page.get() : nullptr;
+    }
+
+    void OptionRow::setAvailable(std::function<bool()> available)
+    {
+        m_Available = std::move(available);
+    }
+
+    bool OptionRow::available() const
+    {
+        return !m_Available || m_Available();
+    }
+
+    void OptionRow::setDetails(std::shared_ptr<OptionPage> page)
+    {
+        m_Details = std::move(page);
+    }
+
+    OptionPage* OptionRow::details() const
+    {
+        return m_Details && !m_Details->Rows.empty() && available() ? m_Details.get() : nullptr;
     }
 
     std::string OptionRow::value() const
@@ -178,6 +207,20 @@ namespace blackout::ui::options
         m_Branches.push_back({ std::string(parent), std::string(child), std::move(label), order });
     }
 
+    std::shared_ptr<OptionPage> OptionCatalog::modTab(std::string_view mod, std::string_view tab, std::string title, std::int32_t order)
+    {
+        page(pages::ModSettings.ID, std::string(pages::ModSettings.Title), pages::ModSettings.Order)->Persistent = true;
+        const std::string id = std::format("{}{}.{}", ModTabPrefix, mod, tab);
+        const bool made = named(id) == nullptr;
+        std::shared_ptr<OptionPage> shown = page(id, title, order);
+        if (made)
+        {
+            shown->Persistent = true;
+            branch(pages::ModSettings.ID, id, std::move(title), order);
+        }
+        return shown;
+    }
+
     void OptionCatalog::link()
     {
         const auto isBranch = [this](const OptionPage* page)
@@ -207,7 +250,7 @@ namespace blackout::ui::options
                 const Branch& branch = m_Branches[index];
                 NamedPage* const parent = named(branch.Parent);
                 NamedPage* const child = named(branch.Child);
-                if (added[index] || !parent || !child || parent == child || child->Page->Rows.empty())
+                if (added[index] || !parent || !child || parent == child || (child->Page->Rows.empty() && !child->Page->Persistent))
                 {
                     continue;
                 }
@@ -218,7 +261,7 @@ namespace blackout::ui::options
         m_Entries.clear();
         for (NamedPage& named : m_Pages)
         {
-            if (!named.Page->Rows.empty() && !isBranch(named.Page.get()))
+            if ((!named.Page->Rows.empty() || named.Page->Persistent) && !isBranch(named.Page.get()))
             {
                 m_Entries.push_back(named.Page.get());
             }

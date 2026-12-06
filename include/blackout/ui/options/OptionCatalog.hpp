@@ -48,6 +48,16 @@ namespace blackout::ui::options
         // The page a link opens, or null.
         OptionPage* linked() const noexcept;
 
+        // Whether the row can change now: greyed out, and deaf to presses, where not.
+        // Always where available is null.
+        void setAvailable(std::function<bool()> available);
+        bool available() const;
+
+        // A page of the row's own settings, which the footer's SETTINGS opens while the row
+        // has the focus, in place of APPLY: while it has rows and the row is available.
+        void setDetails(std::shared_ptr<OptionPage> page);
+        OptionPage* details() const;
+
         // Where the row is among its page's, the least first.
         std::int32_t order() const noexcept
         {
@@ -116,6 +126,8 @@ namespace blackout::ui::options
         std::string m_Label;
         Kind m_Kind;
         std::int32_t m_Order = 0;
+        std::function<bool()> m_Available;
+        std::shared_ptr<OptionPage> m_Details;
     };
 
     // Which of the game's options pages a page's entry is on.
@@ -167,6 +179,9 @@ namespace blackout::ui::options
         std::vector<std::size_t> StockRows;
         // Where its entry is, as a page of the catalog's.
         OptionMenus Menus = OptionMenus::Both;
+        // Listed, as an entry or a link, though it has no rows, as MOD SETTINGS and its
+        // tabs are: choosing it then plays the game's error sound.
+        bool Persistent = false;
         // Where its entry is among the catalog's, the least first; pages of one order keep
         // the order they were added in.
         std::int32_t Order = 0;
@@ -188,6 +203,10 @@ namespace blackout::ui::options
         // Shows the page child names under the page parent names, as a link labelled label at
         // order among its rows, rather than as an entry of the menu.
         void branch(std::string_view parent, std::string_view child, std::string label, std::int32_t order);
+
+        // A mod's tab under MOD SETTINGS, titled title, by the mod's ID and the tab's own:
+        // listed though it has no rows yet, at order among the tabs.
+        std::shared_ptr<OptionPage> modTab(std::string_view mod, std::string_view tab, std::string title, std::int32_t order = 0);
 
         // The pages with entries, in their order, the empty ones left out; links to empty
         // pages are left out of their pages' rows.

@@ -160,6 +160,13 @@ namespace blackout::ui::options
         {
             if (OptionPage* const pressed = m_Root.update(m_Script, m_Texts, m_Captions, m_Catalog, *shown, input))
             {
+                if (pressed->Rows.empty())
+                {
+                    // A page listed without rows, as MOD SETTINGS without mods, does not open.
+                    m_Script.playError();
+                    frontEnd.Input = layout::MenuInput::None;
+                    return;
+                }
                 open(*pressed, *shown, shown->Page, {});
             }
             return;
@@ -220,12 +227,26 @@ namespace blackout::ui::options
             frontEnd.Input = layout::MenuInput::None;
             return;
         }
-        if (m_FooterControls && m_Footer.update(m_Script, m_Texts, m_Captions, *m_Page, *m_FooterControls))
+        OptionPage* opened = result.Opened;
+        if (m_FooterControls)
         {
-            frontEnd.Input = layout::MenuInput::None;
-            return;
+            const OptionFooter::Outcome outcome = m_Footer.update(m_Script, m_Texts, m_Captions, *m_Page, result.Details, *m_FooterControls);
+            if (outcome == OptionFooter::Outcome::Ran)
+            {
+                frontEnd.Input = layout::MenuInput::None;
+                return;
+            }
+            if (outcome == OptionFooter::Outcome::Details)
+            {
+                // No row was pressed: the game page reloads for it here, as a link's press
+                // reloads it.
+                frontEnd.Input = layout::MenuInput::None;
+                m_Script.playChange();
+                frontEnd.open(m_Layout->Links ? m_Layout->Links->Page : m_Layout->Page);
+                opened = result.Details;
+            }
         }
-        if (result.Opened)
+        if (opened)
         {
             if (m_Page->Closed)
             {
@@ -236,11 +257,11 @@ namespace blackout::ui::options
                 // Over the game page its links show over, whose Back returns here, to the
                 // row.
                 m_TakeoverFocus = m_List.focused();
-                open(*result.Opened, *m_Layout->Links, m_Layout->Page, {});
+                open(*opened, *m_Layout->Links, m_Layout->Page, {});
                 return;
             }
             m_Parents.push_back({ m_Page, m_List.focused() });
-            show(*result.Opened, 0);
+            show(*opened, 0);
             return;
         }
         if (input != layout::MenuInput::Back)

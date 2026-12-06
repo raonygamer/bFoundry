@@ -30,4 +30,8 @@ namespace blackout::ui::options::pages
     inline constexpr SharedPage Camera = { "camera", "blackout-display/camera", 1 };
     // Filled by mods, such as ray tracing; it shows once one adds a row.
     inline constexpr SharedPage Graphics = { "graphics", "GRAPHICS", 2 };
+
+    // A tab for each mod that has settings, as OptionCatalog::modTab adds them; listed
+    // without any, below the game's own entries.
+    inline constexpr SharedPage ModSettings = { "mod-settings", "MOD SETTINGS", 900 };
 }
