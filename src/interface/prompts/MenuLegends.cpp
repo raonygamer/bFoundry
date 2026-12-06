@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <string>
+#include <utility>
 
 namespace blackout::interface
 {
@@ -102,7 +103,7 @@ namespace blackout::interface
         {
             return;
         }
-        Command shown = { text, text->Parent, text->Data, std::string(text->name()), button, std::move(key) };
+        Command shown = { text, text->Parent, text->Data, std::string(text->name()), button, std::move(key), false };
         const auto command = std::ranges::find(m_Commands, text, &Command::Text);
         if (command != m_Commands.end())
         {
@@ -132,13 +133,20 @@ namespace blackout::interface
             m_Commands.erase(command);
             return false;
         }
-        m_Artwork.place(clip, m_Controllers->legend(command->Button, command->Key, keyboard));
+        if (!std::exchange(command->Placed, true))
+        {
+            m_Artwork.place(clip, m_Controllers->legend(command->Button, command->Key, keyboard));
+        }
         return true;
     }
 
     void MenuLegends::decorate(GPointer<apt::CIH> root)
     {
         m_Artwork.clear();
+        for (Command& command : m_Commands)
+        {
+            command.Placed = false;
+        }
         if (root && m_Controllers && m_Device)
         {
             place(root, m_Device->keyboardActive(), FooterDepth);

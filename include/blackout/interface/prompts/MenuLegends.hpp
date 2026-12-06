@@ -66,6 +66,8 @@ namespace blackout::interface
             std::string Name;
             std::int32_t Button;
             std::string Key;
+            // Whether this draw's glyph is placed, as a clip may be reached twice.
+            bool Placed = false;
 
             bool showsAt(GPointer<apt::CIH> clip) const noexcept
             {
