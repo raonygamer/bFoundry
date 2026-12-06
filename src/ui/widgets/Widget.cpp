@@ -1,5 +1,6 @@
 #include <foundry/ui/widgets/Widget.hpp>
 
+#include <foundry/ui/widgets/NodeTemplate.hpp>
 #include <foundry/ui/widgets/Tween.hpp>
 #include <foundry/ui/widgets/WidgetScene.hpp>
 
@@ -21,6 +22,58 @@ namespace foundry::ui::widgets
     {
         m_Children.push_back(std::make_shared<Widget>(Key{}, m_Scene, this, std::move(name)));
         return *m_Children.back();
+    }
+
+    Widget& Widget::adopt(std::shared_ptr<Widget> tree)
+    {
+        Widget& adopted = *tree;
+        adopted.m_Parent = this;
+        m_Children.push_back(std::move(tree));
+        if (inScene())
+        {
+            adopted.join();
+        }
+        return adopted;
+    }
+
+    Widget& Widget::add(const NodeTemplate& made)
+    {
+        return adopt(made.construct(m_Scene));
+    }
+
+    Animation* Widget::animation(std::string_view name) const noexcept
+    {
+        for (const std::unique_ptr<Component>& component : m_Components)
+        {
+            auto* const found = dynamic_cast<Animation*>(component.get());
+            if (found && !component->m_Removed && found->Name == name)
+            {
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    bool Widget::inScene() const noexcept
+    {
+        const Widget* top = this;
+        while (top->m_Parent)
+        {
+            top = top->m_Parent;
+        }
+        return top == &m_Scene.root();
+    }
+
+    void Widget::join()
+    {
+        for (const std::unique_ptr<Component>& component : m_Components)
+        {
+            m_Scene.registerComponent(*component);
+        }
+        for (const std::shared_ptr<Widget>& child : m_Children)
+        {
+            child->join();
+        }
     }
 
     Widget* Widget::find(std::string_view path) const noexcept
@@ -165,7 +218,11 @@ namespace foundry::ui::widgets
         Component& attached = *component;
         attached.m_Widget = this;
         m_Components.push_back(std::move(component));
-        m_Scene.registerComponent(attached);
+        // A tree not in the scene's yet updates once it is (join).
+        if (inScene())
+        {
+            m_Scene.registerComponent(attached);
+        }
         attached.attached();
         return attached;
     }
@@ -205,6 +262,14 @@ namespace foundry::ui::widgets
     }
 
     void Widget::draw(scene::Painter& painter) const
+    {
+        if (Inline)
+        {
+            drawTree(painter);
+        }
+    }
+
+    void Widget::drawTree(scene::Painter& painter) const
     {
         if (!m_Shown)
         {

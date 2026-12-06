@@ -233,7 +233,6 @@ add_library(bFoundry SHARED
     src/ui/PointerNavigation.cpp
     src/ui/StageLayout.cpp
     src/ui/TextBindings.cpp
-    src/ui/TitleMenu.cpp
     src/ui/animation/ClipViewport.cpp
     src/ui/animation/MenuAnimation.cpp
     src/ui/animation/MenuOpeningGeometry.cpp
@@ -241,8 +240,11 @@ add_library(bFoundry SHARED
     src/ui/animation/PreviewStage.cpp
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
+    src/ui/menus/ConfirmWarningScene.cpp
     src/ui/menus/LoadingScene.cpp
     src/ui/menus/MenuScene.cpp
+    src/ui/menus/MissionFailedScene.cpp
+    src/ui/menus/PauseMenuScene.cpp
     src/ui/menus/PressStartScene.cpp
     src/ui/menus/TitleMenuScene.cpp
     src/ui/mods/BrowserView.cpp
@@ -259,6 +261,7 @@ add_library(bFoundry SHARED
     src/ui/options/OptionsMenu.cpp
     src/ui/options/OptionsViewport.cpp
     src/ui/options/RootOptions.cpp
+    src/ui/parts/Selector.cpp
     src/ui/scene/DrawList.cpp
     src/ui/scene/InputSampler.cpp
     src/ui/scene/Painter.cpp

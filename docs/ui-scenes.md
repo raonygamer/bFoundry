@@ -269,8 +269,27 @@ Components that come with it:
 | `Label` | Draws `Text` at `Size`, aligned within the widget (`Align`, centred vertically), in `Colour` or `FocusedColour`, with an optional `Shadow` |
 | `Selectable` | Makes the widget focusable and pressable. Has `OnSelect`, `OnFocus` and `OnBlur`. Its explicit neighbours, `Up`, `Down`, `Left` and `Right` (each a `WidgetRef`), override the spatial search |
 | `StackLayout` | Lays the visible children out along `Direction` (`Axis::Vertical` or `Horizontal`), with `Spacing` and `Padding`, aligned across the axis by `Align` (`Start`, `Centre`, `End` or `Stretch`). With `Fit`, it also sets the widget's size to its content |
+| `Animation` | Plays keyframed tracks, by name (above) |
 | `Tween` | Moves the widget's `Target` property to `To` over `Seconds`, along `Curve`, after `Delay`, then calls `OnDone` and removes itself. `widget.animate(property, to, seconds, easing)` makes one |
 | `Behaviour` | Runs a function each update: `widget.addComponent<Behaviour>([](Widget&, const FrameTime&, SceneInput&) { … })` |
+
+### Animations
+
+`Animation` (`widgets/Animation.hpp`) plays keyframes on the properties of its widget and of the widgets under it, by path, as a movie's timeline moves its clips. A widget can hold several, found by name (`widget.animation("appear")`).
+- `track(path, property, keys)` moves a property; `track(path, apply, keys)` gives the value to a function instead, as a component's own field.
+- Each key has its `Time` in seconds, its `Value` and the `Curve` from the key before. Before its first key a track holds that key's value, and after its last that one's.
+- `play()` starts from the beginning and sets the first frame at once; `stop()` holds where it is; `seek(seconds)` sets a frame, playing or not. `Speed`, `Loops` and `OnDone` control the rest.
+
+### Templates
+
+A `NodeTemplate` (`widgets/NodeTemplate.hpp`) is a kind of widget tree: `construct(scene)` builds a new one each time, its root with the children, components and animations under it, of which other templates may build parts. The tree is outside the scene until a widget takes it:
+- `scene.create(name)` makes a widget that is not in the tree yet, for `construct` to build on.
+- `widget.adopt(tree)` makes it a child; `widget.add(template)` constructs and adopts at once, and returns the root.
+- A detached tree's components wait to be registered with the scene until it joins, so that they update only once it is in.
+
+The runtime's menus are built of such parts ([native-menus.md](native-menus.md#parts)), which mods may use and subclass.
+
+A widget with `Inline` false is not drawn with its parent's children; whoever owns it draws it with `drawTree(painter)`. `MovieClip::standIn(path, widget)` does so where the movie's clip at that path would be drawn, between the movie's own depths, and places the widget on the clip each frame.
 
 ### Focus and pointer
 

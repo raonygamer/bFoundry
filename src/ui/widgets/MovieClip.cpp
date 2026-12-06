@@ -3,6 +3,7 @@
 #include <foundry/Logger.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/ui/PageScripts.hpp>
 #include <foundry/ui/TextBindings.hpp>
 #include <foundry/ui/widgets/Widget.hpp>
 
@@ -32,6 +33,46 @@ namespace foundry::ui::widgets
         constexpr float AptIntensity = 0.5f;
         // Flash's gutter between a text field's bounds and its text.
         constexpr float TextGutter = 2.f;
+        // How much lower than Flash's gutter Apt sets a field's text, at any size: measured
+        // against Apt's own drawing of the pause menu, sizes 15 and 30.
+        constexpr float TextDrop = 4.f;
+        // A line's height by the text's size.
+        constexpr float LineSpacing = 1.2f;
+
+        // A multiline field's text in its lines: broken where it breaks, and, where the field
+        // wraps, between words where the next would pass its width.
+        std::vector<std::string_view> lines(const scene::Painter& painter, std::string_view text, const apt::TextCharacter& field, float size, scene::GameFont font)
+        {
+            std::vector<std::string_view> made;
+            const float width = field.Bounds.Right - field.Bounds.Left - 2.f * TextGutter;
+            while (!text.empty())
+            {
+                const std::size_t brk = field.Multiline != 0 ? text.find_first_of("\r\n") : std::string_view::npos;
+                std::string_view paragraph = text.substr(0, brk);
+                text = brk == std::string_view::npos ? std::string_view() : text.substr(brk + (text.substr(brk).starts_with("\r\n") ? 2 : 1));
+                while (field.WordWrap != 0 && !paragraph.empty() && painter.measure(paragraph, size, font) > width)
+                {
+                    // The most words that fit, or the first word where none does.
+                    std::size_t cut = paragraph.rfind(' ');
+                    while (cut != std::string_view::npos && cut > 0 && painter.measure(paragraph.substr(0, cut), size, font) > width)
+                    {
+                        cut = paragraph.rfind(' ', cut - 1);
+                    }
+                    if (cut == std::string_view::npos || cut == 0)
+                    {
+                        cut = paragraph.find(' ');
+                        if (cut == std::string_view::npos)
+                        {
+                            break;
+                        }
+                    }
+                    made.push_back(paragraph.substr(0, cut));
+                    paragraph = paragraph.substr(paragraph.find_first_not_of(' ', cut) == std::string_view::npos ? paragraph.size() : paragraph.find_first_not_of(' ', cut));
+                }
+                made.push_back(paragraph);
+            }
+            return made;
+        }
 
         // ARGB as red, green, blue and alpha, by unit for 1.
         std::array<float, 4> channels(std::uint32_t argb, float unit) noexcept
@@ -114,12 +155,16 @@ namespace foundry::ui::widgets
         // A mask, which clips the depths above it to its shape and is not drawn itself.
         // Unsupported: what it clips is drawn whole.
         bool Mask = false;
+        // Hidden by a script, as _visible false hides it, children and all.
+        bool Hidden = false;
         std::map<std::uint32_t, std::unique_ptr<Clip>> Children;
         // Made by a script, as duplicateMovieClip makes one: its parent's timeline neither
         // places nor removes it.
         bool Dynamic = false;
-        // A text field's text, and the game's font it is drawn in.
+        // A text field's text, and the game's font it is drawn in. A string the game sets
+        // ('&') is read as it is drawn, as Apt's text follows it.
         std::string Text;
+        bool Live = false;
         scene::GameFont Font = 0;
         // What the text fields under it show in place of their own variables, where set.
         std::optional<std::string> Variable;
@@ -334,6 +379,67 @@ namespace foundry::ui::widgets
         return true;
     }
 
+    bool MovieClip::setVisible(std::string_view path, bool visible)
+    {
+        Clip* const clip = find(path);
+        if (!clip)
+        {
+            return false;
+        }
+        clip->Hidden = !visible;
+        return true;
+    }
+
+    void MovieClip::standIn(std::string path, Widget& widget)
+    {
+        widget.Inline = false;
+        m_StandIns.push_back({ .Path = std::move(path), .Target = widget.ref() });
+        placeStandIns();
+    }
+
+    scene::Affine MovieClip::staged(const Clip& clip, float between) noexcept
+    {
+        scene::Affine world;
+        for (const Clip* at = &clip; at; at = at->Parent)
+        {
+            const scene::Affine& from = at->Before.Matrix;
+            const scene::Affine& to = at->After.Matrix;
+            world = scene::Affine{ mix(from.A, to.A, between), mix(from.B, to.B, between), mix(from.C, to.C, between), mix(from.D, to.D, between), mix(from.X, to.X, between), mix(from.Y, to.Y, between) } * world;
+        }
+        return world;
+    }
+
+    void MovieClip::placeStandIns()
+    {
+        const apt::MovieCharacter* const stageOf = m_Main ? &m_Main->Movie->movie() : nullptr;
+        if (m_StandIns.empty() || !stageOf || stageOf->Width == 0 || stageOf->Height == 0)
+        {
+            return;
+        }
+        // From the stage to the widget's units, as the draw fits the stage to it.
+        const scene::Point size = widget().Size;
+        const scene::Point units = { size.X / static_cast<float>(stageOf->Width), size.Y / static_cast<float>(stageOf->Height) };
+        const float between = std::clamp(m_Elapsed / frameLength(), 0.f, 1.f);
+        for (const StandIn& standIn : m_StandIns)
+        {
+            Widget* const target = standIn.Target.get();
+            if (!target)
+            {
+                continue;
+            }
+            const Clip* const clip = find(standIn.Path);
+            target->Visible = clip != nullptr;
+            if (!clip)
+            {
+                continue;
+            }
+            const scene::Affine world = staged(*clip, between);
+            target->Anchor = {};
+            target->Position = { world.X * units.X, world.Y * units.Y };
+            target->Scale = { world.A * units.X, world.D * units.Y };
+        }
+    }
+
     bool MovieClip::duplicate(std::string_view path, std::string name, std::uint32_t depth)
     {
         Clip* const source = find(path);
@@ -363,7 +469,9 @@ namespace foundry::ui::widgets
         {
             if (at.Data && at.Data->Type == apt::CharacterType::Text)
             {
-                at.Text = shown(at, *at.Movie, *GPointer<const apt::TextCharacter>(at.Data.address()));
+                const apt::TextCharacter& field = *GPointer<const apt::TextCharacter>(at.Data.address());
+                at.Text = shown(at, *at.Movie, field);
+                at.Live = source(at, *at.Movie, field).starts_with('&');
             }
             for (auto& [depth, child] : at.Children)
             {
@@ -460,6 +568,7 @@ namespace foundry::ui::widgets
         case apt::CharacterType::Text: {
             const apt::TextCharacter& field = *GPointer<const apt::TextCharacter>(clip->Data.address());
             clip->Text = shown(*clip, data, field);
+            clip->Live = source(*clip, data, field).starts_with('&');
             const GPointer<const apt::CharacterHeader> font = data.character(field.Font);
             const GPointer<fixes::layout::Game> game = black::Game::current ? *black::Game::current : nullptr;
             if (font && font->Type == apt::CharacterType::Font && game && black::Game::fontNamed)
@@ -752,11 +861,16 @@ namespace foundry::ui::widgets
         act(clip, frame);
     }
 
-    std::string MovieClip::shown(const Clip& clip, const apt::MovieData& data, const apt::TextCharacter& field) const
+    std::string_view MovieClip::source(const Clip& clip, const apt::MovieData& data, const apt::TextCharacter& field)
     {
         const std::string* const given = clip.variable();
         const std::string_view variable = given ? std::string_view(*given) : data.text(field.Variable);
-        const std::string_view source = variable.empty() ? data.text(field.Text) : variable;
+        return variable.empty() ? data.text(field.Text) : variable;
+    }
+
+    std::string MovieClip::shown(const Clip& clip, const apt::MovieData& data, const apt::TextCharacter& field) const
+    {
+        const std::string_view source = MovieClip::source(clip, data, field);
         if (Text)
         {
             return Text(source);
@@ -768,6 +882,10 @@ namespace foundry::ui::widgets
             {
                 return std::string(text.get(), strnlen(text.get(), 1024));
             }
+        }
+        if (source.starts_with('&'))
+        {
+            return PageScripts::string(source.substr(1)).value_or(std::string());
         }
         return std::string(source);
     }
@@ -790,6 +908,7 @@ namespace foundry::ui::widgets
             }
             step();
         }
+        placeStandIns();
     }
 
     bool MovieClip::step()
@@ -814,6 +933,15 @@ namespace foundry::ui::widgets
         const scene::Point size = widget().Size;
         const scene::Affine base = painter.transform();
         const scene::Affine stage = scene::Affine::scaling({ size.X / static_cast<float>(stageOf->Width), size.Y / static_cast<float>(stageOf->Height) });
+        m_Standing.clear();
+        for (const StandIn& standIn : m_StandIns)
+        {
+            const Clip* const clip = find(standIn.Path);
+            if (const Widget* const target = standIn.Target.get(); clip && target)
+            {
+                m_Standing.emplace_back(clip, target);
+            }
+        }
         draw(painter, *m_Main, base * stage, Unchanged, std::clamp(m_Elapsed / frameLength(), 0.f, 1.f));
         painter.setTransform(base);
     }
@@ -828,9 +956,22 @@ namespace foundry::ui::widgets
         {
             own[index] = mix(clip.Before.Colour[index], clip.After.Colour[index], between);
         }
-        if (clip.Mask)
+        if (clip.Mask || clip.Hidden)
         {
             return;
+        }
+        for (const auto& [standing, target] : m_Standing)
+        {
+            if (standing == &clip)
+            {
+                // At its depth, as the widget's tree lays it out on the clip.
+                const float opacity = painter.opacity();
+                const scene::Colour tint = painter.tint();
+                target->drawTree(painter);
+                painter.setOpacity(opacity);
+                painter.setTint(tint);
+                return;
+            }
         }
         const scene::Affine world = parent * matrix;
         const ColourTransform colour = combined(outer, own);
@@ -895,7 +1036,9 @@ namespace foundry::ui::widgets
         }
         case apt::CharacterType::Text: {
             const apt::TextCharacter& field = *GPointer<const apt::TextCharacter>(clip.Data.address());
-            if (clip.Text.empty())
+            const std::string live = clip.Live ? shown(clip, *clip.Movie, field) : std::string();
+            const std::string& text = clip.Live ? live : clip.Text;
+            if (text.empty())
             {
                 break;
             }
@@ -904,7 +1047,19 @@ namespace foundry::ui::widgets
                                                                                                                                                                     : scene::TextAlign::Left;
             const float x = align == scene::TextAlign::Left ? field.Bounds.Left + TextGutter : align == scene::TextAlign::Right ? field.Bounds.Right - TextGutter
                                                                                                                                 : (field.Bounds.Left + field.Bounds.Right) * 0.5f;
-            painter.text(clip.Text, { x, field.Bounds.Top + TextGutter }, field.Size * TextScale, applied(colour, halved(channels(field.Colour, 255.f))), align, false, clip.Font);
+            const float size = field.Size * TextScale;
+            const scene::Colour shade = applied(colour, halved(channels(field.Colour, 255.f)));
+            if (field.Multiline == 0 && field.WordWrap == 0)
+            {
+                painter.text(text, { x, field.Bounds.Top + TextGutter + TextDrop }, size, shade, align, false, clip.Font);
+                break;
+            }
+            float y = field.Bounds.Top + TextGutter + TextDrop;
+            for (const std::string_view line : lines(painter, text, field, size, clip.Font))
+            {
+                painter.text(line, { x, y }, size, shade, align, false, clip.Font);
+                y += size * LineSpacing;
+            }
             break;
         }
         default:

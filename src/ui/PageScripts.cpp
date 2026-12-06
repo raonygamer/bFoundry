@@ -30,6 +30,35 @@ namespace foundry::ui
             });
         }
 
+        // The most characters of a string read; the game's own reach 256 (0x11A542).
+        constexpr std::size_t MaxStringLength = 1024;
+
+        void appendUtf8(std::string& text, std::uint32_t code)
+        {
+            if (code < 0x80)
+            {
+                text += static_cast<char>(code);
+            }
+            else if (code < 0x800)
+            {
+                text += static_cast<char>(0xC0 | (code >> 6));
+                text += static_cast<char>(0x80 | (code & 0x3F));
+            }
+            else if (code < 0x10000)
+            {
+                text += static_cast<char>(0xE0 | (code >> 12));
+                text += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+                text += static_cast<char>(0x80 | (code & 0x3F));
+            }
+            else
+            {
+                text += static_cast<char>(0xF0 | (code >> 18));
+                text += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
+                text += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+                text += static_cast<char>(0x80 | (code & 0x3F));
+            }
+        }
+
         // Copies text into a game buffer of at least MaxLength + 1 characters, cut as the
         // game's setter cuts it.
         void store(char* buffer, std::string_view text) noexcept
@@ -152,6 +181,38 @@ namespace foundry::ui
             return entry.Hash == hash && entry.Value;
         });
         return found != entries.end() ? &*found : nullptr;
+    }
+
+    std::optional<std::string> PageScripts::string(std::string_view name)
+    {
+        // The game looks the name's hash up in the Strings table only (0x1185B6).
+        FrontEnd* const frontEnd = running();
+        if (!frontEnd)
+        {
+            return std::nullopt;
+        }
+        const std::uint32_t hash = game::nameHash(name);
+        const auto& entries = frontEnd->Variables[static_cast<std::size_t>(FrontEnd::VariableTable::Strings)].Entries;
+        const auto found = std::ranges::find_if(entries, [hash](const ExternVariable& entry)
+        {
+            return entry.Hash == hash && entry.Type == ExternVariable::Kind::WideText && entry.Value;
+        });
+        if (found == entries.end())
+        {
+            return std::nullopt;
+        }
+        const auto* const text = static_cast<const char16_t*>(found->Value.get());
+        std::string made;
+        for (std::size_t index = 0; index < MaxStringLength && text[index]; ++index)
+        {
+            std::uint32_t code = text[index];
+            if (code >= 0xD800 && code < 0xDC00 && text[index + 1] >= 0xDC00 && text[index + 1] < 0xE000)
+            {
+                code = 0x10000 + ((code - 0xD800) << 10) + (text[++index] - 0xDC00);
+            }
+            appendUtf8(made, code);
+        }
+        return made;
     }
 
     std::optional<PageScripts::Value> PageScripts::variable(std::string_view name) const

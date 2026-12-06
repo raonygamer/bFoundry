@@ -71,6 +71,10 @@ namespace foundry::ui
         // a number to text, and text cut to MaxLength. False where it is not bound.
         bool setVariable(std::string_view name, const Value& value);
 
+        // A string the game sets for pages' text, which a text field shows by '&' and its
+        // name, as "FE_CURRENTOBJECTIVE": none where no page group has made it.
+        static std::optional<std::string> string(std::string_view name);
+
     private:
         struct Call
         {

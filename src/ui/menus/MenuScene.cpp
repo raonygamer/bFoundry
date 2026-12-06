@@ -3,6 +3,8 @@
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/PageScripts.hpp>
+#include <foundry/ui/parts/Selector.hpp>
+#include <foundry/ui/widgets/Animation.hpp>
 #include <foundry/ui/widgets/MovieClip.hpp>
 #include <foundry/ui/widgets/Widget.hpp>
 
@@ -17,7 +19,6 @@ namespace foundry::ui::menus
 
         constexpr std::string_view TextAnim = "Main.TextAnim";
         constexpr std::string_view Selector = "Main.ButtonSelector";
-        constexpr std::string_view SelectorScan = "Main.ButtonSelector.Scan";
         constexpr std::string_view SelectPrompt = "Main.SelectPrompt";
         constexpr std::string_view ConfirmPrompt = "Main.ConfirmPrompt";
         constexpr std::string_view BackPrompt = "Main.BackPrompt";
@@ -41,6 +42,11 @@ namespace foundry::ui::menus
     {
         widgets::Widget& stage = root().addChild("stage").place({ 0.5f, 0.5f }, Stage);
         m_Clip = &stage.addComponent<widgets::MovieClip>(std::move(movie));
+        // The selector is the menus' part, drawn where the movie's is, and shown at once: it
+        // stays out of sight until the page is prepared.
+        m_Selector = &stage.add(parts::Selector());
+        m_Selector->Opacity = 0.f;
+        m_Clip->standIn(std::string(Selector), *m_Selector);
         // Main plays out to its last frame once let go, where the front end goes on.
         if (const std::optional<std::uint32_t> count = m_Clip->frameCount(Main); count && *count > 1)
         {
@@ -112,6 +118,10 @@ namespace foundry::ui::menus
             m_Prepared = true;
             m_Clip->goTo(OpenSound, PlayFrame, true);
             prepare();
+            if (m_Focus && m_SelectorShown)
+            {
+                playSelector(parts::Selector::Appear);
+            }
         }
         time();
         // Update: the page takes the press while the front end runs it.
@@ -134,6 +144,7 @@ namespace foundry::ui::menus
             return false;
         }
         m_ReleasedAt = *frame;
+        playSelector(parts::Selector::Disappear);
         m_Clip->play(Main);
         time();
         return true;
@@ -238,7 +249,7 @@ namespace foundry::ui::menus
         }
         playSound(ChangeSound);
         unhighlight(*m_Focus);
-        m_Clip->play(SelectorScan);
+        playSelector(parts::Selector::Scan);
         m_SelectorFrom = m_Clip->position(Selector);
         m_Focus = to;
         highlight(*to);
@@ -369,6 +380,32 @@ namespace foundry::ui::menus
             return;
         }
         m_Clip->moveTo(Selector, { m_SelectorFrom->X * (1.f - between) + to->X * between, m_SelectorFrom->Y * (1.f - between) + to->Y * between });
+    }
+
+    void MenuScene::showSelector(bool shown)
+    {
+        m_SelectorShown = shown;
+        if (m_Prepared)
+        {
+            playSelector(shown ? parts::Selector::Appear : parts::Selector::Disappear);
+        }
+    }
+
+    void MenuScene::playSelector(std::string_view animation)
+    {
+        widgets::Animation* const played = m_Selector->animation(animation);
+        if (!played)
+        {
+            return;
+        }
+        played->play();
+        // At the menus' speed, or at once with animations off.
+        played->Speed = static_cast<float>(interface::MenuTiming::speed());
+        if (!interface::MenuTiming::animations())
+        {
+            played->seek(played->length());
+            played->stop();
+        }
     }
 
     void MenuScene::playSound(std::string_view sound)

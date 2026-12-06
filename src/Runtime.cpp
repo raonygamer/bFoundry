@@ -2,7 +2,10 @@
 
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/MenuTiming.hpp>
+#include <foundry/ui/menus/ConfirmWarningScene.hpp>
 #include <foundry/ui/menus/LoadingScene.hpp>
+#include <foundry/ui/menus/MissionFailedScene.hpp>
+#include <foundry/ui/menus/PauseMenuScene.hpp>
 #include <foundry/ui/menus/PressStartScene.hpp>
 #include <foundry/ui/menus/TitleMenuScene.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
@@ -36,7 +39,6 @@ namespace foundry
         m_PageScripts(m_FrontEnd, m_FrameEnd),
         m_PageScenes(*runner.Recompiler, m_FrontEnd, m_FrameEnd, m_Scenes),
         m_OptionsMenu(m_FrontEnd, m_Texts, m_Options, m_Features.interface().selector()),
-        m_TitleMenu(*runner.Recompiler, m_FrontEnd, runner.Presentation),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),
         m_Gameplay(*runner.Recompiler, m_Mods),
         m_Imports(m_Mods, runner.Window),
@@ -81,12 +83,32 @@ namespace foundry
         using ui::menus::TitleMenuScene;
         for (const auto& [movie, kind] : { std::pair{ TitleMenuScene::ContinueMovie, TitleMenuScene::Kind::Continue }, std::pair{ TitleMenuScene::StartMovie, TitleMenuScene::Kind::Start } })
         {
-            m_PageScenes.replace(std::string(movie), [this, kind]() -> std::unique_ptr<ui::scene::Scene>
+            m_PageScenes.replace(std::string(movie), [this, kind, presentation = runner.Presentation]() -> std::unique_ptr<ui::scene::Scene>
             {
-                auto scene = std::make_unique<TitleMenuScene>(m_PageScripts, kind);
+                auto scene = std::make_unique<TitleMenuScene>(m_PageScripts, kind, m_Confirmation, presentation);
                 return scene->ready() ? std::move(scene) : nullptr;
             });
         }
+        m_PageScenes.replace(std::string(ui::menus::PauseMenuScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
+        {
+            auto scene = std::make_unique<ui::menus::PauseMenuScene>(m_PageScripts, m_Confirmation);
+            return scene->ready() ? std::move(scene) : nullptr;
+        });
+        m_PageScenes.replace(std::string(ui::menus::MissionFailedScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
+        {
+            auto scene = std::make_unique<ui::menus::MissionFailedScene>(m_PageScripts, m_Confirmation);
+            return scene->ready() ? std::move(scene) : nullptr;
+        });
+        // Only as a page asked it, which says what its answers do.
+        m_PageScenes.replace(std::string(ui::menus::ConfirmWarningScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
+        {
+            if (m_Confirmation.NoPage.empty())
+            {
+                return nullptr;
+            }
+            auto scene = std::make_unique<ui::menus::ConfirmWarningScene>(m_PageScripts, m_Confirmation);
+            return scene->ready() ? std::move(scene) : nullptr;
+        });
         m_Mods.start();
     }
 }

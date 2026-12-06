@@ -19,6 +19,7 @@ namespace foundry::ui
 namespace foundry::ui::widgets
 {
     class MovieClip;
+    class Widget;
 }
 
 namespace foundry::ui::menus
@@ -111,6 +112,9 @@ namespace foundry::ui::menus
             m_OpeningBoost = boost;
         }
 
+        // Shows or hides the selector, with its animation.
+        void showSelector(bool shown);
+
         // Whether the front end runs as on the Xbox (FEPlatform), as the pages pick some of
         // their actions by it.
         bool onXbox() const;
@@ -143,6 +147,8 @@ namespace foundry::ui::menus
         // A sound of the focus's clip's, or else of the page's, once an update.
         void playSound(std::string_view sound);
         void flashPrompt(std::string_view prompt);
+        // One of the selector's animations (parts::Selector).
+        void playSelector(std::string_view animation);
         // Whether the opening still plays: Main or its TextAnim.
         bool openingPlays() const;
         // The menus' speed, and with animations off, what plays run through at once.
@@ -150,6 +156,8 @@ namespace foundry::ui::menus
 
         PageScripts& m_Scripts;
         widgets::MovieClip* m_Clip = nullptr;
+        widgets::Widget* m_Selector = nullptr;
+        bool m_SelectorShown = true;
         std::deque<Button> m_Buttons;
         Button* m_Focus = nullptr;
         std::string m_BackNative;

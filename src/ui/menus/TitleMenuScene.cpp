@@ -3,6 +3,8 @@
 #include <foundry/ui/PageScripts.hpp>
 #include <foundry/ui/widgets/MovieClip.hpp>
 
+#include <runner/Presentation.hpp>
+
 #include <vector>
 
 namespace foundry::ui::menus
@@ -22,7 +24,9 @@ namespace foundry::ui::menus
         constexpr std::uint32_t QuitDepth = 100;
         constexpr float RowPitch = 25.f;
         constexpr std::string_view QuitText = "$FE_QUIT";
-        constexpr std::string_view ConfirmPage = "ConfirmWarning";
+        // FE_QUIT, "quit", and "are you sure you want to quit?".
+        constexpr std::uint32_t QuitTitle = 0x4A8272D7;
+        constexpr std::uint32_t QuitMessage = 0x50756353;
 
         std::string row(std::string_view name)
         {
@@ -30,10 +34,31 @@ namespace foundry::ui::menus
         }
     }
 
-    TitleMenuScene::TitleMenuScene(PageScripts& scripts, Kind kind) :
+    TitleMenuScene::TitleMenuScene(PageScripts& scripts, Kind kind, Confirmation& confirmation, runner::Presentation* presentation) :
         MenuScene(scripts, std::string(kind == Kind::Continue ? ContinueName : StartName)),
-        m_Kind(kind)
+        m_Kind(kind),
+        m_Confirmation(confirmation),
+        m_Presentation(presentation)
     {
+    }
+
+    void TitleMenuScene::askQuit()
+    {
+        runner::Presentation* const presentation = m_Presentation;
+        const Confirmation quit = {
+            .YesNative = {},
+            .Yes = [presentation]
+        {
+            presentation->requestExit();
+        },
+            .NoPage = std::string(m_Kind == Kind::Continue ? ContinueMovie : StartMovie),
+            .FrontEndSounds = true,
+        };
+        if (scripts().open(ConfirmWarningScene::Movie))
+        {
+            m_Confirmation = quit;
+            ConfirmWarningScene::setTexts(QuitTitle, QuitMessage);
+        }
     }
 
     void TitleMenuScene::prepare()
@@ -60,13 +85,19 @@ namespace foundry::ui::menus
 
         const std::string last = rows.back()->Clip;
         const std::string quit = row(QuitName);
-        if (clip().duplicate(last, std::string(QuitName), QuitDepth))
+        if (m_Presentation && clip().duplicate(last, std::string(QuitName), QuitDepth))
         {
             clip().setVariable(quit, std::string(QuitText));
             clip().follow(quit, last, { 0.f, RowPitch });
             rows.push_back(&addButton(quit));
-            rows.back()->SelectPage = ConfirmPage;
-            setPageBack(std::string(ConfirmPage));
+            rows.back()->SelectFunction = [this]
+            {
+                askQuit();
+            };
+            setBackFunction([this]
+            {
+                askQuit();
+            });
         }
         // The rows go round, up and down.
         for (std::size_t index = 0; index < rows.size(); ++index)

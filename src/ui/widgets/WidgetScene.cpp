@@ -68,6 +68,11 @@ namespace foundry::ui::widgets
         }
     }
 
+    std::shared_ptr<Widget> WidgetScene::create(std::string name)
+    {
+        return std::make_shared<Widget>(Widget::Key{}, *this, nullptr, std::move(name));
+    }
+
     void WidgetScene::enter()
     {
         if (!m_Built)

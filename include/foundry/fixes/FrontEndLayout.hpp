@@ -111,6 +111,9 @@ namespace foundry::fixes::layout
             None = 0,
             Integer = 1,
             Float = 2,
+            // A pointer to a UTF-16 string the game sets, in the Strings table, which text
+            // fields named '&' and the name show (0x1145B0, 0x1185B6).
+            WideText = 4,
             // A buffer of 32 characters, of which the setter writes at most 31 (0x1141AE).
             Text = 5,
         };
@@ -150,12 +153,15 @@ namespace foundry::fixes::layout
         static constexpr std::size_t ParameterCount = 3;
         static constexpr std::size_t ContainerCount = 13;
         // The tables the variable callbacks pick by the name's prefix: "HUD" names, hashed
-        // without it, "FE" names, and the others (0x11EC50).
+        // without it, "FE" names, and the others (0x11EC50); and the strings text fields
+        // show by '&' and the name, hashed without it, which a page's text looks up as it
+        // is made (0x118574).
         enum class VariableTable : std::uint32_t
         {
             Other = 0,
             HUD = 1,
             FrontEnd = 2,
+            Strings = 3,
         };
 
         Padding<4> Unknown0;

@@ -16,6 +16,7 @@
 
 namespace foundry::ui::widgets
 {
+    class NodeTemplate;
     class Tween;
     class Widget;
     class WidgetScene;
@@ -90,6 +91,10 @@ namespace foundry::ui::widgets
         bool Visible = true;
         // Among its siblings, lower first; equal ones keep the order they were added in.
         std::int32_t Order = 0;
+        // Whether it is drawn with its parent's tree; false where something else draws it in
+        // its place (drawTree), as a MovieClip draws the widget standing in for one of its
+        // clips.
+        bool Inline = true;
 
         const std::string& name() const noexcept
         {
@@ -117,6 +122,11 @@ namespace foundry::ui::widgets
         }
 
         Widget& addChild(std::string name = {});
+        // Makes tree, one of the scene's not in its tree (WidgetScene::create,
+        // NodeTemplate::construct), its last child.
+        Widget& adopt(std::shared_ptr<Widget> tree);
+        // Constructs one of made's trees as its last child.
+        Widget& add(const NodeTemplate& made);
         // A descendant by its names, as "panel/list/resume", or null.
         Widget* find(std::string_view path) const noexcept;
         // Takes it and its children away once the scene's update ends; from then on it is
@@ -180,6 +190,9 @@ namespace foundry::ui::widgets
         // Detaches it once the scene's update ends; it is not run from now on.
         void removeComponent(Component& component) noexcept;
 
+        // Its Animation named name, or null.
+        Animation* animation(std::string_view name) const noexcept;
+
         // Moves property to value over seconds, then calls the tween's OnDone.
         Tween& animate(Property property, float value, float seconds, Easing easing = Easing::OutCubic);
 
@@ -197,6 +210,9 @@ namespace foundry::ui::widgets
             return m_Shown;
         }
 
+        // Draws it and its children as last laid out, Inline or not.
+        void drawTree(scene::Painter& painter) const;
+
         // Where it is on the canvas, as the box around its transformed rectangle.
         scene::Rect bounds() const noexcept;
         // Whether point, on the canvas, is in its rectangle.
@@ -206,12 +222,16 @@ namespace foundry::ui::widgets
         friend class WidgetScene;
 
         Component& attach(std::unique_ptr<Component> component);
+        // Whether its tree is the scene's.
+        bool inScene() const noexcept;
         // Lays it and its children out, and transforms them, from its parent's.
         void arrange(const scene::Affine& parent, float opacity, scene::Colour tint, bool shown, Point parentSize);
         void draw(scene::Painter& painter) const;
         // Takes away its destroyed children and removed components.
         void sweep();
         void forget();
+        // Its components and its children's join the scene's.
+        void join();
 
         WidgetScene& m_Scene;
         Widget* m_Parent;

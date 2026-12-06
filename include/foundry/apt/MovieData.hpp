@@ -140,7 +140,11 @@ namespace foundry::apt
         // ARGB.
         std::uint32_t Colour;
         float Size;
-        Padding<0x34 - 0x28> Unknown28;
+        Padding<4> Unknown28;
+        // Whether its text takes more than one line, at its breaks, and breaks lines between
+        // words to fit its width: nonzero where so.
+        std::uint32_t Multiline;
+        std::uint32_t WordWrap;
         GPointer<const char> Text;
         GPointer<const char> Variable;
     };

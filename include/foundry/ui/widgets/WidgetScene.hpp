@@ -27,6 +27,10 @@ namespace foundry::ui::widgets
             return *m_Root;
         }
 
+        // A widget of the scene's outside its tree, to build a tree under before a widget
+        // adopts it (Widget::adopt), as NodeTemplate::construct does.
+        std::shared_ptr<Widget> create(std::string name = {});
+
         // The focused widget, or null.
         Widget* focused() const noexcept;
         // Moves the focus to widget, a selectable one, or nowhere.
