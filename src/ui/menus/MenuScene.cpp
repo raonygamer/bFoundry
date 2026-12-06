@@ -198,6 +198,7 @@ namespace foundry::ui::menus
         if (frontEnd.Leaving == 0)
         {
             processInput(frontEnd);
+            inputTaken(frontEnd);
         }
     }
 
@@ -406,7 +407,7 @@ namespace foundry::ui::menus
             return view && view->Level < 1.f ? std::optional<float>(view->Level) : std::nullopt;
         }
         const std::optional<std::uint32_t> frame = m_Clip->frame(m_Focus->Clip);
-        const float highlighted = highlightFrame(*m_Focus);
+        const float highlighted = highlightFrame(m_Focus->Clip);
         if (!frame || static_cast<float>(*frame + 1) == highlighted || highlighted <= 0.f)
         {
             return std::nullopt;
@@ -434,9 +435,9 @@ namespace foundry::ui::menus
         return fromStage.apply(fromCanvas.apply(button.Row->world().apply({})));
     }
 
-    float MenuScene::highlightFrame(const Button& button) const
+    float MenuScene::highlightFrame(std::string_view clip) const
     {
-        const std::optional<std::uint32_t> count = m_Clip->frameCount(button.Clip);
+        const std::optional<std::uint32_t> count = m_Clip->frameCount(clip);
         return count ? static_cast<float>(*count + 1) / 2.f : 0.f;
     }
 
@@ -451,22 +452,27 @@ namespace foundry::ui::menus
             lightRow(*button.Row, 1.f);
             return;
         }
-        const std::optional<std::uint32_t> frame = m_Clip->frame(button.Clip);
+        highlightClip(button.Clip);
+    }
+
+    void MenuScene::highlightClip(std::string_view clip)
+    {
+        const std::optional<std::uint32_t> frame = m_Clip->frame(clip);
         if (!frame)
         {
             return;
         }
         // From 1, as the class counts: back out from as far in, or in from the start.
         const float current = static_cast<float>(*frame + 1);
-        const float middle = highlightFrame(button);
+        const float middle = highlightFrame(clip);
         if (current > middle)
         {
             const float to = middle - (current - middle) + 1.f;
-            m_Clip->goTo(button.Clip, static_cast<std::uint32_t>(std::max(to, 1.f)) - 1, true);
+            m_Clip->goTo(clip, static_cast<std::uint32_t>(std::max(to, 1.f)) - 1, true);
         }
         else if (*frame == 0)
         {
-            m_Clip->play(button.Clip);
+            m_Clip->play(clip);
         }
     }
 
@@ -477,21 +483,26 @@ namespace foundry::ui::menus
             lightRow(*button.Row, 0.f);
             return;
         }
-        const std::optional<std::uint32_t> frame = m_Clip->frame(button.Clip);
+        unhighlightClip(button.Clip);
+    }
+
+    void MenuScene::unhighlightClip(std::string_view clip)
+    {
+        const std::optional<std::uint32_t> frame = m_Clip->frame(clip);
         if (!frame)
         {
             return;
         }
         const float current = static_cast<float>(*frame + 1);
-        const float middle = highlightFrame(button);
+        const float middle = highlightFrame(clip);
         if (current < middle)
         {
             const float to = middle + (middle - current);
-            m_Clip->goTo(button.Clip, static_cast<std::uint32_t>(std::max(to, 1.f)) - 1, true);
+            m_Clip->goTo(clip, static_cast<std::uint32_t>(std::max(to, 1.f)) - 1, true);
         }
         else if (*frame != 0)
         {
-            m_Clip->play(button.Clip);
+            m_Clip->play(clip);
         }
     }
 

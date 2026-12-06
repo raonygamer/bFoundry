@@ -102,6 +102,12 @@ namespace foundry::ui::menus
         {
         }
 
+        // After the page's buttons took the press, each update the front end runs the page:
+        // what the page's Update did beyond MyMenu.ProcessInput.
+        virtual void inputTaken(const fixes::layout::FrontEnd&)
+        {
+        }
+
         // A button of clip's; its address stays.
         Button& addButton(std::string clip);
         // A button of row's, a row the scene adds under stage() (parts::MenuRow); its
@@ -130,6 +136,10 @@ namespace foundry::ui::menus
             m_OpeningBoost = boost;
         }
 
+        // Highlights clip, as BkMenuButton and BkValuePoint do: plays it from frame 1 to its
+        // middle, or back from as far out; and back out to its end.
+        void highlightClip(std::string_view clip);
+        void unhighlightClip(std::string_view clip);
         // Plays the page's change sound, as a value changes; once an update.
         void playChange();
 
@@ -170,7 +180,7 @@ namespace foundry::ui::menus
         bool back();
         // A button's clip highlights from frame 0 to its middle, and goes back out to its
         // end; from 1, as Flash counts.
-        float highlightFrame(const Button& button) const;
+        float highlightFrame(std::string_view clip) const;
         // How far the focus's highlight has played, 0 to 1; none where it is not playing.
         std::optional<float> highlighting() const;
         // Where the selector goes for button, in its parent's units.
