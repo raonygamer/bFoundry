@@ -8,7 +8,6 @@
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/interface/prompts/PromptWording.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
-#include <foundry/ui/options/GameRows.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
@@ -27,11 +26,6 @@ namespace foundry
         // AUDIO OUTPUT's choices, in their order, and the modes they stand for, which the
         // settings keep by runner::SpeakerMode's values.
         constexpr std::array<runner::SpeakerMode, 4> SpeakerChoices = { runner::SpeakerMode::Automatic, runner::SpeakerMode::Mono, runner::SpeakerMode::Stereo, runner::SpeakerMode::Surround };
-        // The pause menu's own sound and music volumes, by their index in its layout's
-        // stock rows, which SOUND SETUP takes.
-        // The game's volumes, ahead of the runtime's rows.
-        constexpr std::int32_t SfxVolumeOrder = -2;
-        constexpr std::int32_t MusicVolumeOrder = -1;
         // The settings' sections of TEXT and ICONS.
         constexpr std::string_view TextSection = "text";
         constexpr std::string_view IconSection = "icons";
@@ -194,10 +188,7 @@ namespace foundry
         }
         if (m_Sound)
         {
-            // The game's volumes lead it, as its pause menu has them.
             const auto sound = shared(pages::Sound);
-            sound->add(ui::options::gameVolume("$FE_SFXVOLUME", "FESFXVolume", "SetSfxValue"), SfxVolumeOrder);
-            sound->add(ui::options::gameVolume("$FE_MUSICVOLUME", "FEMusicVolume", "SetMusicValue"), MusicVolumeOrder);
             texts.gameText().bind(SoundSetupText, "foundry-audio/sound_setup");
             sound->add(OptionRow::choice("foundry-audio/audio_output", { "foundry-i18n/automatic", "foundry-audio/mono", "foundry-audio/2_0_stereo", "foundry-audio/5_1_surround" }, [this]
             {

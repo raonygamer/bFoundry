@@ -2,11 +2,15 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/ui/scene/NodeTree.hpp>
 #include <foundry/ui/scene/Painter.hpp>
 #include <foundry/ui/scene/SceneInput.hpp>
 
+#include <memory>
+
 namespace foundry::ui::scene
 {
+    class DrawList;
     class SceneManager;
 
     struct FrameTime
@@ -20,12 +24,25 @@ namespace foundry::ui::scene
     // A screen on the scene stack, full or over the others: what it draws and how it takes
     // the input. Subclassed by the runtime and by mods; owned by the stack while on it. On
     // the title's thread. See docs/ui-scenes.md.
+    //
+    // Its nodes are drawn each frame it shows, under what its draw adds, the root covering
+    // the canvas; their drawing is recorded again only where it changed.
     class FOUNDRY_API Scene
     {
     public:
         virtual ~Scene();
         Scene(const Scene&) = delete;
         Scene& operator=(const Scene&) = delete;
+
+        NodeTree& nodes() noexcept
+        {
+            return m_Nodes;
+        }
+
+        const NodeTree& nodes() const noexcept
+        {
+            return m_Nodes;
+        }
 
         // The stack it is on, or null.
         SceneManager* manager() const noexcept
@@ -83,7 +100,7 @@ namespace foundry::ui::scene
         }
 
     protected:
-        Scene() = default;
+        Scene();
 
         // Pushed onto the stack.
         virtual void enter()
@@ -118,6 +135,10 @@ namespace foundry::ui::scene
     private:
         friend class SceneManager;
 
+        NodeTree m_Nodes;
+        // Its nodes' drawing, as last recorded.
+        std::unique_ptr<DrawList> m_Drawn;
+        bool m_Recorded = false;
         SceneManager* m_Manager = nullptr;
         bool m_Modal = true;
         bool m_Opaque = false;

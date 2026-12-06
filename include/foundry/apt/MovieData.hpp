@@ -20,7 +20,7 @@
 // pointers and registers its textures; Apt's data holds offsets from its start until Apt
 // loads the movie into a level, which makes them pointers, binds its shapes' geometry and
 // maps their textures, and undoes it all as it releases the movie (0xFC610). MovieData
-// reads either. The layouts are BLACK's (USA default.xbe); see docs/native-menus.md.
+// reads either. The layouts are BLACK's (USA default.xbe).
 namespace foundry::apt
 {
     enum class CharacterType : std::uint32_t

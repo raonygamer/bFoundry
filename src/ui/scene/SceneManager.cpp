@@ -263,6 +263,15 @@ namespace foundry::ui::scene
                 painter.setTint({ 1.f, 1.f, 1.f, 1.f });
                 guarded(scene, "draw", [&]
                 {
+                    // Its nodes, recorded again only where they changed.
+                    if (scene.m_Nodes.update({ painter.width(), painter.height() }) || !scene.m_Recorded)
+                    {
+                        scene.m_Drawn->clear();
+                        Painter recorder(*scene.m_Drawn, *m_Canvas);
+                        scene.m_Nodes.draw(recorder);
+                        scene.m_Recorded = true;
+                    }
+                    m_DrawList->append(*scene.m_Drawn);
                     scene.draw(painter, time);
                 });
             }

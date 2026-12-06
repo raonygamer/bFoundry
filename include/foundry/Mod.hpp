@@ -40,7 +40,7 @@
 namespace foundry
 {
     // The manifest's "api_version" for this ABI.
-    inline constexpr std::uint32_t ModABIVersion = 12;
+    inline constexpr std::uint32_t ModABIVersion = 13;
 
     // What mods offer each other, by name: a name says which interface a service has, and
     // a new interface takes a new name, as "example.service.2". Thread-safe.

@@ -229,60 +229,23 @@ add_library(bFoundry SHARED
     src/ui/FrontEndUpdate.cpp
     src/ui/MenuFont.cpp
     src/ui/MenuScript.cpp
-    src/ui/PageScene.cpp
-    src/ui/PageScenes.cpp
-    src/ui/PageScripts.cpp
     src/ui/PointerNavigation.cpp
-    src/ui/StageLayout.cpp
-    src/ui/TextBindings.cpp
     src/ui/animation/ClipViewport.cpp
     src/ui/animation/MenuAnimation.cpp
     src/ui/animation/MenuOpeningGeometry.cpp
     src/ui/animation/MovieInterpolation.cpp
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
-    src/ui/menus/ConfirmWarningScene.cpp
-    src/ui/menus/LoadingScene.cpp
-    src/ui/menus/MenuScene.cpp
-    src/ui/menus/MemcardMessageScene.cpp
-    src/ui/menus/MemcardSlotsScene.cpp
-    src/ui/menus/MissionFailedScene.cpp
-    src/ui/menus/MissionModeSelectScene.cpp
-    src/ui/menus/DifficultyScene.cpp
-    src/ui/menus/FilmPageScene.cpp
-    src/ui/menus/ObjectivesScene.cpp
-    src/ui/menus/OperatorProfileScene.cpp
-    src/ui/menus/OptionsScene.cpp
-    src/ui/menus/PauseMenuScene.cpp
-    src/ui/menus/PressStartScene.cpp
-    src/ui/menus/ProfileOptionsScene.cpp
-    src/ui/menus/TitleMenuScene.cpp
-    src/ui/menus/VirtualKeyboardScene.cpp
     src/ui/mods/ModCatalog.cpp
-    src/ui/mods/ModsScene.cpp
-    src/ui/options/GameRows.cpp
     src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp
-    src/ui/parts/MenuRow.cpp
-    src/ui/parts/Prompt.cpp
-    src/ui/parts/Selector.cpp
     src/ui/scene/DrawList.cpp
     src/ui/scene/InputSampler.cpp
+    src/ui/scene/NodeTree.cpp
     src/ui/scene/Painter.cpp
     src/ui/scene/Scene.cpp
     src/ui/scene/SceneInput.cpp
     src/ui/scene/SceneManager.cpp
-    src/ui/widgets/Animation.cpp
-    src/ui/widgets/AptScene.cpp
-    src/ui/widgets/Behaviour.cpp
-    src/ui/widgets/MovieClip.cpp
-    src/ui/widgets/Component.cpp
-    src/ui/widgets/Label.cpp
-    src/ui/widgets/Shapes.cpp
-    src/ui/widgets/StackLayout.cpp
-    src/ui/widgets/Tween.cpp
-    src/ui/widgets/Widget.cpp
-    src/ui/widgets/WidgetScene.cpp
 )
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")

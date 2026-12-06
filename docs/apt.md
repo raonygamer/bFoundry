@@ -142,8 +142,6 @@ The callbacks pick one of the front end's tables by the name's prefix, compared 
 
 Each table is 4 bytes, then 0x70 entries of 0x14 bytes: type (1 int, 2 float, 5 text of 32 characters), pointer to the bound value, name hash (0xFFFFFFFF where free), bindings, and a count of reads and writes. `FrontEnd::bindVariable` (0x1146A0) binds an int and 0x114560 a text, with the table in EDI and the hash in ESI. A group binds its variables on enter and clears them on leave. SetExternVariable (0x114050) gets the value as text: `atoi` for an int, `atof` for a float, and at most 31 characters for a text; it reads through a null pointer for a name no group has bound.
 
-`ui::PageScripts` reads and writes these tables and calls natives through the trigger as a movie does; see [ui-scenes.md](ui-scenes.md).
-
 The names the game's code holds:
 
 > FEAllowAttractMode FEAttractTarget FEAttractTimeout FEChangePage FEControllerType FECurrentFmv FECurrentLevelId FECurrentRewardType FEDiffMode FEDifficulty FEDifficultyHard FEDuplicateControlsExist FEFunctionName FEFunctionTrigger FEGammaLevel FEInputId FEInvertLookFlag FELanguage FELoadingPauseMenus FELoopFmv FEMusicVolume FENextRewardType FEPictureOutputType FEPlatform FERelease FESFXVolume FESoundOutputType FETargetPage FETerritory FEToggleCrouchFlag FEUnboundControlsExist FEVibration FEVideoMode FEZoomLevel

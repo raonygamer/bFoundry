@@ -1,11 +1,14 @@
-# Scenes and widgets
+# Scenes and nodes
 
-A native interface layer for the runtime and for mods. It runs alongside the game's Apt movies and can hide them. Two layers:
+A native interface layer for the runtime and for mods, drawn over the game at the end of each frame. It runs alongside the game's Apt movies and can hide them. Two parts, both in `foundry::ui::scene`:
 
-- **Scenes** (`foundry::ui::scene`): a stack of full-screen or overlay screens. Each has a lifecycle, per-frame update and draw, and a say in where input goes.
-- **Widgets** (`foundry::ui::widgets`): `WidgetScene`, a scene that holds a tree of widgets. Each widget has a transform and attachable components that give it its look and behaviour.
+- **Scenes:** a stack of full-screen or overlay screens. Each has a lifecycle, per-frame update and draw, and a say in where input goes.
+- **Nodes:** each scene's `NodeTree`, nodes laid out in their parents, transformed, and drawn and arranged by components kept per type.
 
-Both layers are public: mods subclass `Scene`, `WidgetScene` and `Component`, and reach the stack as `foundry::runtime().scenes()`.
+Both are public: mods subclass `Scene` and `NodeBlueprint`, write components, and reach the stack as `foundry::runtime().scenes()`.
+
+The runtime builds no screens on it yet; this is the API they will be built on.
+
 
 ## Where it runs
 
@@ -190,168 +193,73 @@ One `text` call draws at most 510 UTF-16 code units, the size of the canvas's sc
 
 Not in this version: clipping, and images of a scene's own. Clipping needs a scissor in the 2D pass; images of its own need texture loading.
 
-## Widgets
+## Nodes
 
-`WidgetScene` is a `Scene` that holds a tree of `Widget`s. Each widget has a transform, and components that draw it and give it its behaviour.
+A scene's nodes are its `NodeTree` (`nodes()`), drawn under what its `draw` adds. The tree is kept as arrays by field, a node being an index into them, so that a pass walks memory in order and makes nothing.
 
 ```cpp
-auto& menu = foundry::runtime().scenes().push<widgets::WidgetScene>();
-menu.setHidesMenus(true);
-widgets::Widget& panel = menu.root().addChild("panel").place({ 0.5f, 0.5f }, { 360.f, 240.f });
-panel.addComponent<widgets::Fill>(scene::rgba(10, 12, 10, 200));
-auto& list = panel.addComponent<widgets::StackLayout>();
-list.Spacing = 8.f;
-for (std::string_view name : { "RESUME", "OPTIONS", "QUIT" })
-{
-    widgets::Widget& row = panel.addChild(std::string(name)).size({ 320.f, 36.f });
-    row.addComponent<widgets::Label>(std::string(name), 24.f);
-    row.addComponent<widgets::Selectable>().OnSelect = [&menu](widgets::Widget&) { menu.close(); };
-}
+NodeTree& tree = nodes();
+const NodeID panel = tree.create(tree.root(), "panel");
+Layout& layout = tree.editLayout(panel);
+layout.Width = Length::fixed(360.f);
+layout.Height = Length::fit();
+layout.Align = { 0.5f, 0.5f };
+layout.Padding = Edges::all(12.f);
+tree.add<MyFill>(panel, rgba(10, 12, 10, 200));
 ```
 
-A `WidgetScene` can be used as it is, as above, or subclassed. It calls `build(root)` once, on its first `enter`, and `step(time, input)` each frame before its widgets update. Its `update` and `draw` are `final`, because it runs its widgets through them.
+### Handles
 
-### Widget
+A `NodeID` is an index and a generation. Destroying a node raises its index's generation, so a handle kept past it is no longer `alive`, and is never taken for the node made in its place. Hold nodes across frames by their handles.
 
-A widget is a node. It is owned by its parent; the scene's root (`root()`) is owned by the scene and always covers the whole canvas.
+- `create(parent, name)` makes a node as the parent's last child; `destroy(node)` destroys it, its children and their components. The root (`root()`) covers the canvas and is never destroyed.
+- `parent`, `firstChild` and `nextSibling` walk the tree; `find(from, "a/b")` finds a descendant by its names.
 
-| Member | Meaning |
+### Layout
+
+Each node has a `Layout`: how it takes its slot from its parent.
+
+| Field | Meaning |
 |---|---|
-| `Position` | Offset from the anchor point, in the parent's units |
-| `Size` | Width and height |
-| `Anchor` | The point of the parent's rectangle that `Position` starts from, 0 to 1 on each axis. Default top left. |
-| `Pivot` | The point of the widget's own rectangle that sits on that position, and that it scales and rotates around. 0 to 1; default top left. |
-| `Scale`, `Rotation` | Scale, and rotation in radians |
-| `Opacity`, `Tint` | Multiplied down the tree |
-| `Visible` | Hidden widgets and their children are not drawn, hit or focused. Their components still update, so a tween can fade one back in. |
-| `Order` | Draw order among siblings, lowest first. Equal values keep their insertion order. |
+| `Width`, `Height` | A `Length`: `fixed(units)`, `fill()` (what its parent has left for it, the default), `fit()` (what its content measures) or `fraction(share)` of its parent's content |
+| `Minimum`, `Maximum` | Bounds on its size |
+| `Margin` | Around its slot, within what its parent has for it |
+| `Padding` | Inside its slot, around its children |
+| `Align` | Where its slot sits in what its parent has for it, 0 to 1 on each axis |
 
-The fields are plain public members. Each frame the scene lays out and transforms the whole tree in one pass, so changing a field needs no call to make it take effect. At a few hundred widgets, that pass costs little.
+A node's content is its children's, or, with none, the size its components set (`setContentSize`), as a text's or an image's. Without an arranging component, a node's children overlay each other, each placed by its own `Align`.
 
-Building helpers return the widget, so calls chain:
-- `place(anchor, size)` sets `Anchor` and `Pivot` to the same point and the size. For example, `place({ 0.5f, 0.5f }, …)` centres the widget.
-- `at(position)` sets the position and `size(size)` the size.
+Layout runs only where something changed. `editLayout` marks the node and the nodes above it; `update` measures the marked nodes bottom-up, then arranges top-down, and a child is placed again only where its slot moved, and laid out again only where its size changed. A node's `slot` is in its parent's units, from the parent slot's origin.
 
-Tree and lookup:
-- `addChild(name)` makes a child and returns it; `find("a/b")` finds a descendant by path.
-- `destroy()` takes the widget and its children away once the scene's update ends.
-- `ref()` gives a `WidgetRef`, a weak handle that goes empty once the widget is destroyed. Hold widgets across frames through these.
-- `focused()` says whether the scene's focus is on this widget.
+### Transform
+
+Each node has a `Transform`, which moves it from its slot without laying anything out: `Translation`, `Scale` and `Rotation` around its `Pivot` (0 to 1 of its slot), `Opacity` and `Visible`. Children inherit it, opacity multiplying down. A hidden node and its children are still laid out but not drawn. `editTransform` marks the node; `update` transforms the marked nodes and their children again. `world`, `opacity` and `shown` give each node's as last transformed.
 
 ### Components
 
-```cpp
-class Component
-{
-public:
-    virtual ~Component();
-    Widget& widget() const noexcept;
-    WidgetScene& scene() const noexcept;
-    bool Enabled = true;
+A component is any type, attached to a node with `add<T>(node, arguments...)`, read with `get<T>`, changed with `edit<T>` and taken off with `remove<T>`. Each type is kept in one dense array (`components<T>()`), so code that runs over every component of a type walks one array.
 
-protected:
-    virtual void attached() {}
-    virtual void detached() {}
-    virtual void layout() {}   // set the children's positions and sizes
-    virtual void update(const scene::FrameTime&, scene::SceneInput&) {}
-    virtual void draw(scene::Painter&) {}   // in the widget's own space: (0, 0) to Size
-};
-```
-
-- `addComponent<T>(arguments...)` makes and attaches a component and returns it.
-- `component<T>()` finds the first of a type.
-- `removeComponent(component)` detaches it once the update ends.
-
-The scene keeps every component in one flat list, in the order they were attached, and updates them by walking that list rather than the tree. Layout and drawing follow the tree, because their order matters.
-
-Components that come with it:
-
-| Component | What it does |
-|---|---|
-| `Fill` | Fills the widget's rectangle with `Colour`, or with `FocusedColour` (if set) while the widget has the focus |
-| `Outline` | Draws a border of `Thickness`, with the same two colours |
-| `Label` | Draws `Text` at `Size`, aligned within the widget (`Align`, centred vertically), in `Colour` or `FocusedColour`, with an optional `Shadow` |
-| `Selectable` | Makes the widget focusable and pressable. Has `OnSelect`, `OnFocus` and `OnBlur`. Its explicit neighbours, `Up`, `Down`, `Left` and `Right` (each a `WidgetRef`), override the spatial search |
-| `StackLayout` | Lays the visible children out along `Direction` (`Axis::Vertical` or `Horizontal`), with `Spacing` and `Padding`, aligned across the axis by `Align` (`Start`, `Centre`, `End` or `Stretch`). With `Fit`, it also sets the widget's size to its content |
-| `Animation` | Plays keyframed tracks, by name (above) |
-| `Tween` | Moves the widget's `Target` property to `To` over `Seconds`, along `Curve`, after `Delay`, then calls `OnDone` and removes itself. `widget.animate(property, to, seconds, easing)` makes one |
-| `Behaviour` | Runs a function each update: `widget.addComponent<Behaviour>([](Widget&, const FrameTime&, SceneInput&) { … })` |
-
-### Animations
-
-`Animation` (`widgets/Animation.hpp`) plays keyframes on the properties of its widget and of the widgets under it, by path, as a movie's timeline moves its clips. A widget can hold several, found by name (`widget.animation("appear")`).
-- `track(path, property, keys)` moves a property; `track(path, apply, keys)` gives the value to a function instead, as a component's own field.
-- Each key has its `Time` in seconds, its `Value` and the `Curve` from the key before. Before its first key a track holds that key's value, and after its last that one's.
-- `play()` starts from the beginning and sets the first frame at once; `stop()` holds where it is; `seek(seconds)` sets a frame, playing or not. `Speed`, `Loops` and `OnDone` control the rest.
-
-### Templates
-
-A `NodeTemplate` (`widgets/NodeTemplate.hpp`) is a kind of widget tree: `construct(scene)` builds a new one each time, its root with the children, components and animations under it, of which other templates may build parts. The tree is outside the scene until a widget takes it:
-- `scene.create(name)` makes a widget that is not in the tree yet, for `construct` to build on.
-- `widget.adopt(tree)` makes it a child; `widget.add(template)` constructs and adopts at once, and returns the root.
-- A detached tree's components wait to be registered with the scene until it joins, so that they update only once it is in.
-
-The runtime's menus are built of such parts ([native-menus.md](native-menus.md#parts)), which mods may use and subclass.
-
-A widget with `Inline` false is not drawn with its parent's children; whoever owns it draws it with `drawTree(painter)`. `MovieClip::standIn(path, widget)` does so where the movie's clip at that path would be drawn, between the movie's own depths, and places the widget on the clip each frame.
-
-`MovieClip` also:
-- plays the clips inside a clip of one frame, as Flash does: the virtual keyboard's keys and cursor are in `Main.Keyboard`, which has one;
-- names an unnamed clip by its depth in a path, as `Main.#51`, and finds a clip by the name another movie exports it by (`findImported`, or every copy with `findImports`);
-- pins a widget on a clip (`pin`), placed on it each frame but drawn with its own parent;
-- tells what a clip's first text field shows (`shownText`), and has its text fields show what a function gives (`setText`), those already made included;
-- gives a clip's transform and its bounds as posed now, in the stage's units (`transform`, `bounds`);
-- draws a clip moved, and its translucent sheets darkened, over its pose (`adjust`).
-
-### Focus and pointer
-
-The scene holds the focus, on at most one visible `Selectable`.
-- **Up, Down, Left and Right** move it to that neighbour if the `Selectable` names one. Otherwise they move it to the nearest selectable widget whose centre lies in that direction, with sideways distance weighted twice as much as distance along the direction.
-- **Confirm** runs the focused widget's `OnSelect`.
-- **Back** runs the scene's `OnBack` if it has one, and otherwise closes the scene.
-- **Default focus:** whenever nothing has the focus, on entry or later (the widgets were built after the push, or the focused one was destroyed or hidden), it goes to the first shown selectable widget in tree order.
-
-With the mouse:
-- **Moving the pointer** focuses the top-most selectable widget under it. Hit testing goes through the inverse of each widget's transform, so rotated and scaled widgets are hit where they are drawn.
-- **A click** on a widget selects it.
-
-## Standing in for Apt pages
-
-A scene can do what one of the front end's Apt pages does, so that a native screen can replace a page without the game noticing. Three parts, all from mod ABI 12:
-
-- **`ui::PageScripts`** (`runtime().pageScripts()`): what a page's ActionScript does to the game, through the game's own tables ([apt.md](apt.md)).
-  - `call(native, { parameters })` calls a native such as `ToggleVibration` or `StartGame`, as a script does with `FEFunctionName`, `FEFunctionParam1` to 3 and `FEFunctionTrigger`. Calls are queued, and the front end runs one each update. The queue belongs to the runtime, so a scene can call and close at once. `registered(native)` says whether a page group has registered a native under that name.
-  - `variable(name)` and `setVariable(name, value)` read and write the extern variables the scripts use, such as `FEDifficulty`, `FESFXVolume` or `FETargetPage`. A value is an `int32_t`, a `float` or text, and a write is converted to the variable's type as the game's setter converts it.
-  - `page()` is the page shown, by its movie's name; `open(page)` asks for another, as a script does with `FETargetPage` and `FEChangePage`.
-- **`widgets::AptScene`**: a `WidgetScene` that is modal and hides the Apt menus, with the page scripts as `scripts()`.
-- **`ui::PageScenes`** (`runtime().pageScenes()`): `replace(page, factory)` shows the scene the factory makes each time the front end shows that page, pushed in the front end's update before the page's first frame is drawn. The game is handed the page's sounds as Apt's load hands them, as its natives play them by number. The game's calls of the page's script functions (`AptCallFunction`, as `FmvHasFinished`) go to a `PageScene` shown at the page's level as `PageScene::called`. It is taken off when the front end shows another page or goes. `remove(page)` gives the page back to its movie; a reloadable mod removes its pages in `Stop`.
+Two kinds have a part in the passes, by what they declare:
 
 ```cpp
-runtime().pageScenes().replace("blacktitlemenu", []
-{
-    auto menu = std::make_unique<widgets::AptScene>();
-    widgets::AptScene& self = *menu;
-    widgets::Widget& options = menu->root().addChild("options").place({ 0.5f, 0.5f }, { 320.f, 40.f });
-    options.addComponent<widgets::Label>("OPTIONS", 24.f);
-    options.addComponent<widgets::Selectable>().OnSelect = [&self](widgets::Widget&)
-    {
-        self.scripts().open("OptionsMenuXbox");
-    };
-    return menu;
-});
+// Draws the node, in its own space: (0, 0) to size.
+void draw(Painter& painter, Point size) const;
+
+// Sizes and places the node's children.
+Point measure(const NodeTree& tree, NodeID node) const;
+void arrange(NodeTree& tree, NodeID node, Rect content) const;
 ```
 
-The front end loads the empty movie in the page's place ([native-menus.md](native-menus.md#taking-a-movie-over)). Its page groups go by the page's name, so the natives and variables they register are there for the scene. Where the scene closes on its own while the page stays, the level shows nothing until the next page.
+A node has at most one drawing component and one arranging component. `edit` of a drawing component marks the drawing changed, and of an arranging one the layout too. An arranger measures from its children's `measured` sizes and gives each child its slot with `place`.
 
-Limits:
-- The front end exists only outside missions. In a mission, `available()` is false and every call does nothing. The pause, failed and complete screens use other objects.
-- A script of the hidden movie that calls a native in the same frame can replace the scene's call. Without input, the movies seldom do.
-- Names and text values are at most 31 ASCII characters. Parameters are UTF-8 and cut to 31 bytes at a character's start, as the game decodes them.
-- Page names are the movies' own, as the game spells them: `blacktitlemenu` for the title menu, `OptionsMenuXbox`, `PressStart` and so on. [apt-movies.md](apt-movies.md) lists the movies.
-- The front end can switch to a page while a film still covers the screen, as the title menu's does under the intro credits. The frame end does not run while that film plays, so the scene neither updates nor draws until it ends.
+### Blueprints
 
-Tried in game: the title menu replaced by an `AptScene`, `ToggleVibration` called through it and `FEVibration` read back, and `open("OptionsMenuXbox")` taking the scene off and Back bringing it back.
+A `NodeBlueprint` is a kind of node: `construct(tree, parent)` builds the node, its children and their components whole each time, as parent's last child, and gives its node. Blueprints build parts of each other, and a mod restyles a part by constructing its own in its place.
+
+### Drawing
+
+A scene's nodes are drawn once and kept. Each frame the manager calls the tree's `update` with the canvas's size; only where that reports a change does it record the tree again into the scene's own `DrawList`, through each shown node's drawing component, with the node's world transform and opacity. It then appends that list to the frame's, and the scene's `draw` adds what it draws each frame on top. A scene whose nodes do not change costs a copy of its list.
 
 ## Not now
 
-Clipping, images, scrolling lists, text entry widgets and building native pages for the whole front end (from the inventory in [apt-movies.md](apt-movies.md), on `PageScenes`) come once the base is used. The base already has what they need: input text, focus, layout and components.
+The canvas scaler (the canvas's size from the display, by height, width or both, and UI SCALE), the layout containers, the drawing components (fill, image, text), focus and pointer, and the screens built on them come next. Clipping and images of a scene's own need the 2D pass to grow first (see "Painter").

@@ -1,0 +1,128 @@
+#pragma once
+
+#include <foundry/ui/scene/Geometry.hpp>
+
+#include <cstdint>
+#include <limits>
+
+// The plain data a node of a scene's tree has: how it is laid out in its parent, and how it
+// is transformed from the slot that gives it. See NodeTree and docs/ui-scenes.md.
+namespace foundry::ui::scene
+{
+    // A node of a NodeTree: its index, and which of the nodes that had that index it is, so
+    // that a node destroyed is not taken for the one made in its place.
+    struct NodeID
+    {
+        static constexpr std::uint32_t NoIndex = std::numeric_limits<std::uint32_t>::max();
+
+        std::uint32_t Index = NoIndex;
+        std::uint32_t Generation = 0;
+
+        constexpr explicit operator bool() const noexcept
+        {
+            return Index != NoIndex;
+        }
+
+        constexpr bool operator==(const NodeID&) const noexcept = default;
+    };
+
+    // A length along one axis of a node's slot.
+    struct Length
+    {
+        enum class Mode : std::uint8_t
+        {
+            // Value units.
+            Fixed,
+            // What its parent has left for it.
+            Fill,
+            // What its content measures: its children's, or what its components set.
+            Fit,
+            // Value times what its parent has for it, from 0 to 1.
+            Fraction
+        };
+
+        Mode Type = Mode::Fill;
+        float Value = 0.f;
+
+        static constexpr Length fixed(float units) noexcept
+        {
+            return { Mode::Fixed, units };
+        }
+
+        static constexpr Length fill() noexcept
+        {
+            return { Mode::Fill, 0.f };
+        }
+
+        static constexpr Length fit() noexcept
+        {
+            return { Mode::Fit, 0.f };
+        }
+
+        static constexpr Length fraction(float share) noexcept
+        {
+            return { Mode::Fraction, share };
+        }
+
+        constexpr bool operator==(const Length&) const noexcept = default;
+    };
+
+    struct Edges
+    {
+        float Left = 0.f;
+        float Top = 0.f;
+        float Right = 0.f;
+        float Bottom = 0.f;
+
+        static constexpr Edges all(float units) noexcept
+        {
+            return { units, units, units, units };
+        }
+
+        constexpr Point total() const noexcept
+        {
+            return { Left + Right, Top + Bottom };
+        }
+
+        constexpr bool operator==(const Edges&) const noexcept = default;
+    };
+
+    // How a node takes its slot from its parent: its size, within its bounds, inside its
+    // margin, and where it sits in what its parent has for it. Changing it lays the tree out
+    // again, as far up as sizes change.
+    struct Layout
+    {
+        Length Width;
+        Length Height;
+        Point Minimum;
+        Point Maximum = { std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity() };
+        // Around its slot, within what its parent has for it.
+        Edges Margin;
+        // Inside its slot, around its children's.
+        Edges Padding;
+        // Where its slot sits in what its parent has for it, from 0 to 1 on each axis: the
+        // top left, the centre or the bottom right.
+        Point Align;
+
+        constexpr bool operator==(const Layout&) const noexcept = default;
+    };
+
+    // How a node is drawn from its slot, which it never changes: moved, scaled and rotated
+    // around its pivot, and faded. Its children inherit it, opacity multiplying down.
+    struct Transform
+    {
+        // From the slot's origin, in its parent's units.
+        Point Translation;
+        // On each axis.
+        Point Scale = { 1.f, 1.f };
+        // In radians.
+        float Rotation = 0.f;
+        // The point of its slot it scales and rotates around, from 0 to 1 on each axis.
+        Point Pivot = { 0.5f, 0.5f };
+        float Opacity = 1.f;
+        // A hidden node and its children are not drawn; they are still laid out.
+        bool Visible = true;
+
+        constexpr bool operator==(const Transform&) const noexcept = default;
+    };
+}

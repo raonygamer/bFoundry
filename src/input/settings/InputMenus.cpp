@@ -3,7 +3,6 @@
 #include <foundry/i18n/GameText.hpp>
 #include <foundry/input/Controls.hpp>
 #include <foundry/settings/Settings.hpp>
-#include <foundry/ui/options/GameRows.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 
 #include <array>
@@ -27,13 +26,6 @@ namespace foundry::input
         // lists its CONTROLLER SETUP.
         constexpr std::string_view ControlSetupPage = "foundry-input.control_setup";
         constexpr std::int32_t ControlSetupOrder = 0;
-        // The pause menu's own TOGGLE CROUCH, INVERT LOOK and VIBRATION, by their index in
-        // its layout's stock rows: the controls' page takes them, as the title menu's
-        // CONTROLLER SETUP has them.
-        // The game's controls, ahead of the runtime's rows.
-        constexpr std::int32_t ToggleCrouchOrder = -3;
-        constexpr std::int32_t InvertLookOrder = -2;
-        constexpr std::int32_t VibrationOrder = -1;
 
         // The KEYBOARD page's rows, KeyboardLayout::Actions' labels in its order.
         constexpr std::array<std::string_view, KeyboardLayout::ActionCount> KeyLabels = {
@@ -164,10 +156,6 @@ namespace foundry::input
         input->Rows.push_back(OptionRow::link("foundry-input/mouse_and_keyboard", desktop));
         input->Rows.push_back(OptionRow::link("foundry-input/controller", controller));
         input->Closed = save;
-        // The game's own controls lead it, as its pause menu has them.
-        input->add(ui::options::gameToggle("$FE_TOGGLECROUCH", "FEToggleCrouchFlag", "ToggleCrouchOnOff"), ToggleCrouchOrder);
-        input->add(ui::options::gameToggle("$FE_INVERTLOOK", "FEInvertLookFlag", "ToggleInvertLook"), InvertLookOrder);
-        input->add(ui::options::gameToggle("$FE_VIBRATION", "FEVibration", "ToggleVibration"), VibrationOrder);
         text.bind(ControlSetupText, "foundry-input/control_setup");
     }
 

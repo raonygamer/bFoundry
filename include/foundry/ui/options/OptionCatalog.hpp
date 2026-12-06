@@ -14,11 +14,6 @@
 #include <variant>
 #include <vector>
 
-namespace foundry::ui::scene
-{
-    class Scene;
-}
-
 namespace foundry::ui::options
 {
     struct OptionPage;
@@ -184,10 +179,6 @@ namespace foundry::ui::options
         // Where its entry is among the catalog's, the least first; pages of one order keep
         // the order they were added in.
         std::int32_t Order = 0;
-        // Makes the full-screen scene its entry opens over the menu in place of its rows, as
-        // MODS does, each time: given what plays the menu's change sound. Such a page is
-        // Persistent.
-        std::function<std::unique_ptr<scene::Scene>(std::function<void()> changed)> Scene;
 
         // Adds row at order among the rows.
         void add(OptionRow row, std::int32_t order);

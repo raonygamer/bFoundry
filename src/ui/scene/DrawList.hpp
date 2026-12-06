@@ -86,6 +86,19 @@ namespace foundry::ui::scene
             m_Commands.push_back({ .Type = Command::Kind::TexturedTriangle, .Tint = colour, .Values = { corners[0].X, corners[0].Y, corners[1].X, corners[1].Y, corners[2].X, corners[2].Y }, .UV = { uv[0].X, uv[0].Y, uv[1].X, uv[1].Y, uv[2].X, uv[2].Y }, .Texture = texture });
         }
 
+        // other's commands after its own.
+        void append(const DrawList& other)
+        {
+            const auto offset = static_cast<std::uint32_t>(m_Characters.size());
+            m_Characters.append(other.m_Characters);
+            const std::size_t first = m_Commands.size();
+            m_Commands.insert(m_Commands.end(), other.m_Commands.begin(), other.m_Commands.end());
+            for (std::size_t index = first; index < m_Commands.size(); index++)
+            {
+                m_Commands[index].TextStart += offset;
+            }
+        }
+
         // Draws the list through the game's 2D drawing, within the canvas's pass.
         void replay(interface::GameCanvas& canvas) const;
 
