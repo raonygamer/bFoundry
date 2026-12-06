@@ -57,7 +57,7 @@ namespace blackout
         R operator()(Arguments... arguments) const
         {
             [[maybe_unused]] std::uint32_t word = 0;
-            const auto write = [&]<typename T>(T argument)
+            [[maybe_unused]] const auto write = [&]<typename T>(T argument)
             {
                 const std::uint64_t value = detail::packArgument(argument);
                 writeWord(word++, static_cast<std::uint32_t>(value));

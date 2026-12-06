@@ -127,6 +127,8 @@ namespace blackout::text
         std::int32_t m_Sharpness = DefaultSharpness;
         bool m_GlyphSpacing = true;
         bool m_ParametersChanged = false;
+        // The texture bound to the device's first stage.
+        bjit::Address m_Bound = 0;
         std::array<SourceID, 2> m_Observed = {};
         std::array<std::shared_ptr<FontSource>, 2> m_Sources;
         std::array<std::shared_ptr<FontSource>, 2> m_Requested;
