@@ -24,6 +24,20 @@ namespace blackout::mods
         // The version the user pinned the mod with uuid to, or none.
         const std::string* pinnedVersion(const std::string& uuid) const;
 
+        void setEnabled(const std::string& uuid, bool on);
+        void pin(const std::string& uuid, std::string version);
+
+        const std::map<std::string, std::string>& pins() const noexcept
+        {
+            return m_Versions;
+        }
+
+        // Writes the choices to the mods folder's enabled.json, through a temporary file
+        // renamed over it: false, logged, where it cannot.
+        bool save(const std::filesystem::path& mods) const;
+
+        bool operator==(const ModPreferences&) const = default;
+
     private:
         std::map<std::string, bool> m_Enabled;
         std::map<std::string, std::string> m_Versions;

@@ -75,4 +75,38 @@ namespace blackout::mods
         const auto found = m_Versions.find(uuid);
         return found == m_Versions.end() ? nullptr : &found->second;
     }
+
+    void ModPreferences::setEnabled(const std::string& uuid, bool on)
+    {
+        m_Enabled[lowercase(uuid)] = on;
+    }
+
+    void ModPreferences::pin(const std::string& uuid, std::string version)
+    {
+        m_Versions[lowercase(uuid)] = std::move(version);
+    }
+
+    bool ModPreferences::save(const std::filesystem::path& mods) const
+    {
+        const std::filesystem::path path = mods / "enabled.json";
+        const std::filesystem::path temporary = mods / "enabled.json.tmp";
+        const nlohmann::json document = { { "enabled", m_Enabled }, { "versions", m_Versions } };
+        {
+            std::ofstream output(temporary, std::ios::trunc);
+            output << document.dump(2) << '\n';
+            if (!output.flush())
+            {
+                Logger::error("cannot write {}", temporary.string());
+                return false;
+            }
+        }
+        std::error_code error;
+        std::filesystem::rename(temporary, path, error);
+        if (error)
+        {
+            Logger::error("cannot replace {}: {}", path.string(), error.message());
+            return false;
+        }
+        return true;
+    }
 }

@@ -2,9 +2,9 @@
 
 #include <blackout/mods/ModPreferences.hpp>
 
-#include <blackout/Logger.hpp>
 #include <blackout/Mod.hpp>
 
+#include <algorithm>
 #include <format>
 #include <optional>
 #include <set>
@@ -120,9 +120,10 @@ namespace blackout::mods
         };
     }
 
-    std::vector<const InstalledMod*> LoadOrder::plan(const std::map<std::string, InstalledMod>& installed, const Manifest& runtime, const ModPreferences& preferences)
+    LoadPlan LoadOrder::plan(const std::map<std::string, InstalledMod>& installed, const Manifest& runtime, const ModPreferences& preferences)
     {
         Planner planner(installed, runtime);
+        LoadPlan result;
         for (const auto& [uuid, mod] : installed)
         {
             if (!mod.Info.AlwaysActive && !preferences.enabled(uuid, mod.Info.DefaultEnabled))
@@ -131,9 +132,18 @@ namespace blackout::mods
             }
             if (const std::optional<std::string> problem = planner.add(mod))
             {
-                Logger::warn("the mod {} {} is not loaded: {}", mod.Info.Name, mod.Info.VersionText, *problem);
+                result.Problems.emplace(uuid, *problem);
             }
         }
-        return planner.take();
+        result.Order = planner.take();
+        return result;
+    }
+
+    bool LoadOrder::loads(const LoadPlan& plan, const std::string& uuid)
+    {
+        return std::ranges::any_of(plan.Order, [&uuid](const InstalledMod* mod)
+        {
+            return mod->Info.UUID == uuid;
+        });
     }
 }

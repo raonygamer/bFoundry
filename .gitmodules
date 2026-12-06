@@ -1,3 +1,6 @@
 [submodule "vendor/libhat"]
 	path = vendor/libhat
 	url = https://github.com/BasedInc/libhat.git
+[submodule "vendor/miniz"]
+	path = vendor/miniz
+	url = https://github.com/richgel999/miniz.git

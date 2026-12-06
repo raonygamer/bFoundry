@@ -7,6 +7,8 @@
 #include <blackout/Logger.hpp>
 
 #include <algorithm>
+#include <cctype>
+#include <format>
 #include <map>
 #include <ranges>
 #include <set>
@@ -35,10 +37,17 @@ namespace blackout::mods
 
     void ModManager::start()
     {
-        const ModPreferences preferences = ModPreferences::load(m_Mods);
-        const std::map<std::string, InstalledMod> installed = ModDiscovery::find(m_Mods, m_Runtime, preferences);
-        std::set<std::string> failed;
-        for (const InstalledMod* mod : LoadOrder::plan(installed, m_Runtime, preferences))
+        m_Preferences = ModPreferences::load(m_Mods);
+        m_Installed = ModDiscovery::find(m_Mods, m_Runtime, m_Preferences);
+        const std::map<std::string, InstalledMod>& installed = m_Installed;
+        std::set<std::string>& failed = m_Failed;
+        const LoadPlan plan = LoadOrder::plan(installed, m_Runtime, m_Preferences);
+        for (const auto& [uuid, problem] : plan.Problems)
+        {
+            const InstalledMod& mod = installed.at(uuid);
+            Logger::warn("the mod {} {} is not loaded: {}", mod.Info.Name, mod.Info.VersionText, problem);
+        }
+        for (const InstalledMod* mod : plan.Order)
         {
             // A mod whose dependency did not start does not start either.
             const auto missing = std::ranges::find_if(mod->Info.Dependencies, [&](const Dependency& dependency)
@@ -57,8 +66,142 @@ namespace blackout::mods
             if (!startMod(*mod))
             {
                 failed.insert(mod->Info.UUID);
+                continue;
+            }
+            m_Loaded.insert(mod->Info.UUID);
+        }
+    }
+
+    std::string ModManager::blocker(const std::string& uuid, const LoadPlan& plan) const
+    {
+        const InstalledMod& needed = m_Installed.at(uuid);
+        for (const InstalledMod* consumer : plan.Order)
+        {
+            const bool needs = std::ranges::any_of(consumer->Info.Dependencies, [&](const Dependency& dependency)
+            {
+                return !dependency.Optional && (dependency.Reference == uuid || (!needed.Info.ID.empty() && dependency.Reference == needed.Info.ID));
+            });
+            if (consumer->Info.UUID != uuid && needs)
+            {
+                return consumer->Info.Name;
             }
         }
+        return {};
+    }
+
+    std::vector<ModEntry> ModManager::entries() const
+    {
+        const LoadPlan plan = LoadOrder::plan(m_Installed, m_Runtime, m_Preferences);
+        std::vector<ModEntry> entries;
+        for (const auto& [uuid, mod] : m_Installed)
+        {
+            ModEntry& entry = entries.emplace_back();
+            entry.Package = mod;
+            entry.Enabled = mod.Info.AlwaysActive || m_Preferences.enabled(uuid, mod.Info.DefaultEnabled);
+            entry.Loaded = m_Loaded.contains(uuid);
+            const bool loads = LoadOrder::loads(plan, uuid);
+            entry.PendingRestart = loads != entry.Loaded && !(loads && m_Failed.contains(uuid));
+            if (const auto problem = plan.Problems.find(uuid); problem != plan.Problems.end())
+            {
+                entry.Status = problem->second;
+                entry.Status.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(entry.Status.front())));
+            }
+            else if (entry.PendingRestart)
+            {
+                entry.Status = loads ? "Restart to enable" : "Restart to disable";
+            }
+            else
+            {
+                entry.Status = entry.Loaded ? "Enabled" : loads ? "Load failed"
+                                                                : "Disabled";
+            }
+            if (loads)
+            {
+                entry.Blocker = blocker(uuid, plan);
+            }
+            for (const Dependency& dependency : mod.Info.Dependencies)
+            {
+                const auto named = std::ranges::find_if(m_Installed, [&](const auto& other)
+                {
+                    return other.first == dependency.Reference || other.second.Info.ID == dependency.Reference;
+                });
+                const std::string name = named != m_Installed.end() ? named->second.Info.Name : dependency.Reference == m_Runtime.ID || dependency.Reference == m_Runtime.UUID ? m_Runtime.Name
+                                                                                                                                                                               : dependency.Reference;
+                entry.Dependencies.push_back(std::format("{} {}{}", name, dependency.Versions.text(), dependency.Optional ? " (optional)" : ""));
+            }
+        }
+        std::ranges::stable_sort(entries, {}, [](const ModEntry& entry)
+        {
+            return entry.Package.Info.Name;
+        });
+        return entries;
+    }
+
+    bool ModManager::setEnabled(const std::string& uuid, bool on)
+    {
+        const auto found = m_Installed.find(uuid);
+        if (found == m_Installed.end())
+        {
+            return false;
+        }
+        ModPreferences chosen = m_Preferences;
+        if (on)
+        {
+            // With what it needs, which would load for it anyway.
+            std::vector<const InstalledMod*> pending = { &found->second };
+            std::set<std::string> seen;
+            while (!pending.empty())
+            {
+                const InstalledMod* mod = pending.back();
+                pending.pop_back();
+                if (!seen.insert(mod->Info.UUID).second)
+                {
+                    continue;
+                }
+                chosen.setEnabled(mod->Info.UUID, true);
+                for (const Dependency& dependency : mod->Info.Dependencies)
+                {
+                    const auto needed = std::ranges::find_if(m_Installed, [&](const auto& other)
+                    {
+                        return other.first == dependency.Reference || other.second.Info.ID == dependency.Reference;
+                    });
+                    if (!dependency.Optional && needed != m_Installed.end())
+                    {
+                        pending.push_back(&needed->second);
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (found->second.Info.AlwaysActive || !blocker(uuid, LoadOrder::plan(m_Installed, m_Runtime, m_Preferences)).empty())
+            {
+                return false;
+            }
+            chosen.setEnabled(uuid, false);
+        }
+        if (chosen == m_Preferences)
+        {
+            return true;
+        }
+        if (!chosen.save(m_Mods))
+        {
+            return false;
+        }
+        m_Preferences = std::move(chosen);
+        return true;
+    }
+
+    bool ModManager::restartPending() const
+    {
+        return m_Imported || std::ranges::any_of(entries(), &ModEntry::PendingRestart);
+    }
+
+    void ModManager::installed()
+    {
+        m_Preferences = ModPreferences::load(m_Mods);
+        m_Installed = ModDiscovery::find(m_Mods, m_Runtime, m_Preferences);
+        m_Imported = true;
     }
 
     bool ModManager::startMod(const InstalledMod& mod)

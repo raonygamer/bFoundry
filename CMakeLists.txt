@@ -26,6 +26,19 @@ set(LIBHAT_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory(vendor/libhat EXCLUDE_FROM_ALL SYSTEM)
 set_target_properties(libhat PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/miniz/CMakeLists.txt")
+    message(FATAL_ERROR "Missing vendor/miniz. Run: git submodule update --init")
+endif()
+# miniz reads the ZIP archives mods are imported from. Static, inside the runtime.
+block()
+    set(BUILD_SHARED_LIBS OFF)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(INSTALL_PROJECT OFF CACHE BOOL "" FORCE)
+    add_subdirectory(vendor/miniz EXCLUDE_FROM_ALL SYSTEM)
+endblock()
+set_target_properties(miniz PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # How mods are packaged: blackout_add_mod, which mods built against the runtime use too.
 include("${PROJECT_SOURCE_DIR}/cmake/BlackoutMod.cmake")
 
@@ -129,8 +142,10 @@ add_library(BlackoutRuntime SHARED
     src/mods/ModManager.cpp
     src/mods/ModPreferences.cpp
     src/mods/ModVersion.cpp
+    src/mods/PackageImport.cpp
     src/mods/ServiceTable.cpp
     src/mods/VersionRange.cpp
+    src/mods/ZIPReader.cpp
     src/platform/SharedLibrary.cpp
     src/platform/SystemLanguage.cpp
     src/settings/Settings.cpp
@@ -162,7 +177,7 @@ add_library(BlackoutRuntime SHARED
 )
 # Its headers are public, in include/blackout: mods link it as they link bRunner's library.
 target_include_directories(BlackoutRuntime PUBLIC "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(BlackoutRuntime PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat ${CMAKE_DL_LIBS})
+target_link_libraries(BlackoutRuntime PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz ${CMAKE_DL_LIBS})
 target_compile_definitions(BlackoutRuntime PRIVATE BLACKOUT_BUILDING)
 
 # What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.
