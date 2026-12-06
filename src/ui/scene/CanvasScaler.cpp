@@ -20,7 +20,7 @@ namespace foundry::ui::scene
             tree.overlay(node, {});
             return;
         }
-        const float uiScale = std::max(tree.surface().UIScale, 0.01f);
+        const float uiScale = FollowsUIScale ? std::max(tree.surface().UIScale, 0.01f) : 1.f;
         // Its units in a canvas unit.
         float scale = 1.f;
         Point offset;

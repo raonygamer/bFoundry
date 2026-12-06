@@ -15,6 +15,7 @@
 #include <foundry/ui/FrontEndUpdate.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
+#include <foundry/ui/screens/LoadingScreen.hpp>
 
 #include <runner/Context.hpp>
 
@@ -105,6 +106,9 @@ namespace foundry
         // After the features, whose canvas and input it uses, and before the mods, whose
         // scenes it may hold until it is destroyed after them.
         ui::scene::SceneManager m_Scenes;
+        // The runtime's screens in place of the front end's movies, whose scenes it takes off
+        // before the stack goes.
+        ui::screens::LoadingScreen m_Loading;
         mods::ModManager m_Mods;
         // After the mods, which it starts and stops as the game enters and leaves gameplay.
         mods::GameplayWatch m_Gameplay;

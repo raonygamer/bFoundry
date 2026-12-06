@@ -239,6 +239,7 @@ add_library(bFoundry SHARED
     src/ui/mods/ModCatalog.cpp
     src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp
+    src/ui/scene/Animation.cpp
     src/ui/scene/CanvasScaler.cpp
     src/ui/scene/components/Fill.cpp
     src/ui/scene/components/Image.cpp
@@ -251,6 +252,8 @@ add_library(bFoundry SHARED
     src/ui/scene/Scene.cpp
     src/ui/scene/SceneInput.cpp
     src/ui/scene/SceneManager.cpp
+    src/ui/screens/LoadingScene.cpp
+    src/ui/screens/LoadingScreen.cpp
 )
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")

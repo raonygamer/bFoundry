@@ -8,6 +8,7 @@
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/GameCanvas.hpp>
 #include <foundry/ui/FrameEnd.hpp>
+#include <foundry/ui/scene/Animation.hpp>
 
 #include <runner/Input.hpp>
 #include <runner/Presentation.hpp>
@@ -280,6 +281,7 @@ namespace foundry::ui::scene
             guarded(scene, "update", [&]
             {
                 scene.update(time, input);
+                animate(scene.m_Nodes, time.Delta);
             });
             if (scene.modal())
             {

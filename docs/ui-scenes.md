@@ -269,6 +269,12 @@ Those that come with the runtime, in `include/foundry/ui/scene/components/`:
 | `Text` | One line of UTF-8 `Value`, `Size` high in its node's units, in `Tint` and `Font`, with an optional `Shadow`, placed in the slot by `Align`. Its node fits the text as measured in the game's font, measured again as it is edited and once the game has its font; it does not wrap |
 | `Image` | Part (`UV`) of a texture the game has made, by its Direct3D header's address, or one of the prompts' artwork's images. `Stretch`ed over the slot, or at its `Natural` size's shape, `Contain`ed or, for a texture, `Cover`ing it around `Align`. Its node fits its `Natural` size |
 
+### Animation
+
+An `AnimationClip` is keyed tracks, plain data shared by everything that plays it: each track moves one field of a node's `Transform` (translation, scale, rotation, opacity or visibility) on the animation's own node or one under it by its names, through keys of a time, a value and the curve from the key before (linear, step, ease in, out or both). Rotation keys are interpolated as numbers, so a clip keeps them within half a turn of each other to turn the short way.
+
+`Animation` is the component that plays one: its clip, its time (below 0, how long it waits to start), speed, whether it plays, whether it stops or loops at the end, and `Stretch`, which multiplies its translation tracks per axis, so that a clip made for one shape of space plays in another. `animate(tree, seconds)` runs over the tree's animations after each scene's update, in real time, so motion is interpolated at the display's rate, and writes a node's transform only where a value changed: it transforms the tree again and lays nothing out.
+
 ### Blueprints
 
 A `NodeBlueprint` is a kind of node: `construct(tree, parent)` builds the node, its children and their components whole each time, as parent's last child, and gives its node. Blueprints build parts of each other, and a mod restyles a part by constructing its own in its place.
@@ -293,7 +299,15 @@ The scaler does it through the tree's content spaces: a node's `ContentSpace` is
 
 A tree is updated with its `Surface`: its root's size in the painter's units, how many of the display's pixels one of those units is, and UI SCALE. The manager's (`SceneManager::surface`) is the game canvas, the picture's height in the window over 480, as the picture is fitted to the window at the display's shape, and UI SCALE. `unitPixels(node)` gives how many pixels one of a node's units is, for what draws text and images at the display's resolution. A window resized at the same shape changes the pixels alone, which lays nothing out; only scalers in `Pixels` mode, and components that declare `FollowsSurface`, are laid out again when the pixels or UI SCALE change.
 
+A canvas scaler's `FollowsUIScale` says whether UI SCALE grows or shrinks its units. A canvas that fills a parent canvas has it on to follow UI SCALE and off to keep its units the display's size, as the loading screen's bullets do; one of a size of its own already follows its parent's units, and has it off.
+
 **UI SCALE**, on DISPLAY beside RENDER SCALE, from 50% to 125% and 100% by default, shrinks or grows canvas units: at 80%, a canvas 1080 lines high is 1350 high, so that everything on it is smaller and more fits. It lays the canvases out again; it is never a scale of the drawing. Kept as `ui_percent` in the runtime's settings, and fed to the manager (`SceneManager::setUIScale`).
+
+## Screens
+
+The runtime's own screens stand in for the front end's movies, in `src/ui/screens/`:
+
+- **Loading screen** (`LoadingScreen`, `LoadingScene`). Where the game loads `loading_screen` into the loading screen's level (`_level5`), it loads the empty movie in its place and pushes the scene, and takes the scene off as the game loads another movie there, as the end of a change of the game's state does. Its bullets fly as the movie's: eight, each looping one of the movie's four 35-frame flights from its own frame, its glint in and out over it, the flights' keys and the bullet and glint images the movie's, from its texture page in Loading.bin. They are laid out on the movie's 480 lines, the stage widened to the display's shape: each bullet starts where the movie places it, as a share of the stage, and its flight's moves along stretch with the stage, so the bullets cross a 16:9 screen as they cross a 4:3 one; UI SCALE leaves them as they are. The text and the bar come next. Where the texture is not loaded, the movie shows as before.
 
 ## Not now
 

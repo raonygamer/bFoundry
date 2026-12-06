@@ -281,6 +281,12 @@ namespace foundry::ui::scene
             return node.Index < m_Nodes.size() && m_Nodes[node.Index].Generation == node.Generation && m_Nodes[node.Index].Alive;
         }
 
+        // The node at index, as a component array's ownerAt gives it.
+        NodeID nodeAt(std::uint32_t index) const noexcept
+        {
+            return idOf(index);
+        }
+
         NodeID parent(NodeID node) const noexcept
         {
             return idOf(record(node).Parent);

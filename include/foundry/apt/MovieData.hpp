@@ -451,6 +451,14 @@ namespace foundry::apt
         GPointer<const Geometry> geometry(std::uint32_t index, const ShapeCharacter& shape) const noexcept;
         // How a textured mesh maps onto its page: no texture where its image is not found.
         Texturing texturing(const TexturedTriangles& mesh) const noexcept;
+
+        // The Direct3D header of the container's texture page index, which its load has
+        // registered: 0 where it has no such page.
+        bjit::Address page(std::uint32_t index) const noexcept
+        {
+            return m_Entry->Pages && index < m_Entry->PageCount ? m_Entry->Pages[index] : 0;
+        }
+
         // Text the movie's data holds, as a field's or a label's, and where it is.
         std::string_view text(GPointer<const char> text) const noexcept;
 

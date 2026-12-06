@@ -44,6 +44,10 @@ namespace foundry::ui::scene
         Point Reference = { 1920.f, 1080.f };
         // Width over height: 4:3.
         float MinimumAspect = 4.f / 3.f;
+        // Whether UI SCALE shrinks or grows its units. A canvas that fills a parent canvas
+        // keeps its units the display's size where this is off, whatever its parent does;
+        // one of a size of its own already follows its parent's units, and has it off.
+        bool FollowsUIScale = true;
 
         // Takes the slot it is given: it measures nothing.
         Point measure(const NodeTree& tree, NodeID node) const;
