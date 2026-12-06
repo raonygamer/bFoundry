@@ -76,6 +76,7 @@ add_library(BlackoutRuntime SHARED
     src/display/FieldOfView.cpp
     src/display/GameBrightness.cpp
     src/display/RenderResolution.cpp
+    src/fixes/DiscJobs.cpp
     src/fixes/FrameClock.cpp
     src/fixes/FrontEnd.cpp
     src/fixes/GameFixes.cpp
