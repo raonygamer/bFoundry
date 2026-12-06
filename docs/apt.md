@@ -1,6 +1,6 @@
 # BLACK and Apt
 
-This document maps where BLACK's own code meets EA's Apt, the Flash player that plays the front end and the in-mission HUD. All addresses are in the USA `default.xbe`.
+This document maps where BLACK's own code meets EA's Apt, the Flash player that plays the front end, the pause and loading screens, the sniper scope and the hit ring. All addresses are in the USA `default.xbe`. [apt-movies.md](apt-movies.md) lists the movies themselves and what each one's ActionScript does with the game.
 
 Each function or variable named in `black` (`include/foundry/black/Black.hpp`) is given by that name below. The others are given by address.
 
@@ -87,7 +87,9 @@ Everything that draws (textures, rendering units, matrices, colour transforms an
 
 ### Natives
 
-`FrontEnd::registerNative` (0x112FC0) takes the name in ECX and the function pushed. There are 77 registrations, made by the enter of a page group or of the front-end state.
+ActionScript does not call natives directly. A movie sets `externObject.FEFunctionTrigger = 1`, `FEFunctionName` and `FEFunctionParam1` to `FEFunctionParam3`. The game reads them at 0x114A51 and runs the native registered under that name. Natives live in a table of 0x6E entries of (name hash, function) in the front end.
+
+`FrontEnd::registerNative` (0x112FC0) takes the name in ECX and the function pushed. There are 77 registrations, made by the enter of a page group or of the front-end state. The memcard group's enter (0x120A70) writes its own into the table without it (MemcardSelectOption, StartAutosaveSelect, StartAutosaveSettings, StartAutosaveChallenge, StartAutosaveProfile, StartBootCheckProfile, StartSaveProfile, StartLoadProfile, StartNewProfile, FE_KeyBoardDone, FE_UpdateCursor, FE_UpdateString), and its leave (0x116440) clears them.
 
 | Registered by | Natives |
 |---|---|
@@ -135,11 +137,11 @@ The names the game's code holds:
 |---|---|
 | `AptCallFunction` | ClearConflicts, HideLoadingMessage, Destruct, Prepare, Main._totalframes |
 | `AptCallFunctionWithValues` (front end) | UpdateCursorCallBack, SetObjectiveAppearance, SetConflict |
-| `AptCallFunctionWithValues` (in-mission HUD) | SetFireRateMode, aptCallReload, SetReticuleType, HealthPacks, sniper_SetMinZoom |
+| `AptCallFunctionWithValues` (in mission) | sniper_SetMinZoom (the `sniperhud` movie). Also SetFireRateMode, aptCallReload, SetReticuleType and HealthPacks, which no movie on the disc defines. |
 | `AptSetVariable` | `%s._visible` (0 or 1), ControllerDisconnected, LoadOverlayBlack. The HUD sets its variables from 0x13BC74–0x13C019, 0x207B1B and 0x207D01. |
 | `aptGetVariable` (0x101720) | Main._currentframe, `%s._visible`, `%s.%s` |
 
-Apt also plays the in-mission HUD, so a native UI that only replaces the front end leaves that path in place.
+In a mission, Apt plays only the sniper scope (`sniperhud`), the hit ring (`hitring`), and the pause, mission-failed, mission-complete, loading and controller-disconnected screens. `HUDList::draw` draws the HUD itself. The game's in-mission calls to SetFireRateMode, aptCallReload, SetReticuleType and HealthPacks name methods that no movie on the disc defines; Apt ignores a call to an undefined method, so they do nothing.
 
 Other Apt entry points the game calls:
 
