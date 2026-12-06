@@ -17,6 +17,28 @@ namespace blackout::ui::options
     namespace
     {
         namespace layout = fixes::layout;
+
+        // The title menu's setup pages the runtime's pages take over, and those pages.
+        struct Takeover
+        {
+            const OptionLayout* Layout;
+            std::string_view Page;
+        };
+
+        constexpr std::array<Takeover, 2> Takeovers = { { { &OptionLayout::Picture, pages::Display.ID }, { &OptionLayout::Sound, pages::Sound.ID } } };
+
+        bool takesOver(const OptionLayout* shown) noexcept
+        {
+            return std::ranges::contains(Takeovers, shown, &Takeover::Layout);
+        }
+
+        // The rows page shows over layout's game page, the game's own among them.
+        std::size_t rowCount(const OptionPage& page, const OptionLayout& layout) noexcept
+        {
+            const std::size_t stock = layout.KeepsStock ? layout.StockCount : page.StockFrom == &layout ? page.StockRows.size()
+                                                                                                        : 0;
+            return page.Rows.size() + stock;
+        }
     }
 
     OptionsMenu::OptionsMenu(const GSymbolTable& symbols, FrontEndUpdate& frontEnd, i18n::Internationalization& texts, OptionCatalog& catalog, const animation::SelectorLayout& selector) :
@@ -113,18 +135,23 @@ namespace blackout::ui::options
         {
             return;
         }
-        if (apt::sameName(page, OptionLayout::Picture.Page))
+        for (const Takeover& takeover : Takeovers)
         {
-            // The game's own page, its brightness row given way to the runtime's PICTURE
-            // SETUP, whose Back goes where the page's own does.
-            OptionPage* const picture = m_PictureDeclined ? nullptr : m_Catalog.find(pages::Display.ID);
-            if (picture && !picture->Rows.empty())
+            if (!apt::sameName(page, takeover.Layout->Page))
             {
-                open(*picture, OptionLayout::Picture, OptionLayout::Title.Page, {}, std::exchange(m_PictureFocus, 0));
+                continue;
+            }
+            // The game's own page, given way to the runtime's, whose Back goes where the
+            // page's own does: PICTURE SETUP's brightness row, or SOUND SETUP's rows
+            // followed by the runtime's.
+            OptionPage* const shown = m_Declined == takeover.Layout ? nullptr : m_Catalog.find(takeover.Page);
+            if (shown && !shown->Rows.empty())
+            {
+                open(*shown, *takeover.Layout, OptionLayout::Title.Page, {}, std::exchange(m_TakeoverFocus, 0));
             }
             return;
         }
-        m_PictureDeclined = false;
+        m_Declined = nullptr;
         if (m_ReturnFocus && apt::sameName(page, m_BackPage))
         {
             returnFocus();
@@ -166,17 +193,18 @@ namespace blackout::ui::options
         m_Entered = true;
         // A page of one row has nowhere to move: the movie would play the selector out and
         // back in to the same row.
-        if ((input == layout::MenuInput::Up || input == layout::MenuInput::Down) && m_Page->Rows.size() < 2)
+        if ((input == layout::MenuInput::Up || input == layout::MenuInput::Down) && rowCount(*m_Page, *m_Layout) < 2)
         {
             frontEnd.Input = layout::MenuInput::None;
         }
         const std::string_view backPage = m_Parents.empty() ? m_BackPage : m_Layout->Page;
         const OptionList::Result result = m_List.update(m_Script, m_Texts, m_Captions, *m_Page, *m_Layout, m_Selector, backPage, input);
-        if (!result.Shown && m_Layout == &OptionLayout::Picture && m_Parents.empty())
+        if (!result.Shown && takesOver(m_Layout) && m_Parents.empty())
         {
-            // The game's PICTURE SETUP stays its own.
+            // The game's page stays its own.
+            const OptionLayout* const declined = m_Layout;
             close();
-            m_PictureDeclined = true;
+            m_Declined = declined;
             return;
         }
         if (!result.Shown)
@@ -207,7 +235,7 @@ namespace blackout::ui::options
             {
                 // Over the game page its links show over, whose Back returns here, to the
                 // row.
-                m_PictureFocus = m_List.focused();
+                m_TakeoverFocus = m_List.focused();
                 open(*result.Opened, *m_Layout->Links, m_Layout->Page, {});
                 return;
             }

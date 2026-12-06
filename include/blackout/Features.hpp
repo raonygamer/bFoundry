@@ -20,6 +20,8 @@
 #include <filesystem>
 #include <optional>
 
+#include <brunner/Sound.hpp>
+
 namespace brunner
 {
     class Input;
@@ -53,11 +55,11 @@ namespace blackout
     public:
         // settings is the runtime's settings file, which gains the settings it lacks. The
         // pages added to options refer to the features, which must outlive the menu.
-        // presentation and input are bRunner's, or null where it shows no frames or reads
-        // no input.
+        // presentation, sound and input are bRunner's, or null where it shows no frames,
+        // plays no sound or reads no input.
         // texts takes the language chosen, which it must not use past the features. assets
         // is the runtime's package's assets folder.
-        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
+        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
         ~Features();
 
         interface::Interface& interface() noexcept
@@ -96,11 +98,14 @@ namespace blackout
 
     private:
         void setPauseUnfocused(bool pausing);
+        void setSpeakerMode(brunner::SpeakerMode mode);
 
         Settings m_Settings;
         i18n::Internationalization& m_Texts;
         i18n::LanguageSetting m_Language;
         brunner::Presentation* m_Presentation;
+        brunner::Sound* m_Sound;
+        brunner::SpeakerMode m_SpeakerMode = brunner::SpeakerMode::Automatic;
         // Where and how bRunner shows the game.
         std::optional<display::DisplaySettings> m_Display;
         bool m_PauseUnfocused = true;

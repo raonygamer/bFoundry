@@ -16,6 +16,7 @@
 
 namespace blackout::ui::options
 {
+    struct OptionLayout;
     struct OptionPage;
 
     // One row of an options page: a setting the player changes with left and right, or
@@ -159,6 +160,11 @@ namespace blackout::ui::options
         std::function<bool(std::size_t row, fixes::layout::MenuInput input)> Command;
         // Its commands, by OptionCommand's order.
         std::array<OptionAction, 2> Actions;
+        // The game page whose stock rows, by their index in its layout's Stock, the page
+        // takes from it: over that page, they lead the page's rows and work as the game
+        // has them, and that page's own list leaves them out.
+        const OptionLayout* StockFrom = nullptr;
+        std::vector<std::size_t> StockRows;
         // Where its entry is, as a page of the catalog's.
         OptionMenus Menus = OptionMenus::Both;
         // Where its entry is among the catalog's, the least first; pages of one order keep

@@ -17,7 +17,8 @@ namespace blackout::ui::options
         std::string_view Page;
         // The clip the rows hang from, in Main; empty where they hang from Main.
         std::string_view Holder;
-        // The first stock button, in _level4.
+        // The first stock button, in _level4; empty where the page's buttons are found
+        // from the focus, by the labels they highlight.
         std::string_view FirstButton;
         // The first stock row's label clip, in the holder.
         std::string_view Anchor;
@@ -45,6 +46,10 @@ namespace blackout::ui::options
         // The layout whose game page a link's page shows over, Back returning here; null
         // for this one.
         const OptionLayout* Links = nullptr;
+        // Whether the stock rows stay where they are, working as the game has them, the
+        // runtime's rows following them at the pitch between the last two, scrolled within
+        // the stock rows' span; otherwise they are hidden.
+        bool KeepsStock = false;
 
         // The options page of the title menu.
         static const OptionLayout Title;
@@ -52,6 +57,8 @@ namespace blackout::ui::options
         static const OptionLayout Pause;
         // The title menu's PICTURE SETUP, whose page the runtime's PICTURE SETUP takes over.
         static const OptionLayout Picture;
+        // The title menu's SOUND SETUP, whose rows the runtime's SOUND SETUP follows.
+        static const OptionLayout Sound;
 
         // The layout of options page page, title or pause, case ignored as the front end's
         // page names are, or null.

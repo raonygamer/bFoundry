@@ -38,7 +38,7 @@ namespace blackout::ui::options
     // menu's: an entry on the game's page for each of catalog's pages on it, which opens the
     // page over the game's, rows on the title menu's CONTROLLER SETUP for the links of
     // catalog's control setup, which open theirs over the title's options page, and the
-    // title menu's PICTURE SETUP taken over by the catalog's PICTURE SETUP. A page's
+    // title menu's PICTURE SETUP and SOUND SETUP taken over by the catalog's. A page's
     // links open pages over the same game page, whose Back returns to the page they were
     // opened from, with its row focused. Runs in the front end's update, on the title's thread, once it has
     // read the frame's press and before the page's movie takes it. Placed as it is made,
@@ -97,10 +97,11 @@ namespace blackout::ui::options
         bool m_ReturnFocus = false;
         // Whether the open page has shown: until then, the game page reloads for it.
         bool m_Entered = false;
-        // Whether the game's PICTURE SETUP keeps its own row while it shows, the runtime's
-        // rows not added to it.
-        bool m_PictureDeclined = false;
-        // The PICTURE SETUP row to focus as it shows again, from the page its link opened.
-        std::size_t m_PictureFocus = 0;
+        // The setup page that keeps its own rows while it shows, the runtime's not added to
+        // it, as they could not be.
+        const OptionLayout* m_Declined = nullptr;
+        // The row of the page taken over to focus as it shows again, from the page its link
+        // opened.
+        std::size_t m_TakeoverFocus = 0;
     };
 }

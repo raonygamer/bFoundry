@@ -52,6 +52,28 @@ namespace blackout::ui::options
         &Title,
     };
 
+    // USA default.xbe's SoundSetupXbox: its rows, the sound and music volumes' labels and
+    // sliders, the soundtrack and the play mode, stay, and the runtime's follow them, as
+    // Blackout Legacy laid them.
+    const OptionLayout OptionLayout::Sound = {
+        "SoundSetupXbox",
+        "TextAnim",
+        "",
+        "SFXVolume_Text",
+        "_level4.Main.TextAnim.SFXVolume_Text",
+        0.f,
+        0.f,
+        285.f,
+        { { { "SFXVolume_Text", "Sound_Volume" }, { "MusicVolume_Text", "Music_Volume" }, { "SoundtrackButton" }, { "PlayModeButton" } } },
+        4,
+        "",
+        "",
+        8,
+        0,
+        &Title,
+        true,
+    };
+
     const OptionLayout* OptionLayout::find(std::string_view page) noexcept
     {
         for (const OptionLayout* layout : { &Title, &Pause })

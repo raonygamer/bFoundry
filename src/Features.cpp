@@ -9,6 +9,7 @@
 #include <blackout/interface/prompts/PromptWording.hpp>
 #include <blackout/ui/FrontEndUpdate.hpp>
 #include <blackout/ui/options/OptionCatalog.hpp>
+#include <blackout/ui/options/OptionLayout.hpp>
 #include <blackout/ui/options/SharedPages.hpp>
 
 #include <brunner/Presentation.hpp>
@@ -22,13 +23,21 @@ namespace blackout
     {
         // The game's text of its PICTURE SETUP.
         constexpr std::uint32_t PictureSetupText = 0xD1F0D39A;
+        constexpr std::uint32_t SoundSetupText = 0xBA89DE5C;
+        // AUDIO OUTPUT's choices, in their order, and the modes they stand for, which the
+        // settings keep by brunner::SpeakerMode's values.
+        constexpr std::array<brunner::SpeakerMode, 4> SpeakerChoices = { brunner::SpeakerMode::Automatic, brunner::SpeakerMode::Mono, brunner::SpeakerMode::Stereo, brunner::SpeakerMode::Surround };
+        // The pause menu's own sound and music volumes, by their index in its layout's
+        // stock rows, which SOUND SETUP takes.
+        constexpr std::array<std::size_t, 2> PauseVolumes = { 3, 4 };
     }
 
-    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
         m_Settings(settings),
         m_Texts(texts),
         m_Language(texts.catalog(), m_Settings, &texts.gameLanguage()),
         m_Presentation(presentation),
+        m_Sound(sound),
         m_ColourVision(presentation),
         m_FrameCounter(presentation),
         m_Atlas(assets),
@@ -50,6 +59,7 @@ namespace blackout
         MenuTiming::setAnimations(m_Settings.flag("interface", "menu_animations", true));
         MenuTiming::setSpeed(static_cast<std::int32_t>(m_Settings.integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
         setPauseUnfocused(m_Settings.flag("interface", "pause_unfocused", true));
+        setSpeakerMode(static_cast<brunner::SpeakerMode>(m_Settings.integer("audio", "audio_output", 0, 0, static_cast<std::int64_t>(brunner::SpeakerMode::Mono))));
         m_ColourVision.setMode(static_cast<std::int32_t>(m_Settings.integer("interface", "colour_blind", ColourVision::Off, ColourVision::Off, ColourVision::ModeCount - 1)));
         FrameCounter::setShown(m_Settings.flag("interface", "fps_counter", false));
         if (input)
@@ -151,6 +161,25 @@ namespace blackout
             }),
                              15);
         }
+        if (m_Sound)
+        {
+            // The title menu's own SOUND SETUP shows it after its rows; the pause menu lists
+            // it, with the volumes from its own page.
+            const auto sound = shared(pages::Sound);
+            sound->Menus = ui::options::OptionMenus::Pause;
+            sound->StockFrom = &ui::options::OptionLayout::Pause;
+            sound->StockRows.assign(PauseVolumes.begin(), PauseVolumes.end());
+            texts.gameText().bind(SoundSetupText, "blackout-audio/sound_setup");
+            sound->add(OptionRow::choice("blackout-audio/audio_output", { "blackout-i18n/automatic", "blackout-audio/mono", "blackout-audio/2_0_stereo", "blackout-audio/5_1_surround" }, [this]
+            {
+                return static_cast<std::int32_t>(std::ranges::find(SpeakerChoices, m_SpeakerMode) - SpeakerChoices.begin());
+            }, [this](std::int32_t choice)
+            {
+                setSpeakerMode(SpeakerChoices[static_cast<std::size_t>(choice) % SpeakerChoices.size()]);
+                m_Settings.setInteger("audio", "audio_output", static_cast<std::int64_t>(m_SpeakerMode));
+            }),
+                       72);
+        }
         if (m_Presentation)
         {
             const auto mode = [this]
@@ -209,6 +238,15 @@ namespace blackout
     Features::~Features()
     {
         m_Texts.setLanguageSetting(nullptr);
+    }
+
+    void Features::setSpeakerMode(brunner::SpeakerMode mode)
+    {
+        m_SpeakerMode = mode;
+        if (m_Sound)
+        {
+            m_Sound->setSpeakerMode(mode);
+        }
     }
 
     void Features::setPauseUnfocused(bool pausing)

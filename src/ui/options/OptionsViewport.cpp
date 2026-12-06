@@ -28,7 +28,7 @@ namespace blackout::ui::options
         }
     }
 
-    bool OptionsViewport::bind(GPointer<apt::CIH> holder, const OptionLayout& layout, std::span<const GPointer<apt::CIH>> extra, std::size_t leading)
+    bool OptionsViewport::bind(GPointer<apt::CIH> holder, const OptionLayout& layout, std::span<const GPointer<apt::CIH>> extra, std::size_t leading, std::span<const std::size_t> taken)
     {
         m_Rows.clear();
         for (std::size_t index = 0; index < layout.StockCount; ++index)
@@ -90,6 +90,14 @@ namespace blackout::ui::options
         m_Anchor = m_Rows.front().Label;
         const float top = m_Rows.front().Y;
         const float pitch = m_Rows.front().Height;
+        // The rows taken to another page leave theirs, the rest closing up.
+        for (std::size_t index = layout.StockCount; index-- > 0;)
+        {
+            if (std::ranges::contains(taken, index))
+            {
+                m_Rows.erase(m_Rows.begin() + static_cast<std::ptrdiff_t>(index));
+            }
+        }
         const std::size_t stockCount = m_Rows.size();
         for (const GPointer<apt::CIH> clip : extra)
         {

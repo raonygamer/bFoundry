@@ -20,6 +20,9 @@ namespace blackout::ui::options::pages
     // The first entry, ahead of the game's own.
     inline constexpr SharedPage General = { "general", "blackout-i18n/general", std::numeric_limits<std::int32_t>::min() };
     inline constexpr SharedPage Interface = { "interface", "INTERFACE", 4 };
+    // SOUND SETUP: the title menu's own page shows it after its rows; the pause menu lists
+    // it, with the game's volumes taken from its page.
+    inline constexpr SharedPage Sound = { "sound", "blackout-audio/sound_setup", 1 };
 
     // PICTURE SETUP: the display's own rows, with MONITOR, CAMERA and GRAPHICS under it.
     inline constexpr SharedPage Display = { "display", "blackout-display/picture_setup", 0 };

@@ -32,19 +32,23 @@ namespace blackout::ui::options
     bool RootOptions::bind(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, GPointer<apt::CIH> holder, GPointer<apt::CIH> anchor)
     {
         const GPointer<apt::Value> first = MenuScript::member(MenuScript::root(), layout.FirstButton);
-        GPointer<apt::Value> previous = MenuScript::member(first, "buttonUp");
-        if (!first || !previous)
+        if (!first)
         {
             return false;
         }
         std::vector<GPointer<apt::CIH>> buttons;
         std::vector<OptionPage*> pages;
+        std::vector<std::size_t> taken;
         const auto menu = &layout == &OptionLayout::Pause ? OptionMenus::Pause : OptionMenus::Title;
         for (OptionPage* const page : catalog.entries())
         {
             if ((static_cast<std::uint32_t>(page->Menus) & static_cast<std::uint32_t>(menu)) == 0)
             {
                 continue;
+            }
+            if (page->StockFrom == &layout)
+            {
+                taken.insert(taken.end(), page->StockRows.begin(), page->StockRows.end());
             }
             const std::size_t button = buttons.size();
             const std::string name = std::format("BO_Option{}", button);
@@ -67,7 +71,34 @@ namespace blackout::ui::options
         {
             return page->Order < 0;
         }));
-        if (!m_Viewport.bind(holder, layout, buttons, leading))
+        // The rows taken to a page of the runtime's leave this one, and its ring.
+        for (const std::size_t index : taken)
+        {
+            if (index >= layout.StockCount || index == 0)
+            {
+                return false;
+            }
+            const GPointer<apt::CIH> stockLabel = MenuScript::clip(holder.as<apt::Value>(), layout.Stock[index][0]);
+            GPointer<apt::Value> button = first;
+            for (std::size_t count = 0; button && label(button) != stockLabel && count < MostButtons; ++count)
+            {
+                button = MenuScript::member(button, "buttonDown");
+            }
+            if (!stockLabel || !button || label(button) != stockLabel)
+            {
+                return false;
+            }
+            script.link(MenuScript::member(button, "buttonUp"), MenuScript::member(button, "buttonDown"));
+            for (const std::string_view name : layout.Stock[index])
+            {
+                if (const GPointer<apt::CIH> clip = name.empty() ? nullptr : MenuScript::clip(holder.as<apt::Value>(), name))
+                {
+                    clip->setVisible(false);
+                }
+            }
+        }
+        GPointer<apt::Value> previous = MenuScript::member(first, "buttonUp");
+        if (!previous || !m_Viewport.bind(holder, layout, buttons, leading, taken))
         {
             return false;
         }
