@@ -23,9 +23,10 @@ namespace blackout::input
 
         // The game's text of its CONTROLLER SETUP.
         constexpr std::uint32_t ControlSetupText = 0x9EECB8E3;
-        // The pause menu's CONTROL SETUP entry, after the game's own and the sound's.
+        // The pause menu's CONTROL SETUP entry, first of the setup pages, as the title menu
+        // lists its CONTROLLER SETUP.
         constexpr std::string_view ControlSetupPage = "blackout-input.control_setup";
-        constexpr std::int32_t ControlSetupOrder = 4;
+        constexpr std::int32_t ControlSetupOrder = 0;
         // The pause menu's own TOGGLE CROUCH, INVERT LOOK and VIBRATION, by their index in
         // its layout's stock rows: the controls' page takes them, as the title menu's
         // CONTROLLER SETUP has them.

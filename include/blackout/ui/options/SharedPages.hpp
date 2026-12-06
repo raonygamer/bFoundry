@@ -29,7 +29,7 @@ namespace blackout::ui::options::pages
     inline constexpr SharedPage Sound = { "sound", "blackout-audio/sound_setup", 1 };
 
     // PICTURE SETUP: the display's own rows, with MONITOR, CAMERA and GRAPHICS under it.
-    inline constexpr SharedPage Display = { "display", "blackout-display/picture_setup", 0 };
+    inline constexpr SharedPage Display = { "display", "blackout-display/picture_setup", 2 };
     inline constexpr SharedPage Monitor = { "monitor", "blackout-display/monitor", 0 };
     inline constexpr SharedPage Camera = { "camera", "blackout-display/camera", 1 };
     // Filled by mods, such as ray tracing; it shows once one adds a row.
