@@ -130,6 +130,7 @@ add_library(bFoundry SHARED
     src/fixes/Weapons.cpp
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
+    src/game/NameHash.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp
@@ -225,6 +226,8 @@ add_library(bFoundry SHARED
     src/ui/FrontEndUpdate.cpp
     src/ui/MenuFont.cpp
     src/ui/MenuScript.cpp
+    src/ui/PageScenes.cpp
+    src/ui/PageScripts.cpp
     src/ui/PointerNavigation.cpp
     src/ui/StageLayout.cpp
     src/ui/TextBindings.cpp
@@ -257,6 +260,7 @@ add_library(bFoundry SHARED
     src/ui/scene/SceneInput.cpp
     src/ui/scene/SceneManager.cpp
     src/ui/widgets/Animation.cpp
+    src/ui/widgets/AptScene.cpp
     src/ui/widgets/Behaviour.cpp
     src/ui/widgets/Component.cpp
     src/ui/widgets/Label.cpp

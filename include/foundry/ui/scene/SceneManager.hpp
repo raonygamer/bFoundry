@@ -69,6 +69,8 @@ namespace foundry::ui::scene
         void clear();
 
         Scene* top() const noexcept;
+        // Whether scene is on the stack, by its address alone: scene need not be alive.
+        bool contains(const Scene* scene) const noexcept;
 
         std::size_t size() const noexcept
         {

@@ -25,19 +25,19 @@ namespace foundry::cinematics
 
         std::atomic<bool> s_Skipping = false;
 
-        void skipIntro(layout::FrontEnd& frontEnd)
+        void skipIntro(layout::FrontEndState& state)
         {
             if (!s_Skipping.load(std::memory_order_relaxed))
             {
                 return;
             }
-            layout::FilmPlayer& player = frontEnd.Films;
-            if (player.State < FirstState || player.State > LastState || frontEnd.Film >= layout::FilmCount)
+            layout::FilmPlayer& player = state.Films;
+            if (player.State < FirstState || player.State > LastState || state.Film >= layout::FilmCount)
             {
                 return;
             }
             const layout::FilmEntry* const films = black::FrontEnd::films.get();
-            if (films[frontEnd.Film].Background)
+            if (films[state.Film].Background)
             {
                 return;
             }

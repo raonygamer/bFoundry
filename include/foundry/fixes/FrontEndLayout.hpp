@@ -1,9 +1,12 @@
 #pragma once
 
 #include <foundry/black/Black.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
 
 #include <bjit/Memory.hpp>
 #include <foundry/Padding.hpp>
+
+#include <array>
 
 #include <cstddef>
 #include <cstdint>
@@ -63,25 +66,107 @@ namespace foundry::fixes::layout
         Back = 6,
     };
 
-    // The front end: its films, and the Flash page its menus show.
+    // The front end's state, the game state its menus run in, at Game + 0x20220 (vtable
+    // 0x295314): it plays the front end's films.
+    struct FrontEndState
+    {
+        Padding<0x4C> Unknown0;
+        // Updated by the state's update at 0x20F0DE, as this + 0x4C, which then reads its
+        // state (0x20F0E6); StartVideo (0x1F8C34) passes it as Game + 0x2026C.
+        FilmPlayer Films;
+        Padding<0x20C - 0x4C - sizeof(FilmPlayer)> Unknown208;
+        // The film playing: an index into black::FrontEnd::films, which StartVideoPage
+        // writes as Game + 0x2042C (0x1F8DE8) and the state's update reads (0x20ED1A).
+        std::uint32_t Film;
+
+        static FrontEndState* current() noexcept
+        {
+            Game* const game = Game::get();
+            return game ? reinterpret_cast<FrontEndState*>(&game->FrontEndState) : nullptr;
+        }
+    };
+
+    static_assert(offsetof(FrontEndState, Films) == 0x4C);
+    static_assert(offsetof(FrontEndState, Films) + offsetof(FilmPlayer, State) == 0x1F4);
+    static_assert(offsetof(FrontEndState, Film) == 0x20C);
+
+    // A native a page's script can call: the hash of its name, as black::nameHash makes it,
+    // and the function, which takes the call's parameters (0x112F85). Empty where Hash is 0.
+    struct NativeEntry
+    {
+        std::uint32_t Hash;
+        bjit::Pointer32<void> Function;
+    };
+
+    static_assert(sizeof(NativeEntry) == 8);
+
+    // A value a page's script reads and writes by name, through Apt's extern variable
+    // callbacks (GetExternVariable 0x11EC50, SetExternVariable 0x114050), bound by a page
+    // group (black::FrontEnd::bindVariable and its kin, 0x1146A0 and 0x114560).
+    struct ExternVariable
+    {
+        enum class Kind : std::uint32_t
+        {
+            None = 0,
+            Integer = 1,
+            Float = 2,
+            // A buffer of 32 characters, of which the setter writes at most 31 (0x1141AE).
+            Text = 5,
+        };
+
+        Kind Type;
+        // The bound value, in the group that bound it.
+        bjit::Pointer32<void> Value;
+        // The name's hash; 0xFFFFFFFF where the entry is free.
+        std::uint32_t Hash;
+        // How many bindings share it.
+        std::uint32_t Bindings;
+        // Counted up by each read and write (0x17F2C, 0x11411E).
+        std::uint32_t Accesses;
+    };
+
+    static_assert(sizeof(ExternVariable) == 0x14);
+
+    // One of the front end's three variable tables (0x17F00).
+    struct ExternTable
+    {
+        static constexpr std::size_t Capacity = 0x70;
+        Padding<4> Unknown0;
+        std::array<ExternVariable, Capacity> Entries;
+    };
+
+    static_assert(sizeof(ExternTable) == 0x8C4);
+
+    // The front end: the Flash page its menus show, the natives and variables the page's
+    // scripts reach, and the press it hands the page.
     struct FrontEnd
     {
         // PageState of a page that runs: loaded, and not in a transition.
         static constexpr std::uint32_t RunningPage = 2;
         // Leaving while the page's movie plays out to its last frame.
         static constexpr std::uint32_t PlayingOut = 2;
-        Padding<0x4C> Unknown0;
-        // Updated by the front end's update at 0x20F0DE, which then reads its state
-        // (0x20F0E6, as FrontEnd + 0x1F4).
-        FilmPlayer Films;
-        Padding<0x20C - 0x4C - sizeof(FilmPlayer)> Unknown208;
-        // The film playing: an index into black::FrontEnd::films.
-        std::uint32_t Film;
-        Padding<0x374 - 0x210> Unknown210;
-        // Nonzero while a call a page's script made to the front end waits to be handled,
-        // as the virtual keyboard's UpdateString makes.
+        static constexpr std::size_t NativeCount = 0x6E;
+        static constexpr std::size_t ParameterCount = 3;
+        // The tables the variable callbacks pick by the name's prefix: "HUD" names, hashed
+        // without it, "FE" names, and the others (0x11EC50).
+        enum class VariableTable : std::uint32_t
+        {
+            Other = 0,
+            HUD = 1,
+            FrontEnd = 2,
+        };
+
+        Padding<4> Unknown0;
+        // Filled by black::FrontEnd::registerNative (0x112FC0), each page group's enter.
+        std::array<NativeEntry, NativeCount> Natives;
+        // FEFunctionTrigger: 1 while a call a page's script made waits for the front end's
+        // update (0x12465C), which runs the native named FunctionName with the parameters
+        // and clears it (0x112F30). The virtual keyboard's UpdateString is one.
         std::uint32_t CallPending;
-        Padding<0x44C - 0x378> Unknown378;
+        // FEFunctionName.
+        char FunctionName[32];
+        // FEFunctionParam1 to 3, each 60 characters, of which the setter writes at most 31.
+        std::array<std::array<char, 60>, ParameterCount> Parameters;
         // This frame's press, which the update at 0x124330 reads into the page after the
         // input read; None once taken.
         MenuInput Input;
@@ -90,7 +175,11 @@ namespace foundry::fixes::layout
         std::uint8_t InputEnabled;
         // Set while a press is held off, as between pages.
         std::uint8_t InputHeldOff;
-        Padding<0x3710 - 0x456> Unknown456;
+        Padding<0x13A8 - 0x456> Unknown456;
+        // By VariableTable (0x17F00: FrontEnd + 0x13A8 + table * 0x8C4). The front end's stop
+        // (0x122212) clears four; the variable callbacks pick only the first three.
+        std::array<ExternTable, 4> Variables;
+        Padding<0x3710 - 0x13A8 - 4 * sizeof(ExternTable)> Unknown36B8;
         // The page's stage in the frame's pixels per stage unit.
         float StageScaleX;
         float StageScaleY;
@@ -144,10 +233,9 @@ namespace foundry::fixes::layout
         }
     };
 
-    static_assert(offsetof(FrontEnd, Films) == 0x4C);
-    static_assert(offsetof(FrontEnd, Films) + offsetof(FilmPlayer, State) == 0x1F4);
-    static_assert(offsetof(FrontEnd, Film) == 0x20C);
-    static_assert(offsetof(FrontEnd, CallPending) == 0x374);
+    static_assert(offsetof(FrontEnd, Natives) == 0x4 && offsetof(FrontEnd, CallPending) == 0x374);
+    static_assert(offsetof(FrontEnd, FunctionName) == 0x378 && offsetof(FrontEnd, Parameters) == 0x398);
+    static_assert(offsetof(FrontEnd, Variables) + 2 * sizeof(ExternTable) == 0x2530);
     static_assert(offsetof(FrontEnd, Input) == 0x44C && offsetof(FrontEnd, WaitingForStart) == 0x450 && offsetof(FrontEnd, InputHeldOff) == 0x455);
     static_assert(offsetof(FrontEnd, StageScaleX) == 0x3710 && offsetof(FrontEnd, StageScaleY) == 0x3714);
     static_assert(offsetof(FrontEnd, PageState) == 0x381C && offsetof(FrontEnd, Page) == 0x3840);

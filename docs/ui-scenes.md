@@ -147,6 +147,8 @@ While a modal scene is on the stack, it captures the input:
 
 The capture lasts until the last button that was held is let go. Otherwise the press that closed a scene would reach the game once it was gone.
 
+Tried in game with a controller: directions and Confirm move and select, Start and A do not reach the title screen under a modal scene, and Start reaches it once the scene has closed. The keyboard and the mouse are not tried yet.
+
 ## Painter
 
 `Painter` draws through the canvas, in canvas units, through a current transform and opacity:
@@ -282,6 +284,43 @@ With the mouse:
 - **Moving the pointer** focuses the top-most selectable widget under it. Hit testing goes through the inverse of each widget's transform, so rotated and scaled widgets are hit where they are drawn.
 - **A click** on a widget selects it.
 
+## Standing in for Apt pages
+
+A scene can do what one of the front end's Apt pages does, so that a native screen can replace a page without the game noticing. Three parts, all from mod ABI 12:
+
+- **`ui::PageScripts`** (`runtime().pageScripts()`): what a page's ActionScript does to the game, through the game's own tables ([apt.md](apt.md)).
+  - `call(native, { parameters })` calls a native such as `ToggleVibration` or `StartGame`, as a script does with `FEFunctionName`, `FEFunctionParam1` to 3 and `FEFunctionTrigger`. Calls are queued, and the front end runs one each update. The queue belongs to the runtime, so a scene can call and close at once. `registered(native)` says whether a page group has registered a native under that name.
+  - `variable(name)` and `setVariable(name, value)` read and write the extern variables the scripts use, such as `FEDifficulty`, `FESFXVolume` or `FETargetPage`. A value is an `int32_t`, a `float` or text, and a write is converted to the variable's type as the game's setter converts it.
+  - `page()` is the page shown, by its movie's name; `open(page)` asks for another, as a script does with `FETargetPage` and `FEChangePage`.
+- **`widgets::AptScene`**: a `WidgetScene` that is modal and hides the Apt menus, with the page scripts as `scripts()`.
+- **`ui::PageScenes`** (`runtime().pageScenes()`): `replace(page, factory)` shows the scene the factory makes each time the front end shows that page, pushed in the front end's update before the page's first frame is drawn. It is taken off when the front end shows another page or goes. `remove(page)` gives the page back to its movie; a reloadable mod removes its pages in `Stop`.
+
+```cpp
+runtime().pageScenes().replace("blacktitlemenu", []
+{
+    auto menu = std::make_unique<widgets::AptScene>();
+    widgets::AptScene& self = *menu;
+    widgets::Widget& options = menu->root().addChild("options").place({ 0.5f, 0.5f }, { 320.f, 40.f });
+    options.addComponent<widgets::Label>("OPTIONS", 24.f);
+    options.addComponent<widgets::Selectable>().OnSelect = [&self](widgets::Widget&)
+    {
+        self.scripts().open("OptionsMenuXbox");
+    };
+    return menu;
+});
+```
+
+The page's movie still runs, hidden and without input, so the natives and variables its page groups register are there for the scene. Where the scene closes on its own while the page stays, the movie shows again until the next page.
+
+Limits:
+- The front end exists only outside missions. In a mission, `available()` is false and every call does nothing. The pause, failed and complete screens use other objects.
+- A script of the hidden movie that calls a native in the same frame can replace the scene's call. Without input, the movies seldom do.
+- Names, parameters and text values are at most 31 ASCII characters.
+- Page names are the movies' own, as the game spells them: `blacktitlemenu` for the title menu, `OptionsMenuXbox`, `PressStart` and so on. [apt-movies.md](apt-movies.md) lists the movies.
+- The front end can switch to a page while a film still covers the screen, as the title menu's does under the intro credits. The frame end does not run while that film plays, so the scene neither updates nor draws until it ends.
+
+Tried in game: the title menu replaced by an `AptScene`, `ToggleVibration` called through it and `FEVibration` read back, and `open("OptionsMenuXbox")` taking the scene off and Back bringing it back.
+
 ## Not now
 
-Clipping, images, scrolling lists, text entry widgets and building scenes from data (for the native front end's pages, from the inventory in [apt-movies.md](apt-movies.md)) come once the base is used. The base already has what they need: input text, focus, layout and components.
+Clipping, images, scrolling lists, text entry widgets and building native pages for the whole front end (from the inventory in [apt-movies.md](apt-movies.md), on `PageScenes`) come once the base is used. The base already has what they need: input text, focus, layout and components.

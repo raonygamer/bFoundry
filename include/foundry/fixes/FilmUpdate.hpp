@@ -16,14 +16,14 @@ namespace bjit
 
 namespace foundry::fixes
 {
-    // The front end's update of its film player (0x20F0DE), each frame the front end runs,
+    // The front end state's update of its film player (0x20F0DE), each frame the front end runs,
     // before the player steps its film. One hook for all who change the film there, placed
     // as the first is added, which runs their handlers in the order they were added, on the
     // title's thread.
     class FOUNDRY_API FilmUpdate
     {
     public:
-        using Handler = std::function<void(layout::FrontEnd&)>;
+        using Handler = std::function<void(layout::FrontEndState&)>;
 
         explicit FilmUpdate(bjit::Recompiler& recompiler);
         FilmUpdate(const FilmUpdate&) = delete;

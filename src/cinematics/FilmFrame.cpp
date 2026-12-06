@@ -60,8 +60,8 @@ namespace foundry::cinematics
             {
                 return;
             }
-            const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
-            const std::uint32_t film = frontEnd ? frontEnd->Film : layout::FilmCount;
+            const layout::FrontEndState* const state = layout::FrontEndState::current();
+            const std::uint32_t film = state ? state->Film : layout::FilmCount;
             const layout::FilmEntry* const films = black::FrontEnd::films.get();
             float x = Narrow / aspect;
             float y = 1.f;

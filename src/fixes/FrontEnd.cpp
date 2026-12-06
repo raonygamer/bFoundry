@@ -44,9 +44,9 @@ namespace foundry::fixes
             context.registerValue(bjit::Register::EAX) = milliseconds;
         }
 
-        void timeFilm(layout::FrontEnd& frontEnd)
+        void timeFilm(layout::FrontEndState& state)
         {
-            const layout::FilmPlayer& player = frontEnd.Films;
+            const layout::FilmPlayer& player = state.Films;
             const layout::Game* game = layout::Game::get();
             if (!game || !player.Movie || player.State < FirstDecodingState || player.State > LastPlayingState)
             {

@@ -30,6 +30,8 @@ namespace foundry
         m_Texts(*runner.Recompiler, runner.Disc, own),
         m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_FrontEnd, m_FrameEnd, m_Fixes.films(), m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
         m_Scenes(m_FrameEnd, &m_Features.interface().canvas(), runner.Input, m_Features.controls()),
+        m_PageScripts(m_FrontEnd, m_FrameEnd),
+        m_PageScenes(m_FrontEnd, m_FrameEnd, m_Scenes),
         m_OptionsMenu(m_FrontEnd, m_Texts, m_Options, m_Features.interface().selector()),
         m_TitleMenu(*runner.Recompiler, m_FrontEnd, runner.Presentation),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),

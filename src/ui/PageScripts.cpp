@@ -1,0 +1,241 @@
+#include <foundry/ui/PageScripts.hpp>
+
+#include <foundry/game/NameHash.hpp>
+#include <foundry/ui/FrameEnd.hpp>
+#include <foundry/ui/FrontEndUpdate.hpp>
+
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <format>
+
+namespace foundry::ui
+{
+    namespace
+    {
+        using fixes::layout::ExternVariable;
+        using fixes::layout::FrontEnd;
+
+        FrontEnd* running() noexcept
+        {
+            FrontEnd* const frontEnd = FrontEnd::current();
+            return frontEnd && frontEnd->Ready ? frontEnd : nullptr;
+        }
+
+        bool fits(std::string_view text) noexcept
+        {
+            return text.size() <= PageScripts::MaxLength && std::ranges::all_of(text, [](char character)
+            {
+                return static_cast<unsigned char>(character) < 0x80;
+            });
+        }
+
+        // Copies text into a game buffer of at least MaxLength + 1 characters, cut as the
+        // game's setter cuts it.
+        void store(char* buffer, std::string_view text) noexcept
+        {
+            const std::size_t length = std::min(text.size(), PageScripts::MaxLength);
+            std::memcpy(buffer, text.data(), length);
+            buffer[length] = '\0';
+        }
+
+        bool startsWith(std::string_view name, std::string_view prefix) noexcept
+        {
+            // As the game's _strnicmp (0xA32DA).
+            return name.size() >= prefix.size() && std::ranges::equal(name.substr(0, prefix.size()), prefix, [](char a, char b)
+            {
+                return (a >= 'a' && a <= 'z' ? a - 32 : a) == (b >= 'a' && b <= 'z' ? b - 32 : b);
+            });
+        }
+    }
+
+    PageScripts::PageScripts(FrontEndUpdate& frontEnd, FrameEnd& frameEnd)
+    {
+        frontEnd.add("calls to the pages' natives", [this](FrontEnd& current)
+        {
+            run(current);
+        });
+        frameEnd.add("dropping calls once the front end goes", [this]
+        {
+            if (!m_Calls.empty() && !running())
+            {
+                m_Calls.clear();
+            }
+        });
+    }
+
+    bool PageScripts::available() const noexcept
+    {
+        return running() != nullptr;
+    }
+
+    std::string PageScripts::page() const
+    {
+        const FrontEnd* const frontEnd = running();
+        return frontEnd ? std::string(frontEnd->page()) : std::string();
+    }
+
+    bool PageScripts::open(std::string_view page)
+    {
+        FrontEnd* const frontEnd = running();
+        return frontEnd && fits(page) && frontEnd->open(page);
+    }
+
+    bool PageScripts::registered(std::string_view native) const
+    {
+        const FrontEnd* const frontEnd = running();
+        if (!frontEnd || native.empty() || !fits(native))
+        {
+            return false;
+        }
+        const std::uint32_t hash = game::nameHash(native);
+        return std::ranges::any_of(frontEnd->Natives, [hash](const fixes::layout::NativeEntry& entry)
+        {
+            return entry.Hash == hash && entry.Function;
+        });
+    }
+
+    bool PageScripts::call(std::string_view native, std::initializer_list<std::string_view> parameters)
+    {
+        if (parameters.size() > FrontEnd::ParameterCount || !registered(native) || !std::ranges::all_of(parameters, fits))
+        {
+            return false;
+        }
+        Call call = { .Native = std::string(native) };
+        std::ranges::transform(parameters, call.Parameters.begin(), [](std::string_view parameter)
+        {
+            return std::string(parameter);
+        });
+        m_Calls.push_back(std::move(call));
+        return true;
+    }
+
+    void PageScripts::run(FrontEnd& frontEnd)
+    {
+        // One a frame: the update runs the call after the page's script has had its turn.
+        if (m_Calls.empty() || frontEnd.CallPending != 0)
+        {
+            return;
+        }
+        const Call& call = m_Calls.front();
+        store(frontEnd.FunctionName, call.Native);
+        for (std::size_t index = 0; index < call.Parameters.size(); ++index)
+        {
+            store(frontEnd.Parameters[index].data(), call.Parameters[index]);
+        }
+        frontEnd.CallPending = 1;
+        m_Calls.pop_front();
+    }
+
+    ExternVariable* PageScripts::find(FrontEnd& frontEnd, std::string_view name) noexcept
+    {
+        // The table and the hashed part of the name, as GetExternVariable picks them.
+        FrontEnd::VariableTable table = FrontEnd::VariableTable::Other;
+        std::string_view hashed = name;
+        if (startsWith(name, "HUD"))
+        {
+            table = FrontEnd::VariableTable::HUD;
+            hashed = name.substr(3);
+        }
+        else if (startsWith(name, "FE"))
+        {
+            table = FrontEnd::VariableTable::FrontEnd;
+        }
+        if (!fits(name))
+        {
+            return nullptr;
+        }
+        const std::uint32_t hash = game::nameHash(hashed);
+        auto& entries = frontEnd.Variables[static_cast<std::size_t>(table)].Entries;
+        const auto found = std::ranges::find_if(entries, [hash](const ExternVariable& entry)
+        {
+            return entry.Hash == hash && entry.Value;
+        });
+        return found != entries.end() ? &*found : nullptr;
+    }
+
+    std::optional<PageScripts::Value> PageScripts::variable(std::string_view name) const
+    {
+        FrontEnd* const frontEnd = running();
+        const ExternVariable* const entry = frontEnd ? find(*frontEnd, name) : nullptr;
+        if (!entry)
+        {
+            return std::nullopt;
+        }
+        void* const value = entry->Value.get();
+        switch (entry->Type)
+        {
+        case ExternVariable::Kind::Integer:
+            return Value(*static_cast<const std::int32_t*>(value));
+        case ExternVariable::Kind::Float:
+            return Value(*static_cast<const float*>(value));
+        case ExternVariable::Kind::Text: {
+            const auto* const text = static_cast<const char*>(value);
+            return Value(std::string(text, strnlen(text, MaxLength + 1)));
+        }
+        default:
+            return std::nullopt;
+        }
+    }
+
+    bool PageScripts::setVariable(std::string_view name, const Value& value)
+    {
+        FrontEnd* const frontEnd = running();
+        ExternVariable* const entry = frontEnd ? find(*frontEnd, name) : nullptr;
+        if (!entry)
+        {
+            return false;
+        }
+        void* const target = entry->Value.get();
+        const auto text = [&value]
+        {
+            if (const auto* number = std::get_if<std::int32_t>(&value))
+            {
+                return std::format("{}", *number);
+            }
+            if (const auto* number = std::get_if<float>(&value))
+            {
+                return std::format("{}", *number);
+            }
+            return std::get<std::string>(value);
+        };
+        switch (entry->Type)
+        {
+        case ExternVariable::Kind::Integer:
+            if (const auto* number = std::get_if<float>(&value))
+            {
+                *static_cast<std::int32_t*>(target) = static_cast<std::int32_t>(*number);
+            }
+            else if (const auto* integer = std::get_if<std::int32_t>(&value))
+            {
+                *static_cast<std::int32_t*>(target) = *integer;
+            }
+            else
+            {
+                *static_cast<std::int32_t*>(target) = static_cast<std::int32_t>(std::strtol(std::get<std::string>(value).c_str(), nullptr, 10));
+            }
+            break;
+        case ExternVariable::Kind::Float:
+            if (const auto* number = std::get_if<float>(&value))
+            {
+                *static_cast<float*>(target) = *number;
+            }
+            else if (const auto* integer = std::get_if<std::int32_t>(&value))
+            {
+                *static_cast<float*>(target) = static_cast<float>(*integer);
+            }
+            else
+            {
+                *static_cast<float*>(target) = std::strtof(std::get<std::string>(value).c_str(), nullptr);
+            }
+            break;
+        case ExternVariable::Kind::Text:
+            store(static_cast<char*>(target), text());
+            break;
+        default:
+            return false;
+        }
+        ++entry->Accesses;
+        return true;
+    }
+}

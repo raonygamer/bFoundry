@@ -103,6 +103,14 @@ namespace foundry::ui::scene
         return true;
     }
 
+    bool SceneManager::contains(const Scene* scene) const noexcept
+    {
+        return std::ranges::any_of(m_Stack, [scene](const std::unique_ptr<Scene>& entry)
+        {
+            return entry.get() == scene;
+        });
+    }
+
     Scene& SceneManager::replace(std::unique_ptr<Scene> scene)
     {
         pop();

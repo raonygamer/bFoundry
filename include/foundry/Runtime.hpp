@@ -12,6 +12,8 @@
 #include <foundry/mods/ModManager.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/PageScenes.hpp>
+#include <foundry/ui/PageScripts.hpp>
 #include <foundry/ui/TitleMenu.hpp>
 #include <foundry/ui/mods/ModBrowser.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
@@ -69,6 +71,19 @@ namespace foundry
             return m_Scenes;
         }
 
+        // What the front end's pages' scripts do to the game, for scenes that stand in for
+        // them.
+        ui::PageScripts& pageScripts() noexcept
+        {
+            return m_PageScripts;
+        }
+
+        // Scenes shown in place of the front end's pages.
+        ui::PageScenes& pageScenes() noexcept
+        {
+            return m_PageScenes;
+        }
+
         i18n::Internationalization& texts() noexcept
         {
             return m_Texts;
@@ -114,6 +129,8 @@ namespace foundry
         // After the features, whose canvas and input it uses, and before the mods, whose
         // scenes it may hold until it is destroyed after them.
         ui::scene::SceneManager m_Scenes;
+        ui::PageScripts m_PageScripts;
+        ui::PageScenes m_PageScenes;
         ui::options::OptionsMenu m_OptionsMenu;
         ui::TitleMenu m_TitleMenu;
         mods::ModManager m_Mods;

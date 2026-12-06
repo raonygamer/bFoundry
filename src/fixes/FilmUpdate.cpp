@@ -12,7 +12,7 @@ namespace foundry::fixes
 {
     namespace
     {
-        // The front end's update of its film player, with the front end in EBP: lea eax,
+        // The front end state's update of its film player, with the state in EBP: lea eax,
         // [ebp+0x4C]; call 0x209DC0; cmp dword [ebp+0x1F4], 0x37.
         constexpr game::CodeSite Update = { 0x0020F0DE, "8D 45 4C E8 ? ? ? ? 83 BD F4 01 00 00 37" };
     }
@@ -35,10 +35,10 @@ namespace foundry::fixes
         {
             m_Hooks.hookInstruction(Update.Address, [this](bjit::InstructionContext& context)
             {
-                auto& frontEnd = *bjit::toPointer<layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
+                auto& state = *bjit::toPointer<layout::FrontEndState>(context.registerValue(bjit::Register::EBP));
                 for (const Handler& handler : m_Handlers)
                 {
-                    handler(frontEnd);
+                    handler(state);
                 }
             });
         }

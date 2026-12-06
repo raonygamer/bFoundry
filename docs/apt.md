@@ -24,7 +24,7 @@ The game's side of the boundary starts at about 0x112600.
 | Each update | 0x124625 | `AptAdvance(ms)`. |
 | Each render | `FrontEnd::draw` 0x121E60 | `AptDisplay` at 0x121EC1, inside the game's Draw2D begin/end. Each game state's render calls it. |
 | Level unload | 0x122280 | `AptCallFunction("Destruct")` on the level's target, then `AptAdvance(0)`, then `aptLoadMovie("Empty")` into the level. |
-| Front-end stop | `FrontEnd::stopApt` 0x122210 | Frees the four movie slots at FE+0x13A8 (stride 0x8C4), then `AptShutdown(0)`, then a tail jump to `AptAllocatorShutdown`. |
+| Front-end stop | `FrontEnd::stopApt` 0x122210 | Clears the four extern-variable tables at FE+0x13A8 (stride 0x8C4, each with 0x1146F0), then `AptShutdown(0)`, then a tail jump to `AptAllocatorShutdown`. |
 
 Movies are loaded into levels (`_level%d`; the target of level n is FE+0x38BF+n×10) by `aptLoadMovie` (0x110760), which has 21 callers.
 
@@ -87,7 +87,16 @@ Everything that draws (textures, rendering units, matrices, colour transforms an
 
 ### Natives
 
-ActionScript does not call natives directly. A movie sets `externObject.FEFunctionTrigger = 1`, `FEFunctionName` and `FEFunctionParam1` to `FEFunctionParam3`. The game reads them at 0x114A51 and runs the native registered under that name. Natives live in a table of 0x6E entries of (name hash, function) in the front end.
+ActionScript does not call natives directly. A movie sets `externObject.FEFunctionTrigger = 1`, `FEFunctionName` and `FEFunctionParam1` to `FEFunctionParam3`. These are extern variables the front end binds to its own fields at 0x114A10:
+
+| Field | Variable | What |
+|---|---|---|
+| FE+0x4 | | The natives: 0x6E entries of (name hash, function) |
+| FE+0x374 | FEFunctionTrigger | 1 while a call waits |
+| FE+0x378 | FEFunctionName | 32 characters |
+| FE+0x398, +0x3D4, +0x410 | FEFunctionParam1 to 3 | 60 characters each; the setter writes at most 31 |
+
+The front end (`[0x2D199C]`, null in a mission) runs the call in its update, after `AptAdvance`: 0x112F30, called at 0x12465C and 0x1246CA with ESI = FE+4. Where the trigger is 1, it hashes the name with the game's name hash (0xBF2A0, `game::nameHash`), calls the matching function as cdecl `fn(FE+0x398)`, and clears the trigger, the name and the parameters. An unregistered name is cleared without a call. One call runs per update.
 
 `FrontEnd::registerNative` (0x112FC0) takes the name in ECX and the function pushed. There are 77 registrations, made by the enter of a page group or of the front-end state. The memcard group's enter (0x120A70) writes its own into the table without it (MemcardSelectOption, StartAutosaveSelect, StartAutosaveSettings, StartAutosaveChallenge, StartAutosaveProfile, StartBootCheckProfile, StartSaveProfile, StartLoadProfile, StartNewProfile, FE_KeyBoardDone, FE_UpdateCursor, FE_UpdateString), and its leave (0x116440) clears them.
 
@@ -123,7 +132,17 @@ Two groups register their own ToggleInvertLook, ToggleCrouchOnOff, ToggleVibrati
 
 ActionScript reads and writes `FE…` and `HUD…` variables through GetExternVariable and SetExternVariable. The prefix "HUD" (0x2901EC) goes to the HUD; the two-character prefix at 0x293254 goes to the front end's table.
 
-`FrontEnd::bindVariable` (0x1146A0) binds a value to a name's hash (from 0xBF2A0) in that table: 0x70 entries of 0x14 bytes at FE+0xC. A group binds its variables on enter and clears them on leave.
+The callbacks pick one of the front end's tables by the name's prefix, compared without case (`_strnicmp`, 0xA32DA), then look the name's hash up in it (0x17F00):
+
+| Prefix | Table | Hashed |
+|---|---|---|
+| `HUD` | FE+0x1C6C (1) | The name after `HUD` |
+| `FE` | FE+0x2530 (2) | The whole name |
+| Others | FE+0x13A8 (0) | The whole name |
+
+Each table is 4 bytes, then 0x70 entries of 0x14 bytes: type (1 int, 2 float, 5 text of 32 characters), pointer to the bound value, name hash (0xFFFFFFFF where free), bindings, and a count of reads and writes. `FrontEnd::bindVariable` (0x1146A0) binds an int and 0x114560 a text, with the table in EDI and the hash in ESI. A group binds its variables on enter and clears them on leave. SetExternVariable (0x114050) gets the value as text: `atoi` for an int, `atof` for a float, and at most 31 characters for a text; it reads through a null pointer for a name no group has bound.
+
+`ui::PageScripts` reads and writes these tables and calls natives through the trigger as a movie does; see [ui-scenes.md](ui-scenes.md).
 
 The names the game's code holds:
 

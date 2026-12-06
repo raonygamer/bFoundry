@@ -1,5 +1,7 @@
 #include <foundry/ui/TextBindings.hpp>
 
+#include <foundry/game/NameHash.hpp>
+
 #include <foundry/black/Black.hpp>
 #include <foundry/i18n/GameText.hpp>
 
@@ -38,16 +40,7 @@ namespace foundry::ui
 
     std::uint32_t TextBindings::stringID(std::string_view name) noexcept
     {
-        const std::uint32_t* const table = black::StringTable::hashTable.get();
-        std::uint32_t result = ~0u;
-        for (const char character : name)
-        {
-            // As the game's: the character sign-extended (movsx), the shift arithmetic (sar).
-            // Names are ASCII, so the index stays within the table.
-            const auto index = (result & 0xFFu) ^ static_cast<std::uint32_t>(static_cast<std::int32_t>(static_cast<std::int8_t>(character)));
-            result = static_cast<std::uint32_t>(static_cast<std::int32_t>(result) >> 8) ^ table[index & 0xFFu];
-        }
-        return result;
+        return game::nameHash(name);
     }
 
     GPointer<apt::CIH> TextBindings::field(GPointer<apt::CIH> clip, std::string_view variable)
