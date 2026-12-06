@@ -30,8 +30,8 @@ namespace blackout::mods
     struct ModEntry
     {
         InstalledMod Package;
-        // What becomes of it: Enabled, Disabled, Restart to enable or to disable, Load
-        // failed, or why it cannot load.
+        // What becomes of it: Enabled, Disabled, Restart to enable or to disable,
+        // Unloading, Requires and the mod it waits for, Load failed, or why it cannot load.
         std::string Status;
         // The name of a mod that needs it, which keeps it on; empty where none does.
         std::string Blocker;
@@ -43,6 +43,8 @@ namespace blackout::mods
         bool Loaded = false;
         // Whether it starts at the next run and not in this one, or the other way.
         bool PendingRestart = false;
+        // Whether it starts and stops as it is turned on and off.
+        bool Reloadable = false;
     };
 
     // The mods the runtime loads from the mods folder: it finds them, orders them by what
@@ -147,6 +149,8 @@ namespace blackout::mods
         void closeLater(std::unique_ptr<LoadedMod> mod);
         // Whether a library of uuid's mod is closing, or stays though it stopped.
         bool closing(const std::string& uuid) const;
+        // Whether the mod or the runtime reference names has started.
+        bool started(const std::string& reference) const;
         // The name of a mod to load at the next run that needs uuid's mod, or empty.
         std::string blocker(const std::string& uuid, const LoadPlan& plan) const;
 

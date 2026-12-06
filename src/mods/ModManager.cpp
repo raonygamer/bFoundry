@@ -119,11 +119,43 @@ namespace blackout::mods
             entry.Enabled = mod.Info.AlwaysActive || m_Preferences.enabled(uuid, mod.Info.DefaultEnabled);
             entry.Loaded = m_Loaded.contains(uuid);
             const bool loads = LoadOrder::loads(plan, uuid);
-            entry.PendingRestart = loads != entry.Loaded && !(loads && m_Failed.contains(uuid));
+            entry.Reloadable = mod.Info.Reloadable;
+            const bool unloading = std::ranges::any_of(m_Unloads, [&](const std::unique_ptr<Unload>& unload)
+            {
+                return unload->UUID == uuid && unload->Result == Unload::State::Pending;
+            });
+            // A reloadable mod whose dependency loads at the next run waits for it, as it
+            // starts once that has, rather than for a restart of its own.
+            std::string waiting;
+            if (mod.Info.Reloadable && loads && !entry.Loaded && !m_Failed.contains(uuid) && !closing(uuid))
+            {
+                for (const Dependency& dependency : mod.Info.Dependencies)
+                {
+                    if (dependency.Optional || started(dependency.Reference))
+                    {
+                        continue;
+                    }
+                    const auto needed = std::ranges::find_if(m_Installed, [&](const auto& other)
+                    {
+                        return names(dependency.Reference, other.second);
+                    });
+                    waiting = needed != m_Installed.end() ? needed->second.Info.Name : dependency.Reference;
+                    break;
+                }
+            }
+            entry.PendingRestart = loads != entry.Loaded && !(loads && m_Failed.contains(uuid)) && waiting.empty() && !unloading;
             if (const auto problem = plan.Problems.find(uuid); problem != plan.Problems.end())
             {
                 entry.Status = problem->second;
                 entry.Status.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(entry.Status.front())));
+            }
+            else if (unloading)
+            {
+                entry.Status = "Unloading";
+            }
+            else if (!waiting.empty())
+            {
+                entry.Status = "Requires " + waiting;
             }
             else if (entry.PendingRestart)
             {
@@ -220,6 +252,14 @@ namespace blackout::mods
         return true;
     }
 
+    bool ModManager::started(const std::string& reference) const
+    {
+        return reference == m_Runtime.ID || reference == m_Runtime.UUID || std::ranges::any_of(m_Started, [&](const std::unique_ptr<LoadedMod>& mod)
+        {
+            return names(reference, mod->Package);
+        });
+    }
+
     bool ModManager::closing(const std::string& uuid) const
     {
         return std::ranges::any_of(m_Unloads, [&](const std::unique_ptr<Unload>& unload)
@@ -264,13 +304,6 @@ namespace blackout::mods
                 m_Failed.erase(uuid);
             }
         }
-        const auto loaded = [this](const std::string& reference)
-        {
-            return reference == m_Runtime.ID || reference == m_Runtime.UUID || std::ranges::any_of(m_Started, [&](const std::unique_ptr<LoadedMod>& mod)
-            {
-                return names(reference, mod->Package);
-            });
-        };
         // In the plan's order, so that what one needs has started before it.
         for (const InstalledMod* mod : plan.Order)
         {
@@ -281,7 +314,7 @@ namespace blackout::mods
             }
             const bool ready = std::ranges::all_of(mod->Info.Dependencies, [&](const Dependency& dependency)
             {
-                return dependency.Optional || loaded(dependency.Reference);
+                return dependency.Optional || started(dependency.Reference);
             });
             if (!ready)
             {
