@@ -1,11 +1,11 @@
-#include <blackout/ui/options/OptionsViewport.hpp>
+#include <foundry/ui/options/OptionsViewport.hpp>
 
-#include <blackout/ui/MenuScript.hpp>
-#include <blackout/ui/TextBindings.hpp>
+#include <foundry/ui/MenuScript.hpp>
+#include <foundry/ui/TextBindings.hpp>
 
 #include <algorithm>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     namespace
     {

@@ -1,13 +1,13 @@
-#include <blackout/display/GameBrightness.hpp>
+#include <foundry/display/GameBrightness.hpp>
 
-#include <blackout/black/Black.hpp>
-#include <blackout/fixes/WorldLayout.hpp>
-#include <blackout/interface/HUDLayout.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/interface/HUDLayout.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::display::brightness
+namespace foundry::display::brightness
 {
     namespace
     {

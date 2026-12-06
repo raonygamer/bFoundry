@@ -1,6 +1,6 @@
-#include <blackout/mods/Manifest.hpp>
+#include <foundry/mods/Manifest.hpp>
 
-#include <blackout/platform/SharedLibrary.hpp>
+#include <foundry/platform/SharedLibrary.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -11,7 +11,7 @@
 #include <set>
 #include <stdexcept>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     namespace
     {

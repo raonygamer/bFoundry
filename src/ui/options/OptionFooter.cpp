@@ -1,13 +1,13 @@
-#include <blackout/ui/options/OptionFooter.hpp>
+#include <foundry/ui/options/OptionFooter.hpp>
 
-#include <blackout/i18n/Captions.hpp>
-#include <blackout/ui/MenuScript.hpp>
+#include <foundry/i18n/Captions.hpp>
+#include <foundry/ui/MenuScript.hpp>
 
 #include <bit>
 #include <cstddef>
 #include <string_view>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     namespace
     {
@@ -21,7 +21,7 @@ namespace blackout::ui::options
         constexpr float RowPitch = 28.f;
         // The colour a command that cannot run now is shown at.
         constexpr float Dimmed = .45f;
-        constexpr std::string_view SettingsLabel = "blackout-interface/settings";
+        constexpr std::string_view SettingsLabel = "foundry-interface/settings";
     }
 
     bool OptionFooter::bind(MenuScript& script, TextBindings& texts, GPointer<apt::CIH> legend, FooterControls& controls)

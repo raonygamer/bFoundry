@@ -1,13 +1,13 @@
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
-#include <blackout/apt/AptCharacter.hpp>
-#include <blackout/apt/AptValue.hpp>
-#include <blackout/fixes/FrontEndLayout.hpp>
-#include <blackout/fixes/PhysicsLayout.hpp>
-#include <blackout/fixes/WorldLayout.hpp>
-#include <blackout/interface/Draw2D.hpp>
-#include <blackout/interface/HUDLayout.hpp>
-#include <blackout/ui/MenuFont.hpp>
+#include <foundry/apt/AptCharacter.hpp>
+#include <foundry/apt/AptValue.hpp>
+#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/fixes/PhysicsLayout.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/interface/Draw2D.hpp>
+#include <foundry/interface/HUDLayout.hpp>
+#include <foundry/ui/MenuFont.hpp>
 
 #include <array>
 
@@ -15,10 +15,10 @@
 // libhat's notation, and the evidence for its name and signature.
 namespace black
 {
-    namespace layout = blackout::fixes::layout;
-    namespace hud = blackout::interface::layout;
-    namespace draw2d = blackout::interface::draw2d;
-    namespace apt = blackout::apt;
+    namespace layout = foundry::fixes::layout;
+    namespace hud = foundry::interface::layout;
+    namespace draw2d = foundry::interface::draw2d;
+    namespace apt = foundry::apt;
 
     // Read as the game by its loop (0x20F6E5) and its clock's users (0x17B314, 0x206180).
     constinit GPointer<GPointer<layout::Game>>::Resolved Game::current = { "Game::current", 0x002D45F0 };
@@ -48,7 +48,7 @@ namespace black
     constinit GPointer<bjit::Address>::Resolved Draw2D::material = { "Draw2D::material", 0x0056EF30 };
     constinit GPointer<bjit::Address>::Resolved Draw2D::appliedTextures = { "Draw2D::appliedTextures", 0x002B29B8 };
     constinit GPointer<bjit::Address>::Resolved Draw2D::appliedMaterial = { "Draw2D::appliedMaterial", 0x002F36EC };
-    constinit GPointer<GPointer<blackout::ui::Font>>::Resolved Draw2D::textFont = { "Draw2D::textFont", 0x002F433C };
+    constinit GPointer<GPointer<foundry::ui::Font>>::Resolved Draw2D::textFont = { "Draw2D::textFont", 0x002F433C };
     // The front end's draw tests vertexCount before its flush: mov eax, [0x2F3710] (0x121ECD).
     constinit GPointer<std::uint32_t>::Resolved Batch2D::vertexCount = { "Batch2D::vertexCount", 0x002F3710 };
     constinit GPointer<draw2d::BatchVertex>::Resolved Batch2D::vertices = { "Batch2D::vertices", 0x00563120 };
@@ -96,7 +96,7 @@ namespace black
 
     // Sets the 2D flags at 0x2F3694 and 0x2F3714; the front end's (0x121E7D) and the HUD's.
     constinit GFunction<void()>::Resolved Draw2D::begin = { "Draw2D::begin", Cdecl, { 0x000D99A0, "83 EC 20 B8 01 00 00 00 53 33 C9 56 A3 ? ? ? ? A2" } };
-    constinit GFunction<void(GPointer<const blackout::ui::Font>, GPointer<const char16_t>, float, float, float, GPointer<const std::array<float, 4>>)>::Resolved Draw2D::text = { "Draw2D::text", Stdcall, { 0x000D9600, "55 8B EC 81 EC 9C 00 00 00 8B 45 0C 0F B7 00" } };
+    constinit GFunction<void(GPointer<const foundry::ui::Font>, GPointer<const char16_t>, float, float, float, GPointer<const std::array<float, 4>>)>::Resolved Draw2D::text = { "Draw2D::text", Stdcall, { 0x000D9600, "55 8B EC 81 EC 9C 00 00 00 8B 45 0C 0F B7 00" } };
     // The front end's from 0x121EDB.
     constinit GFunction<void()>::Resolved Draw2D::end = { "Draw2D::end", Cdecl, { 0x000D3740, "A1 ? ? ? ? 85 C0 8B 0D ? ? ? ? BA 01 00 00 00 75 18" } };
     // Binds each stage's texture from the material at 0x56EF30 where it differs from what it
@@ -133,9 +133,9 @@ namespace black
     constinit GFunction<void(std::uint32_t)>::Resolved World::waitForLoader = { "World::waitForLoader", Stdcall, { 0x001F9130, "8B 0D ? ? ? ? 85 C9 74 5B 83 B9" } };
 
     // push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Returns with ret 0x20.
-    constinit GFunction<void(GPointer<blackout::fixes::layout::WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved WeaponInstance::updateFire = { "WeaponInstance::updateFire", Stdcall, { 0x001EEFD0, "51 53 55 8B 6C 24 10 8A D8 8B 85 F0" } };
+    constinit GFunction<void(GPointer<foundry::fixes::layout::WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved WeaponInstance::updateFire = { "WeaponInstance::updateFire", Stdcall, { 0x001EEFD0, "51 53 55 8B 6C 24 10 8A D8 8B 85 F0" } };
     // sub esp, 8; push ebp; mov ebp, [esp+0x10]. Returns with ret 4.
-    constinit GFunction<void(GPointer<blackout::fixes::layout::AnimationController>)>::Resolved AnimationController::update = { "AnimationController::update", Stdcall, { 0x0017B130, "83 EC 08 55 8B 6C 24 10 33 C0 8B CD" } };
+    constinit GFunction<void(GPointer<foundry::fixes::layout::AnimationController>)>::Resolved AnimationController::update = { "AnimationController::update", Stdcall, { 0x0017B130, "83 EC 08 55 8B 6C 24 10 33 C0 8B CD" } };
 
     // Thiscall, ret 4: the string with the ID in the language tables at +0xCE8, of which
     // there are 11; null while the table is not loaded (the byte at 0x2F3B0E).
@@ -143,13 +143,13 @@ namespace black
 
     // Ret 0x14; holds an empty EAStringC (inc word [0x2AC7EC]) and reads the interpreter's
     // mpCurrentFunction at +0x30.
-    constinit GFunction<bool(GPointer<blackout::apt::ActionInterpreter>, GPointer<blackout::apt::Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved AptActionInterpreter::setVariable = { "AptActionInterpreter::setVariable", Stdcall, { 0x00100DB0, "51 66 FF 05 ? ? ? ? 53 55 8B 6C 24 14 8B D8" } };
+    constinit GFunction<bool(GPointer<foundry::apt::ActionInterpreter>, GPointer<foundry::apt::Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved AptActionInterpreter::setVariable = { "AptActionInterpreter::setVariable", Stdcall, { 0x00100DB0, "51 66 FF 05 ? ? ? ? 53 55 8B 6C 24 14 8B D8" } };
     // Thiscall, ret 0x18.
-    constinit GFunction<GPointer<blackout::apt::Value>(GPointer<blackout::apt::Value>, GPointer<blackout::apt::Value>, GPointer<const blackout::apt::EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved AptActionInterpreter::getVariable = { "AptActionInterpreter::getVariable", Stdcall, { 0x000F8A90, "83 EC 0C 66 FF 05 ? ? ? ? 53 55 56 89 4C 24 10 8B 4C 24 24" } };
+    constinit GFunction<GPointer<foundry::apt::Value>(GPointer<foundry::apt::Value>, GPointer<foundry::apt::Value>, GPointer<const foundry::apt::EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved AptActionInterpreter::getVariable = { "AptActionInterpreter::getVariable", Stdcall, { 0x000F8A90, "83 EC 0C 66 FF 05 ? ? ? ? 53 55 56 89 4C 24 10 8B 4C 24 24" } };
     // Takes a string from the free list at 0x2F4310, or allocates 0x10 bytes.
-    constinit GFunction<GPointer<blackout::apt::String>(GPointer<const char>)>::Resolved AptString::Create = { "AptString::Create", Cdecl, { 0x000F5600, "55 8B 6C 24 08 56 57 8B 3D ? ? ? ? 85 FF 0F 84" } };
+    constinit GFunction<GPointer<foundry::apt::String>(GPointer<const char>)>::Resolved AptString::Create = { "AptString::Create", Cdecl, { 0x000F5600, "55 8B 6C 24 08 56 57 8B 3D ? ? ? ? 85 FF 0F 84" } };
     // Stdcall, ret 4: the pool's action queue at +0x80.
-    constinit GFunction<void(GPointer<blackout::apt::AnimationPool>)>::Resolved AptAnimationPoolData::runActions = { "AptAnimationPoolData::runActions", Stdcall, { 0x0010F180, "83 EC 08 8B 44 24 0C 53 56 8B B0 80 00 00 00 8B 5E 04 3B 5E 08" } };
+    constinit GFunction<void(GPointer<foundry::apt::AnimationPool>)>::Resolved AptAnimationPoolData::runActions = { "AptAnimationPoolData::runActions", Stdcall, { 0x0010F180, "83 EC 08 8B 44 24 0C 53 56 8B B0 80 00 00 00 8B 5E 04 3B 5E 08" } };
     // Starts the bounds from the empty ones at 0x295D10 and 0x296004.
     constinit GFunction<void()>::Resolved AptCIH::measureBounds = { "AptCIH::measureBounds", Cdecl, { 0x000E9310, "F3 0F 10 05 ? ? ? ? F3 0F 10 0D ? ? ? ? 50 F3 0F 11 00" } };
 
@@ -162,15 +162,15 @@ namespace black
     // Which Castaway's Apt no longer has: through setVariable (0x101881).
     constinit GFunction<void(GPointer<const char>, GPointer<const char>)>::Resolved AptSetVariable = { "AptSetVariable", Cdecl, { 0x00101790, "51 53 56 8B 35 ? ? ? ? 33 DB 3B F3 57 0F 84" } };
     // Walks gpPool's levels.
-    constinit GFunction<GPointer<blackout::apt::CIH>()>::Resolved AptGetAnimationAtLevel = { "AptGetAnimationAtLevel", Cdecl, { 0x000F3E20, "57 8B F8 A1 ? ? ? ? 85 C0 0F 84" } };
+    constinit GFunction<GPointer<foundry::apt::CIH>()>::Resolved AptGetAnimationAtLevel = { "AptGetAnimationAtLevel", Cdecl, { 0x000F3E20, "57 8B F8 A1 ? ? ? ? 85 C0 0F 84" } };
     // The front end calls it each update at 0x124625.
     constinit GFunction<void(std::uint32_t)>::Resolved AptAdvance = { "AptAdvance", Cdecl, { 0x00112520, "55 8B EC 83 E4 F8 81 EC 84 01 00 00 53 56 57 33 C0 B9 60 00 00 00" } };
     // Thiscall, ret 8; the front end calls it at 0x121EC1.
     constinit GFunction<void(std::uint32_t, std::uint32_t)>::Resolved AptDisplay = { "AptDisplay", Stdcall, { 0x0010B400, "81 EC 84 00 00 00 8B 01 8B 08 A0 ? ? ? ? 55 56 33 F6" } };
 
-    std::span<blackout::detail::ResolvedAddress* const> symbols() noexcept
+    std::span<foundry::detail::ResolvedAddress* const> symbols() noexcept
     {
-        static constinit const auto All = std::to_array<blackout::detail::ResolvedAddress*>({
+        static constinit const auto All = std::to_array<foundry::detail::ResolvedAddress*>({
             &Allocator::malloc,
             &Allocator::realloc,
             &Allocator::free,

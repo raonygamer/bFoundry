@@ -1,13 +1,13 @@
-#include <blackout/input/dualsense/WeaponAim.hpp>
+#include <foundry/input/dualsense/WeaponAim.hpp>
 
-#include <blackout/input/dualsense/TriggerProfile.hpp>
+#include <foundry/input/dualsense/TriggerProfile.hpp>
 
 #include <bjit/Memory.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {

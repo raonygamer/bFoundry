@@ -2,7 +2,7 @@
 #include "PolygonFit.hpp"
 #include <algorithm>
 
-namespace blackout::text
+namespace foundry::text
 {
     std::vector<GlyphCell> GlyphRegions::separate(const BitmapFace& face, GlyphCell cell)
     {

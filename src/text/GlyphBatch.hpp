@@ -2,12 +2,12 @@
 
 #include "reconstruction/BitmapFace.hpp"
 
-#include <blackout/interface/Draw2D.hpp>
+#include <foundry/interface/Draw2D.hpp>
 
 #include <set>
 #include <span>
 
-namespace blackout::text
+namespace foundry::text
 {
     // Widens the 2D batch's quads of a font's outlined glyphs by a margin, so that their
     // edges' coverage, which reaches past the cells, is drawn. The widened vertices' U and V

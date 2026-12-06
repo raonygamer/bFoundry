@@ -1,11 +1,11 @@
-#include <blackout/ui/options/OptionList.hpp>
+#include <foundry/ui/options/OptionList.hpp>
 
-#include <blackout/i18n/Captions.hpp>
-#include <blackout/ui/MenuScript.hpp>
-#include <blackout/ui/animation/SelectorLayout.hpp>
-#include <blackout/ui/options/OptionCatalog.hpp>
+#include <foundry/i18n/Captions.hpp>
+#include <foundry/ui/MenuScript.hpp>
+#include <foundry/ui/animation/SelectorLayout.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -13,7 +13,7 @@
 #include <format>
 #include <numeric>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     namespace
     {

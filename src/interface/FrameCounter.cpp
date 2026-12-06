@@ -1,15 +1,15 @@
-#include <blackout/interface/FrameCounter.hpp>
+#include <foundry/interface/FrameCounter.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/black/Black.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
-#include <blackout/interface/HUDLayout.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/interface/HUDLayout.hpp>
 
-#include <blackout/GAllocator.hpp>
-#include <blackout/HookGroup.hpp>
+#include <foundry/GAllocator.hpp>
+#include <foundry/HookGroup.hpp>
 
-#include <brunner/Presentation.hpp>
+#include <runner/Presentation.hpp>
 
 #include <bjit/Memory.hpp>
 
@@ -19,7 +19,7 @@
 #include <cstddef>
 #include <format>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

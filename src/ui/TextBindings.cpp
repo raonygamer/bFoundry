@@ -1,12 +1,12 @@
-#include <blackout/ui/TextBindings.hpp>
+#include <foundry/ui/TextBindings.hpp>
 
-#include <blackout/black/Black.hpp>
-#include <blackout/i18n/GameText.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/i18n/GameText.hpp>
 
 #include <algorithm>
 #include <cstring>
 
-namespace blackout::ui
+namespace foundry::ui
 {
     namespace
     {

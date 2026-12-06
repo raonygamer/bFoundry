@@ -1,7 +1,7 @@
 #include "ContourGeometry.hpp"
 #include <algorithm>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {

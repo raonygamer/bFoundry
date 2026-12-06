@@ -1,15 +1,15 @@
-#include <blackout/mods/ModDiscovery.hpp>
+#include <foundry/mods/ModDiscovery.hpp>
 
-#include <blackout/mods/ModPreferences.hpp>
-#include <blackout/platform/SharedLibrary.hpp>
+#include <foundry/mods/ModPreferences.hpp>
+#include <foundry/platform/SharedLibrary.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 #include <utility>
 #include <vector>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     namespace
     {

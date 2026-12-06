@@ -1,6 +1,6 @@
-#include <blackout/fixes/PhysicsLayout.hpp>
+#include <foundry/fixes/PhysicsLayout.hpp>
 
-namespace blackout::fixes::layout
+namespace foundry::fixes::layout
 {
     void PhysicsBody::rescale(float ratio, const Vector4& gravity)
     {

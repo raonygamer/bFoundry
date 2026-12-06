@@ -1,12 +1,12 @@
-#include <blackout/ui/animation/MenuAnimation.hpp>
+#include <foundry/ui/animation/MenuAnimation.hpp>
 
-#include <blackout/ui/MenuScript.hpp>
+#include <foundry/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <array>
 #include <string_view>
 
-namespace blackout::ui::animation
+namespace foundry::ui::animation
 {
     namespace
     {

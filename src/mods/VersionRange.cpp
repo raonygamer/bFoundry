@@ -1,9 +1,9 @@
-#include <blackout/mods/VersionRange.hpp>
+#include <foundry/mods/VersionRange.hpp>
 
 #include <algorithm>
 #include <ranges>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     bool VersionRange::Bound::holds(const ModVersion& version) const
     {

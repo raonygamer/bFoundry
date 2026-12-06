@@ -1,10 +1,10 @@
-#include <blackout/apt/AptCharacter.hpp>
+#include <foundry/apt/AptCharacter.hpp>
 
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
 #include <bjit/Memory.hpp>
 
-namespace blackout::apt
+namespace foundry::apt
 {
     namespace
     {

@@ -1,13 +1,13 @@
-#include <blackout/fixes/FrameClock.hpp>
+#include <foundry/fixes/FrameClock.hpp>
 
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/fixes/WorldLayout.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/HookGroup.hpp>
+#include <foundry/HookGroup.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <mutex>
 #include <utility>
 
-namespace blackout::fixes
+namespace foundry::fixes
 {
     namespace
     {

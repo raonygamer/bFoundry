@@ -1,17 +1,17 @@
-#include <blackout/ui/options/RootOptions.hpp>
+#include <foundry/ui/options/RootOptions.hpp>
 
-#include <blackout/i18n/Captions.hpp>
-#include <blackout/ui/MenuScript.hpp>
-#include <blackout/ui/TextBindings.hpp>
-#include <blackout/ui/options/OptionCatalog.hpp>
+#include <foundry/i18n/Captions.hpp>
+#include <foundry/ui/MenuScript.hpp>
+#include <foundry/ui/TextBindings.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 #include <format>
 #include <span>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     namespace
     {

@@ -1,12 +1,12 @@
-#include <blackout/input/desktop/DesktopWindow.hpp>
+#include <foundry/input/desktop/DesktopWindow.hpp>
 
-#include <blackout/input/controls/ActiveDevice.hpp>
-#include <blackout/input/desktop/DesktopKeys.hpp>
-#include <blackout/input/keyboard/KeyboardPad.hpp>
+#include <foundry/input/controls/ActiveDevice.hpp>
+#include <foundry/input/desktop/DesktopKeys.hpp>
+#include <foundry/input/keyboard/KeyboardPad.hpp>
 
-#include <brunner/Input.hpp>
+#include <runner/Input.hpp>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {
@@ -15,7 +15,7 @@ namespace blackout::input
         constexpr std::chrono::milliseconds RelativeTimeout{ 250 };
     }
 
-    DesktopWindow::DesktopWindow(brunner::Input& input, ActiveDevice& device, DesktopKeys& keys, KeyboardPad& pad) noexcept :
+    DesktopWindow::DesktopWindow(runner::Input& input, ActiveDevice& device, DesktopKeys& keys, KeyboardPad& pad) noexcept :
         m_Input(input),
         m_Device(device),
         m_Keys(keys),
@@ -63,7 +63,7 @@ namespace blackout::input
         }
         m_Focused = true;
         const std::uint32_t buttons = m_Input.mouseButtons();
-        const brunner::MouseMotion motion = m_Input.takeMouseMotion();
+        const runner::MouseMotion motion = m_Input.takeMouseMotion();
         const PointerPacket packet = { .Down = buttons & ~m_Buttons, .Up = m_Buttons & ~buttons, .MotionOrWheel = motion.X != 0.f || motion.Y != 0.f || motion.Wheel != 0 };
         m_Buttons = buttons;
         if ((packet.Down != 0 || packet.Up != 0 || packet.MotionOrWheel) && m_Device.pointer(packet))

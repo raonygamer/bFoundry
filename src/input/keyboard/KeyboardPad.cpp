@@ -1,8 +1,8 @@
-#include <blackout/input/keyboard/KeyboardPad.hpp>
+#include <foundry/input/keyboard/KeyboardPad.hpp>
 
 #include <array>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {
@@ -27,11 +27,11 @@ namespace blackout::input
         }
         if (m_Pause == PauseAction::Start)
         {
-            sample.Pad.Buttons |= brunner::ControllerPad::Start;
+            sample.Pad.Buttons |= runner::ControllerPad::Start;
         }
         else if (m_Pause == PauseAction::Back && menu)
         {
-            sample.Pad.Analog[brunner::ControllerPad::B] = 255;
+            sample.Pad.Analog[runner::ControllerPad::B] = 255;
         }
     }
 
@@ -59,11 +59,11 @@ namespace blackout::input
         applyPause(result, menu);
         if ((!playing && !typing && (enter || space)) || std::chrono::steady_clock::now() < m_ConfirmUntil)
         {
-            result.Pad.Analog[brunner::ControllerPad::A] = 255;
+            result.Pad.Analog[runner::ControllerPad::A] = 255;
         }
         if ((!playing && !typing && back) || mouseBack)
         {
-            result.Pad.Analog[brunner::ControllerPad::B] = 255;
+            result.Pad.Analog[runner::ControllerPad::B] = 255;
         }
         if (!playing)
         {

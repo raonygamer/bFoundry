@@ -1,9 +1,9 @@
-#include <blackout/input/camera/LookController.hpp>
+#include <foundry/input/camera/LookController.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::input::layout
+namespace foundry::input::layout
 {
     namespace
     {

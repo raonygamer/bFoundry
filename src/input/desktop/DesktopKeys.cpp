@@ -1,14 +1,14 @@
-#include <blackout/input/desktop/DesktopKeys.hpp>
+#include <foundry/input/desktop/DesktopKeys.hpp>
 
-#include <blackout/input/controls/ActiveDevice.hpp>
+#include <foundry/input/controls/ActiveDevice.hpp>
 
-#include <brunner/Input.hpp>
+#include <runner/Input.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <iterator>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {
@@ -166,7 +166,7 @@ namespace blackout::input
         }
     }
 
-    DesktopKeys::DesktopKeys(brunner::Input& input, const ActiveDevice& device) noexcept :
+    DesktopKeys::DesktopKeys(runner::Input& input, const ActiveDevice& device) noexcept :
         m_Input(input),
         m_Device(device)
     {
@@ -199,7 +199,7 @@ namespace blackout::input
         {
             return {};
         }
-        const char32_t typed = key < keys::MouseKeys ? m_Input.keyCharacter(static_cast<brunner::KeyPosition>(key)) : 0;
+        const char32_t typed = key < keys::MouseKeys ? m_Input.keyCharacter(static_cast<runner::KeyPosition>(key)) : 0;
         if (typed <= U' ' || typed >= 0x7F)
         {
             return std::string(named);
@@ -239,7 +239,7 @@ namespace blackout::input
         case keys::Alt:
             return m_Input.keyHeld(keys::LeftAlt) || m_Input.keyHeld(keys::RightAlt);
         default:
-            return key != 0 && key < keys::MouseKeys && m_Input.keyHeld(static_cast<brunner::KeyPosition>(key));
+            return key != 0 && key < keys::MouseKeys && m_Input.keyHeld(static_cast<runner::KeyPosition>(key));
         }
     }
 

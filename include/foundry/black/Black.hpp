@@ -1,0 +1,344 @@
+#pragma once
+
+#include <foundry/Export.hpp>
+
+#include <foundry/GFunction.hpp>
+#include <foundry/GPointer.hpp>
+
+#include <array>
+#include <cstdint>
+#include <span>
+
+namespace foundry::apt
+{
+    struct ActionInterpreter;
+    struct AnimationPool;
+    struct CIH;
+    struct EAString;
+    struct String;
+    struct StringData;
+    struct Value;
+}
+
+namespace foundry::fixes::layout
+{
+    struct AnimationController;
+    struct FilmEntry;
+    struct FrontEnd;
+    struct Game;
+    struct PhysicsSystem;
+    struct WeaponInstance;
+    struct World;
+}
+
+namespace foundry::interface::draw2d
+{
+    struct BatchVertex;
+}
+
+namespace foundry::interface::layout
+{
+    struct Display;
+    struct HUDAnchor;
+    struct Viewport;
+}
+
+namespace foundry::ui
+{
+    struct Font;
+}
+
+// The game's functions and data the runtime has inventoried, each at its place in the USA
+// release (src/black/Black.cpp), a function with the code that shows it is there, by the
+// game's own names where they are known and otherwise named for what they do. The runtime
+// finds them as it starts; each is null where the release being run differs. Every one is
+// also named in the symbol table by its name here, as "FrontEnd::draw", for mods that look
+// the game up by name.
+namespace black
+{
+    using foundry::GFunction;
+    using foundry::GPointer;
+    using foundry::SymbolKind;
+
+    inline constexpr auto Cdecl = bjit::CallingConvention::Cdecl;
+    inline constexpr auto Stdcall = bjit::CallingConvention::Stdcall;
+
+    // The game's own heap, through its C runtime, which takes its own lock.
+    struct Allocator
+    {
+        FOUNDRY_API static GFunction<GPointer<void>(std::uint32_t)>::Resolved malloc;
+        FOUNDRY_API static GFunction<GPointer<void>(GPointer<void>, std::uint32_t)>::Resolved realloc;
+        FOUNDRY_API static GFunction<void(GPointer<void>)>::Resolved free;
+    };
+
+    // The game: its clock, its state, its options and its fonts.
+    struct Game
+    {
+        FOUNDRY_API static GPointer<GPointer<foundry::fixes::layout::Game>>::Resolved current;
+    };
+
+    // The level being played.
+    struct World
+    {
+        // Null outside a level.
+        FOUNDRY_API static GPointer<GPointer<foundry::fixes::layout::World>>::Resolved current;
+        // Waits for the world's loader at the end of each frame; its argument is not known.
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved waitForLoader;
+    };
+
+    struct GameTimer
+    {
+        // The frames shown, which a clock's update compares with the last it saw (0xBE3F3).
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved frame;
+        // The seconds of a step at the console's frame rate: a thirtieth.
+        FOUNDRY_API static GPointer<float>::Resolved retailStep;
+    };
+
+    struct PhysicsSystem
+    {
+        FOUNDRY_API static GPointer<GPointer<foundry::fixes::layout::PhysicsSystem>>::Resolved current;
+    };
+
+    // The TV's shape, and the views and the 2D stage set up for it.
+    struct Display
+    {
+        // Read by the view setup at 0x15A960.
+        FOUNDRY_API static GPointer<GPointer<foundry::interface::layout::Display>>::Resolved current;
+        // The viewport the game draws into, in pixels of its 640 by 480 frame.
+        FOUNDRY_API static GPointer<foundry::interface::layout::Viewport>::Resolved viewport;
+        // How far the Flash stage reaches past each side of 640 at the display's aspect:
+        // 106.67 = 320 × (16:9 ÷ 4:3 − 1) for a widescreen TV, which the view setup reads.
+        FOUNDRY_API static GPointer<float>::Resolved stageInset;
+    };
+
+    struct PictureSetup
+    {
+        // The brightness the picture setup's page reads back, from 0 to 100.
+        FOUNDRY_API static GPointer<std::int32_t>::Resolved brightness;
+    };
+
+    // The language the game plays in.
+    struct Language
+    {
+        // Its index.
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved current;
+        // The speech files' suffixes, by the language's index: "EN", "FR" and so on.
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved speechSuffixes;
+    };
+
+    struct FrontEnd
+    {
+        // Null in a mission.
+        FOUNDRY_API static GPointer<GPointer<foundry::fixes::layout::FrontEnd>>::Resolved current;
+        // The films it plays, layout::FilmCount of them.
+        FOUNDRY_API static GPointer<foundry::fixes::layout::FilmEntry>::Resolved films;
+        // Draws the front end over the frame: its films' surface, then Apt's movies through
+        // AptDisplay, within Draw2D's begin and end. The front end in EDI.
+        FOUNDRY_API static GFunction<void()>::Resolved draw;
+        // Makes the front end's text again, on its player.
+        FOUNDRY_API static GFunction<void()>::Resolved rebuildText;
+    };
+
+    // The game's 2D drawing.
+    struct Draw2D
+    {
+        // The texture of each stage the 2D drawing asks for, 0 for none, bound when it next
+        // draws; the first is the batch's.
+        FOUNDRY_API static GPointer<bjit::Address>::Resolved material;
+        // The texture of each stage applyMaterial last bound. Where material holds the same,
+        // the stage keeps what D3DDevice_SetTexture bound since, which other drawing calls
+        // directly.
+        FOUNDRY_API static GPointer<bjit::Address>::Resolved appliedTextures;
+        // The material applyMaterial last set.
+        FOUNDRY_API static GPointer<bjit::Address>::Resolved appliedMaterial;
+        // The font its text draws in, which the game sets at 0xC0400.
+        FOUNDRY_API static GPointer<GPointer<foundry::ui::Font>>::Resolved textFont;
+
+        FOUNDRY_API static GFunction<void()>::Resolved begin;
+        // Queues text, UTF-16 and ended by a zero, in a font at x and y in the viewport's
+        // pixels, size pixels high, in a colour: red, green, blue and alpha.
+        FOUNDRY_API static GFunction<void(GPointer<const foundry::ui::Font>, GPointer<const char16_t>, float, float, float, GPointer<const std::array<float, 4>>)>::Resolved text;
+        FOUNDRY_API static GFunction<void()>::Resolved end;
+        // Sets the 2D drawing's textures from its material.
+        FOUNDRY_API static GFunction<void()>::Resolved applyMaterial;
+        // A HUD list's item: a solid rectangle, {x, y, width, height} then its colour, as the
+        // title's fade over the whole screen is.
+        FOUNDRY_API static GFunction<void(GPointer<const float>)>::Resolved solidRectangle;
+    };
+
+    // The batch the 2D drawing queues its shapes in. Each shape's points are in EAX, each
+    // {x, y}; the arguments are an offset, the count and the texture coordinates.
+    struct Batch2D
+    {
+        // The vertices it holds, 0 while it holds none.
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved vertexCount;
+        // Its vertices, draw2d::BatchCapacity of them.
+        FOUNDRY_API static GPointer<foundry::interface::draw2d::BatchVertex>::Resolved vertices;
+        // How its vertices make triangles: draw2d::BatchQuads or draw2d::BatchStrip.
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved primitive;
+        // Draws what the batch holds.
+        FOUNDRY_API static GFunction<void()>::Resolved flush;
+        // Count pairs of corners.
+        FOUNDRY_API static GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved solidRectangles;
+        // A strip of count points.
+        FOUNDRY_API static GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedStrip;
+        // Count pairs of corners.
+        FOUNDRY_API static GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedRectangles;
+    };
+
+    struct PlayerHUD
+    {
+        // Where each anchor its components are placed by sits.
+        FOUNDRY_API static GPointer<foundry::interface::layout::HUDAnchor>::Resolved anchors;
+        // The height of a frame placed at the middle anchors.
+        FOUNDRY_API static GPointer<float>::Resolved middleHeight;
+    };
+
+    struct HUDList
+    {
+        // Draws a HUD's items, the list in ECX.
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved draw;
+    };
+
+    struct Pickups
+    {
+        // The positions and texture coordinates the pickups' lines are drawn with.
+        FOUNDRY_API static GPointer<std::array<float, 2>>::Resolved positions;
+        FOUNDRY_API static GPointer<float>::Resolved coordinates;
+        // The text the HUD shows for the buttons of the pickups' four actions.
+        FOUNDRY_API static GPointer<std::array<GPointer<const char>, 4>>::Resolved prompts;
+        // Lays out a pickup's line, the run's font and text at its start: whether it did.
+        FOUNDRY_API static GFunction<std::int32_t(std::uint32_t, std::uint32_t)>::Resolved layOutLine;
+    };
+
+    struct SoundStreams
+    {
+        // Reads the streams' names and posts their disc jobs.
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved service;
+        // The disc jobs' callbacks: a close's clears the slot's open and closing states, a
+        // read's its reading state. Their signatures are not known yet.
+        FOUNDRY_API static GPointer<void>::Resolved closed;
+        FOUNDRY_API static GPointer<void>::Resolved readFinished;
+    };
+
+    // The front end's films; their signatures are not known yet.
+    struct Movie
+    {
+        // Loads one of the front end's Flash movies, the movie in EAX.
+        FOUNDRY_API static GPointer<void>::Resolved load;
+    };
+
+    struct MoviePlayer
+    {
+        // Makes the path of the film the player in ESI is to play.
+        FOUNDRY_API static GPointer<void>::Resolved preparePath;
+    };
+
+    struct MovieStream
+    {
+        // Opens a film's file for its decoder.
+        FOUNDRY_API static GPointer<void>::Resolved open;
+    };
+
+    // The XDK's Direct3D, where bRunner leaves it as the title's code.
+    struct D3DDevice
+    {
+        // D3DDevice_SetTexture(stage, texture).
+        FOUNDRY_API static GFunction<void(std::uint32_t, bjit::Address)>::Resolved SetTexture;
+    };
+
+    struct WeaponInstance
+    {
+        FOUNDRY_API static GFunction<void(GPointer<foundry::fixes::layout::WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved updateFire;
+    };
+
+    struct AnimationController
+    {
+        FOUNDRY_API static GFunction<void(GPointer<foundry::fixes::layout::AnimationController>)>::Resolved update;
+    };
+
+    struct StringTable
+    {
+        // The game's, in the language shown.
+        FOUNDRY_API static GPointer<bjit::Address>::Resolved current;
+        // The 256 words string IDs hash by, which the game's hash of a name (0xBF2A0, which
+        // the lookup by name at 0x1F3AC0 calls) reads at 0xBF2BD.
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved hashTable;
+        // The string with an ID in the language shown, or null; the table in ECX.
+        FOUNDRY_API static GFunction<GPointer<const char>(std::uint32_t)>::Resolved lookup;
+    };
+
+    // The front end's confirmation, as quitting asks it.
+    struct ConfirmWarning
+    {
+        // Its title's and its body's text bindings, which SetupConfirmWarning sets
+        // (0x11A6A3, 0x11A6BA).
+        FOUNDRY_API static GPointer<void>::Resolved title;
+        FOUNDRY_API static GPointer<void>::Resolved body;
+        // Sets one of its texts, with the text binding in EAX and the text in EBX, as
+        // SetupConfirmWarning (0x11A660) does.
+        FOUNDRY_API static GFunction<void()>::Resolved setText;
+    };
+
+    // EA's Apt, the front end's Flash player, by Apt's own names where Castaway's Apt has
+    // them.
+    struct AptActionInterpreter
+    {
+        // (this, context, global, lookInFunctionScope, member), the value in EAX and the
+        // EAStringC name in EDX.
+        FOUNDRY_API static GFunction<bool(GPointer<foundry::apt::ActionInterpreter>, GPointer<foundry::apt::Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved setVariable;
+        // (context, with, name, global, lookInFunctionScope, member), the interpreter in ECX.
+        FOUNDRY_API static GFunction<GPointer<foundry::apt::Value>(GPointer<foundry::apt::Value>, GPointer<foundry::apt::Value>, GPointer<const foundry::apt::EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved getVariable;
+    };
+
+    struct EAStringC
+    {
+        // The buffer of every empty string, which also marks a free item in a NativeHash.
+        FOUNDRY_API static GPointer<foundry::apt::StringData>::Resolved s_EmptyInternalData;
+    };
+
+    struct AptString
+    {
+        FOUNDRY_API static GFunction<GPointer<foundry::apt::String>(GPointer<const char>)>::Resolved Create;
+    };
+
+    struct AptAnimationPoolData
+    {
+        // Runs the actions queued in the pool's action queue.
+        FOUNDRY_API static GFunction<void(GPointer<foundry::apt::AnimationPool>)>::Resolved runActions;
+    };
+
+    struct AptCIH
+    {
+        // The bounds of the clip in ECX, as drawn in its parent's space, into the four
+        // floats at EAX: left, top, right and bottom.
+        FOUNDRY_API static GFunction<void()>::Resolved measureBounds;
+    };
+
+    // The animation pool, which _AptGetAnimationAtLevel reads at 0x0F3E23.
+    FOUNDRY_API extern GPointer<GPointer<foundry::apt::AnimationPool>>::Resolved gpPool;
+    // The ActionScript machine, whose stack AptCallFunction pushes its arguments on
+    // (0x1015E0).
+    FOUNDRY_API extern GPointer<foundry::apt::ActionInterpreter>::Resolved gAptActionInterpreter;
+    // One once Apt has loaded its movies and runs them.
+    FOUNDRY_API extern GPointer<std::uint32_t>::Resolved aptReady;
+    // Apt's clock, in milliseconds, at its last frame.
+    FOUNDRY_API extern GPointer<std::uint32_t>::Resolved aptTick;
+
+    // (method, result, count, ...): calls method of the target whose path is in EAX with
+    // count texts after it, and copies its result into result where that is not null.
+    FOUNDRY_API extern GFunction<void(GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunction;
+    // As AptCallFunction, with count AptValue* after it.
+    FOUNDRY_API extern GFunction<void(GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunctionWithValues;
+    // (path, text): sets the variable at path from level 0 to text.
+    FOUNDRY_API extern GFunction<void(GPointer<const char>, GPointer<const char>)>::Resolved AptSetVariable;
+    // Castaway's _AptGetAnimationAtLevel: the movie at the level in EAX.
+    FOUNDRY_API extern GFunction<GPointer<foundry::apt::CIH>()>::Resolved AptGetAnimationAtLevel;
+    // Advances the movies by milliseconds, running each frame their timelines reach.
+    FOUNDRY_API extern GFunction<void(std::uint32_t)>::Resolved AptAdvance;
+    // (levels, a, b): draws the movies, the pool's display list in ECX.
+    FOUNDRY_API extern GFunction<void(std::uint32_t, std::uint32_t)>::Resolved AptDisplay;
+
+    // Every symbol above, for the runtime to find as it starts.
+    FOUNDRY_API std::span<foundry::detail::ResolvedAddress* const> symbols() noexcept;
+}

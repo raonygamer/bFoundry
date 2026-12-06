@@ -1,6 +1,6 @@
-#include <blackout/input/settings/KeyboardSettings.hpp>
+#include <foundry/input/settings/KeyboardSettings.hpp>
 
-namespace blackout::input
+namespace foundry::input
 {
     using Format = InputValue::Format;
 

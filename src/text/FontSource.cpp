@@ -1,6 +1,6 @@
 #include "FontSource.hpp"
 
-#include <brunner/nv2a/TextureFormat.hpp>
+#include <runner/nv2a/TextureFormat.hpp>
 
 #include <bjit/Memory.hpp>
 
@@ -9,7 +9,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {
@@ -65,10 +65,10 @@ namespace blackout::text
         {
             return std::nullopt;
         }
-        const brunner::d3d::layout::Texture texture = *font.Material;
+        const runner::d3d::layout::Texture texture = *font.Material;
         const int width = 1 << (texture.Format >> 20 & 15);
         const int height = 1 << (texture.Format >> 24 & 15);
-        if ((texture.Common & 0x70000) != brunner::d3d::layout::Texture::TypeTexture || (texture.Format >> 8 & 0xFF) != DXT3Format || texture.Data == 0 ||
+        if ((texture.Common & 0x70000) != runner::d3d::layout::Texture::TypeTexture || (texture.Format >> 8 & 0xFF) != DXT3Format || texture.Data == 0 ||
             width < 4 || height < 4 || width > 256 || height > 256)
         {
             return std::nullopt;
@@ -143,11 +143,11 @@ namespace blackout::text
     {
         if (Pixels.empty() && !m_Blocks.empty())
         {
-            const std::optional<brunner::nv2a::TextureFormatInfo> info = brunner::nv2a::textureFormatInfo(DXT3Format);
+            const std::optional<runner::nv2a::TextureFormatInfo> info = runner::nv2a::textureFormatInfo(DXT3Format);
             std::vector<std::uint32_t> texels;
             if (info)
             {
-                brunner::nv2a::decodeLevel(*info, m_Blocks, static_cast<std::uint32_t>(Width), static_cast<std::uint32_t>(Height), 1, 0, {}, texels);
+                runner::nv2a::decodeLevel(*info, m_Blocks, static_cast<std::uint32_t>(Width), static_cast<std::uint32_t>(Height), 1, 0, {}, texels);
             }
             // Blue first, as BitmapPixel is.
             Pixels.resize(texels.size());

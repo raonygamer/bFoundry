@@ -1,20 +1,20 @@
-#include <blackout/ui/options/OptionsMenu.hpp>
+#include <foundry/ui/options/OptionsMenu.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/fixes/WorldLayout.hpp>
-#include <blackout/i18n/Internationalization.hpp>
-#include <blackout/ui/FrontEndUpdate.hpp>
-#include <blackout/ui/options/OptionCatalog.hpp>
-#include <blackout/ui/options/OptionLayout.hpp>
-#include <blackout/ui/options/SharedPages.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/i18n/Internationalization.hpp>
+#include <foundry/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
+#include <foundry/ui/options/OptionLayout.hpp>
+#include <foundry/ui/options/SharedPages.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 #include <array>
 #include <utility>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     namespace
     {

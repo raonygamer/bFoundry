@@ -1,7 +1,7 @@
 #include "BitmapFace.hpp"
 #include <algorithm>
 
-namespace blackout::text
+namespace foundry::text
 {
     float BitmapFace::baseline() const
     {

@@ -1,23 +1,23 @@
-#include <blackout/interface/Interface.hpp>
+#include <foundry/interface/Interface.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/black/Black.hpp>
-#include <blackout/fixes/FrontEndLayout.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
-#include <blackout/input/Controls.hpp>
-#include <blackout/interface/MenuRails.hpp>
-#include <blackout/ui/MenuScript.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/input/Controls.hpp>
+#include <foundry/interface/MenuRails.hpp>
+#include <foundry/ui/MenuScript.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <bjit/HostCall.hpp>
 #include <bjit/Memory.hpp>
-#include <brunner/Presentation.hpp>
+#include <runner/Presentation.hpp>
 
 #include <array>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {
@@ -151,7 +151,7 @@ namespace blackout::interface
         }
         else if (m_PageShown != Clock::time_point{} && Clock::now() - m_PageShown < LongestBridge)
         {
-            if (brunner::Presentation* const presentation = runner().Presentation)
+            if (runner::Presentation* const presentation = runner().Presentation)
             {
                 presentation->repeatFrame();
             }

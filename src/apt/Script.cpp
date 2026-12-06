@@ -1,9 +1,9 @@
-#include <blackout/apt/Script.hpp>
+#include <foundry/apt/Script.hpp>
 
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
-#include <blackout/GAllocator.hpp>
-#include <blackout/Logger.hpp>
+#include <foundry/GAllocator.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -11,7 +11,7 @@
 #include <limits>
 #include <string>
 
-namespace blackout::apt
+namespace foundry::apt
 {
     namespace
     {

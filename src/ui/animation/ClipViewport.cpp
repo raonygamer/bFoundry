@@ -1,6 +1,6 @@
-#include <blackout/ui/animation/ClipViewport.hpp>
+#include <foundry/ui/animation/ClipViewport.hpp>
 
-namespace blackout::ui::animation
+namespace foundry::ui::animation
 {
     namespace
     {

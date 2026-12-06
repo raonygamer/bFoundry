@@ -1,12 +1,12 @@
-#include <blackout/ui/animation/MovieInterpolation.hpp>
+#include <foundry/ui/animation/MovieInterpolation.hpp>
 
-#include <blackout/ui/animation/ClipViewport.hpp>
+#include <foundry/ui/animation/ClipViewport.hpp>
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 
-namespace blackout::ui::animation
+namespace foundry::ui::animation
 {
     namespace
     {

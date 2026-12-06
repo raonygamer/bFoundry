@@ -6,7 +6,7 @@
 
 #include <utility>
 
-namespace blackout::text
+namespace foundry::text
 {
     struct FontFace::Handles
     {

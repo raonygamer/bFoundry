@@ -1,38 +1,61 @@
-#include <blackout/Runner.hpp>
-#include <blackout/Runtime.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/Runtime.hpp>
 
-#include <blackout/Logger.hpp>
-#include <blackout/Mod.hpp>
-#include <brunner/RuntimeModule.hpp>
+#include <foundry/Logger.hpp>
+#include <foundry/Mod.hpp>
+#include <runner/RuntimeModule.hpp>
 
 #include <exception>
+#include <filesystem>
 #include <memory>
+#include <string_view>
 
 namespace
 {
-    std::unique_ptr<blackout::Runtime> s_Runtime;
+    std::unique_ptr<foundry::Runtime> s_Runtime;
 
-    bool start(brunner::RunnerContext& runner, const std::filesystem::path& mods, const std::filesystem::path& own)
+    // The runtime kept its data under the id blackout-runtime before it was named bFoundry:
+    // the folder moves once, where the runtime has none of its own yet.
+    void adoptFormerData(const std::filesystem::path& mods, std::string_view id)
     {
-        if (runner.Version != brunner::RunnerContext::CurrentVersion || !runner.Recompiler || !runner.Log)
+        const std::filesystem::path former = mods / "data" / "blackout-runtime";
+        const std::filesystem::path current = mods / "data" / id;
+        std::error_code error;
+        if (!std::filesystem::is_directory(former, error) || std::filesystem::exists(current, error))
+        {
+            return;
+        }
+        std::filesystem::rename(former, current, error);
+        if (error)
+        {
+            foundry::Logger::warn("data: {} not moved to {}: {}", former.string(), current.string(), error.message());
+            return;
+        }
+        foundry::Logger::info("data: moved {} to {}", former.string(), current.string());
+    }
+
+    bool start(runner::Context& runner, const std::filesystem::path& mods, const std::filesystem::path& own)
+    {
+        if (runner.Version != runner::Context::CurrentVersion || !runner.Recompiler || !runner.Log)
         {
             return false;
         }
-        blackout::setRunner(runner);
-        blackout::detail::initializeLog("runtime", runner.Log);
-        std::expected<blackout::mods::Manifest, std::string> manifest = blackout::mods::Manifest::read(own / "mod.json");
+        foundry::setRunner(runner);
+        foundry::detail::initializeLog("runtime", runner.Log);
+        std::expected<foundry::mods::Manifest, std::string> manifest = foundry::mods::Manifest::read(own / "mod.json");
         if (!manifest)
         {
-            blackout::Logger::error("mod.json: {}", manifest.error());
+            foundry::Logger::error("mod.json: {}", manifest.error());
             return false;
         }
+        adoptFormerData(mods, manifest->ID);
         try
         {
-            s_Runtime = std::make_unique<blackout::Runtime>(runner, mods, own, std::move(*manifest));
+            s_Runtime = std::make_unique<foundry::Runtime>(runner, mods, own, std::move(*manifest));
         }
         catch (const std::exception& error)
         {
-            blackout::Logger::error("{}", error.what());
+            foundry::Logger::error("{}", error.what());
             return false;
         }
         runner.FrameTime = s_Runtime->frameTime();
@@ -44,10 +67,10 @@ namespace
         s_Runtime.reset();
     }
 
-    constexpr brunner::RuntimeModule Module = { brunner::RuntimeABIVersion, sizeof(brunner::RuntimeModule), &start, &stop };
+    constexpr runner::RuntimeModule Module = { runner::RuntimeABIVersion, sizeof(runner::RuntimeModule), &start, &stop };
 }
 
-BLACKOUT_EXPORT const brunner::RuntimeModule* BlackoutQueryRuntime(std::uint32_t version)
+FOUNDRY_EXPORT const runner::RuntimeModule* RunnerQueryRuntime(std::uint32_t version)
 {
     return version == Module.Version ? &Module : nullptr;
 }

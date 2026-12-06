@@ -1,14 +1,14 @@
-#include <blackout/interface/MenuTiming.hpp>
+#include <foundry/interface/MenuTiming.hpp>
 
-#include <blackout/apt/AptCharacter.hpp>
-#include <blackout/apt/NameTable.hpp>
-#include <blackout/ui/MenuScript.hpp>
+#include <foundry/apt/AptCharacter.hpp>
+#include <foundry/apt/NameTable.hpp>
+#include <foundry/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <atomic>
 #include <limits>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

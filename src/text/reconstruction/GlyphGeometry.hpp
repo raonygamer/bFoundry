@@ -2,7 +2,7 @@
 #include "CoverageField.hpp"
 #include "EdgeFit.hpp"
 
-namespace blackout::text
+namespace foundry::text
 {
     class GlyphGeometry
     {

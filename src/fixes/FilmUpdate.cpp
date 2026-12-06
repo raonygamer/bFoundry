@@ -1,14 +1,14 @@
-#include <blackout/fixes/FilmUpdate.hpp>
+#include <foundry/fixes/FilmUpdate.hpp>
 
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <array>
 #include <utility>
 
-namespace blackout::fixes
+namespace foundry::fixes
 {
     namespace
     {

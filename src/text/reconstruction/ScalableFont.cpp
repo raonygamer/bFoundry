@@ -9,7 +9,7 @@
 #include <string>
 #include <tuple>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {

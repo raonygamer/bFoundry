@@ -1,4 +1,4 @@
-#include <blackout/platform/SharedLibrary.hpp>
+#include <foundry/platform/SharedLibrary.hpp>
 
 #include <utility>
 
@@ -9,7 +9,7 @@
 #include <dlfcn.h>
 #endif
 
-namespace blackout::platform
+namespace foundry::platform
 {
     std::expected<SharedLibrary, std::string> SharedLibrary::open(const std::filesystem::path& path)
     {

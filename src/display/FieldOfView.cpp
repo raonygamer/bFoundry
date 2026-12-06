@@ -1,13 +1,13 @@
-#include <blackout/display/FieldOfView.hpp>
+#include <foundry/display/FieldOfView.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/fixes/WeaponLayout.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/fixes/WeaponLayout.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/HookGroup.hpp>
-#include <blackout/Logger.hpp>
-#include <blackout/Padding.hpp>
+#include <foundry/HookGroup.hpp>
+#include <foundry/Logger.hpp>
+#include <foundry/Padding.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <cstddef>
 #include <numbers>
 
-namespace blackout::display
+namespace foundry::display
 {
     namespace
     {

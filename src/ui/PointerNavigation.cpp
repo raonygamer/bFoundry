@@ -1,12 +1,12 @@
-#include <blackout/ui/PointerNavigation.hpp>
+#include <foundry/ui/PointerNavigation.hpp>
 
-#include <blackout/ui/ClipGeometry.hpp>
-#include <blackout/ui/MenuScript.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
+#include <foundry/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <utility>
 
-namespace blackout::ui
+namespace foundry::ui
 {
     using fixes::layout::MenuInput;
 

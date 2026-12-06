@@ -1,9 +1,9 @@
-#include <blackout/ui/options/OptionColumns.hpp>
+#include <foundry/ui/options/OptionColumns.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     namespace
     {

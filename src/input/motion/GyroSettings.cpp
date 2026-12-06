@@ -1,6 +1,6 @@
-#include <blackout/input/motion/GyroSettings.hpp>
+#include <foundry/input/motion/GyroSettings.hpp>
 
-#include <blackout/settings/Settings.hpp>
+#include <foundry/settings/Settings.hpp>
 
 #include <algorithm>
 #include <array>
@@ -8,14 +8,14 @@
 #include <format>
 #include <string_view>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {
         constexpr std::string_view Section = "gyro";
 
         constexpr std::array<std::string_view, 3> Axes = { "YAW", "ROLL", "WORLD" };
-        // None, then brunner::ControllerEvent's extra buttons.
+        // None, then runner::ControllerEvent's extra buttons.
         constexpr std::array<std::string_view, 7> Buttons = { "NONE", "TOUCHPAD", "MISC", "RIGHT PADDLE 1", "LEFT PADDLE 1", "RIGHT PADDLE 2", "LEFT PADDLE 2" };
         constexpr std::array<std::string_view, 2> Activations = { "ALWAYS", "WHILE AIMING" };
         constexpr std::array<std::string_view, 3> Modes = { "OFF WHILE HELD", "ON WHILE HELD", "TOGGLE" };
@@ -95,9 +95,9 @@ namespace blackout::input
         return m_Options.Enabled;
     }
 
-    void GyroSettings::receive(const brunner::ControllerEvent& event)
+    void GyroSettings::receive(const runner::ControllerEvent& event)
     {
-        using Kind = brunner::ControllerEvent::Kind;
+        using Kind = runner::ControllerEvent::Kind;
         std::scoped_lock lock(m_Mutex);
         switch (event.Type)
         {

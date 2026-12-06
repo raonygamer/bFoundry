@@ -1,24 +1,24 @@
-#include <blackout/input/camera/CameraInput.hpp>
+#include <foundry/input/camera/CameraInput.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/fixes/WeaponLayout.hpp>
-#include <blackout/fixes/WorldLayout.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
-#include <blackout/input/camera/LookController.hpp>
-#include <blackout/input/controls/ActiveDevice.hpp>
-#include <blackout/input/desktop/DesktopWindow.hpp>
-#include <blackout/input/dualsense/AdaptiveTriggers.hpp>
-#include <blackout/input/motion/GyroSettings.hpp>
-#include <blackout/input/settings/ControllerSettings.hpp>
-#include <blackout/input/settings/KeyboardSettings.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/fixes/WeaponLayout.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/input/camera/LookController.hpp>
+#include <foundry/input/controls/ActiveDevice.hpp>
+#include <foundry/input/desktop/DesktopWindow.hpp>
+#include <foundry/input/dualsense/AdaptiveTriggers.hpp>
+#include <foundry/input/motion/GyroSettings.hpp>
+#include <foundry/input/settings/ControllerSettings.hpp>
+#include <foundry/input/settings/KeyboardSettings.hpp>
 
-#include <blackout/HookGroup.hpp>
+#include <foundry/HookGroup.hpp>
 
 #include <array>
 #include <chrono>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {

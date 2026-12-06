@@ -1,10 +1,10 @@
-#include <blackout/i18n/Internationalization.hpp>
+#include <foundry/i18n/Internationalization.hpp>
 
-#include <blackout/i18n/LanguageSetting.hpp>
+#include <foundry/i18n/LanguageSetting.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
-namespace blackout::i18n
+namespace foundry::i18n
 {
     namespace
     {
@@ -66,18 +66,18 @@ namespace blackout::i18n
         };
 
         constexpr Translations Files[] = {
-            { "blackout-i18n", "assets/translations/i18n.json" },
-            { "blackout-audio", "assets/translations/audio.json" },
-            { "blackout-display", "assets/translations/display.json" },
-            { "blackout-input", "assets/translations/input.json" },
-            { "blackout-interface", "assets/translations/interface.json" },
-            { "blackout-cinematics", "assets/translations/cinematics.json" },
-            { "blackout-truetype", "assets/translations/truetype.json" },
+            { "foundry-i18n", "assets/translations/i18n.json" },
+            { "foundry-audio", "assets/translations/audio.json" },
+            { "foundry-display", "assets/translations/display.json" },
+            { "foundry-input", "assets/translations/input.json" },
+            { "foundry-interface", "assets/translations/interface.json" },
+            { "foundry-cinematics", "assets/translations/cinematics.json" },
+            { "foundry-truetype", "assets/translations/truetype.json" },
         };
     }
 
-    Internationalization::Internationalization(bjit::Recompiler& recompiler, const brunner::Disc* disc, const std::filesystem::path& own) :
-        m_Owner(m_Catalog.attach("blackout-runtime", own)),
+    Internationalization::Internationalization(bjit::Recompiler& recompiler, const runner::Disc* disc, const std::filesystem::path& own) :
+        m_Owner(m_Catalog.attach("bfoundry", own)),
         m_Text(m_Catalog),
         m_Captions(m_Catalog),
         m_Game(m_Catalog, m_Owner, disc),

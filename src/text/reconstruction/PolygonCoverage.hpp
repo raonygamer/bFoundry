@@ -2,7 +2,7 @@
 #include "BitmapFace.hpp"
 #include <cmath>
 
-namespace blackout::text
+namespace foundry::text
 {
     struct PolygonVertex
     {

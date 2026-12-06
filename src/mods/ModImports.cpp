@@ -1,19 +1,19 @@
-#include <blackout/mods/ModImports.hpp>
+#include <foundry/mods/ModImports.hpp>
 
-#include <blackout/mods/ModManager.hpp>
+#include <foundry/mods/ModManager.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
-#include <brunner/platform/Window.hpp>
+#include <runner/platform/Window.hpp>
 
 #include <chrono>
 #include <format>
 #include <stdexcept>
 #include <utility>
 
-namespace blackout::mods
+namespace foundry::mods
 {
-    ModImports::ModImports(ModManager& manager, brunner::platform::Window* window) :
+    ModImports::ModImports(ModManager& manager, runner::platform::Window* window) :
         m_Manager(manager),
         m_Window(window)
     {
@@ -45,7 +45,7 @@ namespace blackout::mods
         }
         // Read against the mods and the choices as they are now.
         const std::weak_ptr<Shared> shared = m_Shared;
-        const bool shown = m_Window->chooseFile("Import Blackout mods", { { "Blackout packages", "bmod;bpack" } }, [shared, mods = m_Manager.folder(), runtime = m_Manager.runtimeManifest(), preferences = m_Manager.preferences()](std::filesystem::path file)
+        const bool shown = m_Window->chooseFile("Import bFoundry mods", { { "bFoundry packages", "bmod;bpack" } }, [shared, mods = m_Manager.folder(), runtime = m_Manager.runtimeManifest(), preferences = m_Manager.preferences()](std::filesystem::path file)
         {
             const std::shared_ptr<Shared> state = shared.lock();
             if (!state)

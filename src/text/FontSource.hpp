@@ -3,14 +3,14 @@
 #include "LetterSpacing.hpp"
 #include "reconstruction/BitmapFace.hpp"
 
-#include <blackout/ui/MenuFont.hpp>
+#include <foundry/ui/MenuFont.hpp>
 
 #include <cstddef>
 #include <map>
 #include <optional>
 #include <vector>
 
-namespace blackout::text
+namespace foundry::text
 {
     // One of the game's bitmap fonts, read from its memory: its glyphs, metrics and bitmap,
     // and the letters whose spacing GLYPH SPACING changes.

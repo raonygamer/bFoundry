@@ -1,14 +1,14 @@
-#include <blackout/i18n/LanguageSetting.hpp>
+#include <foundry/i18n/LanguageSetting.hpp>
 
-#include <blackout/i18n/Catalog.hpp>
-#include <blackout/i18n/GameLanguage.hpp>
-#include <blackout/platform/SystemLanguage.hpp>
-#include <blackout/settings/Settings.hpp>
+#include <foundry/i18n/Catalog.hpp>
+#include <foundry/i18n/GameLanguage.hpp>
+#include <foundry/platform/SystemLanguage.hpp>
+#include <foundry/settings/Settings.hpp>
 
 #include <algorithm>
 #include <utility>
 
-namespace blackout::i18n
+namespace foundry::i18n
 {
     namespace
     {

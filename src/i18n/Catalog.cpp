@@ -1,11 +1,11 @@
-#include <blackout/i18n/Catalog.hpp>
+#include <foundry/i18n/Catalog.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <fstream>
 
-namespace blackout::i18n
+namespace foundry::i18n
 {
     namespace
     {

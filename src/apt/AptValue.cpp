@@ -1,10 +1,10 @@
-#include <blackout/apt/AptValue.hpp>
+#include <foundry/apt/AptValue.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <charconv>
 
-namespace blackout::apt
+namespace foundry::apt
 {
     namespace
     {

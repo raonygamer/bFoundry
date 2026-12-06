@@ -1,15 +1,15 @@
-#include <blackout/input/pointer/MenuPointer.hpp>
+#include <foundry/input/pointer/MenuPointer.hpp>
 
-#include <blackout/input/desktop/DesktopWindow.hpp>
-#include <blackout/input/keyboard/KeyboardPad.hpp>
-#include <blackout/interface/HUDLayout.hpp>
-#include <blackout/ui/FrontEndUpdate.hpp>
+#include <foundry/input/desktop/DesktopWindow.hpp>
+#include <foundry/input/keyboard/KeyboardPad.hpp>
+#include <foundry/interface/HUDLayout.hpp>
+#include <foundry/ui/FrontEndUpdate.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cctype>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {

@@ -1,15 +1,15 @@
-#include <blackout/interface/HUDPlacement.hpp>
+#include <foundry/interface/HUDPlacement.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/black/Black.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
-#include <blackout/interface/HUDLayout.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/interface/HUDLayout.hpp>
 
-#include <blackout/HookGroup.hpp>
-#include <blackout/Logger.hpp>
+#include <foundry/HookGroup.hpp>
+#include <foundry/Logger.hpp>
 
-#include <brunner/Presentation.hpp>
+#include <runner/Presentation.hpp>
 
 #include <bjit/HostCall.hpp>
 #include <bjit/Memory.hpp>
@@ -18,7 +18,7 @@
 #include <span>
 #include <utility>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {
@@ -64,7 +64,7 @@ namespace blackout::interface
         // Marks what the title draws from here on as its interface, or the scene again.
         void drawInterface(bool drawing)
         {
-            if (brunner::Presentation* const presentation = runner().Presentation)
+            if (runner::Presentation* const presentation = runner().Presentation)
             {
                 presentation->setInterfaceDrawing(drawing);
             }

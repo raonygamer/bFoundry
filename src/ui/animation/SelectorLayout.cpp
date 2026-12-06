@@ -1,11 +1,11 @@
-#include <blackout/ui/animation/SelectorLayout.hpp>
+#include <foundry/ui/animation/SelectorLayout.hpp>
 
-#include <blackout/ui/ClipGeometry.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::ui::animation
+namespace foundry::ui::animation
 {
     namespace
     {

@@ -1,16 +1,16 @@
-#include <blackout/fixes/SoundCountdowns.hpp>
+#include <foundry/fixes/SoundCountdowns.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/fixes/FrameClock.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/fixes/FrameClock.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/HookGroup.hpp>
+#include <foundry/HookGroup.hpp>
 
 #include <array>
 #include <atomic>
 
-namespace blackout::fixes
+namespace foundry::fixes
 {
     namespace
     {

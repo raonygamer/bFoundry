@@ -1,6 +1,6 @@
-#include <blackout/game/CodeSearch.hpp>
+#include <foundry/game/CodeSearch.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <bjit/Recompiler.hpp>
 
@@ -9,7 +9,7 @@
 
 #include <cstddef>
 
-namespace blackout::game
+namespace foundry::game
 {
     std::optional<bjit::Address> CodeSearch::find(std::string_view section, std::string_view signature, std::int32_t offset) const
     {

@@ -1,16 +1,16 @@
-#include <blackout/input/keyboard/ProfileKeyboard.hpp>
+#include <foundry/input/keyboard/ProfileKeyboard.hpp>
 
-#include <blackout/apt/AptValue.hpp>
-#include <blackout/input/desktop/DesktopWindow.hpp>
-#include <blackout/ui/FrontEndUpdate.hpp>
-#include <blackout/ui/MenuScript.hpp>
+#include <foundry/apt/AptValue.hpp>
+#include <foundry/input/desktop/DesktopWindow.hpp>
+#include <foundry/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <array>
 #include <optional>
 #include <string>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {

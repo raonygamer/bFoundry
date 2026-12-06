@@ -1,22 +1,22 @@
-#include <blackout/input/controls/ControllerPorts.hpp>
+#include <foundry/input/controls/ControllerPorts.hpp>
 
-#include <blackout/input/controls/ActiveDevice.hpp>
-#include <blackout/input/controls/Bindings.hpp>
-#include <blackout/input/desktop/DesktopWindow.hpp>
-#include <blackout/input/dualsense/AdaptiveTriggers.hpp>
-#include <blackout/input/keyboard/KeyboardPad.hpp>
-#include <blackout/input/motion/GyroSettings.hpp>
-#include <blackout/input/settings/ControllerSettings.hpp>
+#include <foundry/input/controls/ActiveDevice.hpp>
+#include <foundry/input/controls/Bindings.hpp>
+#include <foundry/input/desktop/DesktopWindow.hpp>
+#include <foundry/input/dualsense/AdaptiveTriggers.hpp>
+#include <foundry/input/keyboard/KeyboardPad.hpp>
+#include <foundry/input/motion/GyroSettings.hpp>
+#include <foundry/input/settings/ControllerSettings.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 
-namespace blackout::input
+namespace foundry::input
 {
-    using brunner::ControllerPad;
+    using runner::ControllerPad;
 
-    ControllerPorts::ControllerPorts(brunner::Input& input, const Parts& parts) noexcept :
+    ControllerPorts::ControllerPorts(runner::Input& input, const Parts& parts) noexcept :
         m_Input(input),
         m_Parts(parts)
     {
@@ -25,7 +25,7 @@ namespace blackout::input
     void ControllerPorts::pollEvents()
     {
         std::scoped_lock lock(m_EventMutex);
-        std::array<brunner::ControllerEvent, 64> events;
+        std::array<runner::ControllerEvent, 64> events;
         while (const std::size_t count = m_Input.takeControllerEvents(events))
         {
             for (std::size_t i = 0; i < count; i++)
@@ -46,12 +46,12 @@ namespace blackout::input
         }
     }
 
-    brunner::ControllerInfo ControllerPorts::activeController() const
+    runner::ControllerInfo ControllerPorts::activeController() const
     {
         const std::uint32_t selected = m_Parts.Device.selectedGamepad();
         for (std::uint32_t port = 0; selected != 0 && port < PortCount; port++)
         {
-            const brunner::ControllerInfo info = m_Input.controller(port);
+            const runner::ControllerInfo info = m_Input.controller(port);
             if (info.Device == selected)
             {
                 return info;
@@ -60,9 +60,9 @@ namespace blackout::input
         return m_Input.controller(0);
     }
 
-    brunner::ControllerPad ControllerPorts::activePad() const
+    runner::ControllerPad ControllerPorts::activePad() const
     {
-        const brunner::ControllerInfo active = activeController();
+        const runner::ControllerInfo active = activeController();
         std::uint32_t port = 0;
         for (std::uint32_t i = 0; active.Device != 0 && i < PortCount; i++)
         {
@@ -93,7 +93,7 @@ namespace blackout::input
         return button >= 0 && button < 16 && held(activePad(), button);
     }
 
-    bool ControllerPorts::held(const brunner::ControllerPad& pad, std::int32_t button) noexcept
+    bool ControllerPorts::held(const runner::ControllerPad& pad, std::int32_t button) noexcept
     {
         // Past a quarter of the analog buttons' travel.
         return button < 8 ? pad.Analog[button] >= 64 : (pad.Buttons >> (button - 8) & 1) != 0;

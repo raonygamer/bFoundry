@@ -1,6 +1,6 @@
-#include <blackout/settings/Settings.hpp>
+#include <foundry/settings/Settings.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 #include <fstream>
@@ -8,7 +8,7 @@
 #include <system_error>
 #include <utility>
 
-namespace blackout
+namespace foundry
 {
     Settings::Settings(std::filesystem::path file) :
         m_File(std::move(file))

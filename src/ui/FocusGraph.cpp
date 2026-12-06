@@ -1,11 +1,11 @@
-#include <blackout/ui/FocusGraph.hpp>
+#include <foundry/ui/FocusGraph.hpp>
 
-#include <blackout/ui/MenuScript.hpp>
+#include <foundry/ui/MenuScript.hpp>
 
 #include <algorithm>
 #include <string_view>
 
-namespace blackout::ui
+namespace foundry::ui
 {
     using fixes::layout::MenuInput;
 

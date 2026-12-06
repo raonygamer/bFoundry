@@ -1,10 +1,10 @@
-#include <blackout/i18n/Message.hpp>
+#include <foundry/i18n/Message.hpp>
 
 #include <algorithm>
 #include <format>
 #include <vector>
 
-namespace blackout::i18n
+namespace foundry::i18n
 {
     namespace
     {

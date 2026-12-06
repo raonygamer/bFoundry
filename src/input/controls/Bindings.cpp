@@ -1,10 +1,10 @@
-#include <blackout/input/controls/Bindings.hpp>
+#include <foundry/input/controls/Bindings.hpp>
 
-#include <blackout/settings/Settings.hpp>
+#include <foundry/settings/Settings.hpp>
 
 #include <string>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {

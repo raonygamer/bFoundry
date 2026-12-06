@@ -1,11 +1,11 @@
-#include <blackout/display/RenderResolution.hpp>
+#include <foundry/display/RenderResolution.hpp>
 
-#include <brunner/Presentation.hpp>
+#include <runner/Presentation.hpp>
 
 #include <algorithm>
 #include <format>
 
-namespace blackout::display
+namespace foundry::display
 {
     void RenderResolution::setPercent(std::int32_t percent) noexcept
     {

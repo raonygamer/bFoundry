@@ -1,23 +1,23 @@
-#include <blackout/interface/artwork/InlineRenderer.hpp>
+#include <foundry/interface/artwork/InlineRenderer.hpp>
 
-#include <blackout/GAddress.hpp>
-#include <blackout/Runner.hpp>
-#include <blackout/black/Black.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
-#include <blackout/interface/Draw2D.hpp>
-#include <blackout/interface/HUDPlacement.hpp>
+#include <foundry/GAddress.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/interface/Draw2D.hpp>
+#include <foundry/interface/HUDPlacement.hpp>
 
-#include <blackout/GFunction.hpp>
-#include <blackout/HookGroup.hpp>
-#include <blackout/Logger.hpp>
+#include <foundry/GFunction.hpp>
+#include <foundry/HookGroup.hpp>
+#include <foundry/Logger.hpp>
 
 #include <bjit/HostCall.hpp>
 
 #include <array>
 #include <utility>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

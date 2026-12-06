@@ -1,14 +1,14 @@
-#include <blackout/fixes/Weapons.hpp>
+#include <foundry/fixes/Weapons.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/black/Black.hpp>
-#include <blackout/fixes/FrameClock.hpp>
-#include <blackout/fixes/WeaponLayout.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/fixes/FrameClock.hpp>
+#include <foundry/fixes/WeaponLayout.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/HookGroup.hpp>
-#include <blackout/Logger.hpp>
+#include <foundry/HookGroup.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 #include <array>
@@ -20,7 +20,7 @@
 #include <string_view>
 #include <utility>
 
-namespace blackout::fixes
+namespace foundry::fixes
 {
     namespace
     {

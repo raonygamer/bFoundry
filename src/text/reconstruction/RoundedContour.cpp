@@ -3,7 +3,7 @@
 #include <array>
 #include <span>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {

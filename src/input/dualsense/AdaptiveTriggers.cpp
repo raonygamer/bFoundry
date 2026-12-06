@@ -1,16 +1,16 @@
-#include <blackout/input/dualsense/AdaptiveTriggers.hpp>
+#include <foundry/input/dualsense/AdaptiveTriggers.hpp>
 
-#include <blackout/fixes/WeaponLayout.hpp>
-#include <blackout/input/dualsense/TriggerSettings.hpp>
-#include <blackout/input/dualsense/WeaponAim.hpp>
+#include <foundry/fixes/WeaponLayout.hpp>
+#include <foundry/input/dualsense/TriggerSettings.hpp>
+#include <foundry/input/dualsense/WeaponAim.hpp>
 
-#include <brunner/Input.hpp>
+#include <runner/Input.hpp>
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {
@@ -25,7 +25,7 @@ namespace blackout::input
         }
     }
 
-    AdaptiveTriggers::AdaptiveTriggers(brunner::Input& input, const TriggerSettings& settings) noexcept :
+    AdaptiveTriggers::AdaptiveTriggers(runner::Input& input, const TriggerSettings& settings) noexcept :
         m_Input(input),
         m_Settings(settings)
     {
@@ -105,7 +105,7 @@ namespace blackout::input
         }
     }
 
-    TriggerGauges AdaptiveTriggers::update(const brunner::ControllerInfo& device, std::string_view bindings, bool playing)
+    TriggerGauges AdaptiveTriggers::update(const runner::ControllerInfo& device, std::string_view bindings, bool playing)
     {
         const std::uint64_t now = milliseconds();
         std::uint64_t sequence = 0;
@@ -121,7 +121,7 @@ namespace blackout::input
         }
         const TriggerSettings::Selection selected = m_Settings.selection(weapon);
         std::scoped_lock lock(m_MotorMutex);
-        const std::uint32_t dualSense = device.Family == brunner::ControllerFamily::DualSense ? device.Device : 0;
+        const std::uint32_t dualSense = device.Family == runner::ControllerFamily::DualSense ? device.Device : 0;
         m_Motor.update(m_Input, dualSense, playing && selected.Effects, bindings, selected.Profile, sequence, duration, now, gauges);
         m_FeedbackDevice.store(m_Motor.feedbackDevice(), std::memory_order_relaxed);
         m_Presented = gauges;

@@ -1,16 +1,16 @@
-#include <blackout/interface/prompts/MenuLegends.hpp>
+#include <foundry/interface/prompts/MenuLegends.hpp>
 
-#include <blackout/apt/AptValue.hpp>
-#include <blackout/input/controls/ActiveDevice.hpp>
-#include <blackout/interface/prompts/ControllerArtwork.hpp>
-#include <blackout/interface/prompts/MenuArtwork.hpp>
+#include <foundry/apt/AptValue.hpp>
+#include <foundry/input/controls/ActiveDevice.hpp>
+#include <foundry/interface/prompts/ControllerArtwork.hpp>
+#include <foundry/interface/prompts/MenuArtwork.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <string>
 #include <utility>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

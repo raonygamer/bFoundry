@@ -1,12 +1,12 @@
-#include <blackout/apt/NameTable.hpp>
+#include <foundry/apt/NameTable.hpp>
 
-#include <blackout/GAllocator.hpp>
+#include <foundry/GAllocator.hpp>
 
 #include <cstddef>
 #include <cstring>
 #include <limits>
 
-namespace blackout::apt
+namespace foundry::apt
 {
     namespace
     {

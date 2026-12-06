@@ -1,17 +1,17 @@
-#include <blackout/input/settings/InputMenus.hpp>
+#include <foundry/input/settings/InputMenus.hpp>
 
-#include <blackout/i18n/GameText.hpp>
-#include <blackout/input/Controls.hpp>
-#include <blackout/settings/Settings.hpp>
-#include <blackout/ui/options/OptionCatalog.hpp>
-#include <blackout/ui/options/OptionLayout.hpp>
+#include <foundry/i18n/GameText.hpp>
+#include <foundry/input/Controls.hpp>
+#include <foundry/settings/Settings.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
+#include <foundry/ui/options/OptionLayout.hpp>
 
 #include <array>
 #include <functional>
 #include <string_view>
 #include <utility>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {
@@ -25,7 +25,7 @@ namespace blackout::input
         constexpr std::uint32_t ControlSetupText = 0x9EECB8E3;
         // The pause menu's CONTROL SETUP entry, first of the setup pages, as the title menu
         // lists its CONTROLLER SETUP.
-        constexpr std::string_view ControlSetupPage = "blackout-input.control_setup";
+        constexpr std::string_view ControlSetupPage = "foundry-input.control_setup";
         constexpr std::int32_t ControlSetupOrder = 0;
         // The pause menu's own TOGGLE CROUCH, INVERT LOOK and VIBRATION, by their index in
         // its layout's stock rows: the controls' page takes them, as the title menu's
@@ -34,51 +34,51 @@ namespace blackout::input
 
         // The KEYBOARD page's rows, KeyboardLayout::Actions' labels in its order.
         constexpr std::array<std::string_view, KeyboardLayout::ActionCount> KeyLabels = {
-            "blackout-input/move_forward",
-            "blackout-input/move_back",
-            "blackout-input/strafe_left",
-            "blackout-input/strafe_right",
-            "blackout-input/walk",
-            "blackout-input/crouch",
-            "blackout-input/fire",
-            "blackout-input/aim",
-            "blackout-input/melee",
-            "blackout-input/reload",
-            "blackout-input/interact",
-            "blackout-input/throw_grenade",
-            "blackout-input/change_weapon_up",
-            "blackout-input/change_weapon_down",
-            "blackout-input/toggle_suppressor",
-            "blackout-input/firing_mode_scope_zoom",
-            "blackout-input/health_pack",
-            "blackout-input/next_music_track",
-            "blackout-input/objectives",
-            "blackout-input/pause_menu",
-            "blackout-input/toggle_hud",
-            "blackout-input/look_up",
-            "blackout-input/look_down",
-            "blackout-input/look_left",
-            "blackout-input/look_right",
+            "foundry-input/move_forward",
+            "foundry-input/move_back",
+            "foundry-input/strafe_left",
+            "foundry-input/strafe_right",
+            "foundry-input/walk",
+            "foundry-input/crouch",
+            "foundry-input/fire",
+            "foundry-input/aim",
+            "foundry-input/melee",
+            "foundry-input/reload",
+            "foundry-input/interact",
+            "foundry-input/throw_grenade",
+            "foundry-input/change_weapon_up",
+            "foundry-input/change_weapon_down",
+            "foundry-input/toggle_suppressor",
+            "foundry-input/firing_mode_scope_zoom",
+            "foundry-input/health_pack",
+            "foundry-input/next_music_track",
+            "foundry-input/objectives",
+            "foundry-input/pause_menu",
+            "foundry-input/toggle_hud",
+            "foundry-input/look_up",
+            "foundry-input/look_down",
+            "foundry-input/look_left",
+            "foundry-input/look_right",
         };
 
         // The BUTTON BINDINGS page's rows, the game's actions in GamepadLayout's order.
         constexpr std::array<std::string_view, GamepadLayout::Count> ButtonLabels = {
-            "blackout-input/reload",
-            "blackout-input/melee",
-            "blackout-input/interact",
-            "blackout-input/toggle_suppressor",
-            "blackout-input/black_button",
-            "blackout-input/next_music_track",
-            "blackout-input/throw_grenade",
-            "blackout-input/fire",
-            "blackout-input/firing_mode_scope_zoom",
-            "blackout-input/health_pack",
-            "blackout-input/change_weapon_down",
-            "blackout-input/change_weapon_up",
-            "blackout-input/pause_menu",
-            "blackout-input/objectives",
-            "blackout-input/crouch",
-            "blackout-input/aim",
+            "foundry-input/reload",
+            "foundry-input/melee",
+            "foundry-input/interact",
+            "foundry-input/toggle_suppressor",
+            "foundry-input/black_button",
+            "foundry-input/next_music_track",
+            "foundry-input/throw_grenade",
+            "foundry-input/fire",
+            "foundry-input/firing_mode_scope_zoom",
+            "foundry-input/health_pack",
+            "foundry-input/change_weapon_down",
+            "foundry-input/change_weapon_up",
+            "foundry-input/pause_menu",
+            "foundry-input/objectives",
+            "foundry-input/crouch",
+            "foundry-input/aim",
         };
 
         template <class Control>
@@ -141,46 +141,46 @@ namespace blackout::input
         {
             m_Settings.save();
         };
-        auto desktop = page("blackout-input/mouse_and_keyboard", save);
-        desktop->Rows.push_back(OptionRow::link("blackout-input/mouse", mousePage()));
-        desktop->Rows.push_back(OptionRow::link("blackout-input/keyboard", keyboardPage()));
-        desktop->Rows.push_back(OptionRow::action("blackout-input/restore_defaults", [this]
+        auto desktop = page("foundry-input/mouse_and_keyboard", save);
+        desktop->Rows.push_back(OptionRow::link("foundry-input/mouse", mousePage()));
+        desktop->Rows.push_back(OptionRow::link("foundry-input/keyboard", keyboardPage()));
+        desktop->Rows.push_back(OptionRow::action("foundry-input/restore_defaults", [this]
         {
             resetKeyboard();
         }));
-        auto controller = page("blackout-input/controller", save);
+        auto controller = page("foundry-input/controller", save);
         controller->Rows.push_back(OptionRow::link("GENERAL", generalPage()));
-        controller->Rows.push_back(OptionRow::link("blackout-input/adaptive_triggers", triggerPage()));
-        controller->Rows.push_back(OptionRow::link("blackout-input/button_bindings", bindingPage()));
-        controller->Rows.push_back(OptionRow::link("blackout-input/gyro", gyroPage()));
-        controller->Rows.push_back(OptionRow::action("blackout-input/restore_defaults", [this]
+        controller->Rows.push_back(OptionRow::link("foundry-input/adaptive_triggers", triggerPage()));
+        controller->Rows.push_back(OptionRow::link("foundry-input/button_bindings", bindingPage()));
+        controller->Rows.push_back(OptionRow::link("foundry-input/gyro", gyroPage()));
+        controller->Rows.push_back(OptionRow::action("foundry-input/restore_defaults", [this]
         {
             resetController();
         }));
-        auto input = options.page(ControlSetupPage, "blackout-input/control_setup", ControlSetupOrder);
-        input->Rows.push_back(OptionRow::link("blackout-input/mouse_and_keyboard", desktop));
-        input->Rows.push_back(OptionRow::link("blackout-input/controller", controller));
+        auto input = options.page(ControlSetupPage, "foundry-input/control_setup", ControlSetupOrder);
+        input->Rows.push_back(OptionRow::link("foundry-input/mouse_and_keyboard", desktop));
+        input->Rows.push_back(OptionRow::link("foundry-input/controller", controller));
         input->Closed = save;
         input->Menus = OptionMenus::Pause;
         input->StockFrom = &ui::options::OptionLayout::Pause;
         input->StockRows.assign(PauseControls.begin(), PauseControls.end());
         options.setControlSetup(input);
-        text.bind(ControlSetupText, "blackout-input/control_setup");
+        text.bind(ControlSetupText, "foundry-input/control_setup");
     }
 
     std::shared_ptr<OptionPage> InputMenus::mousePage()
     {
         using enum KeyboardSettings::Control;
         constexpr ValueRow<KeyboardSettings::Control> Rows[] = {
-            { "blackout-input/horizontal_sensitivity", Horizontal },
-            { "blackout-input/vertical_sensitivity", Vertical },
-            { "blackout-input/aim_horizontal_sensitivity", AimHorizontal },
-            { "blackout-input/aim_vertical_sensitivity", AimVertical },
-            { "blackout-input/invert_x_axis", InvertX },
-            { "blackout-input/invert_y_axis", InvertY },
-            { "blackout-input/hold_to_aim", HoldAim },
+            { "foundry-input/horizontal_sensitivity", Horizontal },
+            { "foundry-input/vertical_sensitivity", Vertical },
+            { "foundry-input/aim_horizontal_sensitivity", AimHorizontal },
+            { "foundry-input/aim_vertical_sensitivity", AimVertical },
+            { "foundry-input/invert_x_axis", InvertX },
+            { "foundry-input/invert_y_axis", InvertY },
+            { "foundry-input/hold_to_aim", HoldAim },
         };
-        auto made = page("blackout-input/mouse", [this]
+        auto made = page("foundry-input/mouse", [this]
         {
             m_Settings.save();
         });
@@ -204,7 +204,7 @@ namespace blackout::input
 
     std::shared_ptr<OptionPage> InputMenus::keyboardPage()
     {
-        auto made = page("blackout-input/keyboard", [this]
+        auto made = page("foundry-input/keyboard", [this]
         {
             release();
             m_Settings.save();
@@ -224,10 +224,10 @@ namespace blackout::input
             {
                 if (m_Key == action && (m_Capture == Capture::Release || m_Capture == Capture::Listen))
                 {
-                    return "blackout-input/press_a_key";
+                    return "foundry-input/press_a_key";
                 }
                 std::string label = keyLabel(action);
-                return label.empty() ? "blackout-i18n/unbound" : label;
+                return label.empty() ? "foundry-i18n/unbound" : label;
             }, [](int)
             {
                 return false;
@@ -239,7 +239,7 @@ namespace blackout::input
             }));
         }
         auto& values = m_Controls.keyboardSettings().values();
-        made->Rows.push_back(valueRow("blackout-input/walk_speed", KeyboardSettings::Control::WalkSpeed, stepper(values)));
+        made->Rows.push_back(valueRow("foundry-input/walk_speed", KeyboardSettings::Control::WalkSpeed, stepper(values)));
         return made;
     }
 
@@ -289,15 +289,15 @@ namespace blackout::input
     {
         using enum ControllerSettings::Control;
         constexpr ValueRow<ControllerSettings::Control> Rows[] = {
-            { "blackout-input/horizontal_sensitivity", Horizontal },
-            { "blackout-input/vertical_sensitivity", Vertical },
-            { "blackout-input/aim_horizontal_sensitivity", AimHorizontal },
-            { "blackout-input/aim_vertical_sensitivity", AimVertical },
-            { "blackout-input/invert_x_axis", InvertX },
-            { "blackout-input/hold_to_aim", HoldAim },
-            { "blackout-input/aim_assist", AimAssist },
-            { "blackout-input/deadzone", DeadZone },
-            { "blackout-input/rumble_intensity", Rumble },
+            { "foundry-input/horizontal_sensitivity", Horizontal },
+            { "foundry-input/vertical_sensitivity", Vertical },
+            { "foundry-input/aim_horizontal_sensitivity", AimHorizontal },
+            { "foundry-input/aim_vertical_sensitivity", AimVertical },
+            { "foundry-input/invert_x_axis", InvertX },
+            { "foundry-input/hold_to_aim", HoldAim },
+            { "foundry-input/aim_assist", AimAssist },
+            { "foundry-input/deadzone", DeadZone },
+            { "foundry-input/rumble_intensity", Rumble },
         };
         auto made = page("GENERAL", [this]
         {
@@ -315,20 +315,20 @@ namespace blackout::input
     {
         using enum TriggerSettings::Control;
         constexpr ValueRow<TriggerSettings::Control> Rows[] = {
-            { "blackout-input/enable_trigger_effects", Enabled },
-            { "blackout-input/weapon", Weapon },
-            { "blackout-input/aim_trigger_mode", AimMode },
-            { "blackout-input/aim_activation_point", AimPoint },
-            { "blackout-input/aim_resistance", Aim },
-            { "blackout-input/fire_trigger_mode", FireMode },
-            { "blackout-input/fire_activation_point", FirePoint },
-            { "blackout-input/wait_for_trigger_resistance", FollowResistance },
-            { "blackout-input/fire_resistance", Fire },
-            { "blackout-input/recoil_strength", Recoil },
-            { "blackout-input/pulse_of_shot_interval", Duration },
-            { "blackout-input/kick_across_fire_point", CrossBreak },
+            { "foundry-input/enable_trigger_effects", Enabled },
+            { "foundry-input/weapon", Weapon },
+            { "foundry-input/aim_trigger_mode", AimMode },
+            { "foundry-input/aim_activation_point", AimPoint },
+            { "foundry-input/aim_resistance", Aim },
+            { "foundry-input/fire_trigger_mode", FireMode },
+            { "foundry-input/fire_activation_point", FirePoint },
+            { "foundry-input/wait_for_trigger_resistance", FollowResistance },
+            { "foundry-input/fire_resistance", Fire },
+            { "foundry-input/recoil_strength", Recoil },
+            { "foundry-input/pulse_of_shot_interval", Duration },
+            { "foundry-input/kick_across_fire_point", CrossBreak },
         };
-        auto made = page("blackout-input/adaptive_triggers", [this]
+        auto made = page("foundry-input/adaptive_triggers", [this]
         {
             m_Settings.save();
         });
@@ -344,21 +344,21 @@ namespace blackout::input
     {
         using enum GyroSettings::Control;
         constexpr ValueRow<GyroSettings::Control> Rows[] = {
-            { "blackout-input/gyro_aiming", Enabled },
-            { "blackout-input/gyro_sensitivity", Sensitivity },
-            { "blackout-input/gyro_axis", Axis },
-            { "blackout-input/gyro_button", Button },
-            { "blackout-input/gyro_button_mode", Mode },
-            { "blackout-input/recenter_button", Recenter },
-            { "blackout-input/calibrate_gyro", Calibrate },
-            { "blackout-input/gyro_activation", Activation },
-            { "blackout-input/gyro_aim_gain", Precision },
-            { "blackout-input/gyro_invert_pitch", InvertPitch },
-            { "blackout-input/gyro_invert_yaw", InvertYaw },
-            { "blackout-input/gyro_invert_roll", InvertRoll },
-            { "blackout-input/gyro_dead_zone", DeadZone },
+            { "foundry-input/gyro_aiming", Enabled },
+            { "foundry-input/gyro_sensitivity", Sensitivity },
+            { "foundry-input/gyro_axis", Axis },
+            { "foundry-input/gyro_button", Button },
+            { "foundry-input/gyro_button_mode", Mode },
+            { "foundry-input/recenter_button", Recenter },
+            { "foundry-input/calibrate_gyro", Calibrate },
+            { "foundry-input/gyro_activation", Activation },
+            { "foundry-input/gyro_aim_gain", Precision },
+            { "foundry-input/gyro_invert_pitch", InvertPitch },
+            { "foundry-input/gyro_invert_yaw", InvertYaw },
+            { "foundry-input/gyro_invert_roll", InvertRoll },
+            { "foundry-input/gyro_dead_zone", DeadZone },
         };
-        auto made = page("blackout-input/gyro", [this]
+        auto made = page("foundry-input/gyro", [this]
         {
             m_Settings.save();
         });
@@ -372,7 +372,7 @@ namespace blackout::input
 
     std::shared_ptr<OptionPage> InputMenus::bindingPage()
     {
-        auto made = page("blackout-input/button_bindings", [this]
+        auto made = page("foundry-input/button_bindings", [this]
         {
             release();
             m_Settings.save();
@@ -390,7 +390,7 @@ namespace blackout::input
             const auto action = static_cast<std::int32_t>(index);
             made->Rows.push_back(OptionRow::custom(std::string(ButtonLabels[index]), [this, action]
             {
-                return m_Button == action ? std::string("blackout-input/press_a_button") : std::string(m_Controls.artwork().action(action).Label);
+                return m_Button == action ? std::string("foundry-input/press_a_button") : std::string(m_Controls.artwork().action(action).Label);
             }, [](int)
             {
                 return false;

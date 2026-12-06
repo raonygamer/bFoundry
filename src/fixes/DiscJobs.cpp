@@ -1,21 +1,21 @@
-#include <blackout/fixes/DiscJobs.hpp>
+#include <foundry/fixes/DiscJobs.hpp>
 
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
-#include <blackout/fixes/DiscJobLayout.hpp>
+#include <foundry/fixes/DiscJobLayout.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/HookGroup.hpp>
+#include <foundry/HookGroup.hpp>
 
 #include <bjit/Memory.hpp>
 
 #include <array>
 #include <cstdint>
 
-namespace blackout::fixes
+namespace foundry::fixes
 {
     namespace
     {

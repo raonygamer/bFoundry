@@ -1,15 +1,15 @@
-#include <blackout/ui/options/ControlSetup.hpp>
+#include <foundry/ui/options/ControlSetup.hpp>
 
-#include <blackout/i18n/Captions.hpp>
-#include <blackout/ui/MenuScript.hpp>
-#include <blackout/ui/options/OptionCatalog.hpp>
-#include <blackout/ui/options/OptionLayout.hpp>
+#include <foundry/i18n/Captions.hpp>
+#include <foundry/ui/MenuScript.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
+#include <foundry/ui/options/OptionLayout.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     namespace
     {

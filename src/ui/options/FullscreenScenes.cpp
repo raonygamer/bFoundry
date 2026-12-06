@@ -1,14 +1,14 @@
-#include <blackout/ui/options/FullscreenScenes.hpp>
+#include <foundry/ui/options/FullscreenScenes.hpp>
 
-#include <blackout/apt/AptValue.hpp>
-#include <blackout/ui/MenuScript.hpp>
-#include <blackout/ui/animation/MenuAnimation.hpp>
-#include <blackout/ui/options/OptionLayout.hpp>
+#include <foundry/apt/AptValue.hpp>
+#include <foundry/ui/MenuScript.hpp>
+#include <foundry/ui/animation/MenuAnimation.hpp>
+#include <foundry/ui/options/OptionLayout.hpp>
 
 #include <algorithm>
 #include <bit>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     namespace
     {

@@ -1,15 +1,15 @@
-#include <blackout/mods/LoadOrder.hpp>
+#include <foundry/mods/LoadOrder.hpp>
 
-#include <blackout/mods/ModPreferences.hpp>
+#include <foundry/mods/ModPreferences.hpp>
 
-#include <blackout/Mod.hpp>
+#include <foundry/Mod.hpp>
 
 #include <algorithm>
 #include <format>
 #include <optional>
 #include <set>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     namespace
     {

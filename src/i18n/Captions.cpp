@@ -1,9 +1,9 @@
-#include <blackout/i18n/Captions.hpp>
+#include <foundry/i18n/Captions.hpp>
 
 #include <algorithm>
 #include <cctype>
 
-namespace blackout::i18n
+namespace foundry::i18n
 {
     namespace
     {

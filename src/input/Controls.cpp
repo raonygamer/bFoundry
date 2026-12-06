@@ -1,12 +1,12 @@
-#include <blackout/input/Controls.hpp>
+#include <foundry/input/Controls.hpp>
 
-#include <blackout/settings/Settings.hpp>
+#include <foundry/settings/Settings.hpp>
 
-#include <brunner/Input.hpp>
+#include <runner/Input.hpp>
 
-namespace blackout::input
+namespace foundry::input
 {
-    Controls::Controls(brunner::Input& input, Settings& settings) :
+    Controls::Controls(runner::Input& input, Settings& settings) :
         m_Input(input),
         m_Keys(input, m_Device),
         m_KeyboardSettings(settings),

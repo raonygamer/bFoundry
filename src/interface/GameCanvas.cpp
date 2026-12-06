@@ -1,17 +1,17 @@
-#include <blackout/interface/GameCanvas.hpp>
+#include <foundry/interface/GameCanvas.hpp>
 
-#include <blackout/black/Black.hpp>
-#include <blackout/interface/Draw2D.hpp>
-#include <blackout/interface/HUDLayout.hpp>
-#include <blackout/interface/HUDPlacement.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/interface/Draw2D.hpp>
+#include <foundry/interface/HUDLayout.hpp>
+#include <foundry/interface/HUDPlacement.hpp>
 
-#include <blackout/GAllocator.hpp>
+#include <foundry/GAllocator.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

@@ -1,13 +1,13 @@
-#include <blackout/ui/options/ModSettingsPage.hpp>
+#include <foundry/ui/options/ModSettingsPage.hpp>
 
-#include <blackout/Mod.hpp>
-#include <blackout/Runtime.hpp>
-#include <blackout/ui/options/OptionCatalog.hpp>
+#include <foundry/Mod.hpp>
+#include <foundry/Runtime.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
 
 #include <algorithm>
 #include <utility>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     ModSetting ModSetting::toggle(std::string key, std::string label, bool on)
     {
@@ -147,7 +147,7 @@ namespace blackout::ui::options
                     const std::int32_t current = value(index);
                     if (kept.Kind == ModSettingKind::Toggle)
                     {
-                        return std::string(current != 0 ? "blackout-i18n/on" : "blackout-i18n/off");
+                        return std::string(current != 0 ? "foundry-i18n/on" : "foundry-i18n/off");
                     }
                     if (kept.Kind == ModSettingKind::Choice)
                     {

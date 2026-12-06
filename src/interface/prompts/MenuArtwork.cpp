@@ -1,20 +1,20 @@
-#include <blackout/interface/prompts/MenuArtwork.hpp>
+#include <foundry/interface/prompts/MenuArtwork.hpp>
 
-#include <blackout/fixes/WorldLayout.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
 
-#include <blackout/interface/GameCanvas.hpp>
-#include <blackout/interface/artwork/PromptAtlas.hpp>
-#include <blackout/ui/ClipGeometry.hpp>
-#include <blackout/ui/MenuFont.hpp>
+#include <foundry/interface/GameCanvas.hpp>
+#include <foundry/interface/artwork/PromptAtlas.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
+#include <foundry/ui/MenuFont.hpp>
 
-#include <blackout/Padding.hpp>
+#include <foundry/Padding.hpp>
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

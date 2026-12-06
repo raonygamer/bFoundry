@@ -1,18 +1,18 @@
-#include <blackout/ui/mods/BrowserView.hpp>
+#include <foundry/ui/mods/BrowserView.hpp>
 
-#include <blackout/apt/AptValue.hpp>
-#include <blackout/apt/Script.hpp>
-#include <blackout/i18n/Captions.hpp>
-#include <blackout/ui/ClipGeometry.hpp>
-#include <blackout/ui/MenuScript.hpp>
-#include <blackout/ui/StageLayout.hpp>
+#include <foundry/apt/AptValue.hpp>
+#include <foundry/apt/Script.hpp>
+#include <foundry/i18n/Captions.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
+#include <foundry/ui/MenuScript.hpp>
+#include <foundry/ui/StageLayout.hpp>
 
 #include <algorithm>
 #include <bit>
 #include <format>
 #include <string>
 
-namespace blackout::ui::mods
+namespace foundry::ui::mods
 {
     namespace
     {

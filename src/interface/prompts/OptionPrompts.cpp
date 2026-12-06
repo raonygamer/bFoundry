@@ -1,15 +1,15 @@
-#include <blackout/interface/prompts/OptionPrompts.hpp>
+#include <foundry/interface/prompts/OptionPrompts.hpp>
 
-#include <blackout/input/Controls.hpp>
-#include <blackout/interface/prompts/MenuLegends.hpp>
-#include <blackout/settings/Settings.hpp>
+#include <foundry/input/Controls.hpp>
+#include <foundry/interface/prompts/MenuLegends.hpp>
+#include <foundry/settings/Settings.hpp>
 
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

@@ -4,7 +4,7 @@
 #include <map>
 #include <vector>
 
-namespace blackout::text
+namespace foundry::text
 {
     struct GlyphCell
     {

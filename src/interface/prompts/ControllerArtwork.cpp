@@ -1,11 +1,11 @@
-#include <blackout/interface/prompts/ControllerArtwork.hpp>
+#include <foundry/interface/prompts/ControllerArtwork.hpp>
 
-#include <blackout/input/controls/Bindings.hpp>
-#include <blackout/input/controls/ControllerPorts.hpp>
+#include <foundry/input/controls/Bindings.hpp>
+#include <foundry/input/controls/ControllerPorts.hpp>
 
 #include <array>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {
@@ -61,9 +61,9 @@ namespace blackout::interface
         constexpr std::int32_t PadUp = 8;
     }
 
-    ButtonPrompt ControllerArtwork::resolve(brunner::ControllerFamily family, std::int32_t button) noexcept
+    ButtonPrompt ControllerArtwork::resolve(runner::ControllerFamily family, std::int32_t button) noexcept
     {
-        using enum brunner::ControllerFamily;
+        using enum runner::ControllerFamily;
         if (button < 0 || static_cast<std::size_t>(button) >= XboxButtons.size())
         {
             return {};
@@ -107,7 +107,7 @@ namespace blackout::interface
         return XboxButtons[index];
     }
 
-    brunner::ControllerFamily ControllerArtwork::family() const noexcept
+    runner::ControllerFamily ControllerArtwork::family() const noexcept
     {
         return m_Ports.activeController().Family;
     }

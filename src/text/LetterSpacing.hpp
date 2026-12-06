@@ -2,11 +2,11 @@
 
 #include "reconstruction/BitmapFace.hpp"
 
-#include <blackout/ui/MenuFont.hpp>
+#include <foundry/ui/MenuFont.hpp>
 
 #include <vector>
 
-namespace blackout::text
+namespace foundry::text
 {
     // A letter of a font, as the game's glyph table has it.
     struct LetterTarget

@@ -1,10 +1,10 @@
-#include <blackout/ResolvedAddress.hpp>
+#include <foundry/ResolvedAddress.hpp>
 
-#include <blackout/game/CodeSearch.hpp>
+#include <foundry/game/CodeSearch.hpp>
 
 #include <span>
 
-namespace blackout::detail
+namespace foundry::detail
 {
     bool ResolvedAddress::resolve(const game::CodeSearch& code)
     {

@@ -1,8 +1,8 @@
-#include <blackout/Runtime.hpp>
+#include <foundry/Runtime.hpp>
 
-#include <blackout/input/Controls.hpp>
-#include <blackout/interface/MenuTiming.hpp>
-#include <blackout/ui/options/SharedPages.hpp>
+#include <foundry/input/Controls.hpp>
+#include <foundry/interface/MenuTiming.hpp>
+#include <foundry/ui/options/SharedPages.hpp>
 
 #include <bjit/Recompiler.hpp>
 
@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-namespace blackout
+namespace foundry
 {
     namespace
     {
@@ -22,7 +22,7 @@ namespace blackout
         return *s_Current;
     }
 
-    Runtime::Runtime(brunner::RunnerContext& runner, const std::filesystem::path& mods, const std::filesystem::path& own, mods::Manifest manifest) :
+    Runtime::Runtime(runner::Context& runner, const std::filesystem::path& mods, const std::filesystem::path& own, mods::Manifest manifest) :
         m_Symbols(*runner.Recompiler),
         m_Fixes(*runner.Recompiler, runner.Options.ConsoleTiming),
         m_FrontEnd(*runner.Recompiler),

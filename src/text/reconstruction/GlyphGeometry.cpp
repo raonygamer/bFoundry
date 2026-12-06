@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::text
+namespace foundry::text
 {
     GlyphGeometry::GlyphGeometry(const BitmapFace& face, GlyphCell cell) :
         m_Coverage(face, cell),

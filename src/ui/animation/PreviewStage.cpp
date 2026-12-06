@@ -1,13 +1,13 @@
-#include <blackout/ui/animation/PreviewStage.hpp>
+#include <foundry/ui/animation/PreviewStage.hpp>
 
-#include <blackout/apt/AptValue.hpp>
-#include <blackout/ui/ClipGeometry.hpp>
+#include <foundry/apt/AptValue.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 
-namespace blackout::ui::animation
+namespace foundry::ui::animation
 {
     namespace
     {

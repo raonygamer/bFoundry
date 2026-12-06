@@ -1,29 +1,29 @@
 {
   "keys": {
-    "blackout-cinematics/fmv_scale": "FMV SCALE",
-    "blackout-cinematics/fill": "FILL",
-    "blackout-cinematics/skip_intros": "SKIP INTROS"
+    "foundry-cinematics/fmv_scale": "FMV SCALE",
+    "foundry-cinematics/fill": "FILL",
+    "foundry-cinematics/skip_intros": "SKIP INTROS"
   },
   "translations": {
     "fr": {
-      "blackout-cinematics/fmv_scale": "Échelle des cinématiques",
-      "blackout-cinematics/fill": "Remplir",
-      "blackout-cinematics/skip_intros": "Passer les intros"
+      "foundry-cinematics/fmv_scale": "Échelle des cinématiques",
+      "foundry-cinematics/fill": "Remplir",
+      "foundry-cinematics/skip_intros": "Passer les intros"
     },
     "de": {
-      "blackout-cinematics/fmv_scale": "Videoskalierung",
-      "blackout-cinematics/fill": "Füllen",
-      "blackout-cinematics/skip_intros": "Intros überspringen"
+      "foundry-cinematics/fmv_scale": "Videoskalierung",
+      "foundry-cinematics/fill": "Füllen",
+      "foundry-cinematics/skip_intros": "Intros überspringen"
     },
     "it": {
-      "blackout-cinematics/fmv_scale": "Scala dei filmati",
-      "blackout-cinematics/fill": "Riempi",
-      "blackout-cinematics/skip_intros": "Salta introduzione"
+      "foundry-cinematics/fmv_scale": "Scala dei filmati",
+      "foundry-cinematics/fill": "Riempi",
+      "foundry-cinematics/skip_intros": "Salta introduzione"
     },
     "es": {
-      "blackout-cinematics/fmv_scale": "Escala de vídeos",
-      "blackout-cinematics/fill": "Rellenar",
-      "blackout-cinematics/skip_intros": "Saltar introducción"
+      "foundry-cinematics/fmv_scale": "Escala de vídeos",
+      "foundry-cinematics/fill": "Rellenar",
+      "foundry-cinematics/skip_intros": "Saltar introducción"
     }
   }
 }

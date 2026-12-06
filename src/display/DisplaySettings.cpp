@@ -1,8 +1,8 @@
-#include <blackout/display/DisplaySettings.hpp>
+#include <foundry/display/DisplaySettings.hpp>
 
-#include <blackout/display/GameBrightness.hpp>
-#include <blackout/settings/Settings.hpp>
-#include <blackout/ui/options/OptionCatalog.hpp>
+#include <foundry/display/GameBrightness.hpp>
+#include <foundry/settings/Settings.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -11,13 +11,13 @@
 #include <limits>
 #include <string_view>
 
-namespace blackout::display
+namespace foundry::display
 {
     namespace
     {
         constexpr std::string_view Section = "display";
 
-        // By brunner::WindowMode's order: as the settings keep them, and as MONITOR shows them.
+        // By runner::WindowMode's order: as the settings keep them, and as MONITOR shows them.
         constexpr std::array<std::string_view, 3> ModeKeys = { "fullscreen", "borderless", "windowed" };
         constexpr std::array<std::string_view, 3> ModeNames = { "FULLSCREEN", "BORDERLESS", "WINDOWED" };
 
@@ -27,16 +27,16 @@ namespace blackout::display
         }
     }
 
-    DisplaySettings::DisplaySettings(brunner::Presentation& presentation, Settings& settings) :
+    DisplaySettings::DisplaySettings(runner::Presentation& presentation, Settings& settings) :
         m_Presentation(presentation),
         m_Settings(settings),
         m_Render(presentation)
     {
         m_Active.Display = m_Settings.text(Section, "monitor", "");
-        const std::string mode = m_Settings.text(Section, "display_mode", ModeKeys[static_cast<std::size_t>(brunner::WindowMode::Borderless)]);
+        const std::string mode = m_Settings.text(Section, "display_mode", ModeKeys[static_cast<std::size_t>(runner::WindowMode::Borderless)]);
         if (const auto known = std::ranges::find(ModeKeys, mode); known != ModeKeys.end())
         {
-            m_Active.Mode = static_cast<brunner::WindowMode>(known - ModeKeys.begin());
+            m_Active.Mode = static_cast<runner::WindowMode>(known - ModeKeys.begin());
         }
         constexpr std::int64_t most = std::numeric_limits<std::uint32_t>::max();
         const auto width = static_cast<std::uint32_t>(m_Settings.integer(Section, "width", 0, 0, most));
@@ -51,7 +51,7 @@ namespace blackout::display
         m_HDR = m_Settings.flag(Section, "hdr_output", true);
         m_Presentation.setFrameLimit(m_FrameLimit);
         m_Presentation.setVerticalSync(m_VerticalSync);
-        m_Presentation.setHDROutput(m_HDR, brunner::HDRGrading::ExpandHighlights);
+        m_Presentation.setHDROutput(m_HDR, runner::HDRGrading::ExpandHighlights);
         begin();
         applyPlacement();
     }
@@ -64,7 +64,7 @@ namespace blackout::display
         {
             begin();
         };
-        monitor.add(OptionRow::custom("blackout-display/monitor", [this]
+        monitor.add(OptionRow::custom("foundry-display/monitor", [this]
         {
             return monitorLabel();
         }, [this](int steps)
@@ -75,7 +75,7 @@ namespace blackout::display
             return false;
         }),
                     1);
-        monitor.add(OptionRow::custom("blackout-display/display_mode", [this]
+        monitor.add(OptionRow::custom("foundry-display/display_mode", [this]
         {
             return modeLabel();
         }, [this](int steps)
@@ -86,7 +86,7 @@ namespace blackout::display
             return false;
         }),
                     2);
-        monitor.add(OptionRow::custom("blackout-display/resolution", [this]
+        monitor.add(OptionRow::custom("foundry-display/resolution", [this]
         {
             return resolutionLabel();
         }, [this](int steps)
@@ -97,7 +97,7 @@ namespace blackout::display
             return false;
         }),
                     3);
-        monitor.add(OptionRow::custom("blackout-display/render_resolution", [this]
+        monitor.add(OptionRow::custom("foundry-display/render_resolution", [this]
         {
             return m_Render.label();
         }, [this](int steps)
@@ -110,7 +110,7 @@ namespace blackout::display
             return false;
         }),
                     4);
-        monitor.add(OptionRow::toggle("blackout-display/vertical_sync", [this]
+        monitor.add(OptionRow::toggle("foundry-display/vertical_sync", [this]
         {
             return m_VerticalSync;
         }, [this](bool on)
@@ -118,7 +118,7 @@ namespace blackout::display
             setVerticalSync(on);
         }),
                     11);
-        monitor.add(OptionRow::custom("blackout-display/hdr_output", [this]
+        monitor.add(OptionRow::custom("foundry-display/hdr_output", [this]
         {
             return hdrLabel();
         }, [this](int)
@@ -129,7 +129,7 @@ namespace blackout::display
             return toggleHDR();
         }),
                     12);
-        monitor.add(OptionRow::custom("blackout-display/max_frame_rate", [this]
+        monitor.add(OptionRow::custom("foundry-display/max_frame_rate", [this]
         {
             return frameLimitLabel();
         }, [this](int steps)
@@ -140,7 +140,7 @@ namespace blackout::display
             return false;
         }),
                     13);
-        monitor.add(OptionRow::custom("blackout-display/brightness", [this]
+        monitor.add(OptionRow::custom("foundry-display/brightness", [this]
         {
             return brightnessLabel();
         }, [this](int steps)
@@ -151,14 +151,14 @@ namespace blackout::display
             return false;
         }),
                     14);
-        monitor.Actions[static_cast<std::size_t>(OptionCommand::Apply)] = { "blackout-display/apply", [this]
+        monitor.Actions[static_cast<std::size_t>(OptionCommand::Apply)] = { "foundry-display/apply", [this]
         {
             return m_Pending != m_Active;
         }, [this]
         {
             return apply();
         } };
-        monitor.Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "blackout-display/defaults", {}, [this]
+        monitor.Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "foundry-display/defaults", {}, [this]
         {
             return reset();
         } };
@@ -170,16 +170,16 @@ namespace blackout::display
         m_Pending = m_Active;
     }
 
-    const brunner::DisplayInfo* DisplaySettings::display(const std::string& name, int steps) const
+    const runner::DisplayInfo* DisplaySettings::display(const std::string& name, int steps) const
     {
         if (m_Displays.empty())
         {
             return nullptr;
         }
-        auto found = std::ranges::find(m_Displays, name, &brunner::DisplayInfo::Name);
+        auto found = std::ranges::find(m_Displays, name, &runner::DisplayInfo::Name);
         if (found == m_Displays.end())
         {
-            found = std::ranges::find(m_Displays, true, &brunner::DisplayInfo::Primary);
+            found = std::ranges::find(m_Displays, true, &runner::DisplayInfo::Primary);
         }
         const int index = found == m_Displays.end() ? 0 : static_cast<int>(found - m_Displays.begin());
         return &m_Displays[static_cast<std::size_t>(cycle(index, steps, static_cast<int>(m_Displays.size())))];
@@ -187,7 +187,7 @@ namespace blackout::display
 
     std::string DisplaySettings::monitorLabel() const
     {
-        const brunner::DisplayInfo* const shown = display(m_Pending.Display);
+        const runner::DisplayInfo* const shown = display(m_Pending.Display);
         if (!shown)
         {
             return "PRIMARY";
@@ -198,8 +198,8 @@ namespace blackout::display
 
     bool DisplaySettings::stepMonitor(int steps)
     {
-        const brunner::DisplayInfo* const shown = display(m_Pending.Display);
-        const brunner::DisplayInfo* const next = display(m_Pending.Display, steps);
+        const runner::DisplayInfo* const shown = display(m_Pending.Display);
+        const runner::DisplayInfo* const next = display(m_Pending.Display, steps);
         if (!next || next == shown)
         {
             return false;
@@ -216,20 +216,20 @@ namespace blackout::display
 
     bool DisplaySettings::stepMode(int steps)
     {
-        m_Pending.Mode = static_cast<brunner::WindowMode>(cycle(static_cast<int>(m_Pending.Mode), steps, static_cast<int>(ModeKeys.size())));
+        m_Pending.Mode = static_cast<runner::WindowMode>(cycle(static_cast<int>(m_Pending.Mode), steps, static_cast<int>(ModeKeys.size())));
         return true;
     }
 
     std::string DisplaySettings::resolutionLabel() const
     {
-        const brunner::DisplayInfo* const shown = display(m_Pending.Display);
+        const runner::DisplayInfo* const shown = display(m_Pending.Display);
         const std::array<std::uint32_t, 2> size = m_Pending.Size[0] == 0 && shown ? shown->Desktop : m_Pending.Size;
         return std::format("{}x{}", size[0], size[1]);
     }
 
     bool DisplaySettings::stepResolution(int steps)
     {
-        const brunner::DisplayInfo* const shown = display(m_Pending.Display);
+        const runner::DisplayInfo* const shown = display(m_Pending.Display);
         if (!shown || shown->Modes.empty())
         {
             return false;
@@ -286,9 +286,9 @@ namespace blackout::display
     {
         if (!m_Presentation.hdrAvailable())
         {
-            return "blackout-i18n/not_supported";
+            return "foundry-i18n/not_supported";
         }
-        return m_HDR ? "blackout-i18n/on" : "blackout-i18n/off";
+        return m_HDR ? "foundry-i18n/on" : "foundry-i18n/off";
     }
 
     bool DisplaySettings::toggleHDR()
@@ -298,7 +298,7 @@ namespace blackout::display
             return false;
         }
         m_HDR = !m_HDR;
-        m_Presentation.setHDROutput(m_HDR, brunner::HDRGrading::ExpandHighlights);
+        m_Presentation.setHDROutput(m_HDR, runner::HDRGrading::ExpandHighlights);
         m_Settings.setFlag(Section, "hdr_output", m_HDR);
         return true;
     }
@@ -332,7 +332,7 @@ namespace blackout::display
         m_Settings.setInteger(Section, "fps_cap", m_FrameLimit);
         setVerticalSync(true);
         m_HDR = true;
-        m_Presentation.setHDROutput(m_HDR, brunner::HDRGrading::ExpandHighlights);
+        m_Presentation.setHDROutput(m_HDR, runner::HDRGrading::ExpandHighlights);
         m_Settings.setFlag(Section, "hdr_output", m_HDR);
         brightness::setPercent(brightness::Default);
         applyPlacement();
@@ -342,7 +342,7 @@ namespace blackout::display
 
     void DisplaySettings::applyPlacement()
     {
-        const brunner::DisplayInfo* const shown = display(m_Active.Display);
+        const runner::DisplayInfo* const shown = display(m_Active.Display);
         m_Presentation.placeWindow({ shown ? shown->Name : std::string(), m_Active.Mode, m_Active.Size });
     }
 

@@ -1,11 +1,11 @@
-#include <blackout/interface/artwork/InlineFont.hpp>
+#include <foundry/interface/artwork/InlineFont.hpp>
 
-#include <blackout/GAllocator.hpp>
+#include <foundry/GAllocator.hpp>
 
 #include <algorithm>
 #include <cstddef>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

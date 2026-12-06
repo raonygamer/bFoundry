@@ -1,23 +1,23 @@
-#include <blackout/Features.hpp>
+#include <foundry/Features.hpp>
 
-#include <blackout/cinematics/FilmFrame.hpp>
-#include <blackout/cinematics/IntroSkip.hpp>
-#include <blackout/display/FieldOfView.hpp>
-#include <blackout/i18n/GameText.hpp>
-#include <blackout/i18n/Internationalization.hpp>
-#include <blackout/interface/MenuTiming.hpp>
-#include <blackout/interface/prompts/PromptWording.hpp>
-#include <blackout/ui/FrontEndUpdate.hpp>
-#include <blackout/ui/options/OptionCatalog.hpp>
-#include <blackout/ui/options/OptionLayout.hpp>
-#include <blackout/ui/options/SharedPages.hpp>
+#include <foundry/cinematics/FilmFrame.hpp>
+#include <foundry/cinematics/IntroSkip.hpp>
+#include <foundry/display/FieldOfView.hpp>
+#include <foundry/i18n/GameText.hpp>
+#include <foundry/i18n/Internationalization.hpp>
+#include <foundry/interface/MenuTiming.hpp>
+#include <foundry/interface/prompts/PromptWording.hpp>
+#include <foundry/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
+#include <foundry/ui/options/OptionLayout.hpp>
+#include <foundry/ui/options/SharedPages.hpp>
 
-#include <brunner/Presentation.hpp>
+#include <runner/Presentation.hpp>
 
 #include <cstdint>
 #include <string>
 
-namespace blackout
+namespace foundry
 {
     namespace
     {
@@ -25,8 +25,8 @@ namespace blackout
         constexpr std::uint32_t PictureSetupText = 0xD1F0D39A;
         constexpr std::uint32_t SoundSetupText = 0xBA89DE5C;
         // AUDIO OUTPUT's choices, in their order, and the modes they stand for, which the
-        // settings keep by brunner::SpeakerMode's values.
-        constexpr std::array<brunner::SpeakerMode, 4> SpeakerChoices = { brunner::SpeakerMode::Automatic, brunner::SpeakerMode::Mono, brunner::SpeakerMode::Stereo, brunner::SpeakerMode::Surround };
+        // settings keep by runner::SpeakerMode's values.
+        constexpr std::array<runner::SpeakerMode, 4> SpeakerChoices = { runner::SpeakerMode::Automatic, runner::SpeakerMode::Mono, runner::SpeakerMode::Stereo, runner::SpeakerMode::Surround };
         // The pause menu's own sound and music volumes, by their index in its layout's
         // stock rows, which SOUND SETUP takes.
         constexpr std::array<std::size_t, 2> PauseVolumes = { 3, 4 };
@@ -42,7 +42,7 @@ namespace blackout
         }
     }
 
-    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::Recompiler& recompiler, runner::Presentation* presentation, runner::Sound* sound, runner::Input* input, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
         m_Settings(settings),
         m_Texts(texts),
         m_Language(texts.catalog(), m_Settings, &texts.gameLanguage()),
@@ -80,7 +80,7 @@ namespace blackout
         MenuTiming::setAnimations(m_Settings.flag("interface", "menu_animations", true));
         MenuTiming::setSpeed(static_cast<std::int32_t>(m_Settings.integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
         setPauseUnfocused(m_Settings.flag("interface", "pause_unfocused", true));
-        setSpeakerMode(static_cast<brunner::SpeakerMode>(m_Settings.integer("audio", "audio_output", 0, 0, static_cast<std::int64_t>(brunner::SpeakerMode::Mono))));
+        setSpeakerMode(static_cast<runner::SpeakerMode>(m_Settings.integer("audio", "audio_output", 0, 0, static_cast<std::int64_t>(runner::SpeakerMode::Mono))));
         m_ColourVision.setMode(static_cast<std::int32_t>(m_Settings.integer("interface", "colour_blind", ColourVision::Off, ColourVision::Off, ColourVision::ModeCount - 1)));
         FrameCounter::setShown(m_Settings.flag("interface", "fps_counter", false));
         if (input)
@@ -108,7 +108,7 @@ namespace blackout
         options.page(pages::ModSettings.ID, std::string(pages::ModSettings.Title), pages::ModSettings.Order)->Persistent = true;
         // Each row at the order Blackout Legacy gave it among the rows the features share.
         const auto general = shared(pages::General);
-        general->add(OptionRow::custom("blackout-i18n/language", [this]
+        general->add(OptionRow::custom("foundry-i18n/language", [this]
         {
             return m_Language.describe();
         }, [this](int direction)
@@ -123,7 +123,7 @@ namespace blackout
                      71);
         if (cinematics::skipIntros(films))
         {
-            general->add(OptionRow::toggle("blackout-cinematics/skip_intros", &cinematics::skipsIntros, [this](bool skipping)
+            general->add(OptionRow::toggle("foundry-cinematics/skip_intros", &cinematics::skipsIntros, [this](bool skipping)
             {
                 cinematics::setSkipIntros(skipping);
                 m_Settings.setFlag("cinematics", "skip_intros", skipping);
@@ -136,7 +136,7 @@ namespace blackout
             {
                 return m_PauseUnfocused;
             };
-            general->add(OptionRow::toggle("blackout-interface/pause_on_focus_loss", pausing, [this](bool pausing)
+            general->add(OptionRow::toggle("foundry-interface/pause_on_focus_loss", pausing, [this](bool pausing)
             {
                 setPauseUnfocused(pausing);
                 m_Settings.setFlag("interface", "pause_unfocused", pausing);
@@ -146,13 +146,13 @@ namespace blackout
         if (m_Interface.timed())
         {
             const auto interfacePage = shared(pages::Interface);
-            interfacePage->add(OptionRow::toggle("blackout-interface/menu_animations", &MenuTiming::animations, [this](bool playing)
+            interfacePage->add(OptionRow::toggle("foundry-interface/menu_animations", &MenuTiming::animations, [this](bool playing)
             {
                 MenuTiming::setAnimations(playing);
                 m_Settings.setFlag("interface", "menu_animations", playing);
             }),
                                1);
-            interfacePage->add(OptionRow::range("blackout-interface/animation_speed", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::speed, [this](std::int32_t speed)
+            interfacePage->add(OptionRow::range("foundry-interface/animation_speed", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::speed, [this](std::int32_t speed)
             {
                 MenuTiming::setSpeed(speed);
                 m_Settings.setInteger("interface", "animation_speed", MenuTiming::speed());
@@ -170,10 +170,10 @@ namespace blackout
         // The title menu's own PICTURE SETUP shows it; the pause menu has none, and lists it.
         const auto displayPage = shared(pages::Display);
         displayPage->Menus = ui::options::OptionMenus::Pause;
-        texts.gameText().bind(PictureSetupText, "blackout-display/picture_setup");
+        texts.gameText().bind(PictureSetupText, "foundry-display/picture_setup");
         if (m_FrameCounter.install(m_Hooks))
         {
-            displayPage->add(OptionRow::toggle("blackout-interface/fps_counter", &FrameCounter::shown, [this](bool shown)
+            displayPage->add(OptionRow::toggle("foundry-interface/fps_counter", &FrameCounter::shown, [this](bool shown)
             {
                 FrameCounter::setShown(shown);
                 m_Settings.setFlag("interface", "fps_counter", shown);
@@ -182,7 +182,7 @@ namespace blackout
         }
         if (cinematics::fitFilms(m_Hooks))
         {
-            displayPage->add(OptionRow::choice("blackout-cinematics/fmv_scale", { "blackout-cinematics/fill", "4:3" }, []
+            displayPage->add(OptionRow::choice("foundry-cinematics/fmv_scale", { "foundry-cinematics/fill", "4:3" }, []
             {
                 return static_cast<std::int32_t>(cinematics::filmScale());
             }, [this](std::int32_t scale)
@@ -200,8 +200,8 @@ namespace blackout
             sound->Menus = ui::options::OptionMenus::Pause;
             sound->StockFrom = &ui::options::OptionLayout::Pause;
             sound->StockRows.assign(PauseVolumes.begin(), PauseVolumes.end());
-            texts.gameText().bind(SoundSetupText, "blackout-audio/sound_setup");
-            sound->add(OptionRow::choice("blackout-audio/audio_output", { "blackout-i18n/automatic", "blackout-audio/mono", "blackout-audio/2_0_stereo", "blackout-audio/5_1_surround" }, [this]
+            texts.gameText().bind(SoundSetupText, "foundry-audio/sound_setup");
+            sound->add(OptionRow::choice("foundry-audio/audio_output", { "foundry-i18n/automatic", "foundry-audio/mono", "foundry-audio/2_0_stereo", "foundry-audio/5_1_surround" }, [this]
             {
                 return static_cast<std::int32_t>(std::ranges::find(SpeakerChoices, m_SpeakerMode) - SpeakerChoices.begin());
             }, [this](std::int32_t choice)
@@ -217,7 +217,7 @@ namespace blackout
             {
                 return static_cast<std::int32_t>(m_ColourVision.mode());
             };
-            displayPage->add(OptionRow::choice("blackout-interface/colour_blind_mode", ColourVision::names(), mode, [this](std::int32_t mode)
+            displayPage->add(OptionRow::choice("foundry-interface/colour_blind_mode", ColourVision::names(), mode, [this](std::int32_t mode)
             {
                 m_ColourVision.setMode(mode);
                 m_Settings.setInteger("interface", "colour_blind", m_ColourVision.mode());
@@ -230,13 +230,13 @@ namespace blackout
         }
         if (display::widenView(m_Hooks))
         {
-            shared(pages::Camera)->add(OptionRow::range("blackout-display/field_of_view", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::fieldOfView, [this](std::int32_t degrees)
+            shared(pages::Camera)->add(OptionRow::range("foundry-display/field_of_view", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::fieldOfView, [this](std::int32_t degrees)
             {
                 display::setFieldOfView(degrees);
                 m_Settings.setInteger("display", "fov", display::fieldOfView());
             }),
                                        9);
-            shared(pages::Camera)->Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "blackout-display/defaults", {}, [this]
+            shared(pages::Camera)->Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "foundry-display/defaults", {}, [this]
             {
                 display::setFieldOfView(display::ConsoleFieldOfView);
                 m_Settings.setInteger("display", "fov", display::fieldOfView());
@@ -271,7 +271,7 @@ namespace blackout
         m_Texts.setLanguageSetting(nullptr);
     }
 
-    void Features::setSpeakerMode(brunner::SpeakerMode mode)
+    void Features::setSpeakerMode(runner::SpeakerMode mode)
     {
         m_SpeakerMode = mode;
         if (m_Sound)
@@ -305,10 +305,10 @@ namespace blackout
             m_Settings.setFlag(TextSection, "scalable_fonts", fonts.enabled());
             return true;
         };
-        page->add(OptionRow::custom("blackout-truetype/scalable_fonts", [&fonts]
+        page->add(OptionRow::custom("foundry-truetype/scalable_fonts", [&fonts]
         {
-            return std::string(!fonts.available() ? "blackout-i18n/not_supported" : fonts.enabled() ? "ON"
-                                                                                                    : "OFF");
+            return std::string(!fonts.available() ? "foundry-i18n/not_supported" : fonts.enabled() ? "ON"
+                                                                                                   : "OFF");
         }, [toggleScalable](int)
         {
             return toggleScalable();
@@ -332,9 +332,9 @@ namespace blackout
             row.setAvailable(outlined);
             return row;
         };
-        page->add(percentRow("blackout-truetype/aa_strength", &text::ScalableFonts::aaStrength, &text::ScalableFonts::setAAStrength, text::ScalableFonts::MostAAStrength, "font_aa_strength"), 1);
-        page->add(percentRow("blackout-truetype/sharpness_strength", &text::ScalableFonts::sharpness, &text::ScalableFonts::setSharpness, text::ScalableFonts::MostSharpness, "font_sharpness_strength"), 2);
-        OptionRow spacing = OptionRow::toggle("blackout-truetype/glyph_spacing", [&fonts]
+        page->add(percentRow("foundry-truetype/aa_strength", &text::ScalableFonts::aaStrength, &text::ScalableFonts::setAAStrength, text::ScalableFonts::MostAAStrength, "font_aa_strength"), 1);
+        page->add(percentRow("foundry-truetype/sharpness_strength", &text::ScalableFonts::sharpness, &text::ScalableFonts::setSharpness, text::ScalableFonts::MostSharpness, "font_sharpness_strength"), 2);
+        OptionRow spacing = OptionRow::toggle("foundry-truetype/glyph_spacing", [&fonts]
         {
             return fonts.glyphSpacing();
         }, [this, &fonts](bool on)
@@ -353,7 +353,7 @@ namespace blackout
         namespace pages = ui::options::pages;
         options.branch(pages::Interface.ID, pages::Icons.ID, std::string(pages::Icons.Title), pages::Icons.Order);
         IconFiltering& icons = *m_Icons;
-        page->add(OptionRow::toggle("blackout-interface/smooth_icons", [&icons]
+        page->add(OptionRow::toggle("foundry-interface/smooth_icons", [&icons]
         {
             return icons.enabled();
         }, [this, &icons](bool on)
@@ -380,7 +380,7 @@ namespace blackout
             row.setAvailable(filtered);
             return row;
         };
-        page->add(percentRow("blackout-truetype/aa_strength", &IconFiltering::aaStrength, &IconFiltering::setAAStrength, IconFiltering::MostAAStrength, "icon_aa_strength"), 1);
-        page->add(percentRow("blackout-truetype/sharpness_strength", &IconFiltering::sharpness, &IconFiltering::setSharpness, IconFiltering::MostSharpness, "icon_sharpness_strength"), 2);
+        page->add(percentRow("foundry-truetype/aa_strength", &IconFiltering::aaStrength, &IconFiltering::setAAStrength, IconFiltering::MostAAStrength, "icon_aa_strength"), 1);
+        page->add(percentRow("foundry-truetype/sharpness_strength", &IconFiltering::sharpness, &IconFiltering::setSharpness, IconFiltering::MostSharpness, "icon_sharpness_strength"), 2);
     }
 }

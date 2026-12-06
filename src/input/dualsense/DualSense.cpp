@@ -1,8 +1,8 @@
-#include <blackout/input/dualsense/DualSense.hpp>
+#include <foundry/input/dualsense/DualSense.hpp>
 
 #include <algorithm>
 
-namespace blackout::input
+namespace foundry::input
 {
     // A trigger's positional feedback has ten zones of travel and eight levels of force.
     void DualSense::resistance(std::uint8_t* effect, std::int32_t strength, std::int32_t point, AimMode mode)

@@ -1,22 +1,22 @@
-#include <blackout/interface/artwork/IconFiltering.hpp>
+#include <foundry/interface/artwork/IconFiltering.hpp>
 
-#include <blackout/interface/artwork/PromptAtlas.hpp>
+#include <foundry/interface/artwork/PromptAtlas.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
-#include <brunner/Presentation.hpp>
-#include <brunner/shader/spirv/ShaderWriter.hpp>
+#include <runner/Presentation.hpp>
+#include <runner/shader/spirv/ShaderWriter.hpp>
 
 #include <algorithm>
 #include <array>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {
-        using brunner::shader::ScalarKind;
-        using brunner::shader::ShaderValue;
-        using brunner::shader::ShaderWriter;
+        using runner::shader::ScalarKind;
+        using runner::shader::ShaderValue;
+        using runner::shader::ShaderWriter;
 
         // Taps along each axis of the footprint.
         constexpr std::uint32_t Taps = 2;
@@ -63,7 +63,7 @@ namespace blackout::interface
         }
     }
 
-    IconFiltering::IconFiltering(PromptAtlas& atlas, brunner::Presentation& presentation) :
+    IconFiltering::IconFiltering(PromptAtlas& atlas, runner::Presentation& presentation) :
         m_Atlas(atlas),
         m_Presentation(presentation)
     {

@@ -1,6 +1,6 @@
-#include <blackout/ui/options/OptionCatalog.hpp>
+#include <foundry/ui/options/OptionCatalog.hpp>
 
-#include <blackout/ui/options/SharedPages.hpp>
+#include <foundry/ui/options/SharedPages.hpp>
 
 #include <algorithm>
 #include <format>
@@ -8,7 +8,7 @@
 #include <tuple>
 #include <utility>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     namespace
     {
@@ -90,7 +90,7 @@ namespace blackout::ui::options
         }
         if (const auto* toggle = std::get_if<Toggle>(&m_Kind))
         {
-            return toggle->Read() ? "blackout-i18n/on" : "blackout-i18n/off";
+            return toggle->Read() ? "foundry-i18n/on" : "foundry-i18n/off";
         }
         if (const auto* choice = std::get_if<Choice>(&m_Kind))
         {

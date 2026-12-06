@@ -1,14 +1,14 @@
-#include <blackout/ui/animation/RowReveal.hpp>
+#include <foundry/ui/animation/RowReveal.hpp>
 
-#include <blackout/apt/Script.hpp>
-#include <blackout/ui/ClipGeometry.hpp>
+#include <foundry/apt/Script.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <string>
 
-namespace blackout::ui::animation
+namespace foundry::ui::animation
 {
     namespace
     {

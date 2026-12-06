@@ -1,10 +1,10 @@
-#include <blackout/input/settings/InputValue.hpp>
+#include <foundry/input/settings/InputValue.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <format>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {

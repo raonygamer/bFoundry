@@ -1,14 +1,14 @@
-#include <blackout/interface/artwork/PromptAtlas.hpp>
+#include <foundry/interface/artwork/PromptAtlas.hpp>
 
-#include <blackout/GFunction.hpp>
-#include <blackout/Logger.hpp>
+#include <foundry/GFunction.hpp>
+#include <foundry/Logger.hpp>
 
 #include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <span>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

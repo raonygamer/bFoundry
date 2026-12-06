@@ -9,7 +9,7 @@
 #include <memory>
 #include <vector>
 
-namespace blackout::text
+namespace foundry::text
 {
     // A font's outlined glyphs, as the curve coverage material reads them, with the batch
     // widening and the letter spacing that go with them.

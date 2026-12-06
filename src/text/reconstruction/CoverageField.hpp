@@ -1,7 +1,7 @@
 #pragma once
 #include "BitmapFace.hpp"
 
-namespace blackout::text
+namespace foundry::text
 {
     class CoverageField
     {

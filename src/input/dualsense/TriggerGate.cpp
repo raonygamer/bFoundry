@@ -1,8 +1,8 @@
-#include <blackout/input/dualsense/TriggerGate.hpp>
+#include <foundry/input/dualsense/TriggerGate.hpp>
 
 #include <algorithm>
 
-namespace blackout::input
+namespace foundry::input
 {
     float TriggerGate::zoom(std::int32_t raw, std::int32_t weapon) const
     {

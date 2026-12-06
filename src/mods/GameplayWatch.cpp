@@ -1,15 +1,15 @@
-#include <blackout/mods/GameplayWatch.hpp>
+#include <foundry/mods/GameplayWatch.hpp>
 
-#include <blackout/fixes/WorldLayout.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
-#include <blackout/mods/ModManager.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/mods/ModManager.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <array>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     namespace
     {

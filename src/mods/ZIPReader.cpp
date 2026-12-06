@@ -5,7 +5,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     namespace
     {

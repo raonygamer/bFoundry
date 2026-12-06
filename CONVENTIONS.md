@@ -4,16 +4,16 @@ Use C++23 for the runtime, as bRunner, bJIT and bKRNL do.
 
 | Construct | Convention | Example |
 | --- | --- | --- |
-| Namespace | Lowercase letters, no separators within a name | `blackout` |
+| Namespace | Lowercase letters, no separators within a name | `foundry` |
 | Class, struct, enum | PascalCase | `TitleThread`, `HUDRenderer` |
 | Freestanding function with a plain, unqualified name declared directly in the global namespace | PascalCase | `::bRunnerLoad` |
-| Free function in a named or anonymous namespace, including helpers with internal linkage | camelCase | `brunner::registerGuestCallback`, `findSymbol` |
+| Free function in a named or anonymous namespace, including helpers with internal linkage | camelCase | `runner::registerGuestCallback`, `findSymbol` |
 | Member function, including static member functions | camelCase | `registerHook`, `getUUID` |
 | Public data member, including static members and function-pointer fields | PascalCase | `ImageSHA1`, `RegisterHook` |
 | Non-public instance data | `m_` followed by PascalCase | `m_ThreadID` |
 | Non-public static members and internal variables with static storage | `s_` followed by PascalCase | `s_ActiveHUD` |
 | `constexpr` variable, at any scope: namespace, class, function or template | PascalCase, without `s_` | `ModABIVersion`, `MaxAliasLength` |
-| Preprocessor macro, including include guards and build definitions | SCREAMING_SNAKE_CASE | `BLACKOUT_EXPORT`, `THIS_IS_A_DEFINE` |
+| Preprocessor macro, including include guards and build definitions | SCREAMING_SNAKE_CASE | `FOUNDRY_EXPORT`, `THIS_IS_A_DEFINE` |
 
 A `constexpr` variable is named in PascalCase wherever it is declared, as a value fixed at compile time, rather than by the rules for its scope.
 
@@ -38,7 +38,7 @@ Name C++ files after the principal type or responsibility using PascalCase and t
 
 Model game state with named types. Put verified game globals on their owning type, for example `Game::CurrentDifficulty` for a public field. Represent object fields with fixed-width members, 32-bit pointer fields (`bjit::Pointer32`) and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.
 
-Where original symbols are missing, use a descriptive name supported by observed behavior. Leave unknown regions as padding: a `Padding<Size>` member (`include/blackout/Padding.hpp`) named `Unknown` followed by its offset in uppercase hexadecimal without leading zeros, as `Padding<0x1B9 - 0x1AC> Unknown1AC;` or `Padding<0x24> Unknown0;`. Declare padding members public, as the layout's fields are: a struct whose data members differ in access is not standard-layout, and `offsetof` on its fields is then only conditionally supported. Record the executable revision or evidence for inferred layouts, and check field offsets and structure sizes at compile time where known.
+Where original symbols are missing, use a descriptive name supported by observed behavior. Leave unknown regions as padding: a `Padding<Size>` member (`include/foundry/Padding.hpp`) named `Unknown` followed by its offset in uppercase hexadecimal without leading zeros, as `Padding<0x1B9 - 0x1AC> Unknown1AC;` or `Padding<0x24> Unknown0;`. Declare padding members public, as the layout's fields are: a struct whose data members differ in access is not standard-layout, and `offsetof` on its fields is then only conditionally supported. Record the executable revision or evidence for inferred layouts, and check field offsets and structure sizes at compile time where known.
 
 ## Game functions
 
@@ -52,7 +52,7 @@ Describe what is in the game with the SDK's guest types, not with raw addresses:
 - a pointer into game memory with `GPointer<T>`, in layouts and in host code alike;
 - the game's heap with `GAllocator`.
 
-A function the runtime knows is declared once in namespace `black` ([include/blackout/black/Black.hpp](include/blackout/black/Black.hpp)) as a `GFunction<Signature>::Resolved` with its calling convention, defined with its place, code and evidence in [src/black/Black.cpp](src/black/Black.cpp), and used as `black::FrontEnd::draw`: called, or hooked through `HookGroup` without repeating its convention. It is named for the game's own name, its owner first, as `FrontEnd::draw` or `AptString::Create`, even where that differs from these conventions' case, and listed in `black::symbols()`, which the runtime finds as it starts. Code never looks up a function the runtime knows by name. A function whose signature is not known yet is a `GPointer<void>::Resolved` of kind `SymbolKind::Function`, and a variable the runtime knows a `GPointer<T>::Resolved`, by its USA address where it lives in the image's data.
+A function the runtime knows is declared once in namespace `black` ([include/foundry/black/Black.hpp](include/foundry/black/Black.hpp)) as a `GFunction<Signature>::Resolved` with its calling convention, defined with its place, code and evidence in [src/black/Black.cpp](src/black/Black.cpp), and used as `black::FrontEnd::draw`: called, or hooked through `HookGroup` without repeating its convention. It is named for the game's own name, its owner first, as `FrontEnd::draw` or `AptString::Create`, even where that differs from these conventions' case, and listed in `black::symbols()`, which the runtime finds as it starts. Code never looks up a function the runtime knows by name. A function whose signature is not known yet is a `GPointer<void>::Resolved` of kind `SymbolKind::Function`, and a variable the runtime knows a `GPointer<T>::Resolved`, by its USA address where it lives in the image's data.
 
 Where neither describes a symbol, as data or a symbol a mod names, use the `GSymbol` the symbol table gives for it, and pass it on as `const GSymbol&`. A raw `bjit::Address` is for an instruction site within a function, which neither describes, and for adapters to bJIT. The SDK enforces this where its types can: typed hooks take only a `GFunction` or a `GSymbol`, and the symbol table hands out `GSymbol` references.
 

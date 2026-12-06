@@ -1,15 +1,15 @@
-#include <blackout/cinematics/FilmFrame.hpp>
+#include <foundry/cinematics/FilmFrame.hpp>
 
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/fixes/FrontEndLayout.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
-#include <blackout/interface/HUDLayout.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/interface/HUDLayout.hpp>
 
-#include <blackout/HookGroup.hpp>
-#include <blackout/Padding.hpp>
+#include <foundry/HookGroup.hpp>
+#include <foundry/Padding.hpp>
 
 #include <algorithm>
 #include <array>
@@ -17,7 +17,7 @@
 #include <cstddef>
 #include <numeric>
 
-namespace blackout::cinematics
+namespace foundry::cinematics
 {
     namespace
     {

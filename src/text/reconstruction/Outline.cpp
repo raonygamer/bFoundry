@@ -11,7 +11,7 @@
 #include <memory>
 #include <potracelib.h>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {

@@ -1,11 +1,11 @@
-#include <blackout/fixes/ProfileMessages.hpp>
+#include <foundry/fixes/ProfileMessages.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/HookGroup.hpp>
-#include <blackout/Padding.hpp>
+#include <foundry/HookGroup.hpp>
+#include <foundry/Padding.hpp>
 
 #include <array>
 #include <atomic>
@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <utility>
 
-namespace blackout::fixes
+namespace foundry::fixes
 {
     namespace
     {

@@ -1,14 +1,14 @@
-#include <blackout/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/FrontEndUpdate.hpp>
 
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <array>
 #include <utility>
 
-namespace blackout::ui
+namespace foundry::ui
 {
     namespace
     {

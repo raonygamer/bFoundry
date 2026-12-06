@@ -1,10 +1,10 @@
-#include <blackout/mods/ModManager.hpp>
+#include <foundry/mods/ModManager.hpp>
 
-#include <blackout/mods/LoadOrder.hpp>
-#include <blackout/mods/ModPreferences.hpp>
-#include <blackout/platform/SharedLibrary.hpp>
+#include <foundry/mods/LoadOrder.hpp>
+#include <foundry/mods/ModPreferences.hpp>
+#include <foundry/platform/SharedLibrary.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <bjit/HookManager.hpp>
 
@@ -17,9 +17,9 @@
 #include <set>
 #include <utility>
 
-namespace blackout::mods
+namespace foundry::mods
 {
-    ModManager::ModManager(brunner::RunnerContext& runner, std::filesystem::path mods, Manifest runtime, GSymbolTable& symbols) :
+    ModManager::ModManager(runner::Context& runner, std::filesystem::path mods, Manifest runtime, GSymbolTable& symbols) :
         m_Runner(runner),
         m_Mods(std::move(mods)),
         m_Runtime(std::move(runtime)),
@@ -506,7 +506,7 @@ namespace blackout::mods
         const ModModule* module = query ? query(ModABIVersion) : nullptr;
         if (!module || !module->compatible())
         {
-            Logger::error("mods: {} {}: no BlackoutQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
+            Logger::error("mods: {} {}: no FoundryQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
             return false;
         }
         // From Start on, its hooks and services may run from the library: kept until the

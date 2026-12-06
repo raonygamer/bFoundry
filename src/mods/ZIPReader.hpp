@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <fstream>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     // A ZIP archive's entries, as a package's: their paths checked to stay inside the folder
     // they are extracted to, on any system. Throws std::runtime_error where it cannot read.

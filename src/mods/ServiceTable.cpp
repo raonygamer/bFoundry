@@ -1,9 +1,9 @@
-#include <blackout/mods/ServiceTable.hpp>
+#include <foundry/mods/ServiceTable.hpp>
 
 #include <iterator>
 #include <utility>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     bool ServiceTable::publish(const void* owner, std::string_view name, std::shared_ptr<const void> service)
     {

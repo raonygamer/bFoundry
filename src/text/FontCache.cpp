@@ -11,7 +11,7 @@
 #include <system_error>
 #include <vector>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {
@@ -138,7 +138,7 @@ namespace blackout::text
                 return face;
             }
         }
-        std::vector<std::uint8_t> bytes = ScalableFont::build(source, big ? "Blackout Retail Big" : "Blackout Retail Small", key);
+        std::vector<std::uint8_t> bytes = ScalableFont::build(source, big ? "BLACK Retail Big" : "BLACK Retail Small", key);
         if (bytes.empty())
         {
             return nullptr;

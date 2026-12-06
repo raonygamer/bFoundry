@@ -2,7 +2,7 @@
 #include "BitmapFace.hpp"
 #include <string_view>
 
-namespace blackout::text
+namespace foundry::text
 {
     class ScalableFont
     {

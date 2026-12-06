@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <array>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {

@@ -1,6 +1,6 @@
-#include <blackout/text/ScalableFonts.hpp>
+#include <foundry/text/ScalableFonts.hpp>
 
-#include <blackout/fixes/WorldLayout.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
 
 #include "CurveCoverage.hpp"
 #include "FontAtlas.hpp"
@@ -8,23 +8,23 @@
 #include "FontFace.hpp"
 #include "FontSource.hpp"
 
-#include <blackout/black/Black.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
-#include <blackout/interface/Draw2D.hpp>
-#include <blackout/ui/MenuFont.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/interface/Draw2D.hpp>
+#include <foundry/ui/MenuFont.hpp>
 
-#include <blackout/GFunction.hpp>
-#include <blackout/GPointer.hpp>
-#include <blackout/Logger.hpp>
+#include <foundry/GFunction.hpp>
+#include <foundry/GPointer.hpp>
+#include <foundry/Logger.hpp>
 
-#include <brunner/Presentation.hpp>
+#include <runner/Presentation.hpp>
 
 #include <algorithm>
 #include <chrono>
 #include <new>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {
@@ -48,7 +48,7 @@ namespace blackout::text
         }
     }
 
-    ScalableFonts::ScalableFonts(bjit::Recompiler& recompiler, brunner::Presentation& presentation, std::filesystem::path folder) :
+    ScalableFonts::ScalableFonts(bjit::Recompiler& recompiler, runner::Presentation& presentation, std::filesystem::path folder) :
         m_Presentation(presentation),
         m_Folder(std::move(folder)),
         m_Hooks(recompiler)
@@ -156,7 +156,7 @@ namespace blackout::text
         {
             if (objects[i] && objects[i]->Material)
             {
-                const brunner::d3d::layout::Texture& texture = *objects[i]->Material;
+                const runner::d3d::layout::Texture& texture = *objects[i]->Material;
                 current[i] = { objects[i].address(), objects[i]->Material.address(), texture.Data, texture.Format, objects[i]->Last.address() };
             }
         }

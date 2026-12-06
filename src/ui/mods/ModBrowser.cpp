@@ -1,17 +1,17 @@
-#include <blackout/ui/mods/ModBrowser.hpp>
+#include <foundry/ui/mods/ModBrowser.hpp>
 
-#include <blackout/i18n/Internationalization.hpp>
-#include <blackout/mods/ModImports.hpp>
-#include <blackout/mods/ModManager.hpp>
-#include <blackout/ui/ClipGeometry.hpp>
-#include <blackout/ui/MenuScript.hpp>
+#include <foundry/i18n/Internationalization.hpp>
+#include <foundry/mods/ModImports.hpp>
+#include <foundry/mods/ModManager.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
+#include <foundry/ui/MenuScript.hpp>
 
-#include <brunner/Presentation.hpp>
+#include <runner/Presentation.hpp>
 
 #include <algorithm>
 #include <format>
 
-namespace blackout::ui::mods
+namespace foundry::ui::mods
 {
     namespace
     {
@@ -32,7 +32,7 @@ namespace blackout::ui::mods
         constexpr std::array<Command, 3> Commands = { { { "T", 3 }, { "I", 2 }, { "R", 4 } } };
     }
 
-    ModBrowser::ModBrowser(i18n::Internationalization& texts, blackout::mods::ModManager& manager, blackout::mods::ModImports& imports, brunner::Presentation* presentation) :
+    ModBrowser::ModBrowser(i18n::Internationalization& texts, foundry::mods::ModManager& manager, foundry::mods::ModImports& imports, runner::Presentation* presentation) :
         m_Manager(manager),
         m_Imports(imports),
         m_Presentation(presentation),

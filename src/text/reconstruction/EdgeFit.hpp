@@ -2,7 +2,7 @@
 #include <array>
 #include <limits>
 
-namespace blackout::text
+namespace foundry::text
 {
     struct EdgeFit
     {

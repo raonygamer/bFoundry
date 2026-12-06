@@ -1,10 +1,10 @@
-#include <blackout/ui/mods/ModCatalog.hpp>
+#include <foundry/ui/mods/ModCatalog.hpp>
 
-#include <blackout/mods/ModManager.hpp>
+#include <foundry/mods/ModManager.hpp>
 
 #include <sstream>
 
-namespace blackout::ui::mods
+namespace foundry::ui::mods
 {
     namespace
     {
@@ -12,10 +12,10 @@ namespace blackout::ui::mods
         constexpr std::size_t LineWidth = 36;
     }
 
-    void ModCatalog::refresh(const blackout::mods::ModManager& manager)
+    void ModCatalog::refresh(const foundry::mods::ModManager& manager)
     {
         m_Entries.clear();
-        const blackout::mods::Manifest& runtime = manager.runtimeManifest();
+        const foundry::mods::Manifest& runtime = manager.runtimeManifest();
         m_Entries.push_back({
             .UUID = runtime.UUID,
             .Name = runtime.Name,
@@ -31,9 +31,9 @@ namespace blackout::ui::mods
             .AlwaysActive = true,
             .Runtime = true,
         });
-        for (blackout::mods::ModEntry& mod : manager.entries())
+        for (foundry::mods::ModEntry& mod : manager.entries())
         {
-            const blackout::mods::Manifest& info = mod.Package.Info;
+            const foundry::mods::Manifest& info = mod.Package.Info;
             m_Entries.push_back({ info.UUID, info.Name, std::move(mod.Status), mod.Package.Bundled ? "Bundled" : "Mod folder", info.VersionText, info.Author, info.ID, info.Description, std::move(mod.Blocker), std::move(mod.Dependencies), mod.Enabled, info.AlwaysActive, !mod.Reloadable });
         }
     }

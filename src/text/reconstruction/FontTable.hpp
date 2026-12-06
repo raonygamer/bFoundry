@@ -3,7 +3,7 @@
 #include <string_view>
 #include <vector>
 
-namespace blackout::text
+namespace foundry::text
 {
     class FontTable
     {

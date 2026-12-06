@@ -1,10 +1,10 @@
-#include <blackout/input/controls/ActiveDevice.hpp>
+#include <foundry/input/controls/ActiveDevice.hpp>
 
 #include <algorithm>
 
-namespace blackout::input
+namespace foundry::input
 {
-    bool ActiveDevice::observe(const brunner::ControllerPad& pad, bool connected, bool aimPressed) noexcept
+    bool ActiveDevice::observe(const runner::ControllerPad& pad, bool connected, bool aimPressed) noexcept
     {
         if (!connected)
         {
@@ -25,9 +25,9 @@ namespace blackout::input
         return false;
     }
 
-    bool ActiveDevice::gamepad(const brunner::ControllerEvent& event)
+    bool ActiveDevice::gamepad(const runner::ControllerEvent& event)
     {
-        using Kind = brunner::ControllerEvent::Kind;
+        using Kind = runner::ControllerEvent::Kind;
         switch (event.Type)
         {
         case Kind::ButtonDown:

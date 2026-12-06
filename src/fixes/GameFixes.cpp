@@ -1,16 +1,16 @@
-#include <blackout/fixes/GameFixes.hpp>
+#include <foundry/fixes/GameFixes.hpp>
 
-#include <blackout/fixes/DiscJobs.hpp>
-#include <blackout/fixes/FrameClock.hpp>
-#include <blackout/fixes/FrontEnd.hpp>
-#include <blackout/fixes/LoaderWait.hpp>
-#include <blackout/fixes/Physics.hpp>
-#include <blackout/fixes/ProfileMessages.hpp>
-#include <blackout/fixes/SoundCountdowns.hpp>
-#include <blackout/fixes/StreamSlots.hpp>
-#include <blackout/fixes/Weapons.hpp>
+#include <foundry/fixes/DiscJobs.hpp>
+#include <foundry/fixes/FrameClock.hpp>
+#include <foundry/fixes/FrontEnd.hpp>
+#include <foundry/fixes/LoaderWait.hpp>
+#include <foundry/fixes/Physics.hpp>
+#include <foundry/fixes/ProfileMessages.hpp>
+#include <foundry/fixes/SoundCountdowns.hpp>
+#include <foundry/fixes/StreamSlots.hpp>
+#include <foundry/fixes/Weapons.hpp>
 
-namespace blackout::fixes
+namespace foundry::fixes
 {
     GameFixes::GameFixes(bjit::Recompiler& recompiler, bool consoleTiming) :
         m_Films(recompiler),

@@ -1,12 +1,12 @@
-#include <blackout/ui/StageLayout.hpp>
+#include <foundry/ui/StageLayout.hpp>
 
-#include <blackout/ui/ClipGeometry.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 
-namespace blackout::ui
+namespace foundry::ui
 {
     void StageLayout::place(GPointer<apt::CIH> clip, float x, float y, float scale) const
     {

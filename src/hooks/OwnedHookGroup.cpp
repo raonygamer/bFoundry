@@ -1,11 +1,11 @@
-#include <blackout/hooks/OwnedHookGroup.hpp>
+#include <foundry/hooks/OwnedHookGroup.hpp>
 
-#include <blackout/Title.hpp>
+#include <foundry/Title.hpp>
 
 #include <ranges>
 #include <utility>
 
-namespace blackout::hooks
+namespace foundry::hooks
 {
     namespace
     {

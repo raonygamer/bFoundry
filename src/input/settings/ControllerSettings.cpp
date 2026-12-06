@@ -1,9 +1,9 @@
-#include <blackout/input/settings/ControllerSettings.hpp>
+#include <foundry/input/settings/ControllerSettings.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::input
+namespace foundry::input
 {
     using Format = InputValue::Format;
 

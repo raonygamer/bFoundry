@@ -1,9 +1,9 @@
-#include <blackout/mods/ModVersion.hpp>
+#include <foundry/mods/ModVersion.hpp>
 
 #include <charconv>
 #include <tuple>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     namespace
     {

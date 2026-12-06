@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <memory>
 
-namespace blackout::text
+namespace foundry::text
 {
     // The TrueType faces rebuilt from the game's bitmap fonts, kept as Big.ttf and
     // Small.ttf in a folder and used again while the bitmap, its metrics and the

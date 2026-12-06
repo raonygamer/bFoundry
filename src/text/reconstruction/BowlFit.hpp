@@ -1,7 +1,7 @@
 #pragma once
 #include "ContourGeometry.hpp"
 
-namespace blackout::text
+namespace foundry::text
 {
     class BowlFit
     {

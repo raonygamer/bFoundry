@@ -1,7 +1,7 @@
 #pragma once
 #include "Outline.hpp"
 
-namespace blackout::text
+namespace foundry::text
 {
     class RoundedFit
     {

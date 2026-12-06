@@ -3,7 +3,7 @@
 #include <bit>
 #include <cmath>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {

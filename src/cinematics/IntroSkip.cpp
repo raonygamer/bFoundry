@@ -1,17 +1,17 @@
-#include <blackout/cinematics/IntroSkip.hpp>
+#include <foundry/cinematics/IntroSkip.hpp>
 
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
-#include <blackout/fixes/FilmUpdate.hpp>
-#include <blackout/fixes/FrontEndLayout.hpp>
+#include <foundry/fixes/FilmUpdate.hpp>
+#include <foundry/fixes/FrontEndLayout.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <atomic>
 #include <cstring>
 #include <string_view>
 
-namespace blackout::cinematics
+namespace foundry::cinematics
 {
     namespace
     {

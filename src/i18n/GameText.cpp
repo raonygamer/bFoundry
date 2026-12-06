@@ -1,15 +1,15 @@
-#include <blackout/i18n/GameText.hpp>
+#include <foundry/i18n/GameText.hpp>
 
-#include <blackout/black/Black.hpp>
-#include <blackout/i18n/Catalog.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/i18n/Catalog.hpp>
 
-#include <blackout/GAllocator.hpp>
-#include <blackout/HookGroup.hpp>
-#include <blackout/Logger.hpp>
+#include <foundry/GAllocator.hpp>
+#include <foundry/HookGroup.hpp>
+#include <foundry/Logger.hpp>
 
 #include <cstring>
 
-namespace blackout::i18n
+namespace foundry::i18n
 {
     namespace
     {

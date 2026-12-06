@@ -1,17 +1,17 @@
-#include <blackout/interface/prompts/InlinePrompts.hpp>
+#include <foundry/interface/prompts/InlinePrompts.hpp>
 
-#include <blackout/black/Black.hpp>
-#include <blackout/i18n/Catalog.hpp>
-#include <blackout/i18n/GameText.hpp>
-#include <blackout/i18n/Message.hpp>
-#include <blackout/input/Controls.hpp>
-#include <blackout/interface/artwork/PromptAtlas.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/i18n/Catalog.hpp>
+#include <foundry/i18n/GameText.hpp>
+#include <foundry/i18n/Message.hpp>
+#include <foundry/input/Controls.hpp>
+#include <foundry/interface/artwork/PromptAtlas.hpp>
 
-#include <blackout/GAllocator.hpp>
+#include <foundry/GAllocator.hpp>
 
 #include <algorithm>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {
@@ -110,7 +110,7 @@ namespace blackout::interface
     std::string InlinePrompts::hintText(std::string_view original, std::string_view button) const
     {
         bool found = false;
-        const std::string press = m_Catalog.text({}, "blackout-i18n/press", {}, found);
+        const std::string press = m_Catalog.text({}, "foundry-i18n/press", {}, found);
         std::string result = found ? i18n::Message::upper(press) : std::string("PRESS");
         result += ' ';
         result += button;

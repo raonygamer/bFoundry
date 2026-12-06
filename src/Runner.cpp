@@ -1,18 +1,18 @@
-#include <blackout/Runner.hpp>
+#include <foundry/Runner.hpp>
 
-namespace blackout
+namespace foundry
 {
     namespace
     {
-        brunner::RunnerContext* s_Runner = nullptr;
+        runner::Context* s_Runner = nullptr;
     }
 
-    brunner::RunnerContext& runner() noexcept
+    runner::Context& runner() noexcept
     {
         return *s_Runner;
     }
 
-    void setRunner(brunner::RunnerContext& runner) noexcept
+    void setRunner(runner::Context& runner) noexcept
     {
         s_Runner = &runner;
     }

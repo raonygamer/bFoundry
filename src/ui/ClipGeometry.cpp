@@ -1,14 +1,14 @@
-#include <blackout/ui/ClipGeometry.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
 
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
-#include <blackout/GAllocator.hpp>
+#include <foundry/GAllocator.hpp>
 
 #include <bjit/Memory.hpp>
 
 #include <algorithm>
 
-namespace blackout::ui
+namespace foundry::ui
 {
     namespace
     {

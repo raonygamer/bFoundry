@@ -1,11 +1,11 @@
-#include <blackout/input/dualsense/TriggerSettings.hpp>
+#include <foundry/input/dualsense/TriggerSettings.hpp>
 
-#include <blackout/settings/Settings.hpp>
+#include <foundry/settings/Settings.hpp>
 
 #include <algorithm>
 #include <format>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {

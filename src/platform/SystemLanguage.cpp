@@ -1,4 +1,4 @@
-#include <blackout/platform/SystemLanguage.hpp>
+#include <foundry/platform/SystemLanguage.hpp>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -8,7 +8,7 @@
 #include <string_view>
 #endif
 
-namespace blackout::platform
+namespace foundry::platform
 {
 #ifdef _WIN32
     std::string systemLanguage()

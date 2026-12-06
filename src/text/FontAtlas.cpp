@@ -4,7 +4,7 @@
 #include <cmath>
 #include <set>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {

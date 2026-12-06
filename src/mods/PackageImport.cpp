@@ -1,15 +1,15 @@
-#include <blackout/mods/PackageImport.hpp>
+#include <foundry/mods/PackageImport.hpp>
 
 #include "ZIPReader.hpp"
 
-#include <blackout/mods/LoadOrder.hpp>
+#include <foundry/mods/LoadOrder.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <random>
 #include <stdexcept>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     namespace fs = std::filesystem;
 

@@ -1,21 +1,21 @@
-#include <blackout/interface/ControlSurface.hpp>
+#include <foundry/interface/ControlSurface.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/fixes/FrontEndLayout.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
-#include <blackout/i18n/Captions.hpp>
-#include <blackout/input/Controls.hpp>
-#include <blackout/interface/GameCanvas.hpp>
-#include <blackout/interface/HUDPlacement.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/i18n/Captions.hpp>
+#include <foundry/input/Controls.hpp>
+#include <foundry/interface/GameCanvas.hpp>
+#include <foundry/interface/HUDPlacement.hpp>
 
-#include <blackout/HookGroup.hpp>
+#include <foundry/HookGroup.hpp>
 
 #include <bjit/HostCall.hpp>
 
 #include <algorithm>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

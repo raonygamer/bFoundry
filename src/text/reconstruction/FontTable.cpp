@@ -1,6 +1,6 @@
 #include "FontTable.hpp"
 
-namespace blackout::text
+namespace foundry::text
 {
     void FontTable::word(int value)
     {

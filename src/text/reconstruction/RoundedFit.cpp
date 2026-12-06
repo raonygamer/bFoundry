@@ -2,7 +2,7 @@
 #include "RoundedContour.hpp"
 #include <algorithm>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {

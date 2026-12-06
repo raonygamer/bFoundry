@@ -1,8 +1,8 @@
-#include <blackout/ui/options/OptionLayout.hpp>
+#include <foundry/ui/options/OptionLayout.hpp>
 
-#include <blackout/apt/AptValue.hpp>
+#include <foundry/apt/AptValue.hpp>
 
-namespace blackout::ui::options
+namespace foundry::ui::options
 {
     // As the movies lay them out (USA default.xbe's OptionsMenuXbox and PauseMenuOptionXbox).
     const OptionLayout OptionLayout::Title = {

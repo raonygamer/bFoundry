@@ -1,14 +1,14 @@
-#include <blackout/i18n/GameLanguage.hpp>
+#include <foundry/i18n/GameLanguage.hpp>
 
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/Runner.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/GPointer.hpp>
-#include <blackout/HookGroup.hpp>
-#include <brunner/Disc.hpp>
+#include <foundry/GPointer.hpp>
+#include <foundry/HookGroup.hpp>
+#include <runner/Disc.hpp>
 
 #include <bjit/Memory.hpp>
 
@@ -16,7 +16,7 @@
 #include <format>
 #include <string>
 
-namespace blackout::i18n
+namespace foundry::i18n
 {
     namespace
     {
@@ -43,7 +43,7 @@ namespace blackout::i18n
         constexpr std::array<std::uint32_t, 8> Missions = { 0, 1, 3, 4, 5, 6, 7, 8 };
         constexpr std::uint32_t LevelSlots = Missions.back() + 1;
 
-        constexpr std::string_view MainText = "blackout-i18n/retail.main";
+        constexpr std::string_view MainText = "foundry-i18n/retail.main";
 
         // As the game starts (0x1F8100, called at 0x20C27D), it sets English, mov dword
         // [0x2D0D78], 1, then goes on (jmp 0x1F8060), on either of two paths: the hooks are
@@ -71,7 +71,7 @@ namespace blackout::i18n
 
         std::string bankKey(std::uint32_t mission)
         {
-            return std::format("blackout-i18n/retail.speech.{}", mission);
+            return std::format("foundry-i18n/retail.speech.{}", mission);
         }
     }
 

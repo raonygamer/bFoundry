@@ -1,10 +1,10 @@
-#include <blackout/GSymbolTable.hpp>
+#include <foundry/GSymbolTable.hpp>
 
-#include <blackout/black/Black.hpp>
-#include <blackout/game/CodeSearch.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/game/CodeSearch.hpp>
 
-#include <blackout/Logger.hpp>
-#include <blackout/Title.hpp>
+#include <foundry/Logger.hpp>
+#include <foundry/Title.hpp>
 
 #include <functional>
 #include <mutex>
@@ -12,7 +12,7 @@
 #include <string>
 #include <unordered_map>
 
-namespace blackout
+namespace foundry
 {
     struct GSymbolTable::Index
     {

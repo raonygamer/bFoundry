@@ -2,7 +2,7 @@
 #include "BitmapFace.hpp"
 #include <optional>
 
-namespace blackout::text
+namespace foundry::text
 {
     struct OutlinePoint
     {

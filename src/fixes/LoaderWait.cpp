@@ -1,12 +1,12 @@
-#include <blackout/fixes/LoaderWait.hpp>
+#include <foundry/fixes/LoaderWait.hpp>
 
-#include <blackout/HookGroup.hpp>
-#include <blackout/Logger.hpp>
-#include <blackout/black/Black.hpp>
+#include <foundry/HookGroup.hpp>
+#include <foundry/Logger.hpp>
+#include <foundry/black/Black.hpp>
 
 #include <cstdint>
 
-namespace blackout::fixes
+namespace foundry::fixes
 {
     void skipLoaderWait(HookGroup& hooks)
     {

@@ -1,10 +1,10 @@
-#include <blackout/ui/MenuFont.hpp>
+#include <foundry/ui/MenuFont.hpp>
 
-#include <blackout/fixes/WorldLayout.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
 
 #include <bjit/Memory.hpp>
 
-namespace blackout::ui
+namespace foundry::ui
 {
     namespace
     {

@@ -1,10 +1,10 @@
-#include <blackout/input/dualsense/TriggerMotor.hpp>
+#include <foundry/input/dualsense/TriggerMotor.hpp>
 
-#include <blackout/input/dualsense/DualSense.hpp>
+#include <foundry/input/dualsense/DualSense.hpp>
 
-#include <brunner/Input.hpp>
+#include <runner/Input.hpp>
 
-namespace blackout::input
+namespace foundry::input
 {
     TriggerMotor::Report TriggerMotor::neutral()
     {
@@ -16,7 +16,7 @@ namespace blackout::input
         return report;
     }
 
-    void TriggerMotor::release(brunner::Input& input)
+    void TriggerMotor::release(runner::Input& input)
     {
         if (m_Device != 0)
         {
@@ -48,7 +48,7 @@ namespace blackout::input
         }
     }
 
-    void TriggerMotor::update(brunner::Input& input, std::uint32_t device, bool effects, std::string_view layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, TriggerGauges& gauges)
+    void TriggerMotor::update(runner::Input& input, std::uint32_t device, bool effects, std::string_view layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, TriggerGauges& gauges)
     {
         if (m_Device != device)
         {

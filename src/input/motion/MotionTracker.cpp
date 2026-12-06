@@ -1,9 +1,9 @@
-#include <blackout/input/motion/MotionTracker.hpp>
+#include <foundry/input/motion/MotionTracker.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {

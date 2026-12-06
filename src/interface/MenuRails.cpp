@@ -1,11 +1,11 @@
-#include <blackout/interface/MenuRails.hpp>
+#include <foundry/interface/MenuRails.hpp>
 
-#include <blackout/ui/ClipGeometry.hpp>
+#include <foundry/ui/ClipGeometry.hpp>
 
 #include <array>
 #include <cmath>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {

@@ -2,7 +2,7 @@
 #include "Outline.hpp"
 #include "PolygonCoverage.hpp"
 
-namespace blackout::text
+namespace foundry::text
 {
     class ContourGeometry
     {

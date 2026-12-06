@@ -1,10 +1,10 @@
-#include <blackout/game/CodeSite.hpp>
+#include <foundry/game/CodeSite.hpp>
 
-#include <blackout/game/CodeSearch.hpp>
+#include <foundry/game/CodeSearch.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
-namespace blackout::game
+namespace foundry::game
 {
     bool present(const CodeSearch& code, std::string_view fix, std::span<const CodeSite> sites)
     {

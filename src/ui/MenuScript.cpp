@@ -1,8 +1,8 @@
-#include <blackout/ui/MenuScript.hpp>
+#include <foundry/ui/MenuScript.hpp>
 
-#include <blackout/black/Black.hpp>
+#include <foundry/black/Black.hpp>
 
-namespace blackout::ui
+namespace foundry::ui
 {
     namespace
     {

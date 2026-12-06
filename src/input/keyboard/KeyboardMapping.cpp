@@ -1,12 +1,12 @@
-#include <blackout/input/keyboard/KeyboardMapping.hpp>
+#include <foundry/input/keyboard/KeyboardMapping.hpp>
 
-#include <blackout/input/settings/KeyboardSettings.hpp>
-#include <blackout/settings/Settings.hpp>
+#include <foundry/input/settings/KeyboardSettings.hpp>
+#include <foundry/settings/Settings.hpp>
 
 #include <algorithm>
 #include <cctype>
 
-namespace blackout::input
+namespace foundry::input
 {
     namespace
     {

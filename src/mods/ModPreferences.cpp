@@ -1,6 +1,6 @@
-#include <blackout/mods/ModPreferences.hpp>
+#include <foundry/mods/ModPreferences.hpp>
 
-#include <blackout/Logger.hpp>
+#include <foundry/Logger.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -8,7 +8,7 @@
 #include <cctype>
 #include <fstream>
 
-namespace blackout::mods
+namespace foundry::mods
 {
     namespace
     {

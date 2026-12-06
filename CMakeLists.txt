@@ -3,11 +3,11 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(BlackoutRuntime VERSION 5.0.0 LANGUAGES C CXX)
+project(bFoundry VERSION 5.0.0 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
-    if(NOT EXISTS "${BRUNNER_SOURCE_DIR}/include/brunner/RunnerContext.hpp")
+    if(NOT EXISTS "${BRUNNER_SOURCE_DIR}/include/runner/Context.hpp")
         message(FATAL_ERROR "Build the runtime as part of bRunner, or set BRUNNER_SOURCE_DIR to a bRunner checkout")
     endif()
     # bRunner's library, without the runtime it builds itself; and the bJIT it links, which
@@ -69,36 +69,36 @@ if(NOT MSVC)
     target_compile_options(potrace PRIVATE -w)
 endif()
 
-# How mods are packaged: blackout_add_mod, which mods built against the runtime use too.
-include("${PROJECT_SOURCE_DIR}/cmake/BlackoutMod.cmake")
+# How mods are packaged: foundry_add_mod, which mods built against the runtime use too.
+include("${PROJECT_SOURCE_DIR}/cmake/FoundryMod.cmake")
 
 # The package: mod.json and the library, in a folder of its own in the mods folder's
 # bundled folder, beside bRunner's executable where it is built with bRunner.
 if(CMAKE_RUNTIME_OUTPUT_DIRECTORY)
-    set(BLACKOUT_RUNTIME_PACKAGE_DEFAULT "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods/bundled/blackout-runtime")
+    set(FOUNDRY_PACKAGE_DEFAULT "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods/bundled/bfoundry")
 else()
-    set(BLACKOUT_RUNTIME_PACKAGE_DEFAULT "${CMAKE_BINARY_DIR}/mods/bundled/blackout-runtime")
+    set(FOUNDRY_PACKAGE_DEFAULT "${CMAKE_BINARY_DIR}/mods/bundled/bfoundry")
 endif()
-set(BLACKOUT_RUNTIME_PACKAGE_DIR "${BLACKOUT_RUNTIME_PACKAGE_DEFAULT}" CACHE PATH "Where the runtime's package is built")
+set(FOUNDRY_PACKAGE_DIR "${FOUNDRY_PACKAGE_DEFAULT}" CACHE PATH "Where the runtime's package is built")
 # The translations, which the runtime reads from its package; copied again as they change.
-file(GLOB BLACKOUT_RUNTIME_TRANSLATIONS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/translations/*.json")
-foreach(translation IN LISTS BLACKOUT_RUNTIME_TRANSLATIONS)
+file(GLOB FOUNDRY_RUNTIME_TRANSLATIONS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/translations/*.json")
+foreach(translation IN LISTS FOUNDRY_RUNTIME_TRANSLATIONS)
     get_filename_component(name "${translation}" NAME)
-    configure_file("${translation}" "${BLACKOUT_RUNTIME_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
+    configure_file("${translation}" "${FOUNDRY_PACKAGE_DIR}/assets/translations/${name}" COPYONLY)
 endforeach()
 # The prompts' artwork, and the licences it is under.
 foreach(prompt IN ITEMS icons.bin KenneyInputPrompts.txt PromptFont.txt)
-    configure_file("${PROJECT_SOURCE_DIR}/assets/prompts/${prompt}" "${BLACKOUT_RUNTIME_PACKAGE_DIR}/assets/prompts/${prompt}" COPYONLY)
+    configure_file("${PROJECT_SOURCE_DIR}/assets/prompts/${prompt}" "${FOUNDRY_PACKAGE_DIR}/assets/prompts/${prompt}" COPYONLY)
 endforeach()
 # The licences of the libraries built into the runtime.
 foreach(licence IN ITEMS "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "miniz/LICENSE:miniz-LICENSE.txt")
     string(REPLACE ":" ";" parts "${licence}")
     list(GET parts 0 source)
     list(GET parts 1 name)
-    configure_file("${PROJECT_SOURCE_DIR}/vendor/${source}" "${BLACKOUT_RUNTIME_PACKAGE_DIR}/licences/${name}" COPYONLY)
+    configure_file("${PROJECT_SOURCE_DIR}/vendor/${source}" "${FOUNDRY_PACKAGE_DIR}/licences/${name}" COPYONLY)
 endforeach()
 
-add_library(BlackoutRuntime SHARED
+add_library(bFoundry SHARED
     src/Features.cpp
     src/Module.cpp
     src/ResolvedAddress.cpp
@@ -250,38 +250,39 @@ add_library(BlackoutRuntime SHARED
     src/ui/options/OptionsViewport.cpp
     src/ui/options/RootOptions.cpp
 )
-# Its headers are public, in include/blackout: mods link it as they link bRunner's library.
-target_include_directories(BlackoutRuntime PUBLIC "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(BlackoutRuntime PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
-target_compile_definitions(BlackoutRuntime PRIVATE BLACKOUT_BUILDING)
+# Its headers are public, in include/foundry: mods link it as they link bRunner's library.
+target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")
+target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
+target_compile_definitions(bFoundry PRIVATE FOUNDRY_BUILDING)
 
 # What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.
-add_library(BlackoutModSDK INTERFACE)
-add_library(blackout::ModSDK ALIAS BlackoutModSDK)
-target_link_libraries(BlackoutModSDK INTERFACE BlackoutRuntime)
-target_compile_features(BlackoutRuntime PRIVATE cxx_std_23)
-set_target_properties(BlackoutRuntime PROPERTIES
+add_library(bFoundrySDK INTERFACE)
+add_library(bFoundry::SDK ALIAS bFoundrySDK)
+target_link_libraries(bFoundrySDK INTERFACE bFoundry)
+target_compile_features(bFoundry PRIVATE cxx_std_23)
+set_target_properties(bFoundry PROPERTIES
     CXX_EXTENSIONS OFF
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
 )
-# A mod as the others are: its library is libBlackoutRuntime.so or BlackoutRuntime.dll, which
+# A mod as the others are: its library is libbFoundry.so or bFoundry.dll, which
 # mods' imports name, and its mod.json is made from mod.json.in.
-blackout_add_mod(BlackoutRuntime
-    ID blackout-runtime
+foundry_add_mod(bFoundry
+    ID bfoundry
     UUID 7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd
-    NAME Runtime
+    NAME bFoundry
     AUTHOR rydev
     DESCRIPTION "Fixes what BLACK assumed of the console and loads mods."
     MANIFEST "${PROJECT_SOURCE_DIR}/mod.json.in"
-    PACKAGE_DIR "${BLACKOUT_RUNTIME_PACKAGE_DIR}"
+    PACKAGE_DIR "${FOUNDRY_PACKAGE_DIR}"
+    LIBRARY bFoundry
 )
 if(MSVC)
-    target_compile_options(BlackoutRuntime PRIVATE /W4 /permissive-)
+    target_compile_options(bFoundry PRIVATE /W4 /permissive-)
 else()
-    target_compile_options(BlackoutRuntime PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bFoundry PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 if(UNIX AND NOT APPLE)
     # Everything it calls is in itself, bRunner's library, bJIT or the system.
-    target_link_options(BlackoutRuntime PRIVATE "LINKER:--no-undefined" "LINKER:--exclude-libs,ALL")
+    target_link_options(bFoundry PRIVATE "LINKER:--no-undefined" "LINKER:--exclude-libs,ALL")
 endif()

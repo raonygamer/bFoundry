@@ -2,13 +2,13 @@
 
 #include <spirv/unified1/spirv.hpp11>
 
-namespace blackout::text
+namespace foundry::text
 {
     namespace
     {
-        using brunner::shader::ScalarKind;
-        using brunner::shader::ShaderValue;
-        using brunner::shader::ShaderWriter;
+        using runner::shader::ScalarKind;
+        using runner::shader::ShaderValue;
+        using runner::shader::ShaderWriter;
         using spv::Op;
 
         // Writes the material's code: each function emits what the function of the same

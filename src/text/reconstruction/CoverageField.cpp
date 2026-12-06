@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace blackout::text
+namespace foundry::text
 {
     CoverageField::CoverageField(const BitmapFace& face, GlyphCell cell) :
         m_Width(cell.W + 2),

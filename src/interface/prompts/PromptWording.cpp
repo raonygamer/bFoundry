@@ -1,14 +1,14 @@
-#include <blackout/interface/prompts/PromptWording.hpp>
+#include <foundry/interface/prompts/PromptWording.hpp>
 
-#include <blackout/i18n/GameText.hpp>
-#include <blackout/input/controls/ActiveDevice.hpp>
-#include <blackout/interface/prompts/ControllerArtwork.hpp>
+#include <foundry/i18n/GameText.hpp>
+#include <foundry/input/controls/ActiveDevice.hpp>
+#include <foundry/interface/prompts/ControllerArtwork.hpp>
 
 #include <array>
 #include <string>
 #include <string_view>
 
-namespace blackout::interface
+namespace foundry::interface
 {
     namespace
     {
