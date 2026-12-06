@@ -94,13 +94,16 @@ The front end's pages of buttons share their script: each movie defines BkMenuLi
 
 ## The film pages
 
-`ui::menus::FilmPageScene` stands in for the pages that only play a film, once, and show nothing: `BootSequence`, `IntroCredits` and `BlackIntroSequence`. Their movies place nothing on the stage, and their one button has no clip (BlackIntroSequence names `Main.BlackIntroSequence_Text`, which the movie lacks), so the scene draws nothing over the film. Each is a `MenuScene` with one button, focused, as the page's PagePrepare made it:
+`ui::menus::FilmPageScene` stands in for the pages that only play a film, once, and show nothing: `BootSequence`, `IntroCredits`, `BlackIntroSequence` and `FMVPlayer`. Their movies place nothing on the stage, and their one button has no clip (BlackIntroSequence names `Main.BlackIntroSequence_Text`, which the movie lacks), so the scene draws nothing over the film. Each is a `MenuScene` with one button, focused, as the page's PagePrepare made it:
 
 | Page | Film (`FECurrentFmv`) | Confirm | `FmvHasFinished` |
 |---|---|---|---|
 | BootSequence | 1, not looped | the `DebugGoToTitleMenu` native | opens PressStart |
 | IntroCredits | 6, not looped | the `SkipIntroCredits` native | opens BlackIntroSequence |
 | BlackIntroSequence | 4, not looped | `StartMainMenuSkip`, a function calling that native | `GotoMainMenu`, which calls the `StartMainMenu` native |
+| FMVPlayer | none: the game sets the film player's film itself before it loads the page, a mission's (0x20D2FB) or the end credits, 21 (0x208CB2) | the `TriggerFMVDone` native | the `TriggerFMVDone(1)` native |
+
+The `Credits` page (film 21, back to the options) and InGameOn's `MissionComplete` (the demo's "mission complete") are never opened in the retail game: no code names them, and the options pages have no credits entry. The game plays the end credits through FMVPlayer. `Map` has no script; it is art the mission select imports. None of them gets a scene.
 
 The front end calls `FmvHasFinished` on the page's level each update while its film player rests in its done state (`FrontEndState + 0x1F4` 0x37, 0x20F102) or a timer at `+0x218` says so (0x20F132). The film before the page leaves the player done until the page's Prepare asks for its own, so the scene takes the call only once prepared, as the movie's page does.
 
