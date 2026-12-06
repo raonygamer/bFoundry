@@ -8,6 +8,8 @@
 #include <blackout/HookGroup.hpp>
 #include <blackout/Logger.hpp>
 
+#include <brunner/Presentation.hpp>
+
 #include <bjit/HostCall.hpp>
 #include <bjit/Memory.hpp>
 
@@ -25,6 +27,9 @@ namespace blackout::interface
         // The front end's Flash beginning its 2D drawing: call Draw2D::begin; xor esi, esi.
         constexpr game::CodeSite FlashBegin = { 0x00121E7D, "E8 ? ? ? ? 33 F6 E8" };
         constexpr game::Address FlashBeginReturn = { 0x00121E82 };
+        // The front end's Flash ending it: call Draw2D::end; mov [0x56EF30], 0.
+        constexpr game::CodeSite FlashEnd = { 0x00121EDB, "E8 ? ? ? ? C7 05" };
+        constexpr game::Address FlashEndReturn = { 0x00121EE0 };
         // The player's HUD drawing its list: call HUDList::draw; pop esi; mov esp, ebp.
         constexpr game::CodeSite PlayerList = { 0x0013C02A, "E8 ? ? ? ? 5E 8B E5 5D C3" };
         constexpr game::Address PlayerListReturn = { 0x0013C02F };
@@ -56,11 +61,20 @@ namespace blackout::interface
 
         // How long what stands over the player's HUD stays after the HUD last drew.
         constexpr std::chrono::milliseconds ShownFor{ 200 };
+
+        // Marks what the title draws from here on as its interface, or the scene again.
+        void drawInterface(bool drawing)
+        {
+            if (brunner::Presentation* const presentation = runner().Presentation)
+            {
+                presentation->setInterfaceDrawing(drawing);
+            }
+        }
     }
 
     bool HUDPlacement::install(HookGroup& hooks, const GSymbolTable& symbols)
     {
-        constexpr std::array sites = { ItemDraw, FlashBegin, PlayerList };
+        constexpr std::array sites = { ItemDraw, FlashBegin, FlashEnd, PlayerList };
         const std::array names = { "Draw2D::begin", "Draw2D::end", "HUDList::draw", "Batch2D::solidRectangles", "Batch2D::texturedStrip", "Batch2D::texturedRectangles" };
         for (const char* name : names)
         {
@@ -81,8 +95,13 @@ namespace blackout::interface
         }, CallingConvention::Cdecl, 0);
         hooks.hookFunction(*symbols.find("Draw2D::end"), [this](bjit::CallFrame& frame)
         {
+            const bool interface = m_RuntimePass || frame.returnAddress() == bjit::Address{ FlashEndReturn };
             m_Placement = {};
             frame.callOriginal();
+            if (interface)
+            {
+                drawInterface(false);
+            }
         }, CallingConvention::Cdecl, 0);
         hooks.hookFunction(*symbols.find("HUDList::draw"), [this](bjit::CallFrame& frame)
         {
@@ -114,6 +133,12 @@ namespace blackout::interface
     {
         const bool flash = frame.returnAddress() == bjit::Address{ FlashBeginReturn };
         frame.callOriginal();
+        // The front end's Flash and the runtime's own passes are interface; the game's
+        // other 2D only within the player's HUD.
+        if (flash || m_RuntimePass)
+        {
+            drawInterface(true);
+        }
         const layout::Display* const display = layout::Display::current();
         const std::uint32_t width = layout::Viewport::current().Width;
         // The HUD over the whole view; not a split screen's halves.
@@ -130,9 +155,14 @@ namespace blackout::interface
         {
             m_Rendered = false;
             m_Covered = false;
+            drawInterface(true);
         }
         frame.callOriginal();
         m_PlayerList = previous;
+        if (list != 0)
+        {
+            drawInterface(previous != 0);
+        }
         if (list != 0)
         {
             const Clock::time_point until = m_Rendered && !m_Covered ? Clock::now() + ShownFor : Clock::time_point();

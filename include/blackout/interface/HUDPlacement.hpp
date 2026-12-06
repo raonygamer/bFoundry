@@ -28,7 +28,9 @@ namespace blackout::interface
     // 4:3, which the TV stretches. Each HUD item is drawn three quarters as wide, kept at
     // its side of the screen by the anchor the player's HUD places it by; what spans the
     // whole screen is left as it is. The front end's Flash, which the game lays out for the
-    // TV itself, is left alone. On the title's thread, as the game draws.
+    // TV itself, is left alone. The player's HUD, the Flash and the runtime's own 2D passes
+    // are marked as the interface, which bRunner draws at the display's resolution. On the
+    // title's thread, as the game draws.
     class BLACKOUT_API HUDPlacement
     {
     public:
