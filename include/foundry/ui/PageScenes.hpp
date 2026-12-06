@@ -36,8 +36,8 @@ namespace foundry::ui
     // Scenes in place of the front end's movies: its pages, at level 4, and its overlays, as
     // the loading screen at level 5. Where a scene is registered for a movie, the front end
     // loads the empty movie in its place, and the scene is made and pushed as the movie
-    // would have loaded, and taken off once the level loads another movie or the front end
-    // goes. The front end runs a page as it runs a movie's, its name, transitions and films
+    // would have loaded, the game given the movie's sounds as Apt gives them, and taken off
+    // once the level loads another movie or the front end goes. The front end runs a page as it runs a movie's, its name, transitions and films
     // included. A PageScene takes the front end's updates while shown and plays out as it is
     // let go, the front end waiting for it as for the movie's closing. See docs/native-menus.md. On the title's thread.
     class FOUNDRY_API PageScenes
@@ -89,6 +89,10 @@ namespace foundry::ui
         const Entry* find(std::string_view movie) const noexcept;
         // As movie loads into level: whether a scene shows in its place.
         bool load(std::uint32_t level, std::string_view movie);
+        // What Apt's load of the movie left the game that the empty movie does not: each
+        // sound of the movie and of those it imports, handed to the game's LoadSound, which
+        // keeps the numbers its natives play.
+        static void loadSounds(std::string_view movie);
         // As the front end lets the page go: its scene plays out, and the front end waits.
         void leave(fixes::layout::FrontEnd& frontEnd);
         // Takes the level's scene off; a PageScene let go plays out first, where it does.

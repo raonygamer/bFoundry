@@ -2,6 +2,7 @@
 
 #include <foundry/fixes/FrontEndLayout.hpp>
 
+#include <algorithm>
 #include <bit>
 #include <cstring>
 
@@ -18,6 +19,16 @@ namespace foundry::apt
         std::string_view view(const char* text) noexcept
         {
             return text ? std::string_view(text, strnlen(text, 256)) : std::string_view();
+        }
+
+        // "../FEAudio/FEAudio": the movie is the last part.
+        std::string_view movieOf(std::string_view file) noexcept
+        {
+            if (const std::size_t slash = file.rfind('/'); slash != std::string_view::npos)
+            {
+                file.remove_prefix(slash + 1);
+            }
+            return file;
         }
     }
 
@@ -158,15 +169,24 @@ namespace foundry::apt
             {
                 continue;
             }
-            // "../FEAudio/FEAudio": the movie is the last part.
-            std::string_view file = text(entry.File);
-            if (const std::size_t slash = file.rfind('/'); slash != std::string_view::npos)
-            {
-                file.remove_prefix(slash + 1);
-            }
-            return Imported{ .Movie = file, .Name = text(entry.Name) };
+            return Imported{ .Movie = movieOf(text(entry.File)), .Name = text(entry.Name) };
         }
         return std::nullopt;
+    }
+
+    std::vector<std::string_view> MovieData::importedMovies() const
+    {
+        std::vector<std::string_view> movies;
+        const bjit::Address imports = resolve(m_Movie->Imports.address());
+        for (std::uint32_t index = 0; imports != 0 && index < m_Movie->ImportCount; ++index)
+        {
+            const std::string_view movie = movieOf(text(GPointer<const Import>(imports)[index].File));
+            if (!movie.empty() && std::ranges::find(movies, movie) == movies.end())
+            {
+                movies.push_back(movie);
+            }
+        }
+        return movies;
     }
 
     std::optional<std::uint32_t> MovieData::exported(std::string_view name) const noexcept
@@ -182,6 +202,19 @@ namespace foundry::apt
             }
         }
         return std::nullopt;
+    }
+
+    std::vector<Export> MovieData::exports() const
+    {
+        std::vector<Export> made;
+        const bjit::Address exports = resolve(m_Movie->Exports.address());
+        for (std::uint32_t index = 0; exports != 0 && index < m_Movie->ExportCount; ++index)
+        {
+            const GPointer<const Export> entries(exports);
+            const Export& entry = entries[index];
+            made.push_back({ .Name = pointer(entry.Name), .Character = entry.Character });
+        }
+        return made;
     }
 
     std::optional<std::vector<MovieData::ClipCall>> MovieData::clipScript(const FrameAction& action) const

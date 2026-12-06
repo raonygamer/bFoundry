@@ -436,8 +436,12 @@ namespace foundry::apt
         };
 
         std::optional<Imported> imported(std::uint32_t character) const noexcept;
+        // The movies it imports from, by the names Apt gives them, each once.
+        std::vector<std::string_view> importedMovies() const;
         // The character the movie exports as name.
         std::optional<std::uint32_t> exported(std::string_view name) const noexcept;
+        // What it exports, each name where it is in title memory.
+        std::vector<Export> exports() const;
         // A frame's script, in order, read where all it does is play, stop and go to frames
         // of its own timeline or of the clips it names: none where it does anything else,
         // which the scene playing it does instead.

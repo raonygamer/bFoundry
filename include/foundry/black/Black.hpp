@@ -149,6 +149,12 @@ namespace black
         // Plays a front end sound by its number, as Apt's StartSound callback, which the
         // game installs at gAptFuncs + 0x5C: a movie's sound character's number (cdecl).
         FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved playSound;
+        // Apt's LoadSound callback, which the game installs at gAptFuncs + 0x54: Apt hands it
+        // each sound of a movie it loads, by the name a movie exports it by ("f_map.wav"),
+        // and its number. It keeps the numbers of f_scroll, f_map and p_scroll, which the
+        // front end's natives play, and returns the number (cdecl; the first argument is
+        // unused). FreeSound does nothing, so the numbers stay.
+        FOUNDRY_API static GFunction<std::uint32_t(std::uint32_t, std::uint32_t, GPointer<const char>)>::Resolved loadSound;
         // Sets the front end up and starts Apt: calls installAptFuncs, starts Apt's allocator
         // and calls AptInitialize. The front end in EDI.
         FOUNDRY_API static GPointer<void>::Resolved startApt;

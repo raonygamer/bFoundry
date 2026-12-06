@@ -1,6 +1,7 @@
 #include <foundry/ui/PageScenes.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/apt/MovieData.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -19,6 +20,7 @@
 #include <cstring>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace foundry::ui
 {
@@ -230,8 +232,39 @@ namespace foundry::ui
             return false;
         }
         level.Shown = &m_Scenes.push(std::move(made));
+        loadSounds(movie);
         Logger::info("ui: scene for {} level {}", movie, index);
         return true;
+    }
+
+    void PageScenes::loadSounds(std::string_view movie)
+    {
+        const std::optional<apt::MovieData> data = apt::MovieData::find(movie);
+        if (!data || !black::FrontEnd::loadSound)
+        {
+            return;
+        }
+        // Apt loads the movies a movie imports from whole, and hands the game each sound,
+        // by the name it is exported by, as each loads.
+        std::vector<apt::MovieData> movies = { *data };
+        for (const std::string_view imported : data->importedMovies())
+        {
+            if (std::optional<apt::MovieData> other = apt::MovieData::find(imported))
+            {
+                movies.push_back(*other);
+            }
+        }
+        for (const apt::MovieData& from : movies)
+        {
+            for (const apt::Export& entry : from.exports())
+            {
+                const GPointer<const apt::CharacterHeader> character = from.character(entry.Character);
+                if (entry.Name && character && character->Type == apt::CharacterType::Sound)
+                {
+                    black::FrontEnd::loadSound(0, GPointer<const apt::SoundCharacter>(character.address())->Number, entry.Name);
+                }
+            }
+        }
     }
 
     void PageScenes::leave(fixes::layout::FrontEnd& frontEnd)

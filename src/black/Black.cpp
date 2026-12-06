@@ -107,6 +107,10 @@ namespace black
     constinit GFunction<void()>::Resolved FrontEnd::rebuildText = { "FrontEnd::rebuildText", Cdecl, { 0x000ECA90, "A1 ? ? ? ? 85 C0 74 1C 8B 40 18 8B 08 56 8B 71 50" } };
     // sprintf("%d", number), then plays the sound named that (0x1489D0, 0x148BF0).
     constinit GFunction<void(std::uint32_t)>::Resolved FrontEnd::playSound = { "FrontEnd::playSound", Cdecl, { 0x0011A610, "A1 ? ? ? ? 8B 54 24 04 8B 88 C8 D3 00 00" } };
+    // Looks for "f_scroll", "f_map" and "p_scroll" in the name (0x2AC288, 0x2AC28C,
+    // 0x2AC284) and keeps the number where it finds one: f_scroll's at 0x2F4160, 0x2F4148
+    // and 0x2F4174, f_map's at 0x2F4128, p_scroll's at 0x2F4144.
+    constinit GFunction<std::uint32_t(std::uint32_t, std::uint32_t, GPointer<const char>)>::Resolved FrontEnd::loadSound = { "FrontEnd::loadSound", Cdecl, { 0x00113DE0, "A1 ? ? ? ? 56 57 8B 7C 24 14 50 57 E8" } };
     // Calls installAptFuncs (0x122037), then
     // AptAllocatorInitialize (0x12205C) and AptInitialize (0x1220F3).
     constinit GPointer<void>::Resolved FrontEnd::startApt = { "FrontEnd::startApt", { 0x00121FC0, "55 8B EC 83 E4 F0 83 EC 48 A1 ? ? ? ? 0F" }, SymbolKind::Function };
@@ -227,6 +231,7 @@ namespace black
             &FrontEnd::draw,
             &FrontEnd::rebuildText,
             &FrontEnd::playSound,
+            &FrontEnd::loadSound,
             &FrontEnd::startApt,
             &FrontEnd::stopApt,
             &FrontEnd::registerNative,
