@@ -66,7 +66,7 @@ namespace blackout
         {
             m_Display.emplace(*presentation, m_Settings);
             m_Sampling.emplace(*presentation);
-            m_Fonts.emplace(recompiler, *presentation, settings.parent_path() / "fonts");
+            m_Fonts.emplace(recompiler, symbols, *presentation, settings.parent_path() / "fonts");
             m_Fonts->setEnabled(m_Settings.flag(TextSection, "scalable_fonts", true));
             m_Fonts->setAAStrength(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));
             m_Fonts->setSharpness(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_sharpness_strength", text::ScalableFonts::DefaultSharpness, 0, text::ScalableFonts::MostSharpness)));

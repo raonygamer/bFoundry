@@ -20,6 +20,11 @@ namespace brunner
     class Presentation;
 }
 
+namespace blackout
+{
+    class GSymbolTable;
+}
+
 namespace blackout::text
 {
     class FontAtlas;
@@ -42,8 +47,8 @@ namespace blackout::text
         static constexpr std::int32_t DefaultAAStrength = 150;
         static constexpr std::int32_t DefaultSharpness = 100;
 
-        // folder keeps the rebuilt faces; presentation outlives it.
-        ScalableFonts(bjit::Recompiler& recompiler, brunner::Presentation& presentation, std::filesystem::path folder);
+        // folder keeps the rebuilt faces; symbols and presentation outlive it.
+        ScalableFonts(bjit::Recompiler& recompiler, const GSymbolTable& symbols, brunner::Presentation& presentation, std::filesystem::path folder);
         ~ScalableFonts();
         ScalableFonts(const ScalableFonts&) = delete;
         ScalableFonts& operator=(const ScalableFonts&) = delete;

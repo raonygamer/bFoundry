@@ -13,6 +13,7 @@
 
 #include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
+#include <blackout/GSymbol.hpp>
 #include <blackout/Logger.hpp>
 
 #include <brunner/Presentation.hpp>
@@ -26,11 +27,6 @@ namespace blackout::text
     namespace
     {
         namespace draw2d = interface::draw2d;
-
-        // D3DDevice_SetTexture(stage, texture), stdcall: binds texture to stage in the device's
-        // table at +0xF98. push ebx; mov ebx, [esp+8]; push esi; mov esi, [device];
-        // mov eax, [esi+ebx*4+0xF98].
-        constexpr game::CodeSite SetTexture = { 0x0026B530, "53 8B 5C 24 08 56 8B 35 ? ? ? ? 8B 84 9E 98 0F 00 00" };
 
         // The game's fonts, where it has loaded them.
         std::array<GPointer<const ui::Font>, 2> fontObjects()
@@ -50,20 +46,23 @@ namespace blackout::text
         }
     }
 
-    ScalableFonts::ScalableFonts(bjit::Recompiler& recompiler, brunner::Presentation& presentation, std::filesystem::path folder) :
+    ScalableFonts::ScalableFonts(bjit::Recompiler& recompiler, const GSymbolTable& symbols, brunner::Presentation& presentation, std::filesystem::path folder) :
         m_Presentation(presentation),
         m_Folder(std::move(folder)),
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { draw2d::FlushBatch, SetTexture };
-        if (!game::present(game::CodeSearch(recompiler), "scalable fonts", sites))
+        constexpr std::array sites = { draw2d::FlushBatch };
+        // D3DDevice_SetTexture(stage, texture), stdcall.
+        const GFunction<void(std::uint32_t, bjit::Address)> setTexture = symbols.function<void(std::uint32_t, bjit::Address)>("D3DDevice::SetTexture");
+        if (!setTexture || !game::present(game::CodeSearch(recompiler), "scalable fonts", sites))
         {
             Logger::warn("text: scalable fonts disabled: 2D batch not hooked");
             return;
         }
         // The batch draws with the texture bound to the first stage when it flushes, which
-        // the 2D drawing's own material globals do not always name.
-        const bool bound = m_Hooks.hookFunction(GFunction<void(std::uint32_t, bjit::Address)>(SetTexture.Address), [this](GOriginal<void(std::uint32_t, bjit::Address)>& original, std::uint32_t stage, bjit::Address texture)
+        // the 2D drawing's own material globals do not always name, as Blackout Legacy took
+        // it.
+        const bool bound = m_Hooks.hookFunction(setTexture, [this](GOriginal<void(std::uint32_t, bjit::Address)>& original, std::uint32_t stage, bjit::Address texture)
         {
             if (stage == 0)
             {
