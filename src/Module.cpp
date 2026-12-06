@@ -6,33 +6,11 @@
 #include <runner/RuntimeModule.hpp>
 
 #include <exception>
-#include <filesystem>
 #include <memory>
-#include <string_view>
 
 namespace
 {
     std::unique_ptr<foundry::Runtime> s_Runtime;
-
-    // The runtime kept its data under the id blackout-runtime before it was named bFoundry:
-    // the folder moves once, where the runtime has none of its own yet.
-    void adoptFormerData(const std::filesystem::path& mods, std::string_view id)
-    {
-        const std::filesystem::path former = mods / "data" / "blackout-runtime";
-        const std::filesystem::path current = mods / "data" / id;
-        std::error_code error;
-        if (!std::filesystem::is_directory(former, error) || std::filesystem::exists(current, error))
-        {
-            return;
-        }
-        std::filesystem::rename(former, current, error);
-        if (error)
-        {
-            foundry::Logger::warn("data: {} not moved to {}: {}", former.string(), current.string(), error.message());
-            return;
-        }
-        foundry::Logger::info("data: moved {} to {}", former.string(), current.string());
-    }
 
     bool start(runner::Context& runner, const std::filesystem::path& mods, const std::filesystem::path& own)
     {
@@ -48,7 +26,6 @@ namespace
             foundry::Logger::error("mod.json: {}", manifest.error());
             return false;
         }
-        adoptFormerData(mods, manifest->ID);
         try
         {
             s_Runtime = std::make_unique<foundry::Runtime>(runner, mods, own, std::move(*manifest));
