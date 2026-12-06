@@ -151,15 +151,11 @@ namespace blackout::ui::options
                     }
                     return std::to_string(current) + kept.Suffix;
                 };
-                std::function<bool()> press;
-                if (setting.Kind != ModSettingKind::Range)
+                // A press steps on, round at the end, as right does.
+                row = OptionRow::custom(setting.Label, shown, step, [step]
                 {
-                    press = [step]
-                    {
-                        return step(1);
-                    };
-                }
-                row = OptionRow::custom(setting.Label, shown, step, std::move(press));
+                    return step(1);
+                });
                 break;
             }
             }

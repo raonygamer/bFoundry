@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <format>
+#include <numeric>
+#include <tuple>
 #include <utility>
 
 namespace blackout::ui::options
@@ -242,10 +244,17 @@ namespace blackout::ui::options
         // A page of links only shows once a page it links to has rows, which may itself be
         // one of links: as many passes as pages can nest.
         std::vector<bool> added(m_Branches.size(), false);
+        // Links of one order by their pages' ids, as mods' tabs are listed by the mods'.
+        std::vector<std::size_t> sorted(m_Branches.size());
+        std::iota(sorted.begin(), sorted.end(), std::size_t(0));
+        std::ranges::stable_sort(sorted, {}, [this](std::size_t index)
+        {
+            return std::tie(m_Branches[index].Order, m_Branches[index].Child);
+        });
         for (bool changed = true; changed;)
         {
             changed = false;
-            for (std::size_t index = 0; index < m_Branches.size(); ++index)
+            for (const std::size_t index : sorted)
             {
                 const Branch& branch = m_Branches[index];
                 NamedPage* const parent = named(branch.Parent);
