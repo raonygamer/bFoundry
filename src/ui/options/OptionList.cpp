@@ -254,6 +254,24 @@ namespace blackout::ui::options
                (m_Stock == 0 || MenuScript::clip(holder.as<apt::Value>(), m_FirstStock) == m_Rows.front().Name);
     }
 
+    std::vector<bjit::Address> OptionList::values() const
+    {
+        std::vector<bjit::Address> clips;
+        for (const Row& row : m_Rows)
+        {
+            if (row.Value)
+            {
+                clips.push_back(row.Value.address());
+            }
+            // A stock row's clips after its label show its value.
+            for (std::size_t part = 1; part < row.Parts.size(); ++part)
+            {
+                clips.push_back(row.Parts[part].Clip.address());
+            }
+        }
+        return clips;
+    }
+
     void OptionList::follow()
     {
         if (!m_Layout)

@@ -231,6 +231,7 @@ add_library(BlackoutRuntime SHARED
     src/ui/animation/MenuAnimation.cpp
     src/ui/animation/MenuOpeningGeometry.cpp
     src/ui/animation/MovieInterpolation.cpp
+    src/ui/animation/PreviewStage.cpp
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
     src/ui/mods/BrowserView.cpp

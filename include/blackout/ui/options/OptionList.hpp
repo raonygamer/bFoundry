@@ -68,6 +68,16 @@ namespace blackout::ui::options
         // page shows: each time the movie advances, as the page plays in and out.
         void follow();
 
+        // The clip the rows hang from, while they are built.
+        GPointer<apt::CIH> holder() const noexcept
+        {
+            return m_Holder;
+        }
+
+        // The clips that show the rows' values, which stay by the selector's right end as
+        // the rows move.
+        std::vector<bjit::Address> values() const;
+
         // The row focused, as the last update found it.
         std::size_t focused() const noexcept
         {

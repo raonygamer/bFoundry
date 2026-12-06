@@ -1,6 +1,7 @@
 #include <blackout/ui/options/OptionsMenu.hpp>
 
 #include <blackout/Runner.hpp>
+#include <blackout/fixes/WorldLayout.hpp>
 #include <blackout/i18n/Internationalization.hpp>
 #include <blackout/ui/FrontEndUpdate.hpp>
 #include <blackout/ui/options/OptionCatalog.hpp>
@@ -9,6 +10,7 @@
 
 #include <blackout/Logger.hpp>
 
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -24,6 +26,9 @@ namespace blackout::ui::options
             const OptionLayout* Layout;
             std::string_view Page;
         };
+
+        // The pause menu's pages, as the front end names them.
+        constexpr std::string_view PausePrefix = "Pause";
 
         constexpr std::array<Takeover, 2> Takeovers = { { { &OptionLayout::Picture, pages::Display.ID }, { &OptionLayout::Sound, pages::Sound.ID } } };
 
@@ -89,10 +94,11 @@ namespace blackout::ui::options
         m_Layout = nullptr;
         m_Parents.clear();
         m_Entered = false;
+        m_Preview.close();
         // The rows stay placed as the page plays out; the next page shown resets them.
     }
 
-    void OptionsMenu::layOut()
+    void OptionsMenu::layOut(const animation::MenuFrame& frame)
     {
         if (m_Scenes.active())
         {
@@ -100,6 +106,25 @@ namespace blackout::ui::options
         }
         m_List.follow();
         m_Root.follow();
+        if (m_Page && m_Layout)
+        {
+            m_Preview.bind(frame, m_Layout->BackdropDepth, m_List.holder(), m_List.values());
+        }
+    }
+
+    bool OptionsMenu::previews() const
+    {
+        // DISPLAY, GRAPHICS and the pages under them.
+        const OptionPage* const display = m_Catalog.find(pages::Display.ID);
+        const OptionPage* const graphics = m_Catalog.find(pages::Graphics.ID);
+        const auto previewing = [display, graphics](const OptionPage* page)
+        {
+            return page && (page == display || page == graphics);
+        };
+        return previewing(m_Page) || std::ranges::any_of(m_Parents, [&previewing](const Parent& parent)
+        {
+            return previewing(parent.Page);
+        });
     }
 
     void OptionsMenu::returnFocus()
@@ -121,6 +146,11 @@ namespace blackout::ui::options
 
     void OptionsMenu::update(layout::FrontEnd& frontEnd)
     {
+        // The pause menu, once a page of it shows, until the game leaves its world.
+        const layout::Game* const game = layout::Game::get();
+        const std::string_view shown = frontEnd.page();
+        m_Paused = !shown.empty() && game && !game->inFrontEnd() && (m_Paused || apt::sameName(shown.substr(0, PausePrefix.size()), PausePrefix));
+        m_Preview.setWorldBehind(m_Paused);
         if (frontEnd.PageState != layout::FrontEnd::RunningPage || !MenuScript::root())
         {
             return;
@@ -215,6 +245,9 @@ namespace blackout::ui::options
 
     void OptionsMenu::updatePage(layout::FrontEnd& frontEnd, layout::MenuInput input)
     {
+        // Asked for the page being opened as soon as it is chosen, so that the window stays
+        // while one of its pages gives way to another.
+        m_Preview.request(previews());
         const std::string_view requested = frontEnd.requested();
         if (frontEnd.Leaving != 0 || !requested.empty())
         {

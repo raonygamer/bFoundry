@@ -6,6 +6,8 @@
 #include <blackout/ui/FrontEndUpdate.hpp>
 #include <blackout/ui/MenuScript.hpp>
 #include <blackout/ui/TextBindings.hpp>
+#include <blackout/ui/animation/MenuFrame.hpp>
+#include <blackout/ui/animation/PreviewStage.hpp>
 #include <blackout/ui/options/ControlSetup.hpp>
 #include <blackout/ui/options/FullscreenScenes.hpp>
 #include <blackout/ui/options/OptionFooter.hpp>
@@ -68,7 +70,14 @@ namespace blackout::ui::options
 
         // Places the rows of the page shown where the movie has moved it, each time the movie
         // advances, before it draws: as the page plays in, and out after it has closed.
-        void layOut();
+        void layOut(const animation::MenuFrame& frame);
+
+        // The window over the paused world that DISPLAY, GRAPHICS and their pages open in the
+        // pause menu, posed around the menus' draw.
+        animation::PreviewStage& preview() noexcept
+        {
+            return m_Preview;
+        }
 
     private:
         struct Parent
@@ -87,6 +96,8 @@ namespace blackout::ui::options
         void close();
         // Focuses the button Back returns to, once its page shows.
         void returnFocus();
+        // Whether the page open previews its settings on the paused world.
+        bool previews() const;
 
         OptionCatalog& m_Catalog;
         const animation::SelectorLayout& m_Selector;
@@ -98,6 +109,9 @@ namespace blackout::ui::options
         OptionList m_List;
         OptionFooter m_Footer;
         FullscreenScenes m_Scenes;
+        animation::PreviewStage m_Preview;
+        // Whether the menu shown is the pause menu, over the game's world.
+        bool m_Paused = false;
         FooterControls* m_FooterControls = nullptr;
         // The page open, the game page it shows over, and the pages it was opened from.
         OptionPage* m_Page = nullptr;

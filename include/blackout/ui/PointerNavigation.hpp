@@ -2,9 +2,12 @@
 
 #include <blackout/Export.hpp>
 
+#include <blackout/apt/AptCharacter.hpp>
 #include <blackout/ui/FocusGraph.hpp>
 
 #include <cstdint>
+#include <functional>
+#include <utility>
 
 namespace blackout::ui
 {
@@ -17,7 +20,16 @@ namespace blackout::ui
     class BLACKOUT_API PointerNavigation
     {
     public:
+        // How far right of its own place a clip is drawn, in stage units.
+        using DrawnOffset = std::function<float(GPointer<const apt::CIH>)>;
+
         void reset() noexcept;
+
+        // Where the menu is drawn away from its own place; before the title runs.
+        void setDrawnOffset(DrawnOffset offset)
+        {
+            m_DrawnOffset = std::move(offset);
+        }
 
         // The press to give the menu this frame. padActive, the pad pressed something.
         fixes::layout::MenuInput update(ClipGeometry& geometry, float x, float y, bool down, bool click, std::int32_t wheel, bool padActive);
@@ -31,12 +43,13 @@ namespace blackout::ui
             fixes::layout::MenuInput Action = fixes::layout::MenuInput::None;
         };
 
-        static Target hit(ClipGeometry& geometry, const FocusGraph& buttons, float x, float y, bool click);
+        static Target hit(ClipGeometry& geometry, const DrawnOffset& drawn, const FocusGraph& buttons, float x, float y, bool click);
         fixes::layout::MenuInput advance(const FocusGraph& buttons);
 
         GPointer<apt::Value> m_List;
         float m_PreviousX = 0.f;
         float m_PreviousY = 0.f;
         Target m_Target;
+        DrawnOffset m_DrawnOffset;
     };
 }

@@ -138,7 +138,7 @@ namespace blackout::interface
         }
         if (m_Options)
         {
-            m_Options->layOut();
+            m_Options->layOut(frame);
         }
         m_Animation.layout(frame, animated, !scene);
     }
@@ -191,6 +191,11 @@ namespace blackout::interface
             draw.Remainder = bjit::load<std::uint32_t>(first->Data + MovieRemainder);
         }
         m_Interpolation.begin(draw);
+        // Posed as the window over the paused world opens, over the interpolated pose.
+        if (m_Options)
+        {
+            m_Options->preview().present(draw.Root);
+        }
         bridge(menu, page != nullptr);
         // The footers' glyphs, laid out as the page shows now, drawn within the movies' pass;
         // only while a page is current, as the movie's clips are no menu's otherwise.
@@ -204,6 +209,10 @@ namespace blackout::interface
         if (footers)
         {
             m_MenuArtwork.draw(m_Canvas);
+        }
+        if (m_Options)
+        {
+            m_Options->preview().restore();
         }
         m_Interpolation.end();
     }

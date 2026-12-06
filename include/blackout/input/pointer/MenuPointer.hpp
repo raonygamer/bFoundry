@@ -40,6 +40,13 @@ namespace blackout::input
             m_Suspended = std::move(suspended);
         }
 
+        // Where the menu is drawn away from its own place, which the pointer is over;
+        // before the title runs.
+        void setDrawnOffset(ui::PointerNavigation::DrawnOffset offset)
+        {
+            m_Navigation.setDrawnOffset(std::move(offset));
+        }
+
     private:
         void update(fixes::layout::FrontEnd& frontEnd);
 

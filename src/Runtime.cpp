@@ -47,6 +47,10 @@ namespace blackout
             {
                 return scenes.active();
             });
+            controls->menuPointer().setDrawnOffset([this](GPointer<const apt::CIH> clip)
+            {
+                return m_OptionsMenu.preview().offset(clip);
+            });
         }
         m_Browser.setControls(m_Features.optionPrompts());
         const std::shared_ptr<ui::options::OptionPage> modsPage = m_Options.page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);

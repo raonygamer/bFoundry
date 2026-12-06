@@ -15,12 +15,20 @@ namespace blackout::ui
         // How far around a value or an arrow the pointer still reaches it.
         constexpr float ChoiceMargin = 6.f;
 
-        bool contains(ClipGeometry& geometry, GPointer<apt::CIH> clip, float x, float y, float pad = 0.f, float* across = nullptr)
+        bool contains(ClipGeometry& geometry, const PointerNavigation::DrawnOffset& drawn, GPointer<apt::CIH> clip, float x, float y, float pad = 0.f, float* across = nullptr)
         {
-            const std::optional<apt::Bounds> box = clip ? geometry.stageBounds(clip) : std::nullopt;
+            std::optional<apt::Bounds> box = clip ? geometry.stageBounds(clip) : std::nullopt;
             if (!box)
             {
                 return false;
+            }
+            // The pointer is over the menu as drawn, which the window over the paused world
+            // moves over.
+            if (drawn)
+            {
+                const float moved = drawn(clip);
+                box->Left += moved;
+                box->Right += moved;
             }
             if (across)
             {
@@ -29,12 +37,12 @@ namespace blackout::ui
             return x >= box->Left - pad && x <= box->Right + pad && y >= box->Top - pad && y <= box->Bottom + pad;
         }
 
-        GPointer<apt::Value> valueAt(ClipGeometry& geometry, GPointer<apt::Value> choices, float x, float y)
+        GPointer<apt::Value> valueAt(ClipGeometry& geometry, const PointerNavigation::DrawnOffset& drawn, GPointer<apt::Value> choices, float x, float y)
         {
             const FocusGraph graph(MenuScript::member(choices, "mActive"), FocusGraph::Links::Values);
             for (const FocusGraph::Node& node : graph.nodes())
             {
-                if (contains(geometry, MenuScript::clip(node.Object, "movieClip"), x, y, ChoiceMargin))
+                if (contains(geometry, drawn, MenuScript::clip(node.Object, "movieClip"), x, y, ChoiceMargin))
                 {
                     return node.Object;
                 }
@@ -43,13 +51,13 @@ namespace blackout::ui
         }
 
         // A slider held: the step towards where the pointer is along it.
-        MenuInput drag(ClipGeometry& geometry, GPointer<apt::Value> row, float x, float y)
+        MenuInput drag(ClipGeometry& geometry, const PointerNavigation::DrawnOffset& drawn, GPointer<apt::Value> row, float x, float y)
         {
             const GPointer<apt::Value> slider = MenuScript::member(row, "mChoiceList");
             const GPointer<apt::Value> value = MenuScript::member(slider, "mValue");
             const float step = static_cast<float>(apt::number(MenuScript::member(slider, "mChange")).value_or(0.));
             float across = 0.f;
-            if (!value || !(step > 0.f) || !contains(geometry, MenuScript::clip(slider, "mMovieClip"), x, y, 0.f, &across))
+            if (!value || !(step > 0.f) || !contains(geometry, drawn, MenuScript::clip(slider, "mMovieClip"), x, y, 0.f, &across))
             {
                 return MenuInput::None;
             }
@@ -62,7 +70,7 @@ namespace blackout::ui
         }
     }
 
-    PointerNavigation::Target PointerNavigation::hit(ClipGeometry& geometry, const FocusGraph& buttons, float x, float y, bool click)
+    PointerNavigation::Target PointerNavigation::hit(ClipGeometry& geometry, const PointerNavigation::DrawnOffset& drawn, const FocusGraph& buttons, float x, float y, bool click)
     {
         bool clips = false;
         for (const FocusGraph::Node& row : buttons.nodes())
@@ -70,23 +78,23 @@ namespace blackout::ui
             const GPointer<apt::CIH> clip = MenuScript::clip(row.Object, "movieClip");
             const GPointer<apt::Value> choices = MenuScript::member(row.Object, "mChoiceList");
             clips = clips || clip;
-            if (const GPointer<apt::Value> value = valueAt(geometry, choices, x, y))
+            if (const GPointer<apt::Value> value = valueAt(geometry, drawn, choices, x, y))
             {
                 return { row.Object, choices, click ? value : nullptr };
             }
-            if (contains(geometry, MenuScript::clip(choices, "mLeftAnimation"), x, y, ChoiceMargin))
+            if (contains(geometry, drawn, MenuScript::clip(choices, "mLeftAnimation"), x, y, ChoiceMargin))
             {
                 return { row.Object, nullptr, nullptr, click ? MenuInput::Left : MenuInput::None };
             }
-            if (contains(geometry, MenuScript::clip(choices, "mRightAnimation"), x, y, ChoiceMargin))
+            if (contains(geometry, drawn, MenuScript::clip(choices, "mRightAnimation"), x, y, ChoiceMargin))
             {
                 return { row.Object, nullptr, nullptr, click ? MenuInput::Right : MenuInput::None };
             }
-            if (contains(geometry, MenuScript::clip(choices, "mMovieClip"), x, y))
+            if (contains(geometry, drawn, MenuScript::clip(choices, "mMovieClip"), x, y))
             {
                 return { row.Object, nullptr, nullptr };
             }
-            if (contains(geometry, clip, x, y))
+            if (contains(geometry, drawn, clip, x, y))
             {
                 return { row.Object, nullptr, nullptr, click && !choices ? MenuInput::Confirm : MenuInput::None };
             }
@@ -96,7 +104,7 @@ namespace blackout::ui
             const GPointer<apt::Value> focus = buttons.nodes().front().Object;
             // The mission map's points.
             const GPointer<apt::Value> map = MenuScript::member(MenuScript::root(), "MyMap");
-            if (const GPointer<apt::Value> value = valueAt(geometry, map, x, y))
+            if (const GPointer<apt::Value> value = valueAt(geometry, drawn, map, x, y))
             {
                 return { focus, map, value };
             }
@@ -168,7 +176,7 @@ namespace blackout::ui
             const FocusGraph buttons(focus, FocusGraph::Links::Buttons);
             if (moved || click)
             {
-                const Target target = hit(geometry, buttons, x, y, click);
+                const Target target = hit(geometry, m_DrawnOffset, buttons, x, y, click);
                 if (click || target.Button != m_Target.Button)
                 {
                     m_Target = target;
@@ -180,7 +188,7 @@ namespace blackout::ui
             }
             if (down)
             {
-                if (const MenuInput command = drag(geometry, buttons.nodes().front().Object, x, y); command != MenuInput::None)
+                if (const MenuInput command = drag(geometry, m_DrawnOffset, buttons.nodes().front().Object, x, y); command != MenuInput::None)
                 {
                     return command;
                 }
