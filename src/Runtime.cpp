@@ -15,6 +15,7 @@
 #include <foundry/ui/menus/PressStartScene.hpp>
 #include <foundry/ui/menus/ProfileOptionsScene.hpp>
 #include <foundry/ui/menus/TitleMenuScene.hpp>
+#include <foundry/ui/menus/VirtualKeyboardScene.hpp>
 #include <foundry/ui/mods/ModsScene.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
@@ -112,6 +113,11 @@ namespace foundry
         m_PageScenes.replace(std::string(ui::menus::MemcardSlotsScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
         {
             auto scene = std::make_unique<ui::menus::MemcardSlotsScene>(m_PageScripts);
+            return scene->ready() ? std::move(scene) : nullptr;
+        });
+        m_PageScenes.replace(std::string(ui::menus::VirtualKeyboardScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
+        {
+            auto scene = std::make_unique<ui::menus::VirtualKeyboardScene>(m_PageScripts);
             return scene->ready() ? std::move(scene) : nullptr;
         });
         m_PageScenes.replace(std::string(ui::menus::DifficultyScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>

@@ -13,7 +13,6 @@
 #include <foundry/input/dualsense/TriggerSettings.hpp>
 #include <foundry/input/keyboard/KeyboardMapping.hpp>
 #include <foundry/input/keyboard/KeyboardPad.hpp>
-#include <foundry/input/keyboard/ProfileKeyboard.hpp>
 #include <foundry/input/motion/GyroSettings.hpp>
 #include <foundry/input/pointer/MenuPointer.hpp>
 #include <foundry/input/settings/ControllerSettings.hpp>
@@ -51,7 +50,7 @@ namespace foundry::input
         Controls& operator=(const Controls&) = delete;
 
         // Sets the controllers' filter, places the camera's hooks where the game's code is as
-        // they expect, and runs the menus' pointer and typing on the front end's updates:
+        // they expect, and runs the menus' pointer on the front end's updates:
         // false where any is left out, when the rest still plays.
         bool install(HookGroup& hooks, ui::FrontEndUpdate& frontEnd);
 
@@ -150,7 +149,6 @@ namespace foundry::input
         interface::ControllerArtwork m_Artwork;
         CameraInput m_Camera;
         MenuPointer m_Pointer;
-        ProfileKeyboard m_ProfileKeyboard;
         bool m_Installed = false;
     };
 }

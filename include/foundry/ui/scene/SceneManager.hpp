@@ -115,6 +115,10 @@ namespace foundry::ui::scene
         void erase(std::size_t index);
         // Sets the game's input capture and the text gathering as the stack now asks.
         void capture(bool anythingHeld);
+        // Whether the top scene that wants text has no modal scene over it, which takes the
+        // keys; and the text input turned on or off.
+        bool textWanted() const noexcept;
+        void setTextInput(bool on);
 
         interface::GameCanvas* m_Canvas;
         runner::Input* m_Input;

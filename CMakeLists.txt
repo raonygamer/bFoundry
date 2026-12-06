@@ -156,7 +156,6 @@ add_library(bFoundry SHARED
     src/input/dualsense/WeaponAim.cpp
     src/input/keyboard/KeyboardMapping.cpp
     src/input/keyboard/KeyboardPad.cpp
-    src/input/keyboard/ProfileKeyboard.cpp
     src/input/motion/GyroSettings.cpp
     src/input/motion/MotionTracker.cpp
     src/input/pointer/MenuPointer.cpp
@@ -254,6 +253,7 @@ add_library(bFoundry SHARED
     src/ui/menus/PressStartScene.cpp
     src/ui/menus/ProfileOptionsScene.cpp
     src/ui/menus/TitleMenuScene.cpp
+    src/ui/menus/VirtualKeyboardScene.cpp
     src/ui/mods/ModCatalog.cpp
     src/ui/mods/ModsScene.cpp
     src/ui/options/GameRows.cpp

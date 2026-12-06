@@ -32,6 +32,18 @@ namespace foundry::ui
             });
         }
 
+        // A parameter as the game's setter keeps it, at most MaxLength bytes, cut before a
+        // character it would split: the game reads its parameters as UTF-8 (0xBFD30).
+        std::string parameterOf(std::string_view text)
+        {
+            std::size_t length = std::min(text.size(), PageScripts::MaxLength);
+            while (length > 0 && length < text.size() && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80)
+            {
+                --length;
+            }
+            return std::string(text.substr(0, length));
+        }
+
         // The most characters of a string read; the game's own reach 256 (0x11A542).
         constexpr std::size_t MaxStringLength = 1024;
 
@@ -128,15 +140,12 @@ namespace foundry::ui
 
     bool PageScripts::call(std::string_view native, std::initializer_list<std::string_view> parameters)
     {
-        if (parameters.size() > FrontEnd::ParameterCount || !registered(native) || !std::ranges::all_of(parameters, fits))
+        if (parameters.size() > FrontEnd::ParameterCount || !fits(native) || !registered(native))
         {
             return false;
         }
         Call call = { .Native = std::string(native) };
-        std::ranges::transform(parameters, call.Parameters.begin(), [](std::string_view parameter)
-        {
-            return std::string(parameter);
-        });
+        std::ranges::transform(parameters, call.Parameters.begin(), parameterOf);
         m_Calls.push_back(std::move(call));
         return true;
     }

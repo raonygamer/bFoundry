@@ -64,7 +64,7 @@ What a scene says about itself:
 - **modal:** input stops at it. The scenes below get none, and the game gets none either (see "Input" below).
 - **opaque:** it covers the whole screen, so the scenes below it are not drawn. They still update, unless a modal scene above has taken the input.
 - **hidesMenus:** the game's Apt menus are not drawn while it is on the stack, as the runtime does by skipping `AptDisplay` at 0x121EC1. FMVs and the HUD are not part of that call, so they still show.
-- **wantsText:** while the top modal scene wants text, the window gathers typed characters (`runner::Input::setTextInput`), and `SceneInput::text()` gives them.
+- **wantsText:** while the top scene that wants text has no modal scene over it, the window gathers typed characters (`DesktopWindow::setTextEntry`, or `runner::Input::setTextInput` without the controls), the keys press nothing of the controller's but pause, and `SceneInput::text()` gives the characters. A page's scene, which is not modal, can so take typing, as the virtual keyboard does.
 
 ### The stack
 
@@ -296,7 +296,8 @@ The runtime's menus are built of such parts ([native-menus.md](native-menus.md#p
 A widget with `Inline` false is not drawn with its parent's children; whoever owns it draws it with `drawTree(painter)`. `MovieClip::standIn(path, widget)` does so where the movie's clip at that path would be drawn, between the movie's own depths, and places the widget on the clip each frame.
 
 `MovieClip` also:
-- names an unnamed clip by its depth in a path, as `Main.#51`, and finds a clip by the name another movie exports it by (`findImported`);
+- plays the clips inside a clip of one frame, as Flash does: the virtual keyboard's keys and cursor are in `Main.Keyboard`, which has one;
+- names an unnamed clip by its depth in a path, as `Main.#51`, and finds a clip by the name another movie exports it by (`findImported`, or every copy with `findImports`);
 - pins a widget on a clip (`pin`), placed on it each frame but drawn with its own parent;
 - tells what a clip's first text field shows (`shownText`), and has its text fields show what a function gives (`setText`), those already made included;
 - gives a clip's transform and its bounds as posed now, in the stage's units (`transform`, `bounds`);
@@ -323,7 +324,7 @@ A scene can do what one of the front end's Apt pages does, so that a native scre
   - `variable(name)` and `setVariable(name, value)` read and write the extern variables the scripts use, such as `FEDifficulty`, `FESFXVolume` or `FETargetPage`. A value is an `int32_t`, a `float` or text, and a write is converted to the variable's type as the game's setter converts it.
   - `page()` is the page shown, by its movie's name; `open(page)` asks for another, as a script does with `FETargetPage` and `FEChangePage`.
 - **`widgets::AptScene`**: a `WidgetScene` that is modal and hides the Apt menus, with the page scripts as `scripts()`.
-- **`ui::PageScenes`** (`runtime().pageScenes()`): `replace(page, factory)` shows the scene the factory makes each time the front end shows that page, pushed in the front end's update before the page's first frame is drawn. It is taken off when the front end shows another page or goes. `remove(page)` gives the page back to its movie; a reloadable mod removes its pages in `Stop`.
+- **`ui::PageScenes`** (`runtime().pageScenes()`): `replace(page, factory)` shows the scene the factory makes each time the front end shows that page, pushed in the front end's update before the page's first frame is drawn. The game is handed the page's sounds as Apt's load hands them, as its natives play them by number. It is taken off when the front end shows another page or goes. `remove(page)` gives the page back to its movie; a reloadable mod removes its pages in `Stop`.
 
 ```cpp
 runtime().pageScenes().replace("blacktitlemenu", []
@@ -340,12 +341,12 @@ runtime().pageScenes().replace("blacktitlemenu", []
 });
 ```
 
-The page's movie still runs, hidden and without input, so the natives and variables its page groups register are there for the scene. Where the scene closes on its own while the page stays, the movie shows again until the next page.
+The front end loads the empty movie in the page's place ([native-menus.md](native-menus.md#taking-a-movie-over)). Its page groups go by the page's name, so the natives and variables they register are there for the scene. Where the scene closes on its own while the page stays, the level shows nothing until the next page.
 
 Limits:
 - The front end exists only outside missions. In a mission, `available()` is false and every call does nothing. The pause, failed and complete screens use other objects.
 - A script of the hidden movie that calls a native in the same frame can replace the scene's call. Without input, the movies seldom do.
-- Names, parameters and text values are at most 31 ASCII characters.
+- Names and text values are at most 31 ASCII characters. Parameters are UTF-8 and cut to 31 bytes at a character's start, as the game decodes them.
 - Page names are the movies' own, as the game spells them: `blacktitlemenu` for the title menu, `OptionsMenuXbox`, `PressStart` and so on. [apt-movies.md](apt-movies.md) lists the movies.
 - The front end can switch to a page while a film still covers the screen, as the title menu's does under the intro credits. The frame end does not run while that film plays, so the scene neither updates nor draws until it ends.
 

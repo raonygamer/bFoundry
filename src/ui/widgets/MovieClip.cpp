@@ -932,10 +932,10 @@ namespace foundry::ui::widgets
     void MovieClip::advance(Clip& clip)
     {
         // The clips already there play their frame first; what this frame places starts at
-        // its first.
+        // its first. A clip of one frame still holds clips that play.
         for (auto& [depth, child] : clip.Children)
         {
-            if (child->Frames.Count > 1)
+            if (child->Frames.Count > 1 || !child->Children.empty())
             {
                 advance(*child);
             }
@@ -1068,6 +1068,11 @@ namespace foundry::ui::widgets
         if (source.starts_with('&'))
         {
             return PageScripts::string(source.substr(1)).value_or(std::string());
+        }
+        // A leading '_' shows what follows it as it is, as "_$" shows "$" (0x11868E).
+        if (source.size() > 1 && source.starts_with('_'))
+        {
+            return std::string(source.substr(1));
         }
         return std::string(source);
     }

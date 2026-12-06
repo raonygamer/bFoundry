@@ -57,9 +57,10 @@ namespace foundry::ui
         // Calls a native, as a page's script does with FEFunctionName, FEFunctionParam1 to 3
         // and FEFunctionTrigger. The front end runs one a frame, in its update, after the
         // ones called before it; a page's script that calls one in the same frame can
-        // replace it. False, and nothing is called, where the native is not registered now,
-        // where there are more than three parameters, or where the name or a parameter is
-        // longer than MaxLength or not ASCII.
+        // replace it. A parameter is UTF-8, cut to MaxLength bytes as the game's setter cuts
+        // it. False, and nothing is called, where the native is not registered now, where
+        // there are more than three parameters, or where the name is longer than MaxLength
+        // or not ASCII.
         bool call(std::string_view native, std::initializer_list<std::string_view> parameters = {});
 
         // An extern variable, by the name a page's script uses, as "FEDifficulty" or

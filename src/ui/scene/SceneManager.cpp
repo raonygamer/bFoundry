@@ -44,9 +44,9 @@ namespace foundry::ui::scene
         {
             m_Controls->ports().setCaptured(false);
         }
-        if (m_TextInput && m_Input)
+        if (m_TextInput)
         {
-            m_Input->setTextInput(false);
+            setTextInput(false);
         }
     }
 
@@ -211,11 +211,7 @@ namespace foundry::ui::scene
         const FrameTime time = { .Delta = std::min(std::chrono::duration<float>(now - m_Last).count(), LongestDelta), .Time = std::chrono::duration<double>(now - m_Start).count() };
         m_Last = now;
 
-        const auto topModal = std::ranges::find_if(m_Stack.rbegin(), m_Stack.rend(), [](const std::unique_ptr<Scene>& scene)
-        {
-            return scene->modal();
-        });
-        const bool text = topModal != m_Stack.rend() && (*topModal)->wantsText();
+        const bool text = textWanted();
         SceneInput input = m_Sampler->sample(time.Delta, width(), text);
 
         m_InFrame = true;
@@ -310,15 +306,42 @@ namespace foundry::ui::scene
                 m_Controls->window().setMenu(true);
             }
         }
-        const auto topModal = std::ranges::find_if(m_Stack.rbegin(), m_Stack.rend(), [](const std::unique_ptr<Scene>& scene)
+        const bool text = textWanted();
+        if (text != m_TextInput)
         {
-            return scene->modal();
-        });
-        const bool text = topModal != m_Stack.rend() && (*topModal)->wantsText();
-        if (text != m_TextInput && m_Input)
-        {
-            m_Input->setTextInput(text);
+            setTextInput(text);
         }
         m_TextInput = text;
+    }
+
+    bool SceneManager::textWanted() const noexcept
+    {
+        // The top scene that wants text, where no modal scene is over it.
+        for (auto scene = m_Stack.rbegin(); scene != m_Stack.rend(); ++scene)
+        {
+            if ((*scene)->wantsText())
+            {
+                return true;
+            }
+            if ((*scene)->modal())
+            {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    void SceneManager::setTextInput(bool on)
+    {
+        // Through the window, where there is one, so that the keys type and press nothing
+        // of the controller's.
+        if (m_Controls)
+        {
+            m_Controls->window().setTextEntry(on);
+        }
+        else if (m_Input)
+        {
+            m_Input->setTextInput(on);
+        }
     }
 }

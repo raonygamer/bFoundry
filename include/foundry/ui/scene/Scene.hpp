@@ -55,7 +55,8 @@ namespace foundry::ui::scene
             return m_HidesMenus;
         }
 
-        // While the top modal scene wants text, what the keys type is gathered.
+        // While the top scene that wants text has no modal scene over it, what the keys
+        // type is gathered, and they press nothing of the controller's.
         bool wantsText() const noexcept
         {
             return m_WantsText;

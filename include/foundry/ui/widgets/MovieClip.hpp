@@ -145,7 +145,7 @@ namespace foundry::ui::widgets
         // Has the text fields show text given the variable each shows or else its text, the
         // fields already there now; by default (null) the game's string NAME for "$NAME",
         // the string the game sets as NAME for "&NAME" (PageScripts::string), read as it is
-        // drawn, or the text itself.
+        // drawn, what follows a leading '_' as it is, or the text itself.
         void setText(std::function<std::string(std::string_view)> text);
         // What a text field shows by default, given its variable or else its text, as Text
         // describes: for a Text that changes only some.

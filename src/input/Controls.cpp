@@ -31,8 +31,7 @@ namespace foundry::input
         m_Ports(input, { m_Device, m_Bindings, m_Triggers, m_ControllerSettings, m_Pad, m_Window, m_Gyro }),
         m_Artwork(m_Ports, m_Bindings),
         m_Camera({ m_Device, m_Window, m_Gyro, m_Triggers, m_KeyboardSettings, m_ControllerSettings }),
-        m_Pointer(m_Window, m_Pad),
-        m_ProfileKeyboard(m_Window)
+        m_Pointer(m_Window, m_Pad)
     {
     }
 
@@ -52,8 +51,7 @@ namespace foundry::input
         m_Input.setControllerFilter(&m_Ports);
         fixes::setWeaponEvents(this);
         const bool pointing = m_Pointer.install(frontEnd);
-        const bool typing = m_ProfileKeyboard.install(frontEnd);
-        return m_Camera.install(hooks) && pointing && typing;
+        return m_Camera.install(hooks) && pointing;
     }
 
     void Controls::zoom(fixes::layout::WeaponInstance& weapon, float previous, float& next, float frameShare)
