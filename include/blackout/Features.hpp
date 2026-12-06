@@ -11,11 +11,11 @@
 #include <blackout/interface/ColourVision.hpp>
 #include <blackout/interface/FrameCounter.hpp>
 #include <blackout/interface/Interface.hpp>
+#include <blackout/interface/artwork/IconFiltering.hpp>
 #include <blackout/interface/artwork/PromptAtlas.hpp>
 #include <blackout/interface/prompts/InlinePrompts.hpp>
 #include <blackout/interface/prompts/OptionPrompts.hpp>
 #include <blackout/settings/Settings.hpp>
-#include <blackout/interface/artwork/IconFiltering.hpp>
 #include <blackout/text/ScalableFonts.hpp>
 
 #include <blackout/GSymbol.hpp>

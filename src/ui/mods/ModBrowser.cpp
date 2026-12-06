@@ -320,7 +320,9 @@ namespace blackout::ui::mods
             const std::size_t index = m_Top + slot;
             if (index < entries.size())
             {
-                m_View.row(slot, entries[index].Name, entries[index].canToggle() ? (entries[index].Enabled ? "ON" : "OFF") : "");
+                const ModListing& entry = entries[index];
+                m_View.row(slot, entry.Name, entry.Runtime ? "RUNTIME" : entry.canToggle() ? (entry.Enabled ? "ON" : "OFF")
+                                                                                           : "");
             }
             else
             {

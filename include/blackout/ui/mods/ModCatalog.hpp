@@ -21,14 +21,17 @@ namespace blackout::ui::mods
         bool AlwaysActive = false;
         // Whether turning it on or off waits for the next run.
         bool RequiresRestart = false;
+        // Whether it is the runtime, which loads the others.
+        bool Runtime = false;
 
         bool canToggle() const noexcept
         {
-            return !AlwaysActive && Blocker.empty();
+            return !Runtime && !AlwaysActive && Blocker.empty();
         }
     };
 
-    // The installed mods, as the MODS page lists them and details the one focused.
+    // The runtime, first, then the installed mods, as the MODS page lists them and details
+    // the one focused.
     class BLACKOUT_API ModCatalog
     {
     public:

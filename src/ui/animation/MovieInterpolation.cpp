@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
-#include <string_view>
 
 namespace blackout::ui::animation
 {
@@ -14,8 +13,6 @@ namespace blackout::ui::animation
         constexpr std::size_t XIndex = 4;
         constexpr std::size_t YIndex = 5;
         constexpr std::uint32_t MostChildren = 4096;
-        // What the runtime names the clips it makes.
-        constexpr std::string_view RuntimePrefix = "BO_";
     }
 
     const MovieInterpolation::Transform& MovieInterpolation::ClipPose::latest() const noexcept
@@ -122,8 +119,9 @@ namespace blackout::ui::animation
 
     void MovieInterpolation::visit(const Draw& draw, GPointer<apt::CIH> clip, bool capture, std::uint32_t elapsed, bool parentWrapped)
     {
-        // The runtime's own clips are placed by its layout each update, not moved by Apt.
-        if (!clip->visible() || clip->name().starts_with(RuntimePrefix))
+        // The runtime's clips too: what its layout writes between frames is shown a frame
+        // behind with their parents.
+        if (!clip->visible())
         {
             return;
         }

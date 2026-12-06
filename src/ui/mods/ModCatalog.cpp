@@ -15,6 +15,22 @@ namespace blackout::ui::mods
     void ModCatalog::refresh(const blackout::mods::ModManager& manager)
     {
         m_Entries.clear();
+        const blackout::mods::Manifest& runtime = manager.runtimeManifest();
+        m_Entries.push_back({
+            .UUID = runtime.UUID,
+            .Name = runtime.Name,
+            .Status = "Runs the mods",
+            .Source = "Bundled",
+            .Version = runtime.VersionText,
+            .Author = runtime.Author,
+            .ID = runtime.ID,
+            .Description = runtime.Description,
+            .Blocker = {},
+            .Dependencies = {},
+            .Enabled = true,
+            .AlwaysActive = true,
+            .Runtime = true,
+        });
         for (blackout::mods::ModEntry& mod : manager.entries())
         {
             const blackout::mods::Manifest& info = mod.Package.Info;
