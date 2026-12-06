@@ -7,10 +7,13 @@
 #include <blackout/ui/MenuScript.hpp>
 #include <blackout/ui/StageLayout.hpp>
 
+#include <blackout/Logger.hpp>
+
 #include <algorithm>
 #include <bit>
 #include <format>
 #include <string>
+#include <utility>
 
 namespace blackout::ui::mods
 {
@@ -45,6 +48,8 @@ namespace blackout::ui::mods
         m_Bounds = {};
         m_Measured = false;
         m_Title = !movie.Holder.empty();
+        // The scene builds again each frame until it can: the first failure is reported.
+        const bool report = !std::exchange(m_Reported, true);
         const GPointer<apt::CIH> root = MenuScript::root();
         m_Main = MenuScript::clip(root.as<apt::Value>(), "Main");
         m_Holder = m_Title ? MenuScript::clip(m_Main.as<apt::Value>(), movie.Holder) : m_Main;
@@ -55,6 +60,10 @@ namespace blackout::ui::mods
         const GPointer<apt::Value> select = MenuScript::member(like, "Select");
         if (!m_Holder || !m_Anchor || !menu || !select || !m_Selector)
         {
+            if (report)
+            {
+                Logger::warn("mods: browser: page clips missing: holder {} anchor {} menu {} select {} selector {}", bool(m_Holder), bool(m_Anchor), bool(menu), bool(select), bool(m_Selector));
+            }
             return false;
         }
         m_Count = std::clamp<std::size_t>(count, 1, MaxRows);
@@ -63,6 +72,13 @@ namespace blackout::ui::mods
             const std::string name = std::format("{}{}", prefix, index);
             out.Clip = script.copyClip(m_Holder, movie.SourceClip, name, depth + static_cast<std::int32_t>(index));
             out.Text = out.Clip ? m_Texts.bind(script.script(), out.Clip, "", "$" + name) : TextBindings::Binding{};
+            if (!out.Text)
+            {
+                if (report)
+                {
+                    Logger::warn("mods: browser: {} {}: {}", movie.SourceClip, name, out.Clip ? "text not bound" : "copy failed");
+                }
+            }
             return static_cast<bool>(out.Text);
         };
         for (std::size_t index = 0; index < MaxRows; ++index)
@@ -90,6 +106,10 @@ namespace blackout::ui::mods
         {
             if (!button(m_Rows[index]))
             {
+                if (report)
+                {
+                    Logger::warn("mods: browser: row {} not made a button", index);
+                }
                 return false;
             }
             if (index != 0)
@@ -101,12 +121,20 @@ namespace blackout::ui::mods
         {
             if (!button(field(index)))
             {
+                if (report)
+                {
+                    Logger::warn("mods: browser: field {} not made a button", static_cast<int>(index));
+                }
                 return false;
             }
         }
         // Back goes to the options page, which loads again without the scene.
         if (!script.script().clearMember(menu, "mfuncFunctionBack") || !script.script().setMember(menu, "mstrPageBack", movie.Page))
         {
+            if (report)
+            {
+                Logger::warn("mods: browser: back not set");
+            }
             return false;
         }
         const GPointer<apt::CIH> panel = m_Main->childAtDepth(movie.BackdropDepth);
@@ -138,6 +166,8 @@ namespace blackout::ui::mods
         clear(m_Holder);
         resize(script, count);
         script.setFocus(m_Rows[0].as<apt::Value>());
+        m_Reported = false;
+        Logger::info("mods: browser built, {} mods, {}", count, m_Title ? "title menu" : "pause menu");
         return true;
     }
 

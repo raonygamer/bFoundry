@@ -111,5 +111,7 @@ namespace blackout::ui::mods
         apt::Bounds m_Bounds{};
         bool m_Title = false;
         bool m_Measured = false;
+        // Whether a failed build has been reported since the last that succeeded.
+        bool m_Reported = false;
     };
 }
