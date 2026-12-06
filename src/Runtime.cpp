@@ -5,6 +5,7 @@
 #include <foundry/ui/menus/ConfirmWarningScene.hpp>
 #include <foundry/ui/menus/DifficultyScene.hpp>
 #include <foundry/ui/menus/LoadingScene.hpp>
+#include <foundry/ui/menus/MemcardMessageScene.hpp>
 #include <foundry/ui/menus/MissionFailedScene.hpp>
 #include <foundry/ui/menus/MissionModeSelectScene.hpp>
 #include <foundry/ui/menus/ObjectivesScene.hpp>
@@ -100,6 +101,11 @@ namespace foundry
         m_PageScenes.replace(std::string(ui::menus::ProfileOptionsScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
         {
             auto scene = std::make_unique<ui::menus::ProfileOptionsScene>(m_PageScripts);
+            return scene->ready() ? std::move(scene) : nullptr;
+        });
+        m_PageScenes.replace(std::string(ui::menus::MemcardMessageScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
+        {
+            auto scene = std::make_unique<ui::menus::MemcardMessageScene>(m_PageScripts);
             return scene->ready() ? std::move(scene) : nullptr;
         });
         m_PageScenes.replace(std::string(ui::menus::DifficultyScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>

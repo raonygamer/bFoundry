@@ -90,16 +90,16 @@ namespace foundry::ui::menus
         m_Clip->standIn(std::string(Selector), *m_Selector);
         // The prompts are the menus' parts, the player's buttons' glyphs in place of the
         // console's.
+        // Each copy, as some pages have a set for each of their states; each by what it
+        // shows, not its name.
         for (const PromptButton& prompt : Prompts)
         {
-            std::optional<std::string> path = m_Clip->findImported(Main, prompt.Export);
-            if (!path)
+            for (std::string& path : m_Clip->findImports(Main, prompt.Export))
             {
-                continue;
+                widgets::Widget& shown = stage.add(parts::Prompt());
+                m_Clip->standIn(path, shown);
+                m_Prompts.push_back({ prompt.Path, std::move(path), &shown, prompt.Button, prompt.Key });
             }
-            widgets::Widget& shown = stage.add(parts::Prompt());
-            m_Clip->standIn(*path, shown);
-            m_Prompts.push_back({ prompt.Path, std::move(*path), &shown, prompt.Button, prompt.Key });
         }
         refreshPrompts();
         // Main plays out to its last frame once let go, where the front end goes on.
@@ -570,14 +570,19 @@ namespace foundry::ui::menus
 
     void MenuScene::flashPrompt(std::string_view prompt)
     {
-        const auto found = std::ranges::find(m_Prompts, prompt, &ShownPrompt::Path);
-        widgets::Animation* const flash = found == m_Prompts.end() ? nullptr : found->Widget->animation(parts::Prompt::Flash);
-        if (!flash || !interface::MenuTiming::animations())
+        if (!interface::MenuTiming::animations())
         {
             return;
         }
-        flash->Speed = static_cast<float>(interface::MenuTiming::speed());
-        flash->play();
+        for (const ShownPrompt& shown : m_Prompts)
+        {
+            widgets::Animation* const flash = shown.Path == prompt ? shown.Widget->animation(parts::Prompt::Flash) : nullptr;
+            if (flash)
+            {
+                flash->Speed = static_cast<float>(interface::MenuTiming::speed());
+                flash->play();
+            }
+        }
     }
 
     void MenuScene::refreshPrompts()

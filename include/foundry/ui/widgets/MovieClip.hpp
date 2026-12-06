@@ -59,6 +59,8 @@ namespace foundry::ui::widgets
         // movie exports by a name starting with name, as CorePS2's Control_Prompt_BACK is
         // imported: none where there is none.
         std::optional<std::string> findImported(std::string_view parent, std::string_view name) const;
+        // The paths of all such clips, depth first.
+        std::vector<std::string> findImports(std::string_view parent, std::string_view name) const;
         // The clip's frame, or none where it is not there.
         std::optional<std::uint32_t> frame(std::string_view path = {}) const;
         // Whether the clip is there and its timeline plays.

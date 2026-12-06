@@ -405,12 +405,19 @@ namespace foundry::ui::widgets
 
     std::optional<std::string> MovieClip::findImported(std::string_view parent, std::string_view name) const
     {
+        std::vector<std::string> found = findImports(parent, name);
+        return found.empty() ? std::nullopt : std::optional(std::move(found.front()));
+    }
+
+    std::vector<std::string> MovieClip::findImports(std::string_view parent, std::string_view name) const
+    {
+        std::vector<std::string> found;
         const Clip* const start = find(parent);
         if (!start)
         {
-            return std::nullopt;
+            return found;
         }
-        const auto search = [name](const Clip& at, const std::string& path, const auto& self) -> std::optional<std::string>
+        const auto search = [name, &found](const Clip& at, const std::string& path, const auto& self) -> void
         {
             for (const auto& [depth, child] : at.Children)
             {
@@ -418,16 +425,14 @@ namespace foundry::ui::widgets
                 const std::optional<apt::MovieData::Imported> imported = at.Movie ? at.Movie->imported(child->Placed) : std::nullopt;
                 if (imported && imported->Name.starts_with(name))
                 {
-                    return own;
+                    found.push_back(own);
+                    continue;
                 }
-                if (std::optional<std::string> found = self(*child, own, self))
-                {
-                    return found;
-                }
+                self(*child, own, self);
             }
-            return std::nullopt;
         };
-        return search(*start, std::string(parent), search);
+        search(*start, std::string(parent), search);
+        return found;
     }
 
     bool MovieClip::has(std::string_view path) const
@@ -589,7 +594,13 @@ namespace foundry::ui::widgets
                 continue;
             }
             const Clip* const clip = find(standIn.Path);
-            target->Visible = clip != nullptr;
+            // Hidden with the clip, or with a clip it is in, as a script's _visible hides it.
+            bool shown = clip != nullptr;
+            for (const Clip* at = clip; at && shown; at = at->Parent)
+            {
+                shown = !at->Hidden;
+            }
+            target->Visible = shown;
             if (!clip)
             {
                 continue;

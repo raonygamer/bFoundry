@@ -242,6 +242,7 @@ add_library(bFoundry SHARED
     src/ui/menus/ConfirmWarningScene.cpp
     src/ui/menus/LoadingScene.cpp
     src/ui/menus/MenuScene.cpp
+    src/ui/menus/MemcardMessageScene.cpp
     src/ui/menus/MissionFailedScene.cpp
     src/ui/menus/MissionModeSelectScene.cpp
     src/ui/menus/DifficultyScene.cpp
