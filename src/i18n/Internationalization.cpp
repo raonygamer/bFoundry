@@ -87,7 +87,7 @@ namespace blackout::i18n
         {
             if (!m_Catalog.asset(m_Owner, file.Asset, file.Namespace))
             {
-                Logger::warn("the translations in {} cannot be read", file.Asset);
+                Logger::warn("i18n: translations unreadable: {}", file.Asset);
             }
         }
         m_Text.hook(m_Hooks, symbols);

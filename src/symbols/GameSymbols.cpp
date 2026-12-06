@@ -120,7 +120,7 @@ namespace blackout::symbols
         {
             if (game::present(code, symbol.Name, std::span(&symbol.Site, 1)) && !table.define(symbol.Name, symbol.Site.Address, symbol.Kind))
             {
-                Logger::error("{} is named twice", symbol.Name);
+                Logger::error("symbols: {} named twice", symbol.Name);
             }
         }
     }

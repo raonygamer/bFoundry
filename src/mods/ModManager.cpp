@@ -64,7 +64,7 @@ namespace blackout::mods
         for (const auto& [uuid, problem] : plan.Problems)
         {
             const InstalledMod& mod = installed.at(uuid);
-            Logger::warn("the mod {} {} is not loaded: {}", mod.Info.Name, mod.Info.VersionText, problem);
+            Logger::warn("mods: {} {} skipped: {}", mod.Info.Name, mod.Info.VersionText, problem);
         }
         for (const InstalledMod* mod : plan.Order)
         {
@@ -78,7 +78,7 @@ namespace blackout::mods
             });
             if (missing != mod->Info.Dependencies.end())
             {
-                Logger::warn("the mod {} {} is not started: {} did not start", mod->Info.Name, mod->Info.VersionText, missing->Reference);
+                Logger::warn("mods: {} {} skipped: dependency {} not started", mod->Info.Name, mod->Info.VersionText, missing->Reference);
                 failed.insert(mod->Info.UUID);
                 continue;
             }
@@ -340,7 +340,7 @@ namespace blackout::mods
         m_Loaded.erase(package.Info.UUID);
         mod->Module->Stop();
         mod->Hooks.reset();
-        Logger::info("stopped {} {}", package.Info.Name, package.Info.VersionText);
+        Logger::info("mods: stopped {} {}", package.Info.Name, package.Info.VersionText);
         closeLater(std::move(mod));
     }
 
@@ -376,19 +376,19 @@ namespace blackout::mods
             if (!left || held)
             {
                 library.keep();
-                Logger::warn("the library of {} stays loaded until the game exits: {}", name, !left ? "a thread is still in its hooks" : "its services are still held");
+                Logger::warn("mods: {} library kept loaded: {}", name, !left ? "thread still in hooks" : "services still held");
                 state.Result = Unload::State::Kept;
                 revision.fetch_add(1, std::memory_order_release);
                 return;
             }
             if (!library.unload())
             {
-                Logger::warn("the library of {} stays loaded until the game exits, as the system keeps it", name);
+                Logger::warn("mods: {} library kept loaded: unload refused by the system", name);
                 state.Result = Unload::State::Kept;
                 revision.fetch_add(1, std::memory_order_release);
                 return;
             }
-            Logger::info("closed the library of {}", name);
+            Logger::info("mods: {} library closed", name);
             state.Result = Unload::State::Closed;
             revision.fetch_add(1, std::memory_order_release);
         });
@@ -413,14 +413,14 @@ namespace blackout::mods
         auto library = platform::SharedLibrary::open(mod.Library);
         if (!library)
         {
-            Logger::error("cannot load the mod {} {}: {}", mod.Info.Name, mod.Info.VersionText, library.error());
+            Logger::error("mods: {} {} load failed: {}", mod.Info.Name, mod.Info.VersionText, library.error());
             return false;
         }
         const auto query = library->function<QueryMod>(QueryModSymbol);
         const ModModule* module = query ? query(ModABIVersion) : nullptr;
         if (!module || !module->compatible())
         {
-            Logger::error("the mod {} {} has no BlackoutQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
+            Logger::error("mods: {} {}: no BlackoutQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
             return false;
         }
         // From Start on, its hooks and services may run from the library: kept until the
@@ -446,7 +446,7 @@ namespace blackout::mods
         loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), *loaded->Services, *loaded->Symbols, *loaded->Hooks });
         if (!module->Start(*loaded->Context))
         {
-            Logger::error("the mod {} {} did not start", mod.Info.Name, mod.Info.VersionText);
+            Logger::error("mods: {} {} start failed", mod.Info.Name, mod.Info.VersionText);
             loaded->Hooks.reset();
             if (loaded->Library)
             {
@@ -458,7 +458,7 @@ namespace blackout::mods
             m_Symbols.withdraw(loaded.get());
             return false;
         }
-        Logger::info("started {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? ", bundled" : "");
+        Logger::info("mods: started {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? " (bundled)" : "");
         m_Started.push_back(std::move(loaded));
         return true;
     }

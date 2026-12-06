@@ -59,17 +59,17 @@ namespace blackout::interface
         const bool placed = m_HUD.install(m_Hooks, symbols);
         if (!placed)
         {
-            Logger::warn("the HUD is left as the game places it");
+            Logger::warn("interface: HUD placement disabled");
         }
         // Its artwork is drawn through the HUD's batches.
         if (!placed || !m_Inline.install(m_Hooks, symbols, m_HUD))
         {
-            Logger::warn("text shows no prompts' artwork");
+            Logger::warn("interface: inline prompt artwork disabled");
         }
         // It follows the player's HUD as placed.
         if (!placed || !m_Surface.install(m_Hooks))
         {
-            Logger::warn("the controls are not shown beside the HUD");
+            Logger::warn("interface: control surface disabled");
         }
     }
 
@@ -78,7 +78,7 @@ namespace blackout::interface
         constexpr std::array sites = { Advance, Advanced };
         if (!m_AptAdvance || !symbols.find("AptCIH::measureBounds") || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", sites))
         {
-            Logger::warn("the menus are left as the game times and lays them out");
+            Logger::warn("interface: menu timing and layout disabled");
             return;
         }
         m_Hooks.hookInstruction(Advance.Address, [this](bjit::InstructionContext& context)

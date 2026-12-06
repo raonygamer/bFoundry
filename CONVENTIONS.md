@@ -66,6 +66,17 @@ Separate adjacent definition blocks, including struct and class definitions, wit
 
 Initialize a variable or a data member with ` = `, a braced list included: `constexpr game::Address TitleFade = { 0x000D71A0 };`, `std::array<float, 2> Travel = {};`, not `TitleFade{ 0x000D71A0 }`. Braces without ` = ` are for temporaries and constructor initializer lists, as `return { left, top };` or `m_Hooks(recompiler)`, and for types whose constructor is explicit.
 
+## Logs
+
+Logs are for someone reading a terminal or a log file to find what happened, not prose addressed to a reader. The documentation style of comments does not apply to them.
+
+- Start with the subsystem as a lowercase tag, `vulkan:` or `[bKRNL file]`, then the event or state in as few words as carry it: `vulkan: HDR10 available`, not `vulkan: the window can show HDR10`.
+- Name things by their technical names, not by descriptions of them: `title mapped at native addresses`, not `title memory: at its own addresses`.
+- Put values as `name value` or `name=value` pairs, units included, after the event: `thread 24 started at 0x000259CB, stack 64 KB`.
+- No full sentences, no articles or possessives that carry nothing, no explanations of why the event matters, no addressing the user.
+- A warning or error says what failed and on what, then the cause where it is known: `mods: my-mod: load failed: missing symbol Foo`.
+- Keep one event per line, and wording stable, so that lines can be searched and compared between runs.
+
 ## File references in agent sessions
 
 When an agent or session message refers to a file, folder or line, write it as a Markdown link with a path relative to the repository root, so it opens from the editor: `[Main.cpp](src/Main.cpp)`, `[Main.cpp:20](src/Main.cpp#L20)`, `[Main.cpp:20-27](src/Main.cpp#L20-L27)`, `[src/](src/)`. Do not use backticks or HTML tags in place of a link. Name a file outside the repository by its complete absolute path.

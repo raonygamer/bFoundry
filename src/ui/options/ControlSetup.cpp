@@ -104,7 +104,7 @@ namespace blackout::ui::options
             m_Holder = nullptr;
             if (!bind(script, texts, page, holder))
             {
-                Logger::warn("the runtime's rows cannot be added to {}", Page);
+                Logger::warn("ui: rows not added to {}", Page);
                 m_Rows.clear();
                 return std::nullopt;
             }

@@ -26,7 +26,7 @@ namespace blackout::ui
     {
         if (!m_Measure)
         {
-            Logger::warn("the menus' layout needs AptCIH::measureBounds, which is not named");
+            Logger::warn("ui: menu layout disabled: AptCIH::measureBounds not named");
         }
     }
 

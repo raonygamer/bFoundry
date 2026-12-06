@@ -126,7 +126,7 @@ namespace blackout::display
             return;
         }
         s_Widening = std::tan(static_cast<float>(degrees) * HalfRadians) / std::tan(static_cast<float>(ConsoleFieldOfView) * HalfRadians);
-        Logger::info("a field of view of {} degrees", degrees);
+        Logger::info("display: field of view {} degrees", degrees);
     }
 
     int fieldOfView() noexcept

@@ -86,7 +86,7 @@ namespace blackout::interface
         const GSymbol* const text = symbols.find("Draw2D::text");
         if (!text || !symbols.find("Batch2D::texturedRectangles"))
         {
-            Logger::warn("the prompts' artwork in text needs Draw2D::text and Batch2D::texturedRectangles, which are not named");
+            Logger::warn("interface: inline prompt artwork disabled: Draw2D::text or Batch2D::texturedRectangles not named");
             return false;
         }
         if (!m_Atlas.loaded() || !game::present(game::CodeSearch(*runner().Recompiler), "the prompts' artwork in text", sites))

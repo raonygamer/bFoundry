@@ -41,7 +41,7 @@ namespace blackout::ui
     {
         if (!m_Present)
         {
-            Logger::warn("{} left out: the front end's update is not hooked", needs);
+            Logger::warn("ui: {} disabled: front end update not hooked", needs);
             return false;
         }
         m_Handlers.push_back(std::move(handler));

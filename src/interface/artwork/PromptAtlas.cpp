@@ -92,14 +92,14 @@ namespace blackout::interface
         const std::uintmax_t size = std::filesystem::file_size(path, error);
         if (error || size == 0 || size > MostBytes)
         {
-            Logger::warn("the prompts' artwork is missing from {}", path.string());
+            Logger::warn("interface: prompt artwork missing: {}", path.string());
             return false;
         }
         std::vector<std::uint8_t> data(static_cast<std::size_t>(size));
         std::ifstream file(path, std::ios::binary);
         if (!file.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size())))
         {
-            Logger::warn("the prompts' artwork could not be read from {}", path.string());
+            Logger::warn("interface: prompt artwork unreadable: {}", path.string());
             return false;
         }
         std::vector<std::uint32_t> pixels(std::size_t{ Side } * Side, 0x00FFFFFFu);
@@ -109,7 +109,7 @@ namespace blackout::interface
             const std::uint32_t offset = ArtworkEntries[index].Offsets[CellMask];
             if (offset >= data.size() || !unpack(std::span(data).subspan(offset), mask))
             {
-                Logger::warn("the prompts' artwork in {} is damaged at {}", path.string(), ArtworkEntries[index].Name);
+                Logger::warn("interface: prompt artwork {} damaged at {}", path.string(), ArtworkEntries[index].Name);
                 return false;
             }
             std::uint32_t left = Cell;
@@ -169,7 +169,7 @@ namespace blackout::interface
         const GPointer<std::uint8_t> block = GFunction<GPointer<std::uint8_t>(std::uint32_t)>(AllocateContiguous)(HeaderRoom + bytes);
         if (!block)
         {
-            Logger::warn("the console's memory has no room for the prompts' artwork");
+            Logger::warn("interface: prompt artwork allocation failed in title memory");
             m_Failed = true;
             return nullptr;
         }

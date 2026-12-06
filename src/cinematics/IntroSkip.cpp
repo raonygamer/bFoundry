@@ -54,7 +54,7 @@ namespace blackout::cinematics
                 {
                     if (!player.Skip)
                     {
-                        Logger::info("skipped the film {}", name);
+                        Logger::info("cinematics: skipped {}", name);
                     }
                     player.Skip = 1;
                     return;

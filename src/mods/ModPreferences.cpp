@@ -38,7 +38,7 @@ namespace blackout::mods
         };
         if (document.is_discarded() || !document.is_object())
         {
-            Logger::warn("{} is no JSON object; every mod keeps its default", path.string());
+            Logger::warn("mods: {}: not a JSON object, using defaults", path.string());
             return preferences;
         }
         if (const nlohmann::json* enabled = section("enabled"))
@@ -96,7 +96,7 @@ namespace blackout::mods
             output << document.dump(2) << '\n';
             if (!output.flush())
             {
-                Logger::error("cannot write {}", temporary.string());
+                Logger::error("mods: write failed: {}", temporary.string());
                 return false;
             }
         }
@@ -104,7 +104,7 @@ namespace blackout::mods
         std::filesystem::rename(temporary, path, error);
         if (error)
         {
-            Logger::error("cannot replace {}: {}", path.string(), error.message());
+            Logger::error("mods: replace failed: {}: {}", path.string(), error.message());
             return false;
         }
         return true;

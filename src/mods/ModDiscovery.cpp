@@ -28,7 +28,7 @@ namespace blackout::mods
                 std::expected<Manifest, std::string> manifest = Manifest::read(folder / "mod.json");
                 if (!manifest)
                 {
-                    Logger::warn("the mod in {}: its mod.json {}", folder.string(), manifest.error());
+                    Logger::warn("mods: {}: mod.json: {}", folder.string(), manifest.error());
                     continue;
                 }
                 if (manifest->IsRuntime || manifest->UUID == runtime.UUID || manifest->ID == runtime.ID)
@@ -37,19 +37,19 @@ namespace blackout::mods
                 }
                 if (std::ranges::contains(runtime.Supersedes, manifest->UUID))
                 {
-                    Logger::info("the mod {} is part of the runtime now", manifest->ID.empty() ? manifest->UUID : manifest->ID);
+                    Logger::info("mods: {} skipped: superseded by the runtime", manifest->ID.empty() ? manifest->UUID : manifest->ID);
                     continue;
                 }
                 const std::optional<std::string> executable = manifest->executable();
                 if (!executable)
                 {
-                    Logger::warn("the mod {} {} is not built for {}", manifest->Name, manifest->VersionText, platform::SharedLibrary::systemName());
+                    Logger::warn("mods: {} {} skipped: no {} build", manifest->Name, manifest->VersionText, platform::SharedLibrary::systemName());
                     continue;
                 }
                 InstalledMod mod = { std::move(*manifest), folder, folder / *executable, bundled };
                 if (!fs::is_regular_file(mod.Library))
                 {
-                    Logger::warn("the mod in {} has no {}", folder.string(), mod.Library.filename().string());
+                    Logger::warn("mods: {}: {} missing", folder.string(), mod.Library.filename().string());
                     continue;
                 }
                 versions[mod.Info.UUID].push_back(std::move(mod));
@@ -91,14 +91,14 @@ namespace blackout::mods
                 return copy.Info.ID != chosen.Info.ID;
             }))
             {
-                Logger::warn("the copies of the mod {} disagree on its ID; none is loaded", uuid);
+                Logger::warn("mods: {} skipped: copies disagree on ID", uuid);
                 continue;
             }
             if (!chosen.Info.ID.empty())
             {
                 if (const auto [owner, added] = byID.try_emplace(chosen.Info.ID, uuid); !added)
                 {
-                    Logger::warn("the mods {} and {} are both named {}; {} is not loaded", owner->second, uuid, chosen.Info.ID, uuid);
+                    Logger::warn("mods: {} and {} share ID {}; {} skipped", owner->second, uuid, chosen.Info.ID, uuid);
                     continue;
                 }
             }

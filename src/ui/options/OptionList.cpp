@@ -320,7 +320,7 @@ namespace blackout::ui::options
             m_Stock = 0;
             if (!build(script, texts, captions, page, holder, backPage))
             {
-                Logger::warn("the options page {} cannot be shown over {}", page.Title, layout.Page);
+                Logger::warn("ui: options page {} not shown over {}", page.Title, layout.Page);
                 reset();
                 result.Shown = false;
                 return result;

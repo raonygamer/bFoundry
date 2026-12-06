@@ -23,7 +23,7 @@ namespace
         std::expected<blackout::mods::Manifest, std::string> manifest = blackout::mods::Manifest::read(own / "mod.json");
         if (!manifest)
         {
-            blackout::Logger::error("its mod.json {}", manifest.error());
+            blackout::Logger::error("mod.json: {}", manifest.error());
             return false;
         }
         try

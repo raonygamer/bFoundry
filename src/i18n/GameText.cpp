@@ -37,7 +37,7 @@ namespace blackout::i18n
         }, bjit::CallingConvention::Stdcall);
         if (!m_Hooked)
         {
-            Logger::warn("the game's strings cannot be replaced: StringTable::lookup is not named");
+            Logger::warn("i18n: string replacement disabled: StringTable::lookup not named");
         }
         return m_Hooked;
     }

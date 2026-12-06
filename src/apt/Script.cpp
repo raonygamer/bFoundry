@@ -22,7 +22,7 @@ namespace blackout::apt
             const GSymbol* const symbol = symbols.find(alias);
             if (!symbol || symbol->kind() != SymbolKind::Function)
             {
-                Logger::warn("ActionScript calls need {}, which is not named", alias);
+                Logger::warn("apt: ActionScript calls disabled: {} not named", alias);
                 return nullptr;
             }
             return symbol;

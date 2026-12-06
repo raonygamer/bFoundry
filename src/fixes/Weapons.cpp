@@ -291,7 +291,7 @@ namespace blackout::fixes
         const GFunction updateAnimation = symbols.function<UpdateAnimation>("AnimationController::update");
         if (!updateFire || !updateAnimation)
         {
-            Logger::warn("weapons' timing left out: their updates are not named");
+            Logger::warn("fixes: weapon timing disabled: updates not named");
             return;
         }
         constexpr std::array sites = { FireReturns[0], FireReturns[1], FireReturns[2], FireReturns[3], FireReturns[4], AnimateReturns[0], AnimateReturns[1], AnimateReturns[2], HoldSound, Zoom, Recoil, BeginSway, EndSway, ReloadBlur };

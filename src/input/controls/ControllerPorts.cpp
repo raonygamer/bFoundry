@@ -132,7 +132,7 @@ namespace blackout::input
         }
         if (!m_Reported.exchange(true, std::memory_order_relaxed))
         {
-            Logger::info("controller {}'s trigger is held from before it connected; it counts once let go", port + 1);
+            Logger::info("input: port {} trigger held at connect, ignored until released", port + 1);
         }
     }
 

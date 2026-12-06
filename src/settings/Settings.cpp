@@ -21,7 +21,7 @@ namespace blackout
         nlohmann::json values = nlohmann::json::parse(stream, nullptr, false);
         if (!values.is_object())
         {
-            Logger::warn("{} is not a JSON object; its settings are the defaults", m_File.string());
+            Logger::warn("settings: {}: not a JSON object, using defaults", m_File.string());
             return;
         }
         m_Values = std::move(values);
@@ -137,14 +137,14 @@ namespace blackout
             stream << m_Values.dump(4) << '\n';
             if (!stream)
             {
-                Logger::error("cannot write {}", written.string());
+                Logger::error("settings: write failed: {}", written.string());
                 return;
             }
         }
         std::filesystem::rename(written, m_File, error);
         if (error)
         {
-            Logger::error("cannot write {}: {}", m_File.string(), error.message());
+            Logger::error("settings: write failed: {}: {}", m_File.string(), error.message());
             return;
         }
         m_Changed = false;

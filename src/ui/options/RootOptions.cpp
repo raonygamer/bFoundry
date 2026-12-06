@@ -191,7 +191,7 @@ namespace blackout::ui::options
             m_Layout = &layout;
             if (!bind(script, texts, captions, catalog, layout, holder, anchor))
             {
-                Logger::warn("the runtime's options cannot be added to {}", layout.Page);
+                Logger::warn("ui: options entries not added to {}", layout.Page);
                 m_Buttons.clear();
                 return nullptr;
             }

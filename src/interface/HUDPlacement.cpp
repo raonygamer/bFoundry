@@ -66,7 +66,7 @@ namespace blackout::interface
         {
             if (!symbols.find(name))
             {
-                Logger::warn("the HUD's placement needs {}, which is not named", name);
+                Logger::warn("interface: HUD placement disabled: {} not named", name);
                 return false;
             }
         }

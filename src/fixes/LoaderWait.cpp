@@ -21,7 +21,7 @@ namespace blackout::fixes
         {
         }, bjit::CallingConvention::Stdcall))
         {
-            Logger::warn("the loader's wait left out: World::waitForLoader is not named");
+            Logger::warn("fixes: loader wait disabled: World::waitForLoader not named");
         }
     }
 }

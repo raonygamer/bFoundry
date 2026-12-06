@@ -14,7 +14,7 @@ namespace blackout::ui
             const GFunction<Signature> function = symbols.function<Signature>(alias);
             if (!function)
             {
-                Logger::warn("the options menus need {}, which is not named", alias);
+                Logger::warn("ui: options menus disabled: {} not named", alias);
             }
             return function;
         }

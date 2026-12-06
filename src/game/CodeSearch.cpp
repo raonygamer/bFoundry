@@ -16,7 +16,7 @@ namespace blackout::game
         const auto parsed = hat::parse_signature(signature);
         if (!parsed.has_value())
         {
-            Logger::error("the code signature {} does not parse", signature);
+            Logger::error("game: signature {} invalid", signature);
             return std::nullopt;
         }
         const bjit::XBEImage* image = m_Recompiler.image();
@@ -40,12 +40,12 @@ namespace blackout::game
             }
             if (hat::find_pattern(first.get() + 1, end, parsed.value()).has_result())
             {
-                Logger::warn("the code signature {} matches more than once in {}", signature, section);
+                Logger::warn("game: signature {} ambiguous in {}", signature, section);
                 return std::nullopt;
             }
             return static_cast<bjit::Address>(bjit::toAddress(first.get()) + offset);
         }
-        Logger::warn("the code signature {} does not match in {}", signature, section);
+        Logger::warn("game: signature {} not found in {}", signature, section);
         return std::nullopt;
     }
 
@@ -54,7 +54,7 @@ namespace blackout::game
         const auto parsed = hat::parse_signature(signature);
         if (!parsed.has_value())
         {
-            Logger::error("the code signature {} does not parse", signature);
+            Logger::error("game: signature {} invalid", signature);
             return false;
         }
         const bjit::XBEImage* image = m_Recompiler.image();
