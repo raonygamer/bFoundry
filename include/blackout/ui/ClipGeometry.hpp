@@ -4,9 +4,7 @@
 
 #include <blackout/apt/AptCharacter.hpp>
 
-#include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
-#include <blackout/GSymbol.hpp>
 
 #include <optional>
 
@@ -18,7 +16,7 @@ namespace blackout::ui
     class BLACKOUT_API ClipGeometry
     {
     public:
-        explicit ClipGeometry(const GSymbolTable& symbols);
+        ClipGeometry() = default;
         ClipGeometry(const ClipGeometry&) = delete;
         ClipGeometry& operator=(const ClipGeometry&) = delete;
         ~ClipGeometry();
@@ -40,10 +38,6 @@ namespace blackout::ui
         static apt::Bounds transform(const apt::Bounds& bounds, const apt::Matrix& matrix) noexcept;
 
     private:
-        // void (), the bounds' destination in EAX and the clip in ECX.
-        using MeasureBounds = void();
-
-        GFunction<MeasureBounds> m_Measure;
         GPointer<apt::Bounds> m_Result;
     };
 }

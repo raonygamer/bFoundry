@@ -4,9 +4,7 @@
 
 #include <blackout/ui/MenuFont.hpp>
 
-#include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
-#include <blackout/GSymbol.hpp>
 
 #include <cstdint>
 
@@ -36,7 +34,7 @@ namespace blackout::interface
         }
 
         // Whether the counter was placed: where the game's code is as it expects.
-        bool install(HookGroup& hooks, const GSymbolTable& symbols);
+        bool install(HookGroup& hooks);
 
         static void setShown(bool shown) noexcept;
         static bool shown() noexcept;
@@ -54,7 +52,6 @@ namespace blackout::interface
         bool write(std::string_view text) noexcept;
 
         brunner::Presentation* m_Presentation;
-        GFunction<void(GPointer<ui::Font>, GPointer<const std::uint16_t>, float, float, float, GPointer<const float>)> m_Text;
         GPointer<Scratch> m_Scratch;
         // The rate the text shows, in tenths, so that it is written again only as it
         // changes.

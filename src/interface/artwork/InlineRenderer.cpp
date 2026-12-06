@@ -1,6 +1,7 @@
 #include <blackout/interface/artwork/InlineRenderer.hpp>
 
 #include <blackout/Runner.hpp>
+#include <blackout/black/Black.hpp>
 #include <blackout/game/Address.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
@@ -20,10 +21,6 @@ namespace blackout::interface
 {
     namespace
     {
-        // The pickups' line layout: int (placement, run), cdecl, the run's font and text at
-        // its start; lays the line out into Positions and Coordinates, which the HUD keeps
-        // for the line's shadow and its face, and returns whether it did.
-        constexpr game::CodeSite PickupLayout = { 0x0012C6F0, "55 8B EC 81 EC B4 00 00 00 8B 4D 0C 8B 51 04 53 56 33 F6 66 8B 32" };
         // Draw2D::text drawing its rectangles: call Batch2D::texturedRectangles; movss.
         constexpr game::CodeSite TextRectangles = { 0x000D987B, "E8 ? ? ? ? F3 0F 10 45 F8 F3 0F 10 4D A0" };
         constexpr game::Address TextRectanglesReturn = { 0x000D9880 };
@@ -79,35 +76,33 @@ namespace blackout::interface
         {
             if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
             {
-                GFunction<void()>(draw2d::FlushBatch.Address)();
+                black::Batch2D::flush();
             }
             *GPointer<bjit::Address>(draw2d::Material) = material;
-            GFunction<void()>(draw2d::ApplyMaterial.Address)();
+            black::Draw2D::applyMaterial();
         }
     }
 
-    bool InlineRenderer::install(HookGroup& hooks, const GSymbolTable& symbols, HUDPlacement& hud)
+    bool InlineRenderer::install(HookGroup& hooks, HUDPlacement& hud)
     {
-        constexpr std::array sites = { PickupLayout, TextRectangles, draw2d::FlushBatch, draw2d::ApplyMaterial };
-        const GSymbol* const text = symbols.find("Draw2D::text");
-        if (!text || !symbols.find("Batch2D::texturedRectangles"))
+        constexpr std::array sites = { TextRectangles };
+        if (!black::Draw2D::text || !black::Batch2D::texturedRectangles || !black::Pickups::layOutLine || !black::Batch2D::flush || !black::Draw2D::applyMaterial)
         {
-            Logger::warn("interface: inline prompt artwork disabled: Draw2D::text or Batch2D::texturedRectangles not named");
+            Logger::warn("interface: inline prompt artwork disabled: 2D text drawing not found");
             return false;
         }
         if (!m_Atlas.loaded() || !game::present(game::CodeSearch(*runner().Recompiler), "the prompts' artwork in text", sites))
         {
             return false;
         }
-        using bjit::CallingConvention;
-        hooks.hookFunction(*text, [this](bjit::CallFrame& frame)
+        hooks.hookFunction(black::Draw2D::text, [this](bjit::CallFrame& frame)
         {
-            this->text(frame, false);
-        }, CallingConvention::Stdcall, 6);
-        hooks.hookFunction(PickupLayout.Address, [this](bjit::CallFrame& frame)
+            text(frame, false);
+        });
+        hooks.hookFunction(black::Pickups::layOutLine, [this](bjit::CallFrame& frame)
         {
-            this->text(frame, true);
-        }, CallingConvention::Cdecl, 2);
+            text(frame, true);
+        });
         hud.setTexturedBatch([this](bjit::CallFrame& frame, const std::function<void()>& draw)
         {
             return rectangles(frame, draw);

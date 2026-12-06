@@ -3,6 +3,7 @@
 #include <blackout/GFunction.hpp>
 #include <blackout/GSymbol.hpp>
 #include <blackout/Title.hpp>
+#include <blackout/game/GameFunction.hpp>
 
 #include <bjit/HookManager.hpp>
 #include <bjit/HostCall.hpp>
@@ -188,8 +189,9 @@ namespace blackout
     // HookManager, removed when it stops. A hook ends quietly where a call it makes into
     // the title through GFunction or GOriginal does not return. Thread-safe.
     //
-    // What is hooked is described by a GFunction, or else a GSymbol. An address alone is
-    // for an instruction within a function, which neither describes.
+    // What is hooked is described by one of the game's functions in namespace black or a
+    // GFunction, or else a GSymbol. An address alone is for an instruction within a
+    // function, which none of them describes.
     class HookGroup
     {
     public:
@@ -237,6 +239,39 @@ namespace blackout
                 return false;
             }
             hookFunction(symbol.address(), std::move(function), convention, argumentCount);
+            return true;
+        }
+
+        // As those for a GFunction, for one of the game's functions in namespace black, by
+        // its own calling convention. False where it is not located.
+        template <typename Signature, bjit::CallingConvention Convention, typename Hook>
+            requires detail::IsTypedHook<Hook, Signature>
+        bool hookFunction(const game::GameFunction<Signature, Convention>& function, Hook hook)
+        {
+            return hookFunction(function.function(), std::move(hook), Convention);
+        }
+
+        // As those by address, for one of the game's functions in namespace black, by its own
+        // calling convention and arguments. False where it is not located.
+        template <typename Signature, bjit::CallingConvention Convention>
+        bool hookFunction(const game::GameFunction<Signature, Convention>& function, bjit::HostFunction hook)
+        {
+            if (!function)
+            {
+                return false;
+            }
+            hookFunction(function.address(), std::move(hook), Convention, game::GameFunction<Signature, Convention>::ArgumentWords);
+            return true;
+        }
+
+        template <typename Signature, bjit::CallingConvention Convention>
+        bool hookReturn(const game::GameFunction<Signature, Convention>& function, bjit::HostFunction after)
+        {
+            if (!function)
+            {
+                return false;
+            }
+            hookReturn(function.address(), std::move(after), Convention, game::GameFunction<Signature, Convention>::ArgumentWords);
             return true;
         }
 

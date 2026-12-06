@@ -8,7 +8,6 @@
 #include <blackout/i18n/GameLanguage.hpp>
 #include <blackout/i18n/GameText.hpp>
 
-#include <blackout/GSymbol.hpp>
 #include <blackout/I18N.hpp>
 
 #include <filesystem>
@@ -31,7 +30,7 @@ namespace blackout::i18n
     {
     public:
         // own is the runtime's package, which has its translations.
-        Internationalization(bjit::Recompiler& recompiler, const GSymbolTable& symbols, const brunner::Disc* disc, const std::filesystem::path& own);
+        Internationalization(bjit::Recompiler& recompiler, const brunner::Disc* disc, const std::filesystem::path& own);
 
         Catalog& catalog() noexcept
         {

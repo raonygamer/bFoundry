@@ -9,7 +9,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <mutex>
 #include <shared_mutex>
 #include <string>
 #include <string_view>
@@ -26,7 +25,7 @@ namespace blackout
     };
 
     // Something in the game, at its address in the release being run, and the aliases it
-    // is known by, such as "CRT::malloc". Made and kept by a GSymbolTable, which holds it
+    // is known by, such as "Allocator::malloc". Made and kept by a GSymbolTable, which holds it
     // for as long as the table lives: a reference to it stays valid, while its aliases
     // change as the runtime and the mods add and remove them. Neither copied nor moved.
     // Thread-safe.
@@ -99,63 +98,5 @@ namespace blackout
         const SymbolKind m_Kind;
         mutable std::shared_mutex m_Mutex;
         std::vector<std::string> m_Aliases;
-    };
-
-    // The game's symbols: one GSymbol for each address named, found by any of its aliases
-    // or by its address, at once. The runtime names what it knows of the game, where the
-    // game's code shows it is there; mods look them up, and name what they find themselves
-    // for each other. An alias stays until the one who gave it removes it or stops; the
-    // symbol stays as long as the table. Thread-safe.
-    class GSymbolTable
-    {
-    public:
-        virtual ~GSymbolTable() = default;
-
-        // The symbol at address, made where there is none. Null where address is 0, or
-        // the symbol there is of another kind.
-        virtual GSymbol* define(bjit::Address address, SymbolKind kind) = 0;
-
-        // Gives symbol another alias. False where alias is empty or another symbol has it.
-        virtual bool addAlias(GSymbol& symbol, std::string_view alias) = 0;
-
-        // Takes an alias back. False where no symbol has it, or it was given by another
-        // owner: the runtime, or another mod.
-        virtual bool removeAlias(std::string_view alias) = 0;
-
-        // The symbol with alias, or null.
-        virtual GSymbol* find(std::string_view alias) const = 0;
-
-        // The symbol at address, or null.
-        virtual GSymbol* at(bjit::Address address) const = 0;
-
-        // The symbol at address, made where there is none, with alias. Null where it
-        // cannot be made, or alias is empty or another symbol's.
-        GSymbol* define(std::string_view alias, bjit::Address address, SymbolKind kind)
-        {
-            GSymbol* const symbol = define(address, kind);
-            return symbol && addAlias(*symbol, alias) ? symbol : nullptr;
-        }
-
-        // The function with alias, or null.
-        template <typename Signature>
-        GFunction<Signature> function(std::string_view alias) const
-        {
-            const GSymbol* const symbol = find(alias);
-            return symbol ? symbol->function<Signature>() : nullptr;
-        }
-
-    protected:
-        // For tables: the symbol's aliases change only through the table that holds it.
-        static void appendAlias(GSymbol& symbol, std::string alias)
-        {
-            std::scoped_lock lock(symbol.m_Mutex);
-            symbol.m_Aliases.push_back(std::move(alias));
-        }
-
-        static void eraseAlias(GSymbol& symbol, std::string_view alias)
-        {
-            std::scoped_lock lock(symbol.m_Mutex);
-            std::erase(symbol.m_Aliases, alias);
-        }
     };
 }

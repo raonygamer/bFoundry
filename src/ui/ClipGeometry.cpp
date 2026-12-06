@@ -1,9 +1,9 @@
 #include <blackout/ui/ClipGeometry.hpp>
 
+#include <blackout/black/Black.hpp>
 #include <blackout/game/Address.hpp>
 
 #include <blackout/GAllocator.hpp>
-#include <blackout/Logger.hpp>
 
 #include <bjit/Memory.hpp>
 
@@ -21,15 +21,6 @@ namespace blackout::ui
         constexpr std::uint32_t MostParents = 32;
     }
 
-    ClipGeometry::ClipGeometry(const GSymbolTable& symbols) :
-        m_Measure(symbols.function<MeasureBounds>("AptCIH::measureBounds"))
-    {
-        if (!m_Measure)
-        {
-            Logger::warn("ui: menu layout disabled: AptCIH::measureBounds not named");
-        }
-    }
-
     ClipGeometry::~ClipGeometry()
     {
         GAllocator::free(m_Result);
@@ -42,7 +33,7 @@ namespace blackout::ui
 
     apt::Bounds ClipGeometry::parentBounds(GPointer<apt::CIH> clip)
     {
-        if (!clip || !m_Measure)
+        if (!clip || !black::AptCIH::measureBounds)
         {
             return {};
         }
@@ -55,7 +46,7 @@ namespace blackout::ui
             }
         }
         *m_Result = {};
-        m_Measure.withRegisters({ { bjit::Register::EAX, m_Result.address() }, { bjit::Register::ECX, clip.address() } });
+        black::AptCIH::measureBounds.withRegisters({ { bjit::Register::EAX, m_Result.address() }, { bjit::Register::ECX, clip.address() } });
         return *m_Result;
     }
 

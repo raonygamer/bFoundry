@@ -7,7 +7,6 @@
 
 #include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
-#include <blackout/GSymbol.hpp>
 
 #include <cstdint>
 #include <string_view>
@@ -21,7 +20,7 @@ namespace blackout::ui
     class BLACKOUT_API MenuScript
     {
     public:
-        explicit MenuScript(const GSymbolTable& symbols);
+        MenuScript() = default;
 
         apt::Script& script() noexcept
         {
@@ -71,14 +70,7 @@ namespace blackout::ui
         void runActions();
 
     private:
-        // void (method, result, count, values...), cdecl, the target's path in EAX.
-        using CallWithValue = void(GPointer<const char>, GPointer<char>, std::int32_t, GPointer<apt::Value>);
-        // void (pool), stdcall.
-        using RunActions = void(GPointer<apt::AnimationPool>);
-
         apt::Script m_Script;
         apt::NameTable m_Texts;
-        GFunction<CallWithValue> m_CallWithValue;
-        GFunction<RunActions> m_RunActions;
     };
 }

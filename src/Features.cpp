@@ -42,7 +42,7 @@ namespace blackout
         }
     }
 
-    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
         m_Settings(settings),
         m_Texts(texts),
         m_Language(texts.catalog(), m_Settings, &texts.gameLanguage()),
@@ -51,7 +51,7 @@ namespace blackout
         m_ColourVision(presentation),
         m_FrameCounter(presentation),
         m_Atlas(assets),
-        m_Interface(recompiler, symbols, m_Atlas),
+        m_Interface(recompiler, m_Atlas),
         m_Hooks(recompiler)
     {
         using interface::ColourVision;
@@ -66,7 +66,7 @@ namespace blackout
         {
             m_Display.emplace(*presentation, m_Settings);
             m_Sampling.emplace(*presentation);
-            m_Fonts.emplace(recompiler, symbols, *presentation, settings.parent_path() / "fonts");
+            m_Fonts.emplace(recompiler, *presentation, settings.parent_path() / "fonts");
             m_Fonts->setEnabled(m_Settings.flag(TextSection, "scalable_fonts", true));
             m_Fonts->setAAStrength(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));
             m_Fonts->setSharpness(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_sharpness_strength", text::ScalableFonts::DefaultSharpness, 0, text::ScalableFonts::MostSharpness)));
@@ -85,7 +85,7 @@ namespace blackout
         FrameCounter::setShown(m_Settings.flag("interface", "fps_counter", false));
         if (input)
         {
-            m_Controls.emplace(*input, m_Settings, symbols);
+            m_Controls.emplace(*input, m_Settings);
         }
         m_Settings.save();
         const auto save = [this]
@@ -171,7 +171,7 @@ namespace blackout
         const auto displayPage = shared(pages::Display);
         displayPage->Menus = ui::options::OptionMenus::Pause;
         texts.gameText().bind(PictureSetupText, "blackout-display/picture_setup");
-        if (m_FrameCounter.install(m_Hooks, symbols))
+        if (m_FrameCounter.install(m_Hooks))
         {
             displayPage->add(OptionRow::toggle("blackout-interface/fps_counter", &FrameCounter::shown, [this](bool shown)
             {

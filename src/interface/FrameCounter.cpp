@@ -1,6 +1,7 @@
 #include <blackout/interface/FrameCounter.hpp>
 
 #include <blackout/Runner.hpp>
+#include <blackout/black/Black.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
 #include <blackout/interface/HUDLayout.hpp>
@@ -49,11 +50,10 @@ namespace blackout::interface
         return s_Shown;
     }
 
-    bool FrameCounter::install(HookGroup& hooks, const GSymbolTable& symbols)
+    bool FrameCounter::install(HookGroup& hooks)
     {
         constexpr std::array sites = { FlashEnding };
-        m_Text = symbols.function<void(GPointer<ui::Font>, GPointer<const std::uint16_t>, float, float, float, GPointer<const float>)>("Draw2D::text");
-        if (!m_Presentation || !m_Text || !game::present(game::CodeSearch(*runner().Recompiler), "the frame counter", sites))
+        if (!m_Presentation || !black::Draw2D::text || !game::present(game::CodeSearch(*runner().Recompiler), "the frame counter", sites))
         {
             return false;
         }
@@ -113,15 +113,15 @@ namespace blackout::interface
         // Narrower glyphs as well as a narrower place, for the text's own width.
         const float scale = font->ScaleX;
         font->ScaleX = scale * narrow;
-        const GPointer<const std::uint16_t> text = GPointer<const std::uint16_t>(m_Scratch.address() + offsetof(Scratch, Text));
-        const GPointer<const float> colour = GPointer<const float>(m_Scratch.address() + offsetof(Scratch, Colour));
+        const GPointer<const char16_t> text = GPointer<const char16_t>(m_Scratch.address() + offsetof(Scratch, Text));
+        const GPointer<const std::array<float, 4>> colour = GPointer<const std::array<float, 4>>(m_Scratch.address() + offsetof(Scratch, Colour));
         // A shadow, a pixel down and right, then the text.
         for (const float shift : { 1.f, 0.f })
         {
             const float ink = shift != 0.f ? 0.f : Ink;
             m_Scratch->Colour[0] = m_Scratch->Colour[1] = m_Scratch->Colour[2] = ink;
             m_Scratch->Colour[3] = 1.f;
-            m_Text(font, text, (Left + shift) * unit * narrow, (Top + shift) * unit, Size * unit, colour);
+            black::Draw2D::text(font, text, (Left + shift) * unit * narrow, (Top + shift) * unit, Size * unit, colour);
         }
         font->ScaleX = scale;
     }

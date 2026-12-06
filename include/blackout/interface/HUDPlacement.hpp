@@ -2,7 +2,7 @@
 
 #include <blackout/Export.hpp>
 
-#include <blackout/GSymbol.hpp>
+#include <bjit/Memory.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -35,7 +35,7 @@ namespace blackout::interface
     {
     public:
         // Whether the HUD's drawing was hooked: where the game's code is as it expects.
-        bool install(HookGroup& hooks, const GSymbolTable& symbols);
+        bool install(HookGroup& hooks);
 
         // Draws a batch of textured rectangles in the game's place, as the frame calls it,
         // through draw, which places and draws the batch the frame's EAX and arguments then

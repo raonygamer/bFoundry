@@ -1,5 +1,6 @@
 #include <blackout/ui/TitleMenu.hpp>
 
+#include <blackout/black/Black.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
 #include <blackout/ui/FrontEndUpdate.hpp>
@@ -48,14 +49,12 @@ namespace blackout::ui
         { "blacktitlemenu2", "options_text", "_level4.Main.TextAnim.options_text", "startButton", "optionsButton" },
     };
 
-    TitleMenu::TitleMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, FrontEndUpdate& frontEnd, brunner::Presentation* presentation) :
+    TitleMenu::TitleMenu(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, brunner::Presentation* presentation) :
         m_Presentation(presentation),
-        m_Script(symbols),
-        m_Lookup(symbols.function<GPointer<const char>(std::uint32_t)>("StringTable::lookup")),
         m_Hooks(recompiler)
     {
         constexpr std::array sites = { SetConfirmText, PlaySound };
-        if (!m_Presentation || !m_Lookup || !game::present(game::CodeSearch(recompiler), "the title menu's QUIT", sites))
+        if (!m_Presentation || !black::StringTable::lookup || !game::present(game::CodeSearch(recompiler), "the title menu's QUIT", sites))
         {
             return;
         }
@@ -167,7 +166,7 @@ namespace blackout::ui
 
     void TitleMenu::setText(bjit::Address binding, std::uint32_t id)
     {
-        const GPointer<const char> text = m_Lookup.withRegisters({ { bjit::Register::ECX, bjit::load<bjit::Address>(Strings) } }, id);
+        const GPointer<const char> text = black::StringTable::lookup.withRegisters({ { bjit::Register::ECX, bjit::load<bjit::Address>(Strings) } }, id);
         const GFunction<void()> set(SetConfirmText.Address);
         set.withRegisters({ { bjit::Register::EAX, binding }, { bjit::Register::EBX, text.address() } });
     }

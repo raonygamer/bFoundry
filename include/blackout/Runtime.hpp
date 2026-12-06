@@ -3,13 +3,13 @@
 #include <blackout/Export.hpp>
 
 #include <blackout/Features.hpp>
+#include <blackout/GSymbolTable.hpp>
 #include <blackout/fixes/GameFixes.hpp>
 #include <blackout/i18n/Internationalization.hpp>
 #include <blackout/mods/GameplayWatch.hpp>
 #include <blackout/mods/Manifest.hpp>
 #include <blackout/mods/ModImports.hpp>
 #include <blackout/mods/ModManager.hpp>
-#include <blackout/symbols/SymbolRegistry.hpp>
 #include <blackout/ui/FrontEndUpdate.hpp>
 #include <blackout/ui/TitleMenu.hpp>
 #include <blackout/ui/mods/ModBrowser.hpp>
@@ -41,7 +41,7 @@ namespace blackout
         }
 
         // The runtime's parts, for mods to work with.
-        symbols::SymbolRegistry& symbols() noexcept
+        GSymbolTable& symbols() noexcept
         {
             return m_Symbols;
         }
@@ -87,9 +87,8 @@ namespace blackout
         }
 
     private:
-        symbols::SymbolRegistry m_Symbols;
-        // The runtime's own names in it.
-        symbols::OwnedSymbols m_OwnSymbols = { m_Symbols, this };
+        // Before anything that calls or hooks the game.
+        GSymbolTable m_Symbols;
         fixes::GameFixes m_Fixes;
         // Before what it runs, which it outlives.
         ui::FrontEndUpdate m_FrontEnd;

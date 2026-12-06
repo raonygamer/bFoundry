@@ -46,12 +46,11 @@ namespace blackout::ui::options
         }
     }
 
-    OptionsMenu::OptionsMenu(const GSymbolTable& symbols, FrontEndUpdate& frontEnd, i18n::Internationalization& texts, OptionCatalog& catalog, const animation::SelectorLayout& selector) :
+    OptionsMenu::OptionsMenu(FrontEndUpdate& frontEnd, i18n::Internationalization& texts, OptionCatalog& catalog, const animation::SelectorLayout& selector) :
         m_Catalog(catalog),
         m_Selector(selector),
         m_Captions(texts.captions()),
-        m_Texts(texts.gameText()),
-        m_Script(symbols)
+        m_Texts(texts.gameText())
     {
         if (m_Catalog.empty() || !texts.gameText().hooked())
         {

@@ -5,9 +5,7 @@
 #include <blackout/interface/artwork/PromptAtlas.hpp>
 #include <blackout/ui/MenuFont.hpp>
 
-#include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
-#include <blackout/GSymbol.hpp>
 
 #include <array>
 #include <cstdint>
@@ -29,7 +27,7 @@ namespace blackout::interface
         using Colour = std::array<float, 4>;
 
         // hud places the game's HUD, which leaves the canvas's own passes as they are.
-        GameCanvas(const GSymbolTable& symbols, PromptAtlas& atlas, HUDPlacement& hud);
+        GameCanvas(PromptAtlas& atlas, HUDPlacement& hud);
         GameCanvas(const GameCanvas&) = delete;
         GameCanvas& operator=(const GameCanvas&) = delete;
 
@@ -85,12 +83,6 @@ namespace blackout::interface
         PromptAtlas& m_Atlas;
         HUDPlacement& m_HUD;
         bool m_Available = false;
-        GFunction<void()> m_Begin;
-        GFunction<void()> m_End;
-        GFunction<void(GPointer<const ui::Font>, GPointer<const char16_t>, float, float, float, GPointer<const Colour>)> m_Text;
-        // Batch2D's: (offset, count, uv), the points in EAX and the colour in ECX.
-        GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)> m_Rectangles;
-        GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)> m_Strip;
         GPointer<Scratch> m_Scratch;
         GPointer<ui::Font> m_Font;
         // Pixels a unit, and how much narrower than square a unit across is drawn.

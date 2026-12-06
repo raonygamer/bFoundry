@@ -1,30 +1,12 @@
 #include <blackout/ui/MenuScript.hpp>
 
-#include <blackout/Logger.hpp>
+#include <blackout/black/Black.hpp>
 
 namespace blackout::ui
 {
     namespace
     {
         constexpr std::string_view MenuPath = "_level4.MyMenu";
-
-        template <typename Signature>
-        GFunction<Signature> named(const GSymbolTable& symbols, std::string_view alias)
-        {
-            const GFunction<Signature> function = symbols.function<Signature>(alias);
-            if (!function)
-            {
-                Logger::warn("ui: options menus disabled: {} not named", alias);
-            }
-            return function;
-        }
-    }
-
-    MenuScript::MenuScript(const GSymbolTable& symbols) :
-        m_Script(symbols),
-        m_CallWithValue(named<CallWithValue>(symbols, "AptCallFunctionWithValues")),
-        m_RunActions(named<RunActions>(symbols, "AptAnimationPoolData::runActions"))
-    {
     }
 
     GPointer<apt::CIH> MenuScript::root() noexcept
@@ -93,11 +75,13 @@ namespace blackout::ui
     {
         const GPointer<const char> path = apt::NameTable::text(m_Texts.intern(MenuPath));
         const GPointer<const char> method = apt::NameTable::text(m_Texts.intern("SetFocusButton"));
-        if (!m_CallWithValue || !button || !path || !method)
+        if (!black::AptCallFunctionWithValues || !button || !path || !method)
         {
             return false;
         }
-        m_CallWithValue.withRegisters({ { bjit::Register::EAX, path.address() } }, method, nullptr, 1, button);
+        // Variadic: one value after the count.
+        const GFunction<void(GPointer<const char>, GPointer<char>, std::int32_t, GPointer<apt::Value>)> call(black::AptCallFunctionWithValues.address());
+        call.withRegisters({ { bjit::Register::EAX, path.address() } }, method, nullptr, 1, button);
         return true;
     }
 
@@ -118,9 +102,9 @@ namespace blackout::ui
 
     void MenuScript::runActions()
     {
-        if (const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current(); pool && m_RunActions)
+        if (const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current(); pool && black::AptAnimationPoolData::runActions)
         {
-            m_RunActions(pool);
+            black::AptAnimationPoolData::runActions(pool);
         }
     }
 }

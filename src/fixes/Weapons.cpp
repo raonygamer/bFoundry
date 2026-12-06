@@ -1,12 +1,12 @@
 #include <blackout/fixes/Weapons.hpp>
 
 #include <blackout/Runner.hpp>
+#include <blackout/black/Black.hpp>
 #include <blackout/fixes/FrameClock.hpp>
 #include <blackout/fixes/WeaponLayout.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
 
-#include <blackout/GSymbol.hpp>
 #include <blackout/HookGroup.hpp>
 #include <blackout/Logger.hpp>
 
@@ -285,13 +285,11 @@ namespace blackout::fixes
         }
     }
 
-    void timeWeaponsInFrameTime(HookGroup& hooks, const GSymbolTable& symbols)
+    void timeWeaponsInFrameTime(HookGroup& hooks)
     {
-        const GFunction updateFire = symbols.function<UpdateFire>("WeaponInstance::updateFire");
-        const GFunction updateAnimation = symbols.function<UpdateAnimation>("AnimationController::update");
-        if (!updateFire || !updateAnimation)
+        if (!black::WeaponInstance::updateFire || !black::AnimationController::update)
         {
-            Logger::warn("fixes: weapon timing disabled: updates not named");
+            Logger::warn("fixes: weapon timing disabled: updates not found");
             return;
         }
         constexpr std::array sites = { FireReturns[0], FireReturns[1], FireReturns[2], FireReturns[3], FireReturns[4], AnimateReturns[0], AnimateReturns[1], AnimateReturns[2], HoldSound, Zoom, Recoil, BeginSway, EndSway, ReloadBlur };
@@ -300,18 +298,18 @@ namespace blackout::fixes
             return;
         }
         // Where the update does not return, the hook ends with it, and nothing is finished.
-        hooks.hookFunction(updateFire, [](GOriginal<UpdateFire>& original, GPointer<layout::WeaponInstance> weapon, auto... rest)
+        hooks.hookFunction(black::WeaponInstance::updateFire, [](GOriginal<UpdateFire>& original, GPointer<layout::WeaponInstance> weapon, auto... rest)
         {
             const Fire fire = startFire(weapon);
             original(weapon, rest...);
             finishFire(fire);
-        }, bjit::CallingConvention::Stdcall);
-        hooks.hookFunction(updateAnimation, [](GOriginal<UpdateAnimation>& original, GPointer<layout::AnimationController> controller)
+        });
+        hooks.hookFunction(black::AnimationController::update, [](GOriginal<UpdateAnimation>& original, GPointer<layout::AnimationController> controller)
         {
             const Animation animation = startAnimation(controller);
             original(controller);
             finishAnimation(animation);
-        }, bjit::CallingConvention::Stdcall);
+        });
         hooks.hookInstruction(HoldSound.Address, &holdSound);
         hooks.hookInstruction(Zoom.Address, &zoom);
         hooks.hookInstruction(Recoil.Address, &recoil);

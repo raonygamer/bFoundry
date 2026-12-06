@@ -107,6 +107,7 @@ add_library(BlackoutRuntime SHARED
     src/apt/AptValue.cpp
     src/apt/NameTable.cpp
     src/apt/Script.cpp
+    src/black/Black.cpp
     src/cinematics/FilmFrame.cpp
     src/cinematics/IntroSkip.cpp
     src/display/DisplaySettings.cpp
@@ -128,6 +129,7 @@ add_library(BlackoutRuntime SHARED
     src/fixes/Weapons.cpp
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
+    src/game/GameFunction.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp
@@ -193,8 +195,7 @@ add_library(BlackoutRuntime SHARED
     src/platform/SharedLibrary.cpp
     src/platform/SystemLanguage.cpp
     src/settings/Settings.cpp
-    src/symbols/GameSymbols.cpp
-    src/symbols/SymbolRegistry.cpp
+    src/symbols/GSymbolTable.cpp
     src/text/CurveCoverage.cpp
     src/text/FontAtlas.cpp
     src/text/FontCache.cpp

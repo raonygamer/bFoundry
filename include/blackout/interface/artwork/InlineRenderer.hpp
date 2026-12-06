@@ -4,8 +4,6 @@
 
 #include <blackout/interface/artwork/InlineFont.hpp>
 
-#include <blackout/GSymbol.hpp>
-
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -44,7 +42,7 @@ namespace blackout::interface
         // Hooks the game's text and pickups' layout, and draws the artwork through hud's
         // batch of textured rectangles, before the title runs: false where the game's code
         // is not as expected, when text shows the artwork's characters as the font has them.
-        bool install(HookGroup& hooks, const GSymbolTable& symbols, HUDPlacement& hud);
+        bool install(HookGroup& hooks, HUDPlacement& hud);
 
     private:
         void text(bjit::CallFrame& frame, bool pickup);

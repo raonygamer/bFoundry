@@ -1,27 +1,23 @@
 #pragma once
 
-#include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
-#include <blackout/GSymbol.hpp>
-#include <blackout/Title.hpp>
+#include <blackout/black/Black.hpp>
 
 #include <cstdint>
-#include <string_view>
 
 namespace blackout
 {
-    // The game's own heap, through its C runtime's malloc, realloc and free, which the
-    // runtime names as CRT::malloc, CRT::realloc and CRT::free: for memory the game uses
-    // as its own, such as the strings and names its scripts keep. Callable from any thread,
-    // as the game's heap takes its own lock. Needs Mod::initialize.
+    // The game's own heap, through its C runtime's malloc, realloc and free
+    // (black::Allocator): for memory the game uses as its own, such as the strings and names
+    // its scripts keep. Callable from any thread, as the game's heap takes its own lock.
+    // Needs Mod::initialize.
     class GAllocator
     {
     public:
-        // Null where the heap has no room, or the game's C runtime is not named.
+        // Null where the heap has no room, or the game's C runtime is not found.
         static GPointer<void> allocate(std::uint32_t bytes)
         {
-            const auto malloc = function<GPointer<void>(std::uint32_t)>("CRT::malloc");
-            return malloc ? malloc(bytes) : nullptr;
+            return black::Allocator::malloc ? black::Allocator::malloc(bytes) : nullptr;
         }
 
         template <typename T>
@@ -33,26 +29,16 @@ namespace blackout
         template <typename T>
         static GPointer<T> reallocate(GPointer<T> block, std::uint32_t count)
         {
-            const auto realloc = function<GPointer<void>(GPointer<void>, std::uint32_t)>("CRT::realloc");
-            return realloc ? realloc(block.template as<void>(), count * static_cast<std::uint32_t>(sizeof(T))).template as<T>() : nullptr;
+            return black::Allocator::realloc ? black::Allocator::realloc(block.template as<void>(), count * static_cast<std::uint32_t>(sizeof(T))).template as<T>() : nullptr;
         }
 
         template <typename T>
         static void free(GPointer<T> block)
         {
-            const auto free = function<void(GPointer<void>)>("CRT::free");
-            if (block && free)
+            if (block && black::Allocator::free)
             {
-                free(block.template as<void>());
+                black::Allocator::free(block.template as<void>());
             }
-        }
-
-    private:
-        template <typename Signature>
-        static GFunction<Signature> function(std::string_view name)
-        {
-            const GSymbolTable* const symbols = detail::s_TitleSymbols;
-            return symbols ? symbols->function<Signature>(name) : nullptr;
         }
     };
 }

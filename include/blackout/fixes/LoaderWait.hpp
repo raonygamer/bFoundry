@@ -4,7 +4,6 @@
 
 namespace blackout
 {
-    class GSymbolTable;
     class HookGroup;
 }
 
@@ -14,5 +13,5 @@ namespace blackout::fixes
     // it waits for its loader, by sleeping 16 or 6 milliseconds, and otherwise a millisecond
     // every third frame. The game's threads have processors of their own here, and the
     // sleeps only cost the frames their time; the wait now returns at once.
-    BLACKOUT_API void skipLoaderWait(HookGroup& hooks, const GSymbolTable& symbols);
+    BLACKOUT_API void skipLoaderWait(HookGroup& hooks);
 }

@@ -18,8 +18,6 @@
 #include <blackout/settings/Settings.hpp>
 #include <blackout/text/ScalableFonts.hpp>
 
-#include <blackout/GSymbol.hpp>
-
 #include <filesystem>
 #include <optional>
 
@@ -68,7 +66,7 @@ namespace blackout
         // plays no sound or reads no input.
         // texts takes the language chosen, which it must not use past the features. assets
         // is the runtime's package's assets folder.
-        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
+        Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
         ~Features();
 
         interface::Interface& interface() noexcept

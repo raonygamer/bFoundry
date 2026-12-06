@@ -5,8 +5,6 @@
 #include <blackout/fixes/FilmUpdate.hpp>
 #include <blackout/hooks/OwnedHookGroup.hpp>
 
-#include <blackout/GSymbol.hpp>
-
 namespace blackout::fixes
 {
     // What BLACK assumed of the console that does not hold here, fixed in its code: placed
@@ -19,7 +17,7 @@ namespace blackout::fixes
         // symbols names the game's functions the fixes hook. With consoleTiming, the game
         // keeps the console's 30 frames a second and its steps of a thirtieth, and only the
         // fixes that do not depend on the frame rate apply.
-        GameFixes(bjit::Recompiler& recompiler, const GSymbolTable& symbols, bool consoleTiming);
+        GameFixes(bjit::Recompiler& recompiler, bool consoleTiming);
 
         // Whether the game's clock follows the time frames take, so that the game may run
         // at the display's rate rather than the console's.

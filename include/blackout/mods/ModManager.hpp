@@ -2,6 +2,7 @@
 
 #include <blackout/Export.hpp>
 
+#include <blackout/GSymbolTable.hpp>
 #include <blackout/hooks/OwnedHookGroup.hpp>
 #include <blackout/mods/LoadOrder.hpp>
 #include <blackout/mods/Manifest.hpp>
@@ -9,7 +10,6 @@
 #include <blackout/mods/ModPreferences.hpp>
 #include <blackout/mods/ServiceTable.hpp>
 #include <blackout/platform/SharedLibrary.hpp>
-#include <blackout/symbols/SymbolRegistry.hpp>
 
 #include <blackout/Mod.hpp>
 
@@ -65,7 +65,7 @@ namespace blackout::mods
     public:
         // runtime is the runtime's own manifest, which mods depend on by its ID; symbols
         // is the game's symbol table, which mods name symbols in.
-        ModManager(brunner::RunnerContext& runner, std::filesystem::path mods, Manifest runtime, symbols::SymbolRegistry& symbols);
+        ModManager(brunner::RunnerContext& runner, std::filesystem::path mods, Manifest runtime, GSymbolTable& symbols);
         ~ModManager();
         ModManager(const ModManager&) = delete;
         ModManager& operator=(const ModManager&) = delete;
@@ -131,7 +131,7 @@ namespace blackout::mods
             // A reloadable mod's, for it to be closed as it stops.
             std::optional<platform::SharedLibrary> Library;
             std::unique_ptr<ModServices> Services;
-            std::unique_ptr<symbols::OwnedSymbols> Symbols;
+            std::unique_ptr<GSymbolTable::View> Symbols;
             std::unique_ptr<hooks::OwnedHookGroup> Hooks;
             std::unique_ptr<ModContext> Context;
             const ModModule* Module = nullptr;
@@ -177,7 +177,7 @@ namespace blackout::mods
         brunner::RunnerContext& m_Runner;
         std::filesystem::path m_Mods;
         Manifest m_Runtime;
-        symbols::SymbolRegistry& m_Symbols;
+        GSymbolTable& m_Symbols;
         ServiceTable m_Services;
         // In the order they started.
         std::vector<std::unique_ptr<LoadedMod>> m_Started;

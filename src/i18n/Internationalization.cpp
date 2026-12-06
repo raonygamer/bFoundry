@@ -76,7 +76,7 @@ namespace blackout::i18n
         };
     }
 
-    Internationalization::Internationalization(bjit::Recompiler& recompiler, const GSymbolTable& symbols, const brunner::Disc* disc, const std::filesystem::path& own) :
+    Internationalization::Internationalization(bjit::Recompiler& recompiler, const brunner::Disc* disc, const std::filesystem::path& own) :
         m_Owner(m_Catalog.attach("blackout-runtime", own)),
         m_Text(m_Catalog),
         m_Captions(m_Catalog),
@@ -90,7 +90,7 @@ namespace blackout::i18n
                 Logger::warn("i18n: translations unreadable: {}", file.Asset);
             }
         }
-        m_Text.hook(m_Hooks, symbols);
+        m_Text.hook(m_Hooks);
         m_Game.install(m_Hooks);
     }
 

@@ -3,7 +3,6 @@
 #include <blackout/Export.hpp>
 
 #include <blackout/GPointer.hpp>
-#include <blackout/GSymbol.hpp>
 
 #include <array>
 #include <atomic>
@@ -52,9 +51,9 @@ namespace blackout::i18n
         GameText& operator=(const GameText&) = delete;
         ~GameText();
 
-        // Hooks the table's lookup, which symbols names as StringTable::lookup; until it has,
+        // Hooks the table's lookup, black::StringTable::lookup; until it has,
         // nothing is shown in place of the game's strings.
-        bool hook(HookGroup& hooks, const GSymbolTable& symbols);
+        bool hook(HookGroup& hooks);
 
         bool hooked() const noexcept
         {

@@ -1,6 +1,7 @@
 #include <blackout/interface/HUDPlacement.hpp>
 
 #include <blackout/Runner.hpp>
+#include <blackout/black/Black.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
 #include <blackout/interface/HUDLayout.hpp>
@@ -72,28 +73,23 @@ namespace blackout::interface
         }
     }
 
-    bool HUDPlacement::install(HookGroup& hooks, const GSymbolTable& symbols)
+    bool HUDPlacement::install(HookGroup& hooks)
     {
         constexpr std::array sites = { ItemDraw, FlashBegin, FlashEnd, PlayerList };
-        const std::array names = { "Draw2D::begin", "Draw2D::end", "HUDList::draw", "Batch2D::solidRectangles", "Batch2D::texturedStrip", "Batch2D::texturedRectangles" };
-        for (const char* name : names)
+        if (!black::Draw2D::begin || !black::Draw2D::end || !black::HUDList::draw || !black::Batch2D::solidRectangles || !black::Batch2D::texturedStrip || !black::Batch2D::texturedRectangles)
         {
-            if (!symbols.find(name))
-            {
-                Logger::warn("interface: HUD placement disabled: {} not named", name);
-                return false;
-            }
+            Logger::warn("interface: HUD placement disabled: 2D drawing not found");
+            return false;
         }
         if (!game::present(game::CodeSearch(*runner().Recompiler), "the HUD's placement", sites))
         {
             return false;
         }
-        using bjit::CallingConvention;
-        hooks.hookFunction(*symbols.find("Draw2D::begin"), [this](bjit::CallFrame& frame)
+        hooks.hookFunction(black::Draw2D::begin, [this](bjit::CallFrame& frame)
         {
             begin(frame);
-        }, CallingConvention::Cdecl, 0);
-        hooks.hookFunction(*symbols.find("Draw2D::end"), [this](bjit::CallFrame& frame)
+        });
+        hooks.hookFunction(black::Draw2D::end, [this](bjit::CallFrame& frame)
         {
             const bool interface = m_RuntimePass || frame.returnAddress() == bjit::Address{ FlashEndReturn };
             m_Placement = {};
@@ -102,15 +98,15 @@ namespace blackout::interface
             {
                 drawInterface(false);
             }
-        }, CallingConvention::Cdecl, 0);
-        hooks.hookFunction(*symbols.find("HUDList::draw"), [this](bjit::CallFrame& frame)
+        });
+        hooks.hookFunction(black::HUDList::draw, [this](bjit::CallFrame& frame)
         {
             drawList(frame);
-        }, CallingConvention::Stdcall, 1);
-        const std::array<std::pair<const char*, Shape>, 3> batches = { { { "Batch2D::solidRectangles", Shape::Solid }, { "Batch2D::texturedStrip", Shape::Strip }, { "Batch2D::texturedRectangles", Shape::Textured } } };
-        for (const auto& [name, shape] : batches)
+        });
+        // Each batch's hook, drawing its shape.
+        const auto drawing = [this](Shape shape)
         {
-            hooks.hookFunction(*symbols.find(name), [this, shape](bjit::CallFrame& frame)
+            return [this, shape](bjit::CallFrame& frame)
             {
                 if (shape == Shape::Textured && m_Textured && m_Textured(frame, [this, &frame]
                 {
@@ -120,8 +116,11 @@ namespace blackout::interface
                     return;
                 }
                 batch(frame, shape);
-            }, CallingConvention::Cdecl, 3);
-        }
+            };
+        };
+        hooks.hookFunction(black::Batch2D::solidRectangles, drawing(Shape::Solid));
+        hooks.hookFunction(black::Batch2D::texturedStrip, drawing(Shape::Strip));
+        hooks.hookFunction(black::Batch2D::texturedRectangles, drawing(Shape::Textured));
         hooks.hookInstruction(ItemDraw.Address, [this](bjit::InstructionContext& context)
         {
             drawItem(context.registerValue(bjit::Register::EBX), context.registerValue(bjit::Register::ESP));

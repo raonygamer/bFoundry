@@ -1,9 +1,7 @@
 #include <blackout/interface/prompts/InlinePrompts.hpp>
 
-#include <blackout/Runner.hpp>
+#include <blackout/black/Black.hpp>
 #include <blackout/game/Address.hpp>
-#include <blackout/game/CodeSearch.hpp>
-#include <blackout/game/CodeSite.hpp>
 #include <blackout/i18n/Catalog.hpp>
 #include <blackout/i18n/GameText.hpp>
 #include <blackout/i18n/Message.hpp>
@@ -11,10 +9,8 @@
 #include <blackout/interface/artwork/PromptAtlas.hpp>
 
 #include <blackout/GAllocator.hpp>
-#include <blackout/GFunction.hpp>
 
 #include <algorithm>
-#include <span>
 
 namespace blackout::interface
 {
@@ -48,9 +44,6 @@ namespace blackout::interface
         constexpr game::Address PickupTable = { 0x002AB72C };
         constexpr std::size_t SlotSize = 16;
 
-        // Makes the front end's text again, for the prompts to show: void (), on the player
-        // at Player, while Ready is 1.
-        constexpr game::CodeSite RebuildText = { 0x000ECA90, "A1 ? ? ? ? 85 C0 74 1C 8B 40 18 8B 08 56 8B 71 50" };
         constexpr game::Address FrontEndReady = { 0x002ED408 };
         constexpr game::Address FrontEndPlayer = { 0x002EC988 };
 
@@ -132,7 +125,7 @@ namespace blackout::interface
 
     bool InlinePrompts::bind(i18n::GameText& text)
     {
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the pickups' prompts", std::span(&RebuildText, 1)))
+        if (!black::FrontEnd::rebuildText)
         {
             return false;
         }
@@ -187,7 +180,7 @@ namespace blackout::interface
         m_Last = next;
         if (refresh && *GPointer<const std::uint32_t>(FrontEndReady) == 1 && *GPointer<const std::uint32_t>(FrontEndPlayer) != 0)
         {
-            GFunction<void()>(RebuildText.Address)();
+            black::FrontEnd::rebuildText();
         }
     }
 }

@@ -16,9 +16,6 @@
 #include <blackout/ui/animation/MovieInterpolation.hpp>
 #include <blackout/ui/options/OptionsMenu.hpp>
 
-#include <blackout/GFunction.hpp>
-#include <blackout/GSymbol.hpp>
-
 #include <chrono>
 
 namespace blackout::interface
@@ -32,7 +29,7 @@ namespace blackout::interface
     {
     public:
         // atlas is the prompts' artwork, which text shows; it must outlive the interface.
-        Interface(bjit::Recompiler& recompiler, const GSymbolTable& symbols, PromptAtlas& atlas);
+        Interface(bjit::Recompiler& recompiler, PromptAtlas& atlas);
 
         // Whether the menus' timing was placed, which its settings change.
         bool timed() const noexcept
@@ -72,8 +69,8 @@ namespace blackout::interface
         }
 
     private:
-        void installMenus(const GSymbolTable& symbols);
-        void installDrawing(const GSymbolTable& symbols);
+        void installMenus();
+        void installDrawing();
         // Keeps the frame shown before while a menu is between two pages, as menu shows and
         // page draws or not.
         void bridge(bool menu, bool page);
@@ -84,7 +81,6 @@ namespace blackout::interface
 
         apt::Script m_Script;
         ui::ClipGeometry m_Geometry;
-        GFunction<void(std::uint32_t)> m_AptAdvance;
         MenuTiming m_Timing;
         ui::animation::MenuAnimation m_Animation;
         ui::animation::MovieInterpolation m_Interpolation;

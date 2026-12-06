@@ -1,10 +1,30 @@
-#include <blackout/symbols/SymbolRegistry.hpp>
+#include <blackout/GSymbolTable.hpp>
+
+#include <blackout/black/Black.hpp>
+#include <blackout/game/CodeSearch.hpp>
+
+#include <blackout/Logger.hpp>
+#include <blackout/Title.hpp>
 
 #include <mutex>
 
-namespace blackout::symbols
+namespace blackout
 {
-    GSymbol* SymbolRegistry::define(bjit::Address address, SymbolKind kind)
+    GSymbolTable::GSymbolTable(bjit::Recompiler& recompiler)
+    {
+        detail::initialize(recompiler);
+        const game::CodeSearch code(recompiler);
+        for (game::GameSymbol* const symbol : black::symbols())
+        {
+            GSymbol* const defined = symbol->locate(code) ? define(symbol->address(), SymbolKind::Function) : nullptr;
+            if (symbol->address() != 0 && !(defined && addAlias(this, *defined, symbol->name())))
+            {
+                Logger::error("symbols: {} named twice", symbol->name());
+            }
+        }
+    }
+
+    GSymbol* GSymbolTable::define(bjit::Address address, SymbolKind kind)
     {
         if (address == 0)
         {
@@ -20,28 +40,28 @@ namespace blackout::symbols
         return symbol;
     }
 
-    GSymbol* SymbolRegistry::find(std::string_view alias) const
+    GSymbol* GSymbolTable::find(std::string_view alias) const
     {
         std::shared_lock lock(m_Mutex);
         const auto found = m_Aliases.find(alias);
         return found != m_Aliases.end() ? found->second.Symbol : nullptr;
     }
 
-    GSymbol* SymbolRegistry::at(bjit::Address address) const
+    GSymbol* GSymbolTable::at(bjit::Address address) const
     {
         std::shared_lock lock(m_Mutex);
         const auto found = m_ByAddress.find(address);
         return found != m_ByAddress.end() ? found->second : nullptr;
     }
 
-    bool SymbolRegistry::addAlias(const void* owner, GSymbol& symbol, std::string_view alias)
+    bool GSymbolTable::addAlias(const void* owner, GSymbol& symbol, std::string_view alias)
     {
         if (alias.empty())
         {
             return false;
         }
         std::scoped_lock lock(m_Mutex);
-        // Only the registry's own symbols, which its maps find.
+        // Only the table's own symbols, which its maps find.
         if (const auto found = m_ByAddress.find(symbol.address()); found == m_ByAddress.end() || found->second != &symbol)
         {
             return false;
@@ -50,11 +70,12 @@ namespace blackout::symbols
         {
             return false;
         }
-        appendAlias(symbol, std::string(alias));
+        std::scoped_lock aliases(symbol.m_Mutex);
+        symbol.m_Aliases.emplace_back(alias);
         return true;
     }
 
-    bool SymbolRegistry::removeAlias(const void* owner, std::string_view alias)
+    bool GSymbolTable::removeAlias(const void* owner, std::string_view alias)
     {
         std::scoped_lock lock(m_Mutex);
         const auto found = m_Aliases.find(alias);
@@ -67,7 +88,7 @@ namespace blackout::symbols
         return true;
     }
 
-    void SymbolRegistry::withdraw(const void* owner)
+    void GSymbolTable::withdraw(const void* owner)
     {
         std::scoped_lock lock(m_Mutex);
         for (auto it = m_Aliases.begin(); it != m_Aliases.end();)
@@ -82,5 +103,11 @@ namespace blackout::symbols
                 ++it;
             }
         }
+    }
+
+    void GSymbolTable::eraseAlias(GSymbol& symbol, std::string_view alias)
+    {
+        std::scoped_lock lock(symbol.m_Mutex);
+        std::erase(symbol.m_Aliases, alias);
     }
 }

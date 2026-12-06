@@ -5,8 +5,6 @@
 #include <blackout/apt/Script.hpp>
 #include <blackout/fixes/FrontEndLayout.hpp>
 
-#include <blackout/GSymbol.hpp>
-
 namespace blackout::ui
 {
     class FrontEndUpdate;
@@ -23,7 +21,7 @@ namespace blackout::input
     class BLACKOUT_API ProfileKeyboard
     {
     public:
-        ProfileKeyboard(const GSymbolTable& symbols, DesktopWindow& window);
+        explicit ProfileKeyboard(DesktopWindow& window);
 
         // Runs on each of the front end's updates; false where they are not hooked.
         bool install(ui::FrontEndUpdate& frontEnd);

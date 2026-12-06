@@ -19,7 +19,7 @@
 
 namespace blackout::mods
 {
-    ModManager::ModManager(brunner::RunnerContext& runner, std::filesystem::path mods, Manifest runtime, symbols::SymbolRegistry& symbols) :
+    ModManager::ModManager(brunner::RunnerContext& runner, std::filesystem::path mods, Manifest runtime, GSymbolTable& symbols) :
         m_Runner(runner),
         m_Mods(std::move(mods)),
         m_Runtime(std::move(runtime)),
@@ -525,7 +525,7 @@ namespace blackout::mods
         loaded->Package = mod;
         loaded->Module = module;
         loaded->Services = std::make_unique<ModServices>(m_Services, loaded.get());
-        loaded->Symbols = std::make_unique<symbols::OwnedSymbols>(m_Symbols, loaded.get());
+        loaded->Symbols = std::make_unique<GSymbolTable::View>(m_Symbols, loaded.get());
         loaded->Hooks = std::make_unique<hooks::OwnedHookGroup>(*m_Runner.Recompiler);
         const std::string& name = loaded->Package.Info.ID.empty() ? loaded->Package.Info.UUID : loaded->Package.Info.ID;
         std::filesystem::path data = m_Mods / "data" / name;

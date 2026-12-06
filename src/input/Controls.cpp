@@ -6,7 +6,7 @@
 
 namespace blackout::input
 {
-    Controls::Controls(brunner::Input& input, Settings& settings, const GSymbolTable& symbols) :
+    Controls::Controls(brunner::Input& input, Settings& settings) :
         m_Input(input),
         m_Keys(input, m_Device),
         m_KeyboardSettings(settings),
@@ -31,8 +31,8 @@ namespace blackout::input
         m_Ports(input, { m_Device, m_Bindings, m_Triggers, m_ControllerSettings, m_Pad, m_Window, m_Gyro }),
         m_Artwork(m_Ports, m_Bindings),
         m_Camera({ m_Device, m_Window, m_Gyro, m_Triggers, m_KeyboardSettings, m_ControllerSettings }),
-        m_Pointer(symbols, m_Window, m_Pad),
-        m_ProfileKeyboard(symbols, m_Window)
+        m_Pointer(m_Window, m_Pad),
+        m_ProfileKeyboard(m_Window)
     {
     }
 

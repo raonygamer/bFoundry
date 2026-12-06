@@ -7,8 +7,6 @@
 #include <blackout/ui/FrontEndUpdate.hpp>
 #include <blackout/ui/MenuScript.hpp>
 
-#include <blackout/GSymbol.hpp>
-
 #include <string_view>
 
 namespace brunner
@@ -27,7 +25,7 @@ namespace blackout::ui
     class BLACKOUT_API TitleMenu
     {
     public:
-        TitleMenu(bjit::Recompiler& recompiler, const GSymbolTable& symbols, FrontEndUpdate& frontEnd, brunner::Presentation* presentation);
+        TitleMenu(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, brunner::Presentation* presentation);
 
     private:
         // A title page's buttons, as its movie lays them out: QUIT copies the last row, and
@@ -56,7 +54,6 @@ namespace blackout::ui
 
         brunner::Presentation* m_Presentation;
         MenuScript m_Script;
-        GFunction<GPointer<const char>(std::uint32_t)> m_Lookup;
         // The title page ConfirmWarning was opened from, while it is shown.
         const Page* m_Return = nullptr;
         // Whether ConfirmWarning's NO and Back have been sent to it.

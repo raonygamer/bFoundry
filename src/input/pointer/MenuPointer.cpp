@@ -54,10 +54,9 @@ namespace blackout::input
         }
     }
 
-    MenuPointer::MenuPointer(const GSymbolTable& symbols, DesktopWindow& window, KeyboardPad& pad) :
+    MenuPointer::MenuPointer(DesktopWindow& window, KeyboardPad& pad) :
         m_Window(window),
-        m_Pad(pad),
-        m_Geometry(symbols)
+        m_Pad(pad)
     {
     }
 

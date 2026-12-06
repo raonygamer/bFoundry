@@ -1,6 +1,7 @@
 #include <blackout/interface/Interface.hpp>
 
 #include <blackout/Runner.hpp>
+#include <blackout/black/Black.hpp>
 #include <blackout/fixes/FrontEndLayout.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
@@ -44,26 +45,23 @@ namespace blackout::interface
         }
     }
 
-    Interface::Interface(bjit::Recompiler& recompiler, const GSymbolTable& symbols, PromptAtlas& atlas) :
-        m_Script(symbols),
-        m_Geometry(symbols),
-        m_AptAdvance(symbols.function<void(std::uint32_t)>("AptAdvance")),
+    Interface::Interface(bjit::Recompiler& recompiler, PromptAtlas& atlas) :
         m_Inline(atlas),
-        m_Canvas(symbols, atlas, m_HUD),
+        m_Canvas(atlas, m_HUD),
         m_MenuArtwork(atlas, m_Geometry),
         m_Legends(m_MenuArtwork),
         m_Surface(m_Canvas, atlas, m_HUD),
         m_Hooks(recompiler)
     {
-        installMenus(symbols);
-        installDrawing(symbols);
-        const bool placed = m_HUD.install(m_Hooks, symbols);
+        installMenus();
+        installDrawing();
+        const bool placed = m_HUD.install(m_Hooks);
         if (!placed)
         {
             Logger::warn("interface: HUD placement disabled");
         }
         // Its artwork is drawn through the HUD's batches.
-        if (!placed || !m_Inline.install(m_Hooks, symbols, m_HUD))
+        if (!placed || !m_Inline.install(m_Hooks, m_HUD))
         {
             Logger::warn("interface: inline prompt artwork disabled");
         }
@@ -74,11 +72,10 @@ namespace blackout::interface
         }
     }
 
-    void Interface::installMenus(const GSymbolTable& symbols)
+    void Interface::installMenus()
     {
         constexpr std::array sites = { Advance };
-        const GSymbol* const advance = symbols.find("AptAdvance");
-        if (!advance || !m_AptAdvance || !symbols.find("AptCIH::measureBounds") || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", sites))
+        if (!black::AptAdvance || !black::AptCIH::measureBounds || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", sites))
         {
             Logger::warn("interface: menu timing and layout disabled");
             return;
@@ -87,30 +84,29 @@ namespace blackout::interface
         {
             const auto* frontEnd = bjit::toPointer<const layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
             std::uint32_t& elapsed = context.registerValue(bjit::Register::ECX);
-            elapsed = m_Timing.advance(*frontEnd, elapsed, m_AptAdvance);
+            elapsed = m_Timing.advance(*frontEnd, elapsed, black::AptAdvance.function());
         });
         // After each of Apt's steps, wherever the front end takes it, as a page plays in and
         // out as well as while it runs.
-        m_Hooks.hookFunction(*advance, [this](bjit::CallFrame& frame)
+        m_Hooks.hookFunction(black::AptAdvance, [this](bjit::CallFrame& frame)
         {
             frame.callOriginal();
             layOut();
-        }, bjit::CallingConvention::Cdecl, 1);
+        });
         m_Timed = true;
     }
 
-    void Interface::installDrawing(const GSymbolTable& symbols)
+    void Interface::installDrawing()
     {
         constexpr std::array sites = { Display };
-        const GSymbol* const display = symbols.find("AptDisplay");
-        if (!display || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' motion", sites))
+        if (!black::AptDisplay || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' motion", sites))
         {
             return;
         }
-        m_Hooks.hookFunction(*display, [this](bjit::CallFrame& frame)
+        m_Hooks.hookFunction(black::AptDisplay, [this](bjit::CallFrame& frame)
         {
             draw(frame);
-        }, bjit::CallingConvention::Stdcall, 2);
+        });
     }
 
     void Interface::setInput(input::Controls& controls, const i18n::Captions& captions) noexcept

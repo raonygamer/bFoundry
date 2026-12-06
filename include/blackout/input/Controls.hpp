@@ -45,7 +45,7 @@ namespace blackout::input
     class BLACKOUT_API Controls final : private fixes::WeaponEvents
     {
     public:
-        Controls(brunner::Input& input, Settings& settings, const GSymbolTable& symbols);
+        Controls(brunner::Input& input, Settings& settings);
         ~Controls();
         Controls(const Controls&) = delete;
         Controls& operator=(const Controls&) = delete;

@@ -1,5 +1,6 @@
 #include <blackout/i18n/GameText.hpp>
 
+#include <blackout/black/Black.hpp>
 #include <blackout/i18n/Catalog.hpp>
 
 #include <blackout/GAllocator.hpp>
@@ -28,16 +29,15 @@ namespace blackout::i18n
         }
     }
 
-    bool GameText::hook(HookGroup& hooks, const GSymbolTable& symbols)
+    bool GameText::hook(HookGroup& hooks)
     {
-        const GFunction<Lookup> lookup = symbols.function<Lookup>("StringTable::lookup");
-        m_Hooked = hooks.hookFunction(lookup, [this](GOriginal<Lookup>& original, std::uint32_t id)
+        m_Hooked = hooks.hookFunction(black::StringTable::lookup, [this](GOriginal<Lookup>& original, std::uint32_t id)
         {
             return this->lookup(id, original(id));
-        }, bjit::CallingConvention::Stdcall);
+        });
         if (!m_Hooked)
         {
-            Logger::warn("i18n: string replacement disabled: StringTable::lookup not named");
+            Logger::warn("i18n: string replacement disabled: StringTable::lookup not found");
         }
         return m_Hooked;
     }

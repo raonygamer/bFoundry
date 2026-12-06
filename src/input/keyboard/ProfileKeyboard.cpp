@@ -34,9 +34,8 @@ namespace blackout::input
         }
     }
 
-    ProfileKeyboard::ProfileKeyboard(const GSymbolTable& symbols, DesktopWindow& window) :
-        m_Window(window),
-        m_Script(symbols)
+    ProfileKeyboard::ProfileKeyboard(DesktopWindow& window) :
+        m_Window(window)
     {
     }
 

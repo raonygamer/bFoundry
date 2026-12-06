@@ -12,13 +12,13 @@
 
 namespace blackout::fixes
 {
-    GameFixes::GameFixes(bjit::Recompiler& recompiler, const GSymbolTable& symbols, bool consoleTiming) :
+    GameFixes::GameFixes(bjit::Recompiler& recompiler, bool consoleTiming) :
         m_Films(recompiler),
         m_Hooks(recompiler)
     {
         postDiscJobsInOrder(m_Hooks);
         serviceStreamsInTurn(m_Hooks);
-        skipLoaderWait(m_Hooks, symbols);
+        skipLoaderWait(m_Hooks);
         shortenProfileMessages(m_Hooks);
         // The rest scale what the game does each step by the frame clock's.
         if (consoleTiming || !FrameClock::install(m_Hooks))
@@ -29,7 +29,7 @@ namespace blackout::fixes
         countSoundsInConsoleFrames(m_Hooks);
         stepPhysicsInFrameTime(m_Hooks);
         stepDebrisInFrameTime(m_Hooks);
-        timeWeaponsInFrameTime(m_Hooks, symbols);
+        timeWeaponsInFrameTime(m_Hooks);
         movePlayerInFrameTime(m_Hooks);
         timeMenusInFrameTime(m_Hooks);
         timeFilmsInFrameTime(m_Films);

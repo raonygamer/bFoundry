@@ -1,7 +1,6 @@
 #include <blackout/interface/GameCanvas.hpp>
 
-#include <blackout/Runner.hpp>
-#include <blackout/game/CodeSearch.hpp>
+#include <blackout/black/Black.hpp>
 #include <blackout/interface/Draw2D.hpp>
 #include <blackout/interface/HUDLayout.hpp>
 #include <blackout/interface/HUDPlacement.hpp>
@@ -44,17 +43,11 @@ namespace blackout::interface
         }
     }
 
-    GameCanvas::GameCanvas(const GSymbolTable& symbols, PromptAtlas& atlas, HUDPlacement& hud) :
+    GameCanvas::GameCanvas(PromptAtlas& atlas, HUDPlacement& hud) :
         m_Atlas(atlas),
         m_HUD(hud),
-        m_Begin(symbols.function<void()>("Draw2D::begin")),
-        m_End(symbols.function<void()>("Draw2D::end")),
-        m_Text(symbols.function<void(GPointer<const ui::Font>, GPointer<const char16_t>, float, float, float, GPointer<const Colour>)>("Draw2D::text")),
-        m_Rectangles(symbols.function<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>("Batch2D::texturedRectangles")),
-        m_Strip(symbols.function<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>("Batch2D::texturedStrip"))
+        m_Available(black::Draw2D::begin && black::Draw2D::end && black::Draw2D::text && black::Draw2D::applyMaterial && black::Draw2D::solidRectangle && black::Batch2D::flush && black::Batch2D::texturedRectangles && black::Batch2D::texturedStrip)
     {
-        constexpr std::array sites = { draw2d::FlushBatch, draw2d::ApplyMaterial, draw2d::SolidRectangle };
-        m_Available = m_Begin && m_End && m_Text && m_Rectangles && m_Strip && game::present(game::CodeSearch(*runner().Recompiler), "the runtime's 2D drawing", sites);
     }
 
     std::array<std::uint32_t, 2> GameCanvas::viewport() noexcept
@@ -99,11 +92,11 @@ namespace blackout::interface
         }
         if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
         {
-            GFunction<void()>(draw2d::FlushBatch.Address)();
+            black::Batch2D::flush();
         }
         *current = material;
         *GPointer<bjit::Address>(draw2d::AppliedMaterial) = material;
-        GFunction<void()>(draw2d::ApplyMaterial.Address)();
+        black::Draw2D::applyMaterial();
     }
 
     bool GameCanvas::begin()
@@ -114,7 +107,7 @@ namespace blackout::interface
             return false;
         }
         m_HUD.setRuntimePass(true);
-        m_Begin();
+        black::Draw2D::begin();
         m_FontScale = m_Font->ScaleX;
         m_Font->ScaleX *= m_Narrow;
         return true;
@@ -125,12 +118,12 @@ namespace blackout::interface
         m_Font->ScaleX = m_FontScale;
         if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
         {
-            GFunction<void()>(draw2d::FlushBatch.Address)();
+            black::Batch2D::flush();
         }
-        m_End();
+        black::Draw2D::end();
         m_HUD.setRuntimePass(false);
         *GPointer<bjit::Address>(draw2d::Material) = 0;
-        GFunction<void()>(draw2d::ApplyMaterial.Address)();
+        black::Draw2D::applyMaterial();
     }
 
     void GameCanvas::drawInMovie(const std::function<void()>& draw)
@@ -148,7 +141,7 @@ namespace blackout::interface
         m_Font->ScaleX = scale;
         if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
         {
-            GFunction<void()>(draw2d::FlushBatch.Address)();
+            black::Batch2D::flush();
         }
         bind(material);
     }
@@ -204,7 +197,7 @@ namespace blackout::interface
         {
             const auto offset = static_cast<float>(pass);
             m_Scratch->Tint = pass != 0 ? Colour{ 0.f, 0.f, 0.f, colour[3] } : colour;
-            m_Text(m_Font, characters, (x + offset) * m_Unit * m_Narrow, (y + offset) * m_Unit, size * m_Unit, tint);
+            black::Draw2D::text(m_Font, characters, (x + offset) * m_Unit * m_Narrow, (y + offset) * m_Unit, size * m_Unit, tint);
         }
     }
 
@@ -212,7 +205,7 @@ namespace blackout::interface
     {
         m_Scratch->Position = { x * m_Unit * m_Narrow, y * m_Unit, width * m_Unit * m_Narrow, height * m_Unit };
         m_Scratch->Tint = colour;
-        GFunction<void(GPointer<Scratch>)>(draw2d::SolidRectangle.Address)(m_Scratch);
+        black::Draw2D::solidRectangle(m_Scratch.as<const float>());
     }
 
     void GameCanvas::sprite(std::uint32_t image, float x, float y, float width, float height, float opacity)
@@ -235,7 +228,7 @@ namespace blackout::interface
         m_Scratch->Tint = { 1.f, 1.f, 1.f, opacity };
         bind(texture.address());
         const bjit::Address scratch = m_Scratch.address();
-        m_Rectangles.withRegisters({ { bjit::Register::EAX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Position)) }, { bjit::Register::ECX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Tint)) } }, GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 1, GPointer<const float>(scratch + offsetof(Scratch, UV)));
+        black::Batch2D::texturedRectangles.withRegisters({ { bjit::Register::EAX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Position)) }, { bjit::Register::ECX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Tint)) } }, GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 1, GPointer<const float>(scratch + offsetof(Scratch, UV)));
     }
 
     void GameCanvas::line(float x, float y, float toX, float toY, Colour colour, float width)
@@ -266,6 +259,6 @@ namespace blackout::interface
         m_Scratch->Tint = colour;
         bind(0);
         const bjit::Address scratch = m_Scratch.address();
-        m_Strip.withRegisters({ { bjit::Register::EAX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Triangle)) }, { bjit::Register::ECX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Tint)) } }, GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
+        black::Batch2D::texturedStrip.withRegisters({ { bjit::Register::EAX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Triangle)) }, { bjit::Register::ECX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Tint)) } }, GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
     }
 }

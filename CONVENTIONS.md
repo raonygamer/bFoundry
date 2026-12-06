@@ -52,7 +52,9 @@ Describe what is in the game with the SDK's guest types, not with raw addresses:
 - a pointer into game memory with `GPointer<T>`, in layouts and in host code alike;
 - the game's heap with `GAllocator`.
 
-Where a `GFunction` cannot describe a symbol, as data, a function whose signature is not known yet or one hooked untyped, use the `GSymbol` the symbol table gives for it, and pass it on as `const GSymbol&`. A raw `bjit::Address` is for an instruction site within a function, which neither describes, and for adapters to bJIT. The SDK enforces this where its types can: typed hooks take only a `GFunction` or a `GSymbol`, and the symbol table hands out `GSymbol` references.
+A function the runtime knows is declared once in namespace `black` ([include/blackout/black/Black.hpp](include/blackout/black/Black.hpp)) as a `game::GameFunction` with its signature and calling convention, defined with its place, code and evidence in [src/black/Black.cpp](src/black/Black.cpp), and used as `black::FrontEnd::draw`: called, or hooked through `HookGroup` without repeating its convention. It is named for the game's own name, its owner first, as `FrontEnd::draw` or `AptString::Create`, even where that differs from these conventions' case, and listed in `black::symbols()`, which the runtime finds as it starts. Code never looks up a function the runtime knows by name. A function whose signature is not known yet is a `game::GameSymbol`.
+
+Where neither describes a symbol, as data or a symbol a mod names, use the `GSymbol` the symbol table gives for it, and pass it on as `const GSymbol&`. A raw `bjit::Address` is for an instruction site within a function, which neither describes, and for adapters to bJIT. The SDK enforces this where its types can: typed hooks take only a `GFunction` or a `GSymbol`, and the symbol table hands out `GSymbol` references.
 
 ## Building
 

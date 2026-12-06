@@ -1,5 +1,6 @@
 #include <blackout/fixes/StreamSlots.hpp>
 
+#include <blackout/black/Black.hpp>
 #include <blackout/fixes/DiscJobLayout.hpp>
 
 #include <blackout/Runner.hpp>
@@ -7,7 +8,6 @@
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
 
-#include <blackout/GFunction.hpp>
 #include <blackout/HookGroup.hpp>
 
 #include <bjit/Memory.hpp>
@@ -25,9 +25,6 @@ namespace blackout::fixes
         constexpr game::Address CloseStream = { 0x00141040 };
         constexpr game::Address FinishRead = { 0x00141090 };
 
-        // The servicer, with the streams in its one argument: sub esp, 0x118; push ebp;
-        // mov ebp, [esp+0x120]; mov eax, [ebp+0x2C0].
-        constexpr game::CodeSite Servicer = { 0x00147900, "81 EC 18 01 00 00 55 8B AC 24 20 01 00 00 8B 85 C0 02 00 00" };
         // The disc thread finishing a read, the job in EDI: it loads the callback, calls it,
         // then clears the read flag and returns.
         constexpr game::CodeSite ReadCallback = {
@@ -73,18 +70,18 @@ namespace blackout::fixes
 
     void serviceStreamsInTurn(HookGroup& hooks)
     {
-        constexpr std::array sites = { Servicer, ReadCallback, ReadDone, CloseCallback, CloseDone };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the sound streams' turns", sites))
+        constexpr std::array sites = { ReadCallback, ReadDone, CloseCallback, CloseDone };
+        if (!black::SoundStreams::service || !game::present(game::CodeSearch(*runner().Recompiler), "the sound streams' turns", sites))
         {
             return;
         }
         // Neither side waits inside its turn: the servicer only reads names and posts jobs,
         // and the callbacks only clear the slot's states.
-        hooks.hookFunction(GFunction<void(std::uint32_t)>(Servicer.Address), [](GOriginal<void(std::uint32_t)>& original, std::uint32_t streams)
+        hooks.hookFunction(black::SoundStreams::service, [](GOriginal<void(std::uint32_t)>& original, std::uint32_t streams)
         {
             const std::lock_guard turn(s_Streams);
             original(streams);
-        }, bjit::CallingConvention::Stdcall);
+        });
         hooks.hookInstruction(ReadCallback.Address, [](bjit::InstructionContext& context)
         {
             enter(context, bjit::Register::EDI);

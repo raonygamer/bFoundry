@@ -14,8 +14,6 @@
 #include <blackout/ui/options/OptionList.hpp>
 #include <blackout/ui/options/RootOptions.hpp>
 
-#include <blackout/GSymbol.hpp>
-
 #include <cstddef>
 #include <optional>
 #include <string_view>
@@ -53,7 +51,7 @@ namespace blackout::ui::options
         // selector is the menus' selector as laid out, which the rows' values align to; it
         // must outlive the menu.
         // Its labels, titles and values show in the player's language, through texts.
-        OptionsMenu(const GSymbolTable& symbols, FrontEndUpdate& frontEnd, i18n::Internationalization& texts, OptionCatalog& catalog, const animation::SelectorLayout& selector);
+        OptionsMenu(FrontEndUpdate& frontEnd, i18n::Internationalization& texts, OptionCatalog& catalog, const animation::SelectorLayout& selector);
 
         // How the pages' commands are pressed and shown, without which they are not offered;
         // before the title runs, outliving the menu.

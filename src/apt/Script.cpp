@@ -16,34 +16,6 @@ namespace blackout::apt
         // Bounds the walk up an object's prototypes, in case the game's chain is broken.
         constexpr std::uint32_t MostPrototypes = 16;
         constexpr std::uint32_t LeastStage = 256;
-
-        const GSymbol* functionSymbol(const GSymbolTable& symbols, std::string_view alias)
-        {
-            const GSymbol* const symbol = symbols.find(alias);
-            if (!symbol || symbol->kind() != SymbolKind::Function)
-            {
-                Logger::warn("apt: ActionScript calls disabled: {} not named", alias);
-                return nullptr;
-            }
-            return symbol;
-        }
-
-        template <typename Signature>
-        GFunction<Signature> function(const GSymbolTable& symbols, std::string_view alias)
-        {
-            const GSymbol* const symbol = functionSymbol(symbols, alias);
-            return symbol ? symbol->function<Signature>() : nullptr;
-        }
-    }
-
-    Script::Script(const GSymbolTable& symbols) :
-        m_SetVariable(function<SetVariable>(symbols, "AptActionInterpreter::setVariable")),
-        m_GetVariable(function<GetVariable>(symbols, "AptActionInterpreter::getVariable")),
-        m_CallFunction(functionSymbol(symbols, "AptCallFunction")),
-        m_CreateString(function<CreateString>(symbols, "AptString::Create")),
-        m_SetVariableText(function<SetVariableText>(symbols, "AptSetVariable")),
-        m_AnimationAtLevel(function<AnimationAtLevel>(symbols, "_AptGetAnimationAtLevel"))
-    {
     }
 
     Script::~Script()
@@ -88,23 +60,23 @@ namespace blackout::apt
     bool Script::setVariable(std::string_view path, std::string_view text)
     {
         std::array<Text, 2> staged = {};
-        if (!m_SetVariableText || !stage(std::array{ path, text }, staged))
+        if (!black::AptSetVariable || !stage(std::array{ path, text }, staged))
         {
             return false;
         }
         // void AptSetVariable(const char* path, const char* text), cdecl (0x101790).
-        m_SetVariableText(staged[0], staged[1]);
+        black::AptSetVariable(staged[0], staged[1]);
         return true;
     }
 
     GPointer<Value> Script::variable(std::string_view path)
     {
         const GPointer<const EAString> name = m_Names.intern(path);
-        if (!m_GetVariable || !m_AnimationAtLevel || !name)
+        if (!black::AptActionInterpreter::getVariable || !black::AptGetAnimationAtLevel || !name)
         {
             return nullptr;
         }
-        const GPointer<CIH> root = m_AnimationAtLevel.withRegisters({ { bjit::Register::EAX, 0 } });
+        const GPointer<CIH> root = black::AptGetAnimationAtLevel.withRegisters({ { bjit::Register::EAX, 0 } });
         if (!root)
         {
             return nullptr;
@@ -112,29 +84,29 @@ namespace blackout::apt
         // As the game reads a variable by its path at 0x101740: global, from the function's
         // scope, not as a member.
         const auto interpreter = static_cast<bjit::Address>(ActionInterpreter::Global);
-        return m_GetVariable.withRegisters({ { bjit::Register::ECX, interpreter } }, root.as<Value>(), nullptr, name, 1, 1, 0);
+        return black::AptActionInterpreter::getVariable.withRegisters({ { bjit::Register::ECX, interpreter } }, root.as<Value>(), nullptr, name, 1, 1, 0);
     }
 
     bool Script::setMember(GPointer<Value> object, std::string_view name, GPointer<Value> value)
     {
         const GPointer<const EAString> key = m_Names.intern(name);
-        if (!m_SetVariable || !object || !value || !key)
+        if (!black::AptActionInterpreter::setVariable || !object || !value || !key)
         {
             return false;
         }
         const GPointer<ActionInterpreter> interpreter(ActionInterpreter::Global);
-        return m_SetVariable.withRegisters({ { bjit::Register::EAX, value.address() }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
+        return black::AptActionInterpreter::setVariable.withRegisters({ { bjit::Register::EAX, value.address() }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
     }
 
     bool Script::clearMember(GPointer<Value> object, std::string_view name)
     {
         const GPointer<const EAString> key = m_Names.intern(name);
-        if (!m_SetVariable || !object || !key)
+        if (!black::AptActionInterpreter::setVariable || !object || !key)
         {
             return false;
         }
         const GPointer<ActionInterpreter> interpreter(ActionInterpreter::Global);
-        return m_SetVariable.withRegisters({ { bjit::Register::EAX, 0 }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
+        return black::AptActionInterpreter::setVariable.withRegisters({ { bjit::Register::EAX, 0 }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
     }
 
     bool Script::setMember(GPointer<Value> object, std::string_view name, std::string_view text)
@@ -146,11 +118,11 @@ namespace blackout::apt
     GPointer<String> Script::newString(std::string_view text)
     {
         std::array<Text, 1> staged = {};
-        if (!m_CreateString || !stage(std::array{ text }, staged))
+        if (!black::AptString::Create || !stage(std::array{ text }, staged))
         {
             return nullptr;
         }
-        return m_CreateString(staged[0]);
+        return black::AptString::Create(staged[0]);
     }
 
     GPointer<CIH> Script::duplicateClip(GPointer<CIH> parent, std::string_view target, std::string_view name, std::int32_t depth)

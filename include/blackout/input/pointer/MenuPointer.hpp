@@ -6,8 +6,6 @@
 #include <blackout/ui/ClipGeometry.hpp>
 #include <blackout/ui/PointerNavigation.hpp>
 
-#include <blackout/GSymbol.hpp>
-
 #include <functional>
 #include <utility>
 
@@ -28,7 +26,7 @@ namespace blackout::input
     class BLACKOUT_API MenuPointer
     {
     public:
-        MenuPointer(const GSymbolTable& symbols, DesktopWindow& window, KeyboardPad& pad);
+        MenuPointer(DesktopWindow& window, KeyboardPad& pad);
 
         // Runs on each of the front end's updates; false where they are not hooked.
         bool install(ui::FrontEndUpdate& frontEnd);

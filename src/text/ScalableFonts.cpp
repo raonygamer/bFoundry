@@ -6,6 +6,7 @@
 #include "FontFace.hpp"
 #include "FontSource.hpp"
 
+#include <blackout/black/Black.hpp>
 #include <blackout/game/CodeSearch.hpp>
 #include <blackout/game/CodeSite.hpp>
 #include <blackout/interface/Draw2D.hpp>
@@ -13,7 +14,6 @@
 
 #include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
-#include <blackout/GSymbol.hpp>
 #include <blackout/Logger.hpp>
 
 #include <brunner/Presentation.hpp>
@@ -46,36 +46,34 @@ namespace blackout::text
         }
     }
 
-    ScalableFonts::ScalableFonts(bjit::Recompiler& recompiler, const GSymbolTable& symbols, brunner::Presentation& presentation, std::filesystem::path folder) :
+    ScalableFonts::ScalableFonts(bjit::Recompiler& recompiler, brunner::Presentation& presentation, std::filesystem::path folder) :
         m_Presentation(presentation),
         m_Folder(std::move(folder)),
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { draw2d::FlushBatch, draw2d::BatchDraw, draw2d::ApplyTextures };
-        // D3DDevice_SetTexture(stage, texture), stdcall.
-        const GFunction<void(std::uint32_t, bjit::Address)> setTexture = symbols.function<void(std::uint32_t, bjit::Address)>("D3DDevice::SetTexture");
-        if (!setTexture || !game::present(game::CodeSearch(recompiler), "scalable fonts", sites))
+        constexpr std::array sites = { draw2d::BatchDraw, draw2d::ApplyTextures };
+        if (!black::D3DDevice::SetTexture || !black::Batch2D::flush || !game::present(game::CodeSearch(recompiler), "scalable fonts", sites))
         {
             Logger::warn("text: scalable fonts disabled: 2D batch not hooked");
             return;
         }
         // What D3DDevice_SetTexture bound to the first stage, which the batch draws with where
         // the 2D drawing does not bind its own as it flushes.
-        const bool bound = m_Hooks.hookFunction(setTexture, [this](GOriginal<void(std::uint32_t, bjit::Address)>& original, std::uint32_t stage, bjit::Address texture)
+        const bool bound = m_Hooks.hookFunction(black::D3DDevice::SetTexture, [this](GOriginal<void(std::uint32_t, bjit::Address)>& original, std::uint32_t stage, bjit::Address texture)
         {
             if (stage == 0)
             {
                 m_Bound = texture;
             }
             original(stage, texture);
-        }, bjit::CallingConvention::Stdcall);
-        m_Available = bound && m_Hooks.hookFunction(GFunction<void()>(draw2d::FlushBatch.Address), [this](GOriginal<void()>& original)
+        });
+        m_Available = bound && m_Hooks.hookFunction(black::Batch2D::flush, [this](GOriginal<void()>& original)
         {
             flush([&original]
             {
                 original();
             });
-        }, bjit::CallingConvention::Cdecl);
+        });
     }
 
     ScalableFonts::~ScalableFonts()

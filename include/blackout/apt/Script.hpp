@@ -8,7 +8,7 @@
 
 #include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
-#include <blackout/GSymbol.hpp>
+#include <blackout/black/Black.hpp>
 
 #include <array>
 #include <concepts>
@@ -22,13 +22,13 @@ namespace blackout::apt
     // ActionScript, through Apt's own functions: sets and reads variables and members, makes
     // strings, and calls methods, as the game's code does. Each call runs the game's
     // function on the calling thread, which must be the one that runs Apt, the title's main
-    // thread, from a hook; Apt is not thread-safe. Each fails where the runtime has not named
+    // thread, from a hook; Apt is not thread-safe. Each fails where the runtime has not found
     // the functions it needs, and throws TitleCallEnded where the game's does not return,
     // for the hook to end on.
     class BLACKOUT_API Script
     {
     public:
-        explicit Script(const GSymbolTable& symbols);
+        Script() = default;
         Script(const Script&) = delete;
         Script& operator=(const Script&) = delete;
         ~Script();
@@ -58,7 +58,7 @@ namespace blackout::apt
         {
             const std::array<std::string_view, sizeof...(Arguments) + 2> texts{ target, method, std::string_view(arguments)... };
             std::array<GPointer<const char>, texts.size()> staged = {};
-            if (!m_CallFunction || !stage(texts, staged))
+            if (!black::AptCallFunction || !stage(texts, staged))
             {
                 return false;
             }
@@ -88,36 +88,15 @@ namespace blackout::apt
         template <std::size_t... Indices>
         bool callFunction(std::span<const Text> staged, std::index_sequence<Indices...>)
         {
-            // void AptCallFunction(const char* method, char* result, int count, ...), cdecl,
-            // with the target in EAX. It copies the result into result unbounded, so none
-            // is asked for.
-            const GFunction<void(Text, GPointer<char>, std::int32_t, TextAt<Indices>...)> function(m_CallFunction->address());
+            // Variadic, with the target in EAX. It copies the result into result unbounded, so
+            // none is asked for.
+            const GFunction<void(Text, GPointer<char>, std::int32_t, TextAt<Indices>...)> function(black::AptCallFunction.address());
             function.withRegisters({ { bjit::Register::EAX, staged[0].address() } }, staged[1], nullptr, static_cast<std::int32_t>(sizeof...(Indices)), staged[Indices + 2]...);
             return true;
         }
 
-        // AptActionInterpreter::setVariable(this, context, global, lookInFunctionScope,
-        // member), stdcall, with the value in EAX and the name in EDX.
-        using SetVariable = bool(GPointer<ActionInterpreter>, GPointer<Value>, std::int32_t, std::int32_t, std::int32_t);
-        // AptActionInterpreter::getVariable(context, with, name, global,
-        // lookInFunctionScope, member), thiscall.
-        using GetVariable = GPointer<Value>(GPointer<Value>, GPointer<Value>, GPointer<const EAString>, std::int32_t, std::int32_t, std::int32_t);
-        // AptString::Create(text), cdecl.
-        using CreateString = GPointer<String>(Text);
-        // AptSetVariable(path, text), cdecl.
-        using SetVariableText = void(Text, Text);
-        // _AptGetAnimationAtLevel(), the level in EAX.
-        using AnimationAtLevel = GPointer<CIH>();
-
         NameTable m_Names;
         GPointer<char> m_Stage;
         std::uint32_t m_StageCapacity = 0;
-        GFunction<SetVariable> m_SetVariable;
-        GFunction<GetVariable> m_GetVariable;
-        // AptCallFunction, variadic: called by the arguments it is given.
-        const GSymbol* m_CallFunction = nullptr;
-        GFunction<CreateString> m_CreateString;
-        GFunction<SetVariableText> m_SetVariableText;
-        GFunction<AnimationAtLevel> m_AnimationAtLevel;
     };
 }

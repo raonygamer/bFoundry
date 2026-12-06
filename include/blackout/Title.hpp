@@ -12,8 +12,6 @@
 
 namespace blackout
 {
-    class GSymbolTable;
-
     // Thrown by a call into the title that did not return: the title unwound past it, or its
     // thread stopped. A hook that makes the call then returns at once; HookGroup's hooks
     // catch it.
@@ -30,14 +28,12 @@ namespace blackout
     {
         // This library's binding: each module has its own, which it makes as it starts.
         inline bjit::Recompiler* s_TitleRecompiler = nullptr;
-        inline const GSymbolTable* s_TitleSymbols = nullptr;
 
-        // Sets up this library's binding on the runner's recompiler and the game's symbols,
-        // which outlive it: a mod's through Mod::initialize, the runtime's for itself.
-        inline void initialize(bjit::Recompiler& recompiler, const GSymbolTable& symbols) noexcept
+        // Sets up this library's binding on the runner's recompiler, which outlives it: a
+        // mod's through Mod::initialize, the runtime's for itself.
+        inline void initialize(bjit::Recompiler& recompiler) noexcept
         {
             s_TitleRecompiler = &recompiler;
-            s_TitleSymbols = &symbols;
         }
     }
 }

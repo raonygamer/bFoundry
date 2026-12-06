@@ -1,6 +1,6 @@
 #pragma once
 
-#include <blackout/GSymbol.hpp>
+#include <blackout/GSymbolTable.hpp>
 #include <blackout/HookGroup.hpp>
 #include <blackout/Logger.hpp>
 #include <blackout/Title.hpp>
@@ -40,7 +40,7 @@
 namespace blackout
 {
     // The manifest's "api_version" for this ABI.
-    inline constexpr std::uint32_t ModABIVersion = 6;
+    inline constexpr std::uint32_t ModABIVersion = 7;
 
     // What mods offer each other, by name: a name says which interface a service has, and
     // a new interface takes a new name, as "example.service.2". Thread-safe.
@@ -77,7 +77,7 @@ namespace blackout
         ServiceRegistry& Services;
         // The game's symbols, which the runtime and the mods name; the aliases the mod gives
         // go when it stops.
-        GSymbolTable& Symbols;
+        GSymbolTable::View& Symbols;
         // The mod's hooks, removed after its Stop.
         HookGroup& Hooks;
     };
@@ -112,12 +112,12 @@ namespace blackout
     // What a mod does with the runtime itself.
     struct Mod
     {
-        // Sets up the mod's GFunction, GAllocator and symbol lookups, and its Logger, whose
-        // lines go under the mod's ID, which each library has its own of. Called first in a
-        // mod's Start.
+        // Sets up the mod's calls into the game, through GFunction, namespace black and
+        // GAllocator, and its Logger, whose lines go under the mod's ID, which each library
+        // has its own of. Called first in a mod's Start.
         static void initialize(const ModContext& context)
         {
-            detail::initialize(*context.Runner.Recompiler, context.Symbols);
+            detail::initialize(*context.Runner.Recompiler);
             detail::initializeLog(context.ID, context.Runner.Log);
         }
     };
