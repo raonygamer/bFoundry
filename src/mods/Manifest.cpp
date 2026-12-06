@@ -88,6 +88,23 @@ namespace blackout::mods
             return *parsed;
         }
 
+        ModActivation activation(const std::string& text)
+        {
+            if (text == "always")
+            {
+                return ModActivation::Always;
+            }
+            if (text == "gameplay")
+            {
+                return ModActivation::Gameplay;
+            }
+            if (text == "frontend")
+            {
+                return ModActivation::FrontEnd;
+            }
+            throw ManifestError(std::format("\"activation\" {} is none of always, gameplay and frontend", text));
+        }
+
         Manifest parse(const JSON& document)
         {
             if (!document.is_object())
@@ -104,6 +121,14 @@ namespace blackout::mods
             manifest.AlwaysActive = document.value("always_active", false);
             manifest.DefaultEnabled = document.value("default_enabled", false);
             manifest.Reloadable = document.value("reloadable", false);
+            if (document.contains("activation"))
+            {
+                manifest.Activation = activation(text(document, "activation"));
+                if (manifest.Activation != ModActivation::Always && !manifest.Reloadable)
+                {
+                    throw ManifestError("\"activation\" other than always needs \"reloadable\"");
+                }
+            }
             if (document.contains("uuid"))
             {
                 manifest.UUID = uuid(text(document, "uuid"));

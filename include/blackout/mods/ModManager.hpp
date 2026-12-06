@@ -31,7 +31,8 @@ namespace blackout::mods
     {
         InstalledMod Package;
         // What becomes of it: Enabled, Disabled, Restart to enable or to disable,
-        // Unloading, Requires and the mod it waits for, Load failed, or why it cannot load.
+        // Unloading, Requires and the mod it waits for, Waiting for gameplay or for frontend,
+        // Load failed, or why it cannot load.
         std::string Status;
         // The name of a mod that needs it, which keeps it on; empty where none does.
         std::string Blocker;
@@ -56,7 +57,9 @@ namespace blackout::mods
     // runs, where what it needs is loaded or starts too, and stops as the user turns it off,
     // where no loaded mod names it: its library is closed on a thread of its own once no
     // title thread runs its hooks, nobody holds its services, and the system lets it go.
-    // Where any of that fails, the library stays, and the mod waits for the next run.
+    // Where any of that fails, the library stays, and the mod waits for the next run. One
+    // whose "activation" is gameplay or frontend starts and stops that way as the game
+    // enters and leaves a level's gameplay.
     class BLACKOUT_API ModManager
     {
     public:
@@ -86,6 +89,12 @@ namespace blackout::mods
 
         // Finds the mods again, once an import has installed some.
         void installed();
+
+        // Each frame: whether the game is in a level's gameplay, rather than the front end.
+        // Starts and stops the mods whose activation waits for it as it changes, and starts
+        // those that waited for their last library to close once it has. Before the title
+        // runs, the game is in the front end.
+        void update(bool gameplay);
 
         // Changes as entries() does: after a choice, an import, or as a mod's library has
         // closed. Any thread.
@@ -154,6 +163,10 @@ namespace blackout::mods
         // Withdraws a reloadable mod's services and symbols, its hooks removed, and closes its
         // library on a thread of its own once nothing runs its code.
         void closeLater(std::unique_ptr<LoadedMod> mod);
+        // Whether mod's activation lets it run now: always, where it is always active.
+        bool active(const InstalledMod& mod) const;
+        // Whether mod is always active or needed by one that is.
+        bool alwaysActive(const InstalledMod& mod) const;
         // Whether a library of uuid's mod is closing, or stays though it stopped.
         bool closing(const std::string& uuid) const;
         // Whether the mod or the runtime reference names has started.
@@ -173,6 +186,9 @@ namespace blackout::mods
         std::set<std::string> m_Loaded;
         std::set<std::string> m_Failed;
         bool m_Imported = false;
+        bool m_Gameplay = false;
+        // Whether a mod to start waits for its last library to close.
+        bool m_Retry = false;
         std::atomic<std::uint64_t> m_Revision = 0;
         // Last, so that their workers stop before what they use goes.
         std::vector<std::unique_ptr<Unload>> m_Unloads;

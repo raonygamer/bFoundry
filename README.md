@@ -94,6 +94,8 @@ Writes to the game's memory go through bJIT's `store`, so that what bRunner keep
 
 A mod whose manifest has `"reloadable": true` starts as soon as the user turns it on and stops as soon as they turn it off, without restarting the game, where what it needs is loaded or reloadable too and no loaded mod names it. Once it has stopped, its library is closed, on a thread of its own, after bJIT has seen every game thread leave its hooks, nobody holds its services, and the system lets it go; otherwise the library stays until the game exits and the mod waits for the next run. Such a mod's `Stop` leaves nothing that runs its code: it destroys its `ModSettingsPage` and its `I18N` sources, joins its threads, and takes back what it handed the runtime or bRunner. Its hooks, services and symbols go by themselves. A library loaded again starts with its state anew.
 
+A reloadable mod's `"activation"` says when it runs: `"always"`, the default, `"gameplay"`, only while a level is played, or `"frontend"`, only in the menus. It starts as the game gets there and stops as it leaves, and the MODS page shows it as "Waiting for gameplay" or "Waiting for frontend" meanwhile. A mod that is not reloadable can only be `"always"`.
+
 ## Building
 
 The runtime builds with bRunner, as its `packages/blackout-runtime` submodule, into `mods/bundled/blackout-runtime` beside bRunner's executable. On its own:

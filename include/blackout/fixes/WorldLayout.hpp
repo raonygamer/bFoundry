@@ -81,20 +81,36 @@ namespace blackout::fixes::layout
     static_assert(sizeof(GameTimer) == 0x24 && offsetof(World, Local) == 0x30);
 
     // The game, which keeps the clock the front end's films and the player's animations
-    // take their steps from (0x17B314, 0x206180).
+    // take their steps from (0x17B314, 0x206180), and the state it is in, which its loop
+    // (0x20F6E5) updates each frame.
     struct Game
     {
         static constexpr game::Address Current = { 0x002D45F0 };
 
         Padding<0x20120> Unknown0;
         GameTimer Timer;
+        Padding<0x2020C - 0x20120 - sizeof(GameTimer)> Unknown20144;
+        // The level being played, or last played.
+        std::uint8_t Level;
+        Padding<0x20220 - 0x2020D> Unknown2020D;
+        // The front end's state, which State points at while the game is in it.
+        Padding<0x10> FrontEndState;
+        Padding<0x21070 - 0x20230> Unknown20230;
+        // The state the game is in, which entering the next (0x20D3B7) changes.
+        Address State;
 
         static Game* get()
         {
             const Address game = bjit::load<Address>(Current);
             return game ? bjit::toPointer<Game>(game) : nullptr;
         }
+
+        bool inFrontEnd() const noexcept
+        {
+            return State == bjit::toAddress(&FrontEndState);
+        }
     };
 
     static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
+    static_assert(offsetof(Game, Level) == 0x2020C && offsetof(Game, FrontEndState) == 0x20220 && offsetof(Game, State) == 0x21070);
 }

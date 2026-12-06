@@ -24,6 +24,15 @@ namespace blackout::mods
         bool Optional = false;
     };
 
+    // When a mod runs: always, or only in a level's gameplay or only in the front end, where
+    // it starts as the game enters it and stops as it leaves.
+    enum class ModActivation : std::uint8_t
+    {
+        Always,
+        Gameplay,
+        FrontEnd
+    };
+
     // A mod's mod.json, which its build makes from its mod.json.in. Its properties are
     // snake_case; "executables" names the package's library for each system it is built for,
     // by the system's name: "linux" or "windows".
@@ -53,6 +62,9 @@ namespace blackout::mods
         // Started and stopped as the user turns it on and off while the game runs, its
         // library closed once stopped: see ModModule::Stop.
         bool Reloadable = false;
+        // "activation": "always", "gameplay" or "frontend"; other than always only for a
+        // reloadable mod, which can start and stop as the game changes.
+        ModActivation Activation = ModActivation::Always;
 
         // Reads the manifest at path, or says what is wrong with it.
         static std::expected<Manifest, std::string> read(const std::filesystem::path& path);

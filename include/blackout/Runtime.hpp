@@ -5,6 +5,7 @@
 #include <blackout/Features.hpp>
 #include <blackout/fixes/GameFixes.hpp>
 #include <blackout/i18n/Internationalization.hpp>
+#include <blackout/mods/GameplayWatch.hpp>
 #include <blackout/mods/Manifest.hpp>
 #include <blackout/mods/ModImports.hpp>
 #include <blackout/mods/ModManager.hpp>
@@ -100,6 +101,8 @@ namespace blackout
         ui::options::OptionsMenu m_OptionsMenu;
         ui::TitleMenu m_TitleMenu;
         mods::ModManager m_Mods;
+        // After the mods, which it starts and stops as the game enters and leaves gameplay.
+        mods::GameplayWatch m_Gameplay;
         mods::ModImports m_Imports;
         ui::mods::ModBrowser m_Browser;
     };

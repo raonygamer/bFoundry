@@ -137,6 +137,7 @@ add_library(BlackoutRuntime SHARED
     src/interface/prompts/MenuLegends.cpp
     src/interface/prompts/OptionPrompts.cpp
     src/interface/prompts/PromptWording.cpp
+    src/mods/GameplayWatch.cpp
     src/mods/LoadOrder.cpp
     src/mods/Manifest.cpp
     src/mods/ModDiscovery.cpp

@@ -31,6 +31,7 @@ namespace blackout
         m_OptionsMenu(m_Symbols, m_FrontEnd, m_Texts, m_Options, m_Features.interface().selector()),
         m_TitleMenu(*runner.Recompiler, m_Symbols, m_FrontEnd, runner.Presentation),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),
+        m_Gameplay(*runner.Recompiler, m_Mods),
         m_Imports(m_Mods, runner.Window),
         m_Browser(m_Texts, m_Mods, m_Imports, runner.Presentation)
     {

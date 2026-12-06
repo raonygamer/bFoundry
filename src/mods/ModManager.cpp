@@ -68,18 +68,24 @@ namespace blackout::mods
         }
         for (const InstalledMod* mod : plan.Order)
         {
-            // A mod whose dependency did not start does not start either.
+            // A reloadable mod whose activation waits starts as the game gets there.
+            if (!active(*mod))
+            {
+                continue;
+            }
+            // A mod whose dependency did not start does not start either. A reloadable one
+            // starts once it has.
             const auto missing = std::ranges::find_if(mod->Info.Dependencies, [&](const Dependency& dependency)
             {
-                return !dependency.Optional && std::ranges::any_of(installed, [&](const auto& entry)
-                {
-                    return failed.contains(entry.first) && (entry.first == dependency.Reference || entry.second.Info.ID == dependency.Reference);
-                });
+                return !dependency.Optional && !started(dependency.Reference);
             });
             if (missing != mod->Info.Dependencies.end())
             {
-                Logger::warn("mods: {} {} skipped: dependency {} not started", mod->Info.Name, mod->Info.VersionText, missing->Reference);
-                failed.insert(mod->Info.UUID);
+                if (!mod->Info.Reloadable)
+                {
+                    Logger::warn("mods: {} {} skipped: dependency {} not started", mod->Info.Name, mod->Info.VersionText, missing->Reference);
+                    failed.insert(mod->Info.UUID);
+                }
                 continue;
             }
             if (!startMod(*mod))
@@ -88,6 +94,72 @@ namespace blackout::mods
                 continue;
             }
             m_Loaded.insert(mod->Info.UUID);
+        }
+    }
+
+    bool ModManager::active(const InstalledMod& mod) const
+    {
+        if (mod.Info.Activation == ModActivation::Always || alwaysActive(mod))
+        {
+            return true;
+        }
+        return (mod.Info.Activation == ModActivation::Gameplay) == m_Gameplay;
+    }
+
+    bool ModManager::alwaysActive(const InstalledMod& mod) const
+    {
+        // Always active, or needed by one that is, at any depth.
+        std::vector<const InstalledMod*> pending;
+        for (const auto& [uuid, other] : m_Installed)
+        {
+            if (other.Info.AlwaysActive)
+            {
+                pending.push_back(&other);
+            }
+        }
+        std::set<const InstalledMod*> seen;
+        while (!pending.empty())
+        {
+            const InstalledMod* const current = pending.back();
+            pending.pop_back();
+            if (current == &mod)
+            {
+                return true;
+            }
+            if (!seen.insert(current).second)
+            {
+                continue;
+            }
+            for (const Dependency& dependency : current->Info.Dependencies)
+            {
+                const auto needed = std::ranges::find_if(m_Installed, [&](const auto& other)
+                {
+                    return names(dependency.Reference, other.second);
+                });
+                if (!dependency.Optional && needed != m_Installed.end())
+                {
+                    pending.push_back(&needed->second);
+                }
+            }
+        }
+        return false;
+    }
+
+    void ModManager::update(bool gameplay)
+    {
+        const bool changed = gameplay != m_Gameplay && std::ranges::any_of(m_Installed, [](const auto& entry)
+        {
+            return entry.second.Info.Activation != ModActivation::Always;
+        });
+        m_Gameplay = gameplay;
+        const bool closed = m_Retry && std::ranges::any_of(m_Unloads, [](const std::unique_ptr<Unload>& unload)
+        {
+            return unload->Result == Unload::State::Closed;
+        });
+        if (changed || closed)
+        {
+            applyLive();
+            m_Revision.fetch_add(1, std::memory_order_release);
         }
     }
 
@@ -126,8 +198,11 @@ namespace blackout::mods
             });
             // A reloadable mod whose dependency loads at the next run waits for it, as it
             // starts once that has, rather than for a restart of its own.
+            const bool pending = mod.Info.Reloadable && loads && !entry.Loaded && !m_Failed.contains(uuid) && !closing(uuid);
+            // One whose activation waits starts as the game gets there, without a restart.
+            const bool inactive = pending && !active(mod);
             std::string waiting;
-            if (mod.Info.Reloadable && loads && !entry.Loaded && !m_Failed.contains(uuid) && !closing(uuid))
+            if (pending && !inactive)
             {
                 for (const Dependency& dependency : mod.Info.Dependencies)
                 {
@@ -143,7 +218,7 @@ namespace blackout::mods
                     break;
                 }
             }
-            entry.PendingRestart = loads != entry.Loaded && !(loads && m_Failed.contains(uuid)) && waiting.empty() && !unloading;
+            entry.PendingRestart = loads != entry.Loaded && !(loads && m_Failed.contains(uuid)) && waiting.empty() && !inactive && !unloading;
             if (const auto problem = plan.Problems.find(uuid); problem != plan.Problems.end())
             {
                 entry.Status = problem->second;
@@ -152,6 +227,10 @@ namespace blackout::mods
             else if (unloading)
             {
                 entry.Status = "Unloading";
+            }
+            else if (inactive)
+            {
+                entry.Status = mod.Info.Activation == ModActivation::Gameplay ? "Waiting for gameplay" : "Waiting for frontend";
             }
             else if (!waiting.empty())
             {
@@ -275,13 +354,14 @@ namespace blackout::mods
         {
             return unload->Result == Unload::State::Closed;
         });
+        m_Retry = false;
         const LoadPlan plan = LoadOrder::plan(m_Installed, m_Runtime, m_Preferences);
         // Off first, the last started first, so that what one needs goes after it. A mod
         // that a loaded mod names, even as optional, may hold its code, and stays.
         for (std::size_t index = m_Started.size(); index-- > 0;)
         {
             const InstalledMod& mod = m_Started[index]->Package;
-            if (!mod.Info.Reloadable || LoadOrder::loads(plan, mod.Info.UUID))
+            if (!mod.Info.Reloadable || (LoadOrder::loads(plan, mod.Info.UUID) && active(mod)))
             {
                 continue;
             }
@@ -309,8 +389,16 @@ namespace blackout::mods
         for (const InstalledMod* mod : plan.Order)
         {
             const std::string& uuid = mod->Info.UUID;
-            if (!mod->Info.Reloadable || m_Loaded.contains(uuid) || m_Failed.contains(uuid) || closing(uuid))
+            if (!mod->Info.Reloadable || !active(*mod) || m_Loaded.contains(uuid) || m_Failed.contains(uuid))
             {
+                continue;
+            }
+            if (closing(uuid))
+            {
+                m_Retry = m_Retry || std::ranges::any_of(m_Unloads, [&](const std::unique_ptr<Unload>& unload)
+                {
+                    return unload->UUID == uuid && unload->Result == Unload::State::Pending;
+                });
                 continue;
             }
             const bool ready = std::ranges::all_of(mod->Info.Dependencies, [&](const Dependency& dependency)
