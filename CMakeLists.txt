@@ -129,7 +129,7 @@ add_library(BlackoutRuntime SHARED
     src/fixes/Weapons.cpp
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
-    src/game/GameFunction.cpp
+    src/game/GameSymbol.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp

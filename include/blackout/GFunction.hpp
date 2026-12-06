@@ -2,6 +2,9 @@
 
 #include <blackout/GPointer.hpp>
 #include <blackout/Title.hpp>
+#include <blackout/game/GameSymbol.hpp>
+
+#include <bjit/HostCall.hpp>
 
 #include <array>
 #include <bit>
@@ -9,6 +12,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <span>
+#include <string_view>
 #include <type_traits>
 
 namespace blackout
@@ -90,6 +94,11 @@ namespace blackout
     class GFunction<R(Arguments...)>
     {
     public:
+        class Resolved;
+
+        // The 32-bit stack slots its arguments take.
+        static constexpr std::uint32_t ArgumentWords = (std::uint32_t{ 0 } + ... + detail::ArgumentWords<Arguments>);
+
         constexpr GFunction() noexcept = default;
 
         constexpr GFunction(std::nullptr_t) noexcept
@@ -156,5 +165,53 @@ namespace blackout
         bjit::Address m_Address = 0;
     };
 
+    // One of the game's functions the runtime has inventoried, in namespace black, resolved
+    // as the runtime starts to its address in the release being run, with its calling
+    // convention: called as the GFunction is, and hooked through HookGroup without
+    // repeating it. Arguments it takes in registers are set with withRegisters; its comment
+    // names them.
+    template <detail::TitleResult R, detail::TitleArgument... Arguments>
+    class GFunction<R(Arguments...)>::Resolved : public game::GameSymbol
+    {
+    public:
+        using Signature = R(Arguments...);
+
+        constexpr Resolved(std::string_view name, bjit::CallingConvention convention, game::CodeSite site) noexcept :
+            GameSymbol(name, site),
+            m_Convention(convention)
+        {
+        }
+
+        constexpr bjit::CallingConvention convention() const noexcept
+        {
+            return m_Convention;
+        }
+
+        // Null where it is not located.
+        GFunction function() const noexcept
+        {
+            return GFunction(address());
+        }
+
+        R operator()(Arguments... arguments) const
+        {
+            return function()(arguments...);
+        }
+
+        R withRegisters(std::initializer_list<bjit::RegisterValue> registers, Arguments... arguments) const
+        {
+            return function().withRegisters(registers, arguments...);
+        }
+
+    private:
+        bjit::CallingConvention m_Convention;
+    };
+
     static_assert(sizeof(GFunction<void()>) == 4 && std::is_trivially_copyable_v<GFunction<void()>>);
+
+    namespace detail
+    {
+        template <typename T>
+        concept ResolvedFunction = std::same_as<T, typename GFunction<typename T::Signature>::Resolved>;
+    }
 }

@@ -1,4 +1,4 @@
-#include <blackout/game/GameFunction.hpp>
+#include <blackout/game/GameSymbol.hpp>
 
 #include <blackout/game/CodeSearch.hpp>
 
