@@ -6,6 +6,7 @@
 #include <bjit/Memory.hpp>
 #include <foundry/Padding.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -26,7 +27,11 @@ namespace foundry::interface::layout
         Padding<0xD4C4 - 0xD430> UnknownD430;
         // The width over the height the views are drawn at: 4:3, or 16:9 when Wide.
         float Aspect;
-        Padding<0xD5B4 - 0xD4C8> UnknownD4C8;
+        Padding<0xD5B0 - 0xD4C8> UnknownD4C8;
+        // The screen's fade, from 0 for black to 1 for shown, which the front end's
+        // transitions set (0x15A8A0) and the gamma ramp is built from with Brightness
+        // (0x176393).
+        float Fade;
         // The picture setup's brightness, from 0 to 1, which the gamma ramp is built from.
         float Brightness;
 
@@ -37,6 +42,14 @@ namespace foundry::interface::layout
     };
 
     static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4 && offsetof(Display, Brightness) == 0xD5B4);
+
+    // A D3DGAMMARAMP: what each level of red, green and blue is shown as.
+    struct GammaRamp
+    {
+        std::array<std::uint8_t, 256> Red;
+        std::array<std::uint8_t, 256> Green;
+        std::array<std::uint8_t, 256> Blue;
+    };
 
     // The viewport the game draws into, in pixels of its 640 by 480 frame.
     struct Viewport

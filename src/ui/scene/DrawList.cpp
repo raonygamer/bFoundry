@@ -21,7 +21,10 @@ namespace foundry::ui::scene
                 canvas.line(v[0], v[1], v[2], v[3], command.Tint, v[4]);
                 break;
             case Command::Kind::Text:
-                canvas.text(std::string_view(m_Characters).substr(command.TextStart, command.TextLength), v[0], v[1], v[2], command.Tint, command.Shadow);
+                canvas.text(std::string_view(m_Characters).substr(command.TextStart, command.TextLength), v[0], v[1], v[2], command.Tint, command.Shadow, command.Font);
+                break;
+            case Command::Kind::TexturedTriangle:
+                canvas.texturedTriangle(command.Texture, v, command.UV, command.Tint);
                 break;
             }
         }

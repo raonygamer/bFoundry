@@ -157,4 +157,8 @@ namespace foundry::ui::scene
         Centre,
         Right
     };
+
+    // A font of the game's, as the title-memory address of its ui::Font: 0 for the one the
+    // game's 2D drawing has, as the HUD's.
+    using GameFont = std::uint32_t;
 }

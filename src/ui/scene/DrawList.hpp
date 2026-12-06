@@ -28,15 +28,21 @@ namespace foundry::ui::scene
                 Rectangle,
                 Triangle,
                 Line,
-                Text
+                Text,
+                TexturedTriangle
             };
 
             Kind Type = Kind::Rectangle;
             bool Shadow = false;
+            GameFont Font = 0;
             Colour Tint = {};
             // A rectangle's left, top, width and height; a triangle's three corners; a
             // line's ends and width; text's left, top and size.
             std::array<float, 6> Values = {};
+            // A textured triangle's corners' places on its texture, and the texture: the
+            // title-memory address of its Direct3D header.
+            std::array<float, 6> UV = {};
+            std::uint32_t Texture = 0;
             // Text, in the list's characters.
             std::uint32_t TextStart = 0;
             std::uint32_t TextLength = 0;
@@ -68,11 +74,16 @@ namespace foundry::ui::scene
             m_Commands.push_back({ .Type = Command::Kind::Line, .Tint = colour, .Values = { from.X, from.Y, to.X, to.Y, width } });
         }
 
-        void text(std::string_view text, Point at, float size, Colour colour, bool shadow)
+        void text(std::string_view text, Point at, float size, Colour colour, bool shadow, GameFont font)
         {
             const auto start = static_cast<std::uint32_t>(m_Characters.size());
             m_Characters.append(text);
-            m_Commands.push_back({ .Type = Command::Kind::Text, .Shadow = shadow, .Tint = colour, .Values = { at.X, at.Y, size }, .TextStart = start, .TextLength = static_cast<std::uint32_t>(text.size()) });
+            m_Commands.push_back({ .Type = Command::Kind::Text, .Shadow = shadow, .Font = font, .Tint = colour, .Values = { at.X, at.Y, size }, .TextStart = start, .TextLength = static_cast<std::uint32_t>(text.size()) });
+        }
+
+        void texturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour)
+        {
+            m_Commands.push_back({ .Type = Command::Kind::TexturedTriangle, .Tint = colour, .Values = { corners[0].X, corners[0].Y, corners[1].X, corners[1].Y, corners[2].X, corners[2].Y }, .UV = { uv[0].X, uv[0].Y, uv[1].X, uv[1].Y, uv[2].X, uv[2].Y }, .Texture = texture });
         }
 
         // Draws the list through the game's 2D drawing, within the canvas's pass.

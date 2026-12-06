@@ -2,15 +2,19 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/hooks/OwnedHookGroup.hpp>
+
+#include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace foundry::fixes::layout
+namespace bjit
 {
-    struct FrontEnd;
+    class Recompiler;
 }
 
 namespace foundry::ui
@@ -24,47 +28,67 @@ namespace foundry::ui
         class SceneManager;
     }
 
-    // Scenes shown in place of the front end's pages: each time the front end shows a page
-    // with a scene for it, the scene is made and pushed, before the page's first frame is
-    // drawn, and taken off once the front end shows another page or goes. The page's movie
-    // still runs underneath, so that the natives and variables it registers are there for
-    // the scene; a scene that hides the menus and is modal, as widgets::AptScene is, stands
-    // in for it. On the title's thread.
+    // Scenes in place of the front end's movies: its pages, at level 4, and its overlays, as
+    // the loading screen at level 5. Where a scene is registered for a movie, the front end
+    // loads the empty movie in its place, and the scene is made and pushed as the movie
+    // would have loaded, and taken off once the level loads another movie or the front end
+    // goes. The front end runs a page as it runs a movie's, its name, transitions and films
+    // included. See docs/native-menus.md. On the title's thread.
     class FOUNDRY_API PageScenes
     {
     public:
+        // A factory may make none, as where what its scene draws from is not loaded: the
+        // movie then loads as before.
         using Factory = std::function<std::unique_ptr<scene::Scene>()>;
 
-        PageScenes(FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes);
+        static constexpr std::uint32_t PageLevel = 4;
+        static constexpr std::uint32_t OverlayLevel = 5;
+        static constexpr std::uint32_t LevelCount = 8;
+
+        PageScenes(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes);
         PageScenes(const PageScenes&) = delete;
         PageScenes& operator=(const PageScenes&) = delete;
         ~PageScenes();
 
-        // Shows what factory makes in place of page, by its movie's name, as "MainMenu", from
-        // the next time the front end shows it; replaces the factory page had. A factory that
-        // makes nothing leaves the page as it is.
-        void replace(std::string page, Factory factory);
-        // Leaves page to its movie again, taking its scene off where it shows: false where it
-        // had no factory. A mod that is reloadable removes its pages in its Stop.
-        bool remove(std::string_view page);
+        // Shows what factory makes in place of movie, by its name as the front end loads it,
+        // as "PressStart" or "Loading_screen", from the next time the front end loads it;
+        // replaces the factory movie had. The movie is not loaded, wide or not.
+        void replace(std::string movie, Factory factory);
+        // Gives movie back from the next time it loads, taking its scene off where it shows:
+        // false where it had no factory. A mod that is reloadable removes its scenes in its
+        // Stop.
+        bool remove(std::string_view movie);
 
-        // The scene shown for the page shown, or null.
-        scene::Scene* shown() const noexcept;
+        // Whether movie has a scene in place of it.
+        bool replaced(std::string_view movie) const noexcept;
+
+        // The scene shown at level, or null.
+        scene::Scene* shown(std::uint32_t level = PageLevel) const noexcept;
 
     private:
         struct Entry
         {
-            std::string Page;
+            std::string Movie;
             Factory Make;
         };
 
-        void show(std::string_view page);
-        void takeOff();
+        // What a level shows: the movie last loaded there, and the scene made for it, which
+        // may have closed itself.
+        struct Level
+        {
+            std::string Movie;
+            scene::Scene* Shown = nullptr;
+        };
+
+        const Entry* find(std::string_view movie) const noexcept;
+        // As movie loads into level: whether a scene shows in its place.
+        bool load(std::uint32_t level, std::string_view movie);
+        void takeOff(Level& level);
 
         scene::SceneManager& m_Scenes;
         std::vector<Entry> m_Entries;
-        // The page last seen, and the scene made for it, which may have closed itself.
-        std::string m_Page;
-        scene::Scene* m_Shown = nullptr;
+        std::array<Level, LevelCount> m_Levels;
+        // Last, so that its hook goes first.
+        hooks::OwnedHookGroup m_Hooks;
     };
 }

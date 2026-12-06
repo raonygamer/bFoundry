@@ -4,11 +4,18 @@
 
 #include <foundry/ui/scene/Geometry.hpp>
 
+#include <array>
+#include <cstdint>
 #include <string_view>
 
 namespace foundry::interface
 {
     class GameCanvas;
+
+    namespace layout
+    {
+        struct GammaRamp;
+    }
 }
 
 namespace foundry::ui::scene
@@ -68,17 +75,29 @@ namespace foundry::ui::scene
             m_Tint = tint;
         }
 
+        // Shows the red, green and blue of every colour drawn through ramp, or as they are
+        // where null: as the stack shows a scene through the game's gamma ramp, which its
+        // fade and brightness build (Scene::fadesWithGame). Beneath the tint, which the
+        // widgets set. A texture's texels are scaled as white is, not curved.
+        void setRamp(const interface::layout::GammaRamp* ramp) noexcept
+        {
+            m_Ramp = ramp;
+        }
+
         void rectangle(const Rect& rect, Colour colour);
         // The rectangle's border, thickness inside it.
         void outline(const Rect& rect, Colour colour, float thickness);
         void line(Point from, Point to, Colour colour, float thickness);
         void triangle(Point a, Point b, Point c, Colour colour);
+        // A triangle of a texture, the title-memory address of its Direct3D header: its
+        // corners, and their places on the texture, from 0 to 1 across and down it.
+        void texturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour);
 
-        // How wide text, UTF-8, is at size, untransformed.
-        float measure(std::string_view text, float size) const;
-        // text, UTF-8, at size, its top at at.Y and its left, centre or right at at.X as align
-        // says.
-        void text(std::string_view text, Point at, float size, Colour colour, TextAlign align = TextAlign::Left, bool shadow = false);
+        // How wide text, UTF-8, is at size in font, untransformed.
+        float measure(std::string_view text, float size, GameFont font = 0) const;
+        // text, UTF-8, at size in font, its top at at.Y and its left, centre or right at at.X
+        // as align says.
+        void text(std::string_view text, Point at, float size, Colour colour, TextAlign align = TextAlign::Left, bool shadow = false, GameFont font = 0);
 
     private:
         bool visible(Colour colour) const noexcept
@@ -86,15 +105,13 @@ namespace foundry::ui::scene
             return colour[3] * m_Tint[3] * m_Opacity > 0.f;
         }
 
-        Colour shown(Colour colour) const noexcept
-        {
-            return faded(tinted(colour, m_Tint), m_Opacity);
-        }
+        Colour shown(Colour colour) const noexcept;
 
         DrawList& m_List;
         interface::GameCanvas& m_Canvas;
         Affine m_Transform;
         float m_Opacity = 1.f;
         Colour m_Tint = { 1.f, 1.f, 1.f, 1.f };
+        const interface::layout::GammaRamp* m_Ramp = nullptr;
     };
 }

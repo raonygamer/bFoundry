@@ -172,10 +172,25 @@ namespace foundry::interface
         return count;
     }
 
-    float GameCanvas::measure(std::string_view text, float size)
+    GPointer<ui::Font> GameCanvas::font(std::uint32_t address) const noexcept
     {
-        // Within a pass the font is narrowed for drawing; its own scale is the one in units.
-        const GPointer<ui::Font> font = m_InPass ? m_Font : *black::Draw2D::textFont;
+        if (address != 0)
+        {
+            return GPointer<ui::Font>(address);
+        }
+        return m_InPass ? m_Font : *black::Draw2D::textFont;
+    }
+
+    float GameCanvas::ownScale(GPointer<ui::Font> font) const noexcept
+    {
+        // Within a pass the pass's font is narrowed for drawing; its own scale is the one in
+        // units.
+        return m_InPass && font == m_Font ? m_FontScale : font->ScaleX;
+    }
+
+    float GameCanvas::measure(std::string_view text, float size, std::uint32_t address)
+    {
+        const GPointer<ui::Font> font = this->font(address);
         if (!font)
         {
             return 0.f;
@@ -197,14 +212,21 @@ namespace foundry::interface
                 advance += glyph->Advance;
             }
         }
-        return advance * (m_InPass ? m_FontScale : font->ScaleX) * size;
+        return advance * ownScale(font) * size;
     }
 
-    void GameCanvas::text(std::string_view text, float x, float y, float size, Colour colour, bool shadow)
+    void GameCanvas::text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, std::uint32_t address)
     {
-        if (convert(text) == 0)
+        const GPointer<ui::Font> font = this->font(address);
+        if (!font || convert(text) == 0)
         {
             return;
+        }
+        // The pass's font is narrowed already; another is narrowed while it draws.
+        const float scale = font->ScaleX;
+        if (font != m_Font)
+        {
+            font->ScaleX = scale * m_Narrow;
         }
         const GPointer<const char16_t> characters(m_Scratch.address() + offsetof(Scratch, Text));
         const GPointer<const Colour> tint(m_Scratch.address() + offsetof(Scratch, Tint));
@@ -212,8 +234,9 @@ namespace foundry::interface
         {
             const auto offset = static_cast<float>(pass);
             m_Scratch->Tint = pass != 0 ? Colour{ 0.f, 0.f, 0.f, colour[3] } : colour;
-            black::Draw2D::text(m_Font, characters, (x + offset) * m_Unit * m_Narrow, (y + offset) * m_Unit, size * m_Unit, tint);
+            black::Draw2D::text(font, characters, (x + offset) * m_Unit * m_Narrow, (y + offset) * m_Unit, size * m_Unit, tint);
         }
+        font->ScaleX = scale;
     }
 
     void GameCanvas::rectangle(float x, float y, float width, float height, Colour colour)
@@ -264,6 +287,17 @@ namespace foundry::interface
         const float ny = dx * width * .5f / length;
         triangle(x + nx, y + ny, x - nx, y - ny, toX + nx, toY + ny, colour);
         triangle(x - nx, y - ny, toX - nx, toY - ny, toX + nx, toY + ny, colour);
+    }
+
+    void GameCanvas::texturedTriangle(std::uint32_t texture, const std::array<float, 6>& corners, const std::array<float, 6>& uv, Colour colour)
+    {
+        const float across = m_Unit * m_Narrow;
+        m_Scratch->Triangle = { corners[0] * across, corners[1] * m_Unit, corners[2] * across, corners[3] * m_Unit, corners[4] * across, corners[5] * m_Unit };
+        m_Scratch->TriangleUV = uv;
+        m_Scratch->Tint = colour;
+        bind(texture);
+        const bjit::Address scratch = m_Scratch.address();
+        black::Batch2D::texturedStrip.withRegisters({ { bjit::Register::EAX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Triangle)) }, { bjit::Register::ECX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Tint)) } }, GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
     }
 
     void GameCanvas::triangle(float x, float y, float bx, float by, float cx, float cy, Colour colour)

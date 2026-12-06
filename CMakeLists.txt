@@ -106,6 +106,7 @@ add_library(bFoundry SHARED
     src/Runtime.cpp
     src/apt/AptCharacter.cpp
     src/apt/AptValue.cpp
+    src/apt/MovieData.cpp
     src/apt/NameTable.cpp
     src/apt/Script.cpp
     src/black/Black.cpp
@@ -239,6 +240,7 @@ add_library(bFoundry SHARED
     src/ui/animation/PreviewStage.cpp
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
+    src/ui/menus/LoadingScene.cpp
     src/ui/mods/BrowserView.cpp
     src/ui/mods/ModBrowser.cpp
     src/ui/mods/ModCatalog.cpp
@@ -262,6 +264,7 @@ add_library(bFoundry SHARED
     src/ui/widgets/Animation.cpp
     src/ui/widgets/AptScene.cpp
     src/ui/widgets/Behaviour.cpp
+    src/ui/widgets/MovieClip.cpp
     src/ui/widgets/Component.cpp
     src/ui/widgets/Label.cpp
     src/ui/widgets/Shapes.cpp

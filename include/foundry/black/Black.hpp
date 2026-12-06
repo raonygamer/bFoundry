@@ -40,6 +40,7 @@ namespace foundry::interface::draw2d
 namespace foundry::interface::layout
 {
     struct Display;
+    struct GammaRamp;
     struct HUDAnchor;
     struct Viewport;
 }
@@ -76,6 +77,10 @@ namespace black
     struct Game
     {
         FOUNDRY_API static GPointer<GPointer<foundry::fixes::layout::Game>>::Resolved current;
+        // (game, name): the game's font a movie's font named name is drawn in, as Apt's text
+        // asks for it: "ITC Machine Std" the first, "Eurostile LT Std" the second (the names
+        // at 0x29D998), and the first for any other.
+        FOUNDRY_API static GFunction<GPointer<foundry::ui::Font>(GPointer<foundry::fixes::layout::Game>, GPointer<const char>)>::Resolved fontNamed;
     };
 
     // The level being played.
@@ -105,6 +110,9 @@ namespace black
     {
         // Read by the view setup at 0x15A960.
         FOUNDRY_API static GPointer<GPointer<foundry::interface::layout::Display>>::Resolved current;
+        // The gamma ramp the game's picture is shown through, which 0x176360 builds from the
+        // display's brightness, colour gains and fade.
+        FOUNDRY_API static GPointer<const foundry::interface::layout::GammaRamp>::Resolved gammaRamp;
         // The viewport the game draws into, in pixels of its 640 by 480 frame.
         FOUNDRY_API static GPointer<foundry::interface::layout::Viewport>::Resolved viewport;
         // How far the Flash stage reaches past each side of 640 at the display's aspect:
@@ -153,6 +161,8 @@ namespace black
         FOUNDRY_API static GPointer<void>::Resolved findMovie;
         // Copies the page to the previous page.
         FOUNDRY_API static GPointer<void>::Resolved rememberPage;
+        // "Empty", the movie with nothing in it that the front end loads between pages.
+        FOUNDRY_API static GPointer<const char>::Resolved emptyMovie;
     };
 
     // The game state the front end runs in. Its enter registers the natives that start the

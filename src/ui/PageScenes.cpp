@@ -1,98 +1,200 @@
 #include <foundry/ui/PageScenes.hpp>
 
+#include <foundry/Logger.hpp>
+#include <foundry/black/Black.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 
+#include <bjit/Memory.hpp>
+#include <bjit/Recompiler.hpp>
+
 #include <algorithm>
+#include <charconv>
+#include <cstring>
+#include <optional>
 #include <utility>
 
 namespace foundry::ui
 {
-    PageScenes::PageScenes(FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes) :
-        m_Scenes(scenes)
+    namespace
     {
+        constexpr std::string_view WideSuffix = "_wide";
+        // The front end's levels, as it names them where it loads a movie into one
+        // (FrontEnd + 0x38BF + level * 10).
+        constexpr std::string_view LevelPrefix = "_level";
+
+        std::string_view view(const char* text) noexcept
+        {
+            return text ? std::string_view(text, strnlen(text, 64)) : std::string_view();
+        }
+
+        std::string_view movieOf(std::string_view loaded) noexcept
+        {
+            return loaded.ends_with(WideSuffix) ? loaded.substr(0, loaded.size() - WideSuffix.size()) : loaded;
+        }
+
+        std::optional<std::uint32_t> levelOf(std::string_view path) noexcept
+        {
+            if (!path.starts_with(LevelPrefix))
+            {
+                return std::nullopt;
+            }
+            path.remove_prefix(LevelPrefix.size());
+            std::uint32_t level = 0;
+            const auto [end, error] = std::from_chars(path.data(), path.data() + path.size(), level);
+            return error == std::errc() && end == path.data() + path.size() ? std::optional(level) : std::nullopt;
+        }
+    }
+
+    PageScenes::PageScenes(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes) :
+        m_Scenes(scenes),
+        m_Hooks(recompiler)
+    {
+        if (black::aptLoadMovie && black::FrontEnd::emptyMovie)
+        {
+            // aptLoadMovie(movie): the level's path in EAX, as "_level4"; every load into a
+            // level comes through it, the loader's (0x122330) and the empty movie the state
+            // change loads into the loading screen's level once done (0x20D392).
+            m_Hooks.hookInstruction(black::aptLoadMovie.address(), [this](bjit::InstructionContext& context)
+            {
+                const std::optional<std::uint32_t> level = levelOf(view(bjit::toPointer<const char>(context.registerValue(bjit::Register::EAX))));
+                if (!level || *level >= LevelCount)
+                {
+                    return;
+                }
+                auto* const argument = bjit::toPointer<std::uint32_t>(context.registerValue(bjit::Register::ESP) + 4);
+                if (load(*level, movieOf(view(bjit::toPointer<const char>(*argument)))))
+                {
+                    *argument = black::FrontEnd::emptyMovie.address();
+                }
+            });
+        }
+        else
+        {
+            Logger::warn("ui: scenes in place of movies disabled: aptLoadMovie not found");
+        }
         frontEnd.add("scenes in place of pages", [this](fixes::layout::FrontEnd& current)
         {
-            show(current.page());
+            // The empty movie has no Prepare to say the page is ready.
+            if (m_Levels[PageLevel].Shown && current.PageState == 1 && find(current.page()))
+            {
+                current.PageState = fixes::layout::FrontEnd::RunningPage;
+            }
         });
-        frameEnd.add("taking pages' scenes off", [this]
+        frameEnd.add("taking movies' scenes off", [this]
         {
             const fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
-            if (!frontEnd || !frontEnd->Ready)
+            for (Level& level : m_Levels)
             {
-                show({});
-            }
-            else if (m_Shown && !m_Scenes.contains(m_Shown))
-            {
-                // It closed itself; the page stays as its movie shows it until the next.
-                m_Shown = nullptr;
+                if (!frontEnd || !frontEnd->Ready)
+                {
+                    takeOff(level);
+                    level.Movie.clear();
+                }
+                else if (level.Shown && !m_Scenes.contains(level.Shown))
+                {
+                    // It closed itself; the level stays empty until the next movie.
+                    level.Shown = nullptr;
+                }
             }
         });
     }
 
     PageScenes::~PageScenes()
     {
-        takeOff();
+        for (Level& level : m_Levels)
+        {
+            takeOff(level);
+        }
     }
 
-    void PageScenes::replace(std::string page, Factory factory)
+    void PageScenes::replace(std::string movie, Factory factory)
     {
-        const auto found = std::ranges::find(m_Entries, page, &Entry::Page);
+        const auto found = std::ranges::find(m_Entries, movie, &Entry::Movie);
         if (found != m_Entries.end())
         {
             found->Make = std::move(factory);
             return;
         }
-        m_Entries.push_back({ .Page = std::move(page), .Make = std::move(factory) });
+        m_Entries.push_back({ .Movie = std::move(movie), .Make = std::move(factory) });
     }
 
-    bool PageScenes::remove(std::string_view page)
+    bool PageScenes::remove(std::string_view movie)
     {
-        const auto found = std::ranges::find(m_Entries, page, &Entry::Page);
+        const auto found = std::ranges::find_if(m_Entries, [&](const Entry& entry)
+        {
+            return apt::sameName(entry.Movie, movie);
+        });
         if (found == m_Entries.end())
         {
             return false;
         }
         m_Entries.erase(found);
-        if (m_Page == page)
+        for (Level& level : m_Levels)
         {
-            takeOff();
+            if (apt::sameName(level.Movie, movie))
+            {
+                takeOff(level);
+            }
         }
         return true;
     }
 
-    scene::Scene* PageScenes::shown() const noexcept
+    bool PageScenes::replaced(std::string_view movie) const noexcept
     {
-        return m_Shown && m_Scenes.contains(m_Shown) ? m_Shown : nullptr;
+        return find(movie) != nullptr;
     }
 
-    void PageScenes::show(std::string_view page)
+    scene::Scene* PageScenes::shown(std::uint32_t level) const noexcept
     {
-        if (page == m_Page)
+        if (level >= LevelCount)
         {
-            return;
+            return nullptr;
         }
-        takeOff();
-        m_Page = page;
-        const auto found = std::ranges::find(m_Entries, page, &Entry::Page);
-        if (page.empty() || found == m_Entries.end() || !found->Make)
-        {
-            return;
-        }
-        if (std::unique_ptr<scene::Scene> made = found->Make())
-        {
-            m_Shown = &m_Scenes.push(std::move(made));
-        }
+        scene::Scene* const scene = m_Levels[level].Shown;
+        return scene && m_Scenes.contains(scene) ? scene : nullptr;
     }
 
-    void PageScenes::takeOff()
+    const PageScenes::Entry* PageScenes::find(std::string_view movie) const noexcept
     {
-        if (m_Shown && m_Scenes.contains(m_Shown))
+        const auto found = std::ranges::find_if(m_Entries, [&](const Entry& entry)
         {
-            m_Scenes.remove(*m_Shown);
+            return apt::sameName(entry.Movie, movie);
+        });
+        return found != m_Entries.end() && found->Make ? &*found : nullptr;
+    }
+
+    bool PageScenes::load(std::uint32_t index, std::string_view movie)
+    {
+        Level& level = m_Levels[index];
+        takeOff(level);
+        level.Movie = movie;
+        const Entry* const entry = find(movie);
+        if (!entry)
+        {
+            return false;
         }
-        m_Shown = nullptr;
+        std::unique_ptr<scene::Scene> made = entry->Make();
+        if (!made)
+        {
+            Logger::warn("ui: scene for {} not made, movie shown", movie);
+            return false;
+        }
+        // It stands in for a movie of the game's picture.
+        made->setFadesWithGame(true);
+        level.Shown = &m_Scenes.push(std::move(made));
+        Logger::info("ui: scene for {} level {}", movie, index);
+        return true;
+    }
+
+    void PageScenes::takeOff(Level& level)
+    {
+        if (level.Shown && m_Scenes.contains(level.Shown))
+        {
+            m_Scenes.remove(*level.Shown);
+        }
+        level.Shown = nullptr;
     }
 }

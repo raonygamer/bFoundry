@@ -3,6 +3,7 @@
 #include "DrawList.hpp"
 
 #include <foundry/interface/GameCanvas.hpp>
+#include <foundry/interface/HUDLayout.hpp>
 
 #include <algorithm>
 
@@ -12,6 +13,20 @@ namespace foundry::ui::scene
         m_List(list),
         m_Canvas(canvas)
     {
+    }
+
+    Colour Painter::shown(Colour colour) const noexcept
+    {
+        Colour drawn = faded(tinted(colour, m_Tint), m_Opacity);
+        if (m_Ramp)
+        {
+            const auto through = [](const std::array<std::uint8_t, 256>& levels, float value)
+            {
+                return static_cast<float>(levels[static_cast<std::size_t>(std::clamp(value, 0.f, 1.f) * 255.f + 0.5f)]) / 255.f;
+            };
+            drawn = { through(m_Ramp->Red, drawn[0]), through(m_Ramp->Green, drawn[1]), through(m_Ramp->Blue, drawn[2]), drawn[3] };
+        }
+        return drawn;
     }
 
     float Painter::width() const noexcept
@@ -79,12 +94,21 @@ namespace foundry::ui::scene
         m_List.triangle(first, second, third, shown(colour));
     }
 
-    float Painter::measure(std::string_view text, float size) const
+    void Painter::texturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour)
     {
-        return m_Canvas.measure(text, size);
+        if (!visible(colour) || texture == 0)
+        {
+            return;
+        }
+        m_List.texturedTriangle(texture, { m_Transform.apply(corners[0]), m_Transform.apply(corners[1]), m_Transform.apply(corners[2]) }, uv, shown(colour));
     }
 
-    void Painter::text(std::string_view text, Point at, float size, Colour colour, TextAlign align, bool shadow)
+    float Painter::measure(std::string_view text, float size, GameFont font) const
+    {
+        return m_Canvas.measure(text, size, font);
+    }
+
+    void Painter::text(std::string_view text, Point at, float size, Colour colour, TextAlign align, bool shadow, GameFont font)
     {
         if (!visible(colour) || text.empty())
         {
@@ -93,10 +117,10 @@ namespace foundry::ui::scene
         Point left = at;
         if (align != TextAlign::Left)
         {
-            const float width = m_Canvas.measure(text, size);
+            const float width = m_Canvas.measure(text, size, font);
             left.X -= align == TextAlign::Centre ? width * 0.5f : width;
         }
         const Point placed = m_Transform.apply(left);
-        m_List.text(text, placed, size * m_Transform.uniformScale(), shown(colour), shadow);
+        m_List.text(text, placed, size * m_Transform.uniformScale(), shown(colour), shadow, font);
     }
 }

@@ -54,14 +54,19 @@ namespace foundry::interface
         // Runs draw within the front end's movies' pass, which it leaves as it was.
         void drawInMovie(const std::function<void()>& draw);
 
-        // How wide text, UTF-8, is at size, in units: within a pass or outside one.
-        float measure(std::string_view text, float size);
-        void text(std::string_view text, float x, float y, float size, Colour colour, bool shadow);
+        // How wide text, UTF-8, is at size, in units: within a pass or outside one. In font,
+        // the title-memory address of a ui::Font of the game's, or else in the one the game's
+        // 2D drawing has.
+        float measure(std::string_view text, float size, std::uint32_t font = 0);
+        void text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, std::uint32_t font = 0);
         void rectangle(float x, float y, float width, float height, Colour colour);
         // The atlas's image, 1 plus its index, its ink centred in the box.
         void sprite(std::uint32_t image, float x, float y, float width, float height, float opacity);
         void line(float x, float y, float toX, float toY, Colour colour, float width);
         void triangle(float x, float y, float bx, float by, float cx, float cy, Colour colour);
+        // A triangle of the texture whose Direct3D header is at texture, in title memory: its
+        // corners, then their places on the texture, as x and y pairs.
+        void texturedTriangle(std::uint32_t texture, const std::array<float, 6>& corners, const std::array<float, 6>& uv, Colour colour);
 
     private:
         struct Scratch
@@ -79,6 +84,9 @@ namespace foundry::interface
         void bind(bjit::Address material);
         // Writes text into the scratch's, as UTF-16: how many characters.
         std::size_t convert(std::string_view text);
+        // The font text is drawn in, and its own horizontal scale.
+        GPointer<ui::Font> font(std::uint32_t address) const noexcept;
+        float ownScale(GPointer<ui::Font> font) const noexcept;
 
         PromptAtlas& m_Atlas;
         HUDPlacement& m_HUD;

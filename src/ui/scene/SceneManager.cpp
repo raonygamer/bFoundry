@@ -5,8 +5,10 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/Title.hpp>
+#include <foundry/black/Black.hpp>
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/GameCanvas.hpp>
+#include <foundry/interface/HUDLayout.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 
 #include <runner/Input.hpp>
@@ -259,12 +261,15 @@ namespace foundry::ui::scene
             });
             const std::size_t first = cover == m_Stack.rend() ? 0 : static_cast<std::size_t>(m_Stack.rend() - cover) - 1;
             Painter painter(*m_DrawList, *m_Canvas);
+            // The game's gamma ramp, which shows its picture only.
+            const interface::layout::GammaRamp* const ramp = black::Display::gammaRamp ? black::Display::gammaRamp.get() : nullptr;
             for (std::size_t index = first; index < m_Stack.size(); ++index)
             {
                 Scene& scene = *m_Stack[index];
                 painter.setTransform({});
                 painter.setOpacity(1.f);
                 painter.setTint({ 1.f, 1.f, 1.f, 1.f });
+                painter.setRamp(scene.fadesWithGame() ? ramp : nullptr);
                 guarded(scene, "draw", [&]
                 {
                     scene.draw(painter, time);

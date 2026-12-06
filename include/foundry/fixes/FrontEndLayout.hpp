@@ -1,5 +1,6 @@
 #pragma once
 
+#include <foundry/apt/MovieData.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/fixes/WorldLayout.hpp>
 
@@ -147,6 +148,7 @@ namespace foundry::fixes::layout
         static constexpr std::uint32_t PlayingOut = 2;
         static constexpr std::size_t NativeCount = 0x6E;
         static constexpr std::size_t ParameterCount = 3;
+        static constexpr std::size_t ContainerCount = 13;
         // The tables the variable callbacks pick by the name's prefix: "HUD" names, hashed
         // without it, "FE" names, and the others (0x11EC50).
         enum class VariableTable : std::uint32_t
@@ -179,7 +181,10 @@ namespace foundry::fixes::layout
         // By VariableTable (0x17F00: FrontEnd + 0x13A8 + table * 0x8C4). The front end's stop
         // (0x122212) clears four; the variable callbacks pick only the first three.
         std::array<ExternTable, 4> Variables;
-        Padding<0x3710 - 0x13A8 - 4 * sizeof(ExternTable)> Unknown36B8;
+        // The containers of movies loaded, as Loading.bin, which FrontEnd::findMovie
+        // (0x114280) searches, the front end in its argument.
+        std::array<GPointer<const apt::Container>, ContainerCount> Containers;
+        Padding<0x3710 - 0x36B8 - 4 * ContainerCount> Unknown36EC;
         // The page's stage in the frame's pixels per stage unit.
         float StageScaleX;
         float StageScaleY;
@@ -237,6 +242,7 @@ namespace foundry::fixes::layout
     static_assert(offsetof(FrontEnd, FunctionName) == 0x378 && offsetof(FrontEnd, Parameters) == 0x398);
     static_assert(offsetof(FrontEnd, Variables) + 2 * sizeof(ExternTable) == 0x2530);
     static_assert(offsetof(FrontEnd, Input) == 0x44C && offsetof(FrontEnd, WaitingForStart) == 0x450 && offsetof(FrontEnd, InputHeldOff) == 0x455);
+    static_assert(offsetof(FrontEnd, Containers) == 0x36B8);
     static_assert(offsetof(FrontEnd, StageScaleX) == 0x3710 && offsetof(FrontEnd, StageScaleY) == 0x3714);
     static_assert(offsetof(FrontEnd, PageState) == 0x381C && offsetof(FrontEnd, Page) == 0x3840);
     static_assert(offsetof(FrontEnd, Requested) == 0x3884 && offsetof(FrontEnd, Leaving) == 0x388C);

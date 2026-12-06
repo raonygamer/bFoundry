@@ -23,6 +23,7 @@ namespace black
 
     // Read as the game by its loop (0x20F6E5) and its clock's users (0x17B314, 0x206180).
     constinit GPointer<GPointer<layout::Game>>::Resolved Game::current = { "Game::current", 0x002D45F0 };
+    constinit GFunction<GPointer<foundry::ui::Font>(GPointer<layout::Game>, GPointer<const char>)>::Resolved Game::fontNamed = { "Game::fontNamed", Stdcall, { 0x00013CD0, "53 55 8B 6C 24 0C 56 8D 9D 7C 10 02 00 57 33 F6" } };
     // Read as the world by the loader's wait at 0x1F9130.
     constinit GPointer<GPointer<layout::World>>::Resolved World::current = { "World::current", 0x002D45D4 };
     // The clock's update at 0xBE3F0: cmp against [frame] at 0xBE3F3, movss xmm0, [retailStep]
@@ -32,6 +33,7 @@ namespace black
     constinit GPointer<GPointer<layout::PhysicsSystem>>::Resolved PhysicsSystem::current = { "PhysicsSystem::current", 0x002D45F4 };
 
     constinit GPointer<GPointer<hud::Display>>::Resolved Display::current = { "Display::current", 0x002D67F4 };
+    constinit GPointer<const hud::GammaRamp>::Resolved Display::gammaRamp = { "Display::gammaRamp", 0x002D68D8 };
     // 0xEE0 into the device's state at 0x279B50.
     constinit GPointer<hud::Viewport>::Resolved Display::viewport = { "Display::viewport", 0x0027AA30 };
     constinit GPointer<float>::Resolved Display::stageInset = { "Display::stageInset", 0x00295DA4 };
@@ -44,6 +46,9 @@ namespace black
     // Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to 0x20BC0A).
     constinit GPointer<GPointer<layout::FrontEnd>>::Resolved FrontEnd::current = { "FrontEnd::current", 0x002D199C };
     constinit GPointer<layout::FilmEntry>::Resolved FrontEnd::films = { "FrontEnd::films", 0x0029D9C8 };
+    // The text the front end's update compares the page with (0x12438A) and loads between
+    // pages (0x1244A2).
+    constinit GPointer<const char>::Resolved FrontEnd::emptyMovie = { "FrontEnd::emptyMovie", 0x002932E0 };
 
     // applyMaterial: mov eax, [esi*4+material]; cmp [esi*4+appliedTextures], eax (0x29FB0).
     constinit GPointer<bjit::Address>::Resolved Draw2D::material = { "Draw2D::material", 0x0056EF30 };
@@ -268,11 +273,13 @@ namespace black
             &aptLoadMovie,
             &aptGetVariable,
             &Game::current,
+            &Game::fontNamed,
             &World::current,
             &GameTimer::frame,
             &GameTimer::retailStep,
             &PhysicsSystem::current,
             &Display::current,
+            &Display::gammaRamp,
             &Display::viewport,
             &Display::stageInset,
             &PictureSetup::brightness,
@@ -280,6 +287,7 @@ namespace black
             &Language::speechSuffixes,
             &FrontEnd::current,
             &FrontEnd::films,
+            &FrontEnd::emptyMovie,
             &Draw2D::material,
             &Draw2D::appliedTextures,
             &Draw2D::appliedMaterial,

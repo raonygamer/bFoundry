@@ -2,6 +2,7 @@
 
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/MenuTiming.hpp>
+#include <foundry/ui/menus/LoadingScene.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
 #include <bjit/Recompiler.hpp>
@@ -31,7 +32,7 @@ namespace foundry
         m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_FrontEnd, m_FrameEnd, m_Fixes.films(), m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
         m_Scenes(m_FrameEnd, &m_Features.interface().canvas(), runner.Input, m_Features.controls()),
         m_PageScripts(m_FrontEnd, m_FrameEnd),
-        m_PageScenes(m_FrontEnd, m_FrameEnd, m_Scenes),
+        m_PageScenes(*runner.Recompiler, m_FrontEnd, m_FrameEnd, m_Scenes),
         m_OptionsMenu(m_FrontEnd, m_Texts, m_Options, m_Features.interface().selector()),
         m_TitleMenu(*runner.Recompiler, m_FrontEnd, runner.Presentation),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),
@@ -65,6 +66,11 @@ namespace foundry
         modsPage->Persistent = true;
         modsPage->Scene = &m_Browser;
         m_Mods.services().publish(this, I18NService, std::shared_ptr<const void>(std::shared_ptr<void>(), static_cast<const I18N*>(&m_Texts)));
+        m_PageScenes.replace(std::string(ui::menus::LoadingScene::Movie), []() -> std::unique_ptr<ui::scene::Scene>
+        {
+            auto scene = std::make_unique<ui::menus::LoadingScene>();
+            return scene->ready() ? std::move(scene) : nullptr;
+        });
         m_Mods.start();
     }
 }
