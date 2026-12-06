@@ -21,9 +21,15 @@ namespace foundry::ui::widgets
         using ColourTransform = std::array<float, 8>;
 
         constexpr ColourTransform Unchanged = { 1.f, 1.f, 1.f, 1.f, 0.f, 0.f, 0.f, 0.f };
-        // The longest timeline a script's loop or a sprite's ticks walk at once.
+        // The most frames one update plays.
         constexpr int MostTicks = 4;
+        // The most gotos a frame's script leads through at once.
+        constexpr int MostGotos = 8;
         constexpr float DefaultFrame = 1.f / 30.f;
+        // Apt draws at half intensity, which the game's gamma ramp brings back up (it is
+        // built about twice as bright, 0x176360): the movies' shapes hold their colours
+        // with 0x80 for full, alpha included, and are drawn at half; their text too.
+        constexpr float AptIntensity = 0.5f;
         // Flash's gutter between a text field's bounds and its text.
         constexpr float TextGutter = 2.f;
 
@@ -35,6 +41,15 @@ namespace foundry::ui::widgets
                 return std::min(static_cast<float>((argb >> shift) & 0xFF) / unit, 1.f);
             };
             return { channel(16), channel(8), channel(0), channel(24) };
+        }
+
+        std::array<float, 4> halved(std::array<float, 4> colour) noexcept
+        {
+            for (int index = 0; index < 3; ++index)
+            {
+                colour[index] *= AptIntensity;
+            }
+            return colour;
         }
 
         // inner, then outer.
@@ -78,14 +93,27 @@ namespace foundry::ui::widgets
             ColourTransform Colour = Unchanged;
         };
 
+        // The movie whose character it is, which an import makes another than the parent's.
+        const apt::MovieData* Movie = nullptr;
+        Clip* Parent = nullptr;
+        std::string Name;
+        // Its character in its movie, and the one its parent placed, which an import
+        // makes another.
         std::uint32_t Character = 0;
+        std::uint32_t Placed = 0;
         GPointer<const apt::CharacterHeader> Data;
         // The last frame's pose and this one's, which the draw goes between.
         Pose Before;
         Pose After;
-        // A sprite's: its timeline, its frame and its children by depth.
+        // A sprite's: its timeline, its frame, whether it plays and its children by depth.
         apt::MovieData::Timeline Frames;
         std::uint32_t Frame = 0;
+        bool Plays = true;
+        // Moved by a script: the timeline no longer poses it.
+        bool Scripted = false;
+        // A mask, which clips the depths above it to its shape and is not drawn itself.
+        // Unsupported: what it clips is drawn whole.
+        bool Mask = false;
         std::map<std::uint32_t, std::unique_ptr<Clip>> Children;
         // A text field's text, and the game's font it is drawn in.
         std::string Text;
@@ -100,6 +128,36 @@ namespace foundry::ui::widgets
                 child->settle();
             }
         }
+
+        std::string path() const
+        {
+            if (!Parent)
+            {
+                return {};
+            }
+            std::string above = Parent->path();
+            return above.empty() ? Name : above + "." + Name;
+        }
+
+        std::optional<std::uint32_t> frameOf(std::string_view label) const
+        {
+            for (std::uint32_t frame = 0; Movie && frame < Frames.Count; ++frame)
+            {
+                std::optional<std::uint32_t> found;
+                Movie->visit(Frames, frame, [&](std::uint32_t type, bjit::Address address)
+                {
+                    if (type == apt::FrameCommandType::Label && apt::sameName(Movie->text(GPointer<const apt::FrameLabel>(address)->Name), label))
+                    {
+                        found = frame;
+                    }
+                });
+                if (found)
+                {
+                    return found;
+                }
+            }
+            return std::nullopt;
+        }
     };
 
     MovieClip::MovieClip(std::string movie) :
@@ -110,21 +168,40 @@ namespace foundry::ui::widgets
 
     MovieClip::~MovieClip() = default;
 
+    const apt::MovieData* MovieClip::movie(std::string_view name)
+    {
+        for (auto& [movieName, data] : m_Movies)
+        {
+            if (apt::sameName(movieName, name))
+            {
+                return data ? &*data : nullptr;
+            }
+        }
+        std::optional<apt::MovieData> found = apt::MovieData::find(name);
+        if (!found)
+        {
+            // Looked for again next time: the front end may load its container later.
+            return nullptr;
+        }
+        return &*m_Movies.emplace_back(std::string(name), std::move(found)).second;
+    }
+
     bool MovieClip::resolve()
     {
         if (m_Main)
         {
             return true;
         }
-        m_Data = apt::MovieData::find(m_Name);
-        if (!m_Data)
+        const apt::MovieData* const data = movie(m_Name);
+        if (!data)
         {
             return false;
         }
         m_Main = std::make_unique<Clip>();
-        m_Main->Data = GPointer<const apt::CharacterHeader>(GPointer<const apt::MovieCharacter>::of(&m_Data->movie()).address());
-        m_Main->Frames = m_Data->timeline(m_Main->Data);
-        run(*m_Main, 0);
+        m_Main->Movie = data;
+        m_Main->Data = GPointer<const apt::CharacterHeader>(GPointer<const apt::MovieCharacter>::of(&data->movie()).address());
+        m_Main->Frames = data->timeline(m_Main->Data);
+        run(*m_Main, 0, true);
         m_Main->settle();
         return true;
     }
@@ -134,45 +211,153 @@ namespace foundry::ui::widgets
         resolve();
     }
 
-    std::optional<std::uint32_t> MovieClip::frameOf(std::string_view label) const
+    MovieClip::Clip* MovieClip::find(std::string_view path) const
     {
-        if (!m_Main)
+        Clip* clip = m_Main.get();
+        while (clip && !path.empty())
         {
-            return std::nullopt;
-        }
-        for (std::uint32_t frame = 0; frame < m_Main->Frames.Count; ++frame)
-        {
-            std::optional<std::uint32_t> found;
-            m_Data->visit(m_Main->Frames, frame, [&](std::uint32_t type, bjit::Address address)
+            const std::size_t dot = path.find('.');
+            const std::string_view name = path.substr(0, dot);
+            path = dot == std::string_view::npos ? std::string_view() : path.substr(dot + 1);
+            Clip* next = nullptr;
+            for (auto& [depth, child] : clip->Children)
             {
-                if (type == apt::FrameCommandType::Label && apt::sameName(m_Data->text(GPointer<const apt::FrameLabel>(address)->Name), label))
+                if (apt::sameName(child->Name, name))
                 {
-                    found = frame;
+                    next = child.get();
+                    break;
                 }
-            });
-            if (found)
+            }
+            clip = next;
+        }
+        return clip;
+    }
+
+    bool MovieClip::has(std::string_view path) const
+    {
+        return find(path) != nullptr;
+    }
+
+    std::optional<std::uint32_t> MovieClip::frame(std::string_view path) const
+    {
+        const Clip* const clip = find(path);
+        return clip ? std::optional(clip->Frame) : std::nullopt;
+    }
+
+    std::optional<std::uint32_t> MovieClip::frameCount(std::string_view path) const
+    {
+        const Clip* const clip = find(path);
+        return clip ? std::optional(clip->Frames.Count) : std::nullopt;
+    }
+
+    std::optional<std::uint32_t> MovieClip::frameOf(std::string_view path, std::string_view label) const
+    {
+        const Clip* const clip = find(path);
+        return clip ? clip->frameOf(label) : std::nullopt;
+    }
+
+    bool MovieClip::play(std::string_view path)
+    {
+        Clip* const clip = find(path);
+        if (clip)
+        {
+            clip->Plays = true;
+        }
+        return clip != nullptr;
+    }
+
+    bool MovieClip::stop(std::string_view path)
+    {
+        Clip* const clip = find(path);
+        if (clip)
+        {
+            clip->Plays = false;
+        }
+        return clip != nullptr;
+    }
+
+    bool MovieClip::goTo(std::string_view path, std::uint32_t frame, bool plays)
+    {
+        Clip* const clip = find(path);
+        if (!clip || clip->Frames.Count == 0)
+        {
+            return false;
+        }
+        clip->Plays = plays;
+        go(*clip, frame);
+        flush();
+        return true;
+    }
+
+    std::optional<scene::Point> MovieClip::position(std::string_view path) const
+    {
+        const Clip* const clip = find(path);
+        return clip ? std::optional(scene::Point{ clip->After.Matrix.X, clip->After.Matrix.Y }) : std::nullopt;
+    }
+
+    bool MovieClip::moveTo(std::string_view path, scene::Point at)
+    {
+        Clip* const clip = find(path);
+        if (!clip)
+        {
+            return false;
+        }
+        clip->Scripted = true;
+        clip->After.Matrix.X = at.X;
+        clip->After.Matrix.Y = at.Y;
+        return true;
+    }
+
+    void MovieClip::onFrame(std::string path, std::uint32_t frame, std::function<void()> handler)
+    {
+        m_Handlers.push_back({ .Path = std::move(path), .Frame = frame, .Handler = std::move(handler) });
+    }
+
+    void MovieClip::flush()
+    {
+        // Handlers run once the timelines are settled, as they may change any clip.
+        std::vector<std::size_t> due;
+        due.swap(m_Due);
+        for (const std::size_t index : due)
+        {
+            if (index < m_Handlers.size() && m_Handlers[index].Handler)
             {
-                return found;
+                const std::function<void()> handler = m_Handlers[index].Handler;
+                handler();
             }
         }
-        return std::nullopt;
     }
 
     float MovieClip::frameLength() const noexcept
     {
-        return m_Data && m_Data->movie().FrameMilliseconds != 0 ? static_cast<float>(m_Data->movie().FrameMilliseconds) / 1000.f : DefaultFrame;
+        const apt::MovieData* const data = m_Main ? m_Main->Movie : nullptr;
+        return data && data->movie().FrameMilliseconds != 0 ? static_cast<float>(data->movie().FrameMilliseconds) / 1000.f : DefaultFrame;
     }
 
-    std::uint32_t MovieClip::frame() const noexcept
+    std::unique_ptr<MovieClip::Clip> MovieClip::make(const apt::MovieData& data, std::uint32_t character, Clip* parent, std::string name)
     {
-        return m_Main ? m_Main->Frame : 0;
-    }
-
-    std::unique_ptr<MovieClip::Clip> MovieClip::make(std::uint32_t character) const
-    {
+        if (const std::optional<apt::MovieData::Imported> imported = data.imported(character))
+        {
+            const apt::MovieData* const from = movie(imported->Movie);
+            const std::optional<std::uint32_t> exported = from ? from->exported(imported->Name) : std::nullopt;
+            if (exported)
+            {
+                std::unique_ptr<Clip> clip = make(*from, *exported, parent, std::move(name));
+                clip->Placed = character;
+                return clip;
+            }
+            if (!from)
+            {
+                Logger::warn("ui: movie {} not loaded for {}'s {}", imported->Movie, m_Name, imported->Name);
+            }
+        }
         auto clip = std::make_unique<Clip>();
+        clip->Movie = &data;
+        clip->Parent = parent;
+        clip->Name = std::move(name);
         clip->Character = character;
-        clip->Data = m_Data->character(character);
+        clip->Placed = character;
+        clip->Data = data.character(character);
         if (!clip->Data)
         {
             return clip;
@@ -180,17 +365,17 @@ namespace foundry::ui::widgets
         switch (clip->Data->Type)
         {
         case apt::CharacterType::Sprite:
-            clip->Frames = m_Data->timeline(clip->Data);
-            run(*clip, 0);
+            clip->Frames = data.timeline(clip->Data);
+            run(*clip, 0, true);
             break;
         case apt::CharacterType::Text: {
             const apt::TextCharacter& field = *GPointer<const apt::TextCharacter>(clip->Data.address());
-            clip->Text = shown(field);
-            const GPointer<const apt::CharacterHeader> font = m_Data->character(field.Font);
+            clip->Text = shown(data, field);
+            const GPointer<const apt::CharacterHeader> font = data.character(field.Font);
             const GPointer<fixes::layout::Game> game = black::Game::current ? *black::Game::current : nullptr;
             if (font && font->Type == apt::CharacterType::Font && game && black::Game::fontNamed)
             {
-                clip->Font = black::Game::fontNamed(game, m_Data->pointer(GPointer<const apt::FontCharacter>(font.address())->Name)).address();
+                clip->Font = black::Game::fontNamed(game, data.pointer(GPointer<const apt::FontCharacter>(font.address())->Name)).address();
             }
             break;
         }
@@ -201,9 +386,9 @@ namespace foundry::ui::widgets
         return clip;
     }
 
-    void MovieClip::run(Clip& clip, std::uint32_t frame) const
+    void MovieClip::run(Clip& clip, std::uint32_t frame, bool live)
     {
-        m_Data->visit(clip.Frames, frame, [&](std::uint32_t type, bjit::Address address)
+        clip.Movie->visit(clip.Frames, frame, [&](std::uint32_t type, bjit::Address address)
         {
             if (type == apt::FrameCommandType::PlaceObject)
             {
@@ -214,20 +399,93 @@ namespace foundry::ui::widgets
                 clip.Children.erase(GPointer<const apt::RemoveObject>(address)->Depth);
             }
         });
+        if (live)
+        {
+            act(clip, frame);
+        }
     }
 
-    void MovieClip::place(Clip& parent, const apt::PlaceObject& command) const
+    void MovieClip::act(Clip& clip, std::uint32_t frame)
+    {
+        const apt::MovieData& data = *clip.Movie;
+        std::optional<apt::MovieData::TimelineScript> script;
+        data.visit(clip.Frames, frame, [&](std::uint32_t type, bjit::Address address)
+        {
+            if (type == apt::FrameCommandType::Action)
+            {
+                if (std::optional<apt::MovieData::TimelineScript> own = data.timelineScript(*GPointer<const apt::FrameAction>(address)))
+                {
+                    script = own;
+                }
+            }
+            else if (type == apt::FrameCommandType::StartSound)
+            {
+                const GPointer<const apt::CharacterHeader> sound = data.character(GPointer<const apt::StartSound>(address)->Character);
+                if (sound && sound->Type == apt::CharacterType::Sound)
+                {
+                    const std::uint32_t number = GPointer<const apt::SoundCharacter>(sound.address())->Number;
+                    if (Sound)
+                    {
+                        Sound(number);
+                    }
+                    else if (black::FrontEnd::playSound)
+                    {
+                        black::FrontEnd::playSound(number);
+                    }
+                }
+            }
+        });
+        if (!m_Handlers.empty())
+        {
+            const std::string path = clip.path();
+            for (std::size_t index = 0; index < m_Handlers.size(); ++index)
+            {
+                if (m_Handlers[index].Frame == frame && apt::sameName(m_Handlers[index].Path, path))
+                {
+                    m_Due.push_back(index);
+                }
+            }
+        }
+        if (!script)
+        {
+            return;
+        }
+        if (script->Plays)
+        {
+            clip.Plays = *script->Plays;
+        }
+        std::optional<std::uint32_t> target = script->Frame;
+        if (!target && !script->Label.empty())
+        {
+            target = clip.frameOf(script->Label);
+        }
+        // A script that goes to its own frame again goes no further.
+        if (target && *target != frame && m_Gotos < MostGotos)
+        {
+            ++m_Gotos;
+            go(clip, *target);
+            --m_Gotos;
+        }
+    }
+
+    void MovieClip::place(Clip& parent, const apt::PlaceObject& command)
     {
         std::unique_ptr<Clip>& slot = parent.Children[command.Depth];
         const bool character = (command.Flags & apt::PlaceObject::HasCharacter) != 0;
-        const bool created = character && (!slot || (command.Flags & apt::PlaceObject::Move) == 0 || slot->Character != command.Character);
+        const bool created = character && (!slot || (command.Flags & apt::PlaceObject::Move) == 0 || slot->Placed != command.Character);
         if (created)
         {
-            slot = make(command.Character);
+            std::string name = (command.Flags & apt::PlaceObject::HasName) != 0 ? std::string(parent.Movie->text(command.Name)) : std::string();
+            slot = make(*parent.Movie, command.Character, &parent, std::move(name));
+            slot->Mask = (command.Flags & apt::PlaceObject::HasClipDepth) != 0;
         }
         else if (!slot)
         {
             parent.Children.erase(command.Depth);
+            return;
+        }
+        else if (slot->Scripted)
+        {
             return;
         }
         Clip::Pose& pose = slot->After;
@@ -247,7 +505,7 @@ namespace foundry::ui::widgets
         }
     }
 
-    void MovieClip::advance(Clip& clip, bool main) const
+    void MovieClip::advance(Clip& clip)
     {
         // The clips already there play their frame first; what this frame places starts at
         // its first.
@@ -255,35 +513,33 @@ namespace foundry::ui::widgets
         {
             if (child->Frames.Count > 1)
             {
-                advance(*child, false);
+                advance(*child);
             }
         }
-        if (clip.Frames.Count <= 1)
+        if (clip.Frames.Count <= 1 || !clip.Plays)
         {
             return;
         }
         if (clip.Frame + 1 < clip.Frames.Count)
         {
-            run(clip, ++clip.Frame);
+            run(clip, ++clip.Frame, true);
         }
         else
         {
             go(clip, 0);
         }
-        if (main && m_Loop && clip.Frame == m_Loop->At)
-        {
-            go(clip, m_Loop->To);
-        }
     }
 
-    void MovieClip::go(Clip& clip, std::uint32_t frame) const
+    void MovieClip::go(Clip& clip, std::uint32_t frame)
     {
         frame = std::min(frame, clip.Frames.Count - 1);
         if (frame > clip.Frame)
         {
+            // Only the frame it goes to runs its script, as in Flash.
             while (clip.Frame < frame)
             {
-                run(clip, ++clip.Frame);
+                ++clip.Frame;
+                run(clip, clip.Frame, clip.Frame == frame);
             }
             return;
         }
@@ -293,13 +549,16 @@ namespace foundry::ui::widgets
         struct Planned
         {
             std::uint32_t Character = 0;
+            std::string Name;
+            bool Mask = false;
             Clip::Pose Pose;
         };
 
+        const apt::MovieData& data = *clip.Movie;
         std::map<std::uint32_t, Planned> plan;
         for (std::uint32_t at = 0; at <= frame; ++at)
         {
-            m_Data->visit(clip.Frames, at, [&](std::uint32_t type, bjit::Address address)
+            data.visit(clip.Frames, at, [&](std::uint32_t type, bjit::Address address)
             {
                 if (type == apt::FrameCommandType::RemoveObject)
                 {
@@ -314,7 +573,7 @@ namespace foundry::ui::widgets
                 const auto found = plan.find(command.Depth);
                 if ((command.Flags & apt::PlaceObject::HasCharacter) != 0 && (found == plan.end() || (command.Flags & apt::PlaceObject::Move) == 0 || found->second.Character != command.Character))
                 {
-                    plan[command.Depth] = { .Character = command.Character, .Pose = {} };
+                    plan[command.Depth] = { .Character = command.Character, .Name = (command.Flags & apt::PlaceObject::HasName) != 0 ? std::string(data.text(command.Name)) : std::string(), .Mask = (command.Flags & apt::PlaceObject::HasClipDepth) != 0, .Pose = {} };
                 }
                 else if (found == plan.end())
                 {
@@ -336,25 +595,30 @@ namespace foundry::ui::widgets
         std::erase_if(clip.Children, [&](const auto& entry)
         {
             const auto found = plan.find(entry.first);
-            return found == plan.end() || found->second.Character != entry.second->Character;
+            return found == plan.end() || found->second.Character != entry.second->Placed;
         });
-        for (const auto& [depth, planned] : plan)
+        clip.Frame = frame;
+        for (auto& [depth, planned] : plan)
         {
             std::unique_ptr<Clip>& slot = clip.Children[depth];
             if (!slot)
             {
-                slot = make(planned.Character);
+                slot = make(data, planned.Character, &clip, std::move(planned.Name));
+                slot->Mask = planned.Mask;
             }
-            slot->After = planned.Pose;
-            slot->Before = planned.Pose;
+            if (!slot->Scripted)
+            {
+                slot->After = planned.Pose;
+                slot->Before = planned.Pose;
+            }
         }
-        clip.Frame = frame;
+        act(clip, frame);
     }
 
-    std::string MovieClip::shown(const apt::TextCharacter& field) const
+    std::string MovieClip::shown(const apt::MovieData& data, const apt::TextCharacter& field) const
     {
-        const std::string_view variable = m_Data->text(field.Variable);
-        const std::string_view source = variable.empty() ? m_Data->text(field.Text) : variable;
+        const std::string_view variable = data.text(field.Variable);
+        const std::string_view source = variable.empty() ? data.text(field.Text) : variable;
         if (Text)
         {
             return Text(source);
@@ -387,19 +651,21 @@ namespace foundry::ui::widgets
                 break;
             }
             m_Main->settle();
-            advance(*m_Main, true);
+            advance(*m_Main);
+            flush();
         }
     }
 
     void MovieClip::draw(scene::Painter& painter)
     {
-        if (!m_Main || m_Data->movie().Width == 0 || m_Data->movie().Height == 0)
+        const apt::MovieCharacter* const stageOf = m_Main ? &m_Main->Movie->movie() : nullptr;
+        if (!stageOf || stageOf->Width == 0 || stageOf->Height == 0)
         {
             return;
         }
         const scene::Point size = widget().Size;
         const scene::Affine base = painter.transform();
-        const scene::Affine stage = scene::Affine::scaling({ size.X / static_cast<float>(m_Data->movie().Width), size.Y / static_cast<float>(m_Data->movie().Height) });
+        const scene::Affine stage = scene::Affine::scaling({ size.X / static_cast<float>(stageOf->Width), size.Y / static_cast<float>(stageOf->Height) });
         draw(painter, *m_Main, base * stage, Unchanged, std::clamp(m_Elapsed / frameLength(), 0.f, 1.f));
         painter.setTransform(base);
     }
@@ -413,6 +679,10 @@ namespace foundry::ui::widgets
         for (std::size_t index = 0; index < own.size(); ++index)
         {
             own[index] = mix(clip.Before.Colour[index], clip.After.Colour[index], between);
+        }
+        if (clip.Mask)
+        {
+            return;
         }
         const scene::Affine world = parent * matrix;
         const ColourTransform colour = combined(outer, own);
@@ -430,7 +700,7 @@ namespace foundry::ui::widgets
             }
             break;
         case apt::CharacterType::Shape: {
-            const GPointer<const apt::Geometry> geometry = m_Data->geometry(clip.Character, *GPointer<const apt::ShapeCharacter>(clip.Data.address()));
+            const GPointer<const apt::Geometry> geometry = clip.Movie->geometry(clip.Character, *GPointer<const apt::ShapeCharacter>(clip.Data.address()));
             if (!geometry || !geometry->Meshes)
             {
                 break;
@@ -443,9 +713,23 @@ namespace foundry::ui::widgets
                 {
                     continue;
                 }
-                const scene::Colour tint = applied(colour, channels(mesh.Colour, 128.f));
+                const scene::Colour tint = applied(colour, halved(channels(mesh.Colour, 128.f)));
                 const GPointer<const apt::Vertex> vertices = mesh.Corners->Vertices;
                 const GPointer<const apt::TexturedTriangles> textured = mesh.textured();
+                if (mesh.Corners->Kind == apt::Triangles::Lines)
+                {
+                    // A hairline: a unit of the canvas across, however the clip is scaled.
+                    const float scale = world.uniformScale();
+                    for (std::uint32_t corner = 0; corner + 1 < mesh.Corners->Count && scale > 0.f; corner += 2)
+                    {
+                        painter.line({ vertices[corner].X, vertices[corner].Y }, { vertices[corner + 1].X, vertices[corner + 1].Y }, tint, 1.f / scale);
+                    }
+                    continue;
+                }
+                if (mesh.Corners->Kind != apt::Triangles::TriangleList)
+                {
+                    continue;
+                }
                 for (std::uint32_t corner = 0; corner + 2 < mesh.Corners->Count; corner += 3)
                 {
                     const std::array<scene::Point, 3> corners = { scene::Point{ vertices[corner].X, vertices[corner].Y }, scene::Point{ vertices[corner + 1].X, vertices[corner + 1].Y }, scene::Point{ vertices[corner + 2].X, vertices[corner + 2].Y } };
@@ -454,7 +738,7 @@ namespace foundry::ui::widgets
                         painter.triangle(corners[0], corners[1], corners[2], tint);
                         continue;
                     }
-                    const apt::MovieData::Texturing texturing = m_Data->texturing(*textured);
+                    const apt::MovieData::Texturing texturing = clip.Movie->texturing(*textured);
                     const scene::Affine mapping = affine(texturing.Mapping);
                     painter.texturedTriangle(texturing.Texture, corners, { mapping.apply(corners[0]), mapping.apply(corners[1]), mapping.apply(corners[2]) }, tint);
                 }
@@ -472,7 +756,7 @@ namespace foundry::ui::widgets
                                                                                                                                                                     : scene::TextAlign::Left;
             const float x = align == scene::TextAlign::Left ? field.Bounds.Left + TextGutter : align == scene::TextAlign::Right ? field.Bounds.Right - TextGutter
                                                                                                                                 : (field.Bounds.Left + field.Bounds.Right) * 0.5f;
-            painter.text(clip.Text, { x, field.Bounds.Top + TextGutter }, field.Size * TextScale, applied(colour, channels(field.Colour, 255.f)), align, false, clip.Font);
+            painter.text(clip.Text, { x, field.Bounds.Top + TextGutter }, field.Size * TextScale, applied(colour, halved(channels(field.Colour, 255.f))), align, false, clip.Font);
             break;
         }
         default:

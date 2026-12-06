@@ -4,18 +4,11 @@
 
 #include <foundry/ui/scene/Geometry.hpp>
 
-#include <array>
-#include <cstdint>
 #include <string_view>
 
 namespace foundry::interface
 {
     class GameCanvas;
-
-    namespace layout
-    {
-        struct GammaRamp;
-    }
 }
 
 namespace foundry::ui::scene
@@ -75,15 +68,6 @@ namespace foundry::ui::scene
             m_Tint = tint;
         }
 
-        // Shows the red, green and blue of every colour drawn through ramp, or as they are
-        // where null: as the stack shows a scene through the game's gamma ramp, which its
-        // fade and brightness build (Scene::fadesWithGame). Beneath the tint, which the
-        // widgets set. A texture's texels are scaled as white is, not curved.
-        void setRamp(const interface::layout::GammaRamp* ramp) noexcept
-        {
-            m_Ramp = ramp;
-        }
-
         void rectangle(const Rect& rect, Colour colour);
         // The rectangle's border, thickness inside it.
         void outline(const Rect& rect, Colour colour, float thickness);
@@ -112,6 +96,5 @@ namespace foundry::ui::scene
         Affine m_Transform;
         float m_Opacity = 1.f;
         Colour m_Tint = { 1.f, 1.f, 1.f, 1.f };
-        const interface::layout::GammaRamp* m_Ramp = nullptr;
     };
 }

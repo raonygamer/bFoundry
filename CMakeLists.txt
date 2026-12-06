@@ -227,6 +227,7 @@ add_library(bFoundry SHARED
     src/ui/FrontEndUpdate.cpp
     src/ui/MenuFont.cpp
     src/ui/MenuScript.cpp
+    src/ui/PageScene.cpp
     src/ui/PageScenes.cpp
     src/ui/PageScripts.cpp
     src/ui/PointerNavigation.cpp
@@ -241,6 +242,7 @@ add_library(bFoundry SHARED
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
     src/ui/menus/LoadingScene.cpp
+    src/ui/menus/PressStartScene.cpp
     src/ui/mods/BrowserView.cpp
     src/ui/mods/ModBrowser.cpp
     src/ui/mods/ModCatalog.cpp

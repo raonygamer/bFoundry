@@ -133,6 +133,95 @@ namespace foundry::apt
         return { m_Entry->Pages[image->Page], { image->Width * own.A, image->Height * own.B, image->Width * own.C, image->Height * own.D, image->U + image->Width * own.X, image->V + image->Height * own.Y } };
     }
 
+    std::optional<MovieData::Imported> MovieData::imported(std::uint32_t character) const noexcept
+    {
+        const bjit::Address imports = resolve(m_Movie->Imports.address());
+        for (std::uint32_t index = 0; imports != 0 && index < m_Movie->ImportCount; ++index)
+        {
+            const GPointer<const Import> entries(imports);
+            const Import& entry = entries[index];
+            if (entry.Character != character)
+            {
+                continue;
+            }
+            // "../FEAudio/FEAudio": the movie is the last part.
+            std::string_view file = text(entry.File);
+            if (const std::size_t slash = file.rfind('/'); slash != std::string_view::npos)
+            {
+                file.remove_prefix(slash + 1);
+            }
+            return Imported{ .Movie = file, .Name = text(entry.Name) };
+        }
+        return std::nullopt;
+    }
+
+    std::optional<std::uint32_t> MovieData::exported(std::string_view name) const noexcept
+    {
+        const bjit::Address exports = resolve(m_Movie->Exports.address());
+        for (std::uint32_t index = 0; exports != 0 && index < m_Movie->ExportCount; ++index)
+        {
+            const GPointer<const Export> entries(exports);
+            const Export& entry = entries[index];
+            if (sameName(text(entry.Name), name))
+            {
+                return entry.Character;
+            }
+        }
+        return std::nullopt;
+    }
+
+    std::optional<MovieData::TimelineScript> MovieData::timelineScript(const FrameAction& action) const noexcept
+    {
+        // ActionScript's opcodes, Apt's encoding: those from 0x80 have their operand at the
+        // next 4-byte boundary.
+        constexpr std::uint8_t End = 0x00;
+        constexpr std::uint8_t Play = 0x06;
+        constexpr std::uint8_t Stop = 0x07;
+        constexpr std::uint8_t GotoFrame = 0x81;
+        constexpr std::uint8_t GotoLabel = 0x8C;
+        // Longer is not a timeline's script.
+        constexpr std::uint32_t MostOperations = 8;
+
+        bjit::Address at = resolve(action.Actions);
+        if (at == 0)
+        {
+            return std::nullopt;
+        }
+        TimelineScript script;
+        for (std::uint32_t count = 0; count < MostOperations; ++count)
+        {
+            const std::uint8_t operation = *GPointer<const std::uint8_t>(at++);
+            const bjit::Address operand = (at + 3) & ~bjit::Address(3);
+            switch (operation)
+            {
+            case End:
+                return script;
+            case Play:
+                script.Plays = true;
+                break;
+            case Stop:
+                script.Plays = false;
+                break;
+            case GotoFrame:
+                // A goto stops there, unless a Play follows, as gotoAndPlay compiles to.
+                script.Frame = *GPointer<const std::uint32_t>(operand);
+                script.Label = {};
+                script.Plays = false;
+                at = operand + 4;
+                break;
+            case GotoLabel:
+                script.Label = text(*GPointer<const GPointer<const char>>(operand));
+                script.Frame.reset();
+                script.Plays = false;
+                at = operand + 4;
+                break;
+            default:
+                return std::nullopt;
+            }
+        }
+        return std::nullopt;
+    }
+
     std::string_view MovieData::text(GPointer<const char> text) const noexcept
     {
         const bjit::Address address = resolve(text.address());

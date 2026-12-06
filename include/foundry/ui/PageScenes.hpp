@@ -33,7 +33,8 @@ namespace foundry::ui
     // loads the empty movie in its place, and the scene is made and pushed as the movie
     // would have loaded, and taken off once the level loads another movie or the front end
     // goes. The front end runs a page as it runs a movie's, its name, transitions and films
-    // included. See docs/native-menus.md. On the title's thread.
+    // included. A PageScene takes the front end's updates while shown and plays out as it is
+    // let go. See docs/native-menus.md. On the title's thread.
     class FOUNDRY_API PageScenes
     {
     public:
@@ -83,11 +84,15 @@ namespace foundry::ui
         const Entry* find(std::string_view movie) const noexcept;
         // As movie loads into level: whether a scene shows in its place.
         bool load(std::uint32_t level, std::string_view movie);
-        void takeOff(Level& level);
+        // Takes the level's scene off; a PageScene let go plays out first, where it does.
+        void takeOff(Level& level, bool letGo = false);
+        void takeOff(scene::Scene* shown);
 
         scene::SceneManager& m_Scenes;
         std::vector<Entry> m_Entries;
         std::array<Level, LevelCount> m_Levels;
+        // PageScenes let go that play out, taken off once they have.
+        std::vector<scene::Scene*> m_Leaving;
         // Last, so that its hook goes first.
         hooks::OwnedHookGroup m_Hooks;
     };

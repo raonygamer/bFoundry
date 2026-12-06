@@ -27,6 +27,7 @@ namespace foundry::apt
         Text = 2,
         Font = 3,
         Sprite = 5,
+        Sound = 6,
         Image = 7,
         Movie = 9,
     };
@@ -47,12 +48,20 @@ namespace foundry::apt
         float X, Y;
     };
 
-    // A mesh's triangles, three vertices each.
+    // A mesh's vertices: triangles, three vertices each, or lines.
     struct Triangles
     {
+        // In Kind.
+        static constexpr std::uint16_t TriangleList = 0;
+        // Hairlines, two vertices each, as the rulers in the common movie.
+        static constexpr std::uint16_t Lines = 2;
+
         GPointer<const Vertex> Vertices;
-        std::uint32_t Count;
+        std::uint16_t Count;
+        std::uint16_t Kind;
     };
+
+    static_assert(sizeof(Triangles) == 8);
 
     // A textured mesh's triangles, then how its vertices map onto its texture.
     struct TexturedTriangles
@@ -136,6 +145,33 @@ namespace foundry::apt
 
     static_assert(offsetof(TextCharacter, Size) == 0x24 && offsetof(TextCharacter, Variable) == 0x38);
 
+    // A sound: the number Apt hands the game's StartSound, which plays the sound of that
+    // number (black::FrontEnd::playSound).
+    struct SoundCharacter
+    {
+        CharacterHeader Header;
+        std::uint32_t Number;
+    };
+
+    // A character a movie takes from another: the file names the movie, as
+    // "../FEAudio/FEAudio", and the name is the other's export.
+    struct Import
+    {
+        GPointer<const char> File;
+        GPointer<const char> Name;
+        std::uint32_t Character;
+        Padding<4> Unknown0C;
+    };
+
+    static_assert(sizeof(Import) == 0x10);
+
+    // A character a movie lets others import by name.
+    struct Export
+    {
+        GPointer<const char> Name;
+        std::uint32_t Character;
+    };
+
     // A sprite: its timeline.
     struct SpriteCharacter
     {
@@ -157,9 +193,13 @@ namespace foundry::apt
         std::uint32_t Width;
         std::uint32_t Height;
         std::uint32_t FrameMilliseconds;
+        std::uint32_t ImportCount;
+        GPointer<const Import> Imports;
+        std::uint32_t ExportCount;
+        GPointer<const Export> Exports;
     };
 
-    static_assert(offsetof(MovieCharacter, Characters) == 0x18 && offsetof(MovieCharacter, FrameMilliseconds) == 0x24);
+    static_assert(offsetof(MovieCharacter, Characters) == 0x18 && offsetof(MovieCharacter, FrameMilliseconds) == 0x24 && offsetof(MovieCharacter, Exports) == 0x34);
 
     // The commands a frame runs, in full, by their type.
     struct FrameCommandType
@@ -168,6 +208,21 @@ namespace foundry::apt
         static constexpr std::uint32_t Label = 2;
         static constexpr std::uint32_t PlaceObject = 3;
         static constexpr std::uint32_t RemoveObject = 4;
+        static constexpr std::uint32_t StartSound = 6;
+    };
+
+    // A frame's script, ActionScript bytecode.
+    struct FrameAction
+    {
+        std::uint32_t Type;
+        bjit::Address Actions;
+    };
+
+    // Starts a sound character.
+    struct StartSound
+    {
+        std::uint32_t Type;
+        std::uint32_t Character;
     };
 
     // Places a character at a depth, or changes what is there, as a SWF PlaceObject2.
@@ -307,6 +362,11 @@ namespace foundry::apt
         // its container loaded.
         static std::optional<MovieData> find(std::string_view name) noexcept;
 
+        bjit::Address aptData() const noexcept
+        {
+            return m_Entry->AptData;
+        }
+
         const MovieCharacter& movie() const noexcept
         {
             return *m_Movie;
@@ -336,6 +396,30 @@ namespace foundry::apt
                 }
             }
         }
+
+        // Where a character comes from another movie: that movie, by the name Apt gives it
+        // ("feaudio" for "../FEAudio/FEAudio"), and the name it exports it by.
+        struct Imported
+        {
+            std::string_view Movie;
+            std::string_view Name;
+        };
+
+        // What a frame's script does to its timeline, where that is all it does: stop, play,
+        // or go to a frame or a label, in the order Flash leaves them.
+        struct TimelineScript
+        {
+            std::optional<bool> Plays;
+            std::optional<std::uint32_t> Frame;
+            std::string_view Label;
+        };
+
+        std::optional<Imported> imported(std::uint32_t character) const noexcept;
+        // The character the movie exports as name.
+        std::optional<std::uint32_t> exported(std::string_view name) const noexcept;
+        // A frame's script, read where it holds only Stop, Play, GotoFrame and GotoLabel:
+        // none where it does anything else, which the scene playing it does instead.
+        std::optional<TimelineScript> timelineScript(const FrameAction& action) const noexcept;
 
         // A shape's geometry, or null.
         GPointer<const Geometry> geometry(std::uint32_t index, const ShapeCharacter& shape) const noexcept;

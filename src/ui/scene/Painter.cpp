@@ -3,7 +3,6 @@
 #include "DrawList.hpp"
 
 #include <foundry/interface/GameCanvas.hpp>
-#include <foundry/interface/HUDLayout.hpp>
 
 #include <algorithm>
 
@@ -17,16 +16,7 @@ namespace foundry::ui::scene
 
     Colour Painter::shown(Colour colour) const noexcept
     {
-        Colour drawn = faded(tinted(colour, m_Tint), m_Opacity);
-        if (m_Ramp)
-        {
-            const auto through = [](const std::array<std::uint8_t, 256>& levels, float value)
-            {
-                return static_cast<float>(levels[static_cast<std::size_t>(std::clamp(value, 0.f, 1.f) * 255.f + 0.5f)]) / 255.f;
-            };
-            drawn = { through(m_Ramp->Red, drawn[0]), through(m_Ramp->Green, drawn[1]), through(m_Ramp->Blue, drawn[2]), drawn[3] };
-        }
-        return drawn;
+        return faded(tinted(colour, m_Tint), m_Opacity);
     }
 
     float Painter::width() const noexcept

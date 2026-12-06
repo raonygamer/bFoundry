@@ -105,6 +105,8 @@ namespace black
     constinit GFunction<void()>::Resolved FrontEnd::draw = { "FrontEnd::draw", Cdecl, { 0x00121E60, "8A 87 0F 39 00 00 84 C0 56 0F 84 ? ? ? ? 8A 87 13 39 00 00 84 C0 0F 84" } };
     // On the player at 0x2ED40C, while the byte at 0x2ED408 is 1.
     constinit GFunction<void()>::Resolved FrontEnd::rebuildText = { "FrontEnd::rebuildText", Cdecl, { 0x000ECA90, "A1 ? ? ? ? 85 C0 74 1C 8B 40 18 8B 08 56 8B 71 50" } };
+    // sprintf("%d", number), then plays the sound named that (0x1489D0, 0x148BF0).
+    constinit GFunction<void(std::uint32_t)>::Resolved FrontEnd::playSound = { "FrontEnd::playSound", Cdecl, { 0x0011A610, "A1 ? ? ? ? 8B 54 24 04 8B 88 C8 D3 00 00" } };
     // Calls installAptFuncs (0x122037), then
     // AptAllocatorInitialize (0x12205C) and AptInitialize (0x1220F3).
     constinit GPointer<void>::Resolved FrontEnd::startApt = { "FrontEnd::startApt", { 0x00121FC0, "55 8B EC 83 E4 F0 83 EC 48 A1 ? ? ? ? 0F" }, SymbolKind::Function };
@@ -224,6 +226,7 @@ namespace black
             &Allocator::free,
             &FrontEnd::draw,
             &FrontEnd::rebuildText,
+            &FrontEnd::playSound,
             &FrontEnd::startApt,
             &FrontEnd::stopApt,
             &FrontEnd::registerNative,

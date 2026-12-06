@@ -26,7 +26,7 @@ For a page, the loader goes on as before, so:
 - The front end calls `Prepare` each update while `PageState` is 1, and starts the page (2) once it returns "true". "Empty" has no `Prepare`, so `PageScenes` sets `PageState` to 2 once the page has loaded.
 - The films, which the front end state plays, are not Apt's and go on as before.
 
-The scenes `PageScenes` makes fade with the game: the front end fades the screen through `Display::Fade` (0xD5B0, set by 0x15A8A0). 0x176360 builds the gamma ramp (`Display::gammaRamp`, 0x2D68D8) as `min(255, 2.2 · (Brightness + 1) · gain · Fade · (i / 255)^1.2)` for each channel, and D3DDevice_SetGammaRamp (inlined at 0x17643F) copies it into the device. bRunner applies that ramp to the game's picture only, not to the runtime's interface pass. The scene stack passes the ramp to the painter for those scenes (`Scene::fadesWithGame`, `Painter::setRamp`), and the painter maps each colour it is given through the ramp. Solid fills therefore come out as the game shows them. A textured or text draw has only its tint mapped, not its texels, so mid-tones in artwork are a little brighter than the game's curve. Measured against the original loading screen, the mean brightness of the steady-state frames agrees within 3%.
+The scenes are part of the game's picture: the runtime's canvas draws through the game's own 2D batch (`interface::GameCanvas`), so the game's gamma ramp applies to them as to everything else, the screen fade (`Display::Fade`, 0xD5B0, set by 0x15A8A0) included. 0x176360 builds that ramp (`Display::gammaRamp`, 0x2D68D8) as `min(255, 2.2 · (Brightness + 1) · gain · Fade · (i / 255)^1.2)` for each channel, about twice as bright as linear. D3DDevice_SetGammaRamp (inlined at 0x17643F) copies it into the device. Apt draws at half intensity for that ramp to bring back up, and `MovieClip` draws the movies' colours as Apt does. Measured against the original, the loading screen's steady-state frames agree within 1% in mean brightness, and the title screen's rails within 3%.
 
 ## Drawing from the movies' own data
 
@@ -39,9 +39,34 @@ A movie's look and motion are data: its shapes and their texture pages, its spri
 
 Text fields show the game's string for "$NAME" variables, in the game's font the movie's font stands for. The game maps the font name with `Game::fontNamed` (0x13CD0): "ITC Machine Std" is its first font, "Eurostile LT Std" its second.
 
+What else `MovieClip` reads from the data:
+- **Colours.** A shape's colours hold 0x80 for full, alpha included. Apt draws shapes and text at half intensity, which the gamma ramp doubles.
+- **Mesh kinds.** A mesh's vertex count is its low 16 bits; the high 16 give its kind. Kind 0 is a triangle list. Kind 2 is hairlines, two vertices each, as the rulers in the common movie, drawn one canvas unit across.
+- **Imports.** A movie imports characters from others: the common movie's art, FEAudio's sounds. Each import names a file, as "../FEAudio/FEAudio", whose last part is the movie, and the name the movie exports it by (`MovieData::imported`, `exported`; the movie's imports at 0x28, its exports at 0x30).
+- **Sounds.** Frame command 6 starts a sound character (type 6). Its number goes to the game's StartSound, Apt's callback at gAptFuncs + 0x5C (`FrontEnd::playSound`, 0x11A610), which plays the sound named by that number.
+- **Scripts.** A frame's script that only stops, plays or goes to a frame or a label (`MovieData::timelineScript`) runs as Flash runs it: a goto stops unless a Play follows it. Only the frame a goto reaches runs its script. Other scripts are the scene's to do: `MovieClip::onFrame` runs the scene's code when a clip reaches a frame, and the clips' controls (`play`, `stop`, `goTo`, `moveTo`) do what the scripts' gotoAndPlay and _x did, by the clip's path of instance names ("Main.ButtonSelector"). A clip a script has moved no longer takes the timeline's motion, as in Flash.
+- **Masks.** A clip placed with a clip depth is a mask. It is not drawn, and what it would clip is drawn whole, as the painter cannot clip yet.
+
+## Pages that run as the movie did
+
+A scene for a page derives from `ui::PageScene`, a `WidgetScene`. `PageScenes` gives it each front end update while it is shown (`PageScene::frontEndUpdate`), after the front end has read the frame's press into `FrontEnd::Input`, as the movie's Update read `FEInputId`. The game's controller handling therefore stays the game's: the player's port and the start press. The scene is not modal, and Back does not close it. A movie's Update takes the press only while `FERelease` is 0.
+
+When the level loads another movie, the page is let go, as the front end calls the movie's Release. A scene that plays out (`PageScene::release`) stays shown under what comes next until `playedOut()`. The original waited for the movie's closing before loading the next page (`FERelease` 2, then 1 once Main's last frame shows). Here the closing overlaps the next page's opening.
+
 ## The loading screen
 
-`ui::menus::LoadingScene` stands in for `Loading_screen` at level 5. It is a `MovieClip` of loading_screen, the stage centred in the 4:3 area. The scene loops it as the movie's script does, which at frame 69 goes back to the "loop" label. It takes no input.
+`ui::menus::LoadingScene` stands in for `Loading_screen` at level 5. It is a `MovieClip` of loading_screen, the stage centred in the 4:3 area. The movie's script at frame 69 goes back to the "loop" label, and `MovieClip` runs it. It takes no input.
+
+## PRESS START
+
+`ui::menus::PressStartScene` stands in for `PressStart` at level 4, a `MovieClip` of pressstart: the BLACK logo, the legal text, the rulers and their backdrops from the common movie, and "PRESS START" under the selector. It does what the page's script did:
+- **Prepare and PagePrepare.** Plays SNDOpen from its second frame. Sets `FECurrentFmv` to 2, `FELoopFmv` and `FEAllowAttractMode` to 1: the film behind the page, looped, and the attract mode.
+- **Each update.** Keeps the selector on its button (LockSelectorPos).
+- **Main's frame 124 (Flash's 125).** The opening has played. It plays the selector, gives the press its action and calls `ListenForPlayer(0)`, with which the game takes the next start press of any controller as the player's, then stops Main. On Xbox (`FEPlatform`), the action is the `StartBootCheckProfile` native; elsewhere it is the IntroCredits page.
+- **Confirm.** Runs the action, unless a native call is still pending, and plays SNDSelect. Before the action is set, the movie plays its error sound, which this movie lacks.
+- **Release.** Plays Main on into its closing. Main's frame 125 sends the selector to its closing and plays SNDClose.
+
+The natives are called through `PageScripts::call`, which runs them through the game's own dispatcher (0x112F30) as the scripts' `FEFunctionTrigger` did.
 
 ## What a page's script did
 
@@ -49,7 +74,7 @@ A movie's script reaches the game in four ways ([apt.md](apt.md)). The scene doe
 
 | The script | The scene |
 |---|---|
-| A native, through `FEFunctionTrigger` | Calls the native's function, a `GFunction` named in `black::Natives` with its registration as evidence, with its parameters in title memory as the dispatcher passes them (0x112F30) |
+| A native, through `FEFunctionTrigger` | `PageScripts::call`, which runs the native the page group registered through the game's dispatcher (0x112F30) |
 | An extern variable, as `FECurrentFmv` | Writes the field the page group bound, through `PageScripts` (the front end's variable tables) |
 | A page change, `FETargetPage` and `FEChangePage` | `FrontEnd::open` |
 | A function the front end calls on the movie, as `FmvHasFinished` | Watches the state the front end decides it from, as the film player's |
@@ -69,7 +94,7 @@ A page derived from `MenuScene` lists its rows and says what each does. Pages th
 
 ## The menus' art
 
-The movies' bitmaps, such as the BLACK logo, are in texture pages inside the front end's containers. The container's load registers them, and `MovieClip` draws them through `Painter::texturedTriangle` with no copy. The pages and most other movies have no texture pages of their own: they import their artwork from the core and common movies. `MovieClip` does not follow imports yet. The scenes that need them come later in the order of the port.
+The movies' bitmaps, such as the BLACK logo, are in texture pages inside the front end's containers. The container's load registers them, and `MovieClip` draws them through `Painter::texturedTriangle` with no copy. The pages and most other movies have no texture pages of their own: they import their artwork from the core and common movies. `MovieClip` follows the imports. The core movies' names differ from the imports': "../CorePS2/CorePS2" is the core movie the front end has loaded, corexbox on Xbox. That mapping comes with the first page that imports from it.
 
 ## Verification
 

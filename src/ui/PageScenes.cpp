@@ -5,6 +5,7 @@
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/PageScene.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 
 #include <bjit/Memory.hpp>
@@ -82,10 +83,34 @@ namespace foundry::ui
             {
                 current.PageState = fixes::layout::FrontEnd::RunningPage;
             }
+            for (const Level& level : m_Levels)
+            {
+                if (level.Shown && m_Scenes.contains(level.Shown))
+                {
+                    if (auto* const page = dynamic_cast<PageScene*>(level.Shown))
+                    {
+                        page->frontEndUpdate(current);
+                    }
+                }
+            }
         });
         frameEnd.add("taking movies' scenes off", [this]
         {
             const fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
+            const bool running = frontEnd && frontEnd->Ready;
+            std::erase_if(m_Leaving, [&](scene::Scene* scene)
+            {
+                if (!m_Scenes.contains(scene))
+                {
+                    return true;
+                }
+                if (running && !static_cast<const PageScene*>(scene)->playedOut())
+                {
+                    return false;
+                }
+                m_Scenes.remove(*scene);
+                return true;
+            });
             for (Level& level : m_Levels)
             {
                 if (!frontEnd || !frontEnd->Ready)
@@ -107,6 +132,10 @@ namespace foundry::ui
         for (Level& level : m_Levels)
         {
             takeOff(level);
+        }
+        for (scene::Scene* scene : m_Leaving)
+        {
+            takeOff(scene);
         }
     }
 
@@ -169,7 +198,7 @@ namespace foundry::ui
     bool PageScenes::load(std::uint32_t index, std::string_view movie)
     {
         Level& level = m_Levels[index];
-        takeOff(level);
+        takeOff(level, true);
         level.Movie = movie;
         const Entry* const entry = find(movie);
         if (!entry)
@@ -182,19 +211,32 @@ namespace foundry::ui
             Logger::warn("ui: scene for {} not made, movie shown", movie);
             return false;
         }
-        // It stands in for a movie of the game's picture.
-        made->setFadesWithGame(true);
         level.Shown = &m_Scenes.push(std::move(made));
         Logger::info("ui: scene for {} level {}", movie, index);
         return true;
     }
 
-    void PageScenes::takeOff(Level& level)
+    void PageScenes::takeOff(Level& level, bool letGo)
     {
-        if (level.Shown && m_Scenes.contains(level.Shown))
+        scene::Scene* const shown = std::exchange(level.Shown, nullptr);
+        if (!shown || !m_Scenes.contains(shown))
         {
-            m_Scenes.remove(*level.Shown);
+            return;
         }
-        level.Shown = nullptr;
+        auto* const page = dynamic_cast<PageScene*>(shown);
+        if (letGo && page && page->release())
+        {
+            m_Leaving.push_back(shown);
+            return;
+        }
+        m_Scenes.remove(*shown);
+    }
+
+    void PageScenes::takeOff(scene::Scene* shown)
+    {
+        if (shown && m_Scenes.contains(shown))
+        {
+            m_Scenes.remove(*shown);
+        }
     }
 }

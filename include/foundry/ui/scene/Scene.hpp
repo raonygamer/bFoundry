@@ -55,14 +55,6 @@ namespace foundry::ui::scene
             return m_HidesMenus;
         }
 
-        // It is part of the game's picture, as a scene standing in for a movie of the game's:
-        // the game's screen fade, as its transitions' fade to and from black, dims it as it
-        // dims the game.
-        bool fadesWithGame() const noexcept
-        {
-            return m_FadesWithGame;
-        }
-
         // While the top modal scene wants text, what the keys type is gathered.
         bool wantsText() const noexcept
         {
@@ -82,11 +74,6 @@ namespace foundry::ui::scene
         void setHidesMenus(bool hides) noexcept
         {
             m_HidesMenus = hides;
-        }
-
-        void setFadesWithGame(bool fades) noexcept
-        {
-            m_FadesWithGame = fades;
         }
 
         void setWantsText(bool wants) noexcept
@@ -135,6 +122,5 @@ namespace foundry::ui::scene
         bool m_Opaque = false;
         bool m_HidesMenus = false;
         bool m_WantsText = false;
-        bool m_FadesWithGame = false;
     };
 }
