@@ -3,6 +3,8 @@
 #include <foundry/Logger.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
 #include <foundry/ui/PageScene.hpp>
@@ -12,6 +14,7 @@
 #include <bjit/Recompiler.hpp>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstring>
 #include <optional>
@@ -25,6 +28,13 @@ namespace foundry::ui
         // The front end's levels, as it names them where it loads a movie into one
         // (FrontEnd + 0x38BF + level * 10).
         constexpr std::string_view LevelPrefix = "_level";
+
+        // The front end's update (0x124330), with the front end in EBP, where it loads the
+        // next page once the one shown has gone (Leaving 1), or else waits while its movie
+        // plays out (2): mov eax, [ebp+0x388C]; cmp eax, 1; jne.
+        constexpr game::CodeSite LeavingCheck = { 0x00124487, "8B 85 8C 38 00 00 83 F8 01 0F 85" };
+        // Leaving once the page has gone.
+        constexpr std::uint32_t Gone = 1;
 
         std::string_view view(const char* text) noexcept
         {
@@ -75,6 +85,14 @@ namespace foundry::ui
         else
         {
             Logger::warn("ui: scenes in place of movies disabled: aptLoadMovie not found");
+        }
+        constexpr std::array sites = { LeavingCheck };
+        if (game::present(game::CodeSearch(recompiler), "pages playing out", sites))
+        {
+            m_Hooks.hookInstruction(LeavingCheck.Address, [this](bjit::InstructionContext& context)
+            {
+                leave(*bjit::toPointer<fixes::layout::FrontEnd>(context.registerValue(bjit::Register::EBP)));
+            });
         }
         frontEnd.add("scenes in place of pages", [this](fixes::layout::FrontEnd& current)
         {
@@ -214,6 +232,26 @@ namespace foundry::ui
         level.Shown = &m_Scenes.push(std::move(made));
         Logger::info("ui: scene for {} level {}", movie, index);
         return true;
+    }
+
+    void PageScenes::leave(fixes::layout::FrontEnd& frontEnd)
+    {
+        if (frontEnd.Leaving != Gone)
+        {
+            return;
+        }
+        // The front end has let the page go, which for the empty movie in its place is at
+        // once: its scene plays out first, as the movie's Release and Update did (FERelease
+        // 2, then 1 at Main's last frame), the front end waiting as for the movie.
+        takeOff(m_Levels[PageLevel], true);
+        const bool playing = std::ranges::any_of(m_Leaving, [this](scene::Scene* scene)
+        {
+            return m_Scenes.contains(scene) && !static_cast<const PageScene*>(scene)->playedOut();
+        });
+        if (playing)
+        {
+            frontEnd.Leaving = fixes::layout::FrontEnd::PlayingOut;
+        }
     }
 
     void PageScenes::takeOff(Level& level, bool letGo)

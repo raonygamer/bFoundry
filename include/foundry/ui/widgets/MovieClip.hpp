@@ -15,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace foundry::ui::widgets
@@ -23,11 +24,11 @@ namespace foundry::ui::widgets
     // fields, with the characters it imports from other movies (the common movie's art,
     // FEAudio's sounds), placed, moved and coloured frame by frame as its timelines say,
     // and drawn through the painter. Apt neither loads nor runs the movie. Of its scripts,
-    // those that only stop, play or go to a frame run as Flash runs them; what the others
-    // do is the scene's to do, through onFrame and the clips' controls. Sounds play through
+    // those that only play, stop and go to frames, their own timeline's or the clips they
+    // name, run as Flash runs them; what the others do is the scene's to do, through onFrame and the clips' controls. Sounds play through
     // the game's (black::FrontEnd::playSound). The stage fills the widget's rectangle. The
-    // timelines advance at the movie's rate, and each draw shows the clips between their
-    // last two frames, as the runtime moves Apt's own clips (MovieInterpolation). The data
+    // timelines advance at the movie's rate by Speed, and each draw shows the clips between
+    // their last two frames, as the runtime moves Apt's own clips (MovieInterpolation). The data
     // is the movies' in title memory, which the front end keeps loaded (apt::MovieData).
     // See docs/native-menus.md. On the title's thread.
     //
@@ -51,6 +52,8 @@ namespace foundry::ui::widgets
         bool has(std::string_view path) const;
         // The clip's frame, or none where it is not there.
         std::optional<std::uint32_t> frame(std::string_view path = {}) const;
+        // Whether the clip is there and its timeline plays.
+        bool playing(std::string_view path) const;
         // The clip's timeline's length, or none.
         std::optional<std::uint32_t> frameCount(std::string_view path = {}) const;
         // The frame of the clip's timeline that label names, or none.
@@ -67,6 +70,22 @@ namespace foundry::ui::widgets
         // clip, as in Flash. False where it is not there.
         bool moveTo(std::string_view path, scene::Point at);
 
+        // Makes a copy of the clip at path, as duplicateMovieClip does: name at depth in the
+        // same parent, at its frame 0 and its pose. False where it is not there or the depth
+        // is taken.
+        bool duplicate(std::string_view path, std::string name, std::uint32_t depth);
+        // Has the text fields under the clip show variable, as the game's string "$NAME" or
+        // text, in place of their own, as a script setting their variable does.
+        bool setVariable(std::string_view path, std::string variable);
+        // Has the clip at path take the pose of the one at like, moved by offset, each frame
+        // from now, as a script copying its _x, _y and colour each frame does: the timeline
+        // no longer poses it.
+        void follow(std::string path, std::string like, scene::Point offset);
+
+        // Plays one frame of the timelines now, as their rate would, with its scripts, sounds
+        // and handlers: false where the movie is not loaded.
+        bool step();
+
         // Runs handler each time the clip at path reaches frame as it plays or goes there,
         // after the frame's own script: what the frame's script did beyond its timeline.
         void onFrame(std::string path, std::uint32_t frame, std::function<void()> handler);
@@ -79,8 +98,9 @@ namespace foundry::ui::widgets
         // The text fields' size by the field's. Each is drawn in the game's font its movie's
         // font stands for, as Apt's text is (black::Game::fontNamed).
         float TextScale = 1.f;
-        // Whether the timelines advance.
+        // Whether the timelines advance, and at how many times the movie's rate.
         bool Playing = true;
+        float Speed = 1.f;
 
     protected:
         void attached() override;
@@ -89,6 +109,13 @@ namespace foundry::ui::widgets
 
     private:
         struct Clip;
+
+        struct Follower
+        {
+            std::string Path;
+            std::string Like;
+            scene::Point Offset;
+        };
 
         struct FrameHandler
         {
@@ -104,16 +131,20 @@ namespace foundry::ui::widgets
         // A frame of the movie's, in seconds.
         float frameLength() const noexcept;
         Clip* find(std::string_view path) const;
+        // The clip path names from clip, as a script names it.
+        Clip* from(Clip& clip, std::string_view path) const;
+        // The calls a frame's script makes, read once: null where the scene does them.
+        const std::vector<apt::MovieData::ClipCall>* script(const apt::MovieData& movie, const apt::FrameAction& action);
         std::unique_ptr<Clip> make(const apt::MovieData& movie, std::uint32_t character, Clip* parent, std::string name);
         // The frame's display list, then, where live, its script, sounds and handlers.
         void run(Clip& clip, std::uint32_t frame, bool live);
         void act(Clip& clip, std::uint32_t frame);
         void place(Clip& parent, const apt::PlaceObject& command);
         void advance(Clip& clip);
-        // Runs the handlers of the frames reached.
+        // Runs the handlers of the frames reached, then poses the followers.
         void flush();
         void go(Clip& clip, std::uint32_t frame);
-        std::string shown(const apt::MovieData& movie, const apt::TextCharacter& field) const;
+        std::string shown(const Clip& clip, const apt::MovieData& movie, const apt::TextCharacter& field) const;
         void draw(scene::Painter& painter, const Clip& clip, const scene::Affine& parent, const std::array<float, 8>& colour, float between) const;
 
         std::string m_Name;
@@ -121,6 +152,9 @@ namespace foundry::ui::widgets
         std::deque<std::pair<std::string, std::optional<apt::MovieData>>> m_Movies;
         std::unique_ptr<Clip> m_Main;
         std::vector<FrameHandler> m_Handlers;
+        std::vector<Follower> m_Followers;
+        // The frames' scripts by their bytecode's address.
+        std::unordered_map<bjit::Address, std::optional<std::vector<apt::MovieData::ClipCall>>> m_Scripts;
         // The handlers due, by index, once the timelines are settled.
         std::vector<std::size_t> m_Due;
         // Gotos within gotos now.

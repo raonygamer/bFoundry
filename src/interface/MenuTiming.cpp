@@ -14,10 +14,7 @@ namespace foundry::interface
     {
         // The title screen's page, whose opening plays at up to six times its speed.
         constexpr std::string_view TitlePage = "PressStart";
-        constexpr std::uint32_t TitleBoost = 5;
         constexpr std::uint32_t MostBoosted = 50;
-        // The most frames run through at once with animations off.
-        constexpr std::uint32_t MostSteps = 150;
 
         std::atomic<bool> s_Animations = { true };
         std::atomic<std::int32_t> s_Speed = { MenuTiming::LeastSpeed };

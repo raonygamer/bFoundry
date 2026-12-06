@@ -17,6 +17,11 @@ namespace bjit
     class Recompiler;
 }
 
+namespace foundry::fixes::layout
+{
+    struct FrontEnd;
+}
+
 namespace foundry::ui
 {
     class FrameEnd;
@@ -34,7 +39,7 @@ namespace foundry::ui
     // would have loaded, and taken off once the level loads another movie or the front end
     // goes. The front end runs a page as it runs a movie's, its name, transitions and films
     // included. A PageScene takes the front end's updates while shown and plays out as it is
-    // let go. See docs/native-menus.md. On the title's thread.
+    // let go, the front end waiting for it as for the movie's closing. See docs/native-menus.md. On the title's thread.
     class FOUNDRY_API PageScenes
     {
     public:
@@ -84,6 +89,8 @@ namespace foundry::ui
         const Entry* find(std::string_view movie) const noexcept;
         // As movie loads into level: whether a scene shows in its place.
         bool load(std::uint32_t level, std::string_view movie);
+        // As the front end lets the page go: its scene plays out, and the front end waits.
+        void leave(fixes::layout::FrontEnd& frontEnd);
         // Takes the level's scene off; a PageScene let go plays out first, where it does.
         void takeOff(Level& level, bool letGo = false);
         void takeOff(scene::Scene* shown);

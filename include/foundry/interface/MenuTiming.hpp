@@ -19,6 +19,10 @@ namespace foundry::interface
     public:
         static constexpr std::int32_t LeastSpeed = 1;
         static constexpr std::int32_t MostSpeed = 5;
+        // The title screen's opening plays at up to this many times more.
+        static constexpr std::uint32_t TitleBoost = 5;
+        // The most frames run through at once with animations off.
+        static constexpr std::uint32_t MostSteps = 150;
 
         static void setAnimations(bool playing) noexcept;
         static bool animations() noexcept;

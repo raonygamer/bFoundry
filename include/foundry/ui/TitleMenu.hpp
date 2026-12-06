@@ -16,8 +16,8 @@ namespace runner
 
 namespace foundry::ui
 {
-    // QUIT on the title menu's pages, after their own buttons: it opens the game's
-    // ConfirmWarning page, as the pause menu's QUIT does, and its YES asks bRunner to end
+    // QUIT on the title menu's pages, after their own buttons, where their movies show
+    // (menus::TitleMenuScene has its own): it opens the game's ConfirmWarning page, as the pause menu's QUIT does, and its YES asks bRunner to end
     // the game, its NO goes back. Runs in the front end's update, on the title's thread, once
     // it has read the frame's press and before the page's movie takes it. Placed as it is
     // made, before the title runs, where bRunner can end the game and the game's code is as

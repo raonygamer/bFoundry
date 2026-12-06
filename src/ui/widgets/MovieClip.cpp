@@ -115,9 +115,38 @@ namespace foundry::ui::widgets
         // Unsupported: what it clips is drawn whole.
         bool Mask = false;
         std::map<std::uint32_t, std::unique_ptr<Clip>> Children;
+        // Made by a script, as duplicateMovieClip makes one: its parent's timeline neither
+        // places nor removes it.
+        bool Dynamic = false;
         // A text field's text, and the game's font it is drawn in.
         std::string Text;
         scene::GameFont Font = 0;
+        // What the text fields under it show in place of their own variables, where set.
+        std::optional<std::string> Variable;
+
+        Clip* child(std::string_view name) const noexcept
+        {
+            for (const auto& [depth, child] : Children)
+            {
+                if (apt::sameName(child->Name, name))
+                {
+                    return child.get();
+                }
+            }
+            return nullptr;
+        }
+
+        const std::string* variable() const noexcept
+        {
+            for (const Clip* at = this; at; at = at->Parent)
+            {
+                if (at->Variable)
+                {
+                    return &*at->Variable;
+                }
+            }
+            return nullptr;
+        }
 
         // Settles every clip at its pose: no motion between frames until the next.
         void settle() noexcept
@@ -219,16 +248,7 @@ namespace foundry::ui::widgets
             const std::size_t dot = path.find('.');
             const std::string_view name = path.substr(0, dot);
             path = dot == std::string_view::npos ? std::string_view() : path.substr(dot + 1);
-            Clip* next = nullptr;
-            for (auto& [depth, child] : clip->Children)
-            {
-                if (apt::sameName(child->Name, name))
-                {
-                    next = child.get();
-                    break;
-                }
-            }
-            clip = next;
+            clip = clip->child(name);
         }
         return clip;
     }
@@ -242,6 +262,12 @@ namespace foundry::ui::widgets
     {
         const Clip* const clip = find(path);
         return clip ? std::optional(clip->Frame) : std::nullopt;
+    }
+
+    bool MovieClip::playing(std::string_view path) const
+    {
+        const Clip* const clip = find(path);
+        return clip && clip->Plays && clip->Frames.Count > 1;
     }
 
     std::optional<std::uint32_t> MovieClip::frameCount(std::string_view path) const
@@ -308,6 +334,52 @@ namespace foundry::ui::widgets
         return true;
     }
 
+    bool MovieClip::duplicate(std::string_view path, std::string name, std::uint32_t depth)
+    {
+        Clip* const source = find(path);
+        Clip* const parent = source ? source->Parent : nullptr;
+        if (!parent || parent->Children.contains(depth))
+        {
+            return false;
+        }
+        std::unique_ptr<Clip> made = make(*parent->Movie, source->Placed, parent, std::move(name));
+        made->Dynamic = true;
+        made->Before = source->Before;
+        made->After = source->After;
+        parent->Children[depth] = std::move(made);
+        return true;
+    }
+
+    bool MovieClip::setVariable(std::string_view path, std::string variable)
+    {
+        Clip* const clip = find(path);
+        if (!clip)
+        {
+            return false;
+        }
+        clip->Variable = std::move(variable);
+        // The fields already there show it now; those made later find it.
+        const auto refresh = [this](Clip& at, const auto& self) -> void
+        {
+            if (at.Data && at.Data->Type == apt::CharacterType::Text)
+            {
+                at.Text = shown(at, *at.Movie, *GPointer<const apt::TextCharacter>(at.Data.address()));
+            }
+            for (auto& [depth, child] : at.Children)
+            {
+                self(*child, self);
+            }
+        };
+        refresh(*clip, refresh);
+        return true;
+    }
+
+    void MovieClip::follow(std::string path, std::string like, scene::Point offset)
+    {
+        m_Followers.push_back({ .Path = std::move(path), .Like = std::move(like), .Offset = offset });
+        flush();
+    }
+
     void MovieClip::onFrame(std::string path, std::uint32_t frame, std::function<void()> handler)
     {
         m_Handlers.push_back({ .Path = std::move(path), .Frame = frame, .Handler = std::move(handler) });
@@ -324,6 +396,23 @@ namespace foundry::ui::widgets
             {
                 const std::function<void()> handler = m_Handlers[index].Handler;
                 handler();
+            }
+        }
+        for (const Follower& follower : m_Followers)
+        {
+            Clip* const clip = find(follower.Path);
+            const Clip* const anchor = find(follower.Like);
+            if (!clip || !anchor)
+            {
+                continue;
+            }
+            clip->Scripted = true;
+            clip->Before = anchor->Before;
+            clip->After = anchor->After;
+            for (Clip::Pose* pose : { &clip->Before, &clip->After })
+            {
+                pose->Matrix.X += follower.Offset.X;
+                pose->Matrix.Y += follower.Offset.Y;
             }
         }
     }
@@ -370,7 +459,7 @@ namespace foundry::ui::widgets
             break;
         case apt::CharacterType::Text: {
             const apt::TextCharacter& field = *GPointer<const apt::TextCharacter>(clip->Data.address());
-            clip->Text = shown(data, field);
+            clip->Text = shown(*clip, data, field);
             const GPointer<const apt::CharacterHeader> font = data.character(field.Font);
             const GPointer<fixes::layout::Game> game = black::Game::current ? *black::Game::current : nullptr;
             if (font && font->Type == apt::CharacterType::Font && game && black::Game::fontNamed)
@@ -408,15 +497,12 @@ namespace foundry::ui::widgets
     void MovieClip::act(Clip& clip, std::uint32_t frame)
     {
         const apt::MovieData& data = *clip.Movie;
-        std::optional<apt::MovieData::TimelineScript> script;
+        const std::vector<apt::MovieData::ClipCall>* script = nullptr;
         data.visit(clip.Frames, frame, [&](std::uint32_t type, bjit::Address address)
         {
             if (type == apt::FrameCommandType::Action)
             {
-                if (std::optional<apt::MovieData::TimelineScript> own = data.timelineScript(*GPointer<const apt::FrameAction>(address)))
-                {
-                    script = own;
-                }
+                script = this->script(data, *GPointer<const apt::FrameAction>(address));
             }
             else if (type == apt::FrameCommandType::StartSound)
             {
@@ -446,26 +532,73 @@ namespace foundry::ui::widgets
                 }
             }
         }
-        if (!script)
+        if (!script || m_Gotos >= MostGotos)
         {
             return;
         }
-        if (script->Plays)
+        ++m_Gotos;
+        for (const apt::MovieData::ClipCall& call : *script)
         {
-            clip.Plays = *script->Plays;
+            Clip* const target = from(clip, call.Target);
+            if (!target)
+            {
+                continue;
+            }
+            switch (call.Kind)
+            {
+            case apt::MovieData::ClipCall::Method::Play:
+                target->Plays = true;
+                break;
+            case apt::MovieData::ClipCall::Method::Stop:
+                target->Plays = false;
+                break;
+            case apt::MovieData::ClipCall::Method::GoTo: {
+                const std::optional<std::uint32_t> to = call.Frame ? call.Frame : target->frameOf(call.Label);
+                target->Plays = call.Plays;
+                // A script that goes to its own frame again goes no further.
+                if (to && target->Frames.Count != 0 && !(target == &clip && *to == frame))
+                {
+                    go(*target, *to);
+                }
+                break;
+            }
+            }
         }
-        std::optional<std::uint32_t> target = script->Frame;
-        if (!target && !script->Label.empty())
+        --m_Gotos;
+    }
+
+    const std::vector<apt::MovieData::ClipCall>* MovieClip::script(const apt::MovieData& data, const apt::FrameAction& action)
+    {
+        auto found = m_Scripts.find(action.Actions);
+        if (found == m_Scripts.end())
         {
-            target = clip.frameOf(script->Label);
+            found = m_Scripts.emplace(action.Actions, data.clipScript(action)).first;
         }
-        // A script that goes to its own frame again goes no further.
-        if (target && *target != frame && m_Gotos < MostGotos)
+        return found->second ? &*found->second : nullptr;
+    }
+
+    MovieClip::Clip* MovieClip::from(Clip& clip, std::string_view path) const
+    {
+        Clip* at = &clip;
+        while (at && !path.empty())
         {
-            ++m_Gotos;
-            go(clip, *target);
-            --m_Gotos;
+            const std::size_t dot = path.find('.');
+            const std::string_view name = path.substr(0, dot);
+            path = dot == std::string_view::npos ? std::string_view() : path.substr(dot + 1);
+            if (name == "_root")
+            {
+                at = m_Main.get();
+            }
+            else if (name == "_parent")
+            {
+                at = at->Parent;
+            }
+            else
+            {
+                at = at->child(name);
+            }
         }
+        return at;
     }
 
     void MovieClip::place(Clip& parent, const apt::PlaceObject& command)
@@ -594,6 +727,10 @@ namespace foundry::ui::widgets
         }
         std::erase_if(clip.Children, [&](const auto& entry)
         {
+            if (entry.second->Dynamic)
+            {
+                return false;
+            }
             const auto found = plan.find(entry.first);
             return found == plan.end() || found->second.Character != entry.second->Placed;
         });
@@ -615,9 +752,10 @@ namespace foundry::ui::widgets
         act(clip, frame);
     }
 
-    std::string MovieClip::shown(const apt::MovieData& data, const apt::TextCharacter& field) const
+    std::string MovieClip::shown(const Clip& clip, const apt::MovieData& data, const apt::TextCharacter& field) const
     {
-        const std::string_view variable = data.text(field.Variable);
+        const std::string* const given = clip.variable();
+        const std::string_view variable = given ? std::string_view(*given) : data.text(field.Variable);
         const std::string_view source = variable.empty() ? data.text(field.Text) : variable;
         if (Text)
         {
@@ -641,19 +779,29 @@ namespace foundry::ui::widgets
             return;
         }
         const float length = frameLength();
-        m_Elapsed += time.Delta;
+        m_Elapsed += time.Delta * std::max(Speed, 0.f);
         for (int tick = 0; m_Elapsed >= length; ++tick)
         {
             m_Elapsed -= length;
-            if (tick == MostTicks)
+            if (tick == MostTicks * std::max(static_cast<int>(Speed), 1))
             {
                 m_Elapsed = 0.f;
                 break;
             }
-            m_Main->settle();
-            advance(*m_Main);
-            flush();
+            step();
         }
+    }
+
+    bool MovieClip::step()
+    {
+        if (!resolve())
+        {
+            return false;
+        }
+        m_Main->settle();
+        advance(*m_Main);
+        flush();
+        return true;
     }
 
     void MovieClip::draw(scene::Painter& painter)

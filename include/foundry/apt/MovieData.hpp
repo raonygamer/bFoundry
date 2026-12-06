@@ -10,7 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 // A movie's own data, as the front end keeps its containers loaded (Loading.bin and the
 // rest): its characters, their timelines and their artwork, which Apt plays its clips
@@ -359,7 +361,9 @@ namespace foundry::apt
         };
 
         // The movie named name, as Apt names it ("loading_screen"), where the front end has
-        // its container loaded.
+        // its container loaded. As the front end's findMovie (0x114280) does, a path is
+        // taken by its last part, and the PS2's core and common movies stand for the Xbox's,
+        // as the movies' imports name them ("../CorePS2/CorePS2").
         static std::optional<MovieData> find(std::string_view name) noexcept;
 
         bjit::Address aptData() const noexcept
@@ -405,21 +409,35 @@ namespace foundry::apt
             std::string_view Name;
         };
 
-        // What a frame's script does to its timeline, where that is all it does: stop, play,
-        // or go to a frame or a label, in the order Flash leaves them.
-        struct TimelineScript
+        // One thing a frame's script does to a timeline: its own, or another clip's it names,
+        // as "ButtonSelector.gotoAndPlay(11)" or "_root.SNDClose.play()".
+        struct ClipCall
         {
-            std::optional<bool> Plays;
+            enum class Method : std::uint8_t
+            {
+                Play,
+                Stop,
+                // gotoAndPlay or gotoAndStop, as Plays says: to Frame, or else to Label.
+                GoTo,
+            };
+
+            // The clip's path from the one whose frame it is, by instance names joined with
+            // dots; empty for that clip. "_root" and "_parent" are Flash's.
+            std::string Target;
+            Method Kind = Method::Play;
+            bool Plays = false;
+            // From 0.
             std::optional<std::uint32_t> Frame;
-            std::string_view Label;
+            std::string Label;
         };
 
         std::optional<Imported> imported(std::uint32_t character) const noexcept;
         // The character the movie exports as name.
         std::optional<std::uint32_t> exported(std::string_view name) const noexcept;
-        // A frame's script, read where it holds only Stop, Play, GotoFrame and GotoLabel:
-        // none where it does anything else, which the scene playing it does instead.
-        std::optional<TimelineScript> timelineScript(const FrameAction& action) const noexcept;
+        // A frame's script, in order, read where all it does is play, stop and go to frames
+        // of its own timeline or of the clips it names: none where it does anything else,
+        // which the scene playing it does instead.
+        std::optional<std::vector<ClipCall>> clipScript(const FrameAction& action) const;
 
         // A shape's geometry, or null.
         GPointer<const Geometry> geometry(std::uint32_t index, const ShapeCharacter& shape) const noexcept;

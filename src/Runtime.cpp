@@ -4,6 +4,7 @@
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/menus/LoadingScene.hpp>
 #include <foundry/ui/menus/PressStartScene.hpp>
+#include <foundry/ui/menus/TitleMenuScene.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
 #include <bjit/Recompiler.hpp>
@@ -77,6 +78,15 @@ namespace foundry
             auto scene = std::make_unique<ui::menus::PressStartScene>(m_PageScripts);
             return scene->ready() ? std::move(scene) : nullptr;
         });
+        using ui::menus::TitleMenuScene;
+        for (const auto& [movie, kind] : { std::pair{ TitleMenuScene::ContinueMovie, TitleMenuScene::Kind::Continue }, std::pair{ TitleMenuScene::StartMovie, TitleMenuScene::Kind::Start } })
+        {
+            m_PageScenes.replace(std::string(movie), [this, kind]() -> std::unique_ptr<ui::scene::Scene>
+            {
+                auto scene = std::make_unique<TitleMenuScene>(m_PageScripts, kind);
+                return scene->ready() ? std::move(scene) : nullptr;
+            });
+        }
         m_Mods.start();
     }
 }

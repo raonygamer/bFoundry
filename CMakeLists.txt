@@ -242,7 +242,9 @@ add_library(bFoundry SHARED
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
     src/ui/menus/LoadingScene.cpp
+    src/ui/menus/MenuScene.cpp
     src/ui/menus/PressStartScene.cpp
+    src/ui/menus/TitleMenuScene.cpp
     src/ui/mods/BrowserView.cpp
     src/ui/mods/ModBrowser.cpp
     src/ui/mods/ModCatalog.cpp
