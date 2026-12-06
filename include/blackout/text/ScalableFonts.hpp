@@ -40,6 +40,7 @@ namespace blackout::text
         static constexpr std::int32_t MostAAStrength = 200;
         static constexpr std::int32_t MostSharpness = 100;
         static constexpr std::int32_t DefaultAAStrength = 150;
+        static constexpr std::int32_t DefaultSharpness = 100;
 
         // folder keeps the rebuilt faces; presentation outlives it.
         ScalableFonts(bjit::Recompiler& recompiler, brunner::Presentation& presentation, std::filesystem::path folder);
@@ -123,7 +124,7 @@ namespace blackout::text
         bool m_Available = false;
         bool m_Enabled = true;
         std::int32_t m_AAStrength = DefaultAAStrength;
-        std::int32_t m_Sharpness = 0;
+        std::int32_t m_Sharpness = DefaultSharpness;
         bool m_GlyphSpacing = true;
         bool m_ParametersChanged = false;
         std::array<SourceID, 2> m_Observed = {};

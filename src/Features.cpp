@@ -68,7 +68,7 @@ namespace blackout
             m_Fonts.emplace(recompiler, *presentation, settings.parent_path() / "fonts");
             m_Fonts->setEnabled(m_Settings.flag(TextSection, "scalable_fonts", true));
             m_Fonts->setAAStrength(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));
-            m_Fonts->setSharpness(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_sharpness_strength", 0, 0, text::ScalableFonts::MostSharpness)));
+            m_Fonts->setSharpness(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_sharpness_strength", text::ScalableFonts::DefaultSharpness, 0, text::ScalableFonts::MostSharpness)));
             m_Fonts->setGlyphSpacing(m_Settings.flag(TextSection, "font_glyph_spacing", true));
         }
         MenuTiming::setAnimations(m_Settings.flag("interface", "menu_animations", true));
