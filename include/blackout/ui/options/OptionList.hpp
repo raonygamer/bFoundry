@@ -5,6 +5,7 @@
 #include <blackout/apt/AptCharacter.hpp>
 #include <blackout/fixes/FrontEndLayout.hpp>
 #include <blackout/ui/TextBindings.hpp>
+#include <blackout/ui/animation/ClipViewport.hpp>
 #include <blackout/ui/options/OptionColumns.hpp>
 #include <blackout/ui/options/OptionLayout.hpp>
 
@@ -122,5 +123,6 @@ namespace blackout::ui::options
         float m_Offset = 0.f;
         std::size_t m_Restore = 0;
         std::size_t m_Focused = 0;
+        animation::ClipViewport m_Viewport;
     };
 }

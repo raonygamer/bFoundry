@@ -33,7 +33,7 @@ namespace blackout::interface
         // Where the counter stands, and how high its text is, in the 640 by 480 frame.
         constexpr float Left = 8.f;
         constexpr float Top = 8.f;
-        constexpr float Size = 15.f;
+        constexpr float Size = 11.f;
         constexpr float Ink = 186.f / 255.f;
 
         std::atomic<bool> s_Shown = { false };
@@ -97,10 +97,11 @@ namespace blackout::interface
                 return;
             }
         }
-        const auto rate = static_cast<std::int32_t>(std::lround(m_Presentation->framesPerSecond()));
+        // In tenths of a frame a second.
+        const auto rate = static_cast<std::int32_t>(std::lround(m_Presentation->framesPerSecond() * 10.0));
         if (rate != m_Shown)
         {
-            if (!write(std::format("FPS: {}", rate)))
+            if (!write(std::format("{}.{}", rate / 10, rate % 10)))
             {
                 return;
             }

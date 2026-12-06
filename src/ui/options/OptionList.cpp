@@ -257,6 +257,9 @@ namespace blackout::ui::options
         // Where the stock row's text field sits in its clip, which the copies' start at.
         const GPointer<apt::CIH> anchorField = m_Anchor->firstChild();
         const float origin = anchorField ? anchorField->Matrix.X : 0.f;
+        // The draws between frames show the rows as their drawn place is in the window.
+        m_Viewport.bind(m_Anchor->Parent);
+        const animation::ClipViewport::Range window = { m_Base, m_Base + m_Window };
         for (Row& row : m_Rows)
         {
             const float below = row.Y - m_Offset;
@@ -267,6 +270,7 @@ namespace blackout::ui::options
                 for (const Part& part : row.Parts)
                 {
                     part.Clip->Matrix.Y = y + part.Offset;
+                    m_Viewport.place(part.Clip, { window.First + part.Offset, window.Last + part.Offset });
                     if (!shown || !row.Shown)
                     {
                         part.Clip->setVisible(shown);
@@ -278,8 +282,10 @@ namespace blackout::ui::options
             for (const GPointer<apt::CIH> clip : { row.Name, row.Value })
             {
                 clip->Matrix.A = clip->Matrix.D = m_Scale;
-                clip->Matrix.X = m_Anchor->Matrix.X + (clip == row.Value ? row.Columns.valueX() : 0.f);
+                const float contentX = clip == row.Value ? row.Columns.valueX() : 0.f;
+                clip->Matrix.X = m_Anchor->Matrix.X + contentX;
                 clip->Matrix.Y = y;
+                m_Viewport.place(clip, window, contentX);
                 clip->CXForm = m_Anchor->CXForm;
                 if (!row.Available)
                 {

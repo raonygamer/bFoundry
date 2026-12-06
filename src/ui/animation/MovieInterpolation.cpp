@@ -1,5 +1,7 @@
 #include <blackout/ui/animation/MovieInterpolation.hpp>
 
+#include <blackout/ui/animation/ClipViewport.hpp>
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -115,13 +117,22 @@ namespace blackout::ui::animation
             write(change.Clip, change.Values);
         }
         m_Changes.clear();
+        for (const Visibility& change : m_Visibility)
+        {
+            change.Clip->setVisible(change.Shown);
+        }
+        m_Visibility.clear();
     }
 
     void MovieInterpolation::visit(const Draw& draw, GPointer<apt::CIH> clip, bool capture, std::uint32_t elapsed, bool parentWrapped)
     {
         // The runtime's clips too: what its layout writes between frames is shown a frame
-        // behind with their parents.
-        if (!clip->visible())
+        // behind with their parents. A list's row out of its window is visited too, as it
+        // may be drawn into it.
+        const ClipViewport::Part* const window = ClipViewport::find(clip);
+        const bool shown = clip->visible();
+        const bool culled = window && !window->Window.contains(clip->Matrix.Y);
+        if (!shown && !culled)
         {
             return;
         }
@@ -130,6 +141,9 @@ namespace blackout::ui::animation
         const std::uint32_t frame = character ? data->Frame : 0;
         ClipPose pose = { clip->Data, clip->Parent.address(), static_cast<std::uint32_t>(clip->depth()), frame, read(clip), {}, {} };
         const Transform original = pose.Values;
+        // Its alignment is the caption's now: only the movie's motion is sampled.
+        const float contentX = window ? window->ContentX : 0.f;
+        pose.Values[XIndex] -= contentX;
         auto before = m_Previous.find(clip.address());
         auto after = m_Current.find(clip.address());
         auto& lastSamples = capture ? m_Previous : m_Current;
@@ -169,7 +183,9 @@ namespace blackout::ui::animation
             if (after->second.Values != pose.Values)
             {
                 m_Changes.push_back({ clip, original });
-                write(clip, after->second.Values);
+                Transform values = after->second.Values;
+                values[XIndex] += contentX;
+                write(clip, values);
             }
         }
         else
@@ -221,8 +237,14 @@ namespace blackout::ui::animation
             }
             if (saved)
             {
+                values[XIndex] += contentX;
                 write(clip, values);
             }
+        }
+        if (window && window->Window.contains(clip->Matrix.Y) != shown)
+        {
+            m_Visibility.push_back({ clip, shown });
+            clip->setVisible(!shown);
         }
         const bool wrapped = character && character->Count > 1 && clip->playing() && before != m_Previous.end() && before->second.Frame + 1 == character->Count && frame == 0;
         std::uint32_t count = 0;

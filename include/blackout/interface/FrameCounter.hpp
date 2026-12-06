@@ -56,7 +56,8 @@ namespace blackout::interface
         brunner::Presentation* m_Presentation;
         GFunction<void(GPointer<ui::Font>, GPointer<const std::uint16_t>, float, float, float, GPointer<const float>)> m_Text;
         GPointer<Scratch> m_Scratch;
-        // The rate the text shows, so that it is written again only as it changes.
+        // The rate the text shows, in tenths, so that it is written again only as it
+        // changes.
         std::int32_t m_Shown = -1;
     };
 }

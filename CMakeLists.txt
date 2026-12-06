@@ -227,6 +227,7 @@ add_library(BlackoutRuntime SHARED
     src/ui/StageLayout.cpp
     src/ui/TextBindings.cpp
     src/ui/TitleMenu.cpp
+    src/ui/animation/ClipViewport.cpp
     src/ui/animation/MenuAnimation.cpp
     src/ui/animation/MenuOpeningGeometry.cpp
     src/ui/animation/MovieInterpolation.cpp

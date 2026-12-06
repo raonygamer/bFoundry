@@ -16,8 +16,9 @@ namespace blackout::ui::animation
     // The movies' motion between the frames of their timelines: Apt moves clips once a
     // frame of its timeline, a thirtieth of a second, however often the display draws. Each
     // draw shows the clips' matrices and colours between their last two frames, as far as
-    // the time since the last has gone, one frame behind, and restores them after. On the
-    // title's thread, around Apt's drawing.
+    // the time since the last has gone, one frame behind, and restores them after. A list's rows
+    // are shown as their drawn place is in its window (ClipViewport). On the title's thread,
+    // around Apt's drawing.
     class BLACKOUT_API MovieInterpolation
     {
     public:
@@ -67,6 +68,12 @@ namespace blackout::ui::animation
             Transform Values;
         };
 
+        struct Visibility
+        {
+            GPointer<apt::CIH> Clip;
+            bool Shown;
+        };
+
         static Transform read(GPointer<const apt::CIH> clip) noexcept;
         static void write(GPointer<apt::CIH> clip, const Transform& values) noexcept;
         void visit(const Draw& draw, GPointer<apt::CIH> clip, bool capture, std::uint32_t elapsed, bool parentWrapped);
@@ -75,5 +82,6 @@ namespace blackout::ui::animation
         std::uint32_t m_Tick = 0, m_Span = 0, m_DrawIndex = 0;
         std::unordered_map<bjit::Address, ClipPose> m_Previous, m_Current;
         std::vector<Change> m_Changes;
+        std::vector<Visibility> m_Visibility;
     };
 }
