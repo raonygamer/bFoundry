@@ -1,8 +1,8 @@
 #pragma once
 
 #include <blackout/GPointer.hpp>
+#include <blackout/ResolvedAddress.hpp>
 #include <blackout/Title.hpp>
-#include <blackout/game/GameSymbol.hpp>
 
 #include <bjit/HostCall.hpp>
 
@@ -171,13 +171,13 @@ namespace blackout
     // repeating it. Arguments it takes in registers are set with withRegisters; its comment
     // names them.
     template <detail::TitleResult R, detail::TitleArgument... Arguments>
-    class GFunction<R(Arguments...)>::Resolved : public game::GameSymbol
+    class GFunction<R(Arguments...)>::Resolved : public detail::ResolvedAddress
     {
     public:
         using Signature = R(Arguments...);
 
         constexpr Resolved(std::string_view name, bjit::CallingConvention convention, game::CodeSite site) noexcept :
-            GameSymbol(name, site),
+            ResolvedAddress(name, site, SymbolKind::Function),
             m_Convention(convention)
         {
         }

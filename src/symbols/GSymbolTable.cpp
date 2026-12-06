@@ -14,9 +14,9 @@ namespace blackout
     {
         detail::initialize(recompiler);
         const game::CodeSearch code(recompiler);
-        for (game::GameSymbol* const symbol : black::symbols())
+        for (detail::ResolvedAddress* const symbol : black::symbols())
         {
-            GSymbol* const defined = symbol->locate(code) ? define(symbol->address(), SymbolKind::Function) : nullptr;
+            GSymbol* const defined = symbol->resolve(code) ? define(symbol->address(), symbol->kind()) : nullptr;
             if (symbol->address() != 0 && !(defined && addAlias(this, *defined, symbol->name())))
             {
                 Logger::error("symbols: {} named twice", symbol->name());

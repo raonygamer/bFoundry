@@ -2,6 +2,7 @@
 
 #include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
+#include <blackout/SymbolKind.hpp>
 
 #include <bjit/Memory.hpp>
 
@@ -16,14 +17,6 @@
 
 namespace blackout
 {
-    enum class SymbolKind : std::uint8_t
-    {
-        // Code, which may be hooked and called.
-        Function,
-        // Anything else: a variable, a table, a constant.
-        Data,
-    };
-
     // Something in the game, at its address in the release being run, and the aliases it
     // is known by, such as "Allocator::malloc". Made and kept by a GSymbolTable, which holds it
     // for as long as the table lives: a reference to it stays valid, while its aliases

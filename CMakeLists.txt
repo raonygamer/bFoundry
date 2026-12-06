@@ -101,6 +101,7 @@ endforeach()
 add_library(BlackoutRuntime SHARED
     src/Features.cpp
     src/Module.cpp
+    src/ResolvedAddress.cpp
     src/Runner.cpp
     src/Runtime.cpp
     src/apt/AptCharacter.cpp
@@ -129,7 +130,6 @@ add_library(BlackoutRuntime SHARED
     src/fixes/Weapons.cpp
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp
-    src/game/GameSymbol.cpp
     src/hooks/OwnedHookGroup.cpp
     src/i18n/Captions.cpp
     src/i18n/Catalog.cpp

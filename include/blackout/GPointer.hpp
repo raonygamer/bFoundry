@@ -1,9 +1,12 @@
 #pragma once
 
+#include <blackout/ResolvedAddress.hpp>
+
 #include <bjit/Memory.hpp>
 
 #include <compare>
 #include <cstddef>
+#include <string_view>
 #include <type_traits>
 
 namespace blackout
@@ -16,6 +19,8 @@ namespace blackout
     class GPointer
     {
     public:
+        class Resolved;
+
         constexpr GPointer() noexcept = default;
 
         constexpr GPointer(std::nullptr_t) noexcept
@@ -106,4 +111,56 @@ namespace blackout
     };
 
     static_assert(sizeof(GPointer<int>) == 4 && std::is_trivially_copyable_v<GPointer<int>>);
+
+    // Something of the game the runtime has inventoried in namespace black, as a pointer to
+    // it: a variable, or a function whose signature is not known yet, which GPointer<void>
+    // stands for. Resolved as the runtime starts to its address in the release being run.
+    template <typename T>
+    class GPointer<T>::Resolved : public detail::ResolvedAddress
+    {
+    public:
+        // What the USA release keeps at address, which the release being run keeps at the
+        // place the release's map gives: a variable that lives in the image's data.
+        constexpr Resolved(std::string_view name, bjit::Address address) noexcept :
+            ResolvedAddress(name, { { address }, {} }, SymbolKind::Data)
+        {
+        }
+
+        // What is at site, where its code shows it is there: kind is Function for a
+        // function whose signature is not known yet.
+        constexpr Resolved(std::string_view name, game::CodeSite site, SymbolKind kind = SymbolKind::Data) noexcept :
+            ResolvedAddress(name, site, kind)
+        {
+        }
+
+        // Null where it is not resolved.
+        GPointer pointer() const noexcept
+        {
+            return GPointer(address());
+        }
+
+        T* get() const noexcept
+        {
+            return pointer().get();
+        }
+
+        T* operator->() const noexcept
+        {
+            return get();
+        }
+
+        template <typename U = T>
+            requires(!std::is_void_v<U>)
+        U& operator*() const noexcept
+        {
+            return *get();
+        }
+
+        template <typename U = T>
+            requires(!std::is_void_v<U>)
+        U& operator[](std::ptrdiff_t index) const noexcept
+        {
+            return get()[index];
+        }
+    };
 }

@@ -4,7 +4,6 @@
 
 #include <blackout/GFunction.hpp>
 #include <blackout/GPointer.hpp>
-#include <blackout/game/GameSymbol.hpp>
 
 #include <array>
 #include <cstdint>
@@ -40,7 +39,7 @@ namespace black
 {
     using blackout::GFunction;
     using blackout::GPointer;
-    using blackout::game::GameSymbol;
+    using blackout::SymbolKind;
 
     inline constexpr auto Cdecl = bjit::CallingConvention::Cdecl;
     inline constexpr auto Stdcall = bjit::CallingConvention::Stdcall;
@@ -112,19 +111,19 @@ namespace black
     struct Movie
     {
         // Loads one of the front end's Flash movies, the movie in EAX.
-        BLACKOUT_API static GameSymbol load;
+        BLACKOUT_API static GPointer<void>::Resolved load;
     };
 
     struct MoviePlayer
     {
         // Makes the path of the film the player in ESI is to play.
-        BLACKOUT_API static GameSymbol preparePath;
+        BLACKOUT_API static GPointer<void>::Resolved preparePath;
     };
 
     struct MovieStream
     {
         // Opens a film's file for its decoder.
-        BLACKOUT_API static GameSymbol open;
+        BLACKOUT_API static GPointer<void>::Resolved open;
     };
 
     // The XDK's Direct3D, where bRunner leaves it as the title's code.
@@ -200,5 +199,5 @@ namespace black
     BLACKOUT_API extern GFunction<void(std::uint32_t, std::uint32_t)>::Resolved AptDisplay;
 
     // Every symbol above, for the runtime to find as it starts.
-    BLACKOUT_API std::span<GameSymbol* const> symbols() noexcept;
+    BLACKOUT_API std::span<blackout::detail::ResolvedAddress* const> symbols() noexcept;
 }

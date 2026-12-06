@@ -47,9 +47,9 @@ namespace black
     // sub esp, 0x118; push ebp; mov ebp, [esp+0x120]; mov eax, [ebp+0x2C0].
     constinit GFunction<void(std::uint32_t)>::Resolved SoundStreams::service = { "SoundStreams::service", Stdcall, { 0x00147900, "81 EC 18 01 00 00 55 8B AC 24 20 01 00 00 8B 85 C0 02 00 00" } };
 
-    constinit GameSymbol Movie::load = { "Movie::load", { 0x000D3620, "83 EC 10 53 56 8B F0 8B 47 48 48" } };
-    constinit GameSymbol MoviePlayer::preparePath = { "MoviePlayer::preparePath", { 0x001F3630, "57 8D 46 44 68 ? ? ? ? 50 E8" } };
-    constinit GameSymbol MovieStream::open = { "MovieStream::open", { 0x0023EC4D, "55 8B EC 83 EC 20 53 56 57" } };
+    constinit GPointer<void>::Resolved Movie::load = { "Movie::load", { 0x000D3620, "83 EC 10 53 56 8B F0 8B 47 48 48" }, SymbolKind::Function };
+    constinit GPointer<void>::Resolved MoviePlayer::preparePath = { "MoviePlayer::preparePath", { 0x001F3630, "57 8D 46 44 68 ? ? ? ? 50 E8" }, SymbolKind::Function };
+    constinit GPointer<void>::Resolved MovieStream::open = { "MovieStream::open", { 0x0023EC4D, "55 8B EC 83 EC 20 53 56 57" }, SymbolKind::Function };
 
     constinit GFunction<void(std::uint32_t, bjit::Address)>::Resolved D3DDevice::SetTexture = { "D3DDevice::SetTexture", Stdcall, { 0x0026B370, "83 EC 08 53 8B 5C 24 10 55 8B 2D ? ? ? ? 57" } };
 
@@ -94,9 +94,9 @@ namespace black
     // Thiscall, ret 8; the front end calls it at 0x121EC1.
     constinit GFunction<void(std::uint32_t, std::uint32_t)>::Resolved AptDisplay = { "AptDisplay", Stdcall, { 0x0010B400, "81 EC 84 00 00 00 8B 01 8B 08 A0 ? ? ? ? 55 56 33 F6" } };
 
-    std::span<GameSymbol* const> symbols() noexcept
+    std::span<blackout::detail::ResolvedAddress* const> symbols() noexcept
     {
-        static constinit const std::array<GameSymbol*, 36> All = {
+        static constinit const std::array<blackout::detail::ResolvedAddress*, 36> All = {
             &Allocator::malloc,
             &Allocator::realloc,
             &Allocator::free,
