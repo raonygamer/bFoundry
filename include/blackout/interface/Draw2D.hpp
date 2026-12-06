@@ -3,6 +3,8 @@
 #include <blackout/game/Address.hpp>
 #include <blackout/game/CodeSite.hpp>
 
+#include <cstdint>
+
 // The game's 2D drawing (USA default.xbe), beyond the functions the symbols name: the batch
 // it queues rectangles in and the material they are drawn with.
 namespace blackout::interface::draw2d
@@ -18,8 +20,24 @@ namespace blackout::interface::draw2d
     inline constexpr game::Address Material = { 0x0056EF30 };
     // The material Apply last set.
     inline constexpr game::Address AppliedMaterial = { 0x002F36EC };
-    // Whether the batch holds anything.
-    inline constexpr game::Address Pending = { 0x002F3710 };
+    // The vertices the batch holds, 0 while it holds none.
+    inline constexpr game::Address VertexCount = { 0x002F3710 };
+    // The batch's vertices, BatchCapacity of them, as BatchVertex lays them out.
+    inline constexpr game::Address BatchVertices = { 0x00563120 };
+    inline constexpr std::uint32_t BatchCapacity = 256;
+    // How the batch's vertices make triangles: BatchQuads or BatchStrip.
+    inline constexpr game::Address BatchPrimitive = { 0x002F3640 };
+    inline constexpr std::uint32_t BatchQuads = 1;
+    inline constexpr std::uint32_t BatchStrip = 3;
+
+    struct BatchVertex
+    {
+        float X, Y, U, V;
+        std::uint32_t Colour;
+        std::uint32_t Reserved;
+    };
+
+    static_assert(sizeof(BatchVertex) == 24);
     // The font the game's 2D text draws in, which it sets at 0xC0400.
     inline constexpr game::Address TextFont = { 0x002F433C };
 }

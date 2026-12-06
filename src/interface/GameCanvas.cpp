@@ -97,7 +97,7 @@ namespace blackout::interface
         {
             return;
         }
-        if (*GPointer<const std::uint32_t>(draw2d::Pending) != 0)
+        if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
         {
             GFunction<void()>(draw2d::FlushBatch.Address)();
         }
@@ -123,7 +123,7 @@ namespace blackout::interface
     void GameCanvas::end()
     {
         m_Font->ScaleX = m_FontScale;
-        if (*GPointer<const std::uint32_t>(draw2d::Pending) != 0)
+        if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
         {
             GFunction<void()>(draw2d::FlushBatch.Address)();
         }
@@ -146,7 +146,7 @@ namespace blackout::interface
         bind(0);
         draw();
         m_Font->ScaleX = scale;
-        if (*GPointer<const std::uint32_t>(draw2d::Pending) != 0)
+        if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
         {
             GFunction<void()>(draw2d::FlushBatch.Address)();
         }

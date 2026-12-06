@@ -30,6 +30,15 @@ namespace blackout
         // The pause menu's own sound and music volumes, by their index in its layout's
         // stock rows, which SOUND SETUP takes.
         constexpr std::array<std::size_t, 2> PauseVolumes = { 3, 4 };
+        // The settings' section of TEXT.
+        constexpr std::string_view TextSection = "text";
+
+        // A percent stepped by ScalableFonts::PercentStep, wrapping around past either end.
+        std::int32_t stepPercent(std::int32_t percent, int steps, std::int32_t most)
+        {
+            const std::int32_t count = most / text::ScalableFonts::PercentStep + 1;
+            return ((percent / text::ScalableFonts::PercentStep + steps % count + count) % count) * text::ScalableFonts::PercentStep;
+        }
     }
 
     Features::Features(bjit::Recompiler& recompiler, brunner::Presentation* presentation, brunner::Sound* sound, brunner::Input* input, const GSymbolTable& symbols, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
@@ -56,6 +65,11 @@ namespace blackout
         {
             m_Display.emplace(*presentation, m_Settings);
             m_Sampling.emplace(*presentation);
+            m_Fonts.emplace(recompiler, *presentation, settings.parent_path() / "fonts");
+            m_Fonts->setEnabled(m_Settings.flag(TextSection, "scalable_fonts", true));
+            m_Fonts->setAAStrength(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));
+            m_Fonts->setSharpness(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_sharpness_strength", 0, 0, text::ScalableFonts::MostSharpness)));
+            m_Fonts->setGlyphSpacing(m_Settings.flag(TextSection, "font_glyph_spacing", true));
         }
         MenuTiming::setAnimations(m_Settings.flag("interface", "menu_animations", true));
         MenuTiming::setSpeed(static_cast<std::int32_t>(m_Settings.integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
@@ -138,6 +152,10 @@ namespace blackout
                 m_Settings.setInteger("interface", "animation_speed", MenuTiming::speed());
             }),
                                2);
+        }
+        if (m_Fonts)
+        {
+            addTextRows(options, shared(pages::Text));
         }
         // The title menu's own PICTURE SETUP shows it; the pause menu has none, and lists it.
         const auto displayPage = shared(pages::Display);
@@ -259,5 +277,62 @@ namespace blackout
         {
             m_Presentation->setPauseUnfocused(pausing);
         }
+    }
+
+    void Features::addTextRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page)
+    {
+        using ui::options::OptionRow;
+        namespace pages = ui::options::pages;
+        options.branch(pages::Interface.ID, pages::Text.ID, std::string(pages::Text.Title), pages::Text.Order);
+        text::ScalableFonts& fonts = *m_Fonts;
+        const auto toggleScalable = [this, &fonts]
+        {
+            if (!fonts.available())
+            {
+                return false;
+            }
+            fonts.setEnabled(!fonts.enabled());
+            m_Settings.setFlag(TextSection, "scalable_fonts", fonts.enabled());
+            return true;
+        };
+        page->add(OptionRow::custom("blackout-truetype/scalable_fonts", [&fonts]
+        {
+            return std::string(!fonts.available() ? "blackout-i18n/not_supported" : fonts.enabled() ? "ON"
+                                                                                                    : "OFF");
+        }, [toggleScalable](int)
+        {
+            return toggleScalable();
+        }, toggleScalable),
+                  0);
+        const auto outlined = [&fonts]
+        {
+            return fonts.available() && fonts.enabled();
+        };
+        const auto percentRow = [&](std::string label, std::int32_t (text::ScalableFonts::*read)() const noexcept, void (text::ScalableFonts::*write)(std::int32_t) noexcept, std::int32_t most, std::string_view key)
+        {
+            OptionRow row = OptionRow::custom(std::move(label), [&fonts, read]
+            {
+                return std::to_string((fonts.*read)()) + "%";
+            }, [this, &fonts, read, write, most, key](int steps)
+            {
+                (fonts.*write)(stepPercent((fonts.*read)(), steps, most));
+                m_Settings.setInteger(TextSection, key, (fonts.*read)());
+                return true;
+            }, nullptr);
+            row.setAvailable(outlined);
+            return row;
+        };
+        page->add(percentRow("blackout-truetype/aa_strength", &text::ScalableFonts::aaStrength, &text::ScalableFonts::setAAStrength, text::ScalableFonts::MostAAStrength, "font_aa_strength"), 1);
+        page->add(percentRow("blackout-truetype/sharpness_strength", &text::ScalableFonts::sharpness, &text::ScalableFonts::setSharpness, text::ScalableFonts::MostSharpness, "font_sharpness_strength"), 2);
+        OptionRow spacing = OptionRow::toggle("blackout-truetype/glyph_spacing", [&fonts]
+        {
+            return fonts.glyphSpacing();
+        }, [this, &fonts](bool on)
+        {
+            fonts.setGlyphSpacing(on);
+            m_Settings.setFlag(TextSection, "font_glyph_spacing", on);
+        });
+        spacing.setAvailable(outlined);
+        page->add(std::move(spacing), 3);
     }
 }

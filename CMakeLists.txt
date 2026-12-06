@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(BlackoutRuntime VERSION 5.0.0 LANGUAGES CXX)
+project(BlackoutRuntime VERSION 5.0.0 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -39,6 +39,36 @@ block()
 endblock()
 set_target_properties(miniz PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/freetype/CMakeLists.txt")
+    message(FATAL_ERROR "Missing vendor/freetype. Run: git submodule update --init")
+endif()
+# FreeType reads the TrueType faces the TEXT options rebuild from the game's bitmap fonts:
+# outlines and metrics only, so none of its optional libraries. Static, inside the runtime.
+block()
+    set(BUILD_SHARED_LIBS OFF)
+    set(SKIP_INSTALL_ALL ON)
+    foreach(dependency ZLIB BZIP2 PNG HARFBUZZ BROTLI)
+        set(FT_DISABLE_${dependency} ON CACHE BOOL "" FORCE)
+    endforeach()
+    add_subdirectory(vendor/freetype EXCLUDE_FROM_ALL SYSTEM)
+endblock()
+set_target_properties(freetype PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+
+# Potrace traces the game's bitmap glyphs into outlines for the TEXT options. Static, inside
+# the runtime; its sources are vendored as released (vendor/potrace/README.md).
+add_library(potrace STATIC
+    vendor/potrace/src/curve.c
+    vendor/potrace/src/decompose.c
+    vendor/potrace/src/potracelib.c
+    vendor/potrace/src/trace.c
+)
+target_include_directories(potrace SYSTEM PUBLIC vendor/potrace/src)
+target_compile_definitions(potrace PRIVATE VERSION="1.16" HAVE_INTTYPES_H=1)
+set_target_properties(potrace PROPERTIES POSITION_INDEPENDENT_CODE ON C_VISIBILITY_PRESET hidden)
+if(NOT MSVC)
+    target_compile_options(potrace PRIVATE -w)
+endif()
+
 # How mods are packaged: blackout_add_mod, which mods built against the runtime use too.
 include("${PROJECT_SOURCE_DIR}/cmake/BlackoutMod.cmake")
 
@@ -59,6 +89,13 @@ endforeach()
 # The prompts' artwork, and the licences it is under.
 foreach(prompt IN ITEMS icons.bin KenneyInputPrompts.txt PromptFont.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/prompts/${prompt}" "${BLACKOUT_RUNTIME_PACKAGE_DIR}/assets/prompts/${prompt}" COPYONLY)
+endforeach()
+# The licences of the libraries built into the runtime.
+foreach(licence IN ITEMS "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "miniz/LICENSE:miniz-LICENSE.txt")
+    string(REPLACE ":" ";" parts "${licence}")
+    list(GET parts 0 source)
+    list(GET parts 1 name)
+    configure_file("${PROJECT_SOURCE_DIR}/vendor/${source}" "${BLACKOUT_RUNTIME_PACKAGE_DIR}/licences/${name}" COPYONLY)
 endforeach()
 
 add_library(BlackoutRuntime SHARED
@@ -156,6 +193,29 @@ add_library(BlackoutRuntime SHARED
     src/settings/Settings.cpp
     src/symbols/GameSymbols.cpp
     src/symbols/SymbolRegistry.cpp
+    src/text/CurveCoverage.cpp
+    src/text/FontAtlas.cpp
+    src/text/FontCache.cpp
+    src/text/FontFace.cpp
+    src/text/FontSource.cpp
+    src/text/GlyphBatch.cpp
+    src/text/LetterSpacing.cpp
+    src/text/ScalableFonts.cpp
+    src/text/reconstruction/BitmapFace.cpp
+    src/text/reconstruction/BorderFit.cpp
+    src/text/reconstruction/BowlFit.cpp
+    src/text/reconstruction/ContourGeometry.cpp
+    src/text/reconstruction/CoverageField.cpp
+    src/text/reconstruction/EdgeFit.cpp
+    src/text/reconstruction/FontTable.cpp
+    src/text/reconstruction/GlyphGeometry.cpp
+    src/text/reconstruction/GlyphRegions.cpp
+    src/text/reconstruction/Outline.cpp
+    src/text/reconstruction/PolygonCoverage.cpp
+    src/text/reconstruction/PolygonFit.cpp
+    src/text/reconstruction/RoundedContour.cpp
+    src/text/reconstruction/RoundedFit.cpp
+    src/text/reconstruction/ScalableFont.cpp
     src/ui/ClipGeometry.cpp
     src/ui/FocusGraph.cpp
     src/ui/FrontEndUpdate.cpp
@@ -187,7 +247,7 @@ add_library(BlackoutRuntime SHARED
 )
 # Its headers are public, in include/blackout: mods link it as they link bRunner's library.
 target_include_directories(BlackoutRuntime PUBLIC "${PROJECT_SOURCE_DIR}/include")
-target_link_libraries(BlackoutRuntime PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz ${CMAKE_DL_LIBS})
+target_link_libraries(BlackoutRuntime PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
 target_compile_definitions(BlackoutRuntime PRIVATE BLACKOUT_BUILDING)
 
 # What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.

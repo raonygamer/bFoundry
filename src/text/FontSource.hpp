@@ -1,0 +1,34 @@
+#pragma once
+
+#include "LetterSpacing.hpp"
+#include "reconstruction/BitmapFace.hpp"
+
+#include <blackout/ui/MenuFont.hpp>
+
+#include <cstddef>
+#include <map>
+#include <optional>
+#include <vector>
+
+namespace blackout::text
+{
+    // One of the game's bitmap fonts, read from its memory: its glyphs, metrics and bitmap,
+    // and the letters whose spacing GLYPH SPACING changes.
+    struct FontSource : BitmapFace
+    {
+        // The address of the bitmap's texels, which draws of the font's text sample.
+        bjit::Address Texels = 0;
+        GPointer<const ui::Glyph> TableEnd;
+        std::multimap<GlyphCell, LetterTarget> Letters;
+
+        // Reads font, whose bitmap is DXT3 of at most 256 by 256 texels; none otherwise.
+        // On the title's thread, while it does not change the font.
+        static std::optional<FontSource> capture(const ui::Font& font);
+
+        // Decodes the bitmap read by capture into Pixels, on any thread.
+        void decodePixels();
+
+    private:
+        std::vector<std::byte> m_Blocks;
+    };
+}

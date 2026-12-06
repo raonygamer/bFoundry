@@ -7,6 +7,8 @@
 #include <blackout/GPointer.hpp>
 #include <blackout/Padding.hpp>
 
+#include <brunner/d3d/D3DLayout.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -30,7 +32,10 @@ namespace blackout::ui
 
     struct BLACKOUT_API Font
     {
-        Padding<0x8> Unknown0;
+        Padding<0x4> Unknown0;
+        // The texture of the glyphs' bitmaps, DXT3 (the 2D batch's material while it draws
+        // the font's text).
+        GPointer<const brunner::d3d::layout::Texture> Material;
         float ScaleX, ScaleY, Spacing, LineSpacing;
         Padding<4> Unknown18;
         // The last glyph, which a lookup that finds none returns.
@@ -42,7 +47,7 @@ namespace blackout::ui
         GPointer<const Glyph> glyph(std::uint16_t code) const noexcept;
     };
 
-    static_assert(offsetof(Font, ScaleX) == 0x8 && offsetof(Font, Last) == 0x1C && offsetof(Font, Buckets) == 0x20);
+    static_assert(offsetof(Font, Material) == 0x4 && offsetof(Font, ScaleX) == 0x8 && offsetof(Font, Last) == 0x1C && offsetof(Font, Buckets) == 0x20);
 
     // The fonts the game loads, of which the font lookup at 0x13CD0 searches two.
     struct BLACKOUT_API GameFonts

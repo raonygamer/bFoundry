@@ -1,0 +1,21 @@
+#pragma once
+
+#include "FontFace.hpp"
+#include "reconstruction/BitmapFace.hpp"
+
+#include <filesystem>
+#include <memory>
+
+namespace blackout::text
+{
+    // The TrueType faces rebuilt from the game's bitmap fonts, kept as Big.ttf and
+    // Small.ttf in a folder and used again while the bitmap, its metrics and the
+    // reconstruction's revision are the same.
+    class FontCache
+    {
+    public:
+        // The face of source, from the folder where it holds a valid one, otherwise rebuilt
+        // and stored there; none where it cannot be built. An empty folder keeps nothing.
+        static std::unique_ptr<FontFace> load(const std::filesystem::path& folder, const BitmapFace& source, bool big);
+    };
+}

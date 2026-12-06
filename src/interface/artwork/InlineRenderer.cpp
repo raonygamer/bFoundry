@@ -71,7 +71,7 @@ namespace blackout::interface
         // Binds material to the 2D drawing, drawing what it holds first.
         void bind(bjit::Address material)
         {
-            if (*GPointer<const std::uint32_t>(draw2d::Pending) != 0)
+            if (*GPointer<const std::uint32_t>(draw2d::VertexCount) != 0)
             {
                 GFunction<void()>(draw2d::FlushBatch.Address)();
             }

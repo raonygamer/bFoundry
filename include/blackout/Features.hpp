@@ -15,6 +15,7 @@
 #include <blackout/interface/prompts/InlinePrompts.hpp>
 #include <blackout/interface/prompts/OptionPrompts.hpp>
 #include <blackout/settings/Settings.hpp>
+#include <blackout/text/ScalableFonts.hpp>
 
 #include <blackout/GSymbol.hpp>
 
@@ -42,6 +43,7 @@ namespace blackout::ui
 namespace blackout::ui::options
 {
     class OptionCatalog;
+    struct OptionPage;
 }
 
 namespace blackout::i18n
@@ -104,6 +106,8 @@ namespace blackout
 
     private:
         void setPauseUnfocused(bool pausing);
+        // TEXT, under INTERFACE, onto page.
+        void addTextRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page);
         void setSpeakerMode(brunner::SpeakerMode mode);
 
         Settings m_Settings;
@@ -115,6 +119,7 @@ namespace blackout
         // Where and how bRunner shows the game.
         std::optional<display::DisplaySettings> m_Display;
         std::optional<display::PostProcessSampling> m_Sampling;
+        std::optional<text::ScalableFonts> m_Fonts;
         bool m_PauseUnfocused = true;
         interface::ColourVision m_ColourVision;
         interface::FrameCounter m_FrameCounter;
