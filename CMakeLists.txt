@@ -124,6 +124,7 @@ add_library(BlackoutRuntime SHARED
     src/fixes/PhysicsLayout.cpp
     src/fixes/ProfileMessages.cpp
     src/fixes/SoundCountdowns.cpp
+    src/fixes/StreamSlots.cpp
     src/fixes/Weapons.cpp
     src/game/CodeSearch.cpp
     src/game/CodeSite.cpp

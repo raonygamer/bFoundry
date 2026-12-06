@@ -7,6 +7,7 @@
 #include <blackout/fixes/Physics.hpp>
 #include <blackout/fixes/ProfileMessages.hpp>
 #include <blackout/fixes/SoundCountdowns.hpp>
+#include <blackout/fixes/StreamSlots.hpp>
 #include <blackout/fixes/Weapons.hpp>
 
 namespace blackout::fixes
@@ -16,6 +17,7 @@ namespace blackout::fixes
         m_Hooks(recompiler)
     {
         postDiscJobsInOrder(m_Hooks);
+        serviceStreamsInTurn(m_Hooks);
         skipLoaderWait(m_Hooks, symbols);
         shortenProfileMessages(m_Hooks);
         // The rest scale what the game does each step by the frame clock's.
