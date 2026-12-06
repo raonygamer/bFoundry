@@ -48,7 +48,7 @@ namespace foundry::ui::menus
         // A button: its clip, its links and its actions, as BkMenuButton's members.
         struct Button
         {
-            // The clip, as "Main.TextAnim.options_text".
+            // The clip, as "Main.TextAnim.options_text"; none where empty.
             std::string Clip;
             // The buttons each direction moves the focus to; none where null.
             Button* Up = nullptr;
@@ -108,13 +108,21 @@ namespace foundry::ui::menus
         {
         }
 
-        // A button of clip's; its address stays.
+        // A button of clip's, or of none where clip is empty, as BkMenuButton made with no
+        // clip; its address stays.
         Button& addButton(std::string clip);
         // A button of row's, a row the scene adds under stage() (parts::MenuRow); its
         // address stays.
         Button& addRow(widgets::Widget& row);
         // Takes the buttons away, and the focus, for others to be added.
         void clearButtons();
+
+        // Whether prepare() has run.
+        bool prepared() const noexcept
+        {
+            return m_Prepared;
+        }
+
         // Gives button the focus at once, the selector on it (SetFocusButton).
         void setFocus(Button& button);
 

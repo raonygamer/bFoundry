@@ -88,6 +88,27 @@ namespace foundry::ui
         {
             Logger::warn("ui: scenes in place of movies disabled: aptLoadMovie not found");
         }
+        if (black::AptCallFunction)
+        {
+            // AptCallFunction(function, ...): the movie's path in EAX, as "_level4"; how the
+            // game calls a page's script functions, as FmvHasFinished once its film is done.
+            // The empty movie in a scene's place has none, so the scene takes the call.
+            m_Hooks.hookInstruction(black::AptCallFunction.address(), [this](bjit::InstructionContext& context)
+            {
+                const std::optional<std::uint32_t> level = levelOf(view(bjit::toPointer<const char>(context.registerValue(bjit::Register::EAX))));
+                if (!level || *level >= LevelCount)
+                {
+                    return;
+                }
+                scene::Scene* const shown = m_Levels[*level].Shown;
+                auto* const page = shown && m_Scenes.contains(shown) ? dynamic_cast<PageScene*>(shown) : nullptr;
+                if (page)
+                {
+                    const std::uint32_t function = *bjit::toPointer<std::uint32_t>(context.registerValue(bjit::Register::ESP) + 4);
+                    page->called(view(bjit::toPointer<const char>(function)));
+                }
+            });
+        }
         constexpr std::array sites = { LeavingCheck };
         if (game::present(game::CodeSearch(recompiler), "pages playing out", sites))
         {

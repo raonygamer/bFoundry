@@ -4,6 +4,8 @@
 
 #include <foundry/ui/widgets/WidgetScene.hpp>
 
+#include <string_view>
+
 namespace foundry::fixes::layout
 {
     struct FrontEnd;
@@ -26,6 +28,12 @@ namespace foundry::ui
         // the front end has read the frame's press into frontEnd.Input and before the page
         // runs.
         virtual void frontEndUpdate(fixes::layout::FrontEnd&)
+        {
+        }
+
+        // The game has called the movie's script function, as FmvHasFinished once the
+        // page's film is done (AptCallFunction), while it is shown.
+        virtual void called(std::string_view)
         {
         }
 

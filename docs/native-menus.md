@@ -78,7 +78,7 @@ A movie's script reaches the game in four ways ([apt.md](apt.md)). The scene doe
 | A native, through `FEFunctionTrigger` | `PageScripts::call`, which runs the native the page group registered through the game's dispatcher (0x112F30) |
 | An extern variable, as `FECurrentFmv` | Writes the field the page group bound, through `PageScripts` (the front end's variable tables) |
 | A page change, `FETargetPage` and `FEChangePage` | `FrontEnd::open` |
-| A function the front end calls on the movie, as `FmvHasFinished` | Watches the state the front end decides it from, as the film player's |
+| A function the front end calls on the movie, as `FmvHasFinished` | `PageScene::called`: `PageScenes` hooks `AptCallFunction` (0x101420, the movie's level in EAX) and hands the call to the scene shown at that level, where the empty movie has no such function |
 
 Text comes from the game's string table by the `$FE_…` names the movies show, through `i18n`, so that it follows the game's language.
 
@@ -91,6 +91,18 @@ The front end's pages of buttons share their script: each movie defines BkMenuLi
 - **The selector** takes the focus's position, its `_x` and `_y` in the focus's own parent, as the class sets them; on a row the scene adds, the row's origin. While the focus highlights, it goes from where it was to the focus by how far the highlight has played.
 - **Release.** Plays Main on into its closing, where the front end waits for it (Main let go in its last ten frames), and the page has played out once Main shows its last frame. Main's frames' scripts play the selector, send it to its closing and play SNDClose.
 - **Timing.** The clip plays at the menus' speed (`interface::MenuTiming`); with animations off, the opening and the closing run through at once, each frame's scripts and sounds included.
+
+## The film pages
+
+`ui::menus::FilmPageScene` stands in for the pages that only play a film, once, and show nothing: `BootSequence`, `IntroCredits` and `BlackIntroSequence`. Their movies place nothing on the stage, and their one button has no clip (BlackIntroSequence names `Main.BlackIntroSequence_Text`, which the movie lacks), so the scene draws nothing over the film. Each is a `MenuScene` with one button, focused, as the page's PagePrepare made it:
+
+| Page | Film (`FECurrentFmv`) | Confirm | `FmvHasFinished` |
+|---|---|---|---|
+| BootSequence | 1, not looped | the `DebugGoToTitleMenu` native | opens PressStart |
+| IntroCredits | 6, not looped | the `SkipIntroCredits` native | opens BlackIntroSequence |
+| BlackIntroSequence | 4, not looped | `StartMainMenuSkip`, a function calling that native | `GotoMainMenu`, which calls the `StartMainMenu` native |
+
+The front end calls `FmvHasFinished` on the page's level each update while its film player rests in its done state (`FrontEndState + 0x1F4` 0x37, 0x20F102) or a timer at `+0x218` says so (0x20F132). The film before the page leaves the player done until the page's Prepare asks for its own, so the scene takes the call only once prepared, as the movie's page does.
 
 ## The title menu
 

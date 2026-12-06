@@ -406,6 +406,10 @@ namespace foundry::ui::menus
             const auto* const view = m_Focus->Row->component<parts::MenuRowView>();
             return view && view->Level < 1.f ? std::optional<float>(view->Level) : std::nullopt;
         }
+        if (m_Focus->Clip.empty())
+        {
+            return std::nullopt;
+        }
         const std::optional<std::uint32_t> frame = m_Clip->frame(m_Focus->Clip);
         const float highlighted = highlightFrame(m_Focus->Clip);
         if (!frame || static_cast<float>(*frame + 1) == highlighted || highlighted <= 0.f)
@@ -419,6 +423,10 @@ namespace foundry::ui::menus
     {
         if (!button.Row)
         {
+            if (button.Clip.empty())
+            {
+                return std::nullopt;
+            }
             // The button's position in its own parent, as the class sets the selector's _x
             // and _y from the button's.
             return m_Clip->position(button.Clip);
@@ -457,6 +465,11 @@ namespace foundry::ui::menus
 
     void MenuScene::highlightClip(std::string_view clip)
     {
+        // A button with no clip, as a page whose movie shows none has.
+        if (clip.empty())
+        {
+            return;
+        }
         const std::optional<std::uint32_t> frame = m_Clip->frame(clip);
         if (!frame)
         {
@@ -488,6 +501,11 @@ namespace foundry::ui::menus
 
     void MenuScene::unhighlightClip(std::string_view clip)
     {
+        // A button with no clip, as a page whose movie shows none has.
+        if (clip.empty())
+        {
+            return;
+        }
         const std::optional<std::uint32_t> frame = m_Clip->frame(clip);
         if (!frame)
         {

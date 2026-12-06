@@ -4,6 +4,7 @@
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/menus/ConfirmWarningScene.hpp>
 #include <foundry/ui/menus/DifficultyScene.hpp>
+#include <foundry/ui/menus/FilmPageScene.hpp>
 #include <foundry/ui/menus/LoadingScene.hpp>
 #include <foundry/ui/menus/MemcardMessageScene.hpp>
 #include <foundry/ui/menus/MemcardSlotsScene.hpp>
@@ -76,6 +77,14 @@ namespace foundry
             auto scene = std::make_unique<ui::menus::LoadingScene>();
             return scene->ready() ? std::move(scene) : nullptr;
         });
+        for (const ui::menus::FilmPageScene::Page& page : ui::menus::FilmPageScene::Pages)
+        {
+            m_PageScenes.replace(std::string(page.Movie), [this, &page]() -> std::unique_ptr<ui::scene::Scene>
+            {
+                auto scene = std::make_unique<ui::menus::FilmPageScene>(m_PageScripts, page);
+                return scene->ready() ? std::move(scene) : nullptr;
+            });
+        }
         m_PageScenes.replace(std::string(ui::menus::PressStartScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
         {
             auto scene = std::make_unique<ui::menus::PressStartScene>(m_PageScripts);

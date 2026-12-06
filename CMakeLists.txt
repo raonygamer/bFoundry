@@ -246,6 +246,7 @@ add_library(bFoundry SHARED
     src/ui/menus/MissionFailedScene.cpp
     src/ui/menus/MissionModeSelectScene.cpp
     src/ui/menus/DifficultyScene.cpp
+    src/ui/menus/FilmPageScene.cpp
     src/ui/menus/ObjectivesScene.cpp
     src/ui/menus/OperatorProfileScene.cpp
     src/ui/menus/OptionsScene.cpp
