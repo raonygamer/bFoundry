@@ -75,8 +75,8 @@ namespace blackout
         // A folder for what the mod keeps between runs, made if missing.
         std::filesystem::path DataDirectory;
         ServiceRegistry& Services;
-        // The game's symbols, which the runtime and the mods name; the aliases the mod gives
-        // go when it stops.
+        // The game's symbols, which the runtime and the mods name; those the mod names leave
+        // the table when it stops.
         GSymbolTable::View& Symbols;
         // The mod's hooks, removed after its Stop.
         HookGroup& Hooks;

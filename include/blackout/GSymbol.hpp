@@ -6,33 +6,34 @@
 
 #include <bjit/Memory.hpp>
 
-#include <algorithm>
-#include <cstddef>
 #include <cstdint>
-#include <format>
-#include <shared_mutex>
 #include <string>
-#include <string_view>
-#include <vector>
+#include <utility>
 
 namespace blackout
 {
-    // Something in the game, at its address in the release being run, and the aliases it
-    // is known by, such as "Allocator::malloc". Made and kept by a GSymbolTable, which holds it
-    // for as long as the table lives: a reference to it stays valid, while its aliases
-    // change as the runtime and the mods add and remove them. Neither copied nor moved.
-    // Thread-safe.
+    // Something in the game, at its address in the release being run, by its one name,
+    // such as "Allocator::malloc". Made and kept by a GSymbolTable, which holds it for as long
+    // as the table lives: a reference to it stays valid even after the one who named it
+    // stops. Neither copied nor moved; never changes.
     class GSymbol
     {
     public:
-        GSymbol(bjit::Address address, SymbolKind kind) noexcept :
+        GSymbol(std::string name, bjit::Address address, SymbolKind kind, const void* owner) :
+            m_Name(std::move(name)),
             m_Address(address),
-            m_Kind(kind)
+            m_Kind(kind),
+            m_Owner(owner)
         {
         }
 
         GSymbol(const GSymbol&) = delete;
         GSymbol& operator=(const GSymbol&) = delete;
+
+        const std::string& name() const noexcept
+        {
+            return m_Name;
+        }
 
         bjit::Address address() const noexcept
         {
@@ -42,32 +43,6 @@ namespace blackout
         SymbolKind kind() const noexcept
         {
             return m_Kind;
-        }
-
-        // The name it has by its address alone, as disassemblers give it: "sub_000A1E2F".
-        std::string name() const
-        {
-            return std::format("sub_{:08X}", m_Address);
-        }
-
-        // Its index'th alias, in the order they were given, or empty where it has fewer.
-        std::string alias(std::size_t index = 0) const
-        {
-            std::shared_lock lock(m_Mutex);
-            return index < m_Aliases.size() ? m_Aliases[index] : std::string();
-        }
-
-        // Its aliases, in the order they were given.
-        std::vector<std::string> aliases() const
-        {
-            std::shared_lock lock(m_Mutex);
-            return m_Aliases;
-        }
-
-        bool hasAlias(std::string_view alias) const
-        {
-            std::shared_lock lock(m_Mutex);
-            return std::ranges::find(m_Aliases, alias) != m_Aliases.end();
         }
 
         // The function it is, or null where it is data.
@@ -87,9 +62,10 @@ namespace blackout
     private:
         friend class GSymbolTable;
 
+        const std::string m_Name;
         const bjit::Address m_Address;
         const SymbolKind m_Kind;
-        mutable std::shared_mutex m_Mutex;
-        std::vector<std::string> m_Aliases;
+        // Who named it: the table itself, or a mod's view.
+        const void* const m_Owner;
     };
 }
