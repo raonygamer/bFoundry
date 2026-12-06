@@ -8,6 +8,7 @@
 #include <foundry/ui/menus/MissionFailedScene.hpp>
 #include <foundry/ui/menus/MissionModeSelectScene.hpp>
 #include <foundry/ui/menus/ObjectivesScene.hpp>
+#include <foundry/ui/menus/OperatorProfileScene.hpp>
 #include <foundry/ui/menus/PauseMenuScene.hpp>
 #include <foundry/ui/menus/PressStartScene.hpp>
 #include <foundry/ui/menus/TitleMenuScene.hpp>
@@ -88,6 +89,11 @@ namespace foundry
         m_PageScenes.replace(std::string(ui::menus::MissionModeSelectScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
         {
             auto scene = std::make_unique<ui::menus::MissionModeSelectScene>(m_PageScripts);
+            return scene->ready() ? std::move(scene) : nullptr;
+        });
+        m_PageScenes.replace(std::string(ui::menus::OperatorProfileScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
+        {
+            auto scene = std::make_unique<ui::menus::OperatorProfileScene>(m_PageScripts);
             return scene->ready() ? std::move(scene) : nullptr;
         });
         m_PageScenes.replace(std::string(ui::menus::DifficultyScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
