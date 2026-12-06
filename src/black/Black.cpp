@@ -81,9 +81,12 @@ namespace black
     // FrontEnd::rebuildText runs while it is 1.
     constinit GPointer<std::uint32_t>::Resolved aptReady = { "aptReady", 0x002ED408 };
     constinit GPointer<std::uint32_t>::Resolved aptTick = { "aptTick", 0x002EC9C8 };
-    // Castaway's AptUserFunctions; 0x121CB0 stores each, AptInitialize keeps the pointer at
+    // Castaway's AptUserFunctions; installAptFuncs stores each, AptInitialize keeps the pointer at
     // 0x2F4304.
     constinit GPointer<apt::UserFunctions>::Resolved gAptFuncs = { "gAptFuncs", 0x00562B58 };
+    // 42 stores into gAptFuncs, then ret; given by its address alone, as no short code
+    // tells those stores apart.
+    constinit GFunction<void()>::Resolved installAptFuncs = { "installAptFuncs", Cdecl, { 0x00121CB0, {} } };
     // The C runtime's heap: malloc(size), realloc(block, size), free(block).
     constinit GFunction<GPointer<void>(std::uint32_t)>::Resolved Allocator::malloc = { "Allocator::malloc", Cdecl, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } };
     constinit GFunction<GPointer<void>(GPointer<void>, std::uint32_t)>::Resolved Allocator::realloc = { "Allocator::realloc", Cdecl, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } };
@@ -97,7 +100,7 @@ namespace black
     constinit GFunction<void()>::Resolved FrontEnd::draw = { "FrontEnd::draw", Cdecl, { 0x00121E60, "8A 87 0F 39 00 00 84 C0 56 0F 84 ? ? ? ? 8A 87 13 39 00 00 84 C0 0F 84" } };
     // On the player at 0x2ED40C, while the byte at 0x2ED408 is 1.
     constinit GFunction<void()>::Resolved FrontEnd::rebuildText = { "FrontEnd::rebuildText", Cdecl, { 0x000ECA90, "A1 ? ? ? ? 85 C0 74 1C 8B 40 18 8B 08 56 8B 71 50" } };
-    // Calls 0x121CB0, which stores the callbacks in gAptFuncs (0x122037), then
+    // Calls installAptFuncs (0x122037), then
     // AptAllocatorInitialize (0x12205C) and AptInitialize (0x1220F3).
     constinit GPointer<void>::Resolved FrontEnd::startApt = { "FrontEnd::startApt", { 0x00121FC0, "55 8B EC 83 E4 F0 83 EC 48 A1 ? ? ? ? 0F" }, SymbolKind::Function };
     // The four movie slots at +0x13A8, 0x8C4 apart, then AptShutdown (0x122265) and a jump to
@@ -302,6 +305,7 @@ namespace black
             &aptReady,
             &aptTick,
             &gAptFuncs,
+            &installAptFuncs,
         });
         return All;
     }

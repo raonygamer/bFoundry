@@ -138,7 +138,7 @@ namespace black
         FOUNDRY_API static GFunction<void()>::Resolved draw;
         // Makes the front end's text again, on its player.
         FOUNDRY_API static GFunction<void()>::Resolved rebuildText;
-        // Sets the front end up and starts Apt: installs gAptFuncs, starts Apt's allocator
+        // Sets the front end up and starts Apt: calls installAptFuncs, starts Apt's allocator
         // and calls AptInitialize. The front end in EDI.
         FOUNDRY_API static GPointer<void>::Resolved startApt;
         // Frees the movie slots, then AptShutdown and Apt's allocator. The front end in EBX.
@@ -351,6 +351,8 @@ namespace black
     FOUNDRY_API extern GPointer<std::uint32_t>::Resolved aptTick;
     // The game's callbacks, which AptInitialize keeps a pointer to.
     FOUNDRY_API extern GPointer<foundry::apt::UserFunctions>::Resolved gAptFuncs;
+    // Stores the game's callbacks in gAptFuncs.
+    FOUNDRY_API extern GFunction<void()>::Resolved installAptFuncs;
 
     // "Apt-0.19.02 built on Fri Apr 8 14:47:02 2005".
     FOUNDRY_API extern GFunction<GPointer<const char>()>::Resolved AptGetVersion;

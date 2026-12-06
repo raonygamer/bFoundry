@@ -20,7 +20,7 @@ The game's side of the boundary starts at about 0x112600.
 
 | When | Code | What |
 |---|---|---|
-| Front-end start | `FrontEnd::startApt` 0x121FC0 | Calls 0x115CE0. Then 0x121CB0 fills `gAptFuncs`. Then `AptAllocatorInitialize(0x8000, 0x2000, 0x8000, 0x2000)`. Then `AptInitialize`, which copies the 0x3C-byte `AptInitParmsT` to 0x2AEA3C and keeps `&gAptFuncs` at 0x2F4304. |
+| Front-end start | `FrontEnd::startApt` 0x121FC0 | Calls 0x115CE0. Then `installAptFuncs` (0x121CB0) fills `gAptFuncs`. Then `AptAllocatorInitialize(0x8000, 0x2000, 0x8000, 0x2000)`. Then `AptInitialize`, which copies the 0x3C-byte `AptInitParmsT` to 0x2AEA3C and keeps `&gAptFuncs` at 0x2F4304. |
 | Each update | 0x124625 | `AptAdvance(ms)`. |
 | Each render | `FrontEnd::draw` 0x121E60 | `AptDisplay` at 0x121EC1, inside the game's Draw2D begin/end. Each game state's render calls it. |
 | Level unload | 0x122280 | `AptCallFunction("Destruct")` on the level's target, then `AptAdvance(0)`, then `aptLoadMovie("Empty")` into the level. |
@@ -34,7 +34,7 @@ On a widescreen TV (the byte at Display+0xC), `FrontEnd::findMovie` first tries 
 
 ## The callbacks: `gAptFuncs` (0x562B58)
 
-`foundry::apt::UserFunctions` is Castaway's `AptUserFunctions` without its last field (`pfnCustomSavedInputHandler`): 42 entries, 0xA8 bytes. The game fills the table in at 0x121CB0.
+`foundry::apt::UserFunctions` is Castaway's `AptUserFunctions` without its last field (`pfnCustomSavedInputHandler`): 42 entries, 0xA8 bytes. `installAptFuncs` (0x121CB0) fills it in.
 
 | Off | Callback | BLACK's | Note |
 |---|---|---|---|

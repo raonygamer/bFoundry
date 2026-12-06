@@ -4,8 +4,8 @@
 
 // The callbacks through which Apt asks the game for what it does not do itself, as BLACK's
 // (USA default.xbe) lays them out: Castaway's AptUserFunctions, without its last field,
-// pfnCustomSavedInputHandler, which BLACK's Apt does not have yet. The game fills them in
-// at 0x121CB0, before AptInitialize. See docs/apt.md for what BLACK puts in each.
+// pfnCustomSavedInputHandler, which BLACK's Apt does not have yet. installAptFuncs
+// (0x121CB0) fills them in, before AptInitialize. See docs/apt.md for what BLACK puts in each.
 namespace foundry::apt
 {
     struct UserFunctions
