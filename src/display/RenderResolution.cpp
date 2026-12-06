@@ -22,12 +22,13 @@ namespace blackout::display
 
     std::string RenderResolution::label() const
     {
-        const auto [width, height] = m_Presentation.outputSize();
-        if (width == 0 || height == 0)
+        // The height rendered at, short enough to read beside the label in the preview's
+        // narrowed window.
+        const std::uint32_t height = m_Presentation.outputSize()[1];
+        if (height == 0)
         {
             return std::format("{}%", m_Percent);
         }
-        const std::uint64_t percent = static_cast<std::uint64_t>(m_Percent);
-        return std::format("{}% ({}x{})", m_Percent, width * percent / 100, height * percent / 100);
+        return std::format("{}% ({}p)", m_Percent, static_cast<std::uint64_t>(height) * static_cast<std::uint64_t>(m_Percent) / 100);
     }
 }

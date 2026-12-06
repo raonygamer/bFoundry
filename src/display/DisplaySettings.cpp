@@ -192,7 +192,8 @@ namespace blackout::display
         {
             return "PRIMARY";
         }
-        return std::format("{}: {}x{}{}", shown->Number, shown->Desktop[0], shown->Desktop[1], shown->Primary ? " (PRIMARY)" : "");
+        // Short enough to read beside the label in the preview's narrowed window.
+        return std::format("{}: {}x{}", shown->Number, shown->Desktop[0], shown->Desktop[1]);
     }
 
     bool DisplaySettings::stepMonitor(int steps)
