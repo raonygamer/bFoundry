@@ -294,11 +294,16 @@ namespace foundry::ui::screens
         const NodeID background = tree.create(tree.root(), "background");
         tree.add<Fill>(background, Fill{ .Tint = rgba(0, 0, 0) });
 
-        // The stage's height, the display's width: the movie's units, its 4:3 stage
-        // widened to the display's shape, the bullets the display's size whatever UI SCALE.
+        // The movie's units, 480 lines high whatever UI SCALE, and its 4:3 stage centred in
+        // them. The flights run past the stage's sides, as the movie's do, so on a wider
+        // display they cross it from edge to edge as the movie's did there.
         const NodeID bullets = tree.create(tree.root(), "bullets");
         tree.add<CanvasScaler>(bullets, CanvasScaler{ .Reference = Stage, .FollowsUIScale = false });
-        m_Field = tree.create(bullets, "field");
+        const NodeID field = tree.create(bullets, "stage");
+        Layout& stage = tree.editLayout(field);
+        stage.Width = Length::fixed(Stage.X);
+        stage.Height = Length::fixed(Stage.Y);
+        stage.Align = { 0.5f, 0.5f };
 
         std::array<std::shared_ptr<const AnimationClip>, Arcs.size()> flights;
         for (std::size_t arc = 0; arc < Arcs.size(); arc++)
@@ -308,9 +313,8 @@ namespace foundry::ui::screens
         for (std::size_t index = 0; index < Launches.size(); index++)
         {
             const Launch& launch = Launches[index];
-            // A point where the movie places it, as a share of the stage, so that the
-            // flights spread as the stage widens.
-            const NodeID bullet = tree.create(m_Field, "bullet");
+            // A point where the movie places it on the stage.
+            const NodeID bullet = tree.create(field, "bullet");
             Layout& layout = tree.editLayout(bullet);
             layout.Width = Length::fixed(0.f);
             layout.Height = Length::fixed(0.f);
@@ -323,22 +327,6 @@ namespace foundry::ui::screens
             shine.Scale = { GlintScale, GlintScale };
             shine.Opacity = 0.f;
             tree.add<Animation>(bullet, Animation{ .Clip = flights[launch.Arc], .Time = -static_cast<float>(launch.Start) * FrameSeconds, .AtEnd = Animation::Ending::Loop });
-            m_Bullets[index] = bullet;
-        }
-    }
-
-    void LoadingScene::update(const FrameTime&, SceneInput&)
-    {
-        // The flights cross the stage as widened: their moves along it stretch with it.
-        const float width = nodes().slot(m_Field).Width;
-        if (width <= 0.f || width == m_Stretch)
-        {
-            return;
-        }
-        m_Stretch = width;
-        for (const NodeID bullet : m_Bullets)
-        {
-            nodes().edit<Animation>(bullet)->Stretch.X = width / Stage.X;
         }
     }
 }
