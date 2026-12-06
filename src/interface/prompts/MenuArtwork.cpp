@@ -3,22 +3,32 @@
 #include <blackout/interface/GameCanvas.hpp>
 #include <blackout/interface/artwork/PromptAtlas.hpp>
 #include <blackout/ui/ClipGeometry.hpp>
+#include <blackout/ui/MenuFont.hpp>
 
 #include <blackout/Padding.hpp>
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstddef>
 
 namespace blackout::interface
 {
     namespace
     {
-        // A text field's first line, as it lays its text out: in the field's own space.
+        // A text field's first line, as it lays its text out: in the field's own space. The
+        // line's glyphs hang from its top, as Draw2D::text places them, at the font's scale
+        // times Size; Height is the layout's, shorter than the capitals of the menus' font.
         struct TextLine
         {
             float Left, Top, Width, Height;
+            GPointer<const char16_t> Text;
+            GPointer<const ui::Font> Face;
+            Padding<0x8> Unknown18;
+            float Size;
         };
+
+        static_assert(offsetof(TextLine, Face) == 0x14 && offsetof(TextLine, Size) == 0x20);
 
         struct LineLayout
         {
@@ -62,7 +72,22 @@ namespace blackout::interface
             return nullptr;
         }
 
-        // Where the caption's first line starts, on the stage, across, and its middle.
+        // Where the middle of line's capitals is, down from its top, in the field's space:
+        // the middle of its box where its font is not one the game loaded.
+        float capitalsMiddle(const TextLine& line)
+        {
+            constexpr std::uint16_t Capital = u'H';
+            const GPointer<const ui::GameFonts> fonts = bjit::load<GPointer<const ui::GameFonts>>(ui::GameFonts::Current);
+            if (!fonts || !line.Face || std::ranges::find(fonts->Fonts, line.Face) == fonts->Fonts.end())
+            {
+                return .5f * line.Height;
+            }
+            const GPointer<const ui::Glyph> glyph = line.Face->glyph(Capital);
+            const float middle = line.Size * line.Face->ScaleY * (glyph->Top + .5f * glyph->Height);
+            return glyph->Code == Capital && std::isfinite(middle) && middle > 0.f ? middle : .5f * line.Height;
+        }
+
+        // Where the caption's first line starts, on the stage, across, and its capitals' middle.
         bool captionOrigin(GPointer<apt::CIH> field, float& x, float& y)
         {
             if (!field || !field->text())
@@ -79,7 +104,7 @@ namespace blackout::interface
             {
                 return false;
             }
-            const float middle = line.Top + .5f * line.Height;
+            const float middle = line.Top + capitalsMiddle(line);
             const apt::Matrix& local = field->Matrix;
             const float px = local.A * line.Left + local.C * middle + local.X;
             const float py = local.B * line.Left + local.D * middle + local.Y;
