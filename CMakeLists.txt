@@ -220,6 +220,9 @@ add_library(bFoundry SHARED
     src/text/reconstruction/RoundedContour.cpp
     src/text/reconstruction/RoundedFit.cpp
     src/text/reconstruction/ScalableFont.cpp
+    src/translation/FloatToInteger.cpp
+    src/translation/SineCosine.cpp
+    src/translation/TranslationRules.cpp
     src/ui/ClipGeometry.cpp
     src/ui/FocusGraph.cpp
     src/ui/FrameEnd.cpp

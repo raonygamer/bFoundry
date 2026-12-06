@@ -10,6 +10,7 @@
 #include <foundry/mods/Manifest.hpp>
 #include <foundry/mods/ModImports.hpp>
 #include <foundry/mods/ModManager.hpp>
+#include <foundry/translation/TranslationRules.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
 #include <foundry/ui/PageScenes.hpp>
@@ -22,6 +23,7 @@
 #include <runner/Context.hpp>
 
 #include <filesystem>
+#include <optional>
 
 namespace foundry
 {
@@ -107,6 +109,8 @@ namespace foundry
         // Before anything that calls or hooks the game.
         GSymbolTable m_Symbols;
         fixes::GameFixes m_Fixes;
+        // Unless the runner was asked to leave them out, for comparing.
+        std::optional<translation::TranslationRules> m_Translation;
         // Before what it runs, which it outlives.
         ui::FrontEndUpdate m_FrontEnd;
         ui::FrameEnd m_FrameEnd;

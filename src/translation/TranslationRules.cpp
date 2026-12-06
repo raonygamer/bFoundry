@@ -1,0 +1,40 @@
+#include <foundry/translation/TranslationRules.hpp>
+
+#include <foundry/GAddress.hpp>
+#include <foundry/Logger.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
+#include <foundry/translation/FloatToInteger.hpp>
+#include <foundry/translation/SineCosine.hpp>
+
+#include <bjit/Recompiler.hpp>
+
+#include <array>
+#include <memory>
+
+namespace foundry::translation
+{
+    namespace
+    {
+        constexpr game::CodeSite FloatToIntegerEntry = { 0x000A34D4, FloatToInteger::Code };
+    }
+
+    TranslationRules::TranslationRules(bjit::Recompiler& recompiler) :
+        m_Recompiler(recompiler)
+    {
+        m_Rules.push_back(recompiler.addTranslationRule(std::make_shared<SineCosine>()));
+        if (game::present(game::CodeSearch(recompiler), "ftol2 rule", std::array{ FloatToIntegerEntry }))
+        {
+            m_Rules.push_back(recompiler.addTranslationRule(std::make_shared<FloatToInteger>(FloatToIntegerEntry.Address)));
+        }
+        Logger::info("translation: {} rules", m_Rules.size());
+    }
+
+    TranslationRules::~TranslationRules()
+    {
+        for (const bjit::TranslationRuleID id : m_Rules)
+        {
+            static_cast<void>(m_Recompiler.removeTranslationRule(id));
+        }
+    }
+}
