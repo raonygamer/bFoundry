@@ -246,25 +246,35 @@ namespace foundry::interface
         black::Draw2D::solidRectangle(m_Scratch.as<const float>());
     }
 
-    void GameCanvas::sprite(std::uint32_t image, float x, float y, float width, float height, float opacity)
+    std::optional<GameCanvas::AtlasImage> GameCanvas::atlasImage(std::uint32_t image)
     {
         const GPointer<TextureHeader> texture = image != 0 && image <= PromptAtlas::Count ? m_Atlas.texture() : nullptr;
         if (!texture)
         {
-            return;
+            return std::nullopt;
         }
         const std::uint32_t index = image - 1;
         constexpr float tile = 1.f / PromptAtlas::Grid;
         const float u = static_cast<float>(index % PromptAtlas::Grid) * tile;
         const float v = static_cast<float>(index / PromptAtlas::Grid) * tile;
         const SpriteRect& ink = m_Atlas.ink(index);
-        x += width * (.5f - (.5f * (ink.Left + ink.Right) - u) / tile);
-        y += height * (.5f - (.5f * (ink.Top + ink.Bottom) - v) / tile);
+        return AtlasImage{ texture.address(), { u, v, u + tile, v + tile }, .5f - (.5f * (ink.Left + ink.Right) - u) / tile, .5f - (.5f * (ink.Top + ink.Bottom) - v) / tile };
+    }
+
+    void GameCanvas::sprite(std::uint32_t image, float x, float y, float width, float height, float opacity)
+    {
+        const std::optional<AtlasImage> found = atlasImage(image);
+        if (!found)
+        {
+            return;
+        }
+        x += width * found->ShiftX;
+        y += height * found->ShiftY;
         const float across = m_Unit * m_Narrow;
         m_Scratch->Position = { x * across, y * m_Unit, (x + width) * across, (y + height) * m_Unit };
-        m_Scratch->UV = { u, v, u + tile, v + tile };
+        m_Scratch->UV = { found->Cell.Left, found->Cell.Top, found->Cell.Right, found->Cell.Bottom };
         m_Scratch->Tint = { 1.f, 1.f, 1.f, opacity };
-        bind(texture.address());
+        bind(found->Texture);
         const bjit::Address scratch = m_Scratch.address();
         black::Batch2D::texturedRectangles.withRegisters({ { bjit::Register::EAX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Position)) }, { bjit::Register::ECX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Tint)) } }, GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 1, GPointer<const float>(scratch + offsetof(Scratch, UV)));
     }

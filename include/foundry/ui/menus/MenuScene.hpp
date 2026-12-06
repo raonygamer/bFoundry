@@ -61,8 +61,17 @@ namespace foundry::ui::menus
             std::string SelectNative;
             std::string SelectPage;
             std::function<void()> SelectFunction;
+            // What Confirm does in place of all of those, where set: whether it did
+            // anything, which plays the select sound, or else the error sound.
+            std::function<bool()> Press;
             // A native Back calls while it has the focus (actionBackGameCode).
             std::string BackNative;
+            // A row the scene draws in place of a clip, under the stage (parts::MenuRowView):
+            // its view highlights it, and the selector goes to its origin.
+            widgets::Widget* Row = nullptr;
+            // What Left and Right do on it in place of moving the focus, by -1 or 1: whether
+            // it changed anything, which plays the change sound.
+            std::function<bool(int)> Step;
         };
 
         // Whether the movie's data is loaded, which the scene draws from.
@@ -91,6 +100,11 @@ namespace foundry::ui::menus
 
         // A button of clip's; its address stays.
         Button& addButton(std::string clip);
+        // A button of row's, a row the scene adds under stage() (parts::MenuRow); its
+        // address stays.
+        Button& addRow(widgets::Widget& row);
+        // Takes the buttons away, and the focus, for others to be added.
+        void clearButtons();
         // Gives button the focus at once, the selector on it (SetFocusButton).
         void setFocus(Button& button);
 
@@ -112,8 +126,17 @@ namespace foundry::ui::menus
             m_OpeningBoost = boost;
         }
 
+        // Plays the page's change sound, as a value changes; once an update.
+        void playChange();
+
         // Shows or hides the selector, with its animation.
         void showSelector(bool shown);
+
+        // The selector's widget (parts::Selector).
+        widgets::Widget& selector() const noexcept
+        {
+            return *m_Selector;
+        }
 
         // Whether the front end runs as on the Xbox (FEPlatform), as the pages pick some of
         // their actions by it.
@@ -122,6 +145,12 @@ namespace foundry::ui::menus
         widgets::MovieClip& clip() const noexcept
         {
             return *m_Clip;
+        }
+
+        // The widget the movie's stage fills, in its units.
+        widgets::Widget& stage() const noexcept
+        {
+            return *m_Stage;
         }
 
         PageScripts& scripts() const noexcept
@@ -138,6 +167,10 @@ namespace foundry::ui::menus
         // A button's clip highlights from frame 0 to its middle, and goes back out to its
         // end; from 1, as Flash counts.
         float highlightFrame(const Button& button) const;
+        // How far the focus's highlight has played, 0 to 1; none where it is not playing.
+        std::optional<float> highlighting() const;
+        // Where the selector goes for button, in its parent's units.
+        std::optional<scene::Point> selectorPlace(const Button& button) const;
         void highlight(const Button& button);
         void unhighlight(const Button& button);
         // The selector on the focus, or between where it was and the focus by how far the
@@ -147,6 +180,8 @@ namespace foundry::ui::menus
         // A sound of the focus's clip's, or else of the page's, once an update.
         void playSound(std::string_view sound);
         void flashPrompt(std::string_view prompt);
+        // The prompts' captions as the movie sets them, and their glyphs as the player plays.
+        void refreshPrompts();
         // One of the selector's animations (parts::Selector).
         void playSelector(std::string_view animation);
         // Whether the opening still plays: Main or its TextAnim.
@@ -155,9 +190,24 @@ namespace foundry::ui::menus
         void time();
 
         PageScripts& m_Scripts;
+        widgets::Widget* m_Stage = nullptr;
         widgets::MovieClip* m_Clip = nullptr;
         widgets::Widget* m_Selector = nullptr;
         bool m_SelectorShown = true;
+
+        // The movie's prompts, each with the part (parts::Prompt) drawn in its place.
+        struct ShownPrompt
+        {
+            // Its usual path, which names it to flashPrompt, and where it was found.
+            std::string_view Path;
+            std::string Found;
+            widgets::Widget* Widget;
+            // The console's controller's button, and the keyboard's key, it is for.
+            std::int32_t Button;
+            std::string_view Key;
+        };
+
+        std::vector<ShownPrompt> m_Prompts;
         std::deque<Button> m_Buttons;
         Button* m_Focus = nullptr;
         std::string m_BackNative;

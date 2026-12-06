@@ -37,6 +37,10 @@ namespace foundry::interface
             m_Anchors.clear();
         }
 
+        // The image named name, or the atlas's key for a key it has no keycap of, as 1 plus
+        // its index: 0 where there is no such image.
+        std::uint32_t image(std::string_view name) const noexcept;
+
         // Shows the image named name at clip, or the atlas's key for a key it has no keycap
         // of: false where there is no such image.
         bool place(GPointer<apt::CIH> clip, std::string_view name);

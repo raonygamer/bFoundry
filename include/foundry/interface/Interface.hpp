@@ -14,7 +14,6 @@
 #include <foundry/ui/ClipGeometry.hpp>
 #include <foundry/ui/animation/MenuAnimation.hpp>
 #include <foundry/ui/animation/MovieInterpolation.hpp>
-#include <foundry/ui/options/OptionsMenu.hpp>
 
 #include <chrono>
 #include <functional>
@@ -54,14 +53,6 @@ namespace foundry::interface
         // and the captions their labels show in; before the title runs, and outliving the
         // interface.
         void setInput(input::Controls& controls, const i18n::Captions& captions) noexcept;
-
-        // The options menus, whose rows the menus' layout places, and whose full-screen
-        // scenes it fades and lays out while one shows; before the title runs, and outliving
-        // the interface.
-        void setOptions(ui::options::OptionsMenu* options) noexcept
-        {
-            m_Options = options;
-        }
 
         // Whether the menus' movies are left undrawn, as while a scene hides them; before the
         // title runs, and outliving the interface.
@@ -113,7 +104,6 @@ namespace foundry::interface
         bool m_Timed = false;
         // When a menu page last drew, for the frames between two pages.
         std::chrono::steady_clock::time_point m_PageShown;
-        ui::options::OptionsMenu* m_Options = nullptr;
         std::function<bool()> m_MenusHidden;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;

@@ -8,6 +8,7 @@
 #include <foundry/ui/menus/PauseMenuScene.hpp>
 #include <foundry/ui/menus/PressStartScene.hpp>
 #include <foundry/ui/menus/TitleMenuScene.hpp>
+#include <foundry/ui/mods/ModsScene.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
 #include <bjit/Recompiler.hpp>
@@ -38,37 +39,29 @@ namespace foundry
         m_Scenes(m_FrameEnd, &m_Features.interface().canvas(), runner.Input, m_Features.controls()),
         m_PageScripts(m_FrontEnd, m_FrameEnd),
         m_PageScenes(*runner.Recompiler, m_FrontEnd, m_FrameEnd, m_Scenes),
-        m_OptionsMenu(m_FrontEnd, m_Texts, m_Options, m_Features.interface().selector()),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),
         m_Gameplay(*runner.Recompiler, m_Mods),
-        m_Imports(m_Mods, runner.Window),
-        m_Browser(m_Texts, m_Mods, m_Imports, runner.Presentation)
+        m_Imports(m_Mods, runner.Window)
     {
         // The runtime's own service, which outlives the mods; the table holds no reference.
         s_Current = this;
-        m_OptionsMenu.setFooterControls(m_Features.optionPrompts());
-        ui::options::FullscreenScenes& scenes = m_OptionsMenu.scenes();
-        scenes.setTiming(&interface::MenuTiming::animations, &interface::MenuTiming::speed);
-        m_Features.interface().setOptions(&m_OptionsMenu);
         m_Features.interface().setMenusHidden([this]
         {
             return m_Scenes.hidesMenus();
         });
         if (input::Controls* const controls = m_Features.controls())
         {
-            controls->menuPointer().setSuspended([this, &scenes]
+            controls->menuPointer().setSuspended([this]
             {
-                return scenes.active() || m_Scenes.capturesInput();
-            });
-            controls->menuPointer().setDrawnOffset([this](GPointer<const apt::CIH> clip)
-            {
-                return m_OptionsMenu.preview().offset(clip);
+                return m_Scenes.capturesInput();
             });
         }
-        m_Browser.setControls(m_Features.optionPrompts());
         const std::shared_ptr<ui::options::OptionPage> modsPage = m_Options.page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;
-        modsPage->Scene = &m_Browser;
+        modsPage->Scene = [this, presentation = runner.Presentation](std::function<void()> changed) -> std::unique_ptr<ui::scene::Scene>
+        {
+            return std::make_unique<ui::mods::ModsScene>(m_Texts.captions(), m_Mods, m_Imports, presentation, m_Features.optionPrompts(), std::move(changed));
+        };
         m_Mods.services().publish(this, I18NService, std::shared_ptr<const void>(std::shared_ptr<void>(), static_cast<const I18N*>(&m_Texts)));
         m_PageScenes.replace(std::string(ui::menus::LoadingScene::Movie), []() -> std::unique_ptr<ui::scene::Scene>
         {
@@ -109,6 +102,15 @@ namespace foundry
             auto scene = std::make_unique<ui::menus::ConfirmWarningScene>(m_PageScripts, m_Confirmation);
             return scene->ready() ? std::move(scene) : nullptr;
         });
+        using ui::menus::OptionsScene;
+        for (const auto& [movie, menu] : { std::pair{ OptionsScene::TitleMovie, OptionsScene::Menu::Title }, std::pair{ OptionsScene::PauseMovie, OptionsScene::Menu::Pause } })
+        {
+            m_PageScenes.replace(std::string(movie), [this, menu]() -> std::unique_ptr<ui::scene::Scene>
+            {
+                auto scene = std::make_unique<OptionsScene>(m_PageScripts, menu, m_Options, m_OptionsNavigation, m_Texts.captions());
+                return scene->ready() ? std::move(scene) : nullptr;
+            });
+        }
         m_Mods.start();
     }
 }

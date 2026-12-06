@@ -122,18 +122,7 @@ namespace foundry::interface
         }
         const ui::animation::MenuFrame frame = { root, main, m_Script, m_Geometry };
         MenuRails::place(frame);
-        const bool animated = MenuTiming::animations();
-        ui::options::FullscreenScenes* const scenes = m_Options ? &m_Options->scenes() : nullptr;
-        const bool scene = scenes && scenes->active();
-        if (scene && scenes->layout(frame, m_Animation, animated))
-        {
-            return;
-        }
-        if (m_Options)
-        {
-            m_Options->layOut(frame);
-        }
-        m_Animation.layout(frame, animated, !scene);
+        m_Animation.layout(frame, MenuTiming::animations(), true);
     }
 
     void Interface::bridge(bool menu, bool page)
@@ -188,11 +177,6 @@ namespace foundry::interface
             draw.Remainder = bjit::load<std::uint32_t>(first->Data + MovieRemainder);
         }
         m_Interpolation.begin(draw);
-        // Posed as the window over the paused world opens, over the interpolated pose.
-        if (m_Options)
-        {
-            m_Options->preview().present(draw.Root);
-        }
         bridge(menu, page != nullptr);
         // The footers' glyphs, laid out as the page shows now, drawn within the movies' pass;
         // only while a page is current, as the movie's clips are no menu's otherwise.
@@ -200,16 +184,12 @@ namespace foundry::interface
         if (footers)
         {
             m_Legends.decorate(page);
-            m_MenuArtwork.capture(page, m_Options ? m_Options->scenes().opacity() : 1.f);
+            m_MenuArtwork.capture(page, 1.f);
         }
         frame.callOriginal();
         if (footers)
         {
             m_MenuArtwork.draw(m_Canvas);
-        }
-        if (m_Options)
-        {
-            m_Options->preview().restore();
         }
         m_Interpolation.end();
     }

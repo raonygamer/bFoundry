@@ -1,8 +1,12 @@
 #include <foundry/ui/menus/MenuScene.hpp>
 
+#include <foundry/Features.hpp>
+#include <foundry/Runtime.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/PageScripts.hpp>
+#include <foundry/ui/parts/MenuRow.hpp>
+#include <foundry/ui/parts/Prompt.hpp>
 #include <foundry/ui/parts/Selector.hpp>
 #include <foundry/ui/widgets/Animation.hpp>
 #include <foundry/ui/widgets/MovieClip.hpp>
@@ -35,18 +39,69 @@ namespace foundry::ui::menus
         // The movie's stage, centred in the 4:3 area as the front end shows it.
         constexpr scene::Point Stage = { 640.f, 480.f };
         constexpr std::string_view Xbox = "Xbox";
+
+        // The movies' prompts, and the buttons and keys they are for: the controller's A, B
+        // and the pad's up and down, by the console's order (interface::MenuLegends).
+        // Each is found by the name CorePS2 exports it by, as some movies leave theirs
+        // unnamed.
+        struct PromptButton
+        {
+            std::string_view Path;
+            std::string_view Export;
+            std::int32_t Button;
+            std::string_view Key;
+        };
+
+        constexpr std::array<PromptButton, 3> Prompts = { {
+            { SelectPrompt, "Control_Prompt_SELECT", 8, "K:UP+DOWN" },
+            { ConfirmPrompt, "Control_Prompt_CONFIRM", 0, "K:ENTER" },
+            { BackPrompt, "Control_Prompt_BACK", 1, "K:ESCAPE" },
+        } };
+    }
+
+    namespace
+    {
+        // Highlights a row's view, or takes it back, at the menus' speed, or at once with
+        // animations off.
+        void lightRow(widgets::Widget& row, float target)
+        {
+            if (auto* const view = row.component<parts::MenuRowView>())
+            {
+                view->Target = target;
+                view->Speed = static_cast<float>(interface::MenuTiming::speed());
+                if (!interface::MenuTiming::animations())
+                {
+                    view->Level = target;
+                }
+            }
+        }
     }
 
     MenuScene::MenuScene(PageScripts& scripts, std::string movie) :
         m_Scripts(scripts)
     {
         widgets::Widget& stage = root().addChild("stage").place({ 0.5f, 0.5f }, Stage);
+        m_Stage = &stage;
         m_Clip = &stage.addComponent<widgets::MovieClip>(std::move(movie));
         // The selector is the menus' part, drawn where the movie's is, and shown at once: it
         // stays out of sight until the page is prepared.
         m_Selector = &stage.add(parts::Selector());
         m_Selector->Opacity = 0.f;
         m_Clip->standIn(std::string(Selector), *m_Selector);
+        // The prompts are the menus' parts, the player's buttons' glyphs in place of the
+        // console's.
+        for (const PromptButton& prompt : Prompts)
+        {
+            std::optional<std::string> path = m_Clip->findImported(Main, prompt.Export);
+            if (!path)
+            {
+                continue;
+            }
+            widgets::Widget& shown = stage.add(parts::Prompt());
+            m_Clip->standIn(*path, shown);
+            m_Prompts.push_back({ prompt.Path, std::move(*path), &shown, prompt.Button, prompt.Key });
+        }
+        refreshPrompts();
         // Main plays out to its last frame once let go, where the front end goes on.
         if (const std::optional<std::uint32_t> count = m_Clip->frameCount(Main); count && *count > 1)
         {
@@ -71,6 +126,20 @@ namespace foundry::ui::menus
         Button& made = m_Buttons.emplace_back();
         made.Clip = std::move(clip);
         return made;
+    }
+
+    MenuScene::Button& MenuScene::addRow(widgets::Widget& row)
+    {
+        Button& made = m_Buttons.emplace_back();
+        made.Row = &row;
+        return made;
+    }
+
+    void MenuScene::clearButtons()
+    {
+        m_Focus = nullptr;
+        m_SelectorFrom.reset();
+        m_Buttons.clear();
     }
 
     void MenuScene::setFocus(Button& button)
@@ -124,6 +193,7 @@ namespace foundry::ui::menus
             }
         }
         time();
+        refreshPrompts();
         // Update: the page takes the press while the front end runs it.
         if (frontEnd.Leaving == 0)
         {
@@ -190,11 +260,9 @@ namespace foundry::ui::menus
             return;
         }
         // The selector follows the focus's highlight as it plays.
-        const std::optional<std::uint32_t> frame = m_Clip->frame(m_Focus->Clip);
-        const float highlighted = highlightFrame(*m_Focus);
-        if (frame && static_cast<float>(*frame + 1) != highlighted && m_SelectorFrom && highlighted > 0.f)
+        if (const std::optional<float> between = highlighting(); between && m_SelectorFrom)
         {
-            moveSelector(static_cast<float>(*frame + 1) / highlighted);
+            moveSelector(*between);
         }
         else
         {
@@ -209,6 +277,17 @@ namespace foundry::ui::menus
         case MenuInput::Down:
         case MenuInput::Left:
         case MenuInput::Right: {
+            const bool sideways = frontEnd.Input == MenuInput::Left || frontEnd.Input == MenuInput::Right;
+            if (sideways && m_Focus->Step)
+            {
+                const std::function<bool(int)> step = m_Focus->Step;
+                if (step(frontEnd.Input == MenuInput::Left ? -1 : 1))
+                {
+                    playSound(ChangeSound);
+                    moved = true;
+                }
+                break;
+            }
             Button* const to = frontEnd.Input == MenuInput::Up ? m_Focus->Up : frontEnd.Input == MenuInput::Down ? m_Focus->Down
                                                                            : frontEnd.Input == MenuInput::Left   ? m_Focus->Left
                                                                                                                  : m_Focus->Right;
@@ -258,6 +337,11 @@ namespace foundry::ui::menus
     bool MenuScene::confirm(const fixes::layout::FrontEnd& frontEnd)
     {
         const Button& button = *m_Focus;
+        if (button.Press)
+        {
+            const std::function<bool()> press = button.Press;
+            return press();
+        }
         bool pressed = false;
         if (button.SelectNative.empty() && button.SelectPage.empty() && !button.SelectFunction)
         {
@@ -314,6 +398,42 @@ namespace foundry::ui::menus
         return pressed;
     }
 
+    std::optional<float> MenuScene::highlighting() const
+    {
+        if (m_Focus->Row)
+        {
+            const auto* const view = m_Focus->Row->component<parts::MenuRowView>();
+            return view && view->Level < 1.f ? std::optional<float>(view->Level) : std::nullopt;
+        }
+        const std::optional<std::uint32_t> frame = m_Clip->frame(m_Focus->Clip);
+        const float highlighted = highlightFrame(*m_Focus);
+        if (!frame || static_cast<float>(*frame + 1) == highlighted || highlighted <= 0.f)
+        {
+            return std::nullopt;
+        }
+        return static_cast<float>(*frame + 1) / highlighted;
+    }
+
+    std::optional<scene::Point> MenuScene::selectorPlace(const Button& button) const
+    {
+        if (!button.Row)
+        {
+            // The button's position in its own parent, as the class sets the selector's _x
+            // and _y from the button's.
+            return m_Clip->position(button.Clip);
+        }
+        // The row's origin, as last laid out, from the canvas into the stage and then into
+        // the selector's parent.
+        scene::Affine fromCanvas;
+        scene::Affine fromStage;
+        const std::optional<scene::Affine> parent = m_Clip->transform(Main);
+        if (!parent || !m_Stage->world().invert(fromCanvas) || !parent->invert(fromStage))
+        {
+            return std::nullopt;
+        }
+        return fromStage.apply(fromCanvas.apply(button.Row->world().apply({})));
+    }
+
     float MenuScene::highlightFrame(const Button& button) const
     {
         const std::optional<std::uint32_t> count = m_Clip->frameCount(button.Clip);
@@ -322,6 +442,11 @@ namespace foundry::ui::menus
 
     void MenuScene::highlight(const Button& button)
     {
+        if (button.Row)
+        {
+            lightRow(*button.Row, 1.f);
+            return;
+        }
         const std::optional<std::uint32_t> frame = m_Clip->frame(button.Clip);
         if (!frame)
         {
@@ -343,6 +468,11 @@ namespace foundry::ui::menus
 
     void MenuScene::unhighlight(const Button& button)
     {
+        if (button.Row)
+        {
+            lightRow(*button.Row, 0.f);
+            return;
+        }
         const std::optional<std::uint32_t> frame = m_Clip->frame(button.Clip);
         if (!frame)
         {
@@ -365,7 +495,7 @@ namespace foundry::ui::menus
     {
         // The selector takes the button's position in its own parent, as the class sets
         // its _x and _y from the button's.
-        if (const std::optional<scene::Point> at = m_Focus ? m_Clip->position(m_Focus->Clip) : std::nullopt)
+        if (const std::optional<scene::Point> at = m_Focus ? selectorPlace(*m_Focus) : std::nullopt)
         {
             m_Clip->moveTo(Selector, *at);
             m_SelectorFrom = *at;
@@ -374,7 +504,7 @@ namespace foundry::ui::menus
 
     void MenuScene::moveSelector(float between)
     {
-        const std::optional<scene::Point> to = m_Clip->position(m_Focus->Clip);
+        const std::optional<scene::Point> to = selectorPlace(*m_Focus);
         if (!to || !m_SelectorFrom)
         {
             return;
@@ -414,12 +544,41 @@ namespace foundry::ui::menus
         {
             return;
         }
-        const std::string own = m_Focus ? m_Focus->Clip + "." + std::string(sound) : std::string();
+        const std::string own = m_Focus && !m_Focus->Clip.empty() ? m_Focus->Clip + "." + std::string(sound) : std::string();
         m_SoundPlayed = (!own.empty() && m_Clip->goTo(own, PlayFrame, true)) || m_Clip->goTo(sound, PlayFrame, true);
+    }
+
+    void MenuScene::playChange()
+    {
+        playSound(ChangeSound);
     }
 
     void MenuScene::flashPrompt(std::string_view prompt)
     {
-        m_Clip->goTo(std::string(prompt) + ".Button", PlayFrame, true);
+        const auto found = std::ranges::find(m_Prompts, prompt, &ShownPrompt::Path);
+        widgets::Animation* const flash = found == m_Prompts.end() ? nullptr : found->Widget->animation(parts::Prompt::Flash);
+        if (!flash || !interface::MenuTiming::animations())
+        {
+            return;
+        }
+        flash->Speed = static_cast<float>(interface::MenuTiming::speed());
+        flash->play();
+    }
+
+    void MenuScene::refreshPrompts()
+    {
+        interface::MenuLegends& legends = runtime().features().interface().legends();
+        for (const ShownPrompt& prompt : m_Prompts)
+        {
+            if (auto* const caption = prompt.Widget->component<parts::PromptCaption>())
+            {
+                caption->Caption = m_Clip->shownText(prompt.Found).value_or(std::string());
+            }
+            widgets::Widget* const glyph = prompt.Widget->find(parts::Prompt::GlyphName);
+            if (auto* const image = glyph ? glyph->component<parts::PromptGlyph>() : nullptr)
+            {
+                image->Image = legends.image(prompt.Button, prompt.Key);
+            }
+        }
     }
 }

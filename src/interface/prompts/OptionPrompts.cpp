@@ -7,7 +7,6 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
-#include <utility>
 
 namespace foundry::interface
 {
@@ -25,7 +24,7 @@ namespace foundry::interface
         constexpr std::array<CommandInput, 2> Inputs = { { { "menu_apply_key", "F", 2 }, { "menu_defaults_key", "R", 3 } } };
     }
 
-    OptionPrompts::OptionPrompts(input::Controls& controls, MenuLegends& legends, Settings& settings) :
+    OptionPrompts::OptionPrompts(input::Controls& controls, const MenuLegends& legends, Settings& settings) :
         m_Controls(controls),
         m_Legends(legends)
     {
@@ -49,9 +48,9 @@ namespace foundry::interface
         return m_Controls.keys().held(m_Keys[static_cast<std::size_t>(command)]) || m_Controls.ports().held(button(command));
     }
 
-    void OptionPrompts::showGlyph(GPointer<apt::CIH> text, ui::options::OptionCommand command)
+    std::uint32_t OptionPrompts::glyph(ui::options::OptionCommand command) const
     {
-        m_Legends.show(text, button(command), "K:" + m_Controls.keys().label(m_Keys[static_cast<std::size_t>(command)]));
+        return m_Legends.image(button(command), "K:" + m_Controls.keys().label(m_Keys[static_cast<std::size_t>(command)]));
     }
 
     bool OptionPrompts::held(std::string_view key, std::int32_t button) const
@@ -59,13 +58,8 @@ namespace foundry::interface
         return m_Controls.keys().held(input::DesktopKeys::code(key)) || m_Controls.ports().held(button);
     }
 
-    void OptionPrompts::showGlyph(GPointer<apt::CIH> text, std::int32_t button, std::string label)
+    std::uint32_t OptionPrompts::glyph(std::int32_t button, std::string_view key) const
     {
-        m_Legends.show(text, button, std::move(label));
-    }
-
-    void OptionPrompts::hideGlyph(GPointer<apt::CIH> text)
-    {
-        m_Legends.hide(text);
+        return m_Legends.image(button, key);
     }
 }

@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string_view>
 
 namespace foundry::interface
@@ -60,6 +61,20 @@ namespace foundry::interface
         float measure(std::string_view text, float size, std::uint32_t font = 0);
         void text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, std::uint32_t font = 0);
         void rectangle(float x, float y, float width, float height, Colour colour);
+
+        // The atlas's image, 1 plus its index: its texture's Direct3D header, in title
+        // memory, its cell on the texture, and how far to move a box it fills, by the box's
+        // size, for its ink to be centred in it.
+        struct AtlasImage
+        {
+            std::uint32_t Texture;
+            SpriteRect Cell;
+            float ShiftX, ShiftY;
+        };
+
+        // The image, made as the title first asks for the texture: none where it is not there.
+        std::optional<AtlasImage> atlasImage(std::uint32_t image);
+
         // The atlas's image, 1 plus its index, its ink centred in the box.
         void sprite(std::uint32_t image, float x, float y, float width, float height, float opacity);
         void line(float x, float y, float toX, float toY, Colour colour, float width);

@@ -45,6 +45,11 @@ namespace foundry::interface
         // The button a footer's names say it is for, by the console's controller's order, or -1.
         static std::int32_t legend(std::string_view names) noexcept;
 
+        // The image of button's glyph, by the console's controller's order, or of key's, as
+        // "K:ENTER", while the keyboard is used: the prompts' artwork's, 1 plus its index, or
+        // 0 while there is no input. For the runtime's own scenes.
+        std::uint32_t image(std::int32_t button, std::string_view key) const noexcept;
+
         // Shows button's glyph, by the console's controller's order, or key's while the
         // keyboard is used, left of text, a clip the runtime added to a footer, until shown
         // again or hidden. Placed only while text is in the movie decorated, and forgotten once

@@ -97,6 +97,15 @@ namespace foundry::interface
         return legend(id);
     }
 
+    std::uint32_t MenuLegends::image(std::int32_t button, std::string_view key) const noexcept
+    {
+        if (!m_Controllers || !m_Device)
+        {
+            return 0;
+        }
+        return m_Artwork.image(m_Controllers->legend(button, key, m_Device->keyboardActive()));
+    }
+
     void MenuLegends::show(GPointer<apt::CIH> text, std::int32_t button, std::string key)
     {
         if (!text)

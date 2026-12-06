@@ -75,6 +75,10 @@ namespace foundry::ui
         // name, as "FE_CURRENTOBJECTIVE": none where no page group has made it.
         static std::optional<std::string> string(std::string_view name);
 
+        // The game's string a text field shows by '$' and its name, as "FE_OPTIONS", in the
+        // language shown: none where the string table has no such string.
+        static std::optional<std::string> gameString(std::string_view name);
+
     private:
         struct Call
         {

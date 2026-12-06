@@ -77,6 +77,10 @@ namespace foundry::ui::scene
         // corners, and their places on the texture, from 0 to 1 across and down it.
         void texturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour);
 
+        // The prompts' artwork's image (PromptAtlas), 1 plus its index, its ink centred in
+        // box, its white tinted by colour.
+        void image(std::uint32_t image, const Rect& box, Colour colour);
+
         // How wide text, UTF-8, is at size in font, untransformed.
         float measure(std::string_view text, float size, GameFont font = 0) const;
         // text, UTF-8, at size in font, its top at at.Y and its left, centre or right at at.X

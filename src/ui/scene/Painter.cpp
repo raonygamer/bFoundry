@@ -93,6 +93,26 @@ namespace foundry::ui::scene
         m_List.texturedTriangle(texture, { m_Transform.apply(corners[0]), m_Transform.apply(corners[1]), m_Transform.apply(corners[2]) }, uv, shown(colour));
     }
 
+    void Painter::image(std::uint32_t image, const Rect& box, Colour colour)
+    {
+        if (!visible(colour) || box.Width <= 0.f || box.Height <= 0.f)
+        {
+            return;
+        }
+        const std::optional<interface::GameCanvas::AtlasImage> found = m_Canvas.atlasImage(image);
+        if (!found)
+        {
+            return;
+        }
+        const float left = box.X + box.Width * found->ShiftX;
+        const float top = box.Y + box.Height * found->ShiftY;
+        const std::array<Point, 4> corners = { Point{ left, top }, Point{ left + box.Width, top }, Point{ left + box.Width, top + box.Height }, Point{ left, top + box.Height } };
+        const interface::SpriteRect& cell = found->Cell;
+        const std::array<Point, 4> uv = { Point{ cell.Left, cell.Top }, Point{ cell.Right, cell.Top }, Point{ cell.Right, cell.Bottom }, Point{ cell.Left, cell.Bottom } };
+        texturedTriangle(found->Texture, { corners[0], corners[1], corners[2] }, { uv[0], uv[1], uv[2] }, colour);
+        texturedTriangle(found->Texture, { corners[0], corners[2], corners[3] }, { uv[0], uv[2], uv[3] }, colour);
+    }
+
     float Painter::measure(std::string_view text, float size, GameFont font) const
     {
         return m_Canvas.measure(text, size, font);

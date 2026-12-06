@@ -4,13 +4,15 @@
 #include <foundry/black/Black.hpp>
 #include <foundry/fixes/WorldLayout.hpp>
 #include <foundry/ui/PageScripts.hpp>
-#include <foundry/ui/TextBindings.hpp>
 #include <foundry/ui/widgets/Widget.hpp>
 
 #include <bjit/Memory.hpp>
 
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <utility>
 
@@ -38,6 +40,11 @@ namespace foundry::ui::widgets
         constexpr float TextDrop = 4.f;
         // A line's height by the text's size.
         constexpr float LineSpacing = 1.2f;
+        // An adjusted clip's translucent sheets, told from its solid parts by their alpha,
+        // and how opaque darkening takes them.
+        constexpr float SheetFrom = 0.5f;
+        constexpr float SheetTo = 0.98f;
+        constexpr float Darkened = 0.97f;
 
         // A multiline field's text in its lines: broken where it breaks, and, where the field
         // wraps, between words where the next would pass its width.
@@ -171,6 +178,14 @@ namespace foundry::ui::widgets
 
         Clip* child(std::string_view name) const noexcept
         {
+            if (name.starts_with('#'))
+            {
+                std::uint32_t depth = 0;
+                const std::string_view digits = name.substr(1);
+                const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), depth);
+                const auto found = Children.find(depth);
+                return error == std::errc() && end == digits.data() + digits.size() && found != Children.end() ? found->second.get() : nullptr;
+            }
             for (const auto& [depth, child] : Children)
             {
                 if (apt::sameName(child->Name, name))
@@ -298,6 +313,122 @@ namespace foundry::ui::widgets
         return clip;
     }
 
+    std::optional<std::string> MovieClip::shownText(std::string_view path) const
+    {
+        const Clip* const clip = find(path);
+        if (!clip)
+        {
+            return std::nullopt;
+        }
+        const auto search = [this](const Clip& at, const auto& self) -> std::optional<std::string>
+        {
+            if (at.Data && at.Data->Type == apt::CharacterType::Text)
+            {
+                const apt::TextCharacter& field = *GPointer<const apt::TextCharacter>(at.Data.address());
+                return at.Live ? shown(at, *at.Movie, field) : at.Text;
+            }
+            for (const auto& [depth, child] : at.Children)
+            {
+                if (std::optional<std::string> found = self(*child, self))
+                {
+                    return found;
+                }
+            }
+            return std::nullopt;
+        };
+        return search(*clip, search);
+    }
+
+    void MovieClip::adjust(std::string path, Adjustment adjustment)
+    {
+        const auto found = std::ranges::find(m_Adjustments, path, &std::pair<std::string, Adjustment>::first);
+        if (found != m_Adjustments.end())
+        {
+            found->second = adjustment;
+            return;
+        }
+        m_Adjustments.emplace_back(std::move(path), adjustment);
+    }
+
+    std::optional<scene::Rect> MovieClip::bounds(std::string_view path) const
+    {
+        const Clip* const clip = find(path);
+        if (!clip)
+        {
+            return std::nullopt;
+        }
+        const float between = std::clamp(m_Elapsed / frameLength(), 0.f, 1.f);
+        float left = std::numeric_limits<float>::max();
+        float top = left;
+        float right = std::numeric_limits<float>::lowest();
+        float bottom = right;
+        const auto reach = [&](const Clip& at, const auto& self) -> void
+        {
+            if (at.Hidden || at.Mask || !at.Data)
+            {
+                return;
+            }
+            std::optional<apt::Bounds> own;
+            if (at.Data->Type == apt::CharacterType::Shape)
+            {
+                own = GPointer<const apt::ShapeCharacter>(at.Data.address())->Bounds;
+            }
+            else if (at.Data->Type == apt::CharacterType::Text)
+            {
+                own = GPointer<const apt::TextCharacter>(at.Data.address())->Bounds;
+            }
+            if (own)
+            {
+                const scene::Affine world = staged(at, between);
+                for (const scene::Point corner : { scene::Point{ own->Left, own->Top }, scene::Point{ own->Right, own->Top }, scene::Point{ own->Right, own->Bottom }, scene::Point{ own->Left, own->Bottom } })
+                {
+                    const scene::Point placed = world.apply(corner);
+                    left = std::min(left, placed.X);
+                    top = std::min(top, placed.Y);
+                    right = std::max(right, placed.X);
+                    bottom = std::max(bottom, placed.Y);
+                }
+            }
+            for (const auto& [depth, child] : at.Children)
+            {
+                self(*child, self);
+            }
+        };
+        reach(*clip, reach);
+        if (!(right >= left && bottom >= top))
+        {
+            return std::nullopt;
+        }
+        return scene::Rect{ left, top, right - left, bottom - top };
+    }
+
+    std::optional<std::string> MovieClip::findImported(std::string_view parent, std::string_view name) const
+    {
+        const Clip* const start = find(parent);
+        if (!start)
+        {
+            return std::nullopt;
+        }
+        const auto search = [name](const Clip& at, const std::string& path, const auto& self) -> std::optional<std::string>
+        {
+            for (const auto& [depth, child] : at.Children)
+            {
+                const std::string own = (path.empty() ? std::string() : path + ".") + (child->Name.empty() ? "#" + std::to_string(depth) : child->Name);
+                const std::optional<apt::MovieData::Imported> imported = at.Movie ? at.Movie->imported(child->Placed) : std::nullopt;
+                if (imported && imported->Name.starts_with(name))
+                {
+                    return own;
+                }
+                if (std::optional<std::string> found = self(*child, own, self))
+                {
+                    return found;
+                }
+            }
+            return std::nullopt;
+        };
+        return search(*start, std::string(parent), search);
+    }
+
     bool MovieClip::has(std::string_view path) const
     {
         return find(path) != nullptr;
@@ -393,8 +524,24 @@ namespace foundry::ui::widgets
     void MovieClip::standIn(std::string path, Widget& widget)
     {
         widget.Inline = false;
-        m_StandIns.push_back({ .Path = std::move(path), .Target = widget.ref() });
+        m_StandIns.push_back({ .Path = std::move(path), .Target = widget.ref(), .Replaces = true });
         placeStandIns();
+    }
+
+    void MovieClip::pin(std::string path, Widget& widget)
+    {
+        m_StandIns.push_back({ .Path = std::move(path), .Target = widget.ref(), .Replaces = false });
+        placeStandIns();
+    }
+
+    std::optional<scene::Affine> MovieClip::transform(std::string_view path) const
+    {
+        const Clip* const clip = find(path);
+        if (!clip)
+        {
+            return std::nullopt;
+        }
+        return staged(*clip, std::clamp(m_Elapsed / frameLength(), 0.f, 1.f));
     }
 
     scene::Affine MovieClip::staged(const Clip& clip, float between) noexcept
@@ -465,21 +612,31 @@ namespace foundry::ui::widgets
         }
         clip->Variable = std::move(variable);
         // The fields already there show it now; those made later find it.
-        const auto refresh = [this](Clip& at, const auto& self) -> void
-        {
-            if (at.Data && at.Data->Type == apt::CharacterType::Text)
-            {
-                const apt::TextCharacter& field = *GPointer<const apt::TextCharacter>(at.Data.address());
-                at.Text = shown(at, *at.Movie, field);
-                at.Live = source(at, *at.Movie, field).starts_with('&');
-            }
-            for (auto& [depth, child] : at.Children)
-            {
-                self(*child, self);
-            }
-        };
-        refresh(*clip, refresh);
+        refreshText(*clip);
         return true;
+    }
+
+    void MovieClip::setText(std::function<std::string(std::string_view)> text)
+    {
+        m_Text = std::move(text);
+        if (m_Main)
+        {
+            refreshText(*m_Main);
+        }
+    }
+
+    void MovieClip::refreshText(Clip& clip)
+    {
+        if (clip.Data && clip.Data->Type == apt::CharacterType::Text)
+        {
+            const apt::TextCharacter& field = *GPointer<const apt::TextCharacter>(clip.Data.address());
+            clip.Text = shown(clip, *clip.Movie, field);
+            clip.Live = source(clip, *clip.Movie, field).starts_with('&');
+        }
+        for (auto& [depth, child] : clip.Children)
+        {
+            refreshText(*child);
+        }
     }
 
     void MovieClip::follow(std::string path, std::string like, scene::Point offset)
@@ -871,16 +1028,16 @@ namespace foundry::ui::widgets
     std::string MovieClip::shown(const Clip& clip, const apt::MovieData& data, const apt::TextCharacter& field) const
     {
         const std::string_view source = MovieClip::source(clip, data, field);
-        if (Text)
+        return m_Text ? m_Text(source) : textFor(source);
+    }
+
+    std::string MovieClip::textFor(std::string_view source)
+    {
+        if (source.starts_with('$'))
         {
-            return Text(source);
-        }
-        if (source.starts_with('$') && black::StringTable::lookup && black::StringTable::current)
-        {
-            const GPointer<const char> text = black::StringTable::lookup.withRegisters({ { bjit::Register::ECX, *black::StringTable::current } }, TextBindings::stringID(source.substr(1)));
-            if (text)
+            if (std::optional<std::string> text = PageScripts::gameString(source.substr(1)))
             {
-                return std::string(text.get(), strnlen(text.get(), 1024));
+                return std::move(*text);
             }
         }
         if (source.starts_with('&'))
@@ -936,10 +1093,18 @@ namespace foundry::ui::widgets
         m_Standing.clear();
         for (const StandIn& standIn : m_StandIns)
         {
-            const Clip* const clip = find(standIn.Path);
+            const Clip* const clip = standIn.Replaces ? find(standIn.Path) : nullptr;
             if (const Widget* const target = standIn.Target.get(); clip && target)
             {
                 m_Standing.emplace_back(clip, target);
+            }
+        }
+        m_Adjusted.clear();
+        for (const auto& [path, adjustment] : m_Adjustments)
+        {
+            if (const Clip* const clip = find(path))
+            {
+                m_Adjusted.emplace_back(clip, adjustment);
             }
         }
         draw(painter, *m_Main, base * stage, Unchanged, std::clamp(m_Elapsed / frameLength(), 0.f, 1.f));
@@ -950,7 +1115,7 @@ namespace foundry::ui::widgets
     {
         const scene::Affine& from = clip.Before.Matrix;
         const scene::Affine& to = clip.After.Matrix;
-        const scene::Affine matrix = { mix(from.A, to.A, between), mix(from.B, to.B, between), mix(from.C, to.C, between), mix(from.D, to.D, between), mix(from.X, to.X, between), mix(from.Y, to.Y, between) };
+        scene::Affine matrix = { mix(from.A, to.A, between), mix(from.B, to.B, between), mix(from.C, to.C, between), mix(from.D, to.D, between), mix(from.X, to.X, between), mix(from.Y, to.Y, between) };
         ColourTransform own;
         for (std::size_t index = 0; index < own.size(); ++index)
         {
@@ -960,13 +1125,31 @@ namespace foundry::ui::widgets
         {
             return;
         }
+        const auto adjustmentOf = [this](const Clip* of) -> const Adjustment*
+        {
+            const auto found = std::ranges::find(m_Adjusted, of, &std::pair<const Clip*, Adjustment>::first);
+            return found == m_Adjusted.end() ? nullptr : &found->second;
+        };
+        if (const Adjustment* const adjusted = m_Adjusted.empty() ? nullptr : adjustmentOf(&clip))
+        {
+            matrix.X += adjusted->Offset.X;
+            matrix.Y += adjusted->Offset.Y;
+        }
+        if (const Adjustment* const sheet = m_Adjusted.empty() || !clip.Parent ? nullptr : adjustmentOf(clip.Parent); sheet && own[3] > SheetFrom && own[3] < SheetTo)
+        {
+            own[3] = std::lerp(own[3], std::max(own[3], Darkened), std::clamp(sheet->Darken, 0.f, 1.f));
+        }
+        const ColourTransform colour = combined(outer, own);
         for (const auto& [standing, target] : m_Standing)
         {
             if (standing == &clip)
             {
-                // At its depth, as the widget's tree lays it out on the clip.
+                // At its depth, as the widget's tree lays it out on the clip, as faded and
+                // tinted as the clip is.
                 const float opacity = painter.opacity();
                 const scene::Colour tint = painter.tint();
+                painter.setOpacity(opacity * std::clamp(colour[3], 0.f, 1.f));
+                painter.setTint({ tint[0] * colour[0], tint[1] * colour[1], tint[2] * colour[2], tint[3] });
                 target->drawTree(painter);
                 painter.setOpacity(opacity);
                 painter.setTint(tint);
@@ -974,7 +1157,6 @@ namespace foundry::ui::widgets
             }
         }
         const scene::Affine world = parent * matrix;
-        const ColourTransform colour = combined(outer, own);
         if (!clip.Data)
         {
             return;

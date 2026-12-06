@@ -14,10 +14,13 @@
 #include <variant>
 #include <vector>
 
+namespace foundry::ui::scene
+{
+    class Scene;
+}
+
 namespace foundry::ui::options
 {
-    class FullscreenScene;
-    struct OptionLayout;
     struct OptionPage;
 
     // One row of an options page: a setting the player changes with left and right, or
@@ -173,11 +176,6 @@ namespace foundry::ui::options
         std::function<bool(std::size_t row, fixes::layout::MenuInput input)> Command;
         // Its commands, by OptionCommand's order.
         std::array<OptionAction, 2> Actions;
-        // The game page whose stock rows, by their index in its layout's Stock, the page
-        // takes from it: over that page, they lead the page's rows and work as the game
-        // has them, and that page's own list leaves them out.
-        const OptionLayout* StockFrom = nullptr;
-        std::vector<std::size_t> StockRows;
         // Where its entry is, as a page of the catalog's.
         OptionMenus Menus = OptionMenus::Both;
         // Listed, as an entry or a link, though it has no rows, as MOD SETTINGS and its
@@ -186,9 +184,10 @@ namespace foundry::ui::options
         // Where its entry is among the catalog's, the least first; pages of one order keep
         // the order they were added in.
         std::int32_t Order = 0;
-        // The full-screen scene its entry opens in place of its rows, as MODS does; it must
-        // outlive the page. Such a page is Persistent.
-        FullscreenScene* Scene = nullptr;
+        // Makes the full-screen scene its entry opens over the menu in place of its rows, as
+        // MODS does, each time: given what plays the menu's change sound. Such a page is
+        // Persistent.
+        std::function<std::unique_ptr<scene::Scene>(std::function<void()> changed)> Scene;
 
         // Adds row at order among the rows.
         void add(OptionRow row, std::int32_t order);
@@ -229,14 +228,6 @@ namespace foundry::ui::options
             return m_Pages.empty();
         }
 
-        // The page whose links are rows of the title menu's CONTROLLER SETUP page, if any.
-        void setControlSetup(std::shared_ptr<OptionPage> page);
-
-        OptionPage* controlSetup() noexcept
-        {
-            return m_ControlSetup.get();
-        }
-
     private:
         struct NamedPage
         {
@@ -259,6 +250,5 @@ namespace foundry::ui::options
         std::vector<Branch> m_Branches;
         std::vector<OptionPage*> m_Entries;
         bool m_Linked = false;
-        std::shared_ptr<OptionPage> m_ControlSetup;
     };
 }

@@ -164,8 +164,10 @@ public:
     void outline(const Rect&, Colour, float thickness);
     void line(Point from, Point to, Colour, float thickness);
     void triangle(Point a, Point b, Point c, Colour);
-    float measure(std::string_view text, float size) const;
-    void text(std::string_view text, Point at, float size, Colour, TextAlign = TextAlign::Left, bool shadow = false);
+    void texturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour);
+    void image(std::uint32_t image, const Rect& box, Colour);   // the prompts' artwork
+    float measure(std::string_view text, float size, GameFont font = 0) const;
+    void text(std::string_view text, Point at, float size, Colour, TextAlign = TextAlign::Left, bool shadow = false, GameFont font = 0);
 
     const Affine& transform() const noexcept;
     void setTransform(const Affine&);
@@ -184,7 +186,9 @@ Every colour is multiplied by the tint, and its alpha by the opacity.
 
 One `text` call draws at most 510 UTF-16 code units, the size of the canvas's scratch buffer in title memory. Longer text is cut.
 
-Not in this version: clipping and images other than solid shapes. Both need support in the canvas first. Clipping needs a scissor in the 2D pass; images need texture loading.
+`texturedTriangle` draws a texture the game has made, by the title-memory address of its Direct3D header, as the movies' bitmaps are. `image` draws an image of the prompts' artwork (`PromptAtlas`, 1 plus its index), its ink centred in the box.
+
+Not in this version: clipping, and images of a scene's own. Clipping needs a scissor in the 2D pass; images of its own need texture loading.
 
 ## Widgets
 
@@ -290,6 +294,13 @@ A `NodeTemplate` (`widgets/NodeTemplate.hpp`) is a kind of widget tree: `constru
 The runtime's menus are built of such parts ([native-menus.md](native-menus.md#parts)), which mods may use and subclass.
 
 A widget with `Inline` false is not drawn with its parent's children; whoever owns it draws it with `drawTree(painter)`. `MovieClip::standIn(path, widget)` does so where the movie's clip at that path would be drawn, between the movie's own depths, and places the widget on the clip each frame.
+
+`MovieClip` also:
+- names an unnamed clip by its depth in a path, as `Main.#51`, and finds a clip by the name another movie exports it by (`findImported`);
+- pins a widget on a clip (`pin`), placed on it each frame but drawn with its own parent;
+- tells what a clip's first text field shows (`shownText`), and has its text fields show what a function gives (`setText`), those already made included;
+- gives a clip's transform and its bounds as posed now, in the stage's units (`transform`, `bounds`);
+- draws a clip moved, and its translucent sheets darkened, over its pose (`adjust`).
 
 ### Focus and pointer
 

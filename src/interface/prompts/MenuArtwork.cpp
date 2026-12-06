@@ -123,17 +123,19 @@ namespace foundry::interface
         }
     }
 
+    std::uint32_t MenuArtwork::image(std::string_view name) const noexcept
+    {
+        const std::uint32_t found = name.empty() ? 0 : m_Atlas.find(name);
+        return found == 0 && name.starts_with("K:") ? m_Atlas.find(AnyKey) : found;
+    }
+
     bool MenuArtwork::place(GPointer<apt::CIH> clip, std::string_view name)
     {
         if (!clip || name.empty())
         {
             return false;
         }
-        std::uint32_t image = m_Atlas.find(name);
-        if (image == 0 && name.starts_with("K:"))
-        {
-            image = m_Atlas.find(AnyKey);
-        }
+        const std::uint32_t image = MenuArtwork::image(name);
         if (image == 0)
         {
             return false;

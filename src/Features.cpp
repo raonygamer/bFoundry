@@ -8,8 +8,8 @@
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/interface/prompts/PromptWording.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/options/GameRows.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
-#include <foundry/ui/options/OptionLayout.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
 #include <runner/Presentation.hpp>
@@ -29,7 +29,9 @@ namespace foundry
         constexpr std::array<runner::SpeakerMode, 4> SpeakerChoices = { runner::SpeakerMode::Automatic, runner::SpeakerMode::Mono, runner::SpeakerMode::Stereo, runner::SpeakerMode::Surround };
         // The pause menu's own sound and music volumes, by their index in its layout's
         // stock rows, which SOUND SETUP takes.
-        constexpr std::array<std::size_t, 2> PauseVolumes = { 3, 4 };
+        // The game's volumes, ahead of the runtime's rows.
+        constexpr std::int32_t SfxVolumeOrder = -2;
+        constexpr std::int32_t MusicVolumeOrder = -1;
         // The settings' sections of TEXT and ICONS.
         constexpr std::string_view TextSection = "text";
         constexpr std::string_view IconSection = "icons";
@@ -167,9 +169,7 @@ namespace foundry
         {
             addIconRows(options, shared(pages::Icons));
         }
-        // The title menu's own PICTURE SETUP shows it; the pause menu has none, and lists it.
         const auto displayPage = shared(pages::Display);
-        displayPage->Menus = ui::options::OptionMenus::Pause;
         texts.gameText().bind(PictureSetupText, "foundry-display/picture_setup");
         if (m_FrameCounter.install(m_Hooks))
         {
@@ -194,12 +194,10 @@ namespace foundry
         }
         if (m_Sound)
         {
-            // The title menu's own SOUND SETUP shows it after its rows; the pause menu lists
-            // it, with the volumes from its own page.
+            // The game's volumes lead it, as its pause menu has them.
             const auto sound = shared(pages::Sound);
-            sound->Menus = ui::options::OptionMenus::Pause;
-            sound->StockFrom = &ui::options::OptionLayout::Pause;
-            sound->StockRows.assign(PauseVolumes.begin(), PauseVolumes.end());
+            sound->add(ui::options::gameVolume("$FE_SFXVOLUME", "FESFXVolume", "SetSfxValue"), SfxVolumeOrder);
+            sound->add(ui::options::gameVolume("$FE_MUSICVOLUME", "FEMusicVolume", "SetMusicValue"), MusicVolumeOrder);
             texts.gameText().bind(SoundSetupText, "foundry-audio/sound_setup");
             sound->add(OptionRow::choice("foundry-audio/audio_output", { "foundry-i18n/automatic", "foundry-audio/mono", "foundry-audio/2_0_stereo", "foundry-audio/5_1_surround" }, [this]
             {

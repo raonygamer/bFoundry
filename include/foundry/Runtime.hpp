@@ -15,9 +15,8 @@
 #include <foundry/ui/PageScenes.hpp>
 #include <foundry/ui/PageScripts.hpp>
 #include <foundry/ui/menus/ConfirmWarningScene.hpp>
-#include <foundry/ui/mods/ModBrowser.hpp>
+#include <foundry/ui/menus/OptionsScene.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
-#include <foundry/ui/options/OptionsMenu.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 
 #include <runner/Context.hpp>
@@ -99,11 +98,6 @@ namespace foundry
             return m_Features;
         }
 
-        ui::options::OptionsMenu& optionsMenu() noexcept
-        {
-            return m_OptionsMenu;
-        }
-
         mods::ModManager& mods() noexcept
         {
             return m_Mods;
@@ -123,17 +117,16 @@ namespace foundry
         Features m_Features;
         // What the menu scenes last asked of ConfirmWarning, which outlives them.
         ui::menus::Confirmation m_Confirmation;
+        ui::menus::OptionsNavigation m_OptionsNavigation;
         // After the features, whose canvas and input it uses, and before the mods, whose
         // scenes it may hold until it is destroyed after them.
         ui::scene::SceneManager m_Scenes;
         ui::PageScripts m_PageScripts;
         ui::PageScenes m_PageScenes;
-        ui::options::OptionsMenu m_OptionsMenu;
         mods::ModManager m_Mods;
         // After the mods, which it starts and stops as the game enters and leaves gameplay.
         mods::GameplayWatch m_Gameplay;
         mods::ModImports m_Imports;
-        ui::mods::ModBrowser m_Browser;
     };
 
     // The runtime, from before the mods start until it stops: what mods reach its parts

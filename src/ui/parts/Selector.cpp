@@ -94,6 +94,7 @@ namespace foundry::ui::parts
             width = std::max(width, edge - measures.LeftReach - left);
             reach = std::max(reach, edge - (left + width));
         }
+        m_Right = left + width;
         const float middle = left + width * 0.5f;
         const float spread = width * 0.5f * step(TickSpread, Open);
         const float leftTick = middle - spread;

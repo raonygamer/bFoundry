@@ -1,8 +1,10 @@
 #include <foundry/ui/PageScripts.hpp>
 
+#include <foundry/black/Black.hpp>
 #include <foundry/game/NameHash.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/TextBindings.hpp>
 
 #include <algorithm>
 #include <cstdlib>
@@ -181,6 +183,20 @@ namespace foundry::ui
             return entry.Hash == hash && entry.Value;
         });
         return found != entries.end() ? &*found : nullptr;
+    }
+
+    std::optional<std::string> PageScripts::gameString(std::string_view name)
+    {
+        if (!black::StringTable::lookup || !black::StringTable::current)
+        {
+            return std::nullopt;
+        }
+        const GPointer<const char> text = black::StringTable::lookup.withRegisters({ { bjit::Register::ECX, *black::StringTable::current } }, TextBindings::stringID(name));
+        if (!text)
+        {
+            return std::nullopt;
+        }
+        return std::string(text.get(), strnlen(text.get(), MaxStringLength));
     }
 
     std::optional<std::string> PageScripts::string(std::string_view name)

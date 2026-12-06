@@ -237,30 +237,23 @@ add_library(bFoundry SHARED
     src/ui/animation/MenuAnimation.cpp
     src/ui/animation/MenuOpeningGeometry.cpp
     src/ui/animation/MovieInterpolation.cpp
-    src/ui/animation/PreviewStage.cpp
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
     src/ui/menus/ConfirmWarningScene.cpp
     src/ui/menus/LoadingScene.cpp
     src/ui/menus/MenuScene.cpp
     src/ui/menus/MissionFailedScene.cpp
+    src/ui/menus/OptionsScene.cpp
     src/ui/menus/PauseMenuScene.cpp
     src/ui/menus/PressStartScene.cpp
     src/ui/menus/TitleMenuScene.cpp
-    src/ui/mods/BrowserView.cpp
-    src/ui/mods/ModBrowser.cpp
     src/ui/mods/ModCatalog.cpp
-    src/ui/options/ControlSetup.cpp
-    src/ui/options/FullscreenScenes.cpp
+    src/ui/mods/ModsScene.cpp
+    src/ui/options/GameRows.cpp
     src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp
-    src/ui/options/OptionColumns.cpp
-    src/ui/options/OptionFooter.cpp
-    src/ui/options/OptionLayout.cpp
-    src/ui/options/OptionList.cpp
-    src/ui/options/OptionsMenu.cpp
-    src/ui/options/OptionsViewport.cpp
-    src/ui/options/RootOptions.cpp
+    src/ui/parts/MenuRow.cpp
+    src/ui/parts/Prompt.cpp
     src/ui/parts/Selector.cpp
     src/ui/scene/DrawList.cpp
     src/ui/scene/InputSampler.cpp

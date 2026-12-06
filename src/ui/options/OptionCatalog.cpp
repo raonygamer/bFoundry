@@ -177,11 +177,6 @@ namespace foundry::ui::options
         Rows.insert(after, std::move(row));
     }
 
-    void OptionCatalog::setControlSetup(std::shared_ptr<OptionPage> page)
-    {
-        m_ControlSetup = std::move(page);
-    }
-
     OptionCatalog::NamedPage* OptionCatalog::named(std::string_view id) noexcept
     {
         const auto found = std::ranges::find(m_Pages, id, &NamedPage::ID);

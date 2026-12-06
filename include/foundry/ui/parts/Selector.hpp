@@ -41,8 +41,17 @@ namespace foundry::ui::parts
         // From closed, a sliver in the middle, to open, 0 to 1.
         float Open = 1.f;
 
+        // Where the bar ends on the right, its right tick, as last laid out, in its units.
+        float right() const noexcept
+        {
+            return m_Right;
+        }
+
     protected:
         void layout() override;
+
+    private:
+        float m_Right = 0.f;
     };
 
     // The menus' selector: a dark bar behind the row it is on, a tick at each end, and a rail

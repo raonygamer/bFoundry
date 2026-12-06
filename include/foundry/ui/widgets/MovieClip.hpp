@@ -34,7 +34,8 @@ namespace foundry::ui::widgets
     // See docs/native-menus.md. On the title's thread.
     //
     // A clip is named by its path of instance names from the main timeline, as
-    // "Main.ButtonSelector"; the empty path is the main timeline. Frames count from 0, where
+    // "Main.ButtonSelector", an unnamed one by its depth, as "Main.#51"; the empty path is
+    // the main timeline. Frames count from 0, where
     // Flash's scripts count from 1.
     class FOUNDRY_API MovieClip : public Component
     {
@@ -51,6 +52,13 @@ namespace foundry::ui::widgets
 
         // Whether path names a clip there now.
         bool has(std::string_view path) const;
+        // What the first text field under the clip at path shows, depth first; none where
+        // there is none.
+        std::optional<std::string> shownText(std::string_view path) const;
+        // The path of the first clip under the one at parent, depth first, that another
+        // movie exports by a name starting with name, as CorePS2's Control_Prompt_BACK is
+        // imported: none where there is none.
+        std::optional<std::string> findImported(std::string_view parent, std::string_view name) const;
         // The clip's frame, or none where it is not there.
         std::optional<std::uint32_t> frame(std::string_view path = {}) const;
         // Whether the clip is there and its timeline plays.
@@ -80,6 +88,13 @@ namespace foundry::ui::widgets
         // Position and Scale the clip's in the stage. The widget is no longer drawn inline
         // (Widget::Inline), and is hidden while the clip is not there.
         void standIn(std::string path, Widget& widget);
+        // Places widget, a child of the MovieClip's widget, on the clip at path each frame,
+        // as standIn does, the clip still drawn and the widget with its parent's tree: what
+        // the scene adds to a clip, moving with it.
+        void pin(std::string path, Widget& widget);
+        // The clip's transform in the stage, as it is drawn now, or none where it is not
+        // there.
+        std::optional<scene::Affine> transform(std::string_view path) const;
 
         // Makes a copy of the clip at path, as duplicateMovieClip does: name at depth in the
         // same parent, at its frame 0 and its pose. False where it is not there or the depth
@@ -93,6 +108,27 @@ namespace foundry::ui::widgets
         // no longer poses it.
         void follow(std::string path, std::string like, scene::Point offset);
 
+        // How the clip at path is drawn over its timeline's pose: moved by Offset, in its
+        // parent's units, and its translucent sheets, the children it draws between half and
+        // nearly opaque, Darken of the way to nearly opaque. Only as drawn: its pose, and
+        // what stands in or is pinned on it, stay. Kept until cleared.
+        struct Adjustment
+        {
+            scene::Point Offset;
+            float Darken = 0.f;
+        };
+
+        void adjust(std::string path, Adjustment adjustment);
+
+        void clearAdjustments() noexcept
+        {
+            m_Adjustments.clear();
+        }
+
+        // How far the clip at path reaches as posed now, its shapes and text fields, in the
+        // stage's units: none where it shows none.
+        std::optional<scene::Rect> bounds(std::string_view path) const;
+
         // Plays one frame of the timelines now, as their rate would, with its scripts, sounds
         // and handlers: false where the movie is not loaded.
         bool step();
@@ -101,10 +137,14 @@ namespace foundry::ui::widgets
         // after the frame's own script: what the frame's script did beyond its timeline.
         void onFrame(std::string path, std::uint32_t frame, std::function<void()> handler);
 
-        // What a text field shows, given the variable it shows or else its text; the
-        // game's string NAME for "$NAME", the string the game sets as NAME for "&NAME"
-        // (PageScripts::string), read as it is drawn, or the text itself, where unset.
-        std::function<std::string(std::string_view)> Text;
+        // Has the text fields show text given the variable each shows or else its text, the
+        // fields already there now; by default (null) the game's string NAME for "$NAME",
+        // the string the game sets as NAME for "&NAME" (PageScripts::string), read as it is
+        // drawn, or the text itself.
+        void setText(std::function<std::string(std::string_view)> text);
+        // What a text field shows by default, given its variable or else its text, as Text
+        // describes: for a Text that changes only some.
+        static std::string textFor(std::string_view source);
         // Plays a sound character by its number; the game's, where unset.
         std::function<void(std::uint32_t)> Sound;
         // The text fields' size by the field's. Each is drawn in the game's font its movie's
@@ -133,6 +173,8 @@ namespace foundry::ui::widgets
         {
             std::string Path;
             WidgetRef Target;
+            // Whether the clip is drawn as the widget, rather than under it.
+            bool Replaces = true;
         };
 
         struct FrameHandler
@@ -149,6 +191,8 @@ namespace foundry::ui::widgets
         // A frame of the movie's, in seconds.
         float frameLength() const noexcept;
         Clip* find(std::string_view path) const;
+        // Has the text fields under clip show what they are given now.
+        void refreshText(Clip& clip);
         // The clip path names from clip, as a script names it.
         Clip* from(Clip& clip, std::string_view path) const;
         // The calls a frame's script makes, read once: null where the scene does them.
@@ -176,11 +220,15 @@ namespace foundry::ui::widgets
         // The movie and those it imports from; a deque, which keeps their places.
         std::deque<std::pair<std::string, std::optional<apt::MovieData>>> m_Movies;
         std::unique_ptr<Clip> m_Main;
+        std::function<std::string(std::string_view)> m_Text;
         std::vector<FrameHandler> m_Handlers;
         std::vector<Follower> m_Followers;
         std::vector<StandIn> m_StandIns;
         // While it draws: the clips the stand-ins draw in place of, and theirs.
         std::vector<std::pair<const Clip*, const Widget*>> m_Standing;
+        std::vector<std::pair<std::string, Adjustment>> m_Adjustments;
+        // The draw's adjusted clips.
+        mutable std::vector<std::pair<const Clip*, Adjustment>> m_Adjusted;
         // The frames' scripts by their bytecode's address.
         std::unordered_map<bjit::Address, std::optional<std::vector<apt::MovieData::ClipCall>>> m_Scripts;
         // The handlers due, by index, once the timelines are settled.
