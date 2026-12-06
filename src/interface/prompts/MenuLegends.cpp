@@ -98,14 +98,18 @@ namespace blackout::interface
 
     void MenuLegends::show(GPointer<apt::CIH> text, std::int32_t button, std::string key)
     {
+        if (!text)
+        {
+            return;
+        }
+        Command shown = { text, text->Parent, text->Data, std::string(text->name()), button, std::move(key) };
         const auto command = std::ranges::find(m_Commands, text, &Command::Text);
         if (command != m_Commands.end())
         {
-            command->Button = button;
-            command->Key = std::move(key);
+            *command = std::move(shown);
             return;
         }
-        m_Commands.push_back({ text, button, std::move(key) });
+        m_Commands.push_back(std::move(shown));
     }
 
     void MenuLegends::hide(GPointer<apt::CIH> text)
@@ -121,6 +125,11 @@ namespace blackout::interface
         const auto command = std::ranges::find(m_Commands, clip, &Command::Text);
         if (command == m_Commands.end())
         {
+            return false;
+        }
+        if (!command->showsAt(clip))
+        {
+            m_Commands.erase(command);
             return false;
         }
         m_Artwork.place(clip, m_Controllers->legend(command->Button, command->Key, keyboard));

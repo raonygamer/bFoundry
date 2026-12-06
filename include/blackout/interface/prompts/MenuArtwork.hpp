@@ -41,8 +41,10 @@ namespace blackout::interface
         // of: false where there is no such image.
         bool place(GPointer<apt::CIH> clip, std::string_view name);
 
-        // Lays the images out as the menus' movie, root, shows the clips now.
-        void capture(GPointer<apt::CIH> root);
+        // Lays the images out as the menus' movie, root, shows the clips now, none more
+        // opaque than most: a full-screen scene's fade, which the footers outside the page's
+        // Main clip do not follow on their own.
+        void capture(GPointer<apt::CIH> root, float most);
 
         // Draws them, within the movies' pass.
         void draw(GameCanvas& canvas);
@@ -63,7 +65,7 @@ namespace blackout::interface
             float X, Y, Size, Opacity;
         };
 
-        void collect(GPointer<apt::CIH> parent, float inset);
+        void collect(GPointer<apt::CIH> parent, float inset, float most);
 
         const PromptAtlas& m_Atlas;
         ui::ClipGeometry& m_Geometry;

@@ -158,12 +158,13 @@ namespace blackout::interface
             draw.Remainder = bjit::load<std::uint32_t>(first->Data + MovieRemainder);
         }
         m_Interpolation.begin(draw);
-        // The footers' glyphs, laid out as the page shows now, drawn within the movies' pass.
-        const bool footers = page && m_Canvas.available();
+        // The footers' glyphs, laid out as the page shows now, drawn within the movies' pass;
+        // only while a page is current, as the movie's clips are no menu's otherwise.
+        const bool footers = menu && page && m_Canvas.available();
         if (footers)
         {
             m_Legends.decorate(page);
-            m_MenuArtwork.capture(page);
+            m_MenuArtwork.capture(page, m_Scenes ? m_Scenes->opacity() : 1.f);
         }
         frame.callOriginal();
         if (footers)

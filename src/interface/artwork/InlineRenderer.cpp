@@ -30,6 +30,12 @@ namespace blackout::interface
         constexpr game::Address PickupPositions = { 0x002EDB00 };
         constexpr game::Address PickupCoordinates = { 0x002EEAE0 };
 
+        // Each thread's own, as the game draws text on more than one: while a text with the
+        // artwork draws, and since a pickup's line with the artwork was laid out, until the
+        // next is.
+        thread_local bool s_Inline = false;
+        thread_local bool s_Pickup = false;
+
         // An image's size against the line's height, to match the keycaps' look.
         constexpr float ImageScale = 1.65f;
 
@@ -119,7 +125,7 @@ namespace blackout::interface
         const GPointer<const char16_t> characters = pickup ? (run ? run->String : nullptr) : draw.Text;
         if (pickup)
         {
-            m_Pickup = false;
+            s_Pickup = false;
         }
         if (!source || !characters)
         {
@@ -154,15 +160,15 @@ namespace blackout::interface
                 layout.Run = font->run();
                 frame.callOriginal();
                 layout.Run = run;
-                m_Pickup = frame.registerValue(bjit::Register::EAX) != 0;
+                s_Pickup = frame.registerValue(bjit::Register::EAX) != 0;
             }
             else
             {
-                const bool prior = std::exchange(m_Inline, true);
+                const bool prior = std::exchange(s_Inline, true);
                 draw.Face = font->face();
                 frame.callOriginal();
                 draw.Face = source;
-                m_Inline = prior;
+                s_Inline = prior;
             }
         }
         else
@@ -175,14 +181,14 @@ namespace blackout::interface
 
     bool InlineRenderer::rectangles(bjit::CallFrame& frame, const std::function<void()>& draw)
     {
-        if (!m_Inline && !m_Pickup)
+        if (!s_Inline && !s_Pickup)
         {
             return false;
         }
         RectanglesCall& call = *GPointer<RectanglesCall>(frame.registerValue(bjit::Register::ESP));
         const GPointer<SpriteRect> points(frame.registerValue(bjit::Register::EAX));
-        const bool pickup = m_Pickup && points.address() == bjit::Address{ PickupPositions } && call.UV.address() == bjit::Address{ PickupCoordinates };
-        if (!pickup && !(m_Inline && call.Return == bjit::Address{ TextRectanglesReturn }))
+        const bool pickup = s_Pickup && points.address() == bjit::Address{ PickupPositions } && call.UV.address() == bjit::Address{ PickupCoordinates };
+        if (!pickup && !(s_Inline && call.Return == bjit::Address{ TextRectanglesReturn }))
         {
             return false;
         }

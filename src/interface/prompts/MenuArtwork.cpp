@@ -115,16 +115,16 @@ namespace blackout::interface
         return true;
     }
 
-    void MenuArtwork::capture(GPointer<apt::CIH> root)
+    void MenuArtwork::capture(GPointer<apt::CIH> root, float most)
     {
         m_Frame.clear();
-        if (!m_Anchors.empty() && root)
+        if (!m_Anchors.empty() && root && most > 0.f)
         {
-            collect(root, ui::ClipGeometry::stageInset());
+            collect(root, ui::ClipGeometry::stageInset(), most);
         }
     }
 
-    void MenuArtwork::collect(GPointer<apt::CIH> parent, float inset)
+    void MenuArtwork::collect(GPointer<apt::CIH> parent, float inset, float most)
     {
         for (GPointer<apt::CIH> child = parent->firstChild(); child; child = child->Next)
         {
@@ -153,9 +153,9 @@ namespace blackout::interface
                 {
                     opacity *= std::bit_cast<float>(node->CXForm.Words[0]);
                 }
-                m_Frame.push_back({ anchor.Image, left - size - (captioned ? CaptionGap : ClipGap) + inset, middle - .5f * size, size, std::clamp(opacity, 0.f, 1.f) });
+                m_Frame.push_back({ anchor.Image, left - size - (captioned ? CaptionGap : ClipGap) + inset, middle - .5f * size, size, std::clamp(std::min(opacity, most), 0.f, 1.f) });
             }
-            collect(child, inset);
+            collect(child, inset, most);
         }
     }
 

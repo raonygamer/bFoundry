@@ -55,9 +55,5 @@ namespace blackout::interface
         // The fonts' copies not in use, kept for the next texts; the game's memory they take
         // is kept for the process, as the game may still draw from it.
         std::vector<std::unique_ptr<InlineFont>> m_Fonts;
-        // While a text with the artwork draws.
-        bool m_Inline = false;
-        // Since a pickup's line with the artwork was laid out, until the next is.
-        bool m_Pickup = false;
     };
 }

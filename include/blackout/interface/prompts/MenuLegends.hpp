@@ -47,7 +47,8 @@ namespace blackout::interface
 
         // Shows button's glyph, by the console's controller's order, or key's while the
         // keyboard is used, left of text, a clip the runtime added to a footer, until shown
-        // again or hidden. Placed only while text is in the movie decorated.
+        // again or hidden. Placed only while text is in the movie decorated, and forgotten once
+        // another clip is where text was.
         void show(GPointer<apt::CIH> text, std::int32_t button, std::string key);
         void hide(GPointer<apt::CIH> text);
 
@@ -55,11 +56,21 @@ namespace blackout::interface
         void decorate(GPointer<apt::CIH> root);
 
     private:
+        // A command's clip, with what told it apart as it was shown: once its page has gone,
+        // Apt may make another clip where it was, which the command is not for.
         struct Command
         {
             GPointer<apt::CIH> Text;
+            GPointer<apt::CIH> Parent;
+            bjit::Address Data;
+            std::string Name;
             std::int32_t Button;
             std::string Key;
+
+            bool showsAt(GPointer<apt::CIH> clip) const noexcept
+            {
+                return clip->Parent == Parent && clip->Data == Data && clip->name() == Name;
+            }
         };
 
         // Places clip's glyph, where it is a command's: whether it is.
