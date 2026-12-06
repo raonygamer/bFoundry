@@ -3,6 +3,7 @@
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/menus/ConfirmWarningScene.hpp>
+#include <foundry/ui/menus/DifficultyScene.hpp>
 #include <foundry/ui/menus/LoadingScene.hpp>
 #include <foundry/ui/menus/MissionFailedScene.hpp>
 #include <foundry/ui/menus/ObjectivesScene.hpp>
@@ -83,6 +84,11 @@ namespace foundry
                 return scene->ready() ? std::move(scene) : nullptr;
             });
         }
+        m_PageScenes.replace(std::string(ui::menus::DifficultyScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
+        {
+            auto scene = std::make_unique<ui::menus::DifficultyScene>(m_PageScripts);
+            return scene->ready() ? std::move(scene) : nullptr;
+        });
         m_PageScenes.replace(std::string(ui::menus::ObjectivesScene::Movie), [this]() -> std::unique_ptr<ui::scene::Scene>
         {
             auto scene = std::make_unique<ui::menus::ObjectivesScene>(m_PageScripts);

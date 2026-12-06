@@ -38,8 +38,9 @@ namespace foundry::ui::widgets
         // How much lower than Flash's gutter Apt sets a field's text, at any size: measured
         // against Apt's own drawing of the pause menu, sizes 15 and 30.
         constexpr float TextDrop = 4.f;
-        // A line's height by the text's size.
-        constexpr float LineSpacing = 1.2f;
+        // A line's height by the text's size: measured against Apt's own drawing of the
+        // difficulty page's description, size 15.
+        constexpr float LineSpacing = 1.f;
         // An adjusted clip's translucent sheets, told from its solid parts by their alpha,
         // and how opaque darkening takes them.
         constexpr float SheetFrom = 0.5f;
@@ -518,6 +519,19 @@ namespace foundry::ui::widgets
             return false;
         }
         clip->Hidden = !visible;
+        return true;
+    }
+
+    bool MovieClip::setAlpha(std::string_view path, float alpha)
+    {
+        Clip* const clip = find(path);
+        if (!clip)
+        {
+            return false;
+        }
+        clip->Scripted = true;
+        clip->Before.Colour[3] = alpha;
+        clip->After.Colour[3] = alpha;
         return true;
     }
 

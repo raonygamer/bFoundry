@@ -82,6 +82,9 @@ namespace foundry::ui::widgets
         // Shows or hides the clip, as a script's _visible does, until its parent's timeline
         // removes it. False where it is not there.
         bool setVisible(std::string_view path, bool visible);
+        // Sets the clip's opacity, 0 to 1, as a script's _alpha does: the timeline no longer
+        // moves or colours the clip, as in Flash. False where it is not there.
+        bool setAlpha(std::string_view path, float alpha);
 
         // Draws widget, a child of the MovieClip's widget, in place of the clip at path, at
         // its depth, as long as the clip is there, and places it on the clip each frame: its
