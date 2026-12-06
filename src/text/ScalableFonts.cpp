@@ -51,7 +51,7 @@ namespace blackout::text
         m_Folder(std::move(folder)),
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { draw2d::FlushBatch };
+        constexpr std::array sites = { draw2d::FlushBatch, draw2d::BatchDraw, draw2d::ApplyTextures };
         // D3DDevice_SetTexture(stage, texture), stdcall.
         const GFunction<void(std::uint32_t, bjit::Address)> setTexture = symbols.function<void(std::uint32_t, bjit::Address)>("D3DDevice::SetTexture");
         if (!setTexture || !game::present(game::CodeSearch(recompiler), "scalable fonts", sites))
@@ -59,9 +59,8 @@ namespace blackout::text
             Logger::warn("text: scalable fonts disabled: 2D batch not hooked");
             return;
         }
-        // The batch draws with the texture bound to the first stage when it flushes, which
-        // the 2D drawing's own material globals do not always name, as Blackout Legacy took
-        // it.
+        // What D3DDevice_SetTexture bound to the first stage, which the batch draws with where
+        // the 2D drawing does not bind its own as it flushes.
         const bool bound = m_Hooks.hookFunction(setTexture, [this](GOriginal<void(std::uint32_t, bjit::Address)>& original, std::uint32_t stage, bjit::Address texture)
         {
             if (stage == 0)
@@ -116,10 +115,14 @@ namespace blackout::text
     void ScalableFonts::flush(const std::function<void()>& original)
     {
         tick();
+        // The batch's draw binds the texture the 2D drawing asks for first, where it differs
+        // from the one it last bound, and keeps the bound one otherwise.
+        const bjit::Address asked = *GPointer<const bjit::Address>(draw2d::Material);
+        const bjit::Address texture = asked != *GPointer<const bjit::Address>(draw2d::AppliedTextures) ? asked : m_Bound;
         const Active* font = nullptr;
         for (std::size_t i = 0; i < m_Active.size(); ++i)
         {
-            if (m_Active[i].Material != 0 && m_Bound != 0 && m_Observed[i].Material == m_Bound)
+            if (m_Active[i].Material != 0 && texture != 0 && m_Observed[i].Material == texture)
             {
                 font = &m_Active[i];
             }
