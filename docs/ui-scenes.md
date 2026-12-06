@@ -15,6 +15,14 @@ Everything runs on the title's thread, once per frame, at the end of the game's 
 
 Scenes draw through `interface::GameCanvas`, the game's own 2D drawing, as the runtime's other overlays do. So they draw in the interface pass at the display's resolution, in the game's font.
 
+The stack advances on the frames the game finishes through that call. Where the game runs a loop of its own that never reaches it, such as a blocking load, the scenes wait, and resume on the next finished frame with their delta clamped.
+
+### Drawing cost
+
+A scene does not call the game's drawing directly. `Painter` records rectangles, triangles, lines and text into a `DrawList` that the manager keeps and reuses, so a frame allocates nothing once the list has grown to its size. After every scene has drawn, the manager replays the list in one `GameCanvas` pass: one `begin`, the batched draws, one `end`. This keeps the title thread's share small and fixed: a few thousand vertices into the game's 2D batch, which it flushes as it flushes its own HUD.
+
+The recording is also the boundary between the scenes and what draws them. If the game's 2D drawing becomes the limit, through its batch size, its font, or its lack of clipping and images, the same list can be replayed by a bRunner renderer pass on the render thread instead, without changing the scene API. Only `DrawList`'s replay changes.
+
 Their space is the canvas's: 480 units high and `aspect() * 480` wide (640 on a 4:3 TV, about 853 on a widescreen one). The origin is the top left and y points down. Where the game's 2D drawing is missing (`GameCanvas::available()` is false), scenes still update but draw nothing.
 
 All of the API is for the title's thread. A mod's hooks, its `Start` and its `Stop` already run there.
@@ -74,6 +82,8 @@ public:
 
     Scene* top() const noexcept;
     std::size_t size() const noexcept;
+    bool empty() const noexcept;
+    float width() const noexcept;         // the canvas's width, aspect() * 480
     bool capturesInput() const noexcept;  // a modal scene is on the stack
     bool hidesMenus() const noexcept;
 };
@@ -89,7 +99,7 @@ Each frame:
 
 ### Mods and hot reload
 
-A scene's code lives in the library of the mod that made it. A mod that is `reloadable` removes its scenes in its `Stop`, as it destroys its `ModSettingsPage`. Its library is closed after `Stop`, and a scene left on the stack would call into code that is gone.
+A scene's code lives in the library of the mod that made it. Mods reach the stack through `runtime().scenes()`, and the frame-end hook through `runtime().frameEnd()`, from mod ABI 11. A mod that is `reloadable` removes its scenes in its `Stop`, as it destroys its `ModSettingsPage`. Its library is closed after `Stop`, and a scene left on the stack would call into code that is gone.
 
 ## Input
 
@@ -159,12 +169,18 @@ public:
     void setTransform(const Affine&);
     float opacity() const noexcept;
     void setOpacity(float);
+    Colour tint() const noexcept;
+    void setTint(Colour);
 };
 ```
 
 Shapes follow the whole transform, rotation included: a rotated rectangle is drawn as two triangles. Text is placed through the transform and scaled with it, but drawn upright, because the game's text drawing does not rotate.
 
-`Colour` is `std::array<float, 4>`, red, green, blue and alpha from 0 to 1, as `GameCanvas` takes it. `rgba(r, g, b, a)` makes one from 0–255 values.
+Every colour is multiplied by the tint, and its alpha by the opacity.
+
+`Colour` is `std::array<float, 4>`, red, green, blue and alpha from 0 to 1, as `GameCanvas` takes it. `rgba(r, g, b, a)` makes one from 0–255 values; `faded(colour, opacity)` and `tinted(colour, tint)` combine them.
+
+One `text` call draws at most 510 UTF-16 code units, the size of the canvas's scratch buffer in title memory. Longer text is cut.
 
 Not in this version: clipping and images other than solid shapes. Both need support in the canvas first. Clipping needs a scissor in the 2D pass; images need texture loading.
 
@@ -250,8 +266,8 @@ Components that come with it:
 | `Outline` | Draws a border of `Thickness`, with the same two colours |
 | `Label` | Draws `Text` at `Size`, aligned within the widget (`Align`, centred vertically), in `Colour` or `FocusedColour`, with an optional `Shadow` |
 | `Selectable` | Makes the widget focusable and pressable. Has `OnSelect`, `OnFocus` and `OnBlur`. Its explicit neighbours, `Up`, `Down`, `Left` and `Right` (each a `WidgetRef`), override the spatial search |
-| `StackLayout` | Lays the visible children out along `Axis`, with `Spacing` and `Padding`, aligned across the axis by `Align`. With `Fit`, it also sets the widget's size to its content |
-| `Tween` | Moves one of the widget's properties to a value over a time, with an easing, then calls `OnDone` and removes itself. `widget.animate(property, to, seconds, easing)` makes one |
+| `StackLayout` | Lays the visible children out along `Direction` (`Axis::Vertical` or `Horizontal`), with `Spacing` and `Padding`, aligned across the axis by `Align` (`Start`, `Centre`, `End` or `Stretch`). With `Fit`, it also sets the widget's size to its content |
+| `Tween` | Moves the widget's `Target` property to `To` over `Seconds`, along `Curve`, after `Delay`, then calls `OnDone` and removes itself. `widget.animate(property, to, seconds, easing)` makes one |
 | `Behaviour` | Runs a function each update: `widget.addComponent<Behaviour>([](Widget&, const FrameTime&, SceneInput&) { … })` |
 
 ### Focus and pointer
@@ -260,7 +276,7 @@ The scene holds the focus, on at most one visible `Selectable`.
 - **Up, Down, Left and Right** move it to that neighbour if the `Selectable` names one. Otherwise they move it to the nearest selectable widget whose centre lies in that direction, with sideways distance weighted twice as much as distance along the direction.
 - **Confirm** runs the focused widget's `OnSelect`.
 - **Back** runs the scene's `OnBack` if it has one, and otherwise closes the scene.
-- **Focus on entry:** if nothing has the focus when the scene enters, it goes to the first selectable widget in tree order.
+- **Default focus:** whenever nothing has the focus, on entry or later (the widgets were built after the push, or the focused one was destroyed or hidden), it goes to the first shown selectable widget in tree order.
 
 With the mouse:
 - **Moving the pointer** focuses the top-most selectable widget under it. Hit testing goes through the inverse of each widget's transform, so rotated and scaled widgets are hit where they are drawn.

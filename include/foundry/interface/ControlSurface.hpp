@@ -7,9 +7,9 @@
 #include <string>
 #include <string_view>
 
-namespace foundry
+namespace foundry::ui
 {
-    class HookGroup;
+    class FrameEnd;
 }
 
 namespace foundry::i18n
@@ -43,8 +43,8 @@ namespace foundry::interface
         {
         }
 
-        // Draws once the game has drawn the scene: false where its code is not as expected.
-        bool install(HookGroup& hooks);
+        // Draws at each frame's end: false where it cannot.
+        bool install(ui::FrameEnd& frameEnd);
 
         // The input shown and the captions its labels show in; none while there is no input.
         // Before the title runs, outliving the surface.

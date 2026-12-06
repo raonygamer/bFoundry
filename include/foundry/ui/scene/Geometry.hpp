@@ -1,0 +1,160 @@
+#pragma once
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+
+// The plane scenes draw on: the game canvas's units, 480 high and as wide as the display
+// shows them, from the top left, y down.
+namespace foundry::ui::scene
+{
+    struct Point
+    {
+        float X = 0.f;
+        float Y = 0.f;
+
+        constexpr Point operator+(Point other) const noexcept
+        {
+            return { X + other.X, Y + other.Y };
+        }
+
+        constexpr Point operator-(Point other) const noexcept
+        {
+            return { X - other.X, Y - other.Y };
+        }
+
+        constexpr Point operator*(float factor) const noexcept
+        {
+            return { X * factor, Y * factor };
+        }
+
+        // Each axis by the other's.
+        constexpr Point scaled(Point factor) const noexcept
+        {
+            return { X * factor.X, Y * factor.Y };
+        }
+
+        constexpr bool operator==(const Point&) const noexcept = default;
+    };
+
+    struct Rect
+    {
+        float X = 0.f;
+        float Y = 0.f;
+        float Width = 0.f;
+        float Height = 0.f;
+
+        constexpr Point origin() const noexcept
+        {
+            return { X, Y };
+        }
+
+        constexpr Point size() const noexcept
+        {
+            return { Width, Height };
+        }
+
+        constexpr Point centre() const noexcept
+        {
+            return { X + Width * 0.5f, Y + Height * 0.5f };
+        }
+
+        constexpr bool contains(Point point) const noexcept
+        {
+            return point.X >= X && point.Y >= Y && point.X < X + Width && point.Y < Y + Height;
+        }
+
+        constexpr bool operator==(const Rect&) const noexcept = default;
+    };
+
+    // A 2D affine transform, as the matrix [A C X; B D Y; 0 0 1] applied to a column point.
+    struct Affine
+    {
+        float A = 1.f;
+        float B = 0.f;
+        float C = 0.f;
+        float D = 1.f;
+        float X = 0.f;
+        float Y = 0.f;
+
+        static constexpr Affine translation(Point offset) noexcept
+        {
+            return { 1.f, 0.f, 0.f, 1.f, offset.X, offset.Y };
+        }
+
+        static constexpr Affine scaling(Point factor) noexcept
+        {
+            return { factor.X, 0.f, 0.f, factor.Y, 0.f, 0.f };
+        }
+
+        static Affine rotation(float radians) noexcept
+        {
+            const float cosine = std::cos(radians);
+            const float sine = std::sin(radians);
+            return { cosine, sine, -sine, cosine, 0.f, 0.f };
+        }
+
+        // This after other: other's transform first, then this one's.
+        constexpr Affine operator*(const Affine& other) const noexcept
+        {
+            return { A * other.A + C * other.B, B * other.A + D * other.B, A * other.C + C * other.D, B * other.C + D * other.D, A * other.X + C * other.Y + X, B * other.X + D * other.Y + Y };
+        }
+
+        constexpr Point apply(Point point) const noexcept
+        {
+            return { A * point.X + C * point.Y + X, B * point.X + D * point.Y + Y };
+        }
+
+        // Whether it keeps axis-aligned rectangles axis-aligned, with no rotation or shear.
+        constexpr bool axisAligned() const noexcept
+        {
+            return B == 0.f && C == 0.f;
+        }
+
+        // How much it scales lengths, as the square root of its area's scale.
+        float uniformScale() const noexcept
+        {
+            return std::sqrt(std::fabs(A * D - B * C));
+        }
+
+        // Its inverse, or none where it collapses the plane.
+        bool invert(Affine& inverse) const noexcept
+        {
+            const float determinant = A * D - B * C;
+            if (determinant == 0.f)
+            {
+                return false;
+            }
+            const float factor = 1.f / determinant;
+            inverse = { D * factor, -B * factor, -C * factor, A * factor, (C * Y - D * X) * factor, (B * X - A * Y) * factor };
+            return true;
+        }
+    };
+
+    // Red, green, blue and alpha, from 0 to 1, as the game canvas takes them.
+    using Colour = std::array<float, 4>;
+
+    constexpr Colour rgba(std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t alpha = 255) noexcept
+    {
+        return { static_cast<float>(red) / 255.f, static_cast<float>(green) / 255.f, static_cast<float>(blue) / 255.f, static_cast<float>(alpha) / 255.f };
+    }
+
+    // colour with its alpha by opacity.
+    constexpr Colour faded(Colour colour, float opacity) noexcept
+    {
+        return { colour[0], colour[1], colour[2], colour[3] * opacity };
+    }
+
+    // Each channel by the other's.
+    constexpr Colour tinted(Colour colour, Colour tint) noexcept
+    {
+        return { colour[0] * tint[0], colour[1] * tint[1], colour[2] * tint[2], colour[3] * tint[3] };
+    }
+
+    enum class TextAlign : std::uint8_t
+    {
+        Left,
+        Centre,
+        Right
+    };
+}

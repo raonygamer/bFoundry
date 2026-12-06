@@ -1,0 +1,132 @@
+#pragma once
+
+#include <foundry/Export.hpp>
+
+#include <foundry/ui/scene/Scene.hpp>
+
+#include <chrono>
+#include <concepts>
+#include <cstdint>
+#include <memory>
+#include <utility>
+#include <vector>
+
+namespace runner
+{
+    class Input;
+}
+
+namespace foundry::input
+{
+    class Controls;
+}
+
+namespace foundry::interface
+{
+    class GameCanvas;
+}
+
+namespace foundry::ui
+{
+    class FrameEnd;
+}
+
+namespace foundry::ui::scene
+{
+    class DrawList;
+    class InputSampler;
+
+    // The scene stack, run at each frame's end: its scenes update from the top down, each
+    // with the input those above left it, and draw from the highest opaque one up, through
+    // the game canvas. While a modal scene is on it, the game reads no input. A change takes
+    // effect at once, or once the stack's frame ends where made within it. Reached as
+    // foundry::runtime().scenes(). On the title's thread. See docs/ui-scenes.md.
+    class FOUNDRY_API SceneManager
+    {
+    public:
+        // canvas, input and controls may be null, which leaves the scenes undrawn or without
+        // that input; all outlive the manager.
+        SceneManager(FrameEnd& frameEnd, interface::GameCanvas* canvas, runner::Input* input, input::Controls* controls);
+        ~SceneManager();
+        SceneManager(const SceneManager&) = delete;
+        SceneManager& operator=(const SceneManager&) = delete;
+
+        Scene& push(std::unique_ptr<Scene> scene);
+
+        // Makes a T and pushes it.
+        template <std::derived_from<Scene> T, typename... Arguments>
+        T& push(Arguments&&... arguments)
+        {
+            return static_cast<T&>(push(std::make_unique<T>(std::forward<Arguments>(arguments)...)));
+        }
+
+        // Takes the top off.
+        void pop();
+        // Takes scene off, wherever it is: false where it is not on the stack.
+        bool remove(const Scene& scene);
+        // Pops, then pushes scene.
+        Scene& replace(std::unique_ptr<Scene> scene);
+        void clear();
+
+        Scene* top() const noexcept;
+
+        std::size_t size() const noexcept
+        {
+            return m_Stack.size();
+        }
+
+        bool empty() const noexcept
+        {
+            return m_Stack.empty();
+        }
+
+        // A modal scene is on the stack, or the press that closed the last is still held.
+        bool capturesInput() const noexcept
+        {
+            return m_Capturing;
+        }
+
+        bool hidesMenus() const noexcept;
+
+        // The canvas's width, in its units, as the display shows it; its height is 480.
+        float width() const noexcept;
+
+    private:
+        struct Change
+        {
+            enum class Kind : std::uint8_t
+            {
+                Push,
+                Pop,
+                Remove,
+                Clear
+            };
+
+            Kind Type = Kind::Push;
+            std::unique_ptr<Scene> Added = {};
+            const Scene* Removed = nullptr;
+        };
+
+        void frame();
+        void apply(Change change);
+        void add(std::unique_ptr<Scene> scene);
+        void erase(std::size_t index);
+        // Sets the game's input capture and the text gathering as the stack now asks.
+        void capture(bool anythingHeld);
+
+        interface::GameCanvas* m_Canvas;
+        runner::Input* m_Input;
+        input::Controls* m_Controls;
+        std::unique_ptr<InputSampler> m_Sampler;
+        // Reused from frame to frame.
+        std::unique_ptr<DrawList> m_DrawList;
+        std::vector<std::unique_ptr<Scene>> m_Stack;
+        // Changes made within the frame, applied once it ends.
+        std::vector<Change> m_Pending;
+        bool m_InFrame = false;
+        bool m_Capturing = false;
+        bool m_TextInput = false;
+        std::chrono::steady_clock::time_point m_Start;
+        std::chrono::steady_clock::time_point m_Last;
+    };
+}

@@ -110,12 +110,14 @@ namespace foundry::interface
         black::Draw2D::begin();
         m_FontScale = m_Font->ScaleX;
         m_Font->ScaleX *= m_Narrow;
+        m_InPass = true;
         return true;
     }
 
     void GameCanvas::end()
     {
         m_Font->ScaleX = m_FontScale;
+        m_InPass = false;
         if (*black::Batch2D::vertexCount != 0)
         {
             black::Batch2D::flush();
@@ -135,9 +137,12 @@ namespace foundry::interface
         }
         const bjit::Address material = *black::Draw2D::material;
         const float scale = m_Font->ScaleX;
+        m_FontScale = scale;
         m_Font->ScaleX *= m_Narrow;
+        m_InPass = true;
         bind(0);
         draw();
+        m_InPass = false;
         m_Font->ScaleX = scale;
         if (*black::Batch2D::vertexCount != 0)
         {
@@ -169,20 +174,30 @@ namespace foundry::interface
 
     float GameCanvas::measure(std::string_view text, float size)
     {
-        if (!m_Font || !m_Scratch)
+        // Within a pass the font is narrowed for drawing; its own scale is the one in units.
+        const GPointer<ui::Font> font = m_InPass ? m_Font : *black::Draw2D::textFont;
+        if (!font)
         {
             return 0.f;
+        }
+        if (!m_Scratch)
+        {
+            m_Scratch = GAllocator::allocate<Scratch>();
+            if (!m_Scratch)
+            {
+                return 0.f;
+            }
         }
         const std::size_t count = convert(text);
         float advance = 0.f;
         for (std::size_t index = 0; index < count; ++index)
         {
-            if (const GPointer<const ui::Glyph> glyph = m_Font->glyph(m_Scratch->Text[index]))
+            if (const GPointer<const ui::Glyph> glyph = font->glyph(m_Scratch->Text[index]))
             {
                 advance += glyph->Advance;
             }
         }
-        return advance * m_Font->ScaleX * size / m_Narrow;
+        return advance * (m_InPass ? m_FontScale : font->ScaleX) * size;
     }
 
     void GameCanvas::text(std::string_view text, float x, float y, float size, Colour colour, bool shadow)

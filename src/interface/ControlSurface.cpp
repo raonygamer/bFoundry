@@ -1,17 +1,11 @@
 #include <foundry/interface/ControlSurface.hpp>
 
-#include <foundry/Runner.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
-#include <foundry/game/CodeSearch.hpp>
-#include <foundry/game/CodeSite.hpp>
 #include <foundry/i18n/Captions.hpp>
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/GameCanvas.hpp>
 #include <foundry/interface/HUDPlacement.hpp>
-
-#include <foundry/HookGroup.hpp>
-
-#include <bjit/HostCall.hpp>
+#include <foundry/ui/FrameEnd.hpp>
 
 #include <algorithm>
 
@@ -19,11 +13,6 @@ namespace foundry::interface
 {
     namespace
     {
-        // The frame's end, once the scene is finished and before the display: call the
-        // scene's finish; mov eax, [display]; call.
-        constexpr game::CodeSite SceneFinished = { 0x0020F8BA, "E8 ? ? ? ? A1 ? ? ? ? E8 ? ? ? ? A1 ? ? ? ? 8B" };
-        constexpr bjit::Address AfterFinish = 5;
-
         // What the game's actions do, by GamepadLayout's order.
         constexpr std::array<std::string_view, input::GamepadLayout::Count> Labels = {
             "RELOAD",
@@ -65,14 +54,13 @@ namespace foundry::interface
         constexpr float LayoutLines = 720.f;
     }
 
-    bool ControlSurface::install(HookGroup& hooks)
+    bool ControlSurface::install(ui::FrameEnd& frameEnd)
     {
-        constexpr std::array sites = { SceneFinished };
-        if (!m_Canvas.available() || !game::present(game::CodeSearch(*runner().Recompiler), "the controls beside the HUD", sites))
+        if (!m_Canvas.available())
         {
             return false;
         }
-        hooks.hookInstruction(SceneFinished.Address + AfterFinish, [this](bjit::InstructionContext&)
+        return frameEnd.add("the controls beside the HUD", [this]
         {
             const fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
             if (m_Controls && m_HUD.playerHUDShown() && !(frontEnd && !frontEnd->page().empty()) && m_Canvas.begin())
@@ -81,7 +69,6 @@ namespace foundry::interface
                 m_Canvas.end();
             }
         });
-        return true;
     }
 
     std::string ControlSurface::label(std::int32_t action) const

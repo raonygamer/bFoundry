@@ -36,6 +36,7 @@ namespace foundry::fixes
 
 namespace foundry::ui
 {
+    class FrameEnd;
     class FrontEndUpdate;
 }
 
@@ -66,7 +67,7 @@ namespace foundry
         // plays no sound or reads no input.
         // texts takes the language chosen, which it must not use past the features. assets
         // is the runtime's package's assets folder.
-        Features(bjit::Recompiler& recompiler, runner::Presentation* presentation, runner::Sound* sound, runner::Input* input, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
+        Features(bjit::Recompiler& recompiler, runner::Presentation* presentation, runner::Sound* sound, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
         ~Features();
 
         interface::Interface& interface() noexcept

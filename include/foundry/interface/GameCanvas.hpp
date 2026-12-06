@@ -54,7 +54,7 @@ namespace foundry::interface
         // Runs draw within the front end's movies' pass, which it leaves as it was.
         void drawInMovie(const std::function<void()>& draw);
 
-        // How wide text, UTF-8, is at size.
+        // How wide text, UTF-8, is at size, in units: within a pass or outside one.
         float measure(std::string_view text, float size);
         void text(std::string_view text, float x, float y, float size, Colour colour, bool shadow);
         void rectangle(float x, float y, float width, float height, Colour colour);
@@ -88,6 +88,8 @@ namespace foundry::interface
         // Pixels a unit, and how much narrower than square a unit across is drawn.
         float m_Unit = 1.f;
         float m_Narrow = 1.f;
+        // The font's own horizontal scale while a pass has narrowed it.
         float m_FontScale = 1.f;
+        bool m_InPass = false;
     };
 }

@@ -7,6 +7,7 @@
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/MenuRails.hpp>
+#include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/MenuScript.hpp>
 
 #include <foundry/Logger.hpp>
@@ -41,7 +42,7 @@ namespace foundry::interface
         }
     }
 
-    Interface::Interface(bjit::Recompiler& recompiler, PromptAtlas& atlas) :
+    Interface::Interface(bjit::Recompiler& recompiler, PromptAtlas& atlas, ui::FrameEnd& frameEnd) :
         m_Inline(atlas),
         m_Canvas(atlas, m_HUD),
         m_MenuArtwork(atlas, m_Geometry),
@@ -62,7 +63,7 @@ namespace foundry::interface
             Logger::warn("interface: inline prompt artwork disabled");
         }
         // It follows the player's HUD as placed.
-        if (!placed || !m_Surface.install(m_Hooks))
+        if (!placed || !m_Surface.install(frameEnd))
         {
             Logger::warn("interface: control surface disabled");
         }
@@ -163,6 +164,10 @@ namespace foundry::interface
         if (frame.returnAddress() != bjit::Address{ DisplayReturn })
         {
             frame.callOriginal();
+            return;
+        }
+        if (m_MenusHidden && m_MenusHidden())
+        {
             return;
         }
         const fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();

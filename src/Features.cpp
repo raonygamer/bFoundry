@@ -42,7 +42,7 @@ namespace foundry
         }
     }
 
-    Features::Features(bjit::Recompiler& recompiler, runner::Presentation* presentation, runner::Sound* sound, runner::Input* input, ui::FrontEndUpdate& frontEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::Recompiler& recompiler, runner::Presentation* presentation, runner::Sound* sound, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
         m_Settings(settings),
         m_Texts(texts),
         m_Language(texts.catalog(), m_Settings, &texts.gameLanguage()),
@@ -51,7 +51,7 @@ namespace foundry
         m_ColourVision(presentation),
         m_FrameCounter(presentation),
         m_Atlas(assets),
-        m_Interface(recompiler, m_Atlas),
+        m_Interface(recompiler, m_Atlas, frameEnd),
         m_Hooks(recompiler)
     {
         using interface::ColourVision;

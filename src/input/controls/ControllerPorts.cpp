@@ -151,6 +151,15 @@ namespace foundry::input
         {
             return;
         }
+        map(port, pad);
+        if (m_Captured.load(std::memory_order_relaxed))
+        {
+            pad = {};
+        }
+    }
+
+    void ControllerPorts::map(std::uint32_t port, ControllerPad& pad) noexcept
+    {
         m_Parts.Window.poll();
         pollEvents();
         const bool connected = m_Host[port].load(std::memory_order_relaxed);

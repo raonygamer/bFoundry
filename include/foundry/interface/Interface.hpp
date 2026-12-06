@@ -17,6 +17,12 @@
 #include <foundry/ui/options/OptionsMenu.hpp>
 
 #include <chrono>
+#include <functional>
+
+namespace foundry::ui
+{
+    class FrameEnd;
+}
 
 namespace foundry::interface
 {
@@ -28,8 +34,9 @@ namespace foundry::interface
     class FOUNDRY_API Interface
     {
     public:
-        // atlas is the prompts' artwork, which text shows; it must outlive the interface.
-        Interface(bjit::Recompiler& recompiler, PromptAtlas& atlas);
+        // atlas is the prompts' artwork, which text shows; it and frameEnd must outlive the
+        // interface.
+        Interface(bjit::Recompiler& recompiler, PromptAtlas& atlas, ui::FrameEnd& frameEnd);
 
         // Whether the menus' timing was placed, which its settings change.
         bool timed() const noexcept
@@ -54,6 +61,19 @@ namespace foundry::interface
         void setOptions(ui::options::OptionsMenu* options) noexcept
         {
             m_Options = options;
+        }
+
+        // Whether the menus' movies are left undrawn, as while a scene hides them; before the
+        // title runs, and outliving the interface.
+        void setMenusHidden(std::function<bool()> hidden)
+        {
+            m_MenusHidden = std::move(hidden);
+        }
+
+        // The canvas the runtime's overlays draw on.
+        GameCanvas& canvas() noexcept
+        {
+            return m_Canvas;
         }
 
         // The menus' footers' glyphs.
@@ -94,6 +114,7 @@ namespace foundry::interface
         // When a menu page last drew, for the frames between two pages.
         std::chrono::steady_clock::time_point m_PageShown;
         ui::options::OptionsMenu* m_Options = nullptr;
+        std::function<bool()> m_MenusHidden;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;
     };

@@ -221,6 +221,7 @@ add_library(bFoundry SHARED
     src/text/reconstruction/ScalableFont.cpp
     src/ui/ClipGeometry.cpp
     src/ui/FocusGraph.cpp
+    src/ui/FrameEnd.cpp
     src/ui/FrontEndUpdate.cpp
     src/ui/MenuFont.cpp
     src/ui/MenuScript.cpp
@@ -249,6 +250,21 @@ add_library(bFoundry SHARED
     src/ui/options/OptionsMenu.cpp
     src/ui/options/OptionsViewport.cpp
     src/ui/options/RootOptions.cpp
+    src/ui/scene/DrawList.cpp
+    src/ui/scene/InputSampler.cpp
+    src/ui/scene/Painter.cpp
+    src/ui/scene/Scene.cpp
+    src/ui/scene/SceneInput.cpp
+    src/ui/scene/SceneManager.cpp
+    src/ui/widgets/Animation.cpp
+    src/ui/widgets/Behaviour.cpp
+    src/ui/widgets/Component.cpp
+    src/ui/widgets/Label.cpp
+    src/ui/widgets/Shapes.cpp
+    src/ui/widgets/StackLayout.cpp
+    src/ui/widgets/Tween.cpp
+    src/ui/widgets/Widget.cpp
+    src/ui/widgets/WidgetScene.cpp
 )
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")

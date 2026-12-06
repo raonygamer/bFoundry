@@ -10,11 +10,13 @@
 #include <foundry/mods/Manifest.hpp>
 #include <foundry/mods/ModImports.hpp>
 #include <foundry/mods/ModManager.hpp>
+#include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
 #include <foundry/ui/TitleMenu.hpp>
 #include <foundry/ui/mods/ModBrowser.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/options/OptionsMenu.hpp>
+#include <foundry/ui/scene/SceneManager.hpp>
 
 #include <runner/Context.hpp>
 
@@ -56,6 +58,17 @@ namespace foundry
             return m_FrontEnd;
         }
 
+        ui::FrameEnd& frameEnd() noexcept
+        {
+            return m_FrameEnd;
+        }
+
+        // The scene stack, which the runtime's and the mods' native screens go on.
+        ui::scene::SceneManager& scenes() noexcept
+        {
+            return m_Scenes;
+        }
+
         i18n::Internationalization& texts() noexcept
         {
             return m_Texts;
@@ -92,11 +105,15 @@ namespace foundry
         fixes::GameFixes m_Fixes;
         // Before what it runs, which it outlives.
         ui::FrontEndUpdate m_FrontEnd;
+        ui::FrameEnd m_FrameEnd;
         // Before what shows text, which it outlives.
         i18n::Internationalization m_Texts;
         // The pages the features add to the options menu, which outlive it.
         ui::options::OptionCatalog m_Options;
         Features m_Features;
+        // After the features, whose canvas and input it uses, and before the mods, whose
+        // scenes it may hold until it is destroyed after them.
+        ui::scene::SceneManager m_Scenes;
         ui::options::OptionsMenu m_OptionsMenu;
         ui::TitleMenu m_TitleMenu;
         mods::ModManager m_Mods;

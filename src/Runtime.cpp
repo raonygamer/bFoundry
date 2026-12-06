@@ -26,8 +26,10 @@ namespace foundry
         m_Symbols(*runner.Recompiler),
         m_Fixes(*runner.Recompiler, runner.Options.ConsoleTiming),
         m_FrontEnd(*runner.Recompiler),
+        m_FrameEnd(*runner.Recompiler),
         m_Texts(*runner.Recompiler, runner.Disc, own),
-        m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_FrontEnd, m_Fixes.films(), m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
+        m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_FrontEnd, m_FrameEnd, m_Fixes.films(), m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
+        m_Scenes(m_FrameEnd, &m_Features.interface().canvas(), runner.Input, m_Features.controls()),
         m_OptionsMenu(m_FrontEnd, m_Texts, m_Options, m_Features.interface().selector()),
         m_TitleMenu(*runner.Recompiler, m_FrontEnd, runner.Presentation),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),
@@ -41,11 +43,15 @@ namespace foundry
         ui::options::FullscreenScenes& scenes = m_OptionsMenu.scenes();
         scenes.setTiming(&interface::MenuTiming::animations, &interface::MenuTiming::speed);
         m_Features.interface().setOptions(&m_OptionsMenu);
+        m_Features.interface().setMenusHidden([this]
+        {
+            return m_Scenes.hidesMenus();
+        });
         if (input::Controls* const controls = m_Features.controls())
         {
-            controls->menuPointer().setSuspended([&scenes]
+            controls->menuPointer().setSuspended([this, &scenes]
             {
-                return scenes.active();
+                return scenes.active() || m_Scenes.capturesInput();
             });
             controls->menuPointer().setDrawnOffset([this](GPointer<const apt::CIH> clip)
             {

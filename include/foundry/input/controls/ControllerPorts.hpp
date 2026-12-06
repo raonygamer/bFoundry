@@ -53,6 +53,15 @@ namespace foundry::input
 
         // The host's controller in use, or the first port's.
         runner::ControllerInfo activeController() const;
+        // The controller in use's buttons and sticks, as it reported them.
+        runner::ControllerPad activePad() const;
+
+        // While captured, the title reads nothing on any port, the keyboard's included, as
+        // while a scene takes the input; what the controllers report is still taken in.
+        void setCaptured(bool captured) noexcept
+        {
+            m_Captured.store(captured, std::memory_order_relaxed);
+        }
 
         // Whether the player hid the HUD, with the key bound to it, which shows it again.
         bool hudHidden() const noexcept
@@ -65,9 +74,8 @@ namespace foundry::input
 
         // Zeroes a trigger reported pulled before it has been let go since its controller
         // connected, as a new controller can.
+        void map(std::uint32_t port, runner::ControllerPad& pad) noexcept;
         void prepareTriggers(std::uint32_t port, bool connected, std::uint8_t& left, std::uint8_t& right);
-        // The controller in use's buttons, as it reported them.
-        runner::ControllerPad activePad() const;
         static bool held(const runner::ControllerPad& pad, std::int32_t button) noexcept;
 
         runner::Input& m_Input;
@@ -82,6 +90,7 @@ namespace foundry::input
         std::mutex m_EventMutex;
         bool m_Sensors = false;
         std::atomic<bool> m_HUDHidden = false;
+        std::atomic<bool> m_Captured = false;
         // Whether the key that hides the HUD was held, as the first port was last read.
         bool m_HideHeld = false;
     };

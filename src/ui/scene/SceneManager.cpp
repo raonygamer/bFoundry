@@ -1,0 +1,316 @@
+#include <foundry/ui/scene/SceneManager.hpp>
+
+#include "DrawList.hpp"
+#include "InputSampler.hpp"
+
+#include <foundry/Logger.hpp>
+#include <foundry/Title.hpp>
+#include <foundry/input/Controls.hpp>
+#include <foundry/interface/GameCanvas.hpp>
+#include <foundry/ui/FrameEnd.hpp>
+
+#include <runner/Input.hpp>
+
+#include <algorithm>
+#include <exception>
+
+namespace foundry::ui::scene
+{
+    namespace
+    {
+        constexpr float LongestDelta = 0.1f;
+    }
+
+    SceneManager::SceneManager(FrameEnd& frameEnd, interface::GameCanvas* canvas, runner::Input* input, input::Controls* controls) :
+        m_Canvas(canvas),
+        m_Input(input),
+        m_Controls(controls),
+        m_Sampler(std::make_unique<InputSampler>(input, controls)),
+        m_DrawList(std::make_unique<DrawList>()),
+        m_Start(std::chrono::steady_clock::now()),
+        m_Last(m_Start)
+    {
+        frameEnd.add("scenes", [this]
+        {
+            frame();
+        });
+    }
+
+    SceneManager::~SceneManager()
+    {
+        m_Pending.clear();
+        clear();
+        if (m_Controls)
+        {
+            m_Controls->ports().setCaptured(false);
+        }
+        if (m_TextInput && m_Input)
+        {
+            m_Input->setTextInput(false);
+        }
+    }
+
+    Scene& SceneManager::push(std::unique_ptr<Scene> scene)
+    {
+        Scene& pushed = *scene;
+        if (m_InFrame)
+        {
+            m_Pending.push_back({ .Type = Change::Kind::Push, .Added = std::move(scene) });
+        }
+        else
+        {
+            add(std::move(scene));
+        }
+        return pushed;
+    }
+
+    void SceneManager::pop()
+    {
+        if (m_InFrame)
+        {
+            m_Pending.push_back({ .Type = Change::Kind::Pop });
+        }
+        else if (!m_Stack.empty())
+        {
+            erase(m_Stack.size() - 1);
+        }
+    }
+
+    bool SceneManager::remove(const Scene& scene)
+    {
+        const auto onStack = std::ranges::find_if(m_Stack, [&scene](const std::unique_ptr<Scene>& entry)
+        {
+            return entry.get() == &scene;
+        });
+        if (m_InFrame)
+        {
+            const bool pending = std::ranges::any_of(m_Pending, [&scene](const Change& change)
+            {
+                return change.Added.get() == &scene;
+            });
+            if (onStack == m_Stack.end() && !pending)
+            {
+                return false;
+            }
+            m_Pending.push_back({ .Type = Change::Kind::Remove, .Removed = &scene });
+            return true;
+        }
+        if (onStack == m_Stack.end())
+        {
+            return false;
+        }
+        erase(static_cast<std::size_t>(onStack - m_Stack.begin()));
+        return true;
+    }
+
+    Scene& SceneManager::replace(std::unique_ptr<Scene> scene)
+    {
+        pop();
+        return push(std::move(scene));
+    }
+
+    void SceneManager::clear()
+    {
+        if (m_InFrame)
+        {
+            m_Pending.push_back({ .Type = Change::Kind::Clear });
+            return;
+        }
+        while (!m_Stack.empty())
+        {
+            erase(m_Stack.size() - 1);
+        }
+    }
+
+    Scene* SceneManager::top() const noexcept
+    {
+        return m_Stack.empty() ? nullptr : m_Stack.back().get();
+    }
+
+    bool SceneManager::hidesMenus() const noexcept
+    {
+        return std::ranges::any_of(m_Stack, [](const std::unique_ptr<Scene>& scene)
+        {
+            return scene->hidesMenus();
+        });
+    }
+
+    float SceneManager::width() const noexcept
+    {
+        return m_Canvas ? m_Canvas->width() : 640.f;
+    }
+
+    void SceneManager::add(std::unique_ptr<Scene> scene)
+    {
+        if (m_Stack.empty())
+        {
+            m_Sampler->reset();
+        }
+        if (Scene* const covered = top())
+        {
+            covered->pause();
+        }
+        scene->m_Manager = this;
+        m_Stack.push_back(std::move(scene));
+        m_Stack.back()->enter();
+    }
+
+    void SceneManager::erase(std::size_t index)
+    {
+        const bool wasTop = index + 1 == m_Stack.size();
+        std::unique_ptr<Scene> scene = std::move(m_Stack[index]);
+        m_Stack.erase(m_Stack.begin() + static_cast<std::ptrdiff_t>(index));
+        scene->exit();
+        scene->m_Manager = nullptr;
+        scene.reset();
+        if (wasTop)
+        {
+            if (Scene* const uncovered = top())
+            {
+                uncovered->resume();
+            }
+        }
+    }
+
+    void SceneManager::apply(Change change)
+    {
+        switch (change.Type)
+        {
+        case Change::Kind::Push:
+            add(std::move(change.Added));
+            break;
+        case Change::Kind::Pop:
+            pop();
+            break;
+        case Change::Kind::Remove:
+            remove(*change.Removed);
+            break;
+        case Change::Kind::Clear:
+            clear();
+            break;
+        }
+    }
+
+    void SceneManager::frame()
+    {
+        using Clock = std::chrono::steady_clock;
+        const Clock::time_point now = Clock::now();
+        if (m_Stack.empty() && !m_Capturing && !m_TextInput)
+        {
+            m_Last = now;
+            return;
+        }
+        const FrameTime time = { .Delta = std::min(std::chrono::duration<float>(now - m_Last).count(), LongestDelta), .Time = std::chrono::duration<double>(now - m_Start).count() };
+        m_Last = now;
+
+        const auto topModal = std::ranges::find_if(m_Stack.rbegin(), m_Stack.rend(), [](const std::unique_ptr<Scene>& scene)
+        {
+            return scene->modal();
+        });
+        const bool text = topModal != m_Stack.rend() && (*topModal)->wantsText();
+        SceneInput input = m_Sampler->sample(time.Delta, width(), text);
+
+        m_InFrame = true;
+        // A scene that fails is taken off, and the rest go on; a title call that ends the
+        // hook goes on to it.
+        const auto guarded = [this](Scene& scene, const char* stage, auto&& run)
+        {
+            try
+            {
+                run();
+            }
+            catch (const TitleCallEnded&)
+            {
+                m_InFrame = false;
+                throw;
+            }
+            catch (const std::exception& error)
+            {
+                Logger::error("ui: scene {} failed: {}", stage, error.what());
+                m_Pending.push_back({ .Type = Change::Kind::Remove, .Removed = &scene });
+            }
+        };
+        for (std::size_t index = m_Stack.size(); index-- > 0;)
+        {
+            Scene& scene = *m_Stack[index];
+            guarded(scene, "update", [&]
+            {
+                scene.update(time, input);
+            });
+            if (scene.modal())
+            {
+                input.consumeAll();
+            }
+        }
+        if (!m_Stack.empty() && m_Canvas && m_Canvas->available())
+        {
+            m_DrawList->clear();
+            const auto cover = std::ranges::find_if(m_Stack.rbegin(), m_Stack.rend(), [](const std::unique_ptr<Scene>& scene)
+            {
+                return scene->opaque();
+            });
+            const std::size_t first = cover == m_Stack.rend() ? 0 : static_cast<std::size_t>(m_Stack.rend() - cover) - 1;
+            Painter painter(*m_DrawList, *m_Canvas);
+            for (std::size_t index = first; index < m_Stack.size(); ++index)
+            {
+                Scene& scene = *m_Stack[index];
+                painter.setTransform({});
+                painter.setOpacity(1.f);
+                painter.setTint({ 1.f, 1.f, 1.f, 1.f });
+                guarded(scene, "draw", [&]
+                {
+                    scene.draw(painter, time);
+                });
+            }
+            // One pass of the game's 2D drawing for the whole stack.
+            if (!m_DrawList->empty() && m_Canvas->begin())
+            {
+                m_DrawList->replay(*m_Canvas);
+                m_Canvas->end();
+            }
+        }
+        m_InFrame = false;
+
+        std::vector<Change> pending = std::move(m_Pending);
+        m_Pending.clear();
+        for (Change& change : pending)
+        {
+            apply(std::move(change));
+        }
+        capture(m_Sampler->anythingHeld());
+    }
+
+    void SceneManager::capture(bool anythingHeld)
+    {
+        const bool modal = std::ranges::any_of(m_Stack, [](const std::unique_ptr<Scene>& scene)
+        {
+            return scene->modal();
+        });
+        if (modal)
+        {
+            m_Capturing = true;
+        }
+        else if (m_Capturing && !anythingHeld)
+        {
+            m_Capturing = false;
+        }
+        if (m_Controls)
+        {
+            m_Controls->ports().setCaptured(m_Capturing);
+            if (m_Capturing)
+            {
+                m_Controls->window().setMenu(true);
+            }
+        }
+        const auto topModal = std::ranges::find_if(m_Stack.rbegin(), m_Stack.rend(), [](const std::unique_ptr<Scene>& scene)
+        {
+            return scene->modal();
+        });
+        const bool text = topModal != m_Stack.rend() && (*topModal)->wantsText();
+        if (text != m_TextInput && m_Input)
+        {
+            m_Input->setTextInput(text);
+        }
+        m_TextInput = text;
+    }
+}
