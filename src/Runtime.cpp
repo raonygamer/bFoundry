@@ -54,11 +54,11 @@ namespace foundry
     {
         // The runtime's own service, which outlives the mods; the table holds no reference.
         s_Current = this;
-        m_Features.interface().setMenusHidden([this]
         if (runner.Options.TranslationRules)
         {
             m_Translation.emplace(*runner.Recompiler);
         }
+        m_Features.interface().setMenusHidden([this]
         {
             return m_Scenes.hidesMenus();
         });
