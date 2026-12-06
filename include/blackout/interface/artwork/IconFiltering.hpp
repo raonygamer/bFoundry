@@ -28,7 +28,7 @@ namespace blackout::interface
         static constexpr std::int32_t PercentStep = 25;
         static constexpr std::int32_t MostAAStrength = 200;
         static constexpr std::int32_t MostSharpness = 100;
-        static constexpr std::int32_t DefaultAAStrength = 100;
+        static constexpr std::int32_t DefaultAAStrength = 150;
         static constexpr std::int32_t DefaultSharpness = 0;
 
         // atlas and presentation outlive it.
