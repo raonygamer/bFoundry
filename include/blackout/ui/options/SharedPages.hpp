@@ -22,6 +22,8 @@ namespace blackout::ui::options::pages
     inline constexpr SharedPage Interface = { "interface", "INTERFACE", 4 };
     // TEXT, under INTERFACE: the scalable fonts.
     inline constexpr SharedPage Text = { "text", "blackout-truetype/text", 3 };
+    // ICONS, under INTERFACE: the prompts' artwork.
+    inline constexpr SharedPage Icons = { "icons", "blackout-interface/icons", 4 };
     // SOUND SETUP: the title menu's own page shows it after its rows; the pause menu lists
     // it, with the game's volumes taken from its page.
     inline constexpr SharedPage Sound = { "sound", "blackout-audio/sound_setup", 1 };

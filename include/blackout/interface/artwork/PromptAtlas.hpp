@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <mutex>
 #include <string_view>
 #include <vector>
@@ -72,6 +73,19 @@ namespace blackout::interface
         // console's memory has no room. On the title's thread.
         GPointer<TextureHeader> texture();
 
+        // Has made called with the texture's data, its texels' physical address, as the
+        // texture is made, on the title's thread; at once where it is made already. Before
+        // the title runs, or on the title's thread; made outlives the atlas's use.
+        void whenMade(std::function<void(std::uint32_t data)> made);
+
+        // The images over the same grid, laid out row by row, white with their masks as
+        // alpha: FilteredSide texels square, then each smaller level down to 1 by 1, the first
+        // three from the artwork's own masks of 128, 64 and 32 pixels, the rest averaged from
+        // the one before. Empty where the artwork is not loaded.
+        static constexpr std::uint32_t FilteredSide = Grid * 128;
+        static constexpr std::uint32_t FilteredLevels = 12;
+        std::vector<std::uint32_t> filteredLevels() const;
+
         // Where the opaque part of the image at index is in the texture.
         const SpriteRect& ink(std::uint32_t index) const noexcept
         {
@@ -84,6 +98,9 @@ namespace blackout::interface
         std::mutex m_Mutex;
         // The texture's pixels until it is made, swizzled as the console's textures are.
         std::vector<std::uint32_t> m_Pixels;
+        // The artwork's file, for its other sizes.
+        std::vector<std::uint8_t> m_Data;
+        std::function<void(std::uint32_t)> m_Made;
         GPointer<TextureHeader> m_Texture;
         bool m_Failed = false;
         std::array<SpriteRect, Count> m_Ink = {};

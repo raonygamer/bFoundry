@@ -170,6 +170,7 @@ add_library(BlackoutRuntime SHARED
     src/interface/MenuTiming.cpp
     src/interface/artwork/InlineFont.cpp
     src/interface/artwork/InlineRenderer.cpp
+    src/interface/artwork/IconFiltering.cpp
     src/interface/artwork/PromptAtlas.cpp
     src/interface/prompts/ControllerArtwork.cpp
     src/interface/prompts/InlinePrompts.cpp

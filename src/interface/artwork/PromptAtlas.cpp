@@ -14,6 +14,7 @@ namespace blackout::interface
     {
         // The masks are 32, 64 and 128 pixels square; the atlas takes the 64.
         constexpr std::size_t CellMask = 1;
+        constexpr std::array<std::uint32_t, 3> MaskSides = { 32, 64, 128 };
         constexpr std::uintmax_t MostBytes = 16 * 1024 * 1024;
 
         // The kernel's MmAllocateContiguousMemory, ordinal 165, stdcall, as the title calls
@@ -139,7 +140,89 @@ namespace blackout::interface
         }
         std::scoped_lock lock(m_Mutex);
         m_Pixels = std::move(pixels);
+        m_Data = std::move(data);
         return true;
+    }
+
+    std::vector<std::uint32_t> PromptAtlas::filteredLevels() const
+    {
+        if (m_Data.empty())
+        {
+            return {};
+        }
+        std::size_t total = 0;
+        for (std::uint32_t level = 0; level < FilteredLevels; ++level)
+        {
+            const std::size_t side = std::max(FilteredSide >> level, 1u);
+            total += side * side;
+        }
+        static_assert(FilteredSide >> (FilteredLevels - 1) == 1);
+        std::vector<std::uint32_t> texels(total, 0x00FFFFFFu);
+        std::vector<std::uint8_t> mask;
+        std::size_t start = 0;
+        for (std::uint32_t level = 0; level < FilteredLevels; ++level)
+        {
+            const std::uint32_t side = FilteredSide >> level;
+            const std::span<std::uint32_t> image(texels.data() + start, std::size_t{ side } * side);
+            const std::uint32_t cell = side / Grid;
+            // The artwork's own sizes, largest first; the others from the level above.
+            const auto own = std::ranges::find(MaskSides, cell);
+            if (own != MaskSides.end())
+            {
+                const std::size_t which = static_cast<std::size_t>(own - MaskSides.begin());
+                mask.resize(std::size_t{ cell } * cell);
+                for (std::uint32_t index = 0; index < Count; ++index)
+                {
+                    const std::uint32_t offset = ArtworkEntries[index].Offsets[which];
+                    if (offset >= m_Data.size() || !unpack(std::span(m_Data).subspan(offset), mask))
+                    {
+                        return {};
+                    }
+                    const std::uint32_t column = index % Grid * cell;
+                    const std::uint32_t row = index / Grid * cell;
+                    for (std::uint32_t y = 0; y < cell; ++y)
+                    {
+                        for (std::uint32_t x = 0; x < cell; ++x)
+                        {
+                            image[std::size_t{ row + y } * side + column + x] = (std::uint32_t{ mask[y * cell + x] } << 24) | 0xFFFFFFu;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                const std::uint32_t above = side * 2;
+                const std::span<const std::uint32_t> source(texels.data() + start - std::size_t{ above } * above, std::size_t{ above } * above);
+                for (std::uint32_t y = 0; y < side; ++y)
+                {
+                    for (std::uint32_t x = 0; x < side; ++x)
+                    {
+                        const std::size_t corner = std::size_t{ y } * 2 * above + std::size_t{ x } * 2;
+                        const std::uint32_t sum = (source[corner] >> 24) + (source[corner + 1] >> 24) + (source[corner + above] >> 24) + (source[corner + above + 1] >> 24);
+                        image[std::size_t{ y } * side + x] = ((sum + 2) / 4 << 24) | 0xFFFFFFu;
+                    }
+                }
+            }
+            start += image.size();
+        }
+        return texels;
+    }
+
+    void PromptAtlas::whenMade(std::function<void(std::uint32_t)> made)
+    {
+        std::uint32_t data = 0;
+        {
+            std::scoped_lock lock(m_Mutex);
+            m_Made = std::move(made);
+            if (m_Texture)
+            {
+                data = m_Texture->Data;
+            }
+        }
+        if (data != 0 && m_Made)
+        {
+            m_Made(data);
+        }
     }
 
     std::uint32_t PromptAtlas::find(std::string_view name) const noexcept
@@ -160,7 +243,7 @@ namespace blackout::interface
 
     GPointer<TextureHeader> PromptAtlas::texture()
     {
-        std::scoped_lock lock(m_Mutex);
+        std::unique_lock lock(m_Mutex);
         if (m_Texture || m_Failed || m_Pixels.empty())
         {
             return m_Texture;
@@ -179,6 +262,12 @@ namespace blackout::interface
         *header = { TextureCommon, block.address() + HeaderRoom - PhysicalWindow, 0, TextureFormat, 0 };
         m_Pixels = {};
         m_Texture = header;
-        return m_Texture;
+        const std::function<void(std::uint32_t)> made = m_Made;
+        lock.unlock();
+        if (made)
+        {
+            made(header->Data);
+        }
+        return header;
     }
 }

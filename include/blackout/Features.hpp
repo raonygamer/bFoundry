@@ -15,6 +15,7 @@
 #include <blackout/interface/prompts/InlinePrompts.hpp>
 #include <blackout/interface/prompts/OptionPrompts.hpp>
 #include <blackout/settings/Settings.hpp>
+#include <blackout/interface/artwork/IconFiltering.hpp>
 #include <blackout/text/ScalableFonts.hpp>
 
 #include <blackout/GSymbol.hpp>
@@ -108,6 +109,8 @@ namespace blackout
         void setPauseUnfocused(bool pausing);
         // TEXT, under INTERFACE, onto page.
         void addTextRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page);
+        // ICONS, under INTERFACE, onto page.
+        void addIconRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page);
         void setSpeakerMode(brunner::SpeakerMode mode);
 
         Settings m_Settings;
@@ -124,6 +127,8 @@ namespace blackout
         interface::ColourVision m_ColourVision;
         interface::FrameCounter m_FrameCounter;
         interface::PromptAtlas m_Atlas;
+        // After the atlas, so that it goes first.
+        std::optional<interface::IconFiltering> m_Icons;
         interface::Interface m_Interface;
         std::optional<input::Controls> m_Controls;
         std::optional<input::InputMenus> m_InputMenus;

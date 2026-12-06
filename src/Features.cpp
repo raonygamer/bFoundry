@@ -30,8 +30,9 @@ namespace blackout
         // The pause menu's own sound and music volumes, by their index in its layout's
         // stock rows, which SOUND SETUP takes.
         constexpr std::array<std::size_t, 2> PauseVolumes = { 3, 4 };
-        // The settings' section of TEXT.
+        // The settings' sections of TEXT and ICONS.
         constexpr std::string_view TextSection = "text";
+        constexpr std::string_view IconSection = "icons";
 
         // A percent stepped by ScalableFonts::PercentStep, wrapping around past either end.
         std::int32_t stepPercent(std::int32_t percent, int steps, std::int32_t most)
@@ -70,6 +71,11 @@ namespace blackout
             m_Fonts->setAAStrength(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));
             m_Fonts->setSharpness(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_sharpness_strength", text::ScalableFonts::DefaultSharpness, 0, text::ScalableFonts::MostSharpness)));
             m_Fonts->setGlyphSpacing(m_Settings.flag(TextSection, "font_glyph_spacing", true));
+            using interface::IconFiltering;
+            m_Icons.emplace(m_Atlas, *presentation);
+            m_Icons->setAAStrength(static_cast<std::int32_t>(m_Settings.integer(IconSection, "icon_aa_strength", IconFiltering::DefaultAAStrength, 0, IconFiltering::MostAAStrength)));
+            m_Icons->setSharpness(static_cast<std::int32_t>(m_Settings.integer(IconSection, "icon_sharpness_strength", IconFiltering::DefaultSharpness, 0, IconFiltering::MostSharpness)));
+            m_Icons->setEnabled(m_Settings.flag(IconSection, "smooth_icons", true));
         }
         MenuTiming::setAnimations(m_Settings.flag("interface", "menu_animations", true));
         MenuTiming::setSpeed(static_cast<std::int32_t>(m_Settings.integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
@@ -156,6 +162,10 @@ namespace blackout
         if (m_Fonts)
         {
             addTextRows(options, shared(pages::Text));
+        }
+        if (m_Icons)
+        {
+            addIconRows(options, shared(pages::Icons));
         }
         // The title menu's own PICTURE SETUP shows it; the pause menu has none, and lists it.
         const auto displayPage = shared(pages::Display);
@@ -334,5 +344,43 @@ namespace blackout
         });
         spacing.setAvailable(outlined);
         page->add(std::move(spacing), 3);
+    }
+
+    void Features::addIconRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page)
+    {
+        using interface::IconFiltering;
+        using ui::options::OptionRow;
+        namespace pages = ui::options::pages;
+        options.branch(pages::Interface.ID, pages::Icons.ID, std::string(pages::Icons.Title), pages::Icons.Order);
+        IconFiltering& icons = *m_Icons;
+        page->add(OptionRow::toggle("blackout-interface/smooth_icons", [&icons]
+        {
+            return icons.enabled();
+        }, [this, &icons](bool on)
+        {
+            icons.setEnabled(on);
+            m_Settings.setFlag(IconSection, "smooth_icons", on);
+        }),
+                  0);
+        const auto filtered = [&icons]
+        {
+            return icons.enabled();
+        };
+        const auto percentRow = [&](std::string label, std::int32_t (IconFiltering::*read)() const noexcept, void (IconFiltering::*write)(std::int32_t), std::int32_t most, std::string_view key)
+        {
+            OptionRow row = OptionRow::custom(std::move(label), [&icons, read]
+            {
+                return std::to_string((icons.*read)()) + "%";
+            }, [this, &icons, read, write, most, key](int steps)
+            {
+                (icons.*write)(stepPercent((icons.*read)(), steps, most));
+                m_Settings.setInteger(IconSection, key, (icons.*read)());
+                return true;
+            }, nullptr);
+            row.setAvailable(filtered);
+            return row;
+        };
+        page->add(percentRow("blackout-truetype/aa_strength", &IconFiltering::aaStrength, &IconFiltering::setAAStrength, IconFiltering::MostAAStrength, "icon_aa_strength"), 1);
+        page->add(percentRow("blackout-truetype/sharpness_strength", &IconFiltering::sharpness, &IconFiltering::setSharpness, IconFiltering::MostSharpness, "icon_sharpness_strength"), 2);
     }
 }
