@@ -3,6 +3,7 @@
 #include <blackout/Export.hpp>
 
 #include <blackout/display/DisplaySettings.hpp>
+#include <blackout/display/PostProcessSampling.hpp>
 #include <blackout/hooks/OwnedHookGroup.hpp>
 #include <blackout/i18n/LanguageSetting.hpp>
 #include <blackout/input/Controls.hpp>
@@ -113,6 +114,7 @@ namespace blackout
         brunner::SpeakerMode m_SpeakerMode = brunner::SpeakerMode::Automatic;
         // Where and how bRunner shows the game.
         std::optional<display::DisplaySettings> m_Display;
+        std::optional<display::PostProcessSampling> m_Sampling;
         bool m_PauseUnfocused = true;
         interface::ColourVision m_ColourVision;
         interface::FrameCounter m_FrameCounter;

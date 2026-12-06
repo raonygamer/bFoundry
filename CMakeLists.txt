@@ -75,6 +75,7 @@ add_library(BlackoutRuntime SHARED
     src/display/DisplaySettings.cpp
     src/display/FieldOfView.cpp
     src/display/GameBrightness.cpp
+    src/display/PostProcessSampling.cpp
     src/display/RenderResolution.cpp
     src/fixes/DiscJobs.cpp
     src/fixes/FilmUpdate.cpp

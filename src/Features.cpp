@@ -55,6 +55,7 @@ namespace blackout
         if (presentation)
         {
             m_Display.emplace(*presentation, m_Settings);
+            m_Sampling.emplace(*presentation);
         }
         MenuTiming::setAnimations(m_Settings.flag("interface", "menu_animations", true));
         MenuTiming::setSpeed(static_cast<std::int32_t>(m_Settings.integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
