@@ -246,6 +246,29 @@ namespace blackout::ui::options
         return true;
     }
 
+    bool OptionList::built(const OptionLayout& layout, GPointer<apt::CIH> holder) const
+    {
+        // Each time the page loads, its clips are new.
+        const GPointer<apt::CIH> firstRow = m_Rows.size() > m_Stock ? m_Rows[m_Stock].Name : nullptr;
+        return m_Layout == &layout && holder && holder == m_Holder && !m_Rows.empty() && (!firstRow || MenuScript::clip(holder.as<apt::Value>(), "BO_Row0") == firstRow) &&
+               (m_Stock == 0 || MenuScript::clip(holder.as<apt::Value>(), m_FirstStock) == m_Rows.front().Name);
+    }
+
+    void OptionList::follow()
+    {
+        if (!m_Layout)
+        {
+            return;
+        }
+        const GPointer<apt::CIH> root = MenuScript::root();
+        const GPointer<apt::CIH> main = root ? MenuScript::clip(root.as<apt::Value>(), "Main") : nullptr;
+        const GPointer<apt::CIH> holder = !main || m_Layout->Holder.empty() ? main : MenuScript::clip(main.as<apt::Value>(), m_Layout->Holder);
+        if (built(*m_Layout, holder) && MenuScript::clip(holder.as<apt::Value>(), m_Layout->Anchor) == m_Anchor)
+        {
+            place();
+        }
+    }
+
     float OptionList::offsetFor(std::size_t index) const noexcept
     {
         const float y = m_Rows[index].Y;
@@ -316,11 +339,7 @@ namespace blackout::ui::options
             result.Shown = false;
             return result;
         }
-        // Each time the page loads, its clips are new.
-        const GPointer<apt::CIH> firstRow = m_Rows.size() > m_Stock ? m_Rows[m_Stock].Name : nullptr;
-        const bool built = m_Layout == &layout && holder == m_Holder && !m_Rows.empty() && (!firstRow || MenuScript::clip(holder.as<apt::Value>(), "BO_Row0") == firstRow) &&
-                           (m_Stock == 0 || MenuScript::clip(holder.as<apt::Value>(), m_FirstStock) == m_Rows.front().Name);
-        if (!built)
+        if (!built(layout, holder))
         {
             m_Layout = &layout;
             m_Stock = 0;

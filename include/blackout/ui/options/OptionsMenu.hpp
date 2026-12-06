@@ -66,6 +66,10 @@ namespace blackout::ui::options
             return m_Scenes;
         }
 
+        // Places the rows of the page shown where the movie has moved it, each time the movie
+        // advances, before it draws: as the page plays in, and out after it has closed.
+        void layOut();
+
     private:
         struct Parent
         {

@@ -128,7 +128,9 @@ namespace blackout::ui::options
 
     bool FullscreenScenes::layout(const animation::MenuFrame& frame, animation::MenuAnimation& animation, bool animated)
     {
-        if (!active() || frame.Main == m_Origin || (m_Sent && frame.Main != m_Main))
+        // Once the page is asked for again, its new load may take the scene's place in memory:
+        // it is not the scene's, however it compares.
+        if (!active() || frame.Main == m_Origin || (m_Sent && (m_TransitionObserved || frame.Main != m_Main)))
         {
             return false;
         }

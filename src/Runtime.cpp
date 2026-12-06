@@ -40,7 +40,7 @@ namespace blackout
         m_OptionsMenu.setFooterControls(m_Features.optionPrompts());
         ui::options::FullscreenScenes& scenes = m_OptionsMenu.scenes();
         scenes.setTiming(&interface::MenuTiming::animations, &interface::MenuTiming::speed);
-        m_Features.interface().setScenes(&scenes);
+        m_Features.interface().setOptions(&m_OptionsMenu);
         if (input::Controls* const controls = m_Features.controls())
         {
             controls->menuPointer().setSuspended([&scenes]

@@ -89,7 +89,17 @@ namespace blackout::ui::options
         m_Layout = nullptr;
         m_Parents.clear();
         m_Entered = false;
-        m_List.reset();
+        // The rows stay placed as the page plays out; the next page shown resets them.
+    }
+
+    void OptionsMenu::layOut()
+    {
+        if (m_Scenes.active())
+        {
+            return;
+        }
+        m_List.follow();
+        m_Root.follow();
     }
 
     void OptionsMenu::returnFocus()

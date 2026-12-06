@@ -14,7 +14,7 @@
 #include <blackout/ui/ClipGeometry.hpp>
 #include <blackout/ui/animation/MenuAnimation.hpp>
 #include <blackout/ui/animation/MovieInterpolation.hpp>
-#include <blackout/ui/options/FullscreenScenes.hpp>
+#include <blackout/ui/options/OptionsMenu.hpp>
 
 #include <blackout/GFunction.hpp>
 #include <blackout/GSymbol.hpp>
@@ -49,11 +49,12 @@ namespace blackout::interface
         // interface.
         void setInput(input::Controls& controls, const i18n::Captions& captions) noexcept;
 
-        // The full-screen scenes of the options menus, which the menus' layout fades and
-        // lays out while one shows; before the title runs, and outliving the interface.
-        void setScenes(ui::options::FullscreenScenes* scenes) noexcept
+        // The options menus, whose rows the menus' layout places, and whose full-screen
+        // scenes it fades and lays out while one shows; before the title runs, and outliving
+        // the interface.
+        void setOptions(ui::options::OptionsMenu* options) noexcept
         {
-            m_Scenes = scenes;
+            m_Options = options;
         }
 
         // The menus' footers' glyphs.
@@ -89,7 +90,7 @@ namespace blackout::interface
         MenuLegends m_Legends;
         ControlSurface m_Surface;
         bool m_Timed = false;
-        ui::options::FullscreenScenes* m_Scenes = nullptr;
+        ui::options::OptionsMenu* m_Options = nullptr;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;
     };

@@ -71,16 +71,15 @@ namespace blackout::ui::options
         {
             return page->Order < 0;
         }));
-        // The rows taken to a page of the runtime's leave this one, and its ring.
-        for (const std::size_t index : taken)
+        // The stock buttons the page keeps, in its order; the rows taken to a page of the
+        // runtime's are hidden and leave the ring, the first among them.
+        std::vector<GPointer<apt::Value>> kept;
+        std::vector<GPointer<apt::Value>> removed;
+        for (std::size_t index = 0; index < layout.StockCount; ++index)
         {
-            if (index >= layout.StockCount || index == 0)
-            {
-                return false;
-            }
             const GPointer<apt::CIH> stockLabel = MenuScript::clip(holder.as<apt::Value>(), layout.Stock[index][0]);
             GPointer<apt::Value> button = first;
-            for (std::size_t count = 0; button && label(button) != stockLabel && count < MostButtons; ++count)
+            for (std::size_t count = 0; stockLabel && button && label(button) != stockLabel && count < MostButtons; ++count)
             {
                 button = MenuScript::member(button, "buttonDown");
             }
@@ -88,7 +87,12 @@ namespace blackout::ui::options
             {
                 return false;
             }
-            script.link(MenuScript::member(button, "buttonUp"), MenuScript::member(button, "buttonDown"));
+            if (!std::ranges::contains(taken, index))
+            {
+                kept.push_back(button);
+                continue;
+            }
+            removed.push_back(button);
             for (const std::string_view name : layout.Stock[index])
             {
                 if (const GPointer<apt::CIH> clip = name.empty() ? nullptr : MenuScript::clip(holder.as<apt::Value>(), name))
@@ -97,8 +101,11 @@ namespace blackout::ui::options
                 }
             }
         }
-        GPointer<apt::Value> previous = MenuScript::member(first, "buttonUp");
-        if (!previous || !m_Viewport.bind(holder, layout, buttons, leading, taken))
+        if (std::ranges::any_of(taken, [&layout](std::size_t index)
+        {
+            return index >= layout.StockCount;
+        }) ||
+            !m_Viewport.bind(holder, layout, buttons, leading, taken))
         {
             return false;
         }
@@ -111,20 +118,17 @@ namespace blackout::ui::options
                 return false;
             }
         }
-        // Into the ring after the last stock button, the leading entries last, before the
-        // first stock button.
-        const auto append = [&script, &previous](std::span<const GPointer<apt::CIH>> group)
+        // The ring: the kept stock buttons, then the entries, the leading ones last, before
+        // the first stock button.
+        std::vector<GPointer<apt::Value>> ring = kept;
+        for (std::size_t index = 0; index < buttons.size(); ++index)
         {
-            for (const GPointer<apt::CIH> button : group)
-            {
-                script.link(previous, button.as<apt::Value>());
-                previous = button.as<apt::Value>();
-            }
-        };
-        const std::span<const GPointer<apt::CIH>> ring = buttons;
-        append(ring.subspan(leading));
-        append(ring.first(leading));
-        script.link(previous, first);
+            ring.push_back(buttons[(leading + index) % buttons.size()].as<apt::Value>());
+        }
+        for (std::size_t index = 0; index < ring.size(); ++index)
+        {
+            script.link(ring[index], ring[(index + 1) % ring.size()]);
+        }
         m_Layout = &layout;
         m_Holder = holder;
         m_Anchor = anchor;
@@ -138,25 +142,19 @@ namespace blackout::ui::options
         else if (!m_StockReturn.empty())
         {
             const GPointer<apt::CIH> wanted = MenuScript::clip(holder.as<apt::Value>(), m_StockReturn);
-            GPointer<apt::Value> button = first;
-            for (std::size_t count = 0; wanted && button && count < MostButtons; ++count)
+            const auto found = std::ranges::find_if(kept, [wanted](GPointer<apt::Value> button)
             {
-                if (label(button) == wanted)
-                {
-                    target = button;
-                    break;
-                }
-                button = MenuScript::member(button, "buttonDown");
-                if (button == first)
-                {
-                    break;
-                }
+                return wanted && label(button) == wanted;
+            });
+            if (found != kept.end())
+            {
+                target = *found;
             }
         }
-        else if (leading != 0 && MenuScript::focus() == first)
+        else if (const GPointer<apt::Value> focus = MenuScript::focus(); focus == first || std::ranges::contains(removed, focus))
         {
-            // The page opens on its first row, which is now a leading entry.
-            target = m_Buttons.front().as<apt::Value>();
+            // The page opens on its first row: a leading entry, or the first row kept.
+            target = leading != 0 || kept.empty() ? m_Buttons.front().as<apt::Value>() : kept.front();
         }
         if (target)
         {
@@ -168,22 +166,44 @@ namespace blackout::ui::options
         return true;
     }
 
+    std::pair<GPointer<apt::CIH>, GPointer<apt::CIH>> RootOptions::find(const OptionLayout& layout)
+    {
+        const GPointer<apt::CIH> root = MenuScript::root();
+        const GPointer<apt::CIH> main = root ? MenuScript::clip(root.as<apt::Value>(), "Main") : nullptr;
+        const GPointer<apt::CIH> holder = !main || layout.Holder.empty() ? main : MenuScript::clip(main.as<apt::Value>(), layout.Holder);
+        return { holder, holder ? MenuScript::clip(holder.as<apt::Value>(), layout.Anchor) : nullptr };
+    }
+
+    bool RootOptions::bound(const OptionLayout& layout, GPointer<apt::CIH> holder, GPointer<apt::CIH> anchor) const
+    {
+        return m_Layout == &layout && holder == m_Holder && anchor == m_Anchor && !m_Buttons.empty() && MenuScript::clip(holder.as<apt::Value>(), "BO_Option0") == m_Buttons.front();
+    }
+
+    void RootOptions::follow()
+    {
+        if (!m_Layout)
+        {
+            return;
+        }
+        const auto [holder, anchor] = find(*m_Layout);
+        if (anchor && bound(*m_Layout, holder, anchor))
+        {
+            m_Viewport.place(label(MenuScript::focus()));
+        }
+    }
+
     OptionPage* RootOptions::update(MenuScript& script, TextBindings& texts, const i18n::Captions& captions, OptionCatalog& catalog, const OptionLayout& layout, MenuInput input)
     {
         if (catalog.entries().empty())
         {
             return nullptr;
         }
-        const GPointer<apt::CIH> main = MenuScript::clip(MenuScript::root().as<apt::Value>(), "Main");
-        const GPointer<apt::CIH> holder = layout.Holder.empty() ? main : MenuScript::clip(main.as<apt::Value>(), layout.Holder);
-        const GPointer<apt::CIH> anchor = holder ? MenuScript::clip(holder.as<apt::Value>(), layout.Anchor) : nullptr;
+        const auto [holder, anchor] = find(layout);
         if (!anchor)
         {
             return nullptr;
         }
-        // Each time the page loads, its clips are new.
-        const bool bound = m_Layout == &layout && holder == m_Holder && anchor == m_Anchor && !m_Buttons.empty() && MenuScript::clip(holder.as<apt::Value>(), "BO_Option0") == m_Buttons.front();
-        if (!bound)
+        if (!bound(layout, holder, anchor))
         {
             m_Buttons.clear();
             m_Holder = holder;

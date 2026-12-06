@@ -125,10 +125,15 @@ namespace blackout::interface
         const ui::animation::MenuFrame frame = { root, main, m_Script, m_Geometry };
         MenuRails::place(frame);
         const bool animated = MenuTiming::animations();
-        const bool scene = m_Scenes && m_Scenes->active();
-        if (scene && m_Scenes->layout(frame, m_Animation, animated))
+        ui::options::FullscreenScenes* const scenes = m_Options ? &m_Options->scenes() : nullptr;
+        const bool scene = scenes && scenes->active();
+        if (scene && scenes->layout(frame, m_Animation, animated))
         {
             return;
+        }
+        if (m_Options)
+        {
+            m_Options->layOut();
         }
         m_Animation.layout(frame, animated, !scene);
     }
@@ -164,7 +169,7 @@ namespace blackout::interface
         if (footers)
         {
             m_Legends.decorate(page);
-            m_MenuArtwork.capture(page, m_Scenes ? m_Scenes->opacity() : 1.f);
+            m_MenuArtwork.capture(page, m_Options ? m_Options->scenes().opacity() : 1.f);
         }
         frame.callOriginal();
         if (footers)

@@ -64,6 +64,10 @@ namespace blackout::ui::options
         // Forgets the rows, for the next page, which shows with the row at focus focused.
         void reset(std::size_t focus = 0) noexcept;
 
+        // Places the rows again where the movie has moved the page's first row, while the
+        // page shows: each time the movie advances, as the page plays in and out.
+        void follow();
+
         // The row focused, as the last update found it.
         std::size_t focused() const noexcept
         {
@@ -105,6 +109,8 @@ namespace blackout::ui::options
         bool addStock(GPointer<apt::CIH> holder, const OptionPage& page, float& next);
         float offsetFor(std::size_t index) const noexcept;
         void place();
+        // Whether the rows are those of the page holder shows, as each load makes them anew.
+        bool built(const OptionLayout& layout, GPointer<apt::CIH> holder) const;
 
         const OptionLayout* m_Layout = nullptr;
         GPointer<apt::CIH> m_Holder;

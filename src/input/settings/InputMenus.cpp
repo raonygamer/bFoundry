@@ -4,6 +4,7 @@
 #include <blackout/input/Controls.hpp>
 #include <blackout/settings/Settings.hpp>
 #include <blackout/ui/options/OptionCatalog.hpp>
+#include <blackout/ui/options/OptionLayout.hpp>
 
 #include <array>
 #include <functional>
@@ -25,6 +26,10 @@ namespace blackout::input
         // The pause menu's CONTROL SETUP entry, after the game's own and the sound's.
         constexpr std::string_view ControlSetupPage = "blackout-input.control_setup";
         constexpr std::int32_t ControlSetupOrder = 4;
+        // The pause menu's own TOGGLE CROUCH, INVERT LOOK and VIBRATION, by their index in
+        // its layout's stock rows: the controls' page takes them, as the title menu's
+        // CONTROLLER SETUP has them.
+        constexpr std::array<std::size_t, 3> PauseControls = { 0, 1, 2 };
 
         // The KEYBOARD page's rows, KeyboardLayout::Actions' labels in its order.
         constexpr std::array<std::string_view, KeyboardLayout::ActionCount> KeyLabels = {
@@ -156,6 +161,8 @@ namespace blackout::input
         input->Rows.push_back(OptionRow::link("blackout-input/controller", controller));
         input->Closed = save;
         input->Menus = OptionMenus::Pause;
+        input->StockFrom = &ui::options::OptionLayout::Pause;
+        input->StockRows.assign(PauseControls.begin(), PauseControls.end());
         options.setControlSetup(input);
         text.bind(ControlSetupText, "blackout-input/control_setup");
     }
