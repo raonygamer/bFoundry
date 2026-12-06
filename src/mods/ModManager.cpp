@@ -240,7 +240,7 @@ namespace blackout::mods
         for (std::size_t index = m_Started.size(); index-- > 0;)
         {
             const InstalledMod& mod = m_Started[index]->Package;
-            if (!mod.Info.HotReload || LoadOrder::loads(plan, mod.Info.UUID))
+            if (!mod.Info.Reloadable || LoadOrder::loads(plan, mod.Info.UUID))
             {
                 continue;
             }
@@ -256,10 +256,10 @@ namespace blackout::mods
                 stopLive(index);
             }
         }
-        // A hot mod that failed is tried again once turned off and on.
+        // A reloadable mod that failed is tried again once turned off and on.
         for (const auto& [uuid, mod] : m_Installed)
         {
-            if (mod.Info.HotReload && !LoadOrder::loads(plan, uuid))
+            if (mod.Info.Reloadable && !LoadOrder::loads(plan, uuid))
             {
                 m_Failed.erase(uuid);
             }
@@ -275,7 +275,7 @@ namespace blackout::mods
         for (const InstalledMod* mod : plan.Order)
         {
             const std::string& uuid = mod->Info.UUID;
-            if (!mod->Info.HotReload || m_Loaded.contains(uuid) || m_Failed.contains(uuid) || closing(uuid))
+            if (!mod->Info.Reloadable || m_Loaded.contains(uuid) || m_Failed.contains(uuid) || closing(uuid))
             {
                 continue;
             }
@@ -386,9 +386,9 @@ namespace blackout::mods
             return false;
         }
         // From Start on, its hooks and services may run from the library: kept until the
-        // process exits, or closed once a hot mod has stopped.
+        // process exits, or closed once a reloadable mod has stopped.
         auto loaded = std::make_unique<LoadedMod>();
-        if (mod.Info.HotReload)
+        if (mod.Info.Reloadable)
         {
             loaded->Library = std::move(*library);
         }

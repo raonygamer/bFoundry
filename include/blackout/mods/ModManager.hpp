@@ -50,7 +50,7 @@ namespace blackout::mods
     // runs. They stop as it is destroyed, once the title has stopped, in the reverse order.
     // Their libraries stay loaded until the process exits.
     //
-    // A mod whose manifest has "hot_reload" starts as the user turns it on while the title
+    // A mod whose manifest has "reloadable" starts as the user turns it on while the title
     // runs, where what it needs is loaded or starts too, and stops as the user turns it off,
     // where no loaded mod names it: its library is closed on a thread of its own once no
     // title thread runs its hooks, nobody holds its services, and the system lets it go.
@@ -75,7 +75,7 @@ namespace blackout::mods
 
         // Turns the mod with uuid on, with what it needs, or off, for the next run, and
         // keeps the choice: false where it cannot be, as for a mod always active, one
-        // another needs, or one whose library is still closing. Mods with "hot_reload"
+        // another needs, or one whose library is still closing. Mods with "reloadable"
         // start or stop now.
         bool setEnabled(const std::string& uuid, bool on);
 
@@ -110,7 +110,7 @@ namespace blackout::mods
         struct LoadedMod
         {
             InstalledMod Package;
-            // A hot mod's, for it to be closed as it stops.
+            // A reloadable mod's, for it to be closed as it stops.
             std::optional<platform::SharedLibrary> Library;
             std::unique_ptr<ModServices> Services;
             std::unique_ptr<symbols::OwnedSymbols> Symbols;
@@ -119,7 +119,7 @@ namespace blackout::mods
             const ModModule* Module = nullptr;
         };
 
-        // A hot mod's library closing after it stopped.
+        // A reloadable mod's library closing after it stopped.
         struct Unload
         {
             enum class State : std::uint8_t
@@ -137,12 +137,12 @@ namespace blackout::mods
 
         // Loads and starts mod; false, logged, where it does not start.
         bool startMod(const InstalledMod& mod);
-        // Starts the hot mods the preferences load and stops those they do not, where they
+        // Starts the reloadable mods the preferences load and stops those they do not, where they
         // can, as setEnabled has changed them.
         void applyLive();
         // Stops the started mod at index while the title runs and closes its library after.
         void stopLive(std::size_t index);
-        // Withdraws a hot mod's services and symbols, its hooks removed, and closes its
+        // Withdraws a reloadable mod's services and symbols, its hooks removed, and closes its
         // library on a thread of its own once nothing runs its code.
         void closeLater(std::unique_ptr<LoadedMod> mod);
         // Whether a library of uuid's mod is closing, or stays though it stopped.
