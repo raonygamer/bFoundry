@@ -19,6 +19,8 @@
 #include <blackout/GFunction.hpp>
 #include <blackout/GSymbol.hpp>
 
+#include <chrono>
+
 namespace blackout::interface
 {
     // The game's interface on bRunner's display: the menus' movies timed as the settings
@@ -72,6 +74,9 @@ namespace blackout::interface
     private:
         void installMenus(const GSymbolTable& symbols);
         void installDrawing(const GSymbolTable& symbols);
+        // Keeps the frame shown before while a menu is between two pages, as menu shows and
+        // page draws or not.
+        void bridge(bool menu, bool page);
         // After Apt advances the menus.
         void layOut();
         // Around Apt's drawing of the front end's movies.
@@ -90,6 +95,8 @@ namespace blackout::interface
         MenuLegends m_Legends;
         ControlSurface m_Surface;
         bool m_Timed = false;
+        // When a menu page last drew, for the frames between two pages.
+        std::chrono::steady_clock::time_point m_PageShown;
         ui::options::OptionsMenu* m_Options = nullptr;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;

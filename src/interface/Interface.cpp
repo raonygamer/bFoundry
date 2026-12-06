@@ -12,6 +12,7 @@
 
 #include <bjit/HostCall.hpp>
 #include <bjit/Memory.hpp>
+#include <brunner/Presentation.hpp>
 
 #include <array>
 
@@ -24,8 +25,6 @@ namespace blackout::interface
         // The front end's update (0x124330) handing Apt the milliseconds of its step, the
         // front end in EBP: push ecx; call AptAdvance; mov eax, [ebp+0x381C]; add esp, 0x14.
         constexpr game::CodeSite Advance = { 0x00124624, "51 E8 ? ? ? ? 8B 85 1C 38 00 00 83 C4 14" };
-        // Right after it.
-        constexpr game::CodeSite Advanced = { 0x0012462A, "8B 85 1C 38 00 00 83 C4 14 48" };
         // The front end drawing Apt's movies: call AptDisplay; dec word [0x2F427C].
         constexpr game::CodeSite Display = { 0x00121EC1, "E8 ? ? ? ? 66 FF 0D" };
         constexpr game::Address DisplayReturn = { 0x00121EC6 };
@@ -33,6 +32,8 @@ namespace blackout::interface
         constexpr game::Address AptTick = { 0x002EC9C8 };
         // In a movie's instance data: the milliseconds since its last frame.
         constexpr bjit::Address MovieRemainder = 0x30;
+        // The longest a menu is kept shown between two of its pages.
+        constexpr std::chrono::milliseconds LongestBridge{ 500 };
 
         GPointer<apt::CIH> firstMovie()
         {
@@ -75,8 +76,9 @@ namespace blackout::interface
 
     void Interface::installMenus(const GSymbolTable& symbols)
     {
-        constexpr std::array sites = { Advance, Advanced };
-        if (!m_AptAdvance || !symbols.find("AptCIH::measureBounds") || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", sites))
+        constexpr std::array sites = { Advance };
+        const GSymbol* const advance = symbols.find("AptAdvance");
+        if (!advance || !m_AptAdvance || !symbols.find("AptCIH::measureBounds") || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", sites))
         {
             Logger::warn("interface: menu timing and layout disabled");
             return;
@@ -87,10 +89,13 @@ namespace blackout::interface
             std::uint32_t& elapsed = context.registerValue(bjit::Register::ECX);
             elapsed = m_Timing.advance(*frontEnd, elapsed, m_AptAdvance);
         });
-        m_Hooks.hookInstruction(Advanced.Address, [this](bjit::InstructionContext&)
+        // After each of Apt's steps, wherever the front end takes it, as a page plays in and
+        // out as well as while it runs.
+        m_Hooks.hookFunction(*advance, [this](bjit::CallFrame& frame)
         {
+            frame.callOriginal();
             layOut();
-        });
+        }, bjit::CallingConvention::Cdecl, 1);
         m_Timed = true;
     }
 
@@ -138,6 +143,29 @@ namespace blackout::interface
         m_Animation.layout(frame, animated, !scene);
     }
 
+    void Interface::bridge(bool menu, bool page)
+    {
+        // Between one page's movie and the next, the menu has nothing to draw while the next
+        // loads, which would flash what is behind it: the page before stays shown until the
+        // next is there, or too long for a change of page.
+        using Clock = std::chrono::steady_clock;
+        if (!menu)
+        {
+            m_PageShown = {};
+        }
+        else if (page)
+        {
+            m_PageShown = Clock::now();
+        }
+        else if (m_PageShown != Clock::time_point{} && Clock::now() - m_PageShown < LongestBridge)
+        {
+            if (brunner::Presentation* const presentation = runner().Presentation)
+            {
+                presentation->repeatFrame();
+            }
+        }
+    }
+
     void Interface::draw(bjit::CallFrame& frame)
     {
         if (frame.returnAddress() != bjit::Address{ DisplayReturn })
@@ -163,6 +191,7 @@ namespace blackout::interface
             draw.Remainder = bjit::load<std::uint32_t>(first->Data + MovieRemainder);
         }
         m_Interpolation.begin(draw);
+        bridge(menu, page != nullptr);
         // The footers' glyphs, laid out as the page shows now, drawn within the movies' pass;
         // only while a page is current, as the movie's clips are no menu's otherwise.
         const bool footers = menu && page && m_Canvas.available();
