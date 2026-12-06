@@ -25,8 +25,11 @@ namespace foundry::ui::scene
     // the input. Subclassed by the runtime and by mods; owned by the stack while on it. On
     // the title's thread. See docs/ui-scenes.md.
     //
-    // Its nodes are drawn each frame it shows, under what its draw adds, the root covering
-    // the canvas; their drawing is recorded again only where it changed.
+    // Its nodes are drawn each frame it shows, under what its draw adds; their drawing is
+    // recorded again only where it changed. The root covers the game canvas and holds a
+    // CanvasScaler, MatchHeight at 1080 lines, so that the root's children are laid out in
+    // canvas units; a scene changes it through nodes().edit<CanvasScaler>(nodes().root()).
+    // What draw adds is in the game canvas's units, 480 high, as the painter's size says.
     class FOUNDRY_API Scene
     {
     public:

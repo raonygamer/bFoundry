@@ -125,4 +125,28 @@ namespace foundry::ui::scene
 
         constexpr bool operator==(const Transform&) const noexcept = default;
     };
+
+    // The units a node's children are laid out and drawn in, where they are not its own:
+    // their origin in its units, and how many of its units one of theirs is. Set by a
+    // component that starts a space of its own, as a CanvasScaler does; it never changes the
+    // node's own slot.
+    struct ContentSpace
+    {
+        Point Offset;
+        float Scale = 1.f;
+
+        constexpr bool operator==(const ContentSpace&) const noexcept = default;
+    };
+
+    // What a tree is shown on: its root's size, in the units the scene draws in, how many of
+    // the display's pixels one of those units is, and the user's UI SCALE, by which a canvas
+    // scaler shrinks or grows its canvas's units.
+    struct Surface
+    {
+        Point Size;
+        float PixelsPerUnit = 1.f;
+        float UIScale = 1.f;
+
+        constexpr bool operator==(const Surface&) const noexcept = default;
+    };
 }

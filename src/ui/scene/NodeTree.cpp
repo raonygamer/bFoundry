@@ -67,6 +67,7 @@ namespace foundry::ui::scene
             m_Slots.emplace_back();
             m_Worlds.emplace_back();
             m_Opacities.emplace_back();
+            m_Spaces.emplace_back();
         }
         Record& made = m_Nodes[index];
         made = Record{ .Generation = made.Generation, .Alive = true };
@@ -78,6 +79,7 @@ namespace foundry::ui::scene
         m_Slots[index] = {};
         m_Worlds[index] = {};
         m_Opacities[index] = 1.f;
+        m_Spaces[index] = {};
         if (parent)
         {
             Record& above = m_Nodes[parent.Index];
@@ -187,17 +189,62 @@ namespace foundry::ui::scene
         }
     }
 
-    bool NodeTree::update(Point size)
+    void NodeTree::overlay(NodeID node, const Rect& content) noexcept
     {
-        if (size != m_Size)
+        for (std::uint32_t child = m_Nodes[node.Index].FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
         {
-            m_Size = size;
+            const Layout& layout = m_Layouts[child];
+            const Point available = { std::max(content.Width - layout.Margin.Left - layout.Margin.Right, 0.f), std::max(content.Height - layout.Margin.Top - layout.Margin.Bottom, 0.f) };
+            const Point measured = m_Measured[child];
+            const Point size = { std::max(clamped(taken(layout.Width, measured.X, available.X, content.Width), layout.Minimum.X, layout.Maximum.X), 0.f), std::max(clamped(taken(layout.Height, measured.Y, available.Y, content.Height), layout.Minimum.Y, layout.Maximum.Y), 0.f) };
+            place(idOf(child), { content.X + layout.Margin.Left + layout.Align.X * (available.X - size.X), content.Y + layout.Margin.Top + layout.Align.Y * (available.Y - size.Y), size.X, size.Y });
+        }
+    }
+
+    void NodeTree::setContentSpace(NodeID node, const ContentSpace& space) noexcept
+    {
+        if (m_Spaces[node.Index] != space)
+        {
+            m_Spaces[node.Index] = space;
+            markTransform(node.Index);
+        }
+    }
+
+    float NodeTree::unitPixels(NodeID node) const noexcept
+    {
+        float pixels = m_Surface.PixelsPerUnit;
+        for (std::uint32_t at = m_Nodes[node.Index].Parent; at != NodeID::NoIndex; at = m_Nodes[at].Parent)
+        {
+            pixels *= m_Spaces[at].Scale;
+        }
+        return pixels;
+    }
+
+    bool NodeTree::update(const Surface& surface)
+    {
+        if (surface.Size != m_Surface.Size)
+        {
             markLayout(RootIndex);
         }
+        if (surface.PixelsPerUnit != m_Surface.PixelsPerUnit || surface.UIScale != m_Surface.UIScale)
+        {
+            // Those that size their space by them, as canvas scalers do.
+            for (const std::unique_ptr<ComponentStorage>& storage : m_Storages)
+            {
+                if (storage->followsSurface())
+                {
+                    for (std::uint32_t index = 0; index < storage->size(); index++)
+                    {
+                        markLayout(storage->ownerAt(index));
+                    }
+                }
+            }
+        }
+        m_Surface = surface;
         if (m_Nodes[RootIndex].LayoutChanged)
         {
             measure(RootIndex);
-            place(m_Root, { 0.f, 0.f, size.X, size.Y });
+            place(m_Root, { 0.f, 0.f, surface.Size.X, surface.Size.Y });
             arrange(RootIndex);
         }
         if (m_Nodes[RootIndex].TransformChanged)
@@ -262,6 +309,8 @@ namespace foundry::ui::scene
             const Point wants = measure(child) + m_Layouts[child].Margin.total();
             content = { std::max(content.X, wants.X), std::max(content.Y, wants.Y) };
         }
+        // In its own units.
+        content = content * m_Spaces[node].Scale;
         if (measuring.Arranger != NoType)
         {
             const ComponentStorage& arranger = *m_Storages[measuring.Arranger];
@@ -292,14 +341,9 @@ namespace foundry::ui::scene
         }
         else
         {
-            for (std::uint32_t child = arranging.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
-            {
-                const Layout& layout = m_Layouts[child];
-                const Point available = { std::max(content.Width - layout.Margin.Left - layout.Margin.Right, 0.f), std::max(content.Height - layout.Margin.Top - layout.Margin.Bottom, 0.f) };
-                const Point measured = m_Measured[child];
-                const Point size = { std::max(clamped(taken(layout.Width, measured.X, available.X, content.Width), layout.Minimum.X, layout.Maximum.X), 0.f), std::max(clamped(taken(layout.Height, measured.Y, available.Y, content.Height), layout.Minimum.Y, layout.Maximum.Y), 0.f) };
-                place(idOf(child), { content.X + layout.Margin.Left + layout.Align.X * (available.X - size.X), content.Y + layout.Margin.Top + layout.Align.Y * (available.Y - size.Y), size.X, size.Y });
-            }
+            // In its children's units.
+            const ContentSpace& space = m_Spaces[node];
+            overlay(idOf(node), { (content.X - space.Offset.X) / space.Scale, (content.Y - space.Offset.Y) / space.Scale, content.Width / space.Scale, content.Height / space.Scale });
         }
         // Those whose size or layout changed place their own children again.
         for (std::uint32_t child = m_Nodes[node].FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
@@ -328,9 +372,11 @@ namespace foundry::ui::scene
         }
         if (changed || transforming.TransformChanged)
         {
+            const ContentSpace& space = m_Spaces[node];
+            const Affine inner = space == ContentSpace{} ? m_Worlds[node] : m_Worlds[node] * Affine::translation(space.Offset) * Affine::scaling({ space.Scale, space.Scale });
             for (std::uint32_t child = transforming.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
             {
-                transformTree(child, m_Worlds[node], m_Opacities[node], transforming.Shown, changed);
+                transformTree(child, inner, m_Opacities[node], transforming.Shown, changed);
             }
         }
         transforming.TransformChanged = false;

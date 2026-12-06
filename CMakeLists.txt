@@ -239,6 +239,7 @@ add_library(bFoundry SHARED
     src/ui/mods/ModCatalog.cpp
     src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp
+    src/ui/scene/CanvasScaler.cpp
     src/ui/scene/DrawList.cpp
     src/ui/scene/InputSampler.cpp
     src/ui/scene/NodeTree.cpp

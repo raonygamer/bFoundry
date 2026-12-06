@@ -10,6 +10,7 @@
 #include <format>
 #include <limits>
 #include <string_view>
+#include <utility>
 
 namespace foundry::display
 {
@@ -46,6 +47,7 @@ namespace foundry::display
             m_Active.Size = { width, height };
         }
         m_Render.setPercent(static_cast<std::int32_t>(m_Settings.integer(Section, "render_percent", RenderResolution::DefaultPercent, RenderResolution::LeastPercent, RenderResolution::MostPercent)));
+        m_UIPercent = static_cast<std::int32_t>(m_Settings.integer(Section, "ui_percent", DefaultUIPercent, LeastUIPercent, MostUIPercent));
         m_FrameLimit = static_cast<std::uint32_t>(m_Settings.integer(Section, "fps_cap", RefreshRate, 0, std::numeric_limits<std::int32_t>::max()));
         m_VerticalSync = m_Settings.flag(Section, "vsync", true);
         m_HDR = m_Settings.flag(Section, "hdr_output", true);
@@ -110,6 +112,14 @@ namespace foundry::display
             return false;
         }),
                     4);
+        monitor.add(OptionRow::range("foundry-display/ui_scale", LeastUIPercent, MostUIPercent, UIPercentStep, "%", [this]
+        {
+            return m_UIPercent;
+        }, [this](std::int32_t percent)
+        {
+            setUIPercent(percent);
+        }),
+                    5);
         monitor.add(OptionRow::toggle("foundry-display/vertical_sync", [this]
         {
             return m_VerticalSync;
@@ -264,6 +274,25 @@ namespace foundry::display
         return true;
     }
 
+    void DisplaySettings::setUIScaleChanged(std::function<void(float)> changed)
+    {
+        m_UIScaleChanged = std::move(changed);
+        if (m_UIScaleChanged)
+        {
+            m_UIScaleChanged(uiScale());
+        }
+    }
+
+    void DisplaySettings::setUIPercent(std::int32_t percent)
+    {
+        m_UIPercent = std::clamp(percent, LeastUIPercent, MostUIPercent);
+        m_Settings.setInteger(Section, "ui_percent", m_UIPercent);
+        if (m_UIScaleChanged)
+        {
+            m_UIScaleChanged(uiScale());
+        }
+    }
+
     std::string DisplaySettings::brightnessLabel() const
     {
         const std::int32_t level = brightness::percent();
@@ -335,6 +364,7 @@ namespace foundry::display
         m_Presentation.setHDROutput(m_HDR, runner::HDRGrading::ExpandHighlights);
         m_Settings.setFlag(Section, "hdr_output", m_HDR);
         brightness::setPercent(brightness::Default);
+        setUIPercent(DefaultUIPercent);
         applyPlacement();
         persistPlacement();
         return true;

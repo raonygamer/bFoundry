@@ -26,7 +26,7 @@ A scene does not call the game's drawing directly. `Painter` records rectangles,
 
 The recording is also the boundary between the scenes and what draws them. If the game's 2D drawing becomes the limit, through its batch size, its font, or its lack of clipping and images, the same list can be replayed by a bRunner renderer pass on the render thread instead, without changing the scene API. Only `DrawList`'s replay changes.
 
-Their space is the canvas's: 480 units high and `aspect() * 480` wide (640 on a 4:3 TV, about 853 on a widescreen one). The origin is the top left and y points down. Where the game's 2D drawing is missing (`GameCanvas::available()` is false), scenes still update but draw nothing.
+The painter's space is the game canvas's: 480 units high and `aspect() * 480` wide (640 on a 4:3 TV, about 853 on a widescreen one). The origin is the top left and y points down. A scene's nodes are laid out in the units of its canvas instead, which a canvas scaler sets (see "Canvas"). Where the game's 2D drawing is missing (`GameCanvas::available()` is false), scenes still update but draw nothing.
 
 All of the API is for the title's thread. A mod's hooks, its `Start` and its `Stop` already run there.
 
@@ -260,6 +260,24 @@ A `NodeBlueprint` is a kind of node: `construct(tree, parent)` builds the node, 
 
 A scene's nodes are drawn once and kept. Each frame the manager calls the tree's `update` with the canvas's size; only where that reports a change does it record the tree again into the scene's own `DrawList`, through each shown node's drawing component, with the node's world transform and opacity. It then appends that list to the frame's, and the scene's `draw` adds what it draws each frame on top. A scene whose nodes do not change costs a copy of its list.
 
+## Canvas
+
+A `CanvasScaler` on a node starts a canvas: the node's children are laid out and drawn in canvas units, of which the node's slot holds a number that the scaler's mode sets. Each scene's root has one, MatchHeight at 1080 lines, so a scene's nodes are laid out as on a 1080p screen, whatever the window's size: a node 1920 by 1080 covers a 16:9 picture. A scene changes it through `nodes().edit<CanvasScaler>(nodes().root())`, and any node can hold one to start a canvas of its own.
+
+| Mode | The canvas |
+|---|---|
+| `MatchHeight` | `Reference`'s height (1080), its width following the slot's shape. Narrower than `MinimumAspect` (4:3), as wide as 1080 lines at 4:3 (1440), its height following |
+| `MatchWidth` | `Reference`'s width (1920), its height following |
+| `Expand` | `Reference` at least, grown across or down to the slot's shape: 2520 by 1080 on 21:9, 1920 by 1440 on 4:3 |
+| `Fixed` | `Reference` exactly, centred in the slot and fitted to it, letterboxed; UI SCALE leaves it as it is |
+| `Pixels` | One unit a pixel of the display |
+
+The scaler does it through the tree's content spaces: a node's `ContentSpace` is its children's units, their origin in its own and how many of its units one of theirs is, which it never lets change its own slot. The canvas's size is the root's children's units across its slot.
+
+A tree is updated with its `Surface`: its root's size in the painter's units, how many of the display's pixels one of those units is, and UI SCALE. The manager's (`SceneManager::surface`) is the game canvas, the picture's height in the window over 480, as the picture is fitted to the window at the display's shape, and UI SCALE. `unitPixels(node)` gives how many pixels one of a node's units is, for what draws text and images at the display's resolution. A window resized at the same shape changes the pixels alone, which lays nothing out; only scalers in `Pixels` mode, and components that declare `FollowsSurface`, are laid out again when the pixels or UI SCALE change.
+
+**UI SCALE**, on DISPLAY beside RENDER SCALE, from 50% to 125% and 100% by default, shrinks or grows canvas units: at 80%, a canvas 1080 lines high is 1350 high, so that everything on it is smaller and more fits. It lays the canvases out again; it is never a scale of the drawing. Kept as `ui_percent` in the runtime's settings, and fed to the manager (`SceneManager::setUIScale`).
+
 ## Not now
 
-The canvas scaler (the canvas's size from the display, by height, width or both, and UI SCALE), the layout containers, the drawing components (fill, image, text), focus and pointer, and the screens built on them come next. Clipping and images of a scene's own need the 2D pass to grow first (see "Painter").
+The layout containers, the drawing components (fill, image, text), focus and pointer, and the screens built on them come next. Clipping and images of a scene's own need the 2D pass to grow first (see "Painter").

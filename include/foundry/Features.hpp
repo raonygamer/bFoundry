@@ -93,6 +93,12 @@ namespace foundry
             return m_OptionPrompts ? &*m_OptionPrompts : nullptr;
         }
 
+        // How bRunner shows the game; none without its presentation.
+        display::DisplaySettings* display() noexcept
+        {
+            return m_Display ? &*m_Display : nullptr;
+        }
+
         interface::PromptAtlas& atlas() noexcept
         {
             return m_Atlas;

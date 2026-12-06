@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -24,7 +25,7 @@ namespace foundry::ui::options
 namespace foundry::display
 {
     // How bRunner shows the game, as MONITOR sets it: the display the window is on, its
-    // mode and resolution, which wait for APPLY, the render scale, vertical sync, HDR
+    // mode and resolution, which wait for APPLY, the render scale, UI SCALE, vertical sync, HDR
     // output, the frame rate's limit and the game's brightness, which change at once. HDR
     // lifts the game's highlights toward the display's peak. Read from the settings
     // and applied as it is made, and kept in them. On the title's thread.
@@ -39,10 +40,25 @@ namespace foundry::display
         // presentation and settings must outlive it.
         DisplaySettings(runner::Presentation& presentation, Settings& settings);
 
+        // UI SCALE, as a percent: how large the runtime's scenes draw their canvases' units.
+        static constexpr std::int32_t LeastUIPercent = 50;
+        static constexpr std::int32_t MostUIPercent = 125;
+        static constexpr std::int32_t UIPercentStep = 5;
+        static constexpr std::int32_t DefaultUIPercent = 100;
+
         RenderResolution& render() noexcept
         {
             return m_Render;
         }
+
+        // UI SCALE, 1 at 100%.
+        float uiScale() const noexcept
+        {
+            return static_cast<float>(m_UIPercent) / 100.f;
+        }
+
+        // Calls changed with UI SCALE now, then whenever it changes.
+        void setUIScaleChanged(std::function<void(float)> changed);
 
         // Adds MONITOR's rows at their orders, its APPLY and DEFAULTS, and takes the
         // displays in again as it opens, its placement as it is.
@@ -72,6 +88,7 @@ namespace foundry::display
         bool stepFrameLimit(int steps);
         std::string brightnessLabel() const;
         bool stepBrightness(int steps);
+        void setUIPercent(std::int32_t percent);
         void setVerticalSync(bool on);
         std::string hdrLabel() const;
         bool toggleHDR();
@@ -90,5 +107,7 @@ namespace foundry::display
         std::uint32_t m_FrameLimit = RefreshRate;
         bool m_VerticalSync = true;
         bool m_HDR = true;
+        std::int32_t m_UIPercent = DefaultUIPercent;
+        std::function<void(float)> m_UIScaleChanged;
     };
 }

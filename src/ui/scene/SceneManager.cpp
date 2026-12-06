@@ -10,6 +10,7 @@
 #include <foundry/ui/FrameEnd.hpp>
 
 #include <runner/Input.hpp>
+#include <runner/Presentation.hpp>
 
 #include <algorithm>
 #include <exception>
@@ -21,8 +22,9 @@ namespace foundry::ui::scene
         constexpr float LongestDelta = 0.1f;
     }
 
-    SceneManager::SceneManager(FrameEnd& frameEnd, interface::GameCanvas* canvas, runner::Input* input, input::Controls* controls) :
+    SceneManager::SceneManager(FrameEnd& frameEnd, interface::GameCanvas* canvas, runner::Presentation* presentation, runner::Input* input, input::Controls* controls) :
         m_Canvas(canvas),
+        m_Presentation(presentation),
         m_Input(input),
         m_Controls(controls),
         m_Sampler(std::make_unique<InputSampler>(input, controls)),
@@ -148,6 +150,23 @@ namespace foundry::ui::scene
         return m_Canvas ? m_Canvas->width() : 640.f;
     }
 
+    Surface SceneManager::surface() const noexcept
+    {
+        constexpr float Lines = 480.f;
+        // The picture is fitted to the window at the display's shape, letterboxed.
+        float pixels = 0.f;
+        if (m_Presentation)
+        {
+            const auto [width, height] = m_Presentation->outputSize();
+            pixels = std::min(static_cast<float>(height), static_cast<float>(width) / interface::GameCanvas::aspect());
+        }
+        if (pixels <= 0.f)
+        {
+            pixels = static_cast<float>(interface::GameCanvas::viewport()[1]);
+        }
+        return { .Size = { width(), Lines }, .PixelsPerUnit = pixels > 0.f ? pixels / Lines : 1.f, .UIScale = m_UIScale };
+    }
+
     void SceneManager::add(std::unique_ptr<Scene> scene)
     {
         if (m_Stack.empty())
@@ -255,6 +274,7 @@ namespace foundry::ui::scene
             });
             const std::size_t first = cover == m_Stack.rend() ? 0 : static_cast<std::size_t>(m_Stack.rend() - cover) - 1;
             Painter painter(*m_DrawList, *m_Canvas);
+            const Surface shown = surface();
             for (std::size_t index = first; index < m_Stack.size(); ++index)
             {
                 Scene& scene = *m_Stack[index];
@@ -264,7 +284,7 @@ namespace foundry::ui::scene
                 guarded(scene, "draw", [&]
                 {
                     // Its nodes, recorded again only where they changed.
-                    if (scene.m_Nodes.update({ painter.width(), painter.height() }) || !scene.m_Recorded)
+                    if (scene.m_Nodes.update(shown) || !scene.m_Recorded)
                     {
                         scene.m_Drawn->clear();
                         Painter recorder(*scene.m_Drawn, *m_Canvas);

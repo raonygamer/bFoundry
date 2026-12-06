@@ -41,6 +41,14 @@ namespace foundry::ui::scene
         { component.arrange(editable, node, content) } -> std::same_as<void>;
     };
 
+    // A component whose arranging depends on the surface's pixels or UI SCALE, not only on
+    // its node's slot, which it declares with a FollowsSurface true: its node is laid out
+    // again when they change. Where the surface's size alone changes, the root is.
+    template <typename T>
+    concept SurfaceComponent = ArrangingComponent<T> && requires {
+        requires T::FollowsSurface;
+    };
+
     // The components of one type in a tree, dense, each with the index of its node.
     class ComponentStorage
     {
@@ -65,7 +73,17 @@ namespace foundry::ui::scene
             return m_Owners.size();
         }
 
+        bool followsSurface() const noexcept
+        {
+            return m_FollowsSurface;
+        }
+
     protected:
+        explicit ComponentStorage(bool followsSurface) noexcept :
+            m_FollowsSurface(followsSurface)
+        {
+        }
+
         friend class NodeTree;
 
         virtual void removeAt(std::uint32_t index) noexcept = 0;
@@ -114,12 +132,18 @@ namespace foundry::ui::scene
     private:
         std::vector<std::uint32_t> m_Sparse;
         std::vector<std::uint32_t> m_Owners;
+        bool m_FollowsSurface;
     };
 
     template <typename T>
     class ComponentArray final : public ComponentStorage
     {
     public:
+        ComponentArray() noexcept :
+            ComponentStorage(SurfaceComponent<T>)
+        {
+        }
+
         std::span<T> all() noexcept
         {
             return m_Dense;
@@ -288,6 +312,29 @@ namespace foundry::ui::scene
         // Gives child its slot: for an arranging component's arrange.
         void place(NodeID child, const Rect& slot) noexcept;
 
+        // Places node's children as a node without an arranging component does, each by its
+        // own layout within content, in their units: for an arranging component's arrange.
+        void overlay(NodeID node, const Rect& content) noexcept;
+
+        // The units node's children are in: for a component that starts a space of its own,
+        // in its arrange. Transforms node's children again where it changes.
+        const ContentSpace& contentSpace(NodeID node) const noexcept
+        {
+            return m_Spaces[node.Index];
+        }
+
+        void setContentSpace(NodeID node, const ContentSpace& space) noexcept;
+
+        // How many of the display's pixels one of node's own units is, as laid out: the
+        // surface's, through the content spaces above node. Transforms leave it as it is.
+        float unitPixels(NodeID node) const noexcept;
+
+        // As last updated.
+        const Surface& surface() const noexcept
+        {
+            return m_Surface;
+        }
+
         // What node measured, its margin left out: for an arranging component's measure.
         Point measured(NodeID node) const noexcept
         {
@@ -392,9 +439,9 @@ namespace foundry::ui::scene
             return static_cast<ComponentArray<T>&>(*m_Storages[found->second]);
         }
 
-        // Lays out and transforms what changed, the root covering canvas units of size.
-        // True where the drawing changed since it was last drawn.
-        bool update(Point size);
+        // Lays out and transforms what changed, the root covering the surface. True where the
+        // drawing changed since it was last drawn.
+        bool update(const Surface& surface);
         // Records the tree's drawing through painter, as last updated.
         void draw(Painter& painter);
 
@@ -454,11 +501,12 @@ namespace foundry::ui::scene
         std::vector<Rect> m_Slots;
         std::vector<Affine> m_Worlds;
         std::vector<float> m_Opacities;
+        std::vector<ContentSpace> m_Spaces;
         std::vector<std::uint32_t> m_Free;
         std::vector<std::unique_ptr<ComponentStorage>> m_Storages;
         std::unordered_map<std::type_index, std::uint16_t> m_TypeOf;
         NodeID m_Root;
-        Point m_Size = { -1.f, -1.f };
+        Surface m_Surface = { .Size = { -1.f, -1.f } };
         bool m_DrawingChanged = true;
     };
 }

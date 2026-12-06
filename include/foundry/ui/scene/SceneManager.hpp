@@ -14,6 +14,7 @@
 namespace runner
 {
     class Input;
+    class Presentation;
 }
 
 namespace foundry::input
@@ -44,9 +45,10 @@ namespace foundry::ui::scene
     class FOUNDRY_API SceneManager
     {
     public:
-        // canvas, input and controls may be null, which leaves the scenes undrawn or without
-        // that input; all outlive the manager.
-        SceneManager(FrameEnd& frameEnd, interface::GameCanvas* canvas, runner::Input* input, input::Controls* controls);
+        // canvas, presentation, input and controls may be null, which leaves the scenes
+        // undrawn, their pixels guessed from the game's viewport, or without that input; all
+        // outlive the manager.
+        SceneManager(FrameEnd& frameEnd, interface::GameCanvas* canvas, runner::Presentation* presentation, runner::Input* input, input::Controls* controls);
         ~SceneManager();
         SceneManager(const SceneManager&) = delete;
         SceneManager& operator=(const SceneManager&) = delete;
@@ -93,6 +95,21 @@ namespace foundry::ui::scene
         // The canvas's width, in its units, as the display shows it; its height is 480.
         float width() const noexcept;
 
+        // What the scenes' trees are shown on: the game canvas, the display's pixels in one
+        // of its units, as the picture is shown in the window now, and UI SCALE.
+        Surface surface() const noexcept;
+
+        // UI SCALE, by which canvas scalers shrink or grow their units: 1 as made.
+        float uiScale() const noexcept
+        {
+            return m_UIScale;
+        }
+
+        void setUIScale(float scale) noexcept
+        {
+            m_UIScale = scale;
+        }
+
     private:
         struct Change
         {
@@ -121,6 +138,7 @@ namespace foundry::ui::scene
         void setTextInput(bool on);
 
         interface::GameCanvas* m_Canvas;
+        runner::Presentation* m_Presentation;
         runner::Input* m_Input;
         input::Controls* m_Controls;
         std::unique_ptr<InputSampler> m_Sampler;
@@ -132,6 +150,7 @@ namespace foundry::ui::scene
         bool m_InFrame = false;
         bool m_Capturing = false;
         bool m_TextInput = false;
+        float m_UIScale = 1.f;
         std::chrono::steady_clock::time_point m_Start;
         std::chrono::steady_clock::time_point m_Last;
     };

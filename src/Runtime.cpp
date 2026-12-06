@@ -29,7 +29,7 @@ namespace foundry
         m_FrameEnd(*runner.Recompiler),
         m_Texts(*runner.Recompiler, runner.Disc, own),
         m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_FrontEnd, m_FrameEnd, m_Fixes.films(), m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
-        m_Scenes(m_FrameEnd, &m_Features.interface().canvas(), runner.Input, m_Features.controls()),
+        m_Scenes(m_FrameEnd, &m_Features.interface().canvas(), runner.Presentation, runner.Input, m_Features.controls()),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),
         m_Gameplay(*runner.Recompiler, m_Mods),
         m_Imports(m_Mods, runner.Window)
@@ -49,6 +49,13 @@ namespace foundry
             controls->menuPointer().setSuspended([this]
             {
                 return m_Scenes.capturesInput();
+            });
+        }
+        if (display::DisplaySettings* const display = m_Features.display())
+        {
+            display->setUIScaleChanged([this](float scale)
+            {
+                m_Scenes.setUIScale(scale);
             });
         }
         const std::shared_ptr<ui::options::OptionPage> modsPage = m_Options.page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);

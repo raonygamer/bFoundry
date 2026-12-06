@@ -1,0 +1,55 @@
+#include <foundry/ui/scene/CanvasScaler.hpp>
+
+#include <foundry/ui/scene/NodeTree.hpp>
+
+#include <algorithm>
+
+namespace foundry::ui::scene
+{
+    Point CanvasScaler::measure(const NodeTree&, NodeID) const
+    {
+        return {};
+    }
+
+    void CanvasScaler::arrange(NodeTree& tree, NodeID node, Rect content) const
+    {
+        const Point slot = content.size();
+        if (slot.X <= 0.f || slot.Y <= 0.f || Reference.X <= 0.f || Reference.Y <= 0.f)
+        {
+            tree.setContentSpace(node, { .Offset = content.origin() });
+            tree.overlay(node, {});
+            return;
+        }
+        const float uiScale = std::max(tree.surface().UIScale, 0.01f);
+        // Its units in a canvas unit.
+        float scale = 1.f;
+        Point offset;
+        Point canvas;
+        switch (Scaling)
+        {
+        case Mode::MatchHeight:
+            scale = slot.X >= slot.Y * MinimumAspect ? slot.Y * uiScale / Reference.Y : slot.X * uiScale / (Reference.Y * MinimumAspect);
+            break;
+        case Mode::MatchWidth:
+            scale = slot.X * uiScale / Reference.X;
+            break;
+        case Mode::Expand:
+            scale = std::min(slot.X / Reference.X, slot.Y / Reference.Y) * uiScale;
+            break;
+        case Mode::Fixed:
+            scale = std::min(slot.X / Reference.X, slot.Y / Reference.Y);
+            canvas = Reference;
+            offset = (slot - Reference * scale) * 0.5f;
+            break;
+        case Mode::Pixels:
+            scale = uiScale / std::max(tree.unitPixels(node), 1e-6f);
+            break;
+        }
+        if (Scaling != Mode::Fixed)
+        {
+            canvas = slot * (1.f / scale);
+        }
+        tree.setContentSpace(node, { .Offset = content.origin() + offset, .Scale = scale });
+        tree.overlay(node, { 0.f, 0.f, canvas.X, canvas.Y });
+    }
+}
