@@ -131,7 +131,6 @@ namespace blackout::mods
             // A reloadable mod's, for it to be closed as it stops.
             std::optional<platform::SharedLibrary> Library;
             std::unique_ptr<ModServices> Services;
-            std::unique_ptr<GSymbolTable::View> Symbols;
             std::unique_ptr<hooks::OwnedHookGroup> Hooks;
             std::unique_ptr<ModContext> Context;
             const ModModule* Module = nullptr;

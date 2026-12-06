@@ -40,7 +40,7 @@
 namespace blackout
 {
     // The manifest's "api_version" for this ABI.
-    inline constexpr std::uint32_t ModABIVersion = 8;
+    inline constexpr std::uint32_t ModABIVersion = 9;
 
     // What mods offer each other, by name: a name says which interface a service has, and
     // a new interface takes a new name, as "example.service.2". Thread-safe.
@@ -75,9 +75,9 @@ namespace blackout
         // A folder for what the mod keeps between runs, made if missing.
         std::filesystem::path DataDirectory;
         ServiceRegistry& Services;
-        // The game's symbols, which the runtime and the mods name; those the mod names leave
-        // the table when it stops.
-        GSymbolTable::View& Symbols;
+        // The game's symbols, which the runtime and the mods name. What the mod names stays
+        // named while it or any other holds it, as the mod lets go of its own as it stops.
+        GSymbolTable& Symbols;
         // The mod's hooks, removed after its Stop.
         HookGroup& Hooks;
     };

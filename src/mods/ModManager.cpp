@@ -45,7 +45,6 @@ namespace blackout::mods
             mod->Module->Stop();
             mod->Hooks.reset();
             m_Services.withdraw(mod.get());
-            m_Symbols.withdraw(mod.get());
             // bJIT keeps the functions of the hooks it removed until it goes, after this.
             if (mod->Library)
             {
@@ -435,7 +434,6 @@ namespace blackout::mods
     void ModManager::closeLater(std::unique_ptr<LoadedMod> mod)
     {
         std::vector<std::shared_ptr<const void>> services = m_Services.withdraw(mod.get());
-        m_Symbols.withdraw(mod.get());
         auto unload = std::make_unique<Unload>();
         unload->UUID = mod->Package.Info.UUID;
         Unload& state = *unload;
@@ -525,13 +523,12 @@ namespace blackout::mods
         loaded->Package = mod;
         loaded->Module = module;
         loaded->Services = std::make_unique<ModServices>(m_Services, loaded.get());
-        loaded->Symbols = std::make_unique<GSymbolTable::View>(m_Symbols, loaded.get());
         loaded->Hooks = std::make_unique<hooks::OwnedHookGroup>(*m_Runner.Recompiler);
         const std::string& name = loaded->Package.Info.ID.empty() ? loaded->Package.Info.UUID : loaded->Package.Info.ID;
         std::filesystem::path data = m_Mods / "data" / name;
         std::error_code error;
         std::filesystem::create_directories(data, error);
-        loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), *loaded->Services, *loaded->Symbols, *loaded->Hooks });
+        loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), *loaded->Services, m_Symbols, *loaded->Hooks });
         if (!module->Start(*loaded->Context))
         {
             Logger::error("mods: {} {} start failed", mod.Info.Name, mod.Info.VersionText);
@@ -543,7 +540,6 @@ namespace blackout::mods
                 return false;
             }
             m_Services.withdraw(loaded.get());
-            m_Symbols.withdraw(loaded.get());
             return false;
         }
         Logger::info("mods: started {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? " (bundled)" : "");

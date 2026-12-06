@@ -13,20 +13,12 @@
 namespace blackout
 {
     // Something in the game, at its address in the release being run, by its one name,
-    // such as "Allocator::malloc". Made and kept by a GSymbolTable, which holds it for as long
-    // as the table lives: a reference to it stays valid even after the one who named it
-    // stops. Neither copied nor moved; never changes.
+    // such as "Allocator::malloc". Made by a GSymbolTable and held through shared_ptr: it
+    // stays in the table, found by its name and address, for as long as anyone holds it,
+    // the runtime or any mod, and leaves it as the last lets it go. Never changes.
     class GSymbol
     {
     public:
-        GSymbol(std::string name, bjit::Address address, SymbolKind kind, const void* owner) :
-            m_Name(std::move(name)),
-            m_Address(address),
-            m_Kind(kind),
-            m_Owner(owner)
-        {
-        }
-
         GSymbol(const GSymbol&) = delete;
         GSymbol& operator=(const GSymbol&) = delete;
 
@@ -62,10 +54,15 @@ namespace blackout
     private:
         friend class GSymbolTable;
 
+        GSymbol(std::string name, bjit::Address address, SymbolKind kind) :
+            m_Name(std::move(name)),
+            m_Address(address),
+            m_Kind(kind)
+        {
+        }
+
         const std::string m_Name;
         const bjit::Address m_Address;
         const SymbolKind m_Kind;
-        // Who named it: the table itself, or a mod's view.
-        const void* const m_Owner;
     };
 }
