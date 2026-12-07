@@ -72,6 +72,8 @@ namespace foundry::ui::screens
         struct Row
         {
             scene::NodeID Node;
+            // Its flash, over it as it shows.
+            scene::NodeID Strip;
             float Frame = 0.f;
             bool Playing = false;
         };
@@ -85,12 +87,16 @@ namespace foundry::ui::screens
         void showRulers();
         // Plays the rows' clips and the Scan by frames of the movie.
         void advance(float frames);
-        // The rows as their clips show them.
+        // The rows as their clips show them, as TextAnim shows them, scrolled to the focus.
         void showRows();
+        // TextAnim's markers, around the rows shown.
+        void showMarkers();
+        // How many rows the view shows, once laid out.
+        std::size_t rowsShown() const;
+        // Where node's slot stands on the stage, as laid out, unmoved.
+        scene::Point onStage(scene::NodeID node) const;
         // The selector as Main's frame and the focused row put it.
         void showSelector();
-        // Where the focused row's selector stands down the stage, as laid out.
-        float selectorTop() const;
         // Moves the focus by step, wrapping.
         void move(std::ptrdiff_t step);
         // Does what the focused button does: whether it acted.
@@ -113,8 +119,18 @@ namespace foundry::ui::screens
         std::vector<Row> m_Rows;
         // The Rolling number& bar's, then the ruler_ line 2's.
         std::array<Ruler, 2> m_Rulers;
-        scene::NodeID m_Column;
+        scene::NodeID m_Stage;
+        // The menu and the prompts, which the ruler_ line 2 carries.
+        scene::NodeID m_Page;
+        // What shows of the rows, and the rows, moved up as they scroll.
+        scene::NodeID m_RowsView;
         scene::NodeID m_RowsNode;
+        scene::NodeID m_Markers;
+        // The one along the box's top and left, then the one down its right and along its
+        // bottom.
+        std::array<scene::NodeID, 2> m_MarkerNodes;
+        // The first row shown.
+        std::size_t m_FirstRow = 0;
         scene::NodeID m_Selector;
         // Where the selector glides from, down the stage, once placed: where it stood as the
         // focus last moved (BkMenuList's mSelectorPrevY).
@@ -126,6 +142,8 @@ namespace foundry::ui::screens
         bool m_HasFont = false;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;
+        // TextAnim's frame, which plays on from the page's start, let go or not.
+        float m_TextFrame = 0.f;
         bool m_OpenSounded = false;
         bool m_Released = false;
     };
