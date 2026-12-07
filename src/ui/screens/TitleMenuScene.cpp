@@ -330,8 +330,9 @@ namespace foundry::ui::screens
             textLayout.Width = Length::fit();
             textLayout.Height = Length::fit();
             textLayout.Margin.Left = FieldTextLeft;
-            textLayout.Margin.Top = FieldInset.Y;
-            tree.add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint });
+            textLayout.Align.Y = 0.5f;
+            // By its capitals, centred down the row, as the selector and flash are.
+            tree.add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint, .Capitals = true });
             addLabel(text, button.Label);
             const NodeID strip = tree.create(row, "flash");
             Layout& stripLayout = tree.editLayout(strip);
