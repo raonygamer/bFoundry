@@ -18,6 +18,7 @@
 #include <span>
 #include <cmath>
 #include <array>
+#include <ranges>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -64,26 +65,29 @@ namespace foundry::ui::screens
         constexpr float PromptPitch = 28.f;
         constexpr float PromptSize = 15.f;
 
-        // Each button's clip (BkMenuButton's movieClip, 19 frames) stands at its origin, 0.1
-        // across and 11 down from its field's bounds. Its highlight, frames 1 to 10, scales
-        // it around its origin up to 1.1 and takes its colour to white: each frame multiplies
-        // by 1 - t and adds t times 254, t from 0 to 1; frames 11 to 19 play it back.
-        constexpr Point ClipOrigin = { 0.1f, 11.f };
+        // Each button's clip (BkMenuButton's movieClip, 19 frames). Its highlight, frames 1
+        // to 10, scales it up to 1.1 around its row's left middle and takes its colour to
+        // white: each frame multiplies by 1 - t and adds t times 254, t from 0 to 1; frames
+        // 11 to 19 play it back.
+        constexpr Point HighlightPivot = { 0.f, 0.5f };
         // Its 10th frame, where it stops highlighted (HighlightFrame, (19 + 1) / 2).
         constexpr float HighlightFrame = 9.f;
         constexpr float ClipFrames = 19.f;
         constexpr float HighlightScale = 0.1f;
         constexpr float HighlightAdd = 254.f / 255.f;
 
-        // Main's ButtonSelector, common's Button_Selector_Animation, which the movie's script
-        // stands at the focused clip's origin (LockSelectorPos): 0.3 left of it and 0.4 down,
-        // as Main and TextAnim are placed. Its box, open, from (-5, -13) in it, 250 by 26, its
-        // bars 2 wide; its left line 45 long, onto the ruler_ line 2's rail, its right 400,
-        // which the scene runs to the screen's edge. Its node starts where the left line ends.
+        // Main's ButtonSelector, common's Button_Selector_Animation, on the focused row
+        // (LockSelectorPos): its box, open, at least 250 wide, as high as 26, its bars 2
+        // wide, and its lines each 45 long, the left onto the ruler_ line 2's rail. Laid out
+        // on the row, centred down it, its box reaching a little left of the row to frame the
+        // label, and running to a line's length short of the screen's right edge, as the
+        // interface fits the movie's to the display.
         constexpr Point SelectorBox = { 250.f, 26.f };
-        constexpr float SelectorLeftLine = 45.f;
+        constexpr float SelectorLine = 45.f;
         constexpr float SelectorBarWidth = 2.f;
-        constexpr Point SelectorAt = { ClipOrigin.X - 0.3f - 5.f - SelectorLeftLine, ClipOrigin.Y + 0.4f - 13.f };
+        constexpr float SelectorInset = 5.f;
+        // Above and below a row, what the selector's box takes past it.
+        constexpr float SelectorOver = (RowPitch - SelectorBox.Y) / 2.f;
 
         // Between the rows shown and the prompts, a row's height; the rows' view cuts them
         // there, and a little above their top, where the highlight scales the first.
@@ -92,39 +96,36 @@ namespace foundry::ui::screens
 
         // TextAnim, 95 frames, plays from the page's first frame, on past Main's stop at 29.
         // Each row shows at once, the top one at frame 43 and each next 3 frames after, with
-        // a flash over it (ch17, 10 frames): a 248 by 19 white box, 2.25 across and 3.25 down
-        // from the row's top left, flickering, then fading; it stops at its last frame,
-        // which shows nothing.
+        // a flash over it (ch17, 10 frames): a white box where the selector's would be on
+        // the row, flickering, then fading; it stops at its last frame, which shows nothing.
         constexpr float TextAnimFrames = 95.f;
         constexpr float RowsShownAt = 43.f;
         constexpr float RowsShownApart = 3.f;
-        constexpr Point StripAt = { 2.25f, 3.25f };
-        constexpr Point StripSize = { 248.f, 19.f };
         constexpr std::array<float, 10> StripOpacity = { 1.f, 0x4C / 255.f, 1.f, 0x4C / 255.f, 1.f, 1.f, 0xBF / 255.f, 0x7F / 255.f, 0x3F / 255.f, 0.f };
 
         // TextAnim's markers (d13 and d15, ch15), a white dash 10 by 2 and one 2 by 10,
-        // trace a box around the rows from frame 23 to 57: the first along its top, from the
-        // right, then down its left; the second down its right, then along its bottom, from
-        // the right. They flicker until 61 and are gone at 62. The box is 261.2 wide, from 5.3
-        // left of the rows' and 16.7 above their top to 11.1 below their bottom; each key is
-        // the dash's centre, across from the box's left and down as a part of its height, so
-        // that it traces as many rows as show.
+        // trace the rows from frame 23 to 57: the first along their top, from the right, then
+        // down their left; the second down their right, then along their bottom, from the
+        // right. They flicker until 61 and are gone at 62. The movie's paths, by frame, give
+        // only how far along each side a dash is: the interface places them around the
+        // selector's box over the rows shown, each dash's inner edge on theirs, as
+        // MenuSweepAxis does.
         constexpr Point MarkerAcross = { 10.f, 2.f };
-        constexpr Point MarkersBox = { -5.3f, -16.7f };
-        constexpr float MarkersBelow = 11.1f;
         constexpr float MarkersFrom = 23.f;
         constexpr std::array<float, 5> MarkersFlicker = { 0x4C / 255.f, 1.f, 0x4C / 255.f, 1.f, 0.f };
-        constexpr std::array<Point, 35> TopMarker = { {
+        constexpr std::array<Point, 35> TopMarkerPath = { {
             { 257.f, 0.f }, { 256.45f, 0.f }, { 254.85f, 0.f }, { 252.2f, 0.f }, { 248.5f, 0.f }, { 243.75f, 0.f }, { 237.9f, 0.f }, { 231.f, 0.f }, { 223.f, 0.f }, { 214.f, 0.f }, { 203.9f, 0.f }, { 192.75f, 0.f },
             { 180.55f, 0.f }, { 167.25f, 0.f }, { 152.9f, 0.f }, { 137.5f, 0.f }, { 121.05f, 0.f }, { 103.55f, 0.f }, { 84.95f, 0.f }, { 65.3f, 0.f }, { 44.6f, 0.f }, { 22.85f, 0.f }, { 0.f, 0.f }, { 0.f, 0.0068f },
             { 0.f, 0.0263f }, { 0.f, 0.0598f }, { 0.f, 0.106f }, { 0.f, 0.1654f }, { 0.f, 0.2383f }, { 0.f, 0.3244f }, { 0.f, 0.4236f }, { 0.f, 0.536f }, { 0.f, 0.662f }, { 0.f, 0.8011f }, { 0.f, 0.9533f },
         } };
-        constexpr std::array<Point, 35> RightMarker = { {
+        constexpr std::array<Point, 35> RightMarkerPath = { {
             { 261.2f, 0.0467f }, { 261.2f, 0.0506f }, { 261.2f, 0.0618f }, { 261.2f, 0.0803f }, { 261.2f, 0.1065f }, { 261.2f, 0.1396f }, { 261.2f, 0.1809f }, { 261.2f, 0.2291f }, { 261.2f, 0.285f },
             { 261.2f, 0.3482f }, { 261.2f, 0.4193f }, { 261.2f, 0.4971f }, { 261.2f, 0.5832f }, { 261.2f, 0.6761f }, { 261.2f, 0.7768f }, { 261.2f, 0.8847f }, { 261.2f, 1.f }, { 260.4f, 1.f },
             { 258.05f, 1.f }, { 254.1f, 1.f }, { 248.55f, 1.f }, { 241.45f, 1.f }, { 232.75f, 1.f }, { 222.5f, 1.f }, { 210.65f, 1.f }, { 197.2f, 1.f }, { 182.2f, 1.f }, { 165.6f, 1.f }, { 147.4f, 1.f },
             { 127.65f, 1.f }, { 106.35f, 1.f }, { 83.4f, 1.f }, { 58.95f, 1.f }, { 32.85f, 1.f }, { 5.2f, 1.f },
         } };
+
+        constexpr std::array<std::span<const Point>, 2> MarkerPaths = { TopMarkerPath, RightMarkerPath };
 
         // A held key's value at frame: its own, until the next.
         template <std::size_t Extent>
@@ -251,26 +252,9 @@ namespace foundry::ui::screens
         NodeTree& tree = nodes();
         const NodeID scaled = tree.create(tree.root(), "interface");
         tree.add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
-        // From the bottom, as Main has them: the rulers, the selector, and the logo, the rows
-        // and the prompts. The rulers and the rest are each on the stage; the selector is on
-        // a band as high, across the screen, its right line running to the screen's edge.
+        // From the bottom, as Main has them: the rulers, on the stage, and the page.
         const NodeID rulersStage = box(tree, scaled, "rulers-stage", Stage);
         tree.editLayout(rulersStage).Align = { 0.5f, 0.5f };
-        const NodeID band = tree.create(scaled, "selector-band");
-        Layout& bandLayout = tree.editLayout(band);
-        bandLayout.Height = Length::fixed(Stage.Y);
-        bandLayout.Align = { 0.f, 0.5f };
-        // From the stage's centre to the screen's right edge, the selector's node starting
-        // where its margin, which follows the rows, puts it from there.
-        const NodeID right = tree.create(band, "right");
-        Layout& rightLayout = tree.editLayout(right);
-        rightLayout.Width = Length::fraction(0.5f);
-        rightLayout.Align = { 1.f, 0.f };
-        m_Selector = tree.create(right, "selector");
-        tree.editLayout(m_Selector).Height = Length::fixed(SelectorBox.Y);
-        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = SelectorLeftLine, .BarWidth = SelectorBarWidth });
-        const NodeID stage = box(tree, scaled, "stage", Stage);
-        tree.editLayout(stage).Align = { 0.5f, 0.5f };
 
         // Under the rest, their curtains with them.
         const RulerBlueprint left = ruler(RulerType::RollingBar);
@@ -291,16 +275,21 @@ namespace foundry::ui::screens
             blueprint.construct(tree, holder);
             m_Rulers[static_cast<std::size_t>(side)] = { holder, -blueprint.railEdge() };
         }
-        // Right of the ruler_ line 2's rail, which carries them in and out: the menu, the logo
-        // with the rows under it, from the top, growing down, and the prompts, from the
-        // bottom, growing up. The rows show as many as fit above the prompts, scrolling to
-        // the focus.
+        // Right of the ruler_ line 2's rail, which carries it in and out, to the screen's
+        // right edge, as high as the stage: the page, its column inset from the rail. In it,
+        // the menu, the logo with the rows under it, from the top, growing down, and the
+        // prompts, from the bottom, growing up. The rows show as many as fit above the
+        // prompts, scrolling to the focus.
         const Rect rail = lineRuler.rail();
         const float pageEdge = Rest.Line.X + rail.X + rail.Width;
-        m_Stage = stage;
-        m_Page = tree.create(stage, "page");
+        const NodeID right = tree.create(scaled, "right-of-centre");
+        Layout& rightLayout = tree.editLayout(right);
+        rightLayout.Width = Length::fraction(0.5f);
+        rightLayout.Height = Length::fixed(Stage.Y);
+        rightLayout.Align = { 1.f, 0.5f };
+        m_Page = tree.create(right, "page");
         Layout& pageLayout = tree.editLayout(m_Page);
-        pageLayout.Margin.Left = pageEdge;
+        pageLayout.Margin.Left = pageEdge - Stage.X / 2.f;
         pageLayout.Padding = { ColumnLeft - pageEdge, ColumnTop, 0.f, Stage.Y - PromptsBottom };
         tree.add<Stack>(m_Page, Stack{});
 
@@ -313,22 +302,31 @@ namespace foundry::ui::screens
             tree.add<Image>(logoNode, Image{ .ID = logo, .UV = LogoUV, .Tint = Shaded });
         }
 
+        // The rows' labels start where the prompts' do.
         const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
         m_RowsView = tree.create(menu, "rows-view");
         Layout& viewLayout = tree.editLayout(m_RowsView);
         viewLayout.Margin = { select.Slot + select.Gap - FieldTextLeft, RowsTop - ColumnTop - LogoSize.Y, 0.f, RowsGap };
         m_RowsNode = tree.create(m_RowsView, "rows");
-        Layout& rowsLayout = tree.editLayout(m_RowsNode);
-        rowsLayout.Width = Length::fit();
-        rowsLayout.Height = Length::fit();
         tree.add<Stack>(m_RowsNode, Stack{});
+        // Under the rows, on the focused one, the selector: from its left line's end, left
+        // of the row, to the screen's edge.
+        m_Selector = tree.create(m_RowsNode, "selector");
+        Layout& selectorLayout = tree.editLayout(m_Selector);
+        selectorLayout.Absolute = true;
+        selectorLayout.Height = Length::fixed(SelectorBox.Y);
+        selectorLayout.Margin = { -SelectorInset - SelectorLine, SelectorOver, 0.f, 0.f };
+        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = SelectorLine, .BoxRight = SelectorLine, .BarWidth = SelectorBarWidth });
+        // Each row across the rows: its clip, the label, which its highlight scales, and over
+        // it, unscaled, its flash, where the selector's box would be on it.
         for (const MenuButton& button : m_Buttons)
         {
             const NodeID row = tree.create(m_RowsNode, button.ID);
-            Layout& rowLayout = tree.editLayout(row);
-            rowLayout.Width = Length::fit();
-            rowLayout.Height = Length::fixed(RowPitch);
-            const NodeID text = tree.create(row, "label");
+            tree.editLayout(row).Height = Length::fixed(RowPitch);
+            const NodeID clip = tree.create(row, "clip");
+            tree.editLayout(clip).Width = Length::fit();
+            tree.editTransform(clip).Pivot = HighlightPivot;
+            const NodeID text = tree.create(clip, "label");
             Layout& textLayout = tree.editLayout(text);
             textLayout.Width = Length::fit();
             textLayout.Height = Length::fit();
@@ -336,19 +334,11 @@ namespace foundry::ui::screens
             textLayout.Margin.Top = FieldInset.Y;
             tree.add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint });
             addLabel(text, button.Label);
-            m_Rows.push_back({ .Node = row, .Strip = {} });
-        }
-        // Over the rows, unscaled by their highlight, each row's flash.
-        for (std::size_t index = 0; index < m_Rows.size(); index++)
-        {
-            const NodeID strip = box(tree, m_RowsNode, "flash", StripSize);
-            Layout& stripLayout = tree.editLayout(strip);
-            stripLayout.Absolute = true;
-            stripLayout.Margin.Left = StripAt.X;
-            stripLayout.Margin.Top = static_cast<float>(index) * RowPitch + StripAt.Y;
+            const NodeID strip = tree.create(row, "flash");
+            tree.editLayout(strip).Margin = { -SelectorInset, SelectorOver, SelectorLine, SelectorOver };
             tree.add<Fill>(strip, Fill{ .Tint = Shaded });
             tree.editTransform(strip).Opacity = 0.f;
-            m_Rows[index].Strip = strip;
+            m_Rows.push_back({ .Node = row, .Clip = clip, .Strip = strip });
         }
         // The movie's PagePrepare focuses its first (SetFocusButton): highlighted, the
         // selector on it.
@@ -357,8 +347,8 @@ namespace foundry::ui::screens
             highlight(m_Rows[m_Focus]);
         }
 
-        // The markers that trace the rows' box as they come in.
-        m_Markers = tree.create(m_Page, "markers");
+        // The markers that trace the rows as they come in, over the menu.
+        m_Markers = tree.create(menu, "markers");
         Layout& markersLayout = tree.editLayout(m_Markers);
         markersLayout.Absolute = true;
         markersLayout.Width = Length::fixed(0.f);
@@ -369,6 +359,11 @@ namespace foundry::ui::screens
             m_MarkerNodes[index] = box(tree, m_Markers, "marker", size);
             tree.add<Fill>(m_MarkerNodes[index], Fill{ .Tint = Shaded });
             tree.editTransform(m_MarkerNodes[index]).Visible = false;
+            const std::span<const Point> path = MarkerPaths[index];
+            const auto [left, right] = std::ranges::minmax(path | std::views::transform(&Point::X));
+            const auto [top, bottom] = std::ranges::minmax(path | std::views::transform(&Point::Y));
+            m_Sweeps[index][0].measure(path, &Point::X, left, right);
+            m_Sweeps[index][1].measure(path, &Point::Y, top, bottom);
         }
 
         const NodeID prompts = tree.create(m_Page, "prompts");
@@ -494,17 +489,6 @@ namespace foundry::ui::screens
         }
     }
 
-    Point TitleMenuScene::onStage(NodeID node) const
-    {
-        const NodeTree& tree = nodes();
-        Point at;
-        for (NodeID from = node; from && from != m_Stage; from = tree.parent(from))
-        {
-            at = at + tree.slot(from).origin();
-        }
-        return at;
-    }
-
     std::size_t TitleMenuScene::rowsShown() const
     {
         const float height = nodes().slot(m_RowsView).Height;
@@ -527,8 +511,10 @@ namespace foundry::ui::screens
                 m_FirstRow = m_Focus + 1 - shown;
             }
             m_FirstRow = std::min(m_FirstRow, m_Rows.size() - shown);
+            // Across, all the page has and the selector's left line past it; down, the rows
+            // that show whole, the highlight's growth and the selector's box over them.
             const Rect& view = tree.slot(m_RowsView);
-            const std::optional<Rect> clip = Rect{ -Stage.X, -ViewAbove, 3.f * Stage.X, view.Height + ViewAbove };
+            const std::optional<Rect> clip = Rect{ -Stage.X, -ViewAbove, view.Width + 2.f * Stage.X, static_cast<float>(shown) * RowPitch + 2.f * ViewAbove };
             if (tree.transform(m_RowsView).Clip != clip)
             {
                 tree.editTransform(m_RowsView).Clip = clip;
@@ -546,20 +532,15 @@ namespace foundry::ui::screens
             // TextAnim shows it at once, at its frame, its flash over it.
             const float since = m_TextFrame - (RowsShownAt + RowsShownApart * static_cast<float>(index));
             const float highlighted = highlightOf(row.Frame);
-            const Rect& slot = tree.slot(row.Node);
-            Transform transform = tree.transform(row.Node);
+            Transform transform = tree.transform(row.Clip);
             transform.Opacity = since >= 0.f ? 1.f : 0.f;
             transform.Scale = { 1.f + HighlightScale * highlighted, 1.f + HighlightScale * highlighted };
-            if (slot.Width > 0.f && slot.Height > 0.f)
-            {
-                transform.Pivot = { ClipOrigin.X / slot.Width, ClipOrigin.Y / slot.Height };
-            }
             // Apt adds to the colours it draws at half intensity.
             const float add = HighlightAdd * highlighted * Shaded[0];
             transform.Colour = { .Multiply = { 1.f - highlighted, 1.f - highlighted, 1.f - highlighted }, .Add = { add, add, add } };
-            if (tree.transform(row.Node) != transform)
+            if (tree.transform(row.Clip) != transform)
             {
-                tree.editTransform(row.Node) = transform;
+                tree.editTransform(row.Clip) = transform;
             }
             const float flash = since >= 0.f ? heldAt(StripOpacity, since) : 0.f;
             if (tree.transform(row.Strip).Opacity != flash)
@@ -573,8 +554,8 @@ namespace foundry::ui::screens
     {
         NodeTree& tree = nodes();
         const float frame = m_TextFrame - MarkersFrom;
-        const auto keys = static_cast<float>(TopMarker.size());
-        const bool shown = frame >= 0.f && frame < keys + static_cast<float>(MarkersFlicker.size()) - 1.f && tree.slot(m_RowsView).Height > 0.f;
+        const auto keys = static_cast<float>(TopMarkerPath.size());
+        const bool shown = frame >= 0.f && frame < keys + static_cast<float>(MarkersFlicker.size()) - 1.f && !m_Rows.empty() && tree.slot(m_RowsView).Height > 0.f;
         for (const NodeID marker : m_MarkerNodes)
         {
             if (tree.transform(marker).Visible != shown)
@@ -586,21 +567,31 @@ namespace foundry::ui::screens
         {
             return;
         }
-        // Around the rows that show, where the view has them.
-        const Point corner = onStage(m_RowsView) - onStage(m_Markers) + MarkersBox;
-        const float height = static_cast<float>(rowsShown()) * RowPitch - MarkersBox.Y + MarkersBelow;
+        // Around the flashes of the rows that show, as the view has them, in the menu's
+        // units, which the markers' node starts at.
+        const Point rows = tree.slot(m_RowsView).origin() + tree.slot(m_RowsNode).origin() + tree.transform(m_RowsNode).Translation;
+        const std::size_t last = m_FirstRow + rowsShown() - 1;
+        const Rect first = tree.slot(m_Rows[m_FirstRow].Strip);
+        const Rect end = tree.slot(m_Rows[last].Strip);
+        const Point top = rows + tree.slot(m_Rows[m_FirstRow].Node).origin() + first.origin();
+        const Point bottom = rows + tree.slot(m_Rows[last].Node).origin() + end.origin() + end.size();
         const float opacity = frame < keys ? 1.f : heldAt(MarkersFlicker, frame - keys);
         const float whole = std::min(std::floor(frame), keys - 1.f);
         const float u = std::min(frame - whole, 1.f);
         const auto index = static_cast<std::size_t>(whole);
-        const std::size_t next = std::min(index + 1, TopMarker.size() - 1);
+        const std::size_t next = std::min(index + 1, TopMarkerPath.size() - 1);
         for (std::size_t marker = 0; marker < m_MarkerNodes.size(); marker++)
         {
-            const std::array<Point, 35>& path = marker == 0 ? TopMarker : RightMarker;
-            const Point at = path[index] + (path[next] - path[index]) * u;
-            const Point size = marker == 0 ? MarkerAcross : Point{ MarkerAcross.Y, MarkerAcross.X };
+            const std::span<const Point> path = MarkerPaths[marker];
+            const auto& [across, down] = m_Sweeps[marker];
+            const Point size = tree.slot(m_MarkerNodes[marker]).size();
+            const auto place = [&](std::size_t at)
+            {
+                return Point{ across.place(at, path[at].X, top.X, bottom.X, 0.f, size.X), down.place(at, path[at].Y, top.Y, bottom.Y, 0.f, size.Y) };
+            };
+            const Point from = place(index);
             Transform transform = tree.transform(m_MarkerNodes[marker]);
-            transform.Translation = { corner.X + at.X - size.X / 2.f, corner.Y + at.Y * height - size.Y / 2.f };
+            transform.Translation = from + (place(next) - from) * u;
             transform.Opacity = opacity;
             if (tree.transform(m_MarkerNodes[marker]) != transform)
             {
@@ -626,24 +617,15 @@ namespace foundry::ui::screens
             edited->Scan = m_Scan;
         }
         // Not until the rows are laid out.
-        if (m_Rows.empty() || tree.slot(m_RowsView).Height <= 0.f)
+        if (m_Rows.empty() || nodes().slot(m_RowsView).Height <= 0.f)
         {
             return;
         }
 
-        // On the focused row as the view shows it, unmoved by the ruler.
-        const Point row = onStage(m_Rows[m_Focus].Node) + tree.transform(m_RowsNode).Translation + SelectorAt;
-        // Across, from the stage's centre, where its node starts.
-        const float left = row.X - Stage.X / 2.f;
-        if (tree.layout(m_Selector).Margin.Left != left)
-        {
-            tree.editLayout(m_Selector).Margin.Left = left;
-        }
-
-        // Down, gliding to the focused row as its clip highlights, by its frame over its
-        // 10th (InterpSelector), and on it once it is (LockSelectorPos).
-        const float target = row.Y;
+        // Down the rows, gliding to the focused one as its clip highlights, by its frame over
+        // its 10th (InterpSelector), and on it once it is (LockSelectorPos).
         const Row& focused = m_Rows[m_Focus];
+        const float target = tree.slot(focused.Node).Y;
         float progress = 1.f;
         if (m_SelectorFrom && focused.Playing && focused.Frame < HighlightFrame)
         {

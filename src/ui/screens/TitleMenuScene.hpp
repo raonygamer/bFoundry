@@ -3,6 +3,7 @@
 #include "MovieStage.hpp"
 
 #include <foundry/ui/PageScene.hpp>
+#include <foundry/ui/animation/MenuSweepAxis.hpp>
 #include <foundry/ui/screens/TitleMenu.hpp>
 
 #include <bjit/Memory.hpp>
@@ -71,8 +72,11 @@ namespace foundry::ui::screens
         // 11th back to its first, where it stops again.
         struct Row
         {
+            // Across the rows, as the stack lays it out.
             scene::NodeID Node;
-            // Its flash, over it as it shows.
+            // Its clip, its label in it, which the highlight scales and colours.
+            scene::NodeID Clip;
+            // Its flash, over it as it shows, where the selector's box would be on it.
             scene::NodeID Strip;
             float Frame = 0.f;
             bool Playing = false;
@@ -93,8 +97,6 @@ namespace foundry::ui::screens
         void showMarkers();
         // How many rows the view shows, once laid out.
         std::size_t rowsShown() const;
-        // Where node's slot stands on the stage, as laid out, unmoved.
-        scene::Point onStage(scene::NodeID node) const;
         // The selector as Main's frame and the focused row put it.
         void showSelector();
         // Moves the focus by step, wrapping.
@@ -119,7 +121,6 @@ namespace foundry::ui::screens
         std::vector<Row> m_Rows;
         // The Rolling number& bar's, then the ruler_ line 2's.
         std::array<Ruler, 2> m_Rulers;
-        scene::NodeID m_Stage;
         // The menu and the prompts, which the ruler_ line 2 carries.
         scene::NodeID m_Page;
         // What shows of the rows, and the rows, moved up as they scroll.
@@ -129,10 +130,12 @@ namespace foundry::ui::screens
         // The one along the box's top and left, then the one down its right and along its
         // bottom.
         std::array<scene::NodeID, 2> m_MarkerNodes;
+        // Each marker's sweep across and down, from its path in the movie.
+        std::array<std::array<animation::MenuSweepAxis, 2>, 2> m_Sweeps;
         // The first row shown.
         std::size_t m_FirstRow = 0;
         scene::NodeID m_Selector;
-        // Where the selector glides from, down the stage, once placed: where it stood as the
+        // Where the selector glides from, down the rows, once placed: where it stood as the
         // focus last moved (BkMenuList's mSelectorPrevY).
         std::optional<float> m_SelectorFrom;
         float m_SelectorTop = 0.f;

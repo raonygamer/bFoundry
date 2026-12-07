@@ -45,6 +45,10 @@ namespace foundry::ui::scene
         std::optional<float> BoxWidth;
         // Where the box, open, starts from the slot's left; where unset, it is centred.
         std::optional<float> BoxLeft;
+        // Where set, with BoxLeft, the box runs to this far from the slot's right instead,
+        // its width following the slot's, never under BoxWidth, as the menus' selector is
+        // fitted to the display.
+        std::optional<float> BoxRight;
         // PRESS START's shape, 9 by 8, a quarter of it across for the bars and down for the
         // lines; the menus' is 8 by 8, its bars 2 wide.
         float BarWidth = 2.25f;
