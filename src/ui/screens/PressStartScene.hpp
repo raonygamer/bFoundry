@@ -54,7 +54,8 @@ namespace foundry::ui::screens
         scene::NodeID m_Selector;
         // The right ruler's and the left's, and what they reveal.
         std::array<scene::NodeID, 2> m_Rulers;
-        scene::NodeID m_Revealed;
+        // What they reveal under them, and over the selector.
+        std::array<scene::NodeID, 2> m_Revealed;
         // Where their rails' edges that face the page stand across from their points.
         std::array<float, 2> m_RailEdges = {};
         std::array<scene::NodeID, 2> m_Texts;

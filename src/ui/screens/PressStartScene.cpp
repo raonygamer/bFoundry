@@ -226,6 +226,14 @@ namespace foundry::ui::screens
             return made;
         }
 
+        // A layer of what the rulers reveal, as wide as the frame, cut as they part.
+        NodeID revealed(NodeTree& tree, NodeID frame)
+        {
+            const NodeID made = box(tree, frame, "revealed", { RailSpan, Stage.Y });
+            tree.editTransform(made).Clip = Rect{};
+            return made;
+        }
+
         // A half of the logo at the side align puts it on.
         void logoHalf(NodeTree& tree, NodeID logo, std::string_view name, bjit::Address texture, float align, const Rect& uv)
         {
@@ -280,21 +288,17 @@ namespace foundry::ui::screens
         // The rails' frame, centred on the stage, as high as it: the rest is laid out in it.
         const NodeID frame = centred(tree, stage, "frame", 0.f, { RailSpan, Stage.Y });
 
-        // What the rulers reveal as they part, cut to between their rails.
-        m_Revealed = box(tree, frame, "revealed", { RailSpan, Stage.Y });
-        tree.editTransform(m_Revealed).Clip = Rect{};
-        const NodeID logo = centred(tree, m_Revealed, "logo", LogoTop, { 2.f * LogoHalf.X, LogoHalf.Y });
+        // What the rulers reveal as they part, cut to between their rails: the logo and the
+        // legal text under them, PRESS START over the selector.
+        m_Revealed[0] = revealed(tree, frame);
+        const NodeID logo = centred(tree, m_Revealed[0], "logo", LogoTop, { 2.f * LogoHalf.X, LogoHalf.Y });
         logoHalf(tree, logo, "logo left", texture, 0.f, LogoLeftUV);
         logoHalf(tree, logo, "logo right", texture, 1.f, LogoRightUV);
-        const NodeID pressStart = field(tree, m_Revealed, PressStart, m_Strings[0]);
-        tree.add<Animation>(pressStart, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
-        m_PressStart = tree.parent(pressStart);
-        tree.editTransform(m_PressStart).Opacity = 0.f;
-        m_Texts = { pressStart, field(tree, m_Revealed, Legal, m_Strings[1]) };
+        const NodeID legal = field(tree, m_Revealed[0], Legal, m_Strings[1]);
 
         // Over them, the rulers, whole, where Main's mask left their strips under what it
-        // revealed. Each ruler's point stands at the frame's edge on its
-        // side, its rail's edge on it, its rail's middle at the frame's.
+        // revealed. Each ruler's point stands at the frame's edge on its side, its rail's
+        // edge on it, its rail's middle at the frame's.
         constexpr std::array<RulerType, 2> Types = { RulerType::Line, RulerType::RollingBar };
         for (std::size_t index = 0; index < Types.size(); index++)
         {
@@ -310,9 +314,15 @@ namespace foundry::ui::screens
             blueprint.construct(tree, holder);
             m_Rulers[index] = holder;
         }
-        // Over all, the selector, its lines running over the rulers' strips to their rails.
+        // Over the rulers, the selector, its lines running over their strips to their rails.
         m_Selector = centred(tree, frame, "selector", SelectorTop, { RailSpan, SelectorBox.Y });
         tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X });
+        m_Revealed[1] = revealed(tree, frame);
+        const NodeID pressStart = field(tree, m_Revealed[1], PressStart, m_Strings[0]);
+        tree.add<Animation>(pressStart, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
+        m_PressStart = tree.parent(pressStart);
+        tree.editTransform(m_PressStart).Opacity = 0.f;
+        m_Texts = { pressStart, legal };
         setFont();
     }
 
@@ -468,9 +478,12 @@ namespace foundry::ui::screens
         const float left = across[1];
         const float right = RailSpan + across[0];
         const Rect between = { left, -Stage.Y, std::max(right - left, 0.f), 3.f * Stage.Y };
-        if (tree.transform(m_Revealed).Clip != between)
+        for (const NodeID revealed : m_Revealed)
         {
-            tree.editTransform(m_Revealed).Clip = between;
+            if (tree.transform(revealed).Clip != between)
+            {
+                tree.editTransform(revealed).Clip = between;
+            }
         }
     }
 
