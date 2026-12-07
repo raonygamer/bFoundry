@@ -2,6 +2,7 @@
 
 #include <foundry/GPointer.hpp>
 #include <foundry/ui/scene/Geometry.hpp>
+#include <foundry/ui/scene/blueprints/RulerBlueprint.hpp>
 #include <foundry/ui/scene/Node.hpp>
 
 #include <bjit/Memory.hpp>
@@ -43,6 +44,9 @@ namespace foundry::ui::screens
     {
         return { corner.X / (parent.X - size.X), corner.Y / (parent.Y - size.Y) };
     }
+
+    // A ruler of the front end's, as the pages draw them: in ffb7c2b0 at half intensity.
+    scene::RulerBlueprint ruler(scene::RulerType type);
 
     // A node of a fixed size in parent.
     scene::NodeID box(scene::NodeTree& tree, scene::NodeID parent, std::string_view name, scene::Point size);

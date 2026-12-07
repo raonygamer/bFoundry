@@ -63,7 +63,7 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
 
 ## Title menu
 
-`TitleMenuScene`, in place of `blacktitlemenu` (FEMain.bin), shown to a profile that has played, and `blacktitlemenu2`, shown to a new one. One scene serves both, with the set of buttons the movie's `PagePrepare` makes. It is built in layers; it has the behaviour (layer 1) and the still screen (layer 2).
+`TitleMenuScene`, in place of `blacktitlemenu` (FEMain.bin), shown to a profile that has played, and `blacktitlemenu2`, shown to a new one. One scene serves both, with the set of buttons the movie's `PagePrepare` makes. It is built in layers; it has the behaviour (layer 1), the still screen (layer 2) and the rulers, at rest (layer 3).
 
 - **Buttons** (`include/foundry/ui/screens/TitleMenu.hpp`), top to bottom, each with an ID, a label and an action:
   - `blacktitlemenu`: `continue-mission` (`$FE_CONTINUEMISSION`, page `MissionModeSelect`), `options` (`$FE_OPTIONS`, `OptionsMenuXbox`), `operator-profile` (`$FE_OPERATORPROFILE`, `OperatorProfile`).
@@ -84,7 +84,9 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
   - **Prompts**: under a fill, at the column's foot, a vertical `Stack` of `ButtonPromptBlueprint`s, 28 apart, as Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox) are, their glyphs centred down at 404 and 431.9: select and confirm, the device's glyphs, their labels `$FE_SELECT` and `$FE_CONFIRM`, size 15, white at half intensity, from 285.5, the glyphs white. The glyphs stand as the front end's footers had them (`MenuArtwork`): 20 across, 4 before the label, centred down on the middle of its capitals (`Text::Capitals`).
   - Each row of TextAnim's last frame has a 248x19 white strip behind it: the rows' white flash as the page enters, part of the opening.
 
-Next: the selector and highlight, then the rulers and the opening, its flash included.
+- **Rulers** (layer 3): Main's, open, at its frame 29, both at the left: its Rolling number& bar (d1) at (120.6, 245.3) and its ruler_ line 2 (d5) at (217.3, 227.95), each standing on its own side of the window between their rails (`RulerBlueprint`), through which the film shows as it is, their curtains hanging out to either side, the menu's over the right one. The scene lays out the window between the rails' edges that face it (70.3 to 227.35) and stands the rulers at its sides, their points as far down as Main has them, under the rest. Their ticks scroll as the movie's do; their opening and closing come with the opening.
+
+Next: the selector and highlight, then the opening and closing, the rulers' and the rows' flash included.
 
 ## The loading screen
 

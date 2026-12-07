@@ -13,6 +13,7 @@
 #include <foundry/ui/scene/components/Text.hpp>
 
 #include <algorithm>
+#include <tuple>
 #include <utility>
 #include <variant>
 
@@ -57,6 +58,15 @@ namespace foundry::ui::screens
         constexpr float PromptsBottom = 441.9f;
         constexpr float PromptPitch = 28.f;
         constexpr float PromptSize = 15.f;
+
+        // Main's rulers, open, at its frame 29: its Rolling number& bar (d1) at (120.6, 245.3)
+        // and its ruler_ line 2 (d5) at (217.3, 227.95), each standing on its own side of
+        // the window between their rails, through which the film shows as it is; their
+        // curtains hang out to either side, under the rest. The window runs between the
+        // rails' edges that face it, the rulers at its sides, their points as far down as
+        // Main has them.
+        constexpr Point RollingBarAt = { 120.6f, 245.3f };
+        constexpr Point LineAt = { 217.3f, 227.95f };
 
         // The movie's frame.
         constexpr float FrameMilliseconds = 33.f;
@@ -119,6 +129,26 @@ namespace foundry::ui::screens
         tree.add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
         const NodeID stage = box(tree, scaled, "stage", Stage);
         tree.editLayout(stage).Align = { 0.5f, 0.5f };
+
+        // Under the rest, their curtains with them.
+        const RulerBlueprint left = ruler(RulerType::RollingBar);
+        const RulerBlueprint right = ruler(RulerType::Line);
+        const float windowLeft = RollingBarAt.X + left.railEdge();
+        const NodeID window = tree.create(stage, "rulers");
+        Layout& windowLayout = tree.editLayout(window);
+        windowLayout.Width = Length::fixed(LineAt.X + right.railEdge() - windowLeft);
+        windowLayout.Margin.Left = windowLeft;
+        for (const auto& [blueprint, at, side] : { std::tuple{ left, RollingBarAt, 0.f }, std::tuple{ right, LineAt, 1.f } })
+        {
+            const NodeID holder = tree.create(window, "ruler");
+            Layout& holderLayout = tree.editLayout(holder);
+            holderLayout.Width = Length::fixed(0.f);
+            holderLayout.Height = Length::fixed(0.f);
+            holderLayout.Align = { side, 0.f };
+            holderLayout.Margin.Top = at.Y;
+            tree.editTransform(holder).Translation = { -blueprint.railEdge(), 0.f };
+            blueprint.construct(tree, holder);
+        }
 
         // The logo, the rows under it, and the prompts at the foot.
         const NodeID column = tree.create(stage, "column");

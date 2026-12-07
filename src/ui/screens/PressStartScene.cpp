@@ -157,14 +157,6 @@ namespace foundry::ui::screens
             return *key;
         }
 
-        RulerBlueprint ruler(RulerType type)
-        {
-            RulerBlueprint made;
-            made.Type = type;
-            made.Tint = shaded(0xFFB7C2B0);
-            return made;
-        }
-
         // The selector behind PRESS START: Main's ButtonSelector at (3.75, 110.15), its box,
         // open, from (-176, -13) in it, 350 by 26, centred; its lines run to the rails.
         constexpr float SelectorTop = 337.85f;

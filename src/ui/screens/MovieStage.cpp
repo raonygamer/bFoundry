@@ -61,6 +61,14 @@ namespace foundry::ui::screens
         shown->Value = text ? std::string(text.get(), strnlen(text.get(), 256)) : std::string();
     }
 
+    scene::RulerBlueprint ruler(scene::RulerType type)
+    {
+        scene::RulerBlueprint made;
+        made.Type = type;
+        made.Tint = shaded(0xFFB7C2B0);
+        return made;
+    }
+
     bjit::Address texturePage(GPointer<const char> movie, std::uint32_t page)
     {
         fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
