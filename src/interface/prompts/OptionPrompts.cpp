@@ -50,7 +50,7 @@ namespace foundry::interface
 
     std::uint32_t OptionPrompts::glyph(ui::options::OptionCommand command) const
     {
-        return m_Legends.image(button(command), "K:" + m_Controls.keys().label(m_Keys[static_cast<std::size_t>(command)]));
+        return m_Legends.glyph(button(command), "K:" + m_Controls.keys().label(m_Keys[static_cast<std::size_t>(command)]));
     }
 
     bool OptionPrompts::held(std::string_view key, std::int32_t button) const
@@ -60,6 +60,6 @@ namespace foundry::interface
 
     std::uint32_t OptionPrompts::glyph(std::int32_t button, std::string_view key) const
     {
-        return m_Legends.image(button, key);
+        return m_Legends.glyph(button, key);
     }
 }

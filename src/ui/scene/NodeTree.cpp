@@ -239,12 +239,28 @@ namespace foundry::ui::scene
     {
         for (std::uint32_t child = m_Nodes[node.Index].FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
         {
-            const Layout& layout = m_Layouts[child];
-            const Point available = { std::max(content.Width - layout.Margin.Left - layout.Margin.Right, 0.f), std::max(content.Height - layout.Margin.Top - layout.Margin.Bottom, 0.f) };
-            const Point measured = m_Measured[child];
-            const Point size = { std::max(clamped(layout.Width.resolve(measured.X, available.X, content.Width), layout.Minimum.X, layout.Maximum.X), 0.f), std::max(clamped(layout.Height.resolve(measured.Y, available.Y, content.Height), layout.Minimum.Y, layout.Maximum.Y), 0.f) };
-            place(idOf(child), { content.X + layout.Margin.Left + layout.Align.X * (available.X - size.X), content.Y + layout.Margin.Top + layout.Align.Y * (available.Y - size.Y), size.X, size.Y });
+            overlayChild(child, content);
         }
+    }
+
+    void NodeTree::overlayAbsolute(NodeID node, const Rect& content) noexcept
+    {
+        for (std::uint32_t child = m_Nodes[node.Index].FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+        {
+            if (m_Layouts[child].Absolute)
+            {
+                overlayChild(child, content);
+            }
+        }
+    }
+
+    void NodeTree::overlayChild(std::uint32_t child, const Rect& content) noexcept
+    {
+        const Layout& layout = m_Layouts[child];
+        const Point available = { std::max(content.Width - layout.Margin.Left - layout.Margin.Right, 0.f), std::max(content.Height - layout.Margin.Top - layout.Margin.Bottom, 0.f) };
+        const Point measured = m_Measured[child];
+        const Point size = { std::max(clamped(layout.Width.resolve(measured.X, available.X, content.Width), layout.Minimum.X, layout.Maximum.X), 0.f), std::max(clamped(layout.Height.resolve(measured.Y, available.Y, content.Height), layout.Minimum.Y, layout.Maximum.Y), 0.f) };
+        place(idOf(child), { content.X + layout.Margin.Left + layout.Align.X * (available.X - size.X), content.Y + layout.Margin.Top + layout.Align.Y * (available.Y - size.Y), size.X, size.Y });
     }
 
     void NodeTree::setContentSpace(NodeID node, const ContentSpace& space) noexcept
@@ -372,7 +388,11 @@ namespace foundry::ui::scene
         for (std::uint32_t child = measuring.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
         {
             const Point wants = measure(child) + m_Layouts[child].Margin.total();
-            content = { std::max(content.X, wants.X), std::max(content.Y, wants.Y) };
+            // Measured for its own slot, not its parent's.
+            if (!m_Layouts[child].Absolute)
+            {
+                content = { std::max(content.X, wants.X), std::max(content.Y, wants.Y) };
+            }
         }
         // In its own units.
         content = content * m_Spaces[node].Scale;

@@ -1,9 +1,16 @@
 #include "TitleMenuScene.hpp"
 
 #include <foundry/Logger.hpp>
+#include <foundry/Runtime.hpp>
 #include <foundry/events/EventBus.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/interface/MenuTiming.hpp>
+#include <foundry/ui/MenuFont.hpp>
+#include <foundry/ui/scene/CanvasScaler.hpp>
+#include <foundry/ui/scene/blueprints/ButtonPromptBlueprint.hpp>
+#include <foundry/ui/scene/components/Image.hpp>
+#include <foundry/ui/scene/components/Stack.hpp>
+#include <foundry/ui/scene/components/Text.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -15,6 +22,38 @@ namespace foundry::ui::screens
     {
         using fixes::layout::FrontEnd;
         using fixes::layout::MenuInput;
+        using namespace scene;
+
+        // The movie lays Main out by hand, at frame 29, once open, and its TextAnim at its
+        // last frame; the scene lays the same out in a column, from the prompts' glyphs'
+        // slots' left, the rows indented by a slot so that their labels line up with the
+        // prompts', as the movie's do to within half a unit.
+        constexpr float ColumnLeft = 250.f;
+        constexpr float ColumnTop = 53.9f;
+
+        // g_BLACK_Logo, of the front end's shared common movie (Common.bin): one shape,
+        // 256 by 32, showing its image 21, BLACK_Logo.tif, the top eighth of common's only
+        // texture page, mapped whole, its mesh at half intensity; Main has it at 0.75, its
+        // top left at (267.8, 53.9).
+        constexpr std::string_view LogoMovie = "common";
+        constexpr Point LogoSize = { 192.f, 24.f };
+        constexpr Rect LogoUV = { 0.f, 0.f, 1.f, 0.125f };
+        constexpr float LogoLeft = 17.8f;
+
+        // The buttons' text fields, their bounds' tops at 144.9, 169.8 and 194.9, 25 apart,
+        // their left at 281.5: size 15, ff6f917c, left aligned. Their text is set FieldInset
+        // in.
+        constexpr float RowsTop = 144.9f;
+        constexpr float RowPitch = 25.f;
+        constexpr float RowSize = 15.f;
+        constexpr Colour RowTint = shaded(0xFF6F917C);
+
+        // Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox), their glyphs
+        // centred at (266, 404) and (266, 431.9), their labels, $FE_SELECT and $FE_CONFIRM,
+        // size 15, white, their fields 16 right of that.
+        constexpr float PromptsBottom = 441.9f;
+        constexpr float PromptPitch = 28.f;
+        constexpr float PromptSize = 15.f;
 
         // The movie's frame.
         constexpr float FrameMilliseconds = 33.f;
@@ -59,14 +98,141 @@ namespace foundry::ui::screens
         std::vector<MenuButton> buttons = baseButtons(set);
         TitleMenuBuilding building(set, buttons);
         events.publish(building);
+        const bjit::Address logo = texturePage(LogoMovie, 0);
+        if (logo == 0)
+        {
+            Logger::warn("ui: title menu: {} texture not loaded", LogoMovie);
+        }
         Logger::info("ui: title menu: {} buttons", buttons.size());
-        return std::make_unique<TitleMenuScene>(std::move(buttons), building.Focus);
+        return std::make_unique<TitleMenuScene>(std::move(buttons), building.Focus, logo);
     }
 
-    TitleMenuScene::TitleMenuScene(std::vector<MenuButton> buttons, std::size_t focus) :
+    TitleMenuScene::TitleMenuScene(std::vector<MenuButton> buttons, std::size_t focus, bjit::Address logo) :
         m_Buttons(std::move(buttons)),
         m_Focus(m_Buttons.empty() ? 0 : std::min(focus, m_Buttons.size() - 1))
     {
+        NodeTree& tree = nodes();
+        const NodeID scaled = tree.create(tree.root(), "interface");
+        tree.add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
+        const NodeID stage = box(tree, scaled, "stage", Stage);
+        tree.editLayout(stage).Align = { 0.5f, 0.5f };
+
+        // The logo, the rows under it, and the prompts at the foot.
+        const NodeID column = tree.create(stage, "column");
+        Layout& columnLayout = tree.editLayout(column);
+        columnLayout.Width = Length::fit();
+        columnLayout.Margin.Left = ColumnLeft;
+        columnLayout.Padding.Top = ColumnTop;
+        columnLayout.Padding.Bottom = Stage.Y - PromptsBottom;
+        tree.add<Stack>(column, Stack{});
+
+        const NodeID logoNode = box(tree, column, "logo", LogoSize);
+        tree.editLayout(logoNode).Margin.Left = LogoLeft;
+        if (logo != 0)
+        {
+            tree.add<Image>(logoNode, Image{ .ID = logo, .UV = LogoUV, .Tint = Shaded });
+        }
+
+        const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
+        const NodeID rows = tree.create(column, "rows");
+        Layout& rowsLayout = tree.editLayout(rows);
+        rowsLayout.Width = Length::fit();
+        rowsLayout.Height = Length::fit();
+        rowsLayout.Margin.Left = select.Slot;
+        rowsLayout.Margin.Top = RowsTop - ColumnTop - LogoSize.Y;
+        tree.add<Stack>(rows, Stack{});
+        for (const MenuButton& button : m_Buttons)
+        {
+            const NodeID row = tree.create(rows, button.ID);
+            Layout& rowLayout = tree.editLayout(row);
+            rowLayout.Width = Length::fit();
+            rowLayout.Height = Length::fixed(RowPitch);
+            const NodeID text = tree.create(row, "label");
+            Layout& textLayout = tree.editLayout(text);
+            textLayout.Width = Length::fit();
+            textLayout.Height = Length::fit();
+            textLayout.Margin.Left = FieldInset.X;
+            textLayout.Margin.Top = FieldInset.Y;
+            tree.add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint });
+            addLabel(text, button.Label);
+        }
+
+        // What is left between the rows and the prompts.
+        tree.editLayout(tree.create(column, "space")).Height = Length::fill();
+
+        const NodeID prompts = tree.create(column, "prompts");
+        Layout& promptsLayout = tree.editLayout(prompts);
+        promptsLayout.Width = Length::fit();
+        promptsLayout.Height = Length::fit();
+        tree.add<Stack>(prompts, Stack{ .Spacing = PromptPitch - select.Glyph.Y });
+        for (ButtonPromptBlueprint prompt : { ButtonPromptBlueprint::select({}), ButtonPromptBlueprint::confirm({}) })
+        {
+            prompt.Size = PromptSize;
+            prompt.Tint = Shaded;
+            const NodeID made = prompt.construct(tree, prompts);
+            const bool selects = prompt.Button == select.Button;
+            addLabel(tree.find(made, "label"), MenuLabel::gameString(selects ? "$FE_SELECT" : "$FE_CONFIRM"));
+        }
+        setFont();
+    }
+
+    void TitleMenuScene::addLabel(NodeID node, const MenuLabel& label)
+    {
+        Label added = { .Node = node, .From = label.From };
+        if (label.From == MenuLabel::Source::GameString)
+        {
+            // Without its "$".
+            const std::string_view name = std::string_view(label.Value).substr(label.Value.starts_with('$') ? 1 : 0);
+            added.Game = GameStringText(node, name);
+        }
+        else if (label.From == MenuLabel::Source::Text)
+        {
+            added.Key = label.Value;
+        }
+        else if (Text* const text = nodes().edit<Text>(node))
+        {
+            text->Value = label.Value;
+        }
+        m_Labels.push_back(std::move(added));
+        refreshLabels();
+    }
+
+    void TitleMenuScene::refreshLabels()
+    {
+        const I18n& texts = runtime().texts();
+        for (Label& label : m_Labels)
+        {
+            if (label.From == MenuLabel::Source::GameString)
+            {
+                label.Game.refresh(nodes());
+            }
+            else if (label.From == MenuLabel::Source::Text && label.Revision != texts.revision())
+            {
+                label.Revision = texts.revision();
+                if (Text* const text = nodes().edit<Text>(label.Node))
+                {
+                    text->Value = texts.text({}, label.Key);
+                }
+            }
+        }
+    }
+
+    bool TitleMenuScene::setFont()
+    {
+        const GPointer<const Font> font = menuFont();
+        if (!font)
+        {
+            return false;
+        }
+        for (const Label& label : m_Labels)
+        {
+            if (Text* const text = nodes().edit<Text>(label.Node))
+            {
+                text->Font = font.address();
+            }
+        }
+        m_HasFont = true;
+        return true;
     }
 
     void TitleMenuScene::prepare(FrontEnd& frontEnd)
@@ -87,6 +253,11 @@ namespace foundry::ui::screens
 
     void TitleMenuScene::update(const scene::FrameTime& time, scene::SceneInput&)
     {
+        if (!m_HasFont)
+        {
+            setFont();
+        }
+        refreshLabels();
         if (m_Released)
         {
             m_Played += interface::MenuTiming::animations() ? movieMilliseconds(time.Delta) : ClosedAt;

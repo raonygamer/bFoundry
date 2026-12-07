@@ -97,7 +97,16 @@ namespace foundry::interface
         return legend(id);
     }
 
-    std::uint32_t MenuLegends::image(std::int32_t button, std::string_view key) const noexcept
+    std::uint64_t MenuLegends::state() const
+    {
+        if (!m_Controllers || !m_Device)
+        {
+            return 0;
+        }
+        return static_cast<std::uint64_t>(m_Controllers->family()) << 1 | (m_Device->keyboardActive() ? 1 : 0);
+    }
+
+    std::uint32_t MenuLegends::glyph(std::int32_t button, std::string_view key) const
     {
         if (!m_Controllers || !m_Device)
         {

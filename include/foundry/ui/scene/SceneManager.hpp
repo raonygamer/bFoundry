@@ -34,6 +34,7 @@ namespace foundry::ui
 
 namespace foundry::ui::scene
 {
+    class ButtonGlyphs;
     class DrawList;
     class InputSampler;
 
@@ -111,6 +112,13 @@ namespace foundry::ui::scene
             m_UIScale = scale;
         }
 
+        // What draws ButtonGlyph, which outlives the stack; the scenes are recorded again as
+        // its state changes.
+        void setGlyphs(const ButtonGlyphs* glyphs) noexcept
+        {
+            m_Glyphs = glyphs;
+        }
+
     private:
         struct Change
         {
@@ -142,6 +150,9 @@ namespace foundry::ui::scene
         runner::Presentation* m_Presentation;
         runner::Input* m_Input;
         input::Controls* m_Controls;
+        const ButtonGlyphs* m_Glyphs = nullptr;
+        // Its state as the scenes were last recorded.
+        std::uint64_t m_GlyphState = 0;
         std::unique_ptr<InputSampler> m_Sampler;
         // Measures the scenes' text in the game's fonts; none without the canvas.
         std::unique_ptr<TextMeasure> m_TextMeasure;

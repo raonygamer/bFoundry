@@ -63,7 +63,7 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
 
 ## Title menu
 
-`TitleMenuScene`, in place of `blacktitlemenu` (FEMain.bin), shown to a profile that has played, and `blacktitlemenu2`, shown to a new one. One scene serves both, with the set of buttons the movie's `PagePrepare` makes. It is built in layers; it has the behaviour (layer 1) and draws nothing yet.
+`TitleMenuScene`, in place of `blacktitlemenu` (FEMain.bin), shown to a profile that has played, and `blacktitlemenu2`, shown to a new one. One scene serves both, with the set of buttons the movie's `PagePrepare` makes. It is built in layers; it has the behaviour (layer 1) and the still screen (layer 2).
 
 - **Buttons** (`include/foundry/ui/screens/TitleMenu.hpp`), top to bottom, each with an ID, a label and an action:
   - `blacktitlemenu`: `continue-mission` (`$FE_CONTINUEMISSION`, page `MissionModeSelect`), `options` (`$FE_OPTIONS`, `OptionsMenuXbox`), `operator-profile` (`$FE_OPERATORPROFILE`, `OperatorProfile`).
@@ -78,7 +78,13 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
 - **Pages**: an action that opens a page asks the front end for it (`FrontEnd::open`, `TargetPage` and `Requested`, as the movies' `FETargetPage` and `FEChangePage`), and the front end runs the transition and loads the page, which is a movie until it has a scene.
 - **Release**: SNDClose, then Main's frames 29 to 40.
 
-Next: the still screen (logo, buttons, prompts), then the selector and highlight, then the rulers.
+- **Layout** (layer 2): on the movie's 640x480 stage, centred, which UI SCALE sizes, in one column, a vertical `Stack`, from 250 across, where the prompts' glyph slots start, laid out from Main at frame 29, open, and TextAnim at its last frame:
+  - **Logo**: `g_BLACK_Logo`, from the front end's shared `common` movie (Common.bin), not the page's own: one 256x32 shape showing its image 21, `BLACK_Logo.tif`, the top eighth of common's only texture page, mapped whole, at half intensity. Main draws it at 0.75, 192x24, its top left at (267.8, 53.9), the column's top. The scene finds the page through `FrontEnd::findMovie`, whose name must be in title memory: no string of the game's holds `common`, so the scene keeps a copy of it, made once in the game's heap (`texturePage(std::string_view, …)`).
+  - **Rows**: a vertical `Stack` of the buttons, from 144.9 down, each row 25 high, as the movie's fields are apart, indented by a prompt's glyph slot, 32, so that their labels line up with the prompts' (the movie's fields at 281.5, its prompts' at 282). Each label is size 15, `ff6f917c` at half intensity, set `FieldInset` in its row. A game string is asked again each frame; a runtime or mod text is set again as the texts change. Mods' rows lay themselves out with the rest.
+  - **Prompts**: under a fill, at the column's foot, a vertical `Stack` of `ButtonPromptBlueprint`s, 28 apart, as Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox) are, their glyphs centred at (266, 404) and (266, 431.9): select and confirm, the device's glyphs, their labels `$FE_SELECT` and `$FE_CONFIRM`, size 15, white at half intensity, the glyphs white.
+  - Each row of TextAnim's last frame has a 248x19 white strip behind it: the rows' white flash as the page enters, part of the opening.
+
+Next: the selector and highlight, then the rulers and the opening, its flash included.
 
 ## The loading screen
 

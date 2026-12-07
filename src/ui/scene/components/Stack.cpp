@@ -78,6 +78,10 @@ namespace foundry::ui::scene
         bool first = true;
         for (NodeID child = tree.firstChild(node); child; child = tree.nextSibling(child))
         {
+            if (tree.layout(child).Absolute)
+            {
+                continue;
+            }
             const Edges& margin = tree.layout(child).Margin;
             const Point measured = tree.measured(child);
             along += axes.along(measured) + axes.before(margin) + axes.after(margin) + (first ? 0.f : Spacing);
@@ -99,6 +103,10 @@ namespace foundry::ui::scene
         for (NodeID child = tree.firstChild(node); child; child = tree.nextSibling(child))
         {
             const Layout& layout = tree.layout(child);
+            if (layout.Absolute)
+            {
+                continue;
+            }
             const Length& length = axes.along(layout);
             taken += axes.before(layout.Margin) + axes.after(layout.Margin) + (first ? 0.f : Spacing);
             if (length.Type == Length::Mode::Fill)
@@ -124,6 +132,10 @@ namespace foundry::ui::scene
         first = true;
         for (NodeID child = tree.firstChild(node); child; child = tree.nextSibling(child))
         {
+            if (tree.layout(child).Absolute)
+            {
+                continue;
+            }
             const Edges& margin = tree.layout(child).Margin;
             used += lengthOf(child) + axes.before(margin) + axes.after(margin) + (first ? 0.f : Spacing);
             first = false;
@@ -132,6 +144,10 @@ namespace foundry::ui::scene
         for (NodeID child = tree.firstChild(node); child; child = tree.nextSibling(child))
         {
             const Layout& layout = tree.layout(child);
+            if (layout.Absolute)
+            {
+                continue;
+            }
             const float length = lengthOf(child);
             const float available = std::max(wholeAcross - axes.beside(layout.Margin) - axes.besideAfter(layout.Margin), 0.f);
             const float breadth = std::max(clamped(axes.across(layout).resolve(axes.across(tree.measured(child)), available, wholeAcross), axes.across(layout.Minimum), axes.across(layout.Maximum)), 0.f);
@@ -142,5 +158,6 @@ namespace foundry::ui::scene
             tree.place(child, { origin.X, origin.Y, size.X, size.Y });
             at += length + axes.after(layout.Margin) + Spacing;
         }
+        tree.overlayAbsolute(node, content);
     }
 }

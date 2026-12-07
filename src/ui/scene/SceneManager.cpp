@@ -10,6 +10,7 @@
 #include <foundry/interface/GameCanvas.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/scene/Animation.hpp>
+#include <foundry/ui/scene/ButtonGlyphs.hpp>
 
 #include <runner/Input.hpp>
 #include <runner/Presentation.hpp>
@@ -301,8 +302,12 @@ namespace foundry::ui::scene
                 return scene->opaque();
             });
             const std::size_t first = cover == m_Stack.rend() ? 0 : static_cast<std::size_t>(m_Stack.rend() - cover) - 1;
-            Painter painter(*m_DrawList, *m_Canvas);
+            Painter painter(*m_DrawList, *m_Canvas, m_Glyphs);
             const Surface shown = surface();
+            // The glyphs the scenes recorded may have changed with the device in use.
+            const std::uint64_t glyphState = m_Glyphs ? m_Glyphs->state() : 0;
+            const bool glyphsChanged = glyphState != m_GlyphState;
+            m_GlyphState = glyphState;
             for (std::size_t index = first; index < m_Stack.size(); ++index)
             {
                 Scene& scene = *m_Stack[index];
@@ -313,10 +318,10 @@ namespace foundry::ui::scene
                 guarded(scene, "draw", [&]
                 {
                     // Its nodes, recorded again only where they changed.
-                    if (scene.m_Nodes.update(shown) || !scene.m_Recorded)
+                    if (scene.m_Nodes.update(shown) || !scene.m_Recorded || glyphsChanged)
                     {
                         scene.m_Drawn->clear();
-                        Painter recorder(*scene.m_Drawn, *m_Canvas);
+                        Painter recorder(*scene.m_Drawn, *m_Canvas, m_Glyphs);
                         scene.m_Nodes.draw(recorder);
                         scene.m_Recorded = true;
                     }

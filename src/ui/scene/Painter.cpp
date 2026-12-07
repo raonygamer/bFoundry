@@ -3,15 +3,17 @@
 #include "DrawList.hpp"
 
 #include <foundry/interface/GameCanvas.hpp>
+#include <foundry/ui/scene/ButtonGlyphs.hpp>
 
 #include <algorithm>
 #include <array>
 
 namespace foundry::ui::scene
 {
-    Painter::Painter(DrawList& list, interface::GameCanvas& canvas) noexcept :
+    Painter::Painter(DrawList& list, interface::GameCanvas& canvas, const ButtonGlyphs* glyphs) noexcept :
         m_List(list),
-        m_Canvas(canvas)
+        m_Canvas(canvas),
+        m_Glyphs(glyphs)
     {
     }
 
@@ -130,6 +132,14 @@ namespace foundry::ui::scene
         const std::array<Point, 4> uv = { Point{ cell.Left, cell.Top }, Point{ cell.Right, cell.Top }, Point{ cell.Right, cell.Bottom }, Point{ cell.Left, cell.Bottom } };
         texturedTriangle(found->Texture, { corners[0], corners[1], corners[2] }, { uv[0], uv[1], uv[2] }, colour);
         texturedTriangle(found->Texture, { corners[0], corners[2], corners[3] }, { uv[0], uv[2], uv[3] }, colour);
+    }
+
+    void Painter::glyph(std::int32_t button, std::string_view key, const Rect& box, Colour colour)
+    {
+        if (m_Glyphs)
+        {
+            image(m_Glyphs->glyph(button, key), box, colour);
+        }
     }
 
     float Painter::measure(std::string_view text, float size, GameFont font) const

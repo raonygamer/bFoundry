@@ -74,4 +74,7 @@ namespace foundry::ui::screens
     // The Direct3D header of a texture page of the movie named, in title memory, as the
     // front end loaded it (black::FrontEnd::findMovie), or 0 where it has not.
     bjit::Address texturePage(GPointer<const char> movie, std::uint32_t page);
+    // The same, by a name no string of the game's holds, as the front end's shared "common":
+    // the lookup is given a copy of the name, made once in the game's heap and kept.
+    bjit::Address texturePage(std::string_view movie, std::uint32_t page);
 }

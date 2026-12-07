@@ -243,9 +243,11 @@ add_library(bFoundry SHARED
     src/ui/options/OptionCatalog.cpp
     src/ui/scene/Animation.cpp
     src/ui/scene/CanvasScaler.cpp
+    src/ui/scene/components/ButtonGlyph.cpp
     src/ui/scene/components/ButtonSelector.cpp
     src/ui/scene/components/Fill.cpp
     src/ui/scene/components/RulerTicks.cpp
+    src/ui/scene/blueprints/ButtonPromptBlueprint.cpp
     src/ui/scene/blueprints/RulerBlueprint.cpp
     src/ui/scene/components/Image.cpp
     src/ui/scene/components/Stack.cpp

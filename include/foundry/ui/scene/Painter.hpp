@@ -4,6 +4,7 @@
 
 #include <foundry/ui/scene/Geometry.hpp>
 
+#include <cstdint>
 #include <string_view>
 
 namespace foundry::interface
@@ -13,6 +14,7 @@ namespace foundry::interface
 
 namespace foundry::ui::scene
 {
+    class ButtonGlyphs;
     class DrawList;
 
     // Draws a scene, in canvas units, through a transform, a colour transform and an opacity. It records what is
@@ -25,7 +27,8 @@ namespace foundry::ui::scene
     {
     public:
         // canvas measures text and gives the canvas's width.
-        Painter(DrawList& list, interface::GameCanvas& canvas) noexcept;
+        // glyphs draws ButtonGlyph; none draws none.
+        Painter(DrawList& list, interface::GameCanvas& canvas, const ButtonGlyphs* glyphs = nullptr) noexcept;
         Painter(const Painter&) = delete;
         Painter& operator=(const Painter&) = delete;
 
@@ -91,6 +94,8 @@ namespace foundry::ui::scene
         // The prompts' artwork's image (PromptAtlas), 1 plus its index, its ink centred in
         // box, its white tinted by colour.
         void image(std::uint32_t image, const Rect& box, Colour colour);
+        // button's glyph, or key's while the keyboard is used (ButtonGlyphs), as image.
+        void glyph(std::int32_t button, std::string_view key, const Rect& box, Colour colour);
 
         // Cuts what is drawn after it to box, through the transform, within the clips before
         // it, until popClip: to the box around it where the transform rotates it.
@@ -113,6 +118,7 @@ namespace foundry::ui::scene
 
         DrawList& m_List;
         interface::GameCanvas& m_Canvas;
+        const ButtonGlyphs* m_Glyphs;
         Affine m_Transform;
         float m_Opacity = 1.f;
         Colour m_Tint = { 1.f, 1.f, 1.f, 1.f };

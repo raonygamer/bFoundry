@@ -355,6 +355,9 @@ namespace foundry::ui::scene
         // Places node's children as a node without an arranging component does, each by its
         // own layout within content, in their units: for an arranging component's arrange.
         void overlay(NodeID node, const Rect& content) noexcept;
+        // Places node's absolute children (Layout::Absolute) so: for an arranging component
+        // that lays the others out, in its arrange.
+        void overlayAbsolute(NodeID node, const Rect& content) noexcept;
 
         // The units node's children are in: for a component that starts a space of its own,
         // in its arrange. Transforms node's children again where it changes.
@@ -564,6 +567,8 @@ namespace foundry::ui::scene
         // Removes the type's components and its storage, whose slot stays empty.
         void dropStorage(std::uint16_t type) noexcept;
         void markLayout(std::uint32_t node) noexcept;
+        // Places child by its own layout within content, as overlay does.
+        void overlayChild(std::uint32_t child, const Rect& content) noexcept;
         void markTransform(std::uint32_t node) noexcept;
         Point measure(std::uint32_t node);
         void arrange(std::uint32_t node);

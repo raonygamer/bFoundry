@@ -62,6 +62,7 @@ namespace foundry
                 m_Scenes.setUIScale(scale);
             });
         }
+        m_Scenes.setGlyphs(&m_Features.interface().legends());
         m_Pages.replace(std::string(ui::screens::LoadingScene::Movie), &ui::screens::LoadingScene::make);
         m_Pages.replace(std::string(ui::screens::PressStartScene::Movie), &ui::screens::PressStartScene::make);
         m_Pages.replace(std::string(ui::screens::TitleMenuScene::ContinueMovie), [this](GPointer<const char>)

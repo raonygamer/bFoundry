@@ -16,7 +16,8 @@ namespace foundry::ui::scene
     // weight (1 where 0); where nothing fills, Justify places them together, from the start
     // (0) to the end (1). Across, each takes its slot by its own layout, as in a node
     // without one. It measures its children's lengths and spacing along, and the widest
-    // across, so that a stack can fit them.
+    // across, so that a stack can fit them. Its absolute children (Layout::Absolute) are
+    // laid out apart, over its content.
     struct FOUNDRY_API Stack
     {
         enum class Axis : std::uint8_t

@@ -123,6 +123,10 @@ namespace foundry::ui::scene
         // Where its slot sits in what its parent has for it, from 0 to 1 on each axis: the
         // top left, the centre or the bottom right.
         Point Align;
+        // Out of its parent's arrangement: a stack lays it out apart from the rest, as a node
+        // without an arranging component places its children, by its own size, margin and
+        // align within the parent's content, and the parent does not measure it.
+        bool Absolute = false;
 
         constexpr bool operator==(const Layout&) const noexcept = default;
     };

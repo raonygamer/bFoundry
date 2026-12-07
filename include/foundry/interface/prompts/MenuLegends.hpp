@@ -5,6 +5,7 @@
 #include <foundry/apt/AptCharacter.hpp>
 
 #include <foundry/GPointer.hpp>
+#include <foundry/ui/scene/ButtonGlyphs.hpp>
 
 #include <cstdint>
 #include <string>
@@ -25,7 +26,7 @@ namespace foundry::interface
     // keyboard's key, or the controller's own button, in place of the console's. The
     // footer's button is told from its names: confirm, back, start or the pad's up and down.
     // On the title's thread, as the menus' movie draws.
-    class FOUNDRY_API MenuLegends
+    class FOUNDRY_API MenuLegends final : public ui::scene::ButtonGlyphs
     {
     public:
         explicit MenuLegends(MenuArtwork& artwork) noexcept :
@@ -48,7 +49,9 @@ namespace foundry::interface
         // The image of button's glyph, by the console's controller's order, or of key's, as
         // "K:ENTER", while the keyboard is used: the prompts' artwork's, 1 plus its index, or
         // 0 while there is no input. For the runtime's own scenes.
-        std::uint32_t image(std::int32_t button, std::string_view key) const noexcept;
+        std::uint32_t glyph(std::int32_t button, std::string_view key) const override;
+        // The device in use and the controller's family, which the glyphs follow.
+        std::uint64_t state() const override;
 
         // Shows button's glyph, by the console's controller's order, or key's while the
         // keyboard is used, left of text, a clip the runtime added to a footer, until shown

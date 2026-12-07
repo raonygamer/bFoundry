@@ -232,6 +232,7 @@ Each node has a `Layout`: how it takes its slot from its parent.
 | `Margin` | Around its slot, within what its parent has for it |
 | `Padding` | Inside its slot, around its children |
 | `Align` | Where its slot sits in what its parent has for it, 0 to 1 on each axis |
+| `Absolute` | Out of its parent's arrangement: a `Stack` leaves it out and places it over its content as a node without an arranging component would, and the parent does not measure it |
 
 A node's content is its children's, or, with none, the size its components set (`setContentSize`), as a text's or an image's. Without an arranging component, a node's children overlay each other, each placed by its own `Align`.
 
@@ -276,6 +277,7 @@ Those that come with the runtime, in `include/foundry/ui/scene/components/`:
 | `RulerTicks` | A ruler's ticks down the slot: a `Long` one every `Spacing` and a `Short` one between, `Thickness` thick, from the slot's left edge or, `Leftward`, its right |
 | `Text` | UTF-8 `Value`, `Size` high in its node's units, in `Tint` and `Font`, with an optional `Shadow`, placed in the slot by `Align`. Its node fits the text as measured in the game's font, measured again as it is edited and once the game has its font. One line, unless `WrapWidth` is set: then it wraps as the game lays out a movie's field, breaking at line feeds and between words, lines `Size` apart, each placed across the width by `Align.X`, and the lines whose top falls below `MaxHeight` are not drawn |
 | `Selectable` | Makes its node one the focus can be on, while shown and `Enabled`. `OnSelect` runs as Confirm or a click selects it, `OnFocus` and `OnBlur` as the focus takes and leaves it. `Up`, `Down`, `Left` and `Right` name the node the focus moves to that way, in place of the nearest. It draws nothing: what shows the focus is the scene's |
+| `ButtonGlyph` | A button's glyph as the device in use shows it: the controller's own button (`Button`, by the console's controller's order), or `Key`'s, as `K:ENTER`, while the keyboard is used, its ink in a box of its `Natural` size centred in the slot. The manager resolves it through its `ButtonGlyphs` (the runtime's `MenuLegends`), and records the scenes again as the device in use changes, so it follows the device without its scene doing anything. Its node fits its `Natural` size |
 | `Image` | Part (`UV`) of a texture the game has made, by its Direct3D header's address, or one of the prompts' artwork's images. `Stretch`ed over the slot, or at its `Natural` size's shape, `Contain`ed or, for a texture, `Cover`ing it around `Align`. Its node fits its `Natural` size |
 
 ### Animation
@@ -290,6 +292,7 @@ A `NodeBlueprint` is a kind of node: `construct(tree, parent)` builds the node, 
 
 | Blueprint | Builds |
 |---|---|
+| `ButtonPromptBlueprint` | A footer's prompt: a `ButtonGlyph` centred in its `Slot`, then its label, a `Text` in its `label` child, `Gap` after the slot, both centred down, in a horizontal `Stack` that fits them. `select`, `confirm` and `back` make the pad's up and down (or UP+DOWN), confirm (ENTER) and back (ESCAPE). A page lines prompts up in a stack of its own, and sets their labels |
 | `RulerBlueprint` | A ruler of the front end's, which frame its pages at the sides, as its movie draws it, by `Type` (`RulerType`): `Line` ("ruler_ line 2", on the right) or `RollingBar` ("Rolling number& bar", on the left), each with its own pieces and tick scroll, keyed by frame, drawn between frames and looped. Its node is the movie's origin for it, which the page moves; its curtain, 1000 by 600, hangs out from it on its side. `Standing` mirrors it to the other side; `curtainEdge()` gives where the curtain starts across, `rail()` its rail (its bar) and `railEdge()` the rail's edge that faces the page, which a page lays it out by |
 
 ### Drawing
@@ -335,6 +338,7 @@ The runtime's own screens stand in for the front end's movies, in `src/ui/screen
 
 - **Loading screen** (`LoadingScene`). In place of `loading_screen` in the loading screen's level (`_level5`), through the front end's page registry ([front-end-pages.md](front-end-pages.md)), which takes the scene off as the game loads another movie there, as the end of a change of the game's state does. Its bullets fly as the movie's: eight, each looping one of the movie's four 35-frame flights from its own frame, its glint in and out over it, the flights' keys and the bullet and glint images the movie's, from its texture page in Loading.bin. They are laid out on the movie's 480 lines, its 4:3 stage centred: the flights run past the stage's sides, as the movie's do, so on a 16:9 display they cross it from edge to edge as the movie's did there, unstretched; UI SCALE leaves them as they are. Under them, LOADING, the line and the squares are one group on the movie's 480 lines again, which UI SCALE sizes, placed as on the movie's stage: centred across, as far down. LOADING is the game's `FE_LOADING` string in the language shown, in the game's first font, as the movie's `$FE_LOADING` field in ITC Machine Std, and pulses to half and back over 40 frames; the line is the movie's 530.2 by 2; the four squares, a horizontal `Stack`, light one after another two frames apart and dim through the movie's trail, over a 25-frame run. Each is drawn at Apt's half intensity, as the bullets are. Where the texture is not loaded, the movie shows as before.
 - **PRESS START** (`PressStartScene`). Its behaviour, the logo, PRESS START and the legal text, so far; see [front-end-pages.md](front-end-pages.md).
+- **Title menu** (`TitleMenuScene`). Its behaviour and still screen, so far; see [front-end-pages.md](front-end-pages.md).
 
 ## Not now
 

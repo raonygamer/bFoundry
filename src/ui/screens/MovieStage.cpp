@@ -1,5 +1,6 @@
 #include "MovieStage.hpp"
 
+#include <foundry/GAllocator.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/fixes/ContainerLayout.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
@@ -7,7 +8,10 @@
 #include <foundry/ui/scene/NodeTree.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
 
+#include <algorithm>
 #include <cstring>
+#include <map>
+#include <string>
 
 namespace foundry::ui::screens
 {
@@ -66,5 +70,24 @@ namespace foundry::ui::screens
         }
         const GPointer<const fixes::layout::ContainerEntry> entry = black::FrontEnd::findMovie(movie, GPointer<fixes::layout::FrontEnd>::of(frontEnd));
         return entry && entry->Movie && page < entry->Movie->PageCount ? entry->Movie->Pages[page] : 0;
+    }
+
+    bjit::Address texturePage(std::string_view movie, std::uint32_t page)
+    {
+        // On the title's thread.
+        static std::map<std::string, GPointer<char>, std::less<>> s_Names;
+        auto found = s_Names.find(movie);
+        if (found == s_Names.end())
+        {
+            const GPointer<char> copy = GAllocator::allocate<char>(static_cast<std::uint32_t>(movie.size() + 1));
+            if (!copy)
+            {
+                return 0;
+            }
+            std::ranges::copy(movie, copy.get());
+            copy[static_cast<std::ptrdiff_t>(movie.size())] = '\0';
+            found = s_Names.emplace(std::string(movie), copy).first;
+        }
+        return texturePage(GPointer<const char>(found->second), page);
     }
 }
