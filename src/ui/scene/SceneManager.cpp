@@ -294,6 +294,14 @@ namespace foundry::ui::scene
             Scene& scene = *m_Stack[index];
             guarded(scene, "update", [&]
             {
+                if (!scene.interactive())
+                {
+                    SceneInput none;
+                    scene.update(time, none);
+                    animate(scene.m_Nodes, time.Delta);
+                    scene.m_Nodes.update(laidOn);
+                    return;
+                }
                 scene.update(time, input);
                 animate(scene.m_Nodes, time.Delta);
                 // Where its nodes are now, for the pointer and the directions.

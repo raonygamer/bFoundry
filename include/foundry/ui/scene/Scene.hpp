@@ -116,6 +116,18 @@ namespace foundry::ui::scene
             return m_Layer;
         }
 
+        // Whether it takes input: one that does not updates with none, its focus left as it
+        // is, and passes what it is given on to the scenes below and the game, unless modal.
+        bool interactive() const noexcept
+        {
+            return m_Interactive;
+        }
+
+        void setInteractive(bool interactive) noexcept
+        {
+            m_Interactive = interactive;
+        }
+
         // Before it is pushed; on the stack, it stays where it is.
         void setLayer(SceneLayer layer) noexcept
         {
@@ -186,6 +198,7 @@ namespace foundry::ui::scene
         bool m_HidesMenus = false;
         bool m_WantsText = false;
         SceneLayer m_Layer = SceneLayer::Screen;
+        bool m_Interactive = true;
         NodeID m_Focused;
     };
 }

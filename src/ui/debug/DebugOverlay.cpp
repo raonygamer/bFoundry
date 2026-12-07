@@ -56,6 +56,8 @@ namespace foundry::ui::debug
         constexpr float WheelRows = 3.f;
         // How often the pages loaded are listed again, in seconds.
         constexpr float PagesEvery = 0.5f;
+        // The panel's opacity while the game has the input.
+        constexpr float LeftOpacity = 0.55f;
 
         // The front end's curtains and the menus' rows, as the movies colour them.
         constexpr Colour Curtain = rgba(9, 16, 16, 0xD8);
@@ -233,6 +235,17 @@ namespace foundry::ui::debug
         protected:
             void update(const FrameTime& time, SceneInput& input) override
             {
+                // A click outside the panel gives the input back to the game.
+                if (const std::optional<Point> pointer = input.pointer(); interactive() && input.clicked() && pointer && !onPanel(*pointer))
+                {
+                    playSound(black::FrontEnd::Sound::Collapse);
+                    setInteractive(false);
+                    setModal(false);
+                }
+                if (const float opacity = interactive() ? 1.f : LeftOpacity; nodes().transform(m_Panel).Opacity != opacity)
+                {
+                    nodes().editTransform(m_Panel).Opacity = opacity;
+                }
                 if (m_PendingFilm)
                 {
                     if (layout::FrontEndState* const state = layout::FrontEndState::current())
@@ -366,6 +379,7 @@ namespace foundry::ui::debug
                 NodeTree& tree = nodes();
                 // The panel, on the left: the curtain, the rail and what it frames, overlaid.
                 const NodeID panel = tree.create(tree.root(), "panel");
+                m_Panel = panel;
                 Layout& panelLayout = tree.editLayout(panel);
                 panelLayout.Width = Length::fixed(PanelWidth);
                 panelLayout.Margin = Edges::all(PanelMargin);
@@ -759,6 +773,20 @@ namespace foundry::ui::debug
                 }
             }
 
+            // Whether point, in canvas units, falls on the panel as it is drawn.
+            bool onPanel(Point point) const
+            {
+                const NodeTree& tree = nodes();
+                Affine inverse;
+                if (!tree.world(m_Panel).invert(inverse))
+                {
+                    return false;
+                }
+                const Point local = inverse.apply(point);
+                const Point size = tree.slot(m_Panel).size();
+                return local.X >= 0.f && local.Y >= 0.f && local.X <= size.X && local.Y <= size.Y;
+            }
+
             // The wheel scrolls the list; the keys scroll it to the focus.
             void scroll(const SceneInput& input)
             {
@@ -801,6 +829,7 @@ namespace foundry::ui::debug
             Tab m_Tab = Tab::Missions;
             std::vector<TabButton> m_Tabs;
             std::vector<Row> m_Rows;
+            NodeID m_Panel;
             NodeID m_GameStatus;
             NodeID m_PageStatus;
             NodeID m_FilmStatus;
@@ -860,6 +889,14 @@ namespace foundry::ui::debug
         m_Held = held;
         if (!pressed)
         {
+            return;
+        }
+        if (open() && !m_Shown->interactive())
+        {
+            // Shown but left: focused again.
+            playSound(black::FrontEnd::Sound::Expand);
+            m_Shown->setInteractive(true);
+            m_Shown->setModal(true);
             return;
         }
         if (open())

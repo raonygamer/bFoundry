@@ -70,11 +70,15 @@ namespace foundry::input
 
     void MenuPointer::update(layout::FrontEnd& frontEnd)
     {
+        // While the runtime's scenes take the input, the window stays in menu mode for their
+        // pointer, which the scene stack also asks for at the frame's end: the two never
+        // disagree, which would hide and show the cursor each frame.
+        const bool suspended = m_Suspended && m_Suspended();
         const bool menu = interactive(frontEnd.page());
-        m_Window.setMenu(menu);
+        m_Window.setMenu(menu || suspended);
         const std::int32_t wheel = m_Window.takeWheel();
         bool down = false;
-        const std::optional<std::array<float, 2>> pointer = menu && !(m_Suspended && m_Suspended()) ? m_Window.visible(down) : std::nullopt;
+        const std::optional<std::array<float, 2>> pointer = menu && !suspended ? m_Window.visible(down) : std::nullopt;
         const bool click = down && !m_Down;
         m_Down = down;
         if (pointer && frontEnd.WaitingForStart != 0 && click)

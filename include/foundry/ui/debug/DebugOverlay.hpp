@@ -28,8 +28,10 @@ namespace foundry::ui
 namespace foundry::ui::debug
 {
     // The debug overlay, which F7 opens and closes, as Back closes it: a scene over every
-    // other (SceneLayer::Overlay), modal, so that the mouse shows and the game reads nothing,
-    // to play the front end's films and open its pages, native or the game's movies. See
+    // other (SceneLayer::Overlay), modal while focused, so that the mouse shows and the game
+    // reads nothing. A click outside its panel leaves it shown, dimmed, and gives the input
+    // back to the game; F7 then focuses it again. It starts the missions, plays the front
+    // end's films and opens its pages, native or the game's movies. See
     // docs/debug-overlay.md. On the title's thread.
     class FOUNDRY_API DebugOverlay
     {
@@ -50,7 +52,7 @@ namespace foundry::ui::debug
         runner::Input* m_Input;
         text::NativeFont* m_Font;
         // The scene shown, by its address alone: it closes itself on Back.
-        const scene::Scene* m_Shown = nullptr;
+        scene::Scene* m_Shown = nullptr;
         bool m_Held = false;
     };
 }

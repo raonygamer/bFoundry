@@ -40,7 +40,7 @@
 namespace foundry
 {
     // The manifest's "api_version" for this ABI.
-    inline constexpr std::uint32_t ModABIVersion = 39;
+    inline constexpr std::uint32_t ModABIVersion = 40;
 
     // What a mod is started with. Valid until the mod stops.
     struct ModContext

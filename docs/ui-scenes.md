@@ -69,6 +69,7 @@ What a scene says about itself:
 - **modal:** input stops at it. The scenes below get none, and the game gets none either (see "Input" below).
 - **opaque:** it covers the whole screen, so the scenes below it are not drawn. They still update, unless a modal scene above has taken the input.
 - **hidesMenus:** the game's Apt menus are not drawn while it is on the stack, as the runtime does by skipping `AptDisplay` at 0x121EC1. FMVs and the HUD are not part of that call, so they still show.
+- **interactive:** whether it takes input, true by default. One that does not updates with no input, its focus left as it is, and the input goes on to the scenes below and, unless it is modal, to the game; the debug overlay leaves it so as a click falls outside its panel.
 - **layer:** where it stands on the stack (`SceneLayer`): the screens, as the front end's pages, then over them the overlays, as the debug overlay ([debug-overlay.md](debug-overlay.md)). A scene is pushed on top of its layer, so a page pushed while an overlay is open goes under it.
 - **wantsText:** while the top scene that wants text has no modal scene over it, the window gathers typed characters (`DesktopWindow::setTextEntry`, or `runner::Input::setTextInput` without the controls), the keys press nothing of the controller's but pause, and `SceneInput::text()` gives the characters. A page's scene, which is not modal, can so take typing, as the virtual keyboard does.
 

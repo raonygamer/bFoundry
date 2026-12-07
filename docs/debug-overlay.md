@@ -1,6 +1,6 @@
 # Debug overlay
 
-F7 opens and closes the debug overlay, and Back (Escape) closes it too. It is a scene of the runtime's own (`src/ui/debug/DebugOverlay.cpp`), on the overlay layer (`SceneLayer::Overlay`), so the pages the front end pushes while it is open stay under it. It is modal while open: the game reads no input, the mouse shows, and its rows are focused by the pointer, selected by a click and scrolled by the wheel, or moved through with the keys or a controller.
+F7 opens and closes the debug overlay, and Back (Escape) closes it too. It is a scene of the runtime's own (`src/ui/debug/DebugOverlay.cpp`), on the overlay layer (`SceneLayer::Overlay`), so the pages the front end pushes while it is open stay under it. It is modal while focused: the game reads no input, the mouse shows, and its rows are focused by the pointer, selected by a click and scrolled by the wheel, or moved through with the keys or a controller. A click outside its panel leaves it shown, dimmed, and gives the input back to the game (`Scene::setInteractive(false)`, not modal): the mouse turns the view again, and Escape pauses the game. F7 then focuses it again, and F7 while it is focused closes it.
 
 It sounds as the front end's menus do, with the game's own sounds (`FrontEnd::playSound`): f_expand as it opens and f_colapse as it closes, f_scroll as the focus moves, f_map as a tab is chosen, and f_proceed where a row acts or f_cancel where it cannot. They play where the game's sound player is there (`FrontEnd::soundSystem`, which `playSound` reads unchecked).
 
