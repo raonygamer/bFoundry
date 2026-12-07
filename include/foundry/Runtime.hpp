@@ -12,10 +12,10 @@
 #include <foundry/mods/ModManager.hpp>
 #include <foundry/translation/TranslationRules.hpp>
 #include <foundry/ui/FrameEnd.hpp>
+#include <foundry/ui/FrontEndPageRegistry.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
-#include <foundry/ui/screens/LoadingScreen.hpp>
 
 #include <runner/Context.hpp>
 
@@ -69,6 +69,12 @@ namespace foundry
             return m_Scenes;
         }
 
+        // The scenes in place of the front end's movies, the runtime's own pages among them.
+        ui::FrontEndPageRegistry& pages() noexcept
+        {
+            return m_Pages;
+        }
+
         i18n::Internationalization& texts() noexcept
         {
             return m_Texts;
@@ -106,9 +112,9 @@ namespace foundry
         // After the features, whose canvas and input it uses, and before the mods, whose
         // scenes it may hold until it is destroyed after them.
         ui::scene::SceneManager m_Scenes;
-        // The runtime's screens in place of the front end's movies, whose scenes it takes off
-        // before the stack goes.
-        ui::screens::LoadingScreen m_Loading;
+        // The scenes in place of the front end's movies, which it takes off before the stack
+        // goes, and before the mods, which may replace movies.
+        ui::FrontEndPageRegistry m_Pages;
         mods::ModManager m_Mods;
         // After the mods, which it starts and stops as the game enters and leaves gameplay.
         mods::GameplayWatch m_Gameplay;

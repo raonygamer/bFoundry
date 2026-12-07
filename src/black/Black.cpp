@@ -110,6 +110,7 @@ namespace black
     // Looks for "f_scroll", "f_map" and "p_scroll" in the name (0x2AC288, 0x2AC28C,
     // 0x2AC284) and keeps the number where it finds one: f_scroll's at 0x2F4160, 0x2F4148
     // and 0x2F4174, f_map's at 0x2F4128, p_scroll's at 0x2F4144.
+    constinit GPointer<GPointer<const char>>::Resolved FrontEnd::soundNames = { "FrontEnd::soundNames", 0x002AC284 };
     constinit GFunction<std::uint32_t(std::uint32_t, std::uint32_t, GPointer<const char>)>::Resolved FrontEnd::loadSound = { "FrontEnd::loadSound", Cdecl, { 0x00113DE0, "A1 ? ? ? ? 56 57 8B 7C 24 14 50 57 E8" } };
     // Calls installAptFuncs (0x122037), then
     // AptAllocatorInitialize (0x12205C) and AptInitialize (0x1220F3).
@@ -119,6 +120,10 @@ namespace black
     constinit GPointer<void>::Resolved FrontEnd::stopApt = { "FrontEnd::stopApt", { 0x00122210, "56 57 8D B3 A8 13 00 00 BF 04 00 00 00" }, SymbolKind::Function };
     // 77 calls, each after mov ecx, name and push function.
     constinit GPointer<void>::Resolved FrontEnd::registerNative = { "FrontEnd::registerNative", { 0x00112FC0, "53 8B 5C 24 08 8B C1" }, SymbolKind::Function };
+    // Sets Game + 0x20264 and clears the profile state (0x113550).
+    constinit GFunction<void(GPointer<const char>)>::Resolved FrontEnd::StartBootCheckProfile = { "FrontEnd::StartBootCheckProfile", Cdecl, { 0x00113550, "A1 ? ? ? ? B9 01 00 00 00 89 88 ? ? ? ? A1" } };
+    // atoi of its first parameter; for 0, sets the front end's start listener (0x11A750).
+    constinit GFunction<void(GPointer<const char>)>::Resolved FrontEnd::ListenForPlayer = { "FrontEnd::ListenForPlayer", Cdecl, { 0x0011A7F0, "8B 44 24 04 50 E8 ? ? ? ? 83 C4 04 85" } };
     // Searches the 0x70 entries of 0x14 bytes at +0xC for the hash or a free one.
     constinit GPointer<void>::Resolved FrontEnd::bindVariable = { "FrontEnd::bindVariable", { 0x001146A0, "33 C0 8D 4F 0C 8B 11 3B D6 74 13 83 FA FF 74 0E 40 83 C1 14 83 F8 70 7C EC" }, SymbolKind::Function };
     // pfnLoadAnimation calls it first; the widescreen "%s_wide" lookup at 0x122421.
@@ -231,10 +236,13 @@ namespace black
             &FrontEnd::draw,
             &FrontEnd::rebuildText,
             &FrontEnd::playSound,
+            &FrontEnd::soundNames,
             &FrontEnd::loadSound,
             &FrontEnd::startApt,
             &FrontEnd::stopApt,
             &FrontEnd::registerNative,
+            &FrontEnd::StartBootCheckProfile,
+            &FrontEnd::ListenForPlayer,
             &FrontEnd::bindVariable,
             &FrontEnd::findMovie,
             &FrontEnd::rememberPage,

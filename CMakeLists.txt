@@ -227,8 +227,10 @@ add_library(bFoundry SHARED
     src/ui/FocusGraph.cpp
     src/ui/FrameEnd.cpp
     src/ui/FrontEndUpdate.cpp
+    src/ui/FrontEndPageRegistry.cpp
     src/ui/MenuFont.cpp
     src/ui/MenuScript.cpp
+    src/ui/PageScene.cpp
     src/ui/PointerNavigation.cpp
     src/ui/animation/ClipViewport.cpp
     src/ui/animation/MenuAnimation.cpp
@@ -254,7 +256,7 @@ add_library(bFoundry SHARED
     src/ui/scene/SceneInput.cpp
     src/ui/scene/SceneManager.cpp
     src/ui/screens/LoadingScene.cpp
-    src/ui/screens/LoadingScreen.cpp
+    src/ui/screens/PressStartScene.cpp
 )
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")

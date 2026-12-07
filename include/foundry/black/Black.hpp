@@ -146,9 +146,29 @@ namespace black
         FOUNDRY_API static GFunction<void()>::Resolved draw;
         // Makes the front end's text again, on its player.
         FOUNDRY_API static GFunction<void()>::Resolved rebuildText;
-        // Plays a front end sound by its number, as Apt's StartSound callback, which the
-        // game installs at gAptFuncs + 0x5C: a movie's sound character's number (cdecl).
+        // The front end's sounds, f_start.wav to f_scroll.wav of FEAudio.awd, by their
+        // numbers in it, which playSound takes.
+        enum class Sound : std::uint32_t
+        {
+            Start = 1,
+            ScBack = 2,
+            Confirm = 3,
+            Back = 4,
+            Collapse = 5,
+            Expand = 6,
+            Cancel = 7,
+            Proceed = 8,
+            Map = 9,
+            Scroll = 10,
+        };
+
+        // Plays a front end sound by its number: sprintf("%d"), then the sound of that name
+        // on the game's sound player (0x1489D0, 0x148BF0); Apt's StartSound callback, which
+        // the game installs at gAptFuncs + 0x5C (cdecl).
         FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved playSound;
+        // The names loadSound keeps the numbers of, the game's own strings: "p_scroll",
+        // "f_scroll" and "f_map" (0x113DE0).
+        FOUNDRY_API static GPointer<GPointer<const char>>::Resolved soundNames;
         // Apt's LoadSound callback, which the game installs at gAptFuncs + 0x54: Apt hands it
         // each sound of a movie it loads, by the name a movie exports it by ("f_map.wav"),
         // and its number. It keeps the numbers of f_scroll, f_map and p_scroll, which the
@@ -163,6 +183,16 @@ namespace black
         // Registers a native ActionScript calls by name: the name in ECX, the function
         // pushed.
         FOUNDRY_API static GPointer<void>::Resolved registerNative;
+        // Natives the page groups register by these names (registerNative), which the front
+        // end's update runs as a page's script asks (0x112F85): each takes the call's three
+        // parameters, FrontEnd::Parameters (cdecl).
+        //
+        // Has the boot's profile check run, PRESS START's action on Xbox (registered at
+        // 0x121117).
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved StartBootCheckProfile;
+        // With "0", has the front end take the next start press of any controller as the
+        // player's (FrontEnd::WaitingForStart, 0x11A807); registered at 0x11A858.
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved ListenForPlayer;
         // Binds a value to an extern variable's name hash in the front end's table: the front
         // end in EDI, the hash in ESI, the value pushed.
         FOUNDRY_API static GPointer<void>::Resolved bindVariable;

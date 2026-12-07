@@ -79,6 +79,8 @@ namespace foundry::fixes::layout
         // The film playing: an index into black::FrontEnd::films, which StartVideoPage
         // writes as Game + 0x2042C (0x1F8DE8) and the state's update reads (0x20ED1A).
         std::uint32_t Film;
+        // Whether the film loops, FELoopFmv, which the state's enter binds (0x20F3E6).
+        std::uint32_t LoopFilm;
 
         static FrontEndState* current() noexcept
         {
@@ -89,7 +91,7 @@ namespace foundry::fixes::layout
 
     static_assert(offsetof(FrontEndState, Films) == 0x4C);
     static_assert(offsetof(FrontEndState, Films) + offsetof(FilmPlayer, State) == 0x1F4);
-    static_assert(offsetof(FrontEndState, Film) == 0x20C);
+    static_assert(offsetof(FrontEndState, Film) == 0x20C && offsetof(FrontEndState, LoopFilm) == 0x210);
 
     // A native a page's script can call: the hash of its name, as black::nameHash makes it,
     // and the function, which takes the call's parameters (0x112F85). Empty where Hash is 0.
@@ -206,7 +208,11 @@ namespace foundry::fixes::layout
         Padding<4> Unknown3888;
         // Nonzero while the page shown goes out.
         std::uint32_t Leaving;
-        Padding<0x390F - 0x3890> Unknown3890;
+        Padding<4> Unknown3890;
+        // FEAllowAttractMode: whether the attract film plays once the page is left idle,
+        // which the front end's enter binds (0x1227A9).
+        std::uint32_t AllowAttractMode;
+        Padding<0x390F - 0x3898> Unknown3898;
         // Nonzero once the front end has started (read at 0x124358).
         std::uint8_t Ready;
 
@@ -252,7 +258,7 @@ namespace foundry::fixes::layout
     static_assert(offsetof(FrontEnd, StageScaleX) == 0x3710 && offsetof(FrontEnd, StageScaleY) == 0x3714);
     static_assert(offsetof(FrontEnd, PageState) == 0x381C && offsetof(FrontEnd, Page) == 0x3840);
     static_assert(offsetof(FrontEnd, Requested) == 0x3884 && offsetof(FrontEnd, Leaving) == 0x388C);
-    static_assert(offsetof(FrontEnd, Ready) == 0x390F);
+    static_assert(offsetof(FrontEnd, AllowAttractMode) == 0x3894 && offsetof(FrontEnd, Ready) == 0x390F);
 
     // An entry of the film table: whether the film is a menu's looping background, and the
     // format of its file name, as "LO_%s_%s" for the logos.

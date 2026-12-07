@@ -1,6 +1,8 @@
 #include "LoadingScene.hpp"
 
 #include <foundry/GPointer.hpp>
+#include <foundry/Logger.hpp>
+#include <foundry/apt/MovieData.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/game/NameHash.hpp>
 #include <foundry/ui/MenuFont.hpp>
@@ -15,6 +17,7 @@
 #include <cstring>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -388,9 +391,20 @@ namespace foundry::ui::screens
         }
     }
 
+    std::unique_ptr<PageScene> LoadingScene::make()
+    {
+        const std::optional<apt::MovieData> data = apt::MovieData::find(Movie);
+        const bjit::Address texture = data ? data->page(0) : 0;
+        if (texture == 0)
+        {
+            Logger::warn("ui: loading screen: texture not loaded");
+            return nullptr;
+        }
+        return std::make_unique<LoadingScene>(texture);
+    }
+
     LoadingScene::LoadingScene(bjit::Address texture)
     {
-        setModal(false);
         NodeTree& tree = nodes();
         const NodeID background = tree.create(tree.root(), "background");
         tree.add<Fill>(background, Fill{ .Tint = rgba(0, 0, 0) });
