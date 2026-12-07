@@ -90,10 +90,16 @@ namespace foundry::ui::scene
         return Standing.value_or(drawn.Standing) == Side::Right ? curtain.X : curtain.X + curtain.Width;
     }
 
+    float RulerBlueprint::railBack() const noexcept
+    {
+        const Rect bar = rail();
+        return Standing.value_or(design(Type).Standing) == Side::Right ? bar.X + bar.Width : bar.X;
+    }
+
     float RulerBlueprint::contentEdge() const noexcept
     {
         const bool right = Standing.value_or(design(Type).Standing) == Side::Right;
-        return curtainEdge() + (right ? ContentInset : -ContentInset);
+        return railBack() + (right ? ContentInset : -ContentInset);
     }
 
     Rect RulerBlueprint::rail() const noexcept

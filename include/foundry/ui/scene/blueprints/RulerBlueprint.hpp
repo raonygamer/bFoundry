@@ -40,14 +40,17 @@ namespace foundry::ui::scene
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
         Colour Curtain = rgba(9, 16, 16, 217);
         bool Scrolls = true;
-        // How far in from its curtain's edge what it frames on its curtain stands: a page's
-        // column. A selector's line runs from the curtain's edge to its box.
+        // How far in from its rail's back, the rail's edge on its curtain's side, what it
+        // frames on its curtain stands: a page's column. A selector's line runs from the
+        // rail's back to its box.
         float ContentInset = 30.f;
 
         // Where its curtain starts across from its point: the edge that faces the page.
         float curtainEdge() const noexcept;
+        // Where its rail's edge on its curtain's side stands across from its point.
+        float railBack() const noexcept;
         // Where what it frames on its curtain starts across from its point: ContentInset in
-        // from the curtain's edge.
+        // from its rail's back.
         float contentEdge() const noexcept;
         // Its rail, its bar, from its point.
         Rect rail() const noexcept;

@@ -77,7 +77,7 @@ namespace foundry::ui::screens
 
         // Main's ButtonSelector, common's Button_Selector_Animation, on the focused row
         // (LockSelectorPos): its box, open, 250 by 26, its bars 2 wide, its left line from
-        // the ruler_ line 2's curtain's edge, its right running to the screen's edge. Laid
+        // the ruler_ line 2's rail's back, its right running to the screen's edge. Laid
         // out on the row, centred down it, its box reaching a little left of the row to frame
         // the label.
         constexpr Point SelectorBox = { 250.f, 26.f };
@@ -272,13 +272,13 @@ namespace foundry::ui::screens
             blueprint.construct(tree, holder);
             m_Rulers[static_cast<std::size_t>(side)] = { holder, -blueprint.railEdge() };
         }
-        // From the ruler_ line 2's curtain's edge, as it carries it in and out, to the screen's
+        // From the ruler_ line 2's rail's back, as it carries it in and out, to the screen's
         // right edge, as high as the stage: the page, its column where the ruler has its
         // content (RulerBlueprint::ContentInset). In it,
         // the menu, the logo with the rows under it, from the top, growing down, and the
         // prompts, from the bottom, growing up. The rows show as many as fit above the
         // prompts, scrolling to the focus.
-        const float pageEdge = Rest.Line.X + lineRuler.curtainEdge();
+        const float pageEdge = Rest.Line.X + lineRuler.railBack();
         const NodeID right = tree.create(scaled, "right-of-centre");
         Layout& rightLayout = tree.editLayout(right);
         rightLayout.Width = Length::fraction(0.5f);
@@ -308,7 +308,7 @@ namespace foundry::ui::screens
         m_RowsNode = tree.create(m_RowsView, "rows");
         tree.add<Stack>(m_RowsNode, Stack{});
         // Under the rows, on the focused one, the selector: from the page's edge, the
-        // ruler's curtain's, where its left line starts, to the screen's edge.
+        // ruler's rail's back, where its left line starts, to the screen's edge.
         m_Selector = tree.create(m_RowsNode, "selector");
         Layout& selectorLayout = tree.editLayout(m_Selector);
         selectorLayout.Absolute = true;
