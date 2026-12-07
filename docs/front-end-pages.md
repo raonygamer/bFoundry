@@ -32,7 +32,7 @@ The runtime replaces the front end's movies with native scenes, one page at a ti
 
 ## Timing
 
-A page's movie runs at 33 ms a frame. `PageScene::movieMilliseconds` scales elapsed time by the interface's menu speed. The title screen's opening is boosted as `MenuTiming` boosts it: `elapsed × speed + 5 × min(elapsed, 50)`. With animations off, openings and closings run through at once, their sounds still playing.
+A page's movie runs at 33 ms a frame. `PageScene::movieMilliseconds` scales elapsed time by the interface's menu speed. The title screen's opening is boosted as `MenuTiming` boosts it, `elapsed × speed + 5 × min(elapsed, 50)`, but only through its hold, once the rulers have parted (frames 24 to 124): their motion plays at the menu speed. With animations off, openings and closings run through at once, their sounds still playing.
 
 ## PRESS START
 
@@ -52,7 +52,7 @@ The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE siz
 - **Lines**: the game's text drawing (`0xD7760`) advances a line by the text's size, with no leading. A line feed advances, a carriage return is skipped, and wrapping breaks between words at the field's width. Lines whose top falls below the field's height are not drawn. `Text::WrapWidth` and `Text::MaxHeight` do the same.
 
 - **Prepare** (the movie's `PagePrepare`): the second film (`FrontEndState::Film` 2), looped (`LoopFilm` 1), and the attract mode (`FrontEnd::AllowAttractMode` 1). SNDOpen sounds 9 frames in.
-- **Opening**: Main's frames up to 124, boosted.
+- **Opening**: Main's frames up to 124, the hold after the rulers part (24 on) boosted.
 - **Opened** (Main's frame 124): `ListenForPlayer("0")` (`0x11A7F0`). It sets `WaitingForStart`, and the game takes the next start press of any controller as the player's.
 - **Start**: with Confirm in `FrontEnd::Input`, SNDSelect and `StartBootCheckProfile` (`0x113550`), the button's action on Xbox. Before the opening ends, the movie's Confirm plays SNDError, which its movie does not have, so nothing happens.
 - **Release**: SNDClose, then Main's frames 125 to 131.

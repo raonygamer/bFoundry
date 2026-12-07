@@ -365,8 +365,10 @@ namespace foundry::ui::screens
             m_Played = std::max(m_Played, OpenedAt);
             return;
         }
-        const bool opening = m_Played < OpenedAt;
-        m_Played += movieMilliseconds(time.Delta, opening && frontEnd->Leaving == 0 && frontEnd->requested().empty());
+        // The title screen's boost runs through the opening's hold, once the rulers have
+        // parted, never their motion.
+        const bool holding = m_Played >= static_cast<float>(Rest.Frame) * FrameMilliseconds && m_Played < OpenedAt;
+        m_Played += movieMilliseconds(time.Delta, holding && frontEnd->Leaving == 0 && frontEnd->requested().empty());
         if (!m_OpenSounded && m_Played >= OpenSoundAt)
         {
             m_OpenSounded = true;

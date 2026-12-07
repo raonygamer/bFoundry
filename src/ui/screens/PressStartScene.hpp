@@ -18,7 +18,7 @@ namespace foundry::ui::screens
     // opening has played, pulsing, over the selector, which opens then and runs to the
     // rulers' rails; the rulers at the sides part over the opening to reveal the rest and
     // close as it ends. It asks for the front end's second film, looped, and the attract
-    // mode; plays its opening, at the title screen's boost; then listens for any
+    // mode; plays its opening, its hold at the title screen's boost; then listens for any
     // controller's start, and on the press has the boot's profile check run. See
     // docs/front-end-pages.md.
     class PressStartScene final : public PageScene
