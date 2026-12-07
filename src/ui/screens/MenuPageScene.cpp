@@ -38,7 +38,7 @@ namespace foundry::ui::screens
         constexpr float FieldTextLeft = FieldInset.X + 2.f;
         // The page's margins down the stage: the logo at its top, the prompts at its foot.
         constexpr float PageTop = 36.f;
-        constexpr float PageBottom = 20.f;
+        constexpr float PageBottom = 12.f;
 
         // g_BLACK_Logo, of the front end's shared common movie (Common.bin): one shape,
         // 256 by 32, showing its image 21, BLACK_Logo.tif, the top eighth of common's only
