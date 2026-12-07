@@ -79,7 +79,9 @@ namespace foundry::ui::scene
             const float bar = centre.X + side * half.X * shown.BarAt;
             painter.rectangle(between(bar - BarWidth / 2.f, bar + BarWidth / 2.f, barTop, barBottom), lines);
             const float from = centre.X + side * half.X * shown.LineFrom;
-            const float to = centre.X + side * (half.X + (centre.X - half.X) * shown.LineTo);
+            // The movie's lines run past their length as they open; they stop at the slot's
+            // edge.
+            const float to = centre.X + side * std::min(half.X + (centre.X - half.X) * shown.LineTo, centre.X);
             painter.rectangle(between(from, to, lineTop, lineTop + LineThickness), lines);
         }
     }
