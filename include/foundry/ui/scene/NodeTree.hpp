@@ -275,6 +275,11 @@ namespace foundry::ui::scene
         NodeID create(NodeID parent, std::string_view name = {});
         // Destroys node, its children and their components. Not the root.
         void destroy(NodeID node);
+        // Moves node to just before or after sibling, a child of the same parent, among its
+        // siblings: where it is laid out and drawn. False, and nothing moved, where they are
+        // not siblings.
+        bool moveBefore(NodeID node, NodeID sibling);
+        bool moveAfter(NodeID node, NodeID sibling);
 
         bool alive(NodeID node) const noexcept
         {
@@ -550,6 +555,11 @@ namespace foundry::ui::scene
             return found == m_TypeOf.end() ? nullptr : static_cast<ComponentArray<T>*>(m_Storages[found->second].get());
         }
 
+        // Takes node out of its parent's children, and puts it back after previous, or first
+        // where none.
+        void unlink(std::uint32_t node) noexcept;
+        void link(std::uint32_t node, std::uint32_t parent, std::uint32_t previous) noexcept;
+        bool siblings(NodeID node, NodeID sibling) const noexcept;
         void removeComponent(std::uint16_t type, std::uint32_t node, std::uint32_t index) noexcept;
         // Removes the type's components and its storage, whose slot stays empty.
         void dropStorage(std::uint16_t type) noexcept;
@@ -572,6 +582,9 @@ namespace foundry::ui::scene
         std::vector<ColourTransform> m_Colours;
         std::vector<ContentSpace> m_Spaces;
         std::vector<std::uint32_t> m_Free;
+        // The children of the nodes being drawn whose children are layered, in the order
+        // they are drawn: reused from draw to draw.
+        mutable std::vector<std::uint32_t> m_DrawOrder;
         std::vector<std::unique_ptr<ComponentStorage>> m_Storages;
         std::unordered_map<std::type_index, std::uint16_t> m_TypeOf;
         NodeID m_Root;

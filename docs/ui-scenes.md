@@ -218,6 +218,7 @@ tree.add<MyFill>(panel, rgba(10, 12, 10, 200));
 A `NodeID` is an index and a generation. Destroying a node raises its index's generation, so a handle kept past it is no longer `alive`, and is never taken for the node made in its place. Hold nodes across frames by their handles.
 
 - `create(parent, name)` makes a node as the parent's last child; `destroy(node)` destroys it, its children and their components. The root (`root()`) covers the canvas and is never destroyed.
+- `moveBefore(node, sibling)` and `moveAfter(node, sibling)` move a node among its siblings, which changes where it is laid out (in a `Stack`) and drawn; they refuse nodes that are not siblings.
 - `parent`, `firstChild` and `nextSibling` walk the tree; `find(from, "a/b")` finds a descendant by its names.
 
 ### Layout
@@ -238,7 +239,7 @@ Layout runs only where something changed. `editLayout` marks the node and the no
 
 ### Transform
 
-Each node has a `Transform`, which moves it from its slot without laying anything out: `Translation`, `Scale` and `Rotation` around its `Pivot` (0 to 1 of its slot), `Opacity`, `Colour`, `Clip` and `Visible`. `Clip`, where set, cuts what the node and its children draw to a rectangle in its own units, from its slot's origin, within its parents' clips; where it is empty, neither is drawn. `Colour` is a colour transform, as Flash's: red, green and blue each by `Multiply`, plus `Add`; alpha is the opacity's. Children inherit it, opacity multiplying down and a parent's colour transform applying after its children's. A hidden node and its children are still laid out but not drawn. `editTransform` marks the node; `update` transforms the marked nodes and their children again. `world`, `opacity`, `colourTransform` and `shown` give each node's as last transformed.
+Each node has a `Transform`, which moves it from its slot without laying anything out: `Translation`, `Scale` and `Rotation` around its `Pivot` (0 to 1 of its slot), `Opacity`, `Colour`, `Clip`, `Layer` and `Visible`. `Layer` orders a node's drawing among its siblings', its children with it: lower layers first, the tree's order within one, its place in the tree, and so its layout, unchanged. Siblings all on layer 0 draw in the tree's order without sorting. `Clip`, where set, cuts what the node and its children draw to a rectangle in its own units, from its slot's origin, within its parents' clips; where it is empty, neither is drawn. `Colour` is a colour transform, as Flash's: red, green and blue each by `Multiply`, plus `Add`; alpha is the opacity's. Children inherit it, opacity multiplying down and a parent's colour transform applying after its children's. A hidden node and its children are still laid out but not drawn. `editTransform` marks the node; `update` transforms the marked nodes and their children again. `world`, `opacity`, `colourTransform` and `shown` give each node's as last transformed.
 
 ### Components
 

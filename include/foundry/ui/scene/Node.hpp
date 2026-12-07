@@ -146,6 +146,10 @@ namespace foundry::ui::scene
         // slot's origin: within its parents' clips, and to the box around it where it is
         // drawn rotated. Neither it nor its children are drawn where it is empty.
         std::optional<Rect> Clip;
+        // Where it is drawn among its siblings, with its children: after those of lower
+        // layers, before those of higher, in the tree's order within one. Its place in the
+        // tree, which layout follows, stays as it is.
+        std::int16_t Layer = 0;
         // A hidden node and its children are not drawn; they are still laid out.
         bool Visible = true;
 

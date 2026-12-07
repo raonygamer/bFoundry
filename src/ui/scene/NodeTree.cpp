@@ -67,18 +67,7 @@ namespace foundry::ui::scene
         m_Spaces[index] = {};
         if (parent)
         {
-            Record& above = m_Nodes[parent.Index];
-            made.Parent = parent.Index;
-            made.Previous = above.LastChild;
-            if (above.LastChild != NodeID::NoIndex)
-            {
-                m_Nodes[above.LastChild].Next = index;
-            }
-            else
-            {
-                above.FirstChild = index;
-            }
-            above.LastChild = index;
+            link(index, parent.Index, m_Nodes[parent.Index].LastChild);
         }
         markLayout(index);
         markTransform(index);
@@ -109,6 +98,53 @@ namespace foundry::ui::scene
             }
         }
         Record& gone = m_Nodes[node.Index];
+        unlink(node.Index);
+        markLayout(gone.Parent);
+        gone.Alive = false;
+        gone.Generation++;
+        m_Names[node.Index].clear();
+        m_Free.push_back(node.Index);
+        m_DrawingChanged = true;
+    }
+
+    bool NodeTree::moveBefore(NodeID node, NodeID sibling)
+    {
+        if (!siblings(node, sibling))
+        {
+            return false;
+        }
+        const std::uint32_t parent = m_Nodes[node.Index].Parent;
+        unlink(node.Index);
+        link(node.Index, parent, m_Nodes[sibling.Index].Previous);
+        markLayout(parent);
+        markTransform(node.Index);
+        m_DrawingChanged = true;
+        return true;
+    }
+
+    bool NodeTree::moveAfter(NodeID node, NodeID sibling)
+    {
+        if (!siblings(node, sibling))
+        {
+            return false;
+        }
+        const std::uint32_t parent = m_Nodes[node.Index].Parent;
+        unlink(node.Index);
+        link(node.Index, parent, sibling.Index);
+        markLayout(parent);
+        markTransform(node.Index);
+        m_DrawingChanged = true;
+        return true;
+    }
+
+    bool NodeTree::siblings(NodeID node, NodeID sibling) const noexcept
+    {
+        return alive(node) && alive(sibling) && node.Index != sibling.Index && node.Index != RootIndex && m_Nodes[node.Index].Parent == m_Nodes[sibling.Index].Parent;
+    }
+
+    void NodeTree::unlink(std::uint32_t node) noexcept
+    {
+        Record& gone = m_Nodes[node];
         Record& above = m_Nodes[gone.Parent];
         if (gone.Previous != NodeID::NoIndex)
         {
@@ -126,12 +162,33 @@ namespace foundry::ui::scene
         {
             above.LastChild = gone.Previous;
         }
-        markLayout(gone.Parent);
-        gone.Alive = false;
-        gone.Generation++;
-        m_Names[node.Index].clear();
-        m_Free.push_back(node.Index);
-        m_DrawingChanged = true;
+        gone.Previous = NodeID::NoIndex;
+        gone.Next = NodeID::NoIndex;
+    }
+
+    void NodeTree::link(std::uint32_t node, std::uint32_t parent, std::uint32_t previous) noexcept
+    {
+        Record& linked = m_Nodes[node];
+        Record& above = m_Nodes[parent];
+        linked.Parent = parent;
+        linked.Previous = previous;
+        linked.Next = previous != NodeID::NoIndex ? m_Nodes[previous].Next : above.FirstChild;
+        if (previous != NodeID::NoIndex)
+        {
+            m_Nodes[previous].Next = node;
+        }
+        else
+        {
+            above.FirstChild = node;
+        }
+        if (linked.Next != NodeID::NoIndex)
+        {
+            m_Nodes[linked.Next].Previous = node;
+        }
+        else
+        {
+            above.LastChild = node;
+        }
     }
 
     NodeID NodeTree::find(NodeID from, std::string_view path) const noexcept
@@ -421,9 +478,43 @@ namespace foundry::ui::scene
             painter.setColourTransform(m_Colours[node]);
             drawer.drawAt(drawer.indexOf(node), painter, m_Slots[node].size());
         }
-        for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+        const bool layered = [&]
         {
-            drawTree(child, painter);
+            for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+            {
+                if (m_Transforms[child].Layer != 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }();
+        if (!layered)
+        {
+            for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+            {
+                drawTree(child, painter);
+            }
+        }
+        else
+        {
+            // Its children by layer, in the tree's order within one, after those of the
+            // nodes being drawn above it; theirs follow, and are gone again as they end.
+            const std::size_t start = m_DrawOrder.size();
+            for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+            {
+                m_DrawOrder.push_back(child);
+            }
+            const std::size_t end = m_DrawOrder.size();
+            std::stable_sort(m_DrawOrder.begin() + static_cast<std::ptrdiff_t>(start), m_DrawOrder.end(), [this](std::uint32_t left, std::uint32_t right)
+            {
+                return m_Transforms[left].Layer < m_Transforms[right].Layer;
+            });
+            for (std::size_t at = start; at < end; at++)
+            {
+                drawTree(m_DrawOrder[at], painter);
+            }
+            m_DrawOrder.resize(start);
         }
         if (clip)
         {
