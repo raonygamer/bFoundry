@@ -24,7 +24,8 @@ namespace foundry::ui::scene
     // ticks scrolling as the movie keys them, and a dark curtain, 1000 by 600, hanging out
     // from it on its side. Its node is a point, the movie's origin for it, which the page
     // moves; the rest stands around it in its units. Mirrored where it stands on the side
-    // its type does not.
+    // its type does not. A page lays it out by its rail, its bar, whose edge facing the page
+    // the page's selectors run to.
     struct FOUNDRY_API RulerBlueprint final : NodeBlueprint
     {
         enum class Side : std::uint8_t
@@ -37,11 +38,15 @@ namespace foundry::ui::scene
         // Where unset, the side its type stands on.
         std::optional<Side> Standing;
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
-        Colour Curtain = rgba(16, 16, 9, 217);
+        Colour Curtain = rgba(9, 16, 16, 217);
         bool Scrolls = true;
 
         // Where its curtain starts across from its point: the edge that faces the page.
         float curtainEdge() const noexcept;
+        // Its rail, its bar, from its point.
+        Rect rail() const noexcept;
+        // Where its rail's edge that faces the page stands across from its point.
+        float railEdge() const noexcept;
 
         NodeID construct(NodeTree& tree, NodeID parent) const override;
     };

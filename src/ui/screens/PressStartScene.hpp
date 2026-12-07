@@ -13,10 +13,13 @@
 namespace foundry::ui::screens
 {
     // The title screen, PRESS START, in place of the front end's PressStart movie: the logo,
-    // PRESS START and the legal text over the game's film, as the movie places them on its
-    // stage, which UI SCALE sizes, PRESS START shown once the opening has played, pulsing, over the selector, which opens then; the rulers at the sides, which part over the opening to reveal the rest and close as it ends. It asks for the front end's second film, looped, and the attract mode;
-    // plays its opening, at the title screen's boost; then listens for any controller's
-    // start, and on the press has the boot's profile check run. See
+    // PRESS START and the legal text over the game's film, laid out centred on the movie's
+    // stage, which UI SCALE sizes, at the movie's heights. PRESS START shows once the
+    // opening has played, pulsing, over the selector, which opens then and runs to the
+    // rulers' rails; the rulers at the sides part over the opening to reveal the rest and
+    // close as it ends. It asks for the front end's second film, looped, and the attract
+    // mode; plays its opening, at the title screen's boost; then listens for any
+    // controller's start, and on the press has the boot's profile check run. See
     // docs/front-end-pages.md.
     class PressStartScene final : public PageScene
     {
@@ -52,7 +55,9 @@ namespace foundry::ui::screens
         // The right ruler's and the left's, and what they reveal.
         std::array<scene::NodeID, 2> m_Rulers;
         scene::NodeID m_Revealed;
-        // Where their curtains start across from their points.
+        // Where their rails' edges that face the page and their curtains start across from
+        // their points.
+        std::array<float, 2> m_RailEdges = {};
         std::array<float, 2> m_CurtainEdges = {};
         std::array<scene::NodeID, 2> m_Texts;
         std::array<GameStringText, 2> m_Strings;

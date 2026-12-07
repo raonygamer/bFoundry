@@ -15,8 +15,8 @@ namespace foundry::ui::scene
         // as parts of the open selector: the box's size, of the slot's; its opacity, of its
         // colour's; where the bars stand from the centre, of the half width, and their
         // height, of the open bars'; where the lines start from the centre, of the half
-        // width, and how far past the box's end they run, of LineLength; and the bars' and
-        // lines' opacity.
+        // width, and how far past the box's end they run, of the way to the slot's edge; and
+        // the bars' and lines' opacity.
         struct Key
         {
             float BoxWidth, BoxHeight, BoxOpacity;
@@ -67,8 +67,8 @@ namespace foundry::ui::scene
     {
         const Key shown = at(Frame);
         const Point centre = { size.X / 2.f, size.Y / 2.f };
-        const Point half = centre;
-        painter.rectangle({ centre.X - half.X * shown.BoxWidth, centre.Y - half.Y * shown.BoxHeight, size.X * shown.BoxWidth, size.Y * shown.BoxHeight }, faded(Box, shown.BoxOpacity));
+        const Point half = { std::min(BoxWidth.value_or(size.X), size.X) / 2.f, centre.Y };
+        painter.rectangle({ centre.X - half.X * shown.BoxWidth, centre.Y - half.Y * shown.BoxHeight, 2.f * half.X * shown.BoxWidth, size.Y * shown.BoxHeight }, faded(Box, shown.BoxOpacity));
 
         const Colour lines = faded(Lines, shown.Opacity);
         const float barTop = centre.Y - half.Y * shown.BarHeight;
@@ -79,7 +79,7 @@ namespace foundry::ui::scene
             const float bar = centre.X + side * half.X * shown.BarAt;
             painter.rectangle(between(bar - BarWidth / 2.f, bar + BarWidth / 2.f, barTop, barBottom), lines);
             const float from = centre.X + side * half.X * shown.LineFrom;
-            const float to = centre.X + side * (half.X + LineLength * shown.LineTo);
+            const float to = centre.X + side * (half.X + (centre.X - half.X) * shown.LineTo);
             painter.rectangle(between(from, to, lineTop, lineTop + LineThickness), lines);
         }
     }

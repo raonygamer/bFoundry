@@ -25,12 +25,14 @@ namespace foundry::ui::scene
             float Opacity = 1.f;
         };
 
-        // A ruler as its movie has it: its curtain, its pieces, and its ticks, whose slot
-        // starts a long tick and whose scroll is keyed by frame, looped.
+        // A ruler as its movie has it: its curtain, its pieces, among them its rail, and its
+        // ticks, whose slot starts a long tick and whose scroll is keyed by frame, looped: a
+        // tick spacing over the loop.
         struct Design
         {
             RulerBlueprint::Side Standing;
             Rect Curtain;
+            Rect Rail;
             std::span<const Piece> Pieces;
             Rect Ticks;
             std::span<const float> Scroll;
@@ -38,15 +40,17 @@ namespace foundry::ui::scene
 
         // ruler_ line 2 (common's 53): strips d3 and d5, the bar d9, and the ticks d7, which
         // its sprite 51 moves up, from 12.5 + 10 down by frame.
-        constexpr std::array LinePieces = { Piece{ "strip", { 5.f, -265.498f, 2.f, 552.996f } }, Piece{ "strip", { 0.f, -265.498f, 2.f, 552.996f } }, Piece{ "bar", { 10.05f, -235.5f, 5.f, 491.f } } };
+        constexpr Rect LineBar = { 10.05f, -235.5f, 5.f, 491.f };
+        constexpr std::array LinePieces = { Piece{ "strip", { 5.f, -265.498f, 2.f, 552.996f } }, Piece{ "strip", { 0.f, -265.498f, 2.f, 552.996f } }, Piece{ "bar", LineBar } };
         constexpr std::array<float, 10> LineScroll = { 0.f, -2.1f, -4.2f, -6.35f, -8.45f, -10.55f, -12.65f, -14.8f, -16.9f, -19.f };
-        constexpr Design Line = { RulerBlueprint::Side::Right, { 14.005f, -300.f, 999.99f, 600.f }, LinePieces, { 13.15f, -277.5f, 9.7f, 570.f }, LineScroll };
+        constexpr Design Line = { RulerBlueprint::Side::Right, { 14.005f, -300.f, 999.99f, 600.f }, LineBar, LinePieces, { 13.15f, -277.5f, 9.7f, 570.f }, LineScroll };
 
         // Rolling number& bar (common's 58): the squares d3 and d5, its sprite 56's bar and
         // strip, and the ticks d10, mirrored, which its sprite 57 moves down, from 4 + 10.
-        constexpr std::array RollingBarPieces = { Piece{ "square", { -58.f, -189.f, 4.f, 4.f } }, Piece{ "square", { -58.f, -195.f, 4.f, 4.f } }, Piece{ "bar", { -57.225f, -248.85f, 6.95f, 491.f } }, Piece{ "strip", { -47.2f, -288.348f, 2.f, 552.996f }, 0.6f } };
+        constexpr Rect RollingBarBar = { -57.225f, -248.85f, 6.95f, 491.f };
+        constexpr std::array RollingBarPieces = { Piece{ "square", { -58.f, -189.f, 4.f, 4.f } }, Piece{ "square", { -58.f, -195.f, 4.f, 4.f } }, Piece{ "bar", RollingBarBar }, Piece{ "strip", { -47.2f, -288.348f, 2.f, 552.996f }, 0.6f } };
         constexpr std::array<float, 20> RollingBarScroll = { 0.f, 1.f, 2.f, 3.f, 4.f, 5.05f, 6.05f, 7.05f, 8.05f, 9.05f, 10.05f, 11.05f, 12.05f, 13.05f, 14.05f, 15.1f, 16.1f, 17.1f, 18.1f, 19.1f };
-        constexpr Design RollingBar = { RulerBlueprint::Side::Left, { -1056.995f, -300.f, 999.99f, 600.f }, RollingBarPieces, { -65.f, -286.f, 9.7f, 570.f }, RollingBarScroll };
+        constexpr Design RollingBar = { RulerBlueprint::Side::Left, { -1056.995f, -300.f, 999.99f, 600.f }, RollingBarBar, RollingBarPieces, { -65.f, -286.f, 9.7f, 570.f }, RollingBarScroll };
 
         const Design& design(RulerType type) noexcept
         {
@@ -86,6 +90,18 @@ namespace foundry::ui::scene
         return Standing.value_or(drawn.Standing) == Side::Right ? curtain.X : curtain.X + curtain.Width;
     }
 
+    Rect RulerBlueprint::rail() const noexcept
+    {
+        const Design& drawn = design(Type);
+        return across(drawn.Rail, Standing.value_or(drawn.Standing) != drawn.Standing);
+    }
+
+    float RulerBlueprint::railEdge() const noexcept
+    {
+        const Rect bar = rail();
+        return Standing.value_or(design(Type).Standing) == Side::Right ? bar.X : bar.X + bar.Width;
+    }
+
     NodeID RulerBlueprint::construct(NodeTree& tree, NodeID parent) const
     {
         const Design& drawn = design(Type);
@@ -111,8 +127,12 @@ namespace foundry::ui::scene
             AnimationTrack scroll{ .Property = AnimatedProperty::TranslationY };
             for (std::size_t frame = 0; frame < drawn.Scroll.size(); frame++)
             {
-                scroll.Keys.push_back({ static_cast<float>(frame) * FrameSeconds, ticksBox.Y + drawn.Scroll[frame], Curve::Step });
+                scroll.Keys.push_back({ static_cast<float>(frame) * FrameSeconds, ticksBox.Y + drawn.Scroll[frame] });
             }
+            // A spacing on, where the loop starts again, drawn as it started: smooth between
+            // the frames, the last's included.
+            const float spacing = drawn.Scroll.back() < 0.f ? -RulerTicks{}.Spacing : RulerTicks{}.Spacing;
+            scroll.Keys.push_back({ clip->Length, ticksBox.Y + spacing });
             clip->Tracks.push_back(std::move(scroll));
             tree.add<Animation>(ticks, Animation{ .Clip = std::move(clip), .AtEnd = Animation::Ending::Loop });
         }
