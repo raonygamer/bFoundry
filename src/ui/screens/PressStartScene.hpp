@@ -58,7 +58,7 @@ namespace foundry::ui::screens
         std::array<scene::NodeID, 2> m_Revealed;
         // Where their rails' edges that face the page stand across from their points.
         std::array<float, 2> m_RailEdges = {};
-        std::array<scene::NodeID, 2> m_Texts;
+        std::array<scene::NodeID, 3> m_Texts;
         std::array<GameStringText, 2> m_Strings;
         bool m_HasFont = false;
         // Milliseconds of the movie played since it opened, or since it was let go.

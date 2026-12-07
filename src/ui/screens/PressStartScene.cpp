@@ -4,6 +4,7 @@
 
 #include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>
+#include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/interface/MenuTiming.hpp>
@@ -13,11 +14,14 @@
 #include <foundry/ui/scene/blueprints/RulerBlueprint.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
 #include <foundry/ui/scene/components/Image.hpp>
+#include <foundry/ui/scene/components/Stack.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <format>
+#include <string>
 #include <utility>
 
 namespace foundry::ui::screens
@@ -169,6 +173,9 @@ namespace foundry::ui::screens
         // In Main at (0, 193.55), the field at (-255, -22), its bounds 514.95 wide: wraps,
         // as many lines as its height shows.
         constexpr Field Legal = { "FE_LEGALSCREENTEXT", 410.25f, { 514.95f, 40.8f }, 14.f, Shaded, true };
+        // Under it, as many lines down as it takes, the runner's and the runtime's versions.
+        constexpr float CreditSize = 11.f;
+        constexpr float CreditSpacing = 2.f;
 
         // The movie's frame.
         constexpr float FrameMilliseconds = 33.f;
@@ -256,12 +263,12 @@ namespace foundry::ui::screens
             tree.add<Image>(made, Image{ .ID = texture, .UV = uv, .Tint = Shaded });
         }
 
-        // The field's text node, its string shown by text.
-        NodeID field(NodeTree& tree, NodeID parent, const Field& field, GameStringText& text)
+        // A text node of the field's in parent, as its bounds set it, as tall as its lines,
+        // its string shown by text.
+        NodeID fieldText(NodeTree& tree, NodeID parent, const Field& field, GameStringText& text)
         {
             const Point bounds = field.Bounds;
-            const NodeID made = centred(tree, parent, field.Name, field.Top, bounds);
-            const NodeID node = tree.create(made, "text");
+            const NodeID node = tree.create(parent, "text");
             Layout& layout = tree.editLayout(node);
             const float width = bounds.X - 2.f * FieldInset.X;
             layout.Width = Length::fixed(width);
@@ -278,6 +285,19 @@ namespace foundry::ui::screens
             text = GameStringText(node, field.Name);
             text.refresh(tree);
             return node;
+        }
+
+        // The field's text node, in its bounds.
+        NodeID field(NodeTree& tree, NodeID parent, const Field& field, GameStringText& text)
+        {
+            return fieldText(tree, centred(tree, parent, field.Name, field.Top, field.Bounds), field, text);
+        }
+
+        // What runs the game, by name and version.
+        std::string credit()
+        {
+            const std::string_view runner = foundry::runner().RunnerVersion;
+            return runner.empty() ? std::format("FOUNDRY {}", FOUNDRY_MOD_VERSION) : std::format("RUNNER {} / FOUNDRY {}", runner, FOUNDRY_MOD_VERSION);
         }
     }
 
@@ -307,7 +327,21 @@ namespace foundry::ui::screens
         const NodeID logo = centred(tree, m_Revealed[0], "logo", LogoTop, { 2.f * LogoHalf.X, LogoHalf.Y });
         logoHalf(tree, logo, "logo left", texture, 0.f, LogoLeftUV);
         logoHalf(tree, logo, "logo right", texture, 1.f, LogoRightUV);
-        const NodeID legal = field(tree, m_Revealed[0], Legal, m_Strings[1]);
+        // The legal text, then the credit under its lines, centred as its bounds.
+        const NodeID legalStack = tree.create(m_Revealed[0], Legal.Name);
+        Layout& legalLayout = tree.editLayout(legalStack);
+        legalLayout.Width = Length::fixed(Legal.Bounds.X);
+        legalLayout.Height = Length::fit();
+        legalLayout.Margin.Top = Legal.Top;
+        legalLayout.Align = { 0.5f, 0.f };
+        tree.add<Stack>(legalStack, Stack{ .Spacing = CreditSpacing });
+        const NodeID legal = fieldText(tree, legalStack, Legal, m_Strings[1]);
+        const NodeID credits = tree.create(legalStack, "credit");
+        Layout& creditLayout = tree.editLayout(credits);
+        creditLayout.Width = Length::fixed(Legal.Bounds.X - 2.f * FieldInset.X);
+        creditLayout.Height = Length::fit();
+        creditLayout.Margin.Left = FieldInset.X;
+        tree.add<Text>(credits, Text{ .Value = credit(), .Size = CreditSize, .Tint = Shaded, .Align = { 0.5f, 0.f } });
 
         // Each ruler's point stands at the frame's edge on its side, its rail's edge on it,
         // its rail's middle at the frame's.
@@ -335,7 +369,7 @@ namespace foundry::ui::screens
         tree.add<Animation>(pressStart, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
         m_PressStart = tree.parent(pressStart);
         tree.editTransform(m_PressStart).Opacity = 0.f;
-        m_Texts = { pressStart, legal };
+        m_Texts = { pressStart, legal, credits };
         setFont();
     }
 
