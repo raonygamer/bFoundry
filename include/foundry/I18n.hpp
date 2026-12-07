@@ -14,8 +14,8 @@
 // translations of the keys, and the files it has for the game.
 namespace foundry
 {
-    // The I18N service's name, in ServiceRegistry.
-    inline constexpr std::string_view I18NService = "foundry.i18n.1";
+    // The I18n service's name, in ServiceRegistry.
+    inline constexpr std::string_view I18nService = "foundry.i18n.1";
 
     // What a language has: the runtime's and mods' own texts, the game's text, the game's
     // speech.
@@ -58,7 +58,7 @@ namespace foundry
         std::variant<std::string_view, std::int64_t, double> Value;
     };
 
-    class I18N
+    class I18n
     {
     public:
         // What one giver gives, kept until it is destroyed. Thread-safe.
@@ -82,7 +82,7 @@ namespace foundry
             virtual void clear() = 0;
         };
 
-        virtual ~I18N() = default;
+        virtual ~I18n() = default;
 
         // A giver named id, as a mod's ID, whose files are in directory; none where id gives
         // already.

@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/I18N.hpp>
+#include <foundry/I18n.hpp>
 
 #include <cstdint>
 #include <optional>

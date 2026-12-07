@@ -9,7 +9,7 @@ namespace foundry::i18n
     namespace
     {
         // A giver's texts in the catalog, until it is destroyed.
-        class CatalogSource final : public I18N::Source
+        class CatalogSource final : public I18n::Source
         {
         public:
             CatalogSource(Catalog& catalog, Catalog::Owner owner) noexcept :
@@ -94,7 +94,7 @@ namespace foundry::i18n
         m_Game.install(m_Hooks);
     }
 
-    std::unique_ptr<I18N::Source> Internationalization::attach(std::string_view id, const std::filesystem::path& directory) const
+    std::unique_ptr<I18n::Source> Internationalization::attach(std::string_view id, const std::filesystem::path& directory) const
     {
         const Catalog::Owner owner = m_Catalog.attach(std::string(id), directory);
         return owner != 0 ? std::make_unique<CatalogSource>(m_Catalog, owner) : nullptr;

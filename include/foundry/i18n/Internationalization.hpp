@@ -8,7 +8,7 @@
 #include <foundry/i18n/GameLanguage.hpp>
 #include <foundry/i18n/GameText.hpp>
 
-#include <foundry/I18N.hpp>
+#include <foundry/I18n.hpp>
 
 #include <filesystem>
 
@@ -22,11 +22,11 @@ namespace foundry::i18n
     class LanguageSetting;
 
     // The texts in the player's language: the runtime's own, from its translations, and the
-    // game's, its strings and speech, with the I18N service through which mods give and read
+    // game's, its strings and speech, with the I18n service through which mods give and read
     // theirs. Made before the title runs, with the game's string lookup and language hooked
     // where the game's code is as they expect; the language setting, which the features
     // make, is handed to it before mods start.
-    class FOUNDRY_API Internationalization final : public I18N
+    class FOUNDRY_API Internationalization final : public I18n
     {
     public:
         // own is the runtime's package, which has its translations.

@@ -66,7 +66,7 @@ namespace foundry
         m_Pages.replace(std::string(ui::screens::PressStartScene::Movie), &ui::screens::PressStartScene::make);
         const std::shared_ptr<ui::options::OptionPage> modsPage = m_Options.page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;
-        m_Mods.services().publish(this, I18NService, std::shared_ptr<const void>(std::shared_ptr<void>(), static_cast<const I18N*>(&m_Texts)));
+        m_Mods.services().publish(this, I18nService, std::shared_ptr<const void>(std::shared_ptr<void>(), static_cast<const I18n*>(&m_Texts)));
         m_Mods.start();
     }
 }
