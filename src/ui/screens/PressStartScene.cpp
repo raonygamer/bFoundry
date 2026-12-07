@@ -280,9 +280,24 @@ namespace foundry::ui::screens
         // The rails' frame, centred on the stage, as high as it: the rest is laid out in it.
         const NodeID frame = centred(tree, stage, "frame", 0.f, { RailSpan, Stage.Y });
 
-        // As Main stacks them: the rulers, the selector, then what the rulers reveal as they
-        // part, cut to between their curtains. Each ruler's point stands at the frame's
-        // edge on its side, its rail's edge on it, its rail's middle at the frame's.
+        // The selector, then what the rulers reveal as they part, cut to between their
+        // rails.
+        m_Selector = centred(tree, frame, "selector", SelectorTop, { RailSpan, SelectorBox.Y });
+        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X });
+        m_Revealed = box(tree, frame, "revealed", { RailSpan, Stage.Y });
+        tree.editTransform(m_Revealed).Clip = Rect{};
+        const NodeID logo = centred(tree, m_Revealed, "logo", LogoTop, { 2.f * LogoHalf.X, LogoHalf.Y });
+        logoHalf(tree, logo, "logo left", texture, 0.f, LogoLeftUV);
+        logoHalf(tree, logo, "logo right", texture, 1.f, LogoRightUV);
+        const NodeID pressStart = field(tree, m_Revealed, PressStart, m_Strings[0]);
+        tree.add<Animation>(pressStart, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
+        m_PressStart = tree.parent(pressStart);
+        tree.editTransform(m_PressStart).Opacity = 0.f;
+        m_Texts = { pressStart, field(tree, m_Revealed, Legal, m_Strings[1]) };
+
+        // Over them, the rulers, whole, where Main's mask left their strips under what it
+        // revealed. Each ruler's point stands at the frame's edge on its
+        // side, its rail's edge on it, its rail's middle at the frame's.
         constexpr std::array<RulerType, 2> Types = { RulerType::Line, RulerType::RollingBar };
         for (std::size_t index = 0; index < Types.size(); index++)
         {
@@ -298,18 +313,6 @@ namespace foundry::ui::screens
             blueprint.construct(tree, holder);
             m_Rulers[index] = holder;
         }
-        m_Selector = centred(tree, frame, "selector", SelectorTop, { RailSpan, SelectorBox.Y });
-        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X });
-        m_Revealed = box(tree, frame, "revealed", { RailSpan, Stage.Y });
-        tree.editTransform(m_Revealed).Clip = Rect{};
-        const NodeID logo = centred(tree, m_Revealed, "logo", LogoTop, { 2.f * LogoHalf.X, LogoHalf.Y });
-        logoHalf(tree, logo, "logo left", texture, 0.f, LogoLeftUV);
-        logoHalf(tree, logo, "logo right", texture, 1.f, LogoRightUV);
-        const NodeID pressStart = field(tree, m_Revealed, PressStart, m_Strings[0]);
-        tree.add<Animation>(pressStart, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
-        m_PressStart = tree.parent(pressStart);
-        tree.editTransform(m_PressStart).Opacity = 0.f;
-        m_Texts = { pressStart, field(tree, m_Revealed, Legal, m_Strings[1]) };
         setFont();
     }
 
