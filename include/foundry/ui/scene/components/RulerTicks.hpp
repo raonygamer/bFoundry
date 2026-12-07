@@ -9,7 +9,8 @@ namespace foundry::ui::scene
 
     // A ruler's ticks down its node's slot: a long one every Spacing from its top and a short
     // one halfway between, Thickness thick, standing out from the slot's left edge, or from
-    // its right where Leftward.
+    // its right where Leftward. Offset moves them down, as a scrolling ruler's, by its
+    // remainder in Spacing.
     struct FOUNDRY_API RulerTicks
     {
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
@@ -18,6 +19,7 @@ namespace foundry::ui::scene
         float Short = 4.f;
         float Thickness = 1.f;
         bool Leftward = false;
+        float Offset = 0.f;
 
         void draw(Painter& painter, Point size) const;
     };

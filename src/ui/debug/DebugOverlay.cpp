@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <format>
@@ -56,6 +57,10 @@ namespace foundry::ui::debug
         constexpr float WheelRows = 3.f;
         // How often the pages loaded are listed again, in seconds.
         constexpr float PagesEvery = 0.5f;
+        // The rail's ticks, which move down a spacing in the frames the menus' rulers do (the
+        // Rolling number& bar's, 20 at 30 a second).
+        constexpr float TickSpacing = 12.f;
+        constexpr float TickCycle = 20.f / 30.f;
         // The panel's opacity while the game has the input.
         constexpr float LeftOpacity = 0.55f;
 
@@ -246,6 +251,8 @@ namespace foundry::ui::debug
                 {
                     nodes().editTransform(m_Panel).Opacity = opacity;
                 }
+                m_TickPhase = std::fmod(m_TickPhase + time.Delta * TickSpacing / TickCycle, TickSpacing);
+                nodes().edit<RulerTicks>(m_Ticks)->Offset = m_TickPhase;
                 if (m_PendingFilm)
                 {
                     if (layout::FrontEndState* const state = layout::FrontEndState::current())
@@ -392,7 +399,8 @@ namespace foundry::ui::debug
                 const NodeID line = tree.create(rail, "line");
                 tree.editLayout(line).Width = Length::fixed(SelectorBar);
                 tree.add<Fill>(line, Fill{ .Tint = Shaded });
-                tree.add<RulerTicks>(tree.create(rail, "ticks"), RulerTicks{ .Tint = Shaded, .Spacing = 12.f, .Long = 8.f, .Short = 4.f });
+                m_Ticks = tree.create(rail, "ticks");
+                tree.add<RulerTicks>(m_Ticks, RulerTicks{ .Tint = Shaded, .Spacing = TickSpacing, .Long = 8.f, .Short = 4.f });
 
                 const NodeID frame = tree.create(panel, "frame");
                 tree.editLayout(frame).Padding = FramePadding;
@@ -830,6 +838,8 @@ namespace foundry::ui::debug
             std::vector<TabButton> m_Tabs;
             std::vector<Row> m_Rows;
             NodeID m_Panel;
+            NodeID m_Ticks;
+            float m_TickPhase = 0.f;
             NodeID m_GameStatus;
             NodeID m_PageStatus;
             NodeID m_FilmStatus;
