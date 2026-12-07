@@ -3,6 +3,7 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
+#include <foundry/fixes/ContainerLayout.hpp>
 
 #include <foundry/GPointer.hpp>
 #include <foundry/Padding.hpp>
@@ -277,69 +278,6 @@ namespace foundry::apt
         std::uint32_t Index;
     };
 
-    // A container's table of a movie's resources, by a 64-bit key.
-    struct ResourceTable
-    {
-        struct Entry
-        {
-            std::uint64_t Key;
-            bjit::Address Resource;
-            Padding<4> Unknown0C;
-        };
-
-        Padding<8> Unknown0;
-        std::uint32_t Count;
-        GPointer<const Entry> Entries;
-
-        bjit::Address find(std::uint64_t key) const noexcept
-        {
-            for (std::uint32_t index = 0; Entries && index < Count; ++index)
-            {
-                if (Entries[index].Key == key)
-                {
-                    return Entries[index].Resource;
-                }
-            }
-            return 0;
-        }
-    };
-
-    static_assert(sizeof(ResourceTable::Entry) == 0x10);
-
-    // A movie in a container: its name and its data.
-    struct ContainerEntry
-    {
-        // The data's header: the texture pages, Apt's data, its constants and the tables.
-        struct Data
-        {
-            Padding<4> Unknown0;
-            std::uint32_t PageCount;
-            // The pages' Direct3D headers.
-            GPointer<const bjit::Address> Pages;
-            bjit::Address AptData;
-            // "Apt constant file": the movie's offset in AptData at 0x14.
-            bjit::Address Constants;
-            // By the image's index.
-            GPointer<const ResourceTable> Images;
-            // By the base-40 code of the shape's index in decimal (geometryKey).
-            GPointer<const ResourceTable> Geometries;
-        };
-
-        GPointer<const char> Name;
-        GPointer<const Data> Movie;
-    };
-
-    // A container the front end has loaded, as Loading.bin.
-    struct Container
-    {
-        static constexpr std::uint32_t Signature = 0x26307940;
-
-        std::uint32_t Magic;
-        Padding<4> Unknown4;
-        std::uint32_t Count;
-        GPointer<const GPointer<const ContainerEntry>> Entries;
-    };
-
     // The key a shape's geometry has in its container, from the shape's index, as the
     // game's geometry callback (0x112B00) makes it: the index in decimal, coded in base 40
     // as the game's resource names are (0xC0C00).
@@ -468,7 +406,7 @@ namespace foundry::apt
         }
 
     private:
-        MovieData(const ContainerEntry::Data& entry, GPointer<const MovieCharacter> movie) noexcept :
+        MovieData(const fixes::layout::ContainerEntry::Data& entry, GPointer<const MovieCharacter> movie) noexcept :
             m_Entry(&entry),
             m_Movie(movie)
         {
@@ -481,7 +419,7 @@ namespace foundry::apt
             return word != 0 && word < m_Entry->AptData ? m_Entry->AptData + word : word;
         }
 
-        const ContainerEntry::Data* m_Entry;
+        const fixes::layout::ContainerEntry::Data* m_Entry;
         GPointer<const MovieCharacter> m_Movie;
     };
 }

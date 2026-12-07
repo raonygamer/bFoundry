@@ -2,8 +2,9 @@
 
 #include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>
-#include <foundry/apt/MovieData.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/fixes/ContainerLayout.hpp>
+#include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/game/NameHash.hpp>
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/Animation.hpp>
@@ -17,7 +18,6 @@
 #include <cstring>
 #include <memory>
 #include <numbers>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -393,8 +393,14 @@ namespace foundry::ui::screens
 
     std::unique_ptr<PageScene> LoadingScene::make()
     {
-        const std::optional<apt::MovieData> data = apt::MovieData::find(Movie);
-        const bjit::Address texture = data ? data->page(0) : 0;
+        // The game's own lookup, by its own name for the movie, in the containers it loaded.
+        fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
+        if (!frontEnd || !black::FrontEnd::findMovie || !black::FrontEnd::loadingScreenMovie)
+        {
+            return nullptr;
+        }
+        const GPointer<const fixes::layout::ContainerEntry> entry = black::FrontEnd::findMovie.withRegisters({ { bjit::Register::EAX, black::FrontEnd::loadingScreenMovie.address() } }, GPointer<fixes::layout::FrontEnd>::of(frontEnd));
+        const bjit::Address texture = entry && entry->Movie && entry->Movie->PageCount > 0 ? entry->Movie->Pages[0] : 0;
         if (texture == 0)
         {
             Logger::warn("ui: loading screen: texture not loaded");

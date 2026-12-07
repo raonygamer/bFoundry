@@ -74,20 +74,20 @@ namespace foundry::apt
         {
             return std::nullopt;
         }
-        for (const GPointer<const Container> container : frontEnd->Containers)
+        for (const GPointer<const fixes::layout::Container> container : frontEnd->Containers)
         {
-            if (!container || container->Magic != Container::Signature || !container->Entries)
+            if (!container || container->Magic != fixes::layout::Container::Signature || !container->Entries)
             {
                 continue;
             }
             for (std::uint32_t index = 0; index < container->Count; ++index)
             {
-                const GPointer<const ContainerEntry> entry = container->Entries[index];
+                const GPointer<const fixes::layout::ContainerEntry> entry = container->Entries[index];
                 if (!entry || !entry->Movie || !sameName(view(entry->Name.get()), name))
                 {
                     continue;
                 }
-                const ContainerEntry::Data& data = *entry->Movie;
+                const fixes::layout::ContainerEntry::Data& data = *entry->Movie;
                 if (data.AptData == 0 || data.Constants == 0)
                 {
                     return std::nullopt;

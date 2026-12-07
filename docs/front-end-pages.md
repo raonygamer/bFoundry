@@ -48,4 +48,8 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
 
 ## The loading screen
 
-`LoadingScene`, in place of `loading_screen` at level 5; see [ui-scenes.md](ui-scenes.md). Its bullet and glint come from the movie's texture page, which it still finds in Loading.bin's Apt data.
+`LoadingScene`, in place of `loading_screen` at level 5; see [ui-scenes.md](ui-scenes.md). Its bullet and glint are on the movie's first texture page. That page is the game's, not Apt's: the front end loads Loading.bin whole into its containers (`fixes/ContainerLayout.hpp`), with the pages already its Direct3D textures, and its LoadTexture callback (`0x112B60`) only hands Apt an image's page. The scene asks the game's own lookup, `FrontEnd::findMovie` (`0x114280`, stdcall, the name in EAX), for the game's own name for the movie, `"Loading_screen"` (`0x28E61C`), and takes the page from what it returns.
+
+## Without Apt
+
+Hooking `aptLoadMovie` to load the empty movie in a page's place is accepted while some pages are still movies. Once every page is native, Apt is not started at all, and the scenes hold the page control and the film player themselves.

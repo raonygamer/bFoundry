@@ -2,6 +2,7 @@
 
 #include <foundry/apt/MovieData.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/fixes/ContainerLayout.hpp>
 #include <foundry/fixes/WorldLayout.hpp>
 
 #include <bjit/Memory.hpp>
@@ -191,7 +192,7 @@ namespace foundry::fixes::layout
         std::array<ExternTable, 4> Variables;
         // The containers of movies loaded, as Loading.bin, which FrontEnd::findMovie
         // (0x114280) searches, the front end in its argument.
-        std::array<GPointer<const apt::Container>, ContainerCount> Containers;
+        std::array<GPointer<const Container>, ContainerCount> Containers;
         Padding<0x3710 - 0x36B8 - 4 * ContainerCount> Unknown36EC;
         // The page's stage in the frame's pixels per stage unit.
         float StageScaleX;
