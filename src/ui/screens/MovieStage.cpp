@@ -39,6 +39,12 @@ namespace foundry::ui::screens
     {
     }
 
+    GameStringText::GameStringText(NodeID node, std::uint32_t id) noexcept :
+        m_Node(node),
+        m_ID(id)
+    {
+    }
+
     void GameStringText::refresh(NodeTree& tree)
     {
         if (!black::StringTable::lookup || !black::StringTable::current)

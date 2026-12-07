@@ -92,6 +92,8 @@ namespace foundry::ui::screens
     public:
         GameStringText() = default;
         GameStringText(scene::NodeID node, std::string_view name) noexcept;
+        // By its ID, where its name is not known.
+        GameStringText(scene::NodeID node, std::uint32_t id) noexcept;
 
         // Sets the node's text where the game's string changed.
         void refresh(scene::NodeTree& tree);

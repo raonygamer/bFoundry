@@ -36,20 +36,28 @@ namespace foundry::ui::screens
 
         Source From = Source::Literal;
         std::string Value;
+        // A game string's ID, where its name is not known: the game's lookup is asked for it
+        // where Value is empty.
+        std::uint32_t ID = 0;
 
         static MenuLabel gameString(std::string name)
         {
-            return { Source::GameString, std::move(name) };
+            return { Source::GameString, std::move(name), 0 };
+        }
+
+        static MenuLabel gameString(std::uint32_t id)
+        {
+            return { Source::GameString, {}, id };
         }
 
         static MenuLabel text(std::string key)
         {
-            return { Source::Text, std::move(key) };
+            return { Source::Text, std::move(key), 0 };
         }
 
         static MenuLabel literal(std::string text)
         {
-            return { Source::Literal, std::move(text) };
+            return { Source::Literal, std::move(text), 0 };
         }
     };
 

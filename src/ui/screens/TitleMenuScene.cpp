@@ -20,6 +20,8 @@ namespace foundry::ui::screens
         constexpr std::uint32_t Film = 2;
         // Both movies' OPTIONS opens the Xbox's options page.
         constexpr std::string_view OptionsPage = "OptionsMenuXbox";
+        // The game's "are you sure you want to quit?", by its ID.
+        constexpr std::uint32_t QuitText = 0x50756353;
 
         MenuButton pageButton(std::string id, std::string label, std::string page)
         {
@@ -65,7 +67,9 @@ namespace foundry::ui::screens
 
     std::unique_ptr<PageScene> TitleMenuScene::make(events::EventBus& events, TitleMenuSet set, std::shared_ptr<Confirmations> confirmations, std::function<void()> exit)
     {
-        // QUIT asks first, with the game's quit texts; NO goes back to this page.
+        // QUIT asks first, with the game's quit texts, the title's FE_QUIT and the text
+        // "are you sure you want to quit?", whose name the game does not keep; NO goes back
+        // to this page.
         MenuCallback quit = [confirmations = std::move(confirmations), exit = std::move(exit)](FrontEnd& frontEnd)
         {
             const MenuCallback yes = [exit](FrontEnd&)
@@ -76,7 +80,7 @@ namespace foundry::ui::screens
                 }
                 return true;
             };
-            confirmations->ask({ .Title = MenuLabel::gameString("$FE_QUIT"), .Body = MenuLabel::gameString("$FE_QUITWARNING"), .Return = std::string(frontEnd.page()), .Yes = yes });
+            confirmations->ask({ .Title = MenuLabel::gameString("$FE_QUIT"), .Body = MenuLabel::gameString(QuitText), .Return = std::string(frontEnd.page()), .Yes = yes });
             return frontEnd.open(ConfirmScene::Page);
         };
         std::vector<MenuButton> buttons = baseButtons(set, quit);

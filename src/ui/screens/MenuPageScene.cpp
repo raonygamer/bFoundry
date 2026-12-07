@@ -274,8 +274,12 @@ namespace foundry::ui::screens
             }
             first = false;
         }
+        // The title from the column, as the prompts' glyphs; the text where the rows' labels
+        // and the prompts' start.
+        const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
+        const float labels = select.Slot + select.Gap;
         const float wrap = SelectorBox.X - SelectorInset - FieldTextLeft;
-        for (const auto& [shown, name, size, big] : { std::tuple{ &design.Title, "title", TitleSize, true }, std::tuple{ &design.Body, "body", BodySize, false } })
+        for (const auto& [shown, name, size, big, left] : { std::tuple{ &design.Title, "title", TitleSize, true, FieldTextLeft }, std::tuple{ &design.Body, "body", BodySize, false, labels } })
         {
             if (!*shown)
             {
@@ -285,7 +289,7 @@ namespace foundry::ui::screens
             Layout& textLayout = tree.editLayout(text);
             textLayout.Width = Length::fit();
             textLayout.Height = Length::fit();
-            textLayout.Margin = { FieldTextLeft, first ? 0.f : TextGap, 0.f, 0.f };
+            textLayout.Margin = { left, first ? 0.f : TextGap, 0.f, 0.f };
             tree.add<Text>(text, Text{ .Size = size, .Tint = Shaded, .WrapWidth = wrap });
             addLabel(text, **shown, big);
             rowsGap = RowsGap;
@@ -297,7 +301,6 @@ namespace foundry::ui::screens
         }
 
         // The rows' labels start where the prompts' do.
-        const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
         m_RowsView = tree.create(menu, "rows-view");
         Layout& viewLayout = tree.editLayout(m_RowsView);
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
@@ -391,7 +394,7 @@ namespace foundry::ui::screens
         {
             // Without its "$".
             const std::string_view name = std::string_view(label.Value).substr(label.Value.starts_with('$') ? 1 : 0);
-            added.Game = GameStringText(node, name);
+            added.Game = label.Value.empty() ? GameStringText(node, label.ID) : GameStringText(node, name);
         }
         else if (label.From == MenuLabel::Source::Text)
         {
