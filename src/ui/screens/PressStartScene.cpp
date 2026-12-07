@@ -86,26 +86,28 @@ namespace foundry::ui::screens
             return made;
         }
 
-        // The field's text node.
-        NodeID field(NodeTree& tree, NodeID stage, const Field& field)
+        // The field's text node, its string shown by text.
+        NodeID field(NodeTree& tree, NodeID stage, const Field& field, GameStringText& text)
         {
             const Point bounds = { field.Bounds.Width, field.Bounds.Height };
             const NodeID made = placed(tree, stage, field.Name, { field.Bounds.X, field.Bounds.Y }, bounds);
-            const NodeID text = tree.create(made, "text");
-            Layout& layout = tree.editLayout(text);
+            const NodeID node = tree.create(made, "text");
+            Layout& layout = tree.editLayout(node);
             const float width = bounds.X - 2.f * FieldInset.X;
             layout.Width = Length::fixed(width);
             layout.Height = Length::fit();
             layout.Margin.Left = FieldInset.X;
             layout.Margin.Top = FieldInset.Y;
-            Text shown{ .Value = gameString(field.Name), .Size = field.Size, .Tint = field.Tint, .Align = { 0.5f, 0.f } };
+            Text shown{ .Size = field.Size, .Tint = field.Tint, .Align = { 0.5f, 0.f } };
             if (field.Wraps)
             {
                 shown.WrapWidth = width;
                 shown.MaxHeight = bounds.Y - FieldInset.Y;
             }
-            tree.add<Text>(text, std::move(shown));
-            return text;
+            tree.add<Text>(node, std::move(shown));
+            text = GameStringText(node, field.Name);
+            text.refresh(tree);
+            return node;
         }
     }
 
@@ -130,9 +132,9 @@ namespace foundry::ui::screens
 
         logoHalf(tree, stage, "logo left", texture, LogoLeft, LogoLeftUV);
         logoHalf(tree, stage, "logo right", texture, LogoRight, LogoRightUV);
-        m_PressStart = field(tree, stage, PressStart);
+        m_PressStart = field(tree, stage, PressStart, m_Strings[0]);
         tree.editTransform(m_PressStart).Opacity = 0.f;
-        m_Texts = { m_PressStart, field(tree, stage, Legal) };
+        m_Texts = { m_PressStart, field(tree, stage, Legal, m_Strings[1]) };
         setFont();
     }
 
@@ -159,6 +161,10 @@ namespace foundry::ui::screens
         if (!m_HasFont)
         {
             setFont();
+        }
+        for (GameStringText& text : m_Strings)
+        {
+            text.refresh(nodes());
         }
         // Main's frame 124 shows it.
         const float opacity = m_Played >= OpenedAt || m_Released ? 1.f : 0.f;

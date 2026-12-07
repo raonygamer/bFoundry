@@ -1,5 +1,7 @@
 #pragma once
 
+#include "MovieStage.hpp"
+
 #include <foundry/ui/PageScene.hpp>
 
 #include <bjit/Memory.hpp>
@@ -33,6 +35,7 @@ namespace foundry::ui::screens
         bool setFont();
 
         scene::NodeID m_Label;
+        GameStringText m_LabelText;
         bool m_HasFont = false;
     };
 }

@@ -5,6 +5,7 @@
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/game/NameHash.hpp>
 #include <foundry/ui/scene/NodeTree.hpp>
+#include <foundry/ui/scene/components/Text.hpp>
 
 #include <cstring>
 
@@ -28,19 +29,32 @@ namespace foundry::ui::screens
         return made;
     }
 
-    std::string gameString(std::string_view name)
+    GameStringText::GameStringText(NodeID node, std::string_view name) noexcept :
+        m_Node(node),
+        m_ID(game::nameHash(name))
+    {
+    }
+
+    void GameStringText::refresh(NodeTree& tree)
     {
         if (!black::StringTable::lookup || !black::StringTable::current)
         {
-            return {};
+            return;
         }
         const bjit::Address table = *black::StringTable::current;
-        if (table == 0)
+        const GPointer<const char> text = table != 0 ? black::StringTable::lookup(table, m_ID) : GPointer<const char>();
+        if (m_Read && text.address() == m_Shown)
         {
-            return {};
+            return;
         }
-        const GPointer<const char> text = black::StringTable::lookup(table, game::nameHash(name));
-        return text ? std::string(text.get(), strnlen(text.get(), 256)) : std::string();
+        Text* const shown = tree.edit<Text>(m_Node);
+        if (!shown)
+        {
+            return;
+        }
+        m_Read = true;
+        m_Shown = text.address();
+        shown->Value = text ? std::string(text.get(), strnlen(text.get(), 256)) : std::string();
     }
 
     bjit::Address texturePage(GPointer<const char> movie, std::uint32_t page)

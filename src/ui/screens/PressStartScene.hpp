@@ -1,5 +1,7 @@
 #pragma once
 
+#include "MovieStage.hpp"
+
 #include <foundry/ui/PageScene.hpp>
 
 #include <bjit/Memory.hpp>
@@ -43,6 +45,7 @@ namespace foundry::ui::screens
 
         scene::NodeID m_PressStart;
         std::array<scene::NodeID, 2> m_Texts;
+        std::array<GameStringText, 2> m_Strings;
         bool m_HasFont = false;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;

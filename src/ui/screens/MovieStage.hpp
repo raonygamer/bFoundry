@@ -51,9 +51,25 @@ namespace foundry::ui::screens
     // movie places it on its stage.
     scene::NodeID placed(scene::NodeTree& tree, scene::NodeID parent, std::string_view name, scene::Point corner, scene::Point size, scene::Point parentSize = Stage);
 
-    // The string named in the language shown, as a movie's "$" asks for it: none where the
-    // game has none.
-    std::string gameString(std::string_view name);
+    // A string of the game's shown in a node's Text, as a movie's "$" shows it: asked of the
+    // game's lookup again each frame, as what it gives changes with the language and the
+    // device in use (i18n::GameText), which keeps a string at one address while it does
+    // not change. None where the game has none.
+    class GameStringText
+    {
+    public:
+        GameStringText() = default;
+        GameStringText(scene::NodeID node, std::string_view name) noexcept;
+
+        // Sets the node's text where the game's string changed.
+        void refresh(scene::NodeTree& tree);
+
+    private:
+        scene::NodeID m_Node;
+        std::uint32_t m_ID = 0;
+        bjit::Address m_Shown = 0;
+        bool m_Read = false;
+    };
 
     // The Direct3D header of a texture page of the movie named, in title memory, as the
     // front end loaded it (black::FrontEnd::findMovie), or 0 where it has not.

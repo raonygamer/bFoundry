@@ -418,7 +418,9 @@ namespace foundry::ui::screens
         label.Height = Length::fit();
         label.Margin.Left = LabelOffset.X;
         label.Margin.Top = LabelOffset.Y;
-        tree.add<Text>(m_Label, Text{ .Value = gameString(LabelName), .Size = LabelSize, .Tint = Shaded });
+        tree.add<Text>(m_Label, Text{ .Size = LabelSize, .Tint = Shaded });
+        m_LabelText = GameStringText(m_Label, LabelName);
+        m_LabelText.refresh(tree);
         tree.add<Animation>(m_Label, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
         setFont();
 
@@ -443,6 +445,7 @@ namespace foundry::ui::screens
 
     void LoadingScene::update(const scene::FrameTime&, scene::SceneInput&)
     {
+        m_LabelText.refresh(nodes());
         if (!m_HasFont)
         {
             setFont();
