@@ -128,7 +128,6 @@ namespace black
     constinit GPointer<void>::Resolved FrontEnd::bindVariable = { "FrontEnd::bindVariable", { 0x001146A0, "33 C0 8D 4F 0C 8B 11 3B D6 74 13 83 FA FF 74 0E 40 83 C1 14 83 F8 70 7C EC" }, SymbolKind::Function };
     // pfnLoadAnimation calls it first; the widescreen "%s_wide" lookup at 0x122421.
     constinit GFunction<GPointer<const layout::ContainerEntry>(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<layout::FrontEnd>)>::Resolved FrontEnd::findMovie = { "FrontEnd::findMovie", Stdcall, { 0x00114280, "83 EC 08 53 55 56 57 8B F0" } };
-    constinit GPointer<const char>::Resolved FrontEnd::loadingScreenMovie = { "FrontEnd::loadingScreenMovie", 0x0028E61C };
     // From +0x3840 to +0x3860.
     constinit GPointer<void>::Resolved FrontEnd::rememberPage = { "FrontEnd::rememberPage", { 0x00112CA0, "8D ? ? ? ? 00 6A 20 51" }, SymbolKind::Function };
     // Slot 0 of the state's vtable at 0x295314, which Game+0x20220 holds: registers
@@ -246,7 +245,6 @@ namespace black
             &FrontEnd::ListenForPlayer,
             &FrontEnd::bindVariable,
             &FrontEnd::findMovie,
-            &FrontEnd::loadingScreenMovie,
             &FrontEnd::rememberPage,
             &FrontEndState::enter,
             &FrontEndState::update,

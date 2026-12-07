@@ -18,8 +18,9 @@ namespace foundry::ui::screens
         // The front end's name for the movie, in Loading.bin.
         static constexpr std::string_view Movie = "loading_screen";
 
-        // Null where the movie's texture is not loaded: the movie then shows as before.
-        static std::unique_ptr<PageScene> make();
+        // For the movie, as the front end loads it; null where its texture is not loaded: the
+        // movie then shows as before.
+        static std::unique_ptr<PageScene> make(GPointer<const char> movie);
 
         // texture is the Direct3D header of the movie's texture page, of the bullet and its
         // glint.

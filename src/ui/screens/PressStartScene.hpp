@@ -2,17 +2,33 @@
 
 #include <foundry/ui/PageScene.hpp>
 
+#include <bjit/Memory.hpp>
+
+#include <array>
+#include <memory>
+#include <string_view>
+
 namespace foundry::ui::screens
 {
-    // The title screen, PRESS START, in place of the front end's PressStart movie: its
-    // behaviour as the movie has it, drawing nothing yet, so that the game's film shows
-    // through. It asks for the front end's second film, looped, and the attract mode;
+    // The title screen, PRESS START, in place of the front end's PressStart movie: the logo,
+    // PRESS START and the legal text over the game's film, as the movie places them on its
+    // stage, which UI SCALE sizes, PRESS START shown once the opening has played. It asks for the front end's second film, looped, and the attract mode;
     // plays its opening, at the title screen's boost; then listens for any controller's
     // start, and on the press has the boot's profile check run. See
     // docs/front-end-pages.md.
     class PressStartScene final : public PageScene
     {
     public:
+        // The front end's name for the movie, in its container.
+        static constexpr std::string_view Movie = "PressStart";
+
+        // For the movie, as the front end loads it; null where its texture is not loaded: the
+        // movie then shows as before.
+        static std::unique_ptr<PageScene> make(GPointer<const char> movie);
+
+        // texture is the Direct3D header of the movie's texture page, of the logo's halves.
+        explicit PressStartScene(bjit::Address texture);
+
         void prepare(fixes::layout::FrontEnd& frontEnd) override;
         void frontEndUpdate(fixes::layout::FrontEnd& frontEnd) override;
         bool release() override;
@@ -22,6 +38,12 @@ namespace foundry::ui::screens
         void update(const scene::FrameTime& time, scene::SceneInput& input) override;
 
     private:
+        // The game's font for the texts, set as soon as the game has it.
+        bool setFont();
+
+        scene::NodeID m_PressStart;
+        std::array<scene::NodeID, 2> m_Texts;
+        bool m_HasFont = false;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;
         bool m_OpenSounded = false;

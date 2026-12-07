@@ -256,6 +256,7 @@ add_library(bFoundry SHARED
     src/ui/scene/SceneInput.cpp
     src/ui/scene/SceneManager.cpp
     src/ui/screens/LoadingScene.cpp
+    src/ui/screens/MovieStage.cpp
     src/ui/screens/PressStartScene.cpp
 )
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.

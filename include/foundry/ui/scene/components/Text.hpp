@@ -11,10 +11,9 @@ namespace foundry::ui::scene
     class NodeTree;
     class Painter;
 
-    // A line of text, UTF-8, in its node's slot: Size high, in the node's units, in Font,
-    // placed by Align from the slot's top left (0) to its bottom right (1). Its node fits
-    // the text as measured, and is laid out again as it is edited. One line: it does not
-    // wrap.
+    // Text, UTF-8, in its node's slot: Size high, in the node's units, in Font, placed by
+    // Align from the slot's top left (0) to its bottom right (1). Its node fits the text as
+    // measured, and is laid out again as it is edited. One line, unless it wraps.
     struct FOUNDRY_API Text
     {
         std::string Value;
@@ -24,6 +23,15 @@ namespace foundry::ui::scene
         bool Shadow = false;
         // The title-memory address of a font of the game's, or 0 for the 2D drawing's own.
         GameFont Font = 0;
+        // Where above 0, it wraps as the game lays out a movie's wrapping field (0xD7760):
+        // it breaks lines at line feeds and between words to fit this width, in the node's
+        // units, a word wider than it alone on its line; the lines are Size apart, each
+        // placed across the width by Align.X; carriage returns are left out. Its node is
+        // this wide.
+        float WrapWidth = 0.f;
+        // Where above 0, the lines whose top falls below it are not drawn, as a field's
+        // height cuts them.
+        float MaxHeight = 0.f;
 
         Point contentSize(const NodeTree& tree) const;
         void draw(Painter& painter, Point size) const;

@@ -2,6 +2,8 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/GPointer.hpp>
+
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
 #include <array>
@@ -44,9 +46,11 @@ namespace foundry::ui
     class FOUNDRY_API FrontEndPageRegistry
     {
     public:
-        // A factory may make none, as where what its scene draws from is not loaded: the
-        // movie then loads as before.
-        using Factory = std::function<std::unique_ptr<PageScene>()>;
+        // Takes the movie's name as the front end loads it, in title memory, for the game's
+        // lookups (black::FrontEnd::findMovie): its "_wide" one on a widescreen TV where the
+        // movie has one. May make none, as where what its scene draws from is not loaded:
+        // the movie then loads as before.
+        using Factory = std::function<std::unique_ptr<PageScene>(GPointer<const char> movie)>;
 
         static constexpr std::uint32_t PageLevel = 4;
         static constexpr std::uint32_t OverlayLevel = 5;
@@ -90,8 +94,9 @@ namespace foundry::ui
         };
 
         const Entry* find(std::string_view movie) const noexcept;
-        // As movie loads into level: whether a scene shows in its place.
-        bool load(std::uint32_t level, std::string_view movie);
+        // As movie, loaded, the name at loaded, loads into level: whether a scene shows in its
+        // place.
+        bool load(std::uint32_t level, std::string_view movie, GPointer<const char> loaded);
         void update(fixes::layout::FrontEnd& frontEnd);
         // As the front end lets the page go: its scene plays out, and the front end waits.
         void leave(fixes::layout::FrontEnd& frontEnd);

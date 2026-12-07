@@ -109,7 +109,8 @@ namespace foundry::ui
                 return;
             }
             auto* const argument = bjit::toPointer<std::uint32_t>(context.registerValue(bjit::Register::ESP) + 4);
-            if (load(*level, movieOf(view(bjit::toPointer<const char>(*argument)))))
+            const GPointer<const char> loaded(*argument);
+            if (load(*level, movieOf(view(loaded.get())), loaded))
             {
                 *argument = black::FrontEnd::emptyMovie.address();
             }
@@ -203,7 +204,7 @@ namespace foundry::ui
         return found != m_Entries.end() && found->Make ? &*found : nullptr;
     }
 
-    bool FrontEndPageRegistry::load(std::uint32_t index, std::string_view movie)
+    bool FrontEndPageRegistry::load(std::uint32_t index, std::string_view movie, GPointer<const char> loaded)
     {
         Level& level = m_Levels[index];
         takeOff(level, true);
@@ -214,7 +215,7 @@ namespace foundry::ui
         {
             return false;
         }
-        std::unique_ptr<PageScene> made = entry->Make();
+        std::unique_ptr<PageScene> made = entry->Make(loaded);
         if (!made)
         {
             Logger::warn("ui: page {}: scene not made, movie shown", movie);

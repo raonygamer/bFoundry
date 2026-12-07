@@ -1,11 +1,9 @@
 #include "LoadingScene.hpp"
 
+#include "MovieStage.hpp"
+
 #include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>
-#include <foundry/black/Black.hpp>
-#include <foundry/fixes/ContainerLayout.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
-#include <foundry/game/NameHash.hpp>
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/Animation.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
@@ -15,7 +13,6 @@
 #include <foundry/ui/scene/components/Text.hpp>
 
 #include <cmath>
-#include <cstring>
 #include <memory>
 #include <numbers>
 #include <string>
@@ -28,15 +25,8 @@ namespace foundry::ui::screens
     {
         using namespace scene;
 
-        // The movie's stage, in whose units its bullets fly, and its frame rate.
-        constexpr Point Stage = { 640.f, 480.f };
-        constexpr float FrameSeconds = 1.f / 30.f;
         // A bullet's flight, which loops.
         constexpr std::size_t FlightFrames = 35;
-
-        // Apt draws the movies' colours at half intensity, which the game's gamma ramp brings
-        // back up; the runtime draws through the same ramp.
-        constexpr Colour Shaded = { 0.5f, 0.5f, 0.5f, 1.f };
 
         // The texture page: the glint above, the bullet below.
         constexpr Rect GlintUV = { 0.f, 0.f, 0.5f, 0.5f };
@@ -258,11 +248,10 @@ namespace foundry::ui::screens
         // first font.
         constexpr std::string_view LabelName = "FE_LOADING";
         constexpr float LabelSize = 30.f;
-        // Where Apt sets a field's text: its bounds' top left, which the movie's field has 2
-        // above and left of its origin, plus 2 across and 6 down (0x118764).
+        // The field's bounds' top left, 2 above and left of its origin, where Apt sets its
+        // text, FieldInset in.
         constexpr Point LabelBounds = { -2.f, -2.f };
-        constexpr Point LabelInset = { 2.f, 6.f };
-        constexpr Point LabelOffset = { LabelBounds.X + LabelInset.X, LabelBounds.Y + LabelInset.Y };
+        constexpr Point LabelOffset = { LabelBounds.X + FieldInset.X, LabelBounds.Y + FieldInset.Y };
         // LOADING's opacity, by frame: down to half and back, over 40.
         constexpr std::size_t PulseFrames = 40;
         // The line: its square stretched, centred under the text at the group's bottom.
@@ -279,12 +268,6 @@ namespace foundry::ui::screens
         constexpr std::array<float, 4> Trail = { 1.f, 178.f / 255.f, 127.f / 255.f, 76.f / 255.f };
         // The first's, which skips the third.
         constexpr std::array<float, 4> FirstTrail = { 1.f, 178.f / 255.f, 76.f / 255.f, 76.f / 255.f };
-
-        // Where a box of size sits in parent at its top left corner, as a layout aligns it.
-        Point alignment(Point corner, Point size, Point parent) noexcept
-        {
-            return { corner.X / (parent.X - size.X), corner.Y / (parent.Y - size.Y) };
-        }
 
         std::shared_ptr<const AnimationClip> flight(const std::array<ArcKey, FlightFrames>& arc)
         {
@@ -356,32 +339,6 @@ namespace foundry::ui::screens
             return clip;
         }
 
-        // The string named in the language shown, as the movie's "$" asks for it: none where
-        // the game has none.
-        std::string gameString(std::string_view name)
-        {
-            if (!black::StringTable::lookup || !black::StringTable::current)
-            {
-                return {};
-            }
-            const bjit::Address table = *black::StringTable::current;
-            if (table == 0)
-            {
-                return {};
-            }
-            const GPointer<const char> text = black::StringTable::lookup(table, game::nameHash(name));
-            return text ? std::string(text.get(), strnlen(text.get(), 256)) : std::string();
-        }
-
-        NodeID box(NodeTree& tree, NodeID parent, std::string_view name, Point size)
-        {
-            const NodeID made = tree.create(parent, name);
-            Layout& layout = tree.editLayout(made);
-            layout.Width = Length::fixed(size.X);
-            layout.Height = Length::fixed(size.Y);
-            return made;
-        }
-
         NodeID image(NodeTree& tree, NodeID parent, const char* name, bjit::Address texture, const Rect& uv, Point size)
         {
             const NodeID made = tree.create(parent, name);
@@ -395,16 +352,9 @@ namespace foundry::ui::screens
         }
     }
 
-    std::unique_ptr<PageScene> LoadingScene::make()
+    std::unique_ptr<PageScene> LoadingScene::make(GPointer<const char> movie)
     {
-        // The game's own lookup, by its own name for the movie, in the containers it loaded.
-        fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
-        if (!frontEnd || !black::FrontEnd::findMovie || !black::FrontEnd::loadingScreenMovie)
-        {
-            return nullptr;
-        }
-        const GPointer<const fixes::layout::ContainerEntry> entry = black::FrontEnd::findMovie(black::FrontEnd::loadingScreenMovie.pointer(), GPointer<fixes::layout::FrontEnd>::of(frontEnd));
-        const bjit::Address texture = entry && entry->Movie && entry->Movie->PageCount > 0 ? entry->Movie->Pages[0] : 0;
+        const bjit::Address texture = texturePage(movie, 0);
         if (texture == 0)
         {
             Logger::warn("ui: loading screen: texture not loaded");

@@ -203,9 +203,6 @@ namespace black
         // taken, in the containers the front end has loaded, or null (stdcall: the name in
         // EAX, in title memory).
         FOUNDRY_API static GFunction<GPointer<const foundry::fixes::layout::ContainerEntry>(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<foundry::fixes::layout::FrontEnd>)>::Resolved findMovie;
-        // The game's name for the loading screen's movie, "Loading_screen", which its
-        // loader loads into the loading screen's level.
-        FOUNDRY_API static GPointer<const char>::Resolved loadingScreenMovie;
         // Copies the page to the previous page.
         FOUNDRY_API static GPointer<void>::Resolved rememberPage;
         // "Empty", the movie with nothing in it that the front end loads between pages.

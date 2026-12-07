@@ -6,7 +6,7 @@ The runtime replaces the front end's movies with native scenes, one page at a ti
 
 `FrontEndPageRegistry` (`runtime().pages()`) holds a factory per movie name, case ignored, such as `PressStart` or `loading_screen`.
 
-- **Load.** `aptLoadMovie` receives the level's path (`_level4`) in EAX and the movie's name pushed. Where the movie, its `_wide` suffix dropped, has a factory, the registry loads the game's empty movie in its place and pushes the scene the factory makes. A factory that makes none leaves the movie to load as before.
+- **Load.** `aptLoadMovie` receives the level's path (`_level4`) in EAX and the movie's name pushed. Where the movie, its `_wide` suffix dropped, has a factory, the registry loads the game's empty movie in its place and pushes the scene the factory makes. The factory gets the name as loaded, in title memory, `_wide` included, for the game's lookups (`FrontEnd::findMovie`). A factory that makes none leaves the movie to load as before.
 - **Prepare.** The empty movie has no `PagePrepare` to move `PageState` from 1 to 2 (`RunningPage`). For a page at level 4, the registry calls the scene's `prepare(frontEnd)` and sets the state itself.
 - **Update.** In the front end's update (`FrontEndUpdate`), after the frame's press is in `FrontEnd::Input` and before the page runs, each shown scene gets `frontEndUpdate(frontEnd)`.
 - **Release.** At `0x124487` (`mov eax, [ebp+0x388C]; cmp eax, 1`), with `Leaving` 1 the page has gone. The registry calls `release()`. A scene that plays out stays shown, and `Leaving` is held at 2 (`PlayingOut`) until its `playedOut()`, then set back to 1 so the front end loads the next page, as a movie's last frame did.
@@ -36,7 +36,15 @@ A page's movie runs at 33 ms a frame. `PageScene::movieMilliseconds` scales elap
 
 ## PRESS START
 
-`PressStartScene`, in place of `PressStart` (FEMain.bin). Layer 1 is behaviour only: it draws nothing, so the front end's film shows through.
+`PressStartScene`, in place of `PressStart` (FEMain.bin), built in layers. It has the behaviour (layer 1) and the still screen (layer 2): the logo, PRESS START and the legal text, over the front end's film. The pulse, the selector, the rulers and the opening's reveal come next.
+
+The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE sizes. The movie's Main sits at (320.45, 240.7) on it.
+
+- **Logo**: two 256x128 halves of the movie's first texture page (`FrontEnd::findMovie` with the name the factory gets), centred at (186.45, 135.7) and (442.45, 135.7): the left half from the page's lower half, the right from its upper.
+- **Text fields**: each field's bounds run 2 left and above its origin. Apt sets the text `FieldInset` (2, 6) in from their top left (`0x118764`), and the game lays it across the bounds less 2 at either side, centred, in the menu font (`menuFont`).
+  - PRESS START: `$FE_PRESSSTARTTOBEGIN`, size 15, `ff6f917c`, one line; bounds at (131.45, 338.7), 379 wide. Hidden until Main's frame 124.
+  - Legal: `$FE_LEGALSCREENTEXT`, size 14, white, wrapping; bounds at (63.45, 410.25), 514.95 by 40.8.
+- **Lines**: the game's text drawing (`0xD7760`) advances a line by the text's size, with no leading. A line feed advances, a carriage return is skipped, and wrapping breaks between words at the field's width. Lines whose top falls below the field's height are not drawn. `Text::WrapWidth` and `Text::MaxHeight` do the same.
 
 - **Prepare** (the movie's `PagePrepare`): the second film (`FrontEndState::Film` 2), looped (`LoopFilm` 1), and the attract mode (`FrontEnd::AllowAttractMode` 1). SNDOpen sounds 9 frames in.
 - **Opening**: Main's frames up to 124, boosted.
@@ -48,7 +56,7 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
 
 ## The loading screen
 
-`LoadingScene`, in place of `loading_screen` at level 5; see [ui-scenes.md](ui-scenes.md). Its bullet and glint are on the movie's first texture page. That page is the game's, not Apt's: the front end loads Loading.bin whole into its containers (`fixes/ContainerLayout.hpp`), with the pages already its Direct3D textures, and its LoadTexture callback (`0x112B60`) only hands Apt an image's page. The scene asks the game's own lookup, `FrontEnd::findMovie` (`0x114280`, stdcall, the name in EAX), for the game's own name for the movie, `"Loading_screen"` (`0x28E61C`), and takes the page from what it returns.
+`LoadingScene`, in place of `loading_screen` at level 5; see [ui-scenes.md](ui-scenes.md). Its bullet and glint are on the movie's first texture page. That page is the game's, not Apt's: the front end loads Loading.bin whole into its containers (`fixes/ContainerLayout.hpp`), with the pages already its Direct3D textures, and its LoadTexture callback (`0x112B60`) only hands Apt an image's page. The scene asks the game's own lookup, `FrontEnd::findMovie` (`0x114280`, stdcall, the name in EAX), with the name its factory gets, and takes the page from what it returns.
 
 ## Without Apt
 

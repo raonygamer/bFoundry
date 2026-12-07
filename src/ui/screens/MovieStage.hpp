@@ -1,0 +1,61 @@
+#pragma once
+
+#include <foundry/GPointer.hpp>
+#include <foundry/ui/scene/Geometry.hpp>
+#include <foundry/ui/scene/Node.hpp>
+
+#include <bjit/Memory.hpp>
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+namespace foundry::ui::scene
+{
+    class NodeTree;
+}
+
+// What the screens in place of the front end's movies share of the movies: their stage and
+// frame rate, Apt's colours and text fields, and the game's lookups of their strings and
+// textures.
+namespace foundry::ui::screens
+{
+    // A movie's stage, in whose units its screen is laid out, and its frame rate.
+    inline constexpr scene::Point Stage = { 640.f, 480.f };
+    inline constexpr float FrameSeconds = 1.f / 30.f;
+
+    // Apt draws the movies' colours at half intensity, which the game's gamma ramp brings
+    // back up; the runtime draws through the same ramp.
+    inline constexpr scene::Colour Shaded = { 0.5f, 0.5f, 0.5f, 1.f };
+
+    // A movie's colour, ARGB, at Apt's half intensity.
+    constexpr scene::Colour shaded(std::uint32_t argb) noexcept
+    {
+        return scene::tinted(scene::rgba(argb >> 16 & 0xFF, argb >> 8 & 0xFF, argb & 0xFF, argb >> 24), Shaded);
+    }
+
+    // Where Apt sets a text field's text: its bounds' top left, which the movies' fields
+    // have 2 above and left of their origin, plus 2 across and 6 down (0x118764).
+    inline constexpr scene::Point FieldInset = { 2.f, 6.f };
+
+    // Where a box of size sits in parent at its top left corner, as a layout aligns it.
+    constexpr scene::Point alignment(scene::Point corner, scene::Point size, scene::Point parent) noexcept
+    {
+        return { corner.X / (parent.X - size.X), corner.Y / (parent.Y - size.Y) };
+    }
+
+    // A node of a fixed size in parent.
+    scene::NodeID box(scene::NodeTree& tree, scene::NodeID parent, std::string_view name, scene::Point size);
+
+    // A node of a fixed size placed at its top left corner in parent, of parentSize, as the
+    // movie places it on its stage.
+    scene::NodeID placed(scene::NodeTree& tree, scene::NodeID parent, std::string_view name, scene::Point corner, scene::Point size, scene::Point parentSize = Stage);
+
+    // The string named in the language shown, as a movie's "$" asks for it: none where the
+    // game has none.
+    std::string gameString(std::string_view name);
+
+    // The Direct3D header of a texture page of the movie named, in title memory, as the
+    // front end loaded it (black::FrontEnd::findMovie), or 0 where it has not.
+    bjit::Address texturePage(GPointer<const char> movie, std::uint32_t page);
+}

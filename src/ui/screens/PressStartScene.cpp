@@ -1,10 +1,16 @@
 #include "PressStartScene.hpp"
 
+#include "MovieStage.hpp"
+
 #include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/interface/MenuTiming.hpp>
+#include <foundry/ui/MenuFont.hpp>
+#include <foundry/ui/scene/CanvasScaler.hpp>
+#include <foundry/ui/scene/components/Image.hpp>
+#include <foundry/ui/scene/components/Text.hpp>
 
 #include <algorithm>
 #include <cstdint>
@@ -14,6 +20,35 @@ namespace foundry::ui::screens
     namespace
     {
         using fixes::layout::FrontEnd;
+        using namespace scene;
+
+        // The logo, its halves side by side on the texture page's two halves, the left one
+        // below: the movie's Main at (320.45, 240.7) on the stage, the logo at (-192, -131)
+        // in it, its halves centred 128 either side.
+        constexpr Point LogoHalf = { 256.f, 128.f };
+        constexpr Point LogoLeft = { 58.45f, 71.7f };
+        constexpr Point LogoRight = { 314.45f, 71.7f };
+        constexpr Rect LogoLeftUV = { 0.f, 0.5f, 1.f, 0.5f };
+        constexpr Rect LogoRightUV = { 0.f, 0.f, 1.f, 0.5f };
+
+        // A text field of the movie's, as the stage places its bounds, which run 2 past its
+        // origin's left and top: its text set FieldInset in, laid out across the bounds less
+        // the inset at either side.
+        struct Field
+        {
+            std::string_view Name;
+            Rect Bounds;
+            float Size;
+            Colour Tint;
+            bool Wraps;
+        };
+
+        // In Main at (-1, 110), then (1, -12), the field at (-187, 2), its bounds 379 wide:
+        // one line.
+        constexpr Field PressStart = { "FE_PRESSSTARTTOBEGIN", { 131.45f, 338.7f, 379.f, 31.35f }, 15.f, shaded(0xFF6F917C), false };
+        // In Main at (0, 193.55), the field at (-255, -22), its bounds 514.95 wide: wraps,
+        // as many lines as its height shows.
+        constexpr Field Legal = { "FE_LEGALSCREENTEXT", { 63.45f, 410.25f, 514.95f, 40.8f }, 14.f, Shaded, true };
 
         // The movie's frame.
         constexpr float FrameMilliseconds = 33.f;
@@ -43,6 +78,62 @@ namespace foundry::ui::screens
             }
             return GPointer<const char>::of(frontEnd.Parameters[0].data());
         }
+
+        NodeID logoHalf(NodeTree& tree, NodeID stage, std::string_view name, bjit::Address texture, Point corner, const Rect& uv)
+        {
+            const NodeID made = placed(tree, stage, name, corner, LogoHalf);
+            tree.add<Image>(made, Image{ .ID = texture, .UV = uv, .Tint = Shaded });
+            return made;
+        }
+
+        // The field's text node.
+        NodeID field(NodeTree& tree, NodeID stage, const Field& field)
+        {
+            const Point bounds = { field.Bounds.Width, field.Bounds.Height };
+            const NodeID made = placed(tree, stage, field.Name, { field.Bounds.X, field.Bounds.Y }, bounds);
+            const NodeID text = tree.create(made, "text");
+            Layout& layout = tree.editLayout(text);
+            const float width = bounds.X - 2.f * FieldInset.X;
+            layout.Width = Length::fixed(width);
+            layout.Height = Length::fit();
+            layout.Margin.Left = FieldInset.X;
+            layout.Margin.Top = FieldInset.Y;
+            Text shown{ .Value = gameString(field.Name), .Size = field.Size, .Tint = field.Tint, .Align = { 0.5f, 0.f } };
+            if (field.Wraps)
+            {
+                shown.WrapWidth = width;
+                shown.MaxHeight = bounds.Y - FieldInset.Y;
+            }
+            tree.add<Text>(text, std::move(shown));
+            return text;
+        }
+    }
+
+    std::unique_ptr<PageScene> PressStartScene::make(GPointer<const char> movie)
+    {
+        const bjit::Address texture = texturePage(movie, 0);
+        if (texture == 0)
+        {
+            Logger::warn("ui: PressStart: texture not loaded");
+            return nullptr;
+        }
+        return std::make_unique<PressStartScene>(texture);
+    }
+
+    PressStartScene::PressStartScene(bjit::Address texture)
+    {
+        NodeTree& tree = nodes();
+        const NodeID scaled = tree.create(tree.root(), "interface");
+        tree.add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
+        const NodeID stage = box(tree, scaled, "stage", Stage);
+        tree.editLayout(stage).Align = { 0.5f, 0.5f };
+
+        logoHalf(tree, stage, "logo left", texture, LogoLeft, LogoLeftUV);
+        logoHalf(tree, stage, "logo right", texture, LogoRight, LogoRightUV);
+        m_PressStart = field(tree, stage, PressStart);
+        tree.editTransform(m_PressStart).Opacity = 0.f;
+        m_Texts = { m_PressStart, field(tree, stage, Legal) };
+        setFont();
     }
 
     void PressStartScene::prepare(FrontEnd& frontEnd)
@@ -65,6 +156,16 @@ namespace foundry::ui::screens
 
     void PressStartScene::update(const scene::FrameTime& time, scene::SceneInput&)
     {
+        if (!m_HasFont)
+        {
+            setFont();
+        }
+        // Main's frame 124 shows it.
+        const float opacity = m_Played >= OpenedAt || m_Released ? 1.f : 0.f;
+        if (nodes().transform(m_PressStart).Opacity != opacity)
+        {
+            nodes().editTransform(m_PressStart).Opacity = opacity;
+        }
         if (m_Released)
         {
             m_Played += interface::MenuTiming::animations() ? movieMilliseconds(time.Delta) : ClosedAt;
@@ -133,5 +234,23 @@ namespace foundry::ui::screens
     bool PressStartScene::playedOut() const
     {
         return m_Released && m_Played >= ClosedAt;
+    }
+
+    bool PressStartScene::setFont()
+    {
+        const GPointer<const Font> font = menuFont();
+        if (!font)
+        {
+            return false;
+        }
+        for (const NodeID node : m_Texts)
+        {
+            if (Text* const text = nodes().edit<Text>(node))
+            {
+                text->Font = font.address();
+            }
+        }
+        m_HasFont = true;
+        return true;
     }
 }
