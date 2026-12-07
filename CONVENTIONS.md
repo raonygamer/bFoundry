@@ -34,6 +34,10 @@ Name a class for its role. A class that owns or manages things of a kind is name
 
 Name C++ files after the principal type or responsibility using PascalCase and the extensions `.hpp` and `.cpp`. For example, a title thread table belongs in `src/threads/ThreadTable.hpp` and `ThreadTable.cpp`. Put declarations in the header and implementation in the source. Keep exported entry points small and delegate stateful work to the owning objects.
 
+## Scene layout
+
+Place a scene's nodes by layout: containers, stacks, alignment and fill, each node aligned to what it belongs to, as a selector to its row or a flash to the row it covers. Express a small correction as a named margin or padding on that node. Do not copy a movie's or a reference frame's coordinates into constants to position nodes, and do not compute a node's position in another node's space by hand and write it back each frame. Authored values describe shapes and timing (a box's size, an arm's length, an easing curve), and they apply to the laid-out geometry. Where the layout cannot express a placement, extend `ui::scene` instead.
+
 ## Game memory layouts
 
 Model game state with named types. Put verified game globals on their owning type, for example `Game::CurrentDifficulty` for a public field. Represent object fields with fixed-width members, 32-bit pointer fields (`bjit::Pointer32`) and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.
