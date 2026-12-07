@@ -32,6 +32,9 @@ namespace foundry::ui::scene
         // Where above 0, the lines whose top falls below it are not drawn, as a field's
         // height cuts them.
         float MaxHeight = 0.f;
+        // One line whose node is as high as its capitals (CapitalBand), which fill it: laid
+        // out by them, as beside a glyph centred on them. Not with WrapWidth.
+        bool Capitals = false;
 
         Point contentSize(const NodeTree& tree) const;
         void draw(Painter& painter, Point size) const;

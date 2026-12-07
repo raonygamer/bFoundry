@@ -104,6 +104,8 @@ namespace foundry::ui::scene
 
         // How wide text, UTF-8, is at size in font, untransformed.
         float measure(std::string_view text, float size, GameFont font = 0) const;
+        // Where font's capitals stand on a line at size, untransformed.
+        CapitalBand capitals(float size, GameFont font = 0) const;
         // text, UTF-8, at size in font, its top at at.Y and its left, centre or right at at.X
         // as align says.
         void text(std::string_view text, Point at, float size, Colour colour, TextAlign align = TextAlign::Left, bool shadow = false, GameFont font = 0);

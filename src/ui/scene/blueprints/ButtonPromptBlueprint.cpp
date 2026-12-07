@@ -62,7 +62,7 @@ namespace foundry::ui::scene
         labelLayout.Height = Length::fit();
         labelLayout.Margin.Left = Gap;
         labelLayout.Align = { 0.f, 0.5f };
-        tree.add<Text>(label, Text{ .Value = Label, .Size = Size, .Tint = Tint });
+        tree.add<Text>(label, Text{ .Value = Label, .Size = Size, .Tint = Tint, .Capitals = true });
         return made;
     }
 }

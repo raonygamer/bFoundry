@@ -26,9 +26,12 @@ namespace foundry::ui::screens
 
         // The movie lays Main out by hand, at frame 29, once open, and its TextAnim at its
         // last frame; the scene lays the same out in a column, from the prompts' glyphs'
-        // slots' left, the rows indented by a slot so that their labels line up with the
-        // prompts', as the movie's do to within half a unit.
-        constexpr float ColumnLeft = 250.f;
+        // left, the rows indented so that their labels start where the prompts' do, at
+        // 285.5, as the movie's do.
+        constexpr float ColumnLeft = 261.5f;
+        // A left-aligned field's text starts 4 in from its bounds: Apt's FieldInset, then the
+        // 2 the game's layout keeps at either side of the bounds.
+        constexpr float FieldTextLeft = FieldInset.X + 2.f;
         constexpr float ColumnTop = 53.9f;
 
         // g_BLACK_Logo, of the front end's shared common movie (Common.bin): one shape,
@@ -38,19 +41,19 @@ namespace foundry::ui::screens
         constexpr std::string_view LogoMovie = "common";
         constexpr Point LogoSize = { 192.f, 24.f };
         constexpr Rect LogoUV = { 0.f, 0.f, 1.f, 0.125f };
-        constexpr float LogoLeft = 17.8f;
+        constexpr float LogoLeft = 267.8f - ColumnLeft;
 
         // The buttons' text fields, their bounds' tops at 144.9, 169.8 and 194.9, 25 apart,
-        // their left at 281.5: size 15, ff6f917c, left aligned. Their text is set FieldInset
-        // in.
+        // their left at 281.5: size 15, ff6f917c, left aligned, their text 4 in, at 285.5.
         constexpr float RowsTop = 144.9f;
         constexpr float RowPitch = 25.f;
         constexpr float RowSize = 15.f;
         constexpr Colour RowTint = shaded(0xFF6F917C);
 
         // Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox), their glyphs
-        // centred at (266, 404) and (266, 431.9), their labels, $FE_SELECT and $FE_CONFIRM,
-        // size 15, white, their fields 16 right of that.
+        // centred down at 404 and 431.9, their labels, $FE_SELECT and $FE_CONFIRM, size 15,
+        // white, from 285.5. The device's glyphs stand as the footers had them: 20 across,
+        // 4 before the label.
         constexpr float PromptsBottom = 441.9f;
         constexpr float PromptPitch = 28.f;
         constexpr float PromptSize = 15.f;
@@ -138,7 +141,7 @@ namespace foundry::ui::screens
         Layout& rowsLayout = tree.editLayout(rows);
         rowsLayout.Width = Length::fit();
         rowsLayout.Height = Length::fit();
-        rowsLayout.Margin.Left = select.Slot;
+        rowsLayout.Margin.Left = select.Slot + select.Gap - FieldTextLeft;
         rowsLayout.Margin.Top = RowsTop - ColumnTop - LogoSize.Y;
         tree.add<Stack>(rows, Stack{});
         for (const MenuButton& button : m_Buttons)
@@ -151,7 +154,7 @@ namespace foundry::ui::screens
             Layout& textLayout = tree.editLayout(text);
             textLayout.Width = Length::fit();
             textLayout.Height = Length::fit();
-            textLayout.Margin.Left = FieldInset.X;
+            textLayout.Margin.Left = FieldTextLeft;
             textLayout.Margin.Top = FieldInset.Y;
             tree.add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint });
             addLabel(text, button.Label);

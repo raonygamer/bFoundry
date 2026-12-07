@@ -93,7 +93,8 @@ namespace foundry::ui::scene
         const TextMeasure* const measure = tree.surface().Text;
         if (WrapWidth <= 0.f)
         {
-            return { measure && !Value.empty() ? measure->width(Value, Size, Font) : 0.f, Size };
+            const float width = measure && !Value.empty() ? measure->width(Value, Size, Font) : 0.f;
+            return { width, Capitals && measure ? measure->capitals(Size, Font).Height : Size };
         }
         if (!measure || Value.empty())
         {
@@ -115,7 +116,9 @@ namespace foundry::ui::scene
         if (WrapWidth <= 0.f)
         {
             const float width = Align.X != 0.f ? painter.measure(Value, Size, Font) : 0.f;
-            painter.text(Value, { Align.X * (size.X - width), Align.Y * (size.Y - Size) }, Size, Tint, TextAlign::Left, Shadow, Font);
+            // The capitals in the box, or the line.
+            const CapitalBand band = Capitals ? painter.capitals(Size, Font) : CapitalBand{ 0.f, Size };
+            painter.text(Value, { Align.X * (size.X - width), Align.Y * (size.Y - band.Height) - band.Top }, Size, Tint, TextAlign::Left, Shadow, Font);
             return;
         }
         const std::vector<std::string_view> lines = wrap(Value, WrapWidth, [&](std::string_view line)

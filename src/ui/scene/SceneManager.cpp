@@ -37,6 +37,11 @@ namespace foundry::ui::scene
                 return m_Canvas.measure(text, size, font);
             }
 
+            CapitalBand capitals(float size, GameFont font) const override
+            {
+                return m_Canvas.capitals(size, font);
+            }
+
         private:
             interface::GameCanvas& m_Canvas;
         };

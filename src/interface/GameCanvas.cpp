@@ -322,6 +322,19 @@ namespace foundry::interface
         return m_InPass && font == m_Font ? m_FontScale : font->ScaleX;
     }
 
+    ui::scene::CapitalBand GameCanvas::capitals(float size, std::uint32_t address) const
+    {
+        constexpr std::uint16_t Capital = u'H';
+        const GPointer<ui::Font> font = this->font(address);
+        const GPointer<const ui::Glyph> glyph = font ? font->glyph(Capital) : nullptr;
+        if (!glyph || glyph->Code != Capital)
+        {
+            return { 0.f, size };
+        }
+        const float scale = font->ScaleY * size;
+        return { glyph->Top * scale, glyph->Height * scale };
+    }
+
     float GameCanvas::measure(std::string_view text, float size, std::uint32_t address)
     {
         const GPointer<ui::Font> font = this->font(address);

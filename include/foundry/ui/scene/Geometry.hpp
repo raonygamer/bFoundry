@@ -189,4 +189,11 @@ namespace foundry::ui::scene
     // A font of the game's, as the title-memory address of its ui::Font: 0 for the one the
     // game's 2D drawing has, as the HUD's.
     using GameFont = std::uint32_t;
+
+    // Where a font's capitals stand on a line at a size, down from the line's top: its H's.
+    struct CapitalBand
+    {
+        float Top = 0.f;
+        float Height = 0.f;
+    };
 }

@@ -4,6 +4,7 @@
 
 #include <foundry/interface/artwork/PromptAtlas.hpp>
 #include <foundry/ui/MenuFont.hpp>
+#include <foundry/ui/scene/Geometry.hpp>
 
 #include <foundry/GPointer.hpp>
 
@@ -67,6 +68,9 @@ namespace foundry::interface
         // the title-memory address of a ui::Font of the game's, or else in the one the game's
         // 2D drawing has.
         float measure(std::string_view text, float size, std::uint32_t font = 0);
+        // Where font's capitals stand on a line at size, its H's top and height down from the
+        // line's top, in units; the whole line where the font has no H.
+        ui::scene::CapitalBand capitals(float size, std::uint32_t font = 0) const;
         void text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, std::uint32_t font = 0);
         void rectangle(float x, float y, float width, float height, Colour colour);
 

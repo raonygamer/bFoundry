@@ -142,6 +142,11 @@ namespace foundry::ui::scene
         }
     }
 
+    CapitalBand Painter::capitals(float size, GameFont font) const
+    {
+        return m_Canvas.capitals(size, font);
+    }
+
     float Painter::measure(std::string_view text, float size, GameFont font) const
     {
         return m_Canvas.measure(text, size, font);
