@@ -136,8 +136,8 @@ namespace foundry::ui::screens
 
         // A TextAnim's timeline: its frames; when the top row shows; when the title shows,
         // its flash with it; when the markers start, and their paths, as long as each other;
-        // and whether they trace the title and the rows together, between both paths'
-        // extremes, or the rows alone, each between its own.
+        // and whether the markers run between both paths' extremes, as the options' do around
+        // one box, or each between its own.
         struct TextAnimTimeline
         {
             float Frames;
@@ -145,7 +145,7 @@ namespace foundry::ui::screens
             float TitleShownAt;
             float MarkersFrom;
             std::array<std::span<const Point>, 2> Markers;
-            bool TracesTitle;
+            bool SharedExtremes;
         };
 
         // The title menus' (blacktitlemenu's d13 and d15, ch15): no title; the markers trace
@@ -376,7 +376,8 @@ namespace foundry::ui::screens
         m_Focus(design.Rows.empty() ? 0 : std::min(design.Focus, design.Rows.size() - 1)),
         m_RowPitch(design.RowPitch),
         m_TextAnim(design.TextAnim),
-        m_RulerMotion(design.Rulers)
+        m_RulerMotion(design.Rulers),
+        m_MarkersTraceTitle(design.MarkersTraceTitle)
     {
         const float over = selectorOver(m_RowPitch);
         NodeTree& tree = nodes();
@@ -565,7 +566,7 @@ namespace foundry::ui::screens
             // rows together, both paths'.
             const auto extremes = [&](float Point::* axis)
             {
-                const auto spans = text->TracesTitle ? std::span(text->Markers) : std::span(text->Markers).subspan(index, 1);
+                const auto spans = text->SharedExtremes ? std::span(text->Markers) : std::span(text->Markers).subspan(index, 1);
                 auto values = spans | std::views::join | std::views::transform(axis);
                 return std::ranges::minmax(values);
             };
@@ -799,7 +800,7 @@ namespace foundry::ui::screens
         const Rect end = tree.slot(m_Rows[last].Strip);
         Point top = rows + tree.slot(m_Rows[m_FirstRow].Node).origin() + first.origin();
         Point bottom = rows + tree.slot(m_Rows[last].Node).origin() + end.origin() + end.size();
-        if (text->TracesTitle && m_TitleFlash)
+        if (m_MarkersTraceTitle && m_TitleFlash)
         {
             const NodeID field = tree.parent(m_TitleFlash);
             const Rect flash = tree.slot(m_TitleFlash);

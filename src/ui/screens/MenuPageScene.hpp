@@ -38,7 +38,7 @@ namespace foundry::ui::screens
     // Which of the movies' TextAnim brings a menu page's heading and rows in: none, which
     // shows them at once, the title menus', which shows the rows, each with its flash, and
     // traces them with its markers, or the options', which shows the title first, under its
-    // flash, then the rows a little later, and traces the title and the rows together.
+    // flash, then the rows a little later, its markers' paths running around one box.
     enum class MenuTextAnim
     {
         None,
@@ -68,6 +68,9 @@ namespace foundry::ui::screens
         // 23 by default, a little closer than the movies' 25 (30 on the confirmation's).
         float RowPitch = 23.f;
         MenuTextAnim TextAnim = MenuTextAnim::TitleMenu;
+        // Whether TextAnim's markers trace the title with the rows, as the options' do; by
+        // default, the rows alone.
+        bool MarkersTraceTitle = false;
         scene::RulerType LeftRuler = scene::RulerType::RollingBar;
         MenuRulers Rulers = MenuRulers::FrontEnd;
         std::vector<MenuPrompt> Prompts;
@@ -215,6 +218,7 @@ namespace foundry::ui::screens
         scene::NodeID m_FlashBox;
         std::array<scene::NodeID, 5> m_FlashSquares;
         MenuRulers m_RulerMotion;
+        bool m_MarkersTraceTitle;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;
         // TextAnim's frame, which plays on from the page's start, let go or not.

@@ -16,7 +16,7 @@ namespace foundry::ui::screens
 
         // As the movie has it: $FE_OPTIONS in its title field (297.5 across, down to the
         // rows), the rows' labels by the pages they open, and FEMain's options Main and
-        // TextAnim.
+        // TextAnim, its markers tracing the title and the rows.
         MenuPageDesign design()
         {
             return {
@@ -32,6 +32,7 @@ namespace foundry::ui::screens
                 },
                 .Focus = 0,
                 .TextAnim = MenuTextAnim::Options,
+                .MarkersTraceTitle = true,
                 .LeftRuler = scene::RulerType::RollingBar,
                 .Rulers = MenuRulers::Options,
                 .Prompts = {
