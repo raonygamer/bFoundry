@@ -11,11 +11,11 @@ namespace foundry::ui::scene
 
     // The front end's selector, which marks the button in focus: a translucent box centred in
     // its node's slot, as high as the slot, a bar standing at each of its ends, and a line
-    // running out from each end to the slot's edge, never past it, as the movies' ButtonSelector draws
-    // them. It opens over the movie's frames 1 to 9: the box grows from its centre and fades
-    // in, the bars slide out to its ends, and the lines close in from across it to run out
-    // from them. Its shape follows its slot's, whatever the size; the bars and lines keep
-    // their thickness.
+    // running out from each end to the slot's edge, never past it, as the movies'
+    // ButtonSelector draws them. It opens over the movie's frames 1 to 9: the box grows from
+    // its centre and fades in, the bars slide out to its ends, and the lines close in from
+    // across it to run out from them. Its shape follows its slot's, whatever the size; the
+    // bars and lines keep their thickness.
     struct FOUNDRY_API ButtonSelector
     {
         // The frame it shows it open whole at; frame 0 shows nothing.
