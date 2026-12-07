@@ -62,6 +62,7 @@ namespace foundry::events
         {
             return;
         }
+
         // Nothing is added to or erased from the list while its handlers run, though one
         // throws.
         struct Running

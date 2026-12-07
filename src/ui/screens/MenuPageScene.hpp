@@ -79,6 +79,7 @@ namespace foundry::ui::screens
         void update(const scene::FrameTime& time, scene::SceneInput& input) override;
         // Confirm on row: whether it acted, which its sound says.
         virtual bool confirm(fixes::layout::FrontEnd& frontEnd, std::size_t row) = 0;
+
         // Back: whether it acted, which its sound says. A page with nowhere to go back to
         // does nothing.
         virtual bool goBack(fixes::layout::FrontEnd&)
@@ -146,6 +147,7 @@ namespace foundry::ui::screens
         static void unhighlight(Row& row) noexcept;
 
         std::size_t m_Focus = 0;
+
         // A ruler's holder, standing at its side of the window at rest, and how far across it
         // stands from the ruler's point there.
         struct Ruler

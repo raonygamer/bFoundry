@@ -2,8 +2,8 @@
 
 #include <foundry/GPointer.hpp>
 #include <foundry/ui/scene/Geometry.hpp>
-#include <foundry/ui/scene/blueprints/RulerBlueprint.hpp>
 #include <foundry/ui/scene/Node.hpp>
+#include <foundry/ui/scene/blueprints/RulerBlueprint.hpp>
 
 #include <bjit/Memory.hpp>
 

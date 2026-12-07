@@ -14,10 +14,10 @@
 #include <foundry/ui/scene/components/Text.hpp>
 
 #include <algorithm>
-#include <span>
-#include <cmath>
 #include <array>
+#include <cmath>
 #include <ranges>
+#include <span>
 #include <tuple>
 #include <utility>
 
@@ -92,12 +92,14 @@ namespace foundry::ui::screens
         constexpr Point SelectorBox = { 250.f, 26.f };
         constexpr float SelectorBarWidth = 2.f;
         constexpr float SelectorInset = 5.f;
+
         // The box's height on rows of pitch: the movie's, or the row's where the rows stand
         // closer, so that the box and the rows' flashes keep within their row.
         constexpr float selectorHeight(float pitch) noexcept
         {
             return std::min(SelectorBox.Y, pitch);
         }
+
         // Above and below a row of pitch, what the selector's box takes past it.
         constexpr float selectorOver(float pitch) noexcept
         {
@@ -127,17 +129,8 @@ namespace foundry::ui::screens
         constexpr Point MarkerAcross = { 10.f, 2.f };
         constexpr float MarkersFrom = 23.f;
         constexpr std::array<float, 5> MarkersFlicker = { 0x4C / 255.f, 1.f, 0x4C / 255.f, 1.f, 0.f };
-        constexpr std::array<Point, 35> TopMarkerPath = { {
-            { 257.f, 0.f }, { 256.45f, 0.f }, { 254.85f, 0.f }, { 252.2f, 0.f }, { 248.5f, 0.f }, { 243.75f, 0.f }, { 237.9f, 0.f }, { 231.f, 0.f }, { 223.f, 0.f }, { 214.f, 0.f }, { 203.9f, 0.f }, { 192.75f, 0.f },
-            { 180.55f, 0.f }, { 167.25f, 0.f }, { 152.9f, 0.f }, { 137.5f, 0.f }, { 121.05f, 0.f }, { 103.55f, 0.f }, { 84.95f, 0.f }, { 65.3f, 0.f }, { 44.6f, 0.f }, { 22.85f, 0.f }, { 0.f, 0.f }, { 0.f, 0.0068f },
-            { 0.f, 0.0263f }, { 0.f, 0.0598f }, { 0.f, 0.106f }, { 0.f, 0.1654f }, { 0.f, 0.2383f }, { 0.f, 0.3244f }, { 0.f, 0.4236f }, { 0.f, 0.536f }, { 0.f, 0.662f }, { 0.f, 0.8011f }, { 0.f, 0.9533f },
-        } };
-        constexpr std::array<Point, 35> RightMarkerPath = { {
-            { 261.2f, 0.0467f }, { 261.2f, 0.0506f }, { 261.2f, 0.0618f }, { 261.2f, 0.0803f }, { 261.2f, 0.1065f }, { 261.2f, 0.1396f }, { 261.2f, 0.1809f }, { 261.2f, 0.2291f }, { 261.2f, 0.285f },
-            { 261.2f, 0.3482f }, { 261.2f, 0.4193f }, { 261.2f, 0.4971f }, { 261.2f, 0.5832f }, { 261.2f, 0.6761f }, { 261.2f, 0.7768f }, { 261.2f, 0.8847f }, { 261.2f, 1.f }, { 260.4f, 1.f },
-            { 258.05f, 1.f }, { 254.1f, 1.f }, { 248.55f, 1.f }, { 241.45f, 1.f }, { 232.75f, 1.f }, { 222.5f, 1.f }, { 210.65f, 1.f }, { 197.2f, 1.f }, { 182.2f, 1.f }, { 165.6f, 1.f }, { 147.4f, 1.f },
-            { 127.65f, 1.f }, { 106.35f, 1.f }, { 83.4f, 1.f }, { 58.95f, 1.f }, { 32.85f, 1.f }, { 5.2f, 1.f },
-        } };
+        constexpr std::array<Point, 35> TopMarkerPath = { { { 257.f, 0.f }, { 256.45f, 0.f }, { 254.85f, 0.f }, { 252.2f, 0.f }, { 248.5f, 0.f }, { 243.75f, 0.f }, { 237.9f, 0.f }, { 231.f, 0.f }, { 223.f, 0.f }, { 214.f, 0.f }, { 203.9f, 0.f }, { 192.75f, 0.f }, { 180.55f, 0.f }, { 167.25f, 0.f }, { 152.9f, 0.f }, { 137.5f, 0.f }, { 121.05f, 0.f }, { 103.55f, 0.f }, { 84.95f, 0.f }, { 65.3f, 0.f }, { 44.6f, 0.f }, { 22.85f, 0.f }, { 0.f, 0.f }, { 0.f, 0.0068f }, { 0.f, 0.0263f }, { 0.f, 0.0598f }, { 0.f, 0.106f }, { 0.f, 0.1654f }, { 0.f, 0.2383f }, { 0.f, 0.3244f }, { 0.f, 0.4236f }, { 0.f, 0.536f }, { 0.f, 0.662f }, { 0.f, 0.8011f }, { 0.f, 0.9533f } } };
+        constexpr std::array<Point, 35> RightMarkerPath = { { { 261.2f, 0.0467f }, { 261.2f, 0.0506f }, { 261.2f, 0.0618f }, { 261.2f, 0.0803f }, { 261.2f, 0.1065f }, { 261.2f, 0.1396f }, { 261.2f, 0.1809f }, { 261.2f, 0.2291f }, { 261.2f, 0.285f }, { 261.2f, 0.3482f }, { 261.2f, 0.4193f }, { 261.2f, 0.4971f }, { 261.2f, 0.5832f }, { 261.2f, 0.6761f }, { 261.2f, 0.7768f }, { 261.2f, 0.8847f }, { 261.2f, 1.f }, { 260.4f, 1.f }, { 258.05f, 1.f }, { 254.1f, 1.f }, { 248.55f, 1.f }, { 241.45f, 1.f }, { 232.75f, 1.f }, { 222.5f, 1.f }, { 210.65f, 1.f }, { 197.2f, 1.f }, { 182.2f, 1.f }, { 165.6f, 1.f }, { 147.4f, 1.f }, { 127.65f, 1.f }, { 106.35f, 1.f }, { 83.4f, 1.f }, { 58.95f, 1.f }, { 32.85f, 1.f }, { 5.2f, 1.f } } };
 
         constexpr std::array<std::span<const Point>, 2> MarkerPaths = { TopMarkerPath, RightMarkerPath };
 
@@ -250,6 +243,7 @@ namespace foundry::ui::screens
         constexpr std::uint16_t LastFrame = 39;
         constexpr float OpenedAt = OpenFrame * FrameMilliseconds;
         constexpr float ClosedAt = (LastFrame - OpenFrame) * FrameMilliseconds;
+
         // How far a clip's frame has it highlighted, from 0 to 1.
         float highlightOf(float frame) noexcept
         {
