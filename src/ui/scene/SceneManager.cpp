@@ -202,29 +202,35 @@ namespace foundry::ui::scene
         {
             m_Sampler->reset();
         }
-        if (Scene* const covered = top())
+        // On top of its layer, under the layers above it.
+        const SceneLayer layer = scene->layer();
+        const auto above = std::ranges::find_if(m_Stack, [layer](const std::unique_ptr<Scene>& entry)
         {
-            covered->pause();
+            return entry->layer() > layer;
+        });
+        const auto index = static_cast<std::size_t>(above - m_Stack.begin());
+        if (index > 0 && m_Stack[index - 1]->layer() == layer)
+        {
+            m_Stack[index - 1]->pause();
         }
         scene->m_Manager = this;
-        m_Stack.push_back(std::move(scene));
-        m_Stack.back()->enter();
+        Scene& added = **m_Stack.insert(above, std::move(scene));
+        added.enter();
     }
 
     void SceneManager::erase(std::size_t index)
     {
-        const bool wasTop = index + 1 == m_Stack.size();
+        const SceneLayer layer = m_Stack[index]->layer();
+        // The top of its layer.
+        const bool wasTop = index + 1 == m_Stack.size() || m_Stack[index + 1]->layer() != layer;
         std::unique_ptr<Scene> scene = std::move(m_Stack[index]);
         m_Stack.erase(m_Stack.begin() + static_cast<std::ptrdiff_t>(index));
         scene->exit();
         scene->m_Manager = nullptr;
         scene.reset();
-        if (wasTop)
+        if (wasTop && index > 0 && m_Stack[index - 1]->layer() == layer)
         {
-            if (Scene* const uncovered = top())
-            {
-                uncovered->resume();
-            }
+            m_Stack[index - 1]->resume();
         }
     }
 

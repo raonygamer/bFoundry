@@ -45,7 +45,7 @@ namespace black
 
     // Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to 0x20BC0A).
     constinit GPointer<GPointer<layout::FrontEnd>>::Resolved FrontEnd::current = { "FrontEnd::current", 0x002D199C };
-    constinit GPointer<layout::FilmEntry>::Resolved FrontEnd::films = { "FrontEnd::films", 0x0029D9C8 };
+    constinit GPointer<layout::FilmEntry>::Resolved FrontEnd::films = { "FrontEnd::films", 0x0029D9C0 };
     // The text the front end's update compares the page with (0x12438A) and loads between
     // pages (0x1244A2).
     constinit GPointer<const char>::Resolved FrontEnd::emptyMovie = { "FrontEnd::emptyMovie", 0x002932E0 };

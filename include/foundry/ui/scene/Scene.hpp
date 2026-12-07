@@ -6,12 +6,21 @@
 #include <foundry/ui/scene/Painter.hpp>
 #include <foundry/ui/scene/SceneInput.hpp>
 
+#include <cstdint>
 #include <memory>
 
 namespace foundry::ui::scene
 {
     class DrawList;
     class SceneManager;
+
+    // Where a scene stands on the stack: the screens, as the front end's pages, then over
+    // them all the overlays, as the debug overlay, which a screen pushed later stays under.
+    enum class SceneLayer : std::uint8_t
+    {
+        Screen,
+        Overlay
+    };
 
     struct FrameTime
     {
@@ -102,6 +111,17 @@ namespace foundry::ui::scene
             m_WantsText = wants;
         }
 
+        SceneLayer layer() const noexcept
+        {
+            return m_Layer;
+        }
+
+        // Before it is pushed; on the stack, it stays where it is.
+        void setLayer(SceneLayer layer) noexcept
+        {
+            m_Layer = layer;
+        }
+
         // The node with a Selectable the focus is on, or none. See docs/ui-scenes.md, "Focus
         // and pointer".
         NodeID focused() const noexcept
@@ -133,12 +153,12 @@ namespace foundry::ui::scene
         {
         }
 
-        // Another scene went on top of it.
+        // Another scene of its layer went on top of it.
         virtual void pause()
         {
         }
 
-        // It is the top again.
+        // It is the top of its layer again.
         virtual void resume()
         {
         }
@@ -165,6 +185,7 @@ namespace foundry::ui::scene
         bool m_Opaque = false;
         bool m_HidesMenus = false;
         bool m_WantsText = false;
+        SceneLayer m_Layer = SceneLayer::Screen;
         NodeID m_Focused;
     };
 }

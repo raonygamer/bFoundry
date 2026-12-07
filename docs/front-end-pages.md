@@ -7,6 +7,7 @@ The runtime replaces the front end's movies with native scenes, one page at a ti
 `FrontEndPageRegistry` (`runtime().pages()`) holds a factory per movie name, case ignored, such as `PressStart` or `loading_screen`.
 
 - **Load.** `aptLoadMovie` receives the level's path (`_level4`) in EAX and the movie's name pushed. Where the movie, its `_wide` suffix dropped, has a factory, the registry loads the game's empty movie in its place and pushes the scene the factory makes. The factory gets the name as loaded, in title memory, `_wide` included, for the game's lookups (`FrontEnd::findMovie`). A factory that makes none leaves the movie to load as before.
+- **Bypassed.** While `setBypassed(true)`, as the debug overlay's NATIVE PAGES sets it, every movie loads as the game has it, for comparing a native page with its movie.
 - **Made.** Before the scene shows, the registry publishes `PageSceneMade` with the movie's name and the scene (`runtime().events()`), for mods to change what it shows.
 - **Prepare.** The empty movie has no `PagePrepare` to move `PageState` from 1 to 2 (`RunningPage`). For a page at level 4, the registry calls the scene's `prepare(frontEnd)` and sets the state itself.
 - **Update.** In the front end's update (`FrontEndUpdate`), after the frame's press is in `FrontEnd::Input` and before the page runs, each shown scene gets `frontEndUpdate(frontEnd)`.

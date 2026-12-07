@@ -76,7 +76,9 @@ namespace foundry::fixes::layout
         // Updated by the state's update at 0x20F0DE, as this + 0x4C, which then reads its
         // state (0x20F0E6); StartVideo (0x1F8C34) passes it as Game + 0x2026C.
         FilmPlayer Films;
-        Padding<0x20C - 0x4C - sizeof(FilmPlayer)> Unknown208;
+        // The film the update last started, which it starts Film in place of where they
+        // differ (0x20ED20): 0 stops the one playing.
+        std::uint32_t StartedFilm;
         // The film playing: an index into black::FrontEnd::films, which StartVideoPage
         // writes as Game + 0x2042C (0x1F8DE8) and the state's update reads (0x20ED1A).
         std::uint32_t Film;
@@ -92,7 +94,7 @@ namespace foundry::fixes::layout
 
     static_assert(offsetof(FrontEndState, Films) == 0x4C);
     static_assert(offsetof(FrontEndState, Films) + offsetof(FilmPlayer, State) == 0x1F4);
-    static_assert(offsetof(FrontEndState, Film) == 0x20C && offsetof(FrontEndState, LoopFilm) == 0x210);
+    static_assert(offsetof(FrontEndState, StartedFilm) == 0x208 && offsetof(FrontEndState, Film) == 0x20C && offsetof(FrontEndState, LoopFilm) == 0x210);
 
     // A native a page's script can call: the hash of its name, as black::nameHash makes it,
     // and the function, which takes the call's parameters (0x112F85). Empty where Hash is 0.
@@ -261,14 +263,16 @@ namespace foundry::fixes::layout
     static_assert(offsetof(FrontEnd, Requested) == 0x3884 && offsetof(FrontEnd, Leaving) == 0x388C);
     static_assert(offsetof(FrontEnd, AllowAttractMode) == 0x3894 && offsetof(FrontEnd, Ready) == 0x390F);
 
-    // An entry of the film table: whether the film is a menu's looping background, and the
-    // format of its file name, as "LO_%s_%s" for the logos.
+    // An entry of the film table (0x29D9C0, read by the state's update from 0x20EE3F): the
+    // format of its file name, as "LO_%s_%s" for the logos, filled with the region's letter
+    // and the language's (0x20EE72), what the update starts it with (0x20EE91), and whether
+    // the film is a menu's looping background (0x20EF19).
     struct FilmEntry
     {
-        std::uint8_t Background;
-        Padding<3> Unknown1;
         bjit::Pointer32<const char> NameFormat;
         std::uint32_t Index;
+        std::uint8_t Background;
+        Padding<3> Unknown9;
     };
 
     static_assert(sizeof(FilmEntry) == 12);

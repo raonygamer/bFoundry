@@ -215,7 +215,7 @@ namespace foundry::ui
         level.Movie = movie;
         level.Prepared = false;
         const Entry* const entry = find(movie);
-        if (!entry)
+        if (!entry || m_Bypassed)
         {
             return false;
         }

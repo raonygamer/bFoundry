@@ -80,6 +80,18 @@ namespace foundry::ui
         // Whether movie has a scene in place of it.
         bool replaced(std::string_view movie) const noexcept;
 
+        // While set, every movie loads as the game has it, its scene made in its place no
+        // longer: for comparing them. From the next movie loaded.
+        void setBypassed(bool bypassed) noexcept
+        {
+            m_Bypassed = bypassed;
+        }
+
+        bool bypassed() const noexcept
+        {
+            return m_Bypassed;
+        }
+
         // The scene shown at level, or null.
         PageScene* shown(std::uint32_t level = PageLevel) const noexcept;
 
@@ -120,6 +132,7 @@ namespace foundry::ui
         std::vector<PageScene*> m_Leaving;
         // Whether the front end waits for them: Leaving held at PlayingOut.
         bool m_HoldingLeave = false;
+        bool m_Bypassed = false;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;
     };

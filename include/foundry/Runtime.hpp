@@ -21,7 +21,13 @@
 #include <runner/Context.hpp>
 
 #include <filesystem>
+#include <memory>
 #include <optional>
+
+namespace foundry::ui::debug
+{
+    class DebugOverlay;
+}
 
 namespace foundry
 {
@@ -36,6 +42,9 @@ namespace foundry
         // manifest is the runtime's own; mods is the mods folder.
         // own is the runtime's package.
         Runtime(runner::Context& runner, const std::filesystem::path& mods, const std::filesystem::path& own, mods::Manifest manifest);
+        ~Runtime();
+        Runtime(const Runtime&) = delete;
+        Runtime& operator=(const Runtime&) = delete;
 
         // Whether the game's clock follows the time frames take.
         bool frameTime() const noexcept
@@ -124,6 +133,8 @@ namespace foundry
         // The scenes in place of the front end's movies, which it takes off before the stack
         // goes, and before the mods, which may replace movies.
         ui::FrontEndPageRegistry m_Pages;
+        // F7's, over the pages, whose scene it takes off first.
+        std::unique_ptr<ui::debug::DebugOverlay> m_Debug;
         mods::ModManager m_Mods;
         // After the mods, which it starts and stops as the game enters and leaves gameplay.
         mods::GameplayWatch m_Gameplay;

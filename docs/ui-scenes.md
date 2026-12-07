@@ -49,12 +49,14 @@ public:
     void setOpaque(bool);
     void setHidesMenus(bool);
     void setWantsText(bool);
+    SceneLayer layer() const noexcept; // default Screen
+    void setLayer(SceneLayer);         // before it is pushed
 
 protected:
     virtual void enter() {}    // pushed
     virtual void exit() {}     // taken off; destroyed after
-    virtual void pause() {}    // another scene went on top of it
-    virtual void resume() {}   // it is the top again
+    virtual void pause() {}    // another scene of its layer went on top of it
+    virtual void resume() {}   // it is the top of its layer again
     virtual void update(const FrameTime& time, SceneInput& input) {}
     virtual void draw(Painter& painter, const FrameTime& time) {}
 };
@@ -67,6 +69,7 @@ What a scene says about itself:
 - **modal:** input stops at it. The scenes below get none, and the game gets none either (see "Input" below).
 - **opaque:** it covers the whole screen, so the scenes below it are not drawn. They still update, unless a modal scene above has taken the input.
 - **hidesMenus:** the game's Apt menus are not drawn while it is on the stack, as the runtime does by skipping `AptDisplay` at 0x121EC1. FMVs and the HUD are not part of that call, so they still show.
+- **layer:** where it stands on the stack (`SceneLayer`): the screens, as the front end's pages, then over them the overlays, as the debug overlay ([debug-overlay.md](debug-overlay.md)). A scene is pushed on top of its layer, so a page pushed while an overlay is open goes under it.
 - **wantsText:** while the top scene that wants text has no modal scene over it, the window gathers typed characters (`DesktopWindow::setTextEntry`, or `runner::Input::setTextInput` without the controls), the keys press nothing of the controller's but pause, and `SceneInput::text()` gives the characters. A page's scene, which is not modal, can so take typing, as the virtual keyboard does.
 
 ### The stack
@@ -327,7 +330,7 @@ The scene holds the focus, on at most one node with a `Selectable`: `focused()`,
 
 - **Back** goes to the scene's `back()`, and is taken where it returns true; a scene returns false unless it overrides it.
 - **Default focus.** Wherever nothing has the focus, on entry or later (the nodes were made after the push, or the one focused was destroyed, hidden or disabled), it goes to the first node that takes it in tree order.
-- **Moving the pointer** focuses the top-most node that takes the focus under it, the one drawn last. A node is hit where it is drawn, through the inverse of its transform to the canvas, rotated and scaled ones too. Over one, the pointer is taken; over none, it is left for the scenes below.
+- **Moving the pointer** focuses the top-most node that takes the focus under it, the one drawn last. A node is hit where it is drawn, through the inverse of its transform to the canvas, rotated and scaled ones too, and only within its own clip and those above it, so a row scrolled out of its view takes no clicks. Over one, the pointer is taken; over none, it is left for the scenes below.
 - **A click** on one focuses and selects it.
 - **Up, Down, Left and Right** move the focus to the node the focused one's `Selectable` names that way, or else to the nearest that takes it whose centre lies that way, a step sideways counting twice a step along. They are taken while a node has the focus, whether it moves or not.
 - **Confirm** selects the focused node.
@@ -341,6 +344,7 @@ The runtime's own screens stand in for the front end's movies, in `src/ui/screen
 - **Loading screen** (`LoadingScene`). In place of `loading_screen` in the loading screen's level (`_level5`), through the front end's page registry ([front-end-pages.md](front-end-pages.md)), which takes the scene off as the game loads another movie there, as the end of a change of the game's state does. Its bullets fly as the movie's: eight, each looping one of the movie's four 35-frame flights from its own frame, its glint in and out over it, the flights' keys and the bullet and glint images the movie's, from its texture page in Loading.bin. They are laid out on the movie's 480 lines, its 4:3 stage centred: the flights run past the stage's sides, as the movie's do, so on a 16:9 display they cross it from edge to edge as the movie's did there, unstretched; UI SCALE leaves them as they are. Under them, LOADING, the line and the squares are one group on the movie's 480 lines again, which UI SCALE sizes, placed as on the movie's stage: centred across, as far down. LOADING is the game's `FE_LOADING` string in the language shown, in the game's first font, as the movie's `$FE_LOADING` field in ITC Machine Std, and pulses to half and back over 40 frames; the line is the movie's 530.2 by 2; the four squares, a horizontal `Stack`, light one after another two frames apart and dim through the movie's trail, over a 25-frame run. Each is drawn at Apt's half intensity, as the bullets are. Where the texture is not loaded, the movie shows as before.
 - **PRESS START** (`PressStartScene`). Its behaviour, the logo, PRESS START and the legal text, so far; see [front-end-pages.md](front-end-pages.md).
 - **Menu pages** (`MenuPageScene`): the rulers, the page, its heading, rows, selector and prompts, which the title menu (`TitleMenuScene`), the options (`OptionsMenuScene`) and the confirmation (`ConfirmScene`) are built on; see [front-end-pages.md](front-end-pages.md).
+- **Debug overlay**, on F7: the front end's films and pages, in the developer font; see [debug-overlay.md](debug-overlay.md).
 
 ## Not now
 

@@ -1,0 +1,54 @@
+#pragma once
+
+#include <foundry/ui/scene/Scene.hpp>
+
+namespace runner
+{
+    class Input;
+}
+
+namespace foundry::text
+{
+    class NativeFont;
+}
+
+namespace foundry::ui
+{
+    class FrameEnd;
+    class FrontEndPageRegistry;
+
+    namespace scene
+    {
+        class SceneManager;
+    }
+}
+
+namespace foundry::ui::debug
+{
+    // The debug overlay, which F7 opens and closes, as Back closes it: a scene over every
+    // other (SceneLayer::Overlay), modal, so that the mouse shows and the game reads nothing,
+    // to play the front end's films and open its pages, native or the game's movies. See
+    // docs/debug-overlay.md. On the title's thread.
+    class DebugOverlay
+    {
+    public:
+        // All outlive it; input and font may be null, without which F7 does nothing or the
+        // overlay draws in the game's font.
+        DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& scenes, FrontEndPageRegistry& pages, runner::Input* input, text::NativeFont* font);
+        DebugOverlay(const DebugOverlay&) = delete;
+        DebugOverlay& operator=(const DebugOverlay&) = delete;
+        ~DebugOverlay();
+
+    private:
+        void frame();
+        bool open() const noexcept;
+
+        scene::SceneManager& m_Scenes;
+        FrontEndPageRegistry& m_Pages;
+        runner::Input* m_Input;
+        text::NativeFont* m_Font;
+        // The scene shown, by its address alone: it closes itself on Back.
+        const scene::Scene* m_Shown = nullptr;
+        bool m_Held = false;
+    };
+}

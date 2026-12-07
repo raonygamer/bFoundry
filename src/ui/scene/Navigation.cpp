@@ -66,7 +66,8 @@ namespace foundry::ui::scene
             return tree.world(node).apply(tree.slot(node).size().scaled({ 0.5f, 0.5f }));
         }
 
-        // Whether point, in canvas units, falls in node's slot as it was last drawn.
+        // Whether point, in canvas units, falls in node's slot as it was last drawn, within
+        // its own clip and those above it, as they cut what it draws.
         bool hits(const NodeTree& tree, NodeID node, Point point) noexcept
         {
             Affine inverse;
@@ -76,7 +77,29 @@ namespace foundry::ui::scene
             }
             const Point local = inverse.apply(point);
             const Point size = tree.slot(node).size();
-            return local.X >= 0.f && local.Y >= 0.f && local.X <= size.X && local.Y <= size.Y;
+            if (local.X < 0.f || local.Y < 0.f || local.X > size.X || local.Y > size.Y)
+            {
+                return false;
+            }
+            for (NodeID clipped = node; clipped; clipped = tree.parent(clipped))
+            {
+                const std::optional<Rect>& clip = tree.transform(clipped).Clip;
+                if (!clip)
+                {
+                    continue;
+                }
+                Affine into;
+                if (!tree.world(clipped).invert(into))
+                {
+                    return false;
+                }
+                const Point at = into.apply(point);
+                if (at.X < clip->X || at.Y < clip->Y || at.X > clip->X + clip->Width || at.Y > clip->Y + clip->Height)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         // The first node in tree order the focus can be on.

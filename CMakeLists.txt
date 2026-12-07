@@ -243,6 +243,7 @@ add_library(bFoundry SHARED
     src/ui/animation/MovieInterpolation.cpp
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
+    src/ui/debug/DebugOverlay.cpp
     src/ui/mods/ModCatalog.cpp
     src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp

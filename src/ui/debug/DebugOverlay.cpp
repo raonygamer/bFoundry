@@ -1,0 +1,680 @@
+#include "DebugOverlay.hpp"
+
+#include <foundry/fixes/ContainerLayout.hpp>
+#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/input/desktop/DesktopKeys.hpp>
+#include <foundry/text/NativeFont.hpp>
+#include <foundry/ui/FrameEnd.hpp>
+#include <foundry/ui/FrontEndPageRegistry.hpp>
+#include <foundry/ui/scene/SceneManager.hpp>
+#include <foundry/ui/scene/components/ButtonSelector.hpp>
+#include <foundry/ui/scene/components/Fill.hpp>
+#include <foundry/ui/scene/components/RulerTicks.hpp>
+#include <foundry/ui/scene/components/Selectable.hpp>
+#include <foundry/ui/scene/components/Stack.hpp>
+#include <foundry/ui/scene/components/Text.hpp>
+
+#include <foundry/Logger.hpp>
+
+#include <runner/Input.hpp>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <format>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace foundry::ui::debug
+{
+    namespace
+    {
+        namespace layout = fixes::layout;
+        using namespace scene;
+
+        // On the scene's canvas, 1080 lines high: the menus' parts, smaller.
+        constexpr float PanelWidth = 560.f;
+        constexpr float PanelMargin = 28.f;
+        constexpr float RailInset = 10.f;
+        constexpr Edges FramePadding = { 34.f, 18.f, 18.f, 18.f };
+        constexpr float RowHeight = 26.f;
+        constexpr float TabWidth = 120.f;
+        constexpr float HeadingSize = 20.f;
+        constexpr float TextSize = 16.f;
+        constexpr float LabelInset = 10.f;
+        constexpr float SelectorBar = 2.f;
+        constexpr float Underline = 2.f;
+        // Rows a notch of the wheel scrolls.
+        constexpr float WheelRows = 3.f;
+        // How often the pages loaded are listed again, in seconds.
+        constexpr float PagesEvery = 0.5f;
+
+        // The front end's curtains and the menus' rows, as the movies colour them.
+        constexpr Colour Curtain = rgba(9, 16, 16, 0xD8);
+        constexpr Colour Ink = rgba(0x6F, 0x91, 0x7C, 0xFF);
+        constexpr Colour Faint = rgba(0x6F, 0x91, 0x7C, 0x80);
+        constexpr Colour White = { 1.f, 1.f, 1.f, 1.f };
+        constexpr Colour Shaded = { 0.5f, 0.5f, 0.5f, 1.f };
+
+        // The film player's states from its film's start to its end.
+        constexpr std::uint32_t FirstPlaying = 2;
+        constexpr std::uint32_t LastPlaying = 0x1C;
+        // The film that is a random menu background, which has no name of its own.
+        constexpr std::uint32_t RandomBackground = 2;
+
+        // Movies of the containers that are not pages: the shared ones, the sounds and the
+        // overlays, which the front end does not open as its page.
+        constexpr std::array<std::string_view, 14> Parts = { "empty", "core", "corexbox", "common", "commonxbox", "feaudio", "paudio", "loading_screen", "loadoverlayblack", "loadoverlayhard", "loadoverlayeasy", "controllerdisconnected", "hitring", "sniperhud" };
+
+        bool sameName(std::string_view left, std::string_view right) noexcept
+        {
+            return std::ranges::equal(left, right, [](char a, char b)
+            {
+                const auto lower = [](char c)
+                {
+                    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+                };
+                return lower(a) == lower(b);
+            });
+        }
+
+        bool playing(const layout::FilmPlayer& player) noexcept
+        {
+            return player.State >= FirstPlaying && player.State <= LastPlaying;
+        }
+
+        // The film's name as the table formats it, its region's and language's parts left
+        // out: "LO" for "LO_%s_%s".
+        std::string filmName(std::uint32_t film)
+        {
+            if (film == RandomBackground)
+            {
+                return "(menu background)";
+            }
+            const layout::FilmEntry* const films = black::FrontEnd::films.get();
+            const char* const format = films ? films[film].NameFormat.get() : nullptr;
+            if (!format)
+            {
+                return "?";
+            }
+            std::string name(format, strnlen(format, 32));
+            for (std::size_t part; (part = name.find("_%s")) != std::string::npos;)
+            {
+                name.erase(part, 3);
+            }
+            return name;
+        }
+
+        // The movies of the containers the front end has loaded that it can open as its page.
+        std::vector<std::string> loadedPages(const layout::FrontEnd& frontEnd)
+        {
+            std::vector<std::string> pages;
+            for (const GPointer<const layout::Container> container : frontEnd.Containers)
+            {
+                if (!container || container->Magic != layout::Container::Signature || !container->Entries)
+                {
+                    continue;
+                }
+                for (std::uint32_t index = 0; index < container->Count; index++)
+                {
+                    const GPointer<const layout::ContainerEntry> entry = container->Entries[index];
+                    const char* const name = entry ? entry->Name.get() : nullptr;
+                    if (!name)
+                    {
+                        continue;
+                    }
+                    const std::string_view movie(name, strnlen(name, 64));
+                    const bool part = std::ranges::any_of(Parts, [movie](std::string_view known)
+                    {
+                        return sameName(known, movie);
+                    });
+                    const bool listed = std::ranges::any_of(pages, [movie](const std::string& page)
+                    {
+                        return sameName(page, movie);
+                    });
+                    if (!movie.empty() && !part && !listed)
+                    {
+                        pages.emplace_back(movie);
+                    }
+                }
+            }
+            return pages;
+        }
+
+        // The menus' selector, open, its box the slot's.
+        ButtonSelector selector()
+        {
+            ButtonSelector made;
+            made.Movie = ButtonSelector::Clip::Menu;
+            made.Lines = Shaded;
+            made.BarWidth = SelectorBar;
+            return made;
+        }
+
+        Selectable selectable(std::function<void()> select, std::function<void()> focus, std::function<void()> blur)
+        {
+            Selectable made;
+            made.OnSelect = std::move(select);
+            made.OnFocus = std::move(focus);
+            made.OnBlur = std::move(blur);
+            return made;
+        }
+
+        class DebugScene final : public Scene
+        {
+        public:
+            DebugScene(FrontEndPageRegistry& pages, text::NativeFont* font) :
+                m_Pages(pages),
+                m_Font(font ? TextFont(*font) : TextFont())
+            {
+                setLayer(SceneLayer::Overlay);
+                build();
+            }
+
+            bool back() override
+            {
+                close();
+                return true;
+            }
+
+        protected:
+            void update(const FrameTime& time, SceneInput& input) override
+            {
+                if (m_PendingFilm)
+                {
+                    if (layout::FrontEndState* const state = layout::FrontEndState::current())
+                    {
+                        state->Film = *m_PendingFilm;
+                    }
+                    m_PendingFilm.reset();
+                }
+                if (m_Tab == Tab::Pages)
+                {
+                    m_SincePages += time.Delta;
+                    if (m_SincePages >= PagesEvery)
+                    {
+                        m_SincePages = 0.f;
+                        const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                        if (std::vector<std::string> pages = frontEnd ? loadedPages(*frontEnd) : std::vector<std::string>(); pages != m_ListedPages)
+                        {
+                            m_ListedPages = std::move(pages);
+                            fill();
+                        }
+                    }
+                }
+                refresh();
+                scroll(input);
+                m_PointerMoved = input.pointerMoved() || input.clicked();
+            }
+
+        private:
+            enum class Tab : std::uint8_t
+            {
+                Films,
+                Pages
+            };
+
+            struct Row
+            {
+                NodeID Selector;
+                NodeID Label;
+                NodeID Tag;
+                // What the tag says now, asked again each frame.
+                std::function<std::string()> Status;
+                std::string Shown;
+            };
+
+            struct TabButton
+            {
+                Tab Of;
+                NodeID Node;
+                NodeID Selector;
+                NodeID Label;
+                NodeID Underline;
+            };
+
+            NodeID text(NodeID parent, std::string_view name, std::string value, float size, Colour tint, Point align)
+            {
+                NodeTree& tree = nodes();
+                const NodeID node = tree.create(parent, name);
+                Layout& layout = tree.editLayout(node);
+                layout.Width = Length::fit();
+                layout.Height = Length::fit();
+                layout.Align = align;
+                tree.add<Text>(node, Text{ .Value = std::move(value), .Size = size, .Tint = tint, .Align = align, .Font = m_Font });
+                return node;
+            }
+
+            void setText(NodeID node, std::string_view value)
+            {
+                const Text* const shown = nodes().alive(node) ? nodes().get<Text>(node) : nullptr;
+                if (shown && shown->Value != value)
+                {
+                    nodes().edit<Text>(node)->Value = value;
+                }
+            }
+
+            void setTint(NodeID node, Colour tint)
+            {
+                const Text* const shown = nodes().alive(node) ? nodes().get<Text>(node) : nullptr;
+                if (shown && shown->Tint != tint)
+                {
+                    nodes().edit<Text>(node)->Tint = tint;
+                }
+            }
+
+            void setVisible(NodeID node, bool visible)
+            {
+                if (nodes().alive(node) && nodes().transform(node).Visible != visible)
+                {
+                    nodes().editTransform(node).Visible = visible;
+                }
+            }
+
+            // A row: the menus' selector over it while focused, its label from the left and
+            // its tag from the right, over the selector.
+            NodeID row(NodeID parent, std::string label, std::function<void()> select, std::function<std::string()> status = {})
+            {
+                NodeTree& tree = nodes();
+                const NodeID node = tree.create(parent, "row");
+                Layout& layout = tree.editLayout(node);
+                layout.Height = Length::fixed(RowHeight);
+                const NodeID selector = tree.create(node, "selector");
+                tree.add<ButtonSelector>(selector, debug::selector());
+                tree.editTransform(selector).Visible = false;
+                const NodeID name = text(node, "label", std::move(label), TextSize, Ink, { 0.f, 0.5f });
+                tree.editLayout(name).Margin.Left = LabelInset;
+                const NodeID tag = text(node, "tag", {}, TextSize, Faint, { 1.f, 0.5f });
+                tree.editLayout(tag).Margin.Right = LabelInset;
+                tree.add<Selectable>(node, selectable(std::move(select), [this, selector, name]
+                {
+                    setVisible(selector, true);
+                    setTint(name, White);
+                }, [this, selector, name]
+                {
+                    setVisible(selector, false);
+                    setTint(name, Ink);
+                }));
+                m_Rows.push_back({ .Selector = selector, .Label = name, .Tag = tag, .Status = std::move(status), .Shown = {} });
+                return node;
+            }
+
+            void build()
+            {
+                NodeTree& tree = nodes();
+                // The panel, on the left: the curtain, the rail and what it frames, overlaid.
+                const NodeID panel = tree.create(tree.root(), "panel");
+                Layout& panelLayout = tree.editLayout(panel);
+                panelLayout.Width = Length::fixed(PanelWidth);
+                panelLayout.Margin = Edges::all(PanelMargin);
+                tree.add<Fill>(tree.create(panel, "curtain"), Fill{ .Tint = Curtain });
+
+                const NodeID rail = tree.create(panel, "rail");
+                Layout& railLayout = tree.editLayout(rail);
+                railLayout.Width = Length::fixed(FramePadding.Left - 2.f * RailInset);
+                railLayout.Margin = { RailInset, FramePadding.Top, 0.f, FramePadding.Bottom };
+                const NodeID line = tree.create(rail, "line");
+                tree.editLayout(line).Width = Length::fixed(SelectorBar);
+                tree.add<Fill>(line, Fill{ .Tint = Shaded });
+                tree.add<RulerTicks>(tree.create(rail, "ticks"), RulerTicks{ .Tint = Shaded, .Spacing = 12.f, .Long = 8.f, .Short = 4.f });
+
+                const NodeID frame = tree.create(panel, "frame");
+                tree.editLayout(frame).Padding = FramePadding;
+                tree.add<Stack>(frame, Stack{ .Spacing = 8.f });
+
+                const NodeID heading = tree.create(frame, "heading");
+                tree.editLayout(heading).Height = Length::fit();
+                text(heading, "title", "DEBUG", HeadingSize, White, { 0.f, 0.5f });
+                text(heading, "keys", "F7 / ESC", TextSize, Faint, { 1.f, 0.5f });
+
+                const NodeID status = tree.create(frame, "status");
+                tree.editLayout(status).Height = Length::fit();
+                tree.add<Stack>(status, Stack{ .Spacing = 2.f });
+                m_PageStatus = text(status, "page", {}, TextSize, Ink, {});
+                m_FilmStatus = text(status, "film", {}, TextSize, Ink, {});
+
+                const NodeID tabs = tree.create(frame, "tabs");
+                Layout& tabsLayout = tree.editLayout(tabs);
+                tabsLayout.Height = Length::fixed(RowHeight);
+                tree.add<Stack>(tabs, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
+                for (const auto& [of, label] : { std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" } })
+                {
+                    const NodeID node = tree.create(tabs, label);
+                    tree.editLayout(node).Width = Length::fixed(TabWidth);
+                    const NodeID selector = tree.create(node, "selector");
+                    tree.add<ButtonSelector>(selector, debug::selector());
+                    tree.editTransform(selector).Visible = false;
+                    const NodeID name = text(node, "label", label, TextSize, Ink, { 0.5f, 0.5f });
+                    const NodeID underline = tree.create(node, "underline");
+                    Layout& underlineLayout = tree.editLayout(underline);
+                    underlineLayout.Height = Length::fixed(Underline);
+                    underlineLayout.Align = { 0.f, 1.f };
+                    tree.add<Fill>(underline, Fill{ .Tint = Shaded });
+                    tree.add<Selectable>(node, selectable([this, of]
+                    {
+                        show(of);
+                    }, [this, selector]
+                    {
+                        setVisible(selector, true);
+                    }, [this, selector]
+                    {
+                        setVisible(selector, false);
+                    }));
+                    m_Tabs.push_back({ of, node, selector, name, underline });
+                }
+
+                const NodeID rule = tree.create(frame, "rule");
+                tree.editLayout(rule).Height = Length::fixed(1.f);
+                tree.add<Fill>(rule, Fill{ .Tint = Faint });
+
+                // What shows of the list, and the list, which scrolls up in it.
+                m_View = tree.create(frame, "view");
+                m_List = tree.create(m_View, "list");
+                tree.editLayout(m_List).Height = Length::fit();
+                tree.add<Stack>(m_List, Stack{});
+                show(Tab::Films);
+            }
+
+            void show(Tab tab)
+            {
+                m_Tab = tab;
+                m_SincePages = PagesEvery;
+                for (const TabButton& button : m_Tabs)
+                {
+                    const bool shown = button.Of == tab;
+                    setTint(button.Label, shown ? White : Ink);
+                    setVisible(button.Underline, shown);
+                }
+                fill();
+                const auto selected = std::ranges::find(m_Tabs, tab, &TabButton::Of);
+                if (selected != m_Tabs.end())
+                {
+                    focus(selected->Node);
+                }
+            }
+
+            // The list's rows, as the tab has them.
+            void fill()
+            {
+                NodeTree& tree = nodes();
+                while (const NodeID child = tree.firstChild(m_List))
+                {
+                    tree.destroy(child);
+                }
+                m_Rows.clear();
+                m_Scroll = 0.f;
+                if (m_Tab == Tab::Films)
+                {
+                    fillFilms();
+                }
+                else
+                {
+                    fillPages();
+                }
+            }
+
+            void fillFilms()
+            {
+                row(m_List, "STOP", [this]
+                {
+                    if (layout::FrontEndState* const state = filmState())
+                    {
+                        state->Film = 0;
+                    }
+                });
+                row(m_List, "SKIP", [this]
+                {
+                    if (layout::FrontEndState* const state = filmState(); state && playing(state->Films))
+                    {
+                        state->Films.Skip = 1;
+                    }
+                });
+                row(m_List, "RESTART", [this]
+                {
+                    if (layout::FrontEndState* const state = filmState(); state && state->StartedFilm != 0)
+                    {
+                        play(*state, state->StartedFilm);
+                    }
+                });
+                row(m_List, "LOOP", [this]
+                {
+                    if (layout::FrontEndState* const state = filmState())
+                    {
+                        state->LoopFilm = state->LoopFilm ? 0 : 1;
+                    }
+                }, []
+                {
+                    const layout::FrontEndState* const state = layout::FrontEndState::current();
+                    return state ? std::string(state->LoopFilm ? "ON" : "OFF") : std::string();
+                });
+                for (std::uint32_t film = 1; film < layout::FilmCount; film++)
+                {
+                    row(m_List, std::format("{:02}  {}", film, filmName(film)), [this, film]
+                    {
+                        if (layout::FrontEndState* const state = filmState())
+                        {
+                            play(*state, film);
+                        }
+                    }, [film]
+                    {
+                        const layout::FrontEndState* const state = layout::FrontEndState::current();
+                        if (state && state->StartedFilm == film && playing(state->Films))
+                        {
+                            return std::string("PLAYING");
+                        }
+                        const layout::FilmEntry* const films = black::FrontEnd::films.get();
+                        return std::string(films && films[film].Background ? "BACKGROUND" : "");
+                    });
+                }
+            }
+
+            void fillPages()
+            {
+                row(m_List, "NATIVE PAGES", [this]
+                {
+                    m_Pages.setBypassed(!m_Pages.bypassed());
+                }, [this]
+                {
+                    return std::string(m_Pages.bypassed() ? "OFF" : "ON");
+                });
+                for (const std::string& page : m_ListedPages)
+                {
+                    row(m_List, page, [page]
+                    {
+                        if (layout::FrontEnd* const frontEnd = layout::FrontEnd::current(); frontEnd && frontEnd->Ready)
+                        {
+                            frontEnd->open(page);
+                        }
+                    }, [this, page]
+                    {
+                        const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                        if (frontEnd && sameName(frontEnd->page(), page))
+                        {
+                            return std::string("SHOWN");
+                        }
+                        return std::string(m_Pages.replaced(page) ? "NATIVE" : "");
+                    });
+                }
+            }
+
+            // The front end's state while the front end runs, which plays the films; none in
+            // a mission.
+            static layout::FrontEndState* filmState() noexcept
+            {
+                return layout::FrontEnd::current() ? layout::FrontEndState::current() : nullptr;
+            }
+
+            // Starts film; where it is the one started, stops it first, for a frame, so that
+            // the update starts it again.
+            void play(layout::FrontEndState& state, std::uint32_t film)
+            {
+                if (state.StartedFilm == film)
+                {
+                    state.Film = 0;
+                    m_PendingFilm = film;
+                }
+                else
+                {
+                    state.Film = film;
+                }
+            }
+
+            // The status lines and the rows' tags as they are now.
+            void refresh()
+            {
+                const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                if (!frontEnd)
+                {
+                    setText(m_PageStatus, "PAGE  (front end not running)");
+                }
+                else
+                {
+                    const std::string_view page = frontEnd->page();
+                    const std::string_view requested = frontEnd->requested();
+                    std::string line = std::format("PAGE  {}  {}", page.empty() ? "-" : page, m_Pages.replaced(page) && !m_Pages.bypassed() ? "NATIVE" : "MOVIE");
+                    if (!requested.empty())
+                    {
+                        line += std::format("  > {}", requested);
+                    }
+                    setText(m_PageStatus, line);
+                }
+                const layout::FrontEndState* const state = frontEnd ? layout::FrontEndState::current() : nullptr;
+                if (!state)
+                {
+                    setText(m_FilmStatus, "FILM  -");
+                }
+                else
+                {
+                    const layout::FilmPlayer& player = state->Films;
+                    const std::string_view name(player.Name, strnlen(player.Name, sizeof(player.Name)));
+                    setText(m_FilmStatus, playing(player) ? std::format("FILM  {:02} {}  STATE {:#04x}", state->StartedFilm, name, player.State) : std::string("FILM  stopped"));
+                }
+                for (Row& shown : m_Rows)
+                {
+                    if (!shown.Status)
+                    {
+                        continue;
+                    }
+                    if (std::string status = shown.Status(); status != shown.Shown)
+                    {
+                        setText(shown.Tag, status);
+                        shown.Shown = std::move(status);
+                    }
+                }
+            }
+
+            // The wheel scrolls the list; the keys scroll it to the focus.
+            void scroll(const SceneInput& input)
+            {
+                NodeTree& tree = nodes();
+                const Rect& view = tree.slot(m_View);
+                const float most = std::max(tree.slot(m_List).Height - view.Height, 0.f);
+                if (input.wheel() != 0 && input.pointer())
+                {
+                    m_Scroll -= static_cast<float>(input.wheel()) * WheelRows * RowHeight;
+                }
+                const NodeID focused = this->focused();
+                if (focused != m_Focused && !m_PointerMoved && focused && tree.parent(focused) == m_List)
+                {
+                    const Rect& at = tree.slot(focused);
+                    if (at.Y < m_Scroll)
+                    {
+                        m_Scroll = at.Y;
+                    }
+                    else if (at.Y + at.Height > m_Scroll + view.Height)
+                    {
+                        m_Scroll = at.Y + at.Height - view.Height;
+                    }
+                }
+                m_Focused = focused;
+                m_Scroll = std::clamp(m_Scroll, 0.f, most);
+                const Point scrolled = { 0.f, -m_Scroll };
+                if (tree.transform(m_List).Translation != scrolled)
+                {
+                    tree.editTransform(m_List).Translation = scrolled;
+                }
+                const std::optional<Rect> clip = Rect{ 0.f, 0.f, view.Width, view.Height };
+                if (tree.transform(m_View).Clip != clip)
+                {
+                    tree.editTransform(m_View).Clip = clip;
+                }
+            }
+
+            FrontEndPageRegistry& m_Pages;
+            TextFont m_Font;
+            Tab m_Tab = Tab::Films;
+            std::vector<TabButton> m_Tabs;
+            std::vector<Row> m_Rows;
+            NodeID m_PageStatus;
+            NodeID m_FilmStatus;
+            NodeID m_View;
+            NodeID m_List;
+            float m_Scroll = 0.f;
+            NodeID m_Focused;
+            bool m_PointerMoved = false;
+            std::vector<std::string> m_ListedPages;
+            float m_SincePages = 0.f;
+            std::optional<std::uint32_t> m_PendingFilm;
+        };
+    }
+
+    DebugOverlay::DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& scenes, FrontEndPageRegistry& pages, runner::Input* input, text::NativeFont* font) :
+        m_Scenes(scenes),
+        m_Pages(pages),
+        m_Input(input),
+        m_Font(font)
+    {
+        frameEnd.add("the debug overlay", [this]
+        {
+            frame();
+        });
+    }
+
+    DebugOverlay::~DebugOverlay()
+    {
+        if (open())
+        {
+            m_Scenes.remove(*m_Shown);
+        }
+    }
+
+    bool DebugOverlay::open() const noexcept
+    {
+        return m_Shown && m_Scenes.contains(m_Shown);
+    }
+
+    void DebugOverlay::frame()
+    {
+        // Closed by Back: forgotten at once, before another scene can be made where it was.
+        if (m_Shown && !m_Scenes.contains(m_Shown))
+        {
+            m_Shown = nullptr;
+        }
+        if (!m_Input)
+        {
+            return;
+        }
+        const bool held = m_Input->keyHeld(input::keys::F7);
+        const bool pressed = held && !m_Held;
+        m_Held = held;
+        if (!pressed)
+        {
+            return;
+        }
+        if (open())
+        {
+            m_Scenes.remove(*m_Shown);
+            m_Shown = nullptr;
+            Logger::info("ui: debug overlay closed");
+            return;
+        }
+        m_Shown = &m_Scenes.push<DebugScene>(m_Pages, m_Font);
+        Logger::info("ui: debug overlay open");
+    }
+}

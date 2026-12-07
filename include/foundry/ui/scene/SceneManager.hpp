@@ -38,7 +38,9 @@ namespace foundry::ui::scene
     class DrawList;
     class InputSampler;
 
-    // The scene stack, run at each frame's end: its scenes update from the top down, each
+    // The scene stack, run at each frame's end, by layer (SceneLayer): a scene is pushed on
+    // top of its layer, under the overlays where it is a screen. Its scenes update from the
+    // top down, each
     // with the input those above left it, and draw from the highest opaque one up, through
     // the game canvas. While a modal scene is on it, the game reads no input. A change takes
     // effect at once, or once the stack's frame ends where made within it. Reached as
