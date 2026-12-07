@@ -1,6 +1,6 @@
-#include "PressStartScene.hpp"
+#include <foundry/ui/screens/PressStartScene.hpp>
 
-#include "MovieStage.hpp"
+#include <foundry/ui/screens/MovieStage.hpp>
 
 #include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>

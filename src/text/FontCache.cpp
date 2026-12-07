@@ -1,6 +1,6 @@
-#include "FontCache.hpp"
+#include <foundry/text/FontCache.hpp>
 
-#include "reconstruction/ScalableFont.hpp"
+#include <foundry/text/reconstruction/ScalableFont.hpp>
 
 #include <bit>
 #include <cstdint>

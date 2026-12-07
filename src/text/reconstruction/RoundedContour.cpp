@@ -1,6 +1,6 @@
-#include "RoundedContour.hpp"
 #include <algorithm>
 #include <array>
+#include <foundry/text/reconstruction/RoundedContour.hpp>
 #include <span>
 
 namespace foundry::text

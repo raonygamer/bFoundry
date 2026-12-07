@@ -1,4 +1,6 @@
-#include "ZIPReader.hpp"
+#include <foundry/mods/ZIPReader.hpp>
+
+#include <miniz.h>
 
 #include <algorithm>
 #include <cctype>
@@ -42,14 +44,20 @@ namespace foundry::mods
         }
     }
 
+    struct ZIPReader::Archive
+    {
+        mz_zip_archive ZIP{};
+    };
+
     ZIPReader::ZIPReader(const std::filesystem::path& file) :
-        m_File(file, std::ios::binary)
+        m_File(file, std::ios::binary),
+        m_Archive(std::make_unique<Archive>())
     {
         std::error_code error;
         const std::uintmax_t size = std::filesystem::file_size(file, error);
-        m_ZIP.m_pRead = &ZIPReader::read;
-        m_ZIP.m_pIO_opaque = this;
-        if (!m_File || error || !mz_zip_reader_init(&m_ZIP, size, 0))
+        m_Archive->ZIP.m_pRead = &ZIPReader::read;
+        m_Archive->ZIP.m_pIO_opaque = this;
+        if (!m_File || error || !mz_zip_reader_init(&m_Archive->ZIP, size, 0))
         {
             throw std::runtime_error("Cannot read ZIP archive");
         }
@@ -57,7 +65,7 @@ namespace foundry::mods
 
     ZIPReader::~ZIPReader()
     {
-        mz_zip_reader_end(&m_ZIP);
+        mz_zip_reader_end(&m_Archive->ZIP);
     }
 
     std::size_t ZIPReader::read(void* reader, std::uint64_t offset, void* buffer, std::size_t size)
@@ -71,23 +79,23 @@ namespace foundry::mods
 
     std::uint32_t ZIPReader::count() const noexcept
     {
-        return m_ZIP.m_total_files;
+        return m_Archive->ZIP.m_total_files;
     }
 
     bool ZIPReader::directory(std::uint32_t index)
     {
-        return mz_zip_reader_is_file_a_directory(&m_ZIP, index);
+        return mz_zip_reader_is_file_a_directory(&m_Archive->ZIP, index);
     }
 
     std::filesystem::path ZIPReader::path(std::uint32_t index)
     {
-        const mz_uint size = mz_zip_reader_get_filename(&m_ZIP, index, nullptr, 0);
+        const mz_uint size = mz_zip_reader_get_filename(&m_Archive->ZIP, index, nullptr, 0);
         if (size < 2 || size > 32768)
         {
             throw std::runtime_error("Invalid archive path");
         }
         std::string name(size, '\0');
-        mz_zip_reader_get_filename(&m_ZIP, index, name.data(), size);
+        mz_zip_reader_get_filename(&m_Archive->ZIP, index, name.data(), size);
         name.pop_back();
         std::ranges::replace(name, '\\', '/');
         if (directory(index) && name.ends_with('/'))
@@ -117,7 +125,7 @@ namespace foundry::mods
     void ZIPReader::extract(std::uint32_t index, const std::filesystem::path& target, std::uint64_t& remaining)
     {
         mz_zip_archive_file_stat stat{};
-        if (!mz_zip_reader_file_stat(&m_ZIP, index, &stat) || stat.m_uncomp_size > remaining || !mz_zip_reader_is_file_supported(&m_ZIP, index))
+        if (!mz_zip_reader_file_stat(&m_Archive->ZIP, index, &stat) || stat.m_uncomp_size > remaining || !mz_zip_reader_is_file_supported(&m_Archive->ZIP, index))
         {
             throw std::runtime_error("Unsupported archive entry or package too large");
         }
@@ -128,7 +136,7 @@ namespace foundry::mods
             throw std::runtime_error("Duplicate package file");
         }
         std::ofstream output(target, std::ios::binary);
-        if (!output || !mz_zip_reader_extract_to_callback(&m_ZIP, index, write, &output, 0) || !output.flush())
+        if (!output || !mz_zip_reader_extract_to_callback(&m_Archive->ZIP, index, write, &output, 0) || !output.flush())
         {
             throw std::runtime_error("Cannot extract package file");
         }

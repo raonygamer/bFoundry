@@ -1,4 +1,4 @@
-#include "LetterSpacing.hpp"
+#include <foundry/text/LetterSpacing.hpp>
 
 #include <algorithm>
 #include <span>

@@ -1,4 +1,4 @@
-#include "FontTable.hpp"
+#include <foundry/text/reconstruction/FontTable.hpp>
 
 namespace foundry::text
 {

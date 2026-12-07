@@ -1,4 +1,4 @@
-#include "FontFace.hpp"
+#include <foundry/text/FontFace.hpp>
 
 #include <ft2build.h>
 #include FT_FREETYPE_H

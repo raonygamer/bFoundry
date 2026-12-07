@@ -1,5 +1,5 @@
-#include "ContourGeometry.hpp"
 #include <algorithm>
+#include <foundry/text/reconstruction/ContourGeometry.hpp>
 
 namespace foundry::text
 {

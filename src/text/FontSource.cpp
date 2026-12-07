@@ -1,4 +1,4 @@
-#include "FontSource.hpp"
+#include <foundry/text/FontSource.hpp>
 
 #include <runner/nv2a/TextureFormat.hpp>
 

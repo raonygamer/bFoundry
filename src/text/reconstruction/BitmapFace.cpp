@@ -1,5 +1,5 @@
-#include "BitmapFace.hpp"
 #include <algorithm>
+#include <foundry/text/reconstruction/BitmapFace.hpp>
 
 namespace foundry::text
 {

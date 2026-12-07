@@ -1,0 +1,50 @@
+#pragma once
+
+#include <foundry/Export.hpp>
+
+#include <foundry/text/reconstruction/BitmapFace.hpp>
+
+#include <foundry/interface/Draw2D.hpp>
+
+#include <set>
+#include <span>
+
+namespace foundry::text
+{
+    // Widens the 2D batch's quads of a font's outlined glyphs by a margin, so that their
+    // edges' coverage, which reaches past the cells, is drawn. The widened vertices' U and V
+    // are 2 and more: their integer part the cell's corner in texels, their fraction where
+    // in the cell's tile of TileExtent texels.
+    class FOUNDRY_API GlyphBatch
+    {
+    public:
+        using Vertex = interface::draw2d::BatchVertex;
+
+        GlyphBatch(int width, int height) :
+            m_Width(width),
+            m_Height(height)
+        {
+        }
+
+        void add(GlyphCell cell);
+
+        unsigned tileExtent() const
+        {
+            return m_TileExtent;
+        }
+
+        // Writes into output the batch's vertices, original, widened where they draw a
+        // glyph added; the rest as they are.
+        void expand(std::uint32_t primitive, std::span<const Vertex> original, std::span<Vertex> output) const;
+
+    private:
+        static constexpr unsigned Margin = 2;
+
+        void expandTriangle(const Vertex* triangle, Vertex* output) const;
+
+        unsigned m_TileExtent = 0;
+        int m_Width;
+        int m_Height;
+        std::set<GlyphCell> m_Cells;
+    };
+}

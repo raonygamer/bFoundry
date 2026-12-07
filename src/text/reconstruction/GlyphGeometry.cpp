@@ -1,6 +1,6 @@
-#include "GlyphGeometry.hpp"
 #include <algorithm>
 #include <cmath>
+#include <foundry/text/reconstruction/GlyphGeometry.hpp>
 
 namespace foundry::text
 {

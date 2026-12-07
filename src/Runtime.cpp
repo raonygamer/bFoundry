@@ -1,11 +1,11 @@
 #include <foundry/Runtime.hpp>
 
-#include "ui/debug/DebugOverlay.hpp"
-#include "ui/screens/ConfirmScene.hpp"
-#include "ui/screens/LoadingScene.hpp"
-#include "ui/screens/OptionsMenuScene.hpp"
-#include "ui/screens/PressStartScene.hpp"
-#include "ui/screens/TitleMenuScene.hpp"
+#include <foundry/ui/debug/DebugOverlay.hpp>
+#include <foundry/ui/screens/ConfirmScene.hpp>
+#include <foundry/ui/screens/LoadingScene.hpp>
+#include <foundry/ui/screens/OptionsMenuScene.hpp>
+#include <foundry/ui/screens/PressStartScene.hpp>
+#include <foundry/ui/screens/TitleMenuScene.hpp>
 
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/MenuTiming.hpp>

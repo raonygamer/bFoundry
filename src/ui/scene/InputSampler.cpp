@@ -1,4 +1,4 @@
-#include "InputSampler.hpp"
+#include <foundry/ui/scene/InputSampler.hpp>
 
 #include <foundry/input/Controls.hpp>
 

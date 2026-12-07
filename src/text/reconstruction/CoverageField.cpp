@@ -1,6 +1,6 @@
-#include "CoverageField.hpp"
 #include <algorithm>
 #include <cmath>
+#include <foundry/text/reconstruction/CoverageField.hpp>
 
 namespace foundry::text
 {

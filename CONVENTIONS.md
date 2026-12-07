@@ -32,7 +32,7 @@ Design around objects with clear responsibilities and ownership. Keep invariants
 
 Name a class for its role. A class that owns or manages things of a kind is named for what it does with them, as `HookManager` or `BindingTable`, not as their plural (`Hooks`, `Bindings`). Plural names suit a bundle of values that together describe one thing, as `Settings`, `Statistics` or `TranslationOptions`.
 
-Name C++ files after the principal type or responsibility using PascalCase and the extensions `.hpp` and `.cpp`. For example, a title thread table belongs in `src/threads/ThreadTable.hpp` and `ThreadTable.cpp`. Put declarations in the header and implementation in the source. Keep exported entry points small and delegate stateful work to the owning objects.
+Name C++ files after the principal type or responsibility using PascalCase and the extensions `.hpp` and `.cpp`. For example, a title thread table belongs in `include/foundry/threads/ThreadTable.hpp` and `src/threads/ThreadTable.cpp`. Put declarations in the header and implementation in the source. Every header is public, under `include/foundry/` by its folder, its types and functions exported with `FOUNDRY_API`, so that mods can use all of the runtime; `src/` holds only sources. A public header includes no third-party library's headers that mods do not have, as FreeType's or miniz's: what it needs of one stays in the source, behind an opaque type. Keep exported entry points small and delegate stateful work to the owning objects.
 
 ## Scene layout
 

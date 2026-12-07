@@ -1,4 +1,4 @@
-#include "FontAtlas.hpp"
+#include <foundry/text/FontAtlas.hpp>
 
 #include <algorithm>
 #include <cmath>

@@ -1,6 +1,6 @@
 #include <foundry/mods/PackageImport.hpp>
 
-#include "ZIPReader.hpp"
+#include <foundry/mods/ZIPReader.hpp>
 
 #include <foundry/mods/LoadOrder.hpp>
 

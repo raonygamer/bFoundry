@@ -1,8 +1,8 @@
 #include <foundry/ui/scene/SceneManager.hpp>
 
-#include "DrawList.hpp"
-#include "InputSampler.hpp"
-#include "Navigation.hpp"
+#include <foundry/ui/scene/DrawList.hpp>
+#include <foundry/ui/scene/InputSampler.hpp>
+#include <foundry/ui/scene/Navigation.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/Title.hpp>

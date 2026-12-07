@@ -1,6 +1,6 @@
-#include "GlyphRegions.hpp"
-#include "PolygonFit.hpp"
 #include <algorithm>
+#include <foundry/text/reconstruction/GlyphRegions.hpp>
+#include <foundry/text/reconstruction/PolygonFit.hpp>
 
 namespace foundry::text
 {

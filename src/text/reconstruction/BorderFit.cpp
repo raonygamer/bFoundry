@@ -1,7 +1,7 @@
-#include "BorderFit.hpp"
-#include "BowlFit.hpp"
-#include "ContourGeometry.hpp"
 #include <algorithm>
+#include <foundry/text/reconstruction/BorderFit.hpp>
+#include <foundry/text/reconstruction/BowlFit.hpp>
+#include <foundry/text/reconstruction/ContourGeometry.hpp>
 
 namespace foundry::text
 {

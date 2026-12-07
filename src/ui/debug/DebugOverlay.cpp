@@ -1,4 +1,4 @@
-#include "DebugOverlay.hpp"
+#include <foundry/ui/debug/DebugOverlay.hpp>
 
 #include <foundry/black/Black.hpp>
 #include <foundry/fixes/ContainerLayout.hpp>

@@ -1,4 +1,4 @@
-#include "OptionsMenuScene.hpp"
+#include <foundry/ui/screens/OptionsMenuScene.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/Black.hpp>

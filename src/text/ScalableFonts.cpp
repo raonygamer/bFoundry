@@ -2,11 +2,11 @@
 
 #include <foundry/fixes/WorldLayout.hpp>
 
-#include "CurveCoverage.hpp"
-#include "FontAtlas.hpp"
-#include "FontCache.hpp"
-#include "FontFace.hpp"
-#include "FontSource.hpp"
+#include <foundry/text/CurveCoverage.hpp>
+#include <foundry/text/FontAtlas.hpp>
+#include <foundry/text/FontCache.hpp>
+#include <foundry/text/FontFace.hpp>
+#include <foundry/text/FontSource.hpp>
 
 #include <foundry/black/Black.hpp>
 #include <foundry/game/CodeSearch.hpp>

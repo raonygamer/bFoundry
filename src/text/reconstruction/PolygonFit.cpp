@@ -1,7 +1,7 @@
-#include "PolygonFit.hpp"
-#include "ContourGeometry.hpp"
 #include <algorithm>
 #include <cmath>
+#include <foundry/text/reconstruction/ContourGeometry.hpp>
+#include <foundry/text/reconstruction/PolygonFit.hpp>
 #include <limits>
 
 namespace foundry::text

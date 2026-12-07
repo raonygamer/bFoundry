@@ -1,6 +1,6 @@
-#include "LoadingScene.hpp"
+#include <foundry/ui/screens/LoadingScene.hpp>
 
-#include "MovieStage.hpp"
+#include <foundry/ui/screens/MovieStage.hpp>
 
 #include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>

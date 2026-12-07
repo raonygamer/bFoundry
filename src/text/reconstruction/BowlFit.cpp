@@ -1,7 +1,7 @@
-#include "BowlFit.hpp"
-#include "RoundedContour.hpp"
 #include <algorithm>
 #include <array>
+#include <foundry/text/reconstruction/BowlFit.hpp>
+#include <foundry/text/reconstruction/RoundedContour.hpp>
 
 namespace foundry::text
 {

@@ -1,6 +1,6 @@
 #include <foundry/ui/scene/Painter.hpp>
 
-#include "DrawList.hpp"
+#include <foundry/ui/scene/DrawList.hpp>
 
 #include <foundry/interface/GameCanvas.hpp>
 #include <foundry/ui/scene/ButtonGlyphs.hpp>

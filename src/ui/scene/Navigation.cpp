@@ -1,4 +1,4 @@
-#include "Navigation.hpp"
+#include <foundry/ui/scene/Navigation.hpp>
 
 #include <foundry/ui/scene/NodeTree.hpp>
 #include <foundry/ui/scene/Scene.hpp>

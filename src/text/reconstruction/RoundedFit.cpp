@@ -1,6 +1,6 @@
-#include "RoundedFit.hpp"
-#include "RoundedContour.hpp"
 #include <algorithm>
+#include <foundry/text/reconstruction/RoundedContour.hpp>
+#include <foundry/text/reconstruction/RoundedFit.hpp>
 
 namespace foundry::text
 {

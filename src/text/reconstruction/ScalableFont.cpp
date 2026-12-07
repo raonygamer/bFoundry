@@ -1,10 +1,10 @@
-#include "ScalableFont.hpp"
-#include "FontTable.hpp"
-#include "Outline.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
+#include <foundry/text/reconstruction/FontTable.hpp>
+#include <foundry/text/reconstruction/Outline.hpp>
+#include <foundry/text/reconstruction/ScalableFont.hpp>
 #include <limits>
 #include <optional>
 #include <string>

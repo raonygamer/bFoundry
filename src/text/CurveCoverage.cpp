@@ -1,4 +1,4 @@
-#include "CurveCoverage.hpp"
+#include <foundry/text/CurveCoverage.hpp>
 
 #include <spirv/unified1/spirv.hpp11>
 

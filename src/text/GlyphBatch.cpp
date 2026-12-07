@@ -1,7 +1,7 @@
-#include "GlyphBatch.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <foundry/text/GlyphBatch.hpp>
 
 namespace foundry::text
 {

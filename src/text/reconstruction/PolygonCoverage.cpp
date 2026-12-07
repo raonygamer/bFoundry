@@ -1,5 +1,5 @@
-#include "PolygonCoverage.hpp"
 #include <algorithm>
+#include <foundry/text/reconstruction/PolygonCoverage.hpp>
 
 namespace foundry::text
 {

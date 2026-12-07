@@ -1,6 +1,6 @@
-#include "EdgeFit.hpp"
 #include <algorithm>
 #include <cmath>
+#include <foundry/text/reconstruction/EdgeFit.hpp>
 #include <numbers>
 
 namespace foundry::text

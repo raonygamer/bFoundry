@@ -4,7 +4,7 @@
 #include <foundry/ui/scene/SceneManager.hpp>
 #include <foundry/ui/scene/components/Selectable.hpp>
 
-#include "DrawList.hpp"
+#include <foundry/ui/scene/DrawList.hpp>
 
 namespace foundry::ui::scene
 {
