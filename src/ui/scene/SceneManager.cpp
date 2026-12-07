@@ -2,6 +2,7 @@
 
 #include "DrawList.hpp"
 #include "InputSampler.hpp"
+#include "Navigation.hpp"
 
 #include <foundry/Logger.hpp>
 #include <foundry/Title.hpp>
@@ -275,6 +276,7 @@ namespace foundry::ui::scene
                 m_Pending.push_back({ .Type = Change::Kind::Remove, .Removed = &scene });
             }
         };
+        const Surface laidOn = surface();
         for (std::size_t index = m_Stack.size(); index-- > 0;)
         {
             Scene& scene = *m_Stack[index];
@@ -282,6 +284,9 @@ namespace foundry::ui::scene
             {
                 scene.update(time, input);
                 animate(scene.m_Nodes, time.Delta);
+                // Where its nodes are now, for the pointer and the directions.
+                scene.m_Nodes.update(laidOn);
+                navigate(scene, input);
             });
             if (scene.modal())
             {

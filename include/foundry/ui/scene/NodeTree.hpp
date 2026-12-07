@@ -493,6 +493,13 @@ namespace foundry::ui::scene
             return static_cast<ComponentArray<T>&>(*m_Storages[found->second]);
         }
 
+        // All of the tree's T, or null where it has none.
+        template <typename T>
+        const ComponentArray<T>* components() const noexcept
+        {
+            return find<T>();
+        }
+
         // Lays out and transforms what changed, the root covering the surface. True where the
         // drawing changed since it was last drawn.
         bool update(const Surface& surface);

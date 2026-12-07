@@ -247,6 +247,7 @@ add_library(bFoundry SHARED
     src/ui/scene/components/Text.cpp
     src/ui/scene/DrawList.cpp
     src/ui/scene/InputSampler.cpp
+    src/ui/scene/Navigation.cpp
     src/ui/scene/NodeTree.cpp
     src/ui/scene/Painter.cpp
     src/ui/scene/Scene.cpp

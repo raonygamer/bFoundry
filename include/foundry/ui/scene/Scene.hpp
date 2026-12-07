@@ -102,6 +102,24 @@ namespace foundry::ui::scene
             m_WantsText = wants;
         }
 
+        // The node with a Selectable the focus is on, or none. See docs/ui-scenes.md, "Focus
+        // and pointer".
+        NodeID focused() const noexcept
+        {
+            return m_Focused;
+        }
+
+        // Moves the focus to node, or takes it off where node is none: the Selectable it
+        // leaves blurred, the one it takes focused. Nothing where node has no Selectable.
+        void focus(NodeID node);
+
+        // Back was pressed, and nothing above or in its update took it: whether it took it.
+        // Takes none unless overridden.
+        virtual bool back()
+        {
+            return false;
+        }
+
     protected:
         Scene();
 
@@ -147,5 +165,6 @@ namespace foundry::ui::scene
         bool m_Opaque = false;
         bool m_HidesMenus = false;
         bool m_WantsText = false;
+        NodeID m_Focused;
     };
 }

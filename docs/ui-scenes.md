@@ -267,6 +267,7 @@ Those that come with the runtime, in `include/foundry/ui/scene/components/`:
 | `Stack` | Lays its node's children out one after another, `Direction` vertical or horizontal, `Spacing` apart. Along it, each takes its fixed length, what it measures, its fraction of the stack's, or, where it fills, a share of what is left by its `Value` as a weight (1 where 0); where nothing fills, `Justify` places them together from the start (0) to the end (1). Across, each takes its slot by its own layout. It measures its children, so a stack can fit them |
 | `Fill` | Fills its node's slot with `Tint` |
 | `Text` | One line of UTF-8 `Value`, `Size` high in its node's units, in `Tint` and `Font`, with an optional `Shadow`, placed in the slot by `Align`. Its node fits the text as measured in the game's font, measured again as it is edited and once the game has its font; it does not wrap |
+| `Selectable` | Makes its node one the focus can be on, while shown and `Enabled`. `OnSelect` runs as Confirm or a click selects it, `OnFocus` and `OnBlur` as the focus takes and leaves it. `Up`, `Down`, `Left` and `Right` name the node the focus moves to that way, in place of the nearest. It draws nothing: what shows the focus is the scene's |
 | `Image` | Part (`UV`) of a texture the game has made, by its Direct3D header's address, or one of the prompts' artwork's images. `Stretch`ed over the slot, or at its `Natural` size's shape, `Contain`ed or, for a texture, `Cover`ing it around `Align`. Its node fits its `Natural` size |
 
 ### Animation
@@ -303,6 +304,19 @@ A canvas scaler's `FollowsUIScale` says whether UI SCALE grows or shrinks its un
 
 **UI SCALE**, on DISPLAY beside RENDER SCALE, from 50% to 125% and 100% by default, shrinks or grows canvas units: at 80%, a canvas 1080 lines high is 1350 high, so that everything on it is smaller and more fits. It lays the canvases out again; it is never a scale of the drawing. Kept as `ui_percent` in the runtime's settings, and fed to the manager (`SceneManager::setUIScale`).
 
+## Focus and pointer
+
+The scene holds the focus, on at most one node with a `Selectable`: `focused()`, and `focus(node)`, which runs the one it leaves's `OnBlur` and the one it takes's `OnFocus`. After each scene's update, on what input it left for the scenes below (so that a scene's update can take a direction or Confirm for itself first), the stack lays the scene's tree out where it changed and moves the focus:
+
+- **Back** goes to the scene's `back()`, and is taken where it returns true; a scene returns false unless it overrides it.
+- **Default focus.** Wherever nothing has the focus, on entry or later (the nodes were made after the push, or the one focused was destroyed, hidden or disabled), it goes to the first node that takes it in tree order.
+- **Moving the pointer** focuses the top-most node that takes the focus under it, the one drawn last. A node is hit where it is drawn, through the inverse of its transform to the canvas, rotated and scaled ones too. Over one, the pointer is taken; over none, it is left for the scenes below.
+- **A click** on one focuses and selects it.
+- **Up, Down, Left and Right** move the focus to the node the focused one's `Selectable` names that way, or else to the nearest that takes it whose centre lies that way, a step sideways counting twice a step along. They are taken while a node has the focus, whether it moves or not.
+- **Confirm** selects the focused node.
+
+A scene with no `Selectable` takes nothing of this. The functions run on the title's thread, within the stack's frame, and may change the tree, the focus or the stack.
+
 ## Screens
 
 The runtime's own screens stand in for the front end's movies, in `src/ui/screens/`:
@@ -311,4 +325,4 @@ The runtime's own screens stand in for the front end's movies, in `src/ui/screen
 
 ## Not now
 
-Focus and pointer, the selector and the screens built on them come next. Text wraps once its measure is given the width it may take, and images of a scene's own need texture loading. Clipping and images of a scene's own need the 2D pass to grow first (see "Painter").
+The selector, the visual that follows the focus, and the screens built on them come next. Text wraps once its measure is given the width it may take, and images of a scene's own need texture loading. Clipping and images of a scene's own need the 2D pass to grow first (see "Painter").
