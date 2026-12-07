@@ -141,6 +141,8 @@ namespace foundry::ui::screens
         static_assert(Rest.Frame == 24);
         // The frame the page is let go at, from which its closing plays.
         constexpr std::uint16_t ReleasedFrame = 125;
+        // Main's frames, 0 to 131.
+        constexpr std::uint32_t MainFrames = 132;
 
         // Where Main's frame puts the rulers: its last key's places, held until the next.
         RulerKey rulersAt(std::uint32_t frame) noexcept
@@ -453,6 +455,11 @@ namespace foundry::ui::screens
 
     bool PressStartScene::release()
     {
+        // Let go before its last 10 frames, it is gone at once, as the front end has it.
+        if (!playsOut(std::min(m_Played, OpenedAt) / FrameMilliseconds, MainFrames))
+        {
+            return false;
+        }
         m_Released = true;
         m_Played = interface::MenuTiming::animations() ? 0.f : ClosedAt;
         play(black::FrontEnd::Sound::Collapse);

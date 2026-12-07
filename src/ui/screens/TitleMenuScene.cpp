@@ -763,6 +763,11 @@ namespace foundry::ui::screens
 
     bool TitleMenuScene::release()
     {
+        // Let go before it opened, it is gone at once, as the front end has it.
+        if (!playsOut(std::min(m_Played, OpenedAt) / FrameMilliseconds, LastFrame + 1u))
+        {
+            return false;
+        }
         m_Released = true;
         m_Played = interface::MenuTiming::animations() ? 0.f : ClosedAt;
         play(black::FrontEnd::Sound::Collapse);

@@ -7,6 +7,7 @@
 
 #include <bjit/Memory.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -45,6 +46,14 @@ namespace foundry::ui::screens
     constexpr scene::Point alignment(scene::Point corner, scene::Point size, scene::Point parent) noexcept
     {
         return { corner.X / (parent.X - size.X), corner.Y / (parent.Y - size.Y) };
+    }
+
+    // Whether a page let go with its movie's Main at frame (from 0) of its frames plays out:
+    // the front end (0x1245AB) reads Main's frame as it calls Release and, where that is more
+    // than 10 frames short of its last, takes the page as gone at once.
+    inline bool playsOut(float frame, std::uint32_t frames) noexcept
+    {
+        return std::floor(frame) + 1.f + 10.f >= static_cast<float>(frames);
     }
 
     // The key a movie's frame shows of keys, in frame order, each with its Frame: the last at
