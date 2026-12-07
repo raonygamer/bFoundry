@@ -38,10 +38,6 @@ namespace foundry::ui::scene
             { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f },
         } };
 
-        // The bars run from as far above the centre as the box's half height to a quarter
-        // more below it, as the movie's shape does.
-        constexpr float BarBelow = 1.25f;
-
         float mix(float from, float to, float u) noexcept
         {
             return from + (to - from) * u;
@@ -76,15 +72,15 @@ namespace foundry::ui::scene
 
         const Colour lines = faded(Lines, shown.Opacity);
         const float barTop = centre.Y - half.Y * shown.BarHeight;
-        const float barBottom = centre.Y + half.Y * shown.BarHeight * BarBelow;
-        const float lineTop = centre.Y - Thickness / 2.f;
+        const float barBottom = centre.Y + half.Y * shown.BarHeight;
+        const float lineTop = centre.Y - LineThickness / 2.f;
         for (const float side : { -1.f, 1.f })
         {
             const float bar = centre.X + side * half.X * shown.BarAt;
-            painter.rectangle(between(bar - Thickness / 2.f, bar + Thickness / 2.f, barTop, barBottom), lines);
+            painter.rectangle(between(bar - BarWidth / 2.f, bar + BarWidth / 2.f, barTop, barBottom), lines);
             const float from = centre.X + side * half.X * shown.LineFrom;
             const float to = centre.X + side * (half.X + LineLength * shown.LineTo);
-            painter.rectangle(between(from, to, lineTop, lineTop + Thickness), lines);
+            painter.rectangle(between(from, to, lineTop, lineTop + LineThickness), lines);
         }
     }
 }

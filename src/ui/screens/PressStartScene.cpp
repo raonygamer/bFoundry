@@ -16,8 +16,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <utility>
 #include <cstdint>
+#include <utility>
 
 namespace foundry::ui::screens
 {
