@@ -117,6 +117,7 @@ add_library(bFoundry SHARED
     src/display/GameBrightness.cpp
     src/display/PostProcessSampling.cpp
     src/display/RenderResolution.cpp
+    src/events/EventBus.cpp
     src/fixes/DiscJobs.cpp
     src/fixes/FilmUpdate.cpp
     src/fixes/FrameClock.cpp
@@ -260,6 +261,7 @@ add_library(bFoundry SHARED
     src/ui/screens/LoadingScene.cpp
     src/ui/screens/MovieStage.cpp
     src/ui/screens/PressStartScene.cpp
+    src/ui/screens/TitleMenuScene.cpp
 )
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")

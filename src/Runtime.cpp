@@ -2,6 +2,7 @@
 
 #include "ui/screens/LoadingScene.hpp"
 #include "ui/screens/PressStartScene.hpp"
+#include "ui/screens/TitleMenuScene.hpp"
 
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/MenuTiming.hpp>
@@ -33,12 +34,11 @@ namespace foundry
         m_Texts(*runner.Recompiler, runner.Disc, own),
         m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_FrontEnd, m_FrameEnd, m_Fixes.films(), m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
         m_Scenes(m_FrameEnd, &m_Features.interface().canvas(), runner.Presentation, runner.Input, m_Features.controls()),
-        m_Pages(*runner.Recompiler, m_FrontEnd, m_FrameEnd, m_Scenes),
+        m_Pages(*runner.Recompiler, m_FrontEnd, m_FrameEnd, m_Scenes, m_Events),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),
         m_Gameplay(*runner.Recompiler, m_Mods),
         m_Imports(m_Mods, runner.Window)
     {
-        // The runtime's own service, which outlives the mods; the table holds no reference.
         s_Current = this;
         if (runner.Options.TranslationRules)
         {
@@ -64,6 +64,14 @@ namespace foundry
         }
         m_Pages.replace(std::string(ui::screens::LoadingScene::Movie), &ui::screens::LoadingScene::make);
         m_Pages.replace(std::string(ui::screens::PressStartScene::Movie), &ui::screens::PressStartScene::make);
+        m_Pages.replace(std::string(ui::screens::TitleMenuScene::ContinueMovie), [this](GPointer<const char>)
+        {
+            return ui::screens::TitleMenuScene::make(m_Events, ui::screens::TitleMenuSet::Continue);
+        });
+        m_Pages.replace(std::string(ui::screens::TitleMenuScene::NewProfileMovie), [this](GPointer<const char>)
+        {
+            return ui::screens::TitleMenuScene::make(m_Events, ui::screens::TitleMenuSet::NewProfile);
+        });
         const std::shared_ptr<ui::options::OptionPage> modsPage = m_Options.page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;
         m_Mods.start();

@@ -2,6 +2,7 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/events/EventBus.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
@@ -89,8 +90,9 @@ namespace foundry::ui
         }
     }
 
-    FrontEndPageRegistry::FrontEndPageRegistry(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes) :
+    FrontEndPageRegistry::FrontEndPageRegistry(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes, events::EventBus& events) :
         m_Scenes(scenes),
+        m_Events(events),
         m_Hooks(recompiler)
     {
         if (!black::aptLoadMovie || !black::FrontEnd::emptyMovie)
@@ -221,6 +223,8 @@ namespace foundry::ui
             Logger::warn("ui: page {}: scene not made, movie shown", movie);
             return false;
         }
+        PageSceneMade event(movie, *made);
+        m_Events.publish(event);
         level.Shown = &static_cast<PageScene&>(m_Scenes.push(std::move(made)));
         giveSounds();
         Logger::info("ui: page {} level {}", movie, index);

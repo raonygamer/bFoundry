@@ -3,6 +3,7 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/GPointer.hpp>
+#include <foundry/events/Event.hpp>
 
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
@@ -22,6 +23,11 @@ namespace bjit
 namespace foundry::fixes::layout
 {
     struct FrontEnd;
+}
+
+namespace foundry::events
+{
+    class EventBus;
 }
 
 namespace foundry::ui
@@ -57,7 +63,7 @@ namespace foundry::ui
         static constexpr std::uint32_t LevelCount = 8;
 
         // All outlive it.
-        FrontEndPageRegistry(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes);
+        FrontEndPageRegistry(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes, events::EventBus& events);
         FrontEndPageRegistry(const FrontEndPageRegistry&) = delete;
         FrontEndPageRegistry& operator=(const FrontEndPageRegistry&) = delete;
         ~FrontEndPageRegistry();
@@ -107,6 +113,7 @@ namespace foundry::ui
         bool alive(const PageScene* shown) const noexcept;
 
         scene::SceneManager& m_Scenes;
+        events::EventBus& m_Events;
         std::vector<Entry> m_Entries;
         std::array<Level, LevelCount> m_Levels;
         // Scenes let go that play out, taken off once they have.
@@ -115,5 +122,23 @@ namespace foundry::ui
         bool m_HoldingLeave = false;
         // Last, so that its hooks go first.
         hooks::OwnedHookGroup m_Hooks;
+    };
+
+    // Published on the title's thread as the registry has made a scene in place of a movie,
+    // before the scene is shown: mods may change what it shows, through its nodes.
+    class PageSceneMade final : public events::EventOf<PageSceneMade>
+    {
+    public:
+        static constexpr std::string_view Name = "foundry.page-scene.made";
+
+        PageSceneMade(std::string_view movie, PageScene& scene) noexcept :
+            Movie(movie),
+            Scene(scene)
+        {
+        }
+
+        // The movie's name as registered, "_wide" dropped, its case as the front end has it.
+        const std::string_view Movie;
+        PageScene& Scene;
     };
 }

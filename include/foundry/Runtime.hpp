@@ -4,6 +4,7 @@
 
 #include <foundry/Features.hpp>
 #include <foundry/GSymbolTable.hpp>
+#include <foundry/events/EventBus.hpp>
 #include <foundry/fixes/GameFixes.hpp>
 #include <foundry/i18n/Internationalization.hpp>
 #include <foundry/mods/GameplayWatch.hpp>
@@ -63,6 +64,12 @@ namespace foundry
             return m_FrameEnd;
         }
 
+        // The events the runtime and the mods publish.
+        events::EventBus& events() noexcept
+        {
+            return m_Events;
+        }
+
         // The scene stack, which the runtime's and the mods' native screens go on.
         ui::scene::SceneManager& scenes() noexcept
         {
@@ -104,6 +111,8 @@ namespace foundry
         // Before what it runs, which it outlives.
         ui::FrontEndUpdate m_FrontEnd;
         ui::FrameEnd m_FrameEnd;
+        // Before what publishes on it, and the mods, whose subscriptions it outlives.
+        events::EventBus m_Events;
         // Before what shows text, which it outlives.
         i18n::Internationalization m_Texts;
         // The pages the features add to the options menu, which outlive it.

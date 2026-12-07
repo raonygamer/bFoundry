@@ -7,6 +7,7 @@ The runtime replaces the front end's movies with native scenes, one page at a ti
 `FrontEndPageRegistry` (`runtime().pages()`) holds a factory per movie name, case ignored, such as `PressStart` or `loading_screen`.
 
 - **Load.** `aptLoadMovie` receives the level's path (`_level4`) in EAX and the movie's name pushed. Where the movie, its `_wide` suffix dropped, has a factory, the registry loads the game's empty movie in its place and pushes the scene the factory makes. The factory gets the name as loaded, in title memory, `_wide` included, for the game's lookups (`FrontEnd::findMovie`). A factory that makes none leaves the movie to load as before.
+- **Made.** Before the scene shows, the registry publishes `PageSceneMade` with the movie's name and the scene (`runtime().events()`), for mods to change what it shows.
 - **Prepare.** The empty movie has no `PagePrepare` to move `PageState` from 1 to 2 (`RunningPage`). For a page at level 4, the registry calls the scene's `prepare(frontEnd)` and sets the state itself.
 - **Update.** In the front end's update (`FrontEndUpdate`), after the frame's press is in `FrontEnd::Input` and before the page runs, each shown scene gets `frontEndUpdate(frontEnd)`.
 - **Release.** At `0x124487` (`mov eax, [ebp+0x388C]; cmp eax, 1`), with `Leaving` 1 the page has gone. The registry calls `release()`. A scene that plays out stays shown, and `Leaving` is held at 2 (`PlayingOut`) until its `playedOut()`, then set back to 1 so the front end loads the next page, as a movie's last frame did.
@@ -59,6 +60,25 @@ The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE siz
 - **Release**: SNDClose, then Main's frames 125 to 131.
 
 A native takes the front end's three parameters (`FrontEnd::Parameters`). The scene writes `"0"` into each, as the movie set them, while no script call is pending.
+
+## Title menu
+
+`TitleMenuScene`, in place of `blacktitlemenu` (FEMain.bin), shown to a profile that has played, and `blacktitlemenu2`, shown to a new one. One scene serves both, with the set of buttons the movie's `PagePrepare` makes. It is built in layers; it has the behaviour (layer 1) and draws nothing yet.
+
+- **Buttons** (`include/foundry/ui/screens/TitleMenu.hpp`), top to bottom, each with an ID, a label and an action:
+  - `blacktitlemenu`: `continue-mission` (`$FE_CONTINUEMISSION`, page `MissionModeSelect`), `options` (`$FE_OPTIONS`, `OptionsMenuXbox`), `operator-profile` (`$FE_OPERATORPROFILE`, `OperatorProfile`).
+  - `blacktitlemenu2`: `start-mission` (`$FE_STARTMISSION`, page `Difficulty`), `options`.
+  - A label is a game string, a runtime or mod text, or literal text. An action opens a page, or is a callback, which calls the game through named `black::` functions and says whether it acted.
+- **Mods**: as it is made, each time the front end loads it, the scene publishes `TitleMenuBuilding` with its buttons and the set, and keeps what the handlers leave: they add, take away and reorder buttons, and set the one focused first.
+- **Prepare**: the second film, looped, and the attract mode, as PRESS START. SNDOpen sounds 9 frames in.
+- **Input**, from the page's first frame until it is let go or a page is asked for, as the movies' `BkMenuList.ProcessInput`:
+  - Up and Down move the focus through the buttons, wrapping, with SNDChange; Left and Right have no neighbours.
+  - Confirm does the focused button's action: SNDSelect where it acted, SNDError where it did not.
+  - Back plays SNDError: the title menu has no page to go back to.
+- **Pages**: an action that opens a page asks the front end for it (`FrontEnd::open`, `TargetPage` and `Requested`, as the movies' `FETargetPage` and `FEChangePage`), and the front end runs the transition and loads the page, which is a movie until it has a scene.
+- **Release**: SNDClose, then Main's frames 29 to 40.
+
+Next: the still screen (logo, buttons, prompts), then the selector and highlight, then the rulers.
 
 ## The loading screen
 
