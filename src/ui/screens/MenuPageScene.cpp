@@ -92,10 +92,16 @@ namespace foundry::ui::screens
         constexpr Point SelectorBox = { 250.f, 26.f };
         constexpr float SelectorBarWidth = 2.f;
         constexpr float SelectorInset = 5.f;
+        // The box's height on rows of pitch: the movie's, or the row's where the rows stand
+        // closer, so that the box and the rows' flashes keep within their row.
+        constexpr float selectorHeight(float pitch) noexcept
+        {
+            return std::min(SelectorBox.Y, pitch);
+        }
         // Above and below a row of pitch, what the selector's box takes past it.
         constexpr float selectorOver(float pitch) noexcept
         {
-            return (pitch - SelectorBox.Y) / 2.f;
+            return (pitch - selectorHeight(pitch)) / 2.f;
         }
 
         // Between the rows shown and the prompts, a row's height; the rows' view cuts them
@@ -356,7 +362,7 @@ namespace foundry::ui::screens
         m_Selector = tree.create(m_RowsNode, "selector");
         Layout& selectorLayout = tree.editLayout(m_Selector);
         selectorLayout.Absolute = true;
-        selectorLayout.Height = Length::fixed(SelectorBox.Y);
+        selectorLayout.Height = Length::fixed(selectorHeight(m_RowPitch));
         const float rowsLeft = lineRuler.ContentInset + rowsIndent;
         selectorLayout.Margin = { -rowsLeft, over, 0.f, 0.f };
         tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
@@ -381,10 +387,7 @@ namespace foundry::ui::screens
             const NodeID strip = tree.create(row, "flash");
             Layout& stripLayout = tree.editLayout(strip);
             stripLayout.Width = Length::fixed(SelectorBox.X);
-            // Within its row, where the rows stand closer than the box is high, so that the
-            // rows' flashes do not overlap.
-            const float flashOver = std::max(over, 0.f);
-            stripLayout.Margin = { -SelectorInset, flashOver, 0.f, flashOver };
+            stripLayout.Margin = { -SelectorInset, over, 0.f, over };
             tree.add<Fill>(strip, Fill{ .Tint = Shaded });
             tree.editTransform(strip).Opacity = 0.f;
             m_Rows.push_back({ .Node = row, .Clip = clip, .Strip = strip });
