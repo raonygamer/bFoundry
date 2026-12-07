@@ -209,7 +209,9 @@ namespace foundry::ui
     bool FrontEndPageRegistry::load(std::uint32_t index, std::string_view movie, GPointer<const char> loaded)
     {
         Level& level = m_Levels[index];
-        takeOff(level, true);
+        // A movie loaded onto a level replaces the one there at once, as Apt does: only the
+        // front end's leave lets a page play out.
+        takeOff(level);
         level.Movie = movie;
         level.Prepared = false;
         const Entry* const entry = find(movie);
