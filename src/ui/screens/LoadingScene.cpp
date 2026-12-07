@@ -255,8 +255,11 @@ namespace foundry::ui::screens
         // first font.
         constexpr std::string_view LabelName = "FE_LOADING";
         constexpr float LabelSize = 30.f;
-        // How far below the field's top Apt sets its line, as the game shows it.
-        constexpr float LabelDrop = 4.f;
+        // Where Apt sets a field's text: its bounds' top left, which the movie's field has 2
+        // above and left of its origin, plus 2 across and 6 down (0x118764).
+        constexpr Point LabelBounds = { -2.f, -2.f };
+        constexpr Point LabelInset = { 2.f, 6.f };
+        constexpr Point LabelOffset = { LabelBounds.X + LabelInset.X, LabelBounds.Y + LabelInset.Y };
         // LOADING's opacity, by frame: down to half and back, over 40.
         constexpr std::size_t PulseFrames = 40;
         // The line: its square stretched, centred under the text at the group's bottom.
@@ -439,7 +442,8 @@ namespace foundry::ui::screens
         Layout& label = tree.editLayout(m_Label);
         label.Width = Length::fit();
         label.Height = Length::fit();
-        label.Margin.Top = LabelDrop;
+        label.Margin.Left = LabelOffset.X;
+        label.Margin.Top = LabelOffset.Y;
         tree.add<Text>(m_Label, Text{ .Value = gameString(LabelName), .Size = LabelSize, .Tint = Shaded });
         tree.add<Animation>(m_Label, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
         setFont();
