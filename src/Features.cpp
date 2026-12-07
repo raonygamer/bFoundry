@@ -165,7 +165,7 @@ namespace foundry
         }
         const auto displayPage = shared(pages::Display);
         texts.gameText().bind(PictureSetupText, "foundry-display/picture_setup");
-        if (m_FrameCounter.install(m_Hooks))
+        if (m_FrameCounter.install(frameEnd, m_Interface.canvas()))
         {
             displayPage->add(OptionRow::toggle("foundry-interface/fps_counter", &FrameCounter::shown, [this](bool shown)
             {

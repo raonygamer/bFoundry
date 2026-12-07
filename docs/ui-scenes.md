@@ -14,7 +14,7 @@ The runtime builds no screens on it yet; this is the API they will be built on.
 
 Everything runs on the title's thread, once per frame, at the end of the game's frame: once the world, the HUD and the Apt menus are drawn, and before the display. This is 0x20F8BF, right after the scene's finish call at 0x20F8BA.
 
-`ui::FrameEnd` owns the one hook at that site. Its handlers run in the order they were added: first the controls drawn beside the HUD (`interface::ControlSurface`), then the scene stack.
+`ui::FrameEnd` owns the one hook at that site. Its handlers run by layer (`FrameEnd::Layer`), then in the order they were added: on `Frame`, first the controls drawn beside the HUD (`interface::ControlSurface`), then the scene stack; on `Overlay`, over everything, the frame counter (`interface::FrameCounter`).
 
 Scenes draw through `interface::GameCanvas`, the game's own 2D drawing, as the runtime's other overlays do. So they draw in the interface pass at the display's resolution, in the game's font.
 

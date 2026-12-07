@@ -5,6 +5,7 @@
 
 #include <foundry/Logger.hpp>
 
+#include <algorithm>
 #include <array>
 #include <utility>
 
@@ -29,21 +30,22 @@ namespace foundry::ui
         }
         m_Hooks.hookInstruction(SceneFinished.Address + AfterFinish, [this](bjit::InstructionContext&)
         {
-            for (const Handler& handler : m_Handlers)
+            for (const Entry& handler : m_Handlers)
             {
-                handler();
+                handler.Run();
             }
         });
     }
 
-    bool FrameEnd::add(std::string_view needs, Handler handler)
+    bool FrameEnd::add(std::string_view needs, Handler handler, Layer layer)
     {
         if (!m_Present)
         {
             Logger::warn("ui: {} disabled: frame end not hooked", needs);
             return false;
         }
-        m_Handlers.push_back(std::move(handler));
+        const auto after = std::ranges::upper_bound(m_Handlers, layer, {}, &Entry::On);
+        m_Handlers.insert(after, { layer, std::move(handler) });
         return true;
     }
 }

@@ -1,35 +1,19 @@
 #include <foundry/interface/FrameCounter.hpp>
 
-#include <foundry/Runner.hpp>
-#include <foundry/black/Black.hpp>
-#include <foundry/game/CodeSearch.hpp>
-#include <foundry/game/CodeSite.hpp>
-#include <foundry/interface/HUDLayout.hpp>
-
-#include <foundry/GAllocator.hpp>
-#include <foundry/HookGroup.hpp>
+#include <foundry/interface/GameCanvas.hpp>
+#include <foundry/ui/FrameEnd.hpp>
 
 #include <runner/Presentation.hpp>
 
-#include <bjit/Memory.hpp>
-
-#include <array>
 #include <atomic>
 #include <cmath>
-#include <cstddef>
 #include <format>
 
 namespace foundry::interface
 {
     namespace
     {
-        // The front end's 2D drawing, after Apt's movies, if any, and before it flushes and
-        // ends: mov eax, [black::Batch2D::vertexCount]; test eax, eax; jbe; call flush; call Draw2D::end.
-        constexpr game::CodeSite FlashEnding = { 0x00121ECD, "A1 ? ? ? ? 85 C0 76 05 E8 ? ? ? ? E8" };
-        // A widescreen TV shows the 4:3 frame at 16:9: text drawn this much narrower keeps
-        // its shape there.
-        constexpr float WideNarrowing = (4.f / 3.f) / (16.f / 9.f);
-        // Where the counter stands, and how high its text is, in the 640 by 480 frame.
+        // Where the counter stands, and how high its text is, in the canvas's units.
         constexpr float Left = 8.f;
         constexpr float Top = 8.f;
         constexpr float Size = 11.f;
@@ -48,79 +32,40 @@ namespace foundry::interface
         return s_Shown;
     }
 
-    bool FrameCounter::install(HookGroup& hooks)
+    bool FrameCounter::install(ui::FrameEnd& frameEnd, GameCanvas& canvas)
     {
-        constexpr std::array sites = { FlashEnding };
-        if (!m_Presentation || !black::Draw2D::text || !game::present(game::CodeSearch(*runner().Recompiler), "the frame counter", sites))
+        if (!m_Presentation)
         {
             return false;
         }
-        hooks.hookInstruction(FlashEnding.Address, [this](bjit::InstructionContext&)
+        m_Canvas = &canvas;
+        return frameEnd.add("the frame counter", [this]
         {
             if (shown())
             {
                 draw();
             }
-        });
-        return true;
-    }
-
-    bool FrameCounter::write(std::string_view text) noexcept
-    {
-        if (text.size() >= std::size(m_Scratch->Text))
-        {
-            return false;
-        }
-        for (std::size_t i = 0; i < text.size(); i++)
-        {
-            m_Scratch->Text[i] = static_cast<unsigned char>(text[i]);
-        }
-        m_Scratch->Text[text.size()] = 0;
-        return true;
+        }, ui::FrameEnd::Layer::Overlay);
     }
 
     void FrameCounter::draw()
     {
-        const GPointer<ui::Font> font = *black::Draw2D::textFont;
-        const layout::Viewport& viewport = layout::Viewport::current();
-        if (!font || viewport.Height == 0)
+        if (!m_Canvas->available())
         {
             return;
-        }
-        if (!m_Scratch)
-        {
-            m_Scratch = GAllocator::allocate<Scratch>();
-            if (!m_Scratch)
-            {
-                return;
-            }
         }
         // In tenths of a frame a second.
         const auto rate = static_cast<std::int32_t>(std::lround(m_Presentation->framesPerSecond() * 10.0));
         if (rate != m_Shown)
         {
-            if (!write(std::format("{}.{}", rate / 10, rate % 10)))
-            {
-                return;
-            }
+            m_Text = std::format("{}.{}", rate / 10, rate % 10);
             m_Shown = rate;
         }
-        const layout::Display* const display = layout::Display::current();
-        const float narrow = display && display->Wide ? WideNarrowing : 1.f;
-        const float unit = static_cast<float>(viewport.Height) / 480.f;
-        // Narrower glyphs as well as a narrower place, for the text's own width.
-        const float scale = font->ScaleX;
-        font->ScaleX = scale * narrow;
-        const GPointer<const char16_t> text = GPointer<const char16_t>(m_Scratch.address() + offsetof(Scratch, Text));
-        const GPointer<const std::array<float, 4>> colour = GPointer<const std::array<float, 4>>(m_Scratch.address() + offsetof(Scratch, Colour));
-        // A shadow, a pixel down and right, then the text.
-        for (const float shift : { 1.f, 0.f })
+        if (!m_Canvas->begin())
         {
-            const float ink = shift != 0.f ? 0.f : Ink;
-            m_Scratch->Colour[0] = m_Scratch->Colour[1] = m_Scratch->Colour[2] = ink;
-            m_Scratch->Colour[3] = 1.f;
-            black::Draw2D::text(font, text, (Left + shift) * unit * narrow, (Top + shift) * unit, Size * unit, colour);
+            return;
         }
-        font->ScaleX = scale;
+        m_Canvas->text(m_Text, Left, Top, Size, { Ink, Ink, Ink, 1.f }, true);
+        m_Canvas->end();
     }
 }
