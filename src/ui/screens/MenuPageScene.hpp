@@ -35,7 +35,7 @@ namespace foundry::ui::screens
 
     // What a menu page shows, right of its ruler, top to bottom: the game's logo, a title, a
     // text, its rows, of which Focus is focused as it opens, and, at its foot, its prompts;
-    // and how: whether TextAnim brings the rows in with their flashes and
+    // and how: the rows' pitch, whether TextAnim brings the rows in with their flashes and
     // markers, the ruler on the left and whose Main moves the rulers.
     struct MenuPageDesign
     {
@@ -49,6 +49,8 @@ namespace foundry::ui::screens
         std::optional<MenuLabel> Body;
         std::vector<MenuLabel> Rows;
         std::size_t Focus = 0;
+        // 23 by default, a little closer than the movies' 25 (30 on the confirmation's).
+        float RowPitch = 23.f;
         bool TextAnim = true;
         scene::RulerType LeftRuler = scene::RulerType::RollingBar;
         MenuRulers Rulers = MenuRulers::FrontEnd;
@@ -182,6 +184,7 @@ namespace foundry::ui::screens
         float m_Scan = 0.f;
         bool m_Scanning = false;
         bool m_HasFont = false;
+        float m_RowPitch;
         bool m_TextAnim;
         MenuRulers m_RulerMotion;
         // Milliseconds of the movie played since it opened, or since it was let go.

@@ -64,9 +64,6 @@ namespace foundry::ui::screens
         constexpr Point TitleField = { 238.f, 60.6f };
         constexpr Point MessageField = { 299.f, 86.8f };
         constexpr float RowSize = 15.f;
-        // The rows' pitch, on every page: a little closer than the movies' 25 (30 on the
-        // confirmation's).
-        constexpr float RowPitch = 23.f;
         constexpr Colour RowTint = shaded(0xFF6F917C);
 
         // Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox), their labels,
@@ -262,10 +259,11 @@ namespace foundry::ui::screens
 
     MenuPageScene::MenuPageScene(const MenuPageDesign& design) :
         m_Focus(design.Rows.empty() ? 0 : std::min(design.Focus, design.Rows.size() - 1)),
+        m_RowPitch(design.RowPitch),
         m_TextAnim(design.TextAnim),
         m_RulerMotion(design.Rulers)
     {
-        const float over = selectorOver(RowPitch);
+        const float over = selectorOver(m_RowPitch);
         NodeTree& tree = nodes();
         const NodeID scaled = tree.create(tree.root(), "interface");
         tree.add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
@@ -356,7 +354,7 @@ namespace foundry::ui::screens
         m_RowsView = tree.create(menu, "rows-view");
         Layout& viewLayout = tree.editLayout(m_RowsView);
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
-        viewLayout.Margin = { rowsIndent, rowsGap, 0.f, RowPitch };
+        viewLayout.Margin = { rowsIndent, rowsGap, 0.f, m_RowPitch };
         m_RowsNode = tree.create(m_RowsView, "rows");
         tree.add<Stack>(m_RowsNode, Stack{});
         // Under the rows, on the focused one, the selector: from the page's edge, the
@@ -364,7 +362,7 @@ namespace foundry::ui::screens
         m_Selector = tree.create(m_RowsNode, "selector");
         Layout& selectorLayout = tree.editLayout(m_Selector);
         selectorLayout.Absolute = true;
-        selectorLayout.Height = Length::fixed(selectorHeight(RowPitch));
+        selectorLayout.Height = Length::fixed(selectorHeight(m_RowPitch));
         const float rowsLeft = lineRuler.ContentInset + rowsIndent;
         selectorLayout.Margin = { -rowsLeft, over, 0.f, 0.f };
         tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
@@ -373,7 +371,7 @@ namespace foundry::ui::screens
         for (const MenuLabel& label : design.Rows)
         {
             const NodeID row = tree.create(m_RowsNode, "row");
-            tree.editLayout(row).Height = Length::fixed(RowPitch);
+            tree.editLayout(row).Height = Length::fixed(m_RowPitch);
             const NodeID clip = tree.create(row, "clip");
             tree.editLayout(clip).Width = Length::fit();
             tree.editTransform(clip).Pivot = HighlightPivot;
@@ -548,7 +546,7 @@ namespace foundry::ui::screens
     std::size_t MenuPageScene::rowsShown() const
     {
         const float height = nodes().slot(m_RowsView).Height;
-        return std::min(m_Rows.size(), std::max<std::size_t>(static_cast<std::size_t>(std::floor(height / RowPitch)), 1));
+        return std::min(m_Rows.size(), std::max<std::size_t>(static_cast<std::size_t>(std::floor(height / m_RowPitch)), 1));
     }
 
     void MenuPageScene::showRows()
@@ -570,13 +568,13 @@ namespace foundry::ui::screens
             // Across, all the page has and the selector's left line past it; down, the rows
             // that show whole, the highlight's growth and the selector's box over them.
             const Rect& view = tree.slot(m_RowsView);
-            const std::optional<Rect> clip = Rect{ -Stage.X, -ViewAbove, view.Width + 2.f * Stage.X, static_cast<float>(shown) * RowPitch + 2.f * ViewAbove };
+            const std::optional<Rect> clip = Rect{ -Stage.X, -ViewAbove, view.Width + 2.f * Stage.X, static_cast<float>(shown) * m_RowPitch + 2.f * ViewAbove };
             if (tree.transform(m_RowsView).Clip != clip)
             {
                 tree.editTransform(m_RowsView).Clip = clip;
             }
             // Gliding to it with the selector, as the focused row highlights.
-            const float target = -static_cast<float>(m_FirstRow) * RowPitch;
+            const float target = -static_cast<float>(m_FirstRow) * m_RowPitch;
             const float progress = glide();
             if (!m_ScrollFrom || progress >= 1.f)
             {
