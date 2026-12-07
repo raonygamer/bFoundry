@@ -70,7 +70,7 @@ namespace foundry::ui::screens
         // $FE_SELECT and $FE_CONFIRM, size 15, white; the movies have them 28 apart, the
         // device's glyphs, larger than the movies', a little closer. The glyphs stand as the
         // footers had them: 20 across, 4 before the label.
-        constexpr float PromptPitch = 25.f;
+        constexpr float PromptPitch = 22.f;
         constexpr float PromptSize = 15.f;
 
         // Each button's clip (BkMenuButton's movieClip, 19 frames). Its highlight, frames 1
