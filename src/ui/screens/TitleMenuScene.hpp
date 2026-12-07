@@ -66,16 +66,38 @@ namespace foundry::ui::screens
             std::optional<std::uint64_t> Revision;
         };
 
+        // A button's row, and its clip's frame (BkMenuButton's movieClip, 19 frames): its
+        // highlight plays from its first to its 10th, where it stops, white; let go, from its
+        // 11th back to its first, where it stops again.
+        struct Row
+        {
+            scene::NodeID Node;
+            float Frame = 0.f;
+            bool Playing = false;
+        };
+
         void addLabel(scene::NodeID node, const MenuLabel& label);
         void refreshLabels();
         // The game's font for the texts, set as soon as the game has it.
         bool setFont();
-        // The rulers where Main's frame puts them.
+        // The rulers where Main's frame puts them, and the logo, rows and prompts with the
+        // ruler_ line 2.
         void showRulers();
+        // Plays the rows' clips and the Scan by frames of the movie.
+        void advance(float frames);
+        // The rows as their clips show them.
+        void showRows();
+        // The selector as Main's frame and the focused row put it.
+        void showSelector();
+        // Where the focused row's selector stands down the stage, as laid out.
+        float selectorTop() const;
         // Moves the focus by step, wrapping.
         void move(std::ptrdiff_t step);
         // Does what the focused button does: whether it acted.
         bool confirm(fixes::layout::FrontEnd& frontEnd);
+        // BkMenuButton's HighLight and UnHighLight: plays row's clip toward white or back.
+        static void highlight(Row& row) noexcept;
+        static void unhighlight(Row& row) noexcept;
 
         std::vector<MenuButton> m_Buttons;
         std::size_t m_Focus = 0;
@@ -88,8 +110,19 @@ namespace foundry::ui::screens
         };
 
         std::vector<Label> m_Labels;
+        std::vector<Row> m_Rows;
         // The Rolling number& bar's, then the ruler_ line 2's.
         std::array<Ruler, 2> m_Rulers;
+        scene::NodeID m_Column;
+        scene::NodeID m_RowsNode;
+        scene::NodeID m_Selector;
+        // Where the selector glides from, down the stage, once placed: where it stood as the
+        // focus last moved (BkMenuList's mSelectorPrevY).
+        std::optional<float> m_SelectorFrom;
+        float m_SelectorTop = 0.f;
+        // The Scan's frame, and whether it plays.
+        float m_Scan = 0.f;
+        bool m_Scanning = false;
         bool m_HasFont = false;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;

@@ -8,6 +8,7 @@
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
 #include <foundry/ui/scene/blueprints/ButtonPromptBlueprint.hpp>
+#include <foundry/ui/scene/components/ButtonSelector.hpp>
 #include <foundry/ui/scene/components/Image.hpp>
 #include <foundry/ui/scene/components/Stack.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
@@ -61,6 +62,27 @@ namespace foundry::ui::screens
         constexpr float PromptsBottom = 441.9f;
         constexpr float PromptPitch = 28.f;
         constexpr float PromptSize = 15.f;
+
+        // Each button's clip (BkMenuButton's movieClip, 19 frames) stands at its origin, 0.1
+        // across and 11 down from its field's bounds. Its highlight, frames 1 to 10, scales
+        // it around its origin up to 1.1 and takes its colour to white: each frame multiplies
+        // by 1 - t and adds t times 254, t from 0 to 1; frames 11 to 19 play it back.
+        constexpr Point ClipOrigin = { 0.1f, 11.f };
+        // Its 10th frame, where it stops highlighted (HighlightFrame, (19 + 1) / 2).
+        constexpr float HighlightFrame = 9.f;
+        constexpr float ClipFrames = 19.f;
+        constexpr float HighlightScale = 0.1f;
+        constexpr float HighlightAdd = 254.f / 255.f;
+
+        // Main's ButtonSelector, common's Button_Selector_Animation, which the movie's script
+        // stands at the focused clip's origin (LockSelectorPos): 0.3 left of it and 0.4 down,
+        // as Main and TextAnim are placed. Its box, open, from (-5, -13) in it, 250 by 26, its
+        // bars 2 wide; its left line 45 long, onto the ruler_ line 2's rail, its right 400,
+        // which the scene runs to the screen's edge. Its node starts where the left line ends.
+        constexpr Point SelectorBox = { 250.f, 26.f };
+        constexpr float SelectorLeftLine = 45.f;
+        constexpr float SelectorBarWidth = 2.f;
+        constexpr Point SelectorAt = { ClipOrigin.X - 0.3f - 5.f - SelectorLeftLine, ClipOrigin.Y + 0.4f - 13.f };
 
         // Main's rulers, its Rolling number& bar (d1) and its ruler_ line 2 (d5), where its
         // frames put them, each key held until the next: in from the right over frames 0 to
@@ -129,6 +151,12 @@ namespace foundry::ui::screens
         // Both movies' OPTIONS opens the Xbox's options page.
         constexpr std::string_view OptionsPage = "OptionsMenuXbox";
 
+        // How far a clip's frame has it highlighted, from 0 to 1.
+        float highlightOf(float frame) noexcept
+        {
+            return frame <= HighlightFrame ? frame / HighlightFrame : std::max((ClipFrames - 1.f - frame) / HighlightFrame, 0.f);
+        }
+
         MenuButton pageButton(std::string id, std::string label, std::string page)
         {
             return { .ID = std::move(id), .Label = MenuLabel::gameString(std::move(label)), .Action = OpenPage{ std::move(page) } };
@@ -174,18 +202,36 @@ namespace foundry::ui::screens
         NodeTree& tree = nodes();
         const NodeID scaled = tree.create(tree.root(), "interface");
         tree.add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
+        // From the bottom, as Main has them: the rulers, the selector, and the logo, the rows
+        // and the prompts. The rulers and the rest are each on the stage; the selector is on
+        // a band as high, across the screen, its right line running to the screen's edge.
+        const NodeID rulersStage = box(tree, scaled, "rulers-stage", Stage);
+        tree.editLayout(rulersStage).Align = { 0.5f, 0.5f };
+        const NodeID band = tree.create(scaled, "selector-band");
+        Layout& bandLayout = tree.editLayout(band);
+        bandLayout.Height = Length::fixed(Stage.Y);
+        bandLayout.Align = { 0.f, 0.5f };
+        // From the stage's centre to the screen's right edge, the selector's node starting
+        // where its margin, which follows the rows, puts it from there.
+        const NodeID right = tree.create(band, "right");
+        Layout& rightLayout = tree.editLayout(right);
+        rightLayout.Width = Length::fraction(0.5f);
+        rightLayout.Align = { 1.f, 0.f };
+        m_Selector = tree.create(right, "selector");
+        tree.editLayout(m_Selector).Height = Length::fixed(SelectorBox.Y);
+        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = SelectorLeftLine, .BarWidth = SelectorBarWidth });
         const NodeID stage = box(tree, scaled, "stage", Stage);
         tree.editLayout(stage).Align = { 0.5f, 0.5f };
 
         // Under the rest, their curtains with them.
         const RulerBlueprint left = ruler(RulerType::RollingBar);
-        const RulerBlueprint right = ruler(RulerType::Line);
+        const RulerBlueprint lineRuler = ruler(RulerType::Line);
         const float windowLeft = Rest.RollingBar.X + left.railEdge();
-        const NodeID window = tree.create(stage, "rulers");
+        const NodeID window = tree.create(rulersStage, "rulers");
         Layout& windowLayout = tree.editLayout(window);
-        windowLayout.Width = Length::fixed(Rest.Line.X + right.railEdge() - windowLeft);
+        windowLayout.Width = Length::fixed(Rest.Line.X + lineRuler.railEdge() - windowLeft);
         windowLayout.Margin.Left = windowLeft;
-        for (const auto& [blueprint, at, side] : { std::tuple{ left, Rest.RollingBar, 0.f }, std::tuple{ right, Rest.Line, 1.f } })
+        for (const auto& [blueprint, at, side] : { std::tuple{ left, Rest.RollingBar, 0.f }, std::tuple{ lineRuler, Rest.Line, 1.f } })
         {
             const NodeID holder = tree.create(window, "ruler");
             Layout& holderLayout = tree.editLayout(holder);
@@ -196,10 +242,10 @@ namespace foundry::ui::screens
             blueprint.construct(tree, holder);
             m_Rulers[static_cast<std::size_t>(side)] = { holder, -blueprint.railEdge() };
         }
-        showRulers();
-
-        // The logo, the rows under it, and the prompts at the foot.
+        // The logo, the rows under it, and the prompts at the foot, which the ruler_ line 2
+        // carries in and out.
         const NodeID column = tree.create(stage, "column");
+        m_Column = column;
         Layout& columnLayout = tree.editLayout(column);
         columnLayout.Width = Length::fit();
         columnLayout.Margin.Left = ColumnLeft;
@@ -216,6 +262,7 @@ namespace foundry::ui::screens
 
         const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
         const NodeID rows = tree.create(column, "rows");
+        m_RowsNode = rows;
         Layout& rowsLayout = tree.editLayout(rows);
         rowsLayout.Width = Length::fit();
         rowsLayout.Height = Length::fit();
@@ -236,6 +283,13 @@ namespace foundry::ui::screens
             textLayout.Margin.Top = FieldInset.Y;
             tree.add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint });
             addLabel(text, button.Label);
+            m_Rows.push_back({ .Node = row });
+        }
+        // The movie's PagePrepare focuses its first (SetFocusButton): highlighted, the
+        // selector on it.
+        if (!m_Rows.empty())
+        {
+            highlight(m_Rows[m_Focus]);
         }
 
         // What is left between the rows and the prompts.
@@ -255,6 +309,8 @@ namespace foundry::ui::screens
             addLabel(tree.find(made, "label"), MenuLabel::gameString(selects ? "$FE_SELECT" : "$FE_CONFIRM"));
         }
         setFont();
+        showRulers();
+        showRows();
     }
 
     void TitleMenuScene::addLabel(NodeID node, const MenuLabel& label)
@@ -318,6 +374,126 @@ namespace foundry::ui::screens
                 tree.editTransform(m_Rulers[index].Holder).Translation = translation;
             }
         }
+        // Main moves the logo, TextAnim and the prompts across with the ruler_ line 2, each
+        // within a few units of it.
+        const Point carried = { moved[1].X, 0.f };
+        if (tree.transform(m_Column).Translation != carried)
+        {
+            tree.editTransform(m_Column).Translation = carried;
+        }
+    }
+
+    void TitleMenuScene::advance(float frames)
+    {
+        for (Row& row : m_Rows)
+        {
+            if (!row.Playing)
+            {
+                continue;
+            }
+            const float was = row.Frame;
+            row.Frame += frames;
+            // Its 10th frame stops it; past its last, it is back on its first, which stops it.
+            if (was < HighlightFrame && row.Frame >= HighlightFrame)
+            {
+                row.Frame = HighlightFrame;
+                row.Playing = false;
+            }
+            else if (row.Frame >= ClipFrames)
+            {
+                row.Frame = 0.f;
+                row.Playing = false;
+            }
+        }
+        if (m_Scanning)
+        {
+            // Past its last frame, it is back on its first, which stops it.
+            m_Scan += frames;
+            if (m_Scan >= ButtonSelector::ScanFrames + 1.f)
+            {
+                m_Scan = 0.f;
+                m_Scanning = false;
+            }
+        }
+    }
+
+    void TitleMenuScene::showRows()
+    {
+        NodeTree& tree = nodes();
+        for (const Row& row : m_Rows)
+        {
+            const float shown = highlightOf(row.Frame);
+            const Rect& slot = tree.slot(row.Node);
+            Transform transform = tree.transform(row.Node);
+            transform.Scale = { 1.f + HighlightScale * shown, 1.f + HighlightScale * shown };
+            if (slot.Width > 0.f && slot.Height > 0.f)
+            {
+                transform.Pivot = { ClipOrigin.X / slot.Width, ClipOrigin.Y / slot.Height };
+            }
+            // Apt adds to the colours it draws at half intensity.
+            const float add = HighlightAdd * shown * Shaded[0];
+            transform.Colour = { .Multiply = { 1.f - shown, 1.f - shown, 1.f - shown }, .Add = { add, add, add } };
+            if (tree.transform(row.Node) != transform)
+            {
+                tree.editTransform(row.Node) = transform;
+            }
+        }
+    }
+
+    float TitleMenuScene::selectorTop() const
+    {
+        const NodeTree& tree = nodes();
+        return tree.slot(m_Column).Y + tree.slot(m_RowsNode).Y + tree.slot(m_Rows[m_Focus].Node).Y + SelectorAt.Y;
+    }
+
+    void TitleMenuScene::showSelector()
+    {
+        NodeTree& tree = nodes();
+        // Main's frame 29 plays it, from its next frame, until it stops open; Main's frame 30,
+        // as the page is let go, sends it to its 11th, which shows nothing.
+        float frame = 0.f;
+        if (!m_Released && !m_Rows.empty())
+        {
+            frame = std::clamp((m_Played - OpenedAt) / FrameMilliseconds, 0.f, ButtonSelector::OpenFrame);
+        }
+        if (const ButtonSelector* const selector = std::as_const(tree).get<ButtonSelector>(m_Selector); selector && (selector->Frame != frame || selector->Scan != m_Scan))
+        {
+            ButtonSelector* const edited = tree.edit<ButtonSelector>(m_Selector);
+            edited->Frame = frame;
+            edited->Scan = m_Scan;
+        }
+        // Not until the rows are laid out.
+        if (m_Rows.empty() || tree.slot(m_RowsNode).Height <= 0.f)
+        {
+            return;
+        }
+
+        // Across, from the stage's centre, where its node starts.
+        const float left = tree.slot(m_Column).X + tree.slot(m_RowsNode).X + SelectorAt.X - Stage.X / 2.f;
+        if (tree.layout(m_Selector).Margin.Left != left)
+        {
+            tree.editLayout(m_Selector).Margin.Left = left;
+        }
+
+        // Down, gliding to the focused row as its clip highlights, by its frame over its
+        // 10th (InterpSelector), and on it once it is (LockSelectorPos).
+        const float target = selectorTop();
+        const Row& focused = m_Rows[m_Focus];
+        float progress = 1.f;
+        if (m_SelectorFrom && focused.Playing && focused.Frame < HighlightFrame)
+        {
+            progress = std::min((focused.Frame + 1.f) / (HighlightFrame + 1.f), 1.f);
+        }
+        else
+        {
+            m_SelectorFrom = target;
+        }
+        m_SelectorTop = *m_SelectorFrom + (target - *m_SelectorFrom) * progress;
+        const Point translation = { 0.f, m_SelectorTop };
+        if (tree.transform(m_Selector).Translation != translation)
+        {
+            tree.editTransform(m_Selector).Translation = translation;
+        }
     }
 
     bool TitleMenuScene::setFont()
@@ -363,7 +539,11 @@ namespace foundry::ui::screens
             setFont();
         }
         refreshLabels();
+        // The clips play on the movie's clock; with animations off, they are where they stop.
+        advance(interface::MenuTiming::animations() ? movieMilliseconds(time.Delta) / FrameMilliseconds : ClipFrames + ButtonSelector::ScanFrames);
         showRulers();
+        showRows();
+        showSelector();
         if (m_Released)
         {
             m_Played += interface::MenuTiming::animations() ? movieMilliseconds(time.Delta) : ClosedAt;
@@ -431,8 +611,45 @@ namespace foundry::ui::screens
             return;
         }
         const auto count = static_cast<std::ptrdiff_t>(m_Buttons.size());
-        m_Focus = static_cast<std::size_t>((static_cast<std::ptrdiff_t>(m_Focus) + step + count) % count);
+        // ChangeFocusButton: the old button let go, the selector's Scan played, the selector
+        // gliding from where it stands, the new button highlighted.
         play(black::FrontEnd::Sound::Scroll);
+        unhighlight(m_Rows[m_Focus]);
+        m_Scanning = true;
+        if (m_SelectorFrom)
+        {
+            m_SelectorFrom = m_SelectorTop;
+        }
+        m_Focus = static_cast<std::size_t>((static_cast<std::ptrdiff_t>(m_Focus) + step + count) % count);
+        highlight(m_Rows[m_Focus]);
+    }
+
+    void TitleMenuScene::highlight(Row& row) noexcept
+    {
+        // Past its 10th, it goes to the frame across from it there and plays.
+        const float frame = std::floor(row.Frame) + 1.f;
+        if (frame > HighlightFrame + 1.f)
+        {
+            row.Frame = 2.f * (HighlightFrame + 1.f) - frame;
+            if (row.Frame >= HighlightFrame)
+            {
+                row.Frame = HighlightFrame;
+                row.Playing = false;
+                return;
+            }
+        }
+        row.Playing = true;
+    }
+
+    void TitleMenuScene::unhighlight(Row& row) noexcept
+    {
+        // Before its 10th, it goes to the frame across from it there and plays.
+        const float frame = std::floor(row.Frame) + 1.f;
+        if (frame < HighlightFrame + 1.f)
+        {
+            row.Frame = 2.f * HighlightFrame + 1.f - frame;
+        }
+        row.Playing = true;
     }
 
     bool TitleMenuScene::confirm(FrontEnd& frontEnd)
