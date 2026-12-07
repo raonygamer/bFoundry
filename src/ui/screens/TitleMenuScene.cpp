@@ -38,7 +38,9 @@ namespace foundry::ui::screens
         // A left-aligned field's text starts 4 in from its bounds: Apt's FieldInset, then the
         // 2 the game's layout keeps at either side of the bounds.
         constexpr float FieldTextLeft = FieldInset.X + 2.f;
-        constexpr float ColumnTop = 53.9f;
+        // The page's margins down the stage: the logo at its top, the prompts at its foot.
+        constexpr float PageTop = 36.f;
+        constexpr float PageBottom = 20.f;
 
         // g_BLACK_Logo, of the front end's shared common movie (Common.bin): one shape,
         // 256 by 32, showing its image 21, BLACK_Logo.tif, the top eighth of common's only
@@ -49,18 +51,16 @@ namespace foundry::ui::screens
         constexpr Rect LogoUV = { 0.f, 0.f, 1.f, 0.125f };
         constexpr float LogoLeft = 6.3f;
 
-        // The buttons' text fields, their bounds' tops at 144.9, 169.8 and 194.9, 25 apart,
-        // their left at 281.5: size 15, ff6f917c, left aligned, their text 4 in, at 285.5.
-        constexpr float RowsTop = 144.9f;
+        // The buttons' text fields, under the logo, 25 apart: size 15, ff6f917c, left
+        // aligned, their text 4 in.
+        constexpr float RowsBelowLogo = 67.f;
         constexpr float RowPitch = 25.f;
         constexpr float RowSize = 15.f;
         constexpr Colour RowTint = shaded(0xFF6F917C);
 
-        // Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox), their glyphs
-        // centred down at 404 and 431.9, their labels, $FE_SELECT and $FE_CONFIRM, size 15,
-        // white, from 285.5. The device's glyphs stand as the footers had them: 20 across,
-        // 4 before the label.
-        constexpr float PromptsBottom = 441.9f;
+        // Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox), 28 apart, their
+        // labels, $FE_SELECT and $FE_CONFIRM, size 15, white. The device's glyphs stand as
+        // the footers had them: 20 across, 4 before the label.
         constexpr float PromptPitch = 28.f;
         constexpr float PromptSize = 15.f;
 
@@ -287,7 +287,7 @@ namespace foundry::ui::screens
         m_Page = tree.create(right, "page");
         Layout& pageLayout = tree.editLayout(m_Page);
         pageLayout.Margin.Left = pageEdge - Stage.X / 2.f;
-        pageLayout.Padding = { lineRuler.ContentInset, ColumnTop, 0.f, Stage.Y - PromptsBottom };
+        pageLayout.Padding = { lineRuler.ContentInset, PageTop, 0.f, PageBottom };
         tree.add<Stack>(m_Page, Stack{});
 
         const NodeID menu = tree.create(m_Page, "menu");
@@ -304,7 +304,7 @@ namespace foundry::ui::screens
         m_RowsView = tree.create(menu, "rows-view");
         Layout& viewLayout = tree.editLayout(m_RowsView);
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
-        viewLayout.Margin = { rowsIndent, RowsTop - ColumnTop - LogoSize.Y, 0.f, RowsGap };
+        viewLayout.Margin = { rowsIndent, RowsBelowLogo, 0.f, RowsGap };
         m_RowsNode = tree.create(m_RowsView, "rows");
         tree.add<Stack>(m_RowsNode, Stack{});
         // Under the rows, on the focused one, the selector: from the page's edge, the
