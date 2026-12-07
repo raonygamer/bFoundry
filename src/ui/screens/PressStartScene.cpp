@@ -349,7 +349,7 @@ namespace foundry::ui::screens
         }
         m_Selector = centred(tree, frame, "selector", SelectorTop, { RailSpan, SelectorBox.Y });
         tree.editTransform(m_Selector).Layer = Selector;
-        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = {}, .BoxRight = {} });
+        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = {} });
         const NodeID pressStart = field(tree, m_Revealed[1], PressStart, m_Strings[0]);
         tree.add<Animation>(pressStart, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
         m_PressStart = tree.parent(pressStart);

@@ -103,11 +103,7 @@ namespace foundry::ui::scene
     void ButtonSelector::draw(Painter& painter, Point size) const
     {
         const Key shown = at(keysOf(Movie), Frame);
-        float boxWidth = std::min(BoxWidth.value_or(size.X), size.X);
-        if (BoxLeft && BoxRight)
-        {
-            boxWidth = std::max(size.X - *BoxLeft - *BoxRight, std::min(BoxWidth.value_or(0.f), size.X - *BoxLeft));
-        }
+        const float boxWidth = std::min(BoxWidth.value_or(size.X), size.X);
         const float boxLeft = std::clamp(BoxLeft.value_or((size.X - boxWidth) / 2.f), 0.f, size.X - boxWidth);
         const Point half = { boxWidth / 2.f, size.Y / 2.f };
         const Point centre = { boxLeft + half.X, half.Y };

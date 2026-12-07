@@ -32,10 +32,9 @@ namespace foundry::ui::screens
         using namespace scene;
 
         // The movie lays Main out by hand, at frame 29, once open, and its TextAnim at its
-        // last frame; the scene lays the same out in a column, from the prompts' glyphs'
-        // left, the rows indented so that their labels start where the prompts' do, at
-        // 285.5, as the movie's do.
-        constexpr float ColumnLeft = 261.5f;
+        // last frame; the scene lays the same out in a column, where the ruler_ line 2 has
+        // its content, from the prompts' glyphs' left, the rows indented so that their labels
+        // start where the prompts' do, as the movie's do.
         // A left-aligned field's text starts 4 in from its bounds: Apt's FieldInset, then the
         // 2 the game's layout keeps at either side of the bounds.
         constexpr float FieldTextLeft = FieldInset.X + 2.f;
@@ -44,11 +43,11 @@ namespace foundry::ui::screens
         // g_BLACK_Logo, of the front end's shared common movie (Common.bin): one shape,
         // 256 by 32, showing its image 21, BLACK_Logo.tif, the top eighth of common's only
         // texture page, mapped whole, its mesh at half intensity; Main has it at 0.75, its
-        // top left at (267.8, 53.9).
+        // top left a little in from the column, at its top.
         constexpr std::string_view LogoMovie = "common";
         constexpr Point LogoSize = { 192.f, 24.f };
         constexpr Rect LogoUV = { 0.f, 0.f, 1.f, 0.125f };
-        constexpr float LogoLeft = 267.8f - ColumnLeft;
+        constexpr float LogoLeft = 6.3f;
 
         // The buttons' text fields, their bounds' tops at 144.9, 169.8 and 194.9, 25 apart,
         // their left at 281.5: size 15, ff6f917c, left aligned, their text 4 in, at 285.5.
@@ -77,13 +76,11 @@ namespace foundry::ui::screens
         constexpr float HighlightAdd = 254.f / 255.f;
 
         // Main's ButtonSelector, common's Button_Selector_Animation, on the focused row
-        // (LockSelectorPos): its box, open, at least 250 wide, as high as 26, its bars 2
-        // wide, and its lines each 45 long, the left onto the ruler_ line 2's rail. Laid out
-        // on the row, centred down it, its box reaching a little left of the row to frame the
-        // label, and running to a line's length short of the screen's right edge, as the
-        // interface fits the movie's to the display.
+        // (LockSelectorPos): its box, open, 250 by 26, its bars 2 wide, its left line from
+        // the ruler_ line 2's curtain's edge, its right running to the screen's edge. Laid
+        // out on the row, centred down it, its box reaching a little left of the row to frame
+        // the label.
         constexpr Point SelectorBox = { 250.f, 26.f };
-        constexpr float SelectorLine = 45.f;
         constexpr float SelectorBarWidth = 2.f;
         constexpr float SelectorInset = 5.f;
         // Above and below a row, what the selector's box takes past it.
@@ -275,13 +272,13 @@ namespace foundry::ui::screens
             blueprint.construct(tree, holder);
             m_Rulers[static_cast<std::size_t>(side)] = { holder, -blueprint.railEdge() };
         }
-        // Right of the ruler_ line 2's rail, which carries it in and out, to the screen's
-        // right edge, as high as the stage: the page, its column inset from the rail. In it,
+        // From the ruler_ line 2's curtain's edge, as it carries it in and out, to the screen's
+        // right edge, as high as the stage: the page, its column where the ruler has its
+        // content (RulerBlueprint::ContentInset). In it,
         // the menu, the logo with the rows under it, from the top, growing down, and the
         // prompts, from the bottom, growing up. The rows show as many as fit above the
         // prompts, scrolling to the focus.
-        const Rect rail = lineRuler.rail();
-        const float pageEdge = Rest.Line.X + rail.X + rail.Width;
+        const float pageEdge = Rest.Line.X + lineRuler.curtainEdge();
         const NodeID right = tree.create(scaled, "right-of-centre");
         Layout& rightLayout = tree.editLayout(right);
         rightLayout.Width = Length::fraction(0.5f);
@@ -290,7 +287,7 @@ namespace foundry::ui::screens
         m_Page = tree.create(right, "page");
         Layout& pageLayout = tree.editLayout(m_Page);
         pageLayout.Margin.Left = pageEdge - Stage.X / 2.f;
-        pageLayout.Padding = { ColumnLeft - pageEdge, ColumnTop, 0.f, Stage.Y - PromptsBottom };
+        pageLayout.Padding = { lineRuler.ContentInset, ColumnTop, 0.f, Stage.Y - PromptsBottom };
         tree.add<Stack>(m_Page, Stack{});
 
         const NodeID menu = tree.create(m_Page, "menu");
@@ -306,17 +303,19 @@ namespace foundry::ui::screens
         const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
         m_RowsView = tree.create(menu, "rows-view");
         Layout& viewLayout = tree.editLayout(m_RowsView);
-        viewLayout.Margin = { select.Slot + select.Gap - FieldTextLeft, RowsTop - ColumnTop - LogoSize.Y, 0.f, RowsGap };
+        const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
+        viewLayout.Margin = { rowsIndent, RowsTop - ColumnTop - LogoSize.Y, 0.f, RowsGap };
         m_RowsNode = tree.create(m_RowsView, "rows");
         tree.add<Stack>(m_RowsNode, Stack{});
-        // Under the rows, on the focused one, the selector: from its left line's end, left
-        // of the row, to the screen's edge.
+        // Under the rows, on the focused one, the selector: from the page's edge, the
+        // ruler's curtain's, where its left line starts, to the screen's edge.
         m_Selector = tree.create(m_RowsNode, "selector");
         Layout& selectorLayout = tree.editLayout(m_Selector);
         selectorLayout.Absolute = true;
         selectorLayout.Height = Length::fixed(SelectorBox.Y);
-        selectorLayout.Margin = { -SelectorInset - SelectorLine, SelectorOver, 0.f, 0.f };
-        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = SelectorLine, .BoxRight = SelectorLine, .BarWidth = SelectorBarWidth });
+        const float rowsLeft = lineRuler.ContentInset + rowsIndent;
+        selectorLayout.Margin = { -rowsLeft, SelectorOver, 0.f, 0.f };
+        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
         // Each row across the rows: its clip, the label, which its highlight scales, and over
         // it, unscaled, its flash, where the selector's box would be on it.
         for (const MenuButton& button : m_Buttons)
@@ -335,7 +334,9 @@ namespace foundry::ui::screens
             tree.add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint });
             addLabel(text, button.Label);
             const NodeID strip = tree.create(row, "flash");
-            tree.editLayout(strip).Margin = { -SelectorInset, SelectorOver, SelectorLine, SelectorOver };
+            Layout& stripLayout = tree.editLayout(strip);
+            stripLayout.Width = Length::fixed(SelectorBox.X);
+            stripLayout.Margin = { -SelectorInset, SelectorOver, 0.f, SelectorOver };
             tree.add<Fill>(strip, Fill{ .Tint = Shaded });
             tree.editTransform(strip).Opacity = 0.f;
             m_Rows.push_back({ .Node = row, .Clip = clip, .Strip = strip });
