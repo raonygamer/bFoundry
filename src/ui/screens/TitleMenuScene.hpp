@@ -99,6 +99,9 @@ namespace foundry::ui::screens
         std::size_t rowsShown() const;
         // The selector as Main's frame and the focused row put it.
         void showSelector();
+        // How far the selector and the rows' scroll have glided to the focus, 0 to 1: by the
+        // focused row's clip, over its 10th frame (InterpSelector), whole once it is there.
+        float glide() const noexcept;
         // Moves the focus by step, wrapping.
         void move(std::ptrdiff_t step);
         // Does what the focused button does: whether it acted.
@@ -134,6 +137,10 @@ namespace foundry::ui::screens
         std::array<std::array<animation::MenuSweepAxis, 2>, 2> m_Sweeps;
         // The first row shown.
         std::size_t m_FirstRow = 0;
+        // Where the rows' scroll glides from, once placed: where it stood as the focus last
+        // moved; and where it stands.
+        std::optional<float> m_ScrollFrom;
+        float m_Scroll = 0.f;
         scene::NodeID m_Selector;
         // Where the selector glides from, down the rows, once placed: where it stood as the
         // focus last moved (BkMenuList's mSelectorPrevY).

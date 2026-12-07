@@ -520,7 +520,15 @@ namespace foundry::ui::screens
             {
                 tree.editTransform(m_RowsView).Clip = clip;
             }
-            const Point scrolled = { 0.f, -static_cast<float>(m_FirstRow) * RowPitch };
+            // Gliding to it with the selector, as the focused row highlights.
+            const float target = -static_cast<float>(m_FirstRow) * RowPitch;
+            const float progress = glide();
+            if (!m_ScrollFrom || progress >= 1.f)
+            {
+                m_ScrollFrom = target;
+            }
+            m_Scroll = *m_ScrollFrom + (target - *m_ScrollFrom) * progress;
+            const Point scrolled = { 0.f, m_Scroll };
             if (tree.transform(m_RowsNode).Translation != scrolled)
             {
                 tree.editTransform(m_RowsNode).Translation = scrolled;
@@ -625,14 +633,9 @@ namespace foundry::ui::screens
 
         // Down the rows, gliding to the focused one as its clip highlights, by its frame over
         // its 10th (InterpSelector), and on it once it is (LockSelectorPos).
-        const Row& focused = m_Rows[m_Focus];
-        const float target = tree.slot(focused.Node).Y;
-        float progress = 1.f;
-        if (m_SelectorFrom && focused.Playing && focused.Frame < HighlightFrame)
-        {
-            progress = std::min((focused.Frame + 1.f) / (HighlightFrame + 1.f), 1.f);
-        }
-        else
+        const float target = tree.slot(m_Rows[m_Focus].Node).Y;
+        const float progress = glide();
+        if (!m_SelectorFrom || progress >= 1.f)
         {
             m_SelectorFrom = target;
         }
@@ -642,6 +645,12 @@ namespace foundry::ui::screens
         {
             tree.editTransform(m_Selector).Translation = translation;
         }
+    }
+
+    float TitleMenuScene::glide() const noexcept
+    {
+        const Row& focused = m_Rows[m_Focus];
+        return focused.Playing && focused.Frame < HighlightFrame ? std::min((focused.Frame + 1.f) / (HighlightFrame + 1.f), 1.f) : 1.f;
     }
 
     bool TitleMenuScene::setFont()
@@ -778,6 +787,10 @@ namespace foundry::ui::screens
         if (m_SelectorFrom)
         {
             m_SelectorFrom = m_SelectorTop;
+        }
+        if (m_ScrollFrom)
+        {
+            m_ScrollFrom = m_Scroll;
         }
         m_Focus = static_cast<std::size_t>((static_cast<std::ptrdiff_t>(m_Focus) + step + count) % count);
         highlight(m_Rows[m_Focus]);
