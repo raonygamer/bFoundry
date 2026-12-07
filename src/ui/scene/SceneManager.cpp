@@ -32,12 +32,12 @@ namespace foundry::ui::scene
             {
             }
 
-            float width(std::string_view text, float size, GameFont font) const override
+            float width(std::string_view text, float size, TextFont font) const override
             {
                 return m_Canvas.measure(text, size, font);
             }
 
-            CapitalBand capitals(float size, GameFont font) const override
+            CapitalBand capitals(float size, TextFont font) const override
             {
                 return m_Canvas.capitals(size, font);
             }

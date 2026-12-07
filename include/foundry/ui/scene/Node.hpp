@@ -179,8 +179,8 @@ namespace foundry::ui::scene
     public:
         virtual ~TextMeasure() = default;
 
-        virtual float width(std::string_view text, float size, GameFont font) const = 0;
-        virtual CapitalBand capitals(float size, GameFont font) const = 0;
+        virtual float width(std::string_view text, float size, TextFont font) const = 0;
+        virtual CapitalBand capitals(float size, TextFont font) const = 0;
 
     protected:
         TextMeasure() = default;

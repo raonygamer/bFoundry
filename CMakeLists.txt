@@ -90,6 +90,10 @@ endforeach()
 foreach(prompt IN ITEMS icons.bin KenneyInputPrompts.txt PromptFont.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/prompts/${prompt}" "${FOUNDRY_PACKAGE_DIR}/assets/prompts/${prompt}" COPYONLY)
 endforeach()
+# The runtime's own fonts, which its scenes draw natively, and the licence they are under.
+foreach(font IN ITEMS JetBrainsMono-Regular.ttf JetBrainsMono-OFL.txt)
+    configure_file("${PROJECT_SOURCE_DIR}/assets/fonts/${font}" "${FOUNDRY_PACKAGE_DIR}/assets/fonts/${font}" COPYONLY)
+endforeach()
 # The licences of the libraries built into the runtime.
 foreach(licence IN ITEMS "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "miniz/LICENSE:miniz-LICENSE.txt")
     string(REPLACE ":" ";" parts "${licence}")
@@ -204,6 +208,7 @@ add_library(bFoundry SHARED
     src/text/FontSource.cpp
     src/text/GlyphBatch.cpp
     src/text/LetterSpacing.cpp
+    src/text/NativeFont.cpp
     src/text/ScalableFonts.cpp
     src/text/reconstruction/BitmapFace.cpp
     src/text/reconstruction/BorderFit.cpp

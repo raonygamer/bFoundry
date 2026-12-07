@@ -118,4 +118,4 @@ The features the runtime had under Blackout Legacy's static recompiler depended 
 
 ## License
 
-GPL-3.0-only, see [LICENSE](LICENSE). libhat and nlohmann/json are MIT licensed. The prompts' artwork in `assets/prompts/` is the keyboard's keycaps from Kenney's Input Prompts, CC0, and the controllers' buttons from PromptFont, by Yukari Hafner and Severin Meyer, under the SIL Open Font License 1.1; their licences are beside it.
+GPL-3.0-only, see [LICENSE](LICENSE). libhat and nlohmann/json are MIT licensed. The prompts' artwork in `assets/prompts/` is the keyboard's keycaps from Kenney's Input Prompts, CC0, and the controllers' buttons from PromptFont, by Yukari Hafner and Severin Meyer, under the SIL Open Font License 1.1; their licences are beside it. The developer font in `assets/fonts/`, JetBrains Mono, which the runtime's own tools draw natively through bRunner, is under the SIL Open Font License 1.1, its licence beside it.

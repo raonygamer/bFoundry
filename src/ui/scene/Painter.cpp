@@ -142,17 +142,17 @@ namespace foundry::ui::scene
         }
     }
 
-    CapitalBand Painter::capitals(float size, GameFont font) const
+    CapitalBand Painter::capitals(float size, TextFont font) const
     {
         return m_Canvas.capitals(size, font);
     }
 
-    float Painter::measure(std::string_view text, float size, GameFont font) const
+    float Painter::measure(std::string_view text, float size, TextFont font) const
     {
         return m_Canvas.measure(text, size, font);
     }
 
-    void Painter::text(std::string_view text, Point at, float size, Colour colour, TextAlign align, bool shadow, GameFont font)
+    void Painter::text(std::string_view text, Point at, float size, Colour colour, TextAlign align, bool shadow, TextFont font)
     {
         if (!visible(colour) || text.empty())
         {

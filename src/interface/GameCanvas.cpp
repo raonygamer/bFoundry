@@ -7,6 +7,9 @@
 #include <foundry/text/Utf8.hpp>
 
 #include <foundry/GAllocator.hpp>
+#include <foundry/Runner.hpp>
+
+#include <runner/Presentation.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -163,6 +166,7 @@ namespace foundry::interface
         {
             return;
         }
+        flushNative();
         m_Clips.push_back({ x, y, x + width, y + height });
         mask();
     }
@@ -173,6 +177,7 @@ namespace foundry::interface
         {
             return;
         }
+        flushNative();
         m_Clips.pop_back();
         mask();
     }
@@ -249,6 +254,7 @@ namespace foundry::interface
 
     void GameCanvas::end()
     {
+        flushNative();
         m_Font->ScaleX = m_FontScale;
         m_InPass = false;
         if (*black::Batch2D::vertexCount != 0)
@@ -278,6 +284,7 @@ namespace foundry::interface
         bind(0);
         const std::array<std::uint32_t, 2> addressing = address({ Clamp, Clamp });
         draw();
+        flushNative();
         m_InPass = false;
         m_Font->ScaleX = scale;
         endClips();
@@ -322,10 +329,15 @@ namespace foundry::interface
         return m_InPass && font == m_Font ? m_FontScale : font->ScaleX;
     }
 
-    ui::scene::CapitalBand GameCanvas::capitals(float size, std::uint32_t address) const
+    ui::scene::CapitalBand GameCanvas::capitals(float size, ui::scene::TextFont from) const
     {
+        if (from.Native)
+        {
+            const text::NativeFont::Capitals capitals = from.Native->capitals(size);
+            return { capitals.Top, capitals.Height };
+        }
         constexpr std::uint16_t Capital = u'H';
-        const GPointer<ui::Font> font = this->font(address);
+        const GPointer<ui::Font> font = this->font(from.Game);
         const GPointer<const ui::Glyph> glyph = font ? font->glyph(Capital) : nullptr;
         if (!glyph || glyph->Code != Capital)
         {
@@ -335,9 +347,13 @@ namespace foundry::interface
         return { glyph->Top * scale, glyph->Height * scale };
     }
 
-    float GameCanvas::measure(std::string_view text, float size, std::uint32_t address)
+    float GameCanvas::measure(std::string_view text, float size, ui::scene::TextFont from)
     {
-        const GPointer<ui::Font> font = this->font(address);
+        if (from.Native)
+        {
+            return from.Native->measure(text, size);
+        }
+        const GPointer<ui::Font> font = this->font(from.Game);
         if (!font)
         {
             return 0.f;
@@ -362,13 +378,19 @@ namespace foundry::interface
         return advance * ownScale(font) * size;
     }
 
-    void GameCanvas::text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, std::uint32_t address)
+    void GameCanvas::text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, ui::scene::TextFont from)
     {
-        const GPointer<ui::Font> font = this->font(address);
+        if (from.Native)
+        {
+            nativeText(text, x, y, size, colour, shadow, *from.Native);
+            return;
+        }
+        const GPointer<ui::Font> font = this->font(from.Game);
         if (!font || convert(text) == 0)
         {
             return;
         }
+        flushNative();
         // The pass's font is narrowed already; another is narrowed while it draws.
         const float scale = font->ScaleX;
         if (font != m_Font)
@@ -388,6 +410,7 @@ namespace foundry::interface
 
     void GameCanvas::rectangle(float x, float y, float width, float height, Colour colour)
     {
+        flushNative();
         m_Scratch->Position = { x * m_Unit * m_Narrow, y * m_Unit, width * m_Unit * m_Narrow, height * m_Unit };
         m_Scratch->Tint = colour;
         black::Draw2D::solidRectangle(m_Scratch.as<const float>());
@@ -415,6 +438,7 @@ namespace foundry::interface
         {
             return;
         }
+        flushNative();
         x += width * found->ShiftX;
         y += height * found->ShiftY;
         const float across = m_Unit * m_Narrow;
@@ -448,6 +472,7 @@ namespace foundry::interface
 
     void GameCanvas::texturedTriangle(std::uint32_t texture, const std::array<float, 6>& corners, const std::array<float, 6>& uv, Colour colour)
     {
+        flushNative();
         const float across = m_Unit * m_Narrow;
         m_Scratch->Triangle = { corners[0] * across, corners[1] * m_Unit, corners[2] * across, corners[3] * m_Unit, corners[4] * across, corners[5] * m_Unit };
         m_Scratch->TriangleUV = uv;
@@ -459,6 +484,7 @@ namespace foundry::interface
 
     void GameCanvas::triangle(float x, float y, float bx, float by, float cx, float cy, Colour colour)
     {
+        flushNative();
         const float across = m_Unit * m_Narrow;
         m_Scratch->Triangle = { x * across, y * m_Unit, bx * across, by * m_Unit, cx * across, cy * m_Unit };
         m_Scratch->TriangleUV = {};
@@ -466,5 +492,109 @@ namespace foundry::interface
         bind(0);
         const bjit::Address scratch = m_Scratch.address();
         black::Batch2D::texturedStrip(GPointer<const float>(scratch + offsetof(Scratch, Triangle)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
+    }
+
+    void GameCanvas::nativeText(std::string_view text, float x, float y, float size, Colour colour, bool shadow, text::NativeFont& font)
+    {
+        runner::Presentation* const presentation = foundry::runner().Presentation;
+        if (!m_InPass || !presentation || text.empty() || colour[3] <= 0.f)
+        {
+            return;
+        }
+        const auto [width, height] = viewport();
+        const auto [targetWidth, targetHeight] = presentation->interfaceSize();
+        if (width == 0 || height == 0 || targetWidth == 0 || targetHeight == 0)
+        {
+            return;
+        }
+        // The interface's pixels a viewport's pixel, across and down, and a unit, down, which
+        // the glyphs are rasterized at.
+        const float targetAcross = static_cast<float>(targetWidth) / static_cast<float>(width);
+        const float targetDown = static_cast<float>(targetHeight) / static_cast<float>(height);
+        const float pixels = m_Unit * targetDown;
+        if (m_NativeFont != &font || m_NativeGeneration != font.generation())
+        {
+            flushNative();
+        }
+        if (m_NativeBatch.empty())
+        {
+            // What the game has batched goes first.
+            if (*black::Batch2D::vertexCount != 0)
+            {
+                black::Batch2D::flush();
+            }
+            m_NativeFont = &font;
+            m_NativeGeneration = font.generation();
+        }
+        m_Glyphs.clear();
+        font.layout(text, size, pixels, m_Glyphs);
+        if (m_NativeGeneration != font.generation())
+        {
+            // The image was emptied as the text was laid out: what was batched before is no
+            // longer on it.
+            m_NativeBatch.clear();
+            m_NativeGeneration = font.generation();
+        }
+        const float across = m_Unit * m_Narrow;
+        const auto channel = [](float value)
+        {
+            return static_cast<std::uint32_t>(std::lround(std::clamp(value, 0.f, 1.f) * 255.f));
+        };
+        for (int pass = shadow ? 1 : 0; pass >= 0; --pass)
+        {
+            const auto offset = static_cast<float>(pass);
+            const Colour tint = pass != 0 ? Colour{ 0.f, 0.f, 0.f, colour[3] } : colour;
+            const std::uint32_t packed = channel(tint[0]) | channel(tint[1]) << 8 | channel(tint[2]) << 16 | channel(tint[3]) << 24;
+            // The line's top left on a whole pixel of the interface, its glyphs on whole
+            // pixels from it.
+            const float left = std::round((x + offset) * across * targetAcross) / targetAcross;
+            const float top = std::round((y + offset) * m_Unit * targetDown) / targetDown;
+            for (const text::NativeGlyph& glyph : m_Glyphs)
+            {
+                const runner::nv2a::NativeVertex topLeft{ left + glyph.Left * across, top + glyph.Top * m_Unit, glyph.U0, glyph.V0, packed };
+                const runner::nv2a::NativeVertex topRight{ left + glyph.Right * across, top + glyph.Top * m_Unit, glyph.U1, glyph.V0, packed };
+                const runner::nv2a::NativeVertex bottomLeft{ left + glyph.Left * across, top + glyph.Bottom * m_Unit, glyph.U0, glyph.V1, packed };
+                const runner::nv2a::NativeVertex bottomRight{ left + glyph.Right * across, top + glyph.Bottom * m_Unit, glyph.U1, glyph.V1, packed };
+                m_NativeBatch.insert(m_NativeBatch.end(), { topLeft, topRight, bottomLeft, topRight, bottomRight, bottomLeft });
+            }
+        }
+    }
+
+    runner::nv2a::NativeClip GameCanvas::nativeClip() const
+    {
+        const auto [width, height] = viewport();
+        runner::nv2a::NativeClip clip{ 0.f, 0.f, static_cast<float>(width), static_cast<float>(height) };
+        const float across = m_Unit * m_Narrow;
+        for (const ClipBox& box : m_Clips)
+        {
+            clip = { std::max(clip.Left, box.Left * across), std::max(clip.Top, box.Top * m_Unit), std::min(clip.Right, box.Right * across), std::min(clip.Bottom, box.Bottom * m_Unit) };
+        }
+        return clip;
+    }
+
+    void GameCanvas::flushNative()
+    {
+        if (m_NativeBatch.empty())
+        {
+            return;
+        }
+        runner::Presentation* const presentation = foundry::runner().Presentation;
+        const std::uint32_t image = presentation ? m_NativeFont->image(*presentation) : 0;
+        if (image != 0)
+        {
+            // The glyphs' places on the image as large as it is now.
+            const float scale = 1.f / static_cast<float>(m_NativeFont->extent());
+            for (runner::nv2a::NativeVertex& vertex : m_NativeBatch)
+            {
+                vertex.U *= scale;
+                vertex.V *= scale;
+            }
+            const runner::nv2a::NativeClip clip = nativeClip();
+            if (clip.Left < clip.Right && clip.Top < clip.Bottom)
+            {
+                presentation->drawNative(image, m_NativeBatch, clip);
+            }
+        }
+        m_NativeBatch.clear();
     }
 }

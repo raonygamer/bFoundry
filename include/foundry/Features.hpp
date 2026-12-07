@@ -16,9 +16,11 @@
 #include <foundry/interface/prompts/InlinePrompts.hpp>
 #include <foundry/interface/prompts/OptionPrompts.hpp>
 #include <foundry/settings/Settings.hpp>
+#include <foundry/text/NativeFont.hpp>
 #include <foundry/text/ScalableFonts.hpp>
 
 #include <filesystem>
+#include <memory>
 #include <optional>
 
 #include <runner/Sound.hpp>
@@ -104,6 +106,13 @@ namespace foundry
             return m_Atlas;
         }
 
+        // The runtime's developer font (JetBrains Mono), for its own tools' text; none where it
+        // could not be read.
+        text::NativeFont* developerFont() noexcept
+        {
+            return m_DeveloperFont.get();
+        }
+
         // The runtime's own settings.
         Settings& settings() noexcept
         {
@@ -132,6 +141,8 @@ namespace foundry
         interface::ColourVision m_ColourVision;
         interface::FrameCounter m_FrameCounter;
         interface::PromptAtlas m_Atlas;
+        // Before the interface, whose scenes draw in it.
+        std::unique_ptr<text::NativeFont> m_DeveloperFont;
         // After the atlas, so that it goes first.
         std::optional<interface::IconFiltering> m_Icons;
         interface::Interface m_Interface;

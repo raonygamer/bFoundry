@@ -3,10 +3,13 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/interface/artwork/PromptAtlas.hpp>
+#include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/Geometry.hpp>
 
 #include <foundry/GPointer.hpp>
+
+#include <runner/nv2a/NativeDraw.hpp>
 
 #include <array>
 #include <cstdint>
@@ -18,7 +21,9 @@
 namespace foundry::interface
 {
     // Draws through the game's own 2D drawing, as its HUD and menus are drawn: text in the
-    // game's font, rectangles, triangles, lines and the prompts' artwork. Its space is the
+    // game's font, rectangles, triangles, lines and the prompts' artwork; and text in the
+    // runtime's own fonts natively, through bRunner, in order with the rest, at the
+    // display's resolution. Its space is the
     // game's 480 lines high and as wide as the display shows them, aspect() * 480; what it
     // draws keeps its shape on a widescreen TV. Either in a pass of its own, from begin to
     // end, or within the front end's movies' pass. On the title's thread, as the game draws.
@@ -64,14 +69,14 @@ namespace foundry::interface
             return static_cast<bool>(font(0));
         }
 
-        // How wide text, UTF-8, is at size, in units: within a pass or outside one. In font,
-        // the title-memory address of a ui::Font of the game's, or else in the one the game's
-        // 2D drawing has.
-        float measure(std::string_view text, float size, std::uint32_t font = 0);
+        // How wide text, UTF-8, is at size, in units: within a pass or outside one. In font:
+        // one of the runtime's, or the title-memory address of a ui::Font of the game's, or
+        // else the one the game's 2D drawing has.
+        float measure(std::string_view text, float size, ui::scene::TextFont font = {});
         // Where font's capitals stand on a line at size, its H's top and height down from the
         // line's top, in units; the whole line where the font has no H.
-        ui::scene::CapitalBand capitals(float size, std::uint32_t font = 0) const;
-        void text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, std::uint32_t font = 0);
+        ui::scene::CapitalBand capitals(float size, ui::scene::TextFont font = {}) const;
+        void text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, ui::scene::TextFont font = {});
         void rectangle(float x, float y, float width, float height, Colour colour);
 
         // The atlas's image, 1 plus its index: its texture's Direct3D header, in title
@@ -141,6 +146,13 @@ namespace foundry::interface
         std::array<std::uint32_t, 2> address(std::array<std::uint32_t, 2> modes);
         // Writes text into the scratch's, as UTF-16: how many characters.
         std::size_t convert(std::string_view text);
+        // Text in a font of the runtime's, onto the native batch, which the game's drawing,
+        // the clips and the pass's end draw first, so that what is drawn keeps its order.
+        void nativeText(std::string_view text, float x, float y, float size, Colour colour, bool shadow, text::NativeFont& font);
+        void flushNative();
+        // The clips' part in common, in the viewport's pixels; the whole viewport where there
+        // is none.
+        runner::nv2a::NativeClip nativeClip() const;
         // The font text is drawn in, and its own horizontal scale.
         GPointer<ui::Font> font(std::uint32_t address) const noexcept;
         float ownScale(GPointer<ui::Font> font) const noexcept;
@@ -160,5 +172,11 @@ namespace foundry::interface
         std::optional<UnclippedState> m_Unclipped;
         // The addressing the canvas's pass found, given back as it ends.
         std::array<std::uint32_t, 2> m_Addressing = {};
+        // The native batch: its font, the font's image's generation it was laid out on, and
+        // its triangles, their places on the image in texels until drawn.
+        text::NativeFont* m_NativeFont = nullptr;
+        std::uint32_t m_NativeGeneration = 0;
+        std::vector<runner::nv2a::NativeVertex> m_NativeBatch;
+        std::vector<text::NativeGlyph> m_Glyphs;
     };
 }

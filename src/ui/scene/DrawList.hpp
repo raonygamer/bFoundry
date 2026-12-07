@@ -38,7 +38,7 @@ namespace foundry::ui::scene
 
             Kind Type = Kind::Rectangle;
             bool Shadow = false;
-            GameFont Font = 0;
+            TextFont Font = {};
             Colour Tint = {};
             // A rectangle's left, top, width and height; a triangle's three corners; a
             // line's ends and width; text's left, top and size.
@@ -78,7 +78,7 @@ namespace foundry::ui::scene
             m_Commands.push_back({ .Type = Command::Kind::Line, .Tint = colour, .Values = { from.X, from.Y, to.X, to.Y, width } });
         }
 
-        void text(std::string_view text, Point at, float size, Colour colour, bool shadow, GameFont font)
+        void text(std::string_view text, Point at, float size, Colour colour, bool shadow, TextFont font)
         {
             const auto start = static_cast<std::uint32_t>(m_Characters.size());
             m_Characters.append(text);
@@ -113,7 +113,8 @@ namespace foundry::ui::scene
             }
         }
 
-        // Draws the list through the game's 2D drawing, within the canvas's pass.
+        // Draws the list through the game's 2D drawing, and its text in the runtime's fonts
+        // natively, within the canvas's pass.
         void replay(interface::GameCanvas& canvas) const;
 
     private:

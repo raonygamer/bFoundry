@@ -7,6 +7,11 @@
 
 // The plane scenes draw on: the game canvas's units, 480 high and as wide as the display
 // shows them, from the top left, y down.
+namespace foundry::text
+{
+    class NativeFont;
+}
+
 namespace foundry::ui::scene
 {
     struct Point
@@ -189,6 +194,28 @@ namespace foundry::ui::scene
     // A font of the game's, as the title-memory address of its ui::Font: 0 for the one the
     // game's 2D drawing has, as the HUD's.
     using GameFont = std::uint32_t;
+
+    // The font text is drawn in: one of the game's, drawn through its 2D drawing, or, where
+    // Native is set, one of the runtime's own, which bRunner draws natively (NativeFont).
+    struct TextFont
+    {
+        GameFont Game = 0;
+        text::NativeFont* Native = nullptr;
+
+        constexpr TextFont() noexcept = default;
+
+        constexpr TextFont(GameFont game) noexcept :
+            Game(game)
+        {
+        }
+
+        constexpr TextFont(text::NativeFont& native) noexcept :
+            Native(&native)
+        {
+        }
+
+        constexpr bool operator==(const TextFont&) const noexcept = default;
+    };
 
     // Where a font's capitals stand on a line at a size, down from the line's top: its H's.
     struct CapitalBand

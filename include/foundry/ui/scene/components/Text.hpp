@@ -21,8 +21,9 @@ namespace foundry::ui::scene
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
         Point Align;
         bool Shadow = false;
-        // The title-memory address of a font of the game's, or 0 for the 2D drawing's own.
-        GameFont Font = 0;
+        // A font of the game's, by its title-memory address, 0 for the 2D drawing's own, or one
+        // of the runtime's.
+        TextFont Font = {};
         // Where above 0, it wraps as the game lays out a movie's wrapping field (0xD7760):
         // it breaks lines at line feeds and between words to fit this width, in the node's
         // units, a word wider than it alone on its line; the lines are Size apart, each

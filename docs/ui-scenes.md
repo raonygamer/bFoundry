@@ -16,7 +16,7 @@ Everything runs on the title's thread, once per frame, at the end of the game's 
 
 `ui::FrameEnd` owns the one hook at that site. Its handlers run by layer (`FrameEnd::Layer`), then in the order they were added: on `Frame`, first the controls drawn beside the HUD (`interface::ControlSurface`), then the scene stack; on `Overlay`, over everything, the frame counter (`interface::FrameCounter`).
 
-Scenes draw through `interface::GameCanvas`, the game's own 2D drawing, as the runtime's other overlays do. So they draw in the interface pass at the display's resolution, in the game's font.
+Scenes draw through `interface::GameCanvas`, the game's own 2D drawing, as the runtime's other overlays do. So they draw in the interface pass at the display's resolution, in the game's fonts. Text in a font of the runtime's own (`text::NativeFont`, such as `Features::developerFont()`, JetBrains Mono) is drawn natively instead: the canvas batches its glyphs and hands them to bRunner's `Presentation::drawNative`, which draws them through bRunner's renderer into the same pass, after the game's draws before them and before those after them, so the layering holds. The canvas draws the native batch before each of the game's draws, before each clip changes, and as its pass ends, and flushes the game's batch as a native batch starts. Clips cut native text by a scissor, as their depth mask cuts the game's draws. Native glyphs are rasterized by FreeType at the pixel size they show at on the interface target, on whole pixels, into one image that grows from 512 to 2048 texels, white with the coverage in alpha; the font measures by its glyphs' advances, so its layout does not depend on the resolution.
 
 The stack advances on the frames the game finishes through that call. Where the game runs a loop of its own that never reaches it, such as a blocking load, the scenes wait, and resume on the next finished frame with their delta clamped.
 
@@ -171,8 +171,8 @@ public:
     void image(std::uint32_t image, const Rect& box, Colour);   // the prompts' artwork
     void pushClip(const Rect&);
     void popClip();
-    float measure(std::string_view text, float size, GameFont font = 0) const;
-    void text(std::string_view text, Point at, float size, Colour, TextAlign = TextAlign::Left, bool shadow = false, GameFont font = 0);
+    float measure(std::string_view text, float size, TextFont font = {}) const;
+    void text(std::string_view text, Point at, float size, Colour, TextAlign = TextAlign::Left, bool shadow = false, TextFont font = {});
 
     const Affine& transform() const noexcept;
     void setTransform(const Affine&);
@@ -187,6 +187,8 @@ public:
 Shapes follow the whole transform, rotation included: a rotated rectangle is drawn as two triangles. Text is placed through the transform and scaled with it, but drawn upright, because the game's text drawing does not rotate.
 
 Every colour is multiplied by the tint, and its alpha by the opacity.
+
+`TextFont` is a font of the game's, by the title-memory address of its `ui::Font` (0, the default, for the one the game's 2D drawing has; a `GameFont` converts to it), or a `text::NativeFont` of the runtime's, which is drawn natively.
 
 `Colour` is `std::array<float, 4>`, red, green, blue and alpha from 0 to 1, as `GameCanvas` takes it. `rgba(r, g, b, a)` makes one from 0–255 values; `faded(colour, opacity)` and `tinted(colour, tint)` combine them.
 
@@ -275,7 +277,7 @@ Those that come with the runtime, in `include/foundry/ui/scene/components/`:
 | `ButtonSelector` | The front end's selector, as the movies' ButtonSelector draws it: a translucent `Box`, `BoxWidth` wide (where unset, the slot's), `BoxLeft` from the slot's left (where unset, centred) and as high as the slot, a bar at each end and a line running out from each to the slot's edge (the movie's run a little past their length as they open; these stop at the edge), in `Lines`, `BarWidth` and `LineThickness` thick; the bars stand as high as the box. `Frame` is how far its opening has played, 0 (nothing) to 9 (open), drawn between frames where it falls between them. `Movie` is whose keys it opens by: PRESS START's own clip, or the menus' (`Clip::Menu`), whose lines open each its own way, shown from frame 2, faint, as the game's pages show it (its frame 1, both lines whole and opaque, never shows) and whose `Scan`, 0 to 10, flashes a white box over the open box as the focus moves. Its keys are the movie's, taken as parts of the open selector, so any slot, larger or smaller, opens as the movie's does; the bars and lines keep their thickness |
 | `Fill` | Fills its node's slot with `Tint` |
 | `RulerTicks` | A ruler's ticks down the slot: a `Long` one every `Spacing` and a `Short` one between, `Thickness` thick, from the slot's left edge or, `Leftward`, its right |
-| `Text` | UTF-8 `Value`, `Size` high in its node's units, in `Tint` and `Font`, with an optional `Shadow`, placed in the slot by `Align`. Its node fits the text as measured in the game's font, measured again as it is edited and once the game has its font. One line, unless `WrapWidth` is set: then it wraps as the game lays out a movie's field, breaking at line feeds and between words, lines `Size` apart, each placed across the width by `Align.X`, and the lines whose top falls below `MaxHeight` are not drawn. With `Capitals`, one line whose node is as high as the font's capitals (its H, `CapitalBand`), which fill it, so that layout aligns by them, as beside a glyph centred on them |
+| `Text` | UTF-8 `Value`, `Size` high in its node's units, in `Tint` and `Font`, with an optional `Shadow`, placed in the slot by `Align`. Its node fits the text as measured in its font, measured again as it is edited and once the game has its font. One line, unless `WrapWidth` is set: then it wraps as the game lays out a movie's field, breaking at line feeds and between words, lines `Size` apart, each placed across the width by `Align.X`, and the lines whose top falls below `MaxHeight` are not drawn. With `Capitals`, one line whose node is as high as the font's capitals (its H, `CapitalBand`), which fill it, so that layout aligns by them, as beside a glyph centred on them |
 | `Selectable` | Makes its node one the focus can be on, while shown and `Enabled`. `OnSelect` runs as Confirm or a click selects it, `OnFocus` and `OnBlur` as the focus takes and leaves it. `Up`, `Down`, `Left` and `Right` name the node the focus moves to that way, in place of the nearest. It draws nothing: what shows the focus is the scene's |
 | `ButtonGlyph` | A button's glyph as the device in use shows it: the controller's own button (`Button`, by the console's controller's order), or `Key`'s, as `K:ENTER`, while the keyboard is used, its ink in a box of its `Natural` size centred in the slot. The manager resolves it through its `ButtonGlyphs` (the runtime's `MenuLegends`), and records the scenes again as the device in use changes, so it follows the device without its scene doing anything. Its node fits its `Natural` size |
 | `Image` | Part (`UV`) of a texture the game has made, by its Direct3D header's address, or one of the prompts' artwork's images. `Stretch`ed over the slot, or at its `Natural` size's shape, `Contain`ed or, for a texture, `Cover`ing it around `Align`. Its node fits its `Natural` size |

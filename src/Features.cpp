@@ -47,6 +47,7 @@ namespace foundry
         m_ColourVision(presentation),
         m_FrameCounter(presentation),
         m_Atlas(assets),
+        m_DeveloperFont(text::NativeFont::load(assets / "fonts" / "JetBrainsMono-Regular.ttf")),
         m_Interface(recompiler, m_Atlas, frameEnd),
         m_Hooks(recompiler)
     {
