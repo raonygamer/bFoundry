@@ -289,7 +289,7 @@ A `NodeBlueprint` is a kind of node: `construct(tree, parent)` builds the node, 
 
 | Blueprint | Builds |
 |---|---|
-| `RulerBlueprint` | The front end's ruler, which frames its pages at the sides, as the movies' "ruler_ line 2" draws it, mirrored for the left: a point the page moves, at the bar's inner edge and middle, and out from it on its `Standing` side the bar, `RulerTicks` scrolling one spacing every `ScrollSeconds` (up on the right, down on the left), and a curtain reaching `CurtainReach` out, up and down, past the display's edges. Every measure is a field, the movie's by default |
+| `RulerBlueprint` | A ruler of the front end's, which frame its pages at the sides, as its movie draws it, by `Type` (`RulerType`): `Line` ("ruler_ line 2", on the right) or `RollingBar` ("Rolling number& bar", on the left), each with its own pieces and tick scroll, keyed by frame and looped. Its node is the movie's origin for it, which the page moves; its curtain, 1000 by 600, hangs out from it on its side. `Standing` mirrors it to the other side; `curtainEdge()` gives where the curtain starts across |
 
 ### Drawing
 

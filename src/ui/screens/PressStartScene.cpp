@@ -93,8 +93,7 @@ namespace foundry::ui::screens
         // The rulers, which part over the opening to frame the screen and close as it ends:
         // where Main's frames put them across, by its ruler_ line 2 (d1), standing on the
         // right, and its Rolling number& bar (d146), on the left, each holding until the
-        // next key. Their points are their bars' inner edges, 10.05 right of the first's
-        // origin and 50.275 left of the second's, at the middle of the first's bar down.
+        // next key, each as the movie has it (RulerType), down where Main places it.
         struct RulerKey
         {
             std::uint16_t Frame;
@@ -130,16 +129,14 @@ namespace foundry::ui::screens
             { 131, 379.6f, 433.55f },
         } };
         constexpr Point Main = { 320.45f, 240.7f };
-        constexpr float RightPoint = 10.05f;
-        constexpr float LeftPoint = -50.275f;
-        constexpr float RulersDown = -0.65f;
+        constexpr std::array<float, 2> RulersDown = { -10.65f, 4.7f };
         // The frame the page is let go at, from which its closing plays.
         constexpr std::uint16_t ReleasedFrame = 125;
 
-        RulerBlueprint ruler(RulerBlueprint::Side side)
+        RulerBlueprint ruler(RulerType type)
         {
             RulerBlueprint made;
-            made.Standing = side;
+            made.Type = type;
             made.Tint = shaded(0xFFB7C2B0);
             return made;
         }
@@ -252,13 +249,14 @@ namespace foundry::ui::screens
 
         // As Main stacks them: the rulers, the selector, then what the rulers reveal as they
         // part, cut to between their curtains.
-        for (const auto side : { RulerBlueprint::Side::Right, RulerBlueprint::Side::Left })
+        constexpr std::array<RulerType, 2> Types = { RulerType::Line, RulerType::RollingBar };
+        for (std::size_t index = 0; index < Types.size(); index++)
         {
-            const NodeID holder = placed(tree, stage, "rulers", { Main.X, Main.Y + RulersDown }, {});
-            const RulerBlueprint blueprint = ruler(side);
-            m_CurtainGap = blueprint.CurtainGap;
+            const NodeID holder = placed(tree, stage, "rulers", { Main.X, Main.Y + RulersDown[index] }, {});
+            const RulerBlueprint blueprint = ruler(Types[index]);
+            m_CurtainEdges[index] = blueprint.curtainEdge();
             blueprint.construct(tree, holder);
-            m_Rulers[side == RulerBlueprint::Side::Right ? 0 : 1] = holder;
+            m_Rulers[index] = holder;
         }
         m_Selector = placed(tree, stage, "selector", SelectorCorner, SelectorSize);
         tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded });
@@ -413,7 +411,7 @@ namespace foundry::ui::screens
             key = &next;
         }
         NodeTree& tree = nodes();
-        const std::array<float, 2> across = { key->Right + RightPoint, key->Left + LeftPoint };
+        const std::array<float, 2> across = { key->Right, key->Left };
         for (std::size_t index = 0; index < m_Rulers.size(); index++)
         {
             if (tree.transform(m_Rulers[index]).Translation.X != across[index])
@@ -422,8 +420,8 @@ namespace foundry::ui::screens
             }
         }
         // Between the curtains' inner edges, on the stage, as Main's mask cuts what it covers.
-        const float left = Main.X + across[1] - m_CurtainGap;
-        const float right = Main.X + across[0] + m_CurtainGap;
+        const float left = Main.X + across[1] + m_CurtainEdges[1];
+        const float right = Main.X + across[0] + m_CurtainEdges[0];
         const Rect between = { left, -Stage.Y, std::max(right - left, 0.f), 3.f * Stage.Y };
         if (tree.transform(m_Revealed).Clip != between)
         {

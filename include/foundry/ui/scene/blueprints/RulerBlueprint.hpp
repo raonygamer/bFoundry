@@ -2,17 +2,29 @@
 
 #include <foundry/Export.hpp>
 #include <foundry/ui/scene/NodeBlueprint.hpp>
-#include <foundry/ui/scene/components/RulerTicks.hpp>
 
 #include <cstdint>
+#include <optional>
 
 namespace foundry::ui::scene
 {
-    // The front end's ruler, which frames its pages at the sides, as the movies' "ruler_ line
-    // 2" draws it, and mirrored for the other side: a bar, ticks scrolling beside it, and a
-    // dark curtain hanging out from it past the display's edge. Its node is a point, at the
-    // bar's inner edge and its middle, which the page moves; the rest stands out from it on
-    // its side. Its measures are the movie's, in its units.
+    // The front end's rulers, from the movies' common movie, which frame their pages at the
+    // sides.
+    enum class RulerType : std::uint8_t
+    {
+        // "ruler_ line 2", on the right: two side strips, a bar, and ticks scrolling up, a
+        // spacing every 10 frames.
+        Line,
+        // "Rolling number& bar", on the left: a wider bar, one side strip at 60%, two small
+        // squares near its top, and ticks scrolling down, a spacing every 20 frames.
+        RollingBar
+    };
+
+    // A ruler of the front end's, as its movie draws it: its pieces in their colour, its
+    // ticks scrolling as the movie keys them, and a dark curtain, 1000 by 600, hanging out
+    // from it on its side. Its node is a point, the movie's origin for it, which the page
+    // moves; the rest stands around it in its units. Mirrored where it stands on the side
+    // its type does not.
     struct FOUNDRY_API RulerBlueprint final : NodeBlueprint
     {
         enum class Side : std::uint8_t
@@ -21,22 +33,15 @@ namespace foundry::ui::scene
             Right
         };
 
-        Side Standing = Side::Right;
+        RulerType Type = RulerType::Line;
+        // Where unset, the side its type stands on.
+        std::optional<Side> Standing;
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
         Colour Curtain = rgba(16, 16, 9, 217);
-        float BarWidth = 5.f;
-        float BarHeight = 491.f;
-        // Where the curtain starts, out from the point, and how far it reaches out, and up and
-        // down: past the display's edges at any UI SCALE.
-        float CurtainGap = 3.955f;
-        float CurtainReach = 2000.f;
-        // Where the ticks start, out from the point, and how far down they run.
-        float TicksGap = 3.1f;
-        float TicksHeight = 560.f;
-        RulerTicks Ticks;
-        // How long the ticks take to scroll one spacing, looped: up on the right, down on the
-        // left; 0 holds them still.
-        float ScrollSeconds = 1.f / 3.f;
+        bool Scrolls = true;
+
+        // Where its curtain starts across from its point: the edge that faces the page.
+        float curtainEdge() const noexcept;
 
         NodeID construct(NodeTree& tree, NodeID parent) const override;
     };

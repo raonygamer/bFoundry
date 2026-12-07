@@ -3,44 +3,117 @@
 #include <foundry/ui/scene/Animation.hpp>
 #include <foundry/ui/scene/NodeTree.hpp>
 #include <foundry/ui/scene/components/Fill.hpp>
+#include <foundry/ui/scene/components/RulerTicks.hpp>
 
+#include <array>
 #include <memory>
+#include <span>
 #include <string_view>
 
 namespace foundry::ui::scene
 {
+    namespace
+    {
+        constexpr float FrameSeconds = 1.f / 30.f;
+
+        // A piece of a ruler, in its movie's units from its origin, on the side it stands
+        // on: in its colour, at an opacity.
+        struct Piece
+        {
+            std::string_view Name;
+            Rect Box;
+            float Opacity = 1.f;
+        };
+
+        // A ruler as its movie has it: its curtain, its pieces, and its ticks, whose slot
+        // starts a long tick and whose scroll is keyed by frame, looped.
+        struct Design
+        {
+            RulerBlueprint::Side Standing;
+            Rect Curtain;
+            std::span<const Piece> Pieces;
+            Rect Ticks;
+            std::span<const float> Scroll;
+        };
+
+        // ruler_ line 2 (common's 53): strips d3 and d5, the bar d9, and the ticks d7, which
+        // its sprite 51 moves up, from 12.5 + 10 down by frame.
+        constexpr std::array LinePieces = { Piece{ "strip", { 5.f, -265.498f, 2.f, 552.996f } }, Piece{ "strip", { 0.f, -265.498f, 2.f, 552.996f } }, Piece{ "bar", { 10.05f, -235.5f, 5.f, 491.f } } };
+        constexpr std::array<float, 10> LineScroll = { 0.f, -2.1f, -4.2f, -6.35f, -8.45f, -10.55f, -12.65f, -14.8f, -16.9f, -19.f };
+        constexpr Design Line = { RulerBlueprint::Side::Right, { 14.005f, -300.f, 999.99f, 600.f }, LinePieces, { 13.15f, -277.5f, 9.7f, 570.f }, LineScroll };
+
+        // Rolling number& bar (common's 58): the squares d3 and d5, its sprite 56's bar and
+        // strip, and the ticks d10, mirrored, which its sprite 57 moves down, from 4 + 10.
+        constexpr std::array RollingBarPieces = { Piece{ "square", { -58.f, -189.f, 4.f, 4.f } }, Piece{ "square", { -58.f, -195.f, 4.f, 4.f } }, Piece{ "bar", { -57.225f, -248.85f, 6.95f, 491.f } }, Piece{ "strip", { -47.2f, -288.348f, 2.f, 552.996f }, 0.6f } };
+        constexpr std::array<float, 20> RollingBarScroll = { 0.f, 1.f, 2.f, 3.f, 4.f, 5.05f, 6.05f, 7.05f, 8.05f, 9.05f, 10.05f, 11.05f, 12.05f, 13.05f, 14.05f, 15.1f, 16.1f, 17.1f, 18.1f, 19.1f };
+        constexpr Design RollingBar = { RulerBlueprint::Side::Left, { -1056.995f, -300.f, 999.99f, 600.f }, RollingBarPieces, { -65.f, -286.f, 9.7f, 570.f }, RollingBarScroll };
+
+        const Design& design(RulerType type) noexcept
+        {
+            if (type == RulerType::RollingBar)
+            {
+                return RollingBar;
+            }
+            return Line;
+        }
+
+        // box on the other side of the origin where mirrored.
+        Rect across(Rect box, bool mirrored) noexcept
+        {
+            if (mirrored)
+            {
+                box.X = -box.X - box.Width;
+            }
+            return box;
+        }
+
+        NodeID place(NodeTree& tree, NodeID ruler, std::string_view name, const Rect& box)
+        {
+            const NodeID made = tree.create(ruler, name);
+            Layout& layout = tree.editLayout(made);
+            layout.Width = Length::fixed(box.Width);
+            layout.Height = Length::fixed(box.Height);
+            tree.editTransform(made).Translation = box.origin();
+            return made;
+        }
+    }
+
+    float RulerBlueprint::curtainEdge() const noexcept
+    {
+        const Design& drawn = design(Type);
+        const bool mirrored = Standing.value_or(drawn.Standing) != drawn.Standing;
+        const Rect curtain = across(drawn.Curtain, mirrored);
+        return Standing.value_or(drawn.Standing) == Side::Right ? curtain.X : curtain.X + curtain.Width;
+    }
+
     NodeID RulerBlueprint::construct(NodeTree& tree, NodeID parent) const
     {
-        const bool right = Standing == Side::Right;
-        const float outward = right ? 1.f : -1.f;
+        const Design& drawn = design(Type);
+        const bool mirrored = Standing.value_or(drawn.Standing) != drawn.Standing;
         const NodeID ruler = tree.create(parent, "ruler");
         Layout& point = tree.editLayout(ruler);
         point.Width = Length::fixed(0.f);
         point.Height = Length::fixed(0.f);
-        // A part of size, its inner edge gap out from the point, centred on it down.
-        const auto part = [&](std::string_view name, Point size, float gap)
+
+        tree.add<Fill>(place(tree, ruler, "curtain", across(drawn.Curtain, mirrored)), Fill{ .Tint = Curtain });
+        for (const Piece& piece : drawn.Pieces)
         {
-            const NodeID made = tree.create(ruler, name);
-            Layout& layout = tree.editLayout(made);
-            layout.Width = Length::fixed(size.X);
-            layout.Height = Length::fixed(size.Y);
-            layout.Align = { right ? 0.f : 1.f, 0.5f };
-            tree.editTransform(made).Translation.X = outward * gap;
-            return made;
-        };
-        tree.add<Fill>(part("curtain", { CurtainReach, 2.f * CurtainReach }, CurtainGap), Fill{ .Tint = Curtain });
-        tree.add<Fill>(part("bar", { BarWidth, BarHeight }, 0.f), Fill{ .Tint = Tint });
-        // One spacing more than they show, which they scroll through.
-        const NodeID ticks = part("ticks", { Ticks.Long, TicksHeight + Ticks.Spacing }, TicksGap);
-        RulerTicks drawn = Ticks;
-        drawn.Tint = Tint;
-        drawn.Leftward = !right;
-        tree.add<RulerTicks>(ticks, drawn);
-        if (ScrollSeconds > 0.f)
+            tree.add<Fill>(place(tree, ruler, piece.Name, across(piece.Box, mirrored)), Fill{ .Tint = faded(Tint, piece.Opacity) });
+        }
+        const Rect ticksBox = across(drawn.Ticks, mirrored);
+        const NodeID ticks = place(tree, ruler, "ticks", ticksBox);
+        const bool leftward = (drawn.Standing == Side::Left) != mirrored;
+        tree.add<RulerTicks>(ticks, RulerTicks{ .Tint = Tint, .Leftward = leftward });
+        if (Scrolls && !drawn.Scroll.empty())
         {
             auto clip = std::make_shared<AnimationClip>();
-            clip->Length = ScrollSeconds;
-            clip->Tracks.push_back({ .Property = AnimatedProperty::TranslationY, .Keys = { { 0.f, 0.f }, { ScrollSeconds, -outward * Ticks.Spacing } } });
+            clip->Length = static_cast<float>(drawn.Scroll.size()) * FrameSeconds;
+            AnimationTrack scroll{ .Property = AnimatedProperty::TranslationY };
+            for (std::size_t frame = 0; frame < drawn.Scroll.size(); frame++)
+            {
+                scroll.Keys.push_back({ static_cast<float>(frame) * FrameSeconds, ticksBox.Y + drawn.Scroll[frame], Curve::Step });
+            }
+            clip->Tracks.push_back(std::move(scroll));
             tree.add<Animation>(ticks, Animation{ .Clip = std::move(clip), .AtEnd = Animation::Ending::Loop });
         }
         return ruler;
