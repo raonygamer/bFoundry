@@ -54,6 +54,13 @@ namespace black
     constinit GPointer<bjit::Address>::Resolved Draw2D::material = { "Draw2D::material", 0x0056EF30 };
     constinit GPointer<bjit::Address>::Resolved Draw2D::appliedTextures = { "Draw2D::appliedTextures", 0x002B29B8 };
     constinit GPointer<bjit::Address>::Resolved Draw2D::appliedMaterial = { "Draw2D::appliedMaterial", 0x002F36EC };
+    // applyMaterial: mov eax, [edi*4+stageStateChangeCount]; mov eax, [stageStateChanges
+    // + edi*4 + change*16]; mov ecx, [esi+stageStates]; mov [esi+stageStateChanged], 0
+    // (0x29F40).
+    constinit GPointer<std::uint32_t>::Resolved Draw2D::stageStates = { "Draw2D::stageStates", 0x0056EB00 };
+    constinit GPointer<std::uint32_t>::Resolved Draw2D::stageStateChanged = { "Draw2D::stageStateChanged", 0x0056ED20 };
+    constinit GPointer<std::uint32_t>::Resolved Draw2D::stageStateChanges = { "Draw2D::stageStateChanges", 0x0056E660 };
+    constinit GPointer<std::uint32_t>::Resolved Draw2D::stageStateChangeCount = { "Draw2D::stageStateChangeCount", 0x0056ED00 };
     constinit GPointer<GPointer<foundry::ui::Font>>::Resolved Draw2D::textFont = { "Draw2D::textFont", 0x002F433C };
     // The front end's draw tests vertexCount before its flush: mov eax, [0x2F3710] (0x121ECD).
     constinit GPointer<std::uint32_t>::Resolved Batch2D::vertexCount = { "Batch2D::vertexCount", 0x002F3710 };
@@ -307,6 +314,10 @@ namespace black
             &Draw2D::material,
             &Draw2D::appliedTextures,
             &Draw2D::appliedMaterial,
+            &Draw2D::stageStates,
+            &Draw2D::stageStateChanged,
+            &Draw2D::stageStateChanges,
+            &Draw2D::stageStateChangeCount,
             &Draw2D::textFont,
             &Batch2D::vertexCount,
             &Batch2D::vertices,

@@ -104,6 +104,9 @@ namespace foundry::interface
 
         bool prepare();
         void bind(bjit::Address material);
+        // Sets the first stage's texture addressing, across and down, as applyMaterial sets
+        // it: what it was.
+        std::array<std::uint32_t, 2> address(std::array<std::uint32_t, 2> modes);
         // Writes text into the scratch's, as UTF-16: how many characters.
         std::size_t convert(std::string_view text);
         // The font text is drawn in, and its own horizontal scale.
@@ -121,5 +124,7 @@ namespace foundry::interface
         // The font's own horizontal scale while a pass has narrowed it.
         float m_FontScale = 1.f;
         bool m_InPass = false;
+        // The addressing the canvas's pass found, given back as it ends.
+        std::array<std::uint32_t, 2> m_Addressing = {};
     };
 }

@@ -40,7 +40,7 @@ A page's movie runs at 33 ms a frame. `PageScene::movieMilliseconds` scales elap
 
 The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE sizes. The movie's Main sits at (320.45, 240.7) on it.
 
-- **Logo**: two 256x128 halves of the movie's first texture page (`FrontEnd::findMovie` with the name the factory gets), centred at (186.45, 135.7) and (442.45, 135.7): the left half from the page's lower half, the right from its upper.
+- **Logo**: two 256x128 halves of the movie's first texture page (`FrontEnd::findMovie` with the name the factory gets), centred at (186.45, 135.7) and (442.45, 135.7): the left half from the page's lower half, the right from its upper. Apt draws a movie's bitmaps with the texture clamped at its edges (ADDRESSU and ADDRESSV CLAMP, `0xD5050`, set at `0xC676D`), and the runtime's 2D passes do the same (`GameCanvas`): wrapped, filtering would take the opposite edge of each half into it.
 - **Text fields**: each field's bounds run 2 left and above its origin. Apt sets the text `FieldInset` (2, 6) in from their top left (`0x118764`), and the game lays it across the bounds less 2 at either side, centred, in the menu font (`menuFont`).
   - PRESS START: `$FE_PRESSSTARTTOBEGIN`, size 15, `ff6f917c`, one line; bounds at (131.45, 338.7), 379 wide. Hidden until Main's frame 124.
   - Legal: `$FE_LEGALSCREENTEXT`, size 14, white, wrapping; bounds at (63.45, 410.25), 514.95 by 40.8.

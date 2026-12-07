@@ -232,6 +232,15 @@ namespace black
         FOUNDRY_API static GPointer<bjit::Address>::Resolved appliedMaterial;
         // The font its text draws in, which the game sets at 0xC0400.
         FOUNDRY_API static GPointer<GPointer<foundry::ui::Font>>::Resolved textFont;
+        // The game's texture stage states, which applyMaterial sets on the device where they
+        // changed, as its render states: by state and stage, [state * 4 + stage], the
+        // Xbox's D3DTSS numbers, ADDRESSU 0 and ADDRESSV 1; whether each changed, at the same
+        // index; and the states that changed on each stage, [stage + change * 4], their count
+        // in stageStateChangeCount[stage]. Apt's mesh drawing sets them so (0xD5050).
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved stageStates;
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved stageStateChanged;
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved stageStateChanges;
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved stageStateChangeCount;
 
         FOUNDRY_API static GFunction<void()>::Resolved begin;
         // Queues text, UTF-16 and ended by a zero, in a font at x and y in the viewport's

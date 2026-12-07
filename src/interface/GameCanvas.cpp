@@ -19,12 +19,19 @@ namespace foundry::interface
         constexpr float Lines = 480.f;
         constexpr float Wide = 16.f / 9.f;
         constexpr float Narrow = 4.f / 3.f;
+
+        // The Xbox's D3DTSS_ADDRESSU and D3DTSS_ADDRESSV, and its D3DTADDRESS_CLAMP: a
+        // texture's edge texels drawn up to its edges, as Apt draws its bitmaps (0xC676D), so
+        // that filtering takes nothing from the opposite edge of a page.
+        constexpr std::array<std::uint32_t, 2> AddressStates = { 0, 1 };
+        constexpr std::uint32_t Clamp = 3;
+        constexpr std::uint32_t StageStride = 4;
     }
 
     GameCanvas::GameCanvas(PromptAtlas& atlas, HUDPlacement& hud) :
         m_Atlas(atlas),
         m_HUD(hud),
-        m_Available(black::Draw2D::begin && black::Draw2D::end && black::Draw2D::text && black::Draw2D::applyMaterial && black::Draw2D::solidRectangle && black::Batch2D::flush && black::Batch2D::texturedRectangles && black::Batch2D::texturedStrip)
+        m_Available(black::Draw2D::begin && black::Draw2D::end && black::Draw2D::text && black::Draw2D::applyMaterial && black::Draw2D::solidRectangle && black::Batch2D::flush && black::Batch2D::texturedRectangles && black::Batch2D::texturedStrip && black::Draw2D::stageStates && black::Draw2D::stageStateChanged && black::Draw2D::stageStateChanges && black::Draw2D::stageStateChangeCount)
     {
     }
 
@@ -77,6 +84,37 @@ namespace foundry::interface
         black::Draw2D::applyMaterial();
     }
 
+    std::array<std::uint32_t, 2> GameCanvas::address(std::array<std::uint32_t, 2> modes)
+    {
+        if (*black::Batch2D::vertexCount != 0)
+        {
+            black::Batch2D::flush();
+        }
+        std::array<std::uint32_t, 2> previous = {};
+        for (std::size_t axis = 0; axis < AddressStates.size(); axis++)
+        {
+            // The first stage's.
+            const std::uint32_t index = AddressStates[axis] * StageStride;
+            std::uint32_t& value = black::Draw2D::stageStates[index];
+            previous[axis] = value;
+            if (value == modes[axis])
+            {
+                continue;
+            }
+            std::uint32_t& changed = black::Draw2D::stageStateChanged[index];
+            if (changed == 0)
+            {
+                std::uint32_t& count = black::Draw2D::stageStateChangeCount[0];
+                black::Draw2D::stageStateChanges[count * StageStride] = AddressStates[axis];
+                count++;
+                changed = 1;
+            }
+            value = modes[axis];
+        }
+        black::Draw2D::applyMaterial();
+        return previous;
+    }
+
     bool GameCanvas::begin()
     {
         m_Font = *black::Draw2D::textFont;
@@ -86,6 +124,7 @@ namespace foundry::interface
         }
         m_HUD.setRuntimePass(true);
         black::Draw2D::begin();
+        m_Addressing = address({ Clamp, Clamp });
         m_FontScale = m_Font->ScaleX;
         m_Font->ScaleX *= m_Narrow;
         m_InPass = true;
@@ -100,6 +139,7 @@ namespace foundry::interface
         {
             black::Batch2D::flush();
         }
+        address(m_Addressing);
         black::Draw2D::end();
         m_HUD.setRuntimePass(false);
         *black::Draw2D::material = 0;
@@ -119,13 +159,11 @@ namespace foundry::interface
         m_Font->ScaleX *= m_Narrow;
         m_InPass = true;
         bind(0);
+        const std::array<std::uint32_t, 2> addressing = address({ Clamp, Clamp });
         draw();
         m_InPass = false;
         m_Font->ScaleX = scale;
-        if (*black::Batch2D::vertexCount != 0)
-        {
-            black::Batch2D::flush();
-        }
+        address(addressing);
         bind(material);
     }
 
