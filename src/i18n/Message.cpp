@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <format>
+#include <foundry/text/Utf8.hpp>
 #include <vector>
 
 namespace foundry::i18n
@@ -38,34 +39,13 @@ namespace foundry::i18n
             return alpha(c) || digit(c);
         }
 
-        // One code point of text at position, which it moves past; U+FFFD where the bytes are
-        // not UTF-8.
+        // One code point of text at position, which it moves past.
         char32_t decode(std::string_view text, std::size_t& position) noexcept
         {
-            const auto lead = static_cast<unsigned char>(text[position++]);
-            if (lead < 0x80)
-            {
-                return lead;
-            }
-            const std::size_t count = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2
-                                                     : lead >= 0xC0   ? 1
-                                                                      : 0;
-            if (count == 0 || position + count > text.size())
-            {
-                return U'�';
-            }
-            char32_t value = lead & (0x3F >> count);
-            for (std::size_t i = 0; i < count; ++i)
-            {
-                const auto next = static_cast<unsigned char>(text[position]);
-                if ((next & 0xC0) != 0x80)
-                {
-                    return U'�';
-                }
-                value = (value << 6) | (next & 0x3F);
-                ++position;
-            }
-            return value;
+            std::string_view rest = text.substr(position);
+            const char32_t code = text::nextCodePoint(rest);
+            position = text.size() - rest.size();
+            return code;
         }
 
         void encode(std::string& text, char32_t value)

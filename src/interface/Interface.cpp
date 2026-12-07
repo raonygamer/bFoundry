@@ -166,9 +166,22 @@ namespace foundry::interface
         const GPointer<apt::CIH> loading = pool && !menu ? pool->level(apt::AnimationPool::LoadingLevel) : nullptr;
         const GPointer<apt::CIH> page = pool ? pool->level(apt::AnimationPool::MenuLevel) : nullptr;
         ui::animation::MovieInterpolation::Draw draw;
-        draw.Root = loading ? loading : page ? page
-                                    : menu   ? first
-                                             : nullptr;
+        if (loading)
+        {
+            draw.Root = loading;
+        }
+        else if (page)
+        {
+            draw.Root = page;
+        }
+        else if (menu)
+        {
+            draw.Root = first;
+        }
+        else
+        {
+            draw.Root = nullptr;
+        }
         draw.FirstMovie = menu ? first : nullptr;
         draw.Tick = *black::aptTick;
         if (const GPointer<const apt::Character> character = first ? first->character() : nullptr)

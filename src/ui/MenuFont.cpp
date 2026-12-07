@@ -1,6 +1,7 @@
 #include <foundry/ui/MenuFont.hpp>
 
 #include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/text/Utf8.hpp>
 
 #include <bjit/Memory.hpp>
 
@@ -12,33 +13,8 @@ namespace foundry::ui
         // Multilingual Plane, or U+FFFD.
         std::uint16_t nextCharacter(std::string_view& text) noexcept
         {
-            constexpr std::uint16_t Replacement = 0xFFFD;
-            const auto lead = static_cast<std::uint8_t>(text.front());
-            text.remove_prefix(1);
-            const std::size_t trailing = lead < 0x80 ? 0 : (lead & 0xE0) == 0xC0 ? 1
-                                                       : (lead & 0xF0) == 0xE0   ? 2
-                                                       : (lead & 0xF8) == 0xF0   ? 3
-                                                                                 : 4;
-            if (trailing == 0)
-            {
-                return lead;
-            }
-            if (trailing > 3 || text.size() < trailing)
-            {
-                return Replacement;
-            }
-            std::uint32_t code = lead & (0x3Fu >> trailing);
-            for (std::size_t index = 0; index < trailing; ++index)
-            {
-                const auto next = static_cast<std::uint8_t>(text.front());
-                if ((next & 0xC0) != 0x80)
-                {
-                    return Replacement;
-                }
-                code = code << 6 | (next & 0x3Fu);
-                text.remove_prefix(1);
-            }
-            return code <= 0xFFFF ? static_cast<std::uint16_t>(code) : Replacement;
+            const char32_t code = text::nextCodePoint(text);
+            return static_cast<std::uint16_t>(code <= 0xFFFF ? code : text::Replacement);
         }
     }
 

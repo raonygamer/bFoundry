@@ -13,6 +13,7 @@ namespace foundry::apt
 {
     struct ActionInterpreter;
     struct AnimationPool;
+    struct Bounds;
     struct CIH;
     struct EAString;
     struct String;
@@ -61,6 +62,7 @@ namespace black
 {
     using foundry::GFunction;
     using foundry::GPointer;
+    using foundry::InRegister;
     using foundry::SymbolKind;
 
     inline constexpr auto Cdecl = bjit::CallingConvention::Cdecl;
@@ -200,7 +202,7 @@ namespace black
         // The movie named as the name in EAX says, its path and its PS2 names as the Xbox's
         // taken, in the containers the front end has loaded, or null (stdcall: the name in
         // EAX, in title memory).
-        FOUNDRY_API static GFunction<GPointer<const foundry::fixes::layout::ContainerEntry>(GPointer<foundry::fixes::layout::FrontEnd>)>::Resolved findMovie;
+        FOUNDRY_API static GFunction<GPointer<const foundry::fixes::layout::ContainerEntry>(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<foundry::fixes::layout::FrontEnd>)>::Resolved findMovie;
         // The game's name for the loading screen's movie, "Loading_screen", which its
         // loader loads into the loading screen's level.
         FOUNDRY_API static GPointer<const char>::Resolved loadingScreenMovie;
@@ -261,9 +263,9 @@ namespace black
         // Count pairs of corners.
         FOUNDRY_API static GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved solidRectangles;
         // A strip of count points.
-        FOUNDRY_API static GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedStrip;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::EAX, GPointer<const float>>, InRegister<bjit::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedStrip;
         // Count pairs of corners.
-        FOUNDRY_API static GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedRectangles;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::EAX, GPointer<const float>>, InRegister<bjit::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedRectangles;
     };
 
     struct PlayerHUD
@@ -345,7 +347,7 @@ namespace black
         // the lookup by name at 0x1F3AC0 calls) reads at 0xBF2BD.
         FOUNDRY_API static GPointer<std::uint32_t>::Resolved hashTable;
         // The string with an ID in the language shown, or null; the table in ECX.
-        FOUNDRY_API static GFunction<GPointer<const char>(std::uint32_t)>::Resolved lookup;
+        FOUNDRY_API static GFunction<GPointer<const char>(InRegister<bjit::Register::ECX, bjit::Address>, std::uint32_t)>::Resolved lookup;
     };
 
     // The front end's confirmation, as quitting asks it.
@@ -366,9 +368,9 @@ namespace black
     {
         // (this, context, global, lookInFunctionScope, member), the value in EAX and the
         // EAStringC name in EDX.
-        FOUNDRY_API static GFunction<bool(GPointer<foundry::apt::ActionInterpreter>, GPointer<foundry::apt::Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved setVariable;
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::Register::EAX, GPointer<foundry::apt::Value>>, InRegister<bjit::Register::EDX, GPointer<const foundry::apt::EAString>>, GPointer<foundry::apt::ActionInterpreter>, GPointer<foundry::apt::Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved setVariable;
         // (context, with, name, global, lookInFunctionScope, member), the interpreter in ECX.
-        FOUNDRY_API static GFunction<GPointer<foundry::apt::Value>(GPointer<foundry::apt::Value>, GPointer<foundry::apt::Value>, GPointer<const foundry::apt::EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved getVariable;
+        FOUNDRY_API static GFunction<GPointer<foundry::apt::Value>(InRegister<bjit::Register::ECX, GPointer<foundry::apt::ActionInterpreter>>, GPointer<foundry::apt::Value>, GPointer<foundry::apt::Value>, GPointer<const foundry::apt::EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved getVariable;
     };
 
     struct EAStringC
@@ -392,7 +394,7 @@ namespace black
     {
         // The bounds of the clip in ECX, as drawn in its parent's space, into the four
         // floats at EAX: left, top, right and bottom.
-        FOUNDRY_API static GFunction<void()>::Resolved measureBounds;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::EAX, GPointer<foundry::apt::Bounds>>, InRegister<bjit::Register::ECX, GPointer<foundry::apt::CIH>>)>::Resolved measureBounds;
     };
 
     // The animation pool, which _AptGetAnimationAtLevel reads at 0x0F3E23.
@@ -427,13 +429,13 @@ namespace black
 
     // (method, result, count, ...): calls method of the target whose path is in EAX with
     // count texts after it, and copies its result into result where that is not null.
-    FOUNDRY_API extern GFunction<void(GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunction;
+    FOUNDRY_API extern GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunction;
     // As AptCallFunction, with count AptValue* after it.
-    FOUNDRY_API extern GFunction<void(GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunctionWithValues;
+    FOUNDRY_API extern GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunctionWithValues;
     // (path, text): sets the variable at path from level 0 to text.
     FOUNDRY_API extern GFunction<void(GPointer<const char>, GPointer<const char>)>::Resolved AptSetVariable;
     // Castaway's _AptGetAnimationAtLevel: the movie at the level in EAX.
-    FOUNDRY_API extern GFunction<GPointer<foundry::apt::CIH>()>::Resolved AptGetAnimationAtLevel;
+    FOUNDRY_API extern GFunction<GPointer<foundry::apt::CIH>(InRegister<bjit::Register::EAX, std::uint32_t>)>::Resolved AptGetAnimationAtLevel;
     // Advances the movies by milliseconds, running each frame their timelines reach.
     FOUNDRY_API extern GFunction<void(std::uint32_t)>::Resolved AptAdvance;
     // (levels, a, b): draws the movies, the pool's display list in ECX.

@@ -23,8 +23,8 @@ namespace foundry
     // What a typed function hook runs in place of: the hook placed before it at the
     // function, or else the game's own code. Handed to the hook with the function's
     // address and the frame of the call it replaces.
-    template <detail::TitleResult R, detail::TitleArgument... Arguments>
-    class GOriginal<R(Arguments...)>
+    template <detail::TitleResult R, detail::TitleParameter... Parameters>
+    class GOriginal<R(Parameters...)>
     {
     public:
         explicit GOriginal(bjit::CallFrame& frame) noexcept :
@@ -42,9 +42,9 @@ namespace foundry
         }
 
         // The hooked function, which calling runs the hooks again.
-        GFunction<R(Arguments...)> function() const noexcept
+        GFunction<R(Parameters...)> function() const noexcept
         {
-            return GFunction<R(Arguments...)>(address());
+            return GFunction<R(Parameters...)>(address());
         }
 
         bjit::CallFrame& frame() const noexcept
@@ -54,19 +54,27 @@ namespace foundry
 
         // Runs it with arguments, which take the place of the caller's, and returns its
         // result. Throws TitleCallEnded where it does not return.
-        R operator()(Arguments... arguments) const
+        R operator()(detail::ParameterOf<Parameters>... arguments) const
         {
             [[maybe_unused]] std::uint32_t word = 0;
-            [[maybe_unused]] const auto write = [&]<typename T>(T argument)
+            [[maybe_unused]] const auto write = [&]<typename Parameter>(detail::ParameterOf<Parameter> argument)
             {
                 const std::uint64_t value = detail::packArgument(argument);
-                writeWord(word++, static_cast<std::uint32_t>(value));
-                if constexpr (detail::ArgumentWords<T> == 2)
+                if constexpr (detail::IsInRegister<Parameter>)
                 {
-                    writeWord(word++, static_cast<std::uint32_t>(value >> 32));
+                    m_Frame.registerValue(Parameter::Register) = static_cast<std::uint32_t>(value);
+                    return;
+                }
+                else
+                {
+                    writeWord(word++, static_cast<std::uint32_t>(value));
+                    if constexpr (detail::ArgumentWords<detail::ParameterOf<Parameter>> == 2)
+                    {
+                        writeWord(word++, static_cast<std::uint32_t>(value >> 32));
+                    }
                 }
             };
-            (write(arguments), ...);
+            (write.template operator()<Parameters>(arguments), ...);
             const bjit::TitleCallResult result = m_Frame.callOriginal();
             if (result.Status != bjit::TitleCallStatus::Returned)
             {
@@ -100,44 +108,34 @@ namespace foundry
 
     namespace detail
     {
-        template <TitleArgument T>
-        T unpackArgument(const bjit::CallFrame& frame, std::uint32_t word) noexcept
+        // A parameter's argument from the frame of the call: from its register, or from the
+        // stack at word.
+        template <TitleParameter T>
+        ParameterOf<T> unpackParameter(bjit::CallFrame& frame, std::uint32_t word) noexcept
         {
-            std::uint64_t value = frame.argument(word);
-            if constexpr (ArgumentWords<T> == 2)
+            if constexpr (IsInRegister<T>)
             {
-                value |= static_cast<std::uint64_t>(frame.argument(word + 1)) << 32;
-            }
-            if constexpr (IsTitleAddress<T>)
-            {
-                return T(static_cast<bjit::Address>(value));
-            }
-            else if constexpr (std::same_as<T, float>)
-            {
-                return std::bit_cast<float>(static_cast<std::uint32_t>(value));
-            }
-            else if constexpr (std::same_as<T, double>)
-            {
-                return std::bit_cast<double>(value);
-            }
-            else if constexpr (std::same_as<T, bool>)
-            {
-                return static_cast<std::uint8_t>(value) != 0;
+                return unpackArgument<ParameterOf<T>>(frame.registerValue(T::Register));
             }
             else
             {
-                return static_cast<T>(value);
+                std::uint64_t value = frame.argument(word);
+                if constexpr (ArgumentWords<T> == 2)
+                {
+                    value |= static_cast<std::uint64_t>(frame.argument(word + 1)) << 32;
+                }
+                return unpackArgument<T>(value);
             }
         }
 
-        // The first 32-bit word of each argument.
-        template <TitleArgument... Arguments>
-        constexpr std::array<std::uint32_t, sizeof...(Arguments)> firstWords() noexcept
+        // The first stack word of each parameter.
+        template <TitleParameter... Parameters>
+        constexpr std::array<std::uint32_t, sizeof...(Parameters)> firstWords() noexcept
         {
-            std::array<std::uint32_t, sizeof...(Arguments)> first = {};
+            std::array<std::uint32_t, sizeof...(Parameters)> first = {};
             [[maybe_unused]] std::uint32_t word = 0;
             [[maybe_unused]] std::size_t index = 0;
-            ((first[index++] = word, word += ArgumentWords<Arguments>), ...);
+            ((first[index++] = word, word += StackWords<Parameters>), ...);
             return first;
         }
 
@@ -159,29 +157,29 @@ namespace foundry
         }
 
         // Runs a typed function hook on the frame of the call it replaces.
-        template <TitleResult R, TitleArgument... Arguments, typename Hook>
+        template <TitleResult R, TitleParameter... Parameters, typename Hook>
         void runTypedHook(const Hook& hook, bjit::CallFrame& frame)
         {
-            constexpr auto First = firstWords<Arguments...>();
-            GOriginal<R(Arguments...)> original(frame);
+            constexpr auto First = firstWords<Parameters...>();
+            GOriginal<R(Parameters...)> original(frame);
             [&]<std::size_t... Index>(std::index_sequence<Index...>)
             {
                 if constexpr (std::is_void_v<R>)
                 {
-                    hook(original, unpackArgument<Arguments>(frame, First[Index])...);
+                    hook(original, unpackParameter<Parameters>(frame, First[Index])...);
                 }
                 else
                 {
-                    setResult<R>(frame, hook(original, unpackArgument<Arguments>(frame, First[Index])...));
+                    setResult<R>(frame, hook(original, unpackParameter<Parameters>(frame, First[Index])...));
                 }
-            }(std::index_sequence_for<Arguments...>());
+            }(std::index_sequence_for<Parameters...>());
         }
 
         template <typename Hook, typename Signature>
         inline constexpr bool IsTypedHook = false;
 
-        template <typename Hook, TitleResult R, TitleArgument... Arguments>
-        inline constexpr bool IsTypedHook<Hook, R(Arguments...)> = std::is_invocable_r_v<R, const Hook&, GOriginal<R(Arguments...)>&, Arguments...>;
+        template <typename Hook, TitleResult R, TitleParameter... Parameters>
+        inline constexpr bool IsTypedHook<Hook, R(Parameters...)> = std::is_invocable_r_v<R, const Hook&, GOriginal<R(Parameters...)>&, ParameterOf<Parameters>...>;
     }
 
     // The hooks one owner, the runtime or a mod, places on the game's code through bJIT's
@@ -201,23 +199,22 @@ namespace foundry
         virtual void hookFunction(bjit::Address address, bjit::HostFunction function, bjit::CallingConvention convention, std::uint32_t argumentCount) = 0;
         virtual void hookReturn(bjit::Address address, bjit::HostFunction after, bjit::CallingConvention convention, std::uint32_t argumentCount) = 0;
 
-        // Runs hook(GOriginal<R(Arguments...)>&, Arguments...) in place of function, with
-        // the function's arguments as their types, and returns what it returns as the
-        // function's result. Through the GOriginal, hook runs what it replaces. False
-        // where function is null.
-        template <detail::TitleResult R, detail::TitleArgument... Arguments, typename Hook>
-            requires detail::IsTypedHook<Hook, R(Arguments...)>
-        bool hookFunction(GFunction<R(Arguments...)> function, Hook hook, bjit::CallingConvention convention)
+        // Runs hook(GOriginal<R(Parameters...)>&, arguments...) in place of function, with
+        // the function's arguments as their types, those in registers (InRegister) read
+        // from them, and returns what it returns as the function's result. Through the
+        // GOriginal, hook runs what it replaces. False where function is null.
+        template <detail::TitleResult R, detail::TitleParameter... Parameters, typename Hook>
+            requires detail::IsTypedHook<Hook, R(Parameters...)>
+        bool hookFunction(GFunction<R(Parameters...)> function, Hook hook, bjit::CallingConvention convention)
         {
             if (!function)
             {
                 return false;
             }
-            constexpr std::uint32_t Words = (std::uint32_t{ 0 } + ... + detail::ArgumentWords<Arguments>);
             hookFunction(function.address(), [hook = std::move(hook)](bjit::CallFrame& frame)
             {
-                detail::runTypedHook<R, Arguments...>(hook, frame);
-            }, convention, Words);
+                detail::runTypedHook<R, Parameters...>(hook, frame);
+            }, convention, GFunction<R(Parameters...)>::ArgumentWords);
             return true;
         }
 

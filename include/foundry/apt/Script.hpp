@@ -90,8 +90,8 @@ namespace foundry::apt
         {
             // Variadic, with the target in EAX. It copies the result into result unbounded, so
             // none is asked for.
-            const GFunction<void(Text, GPointer<char>, std::int32_t, TextAt<Indices>...)> function(black::AptCallFunction.address());
-            function.withRegisters({ { bjit::Register::EAX, staged[0].address() } }, staged[1], nullptr, static_cast<std::int32_t>(sizeof...(Indices)), staged[Indices + 2]...);
+            const GFunction<void(InRegister<bjit::Register::EAX, Text>, Text, GPointer<char>, std::int32_t, TextAt<Indices>...)> function(black::AptCallFunction.address());
+            function(staged[0], staged[1], nullptr, static_cast<std::int32_t>(sizeof...(Indices)), staged[Indices + 2]...);
             return true;
         }
 

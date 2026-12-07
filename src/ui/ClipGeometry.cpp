@@ -41,7 +41,7 @@ namespace foundry::ui
             }
         }
         *m_Result = {};
-        black::AptCIH::measureBounds.withRegisters({ { bjit::Register::EAX, m_Result.address() }, { bjit::Register::ECX, clip.address() } });
+        black::AptCIH::measureBounds(m_Result, clip);
         return *m_Result;
     }
 
@@ -97,9 +97,14 @@ namespace foundry::ui
         for (std::uint32_t count = 0; parent && count < MostParents; ++count, parent = parent->Parent)
         {
             const apt::Matrix& m = parent->Matrix;
-            result = { m.A * result.A + m.C * result.B, m.B * result.A + m.D * result.B,
-                       m.A * result.C + m.C * result.D, m.B * result.C + m.D * result.D,
-                       m.A * result.X + m.C * result.Y + m.X, m.B * result.X + m.D * result.Y + m.Y };
+            result = {
+                m.A * result.A + m.C * result.B,
+                m.B * result.A + m.D * result.B,
+                m.A * result.C + m.C * result.D,
+                m.B * result.C + m.D * result.D,
+                m.A * result.X + m.C * result.Y + m.X,
+                m.B * result.X + m.D * result.Y + m.Y,
+            };
         }
         return result;
     }
@@ -110,7 +115,11 @@ namespace foundry::ui
         const float x2 = bounds.Top * m.C, x3 = bounds.Bottom * m.C;
         const float y0 = bounds.Left * m.B, y1 = bounds.Right * m.B;
         const float y2 = bounds.Top * m.D, y3 = bounds.Bottom * m.D;
-        return { std::min(x0, x1) + std::min(x2, x3), std::min(y0, y1) + std::min(y2, y3),
-                 std::max(x0, x1) + std::max(x2, x3), std::max(y0, y1) + std::max(y2, y3) };
+        return {
+            std::min(x0, x1) + std::min(x2, x3),
+            std::min(y0, y1) + std::min(y2, y3),
+            std::max(x0, x1) + std::max(x2, x3),
+            std::max(y0, y1) + std::max(y2, y3),
+        };
     }
 }

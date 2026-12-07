@@ -220,8 +220,15 @@ namespace foundry::interface
             {
                 continue;
             }
-            const std::string_view key = button == PadButton ? "K:UP+DOWN" : button == BackButton ? "K:ESCAPE"
-                                                                                                  : "K:ENTER";
+            std::string_view key = "K:ENTER";
+            if (button == PadButton)
+            {
+                key = "K:UP+DOWN";
+            }
+            else if (button == BackButton)
+            {
+                key = "K:ESCAPE";
+            }
             if (m_Artwork.place(text, m_Controllers->legend(button, key, keyboard)))
             {
                 icon->setVisible(false);

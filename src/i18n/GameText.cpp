@@ -14,7 +14,7 @@ namespace foundry::i18n
     namespace
     {
         // The table's lookup, thiscall: the string with an ID, or null.
-        using Lookup = GPointer<const char>(std::uint32_t);
+        using Lookup = GPointer<const char>(InRegister<bjit::Register::ECX, bjit::Address>, std::uint32_t);
     }
 
     GameText::~GameText()
@@ -31,9 +31,9 @@ namespace foundry::i18n
 
     bool GameText::hook(HookGroup& hooks)
     {
-        m_Hooked = hooks.hookFunction(black::StringTable::lookup, [this](GOriginal<Lookup>& original, std::uint32_t id)
+        m_Hooked = hooks.hookFunction(black::StringTable::lookup, [this](GOriginal<Lookup>& original, bjit::Address table, std::uint32_t id)
         {
-            return this->lookup(id, original(id));
+            return this->lookup(id, original(table, id));
         });
         if (!m_Hooked)
         {

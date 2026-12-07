@@ -10,7 +10,6 @@
 #include <bit>
 #include <concepts>
 #include <cstdint>
-#include <initializer_list>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -19,6 +18,17 @@ namespace foundry
 {
     template <typename Signature>
     class GFunction;
+
+    // A parameter of a title function's signature that it takes in register Where rather
+    // than on the stack, as T: GFunction<R(InRegister<bjit::Register::EAX, GPointer<const
+    // char>>, int)> is called as f(name, 1), the name in EAX and 1 pushed. Of 32 bits at
+    // most.
+    template <bjit::Register Where, typename T>
+    struct InRegister
+    {
+        using Type = T;
+        static constexpr bjit::Register Register = Where;
+    };
 
     namespace detail
     {
@@ -42,6 +52,44 @@ namespace foundry
         template <TitleArgument T>
         inline constexpr std::uint32_t ArgumentWords = (sizeof(T) + 3) / 4;
 
+        template <typename T>
+        inline constexpr bool IsInRegister = false;
+        template <bjit::Register Where, typename T>
+        inline constexpr bool IsInRegister<InRegister<Where, T>> = true;
+
+        // A parameter of a title function's signature: an argument on the stack, or one in a
+        // register.
+        template <typename T>
+        concept TitleParameter = TitleArgument<T> || (IsInRegister<T> && TitleArgument<typename T::Type> && sizeof(typename T::Type) <= 4);
+
+        // What a parameter is passed as.
+        template <typename T>
+        struct ParameterType
+        {
+            using Type = T;
+        };
+
+        template <bjit::Register Where, typename T>
+        struct ParameterType<InRegister<Where, T>>
+        {
+            using Type = T;
+        };
+
+        template <typename T>
+        using ParameterOf = typename ParameterType<T>::Type;
+
+        // The 32-bit stack slots a parameter takes: none in a register.
+        template <TitleParameter T>
+        inline constexpr std::uint32_t StackWords = IsInRegister<T> ? 0 : ArgumentWords<ParameterOf<T>>;
+
+        // Of the parameters, those in registers.
+        template <TitleParameter... Parameters>
+        inline constexpr std::size_t RegisterCount = (std::size_t{ 0 } + ... + (IsInRegister<Parameters> ? 1 : 0));
+
+        // The stack slots the parameters take.
+        template <TitleParameter... Parameters>
+        inline constexpr std::uint32_t StackWordCount = (std::uint32_t{ 0 } + ... + StackWords<Parameters>);
+
         template <TitleArgument T>
         constexpr std::uint64_t packArgument(T value) noexcept
         {
@@ -60,6 +108,32 @@ namespace foundry
             else
             {
                 return static_cast<std::uint64_t>(value);
+            }
+        }
+
+        // An argument from its packed words.
+        template <TitleArgument T>
+        T unpackArgument(std::uint64_t value) noexcept
+        {
+            if constexpr (IsTitleAddress<T>)
+            {
+                return T(static_cast<bjit::Address>(value));
+            }
+            else if constexpr (std::same_as<T, float>)
+            {
+                return std::bit_cast<float>(static_cast<std::uint32_t>(value));
+            }
+            else if constexpr (std::same_as<T, double>)
+            {
+                return std::bit_cast<double>(value);
+            }
+            else if constexpr (std::same_as<T, bool>)
+            {
+                return static_cast<std::uint8_t>(value) != 0;
+            }
+            else
+            {
+                return static_cast<T>(value);
             }
         }
 
@@ -88,16 +162,16 @@ namespace foundry
     // A title function, called from any host thread as a host function is: on a title
     // thread from a hook, it runs on that thread, which goes on as it was; on any other,
     // through bJIT's attached threads. The arguments go on the stack as stdcall and cdecl
-    // expect, and withRegisters sets those a function takes in registers. Throws
-    // TitleCallEnded where the call does not return. Needs Mod::initialize.
-    template <detail::TitleResult R, detail::TitleArgument... Arguments>
-    class GFunction<R(Arguments...)>
+    // expect, but for those its signature takes InRegister, which go in their registers.
+    // Throws TitleCallEnded where the call does not return. Needs Mod::initialize.
+    template <detail::TitleResult R, detail::TitleParameter... Parameters>
+    class GFunction<R(Parameters...)>
     {
     public:
         class Resolved;
 
         // The 32-bit stack slots its arguments take.
-        static constexpr std::uint32_t ArgumentWords = (std::uint32_t{ 0 } + ... + detail::ArgumentWords<Arguments>);
+        static constexpr std::uint32_t ArgumentWords = detail::StackWordCount<Parameters...>;
 
         constexpr GFunction() noexcept = default;
 
@@ -122,35 +196,35 @@ namespace foundry
 
         friend constexpr bool operator==(GFunction, GFunction) noexcept = default;
 
-        R operator()(Arguments... arguments) const
+        R operator()(detail::ParameterOf<Parameters>... arguments) const
         {
-            return withRegisters({}, arguments...);
-        }
-
-        R withRegisters(std::initializer_list<bjit::RegisterValue> registers, Arguments... arguments) const
-        {
-            constexpr std::size_t Words = (std::size_t{ 0 } + ... + detail::ArgumentWords<Arguments>);
-            std::array<std::uint32_t, Words> stack = {};
-            if constexpr (Words != 0)
+            std::array<std::uint32_t, ArgumentWords> stack = {};
+            std::array<bjit::RegisterValue, detail::RegisterCount<Parameters...>> registers = {};
+            [[maybe_unused]] std::size_t word = 0;
+            [[maybe_unused]] std::size_t held = 0;
+            [[maybe_unused]] const auto place = [&]<typename Parameter>(detail::ParameterOf<Parameter> argument)
             {
-                std::size_t index = 0;
-                const auto push = [&]<typename T>(T argument)
+                const std::uint64_t value = detail::packArgument(argument);
+                if constexpr (detail::IsInRegister<Parameter>)
                 {
-                    const std::uint64_t value = detail::packArgument(argument);
-                    stack[index++] = static_cast<std::uint32_t>(value);
-                    if constexpr (sizeof(T) == 8)
+                    registers[held++] = { Parameter::Register, static_cast<std::uint32_t>(value) };
+                }
+                else
+                {
+                    stack[word++] = static_cast<std::uint32_t>(value);
+                    if constexpr (detail::ArgumentWords<detail::ParameterOf<Parameter>> == 2)
                     {
-                        stack[index++] = static_cast<std::uint32_t>(value >> 32);
+                        stack[word++] = static_cast<std::uint32_t>(value >> 32);
                     }
-                };
-                (push(arguments), ...);
-            }
+                }
+            };
+            (place.template operator()<Parameters>(arguments), ...);
             bjit::Recompiler* const recompiler = detail::s_TitleRecompiler;
             if (!recompiler || !m_Address)
             {
                 throw TitleCallEnded();
             }
-            const bjit::TitleCallResult result = recompiler->call(m_Address, stack, std::span(registers.begin(), registers.size()));
+            const bjit::TitleCallResult result = recompiler->call(m_Address, stack, registers);
             if (result.Status != bjit::TitleCallStatus::Returned)
             {
                 throw TitleCallEnded();
@@ -168,13 +242,12 @@ namespace foundry
     // One of the game's functions the runtime has inventoried, in namespace black, resolved
     // as the runtime starts to its address in the release being run, with its calling
     // convention: called as the GFunction is, and hooked through HookGroup without
-    // repeating it. Arguments it takes in registers are set with withRegisters; its comment
-    // names them.
-    template <detail::TitleResult R, detail::TitleArgument... Arguments>
-    class GFunction<R(Arguments...)>::Resolved : public detail::ResolvedAddress
+    // repeating it. Its signature names the arguments it takes in registers (InRegister).
+    template <detail::TitleResult R, detail::TitleParameter... Parameters>
+    class GFunction<R(Parameters...)>::Resolved : public detail::ResolvedAddress
     {
     public:
-        using Signature = R(Arguments...);
+        using Signature = R(Parameters...);
 
         constexpr Resolved(std::string_view name, bjit::CallingConvention convention, game::CodeSite site) noexcept :
             ResolvedAddress(name, site, SymbolKind::Function),
@@ -193,14 +266,9 @@ namespace foundry
             return GFunction(address());
         }
 
-        R operator()(Arguments... arguments) const
+        R operator()(detail::ParameterOf<Parameters>... arguments) const
         {
             return function()(arguments...);
-        }
-
-        R withRegisters(std::initializer_list<bjit::RegisterValue> registers, Arguments... arguments) const
-        {
-            return function().withRegisters(registers, arguments...);
         }
 
     private:

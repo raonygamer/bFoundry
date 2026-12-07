@@ -90,7 +90,7 @@ namespace foundry::apt
         Padding<4> Unknown8;
         // GetNativeHashVirtual: the value's members, or null where it has none. Apt calls
         // it at 0x100ED1.
-        GFunction<GPointer<NativeHash>()> GetNativeHash;
+        GFunction<GPointer<NativeHash>(InRegister<bjit::Register::ECX, GPointer<Value>>)> GetNativeHash;
     };
 
     static_assert(offsetof(ValueMethods, GetNativeHash) == 0x0C);

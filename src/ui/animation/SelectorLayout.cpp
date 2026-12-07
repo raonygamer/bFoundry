@@ -188,8 +188,15 @@ namespace foundry::ui::animation
                 const float moved = map(tick);
                 // The arm on the bounded side keeps its junction with the rail; the other
                 // reaches the display's edge.
-                const float end = nearLeft && openLeft ? std::min(outer, leftEdge) : !nearLeft && openRight ? std::max(outer, rightEdge)
-                                                                                                            : outer;
+                float end = outer;
+                if (nearLeft && openLeft)
+                {
+                    end = std::min(outer, leftEdge);
+                }
+                else if (!nearLeft && openRight)
+                {
+                    end = std::max(outer, rightEdge);
+                }
                 if (std::abs(outer - tick) < .001f || (std::abs(moved - tick) < .001f && end == outer))
                 {
                     continue;

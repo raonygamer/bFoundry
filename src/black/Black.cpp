@@ -127,7 +127,7 @@ namespace black
     // Searches the 0x70 entries of 0x14 bytes at +0xC for the hash or a free one.
     constinit GPointer<void>::Resolved FrontEnd::bindVariable = { "FrontEnd::bindVariable", { 0x001146A0, "33 C0 8D 4F 0C 8B 11 3B D6 74 13 83 FA FF 74 0E 40 83 C1 14 83 F8 70 7C EC" }, SymbolKind::Function };
     // pfnLoadAnimation calls it first; the widescreen "%s_wide" lookup at 0x122421.
-    constinit GFunction<GPointer<const layout::ContainerEntry>(GPointer<layout::FrontEnd>)>::Resolved FrontEnd::findMovie = { "FrontEnd::findMovie", Stdcall, { 0x00114280, "83 EC 08 53 55 56 57 8B F0" } };
+    constinit GFunction<GPointer<const layout::ContainerEntry>(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<layout::FrontEnd>)>::Resolved FrontEnd::findMovie = { "FrontEnd::findMovie", Stdcall, { 0x00114280, "83 EC 08 53 55 56 57 8B F0" } };
     constinit GPointer<const char>::Resolved FrontEnd::loadingScreenMovie = { "FrontEnd::loadingScreenMovie", 0x0028E61C };
     // From +0x3840 to +0x3860.
     constinit GPointer<void>::Resolved FrontEnd::rememberPage = { "FrontEnd::rememberPage", { 0x00112CA0, "8D ? ? ? ? 00 6A 20 51" }, SymbolKind::Function };
@@ -153,8 +153,8 @@ namespace black
     // Where the material is about to change, and before Draw2D::end.
     constinit GFunction<void()>::Resolved Batch2D::flush = { "Batch2D::flush", Cdecl, { 0x000D4C50, "F6 05 ? ? ? ? 10 75 15 56 57 B9 08 00 00 00 BE" } };
     constinit GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::solidRectangles = { "Batch2D::solidRectangles", Cdecl, { 0x000D6AA0, "55 8B EC 83 EC 24 53 56 57 8B F8 A1 ? ? ? ? BE 02 00 00 00" } };
-    constinit GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::texturedStrip = { "Batch2D::texturedStrip", Cdecl, { 0x000D6850, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 03 00 00 00" } };
-    constinit GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::texturedRectangles = { "Batch2D::texturedRectangles", Cdecl, { 0x000D6C00, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 01 00 00 00" } };
+    constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const float>>, InRegister<bjit::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::texturedStrip = { "Batch2D::texturedStrip", Cdecl, { 0x000D6850, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 03 00 00 00" } };
+    constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const float>>, InRegister<bjit::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::texturedRectangles = { "Batch2D::texturedRectangles", Cdecl, { 0x000D6C00, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 01 00 00 00" } };
 
     // Ret 4; the player's from 0x13C02A; calls each item's draw at 0x2139D.
     constinit GFunction<void(std::uint32_t)>::Resolved HUDList::draw = { "HUDList::draw", Stdcall, { 0x000DA4B0, "53 55 56 57 8B F9 8B F0 E8 ? ? ? ? BB 40 00 00 00 33 ED" } };
@@ -184,30 +184,30 @@ namespace black
 
     // Thiscall, ret 4: the string with the ID in the language tables at +0xCE8, of which
     // there are 11; null while the table is not loaded (the byte at 0x2F3B0E).
-    constinit GFunction<GPointer<const char>(std::uint32_t)>::Resolved StringTable::lookup = { "StringTable::lookup", Stdcall, { 0x001F3A80, "A0 ? ? ? ? 84 C0 53 8B 5C 24 08 75 06 33 C0 5B C2 04 00 56 57 8B F1" } };
+    constinit GFunction<GPointer<const char>(InRegister<bjit::Register::ECX, bjit::Address>, std::uint32_t)>::Resolved StringTable::lookup = { "StringTable::lookup", Stdcall, { 0x001F3A80, "A0 ? ? ? ? 84 C0 53 8B 5C 24 08 75 06 33 C0 5B C2 04 00 56 57 8B F1" } };
 
     // Ret 0x14; holds an empty EAStringC (inc word [0x2AC7EC]) and reads the interpreter's
     // mpCurrentFunction at +0x30.
-    constinit GFunction<bool(GPointer<foundry::apt::ActionInterpreter>, GPointer<foundry::apt::Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved AptActionInterpreter::setVariable = { "AptActionInterpreter::setVariable", Stdcall, { 0x00100DB0, "51 66 FF 05 ? ? ? ? 53 55 8B 6C 24 14 8B D8" } };
+    constinit GFunction<bool(InRegister<bjit::Register::EAX, GPointer<foundry::apt::Value>>, InRegister<bjit::Register::EDX, GPointer<const foundry::apt::EAString>>, GPointer<foundry::apt::ActionInterpreter>, GPointer<foundry::apt::Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved AptActionInterpreter::setVariable = { "AptActionInterpreter::setVariable", Stdcall, { 0x00100DB0, "51 66 FF 05 ? ? ? ? 53 55 8B 6C 24 14 8B D8" } };
     // Thiscall, ret 0x18.
-    constinit GFunction<GPointer<foundry::apt::Value>(GPointer<foundry::apt::Value>, GPointer<foundry::apt::Value>, GPointer<const foundry::apt::EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved AptActionInterpreter::getVariable = { "AptActionInterpreter::getVariable", Stdcall, { 0x000F8A90, "83 EC 0C 66 FF 05 ? ? ? ? 53 55 56 89 4C 24 10 8B 4C 24 24" } };
+    constinit GFunction<GPointer<foundry::apt::Value>(InRegister<bjit::Register::ECX, GPointer<foundry::apt::ActionInterpreter>>, GPointer<foundry::apt::Value>, GPointer<foundry::apt::Value>, GPointer<const foundry::apt::EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved AptActionInterpreter::getVariable = { "AptActionInterpreter::getVariable", Stdcall, { 0x000F8A90, "83 EC 0C 66 FF 05 ? ? ? ? 53 55 56 89 4C 24 10 8B 4C 24 24" } };
     // Takes a string from the free list at 0x2F4310, or allocates 0x10 bytes.
     constinit GFunction<GPointer<foundry::apt::String>(GPointer<const char>)>::Resolved AptString::Create = { "AptString::Create", Cdecl, { 0x000F5600, "55 8B 6C 24 08 56 57 8B 3D ? ? ? ? 85 FF 0F 84" } };
     // Stdcall, ret 4: the pool's action queue at +0x80.
     constinit GFunction<void(GPointer<foundry::apt::AnimationPool>)>::Resolved AptAnimationPoolData::runActions = { "AptAnimationPoolData::runActions", Stdcall, { 0x0010F180, "83 EC 08 8B 44 24 0C 53 56 8B B0 80 00 00 00 8B 5E 04 3B 5E 08" } };
     // Starts the bounds from the empty ones at 0x295D10 and 0x296004.
-    constinit GFunction<void()>::Resolved AptCIH::measureBounds = { "AptCIH::measureBounds", Cdecl, { 0x000E9310, "F3 0F 10 05 ? ? ? ? F3 0F 10 0D ? ? ? ? 50 F3 0F 11 00" } };
+    constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<foundry::apt::Bounds>>, InRegister<bjit::Register::ECX, GPointer<foundry::apt::CIH>>)>::Resolved AptCIH::measureBounds = { "AptCIH::measureBounds", Cdecl, { 0x000E9310, "F3 0F 10 05 ? ? ? ? F3 0F 10 0D ? ? ? ? 50 F3 0F 11 00" } };
 
     // Makes an AptString of each argument and pushes them on the interpreter's stack, then
     // strcpy's the result.
-    constinit GFunction<void(GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunction = { "AptCallFunction", Cdecl, { 0x00101420, "81 EC 94 00 00 00 85 C0 53 56 57 74" } };
+    constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunction = { "AptCallFunction", Cdecl, { 0x00101420, "81 EC 94 00 00 00 85 C0 53 56 57 74" } };
     // Which Castaway's Apt no longer has: pushes its arguments on the interpreter's stack as
     // they are, each AddRef'd (0x10130A).
-    constinit GFunction<void(GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunctionWithValues = { "AptCallFunctionWithValues", Cdecl, { 0x00101260, "81 EC 88 00 00 00 85 C0 53 55 56 57 74 ? 50 8D 5C 24 14 E8" } };
+    constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunctionWithValues = { "AptCallFunctionWithValues", Cdecl, { 0x00101260, "81 EC 88 00 00 00 85 C0 53 55 56 57 74 ? 50 8D 5C 24 14 E8" } };
     // Which Castaway's Apt no longer has: through setVariable (0x101881).
     constinit GFunction<void(GPointer<const char>, GPointer<const char>)>::Resolved AptSetVariable = { "AptSetVariable", Cdecl, { 0x00101790, "51 53 56 8B 35 ? ? ? ? 33 DB 3B F3 57 0F 84" } };
     // Walks gpPool's levels.
-    constinit GFunction<GPointer<foundry::apt::CIH>()>::Resolved AptGetAnimationAtLevel = { "AptGetAnimationAtLevel", Cdecl, { 0x000F3E20, "57 8B F8 A1 ? ? ? ? 85 C0 0F 84" } };
+    constinit GFunction<GPointer<foundry::apt::CIH>(InRegister<bjit::Register::EAX, std::uint32_t>)>::Resolved AptGetAnimationAtLevel = { "AptGetAnimationAtLevel", Cdecl, { 0x000F3E20, "57 8B F8 A1 ? ? ? ? 85 C0 0F 84" } };
     // The front end calls it each update at 0x124625.
     constinit GFunction<void(std::uint32_t)>::Resolved AptAdvance = { "AptAdvance", Cdecl, { 0x00112520, "55 8B EC 83 E4 F8 81 EC 84 01 00 00 53 56 57 33 C0 B9 60 00 00 00" } };
     // Thiscall, ret 8; the front end calls it at 0x121EC1.

@@ -296,8 +296,11 @@ namespace foundry
         };
         page->add(OptionRow::custom("foundry-truetype/scalable_fonts", [&fonts]
         {
-            return std::string(!fonts.available() ? "foundry-i18n/not_supported" : fonts.enabled() ? "ON"
-                                                                                                   : "OFF");
+            if (!fonts.available())
+            {
+                return std::string("foundry-i18n/not_supported");
+            }
+            return std::string(fonts.enabled() ? "ON" : "OFF");
         }, [toggleScalable](int)
         {
             return toggleScalable();

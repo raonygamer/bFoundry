@@ -326,8 +326,12 @@ namespace foundry::ui::screens
         {
             auto clip = std::make_shared<AnimationClip>();
             clip->Length = static_cast<float>(PulseFrames) * FrameSeconds;
-            clip->Tracks = { AnimationTrack{ .Property = AnimatedProperty::Opacity,
-                                             .Keys = { { 0.f, 1.f }, { 19.f * FrameSeconds, 127.f / 255.f }, { 39.f * FrameSeconds, 1.f } } } };
+            clip->Tracks = {
+                AnimationTrack{
+                    .Property = AnimatedProperty::Opacity,
+                    .Keys = { { 0.f, 1.f }, { 19.f * FrameSeconds, 127.f / 255.f }, { 39.f * FrameSeconds, 1.f } },
+                },
+            };
             return clip;
         }
 
@@ -365,7 +369,7 @@ namespace foundry::ui::screens
             {
                 return {};
             }
-            const GPointer<const char> text = black::StringTable::lookup.withRegisters({ { bjit::Register::ECX, table } }, game::nameHash(name));
+            const GPointer<const char> text = black::StringTable::lookup(table, game::nameHash(name));
             return text ? std::string(text.get(), strnlen(text.get(), 256)) : std::string();
         }
 
@@ -399,7 +403,7 @@ namespace foundry::ui::screens
         {
             return nullptr;
         }
-        const GPointer<const fixes::layout::ContainerEntry> entry = black::FrontEnd::findMovie.withRegisters({ { bjit::Register::EAX, black::FrontEnd::loadingScreenMovie.address() } }, GPointer<fixes::layout::FrontEnd>::of(frontEnd));
+        const GPointer<const fixes::layout::ContainerEntry> entry = black::FrontEnd::findMovie(black::FrontEnd::loadingScreenMovie.pointer(), GPointer<fixes::layout::FrontEnd>::of(frontEnd));
         const bjit::Address texture = entry && entry->Movie && entry->Movie->PageCount > 0 ? entry->Movie->Pages[0] : 0;
         if (texture == 0)
         {

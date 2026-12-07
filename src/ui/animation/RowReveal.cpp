@@ -62,11 +62,18 @@ namespace foundry::ui::animation
         }
         const float y = part->Matrix.Y;
         // A stock row the page does not show has its flash too, below the rows it shows.
-        const bool placed = onRow ? std::ranges::any_of(rows, [y](GPointer<apt::CIH> row)
+        bool placed = false;
+        if (onRow)
         {
-            return std::abs(row->Matrix.Y - y) < RowTolerance;
-        })
-                                  : y > rows.front()->Matrix.Y - RowTolerance;
+            placed = std::ranges::any_of(rows, [y](GPointer<apt::CIH> row)
+            {
+                return std::abs(row->Matrix.Y - y) < RowTolerance;
+            });
+        }
+        else
+        {
+            placed = y > rows.front()->Matrix.Y - RowTolerance;
+        }
         if (!placed)
         {
             return false;

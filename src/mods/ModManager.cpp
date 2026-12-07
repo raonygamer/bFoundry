@@ -241,8 +241,14 @@ namespace foundry::mods
             }
             else
             {
-                entry.Status = entry.Loaded ? "Enabled" : loads ? "Load failed"
-                                                                : "Disabled";
+                if (entry.Loaded)
+                {
+                    entry.Status = "Enabled";
+                }
+                else
+                {
+                    entry.Status = loads ? "Load failed" : "Disabled";
+                }
             }
             if (loads)
             {
@@ -254,8 +260,15 @@ namespace foundry::mods
                 {
                     return other.first == dependency.Reference || other.second.Info.ID == dependency.Reference;
                 });
-                const std::string name = named != m_Installed.end() ? named->second.Info.Name : dependency.Reference == m_Runtime.ID || dependency.Reference == m_Runtime.UUID ? m_Runtime.Name
-                                                                                                                                                                               : dependency.Reference;
+                std::string name = dependency.Reference;
+                if (named != m_Installed.end())
+                {
+                    name = named->second.Info.Name;
+                }
+                else if (dependency.Reference == m_Runtime.ID || dependency.Reference == m_Runtime.UUID)
+                {
+                    name = m_Runtime.Name;
+                }
                 entry.Dependencies.push_back(std::format("{} {}{}", name, dependency.Versions.text(), dependency.Optional ? " (optional)" : ""));
             }
         }

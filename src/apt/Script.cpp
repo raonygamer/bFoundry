@@ -78,15 +78,15 @@ namespace foundry::apt
         {
             return nullptr;
         }
-        const GPointer<CIH> root = black::AptGetAnimationAtLevel.withRegisters({ { bjit::Register::EAX, 0 } });
+        const GPointer<CIH> root = black::AptGetAnimationAtLevel(0);
         if (!root)
         {
             return nullptr;
         }
         // As the game reads a variable by its path at 0x101740: global, from the function's
         // scope, not as a member.
-        const bjit::Address interpreter = black::gAptActionInterpreter.address();
-        return black::AptActionInterpreter::getVariable.withRegisters({ { bjit::Register::ECX, interpreter } }, root.as<Value>(), nullptr, name, 1, 1, 0);
+        const GPointer<ActionInterpreter> interpreter = black::gAptActionInterpreter.pointer();
+        return black::AptActionInterpreter::getVariable(interpreter, root.as<Value>(), nullptr, name, 1, 1, 0);
     }
 
     bool Script::setMember(GPointer<Value> object, std::string_view name, GPointer<Value> value)
@@ -97,7 +97,7 @@ namespace foundry::apt
             return false;
         }
         const GPointer<ActionInterpreter> interpreter = black::gAptActionInterpreter.pointer();
-        return black::AptActionInterpreter::setVariable.withRegisters({ { bjit::Register::EAX, value.address() }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
+        return black::AptActionInterpreter::setVariable(value, key, interpreter, object, 1, 0, 1);
     }
 
     bool Script::clearMember(GPointer<Value> object, std::string_view name)
@@ -108,7 +108,7 @@ namespace foundry::apt
             return false;
         }
         const GPointer<ActionInterpreter> interpreter = black::gAptActionInterpreter.pointer();
-        return black::AptActionInterpreter::setVariable.withRegisters({ { bjit::Register::EAX, 0 }, { bjit::Register::EDX, key.address() } }, interpreter, object, 1, 0, 1);
+        return black::AptActionInterpreter::setVariable(nullptr, key, interpreter, object, 1, 0, 1);
     }
 
     bool Script::setMember(GPointer<Value> object, std::string_view name, std::string_view text)
@@ -143,7 +143,7 @@ namespace foundry::apt
         {
             return nullptr;
         }
-        return object->Methods->GetNativeHash.withRegisters({ { bjit::Register::ECX, object.address() } });
+        return object->Methods->GetNativeHash(object);
     }
 
     GPointer<Value> Script::member(GPointer<Value> object, std::string_view name)

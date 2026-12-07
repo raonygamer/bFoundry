@@ -4,6 +4,7 @@
 #include <foundry/interface/Draw2D.hpp>
 #include <foundry/interface/HUDLayout.hpp>
 #include <foundry/interface/HUDPlacement.hpp>
+#include <foundry/text/Utf8.hpp>
 
 #include <foundry/GAllocator.hpp>
 
@@ -18,29 +19,6 @@ namespace foundry::interface
         constexpr float Lines = 480.f;
         constexpr float Wide = 16.f / 9.f;
         constexpr float Narrow = 4.f / 3.f;
-
-        // The next character of text, UTF-8, which it moves past; U+FFFD where it is not
-        // UTF-8.
-        char32_t next(std::string_view& text) noexcept
-        {
-            const auto lead = static_cast<unsigned char>(text.front());
-            const std::size_t length = lead < 0x80 ? 1 : (lead >> 5) == 0x6 ? 2
-                                                     : (lead >> 4) == 0xE   ? 3
-                                                     : (lead >> 3) == 0x1E  ? 4
-                                                                            : 0;
-            if (length == 0 || length > text.size())
-            {
-                text.remove_prefix(1);
-                return U'�';
-            }
-            char32_t code = length == 1 ? lead : lead & (0x7F >> length);
-            for (std::size_t index = 1; index < length; ++index)
-            {
-                code = (code << 6) | (static_cast<unsigned char>(text[index]) & 0x3F);
-            }
-            text.remove_prefix(length);
-            return code;
-        }
     }
 
     GameCanvas::GameCanvas(PromptAtlas& atlas, HUDPlacement& hud) :
@@ -157,7 +135,7 @@ namespace foundry::interface
         std::size_t count = 0;
         while (!text.empty() && count + 2 < buffer.size())
         {
-            const char32_t code = next(text);
+            const char32_t code = text::nextCodePoint(text);
             if (code >= 0x10000)
             {
                 buffer[count++] = static_cast<char16_t>(0xD800 + ((code - 0x10000) >> 10));
@@ -276,7 +254,7 @@ namespace foundry::interface
         m_Scratch->Tint = { 1.f, 1.f, 1.f, opacity };
         bind(found->Texture);
         const bjit::Address scratch = m_Scratch.address();
-        black::Batch2D::texturedRectangles.withRegisters({ { bjit::Register::EAX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Position)) }, { bjit::Register::ECX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Tint)) } }, GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 1, GPointer<const float>(scratch + offsetof(Scratch, UV)));
+        black::Batch2D::texturedRectangles(GPointer<const float>(scratch + offsetof(Scratch, Position)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 1, GPointer<const float>(scratch + offsetof(Scratch, UV)));
     }
 
     void GameCanvas::line(float x, float y, float toX, float toY, Colour colour, float width)
@@ -307,7 +285,7 @@ namespace foundry::interface
         m_Scratch->Tint = colour;
         bind(texture);
         const bjit::Address scratch = m_Scratch.address();
-        black::Batch2D::texturedStrip.withRegisters({ { bjit::Register::EAX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Triangle)) }, { bjit::Register::ECX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Tint)) } }, GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
+        black::Batch2D::texturedStrip(GPointer<const float>(scratch + offsetof(Scratch, Triangle)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
     }
 
     void GameCanvas::triangle(float x, float y, float bx, float by, float cx, float cy, Colour colour)
@@ -318,6 +296,6 @@ namespace foundry::interface
         m_Scratch->Tint = colour;
         bind(0);
         const bjit::Address scratch = m_Scratch.address();
-        black::Batch2D::texturedStrip.withRegisters({ { bjit::Register::EAX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Triangle)) }, { bjit::Register::ECX, scratch + static_cast<std::uint32_t>(offsetof(Scratch, Tint)) } }, GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
+        black::Batch2D::texturedStrip(GPointer<const float>(scratch + offsetof(Scratch, Triangle)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
     }
 }

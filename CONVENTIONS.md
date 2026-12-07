@@ -48,7 +48,7 @@ Always refer to a game function by a named symbol. Give each function that code 
 
 Describe what is in the game with the SDK's guest types, not with raw addresses:
 
-- a game function with `GFunction<R(Args...)>`, which carries its signature: to call it, hook it (`HookGroup::hookFunction` takes one and gives the hook typed arguments) or store it;
+- a game function with `GFunction<R(Args...)>`, which carries its signature: to call it, hook it (`HookGroup::hookFunction` takes one and gives the hook typed arguments) or store it. An argument the function takes in a register is in the signature as `InRegister<bjit::Register::EAX, T>`, in its place among the others, and is passed as a `T` like the rest: `f(name, frontEnd)`, never by setting registers at the call;
 - a pointer into game memory with `GPointer<T>`, in layouts and in host code alike;
 - the game's heap with `GAllocator`.
 
@@ -65,6 +65,10 @@ Compile with 80% of the machine's processor cores, rounded down and at least one
 Format project C and C++ sources with clang-format 23.1.5 and the repository’s `.clang-format`. Run `bash tools/format.sh --write` to format the working tree and `bash tools/format.sh --check` to run the same check as CI.
 
 Separate adjacent definition blocks, including struct and class definitions, with one blank line. The shared clang-format preset enforces this spacing.
+
+A braced list sits on one line, or is a full block: the opening brace ends the line, the elements follow indented one level, and the closing brace starts its own line. It never begins on one line and goes on aligned under it. With `ColumnLimit: 0` clang-format keeps the breaks it is given, so this is kept by hand. A trailing comma after the last element makes clang-format put each element on its own line; leave it out where the elements are rows, as in a lookup table.
+
+Do not chain the conditional operator (`a ? x : b ? y : z`): clang-format always breaks such a chain across aligned lines. Choose among more than two with an `if`/`else if` chain, a `switch` or a function of its own; a single `? :` is fine. Nor make one operand of `? :` a lambda or anything else that spans lines: name it first.
 
 Initialize a variable or a data member with ` = `, a braced list included: `constexpr GAddress TitleFade = { 0x000D71A0 };`, `std::array<float, 2> Travel = {};`, not `TitleFade{ 0x000D71A0 }`. Braces without ` = ` are for temporaries and constructor initializer lists, as `return { left, top };` or `m_Hooks(recompiler)`, and for types whose constructor is explicit.
 

@@ -153,8 +153,11 @@ namespace foundry::ui::animation
                 const float w = b.Right - b.Left, h = b.Bottom - b.Top;
                 const float x = std::abs(m.A) * w + std::abs(m.C) * h;
                 const float y = std::abs(m.B) * w + std::abs(m.D) * h;
-                return x > StrokeRatio * y ? 1 : y > StrokeRatio * x ? -1
-                                                                     : 0;
+                if (x > StrokeRatio * y)
+                {
+                    return 1;
+                }
+                return y > StrokeRatio * x ? -1 : 0;
             };
             const GPointer<const apt::Character> holderCharacter = holder->character();
             for (GPointer<apt::CIH> part = holder->firstChild(); part && holderCharacter; part = part->Next)
