@@ -55,10 +55,8 @@ namespace foundry::ui::screens
         // The right ruler's and the left's, and what they reveal.
         std::array<scene::NodeID, 2> m_Rulers;
         scene::NodeID m_Revealed;
-        // Where their rails' edges that face the page and their curtains start across from
-        // their points.
+        // Where their rails' edges that face the page stand across from their points.
         std::array<float, 2> m_RailEdges = {};
-        std::array<float, 2> m_CurtainEdges = {};
         std::array<scene::NodeID, 2> m_Texts;
         std::array<GameStringText, 2> m_Strings;
         bool m_HasFont = false;

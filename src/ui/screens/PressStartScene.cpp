@@ -294,7 +294,6 @@ namespace foundry::ui::screens
             layout.Align = { index == 0 ? 1.f : 0.f, 0.5f };
             const Rect rail = blueprint.rail();
             m_RailEdges[index] = blueprint.railEdge();
-            m_CurtainEdges[index] = blueprint.curtainEdge();
             tree.editTransform(holder).Translation = { -m_RailEdges[index], -(rail.Y + rail.Height / 2.f) };
             blueprint.construct(tree, holder);
             m_Rulers[index] = holder;
@@ -461,10 +460,10 @@ namespace foundry::ui::screens
                 tree.editTransform(m_Rulers[index]).Translation.X = x;
             }
         }
-        // Between the curtains' inner edges, in the frame, as Main's mask cuts what it
-        // covers.
-        const float left = across[1] - m_RailEdges[1] + m_CurtainEdges[1];
-        const float right = RailSpan + across[0] - m_RailEdges[0] + m_CurtainEdges[0];
+        // Between the rails, in the frame, as Main's mask (d163) cuts what it covers: the
+        // rulers stay over it.
+        const float left = across[1];
+        const float right = RailSpan + across[0];
         const Rect between = { left, -Stage.Y, std::max(right - left, 0.f), 3.f * Stage.Y };
         if (tree.transform(m_Revealed).Clip != between)
         {
