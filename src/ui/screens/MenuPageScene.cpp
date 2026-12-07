@@ -335,8 +335,9 @@ namespace foundry::ui::screens
             const NodeID text = tree.create(menu, name);
             Layout& textLayout = tree.editLayout(text);
             textLayout.Width = Length::fit();
-            textLayout.Height = Length::fixed(field.Y);
-            textLayout.Margin.Left = left;
+            // Its text FieldInset down into the field.
+            textLayout.Height = Length::fixed(field.Y - FieldInset.Y);
+            textLayout.Margin = { left, FieldInset.Y, 0.f, 0.f };
             tree.add<Text>(text, Text{ .Size = size, .Tint = Shaded, .WrapWidth = field.X - 2.f * FieldInset.X });
             addLabel(text, **shown, big);
             rowsGap = 0.f;

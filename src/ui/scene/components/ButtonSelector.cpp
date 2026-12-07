@@ -44,7 +44,9 @@ namespace foundry::ui::scene
 
         // common's Button_Selector_Animation (ch101): its box 250 wide, its left line 45
         // long and its right 400, which open each its own way. Its frame 1 shows both lines
-        // whole, across the box, before they close in.
+        // whole and opaque, across the box, before they close in, faint, at its frame 2. The
+        // game's pages never show that frame: their selector comes in faint, from frame 2,
+        // and only brightens (MenuFirstShown).
         constexpr Keys MenuKeys = { {
             { 0.1f, 0.1154f, 0.f, 0.112f, 0.3077f, 1.024f, 0.6222f, 0.104f, 0.22f, 0.f },
             { 0.1f, 0.1154f, 0.f, 0.072f, 0.3077f, 0.104f, 1.0667f, 0.104f, 1.f, 1.f },
@@ -60,6 +62,8 @@ namespace foundry::ui::scene
 
         // The menus' Scan (ch100), placed once the selector is open: a white box the open
         // box's width, 1 left of it, as high as the bars, its opacity by frame.
+        constexpr float MenuFirstShown = 2.f;
+
         constexpr std::array<float, 11> ScanOpacity = { 0.f, 0.f, 0.f, 0.f, 0.f, 0x59 / 255.f, 0xAC / 255.f, 1.f, 0xAA / 255.f, 0x54 / 255.f, 0.f };
         constexpr float ScanLeft = -1.f;
 
@@ -73,8 +77,15 @@ namespace foundry::ui::scene
             return clip == ButtonSelector::Clip::Menu ? std::span<const Key>(MenuKeys) : std::span<const Key>(PressStartKeys);
         }
 
-        Key at(std::span<const Key> keys, float frame) noexcept
+        // The clip's key at frame, moving on toward the next between frames; before the first
+        // frame the game shows, its first, which shows nothing.
+        Key at(ButtonSelector::Clip clip, float frame) noexcept
         {
+            const std::span<const Key> keys = keysOf(clip);
+            if (clip == ButtonSelector::Clip::Menu && frame < MenuFirstShown)
+            {
+                return keys.front();
+            }
             frame = std::clamp(frame, 0.f, ButtonSelector::OpenFrame);
             const auto index = static_cast<std::size_t>(frame);
             if (index + 1 >= keys.size())
@@ -82,13 +93,6 @@ namespace foundry::ui::scene
                 return keys.back();
             }
             const Key& from = keys[index];
-            // Apt shows a frame's key as it is. Between frames the scene moves on toward the
-            // next, but a key that shows nothing is held: the next comes in at once, as the
-            // movie cuts there, not swept in from wherever the hidden one stood.
-            if (from.Opacity == 0.f && from.BoxOpacity == 0.f)
-            {
-                return from;
-            }
             const Key& to = keys[index + 1];
             const float u = frame - static_cast<float>(index);
             return { mix(from.BoxWidth, to.BoxWidth, u), mix(from.BoxHeight, to.BoxHeight, u), mix(from.BoxOpacity, to.BoxOpacity, u), mix(from.BarAt, to.BarAt, u), mix(from.BarHeight, to.BarHeight, u), mix(from.LeftFrom, to.LeftFrom, u), mix(from.LeftTo, to.LeftTo, u), mix(from.RightFrom, to.RightFrom, u), mix(from.RightTo, to.RightTo, u), mix(from.Opacity, to.Opacity, u) };
@@ -109,7 +113,7 @@ namespace foundry::ui::scene
 
     void ButtonSelector::draw(Painter& painter, Point size) const
     {
-        const Key shown = at(keysOf(Movie), Frame);
+        const Key shown = at(Movie, Frame);
         const float boxWidth = std::min(BoxWidth.value_or(size.X), size.X);
         const float boxLeft = std::clamp(BoxLeft.value_or((size.X - boxWidth) / 2.f), 0.f, size.X - boxWidth);
         const Point half = { boxWidth / 2.f, size.Y / 2.f };
