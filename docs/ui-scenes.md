@@ -176,6 +176,7 @@ public:
     void setTransform(const Affine&);
     float opacity() const noexcept;
     void setOpacity(float);
+    void setColourTransform(const ColourTransform&);
     Colour tint() const noexcept;
     void setTint(Colour);
 };
@@ -233,7 +234,7 @@ Layout runs only where something changed. `editLayout` marks the node and the no
 
 ### Transform
 
-Each node has a `Transform`, which moves it from its slot without laying anything out: `Translation`, `Scale` and `Rotation` around its `Pivot` (0 to 1 of its slot), `Opacity` and `Visible`. Children inherit it, opacity multiplying down. A hidden node and its children are still laid out but not drawn. `editTransform` marks the node; `update` transforms the marked nodes and their children again. `world`, `opacity` and `shown` give each node's as last transformed.
+Each node has a `Transform`, which moves it from its slot without laying anything out: `Translation`, `Scale` and `Rotation` around its `Pivot` (0 to 1 of its slot), `Opacity`, `Colour` and `Visible`. `Colour` is a colour transform, as Flash's: red, green and blue each by `Multiply`, plus `Add`; alpha is the opacity's. Children inherit it, opacity multiplying down and a parent's colour transform applying after its children's. A hidden node and its children are still laid out but not drawn. `editTransform` marks the node; `update` transforms the marked nodes and their children again. `world`, `opacity`, `colourTransform` and `shown` give each node's as last transformed.
 
 ### Components
 
@@ -272,7 +273,7 @@ Those that come with the runtime, in `include/foundry/ui/scene/components/`:
 
 ### Animation
 
-An `AnimationClip` is keyed tracks, plain data shared by everything that plays it: each track moves one field of a node's `Transform` (translation, scale, rotation, opacity or visibility) on the animation's own node or one under it by its names, through keys of a time, a value and the curve from the key before (linear, step, ease in, out or both). Rotation keys are interpolated as numbers, so a clip keeps them within half a turn of each other to turn the short way.
+An `AnimationClip` is keyed tracks, plain data shared by everything that plays it: each track moves one field of a node's `Transform` (translation, scale, rotation, opacity, visibility, or its colour transform's multiply or add, on red, green and blue alike or on one) on the animation's own node or one under it by its names, through keys of a time, a value and the curve from the key before (linear, step, ease in, out or both). Rotation keys are interpolated as numbers, so a clip keeps them within half a turn of each other to turn the short way.
 
 `Animation` is the component that plays one: its clip, its time (below 0, how long it waits to start), speed, whether it plays, whether it stops or loops at the end, and `Stretch`, which multiplies its translation tracks per axis, so that a clip made for one shape of space plays in another. `animate(tree, seconds)` runs over the tree's animations after each scene's update, in real time, so motion is interpolated at the display's rate, and writes a node's transform only where a value changed: it transforms the tree again and lays nothing out.
 

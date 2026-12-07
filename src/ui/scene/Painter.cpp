@@ -16,7 +16,7 @@ namespace foundry::ui::scene
 
     Colour Painter::shown(Colour colour) const noexcept
     {
-        return faded(tinted(colour, m_Tint), m_Opacity);
+        return faded(m_ColourTransform.apply(tinted(colour, m_Tint)), m_Opacity);
     }
 
     float Painter::width() const noexcept

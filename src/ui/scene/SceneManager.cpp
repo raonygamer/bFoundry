@@ -308,6 +308,7 @@ namespace foundry::ui::scene
                 Scene& scene = *m_Stack[index];
                 painter.setTransform({});
                 painter.setOpacity(1.f);
+                painter.setColourTransform({});
                 painter.setTint({ 1.f, 1.f, 1.f, 1.f });
                 guarded(scene, "draw", [&]
                 {

@@ -44,8 +44,8 @@ namespace foundry::ui::screens
         bool setFont();
 
         scene::NodeID m_PressStart;
-        std::array<scene::NodeID, 3> m_Texts;
-        std::array<GameStringText, 3> m_Strings;
+        std::array<scene::NodeID, 2> m_Texts;
+        std::array<GameStringText, 2> m_Strings;
         bool m_HasFont = false;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;

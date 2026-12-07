@@ -376,8 +376,8 @@ namespace foundry::ui::scene
             return m_Measured[node.Index];
         }
 
-        // As last transformed: its transform to the canvas, its opacity, and whether it is
-        // drawn.
+        // As last transformed: its transform to the canvas, its opacity and colour transform,
+        // and whether it is drawn.
         const Affine& world(NodeID node) const noexcept
         {
             return m_Worlds[node.Index];
@@ -386,6 +386,11 @@ namespace foundry::ui::scene
         float opacity(NodeID node) const noexcept
         {
             return m_Opacities[node.Index];
+        }
+
+        const ColourTransform& colourTransform(NodeID node) const noexcept
+        {
+            return m_Colours[node.Index];
         }
 
         bool shown(NodeID node) const noexcept
@@ -552,7 +557,7 @@ namespace foundry::ui::scene
         void markTransform(std::uint32_t node) noexcept;
         Point measure(std::uint32_t node);
         void arrange(std::uint32_t node);
-        void transformTree(std::uint32_t node, const Affine& parent, float opacity, bool shown, bool changed);
+        void transformTree(std::uint32_t node, const Affine& parent, float opacity, const ColourTransform& colour, bool shown, bool changed);
         void drawTree(std::uint32_t node, Painter& painter) const;
 
         std::vector<Record> m_Nodes;
@@ -564,6 +569,7 @@ namespace foundry::ui::scene
         std::vector<Rect> m_Slots;
         std::vector<Affine> m_Worlds;
         std::vector<float> m_Opacities;
+        std::vector<ColourTransform> m_Colours;
         std::vector<ContentSpace> m_Spaces;
         std::vector<std::uint32_t> m_Free;
         std::vector<std::unique_ptr<ComponentStorage>> m_Storages;

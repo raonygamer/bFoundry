@@ -15,7 +15,7 @@ namespace foundry::ui::scene
 {
     class DrawList;
 
-    // Draws a scene, in canvas units, through a transform and an opacity. It records what is
+    // Draws a scene, in canvas units, through a transform, a colour transform and an opacity. It records what is
     // drawn into the frame's draw list, which the stack hands to the backend that draws it,
     // the game canvas for now, once every scene has drawn; nothing reaches the game while a
     // scene draws. Shapes follow the whole transform; text is placed and scaled through it
@@ -55,6 +55,17 @@ namespace foundry::ui::scene
         void setOpacity(float opacity) noexcept
         {
             m_Opacity = opacity;
+        }
+
+        // Transforms every colour drawn, after the tint.
+        const ColourTransform& colourTransform() const noexcept
+        {
+            return m_ColourTransform;
+        }
+
+        void setColourTransform(const ColourTransform& transform) noexcept
+        {
+            m_ColourTransform = transform;
         }
 
         // Multiplies every colour drawn.
@@ -100,5 +111,6 @@ namespace foundry::ui::scene
         Affine m_Transform;
         float m_Opacity = 1.f;
         Colour m_Tint = { 1.f, 1.f, 1.f, 1.f };
+        ColourTransform m_ColourTransform;
     };
 }

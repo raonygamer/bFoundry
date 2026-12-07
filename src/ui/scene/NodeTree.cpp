@@ -50,6 +50,7 @@ namespace foundry::ui::scene
             m_Slots.emplace_back();
             m_Worlds.emplace_back();
             m_Opacities.emplace_back();
+            m_Colours.emplace_back();
             m_Spaces.emplace_back();
         }
         Record& made = m_Nodes[index];
@@ -62,6 +63,7 @@ namespace foundry::ui::scene
         m_Slots[index] = {};
         m_Worlds[index] = {};
         m_Opacities[index] = 1.f;
+        m_Colours[index] = {};
         m_Spaces[index] = {};
         if (parent)
         {
@@ -239,7 +241,7 @@ namespace foundry::ui::scene
         }
         if (m_Nodes[RootIndex].TransformChanged)
         {
-            transformTree(RootIndex, {}, 1.f, true, false);
+            transformTree(RootIndex, {}, 1.f, {}, true, false);
         }
         return m_DrawingChanged;
     }
@@ -249,6 +251,7 @@ namespace foundry::ui::scene
         drawTree(RootIndex, painter);
         painter.setTransform({});
         painter.setOpacity(1.f);
+        painter.setColourTransform({});
         m_DrawingChanged = false;
     }
 
@@ -364,7 +367,7 @@ namespace foundry::ui::scene
         }
     }
 
-    void NodeTree::transformTree(std::uint32_t node, const Affine& parent, float opacity, bool shown, bool changed)
+    void NodeTree::transformTree(std::uint32_t node, const Affine& parent, float opacity, const ColourTransform& colour, bool shown, bool changed)
     {
         Record& transforming = m_Nodes[node];
         changed = changed || transforming.OwnTransformChanged;
@@ -376,6 +379,7 @@ namespace foundry::ui::scene
             const Affine local = Affine::translation(slot.origin() + transform.Translation + pivot) * Affine::rotation(transform.Rotation) * Affine::scaling(transform.Scale) * Affine::translation({ -pivot.X, -pivot.Y });
             m_Worlds[node] = parent * local;
             m_Opacities[node] = opacity * transform.Opacity;
+            m_Colours[node] = transform.Colour.then(colour);
             transforming.Shown = shown && transform.Visible;
             m_DrawingChanged = true;
         }
@@ -385,7 +389,7 @@ namespace foundry::ui::scene
             const Affine inner = space == ContentSpace{} ? m_Worlds[node] : m_Worlds[node] * Affine::translation(space.Offset) * Affine::scaling({ space.Scale, space.Scale });
             for (std::uint32_t child = transforming.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
             {
-                transformTree(child, inner, m_Opacities[node], transforming.Shown, changed);
+                transformTree(child, inner, m_Opacities[node], m_Colours[node], transforming.Shown, changed);
             }
         }
         transforming.TransformChanged = false;
@@ -404,6 +408,7 @@ namespace foundry::ui::scene
             const ComponentStorage& drawer = *m_Storages[drawing.Drawer];
             painter.setTransform(m_Worlds[node]);
             painter.setOpacity(m_Opacities[node]);
+            painter.setColourTransform(m_Colours[node]);
             drawer.drawAt(drawer.indexOf(node), painter, m_Slots[node].size());
         }
         for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)

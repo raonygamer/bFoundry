@@ -127,7 +127,8 @@ namespace foundry::ui::scene
     };
 
     // How a node is drawn from its slot, which it never changes: moved, scaled and rotated
-    // around its pivot, and faded. Its children inherit it, opacity multiplying down.
+    // around its pivot, its colours transformed, and faded. Its children inherit it, opacity
+    // multiplying down and the colour transform applying after theirs.
     struct Transform
     {
         // From the slot's origin, in its parent's units.
@@ -139,6 +140,7 @@ namespace foundry::ui::scene
         // The point of its slot it scales and rotates around, from 0 to 1 on each axis.
         Point Pivot = { 0.5f, 0.5f };
         float Opacity = 1.f;
+        ColourTransform Colour;
         // A hidden node and its children are not drawn; they are still laid out.
         bool Visible = true;
 

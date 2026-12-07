@@ -40,6 +40,22 @@ namespace foundry::ui::scene
             case AnimatedProperty::Visible:
                 changed.Visible = value >= 0.5f;
                 break;
+            case AnimatedProperty::ColourMultiply:
+                changed.Colour.Multiply = { value, value, value };
+                break;
+            case AnimatedProperty::ColourAdd:
+                changed.Colour.Add = { value, value, value };
+                break;
+            case AnimatedProperty::MultiplyRed:
+            case AnimatedProperty::MultiplyGreen:
+            case AnimatedProperty::MultiplyBlue:
+                changed.Colour.Multiply[static_cast<std::size_t>(property) - static_cast<std::size_t>(AnimatedProperty::MultiplyRed)] = value;
+                break;
+            case AnimatedProperty::AddRed:
+            case AnimatedProperty::AddGreen:
+            case AnimatedProperty::AddBlue:
+                changed.Colour.Add[static_cast<std::size_t>(property) - static_cast<std::size_t>(AnimatedProperty::AddRed)] = value;
+                break;
             }
             return changed != current;
         }

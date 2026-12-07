@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 // The plane scenes draw on: the game canvas's units, 480 high and as wide as the display
@@ -150,6 +151,33 @@ namespace foundry::ui::scene
     {
         return { colour[0] * tint[0], colour[1] * tint[1], colour[2] * tint[2], colour[3] * tint[3] };
     }
+
+    // A colour transform, as Flash's: each of red, green and blue by Multiply, plus Add,
+    // from 0 to 1; alpha is left to the opacity.
+    struct ColourTransform
+    {
+        std::array<float, 3> Multiply = { 1.f, 1.f, 1.f };
+        std::array<float, 3> Add = { 0.f, 0.f, 0.f };
+
+        constexpr Colour apply(Colour colour) const noexcept
+        {
+            return { colour[0] * Multiply[0] + Add[0], colour[1] * Multiply[1] + Add[1], colour[2] * Multiply[2] + Add[2], colour[3] };
+        }
+
+        // This one, then outer, as a node's under its parent's.
+        constexpr ColourTransform then(const ColourTransform& outer) const noexcept
+        {
+            ColourTransform both;
+            for (std::size_t channel = 0; channel < Multiply.size(); channel++)
+            {
+                both.Multiply[channel] = Multiply[channel] * outer.Multiply[channel];
+                both.Add[channel] = Add[channel] * outer.Multiply[channel] + outer.Add[channel];
+            }
+            return both;
+        }
+
+        constexpr bool operator==(const ColourTransform&) const noexcept = default;
+    };
 
     enum class TextAlign : std::uint8_t
     {

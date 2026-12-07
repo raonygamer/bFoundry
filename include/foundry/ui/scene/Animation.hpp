@@ -49,7 +49,16 @@ namespace foundry::ui::scene
         Scale,
         Rotation,
         Opacity,
-        Visible
+        Visible,
+        // The colour transform's multiply and add: on red, green and blue alike, or on one.
+        ColourMultiply,
+        ColourAdd,
+        MultiplyRed,
+        MultiplyGreen,
+        MultiplyBlue,
+        AddRed,
+        AddGreen,
+        AddBlue
     };
 
     struct FOUNDRY_API AnimationTrack
