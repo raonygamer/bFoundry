@@ -30,6 +30,7 @@ namespace foundry::fixes::layout
     struct FrontEnd;
     struct Game;
     struct PhysicsSystem;
+    struct SoundSystem;
     struct WeaponInstance;
     struct World;
 }
@@ -193,9 +194,8 @@ namespace black
         // on the game's sound player (0x1489D0, 0x148BF0); Apt's StartSound callback, which
         // the game installs at gAptFuncs + 0x5C (cdecl).
         FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved playSound;
-        // What playSound finds the game's sound player through, unchecked: this, then its
-        // pointer at +0xD3C8, then that one's at +0x38 (0x11A610).
-        FOUNDRY_API static GPointer<bjit::Address>::Resolved soundSystem;
+        // What playSound finds the game's sound player through, unchecked (0x11A610).
+        FOUNDRY_API static GPointer<GPointer<foundry::fixes::layout::SoundSystem>>::Resolved soundSystem;
         // The names loadSound keeps the numbers of, the game's own strings: "p_scroll",
         // "f_scroll" and "f_map" (0x113DE0).
         FOUNDRY_API static GPointer<GPointer<const char>>::Resolved soundNames;

@@ -20,6 +20,39 @@ namespace foundry::fixes::layout
 {
     using bjit::Address;
 
+    // The game's sound player, on which black::FrontEnd::playSound plays a sound by its
+    // name, one of two ways as its byte at +0x254 says (0x11A636).
+    struct SoundPlayer;
+
+    // What the game's sound player is reached through from the sound system (0x11A623).
+    struct SoundOutput
+    {
+        Padding<0x38> Unknown0;
+        GPointer<SoundPlayer> Player;
+    };
+
+    // The sound system, which black::FrontEnd::playSound finds the sound player through
+    // without checking that it is there (0x11A610 to 0x11A623).
+    struct SoundSystem
+    {
+        Padding<0xD3C8> Unknown0;
+        GPointer<SoundOutput> Output;
+
+        // Null until the game makes it.
+        static SoundSystem* current() noexcept
+        {
+            return black::FrontEnd::soundSystem->get();
+        }
+
+        // Whether the sound player is there for playSound to play on.
+        bool playable() const noexcept
+        {
+            return Output && Output->Player;
+        }
+    };
+
+    static_assert(offsetof(SoundOutput, Player) == 0x38 && offsetof(SoundSystem, Output) == 0xD3C8);
+
     // A playing film's decoder, which shows a frame each FrameLength of its clock and steps
     // the clock by ClockStep each update (0x206180). Both are the game's when the film
     // starts.

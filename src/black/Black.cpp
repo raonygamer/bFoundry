@@ -128,7 +128,7 @@ namespace black
     constinit GFunction<void()>::Resolved FrontEnd::draw = { "FrontEnd::draw", Cdecl, { 0x00121E60, "8A 87 0F 39 00 00 84 C0 56 0F 84 ? ? ? ? 8A 87 13 39 00 00 84 C0 0F 84" } };
     // On the player at 0x2ED40C, while the byte at 0x2ED408 is 1.
     constinit GFunction<void()>::Resolved FrontEnd::rebuildText = { "FrontEnd::rebuildText", Cdecl, { 0x000ECA90, "A1 ? ? ? ? 85 C0 74 1C 8B 40 18 8B 08 56 8B 71 50" } };
-    constinit GPointer<bjit::Address>::Resolved FrontEnd::soundSystem = { "FrontEnd::soundSystem", 0x002D0D60 };
+    constinit GPointer<GPointer<layout::SoundSystem>>::Resolved FrontEnd::soundSystem = { "FrontEnd::soundSystem", 0x002D0D60 };
     // sprintf("%d", number), then plays the sound named that (0x1489D0, 0x148BF0).
     constinit GFunction<void(std::uint32_t)>::Resolved FrontEnd::playSound = { "FrontEnd::playSound", Cdecl, { 0x0011A610, "A1 ? ? ? ? 8B 54 24 04 8B 88 C8 D3 00 00" } };
     // Looks for "f_scroll", "f_map" and "p_scroll" in the name (0x2AC288, 0x2AC28C,

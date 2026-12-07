@@ -178,17 +178,11 @@ namespace foundry::ui::debug
         // player is there to play it.
         void playSound(black::FrontEnd::Sound sound)
         {
-            const bjit::Address* const system = black::FrontEnd::soundSystem.get();
-            if (!black::FrontEnd::playSound || !system || *system == 0)
+            const layout::SoundSystem* const system = layout::SoundSystem::current();
+            if (black::FrontEnd::playSound && system && system->playable())
             {
-                return;
+                black::FrontEnd::playSound(static_cast<std::uint32_t>(sound));
             }
-            const GPointer<const bjit::Address> audio(*system + 0xD3C8);
-            if (*audio == 0 || *GPointer<const bjit::Address>(*audio + 0x38) == 0)
-            {
-                return;
-            }
-            black::FrontEnd::playSound(static_cast<std::uint32_t>(sound));
         }
 
         // What selecting a row did: acted, which SNDSelect says, did nothing, which SNDError
