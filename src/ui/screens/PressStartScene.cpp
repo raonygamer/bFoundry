@@ -280,10 +280,7 @@ namespace foundry::ui::screens
         // The rails' frame, centred on the stage, as high as it: the rest is laid out in it.
         const NodeID frame = centred(tree, stage, "frame", 0.f, { RailSpan, Stage.Y });
 
-        // The selector, then what the rulers reveal as they part, cut to between their
-        // rails.
-        m_Selector = centred(tree, frame, "selector", SelectorTop, { RailSpan, SelectorBox.Y });
-        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X });
+        // What the rulers reveal as they part, cut to between their rails.
         m_Revealed = box(tree, frame, "revealed", { RailSpan, Stage.Y });
         tree.editTransform(m_Revealed).Clip = Rect{};
         const NodeID logo = centred(tree, m_Revealed, "logo", LogoTop, { 2.f * LogoHalf.X, LogoHalf.Y });
@@ -313,6 +310,9 @@ namespace foundry::ui::screens
             blueprint.construct(tree, holder);
             m_Rulers[index] = holder;
         }
+        // Over all, the selector, its lines running over the rulers' strips to their rails.
+        m_Selector = centred(tree, frame, "selector", SelectorTop, { RailSpan, SelectorBox.Y });
+        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X });
         setFont();
     }
 
