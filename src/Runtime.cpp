@@ -1,5 +1,6 @@
 #include <foundry/Runtime.hpp>
 
+#include "ui/screens/ConfirmScene.hpp"
 #include "ui/screens/LoadingScene.hpp"
 #include "ui/screens/PressStartScene.hpp"
 #include "ui/screens/TitleMenuScene.hpp"
@@ -10,6 +11,9 @@
 
 #include <bjit/Recompiler.hpp>
 
+#include <runner/Presentation.hpp>
+
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -65,13 +69,26 @@ namespace foundry
         m_Scenes.setGlyphs(&m_Features.interface().legends());
         m_Pages.replace(std::string(ui::screens::LoadingScene::Movie), &ui::screens::LoadingScene::make);
         m_Pages.replace(std::string(ui::screens::PressStartScene::Movie), &ui::screens::PressStartScene::make);
-        m_Pages.replace(std::string(ui::screens::TitleMenuScene::ContinueMovie), [this](GPointer<const char>)
+        // The title menus' QUIT asks the native confirmation, whose YES ends the run.
+        auto confirmations = std::make_shared<ui::screens::Confirmations>();
+        const std::function<void()> exit = [presentation = runner.Presentation]
         {
-            return ui::screens::TitleMenuScene::make(m_Events, ui::screens::TitleMenuSet::Continue);
+            if (presentation)
+            {
+                presentation->requestExit();
+            }
+        };
+        m_Pages.replace(std::string(ui::screens::TitleMenuScene::ContinueMovie), [this, confirmations, exit](GPointer<const char>)
+        {
+            return ui::screens::TitleMenuScene::make(m_Events, ui::screens::TitleMenuSet::Continue, confirmations, exit);
         });
-        m_Pages.replace(std::string(ui::screens::TitleMenuScene::NewProfileMovie), [this](GPointer<const char>)
+        m_Pages.replace(std::string(ui::screens::TitleMenuScene::NewProfileMovie), [this, confirmations, exit](GPointer<const char>)
         {
-            return ui::screens::TitleMenuScene::make(m_Events, ui::screens::TitleMenuSet::NewProfile);
+            return ui::screens::TitleMenuScene::make(m_Events, ui::screens::TitleMenuSet::NewProfile, confirmations, exit);
+        });
+        m_Pages.replace(std::string(ui::screens::ConfirmScene::Movie), [confirmations](GPointer<const char>)
+        {
+            return ui::screens::ConfirmScene::make(*confirmations);
         });
         const std::shared_ptr<ui::options::OptionPage> modsPage = m_Options.page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;

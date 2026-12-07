@@ -61,20 +61,29 @@ The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE siz
 
 A native takes the front end's three parameters (`FrontEnd::Parameters`). The scene writes `"0"` into each, as the movie set them, while no script call is pending.
 
+## Menu pages
+
+`MenuPageScene` (`src/ui/screens/MenuPageScene.hpp`) is what the front end's menu pages built on Main and TextAnim share, the title menus' parts below made general: the rulers, in and out with Main's frames, and the page right of the ruler_ line 2, which it carries. A page gives it a `MenuPageDesign`: its heading (the logo, a title in the logo's place, or none), a text under it wrapped to the selector's box, its rows and the one focused first, and its prompts (`MenuPrompt`: a `ButtonPromptBlueprint` and its label). Up and Down move the focus, wrapping; Confirm (`confirm(frontEnd, row)`) and Back (`goBack(frontEnd)`) are the page's, each saying whether it acted, which its sound says (SNDSelect or the back sound, SNDError where it did not). The title menu and the confirmation are built on it; the options pages are to come.
+
+## Confirmation
+
+`ConfirmScene`, in place of `confirmwarning` (InGameOn.bin) where the runtime asked the confirmation (`Confirmations`): a page asks one with its title, its text, the page to go back to and what YES does, then opens `ConfirmWarning`. The scene shows the title in the heading, the text under it, YES and NO, NO focused, and the SELECT, CONFIRM and BACK prompts. YES does what was asked; NO and Back open the page that asked. Where nothing was asked, as for the pause menu's quit and restart, which set up the movie through its own variables (`FEConfirmYesGameCode`, `FEConfirmNoPage`), the movie shows as before.
+
 ## Title menu
 
-`TitleMenuScene`, in place of `blacktitlemenu` (FEMain.bin), shown to a profile that has played, and `blacktitlemenu2`, shown to a new one. One scene serves both, with the set of buttons the movie's `PagePrepare` makes. It is built in layers; it has the behaviour (layer 1), the still screen (layer 2), the rulers, in and out, carrying the rest (layer 3), the selector and the focused row's highlight (layer 4), and the opening and closing (layer 5).
+`TitleMenuScene`, a `MenuPageScene`, in place of `blacktitlemenu` (FEMain.bin), shown to a profile that has played, and `blacktitlemenu2`, shown to a new one. One scene serves both, with the set of buttons the movie's `PagePrepare` makes. It is built in layers; it has the behaviour (layer 1), the still screen (layer 2), the rulers, in and out, carrying the rest (layer 3), the selector and the focused row's highlight (layer 4), and the opening and closing (layer 5).
 
 - **Buttons** (`include/foundry/ui/screens/TitleMenu.hpp`), top to bottom, each with an ID, a label and an action:
   - `blacktitlemenu`: `continue-mission` (`$FE_CONTINUEMISSION`, page `MissionModeSelect`), `options` (`$FE_OPTIONS`, `OptionsMenuXbox`), `operator-profile` (`$FE_OPERATORPROFILE`, `OperatorProfile`).
   - `blacktitlemenu2`: `start-mission` (`$FE_STARTMISSION`, page `Difficulty`), `options`.
+  - Then `quit` (`$FE_QUIT`), on both, which asks the confirmation with the game's quit texts (`$FE_QUIT`, `$FE_QUITWARNING`, as `SetupConfirmWarning('QuitConfirm')` sets them, `0x11A660`); its YES asks bRunner to end the run (`Presentation::requestExit`), its NO goes back to the title menu.
   - A label is a game string, a runtime or mod text, or literal text. An action opens a page, or is a callback, which calls the game through named `black::` functions and says whether it acted.
 - **Mods**: as it is made, each time the front end loads it, the scene publishes `TitleMenuBuilding` with its buttons and the set, and keeps what the handlers leave: they add, take away and reorder buttons, and set the one focused first.
 - **Prepare**: the second film, looped, and the attract mode, as PRESS START. SNDOpen sounds 9 frames in.
 - **Input**, from the page's first frame until it is let go or a page is asked for, as the movies' `BkMenuList.ProcessInput`:
   - Up and Down move the focus through the buttons, wrapping, with SNDChange; Left and Right have no neighbours.
   - Confirm does the focused button's action: SNDSelect where it acted, SNDError where it did not.
-  - Back plays SNDError: the title menu has no page to go back to.
+  - Back quits, as `quit` does, with the back sound; the prompts are SELECT, CONFIRM and QUIT, on Back's button.
 - **Pages**: an action that opens a page asks the front end for it (`FrontEnd::open`, `TargetPage` and `Requested`, as the movies' `FETargetPage` and `FEChangePage`), and the front end runs the transition and loads the page, which is a movie until it has a scene.
 - **Release**: SNDClose, then Main's frames 30 to 39, from frame 29, where it stopped open.
 

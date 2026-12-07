@@ -222,7 +222,7 @@ namespace foundry::ui
         std::unique_ptr<PageScene> made = entry->Make(loaded);
         if (!made)
         {
-            Logger::warn("ui: page {}: scene not made, movie shown", movie);
+            Logger::info("ui: page {}: no scene, movie shown", movie);
             return false;
         }
         PageSceneMade event(movie, *made);
