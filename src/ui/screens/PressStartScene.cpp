@@ -10,10 +10,13 @@
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/Animation.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
+#include <foundry/ui/scene/components/ButtonSelector.hpp>
 #include <foundry/ui/scene/components/Image.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 #include <cstdint>
 
 namespace foundry::ui::screens
@@ -85,6 +88,11 @@ namespace foundry::ui::screens
             { 0xEE, 0x10 },
             { 0xFF, 0x00 },
         } };
+
+        // The selector behind PRESS START: Main's ButtonSelector at (3.75, 110.15), its box,
+        // open, from (-176, -13) in it, 350 by 26.
+        constexpr Point SelectorCorner = { 148.2f, 337.85f };
+        constexpr Point SelectorSize = { 350.f, 26.f };
 
         // In Main at (0, 193.55), the field at (-255, -22), its bounds 514.95 wide: wraps,
         // as many lines as its height shows.
@@ -189,6 +197,8 @@ namespace foundry::ui::screens
 
         logoHalf(tree, stage, "logo left", texture, LogoLeft, LogoLeftUV);
         logoHalf(tree, stage, "logo right", texture, LogoRight, LogoRightUV);
+        m_Selector = placed(tree, stage, "selector", SelectorCorner, SelectorSize);
+        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded });
         const NodeID pressStart = field(tree, stage, PressStart, m_Strings[0]);
         tree.add<Animation>(pressStart, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
         m_PressStart = tree.parent(pressStart);
@@ -225,6 +235,7 @@ namespace foundry::ui::screens
         {
             text.refresh(nodes());
         }
+        showSelector();
         // Main's frame 124 shows it.
         const float opacity = m_Played >= OpenedAt || m_Released ? 1.f : 0.f;
         if (nodes().transform(m_PressStart).Opacity != opacity)
@@ -299,6 +310,23 @@ namespace foundry::ui::screens
     bool PressStartScene::playedOut() const
     {
         return m_Released && m_Played >= ClosedAt;
+    }
+
+    void PressStartScene::showSelector()
+    {
+        // Main's frame 124 plays it, from its next frame, until it stops open; Main's frame
+        // 125, as the page is let go, sends it to its last, which shows nothing.
+        float frame = 0.f;
+        if (!m_Released && m_Played >= OpenedAt)
+        {
+            frame = interface::MenuTiming::animations() ? std::floor((m_Played - OpenedAt) / FrameMilliseconds) : ButtonSelector::OpenFrame;
+        }
+        frame = std::min(frame, ButtonSelector::OpenFrame);
+        const ButtonSelector* const selector = std::as_const(nodes()).get<ButtonSelector>(m_Selector);
+        if (selector && selector->Frame != frame)
+        {
+            nodes().edit<ButtonSelector>(m_Selector)->Frame = frame;
+        }
     }
 
     bool PressStartScene::setFont()

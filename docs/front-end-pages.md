@@ -36,7 +36,7 @@ A page's movie runs at 33 ms a frame. `PageScene::movieMilliseconds` scales elap
 
 ## PRESS START
 
-`PressStartScene`, in place of `PressStart` (FEMain.bin), built in layers. It has the behaviour (layer 1), the still screen (layer 2): the logo, PRESS START and the legal text, over the front end's film, and PRESS START's pulse (layer 3). The selector, the rulers and the opening's reveal come next.
+`PressStartScene`, in place of `PressStart` (FEMain.bin), built in layers. It has the behaviour (layer 1), the still screen (layer 2): the logo, PRESS START and the legal text, over the front end's film, PRESS START's pulse (layer 3), and the selector behind it (layer 4). The rulers and the opening's reveal come next.
 
 The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE sizes. The movie's Main sits at (320.45, 240.7) on it.
 
@@ -45,6 +45,7 @@ The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE siz
   - PRESS START: `$FE_PRESSSTARTTOBEGIN`, size 15, `ff6f917c`, one line; bounds at (131.45, 338.7), 379 wide. Hidden until Main's frame 124. Its sprite (ch19) pulses over 30 frames, looped: each frame's colour transform multiplies by 1 − t and adds t × 254, toward white by frame 9 and back by 24, then holds. The scene keys the same multiply and add on the text's colour transform, by frame; Apt adds to the colours it draws at half intensity, so the add is halved too.
   - Legal: `$FE_LEGALSCREENTEXT`, size 14, white, wrapping; bounds at (63.45, 410.25), 514.95 by 40.8.
 - **Strings**: a `$` name is asked of the game's string lookup again each frame (`GameStringText`), as the movie did, so the text follows the language and the device in use: the runtime's rewording (`PromptWording`) makes START the controller's button or ENTER. The lookup keeps a string at one address while it does not change, so the text is set again only when that address does.
+- **Selector**: Main's ButtonSelector (ch13) at (3.75, 110.15), its box open from (-176, -13) in it, 350 by 26: a `ButtonSelector` there. Main's frame 124 plays it from its next frame to its 9th, where it stops open, on the movie's clock; with animations off it is open at once. Main's frame 125, as the page is let go, sends it to its 11th, which shows nothing.
 - **Lines**: the game's text drawing (`0xD7760`) advances a line by the text's size, with no leading. A line feed advances, a carriage return is skipped, and wrapping breaks between words at the field's width. Lines whose top falls below the field's height are not drawn. `Text::WrapWidth` and `Text::MaxHeight` do the same.
 
 - **Prepare** (the movie's `PagePrepare`): the second film (`FrontEndState::Film` 2), looped (`LoopFilm` 1), and the attract mode (`FrontEnd::AllowAttractMode` 1). SNDOpen sounds 9 frames in.
