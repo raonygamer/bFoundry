@@ -66,10 +66,11 @@ namespace foundry::ui::screens
         constexpr float RowSize = 15.f;
         constexpr Colour RowTint = shaded(0xFF6F917C);
 
-        // Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox), 28 apart, their
-        // labels, $FE_SELECT and $FE_CONFIRM, size 15, white. The device's glyphs stand as
-        // the footers had them: 20 across, 4 before the label.
-        constexpr float PromptPitch = 28.f;
+        // Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox), their labels,
+        // $FE_SELECT and $FE_CONFIRM, size 15, white; the movies have them 28 apart, the
+        // device's glyphs, larger than the movies', a little closer. The glyphs stand as the
+        // footers had them: 20 across, 4 before the label.
+        constexpr float PromptPitch = 25.f;
         constexpr float PromptSize = 15.f;
 
         // Each button's clip (BkMenuButton's movieClip, 19 frames). Its highlight, frames 1
