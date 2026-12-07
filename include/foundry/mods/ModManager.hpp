@@ -8,7 +8,6 @@
 #include <foundry/mods/Manifest.hpp>
 #include <foundry/mods/ModDiscovery.hpp>
 #include <foundry/mods/ModPreferences.hpp>
-#include <foundry/mods/ServiceTable.hpp>
 #include <foundry/platform/SharedLibrary.hpp>
 
 #include <foundry/Mod.hpp>
@@ -56,7 +55,7 @@ namespace foundry::mods
     // A mod whose manifest has "reloadable" starts as the user turns it on while the title
     // runs, where what it needs is loaded or starts too, and stops as the user turns it off,
     // where no loaded mod names it: its library is closed on a thread of its own once no
-    // title thread runs its hooks, nobody holds its services, and the system lets it go.
+    // title thread runs its hooks and the system lets it go.
     // Where any of that fails, the library stays, and the mod waits for the next run. One
     // whose "activation" is gameplay or frontend starts and stops that way as the game
     // enters and leaves a level's gameplay.
@@ -118,19 +117,12 @@ namespace foundry::mods
             return m_Preferences;
         }
 
-        // The services the runtime and the mods offer.
-        ServiceTable& services() noexcept
-        {
-            return m_Services;
-        }
-
     private:
         struct LoadedMod
         {
             InstalledMod Package;
             // A reloadable mod's, for it to be closed as it stops.
             std::optional<platform::SharedLibrary> Library;
-            std::unique_ptr<ModServices> Services;
             std::unique_ptr<hooks::OwnedHookGroup> Hooks;
             std::unique_ptr<ModContext> Context;
             const ModModule* Module = nullptr;
@@ -159,7 +151,7 @@ namespace foundry::mods
         void applyLive();
         // Stops the started mod at index while the title runs and closes its library after.
         void stopLive(std::size_t index);
-        // Withdraws a reloadable mod's services and symbols, its hooks removed, and closes its
+        // Withdraws a reloadable mod's symbols, its hooks removed, and closes its
         // library on a thread of its own once nothing runs its code.
         void closeLater(std::unique_ptr<LoadedMod> mod);
         // Whether mod's activation lets it run now: always, where it is always active.
@@ -177,7 +169,6 @@ namespace foundry::mods
         std::filesystem::path m_Mods;
         Manifest m_Runtime;
         GSymbolTable& m_Symbols;
-        ServiceTable m_Services;
         // In the order they started.
         std::vector<std::unique_ptr<LoadedMod>> m_Started;
         ModPreferences m_Preferences;

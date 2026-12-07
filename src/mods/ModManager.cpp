@@ -44,7 +44,6 @@ namespace foundry::mods
         {
             mod->Module->Stop();
             mod->Hooks.reset();
-            m_Services.withdraw(mod.get());
             // bJIT keeps the functions of the hooks it removed until it goes, after this.
             if (mod->Library)
             {
@@ -446,14 +445,13 @@ namespace foundry::mods
 
     void ModManager::closeLater(std::unique_ptr<LoadedMod> mod)
     {
-        std::vector<std::shared_ptr<const void>> services = m_Services.withdraw(mod.get());
         auto unload = std::make_unique<Unload>();
         unload->UUID = mod->Package.Info.UUID;
         Unload& state = *unload;
         bjit::HookManager& hooks = m_Runner.Recompiler->hookManager();
         // Its context and the rest go there too, after the wait, as its hooks may still use
         // them on other threads.
-        unload->Worker = std::jthread([&state, &hooks, &revision = m_Revision, mod = std::move(mod), services = std::move(services)]() mutable
+        unload->Worker = std::jthread([&state, &hooks, &revision = m_Revision, mod = std::move(mod)]() mutable
         {
             using namespace std::chrono_literals;
             const std::string name = std::format("{} {}", mod->Package.Info.Name, mod->Package.Info.VersionText);
@@ -461,21 +459,16 @@ namespace foundry::mods
             // The title's threads leave its hooks within a frame, unless one of them is in a
             // hook that wraps a long call.
             const bool left = hooks.waitForHooks(5s);
-            const bool held = std::ranges::any_of(services, [](const std::shared_ptr<const void>& service)
-            {
-                return service.use_count() > 1;
-            });
-            services.clear();
             if (!left)
             {
                 // A thread may still use its context in a hook: kept with the library.
                 (void)mod.release();
             }
             mod.reset();
-            if (!left || held)
+            if (!left)
             {
                 library.keep();
-                Logger::warn("mods: {} library kept loaded: {}", name, !left ? "thread still in hooks" : "services still held");
+                Logger::warn("mods: {} library kept loaded: thread still in hooks", name);
                 state.Result = Unload::State::Kept;
                 revision.fetch_add(1, std::memory_order_release);
                 return;
@@ -522,7 +515,7 @@ namespace foundry::mods
             Logger::error("mods: {} {}: no FoundryQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
             return false;
         }
-        // From Start on, its hooks and services may run from the library: kept until the
+        // From Start on, its hooks may run from the library: kept until the
         // process exits, or closed once a reloadable mod has stopped.
         auto loaded = std::make_unique<LoadedMod>();
         if (mod.Info.Reloadable)
@@ -535,13 +528,12 @@ namespace foundry::mods
         }
         loaded->Package = mod;
         loaded->Module = module;
-        loaded->Services = std::make_unique<ModServices>(m_Services, loaded.get());
         loaded->Hooks = std::make_unique<hooks::OwnedHookGroup>(*m_Runner.Recompiler);
         const std::string& name = loaded->Package.Info.ID.empty() ? loaded->Package.Info.UUID : loaded->Package.Info.ID;
         std::filesystem::path data = m_Mods / "data" / name;
         std::error_code error;
         std::filesystem::create_directories(data, error);
-        loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), *loaded->Services, m_Symbols, *loaded->Hooks });
+        loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), m_Symbols, *loaded->Hooks });
         if (!module->Start(*loaded->Context))
         {
             Logger::error("mods: {} {} start failed", mod.Info.Name, mod.Info.VersionText);
@@ -552,7 +544,6 @@ namespace foundry::mods
                 closeLater(std::move(loaded));
                 return false;
             }
-            m_Services.withdraw(loaded.get());
             return false;
         }
         Logger::info("mods: started {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? " (bundled)" : "");

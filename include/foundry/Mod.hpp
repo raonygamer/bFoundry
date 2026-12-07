@@ -40,29 +40,7 @@
 namespace foundry
 {
     // The manifest's "api_version" for this ABI.
-    inline constexpr std::uint32_t ModABIVersion = 27;
-
-    // What mods offer each other, by name: a name says which interface a service has, and
-    // a new interface takes a new name, as "example.service.2". Thread-safe.
-    class ServiceRegistry
-    {
-    public:
-        virtual ~ServiceRegistry() = default;
-
-        // Offers service under name, until the mod that offers it stops. False where the
-        // name is taken.
-        virtual bool publish(std::string_view name, std::shared_ptr<const void> service) = 0;
-
-        // The service offered under name, or null. The service stays usable for as long as
-        // it is held, though its mod may stop offering it.
-        virtual std::shared_ptr<const void> find(std::string_view name) const = 0;
-
-        template <typename Service>
-        std::shared_ptr<const Service> find(std::string_view name) const
-        {
-            return std::static_pointer_cast<const Service>(find(name));
-        }
-    };
+    inline constexpr std::uint32_t ModABIVersion = 28;
 
     // What a mod is started with. Valid until the mod stops.
     struct ModContext
@@ -74,7 +52,6 @@ namespace foundry
         std::filesystem::path Directory;
         // A folder for what the mod keeps between runs, made if missing.
         std::filesystem::path DataDirectory;
-        ServiceRegistry& Services;
         // The game's symbols, which the runtime and the mods name. What the mod names stays
         // named while it or any other holds it, as the mod lets go of its own as it stops.
         GSymbolTable& Symbols;
@@ -99,7 +76,7 @@ namespace foundry
         // on the title's thread, and its library is closed after, once no title thread runs
         // its hooks: its Stop leaves nothing that runs its code. It destroys its
         // ModSettingsPage, joins its own threads, and takes back whatever of it the runtime,
-        // bRunner or another mod would call, other than its hooks, services and symbols,
+        // bRunner or another mod would call, other than its hooks and symbols,
         // which go by themselves. Its library may then be loaded again, its state anew.
         void (*Stop)();
 

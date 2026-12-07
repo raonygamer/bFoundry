@@ -190,7 +190,6 @@ add_library(bFoundry SHARED
     src/mods/ModPreferences.cpp
     src/mods/ModVersion.cpp
     src/mods/PackageImport.cpp
-    src/mods/ServiceTable.cpp
     src/mods/VersionRange.cpp
     src/mods/ZIPReader.cpp
     src/platform/SharedLibrary.cpp

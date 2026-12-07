@@ -32,7 +32,7 @@ namespace foundry::platform
         }
 
         // Keeps the library loaded until the process exits, for code of it that stays in use:
-        // hooks, services. Its functions are no longer looked up after.
+        // hooks. Its functions are no longer looked up after.
         void keep() noexcept;
 
         // Closes the library now, as the destructor would, and says whether it left the

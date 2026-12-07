@@ -14,9 +14,6 @@
 // translations of the keys, and the files it has for the game.
 namespace foundry
 {
-    // The I18n service's name, in ServiceRegistry.
-    inline constexpr std::string_view I18nService = "foundry.i18n.1";
-
     // What a language has: the runtime's and mods' own texts, the game's text, the game's
     // speech.
     enum class TextDomain : std::uint32_t
