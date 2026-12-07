@@ -278,8 +278,8 @@ namespace foundry::text
                     sources[i]->decodePixels();
                     if (!m_FaceSources[i] || !(*m_FaceSources[i] == *sources[i]))
                     {
-                        // The first font is the big one.
-                        std::unique_ptr<FontFace> face = FontCache::load(m_Folder, *sources[i], i == 0);
+                        // The first font is the big one, whose symbols the small one takes.
+                        std::unique_ptr<FontFace> face = FontCache::load(m_Folder, *sources[i], i == 0, m_FaceSources[0].get());
                         m_Faces[i] = std::move(face);
                         m_FaceSources[i] = m_Faces[i] ? sources[i] : nullptr;
                     }

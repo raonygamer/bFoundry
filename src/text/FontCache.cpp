@@ -17,7 +17,7 @@ namespace foundry::text
     {
         // Raised whenever the outlines' format or the reconstruction changes, so that faces
         // an earlier one built are built again.
-        constexpr std::uint32_t Revision = 1;
+        constexpr std::uint32_t Revision = 2;
         // What a face's table checksums add up to, as the head table's adjustment makes them.
         constexpr std::uint32_t Checksum = 0xB1B0AFBA;
         // The table that holds the fingerprint a face was built from.
@@ -127,7 +127,7 @@ namespace foundry::text
         }
     }
 
-    std::unique_ptr<FontFace> FontCache::load(const std::filesystem::path& folder, const BitmapFace& source, bool big)
+    std::unique_ptr<FontFace> FontCache::load(const std::filesystem::path& folder, const BitmapFace& source, bool big, const BitmapFace* bigSource)
     {
         const std::uint64_t key = fingerprint(source, big);
         const std::filesystem::path path = folder / (big ? "Big.ttf" : "Small.ttf");
@@ -138,7 +138,7 @@ namespace foundry::text
                 return face;
             }
         }
-        std::vector<std::uint8_t> bytes = ScalableFont::build(source, big ? "BLACK Retail Big" : "BLACK Retail Small", key);
+        std::vector<std::uint8_t> bytes = ScalableFont::build(source, big ? "BLACK Retail Big" : "BLACK Retail Small", key, big ? nullptr : bigSource);
         if (bytes.empty())
         {
             return nullptr;

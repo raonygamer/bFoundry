@@ -6,6 +6,7 @@
 #include <bit>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
 #include <tuple>
 
@@ -19,6 +20,33 @@ namespace foundry::text
         int units(double value)
         {
             return int(std::lround(std::clamp(value * EM, -16000., 16000.)));
+        }
+
+        // The small font's ©, ® and ™, which it draws too small to trace, the C and R
+        // touching their rings: traced from the big font's instead.
+        constexpr std::array<std::uint16_t, 3> Borrowed = { 0xA9, 0xAE, 0x2122 };
+
+        // The big font's glyph of code, where it is one borrowed, fitted into cell; none
+        // otherwise.
+        std::optional<Outline> borrow(const BitmapFace* big, std::uint16_t code, GlyphCell cell)
+        {
+            if (!big || std::ranges::find(Borrowed, code) == Borrowed.end())
+                return std::nullopt;
+            const auto found = big->Glyphs.find(code);
+            if (found == big->Glyphs.end() || !found->second.Cell.H || !found->second.Cell.W)
+                return std::nullopt;
+            const GlyphCell from = found->second.Cell;
+            std::optional<Outline> outline = OutlineTracer::trace(*big, from);
+            if (!outline || outline->empty())
+                return std::nullopt;
+            const double across = double(cell.W) / from.W, down = double(cell.H) / from.H;
+            for (auto& contour : *outline)
+                for (auto& point : contour)
+                {
+                    point.X *= across;
+                    point.Y *= down;
+                }
+            return outline;
         }
 
         struct Bounds
@@ -169,7 +197,7 @@ namespace foundry::text
         }
     }
 
-    std::vector<std::uint8_t> ScalableFont::build(const BitmapFace& face, std::string_view family, std::uint64_t fingerprint)
+    std::vector<std::uint8_t> ScalableFont::build(const BitmapFace& face, std::string_view family, std::uint64_t fingerprint, const BitmapFace* big)
     {
         if (face.Glyphs.empty() || face.Glyphs.size() > 4096 || face.Width <= 0 || face.Height <= 0 || family.empty() || family.size() > 100)
             return {};
@@ -182,6 +210,17 @@ namespace foundry::text
         {
             if (code == 0 || code == 65535 || (code >= 0xd800 && code <= 0xdfff) || g.Artwork)
                 continue;
+            if (g.Cell.H && g.Cell.W)
+                if (const auto lent = borrow(big, code, g.Cell))
+                {
+                    auto glyph = encode(face, g, *lent, baseline);
+                    if (glyph.Points)
+                    {
+                        codes.emplace(code, static_cast<int>(glyphs.size()));
+                        glyphs.push_back(std::move(glyph));
+                        continue;
+                    }
+                }
             auto key = std::tuple{ g.Cell, g.Left, g.Top, g.Advance };
             if (auto it = aliases.find(key); it != aliases.end())
             {
