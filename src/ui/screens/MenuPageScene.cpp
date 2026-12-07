@@ -43,21 +43,26 @@ namespace foundry::ui::screens
         // g_BLACK_Logo, of the front end's shared common movie (Common.bin): one shape,
         // 256 by 32, showing its image 21, BLACK_Logo.tif, the top eighth of common's only
         // texture page, mapped whole, its mesh at half intensity; Main has it at 0.75, its
-        // top left a little in from the column, at its top.
+        // top left a little in from the column, at its top. The in-game menus show Core's,
+        // half the size, at 1.5: the same. Its letters start 20 into the image.
         constexpr std::string_view LogoMovie = "common";
         constexpr Point LogoSize = { 256.f, 32.f };
+        constexpr float LogoScale = 0.75f;
         constexpr Rect LogoUV = { 0.f, 0.f, 1.f, 0.125f };
         constexpr float LogoLeft = 6.3f;
+        constexpr float LogoLetters = 20.f;
 
         // The buttons' text fields, under the logo, 25 apart: size 15, ff6f917c, left
         // aligned, their text 4 in.
         constexpr float RowsBelowLogo = 67.f;
-        // A title, in the game's first font, under the logo; a text under it, white, both
-        // wrapped to the selector's box; the rows a gap under what is above them.
+        // confirmwarning's &FE_CONFIRMTITLE, in the game's first font, size 30, right under
+        // the logo, and &FE_CONFIRMMESSAGE, size 15, both white: each in its field, wrapped
+        // across it, FieldInset in at either side. The title's field reaches down to the
+        // message's, where the movie overlaps them; the message's to the rows.
         constexpr float TitleSize = 30.f;
         constexpr float BodySize = 15.f;
-        constexpr float TextGap = 12.f;
-        constexpr float RowsGap = 20.f;
+        constexpr Point TitleField = { 238.f, 60.6f };
+        constexpr Point MessageField = { 299.f, 86.8f };
         constexpr float RowSize = 15.f;
         constexpr Colour RowTint = shaded(0xFF6F917C);
 
@@ -136,10 +141,10 @@ namespace foundry::ui::screens
             return keys[std::min(static_cast<std::size_t>(std::max(frame, 0.f)), Extent - 1)];
         }
 
-        // Main's rulers, its Rolling number& bar (d1) and its ruler_ line 2 (d5), where its
-        // frames put them, each key held until the next: in from the right over frames 0 to
-        // 11, held until 20, parted to the left by 29, where they rest open; let go, back
-        // off to the right by 39. At rest, each stands on its own side of the window between
+        // Main's rulers, its left one (d1: FEMain's Rolling number& bar, InGameOn's
+        // Ruler_Line1) and its ruler_ line 2, where its frames put them, each key held until
+        // the next: in from the right over frames 0 to 11, held until 20, parted to the left
+        // by 29, where they rest open; let go, back off to the right by 39. At rest, each stands on its own side of the window between
         // their rails, through which the film shows as it is; their curtains hang out to
         // either side, under the rest. The window runs between the rails' edges that face
         // it, the rulers at its sides, their points as far down as Main has them; they move
@@ -150,7 +155,8 @@ namespace foundry::ui::screens
             Point RollingBar, Line;
         };
 
-        constexpr std::array<RulerKey, 31> RulerKeys = { {
+        // FEMain's Main.
+        constexpr std::array<RulerKey, 31> FrontEndRulerKeys = { {
             { 0, { 784.2f, 245.35f }, { 726.35f, 229.45f } },
             { 1, { 677.7f, 245.35f }, { 627.6f, 229.2f } },
             { 2, { 581.35f, 245.35f }, { 538.25f, 228.95f } },
@@ -183,8 +189,48 @@ namespace foundry::ui::screens
             { 38, { 777.6f, 246.25f }, { 722.8f, 228.f } },
             { 39, { 784.2f, 246.25f }, { 727.9f, 228.f } },
         } };
-        constexpr RulerKey Rest = RulerKeys[20];
-        static_assert(Rest.Frame == 29);
+        // InGameOn's Main (confirmwarning's): its rulers level throughout.
+        constexpr std::array<RulerKey, 31> InGameRulerKeys = { {
+            { 0, { 840.f, 245.3f }, { 777.1f, 228.7f } },
+            { 1, { 727.2f, 245.3f }, { 673.f, 228.7f } },
+            { 2, { 625.1f, 245.3f }, { 578.8f, 228.7f } },
+            { 3, { 533.8f, 245.3f }, { 494.5f, 228.7f } },
+            { 4, { 453.2f, 245.3f }, { 420.2f, 228.7f } },
+            { 5, { 383.4f, 245.3f }, { 355.7f, 228.7f } },
+            { 6, { 324.3f, 245.3f }, { 301.1f, 228.7f } },
+            { 7, { 276.f, 245.3f }, { 256.5f, 228.7f } },
+            { 8, { 238.3f, 245.3f }, { 221.8f, 228.7f } },
+            { 9, { 211.5f, 245.3f }, { 197.f, 228.7f } },
+            { 10, { 195.4f, 245.3f }, { 182.1f, 228.7f } },
+            { 11, { 190.f, 245.3f }, { 177.1f, 228.7f } },
+            { 21, { 181.6f, 245.3f }, { 189.8f, 228.7f } },
+            { 22, { 174.2f, 245.3f }, { 200.8f, 228.7f } },
+            { 23, { 167.8f, 245.3f }, { 210.5f, 228.7f } },
+            { 24, { 162.4f, 245.3f }, { 218.7f, 228.7f } },
+            { 25, { 157.9f, 245.3f }, { 225.3f, 228.7f } },
+            { 26, { 154.4f, 245.3f }, { 230.5f, 228.7f } },
+            { 27, { 152.f, 245.3f }, { 234.2f, 228.7f } },
+            { 28, { 150.5f, 245.3f }, { 236.4f, 228.7f } },
+            { 29, { 150.f, 245.3f }, { 237.2f, 228.7f } },
+            { 30, { 281.1f, 245.3f }, { 339.8f, 228.7f } },
+            { 31, { 398.4f, 245.3f }, { 431.6f, 228.7f } },
+            { 32, { 501.9f, 245.3f }, { 512.6f, 228.7f } },
+            { 33, { 591.6f, 245.3f }, { 582.8f, 228.7f } },
+            { 34, { 667.5f, 245.3f }, { 642.1f, 228.7f } },
+            { 35, { 729.6f, 245.3f }, { 690.8f, 228.7f } },
+            { 36, { 777.9f, 245.3f }, { 728.5f, 228.7f } },
+            { 37, { 812.4f, 245.3f }, { 755.5f, 228.7f } },
+            { 38, { 833.1f, 245.3f }, { 771.8f, 228.7f } },
+            { 39, { 840.f, 245.3f }, { 777.1f, 228.7f } },
+        } };
+        // Each Main's key at its frame 29.
+        constexpr std::size_t RestKey = 20;
+        static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29);
+
+        std::span<const RulerKey> rulerKeys(MenuRulers rulers) noexcept
+        {
+            return rulers == MenuRulers::InGame ? std::span<const RulerKey>(InGameRulerKeys) : std::span<const RulerKey>(FrontEndRulerKeys);
+        }
 
         // The movie's frame.
         constexpr float FrameMilliseconds = 33.f;
@@ -207,7 +253,8 @@ namespace foundry::ui::screens
     MenuPageScene::MenuPageScene(const MenuPageDesign& design) :
         m_Focus(design.Rows.empty() ? 0 : std::min(design.Focus, design.Rows.size() - 1)),
         m_RowPitch(design.RowPitch),
-        m_TextAnim(design.TextAnim)
+        m_TextAnim(design.TextAnim),
+        m_RulerMotion(design.Rulers)
     {
         const float over = selectorOver(m_RowPitch);
         NodeTree& tree = nodes();
@@ -220,12 +267,13 @@ namespace foundry::ui::screens
         // Under the rest, their curtains with them.
         const RulerBlueprint left = ruler(design.LeftRuler);
         const RulerBlueprint lineRuler = ruler(RulerType::Line);
-        const float windowLeft = Rest.RollingBar.X + left.railEdge();
+        const RulerKey& rest = rulerKeys(m_RulerMotion)[RestKey];
+        const float windowLeft = rest.RollingBar.X + left.railEdge();
         const NodeID window = tree.create(rulersStage, "rulers");
         Layout& windowLayout = tree.editLayout(window);
-        windowLayout.Width = Length::fixed(Rest.Line.X + lineRuler.railEdge() - windowLeft);
+        windowLayout.Width = Length::fixed(rest.Line.X + lineRuler.railEdge() - windowLeft);
         windowLayout.Margin.Left = windowLeft;
-        for (const auto& [blueprint, at, side] : { std::tuple{ left, Rest.RollingBar, 0.f }, std::tuple{ lineRuler, Rest.Line, 1.f } })
+        for (const auto& [blueprint, at, side] : { std::tuple{ left, rest.RollingBar, 0.f }, std::tuple{ lineRuler, rest.Line, 1.f } })
         {
             const NodeID holder = tree.create(window, "ruler");
             Layout& holderLayout = tree.editLayout(holder);
@@ -242,7 +290,7 @@ namespace foundry::ui::screens
         // the menu, the logo with the rows under it, from the top, growing down, and the
         // prompts, from the bottom, growing up. The rows show as many as fit above the
         // prompts, scrolling to the focus.
-        const float pageEdge = Rest.Line.X + lineRuler.railBack();
+        const float pageEdge = rest.Line.X + lineRuler.railBack();
         const NodeID right = tree.create(scaled, "right-of-centre");
         Layout& rightLayout = tree.editLayout(right);
         rightLayout.Width = Length::fraction(0.5f);
@@ -256,14 +304,15 @@ namespace foundry::ui::screens
 
         const NodeID menu = tree.create(m_Page, "menu");
         tree.add<Stack>(menu, Stack{});
-        // The logo, the title and the text, each under the last.
-        float rowsGap = RowsBelowLogo;
-        bool first = true;
+        // The logo, the title and the text, each under the last, the rows under them.
+        const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
+        const float labels = select.Slot + select.Gap;
+        float rowsGap = 0.f;
         if (design.Logo)
         {
-            const Point size = LogoSize * design.LogoScale;
-            const NodeID logoNode = box(tree, menu, "logo", size);
-            tree.editLayout(logoNode).Margin.Left = LogoLeft;
+            const NodeID logoNode = box(tree, menu, "logo", LogoSize * LogoScale);
+            // A little in from the column; over a title, its letters where the title's start.
+            tree.editLayout(logoNode).Margin.Left = design.Title ? FieldTextLeft - LogoLetters * LogoScale : LogoLeft;
             if (const bjit::Address logo = texturePage(LogoMovie, 0); logo != 0)
             {
                 tree.add<Image>(logoNode, Image{ .ID = logo, .UV = LogoUV, .Tint = Shaded });
@@ -272,14 +321,12 @@ namespace foundry::ui::screens
             {
                 Logger::warn("ui: menu page: {} texture not loaded", LogoMovie);
             }
-            first = false;
+            rowsGap = RowsBelowLogo;
         }
-        // The title from the column, as the prompts' glyphs; the text where the rows' labels
-        // and the prompts' start.
-        const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
-        const float labels = select.Slot + select.Gap;
-        const float wrap = SelectorBox.X - SelectorInset - FieldTextLeft;
-        for (const auto& [shown, name, size, big, left] : { std::tuple{ &design.Title, "title", TitleSize, true, FieldTextLeft }, std::tuple{ &design.Body, "body", BodySize, false, labels } })
+        // The title from the column, as the prompts' glyphs, in its field, which runs down to
+        // the text's; the text where the rows' labels and the prompts' start, in its field,
+        // the rows right under it.
+        for (const auto& [shown, name, size, big, left, field] : { std::tuple{ &design.Title, "title", TitleSize, true, FieldTextLeft, TitleField }, std::tuple{ &design.Body, "body", BodySize, false, labels, MessageField } })
         {
             if (!*shown)
             {
@@ -288,15 +335,10 @@ namespace foundry::ui::screens
             const NodeID text = tree.create(menu, name);
             Layout& textLayout = tree.editLayout(text);
             textLayout.Width = Length::fit();
-            textLayout.Height = Length::fit();
-            textLayout.Margin = { left, first ? 0.f : TextGap, 0.f, 0.f };
-            tree.add<Text>(text, Text{ .Size = size, .Tint = Shaded, .WrapWidth = wrap });
+            textLayout.Height = Length::fixed(field.Y);
+            textLayout.Margin.Left = left;
+            tree.add<Text>(text, Text{ .Size = size, .Tint = Shaded, .WrapWidth = field.X - 2.f * FieldInset.X });
             addLabel(text, **shown, big);
-            rowsGap = RowsGap;
-            first = false;
-        }
-        if (first)
-        {
             rowsGap = 0.f;
         }
 
@@ -435,10 +477,12 @@ namespace foundry::ui::screens
         const float played = std::max(m_Played, 0.f) / FrameMilliseconds;
         const float frame = m_Released ? std::min(OpenFrame + played, static_cast<float>(LastFrame)) : std::min(played, static_cast<float>(OpenFrame));
         const float whole = std::floor(frame);
-        const RulerKey& from = heldKey(std::span(RulerKeys), static_cast<std::uint32_t>(whole));
-        const RulerKey& to = heldKey(std::span(RulerKeys), static_cast<std::uint32_t>(whole) + 1);
+        const std::span<const RulerKey> keys = rulerKeys(m_RulerMotion);
+        const RulerKey& rest = keys[RestKey];
+        const RulerKey& from = heldKey(keys, static_cast<std::uint32_t>(whole));
+        const RulerKey& to = heldKey(keys, static_cast<std::uint32_t>(whole) + 1);
         const float u = frame - whole;
-        const std::array<Point, 2> moved = { from.RollingBar + (to.RollingBar - from.RollingBar) * u - Rest.RollingBar, from.Line + (to.Line - from.Line) * u - Rest.Line };
+        const std::array<Point, 2> moved = { from.RollingBar + (to.RollingBar - from.RollingBar) * u - rest.RollingBar, from.Line + (to.Line - from.Line) * u - rest.Line };
         NodeTree& tree = nodes();
         for (std::size_t index = 0; index < m_Rulers.size(); index++)
         {

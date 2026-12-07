@@ -25,25 +25,34 @@ namespace foundry::ui::screens
         MenuLabel Label;
     };
 
+    // Whose Main moves a menu page's rulers: the front end's (FEMain's movies) or the in-game
+    // menus' (InGameOn's), which bring them in less far and rest them further right.
+    enum class MenuRulers
+    {
+        FrontEnd,
+        InGame
+    };
+
     // What a menu page shows, right of its ruler, top to bottom: the game's logo, a title, a
     // text, its rows, of which Focus is focused as it opens, and, at its foot, its prompts;
-    // and how: the logo's scale, the rows' pitch, whether TextAnim brings the rows in with
-    // their flashes and markers, and the ruler on the left.
+    // and how: the rows' pitch, whether TextAnim brings the rows in with their flashes and
+    // markers, the ruler on the left and whose Main moves the rulers.
     struct MenuPageDesign
     {
-        // The logo, from the front end's common movie, at LogoScale of its 256 by 32.
+        // The logo, 192 by 24 (common's at 0.75, Core's at 1.5).
         bool Logo = true;
-        float LogoScale = 0.75f;
-        // In the game's first font ("ITC Machine Std"), white, wrapped to the selector's box,
-        // where set.
+        // In the game's first font ("ITC Machine Std"), white, in the movie's title field,
+        // where set; the logo's letters line up with it.
         std::optional<MenuLabel> Title;
-        // In the menus' font, white, wrapped to the selector's box, where set.
+        // In the menus' font, white, in the movie's message field, where set; the rows under
+        // the field, however many lines it fills.
         std::optional<MenuLabel> Body;
         std::vector<MenuLabel> Rows;
         std::size_t Focus = 0;
         float RowPitch = 25.f;
         bool TextAnim = true;
         scene::RulerType LeftRuler = scene::RulerType::RollingBar;
+        MenuRulers Rulers = MenuRulers::FrontEnd;
         std::vector<MenuPrompt> Prompts;
     };
 
@@ -176,6 +185,7 @@ namespace foundry::ui::screens
         bool m_HasFont = false;
         float m_RowPitch;
         bool m_TextAnim;
+        MenuRulers m_RulerMotion;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;
         // TextAnim's frame, which plays on from the page's start, let go or not.

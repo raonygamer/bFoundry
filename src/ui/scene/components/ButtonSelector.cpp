@@ -82,6 +82,13 @@ namespace foundry::ui::scene
                 return keys.back();
             }
             const Key& from = keys[index];
+            // Apt shows a frame's key as it is. Between frames the scene moves on toward the
+            // next, but a key that shows nothing is held: the next comes in at once, as the
+            // movie cuts there, not swept in from wherever the hidden one stood.
+            if (from.Opacity == 0.f && from.BoxOpacity == 0.f)
+            {
+                return from;
+            }
             const Key& to = keys[index + 1];
             const float u = frame - static_cast<float>(index);
             return { mix(from.BoxWidth, to.BoxWidth, u), mix(from.BoxHeight, to.BoxHeight, u), mix(from.BoxOpacity, to.BoxOpacity, u), mix(from.BarAt, to.BarAt, u), mix(from.BarHeight, to.BarHeight, u), mix(from.LeftFrom, to.LeftFrom, u), mix(from.LeftTo, to.LeftTo, u), mix(from.RightFrom, to.RightFrom, u), mix(from.RightTo, to.RightTo, u), mix(from.Opacity, to.Opacity, u) };

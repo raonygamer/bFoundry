@@ -14,16 +14,15 @@ namespace foundry::ui::screens
 
         constexpr std::size_t YesRow = 0;
         constexpr std::size_t NoRow = 1;
-        // As the movie has it: the logo at twice the title menu's, its rows further apart,
-        // brought in by Main alone, with no TextAnim, and Core's Ruler_Line1 on the left.
-        constexpr float LogoScale = 1.5f;
+        // As the movie has it: its rows further apart, brought in by Main alone, with no
+        // TextAnim, Core's Ruler_Line1 on the left, and the rulers as InGameOn's Main moves
+        // them.
         constexpr float RowPitch = 30.f;
 
         MenuPageDesign design(const Confirmation& confirmation)
         {
             return {
                 .Logo = true,
-                .LogoScale = LogoScale,
                 .Title = confirmation.Title,
                 .Body = confirmation.Body,
                 .Rows = { MenuLabel::gameString("$FE_YES"), MenuLabel::gameString("$FE_NO") },
@@ -31,6 +30,7 @@ namespace foundry::ui::screens
                 .RowPitch = RowPitch,
                 .TextAnim = false,
                 .LeftRuler = scene::RulerType::PlainBar,
+                .Rulers = MenuRulers::InGame,
                 .Prompts = {
                     { ButtonPromptBlueprint::select({}), MenuLabel::gameString("$FE_SELECT") },
                     { ButtonPromptBlueprint::confirm({}), MenuLabel::gameString("$FE_CONFIRM") },
