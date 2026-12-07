@@ -1,13 +1,22 @@
 #include "LoadingScene.hpp"
 
+#include <foundry/GPointer.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/game/NameHash.hpp>
+#include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/Animation.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
 #include <foundry/ui/scene/components/Fill.hpp>
 #include <foundry/ui/scene/components/Image.hpp>
+#include <foundry/ui/scene/components/Stack.hpp>
+#include <foundry/ui/scene/components/Text.hpp>
 
 #include <cmath>
+#include <cstring>
 #include <memory>
 #include <numbers>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace foundry::ui::screens
@@ -238,6 +247,37 @@ namespace foundry::ui::screens
             { 1, { 238.75f, 59.8f }, 34 },
         } };
 
+        // LOADING, the line under it and the squares along the line's end, as the movie
+        // places them on its stage: one group, which UI SCALE sizes, its own size and place
+        // the movie's.
+        constexpr Rect Bar = { 53.95f, 340.5f, 532.1f, 34.6f };
+        // The movie's text field, at the group's top left: the string named, in the game's
+        // first font.
+        constexpr std::string_view LabelName = "FE_LOADING";
+        constexpr float LabelSize = 30.f;
+        // LOADING's opacity, by frame: down to half and back, over 40.
+        constexpr std::size_t PulseFrames = 40;
+        // The line: its square stretched, centred under the text at the group's bottom.
+        constexpr Point LineSize = { 530.2f, 2.f };
+        // The squares, the movie's 8 at 0.571 times 1.75, 20 of its units apart at 0.571,
+        // centred on (545.23, 365.05) the first.
+        constexpr std::size_t SquareCount = 4;
+        constexpr float SquareSize = 8.f;
+        constexpr float SquareSpacing = 0.571f * 20.f - SquareSize;
+        constexpr Point FirstSquare = { 545.23f, 365.05f };
+        // A run of the squares, which loops.
+        constexpr std::size_t RunFrames = 25;
+        // The opacities a square goes through after it lights, two frames each.
+        constexpr std::array<float, 4> Trail = { 1.f, 178.f / 255.f, 127.f / 255.f, 76.f / 255.f };
+        // The first's, which skips the third.
+        constexpr std::array<float, 4> FirstTrail = { 1.f, 178.f / 255.f, 76.f / 255.f, 76.f / 255.f };
+
+        // Where a box of size sits in parent at its top left corner, as a layout aligns it.
+        Point alignment(Point corner, Point size, Point parent) noexcept
+        {
+            return { corner.X / (parent.X - size.X), corner.Y / (parent.Y - size.Y) };
+        }
+
         std::shared_ptr<const AnimationClip> flight(const std::array<ArcKey, FlightFrames>& arc)
         {
             auto clip = std::make_shared<AnimationClip>();
@@ -272,6 +312,62 @@ namespace foundry::ui::screens
             AnimationTrack shown{ .Property = AnimatedProperty::Visible, .Keys = { { 0.f, 1.f } } };
             clip->Tracks = { std::move(x), std::move(y), std::move(rotation), std::move(scale), std::move(glint), std::move(shown) };
             return clip;
+        }
+
+        std::shared_ptr<const AnimationClip> pulse()
+        {
+            auto clip = std::make_shared<AnimationClip>();
+            clip->Length = static_cast<float>(PulseFrames) * FrameSeconds;
+            clip->Tracks = { AnimationTrack{ .Property = AnimatedProperty::Opacity,
+                                             .Keys = { { 0.f, 1.f }, { 19.f * FrameSeconds, 127.f / 255.f }, { 39.f * FrameSeconds, 1.f } } } };
+            return clip;
+        }
+
+        // Each square lights two frames after the one before, and dims through its trail.
+        std::shared_ptr<const AnimationClip> run()
+        {
+            auto clip = std::make_shared<AnimationClip>();
+            clip->Length = static_cast<float>(RunFrames) * FrameSeconds;
+            for (std::size_t square = 0; square < SquareCount; square++)
+            {
+                const std::array<float, 4>& trail = square == 0 ? FirstTrail : Trail;
+                AnimationTrack track{ .Target = std::to_string(square), .Property = AnimatedProperty::Opacity };
+                track.Keys.push_back({ 0.f, 0.f });
+                const std::size_t lit = 2 * square;
+                for (std::size_t step = 0; step <= trail.size(); step++)
+                {
+                    const float opacity = step < trail.size() ? trail[step] : 0.f;
+                    track.Keys.push_back({ static_cast<float>(lit + 2 * step) * FrameSeconds, opacity, Curve::Step });
+                }
+                clip->Tracks.push_back(std::move(track));
+            }
+            return clip;
+        }
+
+        // The string named in the language shown, as the movie's "$" asks for it: none where
+        // the game has none.
+        std::string gameString(std::string_view name)
+        {
+            if (!black::StringTable::lookup || !black::StringTable::current)
+            {
+                return {};
+            }
+            const bjit::Address table = *black::StringTable::current;
+            if (table == 0)
+            {
+                return {};
+            }
+            const GPointer<const char> text = black::StringTable::lookup.withRegisters({ { bjit::Register::ECX, table } }, game::nameHash(name));
+            return text ? std::string(text.get(), strnlen(text.get(), 256)) : std::string();
+        }
+
+        NodeID box(NodeTree& tree, NodeID parent, std::string_view name, Point size)
+        {
+            const NodeID made = tree.create(parent, name);
+            Layout& layout = tree.editLayout(made);
+            layout.Width = Length::fixed(size.X);
+            layout.Height = Length::fixed(size.Y);
+            return made;
         }
 
         NodeID image(NodeTree& tree, NodeID parent, const char* name, bjit::Address texture, const Rect& uv, Point size)
@@ -328,5 +424,60 @@ namespace foundry::ui::screens
             shine.Opacity = 0.f;
             tree.add<Animation>(bullet, Animation{ .Clip = flights[launch.Arc], .Time = -static_cast<float>(launch.Start) * FrameSeconds, .AtEnd = Animation::Ending::Loop });
         }
+
+        // The movie's units again, which UI SCALE sizes, and the group placed in them as on
+        // the stage: centred across, as far down.
+        const NodeID interface = tree.create(tree.root(), "interface");
+        tree.add<CanvasScaler>(interface, CanvasScaler{ .Reference = Stage });
+        const Point barSize = { Bar.Width, Bar.Height };
+        const NodeID bar = box(tree, interface, "bar", barSize);
+        tree.editLayout(bar).Align = alignment({ Bar.X, Bar.Y }, barSize, Stage);
+
+        m_Label = tree.create(bar, "label");
+        Layout& label = tree.editLayout(m_Label);
+        label.Width = Length::fit();
+        label.Height = Length::fit();
+        tree.add<Text>(m_Label, Text{ .Value = gameString(LabelName), .Size = LabelSize, .Tint = Shaded });
+        tree.add<Animation>(m_Label, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
+        setFont();
+
+        const NodeID line = box(tree, bar, "line", LineSize);
+        tree.editLayout(line).Align = { 0.5f, 1.f };
+        tree.add<Fill>(line, Fill{ .Tint = Shaded });
+
+        const float squaresWidth = SquareCount * SquareSize + (SquareCount - 1) * SquareSpacing;
+        const Point squaresSize = { squaresWidth, SquareSize };
+        const NodeID squares = box(tree, bar, "squares", squaresSize);
+        const Point squaresCorner = { FirstSquare.X - SquareSize / 2.f - Bar.X, FirstSquare.Y - SquareSize / 2.f - Bar.Y };
+        tree.editLayout(squares).Align = alignment(squaresCorner, squaresSize, barSize);
+        tree.add<Stack>(squares, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = SquareSpacing });
+        for (std::size_t index = 0; index < SquareCount; index++)
+        {
+            const NodeID square = box(tree, squares, std::to_string(index), { SquareSize, SquareSize });
+            tree.add<Fill>(square, Fill{ .Tint = Shaded });
+            tree.editTransform(square).Opacity = 0.f;
+        }
+        tree.add<Animation>(squares, Animation{ .Clip = run(), .AtEnd = Animation::Ending::Loop });
+    }
+
+    void LoadingScene::update(const scene::FrameTime&, scene::SceneInput&)
+    {
+        if (!m_HasFont)
+        {
+            setFont();
+        }
+    }
+
+    bool LoadingScene::setFont()
+    {
+        const GPointer<const Font> font = bigFont();
+        Text* const text = font ? nodes().edit<Text>(m_Label) : nullptr;
+        if (!text)
+        {
+            return false;
+        }
+        text->Font = font.address();
+        m_HasFont = true;
+        return true;
     }
 }

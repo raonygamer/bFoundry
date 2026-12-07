@@ -66,6 +66,12 @@ namespace foundry::ui
         return game->Fonts[1] ? game->Fonts[1] : game->Fonts[0];
     }
 
+    GPointer<const Font> bigFont() noexcept
+    {
+        const fixes::layout::Game* const game = fixes::layout::Game::get();
+        return game ? game->Fonts[0] : nullptr;
+    }
+
     float measure(GPointer<const Font> font, std::string_view text) noexcept
     {
         if (!font || !font->Last || text.empty())
