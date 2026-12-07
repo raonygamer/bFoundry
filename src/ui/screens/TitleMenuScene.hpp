@@ -7,6 +7,7 @@
 
 #include <bjit/Memory.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -69,6 +70,8 @@ namespace foundry::ui::screens
         void refreshLabels();
         // The game's font for the texts, set as soon as the game has it.
         bool setFont();
+        // The rulers where Main's frame puts them.
+        void showRulers();
         // Moves the focus by step, wrapping.
         void move(std::ptrdiff_t step);
         // Does what the focused button does: whether it acted.
@@ -76,7 +79,17 @@ namespace foundry::ui::screens
 
         std::vector<MenuButton> m_Buttons;
         std::size_t m_Focus = 0;
+        // A ruler's holder, standing at its side of the window at rest, and how far across it
+        // stands from the ruler's point there.
+        struct Ruler
+        {
+            scene::NodeID Holder;
+            float Across = 0.f;
+        };
+
         std::vector<Label> m_Labels;
+        // The Rolling number& bar's, then the ruler_ line 2's.
+        std::array<Ruler, 2> m_Rulers;
         bool m_HasFont = false;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;

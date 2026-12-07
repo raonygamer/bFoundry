@@ -13,6 +13,9 @@
 #include <foundry/ui/scene/components/Text.hpp>
 
 #include <algorithm>
+#include <span>
+#include <cmath>
+#include <array>
 #include <tuple>
 #include <utility>
 #include <variant>
@@ -59,23 +62,67 @@ namespace foundry::ui::screens
         constexpr float PromptPitch = 28.f;
         constexpr float PromptSize = 15.f;
 
-        // Main's rulers, open, at its frame 29: its Rolling number& bar (d1) at (120.6, 245.3)
-        // and its ruler_ line 2 (d5) at (217.3, 227.95), each standing on its own side of
-        // the window between their rails, through which the film shows as it is; their
-        // curtains hang out to either side, under the rest. The window runs between the
-        // rails' edges that face it, the rulers at its sides, their points as far down as
-        // Main has them.
-        constexpr Point RollingBarAt = { 120.6f, 245.3f };
-        constexpr Point LineAt = { 217.3f, 227.95f };
+        // Main's rulers, its Rolling number& bar (d1) and its ruler_ line 2 (d5), where its
+        // frames put them, each key held until the next: in from the right over frames 0 to
+        // 11, held until 20, parted to the left by 29, where they rest open; let go, back
+        // off to the right by 39. At rest, each stands on its own side of the window between
+        // their rails, through which the film shows as it is; their curtains hang out to
+        // either side, under the rest. The window runs between the rails' edges that face
+        // it, the rulers at its sides, their points as far down as Main has them; they move
+        // from there.
+        struct RulerKey
+        {
+            std::uint16_t Frame;
+            Point RollingBar, Line;
+        };
+
+        constexpr std::array<RulerKey, 31> RulerKeys = { {
+            { 0, { 784.2f, 245.35f }, { 726.35f, 229.45f } },
+            { 1, { 677.7f, 245.35f }, { 627.6f, 229.2f } },
+            { 2, { 581.35f, 245.35f }, { 538.25f, 228.95f } },
+            { 3, { 495.15f, 245.4f }, { 458.3f, 228.75f } },
+            { 4, { 419.1f, 245.35f }, { 387.8f, 228.55f } },
+            { 5, { 353.15f, 245.35f }, { 326.65f, 228.4f } },
+            { 6, { 297.35f, 245.35f }, { 274.9f, 228.25f } },
+            { 7, { 251.75f, 245.35f }, { 232.6f, 228.15f } },
+            { 8, { 216.25f, 245.35f }, { 199.65f, 228.05f } },
+            { 9, { 190.9f, 245.35f }, { 176.15f, 228.f } },
+            { 10, { 175.65f, 245.35f }, { 162.05f, 227.95f } },
+            { 11, { 170.6f, 245.3f }, { 157.3f, 227.95f } },
+            { 21, { 160.1f, 245.3f }, { 169.9f, 227.95f } },
+            { 22, { 150.85f, 245.3f }, { 181.f, 227.95f } },
+            { 23, { 142.8f, 245.3f }, { 190.65f, 227.95f } },
+            { 24, { 136.05f, 245.3f }, { 198.8f, 227.95f } },
+            { 25, { 130.5f, 245.3f }, { 205.45f, 227.95f } },
+            { 26, { 126.15f, 245.3f }, { 210.65f, 227.95f } },
+            { 27, { 123.05f, 245.3f }, { 214.35f, 227.95f } },
+            { 28, { 121.2f, 245.3f }, { 216.55f, 227.95f } },
+            { 29, { 120.6f, 245.3f }, { 217.3f, 227.95f } },
+            { 30, { 246.7f, 245.5f }, { 314.3f, 227.95f } },
+            { 31, { 359.5f, 245.65f }, { 401.1f, 227.95f } },
+            { 32, { 459.05f, 245.8f }, { 477.7f, 228.f } },
+            { 33, { 545.3f, 245.9f }, { 544.1f, 228.f } },
+            { 34, { 618.3f, 246.f }, { 600.25f, 228.f } },
+            { 35, { 678.1f, 246.1f }, { 646.2f, 228.f } },
+            { 36, { 724.55f, 246.15f }, { 681.95f, 228.f } },
+            { 37, { 757.7f, 246.2f }, { 707.5f, 228.f } },
+            { 38, { 777.6f, 246.25f }, { 722.8f, 228.f } },
+            { 39, { 784.2f, 246.25f }, { 727.9f, 228.f } },
+        } };
+        constexpr RulerKey Rest = RulerKeys[20];
+        static_assert(Rest.Frame == 29);
 
         // The movie's frame.
         constexpr float FrameMilliseconds = 33.f;
         // SNDOpen plays its sound 9 frames after PagePrepare starts it (gotoAndPlay(2), the
         // sound on frame 10).
         constexpr float OpenSoundAt = 9.f * FrameMilliseconds;
-        // Its closing: let go, Main plays from frame 29, where it stopped open, to its last,
-        // 40, where Update says it has gone (FERelease 1).
-        constexpr float ClosedAt = 11.f * FrameMilliseconds;
+        // Main stops open at its frame 29; let go, it plays on to its last, 39, where Update
+        // says it has gone (FERelease 1).
+        constexpr std::uint16_t OpenFrame = 29;
+        constexpr std::uint16_t LastFrame = 39;
+        constexpr float OpenedAt = OpenFrame * FrameMilliseconds;
+        constexpr float ClosedAt = (LastFrame - OpenFrame) * FrameMilliseconds;
         // What PagePrepare asks of the front end: its second film, looped, and the attract
         // mode once left idle.
         constexpr std::uint32_t Film = 2;
@@ -133,12 +180,12 @@ namespace foundry::ui::screens
         // Under the rest, their curtains with them.
         const RulerBlueprint left = ruler(RulerType::RollingBar);
         const RulerBlueprint right = ruler(RulerType::Line);
-        const float windowLeft = RollingBarAt.X + left.railEdge();
+        const float windowLeft = Rest.RollingBar.X + left.railEdge();
         const NodeID window = tree.create(stage, "rulers");
         Layout& windowLayout = tree.editLayout(window);
-        windowLayout.Width = Length::fixed(LineAt.X + right.railEdge() - windowLeft);
+        windowLayout.Width = Length::fixed(Rest.Line.X + right.railEdge() - windowLeft);
         windowLayout.Margin.Left = windowLeft;
-        for (const auto& [blueprint, at, side] : { std::tuple{ left, RollingBarAt, 0.f }, std::tuple{ right, LineAt, 1.f } })
+        for (const auto& [blueprint, at, side] : { std::tuple{ left, Rest.RollingBar, 0.f }, std::tuple{ right, Rest.Line, 1.f } })
         {
             const NodeID holder = tree.create(window, "ruler");
             Layout& holderLayout = tree.editLayout(holder);
@@ -146,9 +193,10 @@ namespace foundry::ui::screens
             holderLayout.Height = Length::fixed(0.f);
             holderLayout.Align = { side, 0.f };
             holderLayout.Margin.Top = at.Y;
-            tree.editTransform(holder).Translation = { -blueprint.railEdge(), 0.f };
             blueprint.construct(tree, holder);
+            m_Rulers[static_cast<std::size_t>(side)] = { holder, -blueprint.railEdge() };
         }
+        showRulers();
 
         // The logo, the rows under it, and the prompts at the foot.
         const NodeID column = tree.create(stage, "column");
@@ -250,6 +298,28 @@ namespace foundry::ui::screens
         }
     }
 
+    void TitleMenuScene::showRulers()
+    {
+        // Main's frame on the movie's clock, drawn between frames: before the page runs, its
+        // first; open, its frame 29; let go, its closing's.
+        const float played = std::max(m_Played, 0.f) / FrameMilliseconds;
+        const float frame = m_Released ? std::min(OpenFrame + played, static_cast<float>(LastFrame)) : std::min(played, static_cast<float>(OpenFrame));
+        const float whole = std::floor(frame);
+        const RulerKey& from = heldKey(std::span(RulerKeys), static_cast<std::uint32_t>(whole));
+        const RulerKey& to = heldKey(std::span(RulerKeys), static_cast<std::uint32_t>(whole) + 1);
+        const float u = frame - whole;
+        const std::array<Point, 2> moved = { from.RollingBar + (to.RollingBar - from.RollingBar) * u - Rest.RollingBar, from.Line + (to.Line - from.Line) * u - Rest.Line };
+        NodeTree& tree = nodes();
+        for (std::size_t index = 0; index < m_Rulers.size(); index++)
+        {
+            const Point translation = { m_Rulers[index].Across + moved[index].X, moved[index].Y };
+            if (tree.transform(m_Rulers[index].Holder).Translation != translation)
+            {
+                tree.editTransform(m_Rulers[index].Holder).Translation = translation;
+            }
+        }
+    }
+
     bool TitleMenuScene::setFont()
     {
         const GPointer<const Font> font = menuFont();
@@ -279,6 +349,8 @@ namespace foundry::ui::screens
         m_Played = 0.f;
         if (!interface::MenuTiming::animations())
         {
+            // Run through at once, its sounds with it.
+            m_Played = OpenedAt;
             m_OpenSounded = true;
             play(black::FrontEnd::Sound::Expand);
         }
@@ -291,6 +363,7 @@ namespace foundry::ui::screens
             setFont();
         }
         refreshLabels();
+        showRulers();
         if (m_Released)
         {
             m_Played += interface::MenuTiming::animations() ? movieMilliseconds(time.Delta) : ClosedAt;

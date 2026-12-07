@@ -7,7 +7,9 @@
 
 #include <bjit/Memory.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -43,6 +45,23 @@ namespace foundry::ui::screens
     constexpr scene::Point alignment(scene::Point corner, scene::Point size, scene::Point parent) noexcept
     {
         return { corner.X / (parent.X - size.X), corner.Y / (parent.Y - size.Y) };
+    }
+
+    // The key a movie's frame shows of keys, in frame order, each with its Frame: the last at
+    // or before frame, held until the next; the first before it.
+    template <typename Key, std::size_t Extent>
+    const Key& heldKey(std::span<const Key, Extent> keys, std::uint32_t frame) noexcept
+    {
+        const Key* held = &keys.front();
+        for (const Key& next : keys)
+        {
+            if (next.Frame > frame)
+            {
+                break;
+            }
+            held = &next;
+        }
+        return *held;
     }
 
     // A ruler of the front end's, as the pages draw them: in ffb7c2b0 at half intensity.

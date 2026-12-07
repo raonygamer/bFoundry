@@ -63,7 +63,7 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
 
 ## Title menu
 
-`TitleMenuScene`, in place of `blacktitlemenu` (FEMain.bin), shown to a profile that has played, and `blacktitlemenu2`, shown to a new one. One scene serves both, with the set of buttons the movie's `PagePrepare` makes. It is built in layers; it has the behaviour (layer 1), the still screen (layer 2) and the rulers, at rest (layer 3).
+`TitleMenuScene`, in place of `blacktitlemenu` (FEMain.bin), shown to a profile that has played, and `blacktitlemenu2`, shown to a new one. One scene serves both, with the set of buttons the movie's `PagePrepare` makes. It is built in layers; it has the behaviour (layer 1), the still screen (layer 2) and the rulers, in and out (layer 3).
 
 - **Buttons** (`include/foundry/ui/screens/TitleMenu.hpp`), top to bottom, each with an ID, a label and an action:
   - `blacktitlemenu`: `continue-mission` (`$FE_CONTINUEMISSION`, page `MissionModeSelect`), `options` (`$FE_OPTIONS`, `OptionsMenuXbox`), `operator-profile` (`$FE_OPERATORPROFILE`, `OperatorProfile`).
@@ -76,7 +76,7 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
   - Confirm does the focused button's action: SNDSelect where it acted, SNDError where it did not.
   - Back plays SNDError: the title menu has no page to go back to.
 - **Pages**: an action that opens a page asks the front end for it (`FrontEnd::open`, `TargetPage` and `Requested`, as the movies' `FETargetPage` and `FEChangePage`), and the front end runs the transition and loads the page, which is a movie until it has a scene.
-- **Release**: SNDClose, then Main's frames 29 to 40.
+- **Release**: SNDClose, then Main's frames 30 to 39, from frame 29, where it stopped open.
 
 - **Layout** (layer 2): on the movie's 640x480 stage, centred, which UI SCALE sizes, in one column, a vertical `Stack`, from 261.5 across, where the prompts' glyphs start, laid out from Main at frame 29, open, and TextAnim at its last frame:
   - **Logo**: `g_BLACK_Logo`, from the front end's shared `common` movie (Common.bin), not the page's own: one 256x32 shape showing its image 21, `BLACK_Logo.tif`, the top eighth of common's only texture page, mapped whole, at half intensity. Main draws it at 0.75, 192x24, its top left at (267.8, 53.9), the column's top. The scene finds the page through `FrontEnd::findMovie`, whose name must be in title memory: no string of the game's holds `common`, so the scene keeps a copy of it, made once in the game's heap (`texturePage(std::string_view, …)`).
@@ -84,9 +84,11 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
   - **Prompts**: under a fill, at the column's foot, a vertical `Stack` of `ButtonPromptBlueprint`s, 28 apart, as Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox) are, their glyphs centred down at 404 and 431.9: select and confirm, the device's glyphs, their labels `$FE_SELECT` and `$FE_CONFIRM`, size 15, white at half intensity, from 285.5, the glyphs white. The glyphs stand as the front end's footers had them (`MenuArtwork`): 20 across, 4 before the label, centred down on the middle of its capitals (`Text::Capitals`).
   - Each row of TextAnim's last frame has a 248x19 white strip behind it: the rows' white flash as the page enters, part of the opening.
 
-- **Rulers** (layer 3): Main's, open, at its frame 29, both at the left: its Rolling number& bar (d1) at (120.6, 245.3) and its ruler_ line 2 (d5) at (217.3, 227.95), each standing on its own side of the window between their rails (`RulerBlueprint`), through which the film shows as it is, their curtains hanging out to either side, the menu's over the right one. The scene lays out the window between the rails' edges that face it (70.3 to 227.35) and stands the rulers at its sides, their points as far down as Main has them, under the rest. Their ticks scroll as the movie's do; their opening and closing come with the opening.
+- **Rulers** (layer 3): Main's, open, at its frame 29, both at the left: its Rolling number& bar (d1) at (120.6, 245.3) and its ruler_ line 2 (d5) at (217.3, 227.95), each standing on its own side of the window between their rails (`RulerBlueprint`), through which the film shows as it is, their curtains hanging out to either side, the menu's over the right one. The scene lays out the window between the rails' edges that face it (70.3 to 227.35) and stands the rulers at its sides, their points as far down as Main has them, under the rest. Their ticks scroll as the movie's do. Main moves them by frame: in from the right over frames 0 to 11, held until 20, parted to the left by 29, where they rest; let go, back off to the right by 39. The scene moves them from their rest by the same keys, drawn between frames, both across and down (the ruler_ line 2 settles 1.5 down as it comes in).
 
-Next: the selector and highlight, then the opening and closing, the rulers' and the rows' flash included.
+Next: the selector and highlight, then the rest of the opening and closing, the rows' flash included.
+
+`blacktitlemenu2` places the same pieces some 31 to 42 units right of `blacktitlemenu`'s, unevenly (logo 31, prompts 32, rows 35, rulers 37 to 42): by hand, not by design. Both sets are laid out as `blacktitlemenu`, with its ruler keys.
 
 ## The loading screen
 

@@ -145,16 +145,7 @@ namespace foundry::ui::screens
         // Where Main's frame puts the rulers: its last key's places, held until the next.
         RulerKey rulersAt(std::uint32_t frame) noexcept
         {
-            const RulerKey* key = &RulerKeys.front();
-            for (const RulerKey& next : RulerKeys)
-            {
-                if (next.Frame > frame)
-                {
-                    break;
-                }
-                key = &next;
-            }
-            return *key;
+            return heldKey(std::span(RulerKeys), frame);
         }
 
         // The selector behind PRESS START: Main's ButtonSelector at (3.75, 110.15), its box,
