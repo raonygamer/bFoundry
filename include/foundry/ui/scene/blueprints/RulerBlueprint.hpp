@@ -17,7 +17,10 @@ namespace foundry::ui::scene
         Line,
         // "Rolling number& bar", on the left: a wider bar, one side strip at 60%, two small
         // squares near its top, and ticks scrolling down, a spacing every 20 frames.
-        RollingBar
+        RollingBar,
+        // Core's "Ruler_Line1", on the left, as the confirmation has it: the Rolling number&
+        // bar without its squares.
+        PlainBar
     };
 
     // A ruler of the front end's, as its movie draws it: its pieces in their colour, its

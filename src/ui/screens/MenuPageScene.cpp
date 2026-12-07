@@ -45,19 +45,19 @@ namespace foundry::ui::screens
         // texture page, mapped whole, its mesh at half intensity; Main has it at 0.75, its
         // top left a little in from the column, at its top.
         constexpr std::string_view LogoMovie = "common";
-        constexpr Point LogoSize = { 192.f, 24.f };
+        constexpr Point LogoSize = { 256.f, 32.f };
         constexpr Rect LogoUV = { 0.f, 0.f, 1.f, 0.125f };
         constexpr float LogoLeft = 6.3f;
 
         // The buttons' text fields, under the logo, 25 apart: size 15, ff6f917c, left
         // aligned, their text 4 in.
         constexpr float RowsBelowLogo = 67.f;
-        // A heading's title, in place of the logo, as high as it; a body under it, wrapped
-        // to the selector's box, white, as far under the heading as the rows are under it.
-        constexpr float TitleSize = 24.f;
+        // A title, in the game's first font, under the logo; a text under it, white, both
+        // wrapped to the selector's box; the rows a gap under what is above them.
+        constexpr float TitleSize = 30.f;
         constexpr float BodySize = 15.f;
-        constexpr float BodyGap = 20.f;
-        constexpr float RowPitch = 25.f;
+        constexpr float TextGap = 12.f;
+        constexpr float RowsGap = 20.f;
         constexpr float RowSize = 15.f;
         constexpr Colour RowTint = shaded(0xFF6F917C);
 
@@ -86,12 +86,14 @@ namespace foundry::ui::screens
         constexpr Point SelectorBox = { 250.f, 26.f };
         constexpr float SelectorBarWidth = 2.f;
         constexpr float SelectorInset = 5.f;
-        // Above and below a row, what the selector's box takes past it.
-        constexpr float SelectorOver = (RowPitch - SelectorBox.Y) / 2.f;
+        // Above and below a row of pitch, what the selector's box takes past it.
+        constexpr float selectorOver(float pitch) noexcept
+        {
+            return (pitch - SelectorBox.Y) / 2.f;
+        }
 
         // Between the rows shown and the prompts, a row's height; the rows' view cuts them
         // there, and a little above their top, where the highlight scales the first.
-        constexpr float RowsGap = RowPitch;
         constexpr float ViewAbove = 2.f;
 
         // TextAnim, 95 frames, plays from the page's first frame, on past Main's stop at 29.
@@ -203,8 +205,11 @@ namespace foundry::ui::screens
     }
 
     MenuPageScene::MenuPageScene(const MenuPageDesign& design) :
-        m_Focus(design.Rows.empty() ? 0 : std::min(design.Focus, design.Rows.size() - 1))
+        m_Focus(design.Rows.empty() ? 0 : std::min(design.Focus, design.Rows.size() - 1)),
+        m_RowPitch(design.RowPitch),
+        m_TextAnim(design.TextAnim)
     {
+        const float over = selectorOver(m_RowPitch);
         NodeTree& tree = nodes();
         const NodeID scaled = tree.create(tree.root(), "interface");
         tree.add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
@@ -213,7 +218,7 @@ namespace foundry::ui::screens
         tree.editLayout(rulersStage).Align = { 0.5f, 0.5f };
 
         // Under the rest, their curtains with them.
-        const RulerBlueprint left = ruler(RulerType::RollingBar);
+        const RulerBlueprint left = ruler(design.LeftRuler);
         const RulerBlueprint lineRuler = ruler(RulerType::Line);
         const float windowLeft = Rest.RollingBar.X + left.railEdge();
         const NodeID window = tree.create(rulersStage, "rulers");
@@ -251,11 +256,13 @@ namespace foundry::ui::screens
 
         const NodeID menu = tree.create(m_Page, "menu");
         tree.add<Stack>(menu, Stack{});
-        // The heading: the logo, or a title as high, in its place.
-        float headingHeight = 0.f;
-        if (design.Heading == MenuPageDesign::Header::Logo)
+        // The logo, the title and the text, each under the last.
+        float rowsGap = RowsBelowLogo;
+        bool first = true;
+        if (design.Logo)
         {
-            const NodeID logoNode = box(tree, menu, "logo", LogoSize);
+            const Point size = LogoSize * design.LogoScale;
+            const NodeID logoNode = box(tree, menu, "logo", size);
             tree.editLayout(logoNode).Margin.Left = LogoLeft;
             if (const bjit::Address logo = texturePage(LogoMovie, 0); logo != 0)
             {
@@ -265,30 +272,28 @@ namespace foundry::ui::screens
             {
                 Logger::warn("ui: menu page: {} texture not loaded", LogoMovie);
             }
-            headingHeight = LogoSize.Y;
+            first = false;
         }
-        else if (design.Heading == MenuPageDesign::Header::Title)
+        const float wrap = SelectorBox.X - SelectorInset - FieldTextLeft;
+        for (const auto& [shown, name, size, big] : { std::tuple{ &design.Title, "title", TitleSize, true }, std::tuple{ &design.Body, "body", BodySize, false } })
         {
-            const NodeID title = tree.create(menu, "title");
-            Layout& titleLayout = tree.editLayout(title);
-            titleLayout.Width = Length::fit();
-            titleLayout.Height = Length::fixed(LogoSize.Y);
-            titleLayout.Margin.Left = FieldTextLeft;
-            tree.add<Text>(title, Text{ .Size = TitleSize, .Tint = Shaded, .Capitals = true });
-            addLabel(title, design.Title);
-            headingHeight = LogoSize.Y;
+            if (!*shown)
+            {
+                continue;
+            }
+            const NodeID text = tree.create(menu, name);
+            Layout& textLayout = tree.editLayout(text);
+            textLayout.Width = Length::fit();
+            textLayout.Height = Length::fit();
+            textLayout.Margin = { FieldTextLeft, first ? 0.f : TextGap, 0.f, 0.f };
+            tree.add<Text>(text, Text{ .Size = size, .Tint = Shaded, .WrapWidth = wrap });
+            addLabel(text, **shown, big);
+            rowsGap = RowsGap;
+            first = false;
         }
-        float rowsGap = design.Heading == MenuPageDesign::Header::None ? 0.f : RowsBelowLogo;
-        if (design.Body)
+        if (first)
         {
-            const NodeID body = tree.create(menu, "body");
-            Layout& bodyLayout = tree.editLayout(body);
-            bodyLayout.Width = Length::fit();
-            bodyLayout.Height = Length::fit();
-            bodyLayout.Margin = { FieldTextLeft, headingHeight > 0.f ? BodyGap : 0.f, 0.f, 0.f };
-            tree.add<Text>(body, Text{ .Size = BodySize, .Tint = Shaded, .WrapWidth = SelectorBox.X - SelectorInset - FieldTextLeft });
-            addLabel(body, *design.Body);
-            rowsGap = BodyGap;
+            rowsGap = 0.f;
         }
 
         // The rows' labels start where the prompts' do.
@@ -296,7 +301,7 @@ namespace foundry::ui::screens
         m_RowsView = tree.create(menu, "rows-view");
         Layout& viewLayout = tree.editLayout(m_RowsView);
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
-        viewLayout.Margin = { rowsIndent, rowsGap, 0.f, RowsGap };
+        viewLayout.Margin = { rowsIndent, rowsGap, 0.f, m_RowPitch };
         m_RowsNode = tree.create(m_RowsView, "rows");
         tree.add<Stack>(m_RowsNode, Stack{});
         // Under the rows, on the focused one, the selector: from the page's edge, the
@@ -306,14 +311,14 @@ namespace foundry::ui::screens
         selectorLayout.Absolute = true;
         selectorLayout.Height = Length::fixed(SelectorBox.Y);
         const float rowsLeft = lineRuler.ContentInset + rowsIndent;
-        selectorLayout.Margin = { -rowsLeft, SelectorOver, 0.f, 0.f };
+        selectorLayout.Margin = { -rowsLeft, over, 0.f, 0.f };
         tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
         // Each row across the rows: its clip, the label, which its highlight scales, and over
         // it, unscaled, its flash, where the selector's box would be on it.
         for (const MenuLabel& label : design.Rows)
         {
             const NodeID row = tree.create(m_RowsNode, "row");
-            tree.editLayout(row).Height = Length::fixed(RowPitch);
+            tree.editLayout(row).Height = Length::fixed(m_RowPitch);
             const NodeID clip = tree.create(row, "clip");
             tree.editLayout(clip).Width = Length::fit();
             tree.editTransform(clip).Pivot = HighlightPivot;
@@ -329,7 +334,7 @@ namespace foundry::ui::screens
             const NodeID strip = tree.create(row, "flash");
             Layout& stripLayout = tree.editLayout(strip);
             stripLayout.Width = Length::fixed(SelectorBox.X);
-            stripLayout.Margin = { -SelectorInset, SelectorOver, 0.f, SelectorOver };
+            stripLayout.Margin = { -SelectorInset, over, 0.f, over };
             tree.add<Fill>(strip, Fill{ .Tint = Shaded });
             tree.editTransform(strip).Opacity = 0.f;
             m_Rows.push_back({ .Node = row, .Clip = clip, .Strip = strip });
@@ -379,9 +384,9 @@ namespace foundry::ui::screens
         showMarkers();
     }
 
-    void MenuPageScene::addLabel(NodeID node, const MenuLabel& label)
+    void MenuPageScene::addLabel(NodeID node, const MenuLabel& label, bool big)
     {
-        Label added = { .Node = node, .From = label.From };
+        Label added = { .Node = node, .From = label.From, .Key = {}, .Game = {}, .Revision = {}, .Big = big };
         if (label.From == MenuLabel::Source::GameString)
         {
             // Without its "$".
@@ -486,7 +491,7 @@ namespace foundry::ui::screens
     std::size_t MenuPageScene::rowsShown() const
     {
         const float height = nodes().slot(m_RowsView).Height;
-        return std::min(m_Rows.size(), std::max<std::size_t>(static_cast<std::size_t>(std::floor(height / RowPitch)), 1));
+        return std::min(m_Rows.size(), std::max<std::size_t>(static_cast<std::size_t>(std::floor(height / m_RowPitch)), 1));
     }
 
     void MenuPageScene::showRows()
@@ -508,13 +513,13 @@ namespace foundry::ui::screens
             // Across, all the page has and the selector's left line past it; down, the rows
             // that show whole, the highlight's growth and the selector's box over them.
             const Rect& view = tree.slot(m_RowsView);
-            const std::optional<Rect> clip = Rect{ -Stage.X, -ViewAbove, view.Width + 2.f * Stage.X, static_cast<float>(shown) * RowPitch + 2.f * ViewAbove };
+            const std::optional<Rect> clip = Rect{ -Stage.X, -ViewAbove, view.Width + 2.f * Stage.X, static_cast<float>(shown) * m_RowPitch + 2.f * ViewAbove };
             if (tree.transform(m_RowsView).Clip != clip)
             {
                 tree.editTransform(m_RowsView).Clip = clip;
             }
             // Gliding to it with the selector, as the focused row highlights.
-            const float target = -static_cast<float>(m_FirstRow) * RowPitch;
+            const float target = -static_cast<float>(m_FirstRow) * m_RowPitch;
             const float progress = glide();
             if (!m_ScrollFrom || progress >= 1.f)
             {
@@ -532,7 +537,7 @@ namespace foundry::ui::screens
         {
             const Row& row = m_Rows[index];
             // TextAnim shows it at once, at its frame, its flash over it.
-            const float since = m_TextFrame - (RowsShownAt + RowsShownApart * static_cast<float>(index));
+            const float since = m_TextAnim ? m_TextFrame - (RowsShownAt + RowsShownApart * static_cast<float>(index)) : static_cast<float>(StripOpacity.size());
             const float highlighted = highlightOf(row.Frame);
             Transform transform = tree.transform(row.Clip);
             transform.Opacity = since >= 0.f ? 1.f : 0.f;
@@ -557,7 +562,7 @@ namespace foundry::ui::screens
         NodeTree& tree = nodes();
         const float frame = m_TextFrame - MarkersFrom;
         const auto keys = static_cast<float>(TopMarkerPath.size());
-        const bool shown = frame >= 0.f && frame < keys + static_cast<float>(MarkersFlicker.size()) - 1.f && !m_Rows.empty() && tree.slot(m_RowsView).Height > 0.f;
+        const bool shown = m_TextAnim && frame >= 0.f && frame < keys + static_cast<float>(MarkersFlicker.size()) - 1.f && !m_Rows.empty() && tree.slot(m_RowsView).Height > 0.f;
         for (const NodeID marker : m_MarkerNodes)
         {
             if (tree.transform(marker).Visible != shown)
@@ -649,7 +654,8 @@ namespace foundry::ui::screens
     bool MenuPageScene::setFont()
     {
         const GPointer<const Font> font = menuFont();
-        if (!font)
+        const GPointer<const Font> big = bigFont();
+        if (!font || !big)
         {
             return false;
         }
@@ -657,7 +663,7 @@ namespace foundry::ui::screens
         {
             if (Text* const text = nodes().edit<Text>(label.Node))
             {
-                text->Font = font.address();
+                text->Font = (label.Big ? big : font).address();
             }
         }
         m_HasFont = true;

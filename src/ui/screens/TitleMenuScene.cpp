@@ -48,7 +48,8 @@ namespace foundry::ui::screens
 
         MenuPageDesign design(const std::vector<MenuButton>& buttons, std::size_t focus)
         {
-            MenuPageDesign made = { .Heading = MenuPageDesign::Header::Logo, .Title = {}, .Body = {}, .Rows = {}, .Focus = focus, .Prompts = {} };
+            MenuPageDesign made;
+            made.Focus = focus;
             for (const MenuButton& button : buttons)
             {
                 made.Rows.push_back(button.Label);

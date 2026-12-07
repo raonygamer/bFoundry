@@ -5,6 +5,7 @@
 #include <foundry/ui/PageScene.hpp>
 #include <foundry/ui/animation/MenuSweepAxis.hpp>
 #include <foundry/ui/scene/blueprints/ButtonPromptBlueprint.hpp>
+#include <foundry/ui/scene/blueprints/RulerBlueprint.hpp>
 #include <foundry/ui/screens/TitleMenu.hpp>
 
 #include <array>
@@ -24,25 +25,25 @@ namespace foundry::ui::screens
         MenuLabel Label;
     };
 
-    // What a menu page shows, right of its ruler, top to bottom: its heading, a text under
-    // it, its rows, of which Focus is focused as it opens, and, at its foot, its prompts.
+    // What a menu page shows, right of its ruler, top to bottom: the game's logo, a title, a
+    // text, its rows, of which Focus is focused as it opens, and, at its foot, its prompts;
+    // and how: the logo's scale, the rows' pitch, whether TextAnim brings the rows in with
+    // their flashes and markers, and the ruler on the left.
     struct MenuPageDesign
     {
-        enum class Header : std::uint8_t
-        {
-            None,
-            // The game's logo, from the front end's common movie.
-            Logo,
-            // Title, in the logo's place.
-            Title
-        };
-
-        Header Heading = Header::Logo;
-        MenuLabel Title;
-        // Under the heading, wrapped to the selector's box, where set.
+        // The logo, from the front end's common movie, at LogoScale of its 256 by 32.
+        bool Logo = true;
+        float LogoScale = 0.75f;
+        // In the game's first font ("ITC Machine Std"), white, wrapped to the selector's box,
+        // where set.
+        std::optional<MenuLabel> Title;
+        // In the menus' font, white, wrapped to the selector's box, where set.
         std::optional<MenuLabel> Body;
         std::vector<MenuLabel> Rows;
         std::size_t Focus = 0;
+        float RowPitch = 25.f;
+        bool TextAnim = true;
+        scene::RulerType LeftRuler = scene::RulerType::RollingBar;
         std::vector<MenuPrompt> Prompts;
     };
 
@@ -89,6 +90,8 @@ namespace foundry::ui::screens
             GameStringText Game;
             // The texts' revision it was set at.
             std::optional<std::uint64_t> Revision;
+            // In the game's first font, not the menus'.
+            bool Big = false;
         };
 
         // A button's row, and its clip's frame (BkMenuButton's movieClip, 19 frames): its
@@ -106,7 +109,7 @@ namespace foundry::ui::screens
             bool Playing = false;
         };
 
-        void addLabel(scene::NodeID node, const MenuLabel& label);
+        void addLabel(scene::NodeID node, const MenuLabel& label, bool big = false);
         void refreshLabels();
         // The game's font for the texts, set as soon as the game has it.
         bool setFont();
@@ -171,6 +174,8 @@ namespace foundry::ui::screens
         float m_Scan = 0.f;
         bool m_Scanning = false;
         bool m_HasFont = false;
+        float m_RowPitch;
+        bool m_TextAnim;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;
         // TextAnim's frame, which plays on from the page's start, let go or not.

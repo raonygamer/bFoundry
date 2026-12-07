@@ -52,11 +52,20 @@ namespace foundry::ui::scene
         constexpr std::array<float, 20> RollingBarScroll = { 0.f, 1.f, 2.f, 3.f, 4.f, 5.05f, 6.05f, 7.05f, 8.05f, 9.05f, 10.05f, 11.05f, 12.05f, 13.05f, 14.05f, 15.1f, 16.1f, 17.1f, 18.1f, 19.1f };
         constexpr Design RollingBar = { RulerBlueprint::Side::Left, { -1056.995f, -300.f, 999.99f, 600.f }, RollingBarBar, RollingBarPieces, { -65.f, -286.f, 9.7f, 570.f }, RollingBarScroll };
 
+        // Ruler_Line1 (core's 39): its sprite 38's bar and strip, as the Rolling number& bar's,
+        // and its sprite 37's ticks, which scroll as the Rolling number& bar's; no squares.
+        constexpr std::array PlainBarPieces = { Piece{ "bar", RollingBarBar }, Piece{ "strip", { -47.2f, -288.348f, 2.f, 552.996f }, 0.6f } };
+        constexpr Design PlainBar = { RulerBlueprint::Side::Left, RollingBar.Curtain, RollingBarBar, PlainBarPieces, RollingBar.Ticks, RollingBarScroll };
+
         const Design& design(RulerType type) noexcept
         {
             if (type == RulerType::RollingBar)
             {
                 return RollingBar;
+            }
+            if (type == RulerType::PlainBar)
+            {
+                return PlainBar;
             }
             return Line;
         }
