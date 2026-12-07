@@ -2,9 +2,20 @@
 
 F7 opens and closes the debug overlay, and Back (Escape) closes it too. It is a scene of the runtime's own (`src/ui/debug/DebugOverlay.cpp`), on the overlay layer (`SceneLayer::Overlay`), so the pages the front end pushes while it is open stay under it. It is modal while open: the game reads no input, the mouse shows, and its rows are focused by the pointer, selected by a click and scrolled by the wheel, or moved through with the keys or a controller.
 
+It sounds as the front end's menus do, with the game's own sounds (`FrontEnd::playSound`): f_expand as it opens and f_colapse as it closes, f_scroll as the focus moves, f_map as a tab is chosen, and f_proceed where a row acts or f_cancel where it cannot. They play where the game's sound player is there (`FrontEnd::soundSystem`, which `playSound` reads unchecked).
+
 It is drawn as the front end's menus are, smaller: a panel on the left in the curtains' dark teal, a rail of ruler ticks along its edge, rows in the menus' green, the focused one white under the menus' selector. Its text is the developer font, JetBrains Mono, drawn natively (see [ui-scenes.md](ui-scenes.md)), or the game's font where that is missing.
 
-At its top, the page the front end shows, NATIVE where a runtime scene stands in for its movie, MOVIE where the game's movie shows, and the page asked for while a transition runs; and the film playing, by its number in the film table and its file name, with the player's state.
+At its top, what the game is in: the front end, a mission (its name, level, stage and difficulty) or a load between them; the page the front end shows, NATIVE where a runtime scene stands in for its movie, MOVIE where the game's movie shows, and the page asked for while a transition runs; and the film playing, by its number in the film table and its file name, with the player's state.
+
+Under them, a notice says why the last row could not act.
+
+## MISSIONS
+
+The tab it opens on.
+
+- **DIFFICULTY** steps through EASY, NORMAL, HARD and BLACK OPS (`Game::Difficulty`, 0x2014C), for the next mission started.
+- Then the campaign's eight missions, in the game's order (`Mission::levels`, 0x288648), by number and name, the one being played tagged PLAYING. Selecting one starts it from its first stage, whether it is unlocked or not, and closes the overlay, as Blackout Legacy's debug panel did: it sets the level, stage 1 and the byte StartNewMission sets (`Game::Level`, `Stage`, `NewMission`, 0x2020C to 0x2020E), then, in the front end, runs StartNewMission past its level 0 (`Mission::startNew`, 0x20DE00), which plays the level's opening film through the FMVPlayer page and then loads it; in a mission, runs the pause menu's RESTART (`Mission::restart`, 0x124190), which loads it at once. Not before PRESS START has taken a controller (`Input::map`), while the front end changes pages, or during a load. Starting one discards the run being played.
 
 ## FILMS
 

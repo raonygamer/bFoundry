@@ -1,7 +1,9 @@
 #include "DebugOverlay.hpp"
 
+#include <foundry/black/Black.hpp>
 #include <foundry/fixes/ContainerLayout.hpp>
 #include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/fixes/WorldLayout.hpp>
 #include <foundry/input/desktop/DesktopKeys.hpp>
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/FrameEnd.hpp>
@@ -71,6 +73,24 @@ namespace foundry::ui::debug
         // Movies of the containers that are not pages: the shared ones, the sounds and the
         // overlays, which the front end does not open as its page.
         constexpr std::array<std::string_view, 14> Parts = { "empty", "core", "corexbox", "common", "commonxbox", "feaudio", "paudio", "loading_screen", "loadoverlayblack", "loadoverlayhard", "loadoverlayeasy", "controllerdisconnected", "hitring", "sniperhud" };
+
+        // The campaign's missions by their level, as Blackout Legacy's debug panel named
+        // them; by level, the campaign's order being the game's (black::Mission::levels).
+        struct MissionName
+        {
+            std::uint8_t Level;
+            std::string_view Name;
+        };
+
+        constexpr std::array<MissionName, 8> Missions = { { { 0, "Veblensk City Streets" }, { 1, "Treneska Border Crossing" }, { 3, "Naszran Foundry" }, { 4, "Tivliz Asylum" }, { 5, "Naszran Town" }, { 6, "Vratska Dockyard" }, { 7, "Graznei Bridge" }, { 8, "Spetriniv Gulag" } } };
+
+        constexpr std::array<std::string_view, 4> Difficulties = { "EASY", "NORMAL", "HARD", "BLACK OPS" };
+
+        std::string_view missionName(std::uint8_t level) noexcept
+        {
+            const auto found = std::ranges::find(Missions, level, &MissionName::Level);
+            return found != Missions.end() ? found->Name : std::string_view("?");
+        }
 
         bool sameName(std::string_view left, std::string_view right) noexcept
         {
@@ -147,6 +167,32 @@ namespace foundry::ui::debug
             return pages;
         }
 
+        // One of the front end's sounds, as its menus play them, where the game's sound
+        // player is there to play it.
+        void playSound(black::FrontEnd::Sound sound)
+        {
+            const bjit::Address* const system = black::FrontEnd::soundSystem.get();
+            if (!black::FrontEnd::playSound || !system || *system == 0)
+            {
+                return;
+            }
+            const GPointer<const bjit::Address> audio(*system + 0xD3C8);
+            if (*audio == 0 || *GPointer<const bjit::Address>(*audio + 0x38) == 0)
+            {
+                return;
+            }
+            black::FrontEnd::playSound(static_cast<std::uint32_t>(sound));
+        }
+
+        // What selecting a row did: acted, which SNDSelect says, did nothing, which SNDError
+        // says, or played its own sound.
+        enum class Outcome : std::uint8_t
+        {
+            Acted,
+            Refused,
+            Sounded
+        };
+
         // The menus' selector, open, its box the slot's.
         ButtonSelector selector()
         {
@@ -179,6 +225,7 @@ namespace foundry::ui::debug
 
             bool back() override
             {
+                playSound(black::FrontEnd::Sound::Collapse);
                 close();
                 return true;
             }
@@ -216,6 +263,7 @@ namespace foundry::ui::debug
         private:
             enum class Tab : std::uint8_t
             {
+                Missions,
                 Films,
                 Pages
             };
@@ -279,7 +327,7 @@ namespace foundry::ui::debug
 
             // A row: the menus' selector over it while focused, its label from the left and
             // its tag from the right, over the selector.
-            NodeID row(NodeID parent, std::string label, std::function<void()> select, std::function<std::string()> status = {})
+            NodeID row(NodeID parent, std::string label, std::function<Outcome()> select, std::function<std::string()> status = {})
             {
                 NodeTree& tree = nodes();
                 const NodeID node = tree.create(parent, "row");
@@ -292,10 +340,18 @@ namespace foundry::ui::debug
                 tree.editLayout(name).Margin.Left = LabelInset;
                 const NodeID tag = text(node, "tag", {}, TextSize, Faint, { 1.f, 0.5f });
                 tree.editLayout(tag).Margin.Right = LabelInset;
-                tree.add<Selectable>(node, selectable(std::move(select), [this, selector, name]
+                tree.add<Selectable>(node, selectable([select = std::move(select)]
+                {
+                    const Outcome outcome = select();
+                    if (outcome != Outcome::Sounded)
+                    {
+                        playSound(outcome == Outcome::Acted ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
+                    }
+                }, [this, selector, name]
                 {
                     setVisible(selector, true);
                     setTint(name, White);
+                    scrolled();
                 }, [this, selector, name]
                 {
                     setVisible(selector, false);
@@ -336,14 +392,16 @@ namespace foundry::ui::debug
                 const NodeID status = tree.create(frame, "status");
                 tree.editLayout(status).Height = Length::fit();
                 tree.add<Stack>(status, Stack{ .Spacing = 2.f });
+                m_GameStatus = text(status, "game", {}, TextSize, Ink, {});
                 m_PageStatus = text(status, "page", {}, TextSize, Ink, {});
                 m_FilmStatus = text(status, "film", {}, TextSize, Ink, {});
+                m_Notice = text(status, "notice", {}, TextSize, White, {});
 
                 const NodeID tabs = tree.create(frame, "tabs");
                 Layout& tabsLayout = tree.editLayout(tabs);
                 tabsLayout.Height = Length::fixed(RowHeight);
                 tree.add<Stack>(tabs, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
-                for (const auto& [of, label] : { std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" } })
+                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" } })
                 {
                     const NodeID node = tree.create(tabs, label);
                     tree.editLayout(node).Width = Length::fixed(TabWidth);
@@ -358,10 +416,12 @@ namespace foundry::ui::debug
                     tree.add<Fill>(underline, Fill{ .Tint = Shaded });
                     tree.add<Selectable>(node, selectable([this, of]
                     {
+                        playSound(black::FrontEnd::Sound::Map);
                         show(of);
                     }, [this, selector]
                     {
                         setVisible(selector, true);
+                        scrolled();
                     }, [this, selector]
                     {
                         setVisible(selector, false);
@@ -378,7 +438,7 @@ namespace foundry::ui::debug
                 m_List = tree.create(m_View, "list");
                 tree.editLayout(m_List).Height = Length::fit();
                 tree.add<Stack>(m_List, Stack{});
-                show(Tab::Films);
+                show(Tab::Missions);
             }
 
             void show(Tab tab)
@@ -391,11 +451,22 @@ namespace foundry::ui::debug
                     setTint(button.Label, shown ? White : Ink);
                     setVisible(button.Underline, shown);
                 }
+                m_Quiet = true;
                 fill();
                 const auto selected = std::ranges::find(m_Tabs, tab, &TabButton::Of);
                 if (selected != m_Tabs.end())
                 {
                     focus(selected->Node);
+                }
+                m_Quiet = false;
+            }
+
+            // SNDChange, as the focus moves, but not where the overlay moves it itself.
+            void scrolled()
+            {
+                if (!m_Quiet)
+                {
+                    playSound(black::FrontEnd::Sound::Scroll);
                 }
             }
 
@@ -403,51 +474,154 @@ namespace foundry::ui::debug
             void fill()
             {
                 NodeTree& tree = nodes();
+                // The focus off the rows that go, onto the tab, quietly.
+                if (const NodeID focused = this->focused(); focused && tree.parent(focused) == m_List)
+                {
+                    const bool quiet = m_Quiet;
+                    m_Quiet = true;
+                    const auto selected = std::ranges::find(m_Tabs, m_Tab, &TabButton::Of);
+                    focus(selected != m_Tabs.end() ? selected->Node : NodeID{});
+                    m_Quiet = quiet;
+                }
                 while (const NodeID child = tree.firstChild(m_List))
                 {
                     tree.destroy(child);
                 }
                 m_Rows.clear();
                 m_Scroll = 0.f;
-                if (m_Tab == Tab::Films)
+                switch (m_Tab)
                 {
+                case Tab::Missions:
+                    fillMissions();
+                    break;
+                case Tab::Films:
                     fillFilms();
+                    break;
+                case Tab::Pages:
+                    fillPages();
+                    break;
+                }
+            }
+
+            void fillMissions()
+            {
+                row(m_List, "DIFFICULTY", []
+                {
+                    layout::Game* const game = layout::Game::get();
+                    if (!game)
+                    {
+                        return Outcome::Refused;
+                    }
+                    game->Difficulty = (game->Difficulty + 1) % Difficulties.size();
+                    return Outcome::Acted;
+                }, []
+                {
+                    const layout::Game* const game = layout::Game::get();
+                    return game && game->Difficulty < Difficulties.size() ? std::string(Difficulties[game->Difficulty]) : std::string();
+                });
+                // In the campaign's order, as the game's mission selector lists them.
+                const std::uint8_t* const order = black::Mission::levels.get();
+                for (std::size_t index = 0; index < black::Mission::Count; index++)
+                {
+                    const std::uint8_t level = order ? order[index] : Missions[index].Level;
+                    row(m_List, std::format("{}  {}", index + 1, missionName(level)), [this, level]
+                    {
+                        return startMission(level);
+                    }, [level]
+                    {
+                        const layout::Game* const game = layout::Game::get();
+                        return std::string(game && game->inMission() && game->Level == level ? "PLAYING" : "");
+                    });
+                }
+            }
+
+            // Starts the mission at level from its first stage, as the mission selector and
+            // the pause menu's RESTART do: from the front end through the level's opening
+            // film, in a mission at once. The overlay closes, so the game takes its input.
+            Outcome startMission(std::uint8_t level)
+            {
+                layout::Game* const game = layout::Game::get();
+                const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                if (!game || !frontEnd || !frontEnd->Ready)
+                {
+                    m_NoticeText = "not now: the game is between states";
+                    return Outcome::Refused;
+                }
+                if (*black::Input::map == 0)
+                {
+                    m_NoticeText = "press start first";
+                    return Outcome::Refused;
+                }
+                const bool fromFrontEnd = game->inFrontEnd();
+                if (fromFrontEnd && (frontEnd->PageState != layout::FrontEnd::RunningPage || frontEnd->Requested == 1 || frontEnd->Leaving != 0))
+                {
+                    m_NoticeText = "not now: the front end is changing pages";
+                    return Outcome::Refused;
+                }
+                if (!fromFrontEnd && !game->inMission())
+                {
+                    m_NoticeText = "not now: the game is loading";
+                    return Outcome::Refused;
+                }
+                game->Level = level;
+                game->Stage = 1;
+                game->NewMission = 1;
+                Logger::info("ui: debug: mission {} ({}) from {}", level, missionName(level), fromFrontEnd ? "front end" : "mission");
+                close();
+                // Before the game changes state under it.
+                playSound(black::FrontEnd::Sound::Proceed);
+                if (fromFrontEnd)
+                {
+                    black::Mission::startNew(GPointer<const char>());
                 }
                 else
                 {
-                    fillPages();
+                    black::Mission::restart(GPointer<const char>());
                 }
+                return Outcome::Sounded;
             }
 
             void fillFilms()
             {
                 row(m_List, "STOP", [this]
                 {
-                    if (layout::FrontEndState* const state = filmState())
+                    layout::FrontEndState* const state = filmState();
+                    if (!state)
                     {
-                        state->Film = 0;
+                        return Outcome::Refused;
                     }
+                    state->Film = 0;
+                    return Outcome::Acted;
                 });
                 row(m_List, "SKIP", [this]
                 {
-                    if (layout::FrontEndState* const state = filmState(); state && playing(state->Films))
+                    layout::FrontEndState* const state = filmState();
+                    if (!state || !playing(state->Films))
                     {
-                        state->Films.Skip = 1;
+                        return Outcome::Refused;
                     }
+                    state->Films.Skip = 1;
+                    return Outcome::Acted;
                 });
                 row(m_List, "RESTART", [this]
                 {
-                    if (layout::FrontEndState* const state = filmState(); state && state->StartedFilm != 0)
+                    layout::FrontEndState* const state = filmState();
+                    if (!state || state->StartedFilm == 0)
                     {
-                        play(*state, state->StartedFilm);
+                        return Outcome::Refused;
                     }
+                    play(*state, state->StartedFilm);
+                    return Outcome::Acted;
                 });
                 row(m_List, "LOOP", [this]
                 {
-                    if (layout::FrontEndState* const state = filmState())
+                    layout::FrontEndState* const state = filmState();
+                    if (!state)
                     {
-                        state->LoopFilm = state->LoopFilm ? 0 : 1;
+                        return Outcome::Refused;
                     }
+                    state->LoopFilm = state->LoopFilm ? 0 : 1;
+                    return Outcome::Acted;
                 }, []
                 {
                     const layout::FrontEndState* const state = layout::FrontEndState::current();
@@ -457,10 +631,13 @@ namespace foundry::ui::debug
                 {
                     row(m_List, std::format("{:02}  {}", film, filmName(film)), [this, film]
                     {
-                        if (layout::FrontEndState* const state = filmState())
+                        layout::FrontEndState* const state = filmState();
+                        if (!state)
                         {
-                            play(*state, film);
+                            return Outcome::Refused;
                         }
+                        play(*state, film);
+                        return Outcome::Acted;
                     }, [film]
                     {
                         const layout::FrontEndState* const state = layout::FrontEndState::current();
@@ -479,6 +656,7 @@ namespace foundry::ui::debug
                 row(m_List, "NATIVE PAGES", [this]
                 {
                     m_Pages.setBypassed(!m_Pages.bypassed());
+                    return Outcome::Acted;
                 }, [this]
                 {
                     return std::string(m_Pages.bypassed() ? "OFF" : "ON");
@@ -487,10 +665,8 @@ namespace foundry::ui::debug
                 {
                     row(m_List, page, [page]
                     {
-                        if (layout::FrontEnd* const frontEnd = layout::FrontEnd::current(); frontEnd && frontEnd->Ready)
-                        {
-                            frontEnd->open(page);
-                        }
+                        layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                        return frontEnd && frontEnd->Ready && frontEnd->open(page) ? Outcome::Acted : Outcome::Refused;
                     }, [this, page]
                     {
                         const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
@@ -528,6 +704,20 @@ namespace foundry::ui::debug
             // The status lines and the rows' tags as they are now.
             void refresh()
             {
+                const layout::Game* const game = layout::Game::get();
+                if (!game)
+                {
+                    setText(m_GameStatus, "GAME  -");
+                }
+                else if (game->inMission())
+                {
+                    setText(m_GameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", missionName(game->Level), game->Level, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
+                }
+                else
+                {
+                    setText(m_GameStatus, game->inFrontEnd() ? "GAME  FRONT END" : "GAME  LOADING");
+                }
+                setText(m_Notice, m_NoticeText);
                 const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
                 if (!frontEnd)
                 {
@@ -608,11 +798,14 @@ namespace foundry::ui::debug
 
             FrontEndPageRegistry& m_Pages;
             TextFont m_Font;
-            Tab m_Tab = Tab::Films;
+            Tab m_Tab = Tab::Missions;
             std::vector<TabButton> m_Tabs;
             std::vector<Row> m_Rows;
+            NodeID m_GameStatus;
             NodeID m_PageStatus;
             NodeID m_FilmStatus;
+            NodeID m_Notice;
+            std::string m_NoticeText;
             NodeID m_View;
             NodeID m_List;
             float m_Scroll = 0.f;
@@ -621,6 +814,8 @@ namespace foundry::ui::debug
             std::vector<std::string> m_ListedPages;
             float m_SincePages = 0.f;
             std::optional<std::uint32_t> m_PendingFilm;
+            // While the overlay moves the focus itself, which sounds nothing.
+            bool m_Quiet = false;
         };
     }
 
@@ -669,12 +864,14 @@ namespace foundry::ui::debug
         }
         if (open())
         {
+            playSound(black::FrontEnd::Sound::Collapse);
             m_Scenes.remove(*m_Shown);
             m_Shown = nullptr;
             Logger::info("ui: debug overlay closed");
             return;
         }
         m_Shown = &m_Scenes.push<DebugScene>(m_Pages, m_Font);
+        playSound(black::FrontEnd::Sound::Expand);
         Logger::info("ui: debug overlay open");
     }
 }

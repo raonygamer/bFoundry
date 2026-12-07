@@ -86,17 +86,27 @@ namespace foundry::fixes::layout
     {
         Padding<0x20120> Unknown0;
         GameTimer Timer;
-        Padding<0x20158 - 0x20120 - sizeof(GameTimer)> Unknown20144;
+        Padding<0x2014C - 0x20120 - sizeof(GameTimer)> Unknown20144;
+        // The difficulty played: easy, normal, hard or Black Ops, from 0 (0x124CF0).
+        std::uint32_t Difficulty;
+        Padding<0x20158 - 0x20150> Unknown20150;
         // The picture setup's brightness, from 0 to 1, which SetGammaLevel, its native,
         // stores with black::PictureSetup::brightness and the display's.
         float Brightness;
         Padding<0x2020C - 0x2015C> Unknown2015C;
-        // The level being played, or last played.
+        // The level being played, or last played, and its stage, from 1, which a mission
+        // starts at (StartNewMission, 0x20DEF0).
         std::uint8_t Level;
-        Padding<0x20220 - 0x2020D> Unknown2020D;
+        std::uint8_t Stage;
+        // Set by StartNewMission, not by RestartMission; what it changes is not known.
+        std::uint8_t NewMission;
+        Padding<0x20220 - 0x2020F> Unknown2020F;
         // The front end's state, which State points at while the game is in it.
         Padding<0x10> FrontEndState;
-        Padding<0x21070 - 0x20230> Unknown20230;
+        Padding<0x20F78 - 0x20230> Unknown20230;
+        // The mission's state, which loads the level and plays it (0x1241C0, 0x20DE06).
+        Padding<0x10> MissionState;
+        Padding<0x21070 - 0x20F88> Unknown20F88;
         // The state the game is in, which entering the next (0x20D3B7) changes.
         Address State;
         Padding<0x2107C - 0x21074> Unknown21074;
@@ -112,8 +122,13 @@ namespace foundry::fixes::layout
         {
             return State == bjit::toAddress(&FrontEndState);
         }
+
+        bool inMission() const noexcept
+        {
+            return State == bjit::toAddress(&MissionState);
+        }
     };
 
     static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
-    static_assert(offsetof(Game, Brightness) == 0x20158 && offsetof(Game, Fonts) == 0x2107C && offsetof(Game, Level) == 0x2020C && offsetof(Game, FrontEndState) == 0x20220 && offsetof(Game, State) == 0x21070);
+    static_assert(offsetof(Game, Brightness) == 0x20158 && offsetof(Game, Fonts) == 0x2107C && offsetof(Game, Difficulty) == 0x2014C && offsetof(Game, Level) == 0x2020C && offsetof(Game, NewMission) == 0x2020E && offsetof(Game, FrontEndState) == 0x20220 && offsetof(Game, MissionState) == 0x20F78 && offsetof(Game, State) == 0x21070);
 }

@@ -41,6 +41,14 @@ namespace black
     // game's options and in the display.
     constinit GPointer<std::int32_t>::Resolved PictureSetup::brightness = { "PictureSetup::brightness", 0x002F417C };
     constinit GPointer<std::uint32_t>::Resolved Language::current = { "Language::current", 0x002D0D78 };
+    constinit GPointer<const std::uint8_t>::Resolved Mission::levels = { "Mission::levels", 0x00288648 };
+    // Sets the loader's state as the next (0x2D0D68), the level's film by the level
+    // (Game + 0x2042C, 0x20DE2E) and asks the front end for "FMVPlayer" (0x20DE7F).
+    constinit GFunction<void(GPointer<const char>)>::Resolved Mission::startNew = { "Mission::startNew", Cdecl, { 0x0020DE00, "8B 0D ? ? ? ? 8D 81 78 0F 02 00 A3 ? ? ? ? 0F B6 81 0C 02 02 00" } };
+    // Destructs the front end's movie (0x1241A3), loads Empty (0x1241F2), enters the
+    // mission's state (0x12421F) and sets stage 1 (0x12422B).
+    constinit GFunction<void(GPointer<const char>)>::Resolved Mission::restart = { "Mission::restart", Cdecl, { 0x00124190, "53 56 8B 35 ? ? ? ? 57 33 DB 53 8D BE E7 38 00 00" } };
+    constinit GPointer<std::uint32_t>::Resolved Input::map = { "Input::map", 0x002F3BD4 };
     constinit GPointer<std::uint32_t>::Resolved Language::speechSuffixes = { "Language::speechSuffixes", 0x002AB3D4 };
 
     // Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to 0x20BC0A).
@@ -120,6 +128,7 @@ namespace black
     constinit GFunction<void()>::Resolved FrontEnd::draw = { "FrontEnd::draw", Cdecl, { 0x00121E60, "8A 87 0F 39 00 00 84 C0 56 0F 84 ? ? ? ? 8A 87 13 39 00 00 84 C0 0F 84" } };
     // On the player at 0x2ED40C, while the byte at 0x2ED408 is 1.
     constinit GFunction<void()>::Resolved FrontEnd::rebuildText = { "FrontEnd::rebuildText", Cdecl, { 0x000ECA90, "A1 ? ? ? ? 85 C0 74 1C 8B 40 18 8B 08 56 8B 71 50" } };
+    constinit GPointer<bjit::Address>::Resolved FrontEnd::soundSystem = { "FrontEnd::soundSystem", 0x002D0D60 };
     // sprintf("%d", number), then plays the sound named that (0x1489D0, 0x148BF0).
     constinit GFunction<void(std::uint32_t)>::Resolved FrontEnd::playSound = { "FrontEnd::playSound", Cdecl, { 0x0011A610, "A1 ? ? ? ? 8B 54 24 04 8B 88 C8 D3 00 00" } };
     // Looks for "f_scroll", "f_map" and "p_scroll" in the name (0x2AC288, 0x2AC28C,
@@ -322,8 +331,13 @@ namespace black
             &PictureSetup::brightness,
             &Language::current,
             &Language::speechSuffixes,
+            &Mission::levels,
+            &Mission::startNew,
+            &Mission::restart,
+            &Input::map,
             &FrontEnd::current,
             &FrontEnd::films,
+            &FrontEnd::soundSystem,
             &FrontEnd::emptyMovie,
             &Draw2D::material,
             &Draw2D::appliedTextures,

@@ -95,6 +95,30 @@ namespace black
         FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved waitForLoader;
     };
 
+    // Starting the campaign's missions, at the level and stage layout::Game names.
+    struct Mission
+    {
+        // The levels in the campaign's order (0x288648, which the mission selector reads):
+        // 0, 1, 5, 3, 4, 6, 7 and 8; level 2 is not on the disc.
+        static constexpr std::size_t Count = 8;
+        FOUNDRY_API static GPointer<const std::uint8_t>::Resolved levels;
+        // StartNewMission (0x20DEF0), a native, past setting level 0, stage 1: from the front
+        // end, plays the level's opening film through the FMVPlayer page, then enters the
+        // mission's state, which loads the level and stage set. Takes the native's
+        // parameters.
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved startNew;
+        // RestartMission, the pause menu's native: takes the front end's movie off and
+        // enters the mission's state again at stage 1, which loads the level set.
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved restart;
+    };
+
+    struct Input
+    {
+        // Set once PRESS START takes a controller as the player's (0x11A750); null until
+        // then, when no mission can start.
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved map;
+    };
+
     struct GameTimer
     {
         // The frames shown, which a clock's update compares with the last it saw (0xBE3F3).
@@ -169,6 +193,9 @@ namespace black
         // on the game's sound player (0x1489D0, 0x148BF0); Apt's StartSound callback, which
         // the game installs at gAptFuncs + 0x5C (cdecl).
         FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved playSound;
+        // What playSound finds the game's sound player through, unchecked: this, then its
+        // pointer at +0xD3C8, then that one's at +0x38 (0x11A610).
+        FOUNDRY_API static GPointer<bjit::Address>::Resolved soundSystem;
         // The names loadSound keeps the numbers of, the game's own strings: "p_scroll",
         // "f_scroll" and "f_map" (0x113DE0).
         FOUNDRY_API static GPointer<GPointer<const char>>::Resolved soundNames;
