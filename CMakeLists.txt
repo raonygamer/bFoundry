@@ -264,6 +264,7 @@ add_library(bFoundry SHARED
     src/ui/screens/LoadingScene.cpp
     src/ui/screens/MenuPageScene.cpp
     src/ui/screens/MovieStage.cpp
+    src/ui/screens/OptionsMenuScene.cpp
     src/ui/screens/PressStartScene.cpp
     src/ui/screens/TitleMenuScene.cpp
 )

@@ -193,6 +193,10 @@ namespace black
         // Has the boot's profile check run, PRESS START's action on Xbox (registered at
         // 0x121117).
         FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved StartBootCheckProfile;
+        // The options' Back (optionsmenuxbox's SelectBack): where the settings changed,
+        // starts saving them to the profile; otherwise has the front end go back at once
+        // (registered beside StartBootCheckProfile).
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved StartAutosaveSettings;
         // With "0", has the front end take the next start press of any controller as the
         // player's (FrontEnd::WaitingForStart, 0x11A807); registered at 0x11A858.
         FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved ListenForPlayer;

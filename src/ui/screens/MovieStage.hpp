@@ -14,6 +14,11 @@
 #include <string>
 #include <string_view>
 
+namespace foundry::fixes::layout
+{
+    struct FrontEnd;
+}
+
 namespace foundry::ui::scene
 {
     class NodeTree;
@@ -72,6 +77,10 @@ namespace foundry::ui::screens
         }
         return *held;
     }
+
+    // A native's parameters, each "0", as a movie's TriggerGamecode sets them, where the
+    // front end keeps them: none while a call of a page's script waits on them.
+    GPointer<const char> nativeParameters(fixes::layout::FrontEnd& frontEnd);
 
     // A ruler of the front end's, as the pages draw them: in ffb7c2b0 at half intensity.
     scene::RulerBlueprint ruler(scene::RulerType type);

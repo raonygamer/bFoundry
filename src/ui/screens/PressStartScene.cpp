@@ -175,22 +175,6 @@ namespace foundry::ui::screens
         // mode once left idle.
         constexpr std::uint32_t Film = 2;
 
-        // A native's parameters, each "0" as the movie sets them: where the front end keeps
-        // them, which no call of a page's script waits on.
-        GPointer<const char> parameters(FrontEnd& frontEnd)
-        {
-            if (frontEnd.CallPending != 0)
-            {
-                return nullptr;
-            }
-            for (auto& parameter : frontEnd.Parameters)
-            {
-                parameter[0] = '0';
-                parameter[1] = '\0';
-            }
-            return GPointer<const char>::of(frontEnd.Parameters[0].data());
-        }
-
         std::shared_ptr<const AnimationClip> pulse()
         {
             auto clip = std::make_shared<AnimationClip>();
@@ -428,7 +412,7 @@ namespace foundry::ui::screens
         }
         if (!m_Listening)
         {
-            const GPointer<const char> zero = parameters(frontEnd);
+            const GPointer<const char> zero = nativeParameters(frontEnd);
             if (!zero || !black::FrontEnd::ListenForPlayer)
             {
                 return;
@@ -442,7 +426,7 @@ namespace foundry::ui::screens
         {
             return;
         }
-        const GPointer<const char> zero = parameters(frontEnd);
+        const GPointer<const char> zero = nativeParameters(frontEnd);
         if (!zero || !black::FrontEnd::StartBootCheckProfile)
         {
             return;

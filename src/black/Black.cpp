@@ -137,6 +137,11 @@ namespace black
     constinit GPointer<void>::Resolved FrontEnd::registerNative = { "FrontEnd::registerNative", { 0x00112FC0, "53 8B 5C 24 08 8B C1" }, SymbolKind::Function };
     // Sets Game + 0x20264 and clears the profile state (0x113550).
     constinit GFunction<void(GPointer<const char>)>::Resolved FrontEnd::StartBootCheckProfile = { "FrontEnd::StartBootCheckProfile", Cdecl, { 0x00113550, "A1 ? ? ? ? B9 01 00 00 00 89 88 ? ? ? ? A1" } };
+    // Compares the settings at Game + 0x2014C with a copy of the profile's (0x2D1984 + 0x20);
+    // where they differ and the object at 0x2D19B4 allows it (+0x6A5 clear), sets
+    // Game + 0x20264 and starts the save (0x2AC348 = 6); else calls 0x1F8B50 on
+    // FrontEndState (Game + 0x20220), which goes back (0x114E00).
+    constinit GFunction<void(GPointer<const char>)>::Resolved FrontEnd::StartAutosaveSettings = { "FrontEnd::StartAutosaveSettings", Cdecl, { 0x00114E00, "55 8B EC 83 E4 F8 81 EC C0 00 00 00 A1 ? ? ? ? 8B 90 54 01 02 00" } };
     // atoi of its first parameter; for 0, sets the front end's start listener (0x11A750).
     constinit GFunction<void(GPointer<const char>)>::Resolved FrontEnd::ListenForPlayer = { "FrontEnd::ListenForPlayer", Cdecl, { 0x0011A7F0, "8B 44 24 04 50 E8 ? ? ? ? 83 C4 04 85" } };
     // Searches the 0x70 entries of 0x14 bytes at +0xC for the hash or a free one.
@@ -257,6 +262,7 @@ namespace black
             &FrontEnd::stopApt,
             &FrontEnd::registerNative,
             &FrontEnd::StartBootCheckProfile,
+            &FrontEnd::StartAutosaveSettings,
             &FrontEnd::ListenForPlayer,
             &FrontEnd::bindVariable,
             &FrontEnd::findMovie,

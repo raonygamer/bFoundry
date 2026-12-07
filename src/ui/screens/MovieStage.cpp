@@ -67,6 +67,20 @@ namespace foundry::ui::screens
         shown->Value = text ? std::string(text.get(), strnlen(text.get(), 256)) : std::string();
     }
 
+    GPointer<const char> nativeParameters(fixes::layout::FrontEnd& frontEnd)
+    {
+        if (frontEnd.CallPending != 0)
+        {
+            return nullptr;
+        }
+        for (auto& parameter : frontEnd.Parameters)
+        {
+            parameter[0] = '0';
+            parameter[1] = '\0';
+        }
+        return GPointer<const char>::of(frontEnd.Parameters[0].data());
+    }
+
     scene::RulerBlueprint ruler(scene::RulerType type)
     {
         scene::RulerBlueprint made;

@@ -61,7 +61,6 @@ namespace foundry::ui::screens
         // message's, where the movie overlaps them; the message's to the rows.
         constexpr float TitleSize = 30.f;
         constexpr float BodySize = 15.f;
-        constexpr Point TitleField = { 238.f, 60.6f };
         constexpr Point MessageField = { 299.f, 86.8f };
         constexpr float RowSize = 15.f;
         constexpr Colour RowTint = shaded(0xFF6F917C);
@@ -110,29 +109,109 @@ namespace foundry::ui::screens
         // there, and a little above their top, where the highlight scales the first.
         constexpr float ViewAbove = 2.f;
 
-        // TextAnim, 95 frames, plays from the page's first frame, on past Main's stop at 29.
-        // Each row shows at once, the top one at frame 43 and each next 3 frames after, with
-        // a flash over it (ch17, 10 frames): a white box where the selector's would be on
-        // the row, flickering, then fading; it stops at its last frame, which shows nothing.
-        constexpr float TextAnimFrames = 95.f;
-        constexpr float RowsShownAt = 43.f;
+        // TextAnim plays from the page's first frame, on past Main's stop at 29. Each row
+        // shows at once, the top one first and each next 3 frames after, with a flash over it
+        // (the title menus' ch17, the options' ch25, alike, 10 frames): a white box where the
+        // selector's would be on the row, flickering, then fading; it stops at its last
+        // frame, which shows nothing.
         constexpr float RowsShownApart = 3.f;
         constexpr std::array<float, 10> StripOpacity = { 1.f, 0x4C / 255.f, 1.f, 0x4C / 255.f, 1.f, 1.f, 0xBF / 255.f, 0x7F / 255.f, 0x3F / 255.f, 0.f };
 
-        // TextAnim's markers (d13 and d15, ch15), a white dash 10 by 2 and one 2 by 10,
-        // trace the rows from frame 23 to 57: the first along their top, from the right, then
-        // down their left; the second down their right, then along their bottom, from the
-        // right. They flicker until 61 and are gone at 62. The movie's paths, by frame, give
-        // only how far along each side a dash is: the interface places them around the
-        // selector's box over the rows shown, each dash's inner edge on theirs, as
+        // TextAnim's markers, a white dash 10 by 2 and one 2 by 10, trace what TextAnim
+        // brings in, one key a frame, then flicker for 4 frames and are gone at the 5th. The
+        // movie's paths, by frame, give only how far along each side a dash is: the interface
+        // places them around the laid-out bounds, each dash's inner edge on theirs, as
         // MenuSweepAxis does.
         constexpr Point MarkerAcross = { 10.f, 2.f };
-        constexpr float MarkersFrom = 23.f;
         constexpr std::array<float, 5> MarkersFlicker = { 0x4C / 255.f, 1.f, 0x4C / 255.f, 1.f, 0.f };
         constexpr std::array<Point, 35> TopMarkerPath = { { { 257.f, 0.f }, { 256.45f, 0.f }, { 254.85f, 0.f }, { 252.2f, 0.f }, { 248.5f, 0.f }, { 243.75f, 0.f }, { 237.9f, 0.f }, { 231.f, 0.f }, { 223.f, 0.f }, { 214.f, 0.f }, { 203.9f, 0.f }, { 192.75f, 0.f }, { 180.55f, 0.f }, { 167.25f, 0.f }, { 152.9f, 0.f }, { 137.5f, 0.f }, { 121.05f, 0.f }, { 103.55f, 0.f }, { 84.95f, 0.f }, { 65.3f, 0.f }, { 44.6f, 0.f }, { 22.85f, 0.f }, { 0.f, 0.f }, { 0.f, 0.0068f }, { 0.f, 0.0263f }, { 0.f, 0.0598f }, { 0.f, 0.106f }, { 0.f, 0.1654f }, { 0.f, 0.2383f }, { 0.f, 0.3244f }, { 0.f, 0.4236f }, { 0.f, 0.536f }, { 0.f, 0.662f }, { 0.f, 0.8011f }, { 0.f, 0.9533f } } };
         constexpr std::array<Point, 35> RightMarkerPath = { { { 261.2f, 0.0467f }, { 261.2f, 0.0506f }, { 261.2f, 0.0618f }, { 261.2f, 0.0803f }, { 261.2f, 0.1065f }, { 261.2f, 0.1396f }, { 261.2f, 0.1809f }, { 261.2f, 0.2291f }, { 261.2f, 0.285f }, { 261.2f, 0.3482f }, { 261.2f, 0.4193f }, { 261.2f, 0.4971f }, { 261.2f, 0.5832f }, { 261.2f, 0.6761f }, { 261.2f, 0.7768f }, { 261.2f, 0.8847f }, { 261.2f, 1.f }, { 260.4f, 1.f }, { 258.05f, 1.f }, { 254.1f, 1.f }, { 248.55f, 1.f }, { 241.45f, 1.f }, { 232.75f, 1.f }, { 222.5f, 1.f }, { 210.65f, 1.f }, { 197.2f, 1.f }, { 182.2f, 1.f }, { 165.6f, 1.f }, { 147.4f, 1.f }, { 127.65f, 1.f }, { 106.35f, 1.f }, { 83.4f, 1.f }, { 58.95f, 1.f }, { 32.85f, 1.f }, { 5.2f, 1.f } } };
 
-        constexpr std::array<std::span<const Point>, 2> MarkerPaths = { TopMarkerPath, RightMarkerPath };
+        // optionsmenuxbox's (d37 and d39, frames 4 to 62): the first along a line under the
+        // title, out to the right and back, then down the left; the second up the left, along
+        // the top, over the title, down the right and back along the bottom. They trace the
+        // title and the rows together, between the extremes of both paths.
+        constexpr std::array<Point, 59> OptionsTopMarkerPath = { { { -12.2f, -118.6f }, { -11.6f, -118.6f }, { -9.6f, -118.6f }, { -6.3f, -118.6f }, { -1.7f, -118.6f }, { 4.2f, -118.6f }, { 11.5f, -118.6f }, { 20.1f, -118.6f }, { 30.f, -118.6f }, { 41.2f, -118.6f }, { 53.8f, -118.6f }, { 67.6f, -118.6f }, { 82.8f, -118.6f }, { 99.3f, -118.6f }, { 117.1f, -118.6f }, { 136.2f, -118.6f }, { 156.7f, -118.6f }, { 178.5f, -118.6f }, { 201.6f, -118.6f }, { 226.f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 217.9f, -118.6f }, { 186.1f, -118.6f }, { 156.6f, -118.6f }, { 129.2f, -118.6f }, { 104.1f, -118.6f }, { 81.2f, -118.6f }, { 60.3f, -118.6f }, { 41.8f, -118.6f }, { 25.4f, -118.6f }, { 11.1f, -118.6f }, { -0.9f, -118.6f }, { -10.8f, -118.6f }, { -18.4f, -118.6f }, { -23.9f, -118.6f }, { -27.1f, -118.6f }, { -28.2f, -118.6f }, { -28.2f, -117.8f }, { -28.2f, -115.2f }, { -28.2f, -110.9f }, { -28.2f, -104.9f }, { -28.2f, -97.2f }, { -28.2f, -87.8f }, { -28.2f, -76.7f }, { -28.1f, -63.9f }, { -28.1f, -49.3f }, { -28.1f, -33.1f }, { -28.1f, -15.1f }, { -28.f, 4.6f }, { -28.f, 25.9f }, { -28.f, 49.f } } };
+        constexpr std::array<Point, 59> OptionsRightMarkerPath = { { { -20.9f, -128.1f }, { -20.8f, -130.6f }, { -20.5f, -138.1f }, { -20.2f, -150.8f }, { -19.7f, -168.2f }, { -2.2f, -168.2f }, { 15.1f, -168.2f }, { 32.6f, -168.2f }, { 50.f, -168.2f }, { 67.4f, -168.2f }, { 84.8f, -168.2f }, { 102.3f, -168.2f }, { 119.8f, -168.1f }, { 137.1f, -168.1f }, { 154.6f, -168.1f }, { 172.f, -168.1f }, { 189.4f, -168.1f }, { 206.9f, -168.1f }, { 224.3f, -168.1f }, { 241.7f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -166.8f }, { 259.1f, -162.8f }, { 259.1f, -156.1f }, { 259.1f, -146.8f }, { 259.1f, -134.8f }, { 259.1f, -120.1f }, { 259.1f, -102.8f }, { 259.1f, -82.7f }, { 259.1f, -60.f }, { 259.1f, -34.7f }, { 259.1f, -6.7f }, { 259.1f, 24.f }, { 259.1f, 57.5f }, { 258.2f, 57.5f }, { 255.4f, 57.5f }, { 250.6f, 57.5f }, { 243.9f, 57.5f }, { 235.2f, 57.5f }, { 224.8f, 57.5f }, { 212.4f, 57.5f }, { 198.f, 57.5f }, { 181.8f, 57.6f }, { 163.6f, 57.7f }, { 143.6f, 57.7f }, { 121.6f, 57.7f }, { 97.7f, 57.8f }, { 71.8f, 57.8f }, { 44.2f, 57.9f }, { 14.6f, 58.f }, { -17.f, 58.f } } };
+
+        // A TextAnim's timeline: its frames; when the top row shows; when the title shows,
+        // its flash with it; when the markers start, and their paths, as long as each other;
+        // and whether they trace the title and the rows together, between both paths'
+        // extremes, or the rows alone, each between its own.
+        struct TextAnimTimeline
+        {
+            float Frames;
+            float RowsShownAt;
+            float TitleShownAt;
+            float MarkersFrom;
+            std::array<std::span<const Point>, 2> Markers;
+            bool TracesTitle;
+        };
+
+        // The title menus' (blacktitlemenu's d13 and d15, ch15): no title; the markers trace
+        // the rows from frame 23: the first along their top, from the right, then down their
+        // left; the second down their right, then along their bottom, from the right.
+        constexpr TextAnimTimeline TitleMenuText = { 95.f, 43.f, 0.f, 23.f, { TopMarkerPath, RightMarkerPath }, false };
+        constexpr TextAnimTimeline OptionsText = { 99.f, 46.f, 11.f, 4.f, { OptionsTopMarkerPath, OptionsRightMarkerPath }, true };
+
+        const TextAnimTimeline* timeline(MenuTextAnim anim) noexcept;
+
+        // How many frames the TextAnim plays; none without one.
+        float textFrames(MenuTextAnim anim) noexcept
+        {
+            const TextAnimTimeline* const text = timeline(anim);
+            return text ? text->Frames : 0.f;
+        }
+
+        const TextAnimTimeline* timeline(MenuTextAnim anim) noexcept
+        {
+            switch (anim)
+            {
+            case MenuTextAnim::TitleMenu:
+                return &TitleMenuText;
+            case MenuTextAnim::Options:
+                return &OptionsText;
+            default:
+                return nullptr;
+            }
+        }
+
+        // The options' title flash (ch24, 21 frames), which TextAnim places over the title as
+        // it shows it: across the title's field, as high as its line and a little over it, a
+        // white box (ch23, 300 by 32 in the movie) fades in over frames 6 to 10, blinks off,
+        // on and off, then fades out by 20; over frames 0 to 10, five white squares (common's
+        // Square, 8 across and the box's height) sweep across it, each a frame after the
+        // last, faint at first, widening to 4 times as they slow, and are gone at 11. Their
+        // keys give where each square's centre is, along the box as the clip has it, its
+        // width's scale and its opacity, held between frames.
+        constexpr float TitleFlashFrames = 21.f;
+        constexpr float TitleFlashHeight = 32.f;
+        // The box reaches this far above the title's text.
+        constexpr float TitleFlashOver = 5.f;
+        constexpr float FlashSquareWidth = 8.f;
+        // The box's left and right in the clip, along which the squares' keys run.
+        constexpr float FlashBoxFrom = -0.6f;
+        constexpr float FlashBoxTo = 299.4f;
+        constexpr std::array<float, 21> FlashBoxOpacity = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0x0E / 255.f, 0x3D / 255.f, 0x89 / 255.f, 0xF5 / 255.f, 0.f, 1.f, 0.f, 0xB2 / 255.f, 0x94 / 255.f, 0x76 / 255.f, 0x59 / 255.f, 0x3B / 255.f, 0x1D / 255.f, 0.f };
+
+        struct FlashSquare
+        {
+            float Across, Width, Opacity;
+        };
+
+        constexpr std::array<std::array<FlashSquare, 5>, 11> FlashSquares = { {
+            { { { 1.3f, 1.f, 1.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } } },
+            { { { 54.9f, 1.57f, 1.f }, { 7.3f, 1.f, 0xB2 / 255.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } } },
+            { { { 102.8f, 2.08f, 1.f }, { 58.5f, 1.63f, 1.f }, { 21.3f, 1.f, 0x7F / 255.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } } },
+            { { { 145.1f, 2.53f, 1.f }, { 103.7f, 2.185f, 1.f }, { 67.7f, 1.703f, 1.f }, { 32.3f, 1.f, 0x4C / 255.f }, { 0.f, 1.f, 0.f } } },
+            { { { 181.8f, 2.92f, 1.f }, { 142.9f, 2.667f, 1.f }, { 107.9f, 2.312f, 1.f }, { 73.4f, 1.796f, 1.f }, { 42.3f, 1.f, 0x19 / 255.f } } },
+            { { { 212.9f, 3.25f, 1.f }, { 176.f, 3.074f, 1.f }, { 141.9f, 2.828f, 1.f }, { 108.2f, 2.469f, 1.f }, { 76.8f, 1.917f, 1.f } } },
+            { { { 238.2f, 3.52f, 1.f }, { 203.1f, 3.407f, 1.f }, { 169.9f, 3.25f, 1.f }, { 136.7f, 3.02f, 1.f }, { 105.1f, 2.667f, 1.f } } },
+            { { { 257.9f, 3.73f, 1.f }, { 224.2f, 3.667f, 1.f }, { 191.4f, 3.578f, 1.f }, { 158.9f, 3.449f, 1.f }, { 127.1f, 3.25f, 1.f } } },
+            { { { 272.f, 3.88f, 1.f }, { 239.2f, 3.852f, 1.f }, { 206.9f, 3.812f, 1.f }, { 174.6f, 3.755f, 1.f }, { 142.8f, 3.667f, 1.f } } },
+            { { { 280.5f, 3.97f, 1.f }, { 248.3f, 3.963f, 1.f }, { 216.2f, 3.953f, 1.f }, { 184.1f, 3.939f, 1.f }, { 152.1f, 3.917f, 1.f } } },
+            { { { 283.3f, 4.f, 1.f }, { 251.3f, 4.f, 1.f }, { 219.3f, 4.f, 1.f }, { 187.3f, 4.f, 1.f }, { 155.3f, 4.f, 1.f } } },
+        } };
 
         // A held key's value at frame: its own, until the next.
         template <std::size_t Extent>
@@ -223,13 +302,55 @@ namespace foundry::ui::screens
             { 38, { 833.1f, 245.3f }, { 771.8f, 228.7f } },
             { 39, { 840.f, 245.3f }, { 777.1f, 228.7f } },
         } };
+        // optionsmenuxbox's Main: nearly InGameOn's, a little higher.
+        constexpr std::array<RulerKey, 31> OptionsRulerKeys = { {
+            { 0, { 784.1f, 244.5f }, { 727.8f, 228.9f } },
+            { 1, { 681.1f, 244.5f }, { 632.2f, 228.9f } },
+            { 2, { 587.9f, 244.5f }, { 545.8f, 228.9f } },
+            { 3, { 504.5f, 244.5f }, { 468.5f, 228.9f } },
+            { 4, { 431.f, 244.6f }, { 400.2f, 228.9f } },
+            { 5, { 367.2f, 244.6f }, { 341.1f, 228.9f } },
+            { 6, { 313.2f, 244.6f }, { 291.f, 228.9f } },
+            { 7, { 269.1f, 244.6f }, { 250.1f, 228.9f } },
+            { 8, { 234.8f, 244.6f }, { 218.2f, 228.9f } },
+            { 9, { 210.2f, 244.6f }, { 195.5f, 228.9f } },
+            { 10, { 195.5f, 244.6f }, { 181.8f, 228.9f } },
+            { 11, { 190.6f, 244.6f }, { 177.3f, 228.9f } },
+            { 21, { 182.2f, 244.6f }, { 189.9f, 228.9f } },
+            { 22, { 174.8f, 244.6f }, { 201.f, 228.9f } },
+            { 23, { 168.4f, 244.6f }, { 210.6f, 228.9f } },
+            { 24, { 163.f, 244.6f }, { 218.8f, 228.9f } },
+            { 25, { 158.5f, 244.6f }, { 225.4f, 228.9f } },
+            { 26, { 155.1f, 244.6f }, { 230.6f, 228.9f } },
+            { 27, { 152.6f, 244.6f }, { 234.3f, 228.9f } },
+            { 28, { 151.1f, 244.6f }, { 236.5f, 228.9f } },
+            { 29, { 150.6f, 244.6f }, { 237.3f, 228.9f } },
+            { 30, { 271.f, 244.6f }, { 330.5f, 228.9f } },
+            { 31, { 378.7f, 244.6f }, { 413.9f, 228.9f } },
+            { 32, { 473.8f, 244.5f }, { 487.4f, 228.9f } },
+            { 33, { 556.1f, 244.5f }, { 551.2f, 228.9f } },
+            { 34, { 625.8f, 244.5f }, { 605.1f, 228.9f } },
+            { 35, { 682.8f, 244.5f }, { 649.4f, 228.9f } },
+            { 36, { 727.1f, 244.5f }, { 683.6f, 228.9f } },
+            { 37, { 758.8f, 244.5f }, { 708.2f, 228.9f } },
+            { 38, { 777.8f, 244.5f }, { 722.9f, 228.9f } },
+            { 39, { 784.1f, 244.5f }, { 727.8f, 228.9f } },
+        } };
         // Each Main's key at its frame 29.
         constexpr std::size_t RestKey = 20;
-        static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29);
+        static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29 && OptionsRulerKeys[RestKey].Frame == 29);
 
         std::span<const RulerKey> rulerKeys(MenuRulers rulers) noexcept
         {
-            return rulers == MenuRulers::InGame ? std::span<const RulerKey>(InGameRulerKeys) : std::span<const RulerKey>(FrontEndRulerKeys);
+            switch (rulers)
+            {
+            case MenuRulers::InGame:
+                return InGameRulerKeys;
+            case MenuRulers::Options:
+                return OptionsRulerKeys;
+            default:
+                return FrontEndRulerKeys;
+            }
         }
 
         // The movie's frame.
@@ -303,7 +424,10 @@ namespace foundry::ui::screens
         pageLayout.Padding = { lineRuler.ContentInset, PageTop, 0.f, PageBottom };
         tree.add<Stack>(m_Page, Stack{});
 
-        const NodeID menu = tree.create(m_Page, "menu");
+        // The menu, and over it the markers that trace it as it comes in, which start where
+        // it does.
+        const NodeID framed = tree.create(m_Page, "menu-frame");
+        const NodeID menu = tree.create(framed, "menu");
         tree.add<Stack>(menu, Stack{});
         // The logo, the title and the text, each under the last, the rows under them.
         const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
@@ -324,24 +448,49 @@ namespace foundry::ui::screens
             }
             rowsGap = RowsBelowLogo;
         }
-        // The title from the column, as the prompts' glyphs, in its field, which runs down to
-        // the text's; the text where the rows' labels and the prompts' start, in its field,
-        // the rows right under it.
-        for (const auto& [shown, name, size, big, left, field] : { std::tuple{ &design.Title, "title", TitleSize, true, FieldTextLeft, TitleField }, std::tuple{ &design.Body, "body", BodySize, false, labels, MessageField } })
+        // The title's field from the column, as the prompts' glyphs, reaching down to the
+        // text's; the text's where the rows' labels and the prompts' start, the rows right
+        // under it. Each field holds its text, FieldInset in, wrapped across it.
+        for (const auto& [shown, name, size, big, left, field] : { std::tuple{ &design.Title, "title", TitleSize, true, 0.f, design.TitleField }, std::tuple{ &design.Body, "body", BodySize, false, labels - FieldTextLeft, MessageField } })
         {
             if (!*shown)
             {
                 continue;
             }
-            const NodeID text = tree.create(menu, name);
+            const NodeID fieldNode = tree.create(menu, name);
+            Layout& fieldLayout = tree.editLayout(fieldNode);
+            fieldLayout.Width = Length::fixed(field.X);
+            fieldLayout.Height = Length::fixed(field.Y);
+            fieldLayout.Margin.Left = left;
+            const NodeID text = tree.create(fieldNode, "text");
             Layout& textLayout = tree.editLayout(text);
             textLayout.Width = Length::fit();
-            // Its text FieldInset down into the field.
-            textLayout.Height = Length::fixed(field.Y - FieldInset.Y);
-            textLayout.Margin = { left, FieldInset.Y, 0.f, 0.f };
+            textLayout.Height = Length::fit();
+            textLayout.Margin = { FieldTextLeft, FieldInset.Y, 0.f, 0.f };
             tree.add<Text>(text, Text{ .Size = size, .Tint = Shaded, .WrapWidth = field.X - 2.f * FieldInset.X });
             addLabel(text, **shown, big);
             rowsGap = 0.f;
+            if (!big)
+            {
+                continue;
+            }
+            m_Title = text;
+            // Its flash, across the field, over the title's line: the box, and the squares
+            // that sweep along it.
+            m_TitleFlash = tree.create(fieldNode, "flash");
+            Layout& flashLayout = tree.editLayout(m_TitleFlash);
+            flashLayout.Height = Length::fixed(TitleFlashHeight);
+            flashLayout.Margin.Top = FieldInset.Y - TitleFlashOver;
+            tree.editTransform(m_TitleFlash).Visible = false;
+            m_FlashBox = tree.create(m_TitleFlash, "box");
+            tree.add<Fill>(m_FlashBox, Fill{ .Tint = Shaded });
+            for (NodeID& square : m_FlashSquares)
+            {
+                square = tree.create(m_TitleFlash, "square");
+                tree.editLayout(square).Width = Length::fixed(FlashSquareWidth);
+                tree.add<Fill>(square, Fill{ .Tint = Shaded });
+                tree.editTransform(square).Pivot = { 0.5f, 0.5f };
+            }
         }
 
         // The rows' labels start where the prompts' do.
@@ -349,22 +498,25 @@ namespace foundry::ui::screens
         Layout& viewLayout = tree.editLayout(m_RowsView);
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
         viewLayout.Margin = { rowsIndent, rowsGap, 0.f, m_RowPitch };
+        // What scrolls: the selector, and over it the rows.
         m_RowsNode = tree.create(m_RowsView, "rows");
-        tree.add<Stack>(m_RowsNode, Stack{});
-        // Under the rows, on the focused one, the selector: from the page's edge, the
-        // ruler's rail's back, where its left line starts, to the screen's edge.
+        // On the focused row, the selector: from the page's edge, the ruler's rail's back,
+        // where its left line starts, to the screen's edge.
         m_Selector = tree.create(m_RowsNode, "selector");
         Layout& selectorLayout = tree.editLayout(m_Selector);
-        selectorLayout.Absolute = true;
         selectorLayout.Height = Length::fixed(selectorHeight(m_RowPitch));
         const float rowsLeft = lineRuler.ContentInset + rowsIndent;
         selectorLayout.Margin = { -rowsLeft, over, 0.f, 0.f };
         tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
+        m_RowList = tree.create(m_RowsNode, "row-list");
+        Layout& listLayout = tree.editLayout(m_RowList);
+        listLayout.Height = Length::fit();
+        tree.add<Stack>(m_RowList, Stack{});
         // Each row across the rows: its clip, the label, which its highlight scales, and over
         // it, unscaled, its flash, where the selector's box would be on it.
         for (const MenuLabel& label : design.Rows)
         {
-            const NodeID row = tree.create(m_RowsNode, "row");
+            const NodeID row = tree.create(m_RowList, "row");
             tree.editLayout(row).Height = Length::fixed(m_RowPitch);
             const NodeID clip = tree.create(row, "clip");
             tree.editLayout(clip).Width = Length::fit();
@@ -393,21 +545,33 @@ namespace foundry::ui::screens
             highlight(m_Rows[m_Focus]);
         }
 
-        // The markers that trace the rows as they come in, over the menu.
-        m_Markers = tree.create(menu, "markers");
+        // The markers, over the menu, from its top left.
+        m_Markers = tree.create(framed, "markers");
         Layout& markersLayout = tree.editLayout(m_Markers);
-        markersLayout.Absolute = true;
         markersLayout.Width = Length::fixed(0.f);
         markersLayout.Height = Length::fixed(0.f);
+        const TextAnimTimeline* const text = timeline(m_TextAnim);
         for (std::size_t index = 0; index < m_MarkerNodes.size(); index++)
         {
             const Point size = index == 0 ? MarkerAcross : Point{ MarkerAcross.Y, MarkerAcross.X };
             m_MarkerNodes[index] = box(tree, m_Markers, "marker", size);
             tree.add<Fill>(m_MarkerNodes[index], Fill{ .Tint = Shaded });
             tree.editTransform(m_MarkerNodes[index]).Visible = false;
-            const std::span<const Point> path = MarkerPaths[index];
-            const auto [left, right] = std::ranges::minmax(path | std::views::transform(&Point::X));
-            const auto [top, bottom] = std::ranges::minmax(path | std::views::transform(&Point::Y));
+            if (!text)
+            {
+                continue;
+            }
+            // Between its own path's extremes, or, where the markers trace the title and the
+            // rows together, both paths'.
+            const auto extremes = [&](float Point::* axis)
+            {
+                const auto spans = text->TracesTitle ? std::span(text->Markers) : std::span(text->Markers).subspan(index, 1);
+                auto values = spans | std::views::join | std::views::transform(axis);
+                return std::ranges::minmax(values);
+            };
+            const std::span<const Point> path = text->Markers[index];
+            const auto [left, right] = extremes(&Point::X);
+            const auto [top, bottom] = extremes(&Point::Y);
             m_Sweeps[index][0].measure(path, &Point::X, left, right);
             m_Sweeps[index][1].measure(path, &Point::Y, top, bottom);
         }
@@ -429,6 +593,7 @@ namespace foundry::ui::screens
         showRulers();
         showRows();
         showMarkers();
+        showTitle();
     }
 
     void MenuPageScene::addLabel(NodeID node, const MenuLabel& label, bool big)
@@ -586,7 +751,8 @@ namespace foundry::ui::screens
         {
             const Row& row = m_Rows[index];
             // TextAnim shows it at once, at its frame, its flash over it.
-            const float since = m_TextAnim ? m_TextFrame - (RowsShownAt + RowsShownApart * static_cast<float>(index)) : static_cast<float>(StripOpacity.size());
+            const TextAnimTimeline* const text = timeline(m_TextAnim);
+            const float since = text ? m_TextFrame - (text->RowsShownAt + RowsShownApart * static_cast<float>(index)) : static_cast<float>(StripOpacity.size());
             const float highlighted = highlightOf(row.Frame);
             Transform transform = tree.transform(row.Clip);
             transform.Opacity = since >= 0.f ? 1.f : 0.f;
@@ -609,9 +775,10 @@ namespace foundry::ui::screens
     void MenuPageScene::showMarkers()
     {
         NodeTree& tree = nodes();
-        const float frame = m_TextFrame - MarkersFrom;
-        const auto keys = static_cast<float>(TopMarkerPath.size());
-        const bool shown = m_TextAnim && frame >= 0.f && frame < keys + static_cast<float>(MarkersFlicker.size()) - 1.f && !m_Rows.empty() && tree.slot(m_RowsView).Height > 0.f;
+        const TextAnimTimeline* const text = timeline(m_TextAnim);
+        const float frame = text ? m_TextFrame - text->MarkersFrom : -1.f;
+        const auto keys = text ? static_cast<float>(text->Markers[0].size()) : 0.f;
+        const bool shown = text && frame >= 0.f && frame < keys + static_cast<float>(MarkersFlicker.size()) - 1.f && !m_Rows.empty() && tree.slot(m_RowsView).Height > 0.f;
         for (const NodeID marker : m_MarkerNodes)
         {
             if (tree.transform(marker).Visible != shown)
@@ -624,21 +791,30 @@ namespace foundry::ui::screens
             return;
         }
         // Around the flashes of the rows that show, as the view has them, in the menu's
-        // units, which the markers' node starts at.
-        const Point rows = tree.slot(m_RowsView).origin() + tree.slot(m_RowsNode).origin() + tree.transform(m_RowsNode).Translation;
+        // units, which the markers' node starts at; where they trace the title too, from the
+        // top of its flash, as wide as either.
+        const Point rows = tree.slot(m_RowsView).origin() + tree.slot(m_RowsNode).origin() + tree.transform(m_RowsNode).Translation + tree.slot(m_RowList).origin();
         const std::size_t last = m_FirstRow + rowsShown() - 1;
         const Rect first = tree.slot(m_Rows[m_FirstRow].Strip);
         const Rect end = tree.slot(m_Rows[last].Strip);
-        const Point top = rows + tree.slot(m_Rows[m_FirstRow].Node).origin() + first.origin();
-        const Point bottom = rows + tree.slot(m_Rows[last].Node).origin() + end.origin() + end.size();
+        Point top = rows + tree.slot(m_Rows[m_FirstRow].Node).origin() + first.origin();
+        Point bottom = rows + tree.slot(m_Rows[last].Node).origin() + end.origin() + end.size();
+        if (text->TracesTitle && m_TitleFlash)
+        {
+            const NodeID field = tree.parent(m_TitleFlash);
+            const Rect flash = tree.slot(m_TitleFlash);
+            const Point flashTop = tree.slot(field).origin() + flash.origin();
+            top = { std::min(top.X, flashTop.X), flashTop.Y };
+            bottom.X = std::max(bottom.X, flashTop.X + flash.Width);
+        }
         const float opacity = frame < keys ? 1.f : heldAt(MarkersFlicker, frame - keys);
         const float whole = std::min(std::floor(frame), keys - 1.f);
         const float u = std::min(frame - whole, 1.f);
         const auto index = static_cast<std::size_t>(whole);
-        const std::size_t next = std::min(index + 1, TopMarkerPath.size() - 1);
+        const std::size_t next = std::min(index + 1, text->Markers[0].size() - 1);
         for (std::size_t marker = 0; marker < m_MarkerNodes.size(); marker++)
         {
-            const std::span<const Point> path = MarkerPaths[marker];
+            const std::span<const Point> path = text->Markers[marker];
             const auto& [across, down] = m_Sweeps[marker];
             const Point size = tree.slot(m_MarkerNodes[marker]).size();
             const auto place = [&](std::size_t at)
@@ -652,6 +828,67 @@ namespace foundry::ui::screens
             if (tree.transform(m_MarkerNodes[marker]) != transform)
             {
                 tree.editTransform(m_MarkerNodes[marker]) = transform;
+            }
+        }
+    }
+
+    void MenuPageScene::showTitle()
+    {
+        if (!m_Title)
+        {
+            return;
+        }
+        NodeTree& tree = nodes();
+        // TextAnim shows it at its frame, and plays its flash over it from there.
+        const TextAnimTimeline* const text = timeline(m_TextAnim);
+        const float since = text ? m_TextFrame - text->TitleShownAt : TitleFlashFrames;
+        const float opacity = since >= 0.f ? 1.f : 0.f;
+        if (tree.transform(m_Title).Opacity != opacity)
+        {
+            tree.editTransform(m_Title).Opacity = opacity;
+        }
+        const bool flashing = since >= 0.f && since < TitleFlashFrames && tree.slot(m_TitleFlash).Width > 0.f;
+        if (tree.transform(m_TitleFlash).Visible != flashing)
+        {
+            tree.editTransform(m_TitleFlash).Visible = flashing;
+        }
+        if (!flashing)
+        {
+            return;
+        }
+        const float box = heldAt(FlashBoxOpacity, since);
+        if (tree.transform(m_FlashBox).Opacity != box)
+        {
+            tree.editTransform(m_FlashBox).Opacity = box;
+        }
+        // The squares along the flash, as the clip has them along its box, gone past their
+        // last key.
+        const float width = tree.slot(m_TitleFlash).Width;
+        const float whole = std::floor(since);
+        const auto index = static_cast<std::size_t>(whole);
+        const float u = since - whole;
+        for (std::size_t square = 0; square < m_FlashSquares.size(); square++)
+        {
+            Transform transform = tree.transform(m_FlashSquares[square]);
+            if (index >= FlashSquares.size())
+            {
+                transform.Opacity = 0.f;
+            }
+            else
+            {
+                const FlashSquare& from = FlashSquares[index][square];
+                const FlashSquare& to = FlashSquares[std::min(index + 1, FlashSquares.size() - 1)][square];
+                // Moving on toward the next key only once shown.
+                const float toward = to.Opacity > 0.f && from.Opacity > 0.f ? u : 0.f;
+                const float centre = (from.Across + (to.Across - from.Across) * toward - FlashBoxFrom) / (FlashBoxTo - FlashBoxFrom) * width;
+                const float scale = from.Width + (to.Width - from.Width) * toward;
+                transform.Translation = { centre - FlashSquareWidth / 2.f, 0.f };
+                transform.Scale = { scale, 1.f };
+                transform.Opacity = from.Opacity;
+            }
+            if (tree.transform(m_FlashSquares[square]) != transform)
+            {
+                tree.editTransform(m_FlashSquares[square]) = transform;
             }
         }
     }
@@ -680,7 +917,7 @@ namespace foundry::ui::screens
 
         // Down the rows, gliding to the focused one as its clip highlights, by its frame over
         // its 10th (InterpSelector), and on it once it is (LockSelectorPos).
-        const float target = tree.slot(m_Rows[m_Focus].Node).Y;
+        const float target = tree.slot(m_RowList).Y + tree.slot(m_Rows[m_Focus].Node).Y;
         const float progress = glide();
         if (!m_SelectorFrom || progress >= 1.f)
         {
@@ -727,7 +964,7 @@ namespace foundry::ui::screens
         {
             // Run through at once, its sounds with it.
             m_Played = OpenedAt;
-            m_TextFrame = TextAnimFrames;
+            m_TextFrame = textFrames(m_TextAnim);
             m_OpenSounded = true;
             play(black::FrontEnd::Sound::Expand);
         }
@@ -750,12 +987,13 @@ namespace foundry::ui::screens
         showRulers();
         showRows();
         showMarkers();
+        showTitle();
         showSelector();
         const float played = interface::MenuTiming::animations() ? movieMilliseconds(time.Delta) : ClosedAt;
         if (m_Released)
         {
             m_Played += played;
-            m_TextFrame = std::min(m_TextFrame + played / FrameMilliseconds, TextAnimFrames);
+            m_TextFrame = std::min(m_TextFrame + played / FrameMilliseconds, textFrames(m_TextAnim));
             return;
         }
         const FrontEnd* const frontEnd = FrontEnd::current();
@@ -764,7 +1002,7 @@ namespace foundry::ui::screens
             return;
         }
         m_Played += movieMilliseconds(time.Delta);
-        m_TextFrame = interface::MenuTiming::animations() ? std::min(m_TextFrame + movieMilliseconds(time.Delta) / FrameMilliseconds, TextAnimFrames) : TextAnimFrames;
+        m_TextFrame = interface::MenuTiming::animations() ? std::min(m_TextFrame + movieMilliseconds(time.Delta) / FrameMilliseconds, textFrames(m_TextAnim)) : textFrames(m_TextAnim);
         if (!m_OpenSounded && m_Played >= OpenSoundAt)
         {
             m_OpenSounded = true;

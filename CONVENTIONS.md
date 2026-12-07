@@ -38,6 +38,8 @@ Name C++ files after the principal type or responsibility using PascalCase and t
 
 Place a scene's nodes by layout: containers, stacks, alignment and fill, each node aligned to what it belongs to, as a selector to its row or a flash to the row it covers. Express a small correction as a named margin or padding on that node. Do not copy a movie's or a reference frame's coordinates into constants to position nodes, and do not compute a node's position in another node's space by hand and write it back each frame. Authored values describe shapes and timing (a box's size, an arm's length, an easing curve), and they apply to the laid-out geometry. Where the layout cannot express a placement, extend `ui::scene` instead.
 
+Do not take a node out of its parent's arrangement (`Layout::Absolute`) to place it. Where nodes overlap, give them a container that overlays its children, one without an arranging component, as a text field holding its text and the flash over it, or the rows' scroll holding the selector and the rows; where a node belongs to another, make it that node's child. Animation moves a laid-out node by its transform; it does not place it.
+
 ## Game memory layouts
 
 Model game state with named types. Put verified game globals on their owning type, for example `Game::CurrentDifficulty` for a public field. Represent object fields with fixed-width members, 32-bit pointer fields (`bjit::Pointer32`) and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.

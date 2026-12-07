@@ -2,6 +2,7 @@
 
 #include "ui/screens/ConfirmScene.hpp"
 #include "ui/screens/LoadingScene.hpp"
+#include "ui/screens/OptionsMenuScene.hpp"
 #include "ui/screens/PressStartScene.hpp"
 #include "ui/screens/TitleMenuScene.hpp"
 
@@ -89,6 +90,10 @@ namespace foundry
         m_Pages.replace(std::string(ui::screens::ConfirmScene::Movie), [confirmations](GPointer<const char>)
         {
             return ui::screens::ConfirmScene::make(*confirmations);
+        });
+        m_Pages.replace(std::string(ui::screens::OptionsMenuScene::Movie), [](GPointer<const char>)
+        {
+            return ui::screens::OptionsMenuScene::make();
         });
         const std::shared_ptr<ui::options::OptionPage> modsPage = m_Options.page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;

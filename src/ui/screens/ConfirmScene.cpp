@@ -14,8 +14,8 @@ namespace foundry::ui::screens
 
         constexpr std::size_t YesRow = 0;
         constexpr std::size_t NoRow = 1;
-        // As the movie has it: brought in by Main alone, with no TextAnim, Core's Ruler_Line1 on the left, and the rulers as InGameOn's Main moves
-        // them.
+        // As the movie has it: brought in by Main alone, with no TextAnim, Core's Ruler_Line1
+        // on the left, and the rulers as InGameOn's Main moves them.
 
         MenuPageDesign design(const Confirmation& confirmation)
         {
@@ -25,7 +25,7 @@ namespace foundry::ui::screens
                 .Body = confirmation.Body,
                 .Rows = { MenuLabel::gameString("$FE_YES"), MenuLabel::gameString("$FE_NO") },
                 .Focus = NoRow,
-                .TextAnim = false,
+                .TextAnim = MenuTextAnim::None,
                 .LeftRuler = scene::RulerType::PlainBar,
                 .Rulers = MenuRulers::InGame,
                 .Prompts = {
