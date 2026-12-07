@@ -26,12 +26,26 @@ namespace foundry::interface
         constexpr std::array<std::uint32_t, 2> AddressStates = { 0, 1 };
         constexpr std::uint32_t Clamp = 3;
         constexpr std::uint32_t StageStride = 4;
+
+        // The Xbox's D3DRS_ZFUNC, D3DRS_ZWRITEENABLE and D3DRS_COLORWRITEENABLE, and its
+        // D3DCMP_LESSEQUAL and D3DCMP_ALWAYS, as Apt's masks set them (0xD4D50, 0xD4DE0).
+        constexpr std::uint32_t DepthFunction = 0x39;
+        constexpr std::uint32_t DepthWrite = 0x40;
+        constexpr std::uint32_t ColourWrite = 0x43;
+        constexpr std::uint32_t LessEqual = 0x203;
+        constexpr std::uint32_t Always = 0x207;
+        // Apt's depths: what it clears the 2D drawing's depth to (0x29610C) and its first
+        // mask's, (1 + 1.2 - 0.1) * 0.01001 of the 24-bit range (0xDA3B8).
+        constexpr float DepthUnit = 0.0100100096f * 16777215.f;
+        constexpr float ClearedDepth = 0.9f * DepthUnit;
+        constexpr float MaskDepth = 2.1f * DepthUnit;
+        constexpr GameCanvas::Colour Opaque = { 1.f, 1.f, 1.f, 1.f };
     }
 
     GameCanvas::GameCanvas(PromptAtlas& atlas, HUDPlacement& hud) :
         m_Atlas(atlas),
         m_HUD(hud),
-        m_Available(black::Draw2D::begin && black::Draw2D::end && black::Draw2D::text && black::Draw2D::applyMaterial && black::Draw2D::solidRectangle && black::Batch2D::flush && black::Batch2D::texturedRectangles && black::Batch2D::texturedStrip && black::Draw2D::stageStates && black::Draw2D::stageStateChanged && black::Draw2D::stageStateChanges && black::Draw2D::stageStateChangeCount)
+        m_Available(black::Draw2D::begin && black::Draw2D::end && black::Draw2D::text && black::Draw2D::applyMaterial && black::Draw2D::solidRectangle && black::Batch2D::flush && black::Batch2D::texturedRectangles && black::Batch2D::texturedStrip && black::Draw2D::stageStates && black::Draw2D::stageStateChanged && black::Draw2D::stageStateChanges && black::Draw2D::stageStateChangeCount && black::Draw2D::renderStates && black::Draw2D::renderStateChanged && black::Draw2D::renderStateChanges && black::Draw2D::renderStateChangeCount && black::Batch2D::depth)
     {
     }
 
@@ -115,6 +129,108 @@ namespace foundry::interface
         return previous;
     }
 
+    void GameCanvas::setRenderState(std::uint32_t state, std::uint32_t value)
+    {
+        std::uint32_t& current = black::Draw2D::renderStates[state];
+        if (current == value)
+        {
+            return;
+        }
+        std::uint32_t& changed = black::Draw2D::renderStateChanged[state];
+        if (changed == 0)
+        {
+            std::uint32_t& count = *black::Draw2D::renderStateChangeCount;
+            black::Draw2D::renderStateChanges[count] = state;
+            count++;
+            changed = 1;
+        }
+        current = value;
+    }
+
+    void GameCanvas::quad(const ClipBox& box)
+    {
+        triangle(box.Left, box.Top, box.Right, box.Top, box.Left, box.Bottom, Opaque);
+        triangle(box.Right, box.Top, box.Right, box.Bottom, box.Left, box.Bottom, Opaque);
+        if (*black::Batch2D::vertexCount != 0)
+        {
+            black::Batch2D::flush();
+        }
+    }
+
+    void GameCanvas::pushClip(float x, float y, float width, float height)
+    {
+        if (!m_InPass)
+        {
+            return;
+        }
+        m_Clips.push_back({ x, y, x + width, y + height });
+        mask();
+    }
+
+    void GameCanvas::popClip()
+    {
+        if (!m_InPass || m_Clips.empty())
+        {
+            return;
+        }
+        m_Clips.pop_back();
+        mask();
+    }
+
+    void GameCanvas::mask()
+    {
+        if (*black::Batch2D::vertexCount != 0)
+        {
+            black::Batch2D::flush();
+        }
+        if (!m_Unclipped)
+        {
+            m_Unclipped = UnclippedState{ black::Draw2D::renderStates[DepthFunction], black::Draw2D::renderStates[DepthWrite], black::Draw2D::renderStates[ColourWrite], *black::Batch2D::depth };
+        }
+        const UnclippedState& unclipped = *m_Unclipped;
+        if (m_Clips.empty())
+        {
+            setRenderState(DepthFunction, unclipped.DepthTest);
+            setRenderState(DepthWrite, unclipped.DepthWrite);
+            setRenderState(ColourWrite, unclipped.ColourWrite);
+            *black::Batch2D::depth = unclipped.Depth;
+            black::Draw2D::applyMaterial();
+            m_Unclipped.reset();
+            return;
+        }
+        // Depth back to Apt's cleared depth under the whole viewport, then the clips' part in
+        // common at the mask's, which what follows passes only where it equals or exceeds.
+        setRenderState(DepthFunction, Always);
+        setRenderState(DepthWrite, 1);
+        setRenderState(ColourWrite, 0);
+        black::Draw2D::applyMaterial();
+        *black::Batch2D::depth = ClearedDepth;
+        quad({ 0.f, 0.f, width(), 480.f });
+        ClipBox common = m_Clips.front();
+        for (const ClipBox& clip : m_Clips)
+        {
+            common = { std::max(common.Left, clip.Left), std::max(common.Top, clip.Top), std::min(common.Right, clip.Right), std::min(common.Bottom, clip.Bottom) };
+        }
+        *black::Batch2D::depth = MaskDepth;
+        if (common.Left < common.Right && common.Top < common.Bottom)
+        {
+            quad(common);
+        }
+        setRenderState(DepthWrite, 0);
+        setRenderState(ColourWrite, unclipped.ColourWrite);
+        setRenderState(DepthFunction, LessEqual);
+        black::Draw2D::applyMaterial();
+    }
+
+    void GameCanvas::endClips()
+    {
+        if (!m_Clips.empty())
+        {
+            m_Clips.clear();
+            mask();
+        }
+    }
+
     bool GameCanvas::begin()
     {
         m_Font = *black::Draw2D::textFont;
@@ -139,6 +255,7 @@ namespace foundry::interface
         {
             black::Batch2D::flush();
         }
+        endClips();
         address(m_Addressing);
         black::Draw2D::end();
         m_HUD.setRuntimePass(false);
@@ -163,6 +280,7 @@ namespace foundry::interface
         draw();
         m_InPass = false;
         m_Font->ScaleX = scale;
+        endClips();
         address(addressing);
         bind(material);
     }

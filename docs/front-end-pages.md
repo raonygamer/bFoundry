@@ -36,7 +36,7 @@ A page's movie runs at 33 ms a frame. `PageScene::movieMilliseconds` scales elap
 
 ## PRESS START
 
-`PressStartScene`, in place of `PressStart` (FEMain.bin), built in layers. It has the behaviour (layer 1), the still screen (layer 2): the logo, PRESS START and the legal text, over the front end's film, PRESS START's pulse (layer 3), and the selector behind it (layer 4). The rulers and the opening's reveal come next.
+`PressStartScene`, in place of `PressStart` (FEMain.bin), built in layers. It has the behaviour (layer 1), the still screen (layer 2): the logo, PRESS START and the legal text, over the front end's film, PRESS START's pulse (layer 3), the selector behind it (layer 4), and the rulers, which part to reveal the screen (layer 5). The opening's timing and its sounds come next.
 
 The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE sizes. The movie's Main sits at (320.45, 240.7) on it.
 
@@ -46,6 +46,8 @@ The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE siz
   - Legal: `$FE_LEGALSCREENTEXT`, size 14, white, wrapping; bounds at (63.45, 410.25), 514.95 by 40.8.
 - **Strings**: a `$` name is asked of the game's string lookup again each frame (`GameStringText`), as the movie did, so the text follows the language and the device in use: the runtime's rewording (`PromptWording`) makes START the controller's button or ENTER. The lookup keeps a string at one address while it does not change, so the text is set again only when that address does.
 - **Selector**: Main's ButtonSelector (ch13) at (3.75, 110.15), its box open from (-176, -13) in it, 350 by 26: a `ButtonSelector` there. Main's frame 124 plays it from its next frame to its 9th, where it stops open, on the movie's clock; with animations off it is open at once. Main's frame 125, as the page is let go, sends it to its 11th, which shows nothing.
+- **Rulers**: Main's ruler_ line 2 (d1) and Rolling number& bar (d146), from common. The two differ in the movie (the second's bar is wider, it has one side strip to the first's two, two small squares, and its ticks scroll half as fast); the runtime draws both as the first, mirrored, without the side strips (`RulerBlueprint`). Main moves them across, by frame: in from the right over frames 0 to 11, closed until 17, parted to the sides by 24; let go, together again by 128 and off to the right by 131. Their curtains cover the screen while they are together.
+- **Reveal**: Main's mask (d163, the 250 by 30 box, clipping depths 164 to 173: the legal text, PRESS START and the logo) widens with the rulers. The runtime cuts those to between the curtains' inner edges (`Transform::Clip`), so they show as the rulers part, at any size.
 - **Lines**: the game's text drawing (`0xD7760`) advances a line by the text's size, with no leading. A line feed advances, a carriage return is skipped, and wrapping breaks between words at the field's width. Lines whose top falls below the field's height are not drawn. `Text::WrapWidth` and `Text::MaxHeight` do the same.
 
 - **Prepare** (the movie's `PagePrepare`): the second film (`FrontEndState::Film` 2), looped (`LoopFilm` 1), and the attract mode (`FrontEnd::AllowAttractMode` 1). SNDOpen sounds 9 frames in.

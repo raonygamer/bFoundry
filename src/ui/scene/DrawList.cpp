@@ -26,6 +26,12 @@ namespace foundry::ui::scene
             case Command::Kind::TexturedTriangle:
                 canvas.texturedTriangle(command.Texture, v, command.UV, command.Tint);
                 break;
+            case Command::Kind::Clip:
+                canvas.pushClip(v[0], v[1], v[2], v[3]);
+                break;
+            case Command::Kind::ClipEnd:
+                canvas.popClip();
+                break;
             }
         }
     }

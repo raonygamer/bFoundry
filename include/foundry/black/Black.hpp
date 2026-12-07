@@ -241,6 +241,14 @@ namespace black
         FOUNDRY_API static GPointer<std::uint32_t>::Resolved stageStateChanged;
         FOUNDRY_API static GPointer<std::uint32_t>::Resolved stageStateChanges;
         FOUNDRY_API static GPointer<std::uint32_t>::Resolved stageStateChangeCount;
+        // The game's render states, as its texture stage states: by the Xbox's D3DRS
+        // numbers, ZFUNC 0x39, ZWRITEENABLE 0x40 and COLORWRITEENABLE 0x43 among them;
+        // whether each changed; and the states that changed, their count in
+        // renderStateChangeCount. Apt's masks set them so (0xD4CB0 to 0xD4E40).
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved renderStates;
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved renderStateChanged;
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved renderStateChanges;
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved renderStateChangeCount;
 
         FOUNDRY_API static GFunction<void()>::Resolved begin;
         // Queues text, UTF-16 and ended by a zero, in a font at x and y in the viewport's
@@ -262,6 +270,10 @@ namespace black
         FOUNDRY_API static GPointer<std::uint32_t>::Resolved vertexCount;
         // Its vertices, draw2d::BatchCapacity of them.
         FOUNDRY_API static GPointer<foundry::interface::draw2d::BatchVertex>::Resolved vertices;
+        // The depth its vertices are drawn at, which the flush hands the vertex shader with
+        // its other constants (0x2F3650): Apt's masks draw at one depth and test what they
+        // clip against it (0xDA3A0).
+        FOUNDRY_API static GPointer<float>::Resolved depth;
         // How its vertices make triangles: draw2d::BatchQuads or draw2d::BatchStrip.
         FOUNDRY_API static GPointer<std::uint32_t>::Resolved primitive;
         // Draws what the batch holds.

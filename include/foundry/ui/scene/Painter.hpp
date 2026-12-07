@@ -92,6 +92,11 @@ namespace foundry::ui::scene
         // box, its white tinted by colour.
         void image(std::uint32_t image, const Rect& box, Colour colour);
 
+        // Cuts what is drawn after it to box, through the transform, within the clips before
+        // it, until popClip: to the box around it where the transform rotates it.
+        void pushClip(const Rect& box);
+        void popClip();
+
         // How wide text, UTF-8, is at size in font, untransformed.
         float measure(std::string_view text, float size, GameFont font = 0) const;
         // text, UTF-8, at size in font, its top at at.Y and its left, centre or right at at.X

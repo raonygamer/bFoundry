@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string_view>
 
 // The plain data a node of a scene's tree has: how it is laid out in its parent, and how it
@@ -141,6 +142,10 @@ namespace foundry::ui::scene
         Point Pivot = { 0.5f, 0.5f };
         float Opacity = 1.f;
         ColourTransform Colour;
+        // Where set, what it and its children draw is cut to it, in its own units, from its
+        // slot's origin: within its parents' clips, and to the box around it where it is
+        // drawn rotated. Neither it nor its children are drawn where it is empty.
+        std::optional<Rect> Clip;
         // A hidden node and its children are not drawn; they are still laid out.
         bool Visible = true;
 

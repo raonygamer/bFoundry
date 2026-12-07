@@ -10,6 +10,7 @@
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/Animation.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
+#include <foundry/ui/scene/blueprints/RulerBlueprint.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
 #include <foundry/ui/scene/components/Image.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
@@ -88,6 +89,60 @@ namespace foundry::ui::screens
             { 0xEE, 0x10 },
             { 0xFF, 0x00 },
         } };
+
+        // The rulers, which part over the opening to frame the screen and close as it ends:
+        // where Main's frames put them across, by its ruler_ line 2 (d1), standing on the
+        // right, and its Rolling number& bar (d146), on the left, each holding until the
+        // next key. Their points are their bars' inner edges, 10.05 right of the first's
+        // origin and 50.275 left of the second's, at the middle of the first's bar down.
+        struct RulerKey
+        {
+            std::uint16_t Frame;
+            float Right, Left;
+        };
+
+        constexpr std::array<RulerKey, 26> RulerKeys = { {
+            { 0, 379.6f, 433.55f },
+            { 1, 313.65f, 365.85f },
+            { 2, 254.f, 304.6f },
+            { 3, 200.6f, 249.85f },
+            { 4, 153.5f, 201.5f },
+            { 5, 112.65f, 159.6f },
+            { 6, 78.1f, 124.15f },
+            { 7, 49.85f, 95.1f },
+            { 8, 27.85f, 72.55f },
+            { 9, 12.15f, 56.45f },
+            { 10, 2.75f, 46.8f },
+            { 11, -0.4f, 43.55f },
+            { 17, 56.9f, -13.75f },
+            { 18, 106.55f, -63.4f },
+            { 19, 148.6f, -105.45f },
+            { 20, 183.f, -139.8f },
+            { 21, 209.7f, -166.55f },
+            { 22, 228.8f, -185.65f },
+            { 23, 240.3f, -197.15f },
+            { 24, 244.1f, -200.95f },
+            { 126, 162.6f, -119.45f },
+            { 127, 81.1f, -37.95f },
+            { 128, -0.4f, 43.55f },
+            { 129, 210.7f, 260.2f },
+            { 130, 337.4f, 390.2f },
+            { 131, 379.6f, 433.55f },
+        } };
+        constexpr Point Main = { 320.45f, 240.7f };
+        constexpr float RightPoint = 10.05f;
+        constexpr float LeftPoint = -50.275f;
+        constexpr float RulersDown = -0.65f;
+        // The frame the page is let go at, from which its closing plays.
+        constexpr std::uint16_t ReleasedFrame = 125;
+
+        RulerBlueprint ruler(RulerBlueprint::Side side)
+        {
+            RulerBlueprint made;
+            made.Standing = side;
+            made.Tint = shaded(0xFFB7C2B0);
+            return made;
+        }
 
         // The selector behind PRESS START: Main's ButtonSelector at (3.75, 110.15), its box,
         // open, from (-176, -13) in it, 350 by 26.
@@ -195,15 +250,27 @@ namespace foundry::ui::screens
         const NodeID stage = box(tree, scaled, "stage", Stage);
         tree.editLayout(stage).Align = { 0.5f, 0.5f };
 
-        logoHalf(tree, stage, "logo left", texture, LogoLeft, LogoLeftUV);
-        logoHalf(tree, stage, "logo right", texture, LogoRight, LogoRightUV);
+        // As Main stacks them: the rulers, the selector, then what the rulers reveal as they
+        // part, cut to between their curtains.
+        for (const auto side : { RulerBlueprint::Side::Right, RulerBlueprint::Side::Left })
+        {
+            const NodeID holder = placed(tree, stage, "rulers", { Main.X, Main.Y + RulersDown }, {});
+            const RulerBlueprint blueprint = ruler(side);
+            m_CurtainGap = blueprint.CurtainGap;
+            blueprint.construct(tree, holder);
+            m_Rulers[side == RulerBlueprint::Side::Right ? 0 : 1] = holder;
+        }
         m_Selector = placed(tree, stage, "selector", SelectorCorner, SelectorSize);
         tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded });
-        const NodeID pressStart = field(tree, stage, PressStart, m_Strings[0]);
+        m_Revealed = box(tree, stage, "revealed", Stage);
+        tree.editTransform(m_Revealed).Clip = Rect{};
+        logoHalf(tree, m_Revealed, "logo left", texture, LogoLeft, LogoLeftUV);
+        logoHalf(tree, m_Revealed, "logo right", texture, LogoRight, LogoRightUV);
+        const NodeID pressStart = field(tree, m_Revealed, PressStart, m_Strings[0]);
         tree.add<Animation>(pressStart, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
         m_PressStart = tree.parent(pressStart);
         tree.editTransform(m_PressStart).Opacity = 0.f;
-        m_Texts = { pressStart, field(tree, stage, Legal, m_Strings[1]) };
+        m_Texts = { pressStart, field(tree, m_Revealed, Legal, m_Strings[1]) };
         setFont();
     }
 
@@ -236,6 +303,7 @@ namespace foundry::ui::screens
             text.refresh(nodes());
         }
         showSelector();
+        showRulers();
         // Main's frame 124 shows it.
         const float opacity = m_Played >= OpenedAt || m_Released ? 1.f : 0.f;
         if (nodes().transform(m_PressStart).Opacity != opacity)
@@ -326,6 +394,40 @@ namespace foundry::ui::screens
         if (selector && selector->Frame != frame)
         {
             nodes().edit<ButtonSelector>(m_Selector)->Frame = frame;
+        }
+    }
+
+    void PressStartScene::showRulers()
+    {
+        // Main's frame on the movie's clock: before the page runs, its first; let go, its
+        // closing's.
+        const auto played = static_cast<std::uint32_t>(std::max(m_Played, 0.f) / FrameMilliseconds);
+        const std::uint32_t frame = m_Released ? ReleasedFrame + played : std::min<std::uint32_t>(played, ReleasedFrame - 1);
+        const RulerKey* key = &RulerKeys.front();
+        for (const RulerKey& next : RulerKeys)
+        {
+            if (next.Frame > frame)
+            {
+                break;
+            }
+            key = &next;
+        }
+        NodeTree& tree = nodes();
+        const std::array<float, 2> across = { key->Right + RightPoint, key->Left + LeftPoint };
+        for (std::size_t index = 0; index < m_Rulers.size(); index++)
+        {
+            if (tree.transform(m_Rulers[index]).Translation.X != across[index])
+            {
+                tree.editTransform(m_Rulers[index]).Translation.X = across[index];
+            }
+        }
+        // Between the curtains' inner edges, on the stage, as Main's mask cuts what it covers.
+        const float left = Main.X + across[1] - m_CurtainGap;
+        const float right = Main.X + across[0] + m_CurtainGap;
+        const Rect between = { left, -Stage.Y, std::max(right - left, 0.f), 3.f * Stage.Y };
+        if (tree.transform(m_Revealed).Clip != between)
+        {
+            tree.editTransform(m_Revealed).Clip = between;
         }
     }
 

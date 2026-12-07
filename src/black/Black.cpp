@@ -61,10 +61,18 @@ namespace black
     constinit GPointer<std::uint32_t>::Resolved Draw2D::stageStateChanged = { "Draw2D::stageStateChanged", 0x0056ED20 };
     constinit GPointer<std::uint32_t>::Resolved Draw2D::stageStateChanges = { "Draw2D::stageStateChanges", 0x0056E660 };
     constinit GPointer<std::uint32_t>::Resolved Draw2D::stageStateChangeCount = { "Draw2D::stageStateChangeCount", 0x0056ED00 };
+    // applyMaterial: mov esi, [edi*4+renderStateChanges]; mov eax, [esi*4+renderStates];
+    // mov [esi*4+renderStateChanged], 0 (0x29F02); the count at [renderStateChangeCount].
+    constinit GPointer<std::uint32_t>::Resolved Draw2D::renderStates = { "Draw2D::renderStates", 0x0056E860 };
+    constinit GPointer<std::uint32_t>::Resolved Draw2D::renderStateChanged = { "Draw2D::renderStateChanged", 0x0056EF40 };
+    constinit GPointer<std::uint32_t>::Resolved Draw2D::renderStateChanges = { "Draw2D::renderStateChanges", 0x0056F1E0 };
+    constinit GPointer<std::uint32_t>::Resolved Draw2D::renderStateChangeCount = { "Draw2D::renderStateChangeCount", 0x0056EF20 };
     constinit GPointer<GPointer<foundry::ui::Font>>::Resolved Draw2D::textFont = { "Draw2D::textFont", 0x002F433C };
     // The front end's draw tests vertexCount before its flush: mov eax, [0x2F3710] (0x121ECD).
     constinit GPointer<std::uint32_t>::Resolved Batch2D::vertexCount = { "Batch2D::vertexCount", 0x002F3710 };
     constinit GPointer<draw2d::BatchVertex>::Resolved Batch2D::vertices = { "Batch2D::vertices", 0x00563120 };
+    // Apt's mask: movss [depth], xmm0 after it flushes (0xDA424).
+    constinit GPointer<float>::Resolved Batch2D::depth = { "Batch2D::depth", 0x002F3668 };
     constinit GPointer<std::uint32_t>::Resolved Batch2D::primitive = { "Batch2D::primitive", 0x002F3640 };
 
     constinit GPointer<hud::HUDAnchor>::Resolved PlayerHUD::anchors = { "PlayerHUD::anchors", 0x002AD968 };
@@ -318,9 +326,14 @@ namespace black
             &Draw2D::stageStateChanged,
             &Draw2D::stageStateChanges,
             &Draw2D::stageStateChangeCount,
+            &Draw2D::renderStates,
+            &Draw2D::renderStateChanged,
+            &Draw2D::renderStateChanges,
+            &Draw2D::renderStateChangeCount,
             &Draw2D::textFont,
             &Batch2D::vertexCount,
             &Batch2D::vertices,
+            &Batch2D::depth,
             &Batch2D::primitive,
             &PlayerHUD::anchors,
             &PlayerHUD::middleHeight,

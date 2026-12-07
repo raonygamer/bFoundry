@@ -12,6 +12,7 @@
 #include <functional>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace foundry::interface
 {
@@ -90,6 +91,13 @@ namespace foundry::interface
         // corners, then their places on the texture, as x and y pairs.
         void texturedTriangle(std::uint32_t texture, const std::array<float, 6>& corners, const std::array<float, 6>& uv, Colour colour);
 
+        // Cuts what is drawn after it to the rectangle, in units, within the clips pushed
+        // before it, until popClip, as Apt's masks cut a movie's drawing: their part in common
+        // drawn into depth, with colour off, and what follows tested against it. Within a
+        // pass; the pass ends them.
+        void pushClip(float x, float y, float width, float height);
+        void popClip();
+
     private:
         struct Scratch
         {
@@ -102,7 +110,27 @@ namespace foundry::interface
             std::array<char16_t, 512> Text;
         };
 
+        struct ClipBox
+        {
+            float Left, Top, Right, Bottom;
+        };
+
+        // The render states and depth the pass had before its clips, given back as they end.
+        struct UnclippedState
+        {
+            std::uint32_t DepthTest, DepthWrite, ColourWrite;
+            float Depth;
+        };
+
         bool prepare();
+        // Sets a render state as applyMaterial next sets it on the device.
+        static void setRenderState(std::uint32_t state, std::uint32_t value);
+        // Draws the clips' part in common into depth, or gives the states back where none is
+        // left.
+        void mask();
+        void endClips();
+        // A rectangle, in units, as two triangles through the batch.
+        void quad(const ClipBox& box);
         void bind(bjit::Address material);
         // Sets the first stage's texture addressing, across and down, as applyMaterial sets
         // it: what it was.
@@ -124,6 +152,8 @@ namespace foundry::interface
         // The font's own horizontal scale while a pass has narrowed it.
         float m_FontScale = 1.f;
         bool m_InPass = false;
+        std::vector<ClipBox> m_Clips;
+        std::optional<UnclippedState> m_Unclipped;
         // The addressing the canvas's pass found, given back as it ends.
         std::array<std::uint32_t, 2> m_Addressing = {};
     };

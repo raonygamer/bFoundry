@@ -29,7 +29,11 @@ namespace foundry::ui::scene
                 Triangle,
                 Line,
                 Text,
-                TexturedTriangle
+                TexturedTriangle,
+                // Cuts what follows to a rectangle, within the clips before it, until its
+                // ClipEnd.
+                Clip,
+                ClipEnd
             };
 
             Kind Type = Kind::Rectangle;
@@ -84,6 +88,16 @@ namespace foundry::ui::scene
         void texturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour)
         {
             m_Commands.push_back({ .Type = Command::Kind::TexturedTriangle, .Tint = colour, .Values = { corners[0].X, corners[0].Y, corners[1].X, corners[1].Y, corners[2].X, corners[2].Y }, .UV = { uv[0].X, uv[0].Y, uv[1].X, uv[1].Y, uv[2].X, uv[2].Y }, .Texture = texture });
+        }
+
+        void clip(const Rect& box)
+        {
+            m_Commands.push_back({ .Type = Command::Kind::Clip, .Values = { box.X, box.Y, box.Width, box.Height } });
+        }
+
+        void endClip()
+        {
+            m_Commands.push_back({ .Type = Command::Kind::ClipEnd });
         }
 
         // other's commands after its own.

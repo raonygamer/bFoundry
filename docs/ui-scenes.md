@@ -169,6 +169,8 @@ public:
     void triangle(Point a, Point b, Point c, Colour);
     void texturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour);
     void image(std::uint32_t image, const Rect& box, Colour);   // the prompts' artwork
+    void pushClip(const Rect&);
+    void popClip();
     float measure(std::string_view text, float size, GameFont font = 0) const;
     void text(std::string_view text, Point at, float size, Colour, TextAlign = TextAlign::Left, bool shadow = false, GameFont font = 0);
 
@@ -192,7 +194,9 @@ One `text` call draws at most 510 UTF-16 code units, the size of the canvas's sc
 
 `texturedTriangle` draws a texture the game has made, by the title-memory address of its Direct3D header, as the movies' bitmaps are. `image` draws an image of the prompts' artwork (`PromptAtlas`, 1 plus its index), its ink centred in the box.
 
-Not in this version: clipping, and images of a scene's own. Clipping needs a scissor in the 2D pass; images of its own need texture loading.
+`pushClip` cuts what is drawn after it to a rectangle, through the transform, within the clips pushed before it, until `popClip`; a rotated transform clips to the box around the rectangle. The canvas clips as Apt's masks do (`0xDA3A0`). It sets the 2D drawing's depth under the whole viewport to Apt's cleared depth, then draws the clips' part in common at Apt's first mask depth, with colour writes off (render states ZFUNC ALWAYS, ZWRITEENABLE, COLORWRITEENABLE 0, through the game's render state cache, and the batch's depth, `Batch2D::depth`). What follows is drawn with ZFUNC LESSEQUAL, and so only where the mask was drawn. Each push and pop draws the part in common again; the last pop, or the pass's end, gives the render states and depth back as the pass found them.
+
+Not in this version: images of a scene's own, which need texture loading.
 
 ## Nodes
 
@@ -234,7 +238,7 @@ Layout runs only where something changed. `editLayout` marks the node and the no
 
 ### Transform
 
-Each node has a `Transform`, which moves it from its slot without laying anything out: `Translation`, `Scale` and `Rotation` around its `Pivot` (0 to 1 of its slot), `Opacity`, `Colour` and `Visible`. `Colour` is a colour transform, as Flash's: red, green and blue each by `Multiply`, plus `Add`; alpha is the opacity's. Children inherit it, opacity multiplying down and a parent's colour transform applying after its children's. A hidden node and its children are still laid out but not drawn. `editTransform` marks the node; `update` transforms the marked nodes and their children again. `world`, `opacity`, `colourTransform` and `shown` give each node's as last transformed.
+Each node has a `Transform`, which moves it from its slot without laying anything out: `Translation`, `Scale` and `Rotation` around its `Pivot` (0 to 1 of its slot), `Opacity`, `Colour`, `Clip` and `Visible`. `Clip`, where set, cuts what the node and its children draw to a rectangle in its own units, from its slot's origin, within its parents' clips; where it is empty, neither is drawn. `Colour` is a colour transform, as Flash's: red, green and blue each by `Multiply`, plus `Add`; alpha is the opacity's. Children inherit it, opacity multiplying down and a parent's colour transform applying after its children's. A hidden node and its children are still laid out but not drawn. `editTransform` marks the node; `update` transforms the marked nodes and their children again. `world`, `opacity`, `colourTransform` and `shown` give each node's as last transformed.
 
 ### Components
 
@@ -268,6 +272,7 @@ Those that come with the runtime, in `include/foundry/ui/scene/components/`:
 | `Stack` | Lays its node's children out one after another, `Direction` vertical or horizontal, `Spacing` apart. Along it, each takes its fixed length, what it measures, its fraction of the stack's, or, where it fills, a share of what is left by its `Value` as a weight (1 where 0); where nothing fills, `Justify` places them together from the start (0) to the end (1). Across, each takes its slot by its own layout. It measures its children, so a stack can fit them |
 | `ButtonSelector` | The front end's selector, as the movies' ButtonSelector draws it: a translucent `Box` over the slot, a bar at each end and a line running `LineLength` out from each, in `Lines`, `BarWidth` and `LineThickness` thick; the bars stand as high as the box. `Frame` is how far its opening has played, 0 (nothing) to 9 (open), drawn between frames where it falls between them. Its keys are the movie's, taken as parts of the open selector, so any slot, larger or smaller, opens as the movie's does; the bars and lines keep their thickness and the lines their length |
 | `Fill` | Fills its node's slot with `Tint` |
+| `RulerTicks` | A ruler's ticks down the slot: a `Long` one every `Spacing` and a `Short` one between, `Thickness` thick, from the slot's left edge or, `Leftward`, its right |
 | `Text` | UTF-8 `Value`, `Size` high in its node's units, in `Tint` and `Font`, with an optional `Shadow`, placed in the slot by `Align`. Its node fits the text as measured in the game's font, measured again as it is edited and once the game has its font. One line, unless `WrapWidth` is set: then it wraps as the game lays out a movie's field, breaking at line feeds and between words, lines `Size` apart, each placed across the width by `Align.X`, and the lines whose top falls below `MaxHeight` are not drawn |
 | `Selectable` | Makes its node one the focus can be on, while shown and `Enabled`. `OnSelect` runs as Confirm or a click selects it, `OnFocus` and `OnBlur` as the focus takes and leaves it. `Up`, `Down`, `Left` and `Right` name the node the focus moves to that way, in place of the nearest. It draws nothing: what shows the focus is the scene's |
 | `Image` | Part (`UV`) of a texture the game has made, by its Direct3D header's address, or one of the prompts' artwork's images. `Stretch`ed over the slot, or at its `Natural` size's shape, `Contain`ed or, for a texture, `Cover`ing it around `Align`. Its node fits its `Natural` size |
@@ -281,6 +286,10 @@ An `AnimationClip` is keyed tracks, plain data shared by everything that plays i
 ### Blueprints
 
 A `NodeBlueprint` is a kind of node: `construct(tree, parent)` builds the node, its children and their components whole each time, as parent's last child, and gives its node. Blueprints build parts of each other, and a mod restyles a part by constructing its own in its place.
+
+| Blueprint | Builds |
+|---|---|
+| `RulerBlueprint` | The front end's ruler, which frames its pages at the sides, as the movies' "ruler_ line 2" draws it, mirrored for the left: a point the page moves, at the bar's inner edge and middle, and out from it on its `Standing` side the bar, `RulerTicks` scrolling one spacing every `ScrollSeconds` (up on the right, down on the left), and a curtain reaching `CurtainReach` out, up and down, past the display's edges. Every measure is a field, the movie's by default |
 
 ### Drawing
 
@@ -328,4 +337,4 @@ The runtime's own screens stand in for the front end's movies, in `src/ui/screen
 
 ## Not now
 
-The selector, the visual that follows the focus, and the screens built on them come next. Images of a scene's own need texture loading. Clipping and images of a scene's own need the 2D pass to grow first (see "Painter").
+The selector, the visual that follows the focus, and the screens built on them come next. Images of a scene's own need texture loading (see "Painter").

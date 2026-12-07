@@ -403,6 +403,16 @@ namespace foundry::ui::scene
         {
             return;
         }
+        const std::optional<Rect>& clip = m_Transforms[node].Clip;
+        if (clip)
+        {
+            if (clip->Width <= 0.f || clip->Height <= 0.f)
+            {
+                return;
+            }
+            painter.setTransform(m_Worlds[node]);
+            painter.pushClip(*clip);
+        }
         if (drawing.Drawer != NoType)
         {
             const ComponentStorage& drawer = *m_Storages[drawing.Drawer];
@@ -414,6 +424,10 @@ namespace foundry::ui::scene
         for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
         {
             drawTree(child, painter);
+        }
+        if (clip)
+        {
+            painter.popClip();
         }
     }
 }

@@ -5,6 +5,7 @@
 #include <foundry/interface/GameCanvas.hpp>
 
 #include <algorithm>
+#include <array>
 
 namespace foundry::ui::scene
 {
@@ -17,6 +18,24 @@ namespace foundry::ui::scene
     Colour Painter::shown(Colour colour) const noexcept
     {
         return faded(m_ColourTransform.apply(tinted(colour, m_Tint)), m_Opacity);
+    }
+
+    void Painter::pushClip(const Rect& box)
+    {
+        const std::array<Point, 4> corners = { m_Transform.apply(box.origin()), m_Transform.apply({ box.X + box.Width, box.Y }), m_Transform.apply({ box.X, box.Y + box.Height }), m_Transform.apply({ box.X + box.Width, box.Y + box.Height }) };
+        Point low = corners[0];
+        Point high = corners[0];
+        for (const Point& corner : corners)
+        {
+            low = { std::min(low.X, corner.X), std::min(low.Y, corner.Y) };
+            high = { std::max(high.X, corner.X), std::max(high.Y, corner.Y) };
+        }
+        m_List.clip({ low.X, low.Y, high.X - low.X, high.Y - low.Y });
+    }
+
+    void Painter::popClip()
+    {
+        m_List.endClip();
     }
 
     float Painter::width() const noexcept
