@@ -49,7 +49,7 @@ namespace foundry::ui::screens
         std::optional<MenuLabel> Body;
         std::vector<MenuLabel> Rows;
         std::size_t Focus = 0;
-        float RowPitch = 25.f;
+        float RowPitch = 23.f;
         bool TextAnim = true;
         scene::RulerType LeftRuler = scene::RulerType::RollingBar;
         MenuRulers Rulers = MenuRulers::FrontEnd;

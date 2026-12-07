@@ -381,7 +381,10 @@ namespace foundry::ui::screens
             const NodeID strip = tree.create(row, "flash");
             Layout& stripLayout = tree.editLayout(strip);
             stripLayout.Width = Length::fixed(SelectorBox.X);
-            stripLayout.Margin = { -SelectorInset, over, 0.f, over };
+            // Within its row, where the rows stand closer than the box is high, so that the
+            // rows' flashes do not overlap.
+            const float flashOver = std::max(over, 0.f);
+            stripLayout.Margin = { -SelectorInset, flashOver, 0.f, flashOver };
             tree.add<Fill>(strip, Fill{ .Tint = Shaded });
             tree.editTransform(strip).Opacity = 0.f;
             m_Rows.push_back({ .Node = row, .Clip = clip, .Strip = strip });
