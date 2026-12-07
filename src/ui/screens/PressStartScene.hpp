@@ -14,7 +14,7 @@ namespace foundry::ui::screens
 {
     // The title screen, PRESS START, in place of the front end's PressStart movie: the logo,
     // PRESS START and the legal text over the game's film, as the movie places them on its
-    // stage, which UI SCALE sizes, PRESS START shown once the opening has played. It asks for the front end's second film, looped, and the attract mode;
+    // stage, which UI SCALE sizes, PRESS START shown once the opening has played, pulsing. It asks for the front end's second film, looped, and the attract mode;
     // plays its opening, at the title screen's boost; then listens for any controller's
     // start, and on the press has the boot's profile check run. See
     // docs/front-end-pages.md.
@@ -44,8 +44,8 @@ namespace foundry::ui::screens
         bool setFont();
 
         scene::NodeID m_PressStart;
-        std::array<scene::NodeID, 2> m_Texts;
-        std::array<GameStringText, 2> m_Strings;
+        std::array<scene::NodeID, 3> m_Texts;
+        std::array<GameStringText, 3> m_Strings;
         bool m_HasFont = false;
         // Milliseconds of the movie played since it opened, or since it was let go.
         float m_Played = 0.f;

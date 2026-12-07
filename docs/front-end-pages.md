@@ -36,13 +36,13 @@ A page's movie runs at 33 ms a frame. `PageScene::movieMilliseconds` scales elap
 
 ## PRESS START
 
-`PressStartScene`, in place of `PressStart` (FEMain.bin), built in layers. It has the behaviour (layer 1) and the still screen (layer 2): the logo, PRESS START and the legal text, over the front end's film. The pulse, the selector, the rulers and the opening's reveal come next.
+`PressStartScene`, in place of `PressStart` (FEMain.bin), built in layers. It has the behaviour (layer 1), the still screen (layer 2): the logo, PRESS START and the legal text, over the front end's film, and PRESS START's pulse (layer 3). The selector, the rulers and the opening's reveal come next.
 
 The screen is laid out on the movie's 640x480 stage, centred, which UI SCALE sizes. The movie's Main sits at (320.45, 240.7) on it.
 
 - **Logo**: two 256x128 halves of the movie's first texture page (`FrontEnd::findMovie` with the name the factory gets), centred at (186.45, 135.7) and (442.45, 135.7): the left half from the page's lower half, the right from its upper. Apt draws a movie's bitmaps with the texture clamped at its edges (ADDRESSU and ADDRESSV CLAMP, `0xD5050`, set at `0xC676D`), and the runtime's 2D passes do the same (`GameCanvas`): wrapped, filtering would take the opposite edge of each half into it.
 - **Text fields**: each field's bounds run 2 left and above its origin. Apt sets the text `FieldInset` (2, 6) in from their top left (`0x118764`), and the game lays it across the bounds less 2 at either side, centred, in the menu font (`menuFont`).
-  - PRESS START: `$FE_PRESSSTARTTOBEGIN`, size 15, `ff6f917c`, one line; bounds at (131.45, 338.7), 379 wide. Hidden until Main's frame 124.
+  - PRESS START: `$FE_PRESSSTARTTOBEGIN`, size 15, `ff6f917c`, one line; bounds at (131.45, 338.7), 379 wide. Hidden until Main's frame 124. Its sprite (ch19) pulses over 30 frames, looped: each frame's colour transform multiplies by 1 − t and adds t × 254, toward white by frame 9 and back by 24, then holds. A white copy of the text drawn over it at opacity t gives the same colour, keyed by frame.
   - Legal: `$FE_LEGALSCREENTEXT`, size 14, white, wrapping; bounds at (63.45, 410.25), 514.95 by 40.8.
 - **Strings**: a `$` name is asked of the game's string lookup again each frame (`GameStringText`), as the movie did, so the text follows the language and the device in use: the runtime's rewording (`PromptWording`) makes START the controller's button or ENTER. The lookup keeps a string at one address while it does not change, so the text is set again only when that address does.
 - **Lines**: the game's text drawing (`0xD7760`) advances a line by the text's size, with no leading. A line feed advances, a carriage return is skipped, and wrapping breaks between words at the field's width. Lines whose top falls below the field's height are not drawn. `Text::WrapWidth` and `Text::MaxHeight` do the same.

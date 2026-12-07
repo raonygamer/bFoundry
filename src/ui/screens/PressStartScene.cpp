@@ -8,6 +8,7 @@
 #include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/MenuFont.hpp>
+#include <foundry/ui/scene/Animation.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
 #include <foundry/ui/scene/components/Image.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
@@ -46,6 +47,15 @@ namespace foundry::ui::screens
         // In Main at (-1, 110), then (1, -12), the field at (-187, 2), its bounds 379 wide:
         // one line.
         constexpr Field PressStart = { "FE_PRESSSTARTTOBEGIN", { 131.45f, 338.7f, 379.f, 31.35f }, 15.f, shaded(0xFF6F917C), false };
+        // PRESS START's pulse, its sprite's 30 frames, looped: each frame's colour transform
+        // takes its colour toward white, mul 1 - t and add t of 254, which a white copy of
+        // the text drawn over it at opacity t gives. t by frame, as the movie adds; the last
+        // frames hold its own colour.
+        constexpr std::size_t PulseFrames = 30;
+        constexpr std::array<std::uint8_t, 25> PulseAdds = { 0x00, 0x1B, 0x38, 0x54, 0x70, 0x8D, 0xA9, 0xC5, 0xE2, 0xFE, 0xED, 0xDC, 0xCB, 0xBA, 0xA9, 0x98, 0x87, 0x76, 0x65, 0x54, 0x43, 0x32, 0x21, 0x10, 0x00 };
+        constexpr float PulseWhite = 254.f;
+        constexpr Colour Flash = shaded(0xFFFEFEFE);
+
         // In Main at (0, 193.55), the field at (-255, -22), its bounds 514.95 wide: wraps,
         // as many lines as its height shows.
         constexpr Field Legal = { "FE_LEGALSCREENTEXT", { 63.45f, 410.25f, 514.95f, 40.8f }, 14.f, Shaded, true };
@@ -79,6 +89,19 @@ namespace foundry::ui::screens
             return GPointer<const char>::of(frontEnd.Parameters[0].data());
         }
 
+        std::shared_ptr<const AnimationClip> pulse()
+        {
+            auto clip = std::make_shared<AnimationClip>();
+            clip->Length = static_cast<float>(PulseFrames) * FrameSeconds;
+            AnimationTrack flash{ .Property = AnimatedProperty::Opacity };
+            for (std::size_t frame = 0; frame < PulseAdds.size(); frame++)
+            {
+                flash.Keys.push_back({ static_cast<float>(frame) * FrameSeconds, static_cast<float>(PulseAdds[frame]) / PulseWhite, Curve::Step });
+            }
+            clip->Tracks.push_back(std::move(flash));
+            return clip;
+        }
+
         NodeID logoHalf(NodeTree& tree, NodeID stage, std::string_view name, bjit::Address texture, Point corner, const Rect& uv)
         {
             const NodeID made = placed(tree, stage, name, corner, LogoHalf);
@@ -86,28 +109,34 @@ namespace foundry::ui::screens
             return made;
         }
 
-        // The field's text node, its string shown by text.
-        NodeID field(NodeTree& tree, NodeID stage, const Field& field, GameStringText& text)
+        // The text of a field, in its bounds' node, in tint.
+        NodeID fieldText(NodeTree& tree, NodeID bounds, const Field& field, Colour tint, GameStringText& text)
         {
-            const Point bounds = { field.Bounds.Width, field.Bounds.Height };
-            const NodeID made = placed(tree, stage, field.Name, { field.Bounds.X, field.Bounds.Y }, bounds);
-            const NodeID node = tree.create(made, "text");
+            const NodeID node = tree.create(bounds, "text");
             Layout& layout = tree.editLayout(node);
-            const float width = bounds.X - 2.f * FieldInset.X;
+            const float width = field.Bounds.Width - 2.f * FieldInset.X;
             layout.Width = Length::fixed(width);
             layout.Height = Length::fit();
             layout.Margin.Left = FieldInset.X;
             layout.Margin.Top = FieldInset.Y;
-            Text shown{ .Size = field.Size, .Tint = field.Tint, .Align = { 0.5f, 0.f } };
+            Text shown{ .Size = field.Size, .Tint = tint, .Align = { 0.5f, 0.f } };
             if (field.Wraps)
             {
                 shown.WrapWidth = width;
-                shown.MaxHeight = bounds.Y - FieldInset.Y;
+                shown.MaxHeight = field.Bounds.Height - FieldInset.Y;
             }
             tree.add<Text>(node, std::move(shown));
             text = GameStringText(node, field.Name);
             text.refresh(tree);
             return node;
+        }
+
+        // The field's text node, its string shown by text.
+        NodeID field(NodeTree& tree, NodeID stage, const Field& field, GameStringText& text)
+        {
+            const Point bounds = { field.Bounds.Width, field.Bounds.Height };
+            const NodeID made = placed(tree, stage, field.Name, { field.Bounds.X, field.Bounds.Y }, bounds);
+            return fieldText(tree, made, field, field.Tint, text);
         }
     }
 
@@ -132,9 +161,12 @@ namespace foundry::ui::screens
 
         logoHalf(tree, stage, "logo left", texture, LogoLeft, LogoLeftUV);
         logoHalf(tree, stage, "logo right", texture, LogoRight, LogoRightUV);
-        m_PressStart = field(tree, stage, PressStart, m_Strings[0]);
+        const NodeID pressStart = field(tree, stage, PressStart, m_Strings[0]);
+        const NodeID flash = fieldText(tree, tree.parent(pressStart), PressStart, Flash, m_Strings[1]);
+        tree.add<Animation>(flash, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
+        m_PressStart = tree.parent(pressStart);
         tree.editTransform(m_PressStart).Opacity = 0.f;
-        m_Texts = { m_PressStart, field(tree, stage, Legal, m_Strings[1]) };
+        m_Texts = { pressStart, flash, field(tree, stage, Legal, m_Strings[2]) };
         setFont();
     }
 
