@@ -69,7 +69,7 @@ namespace foundry::display
         {
             std::string Display;
             runner::WindowMode Mode = runner::WindowMode::Borderless;
-            std::array<std::uint32_t, 2> Size{};
+            std::array<std::uint32_t, 2> Size = {};
 
             bool operator==(const Placement&) const = default;
         };

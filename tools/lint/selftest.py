@@ -8,6 +8,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import text
+
 root, build, tidy = sys.argv[1], sys.argv[2], sys.argv[3:]
 fixtures = [f"{root}/tools/lint/Violations.cpp", f"{root}/tools/lint/include/foundry/Unexported.hpp"]
 
@@ -34,6 +37,7 @@ with tempfile.TemporaryDirectory() as database:
 
 found = {(path, int(number), check)
          for path, number, check in re.findall(r"^(/[^:]+):(\d+):\d+: (?:warning|error): .* \[([a-z0-9-]+)(?:,-warnings-as-errors)?\]$", run.stdout, re.M)}
+found |= {(path, number, name) for path in fixtures for number, _, name, _ in text.check(path)}
 if found != expected:
     for path, number, check in sorted(expected - found):
         print(f"lint: self-test: {path}:{number}: {check} did not fire", file=sys.stderr)

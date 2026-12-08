@@ -37,7 +37,7 @@ namespace foundry::mods
                 }
                 if (std::ranges::contains(runtime.Supersedes, manifest->UUID))
                 {
-                    Logger::info("mods: {} skipped: superseded by the runtime", manifest->ID.empty() ? manifest->UUID : manifest->ID);
+                    Logger::info("mods: {} skipped: superseded by runtime", manifest->ID.empty() ? manifest->UUID : manifest->ID);
                     continue;
                 }
                 const std::optional<std::string> executable = manifest->executable();

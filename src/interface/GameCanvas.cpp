@@ -552,10 +552,10 @@ namespace foundry::interface
             const float top = std::round((y + offset) * m_Unit * targetDown) / targetDown;
             for (const text::NativeGlyph& glyph : m_Glyphs)
             {
-                const runner::nv2a::NativeVertex topLeft{ left + glyph.Left * across, top + glyph.Top * m_Unit, glyph.U0, glyph.V0, packed };
-                const runner::nv2a::NativeVertex topRight{ left + glyph.Right * across, top + glyph.Top * m_Unit, glyph.U1, glyph.V0, packed };
-                const runner::nv2a::NativeVertex bottomLeft{ left + glyph.Left * across, top + glyph.Bottom * m_Unit, glyph.U0, glyph.V1, packed };
-                const runner::nv2a::NativeVertex bottomRight{ left + glyph.Right * across, top + glyph.Bottom * m_Unit, glyph.U1, glyph.V1, packed };
+                const runner::nv2a::NativeVertex topLeft = { left + glyph.Left * across, top + glyph.Top * m_Unit, glyph.U0, glyph.V0, packed };
+                const runner::nv2a::NativeVertex topRight = { left + glyph.Right * across, top + glyph.Top * m_Unit, glyph.U1, glyph.V0, packed };
+                const runner::nv2a::NativeVertex bottomLeft = { left + glyph.Left * across, top + glyph.Bottom * m_Unit, glyph.U0, glyph.V1, packed };
+                const runner::nv2a::NativeVertex bottomRight = { left + glyph.Right * across, top + glyph.Bottom * m_Unit, glyph.U1, glyph.V1, packed };
                 m_NativeBatch.insert(m_NativeBatch.end(), { topLeft, topRight, bottomLeft, topRight, bottomRight, bottomLeft });
             }
         }
@@ -564,7 +564,7 @@ namespace foundry::interface
     runner::nv2a::NativeClip GameCanvas::nativeClip() const
     {
         const auto [width, height] = viewport();
-        runner::nv2a::NativeClip clip{ 0.f, 0.f, static_cast<float>(width), static_cast<float>(height) };
+        runner::nv2a::NativeClip clip = { 0.f, 0.f, static_cast<float>(width), static_cast<float>(height) };
         const float across = m_Unit * m_Narrow;
         for (const ClipBox& box : m_Clips)
         {

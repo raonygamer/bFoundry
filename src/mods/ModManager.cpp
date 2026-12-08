@@ -475,7 +475,7 @@ namespace foundry::mods
             }
             if (!library.unload())
             {
-                Logger::warn("mods: {} library kept loaded: unload refused by the system", name);
+                Logger::warn("mods: {} library kept loaded: unload refused by system", name);
                 state.Result = Unload::State::Kept;
                 revision.fetch_add(1, std::memory_order_release);
                 return;

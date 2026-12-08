@@ -32,7 +32,7 @@ namespace
         }
         catch (const std::exception& error)
         {
-            foundry::Logger::error("{}", error.what());
+            foundry::Logger::error("runtime: start failed: {}", error.what());
             return false;
         }
         runner.FrameTime = s_Runtime->frameTime();

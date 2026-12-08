@@ -13,7 +13,7 @@ namespace foundry::input
     namespace
     {
         // How long a notch of the wheel holds its key.
-        constexpr std::chrono::milliseconds Tap{ 80 };
+        constexpr std::chrono::milliseconds Tap(80);
 
         struct KeyName
         {

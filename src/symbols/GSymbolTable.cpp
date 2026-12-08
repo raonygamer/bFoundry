@@ -81,7 +81,7 @@ namespace foundry
         m_Index(std::make_shared<Index>())
     {
         detail::initialize(recompiler);
-        const game::CodeSearch code{ recompiler };
+        const game::CodeSearch code(recompiler);
         for (detail::ResolvedAddress* const symbol : black::symbols())
         {
             if (!symbol->resolve(code))

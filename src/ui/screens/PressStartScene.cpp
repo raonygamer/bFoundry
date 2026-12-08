@@ -179,8 +179,8 @@ namespace foundry::ui::screens
         {
             auto clip = std::make_shared<AnimationClip>();
             clip->Length = static_cast<float>(PulseFrames) * FrameSeconds;
-            AnimationTrack multiply{ .Property = AnimatedProperty::ColourMultiply };
-            AnimationTrack add{ .Property = AnimatedProperty::ColourAdd };
+            AnimationTrack multiply = { .Property = AnimatedProperty::ColourMultiply };
+            AnimationTrack add = { .Property = AnimatedProperty::ColourAdd };
             for (std::size_t frame = 0; frame < Pulse.size(); frame++)
             {
                 const float time = static_cast<float>(frame) * FrameSeconds;
@@ -244,7 +244,7 @@ namespace foundry::ui::screens
             layout.Height = Length::fit();
             layout.Margin.Left = FieldInset.X;
             layout.Margin.Top = FieldInset.Y;
-            Text shown{ .Size = field.Size, .Tint = field.Tint, .Align = { 0.5f, 0.f } };
+            Text shown = { .Size = field.Size, .Tint = field.Tint, .Align = { 0.5f, 0.f } };
             if (field.Wraps)
             {
                 shown.WrapWidth = width;

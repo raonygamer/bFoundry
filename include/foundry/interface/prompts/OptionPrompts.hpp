@@ -42,6 +42,6 @@ namespace foundry::interface
 
         input::Controls& m_Controls;
         const MenuLegends& m_Legends;
-        std::array<input::KeyCode, 2> m_Keys{};
+        std::array<input::KeyCode, 2> m_Keys = {};
     };
 }

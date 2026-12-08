@@ -176,7 +176,7 @@ namespace foundry::text
             return nullptr;
         }
         const FT_Bitmap& bitmap = face->glyph->bitmap;
-        Raster made{ .Left = static_cast<std::int16_t>(face->glyph->bitmap_left), .Top = static_cast<std::int16_t>(face->glyph->bitmap_top) };
+        Raster made = { .Left = static_cast<std::int16_t>(face->glyph->bitmap_left), .Top = static_cast<std::int16_t>(face->glyph->bitmap_top) };
         if (bitmap.width != 0 && bitmap.rows != 0 && bitmap.pixel_mode == FT_PIXEL_MODE_GRAY)
         {
             std::uint16_t x = 0;

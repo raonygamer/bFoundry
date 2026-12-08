@@ -60,7 +60,7 @@ namespace foundry::interface
         };
 
         // How long what stands over the player's HUD stays after the HUD last drew.
-        constexpr std::chrono::milliseconds ShownFor{ 200 };
+        constexpr std::chrono::milliseconds ShownFor(200);
 
         // Marks what the title draws from here on as its interface, or the scene again.
         void drawInterface(bool drawing)

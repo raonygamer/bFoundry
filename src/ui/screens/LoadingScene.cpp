@@ -273,10 +273,10 @@ namespace foundry::ui::screens
         {
             auto clip = std::make_shared<AnimationClip>();
             clip->Length = static_cast<float>(FlightFrames) * FrameSeconds;
-            AnimationTrack x{ .Property = AnimatedProperty::TranslationX };
-            AnimationTrack y{ .Property = AnimatedProperty::TranslationY };
-            AnimationTrack rotation{ .Property = AnimatedProperty::Rotation };
-            AnimationTrack scale{ .Property = AnimatedProperty::Scale };
+            AnimationTrack x = { .Property = AnimatedProperty::TranslationX };
+            AnimationTrack y = { .Property = AnimatedProperty::TranslationY };
+            AnimationTrack rotation = { .Property = AnimatedProperty::Rotation };
+            AnimationTrack scale = { .Property = AnimatedProperty::Scale };
             float previous = 0.f;
             for (std::size_t frame = 0; frame < arc.size(); frame++)
             {
@@ -294,13 +294,13 @@ namespace foundry::ui::screens
                 rotation.Keys.push_back({ time, angle });
                 scale.Keys.push_back({ time, std::hypot(key.A, key.B) });
             }
-            AnimationTrack glint{ .Target = "glint", .Property = AnimatedProperty::Opacity };
+            AnimationTrack glint = { .Target = "glint", .Property = AnimatedProperty::Opacity };
             for (const auto& [frame, opacity] : GlintKeys)
             {
                 glint.Keys.push_back({ static_cast<float>(frame) * FrameSeconds, opacity });
             }
             // Hidden until it starts.
-            AnimationTrack shown{ .Property = AnimatedProperty::Visible, .Keys = { { 0.f, 1.f } } };
+            AnimationTrack shown = { .Property = AnimatedProperty::Visible, .Keys = { { 0.f, 1.f } } };
             clip->Tracks = { std::move(x), std::move(y), std::move(rotation), std::move(scale), std::move(glint), std::move(shown) };
             return clip;
         }
@@ -326,7 +326,7 @@ namespace foundry::ui::screens
             for (std::size_t square = 0; square < SquareCount; square++)
             {
                 const std::array<float, 4>& trail = square == 0 ? FirstTrail : Trail;
-                AnimationTrack track{ .Target = std::to_string(square), .Property = AnimatedProperty::Opacity };
+                AnimationTrack track = { .Target = std::to_string(square), .Property = AnimatedProperty::Opacity };
                 track.Keys.push_back({ 0.f, 0.f });
                 const std::size_t lit = 2 * square;
                 for (std::size_t step = 0; step <= trail.size(); step++)

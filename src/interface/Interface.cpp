@@ -31,7 +31,7 @@ namespace foundry::interface
         // In a movie's instance data: the milliseconds since its last frame.
         constexpr bjit::Address MovieRemainder = 0x30;
         // The longest a menu is kept shown between two of its pages.
-        constexpr std::chrono::milliseconds LongestBridge{ 500 };
+        constexpr std::chrono::milliseconds LongestBridge(500);
 
         GPointer<apt::CIH> firstMovie()
         {

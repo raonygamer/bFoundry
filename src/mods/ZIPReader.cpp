@@ -46,7 +46,7 @@ namespace foundry::mods
 
     struct ZIPReader::Archive
     {
-        mz_zip_archive ZIP{};
+        mz_zip_archive ZIP = {};
     };
 
     ZIPReader::ZIPReader(const std::filesystem::path& file) :
@@ -124,7 +124,7 @@ namespace foundry::mods
 
     void ZIPReader::extract(std::uint32_t index, const std::filesystem::path& target, std::uint64_t& remaining)
     {
-        mz_zip_archive_file_stat stat{};
+        mz_zip_archive_file_stat stat = {};
         if (!mz_zip_reader_file_stat(&m_Archive->ZIP, index, &stat) || stat.m_uncomp_size > remaining || !mz_zip_reader_is_file_supported(&m_Archive->ZIP, index))
         {
             throw std::runtime_error("Unsupported archive entry or package too large");

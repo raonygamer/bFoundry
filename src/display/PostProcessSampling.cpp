@@ -22,8 +22,8 @@ namespace foundry::display
         constexpr float Upscaled = 1.01f;
         // A 3 texel box per tap keeps the glow chain. Blur taps are 7/6 texel apart, so each
         // covers that much.
-        constexpr runner::nv2a::ResampleKernel Glow{ 3.0f, 0.5f };
-        constexpr runner::nv2a::ResampleKernel Blur{ 7.0f / 6, 1.0f };
+        constexpr runner::nv2a::ResampleKernel Glow = { 3.0f, 0.5f };
+        constexpr runner::nv2a::ResampleKernel Blur = { 7.0f / 6, 1.0f };
         // A blur between targets smaller than the scene reads texel for texel, whatever
         // their sizes.
         const bool blurring = read.SourceWidth < read.SceneWidth && read.DestinationWidth < read.SceneWidth;

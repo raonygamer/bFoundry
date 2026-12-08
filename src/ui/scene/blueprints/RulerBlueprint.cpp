@@ -145,7 +145,7 @@ namespace foundry::ui::scene
         {
             auto clip = std::make_shared<AnimationClip>();
             clip->Length = static_cast<float>(drawn.Scroll.size()) * FrameSeconds;
-            AnimationTrack scroll{ .Property = AnimatedProperty::TranslationY };
+            AnimationTrack scroll = { .Property = AnimatedProperty::TranslationY };
             for (std::size_t frame = 0; frame < drawn.Scroll.size(); frame++)
             {
                 scroll.Keys.push_back({ static_cast<float>(frame) * FrameSeconds, ticksBox.Y + drawn.Scroll[frame] });

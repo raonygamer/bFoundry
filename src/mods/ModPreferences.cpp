@@ -38,7 +38,7 @@ namespace foundry::mods
         };
         if (document.is_discarded() || !document.is_object())
         {
-            Logger::warn("mods: {}: not a JSON object, using defaults", path.string());
+            Logger::warn("mods: {}: not JSON object, defaults used", path.string());
             return preferences;
         }
         if (const nlohmann::json* enabled = section("enabled"))

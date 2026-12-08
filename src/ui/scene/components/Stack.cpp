@@ -72,7 +72,7 @@ namespace foundry::ui::scene
 
     Point Stack::measure(const NodeTree& tree, NodeID node) const
     {
-        const Axes axes{ Direction == Axis::Horizontal };
+        const Axes axes = { Direction == Axis::Horizontal };
         float along = 0.f;
         float across = 0.f;
         bool first = true;
@@ -93,7 +93,7 @@ namespace foundry::ui::scene
 
     void Stack::arrange(NodeTree& tree, NodeID node, Rect content) const
     {
-        const Axes axes{ Direction == Axis::Horizontal };
+        const Axes axes = { Direction == Axis::Horizontal };
         const float whole = axes.along(content.size());
         const float wholeAcross = axes.across(content.size());
         // What the lengths that do not fill take, the fills' weights, and the rest.

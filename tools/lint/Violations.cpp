@@ -5,6 +5,7 @@
 
 #include <foundry/GFunction.hpp>
 #include <foundry/GPointer.hpp>
+#include <foundry/Logger.hpp>
 #include <foundry/Padding.hpp>
 #include <foundry/ui/scene/Node.hpp>
 
@@ -45,6 +46,13 @@ namespace foundry::lint
     {
         const GFunction<void()> function(address); // expect: custom-raw-function-address
         function();
+    }
+
+    void report(int count)
+    {
+        std::uint32_t total{ 0 };                                       // expect: text-braced-initialization
+        Logger::info("loaded {} mods", count);                          // expect: text-log-tag
+        Logger::info("mods: {} loaded from the folder", count + total); // expect: text-log-prose
     }
 
     void place(ui::scene::Layout& layout)

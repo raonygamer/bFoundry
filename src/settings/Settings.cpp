@@ -21,7 +21,7 @@ namespace foundry
         nlohmann::json values = nlohmann::json::parse(stream, nullptr, false);
         if (!values.is_object())
         {
-            Logger::warn("settings: {}: not a JSON object, using defaults", m_File.string());
+            Logger::warn("settings: {}: not JSON object, defaults used", m_File.string());
             return;
         }
         m_Values = std::move(values);
