@@ -19,28 +19,11 @@ if [[ -z "$build" || ! -f "$build/compile_commands.json" ]]; then
 fi
 shift || true
 build="$(cd "$build" && pwd)"
-tidy=(clang-tidy -p "$build" --quiet --experimental-custom-checks)
+tidy=(clang-tidy --quiet --experimental-custom-checks)
 
-# Each check's breach, where its marker says.
-python3 - "$root" "${tidy[@]}" <<'EOF'
-import re, subprocess, sys
-root, tidy = sys.argv[1], sys.argv[2:]
-fixtures = [f"{root}/tools/lint/Violations.cpp", f"{root}/tools/lint/include/foundry/Unexported.hpp"]
-expected = set()
-for path in fixtures:
-    for number, line in enumerate(open(path), 1):
-        if match := re.search(r"// expect: ([a-z0-9-]+)", line):
-            expected.add((path, number, match.group(1)))
-run = subprocess.run(tidy + [f"--header-filter={root}/tools/lint/", fixtures[0]], capture_output=True, text=True)
-found = {(path, int(number), check)
-         for path, number, check in re.findall(r"^(/[^:]+):(\d+):\d+: (?:warning|error): .* \[([a-z0-9-]+)(?:,-warnings-as-errors)?\]$", run.stdout, re.M)}
-if found != expected:
-    for path, number, check in sorted(expected - found):
-        print(f"lint: self-test: {path}:{number}: {check} did not fire", file=sys.stderr)
-    for path, number, check in sorted(found - expected):
-        print(f"lint: self-test: {path}:{number}: unexpected {check}", file=sys.stderr)
-    sys.exit(1)
-EOF
+# Each check's breach, where its marker says. The fixture is not built: it takes the compile
+# command of one of the runtime's sources.
+python3 "$root/tools/lint/selftest.py" "$root" "$build" "${tidy[@]}"
 
 if (($# > 0)); then
     sources=("$@")
@@ -57,5 +40,5 @@ fi
 jobs=$(( $(nproc) * 4 / 5 ))
 jobs=$(( jobs > 0 ? jobs : 1 ))
 printf '%s\0' "${sources[@]}" |
-    xargs -0 -r -n 1 -P "$jobs" "${tidy[@]}" --header-filter="^$root/include/" \
+    xargs -0 -r -n 1 -P "$jobs" "${tidy[@]}" -p "$build" --header-filter="^$root/include/" \
         2> >(grep -v -E '^[0-9]+ warnings? (and [0-9]+ errors? )?generated\.$|^Suppressed [0-9]+ warnings|^Use -header-filter|^Error while processing' >&2)
