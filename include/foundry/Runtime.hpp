@@ -32,6 +32,7 @@ namespace foundry::debug
 namespace foundry::ui::debug
 {
     class DebugOverlay;
+    class LogOverlays;
 }
 
 namespace foundry
@@ -142,6 +143,8 @@ namespace foundry
         std::unique_ptr<debug::MissionTools> m_MissionTools;
         // F7's, over the pages, whose scene it takes off first.
         std::unique_ptr<ui::debug::DebugOverlay> m_Debug;
+        // F8's and F9's, over the others, whose scenes they take off first.
+        std::unique_ptr<ui::debug::LogOverlays> m_Logs;
         mods::ModManager m_Mods;
         // After the mods, which it starts and stops as the game enters and leaves gameplay.
         mods::GameplayWatch m_Gameplay;

@@ -66,3 +66,26 @@ The front end's film player, while the front end runs (not in a mission):
 - Then each movie of the containers the front end has loaded (`FrontEnd::Containers`) that it can show as its page. The shared movies, the sounds and the overlays (core, common, feaudio, loading_screen and the like) are left out. Selecting one asks the front end for it (`FrontEnd::open`), as a page's script does, and the front end runs the transition. The page shown is tagged SHOWN, a page with a native scene NATIVE. The containers are the ones the front end has now: FEMain's pages in the front end, InGameOn's and PseMenu's in the pause menu. The movies are named as the containers name them, in lower case.
 
 Opening a page out of its order skips what the page before it would have set up, as the profile a page expects. It is a debugging aid: a page that needs that state may show it missing.
+
+## The log overlays
+
+F8 and F9 show and hide two overlays of bRunner's log feed (`runner::Context::Logs`, `runner::LogFeed`), which bRunner fills with its own lines, the runtime's and the mods', bJIT's and bKRNL's (`src/ui/debug/LogOverlays.cpp`). Both are scenes on the overlay layer that leave the game the input: neither is modal nor interactive, and they show over the debug overlay, the menus and gameplay alike.
+
+- **F8, the log console**, top right: the feed's last 30 lines, newest at the bottom, each with the seconds since bRunner started, its tag and its text, cut to the panel's width. Opened, it shows what the feed still holds (its last 1024 lines) before what comes next.
+- **F9, the log toasts**, bottom right: a note for each line as it comes, with a bar and a tag in its colour. bJIT's and bKRNL's lines come in kinds, many at a time: a line of a kind whose note had a line less than 0.75 seconds ago joins that note, which counts them (`bJIT jit x412`) and shows the last. bRunner's and the mods' lines each make a note of their own. A note fades in, then out over the last of the 4 seconds after its last line; only the last 8 stay.
+
+The lines are coloured by where they come from (`LogStyle`), as `--log` colours them on a terminal:
+
+| Tag | Lines | Colour |
+| --- | --- | --- |
+| bJIT jit | blocks bJIT translates | cyan |
+| Magnum | what bJIT's optimizer does to them | magenta |
+| bJIT drop | translations dropped | amber |
+| bJIT link | exits linked (not asked for by the overlays) | blue |
+| title | the game's debug output | green |
+| bKRNL | the kernel's warnings, the game's exceptions | red |
+| threads, memory, files, sections | what the game asks the kernel for | light blue, cyan, yellow, magenta |
+| bRunner | bRunner's own | white |
+| the mod's name | the runtime's and the mods' (`foundry`, ...) | mint; amber for warnings, red for errors |
+
+bJIT's and bKRNL's categories other than the game's debug output and the kernel's warnings cost the libraries their work, so the feed has them only while asked for: either overlay asks for bJIT's translations, Magnum's work and drops, and all of bKRNL's (`WatchedJITLogs`, `WatchedKernelLogs`) while it shows, and releases them when hidden. Only what the build has comes: release builds leave bJIT's log and bKRNL's other categories out unless configured with `-DBJIT_LOGGING=ON` and `-DBKRNL_LOGGING=ON`, and the console then says so.

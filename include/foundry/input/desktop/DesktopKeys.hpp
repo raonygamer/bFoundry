@@ -34,6 +34,8 @@ namespace foundry::input
         constexpr KeyCode Backspace = 0x2A;
         constexpr KeyCode Space = 0x2C;
         constexpr KeyCode F7 = 0x40;
+        constexpr KeyCode F8 = 0x41;
+        constexpr KeyCode F9 = 0x42;
         constexpr KeyCode Delete = 0x4C;
         constexpr KeyCode Right = 0x4F;
         constexpr KeyCode Left = 0x50;

@@ -2,6 +2,7 @@
 
 #include <foundry/debug/MissionTools.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
+#include <foundry/ui/debug/LogOverlays.hpp>
 #include <foundry/ui/screens/ConfirmScene.hpp>
 #include <foundry/ui/screens/LoadingScene.hpp>
 #include <foundry/ui/screens/OptionsMenuScene.hpp>
@@ -47,6 +48,7 @@ namespace foundry
         return m_Scenes.capturesInput();
     })),
         m_Debug(std::make_unique<ui::debug::DebugOverlay>(m_FrameEnd, m_Scenes, m_Pages, *m_MissionTools, runner.Input, m_Features.developerFont())),
+        m_Logs(std::make_unique<ui::debug::LogOverlays>(m_FrameEnd, m_Scenes, runner.Logs, runner.Input, m_Features.developerFont())),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),
         m_Gameplay(*runner.Recompiler, m_Mods),
         m_Imports(m_Mods, runner.Window)
