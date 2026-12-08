@@ -38,7 +38,7 @@ namespace foundry::ui::debug
     //   fades out a few seconds after it; only the last few stay.
     //
     // While either shows, the feed has bJIT's and bKRNL's lines that this build logs
-    // (WatchedJITLogs, WatchedKernelLogs). See docs/debug-overlay.md. On the title's thread.
+    // (WatchedJITLogs, WatchedKernelLogs). Debug builds start with the toasts shown. See docs/debug-overlay.md. On the title's thread.
     class FOUNDRY_API LogOverlays
     {
     public:
@@ -68,5 +68,7 @@ namespace foundry::ui::debug
         text::NativeFont* m_Font;
         Toggle m_Console;
         Toggle m_Toasts;
+        // Past the first frame, at which debug builds show the toasts.
+        bool m_Started = false;
     };
 }

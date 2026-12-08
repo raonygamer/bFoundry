@@ -22,6 +22,7 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace foundry::ui::debug
@@ -61,6 +62,12 @@ namespace foundry::ui::debug
         constexpr double FadeIn = 0.15;
         constexpr double FadeOut = 1.0;
         constexpr double Life = 4.0;
+
+#ifdef NDEBUG
+        constexpr bool ToastsAtStart = false;
+#else
+        constexpr bool ToastsAtStart = true;
+#endif
 
         // What follows a tag, nearer white than it.
         Colour lighter(Colour tint) noexcept
@@ -427,7 +434,16 @@ namespace foundry::ui::debug
 
     void LogOverlays::frame()
     {
-        if (!m_Feed || !m_Input)
+        if (!m_Feed)
+        {
+            return;
+        }
+        // Debug builds start with the toasts shown.
+        if (!std::exchange(m_Started, true) && ToastsAtStart)
+        {
+            m_Toasts.Shown = &m_Scenes.push<ToastScene>(*m_Feed, m_Font);
+        }
+        if (!m_Input)
         {
             return;
         }
