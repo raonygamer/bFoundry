@@ -1,10 +1,10 @@
 #include <foundry/fixes/FrontEnd.hpp>
 
 #include <foundry/Runner.hpp>
+#include <foundry/black/FrontEnd.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/fixes/FilmUpdate.hpp>
 #include <foundry/fixes/FrameClock.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
-#include <foundry/fixes/WorldLayout.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
@@ -44,15 +44,15 @@ namespace foundry::fixes
             context.registerValue(bjit::Register::EAX) = milliseconds;
         }
 
-        void timeFilm(layout::FrontEndState& state)
+        void timeFilm(black::FrontEndState& state)
         {
-            const layout::FilmPlayer& player = state.Films;
-            const layout::Game* game = layout::Game::get();
+            const black::FilmPlayer& player = state.Films;
+            const black::Game* game = black::Game::get();
             if (!game || !player.Movie || player.State < FirstDecodingState || player.State > LastPlayingState)
             {
                 return;
             }
-            layout::FilmMovie* movie = player.Movie.get();
+            black::FilmMovie* movie = player.Movie.get();
             movie->FrameLength = FrameClock::retailSeconds();
             movie->ClockStep = game->Timer.Delta;
         }

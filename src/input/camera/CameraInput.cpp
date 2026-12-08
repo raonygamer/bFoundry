@@ -1,11 +1,12 @@
 #include <foundry/input/camera/CameraInput.hpp>
 
 #include <foundry/Runner.hpp>
-#include <foundry/fixes/WeaponLayout.hpp>
-#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/black/Game.hpp>
+#include <foundry/black/LookController.hpp>
+#include <foundry/black/Weapon.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
-#include <foundry/input/camera/LookController.hpp>
+#include <foundry/input/camera/LookInput.hpp>
 #include <foundry/input/controls/ActiveDevice.hpp>
 #include <foundry/input/desktop/DesktopWindow.hpp>
 #include <foundry/input/dualsense/AdaptiveTriggers.hpp>
@@ -64,7 +65,7 @@ namespace foundry::input
         {
             m_Parts.Window.poll();
             const auto moved = m_Parts.Window.take();
-            auto& look = *bjit::toPointer<layout::LookController>(context.registerValue(bjit::Register::ESI));
+            auto& look = *bjit::toPointer<black::LookController>(context.registerValue(bjit::Register::ESI));
             const CameraTurn turn = m_Parts.Gyro.take(nanoseconds(), look.AimWanted != 0 || look.AimHeld != 0);
             if (!moved && turn.Yaw == 0.f && turn.Pitch == 0.f && !turn.Recenter)
             {
@@ -79,8 +80,8 @@ namespace foundry::input
                 y = moved->second;
                 m_Parts.Keyboard.mouseMotion(x, y, look.zoomed(scale));
             }
-            const auto& timer = *bjit::toPointer<const fixes::layout::GameTimer>(context.registerValue(bjit::Register::EDI));
-            look.turn(x, y, turn, scale * timer.Delta);
+            const auto& timer = *bjit::toPointer<const black::GameTimer>(context.registerValue(bjit::Register::EDI));
+            input::turn(look, x, y, turn, scale * timer.Delta);
         });
         hooks.hookInstruction(Stick.Address, [this](bjit::InstructionContext& context)
         {
@@ -88,16 +89,16 @@ namespace foundry::input
             {
                 return;
             }
-            const auto& look = *bjit::toPointer<const layout::LookController>(context.registerValue(bjit::Register::ESI));
+            const auto& look = *bjit::toPointer<const black::LookController>(context.registerValue(bjit::Register::ESI));
             m_Parts.Controller.look(context.xmm(3).F32[0], context.xmm(0).F32[0], look.zoomed(context.xmm(2).F32[0]));
         });
         hooks.hookInstruction(Latch.Address, [this](bjit::InstructionContext& context)
         {
-            auto& look = *bjit::toPointer<layout::LookController>(context.registerValue(bjit::Register::EBX));
-            const auto weapon = bjit::load<bjit::Pointer32<const fixes::layout::WeaponInstance>>(context.registerValue(bjit::Register::ESP) + 0x18);
+            auto& look = *bjit::toPointer<black::LookController>(context.registerValue(bjit::Register::EBX));
+            const auto weapon = bjit::load<GPointer<const black::WeaponInstance>>(context.registerValue(bjit::Register::ESP) + 0x18);
             const bool supportsZoom = weapon && weapon->Optics && weapon->Optics->Zoom != 1.f;
             const bool keyboard = m_Parts.Device.keyboardActive();
-            look.aim(keyboard, keyboard ? m_Parts.Keyboard.holdAim() : m_Parts.Controller.holdAim(), supportsZoom, m_Parts.Triggers.aim());
+            aim(look, keyboard, keyboard ? m_Parts.Keyboard.holdAim() : m_Parts.Controller.holdAim(), supportsZoom, m_Parts.Triggers.aim());
         });
         const auto assisted = [this]
         {

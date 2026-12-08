@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 
 #include <foundry/GFunction.hpp>
 
@@ -31,7 +31,7 @@ namespace foundry::interface
 
         // The milliseconds Apt is to advance by, for the elapsed that passed; with
         // animations off, advances it through the page's opening or closing first.
-        std::uint32_t advance(const fixes::layout::FrontEnd& frontEnd, std::uint32_t elapsed, const GFunction<void(std::uint32_t)>& aptAdvance);
+        std::uint32_t advance(const black::FrontEnd& frontEnd, std::uint32_t elapsed, const GFunction<void(std::uint32_t)>& aptAdvance);
 
     private:
         // Whether the page's opening plays: its Main, or Main's TextAnim.

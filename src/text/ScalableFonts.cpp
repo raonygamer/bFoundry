@@ -1,6 +1,7 @@
 #include <foundry/text/ScalableFonts.hpp>
 
-#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/black/Draw2D.hpp>
+#include <foundry/black/Game.hpp>
 
 #include <foundry/text/CurveCoverage.hpp>
 #include <foundry/text/FontAtlas.hpp>
@@ -28,12 +29,11 @@ namespace foundry::text
 {
     namespace
     {
-        namespace draw2d = interface::draw2d;
 
         // The game's fonts, where it has loaded them.
-        std::array<GPointer<const ui::Font>, 2> fontObjects()
+        std::array<GPointer<const black::Font>, 2> fontObjects()
         {
-            const fixes::layout::Game* const game = fixes::layout::Game::get();
+            const black::Game* const game = black::Game::get();
             if (!game)
             {
                 return {};
@@ -53,7 +53,7 @@ namespace foundry::text
         m_Folder(std::move(folder)),
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { draw2d::BatchDraw, draw2d::ApplyTextures };
+        constexpr std::array sites = { interface::draw2d::BatchDraw, interface::draw2d::ApplyTextures };
         if (!black::D3DDevice::SetTexture || !black::Batch2D::flush || !game::present(game::CodeSearch(recompiler), "scalable fonts", sites))
         {
             Logger::warn("text: scalable fonts disabled: 2D batch not hooked");
@@ -130,19 +130,19 @@ namespace foundry::text
         const std::uint32_t count = *black::Batch2D::vertexCount;
         const std::uint32_t primitive = *black::Batch2D::primitive;
         // Without AA, each pixel samples its centre, which needs no fringe.
-        if (!font || m_AAStrength <= 0 || count < 3 || count > draw2d::BatchCapacity || (primitive != draw2d::BatchQuads && primitive != draw2d::BatchStrip))
+        if (!font || m_AAStrength <= 0 || count < 3 || count > black::Batch2D::Capacity || (primitive != black::Batch2D::Quads && primitive != black::Batch2D::Strip))
         {
             original();
             return;
         }
-        const std::span<draw2d::BatchVertex> vertices = { black::Batch2D::vertices.get(), draw2d::BatchCapacity };
-        std::array<draw2d::BatchVertex, draw2d::BatchCapacity> saved;
+        const std::span<black::Batch2D::Vertex> vertices = { black::Batch2D::vertices.get(), black::Batch2D::Capacity };
+        std::array<black::Batch2D::Vertex, black::Batch2D::Capacity> saved;
         std::copy_n(vertices.begin(), count, saved.begin());
         font->Atlas->batch().expand(primitive, std::span(saved).first(count), vertices.first(count));
         original();
         // The strip's writer seeds the next batch from the last two vertices of a full
         // batch after the flush returns.
-        if (primitive == draw2d::BatchStrip && count == draw2d::BatchCapacity)
+        if (primitive == black::Batch2D::Strip && count == black::Batch2D::Capacity)
         {
             std::copy_n(saved.end() - 2, 2, vertices.end() - 2);
         }
@@ -150,7 +150,7 @@ namespace foundry::text
 
     void ScalableFonts::tick()
     {
-        const std::array<GPointer<const ui::Font>, 2> objects = fontObjects();
+        const std::array<GPointer<const black::Font>, 2> objects = fontObjects();
         std::array<SourceID, 2> current = {};
         for (std::size_t i = 0; i < current.size(); ++i)
         {
@@ -325,7 +325,7 @@ namespace foundry::text
         {
             if (&m_Active[i] == &active && m_Observed[i].Object != 0)
             {
-                active.Atlas->spacing().setEnabled(*GPointer<const ui::Font>(m_Observed[i].Object), spacing);
+                active.Atlas->spacing().setEnabled(*GPointer<const black::Font>(m_Observed[i].Object), spacing);
             }
         }
     }

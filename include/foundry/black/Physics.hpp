@@ -4,16 +4,17 @@
 
 #include <foundry/black/Black.hpp>
 
-#include <bjit/Memory.hpp>
 #include <foundry/Padding.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-// BLACK's dynamics (USA default.xbe), as far as the fixes use them.
-namespace foundry::fixes::layout
+// BLACK's dynamics (USA default.xbe).
+namespace black
 {
+    using foundry::Padding;
+
     using Vector3 = std::array<float, 3>;
     using Vector4 = std::array<float, 4>;
 
@@ -22,7 +23,7 @@ namespace foundry::fixes::layout
         Padding<0x20> Unknown0;
         // Per step, as is Angular: the world's integration does not divide by the step.
         Vector3 Linear;
-        bjit::Pointer32<PhysicsBody> Next;
+        GPointer<PhysicsBody> Next;
         Vector3 Angular;
         Padding<0x90 - 0x3C> Unknown3C;
         Vector3 Impulse;
@@ -40,8 +41,8 @@ namespace foundry::fixes::layout
     {
         Padding<0x270> Unknown0;
         // Where the list of bodies ends: the last body's Next is the list's own address.
-        std::byte BodyListEnd[0x2C];
-        bjit::Pointer32<PhysicsBody> FirstBody;
+        std::array<std::byte, 0x2C> BodyListEnd;
+        GPointer<PhysicsBody> FirstBody;
         Padding<0x360 - 0x2A0> Unknown2A0;
         Vector4 Gravity;
         // Gravity over one step.
@@ -64,18 +65,20 @@ namespace foundry::fixes::layout
     struct PhysicsSolver
     {
         Padding<0x18> Unknown0;
-        bjit::Pointer32<PhysicsWorld> World;
+        GPointer<PhysicsWorld> World;
     };
 
     static_assert(offsetof(PhysicsSolver, World) == 0x18);
 
     struct PhysicsSystem
     {
-        bjit::Pointer32<PhysicsSolver> Active;
+        GPointer<PhysicsSolver> Active;
 
-        static PhysicsSystem* get()
+        FOUNDRY_API static GPointer<GPointer<PhysicsSystem>>::Resolved current;
+
+        static PhysicsSystem* get() noexcept
         {
-            return black::PhysicsSystem::current->get();
+            return current->get();
         }
     };
 }

@@ -1,7 +1,7 @@
 #include <foundry/fixes/StreamSlots.hpp>
 
 #include <foundry/black/Black.hpp>
-#include <foundry/fixes/DiscJobLayout.hpp>
+#include <foundry/black/DiscJob.hpp>
 
 #include <foundry/Runner.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -44,7 +44,7 @@ namespace foundry::fixes
         void enter(bjit::InstructionContext& context, bjit::Register job)
         {
             s_Streams.lock();
-            const bjit::Address callback = bjit::toPointer<layout::DiscJob>(context.registerValue(job))->Callback;
+            const bjit::Address callback = bjit::toPointer<black::DiscJob>(context.registerValue(job))->Callback.address();
             if (callback == black::SoundStreams::closed.address() || callback == black::SoundStreams::readFinished.address())
             {
                 s_Holding = true;

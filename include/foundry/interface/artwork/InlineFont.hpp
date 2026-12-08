@@ -25,7 +25,7 @@ namespace foundry::interface
         // A line of text as the pickups' layout takes it.
         struct Run
         {
-            GPointer<ui::Font> Face;
+            GPointer<black::Font> Face;
             GPointer<const char16_t> String;
             std::uint8_t Alignment;
             std::uint8_t Filter;
@@ -39,15 +39,15 @@ namespace foundry::interface
         static std::int32_t image(const SpriteRect& uv) noexcept;
 
         // Makes the copy of source for text: false where the game's memory has no room.
-        bool prepare(GPointer<const ui::Font> source, std::u16string_view text, bool pickup);
+        bool prepare(GPointer<const black::Font> source, std::u16string_view text, bool pickup);
 
-        GPointer<ui::Font> face() const noexcept;
+        GPointer<black::Font> face() const noexcept;
         GPointer<Run> run() const noexcept;
 
     private:
         struct Storage
         {
-            ui::Font Face;
+            black::Font Face;
             Run Layout;
         };
 

@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/ui/ClipGeometry.hpp>
 #include <foundry/ui/PointerNavigation.hpp>
 
@@ -46,7 +46,7 @@ namespace foundry::input
         }
 
     private:
-        void update(fixes::layout::FrontEnd& frontEnd);
+        void update(black::FrontEnd& frontEnd);
 
         DesktopWindow& m_Window;
         KeyboardPad& m_Pad;

@@ -1,11 +1,11 @@
 #include <foundry/fixes/ProfileMessages.hpp>
 
 #include <foundry/Runner.hpp>
+#include <foundry/black/Profile.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
 #include <foundry/HookGroup.hpp>
-#include <foundry/Padding.hpp>
 
 #include <array>
 #include <atomic>
@@ -17,24 +17,7 @@ namespace foundry::fixes
 {
     namespace
     {
-        // The profile manager, as far as its messages go (USA default.xbe).
-        struct ProfileManager
-        {
-            // The work's state: the dispatcher at 0x1F6F60 ends it in Done or Failed.
-            enum class Work : std::uint32_t
-            {
-                Done = 0x1F,
-                Failed = 0x20,
-            };
-
-            Padding<0x34> Unknown0;
-            Work State;
-            Padding<0x504 - 0x38> Unknown38;
-            // The seconds the message shown holds for.
-            float SecondsLeft;
-        };
-
-        static_assert(offsetof(ProfileManager, State) == 0x34 && offsetof(ProfileManager, SecondsLeft) == 0x504);
+        using black::ProfileManager;
 
         // Shows a message, the manager in ESI: xor ecx, ecx; cmp edx, ecx. Where it has set
         // the hold to 3.2 seconds, or none: mov dword [esi+0x500], -1.

@@ -1,8 +1,8 @@
 #include <foundry/display/GameBrightness.hpp>
 
 #include <foundry/black/Black.hpp>
-#include <foundry/fixes/WorldLayout.hpp>
-#include <foundry/interface/HUDLayout.hpp>
+#include <foundry/black/Display.hpp>
+#include <foundry/black/Game.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -11,15 +11,15 @@ namespace foundry::display::brightness
 {
     namespace
     {
-        fixes::layout::Game* options() noexcept
+        black::Game* options() noexcept
         {
-            return fixes::layout::Game::get();
+            return black::Game::get();
         }
     }
 
     std::int32_t percent() noexcept
     {
-        const fixes::layout::Game* const game = options();
+        const black::Game* const game = options();
         if (!game)
         {
             return -1;
@@ -30,7 +30,7 @@ namespace foundry::display::brightness
 
     void setPercent(std::int32_t percent) noexcept
     {
-        fixes::layout::Game* const game = options();
+        black::Game* const game = options();
         if (!game)
         {
             return;
@@ -38,7 +38,7 @@ namespace foundry::display::brightness
         percent = std::clamp(percent, 0, 100);
         game->Brightness = static_cast<float>(percent) * .01f;
         *black::PictureSetup::brightness = percent;
-        if (interface::layout::Display* const display = interface::layout::Display::current())
+        if (black::Display* const display = black::Display::get())
         {
             display->Brightness = game->Brightness;
         }

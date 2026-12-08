@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 
 #include <array>
 #include <cstdint>
@@ -168,7 +168,7 @@ namespace foundry::ui::options
         // Runs each frame the page shows, before its rows take the frame's press, with the
         // row focused and the press: true where the page takes the frame's press itself, as
         // while it waits for a key to bind, when the menus see none.
-        std::function<bool(std::size_t row, fixes::layout::MenuInput input)> Command;
+        std::function<bool(std::size_t row, black::MenuInput input)> Command;
         // Its commands, by OptionCommand's order.
         std::array<OptionAction, 2> Actions;
         // Where its entry is, as a page of the catalog's.

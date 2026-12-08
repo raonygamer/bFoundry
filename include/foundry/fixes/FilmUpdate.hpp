@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
 #include <functional>
@@ -23,7 +23,7 @@ namespace foundry::fixes
     class FOUNDRY_API FilmUpdate
     {
     public:
-        using Handler = std::function<void(layout::FrontEndState&)>;
+        using Handler = std::function<void(black::FrontEndState&)>;
 
         explicit FilmUpdate(bjit::Recompiler& recompiler);
         FilmUpdate(const FilmUpdate&) = delete;

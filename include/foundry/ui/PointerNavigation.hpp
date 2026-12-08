@@ -32,7 +32,7 @@ namespace foundry::ui
         }
 
         // The press to give the menu this frame. padActive, the pad pressed something.
-        fixes::layout::MenuInput update(ClipGeometry& geometry, float x, float y, bool down, bool click, std::int32_t wheel, bool padActive);
+        black::MenuInput update(ClipGeometry& geometry, float x, float y, bool down, bool click, std::int32_t wheel, bool padActive);
 
     private:
         struct Target
@@ -40,11 +40,11 @@ namespace foundry::ui
             GPointer<apt::Value> Button;
             GPointer<apt::Value> Choices;
             GPointer<apt::Value> Value;
-            fixes::layout::MenuInput Action = fixes::layout::MenuInput::None;
+            black::MenuInput Action = black::MenuInput::None;
         };
 
         static Target hit(ClipGeometry& geometry, const DrawnOffset& drawn, const FocusGraph& buttons, float x, float y, bool click);
-        fixes::layout::MenuInput advance(const FocusGraph& buttons);
+        black::MenuInput advance(const FocusGraph& buttons);
 
         GPointer<apt::Value> m_List;
         float m_PreviousX = 0.f;

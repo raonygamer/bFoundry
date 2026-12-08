@@ -1,8 +1,8 @@
 #include <foundry/input/pointer/MenuPointer.hpp>
 
+#include <foundry/black/Display.hpp>
 #include <foundry/input/desktop/DesktopWindow.hpp>
 #include <foundry/input/keyboard/KeyboardPad.hpp>
-#include <foundry/interface/HUDLayout.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
 
 #include <algorithm>
@@ -13,7 +13,6 @@ namespace foundry::input
 {
     namespace
     {
-        namespace layout = fixes::layout;
 
         bool startsWith(std::string_view page, std::string_view prefix)
         {
@@ -33,15 +32,15 @@ namespace foundry::input
             });
         }
 
-        bool acceptsInput(const layout::FrontEnd& frontEnd)
+        bool acceptsInput(const black::FrontEnd& frontEnd)
         {
             return frontEnd.takesInput() && frontEnd.Leaving == 0;
         }
 
         // The pointer, from 0 to 1 over the picture, on the page's stage.
-        bool toStage(const layout::FrontEnd& frontEnd, float& x, float& y)
+        bool toStage(const black::FrontEnd& frontEnd, float& x, float& y)
         {
-            const interface::layout::Display* display = interface::layout::Display::current();
+            const black::Display* display = black::Display::get();
             if (!display || display->Width <= 0 || display->Height <= 0 || !(frontEnd.StageScaleX > 0.f && frontEnd.StageScaleY > 0.f))
             {
                 return false;
@@ -62,13 +61,13 @@ namespace foundry::input
 
     bool MenuPointer::install(ui::FrontEndUpdate& frontEnd)
     {
-        return frontEnd.add("the menus' pointer", [this](fixes::layout::FrontEnd& page)
+        return frontEnd.add("the menus' pointer", [this](black::FrontEnd& page)
         {
             update(page);
         });
     }
 
-    void MenuPointer::update(layout::FrontEnd& frontEnd)
+    void MenuPointer::update(black::FrontEnd& frontEnd)
     {
         // While the runtime's scenes take the input, the window stays in menu mode for their
         // pointer, which the scene stack also asks for at the frame's end: the two never
@@ -97,7 +96,7 @@ namespace foundry::input
             m_Navigation.reset();
             return;
         }
-        if (const layout::MenuInput command = m_Navigation.update(m_Geometry, x, y, down, click, wheel, frontEnd.Input != layout::MenuInput::None); command != layout::MenuInput::None)
+        if (const black::MenuInput command = m_Navigation.update(m_Geometry, x, y, down, click, wheel, frontEnd.Input != black::MenuInput::None); command != black::MenuInput::None)
         {
             frontEnd.Input = command;
         }

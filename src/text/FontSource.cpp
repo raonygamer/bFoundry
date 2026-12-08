@@ -59,7 +59,7 @@ namespace foundry::text
         }
     }
 
-    std::optional<FontSource> FontSource::capture(const ui::Font& font)
+    std::optional<FontSource> FontSource::capture(const black::Font& font)
     {
         if (!font.Material || !font.Last)
         {
@@ -94,16 +94,16 @@ namespace foundry::text
         std::memcpy(source.m_Blocks.data(), bjit::toPointer<const std::byte>(PhysicalWindow | texture.Data), source.m_Blocks.size());
         for (std::uint32_t bucket = 0; bucket < font.Buckets.size(); ++bucket)
         {
-            const GPointer<const ui::Glyph> first = font.Buckets[bucket];
+            const GPointer<const black::FontGlyph> first = font.Buckets[bucket];
             if (!first || first.address() >= font.Last.address())
             {
                 continue;
             }
-            const std::uint32_t count = std::min<std::uint32_t>(256, (font.Last.address() - first.address()) / sizeof(ui::Glyph));
+            const std::uint32_t count = std::min<std::uint32_t>(256, (font.Last.address() - first.address()) / sizeof(black::FontGlyph));
             for (std::uint32_t i = 0; i < count; ++i)
             {
-                const GPointer<const ui::Glyph> address = first + i;
-                const ui::Glyph g = *address;
+                const GPointer<const black::FontGlyph> address = first + i;
+                const black::FontGlyph g = *address;
                 if ((g.Code & 127) != bucket)
                 {
                     break;
@@ -127,7 +127,7 @@ namespace foundry::text
                 }
                 if (cell.W != 0 && letter(g.Code))
                 {
-                    source.Letters.emplace(cell, LetterTarget{ address.as<ui::Glyph>(), first, g.Code, g.Left, g.Advance });
+                    source.Letters.emplace(cell, LetterTarget{ address.as<black::FontGlyph>(), first, g.Code, g.Left, g.Advance });
                 }
                 source.Glyphs.try_emplace(g.Code, BitmapGlyph{ cell, g.Left, g.Top, g.Advance, artwork(g.Code) });
             }

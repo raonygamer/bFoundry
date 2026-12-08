@@ -2,9 +2,10 @@
 
 #include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Display.hpp>
+#include <foundry/black/Draw2D.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
-#include <foundry/interface/HUDLayout.hpp>
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
@@ -136,8 +137,8 @@ namespace foundry::interface
         {
             drawInterface(true);
         }
-        const layout::Display* const display = layout::Display::current();
-        const std::uint32_t width = layout::Viewport::current().Width;
+        const black::Display* const display = black::Display::get();
+        const std::uint32_t width = (*black::Display::viewport).Width;
         // The HUD over the whole view; not a split screen's halves.
         const bool placed = !flash && !m_RuntimePass && display && display->Wide && width == display->ViewportWidth;
         m_Placement = { placed ? Centre : -1.f, static_cast<float>(width), WideNarrowing };
@@ -169,15 +170,15 @@ namespace foundry::interface
 
     void HUDPlacement::drawItem(bjit::Address address, bjit::Address stack)
     {
-        const layout::Item& item = *bjit::toPointer<const layout::Item>(address);
+        const black::HUDItem& item = *bjit::toPointer<const black::HUDItem>(address);
         // The title's fade, a rectangle over the whole screen, drawn as an item.
-        m_Fade = item.Draw == black::Draw2D::solidRectangle.address();
+        m_Fade = item.Draw.address() == black::Draw2D::solidRectangle.address();
         if (m_Fade && m_PlayerList != 0)
         {
             // The fade's rectangle, its first argument: covering most of the screen, and more
             // opaque than not.
             const GPointer<const FadeRectangle> fade(bjit::load<bjit::Address>(stack));
-            const layout::Viewport& view = layout::Viewport::current();
+            const black::Viewport& view = (*black::Display::viewport);
             if (fade && fade->Width >= .9f * static_cast<float>(view.Width) && fade->Height >= .9f * static_cast<float>(view.Height) && fade->Colour[3] > .5f)
             {
                 m_Covered = true;
@@ -191,13 +192,13 @@ namespace foundry::interface
         if (m_PlayerList != 0 && !m_Fade)
         {
             const float middle = *black::PlayerHUD::middleHeight;
-            for (GPointer<layout::Component> component = layout::PlayerHUD::fromList(m_PlayerList)->Components; component; component = component->Next)
+            for (GPointer<black::HUDComponent> component = black::PlayerHUD::fromList(m_PlayerList)->Components; component; component = component->Next)
             {
                 if (component->Bounds != item.Bounds)
                 {
                     continue;
                 }
-                anchor = layout::PlayerHUD::anchor(component->Anchor).X;
+                anchor = black::PlayerHUD::anchor(component->Anchor).X;
                 // A frame at the middle anchors is as tall as the middle's: drawn from
                 // its top, its height scales it.
                 if (item.Bounds && item.Bounds->Height == middle)

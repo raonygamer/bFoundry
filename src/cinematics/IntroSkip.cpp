@@ -2,8 +2,8 @@
 
 #include <foundry/black/Black.hpp>
 
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/fixes/FilmUpdate.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
 
 #include <foundry/Logger.hpp>
 
@@ -15,7 +15,6 @@ namespace foundry::cinematics
 {
     namespace
     {
-        namespace layout = fixes::layout;
 
         // The film player's states from its film's start to its end.
         constexpr std::uint32_t FirstState = 2;
@@ -25,18 +24,18 @@ namespace foundry::cinematics
 
         std::atomic<bool> s_Skipping = false;
 
-        void skipIntro(layout::FrontEndState& state)
+        void skipIntro(black::FrontEndState& state)
         {
             if (!s_Skipping.load(std::memory_order_relaxed))
             {
                 return;
             }
-            layout::FilmPlayer& player = state.Films;
-            if (player.State < FirstState || player.State > LastState || state.Film >= layout::FilmCount)
+            black::FilmPlayer& player = state.Films;
+            if (player.State < FirstState || player.State > LastState || state.Film >= black::FrontEnd::FilmCount)
             {
                 return;
             }
-            const layout::FilmEntry* const films = black::FrontEnd::films.get();
+            const black::FilmEntry* const films = black::FrontEnd::films.get();
             if (films[state.Film].Background)
             {
                 return;

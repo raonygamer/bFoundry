@@ -3,10 +3,10 @@
 #include <foundry/black/Black.hpp>
 
 #include <foundry/Runner.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/Display.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
-#include <foundry/interface/HUDLayout.hpp>
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Padding.hpp>
@@ -21,8 +21,6 @@ namespace foundry::cinematics
 {
     namespace
     {
-        namespace layout = fixes::layout;
-
         // The film's draw, once it has made the frame's rectangle on its stack, before it
         // submits it: lea ecx, [esp+0x60]; push ecx; lea edx, [esp+0x4C].
         constexpr game::CodeSite SubmitFilm = { 0x00121A9B, "8D 4C 24 60 51 8D 54 24 4C" };
@@ -53,19 +51,19 @@ namespace foundry::cinematics
 
         void submitFilm(bjit::InstructionContext& context)
         {
-            const interface::layout::Display* const display = interface::layout::Display::current();
+            const black::Display* const display = black::Display::get();
             const float aspect = display && display->Aspect > 0.f ? display->Aspect : Narrow;
             // Past 4:3, with some slack for rounding.
             if (aspect <= 1.34f)
             {
                 return;
             }
-            const layout::FrontEndState* const state = layout::FrontEndState::current();
-            const std::uint32_t film = state ? state->Film : layout::FilmCount;
-            const layout::FilmEntry* const films = black::FrontEnd::films.get();
+            const black::FrontEndState* const state = black::FrontEndState::get();
+            const std::uint32_t film = state ? state->Film : black::FrontEnd::FilmCount;
+            const black::FilmEntry* const films = black::FrontEnd::films.get();
             float x = Narrow / aspect;
             float y = 1.f;
-            if (film < layout::FilmCount && films[film].Background)
+            if (film < black::FrontEnd::FilmCount && films[film].Background)
             {
                 x = std::min(1.f, Wide / aspect);
             }

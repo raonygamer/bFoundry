@@ -1,8 +1,8 @@
 #include <foundry/fixes/Physics.hpp>
 
 #include <foundry/Runner.hpp>
+#include <foundry/black/Physics.hpp>
 #include <foundry/fixes/FrameClock.hpp>
-#include <foundry/fixes/PhysicsLayout.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
@@ -51,7 +51,7 @@ namespace foundry::fixes
         // rest at the console's rate.
         struct RestCount
         {
-            layout::PhysicsWorld* World = nullptr;
+            black::PhysicsWorld* World = nullptr;
             float Limit = 0.f;
             float Written = 0.f;
             FrameCounter Steps;
@@ -62,8 +62,8 @@ namespace foundry::fixes
 
         void stepWorld(bjit::InstructionContext&)
         {
-            const layout::PhysicsSystem* system = layout::PhysicsSystem::get();
-            layout::PhysicsWorld* world = system && system->Active ? system->Active->World.get() : nullptr;
+            const black::PhysicsSystem* system = black::PhysicsSystem::get();
+            black::PhysicsWorld* world = system && system->Active ? system->Active->World.get() : nullptr;
             const float dt = FrameClock::seconds();
             if (!world || !(dt > 0.f))
             {
@@ -127,8 +127,8 @@ namespace foundry::fixes
         void returnWithinLimits(bjit::InstructionContext& context)
         {
             const bjit::Address stack = context.registerValue(bjit::Register::ESP);
-            auto* low = bjit::toPointer<layout::Vector3>(stack + 0x60);
-            auto* high = bjit::toPointer<layout::Vector3>(stack + 0x80);
+            auto* low = bjit::toPointer<black::Vector3>(stack + 0x60);
+            auto* high = bjit::toPointer<black::Vector3>(stack + 0x80);
             const float share = FrameClock::share();
             for (std::size_t axis = 0; axis < low->size(); axis++)
             {

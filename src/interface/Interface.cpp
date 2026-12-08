@@ -2,7 +2,7 @@
 
 #include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/input/Controls.hpp>
@@ -72,14 +72,14 @@ namespace foundry::interface
     void Interface::installMenus()
     {
         constexpr std::array sites = { Advance };
-        if (!black::AptAdvance || !black::AptCIH::measureBounds || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", sites))
+        if (!black::AptAdvance || !apt::CIH::measureBounds || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", sites))
         {
             Logger::warn("interface: menu timing and layout disabled");
             return;
         }
         m_Hooks.hookInstruction(Advance.Address, [this](bjit::InstructionContext& context)
         {
-            const auto* frontEnd = bjit::toPointer<const fixes::layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
+            const auto* frontEnd = bjit::toPointer<const black::FrontEnd>(context.registerValue(bjit::Register::EBP));
             std::uint32_t& elapsed = context.registerValue(bjit::Register::ECX);
             elapsed = m_Timing.advance(*frontEnd, elapsed, black::AptAdvance.function());
         });
@@ -159,7 +159,7 @@ namespace foundry::interface
         {
             return;
         }
-        const fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
+        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
         const bool menu = frontEnd && !frontEnd->page().empty();
         const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current();
         const GPointer<apt::CIH> first = firstMovie();

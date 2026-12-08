@@ -1,6 +1,6 @@
 #include <foundry/interface/ControlSurface.hpp>
 
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/i18n/Captions.hpp>
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/GameCanvas.hpp>
@@ -62,7 +62,7 @@ namespace foundry::interface
         }
         return frameEnd.add("the controls beside the HUD", [this]
         {
-            const fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
+            const black::FrontEnd* const frontEnd = black::FrontEnd::get();
             if (m_Controls && m_HUD.playerHUDShown() && !(frontEnd && !frontEnd->page().empty()) && m_Canvas.begin())
             {
                 draw();

@@ -1,9 +1,6 @@
 #pragma once
 
-#include <foundry/Export.hpp>
-
-#include <foundry/input/dualsense/TriggerProfile.hpp>
-#include <foundry/input/motion/MotionTracker.hpp>
+#include <foundry/black/Black.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -11,11 +8,13 @@
 #include <cstdint>
 
 // The player's view, as the game turns and aims it (USA default.xbe).
-namespace foundry::input::layout
+namespace black
 {
+    using foundry::Padding;
+
     // The player's look controller, which the camera's update turns by the right stick
     // (0x1BD660 to 0x1BD6C0, in ESI) and the aim's update latches (0x1EC8E8, in EBX).
-    struct FOUNDRY_API LookController
+    struct LookController
     {
         Padding<0x18> Unknown0;
         // The view's turn and tilt, in degrees.
@@ -47,14 +46,6 @@ namespace foundry::input::layout
         {
             return AimWanted != 0 && scale < 1.f;
         }
-
-        // Turns the view by the mouse's counts and the gyro's motion, in a frame the stick
-        // turns for scaledSeconds of; the weapon's sway follows as it does the stick's.
-        void turn(float mouseX, float mouseY, const CameraTurn& motion, float scaledSeconds);
-
-        // Sets whether the view aims: by the aim trigger's pull where one aims, held where
-        // set or where the weapon has no sight to zoom, otherwise as the game toggles it.
-        void aim(bool keyboard, bool hold, bool supportsZoom, AimPressure trigger);
     };
 
     static_assert(offsetof(LookController, Yaw) == 0x18 && offsetof(LookController, Pitch) == 0x1C);

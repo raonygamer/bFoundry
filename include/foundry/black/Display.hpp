@@ -1,18 +1,23 @@
 #pragma once
 
-#include <foundry/GPointer.hpp>
 #include <foundry/black/Black.hpp>
 
-#include <bjit/Memory.hpp>
 #include <foundry/Padding.hpp>
+
+#include <bjit/Memory.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-// BLACK's display and its HUD (USA default.xbe), as far as the interface uses them.
-namespace foundry::interface::layout
+// BLACK's display and its HUD (USA default.xbe).
+namespace black
 {
+    using foundry::Padding;
+
+    struct GammaRamp;
+    struct Viewport;
+
     // The display: the TV's shape, and the views and the 2D stage set up for it.
     struct Display
     {
@@ -35,9 +40,21 @@ namespace foundry::interface::layout
         // The picture setup's brightness, from 0 to 1, which the gamma ramp is built from.
         float Brightness;
 
-        static Display* current() noexcept
+        // Read by the view setup at 0x15A960.
+        FOUNDRY_API static GPointer<GPointer<Display>>::Resolved current;
+        // The gamma ramp the game's picture is shown through, which 0x176360 builds from the
+        // display's brightness, colour gains and fade.
+        FOUNDRY_API static GPointer<const GammaRamp>::Resolved gammaRamp;
+        // The viewport the game draws into, in pixels of its 640 by 480 frame: 0xEE0 into
+        // the device's state at 0x279B50.
+        FOUNDRY_API static GPointer<Viewport>::Resolved viewport;
+        // How far the Flash stage reaches past each side of 640 at the display's aspect:
+        // 106.67 = 320 × (16:9 ÷ 4:3 − 1) for a widescreen TV, which the view setup reads.
+        FOUNDRY_API static GPointer<float>::Resolved stageInset;
+
+        static Display* get() noexcept
         {
-            return black::Display::current->get();
+            return current->get();
         }
     };
 
@@ -55,31 +72,27 @@ namespace foundry::interface::layout
     struct Viewport
     {
         std::uint32_t X, Y, Width, Height;
-
-        static const Viewport& current() noexcept
-        {
-            return *black::Display::viewport;
-        }
     };
 
     // A HUD frame: the rectangle a HUD item draws in.
-    struct Frame
+    struct HUDFrame
     {
         Padding<0x0C> Unknown0;
         float Height;
     };
 
-    static_assert(offsetof(Frame, Height) == 0x0C);
+    static_assert(offsetof(HUDFrame, Height) == 0x0C);
 
     // A HUD item, as the items' draw at 0x21260 calls it: its frame, and its own draw.
-    struct Item
+    struct HUDItem
     {
         Padding<0x40> Unknown0;
-        GPointer<Frame> Bounds;
-        bjit::Address Draw;
+        GPointer<HUDFrame> Bounds;
+        // Its own draw; its signature is not known yet.
+        GPointer<void> Draw;
     };
 
-    static_assert(offsetof(Item, Bounds) == 0x40 && offsetof(Item, Draw) == 0x44);
+    static_assert(offsetof(HUDItem, Bounds) == 0x40 && offsetof(HUDItem, Draw) == 0x44);
 
     // Where one of the player HUD's anchors sits, X from 0 at the left to 1 at the right.
     struct HUDAnchor
@@ -88,24 +101,29 @@ namespace foundry::interface::layout
     };
 
     // One of the player HUD's components: the frame it places, and the anchor it places it
-    // by, an index into black::PlayerHUD::anchors.
-    struct Component
+    // by, an index into PlayerHUD::anchors.
+    struct HUDComponent
     {
         Padding<0x04> Unknown0;
-        GPointer<Frame> Bounds;
-        GPointer<Component> Next;
+        GPointer<HUDFrame> Bounds;
+        GPointer<HUDComponent> Next;
         Padding<0x10 - 0x0C> UnknownC;
         std::uint32_t Anchor;
     };
 
-    static_assert(offsetof(Component, Next) == 0x08 && offsetof(Component, Anchor) == 0x10);
+    static_assert(offsetof(HUDComponent, Next) == 0x08 && offsetof(HUDComponent, Anchor) == 0x10);
 
     // The player's HUD, whose list of items HUDList::draw draws.
     struct PlayerHUD
     {
         Padding<0x40> Unknown0;
         Padding<0x60> List;
-        GPointer<Component> Components;
+        GPointer<HUDComponent> Components;
+
+        // Where each anchor its components are placed by sits.
+        FOUNDRY_API static GPointer<HUDAnchor>::Resolved anchors;
+        // The height of a frame placed at the middle anchors.
+        FOUNDRY_API static GPointer<float>::Resolved middleHeight;
 
         static PlayerHUD* fromList(bjit::Address list) noexcept
         {
@@ -114,9 +132,16 @@ namespace foundry::interface::layout
 
         static HUDAnchor anchor(std::uint32_t index) noexcept
         {
-            return black::PlayerHUD::anchors[index];
+            return anchors[index];
         }
     };
 
     static_assert(offsetof(PlayerHUD, List) == 0x40 && offsetof(PlayerHUD, Components) == 0xA0);
+
+    // A HUD's list of items.
+    struct HUDList
+    {
+        // Draws a HUD's items, the list in ECX.
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved draw;
+    };
 }

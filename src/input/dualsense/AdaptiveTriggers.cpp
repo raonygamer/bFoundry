@@ -1,6 +1,6 @@
 #include <foundry/input/dualsense/AdaptiveTriggers.hpp>
 
-#include <foundry/fixes/WeaponLayout.hpp>
+#include <foundry/black/Weapon.hpp>
 #include <foundry/input/dualsense/TriggerSettings.hpp>
 #include <foundry/input/dualsense/WeaponAim.hpp>
 
@@ -47,7 +47,7 @@ namespace foundry::input
         m_EquippedUntil = milliseconds() + 200;
     }
 
-    void AdaptiveTriggers::shot(const fixes::layout::WeaponInstance& weapon, float interval)
+    void AdaptiveTriggers::shot(const black::WeaponInstance& weapon, float interval)
     {
         if (!std::isfinite(interval) || interval <= 0.f || weapon.ID >= WeaponCount)
         {
@@ -65,7 +65,7 @@ namespace foundry::input
         m_Duration = static_cast<std::uint32_t>(std::clamp(duration, 0.f, 2000.f));
     }
 
-    void AdaptiveTriggers::zoom(fixes::layout::WeaponInstance& weapon, float previous, float& next, float frameShare, bool keyboard)
+    void AdaptiveTriggers::zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare, bool keyboard)
     {
         {
             std::scoped_lock lock(m_StateMutex);

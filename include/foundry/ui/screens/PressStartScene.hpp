@@ -36,8 +36,8 @@ namespace foundry::ui::screens
         // texture is the Direct3D header of the movie's texture page, of the logo's halves.
         explicit PressStartScene(bjit::Address texture);
 
-        void prepare(fixes::layout::FrontEnd& frontEnd) override;
-        void frontEndUpdate(fixes::layout::FrontEnd& frontEnd) override;
+        void prepare(black::FrontEnd& frontEnd) override;
+        void frontEndUpdate(black::FrontEnd& frontEnd) override;
         bool release() override;
         bool playedOut() const override;
 

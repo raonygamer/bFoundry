@@ -7,7 +7,7 @@
 
 namespace foundry::ui
 {
-    using fixes::layout::MenuInput;
+    using black::MenuInput;
 
     FocusGraph::FocusGraph(GPointer<apt::Value> focus, Links links)
     {

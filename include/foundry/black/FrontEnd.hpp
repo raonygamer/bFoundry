@@ -1,27 +1,24 @@
 #pragma once
 
-#include <foundry/apt/MovieData.hpp>
 #include <foundry/black/Black.hpp>
-#include <foundry/fixes/ContainerLayout.hpp>
-#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/black/Container.hpp>
+#include <foundry/black/Game.hpp>
 
-#include <bjit/Memory.hpp>
 #include <foundry/Padding.hpp>
 
-#include <array>
+#include <bjit/Memory.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string_view>
 
-// BLACK's front end and its film player (USA default.xbe), as far as bRunner uses them.
-namespace foundry::fixes::layout
+// BLACK's front end, its films and its sounds (USA default.xbe).
+namespace black
 {
-    using bjit::Address;
-
-    // The game's sound player, on which black::FrontEnd::playSound plays a sound by its
-    // name, one of two ways as its byte at +0x254 says (0x11A636).
+    // The game's sound player, on which FrontEnd::playSound plays a sound by its name, one
+    // of two ways as its byte at +0x254 says (0x11A636).
     struct SoundPlayer;
 
     // What the game's sound player is reached through from the sound system (0x11A623).
@@ -31,17 +28,21 @@ namespace foundry::fixes::layout
         GPointer<SoundPlayer> Player;
     };
 
-    // The sound system, which black::FrontEnd::playSound finds the sound player through
-    // without checking that it is there (0x11A610 to 0x11A623).
+    static_assert(offsetof(SoundOutput, Player) == 0x38);
+
+    // The sound system, which FrontEnd::playSound finds the sound player through without
+    // checking that it is there (0x11A610 to 0x11A623).
     struct SoundSystem
     {
         Padding<0xD3C8> Unknown0;
         GPointer<SoundOutput> Output;
 
         // Null until the game makes it.
-        static SoundSystem* current() noexcept
+        FOUNDRY_API static GPointer<GPointer<SoundSystem>>::Resolved current;
+
+        static SoundSystem* get() noexcept
         {
-            return black::FrontEnd::soundSystem->get();
+            return current->get();
         }
 
         // Whether the sound player is there for playSound to play on.
@@ -51,7 +52,7 @@ namespace foundry::fixes::layout
         }
     };
 
-    static_assert(offsetof(SoundOutput, Player) == 0x38 && offsetof(SoundSystem, Output) == 0xD3C8);
+    static_assert(offsetof(SoundSystem, Output) == 0xD3C8);
 
     // A playing film's decoder, which shows a frame each FrameLength of its clock and steps
     // the clock by ClockStep each update (0x206180). Both are the game's when the film
@@ -71,7 +72,7 @@ namespace foundry::fixes::layout
     struct FilmPlayer
     {
         // The playing film's decoder, if any.
-        bjit::Pointer32<FilmMovie> Movie;
+        GPointer<FilmMovie> Movie;
         Padding<0x84 - 0x4> Unknown4;
         // The film's file name, which 0x1F3640 copies in.
         char Name[8];
@@ -88,6 +89,20 @@ namespace foundry::fixes::layout
     static_assert(offsetof(FilmPlayer, State) == 0x1A8);
     static_assert(offsetof(FilmPlayer, Skip) == 0x1B9);
 
+    // An entry of the film table (FrontEnd::films, read by the state's update from
+    // 0x20EE3F): the format of its file name, as "LO_%s_%s" for the logos, filled with the
+    // region's letter and the language's (0x20EE72), what the update starts it with
+    // (0x20EE91), and whether the film is a menu's looping background (0x20EF19).
+    struct FilmEntry
+    {
+        GPointer<const char> NameFormat;
+        std::uint32_t Index;
+        std::uint8_t Background;
+        Padding<3> Unknown9;
+    };
+
+    static_assert(sizeof(FilmEntry) == 12);
+
     // What the player pressed, as the front end's input read at 0x118B70 leaves it for its
     // pages.
     enum class MenuInput : std::uint32_t
@@ -102,7 +117,8 @@ namespace foundry::fixes::layout
     };
 
     // The front end's state, the game state its menus run in, at Game + 0x20220 (vtable
-    // 0x295314): it plays the front end's films.
+    // 0x295314): it plays the front end's films. Its enter registers the natives that start
+    // the game and enters each of its page groups; see docs/apt.md.
     struct FrontEndState
     {
         Padding<0x4C> Unknown0;
@@ -112,13 +128,18 @@ namespace foundry::fixes::layout
         // The film the update last started, which it starts Film in place of where they
         // differ (0x20ED20): 0 stops the one playing.
         std::uint32_t StartedFilm;
-        // The film playing: an index into black::FrontEnd::films, which StartVideoPage
-        // writes as Game + 0x2042C (0x1F8DE8) and the state's update reads (0x20ED1A).
+        // The film playing: an index into FrontEnd::films, which StartVideoPage writes as
+        // Game + 0x2042C (0x1F8DE8) and the state's update reads (0x20ED1A).
         std::uint32_t Film;
         // Whether the film loops, FELoopFmv, which the state's enter binds (0x20F3E6).
         std::uint32_t LoopFilm;
 
-        static FrontEndState* current() noexcept
+        FOUNDRY_API static GPointer<void>::Resolved enter;
+        FOUNDRY_API static GPointer<void>::Resolved update;
+        FOUNDRY_API static GPointer<void>::Resolved leave;
+
+        // The game's, which it keeps whether or not it is in the front end.
+        static FrontEndState* get() noexcept
         {
             Game* const game = Game::get();
             return game ? reinterpret_cast<FrontEndState*>(&game->FrontEndState) : nullptr;
@@ -129,19 +150,19 @@ namespace foundry::fixes::layout
     static_assert(offsetof(FrontEndState, Films) + offsetof(FilmPlayer, State) == 0x1F4);
     static_assert(offsetof(FrontEndState, StartedFilm) == 0x208 && offsetof(FrontEndState, Film) == 0x20C && offsetof(FrontEndState, LoopFilm) == 0x210);
 
-    // A native a page's script can call: the hash of its name, as black::nameHash makes it,
-    // and the function, which takes the call's parameters (0x112F85). Empty where Hash is 0.
+    // A native a page's script can call: the hash of its name, as nameHash makes it, and
+    // the function, which takes the call's parameters (0x112F85). Empty where Hash is 0.
     struct NativeEntry
     {
         std::uint32_t Hash;
-        bjit::Pointer32<void> Function;
+        GPointer<void> Function;
     };
 
     static_assert(sizeof(NativeEntry) == 8);
 
     // A value a page's script reads and writes by name, through Apt's extern variable
     // callbacks (GetExternVariable 0x11EC50, SetExternVariable 0x114050), bound by a page
-    // group (black::FrontEnd::bindVariable and its kin, 0x1146A0 and 0x114560).
+    // group (FrontEnd::bindVariable and its kin, 0x1146A0 and 0x114560).
     struct ExternVariable
     {
         enum class Kind : std::uint32_t
@@ -158,7 +179,7 @@ namespace foundry::fixes::layout
 
         Kind Type;
         // The bound value, in the group that bound it.
-        bjit::Pointer32<void> Value;
+        GPointer<void> Value;
         // The name's hash; 0xFFFFFFFF where the entry is free.
         std::uint32_t Hash;
         // How many bindings share it.
@@ -190,6 +211,9 @@ namespace foundry::fixes::layout
         static constexpr std::size_t NativeCount = 0x6E;
         static constexpr std::size_t ParameterCount = 3;
         static constexpr std::size_t ContainerCount = 13;
+        // The entries of films.
+        static constexpr std::uint32_t FilmCount = 26;
+
         // The tables the variable callbacks pick by the name's prefix: "HUD" names, hashed
         // without it, "FE" names, and the others (0x11EC50); and the strings text fields
         // show by '&' and the name, hashed without it, which a page's text looks up as it
@@ -202,8 +226,24 @@ namespace foundry::fixes::layout
             Strings = 3,
         };
 
+        // The front end's sounds, f_start.wav to f_scroll.wav of FEAudio.awd, by their
+        // numbers in it, which playSound takes.
+        enum class Sound : std::uint32_t
+        {
+            Start = 1,
+            ScBack = 2,
+            Confirm = 3,
+            Back = 4,
+            Collapse = 5,
+            Expand = 6,
+            Cancel = 7,
+            Proceed = 8,
+            Map = 9,
+            Scroll = 10,
+        };
+
         Padding<4> Unknown0;
-        // Filled by black::FrontEnd::registerNative (0x112FC0), each page group's enter.
+        // Filled by registerNative (0x112FC0), each page group's enter.
         std::array<NativeEntry, NativeCount> Natives;
         // FEFunctionTrigger: 1 while a call a page's script made waits for the front end's
         // update (0x12465C), which runs the native named FunctionName with the parameters
@@ -225,8 +265,8 @@ namespace foundry::fixes::layout
         // By VariableTable (0x17F00: FrontEnd + 0x13A8 + table * 0x8C4). The front end's stop
         // (0x122212) clears four; the variable callbacks pick only the first three.
         std::array<ExternTable, 4> Variables;
-        // The containers of movies loaded, as Loading.bin, which FrontEnd::findMovie
-        // (0x114280) searches, the front end in its argument.
+        // The containers of movies loaded, as Loading.bin, which findMovie (0x114280)
+        // searches, the front end in its argument.
         std::array<GPointer<const Container>, ContainerCount> Containers;
         Padding<0x3710 - 0x36B8 - 4 * ContainerCount> Unknown36EC;
         // The page's stage in the frame's pixels per stage unit.
@@ -252,9 +292,69 @@ namespace foundry::fixes::layout
         // Nonzero once the front end has started (read at 0x124358).
         std::uint8_t Ready;
 
-        static FrontEnd* current() noexcept
+        // Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to
+        // 0x20BC0A). Null in a mission.
+        FOUNDRY_API static GPointer<GPointer<FrontEnd>>::Resolved current;
+        // The films it plays, FilmCount of them.
+        FOUNDRY_API static GPointer<FilmEntry>::Resolved films;
+        // Draws the front end over the frame: its films' surface, then Apt's movies through
+        // AptDisplay, within Draw2D's begin and end. The front end in EDI.
+        FOUNDRY_API static GFunction<void()>::Resolved draw;
+        // Makes the front end's text again, on its player.
+        FOUNDRY_API static GFunction<void()>::Resolved rebuildText;
+        // Plays a front end sound by its number: sprintf("%d"), then the sound of that name
+        // on the game's sound player (0x1489D0, 0x148BF0); Apt's StartSound callback, which
+        // the game installs at gAptFuncs + 0x5C (cdecl). Finds the player through
+        // SoundSystem::current without checking that it is there.
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved playSound;
+        // The names loadSound keeps the numbers of, the game's own strings: "p_scroll",
+        // "f_scroll" and "f_map" (0x113DE0).
+        FOUNDRY_API static GPointer<GPointer<const char>>::Resolved soundNames;
+        // Apt's LoadSound callback, which the game installs at gAptFuncs + 0x54: Apt hands it
+        // each sound of a movie it loads, by the name a movie exports it by ("f_map.wav"),
+        // and its number. It keeps the numbers of f_scroll, f_map and p_scroll, which the
+        // front end's natives play, and returns the number (cdecl; the first argument is
+        // unused). FreeSound does nothing, so the numbers stay.
+        FOUNDRY_API static GFunction<std::uint32_t(std::uint32_t, std::uint32_t, GPointer<const char>)>::Resolved loadSound;
+        // Sets the front end up and starts Apt: calls installAptFuncs, starts Apt's allocator
+        // and calls AptInitialize. The front end in EDI.
+        FOUNDRY_API static GPointer<void>::Resolved startApt;
+        // Frees the movie slots, then AptShutdown and Apt's allocator. The front end in EBX.
+        FOUNDRY_API static GPointer<void>::Resolved stopApt;
+        // Registers a native ActionScript calls by name: the name in ECX, the function
+        // pushed.
+        FOUNDRY_API static GPointer<void>::Resolved registerNative;
+        // Natives the page groups register by these names (registerNative), which the front
+        // end's update runs as a page's script asks (0x112F85): each takes the call's three
+        // parameters, Parameters (cdecl).
+        //
+        // Has the boot's profile check run, PRESS START's action on Xbox (registered at
+        // 0x121117).
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved StartBootCheckProfile;
+        // The options' Back (optionsmenuxbox's SelectBack): where the settings changed,
+        // starts saving them to the profile; otherwise has the front end go back at once
+        // (registered beside StartBootCheckProfile).
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved StartAutosaveSettings;
+        // With "0", has the front end take the next start press of any controller as the
+        // player's (WaitingForStart, 0x11A807); registered at 0x11A858.
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved ListenForPlayer;
+        // Binds a value to an extern variable's name hash in the front end's table: the front
+        // end in EDI, the hash in ESI, the value pushed.
+        FOUNDRY_API static GPointer<void>::Resolved bindVariable;
+        // The movie named as the name in EAX says, its path and its PS2 names as the Xbox's
+        // taken, in the containers the front end has loaded, or null (stdcall: the name in
+        // EAX, in title memory).
+        FOUNDRY_API static GFunction<GPointer<const ContainerEntry>(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<FrontEnd>)>::Resolved findMovie;
+        // Copies the page to the previous page.
+        FOUNDRY_API static GPointer<void>::Resolved rememberPage;
+        // "Empty", the movie with nothing in it that the front end loads between pages: the
+        // text the front end's update compares the page with (0x12438A) and loads between
+        // pages (0x1244A2).
+        FOUNDRY_API static GPointer<const char>::Resolved emptyMovie;
+
+        static FrontEnd* get() noexcept
         {
-            return black::FrontEnd::current->get();
+            return current->get();
         }
 
         std::string_view page() const noexcept
@@ -295,20 +395,4 @@ namespace foundry::fixes::layout
     static_assert(offsetof(FrontEnd, PageState) == 0x381C && offsetof(FrontEnd, Page) == 0x3840);
     static_assert(offsetof(FrontEnd, Requested) == 0x3884 && offsetof(FrontEnd, Leaving) == 0x388C);
     static_assert(offsetof(FrontEnd, AllowAttractMode) == 0x3894 && offsetof(FrontEnd, Ready) == 0x390F);
-
-    // An entry of the film table (0x29D9C0, read by the state's update from 0x20EE3F): the
-    // format of its file name, as "LO_%s_%s" for the logos, filled with the region's letter
-    // and the language's (0x20EE72), what the update starts it with (0x20EE91), and whether
-    // the film is a menu's looping background (0x20EF19).
-    struct FilmEntry
-    {
-        bjit::Pointer32<const char> NameFormat;
-        std::uint32_t Index;
-        std::uint8_t Background;
-        Padding<3> Unknown9;
-    };
-
-    static_assert(sizeof(FilmEntry) == 12);
-
-    inline constexpr std::uint32_t FilmCount = 26;
 }

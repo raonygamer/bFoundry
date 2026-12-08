@@ -1,9 +1,11 @@
-#include <foundry/input/camera/LookController.hpp>
+#include <foundry/input/camera/LookInput.hpp>
+
+#include <foundry/black/LookController.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace foundry::input::layout
+namespace foundry::input
 {
     namespace
     {
@@ -27,38 +29,38 @@ namespace foundry::input::layout
         }
     }
 
-    void LookController::turn(float mouseX, float mouseY, const CameraTurn& motion, float scaledSeconds)
+    void turn(black::LookController& look, float mouseX, float mouseY, const CameraTurn& motion, float scaledSeconds)
     {
         const float yaw = std::remainder(motion.Yaw - mouseX * DegreesPerCount, 360.f);
-        const float pitch = mouseY * DegreesPerCount + (InvertY != 0 ? -motion.Pitch : motion.Pitch);
+        const float pitch = mouseY * DegreesPerCount + (look.InvertY != 0 ? -motion.Pitch : motion.Pitch);
         if (motion.Recenter)
         {
-            Pitch = 0.f;
+            look.Pitch = 0.f;
         }
         if (yaw == 0.f && pitch == 0.f)
         {
             return;
         }
-        Yaw += yaw;
-        Pitch += pitch;
+        look.Yaw += yaw;
+        look.Pitch += pitch;
         // The weapon's sway follows the stick's deflection; a stick in use keeps its own.
-        if (StickYaw != 0.f || StickPitch != 0.f)
+        if (look.StickYaw != 0.f || look.StickPitch != 0.f)
         {
             return;
         }
-        StickYaw = deflection(yaw, scaledSeconds * YawSpeed, StickCurve);
-        StickPitch = deflection(-pitch, scaledSeconds * PitchSpeed, StickCurve);
+        look.StickYaw = deflection(yaw, scaledSeconds * look.YawSpeed, look.StickCurve);
+        look.StickPitch = deflection(-pitch, scaledSeconds * look.PitchSpeed, look.StickCurve);
     }
 
-    void LookController::aim(bool keyboard, bool hold, bool supportsZoom, AimPressure trigger)
+    void aim(black::LookController& look, bool keyboard, bool hold, bool supportsZoom, AimPressure trigger)
     {
         if (!keyboard && trigger.Zoom >= 0.f)
         {
-            AimWanted = trigger.Pressed && supportsZoom ? 1 : 0;
+            look.AimWanted = trigger.Pressed && supportsZoom ? 1 : 0;
         }
         else if (hold || !supportsZoom)
         {
-            AimWanted = AimHeld;
+            look.AimWanted = look.AimHeld;
         }
     }
 }

@@ -2,6 +2,8 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/black/Draw2D.hpp>
+
 #include <foundry/text/reconstruction/BitmapFace.hpp>
 
 #include <foundry/interface/Draw2D.hpp>
@@ -18,7 +20,7 @@ namespace foundry::text
     class FOUNDRY_API GlyphBatch
     {
     public:
-        using Vertex = interface::draw2d::BatchVertex;
+        using Vertex = black::Batch2D::Vertex;
 
         GlyphBatch(int width, int height) :
             m_Width(width),

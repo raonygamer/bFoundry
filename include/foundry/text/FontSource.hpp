@@ -20,12 +20,12 @@ namespace foundry::text
     {
         // The address of the bitmap's texels, which draws of the font's text sample.
         bjit::Address Texels = 0;
-        GPointer<const ui::Glyph> TableEnd;
+        GPointer<const black::FontGlyph> TableEnd;
         std::multimap<GlyphCell, LetterTarget> Letters;
 
         // Reads font, whose bitmap is DXT3 of at most 256 by 256 texels; none otherwise.
         // On the title's thread, while it does not change the font.
-        static std::optional<FontSource> capture(const ui::Font& font);
+        static std::optional<FontSource> capture(const black::Font& font);
 
         // Decodes the bitmap read by capture into Pixels, on any thread.
         void decodePixels();

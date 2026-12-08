@@ -1,6 +1,8 @@
-#include <foundry/fixes/PhysicsLayout.hpp>
+#include <foundry/black/Physics.hpp>
 
-namespace foundry::fixes::layout
+#include <bjit/Memory.hpp>
+
+namespace black
 {
     void PhysicsBody::rescale(float ratio, const Vector4& gravity)
     {
@@ -21,9 +23,9 @@ namespace foundry::fixes::layout
         if (Step > 0.f && Step != dt)
         {
             const float ratio = dt / Step;
-            const bjit::Address end = bjit::toAddress(BodyListEnd);
-            bjit::Pointer32<PhysicsBody> body = FirstBody;
-            for (int i = 0; body && body.Value != end && i < 4096; i++, body = body->Next)
+            const GPointer<PhysicsBody> end(bjit::toAddress(BodyListEnd.data()));
+            GPointer<PhysicsBody> body = FirstBody;
+            for (int i = 0; body && body != end && i < 4096; i++, body = body->Next)
             {
                 body->rescale(ratio, GravityStep);
             }

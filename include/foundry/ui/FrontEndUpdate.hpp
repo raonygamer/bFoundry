@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
 #include <functional>
@@ -23,7 +23,7 @@ namespace foundry::ui
     class FOUNDRY_API FrontEndUpdate
     {
     public:
-        using Handler = std::function<void(fixes::layout::FrontEnd&)>;
+        using Handler = std::function<void(black::FrontEnd&)>;
 
         explicit FrontEndUpdate(bjit::Recompiler& recompiler);
         FrontEndUpdate(const FrontEndUpdate&) = delete;

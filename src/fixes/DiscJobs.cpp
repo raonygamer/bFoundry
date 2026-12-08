@@ -2,7 +2,7 @@
 
 #include <foundry/black/Black.hpp>
 
-#include <foundry/fixes/DiscJobLayout.hpp>
+#include <foundry/black/DiscJob.hpp>
 
 #include <foundry/Runner.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -19,7 +19,7 @@ namespace foundry::fixes
 {
     namespace
     {
-        using layout::DiscJob;
+        using black::DiscJob;
 
         // The sound streams closing a slot's file, the job in EDX and the streams in EDI:
         // mov [edx+0x137], al; mov dword [edx+0x110], 0x141040; mov [edx+0x114], edi.
@@ -61,20 +61,20 @@ namespace foundry::fixes
         void postStreamClose(bjit::InstructionContext& context)
         {
             DiscJob& posted = job(context, bjit::Register::EDX);
-            posted.Callback = black::SoundStreams::closed.address();
-            posted.Argument = context.registerValue(bjit::Register::EDI);
+            posted.Callback = GPointer<void>(black::SoundStreams::closed.address());
+            posted.Argument = GPointer<void>(context.registerValue(bjit::Register::EDI));
         }
 
         void postUpdateClose(bjit::InstructionContext& context)
         {
-            job(context, bjit::Register::EAX).Callback = black::SoundStreams::closed.address();
+            job(context, bjit::Register::EAX).Callback = GPointer<void>(black::SoundStreams::closed.address());
         }
 
         void postGeneralClose(bjit::InstructionContext& context)
         {
             DiscJob& posted = job(context, bjit::Register::EAX);
-            posted.Callback = context.registerValue(bjit::Register::ECX);
-            posted.Argument = context.registerValue(bjit::Register::EDX);
+            posted.Callback = GPointer<void>(context.registerValue(bjit::Register::ECX));
+            posted.Argument = GPointer<void>(context.registerValue(bjit::Register::EDX));
         }
 
         void postUpdateRead(bjit::InstructionContext& context)
@@ -82,7 +82,7 @@ namespace foundry::fixes
             DiscJob& posted = job(context, bjit::Register::EAX);
             posted.ReadState = 0;
             posted.ReadStarting = 1;
-            posted.ReadBuffer = context.registerValue(bjit::Register::EDI);
+            posted.ReadBuffer = GPointer<std::byte>(context.registerValue(bjit::Register::EDI));
             posted.ReadOffset = context.registerValue(bjit::Register::ECX);
             posted.ReadLength = context.registerValue(bjit::Register::EDX);
         }
@@ -91,7 +91,7 @@ namespace foundry::fixes
         {
             DiscJob& posted = job(context, bjit::Register::EAX);
             posted.ReadStarting = 1;
-            posted.ReadBuffer = argument(context, 0);
+            posted.ReadBuffer = GPointer<std::byte>(argument(context, 0));
             posted.ReadSize = context.registerValue(bjit::Register::EDX);
             posted.ReadState = 0;
             posted.ReadOffset = argument(context, 1);

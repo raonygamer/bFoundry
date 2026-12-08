@@ -192,7 +192,7 @@ Shapes follow the whole transform, rotation included: a rotated rectangle is dra
 
 Every colour is multiplied by the tint, and its alpha by the opacity.
 
-`TextFont` is a font of the game's, by the title-memory address of its `ui::Font` (0, the default, for the one the game's 2D drawing has; a `GameFont` converts to it), or a `text::NativeFont` of the runtime's, which is drawn natively.
+`TextFont` is a font of the game's, by the title-memory address of its `black::Font` (0, the default, for the one the game's 2D drawing has; a `GameFont` converts to it), or a `text::NativeFont` of the runtime's, which is drawn natively.
 
 `Colour` is `std::array<float, 4>`, red, green, blue and alpha from 0 to 1, as `GameCanvas` takes it. `rgba(r, g, b, a)` makes one from 0–255 values; `faded(colour, opacity)` and `tinted(colour, tint)` combine them.
 

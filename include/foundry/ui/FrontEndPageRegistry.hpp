@@ -20,7 +20,7 @@ namespace bjit
     class Recompiler;
 }
 
-namespace foundry::fixes::layout
+namespace black
 {
     struct FrontEnd;
 }
@@ -115,9 +115,9 @@ namespace foundry::ui
         // As movie, loaded, the name at loaded, loads into level: whether a scene shows in its
         // place.
         bool load(std::uint32_t level, std::string_view movie, GPointer<const char> loaded);
-        void update(fixes::layout::FrontEnd& frontEnd);
+        void update(black::FrontEnd& frontEnd);
         // As the front end lets the page go: its scene plays out, and the front end waits.
-        void leave(fixes::layout::FrontEnd& frontEnd);
+        void leave(black::FrontEnd& frontEnd);
         void frameEnded();
         // Takes the level's scene off; let go, it plays out first, where it does.
         void takeOff(Level& level, bool letGo = false);

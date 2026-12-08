@@ -14,7 +14,7 @@ namespace runner
     class Input;
 }
 
-namespace foundry::fixes::layout
+namespace black
 {
     struct WeaponInstance;
 }
@@ -51,10 +51,10 @@ namespace foundry::input
 
         // The weapon's zoom moving from previous to next in a step of frameShare of the
         // console's: the weapon is in hand, and the aim trigger's pull sets its zoom.
-        void zoom(fixes::layout::WeaponInstance& weapon, float previous, float& next, float frameShare, bool keyboard);
+        void zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare, bool keyboard);
 
         // The weapon fired, interval seconds before it may again.
-        void shot(const fixes::layout::WeaponInstance& weapon, float interval);
+        void shot(const black::WeaponInstance& weapon, float interval);
 
     private:
         // The weapon is in hand. Needs m_StateMutex.

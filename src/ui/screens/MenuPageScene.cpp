@@ -2,7 +2,7 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/Runtime.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
@@ -25,8 +25,8 @@ namespace foundry::ui::screens
 {
     namespace
     {
-        using fixes::layout::FrontEnd;
-        using fixes::layout::MenuInput;
+        using black::FrontEnd;
+        using black::MenuInput;
         using namespace scene;
 
         // The movie lays Main out by hand, at frame 29, once open, and its TextAnim at its
@@ -997,7 +997,7 @@ namespace foundry::ui::screens
             m_TextFrame = std::min(m_TextFrame + played / FrameMilliseconds, textFrames(m_TextAnim));
             return;
         }
-        const FrontEnd* const frontEnd = FrontEnd::current();
+        const FrontEnd* const frontEnd = FrontEnd::get();
         if (!frontEnd || frontEnd->PageState != FrontEnd::RunningPage)
         {
             return;

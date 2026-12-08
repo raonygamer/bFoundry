@@ -2,13 +2,13 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/Black.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 
 namespace foundry::ui::screens
 {
     namespace
     {
-        using fixes::layout::FrontEnd;
+        using black::FrontEnd;
         using scene::ButtonPromptBlueprint;
 
         // What PagePrepare asks of the front end: its second film, looped.
@@ -56,7 +56,7 @@ namespace foundry::ui::screens
 
     void OptionsMenuScene::prepare(FrontEnd& frontEnd)
     {
-        if (fixes::layout::FrontEndState* const state = fixes::layout::FrontEndState::current())
+        if (black::FrontEndState* const state = black::FrontEndState::get())
         {
             state->Film = Film;
             state->LoopFilm = 1;

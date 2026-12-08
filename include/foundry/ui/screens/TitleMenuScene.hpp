@@ -39,11 +39,11 @@ namespace foundry::ui::screens
 
         TitleMenuScene(std::vector<MenuButton> buttons, std::size_t focus, MenuCallback quit);
 
-        void prepare(fixes::layout::FrontEnd& frontEnd) override;
+        void prepare(black::FrontEnd& frontEnd) override;
 
     protected:
-        bool confirm(fixes::layout::FrontEnd& frontEnd, std::size_t row) override;
-        bool goBack(fixes::layout::FrontEnd& frontEnd) override;
+        bool confirm(black::FrontEnd& frontEnd, std::size_t row) override;
+        bool goBack(black::FrontEnd& frontEnd) override;
 
     private:
         std::vector<MenuButton> m_Buttons;

@@ -89,8 +89,8 @@ namespace foundry::ui::screens
     class FOUNDRY_API MenuPageScene : public PageScene
     {
     public:
-        void prepare(fixes::layout::FrontEnd& frontEnd) override;
-        void frontEndUpdate(fixes::layout::FrontEnd& frontEnd) override;
+        void prepare(black::FrontEnd& frontEnd) override;
+        void frontEndUpdate(black::FrontEnd& frontEnd) override;
         bool release() override;
         bool playedOut() const override;
 
@@ -99,11 +99,11 @@ namespace foundry::ui::screens
 
         void update(const scene::FrameTime& time, scene::SceneInput& input) override;
         // Confirm on row: whether it acted, which its sound says.
-        virtual bool confirm(fixes::layout::FrontEnd& frontEnd, std::size_t row) = 0;
+        virtual bool confirm(black::FrontEnd& frontEnd, std::size_t row) = 0;
 
         // Back: whether it acted, which its sound says. A page with nowhere to go back to
         // does nothing.
-        virtual bool goBack(fixes::layout::FrontEnd&)
+        virtual bool goBack(black::FrontEnd&)
         {
             return false;
         }

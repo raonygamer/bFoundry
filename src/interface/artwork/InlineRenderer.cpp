@@ -3,6 +3,7 @@
 #include <foundry/GAddress.hpp>
 #include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Draw2D.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/interface/Draw2D.hpp>
@@ -38,7 +39,7 @@ namespace foundry::interface
         struct TextCall
         {
             bjit::Address Return;
-            GPointer<const ui::Font> Face;
+            GPointer<const black::Font> Face;
             GPointer<const char16_t> Text;
         };
 
@@ -114,7 +115,7 @@ namespace foundry::interface
         TextCall& draw = *GPointer<TextCall>(stack);
         LayoutCall& layout = *GPointer<LayoutCall>(stack);
         const GPointer<InlineFont::Run> run = pickup ? layout.Run : nullptr;
-        const GPointer<const ui::Font> source = pickup ? (run ? run->Face : nullptr) : draw.Face;
+        const GPointer<const black::Font> source = pickup ? (run ? run->Face : nullptr) : draw.Face;
         const GPointer<const char16_t> characters = pickup ? (run ? run->String : nullptr) : draw.Text;
         if (pickup)
         {

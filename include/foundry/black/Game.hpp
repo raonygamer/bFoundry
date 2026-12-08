@@ -2,31 +2,28 @@
 
 #include <foundry/black/Black.hpp>
 
-#include <bjit/Memory.hpp>
-#include <foundry/GPointer.hpp>
 #include <foundry/Padding.hpp>
+
+#include <bjit/Memory.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
-// BLACK's world and its clock (USA default.xbe), as far as the fixes use them.
-namespace foundry::ui
+// BLACK's game, its world and its clock (USA default.xbe).
+namespace black
 {
-    struct Font;
-}
-
-namespace foundry::fixes::layout
-{
-    using bjit::Address;
+    using foundry::Padding;
 
     struct WeaponInstance;
 
+    // A font the game loads, which its text and Apt's draw in; its layout is not known.
+    struct Font;
+
     // The game's clock, which counts the game's steps in the frames shown. Its update at
-    // 0xBE3F0 takes the clock in ECX: it adds the frames since the last update at
-    // black::GameTimer::frame to the steps, and sets Time from them in steps of
-    // black::GameTimer::retailStep (0xBE45B to 0xBE485).
+    // 0xBE3F0 takes the clock in ECX: it adds the frames since the last update at frame to
+    // the steps, and sets Time from them in steps of retailStep (0xBE45B to 0xBE485).
     struct GameTimer
     {
         std::uint32_t LastFrame;
@@ -40,19 +37,25 @@ namespace foundry::fixes::layout
         float Delta;
         float Time;
 
+        // The frames shown, which a clock's update compares with the last it saw (0xBE3F3).
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved frame;
+        // The seconds of a step at the console's frame rate: a thirtieth.
+        FOUNDRY_API static GPointer<float>::Resolved retailStep;
+
         double steps() const
         {
             return WholeSteps + static_cast<double>(PartialSteps) / std::max(Divisor, 1u);
         }
     };
 
+    static_assert(sizeof(GameTimer) == 0x24);
     static_assert(offsetof(GameTimer, WholeSteps) == 0xC && offsetof(GameTimer, Divisor) == 0x18);
     static_assert(offsetof(GameTimer, Delta) == 0x1C && offsetof(GameTimer, Time) == 0x20);
 
     struct Player
     {
         Padding<0x29C> Unknown0;
-        bjit::Pointer32<WeaponInstance> Weapon;
+        GPointer<WeaponInstance> Weapon;
         Padding<0x2A4 - 0x2A0> Unknown2A0;
         // The view's magnification, which the zoom's update at 0x1BB2BA steps toward the
         // weapon's.
@@ -71,13 +74,18 @@ namespace foundry::fixes::layout
         Padding<0x30 - sizeof(GameTimer)> Unknown24;
         Player Local;
 
-        static World* get()
+        // Read as the world by the loader's wait at 0x1F9130; null outside a level.
+        FOUNDRY_API static GPointer<GPointer<World>>::Resolved current;
+        // Waits for the world's loader at the end of each frame; its argument is not known.
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved waitForLoader;
+
+        static World* get() noexcept
         {
-            return black::World::current->get();
+            return current->get();
         }
     };
 
-    static_assert(sizeof(GameTimer) == 0x24 && offsetof(World, Local) == 0x30);
+    static_assert(offsetof(World, Local) == 0x30);
 
     // The game, which keeps the clock the front end's films and the player's animations
     // take their steps from (0x17B314, 0x206180), the state it is in, which its loop
@@ -91,7 +99,7 @@ namespace foundry::fixes::layout
         std::uint32_t Difficulty;
         Padding<0x20158 - 0x20150> Unknown20150;
         // The picture setup's brightness, from 0 to 1, which SetGammaLevel, its native,
-        // stores with black::PictureSetup::brightness and the display's.
+        // stores with PictureSetup::brightness and the display's.
         float Brightness;
         Padding<0x2020C - 0x2015C> Unknown2015C;
         // The level being played, or last played, and its stage, from 1, which a mission
@@ -108,24 +116,32 @@ namespace foundry::fixes::layout
         Padding<0x10> MissionState;
         Padding<0x21070 - 0x20F88> Unknown20F88;
         // The state the game is in, which entering the next (0x20D3B7) changes.
-        Address State;
+        GPointer<void> State;
         Padding<0x2107C - 0x21074> Unknown21074;
         // The fonts it loads, of which the font lookup at 0x13CD0 searches both.
-        std::array<GPointer<const ui::Font>, 2> Fonts;
+        std::array<GPointer<const Font>, 2> Fonts;
 
-        static Game* get()
+        // Read as the game by its loop (0x20F6E5) and its clock's users (0x17B314,
+        // 0x206180).
+        FOUNDRY_API static GPointer<GPointer<Game>>::Resolved current;
+        // (game, name): the game's font a movie's font named name is drawn in, as Apt's text
+        // asks for it: "ITC Machine Std" the first, "Eurostile LT Std" the second (the names
+        // at 0x29D998), and the first for any other.
+        FOUNDRY_API static GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved fontNamed;
+
+        static Game* get() noexcept
         {
-            return black::Game::current->get();
+            return current->get();
         }
 
         bool inFrontEnd() const noexcept
         {
-            return State == bjit::toAddress(&FrontEndState);
+            return State.address() == bjit::toAddress(&FrontEndState);
         }
 
         bool inMission() const noexcept
         {
-            return State == bjit::toAddress(&MissionState);
+            return State.address() == bjit::toAddress(&MissionState);
         }
     };
 

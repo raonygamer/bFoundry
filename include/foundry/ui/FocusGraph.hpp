@@ -3,7 +3,7 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/apt/AptValue.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 
 #include <foundry/GPointer.hpp>
 
@@ -28,7 +28,7 @@ namespace foundry::ui
         struct Node
         {
             GPointer<apt::Value> Object;
-            fixes::layout::MenuInput Step = fixes::layout::MenuInput::None;
+            black::MenuInput Step = black::MenuInput::None;
         };
 
         FocusGraph(GPointer<apt::Value> focus, Links links);

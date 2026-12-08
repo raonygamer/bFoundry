@@ -29,7 +29,7 @@ namespace foundry::ui
         }
         m_Hooks.hookInstruction(PageInput.Address, [this](bjit::InstructionContext& context)
         {
-            auto& frontEnd = *bjit::toPointer<fixes::layout::FrontEnd>(context.registerValue(bjit::Register::EBP));
+            auto& frontEnd = *bjit::toPointer<black::FrontEnd>(context.registerValue(bjit::Register::EBP));
             for (const Handler& handler : m_Handlers)
             {
                 handler(frontEnd);

@@ -63,8 +63,8 @@ namespace foundry::ui::screens
         explicit ConfirmScene(Confirmation confirmation);
 
     protected:
-        bool confirm(fixes::layout::FrontEnd& frontEnd, std::size_t row) override;
-        bool goBack(fixes::layout::FrontEnd& frontEnd) override;
+        bool confirm(black::FrontEnd& frontEnd, std::size_t row) override;
+        bool goBack(black::FrontEnd& frontEnd) override;
 
     private:
         Confirmation m_Confirmation;

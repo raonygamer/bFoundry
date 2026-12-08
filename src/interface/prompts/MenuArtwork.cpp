@@ -1,13 +1,11 @@
 #include <foundry/interface/prompts/MenuArtwork.hpp>
 
-#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/black/Game.hpp>
 
 #include <foundry/interface/GameCanvas.hpp>
 #include <foundry/interface/artwork/PromptAtlas.hpp>
 #include <foundry/ui/ClipGeometry.hpp>
 #include <foundry/ui/MenuFont.hpp>
-
-#include <foundry/Padding.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -18,33 +16,6 @@ namespace foundry::interface
 {
     namespace
     {
-        // A text field's first line, as it lays its text out: in the field's own space. The
-        // line's glyphs hang from its top, as Draw2D::text places them, at the font's scale
-        // times Size; Height is the layout's, shorter than the capitals of the menus' font.
-        struct TextLine
-        {
-            float Left, Top, Width, Height;
-            GPointer<const char16_t> Text;
-            GPointer<const ui::Font> Face;
-            Padding<0x8> Unknown18;
-            float Size;
-        };
-
-        static_assert(offsetof(TextLine, Face) == 0x14 && offsetof(TextLine, Size) == 0x20);
-
-        struct LineLayout
-        {
-            Padding<0x10> Unknown0;
-            GPointer<const TextLine> Line;
-        };
-
-        // A text field's instance data, as far as its layout goes.
-        struct TextLayout
-        {
-            Padding<0x20> Unknown0;
-            GPointer<const LineLayout> Layout;
-        };
-
         // How deep in a clip a caption is looked for.
         constexpr unsigned CaptionDepth = 4;
         constexpr float LeastSize = 12.f;
@@ -76,15 +47,15 @@ namespace foundry::interface
 
         // Where the middle of line's capitals is, down from its top, in the field's space:
         // the middle of its box where its font is not one the game loaded.
-        float capitalsMiddle(const TextLine& line)
+        float capitalsMiddle(const apt::TextLine& line)
         {
             constexpr std::uint16_t Capital = u'H';
-            const fixes::layout::Game* const fonts = fixes::layout::Game::get();
+            const black::Game* const fonts = black::Game::get();
             if (!fonts || !line.Face || std::ranges::find(fonts->Fonts, line.Face) == fonts->Fonts.end())
             {
                 return .5f * line.Height;
             }
-            const GPointer<const ui::Glyph> glyph = line.Face->glyph(Capital);
+            const GPointer<const black::FontGlyph> glyph = line.Face->glyph(Capital);
             const float middle = line.Size * line.Face->ScaleY * (glyph->Top + .5f * glyph->Height);
             return glyph->Code == Capital && std::isfinite(middle) && middle > 0.f ? middle : .5f * line.Height;
         }
@@ -92,16 +63,12 @@ namespace foundry::interface
         // Where the caption's first line starts, on the stage, across, and its capitals' middle.
         bool captionOrigin(GPointer<apt::CIH> field, float& x, float& y)
         {
-            if (!field || !field->text())
+            const GPointer<apt::TextInst> text = field ? field->text() : nullptr;
+            if (!text || !text->Layout || !text->Layout->Line)
             {
                 return false;
             }
-            const GPointer<const LineLayout> layout = GPointer<const TextLayout>(field->Data)->Layout;
-            if (!layout || !layout->Line)
-            {
-                return false;
-            }
-            const TextLine& line = *layout->Line;
+            const apt::TextLine& line = *text->Layout->Line;
             if (!(line.Height > 0.f && line.Height < 256.f))
             {
                 return false;

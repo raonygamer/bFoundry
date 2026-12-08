@@ -1,15 +1,17 @@
 #pragma once
 
-#include <foundry/Padding.hpp>
+#include <foundry/black/Black.hpp>
 
-#include <bjit/Memory.hpp>
+#include <foundry/Padding.hpp>
 
 #include <cstddef>
 #include <cstdint>
 
-// BLACK's disc jobs (USA default.xbe), as far as the fixes use them.
-namespace foundry::fixes::layout
+// BLACK's disc jobs (USA default.xbe).
+namespace black
 {
+    using foundry::Padding;
+
     // A job in the disc thread's table, at [0x2D45D8] + 0x13C for each job. The disc
     // thread's runner (0x1FBBB0) finds a pending flag set, then reads the job.
     struct DiscJob
@@ -19,12 +21,12 @@ namespace foundry::fixes::layout
         std::uint32_t ReadStarting;
         Padding<0x110 - 0xC> UnknownC;
         // Called with the job and Argument as a read (0x1F7FAD) or a close (0x1FBC7F)
-        // finishes.
-        bjit::Address Callback;
-        bjit::Address Argument;
+        // finishes; its signature is not known yet.
+        GPointer<void> Callback;
+        GPointer<void> Argument;
         // A read's destination, then its sizes and offset in bytes, as the sound streams
         // give them (0x147D4F).
-        bjit::Address ReadBuffer;
+        GPointer<std::byte> ReadBuffer;
         Padding<0x124 - 0x11C> Unknown11C;
         std::uint32_t ReadSize;
         std::uint32_t ReadOffset;

@@ -129,7 +129,8 @@ add_library(bFoundry SHARED
     src/fixes/GameFixes.cpp
     src/fixes/LoaderWait.cpp
     src/fixes/Physics.cpp
-    src/fixes/PhysicsLayout.cpp
+    src/black/Font.cpp
+    src/black/Physics.cpp
     src/fixes/ProfileMessages.cpp
     src/fixes/SoundCountdowns.cpp
     src/fixes/StreamSlots.cpp
@@ -147,7 +148,7 @@ add_library(bFoundry SHARED
     src/i18n/Message.cpp
     src/input/Controls.cpp
     src/input/camera/CameraInput.cpp
-    src/input/camera/LookController.cpp
+    src/input/camera/LookInput.cpp
     src/input/controls/ActiveDevice.cpp
     src/input/controls/Bindings.cpp
     src/input/controls/ControllerPorts.cpp

@@ -2,8 +2,8 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/events/EventBus.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/ui/FrameEnd.hpp>
@@ -122,10 +122,10 @@ namespace foundry::ui
         {
             m_Hooks.hookInstruction(LeavingCheck.Address, [this](bjit::InstructionContext& context)
             {
-                leave(*bjit::toPointer<fixes::layout::FrontEnd>(context.registerValue(bjit::Register::EBP)));
+                leave(*bjit::toPointer<black::FrontEnd>(context.registerValue(bjit::Register::EBP)));
             });
         }
-        frontEnd.add("front end pages", [this](fixes::layout::FrontEnd& current)
+        frontEnd.add("front end pages", [this](black::FrontEnd& current)
         {
             update(current);
         });
@@ -233,7 +233,7 @@ namespace foundry::ui
         return true;
     }
 
-    void FrontEndPageRegistry::update(fixes::layout::FrontEnd& frontEnd)
+    void FrontEndPageRegistry::update(black::FrontEnd& frontEnd)
     {
         Level& page = m_Levels[PageLevel];
         // The empty movie has no PagePrepare to say the page runs.
@@ -241,7 +241,7 @@ namespace foundry::ui
         {
             page.Prepared = true;
             page.Shown->prepare(frontEnd);
-            frontEnd.PageState = fixes::layout::FrontEnd::RunningPage;
+            frontEnd.PageState = black::FrontEnd::RunningPage;
         }
         for (const Level& level : m_Levels)
         {
@@ -252,7 +252,7 @@ namespace foundry::ui
         }
     }
 
-    void FrontEndPageRegistry::leave(fixes::layout::FrontEnd& frontEnd)
+    void FrontEndPageRegistry::leave(black::FrontEnd& frontEnd)
     {
         if (frontEnd.Leaving == Gone)
         {
@@ -260,7 +260,7 @@ namespace foundry::ui
             // once: its scene plays out first, as the movie's PageRelease did.
             takeOff(m_Levels[PageLevel], true);
         }
-        else if (frontEnd.Leaving != fixes::layout::FrontEnd::PlayingOut || !m_HoldingLeave)
+        else if (frontEnd.Leaving != black::FrontEnd::PlayingOut || !m_HoldingLeave)
         {
             return;
         }
@@ -270,12 +270,12 @@ namespace foundry::ui
         {
             return alive(scene) && !scene->playedOut();
         });
-        frontEnd.Leaving = m_HoldingLeave ? fixes::layout::FrontEnd::PlayingOut : Gone;
+        frontEnd.Leaving = m_HoldingLeave ? black::FrontEnd::PlayingOut : Gone;
     }
 
     void FrontEndPageRegistry::frameEnded()
     {
-        const fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
+        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
         const bool running = frontEnd && frontEnd->Ready;
         m_HoldingLeave = m_HoldingLeave && running;
         std::erase_if(m_Leaving, [&](PageScene* scene)

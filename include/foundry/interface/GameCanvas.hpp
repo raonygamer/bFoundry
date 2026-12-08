@@ -70,7 +70,7 @@ namespace foundry::interface
         }
 
         // How wide text, UTF-8, is at size, in units: within a pass or outside one. In font:
-        // one of the runtime's, or the title-memory address of a ui::Font of the game's, or
+        // one of the runtime's, or the title-memory address of a black::Font of the game's, or
         // else the one the game's 2D drawing has.
         float measure(std::string_view text, float size, ui::scene::TextFont font = {});
         // Where font's capitals stand on a line at size, its H's top and height down from the
@@ -154,14 +154,14 @@ namespace foundry::interface
         // is none.
         runner::nv2a::NativeClip nativeClip() const;
         // The font text is drawn in, and its own horizontal scale.
-        GPointer<ui::Font> font(std::uint32_t address) const noexcept;
-        float ownScale(GPointer<ui::Font> font) const noexcept;
+        GPointer<black::Font> font(std::uint32_t address) const noexcept;
+        float ownScale(GPointer<black::Font> font) const noexcept;
 
         PromptAtlas& m_Atlas;
         HUDPlacement& m_HUD;
         bool m_Available = false;
         GPointer<Scratch> m_Scratch;
-        GPointer<ui::Font> m_Font;
+        GPointer<black::Font> m_Font;
         // Pixels a unit, and how much narrower than square a unit across is drawn.
         float m_Unit = 1.f;
         float m_Narrow = 1.f;

@@ -130,8 +130,8 @@ namespace foundry::input
         }
 
     private:
-        void zoom(fixes::layout::WeaponInstance& weapon, float previous, float& next, float frameShare) override;
-        void shot(const fixes::layout::WeaponInstance& weapon, float interval) override;
+        void zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare) override;
+        void shot(const black::WeaponInstance& weapon, float interval) override;
 
         runner::Input& m_Input;
         ActiveDevice m_Device;

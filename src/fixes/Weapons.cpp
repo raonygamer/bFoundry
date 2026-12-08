@@ -2,8 +2,8 @@
 
 #include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Weapon.hpp>
 #include <foundry/fixes/FrameClock.hpp>
-#include <foundry/fixes/WeaponLayout.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
@@ -26,7 +26,7 @@ namespace foundry::fixes
     {
         // WeaponInstance::updateFire, the weapon its first argument; the other seven are not
         // known yet. Its returns, ret 0x20, which show it is the function the hook expects.
-        using UpdateFire = void(GPointer<layout::WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
+        using UpdateFire = void(GPointer<black::WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
         constexpr std::array<game::CodeSite, 5> FireReturns = { {
             { 0x001EF142, "C2 20 00 C7 07 0A 00 00 00 C7 47 0C" },
             { 0x001EF687, "C2 20 00 8B 8F 98 00 00 00 89 48 14" },
@@ -35,7 +35,7 @@ namespace foundry::fixes
             { 0x001F014C, "C2 20 00 90" },
         } };
         // AnimationController::update. Its returns, ret 4, likewise.
-        using UpdateAnimation = void(GPointer<layout::AnimationController>);
+        using UpdateAnimation = void(GPointer<black::AnimationController>);
         constexpr std::array<game::CodeSite, 3> AnimateReturns = { {
             { 0x0017B2BC, "C2 04 00 8B F0 BF ? ? ? ? B9 04" },
             { 0x0017B2EB, "C2 04 00 6A 06 68 ? ? ? ? 53 E8" },
@@ -62,12 +62,12 @@ namespace foundry::fixes
         // reserve.
         struct Discharge
         {
-            layout::PrimaryFireMode* Primary = nullptr;
-            layout::SecondaryFireMode* Secondary = nullptr;
+            black::PrimaryFireMode* Primary = nullptr;
+            black::SecondaryFireMode* Secondary = nullptr;
             std::uint16_t Rounds = 0;
             std::uint32_t Reserve = 0;
 
-            explicit Discharge(const layout::WeaponInstance& weapon) :
+            explicit Discharge(const black::WeaponInstance& weapon) :
                 Primary(weapon.Primary.get()),
                 Secondary(weapon.Secondary.get()),
                 Rounds(weapon.Primary ? weapon.Primary->Rounds : 0),
@@ -75,7 +75,7 @@ namespace foundry::fixes
             {
             }
 
-            bool occurred(const layout::WeaponInstance& weapon) const
+            bool occurred(const black::WeaponInstance& weapon) const
             {
                 return (Primary && Primary == weapon.Primary.get() && Primary->Rounds + 1 == Rounds) || (Secondary && Secondary == weapon.Secondary.get() && Reserve != 0 && Secondary->Reserve == Reserve - 1);
             }
@@ -83,7 +83,7 @@ namespace foundry::fixes
 
         struct Fire
         {
-            layout::WeaponInstance* Weapon = nullptr;
+            black::WeaponInstance* Weapon = nullptr;
             float Wait = 0.f;
             float Delta = 0.f;
             // The local player's weapon in hand.
@@ -95,15 +95,15 @@ namespace foundry::fixes
 
         struct Animation
         {
-            layout::AnimationController* Controller = nullptr;
-            layout::AnimationClip* Clip = nullptr;
-            layout::AnimationClip* Previous = nullptr;
+            black::AnimationController* Controller = nullptr;
+            black::AnimationClip* Clip = nullptr;
+            black::AnimationClip* Previous = nullptr;
             std::int16_t Slot = 0;
         };
 
         struct Sway
         {
-            layout::WeaponMotion* Motion = nullptr;
+            black::WeaponMotion* Motion = nullptr;
             std::array<float, 2> Gains = {};
         };
 
@@ -112,22 +112,22 @@ namespace foundry::fixes
         // shot, which then may not fire again before its wait is over.
         std::atomic<bool> s_IdleEarly = false;
 
-        bool local(const layout::Player* player)
+        bool local(const black::Player* player)
         {
-            const layout::World* world = layout::World::get();
+            const black::World* world = black::World::get();
             return world && player && player == &world->Local;
         }
 
         // Whether weapon is the local player's, in hand.
-        bool inHand(const layout::WeaponInstance& weapon)
+        bool inHand(const black::WeaponInstance& weapon)
         {
-            const layout::Player* owner = weapon.Owner ? weapon.Owner.get() : nullptr;
+            const black::Player* owner = weapon.Owner ? weapon.Owner.get() : nullptr;
             return local(owner) && owner->Weapon.get() == &weapon;
         }
 
-        Fire startFire(GPointer<layout::WeaponInstance> weapon)
+        Fire startFire(GPointer<black::WeaponInstance> weapon)
         {
-            const layout::World* world = layout::World::get();
+            const black::World* world = black::World::get();
             if (!weapon || !world)
             {
                 return {};
@@ -142,7 +142,7 @@ namespace foundry::fixes
 
         void finishFire(const Fire& fire)
         {
-            layout::WeaponInstance* weapon = fire.Weapon;
+            black::WeaponInstance* weapon = fire.Weapon;
             if (!weapon)
             {
                 return;
@@ -155,7 +155,7 @@ namespace foundry::fixes
                     s_Events->shot(*weapon, weapon->Wait);
                 }
             }
-            if (layout::Player* owner = weapon->Owner.get(); weapon->Owner && local(owner))
+            if (black::Player* owner = weapon->Owner.get(); weapon->Owner && local(owner))
             {
                 if (weapon->State != 1 || weapon->Wait != fire.Wait)
                 {
@@ -182,7 +182,7 @@ namespace foundry::fixes
             });
         }
 
-        Animation startAnimation(GPointer<layout::AnimationController> controller)
+        Animation startAnimation(GPointer<black::AnimationController> controller)
         {
             if (controller && controller->Owner && local(controller->Owner.get()) && controller->Clip)
             {
@@ -199,13 +199,13 @@ namespace foundry::fixes
             {
                 return;
             }
-            const layout::WeaponInstance* weapon = animation.Controller->Owner->Weapon ? animation.Controller->Owner->Weapon.get() : nullptr;
+            const black::WeaponInstance* weapon = animation.Controller->Owner->Weapon ? animation.Controller->Owner->Weapon.get() : nullptr;
             if (weapon && weapon->State == 1 && !isShot(animation.Controller->Name))
             {
                 s_IdleEarly.store(true, std::memory_order_relaxed);
             }
-            const layout::AnimationClip* previous = animation.Previous;
-            if (previous && previous->Type == LoopAnimation && previous->Hash == layout::AnimationClip::FireLoop && animation.Slot >= 0 &&
+            const black::AnimationClip* previous = animation.Previous;
+            if (previous && previous->Type == LoopAnimation && previous->Hash == black::AnimationClip::FireLoop && animation.Slot >= 0 &&
                 static_cast<std::size_t>(animation.Slot) < animation.Clip->Fades.size() && animation.Clip->Fades[animation.Slot].Active)
             {
                 animation.Clip->Fades[animation.Slot].Mode = 2;
@@ -214,7 +214,7 @@ namespace foundry::fixes
 
         void holdSound(bjit::InstructionContext& context)
         {
-            const layout::World* world = layout::World::get();
+            const black::World* world = black::World::get();
             if (!world)
             {
                 return;
@@ -225,8 +225,8 @@ namespace foundry::fixes
 
         void zoom(bjit::InstructionContext& context)
         {
-            auto* weapon = bjit::toPointer<layout::WeaponInstance>(context.registerValue(bjit::Register::ECX));
-            const layout::Player* owner = weapon->Owner ? weapon->Owner.get() : nullptr;
+            auto* weapon = bjit::toPointer<black::WeaponInstance>(context.registerValue(bjit::Register::ECX));
+            const black::Player* owner = weapon->Owner ? weapon->Owner.get() : nullptr;
             const float old = owner ? owner->Zoom : 0.f;
             float& next = context.xmm(0).F32[0];
             if (!(old > 0.f))
@@ -256,7 +256,7 @@ namespace foundry::fixes
 
         void beginSway(bjit::InstructionContext& context)
         {
-            auto* motion = bjit::toPointer<layout::WeaponMotion>(context.registerValue(bjit::Register::EAX));
+            auto* motion = bjit::toPointer<black::WeaponMotion>(context.registerValue(bjit::Register::EAX));
             s_Sway = { motion, motion->Sway };
             const float share = FrameClock::share();
             for (float& gain : motion->Sway)
@@ -280,7 +280,7 @@ namespace foundry::fixes
         // The blur holds for the clip's frames at the console's frame rate, not this frame's.
         void holdReloadBlur(bjit::InstructionContext& context)
         {
-            const auto* clip = bjit::toPointer<const layout::AnimationClip>(context.registerValue(bjit::Register::ECX));
+            const auto* clip = bjit::toPointer<const black::AnimationClip>(context.registerValue(bjit::Register::ECX));
             context.xmm(0).F32[0] = clip->Frames * FrameClock::retailSeconds();
         }
     }
@@ -298,13 +298,13 @@ namespace foundry::fixes
             return;
         }
         // Where the update does not return, the hook ends with it, and nothing is finished.
-        hooks.hookFunction(black::WeaponInstance::updateFire, [](GOriginal<UpdateFire>& original, GPointer<layout::WeaponInstance> weapon, auto... rest)
+        hooks.hookFunction(black::WeaponInstance::updateFire, [](GOriginal<UpdateFire>& original, GPointer<black::WeaponInstance> weapon, auto... rest)
         {
             const Fire fire = startFire(weapon);
             original(weapon, rest...);
             finishFire(fire);
         });
-        hooks.hookFunction(black::AnimationController::update, [](GOriginal<UpdateAnimation>& original, GPointer<layout::AnimationController> controller)
+        hooks.hookFunction(black::AnimationController::update, [](GOriginal<UpdateAnimation>& original, GPointer<black::AnimationController> controller)
         {
             const Animation animation = startAnimation(controller);
             original(controller);

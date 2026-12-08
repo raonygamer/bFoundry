@@ -2,8 +2,8 @@
 
 #include <foundry/GAllocator.hpp>
 #include <foundry/black/Black.hpp>
-#include <foundry/fixes/ContainerLayout.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/Container.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/game/NameHash.hpp>
 #include <foundry/ui/scene/NodeTree.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
@@ -67,7 +67,7 @@ namespace foundry::ui::screens
         shown->Value = text ? std::string(text.get(), strnlen(text.get(), 256)) : std::string();
     }
 
-    GPointer<const char> nativeParameters(fixes::layout::FrontEnd& frontEnd)
+    GPointer<const char> nativeParameters(black::FrontEnd& frontEnd)
     {
         if (frontEnd.CallPending != 0)
         {
@@ -91,13 +91,13 @@ namespace foundry::ui::screens
 
     bjit::Address texturePage(GPointer<const char> movie, std::uint32_t page)
     {
-        fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
+        black::FrontEnd* const frontEnd = black::FrontEnd::get();
         if (!frontEnd || !movie || !black::FrontEnd::findMovie)
         {
             return 0;
         }
-        const GPointer<const fixes::layout::ContainerEntry> entry = black::FrontEnd::findMovie(movie, GPointer<fixes::layout::FrontEnd>::of(frontEnd));
-        return entry && entry->Movie && page < entry->Movie->PageCount ? entry->Movie->Pages[page] : 0;
+        const GPointer<const black::ContainerEntry> entry = black::FrontEnd::findMovie(movie, GPointer<black::FrontEnd>::of(frontEnd));
+        return entry && entry->Movie && page < entry->Movie->PageCount ? entry->Movie->Pages[page].address() : 0;
     }
 
     bjit::Address texturePage(std::string_view movie, std::uint32_t page)

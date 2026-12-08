@@ -15,7 +15,7 @@ namespace foundry::input
         constexpr bjit::Address ReleaseRate = 0x00295CB8;
     }
 
-    void WeaponAim::apply(fixes::layout::WeaponInstance& weapon, float pressure, float previous, float& next, float frameShare)
+    void WeaponAim::apply(black::WeaponInstance& weapon, float pressure, float previous, float& next, float frameShare)
     {
         const auto* optics = weapon.Optics.get();
         if (!weapon.Aiming || !optics || (optics->Scoped && (!weapon.ScopeReady || (weapon.Stage != 1 && weapon.Stage != 2))))

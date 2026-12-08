@@ -10,7 +10,7 @@
 #include <variant>
 #include <vector>
 
-namespace foundry::fixes::layout
+namespace black
 {
     struct FrontEnd;
 }
@@ -69,7 +69,7 @@ namespace foundry::ui::screens
 
     // Runs on the title's thread as the button is confirmed, and calls the game through its
     // named functions (black::); returns whether it acted, which the confirm sound says.
-    using MenuCallback = std::function<bool(fixes::layout::FrontEnd&)>;
+    using MenuCallback = std::function<bool(black::FrontEnd&)>;
 
     // What confirming a button does; nothing, with the cancel sound, where it is empty.
     using MenuAction = std::variant<std::monostate, OpenPage, MenuCallback>;

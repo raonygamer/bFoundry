@@ -1,8 +1,9 @@
 #include <foundry/interface/GameCanvas.hpp>
 
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Display.hpp>
+#include <foundry/black/Draw2D.hpp>
 #include <foundry/interface/Draw2D.hpp>
-#include <foundry/interface/HUDLayout.hpp>
 #include <foundry/interface/HUDPlacement.hpp>
 #include <foundry/text/Utf8.hpp>
 
@@ -54,13 +55,13 @@ namespace foundry::interface
 
     std::array<std::uint32_t, 2> GameCanvas::viewport() noexcept
     {
-        const layout::Viewport& view = layout::Viewport::current();
+        const black::Viewport& view = (*black::Display::viewport);
         return { view.Width, view.Height };
     }
 
     float GameCanvas::aspect() noexcept
     {
-        const layout::Display* const display = layout::Display::current();
+        const black::Display* const display = black::Display::get();
         return display && display->Wide ? Wide : Narrow;
     }
 
@@ -313,16 +314,16 @@ namespace foundry::interface
         return count;
     }
 
-    GPointer<ui::Font> GameCanvas::font(std::uint32_t address) const noexcept
+    GPointer<black::Font> GameCanvas::font(std::uint32_t address) const noexcept
     {
         if (address != 0)
         {
-            return GPointer<ui::Font>(address);
+            return GPointer<black::Font>(address);
         }
         return m_InPass ? m_Font : *black::Draw2D::textFont;
     }
 
-    float GameCanvas::ownScale(GPointer<ui::Font> font) const noexcept
+    float GameCanvas::ownScale(GPointer<black::Font> font) const noexcept
     {
         // Within a pass the pass's font is narrowed for drawing; its own scale is the one in
         // units.
@@ -337,8 +338,8 @@ namespace foundry::interface
             return { capitals.Top, capitals.Height };
         }
         constexpr std::uint16_t Capital = u'H';
-        const GPointer<ui::Font> font = this->font(from.Game);
-        const GPointer<const ui::Glyph> glyph = font ? font->glyph(Capital) : nullptr;
+        const GPointer<black::Font> font = this->font(from.Game);
+        const GPointer<const black::FontGlyph> glyph = font ? font->glyph(Capital) : nullptr;
         if (!glyph || glyph->Code != Capital)
         {
             return { 0.f, size };
@@ -353,7 +354,7 @@ namespace foundry::interface
         {
             return from.Native->measure(text, size);
         }
-        const GPointer<ui::Font> font = this->font(from.Game);
+        const GPointer<black::Font> font = this->font(from.Game);
         if (!font)
         {
             return 0.f;
@@ -370,7 +371,7 @@ namespace foundry::interface
         float advance = 0.f;
         for (std::size_t index = 0; index < count; ++index)
         {
-            if (const GPointer<const ui::Glyph> glyph = font->glyph(m_Scratch->Text[index]))
+            if (const GPointer<const black::FontGlyph> glyph = font->glyph(m_Scratch->Text[index]))
             {
                 advance += glyph->Advance;
             }
@@ -385,7 +386,7 @@ namespace foundry::interface
             nativeText(text, x, y, size, colour, shadow, *from.Native);
             return;
         }
-        const GPointer<ui::Font> font = this->font(from.Game);
+        const GPointer<black::Font> font = this->font(from.Game);
         if (!font || convert(text) == 0)
         {
             return;

@@ -64,10 +64,10 @@ namespace foundry::text
     {
         const auto count = original.size();
         for (unsigned i = 0; i + 2 < count; ++i)
-            if (primitive == interface::draw2d::BatchStrip || i % 4 < 2)
+            if (primitive == black::Batch2D::Strip || i % 4 < 2)
                 expandTriangle(original.data() + i, output.data() + i);
         // Strip connectors repeat endpoint vertices. Keep them degenerate.
-        if (primitive == interface::draw2d::BatchStrip)
+        if (primitive == black::Batch2D::Strip)
             for (unsigned i = 0; i < count;)
             {
                 unsigned end = i + 1, expanded = i;

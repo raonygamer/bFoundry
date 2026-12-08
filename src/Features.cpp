@@ -248,7 +248,7 @@ namespace foundry
             m_Prompts.emplace(m_Atlas, *m_Controls, texts.catalog());
             if (m_Prompts->bind(texts.gameText()))
             {
-                frontEnd.add("the pickups' prompts", [this](fixes::layout::FrontEnd&)
+                frontEnd.add("the pickups' prompts", [this](black::FrontEnd&)
                 {
                     m_Prompts->update();
                 });

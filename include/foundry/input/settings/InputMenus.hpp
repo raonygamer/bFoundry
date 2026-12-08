@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/input/controls/GamepadLayout.hpp>
 
 #include <cstddef>
@@ -70,7 +70,7 @@ namespace foundry::input
         // The keys bound to the keyboard's action, as the KEYBOARD page shows them.
         std::string keyLabel(std::size_t action) const;
 
-        bool keyboardCommand(std::size_t row, fixes::layout::MenuInput input);
+        bool keyboardCommand(std::size_t row, black::MenuInput input);
         bool bindingCommand();
         void release();
         void resetKeyboard();

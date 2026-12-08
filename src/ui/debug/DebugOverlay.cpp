@@ -1,9 +1,9 @@
 #include <foundry/ui/debug/DebugOverlay.hpp>
 
 #include <foundry/black/Black.hpp>
-#include <foundry/fixes/ContainerLayout.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
-#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/black/Container.hpp>
+#include <foundry/black/FrontEnd.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/input/desktop/DesktopKeys.hpp>
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/FrameEnd.hpp>
@@ -38,7 +38,6 @@ namespace foundry::ui::debug
 {
     namespace
     {
-        namespace layout = fixes::layout;
         using namespace scene;
 
         // On the scene's canvas, 1080 lines high: the menus' parts, smaller.
@@ -111,7 +110,7 @@ namespace foundry::ui::debug
             });
         }
 
-        bool playing(const layout::FilmPlayer& player) noexcept
+        bool playing(const black::FilmPlayer& player) noexcept
         {
             return player.State >= FirstPlaying && player.State <= LastPlaying;
         }
@@ -124,7 +123,7 @@ namespace foundry::ui::debug
             {
                 return "(menu background)";
             }
-            const layout::FilmEntry* const films = black::FrontEnd::films.get();
+            const black::FilmEntry* const films = black::FrontEnd::films.get();
             const char* const format = films ? films[film].NameFormat.get() : nullptr;
             if (!format)
             {
@@ -139,18 +138,18 @@ namespace foundry::ui::debug
         }
 
         // The movies of the containers the front end has loaded that it can open as its page.
-        std::vector<std::string> loadedPages(const layout::FrontEnd& frontEnd)
+        std::vector<std::string> loadedPages(const black::FrontEnd& frontEnd)
         {
             std::vector<std::string> pages;
-            for (const GPointer<const layout::Container> container : frontEnd.Containers)
+            for (const GPointer<const black::Container> container : frontEnd.Containers)
             {
-                if (!container || container->Magic != layout::Container::Signature || !container->Entries)
+                if (!container || container->Magic != black::Container::Signature || !container->Entries)
                 {
                     continue;
                 }
                 for (std::uint32_t index = 0; index < container->Count; index++)
                 {
-                    const GPointer<const layout::ContainerEntry> entry = container->Entries[index];
+                    const GPointer<const black::ContainerEntry> entry = container->Entries[index];
                     const char* const name = entry ? entry->Name.get() : nullptr;
                     if (!name)
                     {
@@ -178,7 +177,7 @@ namespace foundry::ui::debug
         // player is there to play it.
         void playSound(black::FrontEnd::Sound sound)
         {
-            const layout::SoundSystem* const system = layout::SoundSystem::current();
+            const black::SoundSystem* const system = black::SoundSystem::get();
             if (black::FrontEnd::playSound && system && system->playable())
             {
                 black::FrontEnd::playSound(static_cast<std::uint32_t>(sound));
@@ -249,7 +248,7 @@ namespace foundry::ui::debug
                 nodes().edit<RulerTicks>(m_Ticks)->Offset = m_TickPhase;
                 if (m_PendingFilm)
                 {
-                    if (layout::FrontEndState* const state = layout::FrontEndState::current())
+                    if (black::FrontEndState* const state = black::FrontEndState::get())
                     {
                         state->Film = *m_PendingFilm;
                     }
@@ -261,7 +260,7 @@ namespace foundry::ui::debug
                     if (m_SincePages >= PagesEvery)
                     {
                         m_SincePages = 0.f;
-                        const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
                         if (std::vector<std::string> pages = frontEnd ? loadedPages(*frontEnd) : std::vector<std::string>(); pages != m_ListedPages)
                         {
                             m_ListedPages = std::move(pages);
@@ -523,7 +522,7 @@ namespace foundry::ui::debug
             {
                 row(m_List, "DIFFICULTY", []
                 {
-                    layout::Game* const game = layout::Game::get();
+                    black::Game* const game = black::Game::get();
                     if (!game)
                     {
                         return Outcome::Refused;
@@ -532,7 +531,7 @@ namespace foundry::ui::debug
                     return Outcome::Acted;
                 }, []
                 {
-                    const layout::Game* const game = layout::Game::get();
+                    const black::Game* const game = black::Game::get();
                     return game && game->Difficulty < Difficulties.size() ? std::string(Difficulties[game->Difficulty]) : std::string();
                 });
                 // In the campaign's order, as the game's mission selector lists them.
@@ -545,7 +544,7 @@ namespace foundry::ui::debug
                         return startMission(level);
                     }, [level]
                     {
-                        const layout::Game* const game = layout::Game::get();
+                        const black::Game* const game = black::Game::get();
                         return std::string(game && game->inMission() && game->Level == level ? "PLAYING" : "");
                     });
                 }
@@ -556,8 +555,8 @@ namespace foundry::ui::debug
             // film, in a mission at once. The overlay closes, so the game takes its input.
             Outcome startMission(std::uint8_t level)
             {
-                layout::Game* const game = layout::Game::get();
-                const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                black::Game* const game = black::Game::get();
+                const black::FrontEnd* const frontEnd = black::FrontEnd::get();
                 if (!game || !frontEnd || !frontEnd->Ready)
                 {
                     m_NoticeText = "not now: the game is between states";
@@ -569,7 +568,7 @@ namespace foundry::ui::debug
                     return Outcome::Refused;
                 }
                 const bool fromFrontEnd = game->inFrontEnd();
-                if (fromFrontEnd && (frontEnd->PageState != layout::FrontEnd::RunningPage || frontEnd->Requested == 1 || frontEnd->Leaving != 0))
+                if (fromFrontEnd && (frontEnd->PageState != black::FrontEnd::RunningPage || frontEnd->Requested == 1 || frontEnd->Leaving != 0))
                 {
                     m_NoticeText = "not now: the front end is changing pages";
                     return Outcome::Refused;
@@ -601,7 +600,7 @@ namespace foundry::ui::debug
             {
                 row(m_List, "STOP", [this]
                 {
-                    layout::FrontEndState* const state = filmState();
+                    black::FrontEndState* const state = filmState();
                     if (!state)
                     {
                         return Outcome::Refused;
@@ -611,7 +610,7 @@ namespace foundry::ui::debug
                 });
                 row(m_List, "SKIP", [this]
                 {
-                    layout::FrontEndState* const state = filmState();
+                    black::FrontEndState* const state = filmState();
                     if (!state || !playing(state->Films))
                     {
                         return Outcome::Refused;
@@ -621,7 +620,7 @@ namespace foundry::ui::debug
                 });
                 row(m_List, "RESTART", [this]
                 {
-                    layout::FrontEndState* const state = filmState();
+                    black::FrontEndState* const state = filmState();
                     if (!state || state->StartedFilm == 0)
                     {
                         return Outcome::Refused;
@@ -631,7 +630,7 @@ namespace foundry::ui::debug
                 });
                 row(m_List, "LOOP", [this]
                 {
-                    layout::FrontEndState* const state = filmState();
+                    black::FrontEndState* const state = filmState();
                     if (!state)
                     {
                         return Outcome::Refused;
@@ -640,14 +639,14 @@ namespace foundry::ui::debug
                     return Outcome::Acted;
                 }, []
                 {
-                    const layout::FrontEndState* const state = layout::FrontEndState::current();
+                    const black::FrontEndState* const state = black::FrontEndState::get();
                     return state ? std::string(state->LoopFilm ? "ON" : "OFF") : std::string();
                 });
-                for (std::uint32_t film = 1; film < layout::FilmCount; film++)
+                for (std::uint32_t film = 1; film < black::FrontEnd::FilmCount; film++)
                 {
                     row(m_List, std::format("{:02}  {}", film, filmName(film)), [this, film]
                     {
-                        layout::FrontEndState* const state = filmState();
+                        black::FrontEndState* const state = filmState();
                         if (!state)
                         {
                             return Outcome::Refused;
@@ -656,12 +655,12 @@ namespace foundry::ui::debug
                         return Outcome::Acted;
                     }, [film]
                     {
-                        const layout::FrontEndState* const state = layout::FrontEndState::current();
+                        const black::FrontEndState* const state = black::FrontEndState::get();
                         if (state && state->StartedFilm == film && playing(state->Films))
                         {
                             return std::string("PLAYING");
                         }
-                        const layout::FilmEntry* const films = black::FrontEnd::films.get();
+                        const black::FilmEntry* const films = black::FrontEnd::films.get();
                         return std::string(films && films[film].Background ? "BACKGROUND" : "");
                     });
                 }
@@ -681,11 +680,11 @@ namespace foundry::ui::debug
                 {
                     row(m_List, page, [page]
                     {
-                        layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                        black::FrontEnd* const frontEnd = black::FrontEnd::get();
                         return frontEnd && frontEnd->Ready && frontEnd->open(page) ? Outcome::Acted : Outcome::Refused;
                     }, [this, page]
                     {
-                        const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
                         if (frontEnd && sameName(frontEnd->page(), page))
                         {
                             return std::string("SHOWN");
@@ -697,14 +696,14 @@ namespace foundry::ui::debug
 
             // The front end's state while the front end runs, which plays the films; none in
             // a mission.
-            static layout::FrontEndState* filmState() noexcept
+            static black::FrontEndState* filmState() noexcept
             {
-                return layout::FrontEnd::current() ? layout::FrontEndState::current() : nullptr;
+                return black::FrontEnd::get() ? black::FrontEndState::get() : nullptr;
             }
 
             // Starts film; where it is the one started, stops it first, for a frame, so that
             // the update starts it again.
-            void play(layout::FrontEndState& state, std::uint32_t film)
+            void play(black::FrontEndState& state, std::uint32_t film)
             {
                 if (state.StartedFilm == film)
                 {
@@ -720,7 +719,7 @@ namespace foundry::ui::debug
             // The status lines and the rows' tags as they are now.
             void refresh()
             {
-                const layout::Game* const game = layout::Game::get();
+                const black::Game* const game = black::Game::get();
                 if (!game)
                 {
                     setText(m_GameStatus, "GAME  -");
@@ -734,7 +733,7 @@ namespace foundry::ui::debug
                     setText(m_GameStatus, game->inFrontEnd() ? "GAME  FRONT END" : "GAME  LOADING");
                 }
                 setText(m_Notice, m_NoticeText);
-                const layout::FrontEnd* const frontEnd = layout::FrontEnd::current();
+                const black::FrontEnd* const frontEnd = black::FrontEnd::get();
                 if (!frontEnd)
                 {
                     setText(m_PageStatus, "PAGE  (front end not running)");
@@ -750,14 +749,14 @@ namespace foundry::ui::debug
                     }
                     setText(m_PageStatus, line);
                 }
-                const layout::FrontEndState* const state = frontEnd ? layout::FrontEndState::current() : nullptr;
+                const black::FrontEndState* const state = frontEnd ? black::FrontEndState::get() : nullptr;
                 if (!state)
                 {
                     setText(m_FilmStatus, "FILM  -");
                 }
                 else
                 {
-                    const layout::FilmPlayer& player = state->Films;
+                    const black::FilmPlayer& player = state->Films;
                     const std::string_view name(player.Name, strnlen(player.Name, sizeof(player.Name)));
                     setText(m_FilmStatus, playing(player) ? std::format("FILM  {:02} {}  STATE {:#04x}", state->StartedFilm, name, player.State) : std::string("FILM  stopped"));
                 }

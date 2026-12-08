@@ -3,7 +3,7 @@
 #include <foundry/black/Black.hpp>
 
 #include <foundry/Runner.hpp>
-#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
@@ -41,7 +41,7 @@ namespace foundry::fixes
         // The clock an update started with, on the thread updating it.
         struct Update
         {
-            layout::GameTimer* Timer = nullptr;
+            black::GameTimer* Timer = nullptr;
             double Steps = 0.;
             float Time = 0.f;
         };
@@ -53,14 +53,14 @@ namespace foundry::fixes
 
         void startUpdate(bjit::InstructionContext& context)
         {
-            auto* timer = bjit::toPointer<layout::GameTimer>(context.registerValue(bjit::Register::ECX));
+            auto* timer = bjit::toPointer<black::GameTimer>(context.registerValue(bjit::Register::ECX));
             s_Update = { timer, timer->steps(), timer->Time };
         }
 
         // The steps the update added take this frame's time rather than the console's.
         void finishUpdate(bjit::InstructionContext&)
         {
-            layout::GameTimer* timer = std::exchange(s_Update.Timer, nullptr);
+            black::GameTimer* timer = std::exchange(s_Update.Timer, nullptr);
             if (!timer)
             {
                 return;
@@ -118,7 +118,7 @@ namespace foundry::fixes
 
     float FrameClock::wholeFrames(float wait, float rest)
     {
-        const layout::World* world = layout::World::get();
+        const black::World* world = black::World::get();
         if (!world)
         {
             return wait;

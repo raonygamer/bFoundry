@@ -2,7 +2,7 @@
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
-#include <foundry/black/Black.hpp>
+#include <foundry/black/Game.hpp>
 
 #include <cstdint>
 

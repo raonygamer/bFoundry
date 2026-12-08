@@ -1,6 +1,6 @@
 #include <foundry/mods/GameplayWatch.hpp>
 
-#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/mods/ModManager.hpp>
@@ -36,7 +36,7 @@ namespace foundry::mods
 
     bool GameplayWatch::gameplay() noexcept
     {
-        const fixes::layout::Game* const game = fixes::layout::Game::get();
-        return game && fixes::layout::World::get() && !game->inFrontEnd();
+        const black::Game* const game = black::Game::get();
+        return game && black::World::get() && !game->inFrontEnd();
     }
 }

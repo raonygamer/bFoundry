@@ -35,7 +35,7 @@ namespace foundry::fixes
         {
             m_Hooks.hookInstruction(Update.Address, [this](bjit::InstructionContext& context)
             {
-                auto& state = *bjit::toPointer<layout::FrontEndState>(context.registerValue(bjit::Register::EBP));
+                auto& state = *bjit::toPointer<black::FrontEndState>(context.registerValue(bjit::Register::EBP));
                 for (const Handler& handler : m_Handlers)
                 {
                     handler(state);

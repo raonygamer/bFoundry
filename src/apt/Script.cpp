@@ -74,7 +74,7 @@ namespace foundry::apt
     GPointer<Value> Script::variable(std::string_view path)
     {
         const GPointer<const EAString> name = m_Names.intern(path);
-        if (!black::AptActionInterpreter::getVariable || !black::AptGetAnimationAtLevel || !name)
+        if (!ActionInterpreter::getVariable || !black::AptGetAnimationAtLevel || !name)
         {
             return nullptr;
         }
@@ -86,29 +86,29 @@ namespace foundry::apt
         // As the game reads a variable by its path at 0x101740: global, from the function's
         // scope, not as a member.
         const GPointer<ActionInterpreter> interpreter = black::gAptActionInterpreter.pointer();
-        return black::AptActionInterpreter::getVariable(interpreter, root.as<Value>(), nullptr, name, 1, 1, 0);
+        return ActionInterpreter::getVariable(interpreter, root.as<Value>(), nullptr, name, 1, 1, 0);
     }
 
     bool Script::setMember(GPointer<Value> object, std::string_view name, GPointer<Value> value)
     {
         const GPointer<const EAString> key = m_Names.intern(name);
-        if (!black::AptActionInterpreter::setVariable || !object || !value || !key)
+        if (!ActionInterpreter::setVariable || !object || !value || !key)
         {
             return false;
         }
         const GPointer<ActionInterpreter> interpreter = black::gAptActionInterpreter.pointer();
-        return black::AptActionInterpreter::setVariable(value, key, interpreter, object, 1, 0, 1);
+        return ActionInterpreter::setVariable(value, key, interpreter, object, 1, 0, 1);
     }
 
     bool Script::clearMember(GPointer<Value> object, std::string_view name)
     {
         const GPointer<const EAString> key = m_Names.intern(name);
-        if (!black::AptActionInterpreter::setVariable || !object || !key)
+        if (!ActionInterpreter::setVariable || !object || !key)
         {
             return false;
         }
         const GPointer<ActionInterpreter> interpreter = black::gAptActionInterpreter.pointer();
-        return black::AptActionInterpreter::setVariable(nullptr, key, interpreter, object, 1, 0, 1);
+        return ActionInterpreter::setVariable(nullptr, key, interpreter, object, 1, 0, 1);
     }
 
     bool Script::setMember(GPointer<Value> object, std::string_view name, std::string_view text)
@@ -120,11 +120,11 @@ namespace foundry::apt
     GPointer<String> Script::newString(std::string_view text)
     {
         std::array<Text, 1> staged = {};
-        if (!black::AptString::Create || !stage(std::array{ text }, staged))
+        if (!String::Create || !stage(std::array{ text }, staged))
         {
             return nullptr;
         }
-        return black::AptString::Create(staged[0]);
+        return String::Create(staged[0]);
     }
 
     GPointer<CIH> Script::duplicateClip(GPointer<CIH> parent, std::string_view target, std::string_view name, std::int32_t depth)

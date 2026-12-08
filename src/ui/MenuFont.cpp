@@ -1,6 +1,6 @@
 #include <foundry/ui/MenuFont.hpp>
 
-#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/text/Utf8.hpp>
 
 #include <bjit/Memory.hpp>
@@ -18,23 +18,9 @@ namespace foundry::ui
         }
     }
 
-    GPointer<const Glyph> Font::glyph(std::uint16_t code) const noexcept
-    {
-        constexpr std::uint32_t MostInBucket = 1024;
-        GPointer<const Glyph> entry = Buckets[code & 0x7F];
-        for (std::uint32_t count = 0; entry && entry < Last && count < MostInBucket && (entry->Code & 0x7F) == (code & 0x7F); ++count, entry = entry + 1)
-        {
-            if (entry->Code == code)
-            {
-                return entry;
-            }
-        }
-        return Last;
-    }
-
     GPointer<const Font> menuFont() noexcept
     {
-        const fixes::layout::Game* const game = fixes::layout::Game::get();
+        const black::Game* const game = black::Game::get();
         if (!game)
         {
             return nullptr;
@@ -44,7 +30,7 @@ namespace foundry::ui
 
     GPointer<const Font> bigFont() noexcept
     {
-        const fixes::layout::Game* const game = fixes::layout::Game::get();
+        const black::Game* const game = black::Game::get();
         return game ? game->Fonts[0] : nullptr;
     }
 
@@ -54,7 +40,7 @@ namespace foundry::ui
         {
             return 0.f;
         }
-        GPointer<const Glyph> glyph = font->glyph(nextCharacter(text));
+        GPointer<const black::FontGlyph> glyph = font->glyph(nextCharacter(text));
         float x = -glyph->Left;
         while (!text.empty())
         {

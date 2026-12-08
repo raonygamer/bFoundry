@@ -14,7 +14,7 @@ namespace foundry::input
 {
     namespace
     {
-        using fixes::layout::MenuInput;
+        using black::MenuInput;
         using ui::options::OptionCatalog;
         using ui::options::OptionMenus;
         using ui::options::OptionPage;

@@ -1,7 +1,7 @@
 #include <foundry/ui/screens/ConfirmScene.hpp>
 
 #include <foundry/Logger.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 
 #include <utility>
 
@@ -9,7 +9,7 @@ namespace foundry::ui::screens
 {
     namespace
     {
-        using fixes::layout::FrontEnd;
+        using black::FrontEnd;
         using scene::ButtonPromptBlueprint;
 
         constexpr std::size_t YesRow = 0;

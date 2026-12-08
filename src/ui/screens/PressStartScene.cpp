@@ -6,7 +6,7 @@
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/Animation.hpp>
@@ -28,7 +28,7 @@ namespace foundry::ui::screens
 {
     namespace
     {
-        using fixes::layout::FrontEnd;
+        using black::FrontEnd;
         using namespace scene;
 
         // The screen is laid out across from the stage's centre, where the movie placed its
@@ -344,7 +344,7 @@ namespace foundry::ui::screens
 
     void PressStartScene::prepare(FrontEnd& frontEnd)
     {
-        if (fixes::layout::FrontEndState* const state = fixes::layout::FrontEndState::current())
+        if (black::FrontEndState* const state = black::FrontEndState::get())
         {
             state->Film = Film;
             state->LoopFilm = 1;
@@ -383,7 +383,7 @@ namespace foundry::ui::screens
             m_Played += interface::MenuTiming::animations() ? movieMilliseconds(time.Delta) : ClosedAt;
             return;
         }
-        const FrontEnd* const frontEnd = FrontEnd::current();
+        const FrontEnd* const frontEnd = FrontEnd::get();
         if (!frontEnd || frontEnd->PageState != FrontEnd::RunningPage)
         {
             return;
@@ -422,7 +422,7 @@ namespace foundry::ui::screens
             Logger::info("ui: PressStart: listening");
             return;
         }
-        if (m_Started || frontEnd.Input != fixes::layout::MenuInput::Confirm)
+        if (m_Started || frontEnd.Input != black::MenuInput::Confirm)
         {
             return;
         }

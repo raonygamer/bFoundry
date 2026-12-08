@@ -1,6 +1,7 @@
 #include <foundry/ui/ClipGeometry.hpp>
 
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Display.hpp>
 
 #include <foundry/GAllocator.hpp>
 
@@ -28,7 +29,7 @@ namespace foundry::ui
 
     apt::Bounds ClipGeometry::parentBounds(GPointer<apt::CIH> clip)
     {
-        if (!clip || !black::AptCIH::measureBounds)
+        if (!clip || !apt::CIH::measureBounds)
         {
             return {};
         }
@@ -41,7 +42,7 @@ namespace foundry::ui
             }
         }
         *m_Result = {};
-        black::AptCIH::measureBounds(m_Result, clip);
+        apt::CIH::measureBounds(m_Result, clip);
         return *m_Result;
     }
 

@@ -1,6 +1,7 @@
 #pragma once
 
-#include <foundry/fixes/WorldLayout.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/black/Game.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -8,8 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 
-// BLACK's weapons and their animations (USA default.xbe), as far as the fixes use them.
-namespace foundry::fixes::layout
+// BLACK's weapons and their animations (USA default.xbe).
+namespace black
 {
     struct PrimaryFireMode
     {
@@ -50,10 +51,10 @@ namespace foundry::fixes::layout
         float Wait;
         Padding<0xEC - 0xE0> UnknownE0;
         // The weapon's sight, if it has one to aim down.
-        bjit::Pointer32<WeaponOptics> Optics;
-        bjit::Pointer32<Player> Owner;
-        bjit::Pointer32<PrimaryFireMode> Primary;
-        bjit::Pointer32<SecondaryFireMode> Secondary;
+        GPointer<WeaponOptics> Optics;
+        GPointer<Player> Owner;
+        GPointer<PrimaryFireMode> Primary;
+        GPointer<SecondaryFireMode> Secondary;
         Padding<0x102 - 0xFC> UnknownFC;
         // A scope's zoom step, 1 or 2.
         std::uint8_t Stage;
@@ -62,6 +63,8 @@ namespace foundry::fixes::layout
         Padding<1> Unknown106;
         // Whether the scope is up, ready to zoom.
         std::uint8_t ScopeReady;
+
+        FOUNDRY_API static GFunction<void(GPointer<WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved updateFire;
     };
 
     static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC);
@@ -114,13 +117,15 @@ namespace foundry::fixes::layout
     // A player's animation, which the update at 0x17B130 takes as its one argument.
     struct AnimationController
     {
-        bjit::Pointer32<Player> Owner;
+        GPointer<Player> Owner;
         Padding<0x54 - 0x4> Unknown4;
-        bjit::Pointer32<AnimationClip> Clip;
+        GPointer<AnimationClip> Clip;
         Padding<0x5C - 0x58> Unknown58;
         char Name[13];
         Padding<0x90 - 0x69> Unknown69;
-        bjit::Pointer32<AnimationClip> Previous;
+        GPointer<AnimationClip> Previous;
+
+        FOUNDRY_API static GFunction<void(GPointer<AnimationController>)>::Resolved update;
     };
 
     static_assert(offsetof(AnimationController, Clip) == 0x54 && offsetof(AnimationController, Name) == 0x5C);

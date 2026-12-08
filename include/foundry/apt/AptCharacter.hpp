@@ -4,12 +4,18 @@
 
 #include <foundry/apt/AptValue.hpp>
 
+#include <foundry/GFunction.hpp>
 #include <foundry/GPointer.hpp>
 #include <foundry/Padding.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+
+namespace black
+{
+    struct Font;
+}
 
 // Apt's display list: the clips of the movies it plays, as BLACK's (USA default.xbe) lays
 // them out. See AptValue.hpp for where the names come from.
@@ -145,6 +151,32 @@ namespace foundry::apt
 
     static_assert(offsetof(SpriteInst, Frame) == 0x18 && offsetof(SpriteInst, Bits) == 0x1C && offsetof(SpriteInst, Children) == 0x24);
 
+    // A text field's first line, as the field lays its text out: in the field's own space.
+    // The line's glyphs hang from its top, as Draw2D::text places them, at the font's scale
+    // times Size; Height is the layout's, shorter than the capitals of the menus' font.
+    struct TextLine
+    {
+        float Left;
+        float Top;
+        float Width;
+        float Height;
+        GPointer<const char16_t> Text;
+        GPointer<const black::Font> Face;
+        Padding<0x8> Unknown18;
+        float Size;
+    };
+
+    static_assert(offsetof(TextLine, Face) == 0x14 && offsetof(TextLine, Size) == 0x20);
+
+    // A text field's layout of its text, as far as its first line goes.
+    struct TextLayout
+    {
+        Padding<0x10> Unknown0;
+        GPointer<const TextLine> Line;
+    };
+
+    static_assert(offsetof(TextLayout, Line) == 0x10);
+
     // AptCharacterTextInst: a text field's instance data.
     struct TextInst
     {
@@ -152,7 +184,9 @@ namespace foundry::apt
         EAString TextValue;
         // mVarValue: the variable the field shows.
         EAString VarValue;
-        Padding<0x6C - 0x20> Unknown20;
+        // Its text, laid out, once it has been.
+        GPointer<const TextLayout> Layout;
+        Padding<0x6C - 0x24> Unknown24;
         // eFlags.
         std::uint32_t Flags;
 
@@ -164,7 +198,7 @@ namespace foundry::apt
         }
     };
 
-    static_assert(offsetof(TextInst, VarValue) == 0x1C && offsetof(TextInst, Flags) == 0x6C);
+    static_assert(offsetof(TextInst, VarValue) == 0x1C && offsetof(TextInst, Layout) == 0x20 && offsetof(TextInst, Flags) == 0x6C);
 
     // AptCIH, a character instance holder: a clip in the display list, a sprite, a text field
     // or a movie, and an ActionScript object.
@@ -222,6 +256,10 @@ namespace foundry::apt
         GPointer<CIH> childAtDepth(std::int32_t depth) const noexcept;
         // The child named name, case ignored as ActionScript does.
         GPointer<CIH> child(std::string_view name) const noexcept;
+
+        // The bounds of the clip in ECX, as drawn in its parent's space, into the four
+        // floats at EAX: left, top, right and bottom.
+        static GFunction<void(InRegister<bjit::Register::EAX, GPointer<Bounds>>, InRegister<bjit::Register::ECX, GPointer<CIH>>)>::Resolved measureBounds;
     };
 
     static_assert(offsetof(CIH, MyName) == 0x08 && offsetof(CIH, Matrix) == 0x0C && offsetof(CIH, CXForm) == 0x24);
@@ -242,6 +280,8 @@ namespace foundry::apt
         // The pool, while the front end has one.
         static GPointer<AnimationPool> current() noexcept;
         static bool ready() noexcept;
+        // Runs the actions queued in the pool's action queue.
+        static GFunction<void(GPointer<AnimationPool>)>::Resolved runActions;
         // The movie in level, if one is loaded there.
         GPointer<CIH> level(std::int32_t level) const noexcept;
     };

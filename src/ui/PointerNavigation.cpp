@@ -8,7 +8,7 @@
 
 namespace foundry::ui
 {
-    using fixes::layout::MenuInput;
+    using black::MenuInput;
 
     namespace
     {

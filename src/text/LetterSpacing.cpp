@@ -50,7 +50,7 @@ namespace foundry::text
         m_Letters.push_back({ target, (left - inkLeft) / face.Width, (inkRight - inkLeft + left + right) / face.Width });
     }
 
-    void LetterSpacing::setEnabled(const ui::Font& font, bool enabled)
+    void LetterSpacing::setEnabled(const black::Font& font, bool enabled)
     {
         if (m_Enabled == enabled || font.Last != m_TableEnd)
         {
@@ -64,7 +64,7 @@ namespace foundry::text
             {
                 continue;
             }
-            ui::Glyph& current = *target.Address;
+            black::FontGlyph& current = *target.Address;
             if (current.Code != target.Code)
             {
                 continue;

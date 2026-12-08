@@ -2,13 +2,8 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/black/Black.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/ui/scene/Scene.hpp>
-
-namespace foundry::fixes::layout
-{
-    struct FrontEnd;
-}
 
 namespace foundry::ui
 {
@@ -25,13 +20,13 @@ namespace foundry::ui
     public:
         // Once the front end has loaded it as its page, where the movie's PagePrepare ran.
         // Not for an overlay, as the loading screen.
-        virtual void prepare(fixes::layout::FrontEnd&)
+        virtual void prepare(black::FrontEnd&)
         {
         }
 
         // Each update of the front end while it is shown and not let go, after the front end
         // has read the frame's press into frontEnd.Input and before the page runs.
-        virtual void frontEndUpdate(fixes::layout::FrontEnd&)
+        virtual void frontEndUpdate(black::FrontEnd&)
         {
         }
 

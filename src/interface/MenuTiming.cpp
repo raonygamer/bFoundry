@@ -75,9 +75,9 @@ namespace foundry::interface
         return !data || !character || data->Frame + 1 >= character->Count;
     }
 
-    std::uint32_t MenuTiming::advance(const fixes::layout::FrontEnd& frontEnd, std::uint32_t elapsed, const GFunction<void(std::uint32_t)>& aptAdvance)
+    std::uint32_t MenuTiming::advance(const black::FrontEnd& frontEnd, std::uint32_t elapsed, const GFunction<void(std::uint32_t)>& aptAdvance)
     {
-        using fixes::layout::FrontEnd;
+        using black::FrontEnd;
         if (frontEnd.PageState != FrontEnd::RunningPage || !ui::MenuScript::root())
         {
             m_OpeningDone = false;

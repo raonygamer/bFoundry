@@ -13,9 +13,9 @@ namespace foundry::text
     // A letter of a font, as the game's glyph table has it.
     struct FOUNDRY_API LetterTarget
     {
-        GPointer<ui::Glyph> Address;
+        GPointer<black::FontGlyph> Address;
         // Its bucket's first glyph, which tells whether the table is still the one read.
-        GPointer<const ui::Glyph> Bucket;
+        GPointer<const black::FontGlyph> Bucket;
         std::uint16_t Code = 0;
         float OriginalLeft = 0.0f;
         float OriginalAdvance = 0.0f;
@@ -27,7 +27,7 @@ namespace foundry::text
     class FOUNDRY_API LetterSpacing
     {
     public:
-        explicit LetterSpacing(GPointer<const ui::Glyph> tableEnd) :
+        explicit LetterSpacing(GPointer<const black::FontGlyph> tableEnd) :
             m_TableEnd(tableEnd)
         {
         }
@@ -36,7 +36,7 @@ namespace foundry::text
         void add(LetterTarget target, const BitmapFace& face, GlyphCell cell, float inkLeft, float inkRight);
         // Writes the letters' spacing, or the game's own, into font, where it is still the
         // font the letters were read from.
-        void setEnabled(const ui::Font& font, bool enabled);
+        void setEnabled(const black::Font& font, bool enabled);
 
     private:
         struct Letter
@@ -47,7 +47,7 @@ namespace foundry::text
             bool Applied = false;
         };
 
-        GPointer<const ui::Glyph> m_TableEnd;
+        GPointer<const black::FontGlyph> m_TableEnd;
         std::vector<Letter> m_Letters;
         bool m_Enabled = false;
     };

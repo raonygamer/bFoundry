@@ -54,12 +54,12 @@ namespace foundry::input
         return m_Camera.install(hooks) && pointing;
     }
 
-    void Controls::zoom(fixes::layout::WeaponInstance& weapon, float previous, float& next, float frameShare)
+    void Controls::zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare)
     {
         m_Triggers.zoom(weapon, previous, next, frameShare, m_Device.keyboardActive());
     }
 
-    void Controls::shot(const fixes::layout::WeaponInstance& weapon, float interval)
+    void Controls::shot(const black::WeaponInstance& weapon, float interval)
     {
         m_Triggers.shot(weapon, interval);
     }

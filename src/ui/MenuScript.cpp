@@ -102,9 +102,9 @@ namespace foundry::ui
 
     void MenuScript::runActions()
     {
-        if (const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current(); pool && black::AptAnimationPoolData::runActions)
+        if (const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current(); pool && apt::AnimationPool::runActions)
         {
-            black::AptAnimationPoolData::runActions(pool);
+            apt::AnimationPool::runActions(pool);
         }
     }
 }

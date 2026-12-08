@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/fixes/WeaponLayout.hpp>
+#include <foundry/black/Weapon.hpp>
 
 namespace foundry::input
 {
@@ -12,6 +12,6 @@ namespace foundry::input
     public:
         // Sets next, the zoom the weapon's update reached from previous in a step of
         // frameShare of the console's, by pressure, the trigger's pull from 0 to 1.
-        static void apply(fixes::layout::WeaponInstance& weapon, float pressure, float previous, float& next, float frameShare);
+        static void apply(black::WeaponInstance& weapon, float pressure, float previous, float& next, float frameShare);
     };
 }

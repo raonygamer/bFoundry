@@ -1,6 +1,6 @@
 #include <foundry/apt/MovieData.hpp>
 
-#include <foundry/fixes/FrontEndLayout.hpp>
+#include <foundry/black/FrontEnd.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -69,31 +69,30 @@ namespace foundry::apt
         {
             name = "CommonXbox";
         }
-        const fixes::layout::FrontEnd* const frontEnd = fixes::layout::FrontEnd::current();
+        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
         if (!frontEnd)
         {
             return std::nullopt;
         }
-        for (const GPointer<const fixes::layout::Container> container : frontEnd->Containers)
+        for (const GPointer<const black::Container> container : frontEnd->Containers)
         {
-            if (!container || container->Magic != fixes::layout::Container::Signature || !container->Entries)
+            if (!container || container->Magic != black::Container::Signature || !container->Entries)
             {
                 continue;
             }
             for (std::uint32_t index = 0; index < container->Count; ++index)
             {
-                const GPointer<const fixes::layout::ContainerEntry> entry = container->Entries[index];
+                const GPointer<const black::ContainerEntry> entry = container->Entries[index];
                 if (!entry || !entry->Movie || !sameName(view(entry->Name.get()), name))
                 {
                     continue;
                 }
-                const fixes::layout::ContainerEntry::Data& data = *entry->Movie;
-                if (data.AptData == 0 || data.Constants == 0)
+                const black::ContainerEntry::Data& data = *entry->Movie;
+                if (!data.AptData || !data.Constants)
                 {
                     return std::nullopt;
                 }
-                // The constant file names the movie by its offset in Apt's data.
-                const GPointer<const MovieCharacter> movie(data.AptData + *GPointer<const std::uint32_t>(data.Constants + 0x14));
+                const GPointer<const MovieCharacter> movie = (data.AptData + data.Constants->Movie).as<const MovieCharacter>();
                 if (movie->Header.Type != CharacterType::Movie)
                 {
                     return std::nullopt;
@@ -135,11 +134,11 @@ namespace foundry::apt
 
     GPointer<const Geometry> MovieData::geometry(std::uint32_t index, const ShapeCharacter& shape) const noexcept
     {
-        if (shape.Shape >= m_Entry->AptData)
+        if (shape.Shape >= m_Entry->AptData.address())
         {
             return GPointer<const Geometry>(shape.Shape);
         }
-        return m_Entry->Geometries ? GPointer<const Geometry>(m_Entry->Geometries->find(geometryKey(index))) : nullptr;
+        return m_Entry->Geometries ? m_Entry->Geometries->find(geometryKey(index)).as<const Geometry>() : nullptr;
     }
 
     MovieData::Texturing MovieData::texturing(const TexturedTriangles& mesh) const noexcept
@@ -149,13 +148,13 @@ namespace foundry::apt
             return { mesh.Texture, mesh.Mapping };
         }
         // Not loaded by Apt: from the image's space to its rectangle of its page.
-        const GPointer<const Image> image = m_Entry->Images ? GPointer<const Image>(m_Entry->Images->find(mesh.Image)) : nullptr;
+        const GPointer<const Image> image = m_Entry->Images ? m_Entry->Images->find(mesh.Image).as<const Image>() : nullptr;
         if (!image || image->Page >= m_Entry->PageCount || !m_Entry->Pages)
         {
             return {};
         }
         const Matrix& own = mesh.Mapping;
-        return { m_Entry->Pages[image->Page], { image->Width * own.A, image->Height * own.B, image->Width * own.C, image->Height * own.D, image->U + image->Width * own.X, image->V + image->Height * own.Y } };
+        return { m_Entry->Pages[image->Page].address(), { image->Width * own.A, image->Height * own.B, image->Width * own.C, image->Height * own.D, image->U + image->Width * own.X, image->V + image->Height * own.Y } };
     }
 
     std::optional<MovieData::Imported> MovieData::imported(std::uint32_t character) const noexcept
@@ -265,9 +264,6 @@ namespace foundry::apt
             PooledConstant = 8,
         };
 
-        // The constant file's count of values and the values, {type, value} each.
-        constexpr bjit::Address ConstantCount = 0x18;
-        constexpr bjit::Address ConstantItems = 0x1C;
         // Longer is not a timeline's script.
         constexpr std::uint32_t MostOperations = 64;
         constexpr std::uint32_t MostArguments = 4;
@@ -311,23 +307,22 @@ namespace foundry::apt
             return made;
         };
 
-        const bjit::Address constants = m_Entry->Constants;
+        const GPointer<const ConstantFile> constants = m_Entry->Constants;
         // A word of the constant file that points into it, as resolve does for Apt's data.
-        const auto inConstants = [constants](bjit::Address word)
+        const auto inConstants = [base = constants.address()](bjit::Address word)
         {
-            return word != 0 && word < constants ? constants + word : word;
+            return word != 0 && word < base ? base + word : word;
         };
         std::vector<std::uint32_t> pool;
         const auto constant = [&](std::uint32_t index, const auto& self) -> std::optional<Value>
         {
-            if (index >= *GPointer<const std::uint32_t>(constants + ConstantCount))
+            if (index >= constants->Count)
             {
                 return std::nullopt;
             }
-            const GPointer<const std::uint32_t> item(inConstants(*GPointer<const bjit::Address>(constants + ConstantItems)) + index * 8);
-            const std::uint32_t type = item[0];
-            const std::uint32_t value = item[1];
-            switch (type)
+            const ConstantFile::Item& item = GPointer<const ConstantFile::Item>(inConstants(constants->Items))[index];
+            const std::uint32_t value = item.Value;
+            switch (item.Type)
             {
             case StringConstant:
                 return Value::text(Value::Kind::Text, std::string(view(GPointer<const char>(inConstants(value)).get())));

@@ -7,7 +7,7 @@ namespace foundry
     class HookGroup;
 }
 
-namespace foundry::fixes::layout
+namespace black
 {
     struct WeaponInstance;
 }
@@ -21,10 +21,10 @@ namespace foundry::fixes
     public:
         // Its zoom moves from previous to next in a step of frameShare of the console's;
         // next may be changed.
-        virtual void zoom(layout::WeaponInstance& weapon, float previous, float& next, float frameShare) = 0;
+        virtual void zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare) = 0;
 
         // It fired, interval seconds before it may again.
-        virtual void shot(const layout::WeaponInstance& weapon, float interval) = 0;
+        virtual void shot(const black::WeaponInstance& weapon, float interval) = 0;
 
     protected:
         ~WeaponEvents() = default;

@@ -3,7 +3,7 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
-#include <foundry/fixes/ContainerLayout.hpp>
+#include <foundry/black/Container.hpp>
 
 #include <foundry/GPointer.hpp>
 #include <foundry/Padding.hpp>
@@ -208,6 +208,29 @@ namespace foundry::apt
 
     static_assert(offsetof(MovieCharacter, Characters) == 0x18 && offsetof(MovieCharacter, FrameMilliseconds) == 0x24 && offsetof(MovieCharacter, Exports) == 0x34);
 
+    // A movie's constant file, beside its Apt data: where the movie is in that data, and the
+    // values its scripts push by index. Its words point into it, as Apt's data's do: offsets
+    // until Apt loads the movie, then pointers.
+    struct ConstantFile
+    {
+        // A value: its type (MovieData's constant types) and the value or the word of its
+        // text.
+        struct Item
+        {
+            std::uint32_t Type;
+            std::uint32_t Value;
+        };
+
+        Padding<0x14> Unknown0;
+        // The movie's offset in Apt's data.
+        std::uint32_t Movie;
+        std::uint32_t Count;
+        // The word of the values.
+        bjit::Address Items;
+    };
+
+    static_assert(sizeof(ConstantFile::Item) == 8 && offsetof(ConstantFile, Movie) == 0x14 && offsetof(ConstantFile, Items) == 0x1C);
+
     // The commands a frame runs, in full, by their type.
     struct FrameCommandType
     {
@@ -310,7 +333,7 @@ namespace foundry::apt
 
         bjit::Address aptData() const noexcept
         {
-            return m_Entry->AptData;
+            return m_Entry->AptData.address();
         }
 
         const MovieCharacter& movie() const noexcept
@@ -394,7 +417,7 @@ namespace foundry::apt
         // registered: 0 where it has no such page.
         bjit::Address page(std::uint32_t index) const noexcept
         {
-            return m_Entry->Pages && index < m_Entry->PageCount ? m_Entry->Pages[index] : 0;
+            return m_Entry->Pages && index < m_Entry->PageCount ? m_Entry->Pages[index].address() : 0;
         }
 
         // Text the movie's data holds, as a field's or a label's, and where it is.
@@ -406,7 +429,7 @@ namespace foundry::apt
         }
 
     private:
-        MovieData(const fixes::layout::ContainerEntry::Data& entry, GPointer<const MovieCharacter> movie) noexcept :
+        MovieData(const black::ContainerEntry::Data& entry, GPointer<const MovieCharacter> movie) noexcept :
             m_Entry(&entry),
             m_Movie(movie)
         {
@@ -416,10 +439,11 @@ namespace foundry::apt
         // the movie, then a pointer.
         bjit::Address resolve(bjit::Address word) const noexcept
         {
-            return word != 0 && word < m_Entry->AptData ? m_Entry->AptData + word : word;
+            const bjit::Address base = m_Entry->AptData.address();
+            return word != 0 && word < base ? base + word : word;
         }
 
-        const fixes::layout::ContainerEntry::Data* m_Entry;
+        const black::ContainerEntry::Data* m_Entry;
         GPointer<const MovieCharacter> m_Movie;
     };
 }

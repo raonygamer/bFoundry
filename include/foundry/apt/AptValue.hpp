@@ -38,9 +38,12 @@ namespace foundry::apt
     {
         GPointer<StringData> Data;
 
+        // The buffer of every empty string, which also marks a free item in a NativeHash.
+        FOUNDRY_API static GPointer<StringData>::Resolved s_EmptyInternalData;
+
         bool empty() const noexcept
         {
-            return !Data || Data.address() == black::EAStringC::s_EmptyInternalData.address() || Data->Length == 0;
+            return !Data || Data.address() == s_EmptyInternalData.address() || Data->Length == 0;
         }
 
         std::string_view view() const noexcept
@@ -127,6 +130,8 @@ namespace foundry::apt
         apt::Value Value;
         EAString Text;
         GPointer<String> NextFree;
+
+        FOUNDRY_API static GFunction<GPointer<String>(GPointer<const char>)>::Resolved Create;
     };
 
     static_assert(offsetof(String, Text) == 0x08 && sizeof(String) == 0x10);
@@ -145,7 +150,7 @@ namespace foundry::apt
 
     static_assert(offsetof(Float, Number) == 0x08 && offsetof(Integer, Number) == 0x08);
 
-    // AptHashItem: one member. Key is black::EAStringC::s_EmptyInternalData, or null, where the item is free.
+    // AptHashItem: one member. Key is EAString::s_EmptyInternalData, or null, where the item is free.
     struct HashItem
     {
         EAString Key;
@@ -184,6 +189,12 @@ namespace foundry::apt
         // mpCurrentFunction: the script function running, which setVariable reads at
         // 0x100EA3.
         bjit::Address CurrentFunction;
+
+        // (this, context, global, lookInFunctionScope, member), the value in EAX and the
+        // EAStringC name in EDX.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::Register::EAX, GPointer<Value>>, InRegister<bjit::Register::EDX, GPointer<const EAString>>, GPointer<ActionInterpreter>, GPointer<Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved setVariable;
+        // (context, with, name, global, lookInFunctionScope, member), the interpreter in ECX.
+        FOUNDRY_API static GFunction<GPointer<Value>(InRegister<bjit::Register::ECX, GPointer<ActionInterpreter>>, GPointer<Value>, GPointer<Value>, GPointer<const EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved getVariable;
     };
 
     static_assert(offsetof(ActionInterpreter, CurrentFunction) == 0x30);
