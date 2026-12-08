@@ -204,7 +204,6 @@ add_library(bFoundry SHARED
     src/mods/VersionRange.cpp
     src/mods/ZIPReader.cpp
     src/platform/SharedLibrary.cpp
-    src/platform/SystemLanguage.cpp
     src/settings/Settings.cpp
     src/symbols/GSymbolTable.cpp
     src/text/CoverageRaster.cpp
@@ -283,6 +282,13 @@ add_library(bFoundry SHARED
     src/ui/screens/PressStartScene.cpp
     src/ui/screens/TitleMenuScene.cpp
 )
+# What differs between systems, in a folder for each.
+if(WIN32)
+    set(FOUNDRY_PLATFORM windows)
+else()
+    set(FOUNDRY_PLATFORM posix)
+endif()
+target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/SharedLibrary.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
