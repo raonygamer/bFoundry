@@ -27,7 +27,7 @@ namespace foundry::ui::debug
             switch (static_cast<bjit::LogCategory>(category))
             {
             case bjit::LogCategory::Translation:
-                return { .Tag = "bJIT jit", .Message = text, .Tint = Cyan };
+                return { .Tag = "bJIT", .Message = text, .Tint = Cyan };
             case bjit::LogCategory::Optimization:
                 return { .Tag = "Magnum", .Message = text, .Tint = Magenta };
             case bjit::LogCategory::Invalidation:
