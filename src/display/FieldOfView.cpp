@@ -88,8 +88,8 @@ namespace foundry::display
 
     bool widenView(HookGroup& hooks)
     {
-        constexpr std::array sites = { StoreView, CullingPlanes, ParticleSize };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the field of view", sites))
+        constexpr std::array Sites = { StoreView, CullingPlanes, ParticleSize };
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the field of view", Sites))
         {
             return false;
         }

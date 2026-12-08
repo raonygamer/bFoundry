@@ -71,8 +71,8 @@ namespace foundry::interface
 
     void Interface::installMenus()
     {
-        constexpr std::array sites = { Advance };
-        if (!black::AptAdvance || !apt::CIH::measureBounds || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", sites))
+        constexpr std::array Sites = { Advance };
+        if (!black::AptAdvance || !apt::CIH::measureBounds || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", Sites))
         {
             Logger::warn("interface: menu timing and layout disabled");
             return;
@@ -95,8 +95,8 @@ namespace foundry::interface
 
     void Interface::installDrawing()
     {
-        constexpr std::array sites = { Display };
-        if (!black::AptDisplay || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' motion", sites))
+        constexpr std::array Sites = { Display };
+        if (!black::AptDisplay || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' motion", Sites))
         {
             return;
         }

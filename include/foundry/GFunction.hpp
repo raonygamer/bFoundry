@@ -157,6 +157,47 @@ namespace foundry
                 return static_cast<T>(result.EAX);
             }
         }
+
+        // Calls the title function at address with arguments, as the parameters place them.
+        template <TitleResult R, TitleParameter... Parameters>
+        R callTitle(bjit::Address address, ParameterOf<Parameters>... arguments)
+        {
+            std::array<std::uint32_t, StackWordCount<Parameters...>> stack = {};
+            std::array<bjit::RegisterValue, RegisterCount<Parameters...>> registers = {};
+            [[maybe_unused]] std::size_t word = 0;
+            [[maybe_unused]] std::size_t held = 0;
+            [[maybe_unused]] const auto place = [&]<typename Parameter>(ParameterOf<Parameter> argument)
+            {
+                const std::uint64_t value = packArgument(argument);
+                if constexpr (IsInRegister<Parameter>)
+                {
+                    registers[held++] = { Parameter::Register, static_cast<std::uint32_t>(value) };
+                }
+                else
+                {
+                    stack[word++] = static_cast<std::uint32_t>(value);
+                    if constexpr (ArgumentWords<ParameterOf<Parameter>> == 2)
+                    {
+                        stack[word++] = static_cast<std::uint32_t>(value >> 32);
+                    }
+                }
+            };
+            (place.template operator()<Parameters>(arguments), ...);
+            bjit::Recompiler* const recompiler = s_TitleRecompiler;
+            if (!recompiler || !address)
+            {
+                throw TitleCallEnded();
+            }
+            const bjit::TitleCallResult result = recompiler->call(address, stack, registers);
+            if (result.Status != bjit::TitleCallStatus::Returned)
+            {
+                throw TitleCallEnded();
+            }
+            if constexpr (!std::is_void_v<R>)
+            {
+                return unpackResult<R>(result);
+            }
+        }
     }
 
     // A title function, called from any host thread as a host function is: on a title
@@ -198,41 +239,7 @@ namespace foundry
 
         R operator()(detail::ParameterOf<Parameters>... arguments) const
         {
-            std::array<std::uint32_t, ArgumentWords> stack = {};
-            std::array<bjit::RegisterValue, detail::RegisterCount<Parameters...>> registers = {};
-            [[maybe_unused]] std::size_t word = 0;
-            [[maybe_unused]] std::size_t held = 0;
-            [[maybe_unused]] const auto place = [&]<typename Parameter>(detail::ParameterOf<Parameter> argument)
-            {
-                const std::uint64_t value = detail::packArgument(argument);
-                if constexpr (detail::IsInRegister<Parameter>)
-                {
-                    registers[held++] = { Parameter::Register, static_cast<std::uint32_t>(value) };
-                }
-                else
-                {
-                    stack[word++] = static_cast<std::uint32_t>(value);
-                    if constexpr (detail::ArgumentWords<detail::ParameterOf<Parameter>> == 2)
-                    {
-                        stack[word++] = static_cast<std::uint32_t>(value >> 32);
-                    }
-                }
-            };
-            (place.template operator()<Parameters>(arguments), ...);
-            bjit::Recompiler* const recompiler = detail::s_TitleRecompiler;
-            if (!recompiler || !m_Address)
-            {
-                throw TitleCallEnded();
-            }
-            const bjit::TitleCallResult result = recompiler->call(m_Address, stack, registers);
-            if (result.Status != bjit::TitleCallStatus::Returned)
-            {
-                throw TitleCallEnded();
-            }
-            if constexpr (!std::is_void_v<R>)
-            {
-                return detail::unpackResult<R>(result);
-            }
+            return detail::callTitle<R, Parameters...>(m_Address, arguments...);
         }
 
     private:
@@ -273,6 +280,79 @@ namespace foundry
 
     private:
         bjit::CallingConvention m_Convention;
+    };
+
+    // A variadic title function, as the C library's: cdecl, its fixed parameters as
+    // GFunction's, then the arguments a call passes after them, placed on the stack by their
+    // types: GFunction<void(GPointer<const char>, ...)> is called as f(format, 1, 2.0).
+    template <detail::TitleResult R, detail::TitleParameter... Parameters>
+    class GFunction<R(Parameters..., ...)>
+    {
+    public:
+        class Resolved;
+
+        constexpr GFunction() noexcept = default;
+
+        constexpr GFunction(std::nullptr_t) noexcept
+        {
+        }
+
+        explicit constexpr GFunction(bjit::Address address) noexcept :
+            m_Address(address)
+        {
+        }
+
+        constexpr bjit::Address address() const noexcept
+        {
+            return m_Address;
+        }
+
+        explicit constexpr operator bool() const noexcept
+        {
+            return m_Address != 0;
+        }
+
+        friend constexpr bool operator==(GFunction, GFunction) noexcept = default;
+
+        template <detail::TitleArgument... Extra>
+        R operator()(detail::ParameterOf<Parameters>... arguments, Extra... extra) const
+        {
+            return detail::callTitle<R, Parameters..., Extra...>(m_Address, arguments..., extra...);
+        }
+
+    private:
+        bjit::Address m_Address = 0;
+    };
+
+    // One of the game's variadic functions, as GFunction<R(Parameters...)>::Resolved is one
+    // of its others. Always cdecl, so that the caller takes its arguments off.
+    template <detail::TitleResult R, detail::TitleParameter... Parameters>
+    class GFunction<R(Parameters..., ...)>::Resolved : public detail::ResolvedAddress
+    {
+    public:
+        using Signature = R(Parameters..., ...);
+
+        constexpr Resolved(std::string_view name, game::CodeSite site) noexcept :
+            ResolvedAddress(name, site, SymbolKind::Function)
+        {
+        }
+
+        static constexpr bjit::CallingConvention convention() noexcept
+        {
+            return bjit::CallingConvention::Cdecl;
+        }
+
+        // Null where it is not located.
+        GFunction function() const noexcept
+        {
+            return GFunction(address());
+        }
+
+        template <detail::TitleArgument... Extra>
+        R operator()(detail::ParameterOf<Parameters>... arguments, Extra... extra) const
+        {
+            return function()(arguments..., extra...);
+        }
     };
 
     static_assert(sizeof(GFunction<void()>) == 4 && std::is_trivially_copyable_v<GFunction<void()>>);

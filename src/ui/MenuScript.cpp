@@ -80,8 +80,7 @@ namespace foundry::ui
             return false;
         }
         // Variadic: one value after the count.
-        const GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, GPointer<apt::Value>)> call(black::AptCallFunctionWithValues.address());
-        call(path, method, nullptr, 1, button);
+        black::AptCallFunctionWithValues(path, method, nullptr, 1, button);
         return true;
     }
 

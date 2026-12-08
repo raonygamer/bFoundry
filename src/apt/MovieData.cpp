@@ -264,6 +264,16 @@ namespace foundry::apt
             PooledConstant = 8,
         };
 
+        // The operand of an action that lists words, as the constant pool's and pushed data's:
+        // their count, then the word of the list.
+        struct WordList
+        {
+            std::uint32_t Count;
+            bjit::Address Items;
+        };
+
+        static_assert(sizeof(WordList) == 8);
+
         // Longer is not a timeline's script.
         constexpr std::uint32_t MostOperations = 64;
         constexpr std::uint32_t MostArguments = 4;
@@ -320,7 +330,7 @@ namespace foundry::apt
             {
                 return std::nullopt;
             }
-            const ConstantFile::Item& item = GPointer<const ConstantFile::Item>(inConstants(constants->Items))[index];
+            const ConstantFile::Item item = GPointer<const ConstantFile::Item>(inConstants(constants->Items))[index];
             const std::uint32_t value = item.Value;
             switch (item.Type)
             {
@@ -493,16 +503,16 @@ namespace foundry::apt
                 at = operand + 4;
                 break;
             case ConstantPool: {
-                const std::uint32_t size = *GPointer<const std::uint32_t>(operand);
-                const GPointer<const std::uint32_t> items(resolve(*GPointer<const bjit::Address>(operand + 4)));
-                pool.assign(items.get(), items.get() + (items ? size : 0));
-                at = operand + 8;
+                const WordList& list = *GPointer<const WordList>(operand);
+                const GPointer<const std::uint32_t> items(resolve(list.Items));
+                pool.assign(items.get(), items.get() + (items ? list.Count : 0));
+                at = operand + sizeof(WordList);
                 break;
             }
             case PushData: {
-                const std::uint32_t size = *GPointer<const std::uint32_t>(operand);
-                const GPointer<const std::uint32_t> items(resolve(*GPointer<const bjit::Address>(operand + 4)));
-                for (std::uint32_t index = 0; items && index < size; ++index)
+                const WordList& list = *GPointer<const WordList>(operand);
+                const GPointer<const std::uint32_t> items(resolve(list.Items));
+                for (std::uint32_t index = 0; items && index < list.Count; ++index)
                 {
                     std::optional<Value> value = constant(items[index], constant);
                     if (!value)
@@ -511,7 +521,7 @@ namespace foundry::apt
                     }
                     stack.push_back(std::move(*value));
                 }
-                at = operand + 8;
+                at = operand + sizeof(WordList);
                 break;
             }
             case PushString:

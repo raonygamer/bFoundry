@@ -69,7 +69,7 @@ namespace foundry::mods
                     bounds.push_back({ Comparison::Less, upper });
                     continue;
                 }
-                constexpr std::pair<std::string_view, Comparison> tests[] = {
+                constexpr std::pair<std::string_view, Comparison> Tests[] = {
                     { "", Comparison::Equal },
                     { "=", Comparison::Equal },
                     { ">", Comparison::Greater },
@@ -77,8 +77,8 @@ namespace foundry::mods
                     { "<", Comparison::Less },
                     { "<=", Comparison::LessOrEqual },
                 };
-                const auto found = std::ranges::find(tests, test, &std::pair<std::string_view, Comparison>::first);
-                if (found == std::ranges::end(tests))
+                const auto found = std::ranges::find(Tests, test, &std::pair<std::string_view, Comparison>::first);
+                if (found == std::ranges::end(Tests))
                 {
                     return std::nullopt;
                 }

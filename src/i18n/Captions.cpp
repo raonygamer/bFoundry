@@ -43,16 +43,16 @@ namespace foundry::i18n
 
     std::string Captions::render(std::string_view text, bool caps) const
     {
-        thread_local Index index;
-        if (index.Owner != &m_Catalog || index.Revision != m_Catalog.revision())
+        thread_local Index s_Index;
+        if (s_Index.Owner != &m_Catalog || s_Index.Revision != m_Catalog.revision())
         {
-            refresh(index);
+            refresh(s_Index);
         }
-        if (const auto key = index.Keys.find(text); key != index.Keys.end())
+        if (const auto key = s_Index.Keys.find(text); key != s_Index.Keys.end())
         {
             return caps ? key->second.Upper : key->second.Text;
         }
-        if (index.Phrases.empty())
+        if (s_Index.Phrases.empty())
         {
             return std::string(text);
         }
@@ -61,7 +61,7 @@ namespace foundry::i18n
         {
             if (position == 0 || !word(text[position - 1]))
             {
-                const auto phrase = std::ranges::find_if(index.Phrases, [&](const Phrase& candidate)
+                const auto phrase = std::ranges::find_if(s_Index.Phrases, [&](const Phrase& candidate)
                 {
                     const std::size_t end = position + candidate.English.size();
                     return end <= text.size() && (end == text.size() || !word(text[end])) && std::ranges::equal(text.substr(position, candidate.English.size()), candidate.English, [](unsigned char a, unsigned char b)
@@ -69,7 +69,7 @@ namespace foundry::i18n
                         return std::toupper(a) == std::toupper(b);
                     });
                 });
-                if (phrase != index.Phrases.end())
+                if (phrase != s_Index.Phrases.end())
                 {
                     result += caps ? phrase->Upper : phrase->Text;
                     position += phrase->English.size();

@@ -101,8 +101,8 @@ namespace foundry::fixes
 
     void postDiscJobsInOrder(HookGroup& hooks)
     {
-        constexpr std::array sites = { StreamClose, UpdateClose, GeneralClose, UpdateRead, GeneralRead };
-        if (!black::SoundStreams::closed || !game::present(game::CodeSearch(*runner().Recompiler), "the disc jobs' order", sites))
+        constexpr std::array Sites = { StreamClose, UpdateClose, GeneralClose, UpdateRead, GeneralRead };
+        if (!black::SoundStreams::closed || !game::present(game::CodeSearch(*runner().Recompiler), "the disc jobs' order", Sites))
         {
             return;
         }

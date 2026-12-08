@@ -1,5 +1,7 @@
 #include <foundry/interface/artwork/PromptAtlas.hpp>
 
+#include <foundry/black/Black.hpp>
+
 #include <foundry/GFunction.hpp>
 #include <foundry/Logger.hpp>
 
@@ -17,9 +19,7 @@ namespace foundry::interface
         constexpr std::array<std::uint32_t, 3> MaskSides = { 32, 64, 128 };
         constexpr std::uintmax_t MostBytes = 16 * 1024 * 1024;
 
-        // The kernel's MmAllocateContiguousMemory, ordinal 165, stdcall, as the title calls
-        // it through its thunk table: memory the GPU reads, in the physical window.
-        constexpr bjit::Address AllocateContiguous = 0x80000000 | 165;
+        // Where the physical window of Kernel::MmAllocateContiguousMemory's memory starts.
         constexpr bjit::Address PhysicalWindow = 0x80000000;
 
         // A swizzled 1024 by 1024 A8R8G8B8 2D texture of one level, in DMA context A.
@@ -135,8 +135,8 @@ namespace foundry::interface
                     pixels[Spread[column + x] | (Spread[row + y] << 1)] = (std::uint32_t{ alpha } << 24) | 0xFFFFFFu;
                 }
             }
-            constexpr float side = Side;
-            m_Ink[index] = { static_cast<float>(column + left) / side, static_cast<float>(row + top) / side, static_cast<float>(column + right) / side, static_cast<float>(row + bottom) / side };
+            constexpr float Extent = Side;
+            m_Ink[index] = { static_cast<float>(column + left) / Extent, static_cast<float>(row + top) / Extent, static_cast<float>(column + right) / Extent, static_cast<float>(row + bottom) / Extent };
         }
         std::scoped_lock lock(m_Mutex);
         m_Pixels = std::move(pixels);
@@ -249,7 +249,7 @@ namespace foundry::interface
             return m_Texture;
         }
         const std::uint32_t bytes = static_cast<std::uint32_t>(m_Pixels.size() * sizeof(std::uint32_t));
-        const GPointer<std::uint8_t> block = GFunction<GPointer<std::uint8_t>(std::uint32_t)>(AllocateContiguous)(HeaderRoom + bytes);
+        const GPointer<std::uint8_t> block = black::Kernel::MmAllocateContiguousMemory(HeaderRoom + bytes);
         if (!block)
         {
             Logger::warn("interface: prompt artwork allocation failed in title memory");

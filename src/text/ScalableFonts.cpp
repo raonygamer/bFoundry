@@ -53,8 +53,8 @@ namespace foundry::text
         m_Folder(std::move(folder)),
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { interface::draw2d::BatchDraw, interface::draw2d::ApplyTextures };
-        if (!black::D3DDevice::SetTexture || !black::Batch2D::flush || !game::present(game::CodeSearch(recompiler), "scalable fonts", sites))
+        constexpr std::array Sites = { interface::draw2d::BatchDraw, interface::draw2d::ApplyTextures };
+        if (!black::D3DDevice::SetTexture || !black::Batch2D::flush || !game::present(game::CodeSearch(recompiler), "scalable fonts", Sites))
         {
             Logger::warn("text: scalable fonts disabled: 2D batch not hooked");
             return;

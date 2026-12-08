@@ -15,9 +15,9 @@ namespace foundry::display
 
     void RenderResolution::step(int steps) noexcept
     {
-        constexpr std::int32_t count = (MostPercent - LeastPercent) / Step + 1;
+        constexpr std::int32_t Count = (MostPercent - LeastPercent) / Step + 1;
         const std::int32_t index = (m_Percent - LeastPercent) / Step;
-        setPercent(LeastPercent + Step * (((index + steps) % count + count) % count));
+        setPercent(LeastPercent + Step * (((index + steps) % Count + Count) % Count));
     }
 
     std::string RenderResolution::label() const

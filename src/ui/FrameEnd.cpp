@@ -22,8 +22,8 @@ namespace foundry::ui
     FrameEnd::FrameEnd(bjit::Recompiler& recompiler) :
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { SceneFinished };
-        m_Present = game::present(game::CodeSearch(recompiler), "the frame's end", sites);
+        constexpr std::array Sites = { SceneFinished };
+        m_Present = game::present(game::CodeSearch(recompiler), "the frame's end", Sites);
         if (!m_Present)
         {
             return;

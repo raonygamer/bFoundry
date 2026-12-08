@@ -128,6 +128,15 @@ namespace black
         FOUNDRY_API static GPointer<void>::Resolved open;
     };
 
+    // The Xbox kernel's exports the title imports, which it calls through 0x80000000 | the
+    // export's ordinal, as bKRNL binds them.
+    struct Kernel
+    {
+        // MmAllocateContiguousMemory(size), ordinal 165: memory the GPU reads, in the
+        // physical window.
+        FOUNDRY_API static GFunction<GPointer<std::uint8_t>(std::uint32_t)>::Resolved MmAllocateContiguousMemory;
+    };
+
     // The XDK's Direct3D, where bRunner leaves it as the title's code.
     struct D3DDevice
     {
@@ -193,9 +202,9 @@ namespace black
 
     // (method, result, count, ...): calls method of the target whose path is in EAX with
     // count texts after it, and copies its result into result where that is not null.
-    FOUNDRY_API extern GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunction;
+    FOUNDRY_API extern GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunction;
     // As AptCallFunction, with count AptValue* after it.
-    FOUNDRY_API extern GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunctionWithValues;
+    FOUNDRY_API extern GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunctionWithValues;
     // (path, text): sets the variable at path from level 0 to text.
     FOUNDRY_API extern GFunction<void(GPointer<const char>, GPointer<const char>)>::Resolved AptSetVariable;
     // Castaway's _AptGetAnimationAtLevel: the movie at the level in EAX.

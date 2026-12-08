@@ -21,8 +21,8 @@ namespace foundry::ui
     FrontEndUpdate::FrontEndUpdate(bjit::Recompiler& recompiler) :
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { PageInput };
-        m_Present = game::present(game::CodeSearch(recompiler), "the front end's update", sites);
+        constexpr std::array Sites = { PageInput };
+        m_Present = game::present(game::CodeSearch(recompiler), "the front end's update", Sites);
         if (!m_Present)
         {
             return;

@@ -208,19 +208,19 @@ namespace foundry::text
         }
         // Quantized edge pixels can give the two ends of an axis-aligned side
         // slightly different optimal coordinates. Test one shared coordinate.
-        constexpr double alphaStep = 1. / 15.;
+        constexpr double AlphaStep = 1. / 15.;
         for (auto& ring : paths)
             for (std::size_t i = 0; i < ring.size(); ++i)
             {
                 auto &a = ring[i], &b = ring[(i + 1) % ring.size()];
                 const auto d = b - a;
-                if (d.length() < 1. || std::min(std::abs(d.X), std::abs(d.Y)) > 2 * alphaStep)
+                if (d.length() < 1. || std::min(std::abs(d.X), std::abs(d.Y)) > 2 * AlphaStep)
                     continue;
                 const bool vertical = std::abs(d.X) < std::abs(d.Y);
                 auto &first = vertical ? a.X : a.Y, &last = vertical ? b.X : b.Y;
                 const auto oldFirst = first, oldLast = last, mean = (first + last) * .5;
                 first = last = mean;
-                if (std::abs(mean - std::round(mean)) < alphaStep * .5)
+                if (std::abs(mean - std::round(mean)) < AlphaStep * .5)
                     first = last = std::round(mean);
                 const auto proposal = fit.measure(paths);
                 if (proposal.Cost <= error.Cost + .001 && proposal.Peak <= std::max(.075, error.Peak) && proposal.OpaqueErrors <= error.OpaqueErrors)
@@ -233,7 +233,7 @@ namespace foundry::text
             }
         if (error.Peak > .105)
         {
-            if (error.Peak > 2 * alphaStep)
+            if (error.Peak > 2 * AlphaStep)
                 return false;
             // At an acute tip the sampled boundary has more freedom than its two
             // supporting lines. Charge the simpler model at most one BC2 alpha
@@ -256,7 +256,7 @@ namespace foundry::text
             std::size_t sides = 0, commands = 0;
             for (const auto& path : paths) sides += path.size();
             for (const auto& contour : outline) commands += contour.size();
-            if (sides * 3 > commands || error.Cost > original.Cost + sides * alphaStep * alphaStep)
+            if (sides * 3 > commands || error.Cost > original.Cost + sides * AlphaStep * AlphaStep)
                 return false;
         }
         if (error.Cost > .0008 * cell.W * cell.H || !ContourGeometry::preservesTopology(paths, outline))
@@ -270,7 +270,7 @@ namespace foundry::text
             auto fitted = std::move(paths[i]);
             paths[i] = ContourGeometry::flatten(outline[i], .18);
             const auto traced = fit.measure(paths);
-            if (error.Cost > traced.Cost + fitted.size() * alphaStep * alphaStep)
+            if (error.Cost > traced.Cost + fitted.size() * AlphaStep * AlphaStep)
                 return false;
             paths[i] = std::move(fitted);
         }

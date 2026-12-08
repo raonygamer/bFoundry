@@ -60,8 +60,8 @@ namespace foundry::fixes
 
     void timeMenusInFrameTime(HookGroup& hooks)
     {
-        constexpr std::array sites = { MenuStep };
-        if (game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing", sites))
+        constexpr std::array Sites = { MenuStep };
+        if (game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing", Sites))
         {
             hooks.hookInstruction(MenuStep.Address, &stepMenus);
         }

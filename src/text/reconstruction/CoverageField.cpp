@@ -15,7 +15,7 @@ namespace foundry::text
         const auto target = m_Values;
         auto refined = m_Values;
         // Fit the subpixel threshold to the area coverage recorded for each texel.
-        constexpr int samples = 4;
+        constexpr int Samples = 4;
         for (unsigned pass = 0; pass < 4; ++pass)
         {
             for (int y = 0; y < cell.H; ++y)
@@ -24,13 +24,13 @@ namespace foundry::text
                 {
                     const auto index = (y + 1) * m_Width + x + 1;
                     float area = 0;
-                    for (int sy = 0; sy < samples; ++sy)
-                        for (int sx = 0; sx < samples; ++sx)
+                    for (int sy = 0; sy < Samples; ++sy)
+                        for (int sx = 0; sx < Samples; ++sx)
                         {
-                            float value = sample(x + (sx + .5) / samples - .5, y + (sy + .5) / samples - .5);
-                            area += std::clamp((value - .5f) * samples + .5f, 0.f, 1.f);
+                            float value = sample(x + (sx + .5) / Samples - .5, y + (sy + .5) / Samples - .5);
+                            area += std::clamp((value - .5f) * Samples + .5f, 0.f, 1.f);
                         }
-                    refined[index] = std::clamp(m_Values[index] + .7f * (target[index] - area / (samples * samples)), -.5f, 1.5f);
+                    refined[index] = std::clamp(m_Values[index] + .7f * (target[index] - area / (Samples * Samples)), -.5f, 1.5f);
                 }
             }
             m_Values.swap(refined);

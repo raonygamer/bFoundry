@@ -38,7 +38,7 @@ namespace foundry::ui::options
     // One row of a mod's settings page. Every setting is a whole number: 0 or 1, a number,
     // or the index of a choice. Buttons, status lines and tabs hold no value and are not
     // kept.
-    struct ModSetting
+    struct FOUNDRY_API ModSetting
     {
         // Its name in the mod's settings, in lowercase snake_case; a tab's names its page.
         std::string Key;

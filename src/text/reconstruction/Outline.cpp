@@ -58,14 +58,14 @@ namespace foundry::text
             face.Pixels.size() != std::size_t(face.Width) * face.Height)
             return {};
         const auto width = (cell.W + 2 * Margin) * Density, height = (cell.H + 2 * Margin) * Density;
-        constexpr int bits = std::numeric_limits<potrace_word>::digits;
-        const int stride = (width + bits - 1) / bits;
+        constexpr int Bits = std::numeric_limits<potrace_word>::digits;
+        const int stride = (width + Bits - 1) / Bits;
         GlyphGeometry geometry(face, cell);
         std::vector<potrace_word> words(stride * height);
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x)
                 if (geometry.contains((x + .5) / Density - Margin - .5, (y + .5) / Density - Margin - .5))
-                    words[y * stride + x / bits] |= static_cast<potrace_word>(1) << (bits - 1 - x % bits);
+                    words[y * stride + x / Bits] |= static_cast<potrace_word>(1) << (Bits - 1 - x % Bits);
         potrace_bitmap_t bitmap = { width, height, stride, words.data() };
         std::unique_ptr<potrace_param_t, decltype(&potrace_param_free)> params(potrace_param_default(), potrace_param_free);
         if (!params)
@@ -104,8 +104,8 @@ namespace foundry::text
         auto polygon = outline;
         PolygonCoverage::Error polygonError = {};
         const bool hasPolygon = PolygonFit::refine(polygon, face, cell, &polygonError);
-        constexpr double alphaStep = 1. / 15.;
-        if (hasPolygon && polygonError.Peak <= alphaStep)
+        constexpr double AlphaStep = 1. / 15.;
+        if (hasPolygon && polygonError.Peak <= AlphaStep)
             return polygon;
         GlyphRegions::refine(outline, face, cell);
         const bool fittedSides = RoundedFit::refine(outline, face, cell);
@@ -115,7 +115,7 @@ namespace foundry::text
             Polygons paths;
             for (const auto& contour : outline) paths.push_back(ContourGeometry::flatten(contour, .12));
             const auto curveError = PolygonCoverage(face, cell).measure(paths);
-            if (curveError.Cost + alphaStep * alphaStep >= polygonError.Cost || curveError.Peak >= polygonError.Peak)
+            if (curveError.Cost + AlphaStep * AlphaStep >= polygonError.Cost || curveError.Peak >= polygonError.Peak)
                 return polygon;
         }
         return outline;

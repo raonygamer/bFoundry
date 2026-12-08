@@ -65,8 +65,8 @@ namespace foundry::fixes
 
     void serviceStreamsInTurn(HookGroup& hooks)
     {
-        constexpr std::array sites = { ReadCallback, ReadDone, CloseCallback, CloseDone };
-        if (!black::SoundStreams::service || !black::SoundStreams::closed || !black::SoundStreams::readFinished || !game::present(game::CodeSearch(*runner().Recompiler), "the sound streams' turns", sites))
+        constexpr std::array Sites = { ReadCallback, ReadDone, CloseCallback, CloseDone };
+        if (!black::SoundStreams::service || !black::SoundStreams::closed || !black::SoundStreams::readFinished || !game::present(game::CodeSearch(*runner().Recompiler), "the sound streams' turns", Sites))
         {
             return;
         }

@@ -15,9 +15,11 @@
 #include <foundry/input/settings/KeyboardSettings.hpp>
 
 #include <foundry/HookGroup.hpp>
+#include <foundry/Padding.hpp>
 
 #include <array>
 #include <chrono>
+#include <cstddef>
 
 namespace foundry::input
 {
@@ -34,6 +36,15 @@ namespace foundry::input
         // controller in EBX and the weapon in hand at [esp+0x18]: mov al, [esp+0x16];
         // test al, al; jne.
         constexpr game::CodeSite Latch = { 0x001EC903, "8A 44 24 16 84 C0 0F 85 EB" };
+
+        // The aim's update's stack there.
+        struct LatchFrame
+        {
+            Padding<0x18> Unknown0;
+            GPointer<const black::WeaponInstance> Weapon;
+        };
+
+        static_assert(offsetof(LatchFrame, Weapon) == 0x18);
         // The aim assist's pull towards a target, and the code past it, where it skips to
         // without one: mov eax, [edi+0xEC].
         constexpr game::CodeSite TargetAssist = { 0x001DCDAB, "8B 87 EC 00 00 00 8B" };
@@ -56,8 +67,8 @@ namespace foundry::input
 
     bool CameraInput::install(HookGroup& hooks)
     {
-        constexpr std::array sites = { Stick, Turn, Latch, TargetAssist, AfterTargetAssist, ControllerAssist, AfterControllerAssist };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the camera's input", sites))
+        constexpr std::array Sites = { Stick, Turn, Latch, TargetAssist, AfterTargetAssist, ControllerAssist, AfterControllerAssist };
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the camera's input", Sites))
         {
             return false;
         }
@@ -95,7 +106,7 @@ namespace foundry::input
         hooks.hookInstruction(Latch.Address, [this](bjit::InstructionContext& context)
         {
             auto& look = *bjit::toPointer<black::LookController>(context.registerValue(bjit::Register::EBX));
-            const auto weapon = bjit::load<GPointer<const black::WeaponInstance>>(context.registerValue(bjit::Register::ESP) + 0x18);
+            const GPointer<const black::WeaponInstance> weapon = bjit::toPointer<const LatchFrame>(context.registerValue(bjit::Register::ESP))->Weapon;
             const bool supportsZoom = weapon && weapon->Optics && weapon->Optics->Zoom != 1.f;
             const bool keyboard = m_Parts.Device.keyboardActive();
             aim(look, keyboard, keyboard ? m_Parts.Keyboard.holdAim() : m_Parts.Controller.holdAim(), supportsZoom, m_Parts.Triggers.aim());

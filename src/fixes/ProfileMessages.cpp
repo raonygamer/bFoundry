@@ -77,8 +77,8 @@ namespace foundry::fixes
 
     void shortenProfileMessages(HookGroup& hooks)
     {
-        constexpr std::array sites = { ShowMessage, MessageShown, StartWork, HoldExpired, HoldAnswered };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "profile messages' hold", sites))
+        constexpr std::array Sites = { ShowMessage, MessageShown, StartWork, HoldExpired, HoldAnswered };
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "profile messages' hold", Sites))
         {
             return;
         }

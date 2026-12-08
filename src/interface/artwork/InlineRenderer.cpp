@@ -84,13 +84,13 @@ namespace foundry::interface
 
     bool InlineRenderer::install(HookGroup& hooks, HUDPlacement& hud)
     {
-        constexpr std::array sites = { TextRectangles };
+        constexpr std::array Sites = { TextRectangles };
         if (!black::Draw2D::text || !black::Batch2D::texturedRectangles || !black::Pickups::layOutLine || !black::Batch2D::flush || !black::Draw2D::applyMaterial)
         {
             Logger::warn("interface: inline prompt artwork disabled: 2D text drawing not found");
             return false;
         }
-        if (!m_Atlas.loaded() || !game::present(game::CodeSearch(*runner().Recompiler), "the prompts' artwork in text", sites))
+        if (!m_Atlas.loaded() || !game::present(game::CodeSearch(*runner().Recompiler), "the prompts' artwork in text", Sites))
         {
             return false;
         }
@@ -115,10 +115,12 @@ namespace foundry::interface
         TextCall& draw = *GPointer<TextCall>(stack);
         LayoutCall& layout = *GPointer<LayoutCall>(stack);
         const GPointer<InlineFont::Run> run = pickup ? layout.Run : nullptr;
-        const GPointer<const black::Font> source = pickup ? (run ? run->Face : nullptr) : draw.Face;
-        const GPointer<const char16_t> characters = pickup ? (run ? run->String : nullptr) : draw.Text;
+        GPointer<const black::Font> source = draw.Face;
+        GPointer<const char16_t> characters = draw.Text;
         if (pickup)
         {
+            source = run ? run->Face : nullptr;
+            characters = run ? run->String : nullptr;
             s_Pickup = false;
         }
         if (!source || !characters)

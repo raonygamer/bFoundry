@@ -9,11 +9,13 @@
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
+#include <foundry/Padding.hpp>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
 #include <optional>
@@ -212,6 +214,15 @@ namespace foundry::fixes
             }
         }
 
+        // The sound's stack at its entry: the return address, then its arguments.
+        struct HoldSoundFrame
+        {
+            Padding<8> Unknown0;
+            float Seconds;
+        };
+
+        static_assert(offsetof(HoldSoundFrame, Seconds) == 8);
+
         void holdSound(bjit::InstructionContext& context)
         {
             const black::World* world = black::World::get();
@@ -219,8 +230,8 @@ namespace foundry::fixes
             {
                 return;
             }
-            auto* duration = bjit::toPointer<float>(context.registerValue(bjit::Register::ESP) + 8);
-            *duration = FrameClock::wholeFrames(*duration, world->Timer.Delta);
+            float& seconds = bjit::toPointer<HoldSoundFrame>(context.registerValue(bjit::Register::ESP))->Seconds;
+            seconds = FrameClock::wholeFrames(seconds, world->Timer.Delta);
         }
 
         void zoom(bjit::InstructionContext& context)
@@ -292,8 +303,8 @@ namespace foundry::fixes
             Logger::warn("fixes: weapon timing disabled: updates not found");
             return;
         }
-        constexpr std::array sites = { FireReturns[0], FireReturns[1], FireReturns[2], FireReturns[3], FireReturns[4], AnimateReturns[0], AnimateReturns[1], AnimateReturns[2], HoldSound, Zoom, Recoil, BeginSway, EndSway, ReloadBlur };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "weapons' timing", sites))
+        constexpr std::array Sites = { FireReturns[0], FireReturns[1], FireReturns[2], FireReturns[3], FireReturns[4], AnimateReturns[0], AnimateReturns[1], AnimateReturns[2], HoldSound, Zoom, Recoil, BeginSway, EndSway, ReloadBlur };
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "weapons' timing", Sites))
         {
             return;
         }
@@ -331,8 +342,8 @@ namespace foundry::fixes
 
     void movePlayerInFrameTime(HookGroup& hooks)
     {
-        constexpr std::array sites = { Movement };
-        if (game::present(game::CodeSearch(*runner().Recompiler), "the player's movement", sites))
+        constexpr std::array Sites = { Movement };
+        if (game::present(game::CodeSearch(*runner().Recompiler), "the player's movement", Sites))
         {
             hooks.hookInstruction(Movement.Address, &move);
         }

@@ -425,11 +425,11 @@ namespace foundry::interface
             return std::nullopt;
         }
         const std::uint32_t index = image - 1;
-        constexpr float tile = 1.f / PromptAtlas::Grid;
-        const float u = static_cast<float>(index % PromptAtlas::Grid) * tile;
-        const float v = static_cast<float>(index / PromptAtlas::Grid) * tile;
+        constexpr float Tile = 1.f / PromptAtlas::Grid;
+        const float u = static_cast<float>(index % PromptAtlas::Grid) * Tile;
+        const float v = static_cast<float>(index / PromptAtlas::Grid) * Tile;
         const SpriteRect& ink = m_Atlas.ink(index);
-        return AtlasImage{ texture.address(), { u, v, u + tile, v + tile }, .5f - (.5f * (ink.Left + ink.Right) - u) / tile, .5f - (.5f * (ink.Top + ink.Bottom) - v) / tile };
+        return AtlasImage{ texture.address(), { u, v, u + Tile, v + Tile }, .5f - (.5f * (ink.Left + ink.Right) - u) / Tile, .5f - (.5f * (ink.Top + ink.Bottom) - v) / Tile };
     }
 
     void GameCanvas::sprite(std::uint32_t image, float x, float y, float width, float height, float opacity)

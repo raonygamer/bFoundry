@@ -142,7 +142,7 @@ namespace black
         static FrontEndState* get() noexcept
         {
             Game* const game = Game::get();
-            return game ? reinterpret_cast<FrontEndState*>(&game->FrontEndState) : nullptr;
+            return game ? bjit::toPointer<FrontEndState>(bjit::toAddress(&game->FrontEndState)) : nullptr;
         }
     };
 

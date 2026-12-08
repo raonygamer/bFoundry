@@ -167,7 +167,7 @@ namespace foundry::apt
         GPointer<const char> File;
         GPointer<const char> Name;
         std::uint32_t Character;
-        Padding<4> Unknown0C;
+        Padding<4> UnknownC;
     };
 
     static_assert(sizeof(Import) == 0x10);

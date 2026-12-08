@@ -48,8 +48,8 @@ namespace foundry::fixes
 
     void countSoundsInConsoleFrames(HookGroup& hooks)
     {
-        constexpr std::array sites = { CountDown, StepDelay, StepByteDelays[0], StepByteDelays[1], StepByteDelays[2], StepByteDelays[3] };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the sounds' delays", sites))
+        constexpr std::array Sites = { CountDown, StepDelay, StepByteDelays[0], StepByteDelays[1], StepByteDelays[2], StepByteDelays[3] };
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the sounds' delays", Sites))
         {
             return;
         }

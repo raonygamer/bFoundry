@@ -87,6 +87,13 @@ namespace black
 
     static_assert(offsetof(World, Local) == 0x30);
 
+    // A state the game is in, as its loop enters and updates it; past its start, each
+    // state's layout is its own, as FrontEndState's.
+    struct GameState
+    {
+        Padding<0x10> Unknown0;
+    };
+
     // The game, which keeps the clock the front end's films and the player's animations
     // take their steps from (0x17B314, 0x206180), the state it is in, which its loop
     // (0x20F6E5) updates each frame, the profile's options and the fonts it loads.
@@ -110,10 +117,10 @@ namespace black
         std::uint8_t NewMission;
         Padding<0x20220 - 0x2020F> Unknown2020F;
         // The front end's state, which State points at while the game is in it.
-        Padding<0x10> FrontEndState;
+        GameState FrontEndState;
         Padding<0x20F78 - 0x20230> Unknown20230;
         // The mission's state, which loads the level and plays it (0x1241C0, 0x20DE06).
-        Padding<0x10> MissionState;
+        GameState MissionState;
         Padding<0x21070 - 0x20F88> Unknown20F88;
         // The state the game is in, which entering the next (0x20D3B7) changes.
         GPointer<void> State;

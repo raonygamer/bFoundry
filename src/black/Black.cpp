@@ -112,6 +112,9 @@ namespace black
     constinit GPointer<void>::Resolved SoundStreams::readFinished = { "SoundStreams::readFinished", { 0x00141090, "8B 44 24 04 8B 50 0C 56" }, SymbolKind::Function };
 
     // StringTable::lookup is called on it (0x11A695).
+    // An import, which no code shows.
+    constinit GFunction<GPointer<std::uint8_t>(std::uint32_t)>::Resolved Kernel::MmAllocateContiguousMemory = { "Kernel::MmAllocateContiguousMemory", Stdcall, { 0x80000000 | 165, {} } };
+
     constinit GPointer<bjit::Address>::Resolved StringTable::current = { "StringTable::current", 0x002D45D8 };
     constinit GPointer<std::uint32_t>::Resolved StringTable::hashTable = { "StringTable::hashTable", 0x002AC908 };
 
@@ -230,13 +233,12 @@ namespace black
     // there are 11; null while the table is not loaded (the byte at 0x2F3B0E).
     constinit GFunction<GPointer<const char>(InRegister<bjit::Register::ECX, bjit::Address>, std::uint32_t)>::Resolved StringTable::lookup = { "StringTable::lookup", Stdcall, { 0x001F3A80, "A0 ? ? ? ? 84 C0 53 8B 5C 24 08 75 06 33 C0 5B C2 04 00 56 57 8B F1" } };
 
-
     // Makes an AptString of each argument and pushes them on the interpreter's stack, then
     // strcpy's the result.
-    constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunction = { "AptCallFunction", Cdecl, { 0x00101420, "81 EC 94 00 00 00 85 C0 53 56 57 74" } };
+    constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunction = { "AptCallFunction", { 0x00101420, "81 EC 94 00 00 00 85 C0 53 56 57 74" } };
     // Which Castaway's Apt no longer has: pushes its arguments on the interpreter's stack as
     // they are, each AddRef'd (0x10130A).
-    constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t)>::Resolved AptCallFunctionWithValues = { "AptCallFunctionWithValues", Cdecl, { 0x00101260, "81 EC 88 00 00 00 85 C0 53 55 56 57 74 ? 50 8D 5C 24 14 E8" } };
+    constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunctionWithValues = { "AptCallFunctionWithValues", { 0x00101260, "81 EC 88 00 00 00 85 C0 53 55 56 57 74 ? 50 8D 5C 24 14 E8" } };
     // Which Castaway's Apt no longer has: through setVariable (0x101881).
     constinit GFunction<void(GPointer<const char>, GPointer<const char>)>::Resolved AptSetVariable = { "AptSetVariable", Cdecl, { 0x00101790, "51 53 56 8B 35 ? ? ? ? 33 DB 3B F3 57 0F 84" } };
     // Walks gpPool's levels.
@@ -263,7 +265,7 @@ namespace black
 
     std::span<foundry::detail::ResolvedAddress* const> symbols() noexcept
     {
-        static constinit const auto All = std::to_array<foundry::detail::ResolvedAddress*>({
+        static constinit const auto s_Symbols = std::to_array<foundry::detail::ResolvedAddress*>({
             &Allocator::malloc,
             &Allocator::realloc,
             &Allocator::free,
@@ -309,6 +311,7 @@ namespace black
             &foundry::apt::String::Create,
             &foundry::apt::AnimationPool::runActions,
             &foundry::apt::CIH::measureBounds,
+            &Kernel::MmAllocateContiguousMemory,
             &AptCallFunction,
             &AptCallFunctionWithValues,
             &AptSetVariable,
@@ -380,6 +383,6 @@ namespace black
             &gAptFuncs,
             &installAptFuncs,
         });
-        return All;
+        return s_Symbols;
     }
 }

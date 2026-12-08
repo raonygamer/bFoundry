@@ -73,8 +73,8 @@ namespace foundry::fixes
 
     bool FrameClock::install(HookGroup& hooks)
     {
-        constexpr std::array sites = { UpdateTimer, RetailStep, TimerUpdated };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the frame clock", sites))
+        constexpr std::array Sites = { UpdateTimer, RetailStep, TimerUpdated };
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the frame clock", Sites))
         {
             return false;
         }

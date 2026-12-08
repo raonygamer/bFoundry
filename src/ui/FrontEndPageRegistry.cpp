@@ -1,6 +1,7 @@
 #include <foundry/ui/FrontEndPageRegistry.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/Padding.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/events/EventBus.hpp>
@@ -17,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <cstddef>
 #include <cstring>
 #include <optional>
 #include <utility>
@@ -25,6 +27,15 @@ namespace foundry::ui
 {
     namespace
     {
+        // aptLoadMovie's stack at its entry: the return address, then the movie's name.
+        struct LoadMovieFrame
+        {
+            Padding<4> Unknown0;
+            GPointer<const char> Movie;
+        };
+
+        static_assert(offsetof(LoadMovieFrame, Movie) == 4);
+
         // A widescreen TV's movie is named with this after the movie's name.
         constexpr std::string_view WideSuffix = "_wide";
         // The front end's levels, as it names them where it loads a movie into one
@@ -110,15 +121,15 @@ namespace foundry::ui
             {
                 return;
             }
-            auto* const argument = bjit::toPointer<std::uint32_t>(context.registerValue(bjit::Register::ESP) + 4);
-            const GPointer<const char> loaded(*argument);
+            LoadMovieFrame& frame = *bjit::toPointer<LoadMovieFrame>(context.registerValue(bjit::Register::ESP));
+            const GPointer<const char> loaded = frame.Movie;
             if (load(*level, movieOf(view(loaded.get())), loaded))
             {
-                *argument = black::FrontEnd::emptyMovie.address();
+                frame.Movie = GPointer<const char>(black::FrontEnd::emptyMovie.address());
             }
         });
-        constexpr std::array sites = { LeavingCheck };
-        if (game::present(game::CodeSearch(recompiler), "front end pages playing out", sites))
+        constexpr std::array Sites = { LeavingCheck };
+        if (game::present(game::CodeSearch(recompiler), "front end pages playing out", Sites))
         {
             m_Hooks.hookInstruction(LeavingCheck.Address, [this](bjit::InstructionContext& context)
             {

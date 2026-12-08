@@ -20,8 +20,8 @@ namespace foundry::fixes
     FilmUpdate::FilmUpdate(bjit::Recompiler& recompiler) :
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { Update };
-        m_Present = game::present(game::CodeSearch(recompiler), "the front end's film update", sites);
+        constexpr std::array Sites = { Update };
+        m_Present = game::present(game::CodeSearch(recompiler), "the front end's film update", Sites);
     }
 
     bool FilmUpdate::add(std::string_view needs, Handler handler)

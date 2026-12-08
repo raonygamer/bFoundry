@@ -1,0 +1,175 @@
+# The CONVENTIONS.md rules a compiler's view of the code can check: the naming table, and the
+# rules on game memory, guest types, exports and layout as clang-query checks. Run
+# bash tools/lint.sh, which CI runs too; the custom checks need clang-tidy 23.1.5 with
+# --experimental-custom-checks, which the script passes.
+#
+# The game's symbols, GPointer<T>::Resolved and GFunction<Sig>::Resolved, are named by the
+# game's own names (Game functions), so the variable rules leave them out.
+Checks: >-
+  -*,
+  readability-identifier-naming,
+  portability-restrict-system-includes,
+  custom-*
+WarningsAsErrors: '*'
+CheckOptions:
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.UnionCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.EnumConstantCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.TypedefCase: CamelCase
+  # The standard library's spellings, which its protocols look for.
+  readability-identifier-naming.TypeAliasIgnoredRegexp: '^(is_transparent|value_type|size_type|difference_type|iterator|const_iterator|reference|const_reference|pointer|const_pointer|iterator_category|element_type|char_type|traits_type)$'
+  readability-identifier-naming.TypeTemplateParameterCase: CamelCase
+  readability-identifier-naming.ValueTemplateParameterCase: CamelCase
+  readability-identifier-naming.TemplateTemplateParameterCase: CamelCase
+  readability-identifier-naming.FunctionCase: camelBack
+  readability-identifier-naming.GlobalFunctionCase: camelBack
+  # The entry point bRunner looks the runtime up by.
+  readability-identifier-naming.GlobalFunctionIgnoredRegexp: '^RunnerQueryRuntime$'
+  readability-identifier-naming.MethodCase: camelBack
+  readability-identifier-naming.PublicMemberCase: CamelCase
+  readability-identifier-naming.ProtectedMemberCase: CamelCase
+  readability-identifier-naming.ProtectedMemberPrefix: m_
+  readability-identifier-naming.PrivateMemberCase: CamelCase
+  readability-identifier-naming.PrivateMemberPrefix: m_
+  readability-identifier-naming.ConstexprVariableCase: CamelCase
+  readability-identifier-naming.LocalVariableCase: camelBack
+  # A static local is static storage: custom-static-storage-name names it.
+  readability-identifier-naming.LocalVariableIgnoredRegexp: '^s_[A-Z][A-Za-z0-9]*$'
+  readability-identifier-naming.LocalConstantCase: camelBack
+  readability-identifier-naming.LocalConstantIgnoredRegexp: '^s_[A-Z][A-Za-z0-9]*$'
+  readability-identifier-naming.ParameterCase: camelBack
+  readability-identifier-naming.ParameterPackCase: camelBack
+  readability-identifier-naming.ConstantParameterCase: camelBack
+  # The system's own headers belong to platform/ (src/platform/.clang-tidy).
+  portability-restrict-system-includes.Includes: '*,-windows.h,-Windows.h,-winternl.h,-shlobj.h,-shellapi.h,-knownfolders.h,-psapi.h,-io.h,-direct.h,-unistd.h,-dlfcn.h,-pthread.h,-fcntl.h,-poll.h,-signal.h,-sched.h,-pwd.h,-dirent.h,-sys/*,-linux/*'
+CustomChecks:
+  # Formatting: a chain of ? : breaks across aligned lines.
+  - Name: chained-conditional
+    Query: |
+      match conditionalOperator(anyOf(
+        hasTrueExpression(ignoringParenImpCasts(conditionalOperator())),
+        hasFalseExpression(ignoringParenImpCasts(conditionalOperator())))).bind("chain")
+    Diagnostic:
+      - BindName: chain
+        Message: chained conditional operator; use if/else, a switch or a function
+        Level: Warning
+  # Naming: internal variables with static storage are s_ followed by PascalCase.
+  - Name: static-storage-name
+    Query: |
+      match varDecl(
+        anyOf(hasStaticStorageDuration(), hasThreadStorageDuration()),
+        unless(isConstexpr()),
+        unless(parmVarDecl()),
+        unless(isImplicit()),
+        unless(allOf(hasDeclContext(cxxRecordDecl()), isPublic())),
+        unless(hasType(qualType(hasDeclaration(cxxRecordDecl(hasName("Resolved")))))),
+        unless(matchesName("::s_[A-Z][A-Za-z0-9]*$"))).bind("variable")
+    Diagnostic:
+      - BindName: variable
+        Message: variable with static storage is named s_ followed by PascalCase
+        Level: Warning
+  # Naming: a public static data member is PascalCase.
+  - Name: public-static-member-name
+    Query: |
+      match varDecl(
+        hasDeclContext(cxxRecordDecl()),
+        isPublic(),
+        hasStaticStorageDuration(),
+        unless(isConstexpr()),
+        unless(hasType(qualType(hasDeclaration(cxxRecordDecl(hasName("Resolved")))))),
+        unless(matchesName("::[A-Z][A-Za-z0-9]*$"))).bind("member")
+    Diagnostic:
+      - BindName: member
+        Message: public static data member is PascalCase
+        Level: Warning
+  # Naming: acronyms are uppercase wherever they appear, but where a camelCase name starts
+  # with one, as hdrAvailable.
+  - Name: acronym-case
+    Query: |
+      match namedDecl(
+        unless(isImplicit()),
+        unless(namespaceDecl()),
+        unless(isExpansionInSystemHeader()),
+        unless(varDecl(hasType(qualType(hasDeclaration(cxxRecordDecl(hasName("Resolved"))))))),
+        anyOf(
+          matchesName("::[^:]*[a-z0-9_](Abi|Api|Dpi|Dxr|Fov|Fps|Fsr|Gpu|Hdr|Hud|Id|Json|Rgb|Rgba|Sdl|Sha|Ui|Url|Utf|Uuid|Xml)([A-Z0-9_][^:]*)?$"),
+          matchesName("::(Abi|Api|Dpi|Dxr|Fov|Fps|Fsr|Gpu|Hdr|Hud|Json|Rgb|Rgba|Sdl|Sha|Ui|Url|Utf|Uuid|Xml)([A-Z0-9_][^:]*)?$"))).bind("name")
+    Diagnostic:
+      - BindName: name
+        Message: acronym in an identifier is uppercase
+        Level: Warning
+  # Game memory layouts: unknown regions are Padding named Unknown and their offset.
+  - Name: padding-name
+    Query: |
+      match fieldDecl(
+        hasType(qualType(hasDeclaration(classTemplateSpecializationDecl(hasName("::foundry::Padding"))))),
+        unless(matchesName("::Unknown(0|[1-9A-F][0-9A-F]*)$"))).bind("padding")
+    Diagnostic:
+      - BindName: padding
+        Message: padding is named Unknown followed by its offset in uppercase hexadecimal, without leading zeros
+        Level: Warning
+  # Guest types: pointer fields are GPointer.
+  - Name: pointer32
+    Query: |
+      match declaratorDecl(hasType(qualType(hasDeclaration(classTemplateSpecializationDecl(hasName("::bjit::Pointer32")))))).bind("pointer")
+    Diagnostic:
+      - BindName: pointer
+        Message: use GPointer for a pointer into game memory
+        Level: Warning
+  # Game memory layouts: no address arithmetic by a constant at a call site.
+  - Name: address-arithmetic
+    Query: |
+      let offset ignoringParenImpCasts(binaryOperator(hasAnyOperatorName("+", "-"), hasEitherOperand(ignoringParenImpCasts(integerLiteral()))))
+      match expr(anyOf(
+        cxxConstructExpr(hasType(qualType(hasDeclaration(classTemplateSpecializationDecl(hasName("::foundry::GPointer"))))), hasArgument(0, offset)),
+        callExpr(callee(functionDecl(hasAnyName("::bjit::toPointer", "::bjit::load", "::bjit::store"))), hasArgument(0, offset)))).bind("address")
+    Diagnostic:
+      - BindName: address
+        Message: address arithmetic at a call site; declare the memory's layout and use its field
+        Level: Warning
+  # Guest types: a game function is a named GFunction symbol, not an address.
+  - Name: raw-function-address
+    Query: |
+      match cxxConstructExpr(
+        hasType(qualType(hasDeclaration(classTemplateSpecializationDecl(hasName("::foundry::GFunction"))))),
+        hasArgument(0, expr(hasType(isInteger()))),
+        unless(isExpansionInFileMatching("/include/foundry/GFunction[.]hpp$"))).bind("function")
+    Diagnostic:
+      - BindName: function
+        Message: GFunction made from an address; declare the function as a symbol in black
+        Level: Warning
+  # Scene layout: nodes are placed by their parent's arrangement.
+  - Name: layout-absolute
+    Query: |
+      match memberExpr(
+        member(fieldDecl(hasName("Absolute"), hasParent(cxxRecordDecl(hasName("::foundry::ui::scene::Layout"))))),
+        unless(isExpansionInFileMatching("/ui/scene/"))).bind("absolute")
+    Diagnostic:
+      - BindName: absolute
+        Message: Layout::Absolute takes a node out of its parent's arrangement; use an overlaying container or a child
+        Level: Warning
+  # Organization: what a public header declares and a source defines is exported.
+  - Name: missing-export
+    Query: |
+      let unexported unless(hasAttr("attr::Visibility"))
+      let public isExpansionInFileMatching("/include/foundry/")
+      match decl(public, anyOf(
+        functionDecl(
+          unless(cxxMethodDecl()), unless(isDefinition()), unless(isDeleted()), unless(isStaticStorageClass()),
+          unless(isInAnonymousNamespace()), unless(hasParent(friendDecl())), unless(hasParent(functionTemplateDecl())),
+          unless(isTemplateInstantiation()), unexported),
+        cxxRecordDecl(
+          isDefinition(), unexported, unless(isTemplateInstantiation()), unless(hasParent(classTemplateDecl())),
+          unless(hasAncestor(cxxRecordDecl(hasAttr("attr::Visibility")))),
+          has(decl(anyOf(
+            cxxMethodDecl(unless(isDefinition()), unless(isDeleted()), unless(isDefaulted()), unless(isPure()), unexported),
+            varDecl(unless(isConstexpr()), unexported)))))
+        )).bind("declaration")
+    Diagnostic:
+      - BindName: declaration
+        Message: defined out of line in the runtime, but not exported; mark it FOUNDRY_API
+        Level: Warning

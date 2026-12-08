@@ -74,13 +74,13 @@ namespace foundry::interface
 
     bool HUDPlacement::install(HookGroup& hooks)
     {
-        constexpr std::array sites = { ItemDraw, FlashBegin, FlashEnd, PlayerList };
+        constexpr std::array Sites = { ItemDraw, FlashBegin, FlashEnd, PlayerList };
         if (!black::Draw2D::begin || !black::Draw2D::end || !black::HUDList::draw || !black::Batch2D::solidRectangles || !black::Batch2D::texturedStrip || !black::Batch2D::texturedRectangles)
         {
             Logger::warn("interface: HUD placement disabled: 2D drawing not found");
             return false;
         }
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the HUD's placement", sites))
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the HUD's placement", Sites))
         {
             return false;
         }

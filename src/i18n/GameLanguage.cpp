@@ -77,8 +77,8 @@ namespace foundry::i18n
 
     bool GameLanguage::install(HookGroup& hooks)
     {
-        constexpr std::array sites = { SetLanguage, SetLanguageAgain, BankPath, StreamPath, SpeechCheck };
-        if (!m_Disc || !game::present(game::CodeSearch(*runner().Recompiler), "the game's language", sites))
+        constexpr std::array Sites = { SetLanguage, SetLanguageAgain, BankPath, StreamPath, SpeechCheck };
+        if (!m_Disc || !game::present(game::CodeSearch(*runner().Recompiler), "the game's language", Sites))
         {
             return false;
         }
@@ -195,8 +195,8 @@ namespace foundry::i18n
         };
 
         // The game asks for a bank as each mission loads, on its loading thread.
-        thread_local std::array<Cached, LevelSlots> cache;
-        Cached& entry = cache[mission];
+        thread_local std::array<Cached, LevelSlots> s_Cache;
+        Cached& entry = s_Cache[mission];
         const std::uint64_t revision = m_Catalog.revision();
         if (revision != entry.Revision)
         {

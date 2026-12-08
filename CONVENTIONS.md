@@ -78,6 +78,12 @@ Do not chain the conditional operator (`a ? x : b ? y : z`): clang-format always
 
 Initialize a variable or a data member with ` = `, a braced list included: `constexpr GAddress TitleFade = { 0x000D71A0 };`, `std::array<float, 2> Travel = {};`, not `TitleFade{ 0x000D71A0 }`. Braces without ` = ` are for temporaries and constructor initializer lists, as `return { left, top };` or `m_Hooks(recompiler)`, and for types whose constructor is explicit.
 
+## Checks
+
+Check the sources against these conventions with clang-tidy 23.1 and the repository's `.clang-tidy`: run `bash tools/lint.sh` on a configured build, the superproject's `out/build/linux-release` by default or the build directory given, with sources after it to check only those. CI runs the same check. clang-tidy compiles each source as the build does, so it checks what the compiler sees: the naming table, acronyms, padding names, `GPointer` fields, address arithmetic and raw function addresses at call sites, `Layout::Absolute`, chained conditionals, system headers outside `platform/`, and the exports of public headers. It cannot check how a variable is initialized (` = ` before braces), the wording of logs, the roles classes are named for, or file names: keep those by hand.
+
+A new check gets a breach in `tools/lint/Violations.cpp`, or in the public header beside it, marked `// expect: <check>`. The script first checks that each marked breach raises its check and nothing else does, so that a check that stops matching fails the lint instead of passing everything.
+
 ## Logs
 
 Logs are for someone reading a terminal or a log file to find what happened, not prose addressed to a reader. The documentation style of comments does not apply to them.

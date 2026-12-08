@@ -10,7 +10,7 @@ namespace foundry::input
         {
             return false;
         }
-        constexpr auto pushed = [](std::int32_t value)
+        constexpr auto Pushed = [](std::int32_t value)
         {
             return value < -16000 || value > 16000;
         };
@@ -18,7 +18,7 @@ namespace foundry::input
         {
             return pressure > 0x20;
         });
-        if (pad.Buttons != 0 || pushed(pad.LeftX) || pushed(pad.LeftY) || pushed(pad.RightX) || pushed(pad.RightY) || pressed || aimPressed)
+        if (pad.Buttons != 0 || Pushed(pad.LeftX) || Pushed(pad.LeftY) || Pushed(pad.RightX) || Pushed(pad.RightY) || pressed || aimPressed)
         {
             return select(false);
         }

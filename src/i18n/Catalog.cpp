@@ -236,8 +236,15 @@ namespace foundry::i18n
             for (const nlohmann::json& record : document.value("resources", nlohmann::json::array()))
             {
                 const std::string domain = record.at("domain").get<std::string>();
-                const Domain kind = domain == "speech" ? Domain::Speech : domain == "game_text" ? Domain::GameText
-                                                                                                : Domain::Interface;
+                Domain kind = Domain::Interface;
+                if (domain == "speech")
+                {
+                    kind = Domain::Speech;
+                }
+                else if (domain == "game_text")
+                {
+                    kind = Domain::GameText;
+                }
                 const std::string file = assetPath(directory, record.at("path").get<std::string>()).string();
                 const std::string language = record.at("language").get<std::string>();
                 const std::string key = record.at("key").get<std::string>();

@@ -113,11 +113,22 @@ namespace black
 
     static_assert(offsetof(HUDComponent, Next) == 0x08 && offsetof(HUDComponent, Anchor) == 0x10);
 
+    // A HUD's list of items.
+    struct HUDList
+    {
+        Padding<0x60> Unknown0;
+
+        // Draws a HUD's items, the list in ECX.
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved draw;
+    };
+
+    static_assert(sizeof(HUDList) == 0x60);
+
     // The player's HUD, whose list of items HUDList::draw draws.
     struct PlayerHUD
     {
         Padding<0x40> Unknown0;
-        Padding<0x60> List;
+        HUDList List;
         GPointer<HUDComponent> Components;
 
         // Where each anchor its components are placed by sits.
@@ -138,10 +149,4 @@ namespace black
 
     static_assert(offsetof(PlayerHUD, List) == 0x40 && offsetof(PlayerHUD, Components) == 0xA0);
 
-    // A HUD's list of items.
-    struct HUDList
-    {
-        // Draws a HUD's items, the list in ECX.
-        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved draw;
-    };
 }

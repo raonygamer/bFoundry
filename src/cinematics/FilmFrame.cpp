@@ -87,8 +87,8 @@ namespace foundry::cinematics
 
     bool fitFilms(HookGroup& hooks)
     {
-        constexpr std::array sites = { SubmitFilm };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "fitting the films to the frame", sites))
+        constexpr std::array Sites = { SubmitFilm };
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "fitting the films to the frame", Sites))
         {
             return false;
         }

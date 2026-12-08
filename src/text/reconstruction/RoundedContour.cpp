@@ -88,7 +88,8 @@ namespace foundry::text
                 if (left.Count < 6 || right.Count < 6)
                     continue;
                 const double rise = right.mean() - left.mean(), height = std::abs(rise);
-                const unsigned turn = dir % 2 ? (rise > 0 ? 0 : 2) : (rise > 0 ? 1 : 3);
+                // Odd directions turn 0 or 2, even ones 1 or 3, by the rise's sign.
+                const unsigned turn = (rise > 0 ? 0u : 2u) + (dir % 2 ? 0u : 1u);
                 if (height < .32 || height > 1.3 || turn == previous || turn == next)
                     continue;
                 const double a = left.deviation(), b = right.deviation();

@@ -56,7 +56,7 @@ namespace foundry::apt
         template <std::convertible_to<std::string_view>... Arguments>
         bool call(std::string_view target, std::string_view method, const Arguments&... arguments)
         {
-            const std::array<std::string_view, sizeof...(Arguments) + 2> texts{ target, method, std::string_view(arguments)... };
+            const std::array<std::string_view, sizeof...(Arguments) + 2> texts = { target, method, std::string_view(arguments)... };
             std::array<GPointer<const char>, texts.size()> staged = {};
             if (!black::AptCallFunction || !stage(texts, staged))
             {
@@ -78,8 +78,6 @@ namespace foundry::apt
 
     private:
         using Text = GPointer<const char>;
-        template <std::size_t>
-        using TextAt = Text;
 
         // Copies texts into title memory, each a C string, for staged to point at: valid
         // until the next call stages others.
@@ -88,10 +86,8 @@ namespace foundry::apt
         template <std::size_t... Indices>
         bool callFunction(std::span<const Text> staged, std::index_sequence<Indices...>)
         {
-            // Variadic, with the target in EAX. It copies the result into result unbounded, so
-            // none is asked for.
-            const GFunction<void(InRegister<bjit::Register::EAX, Text>, Text, GPointer<char>, std::int32_t, TextAt<Indices>...)> function(black::AptCallFunction.address());
-            function(staged[0], staged[1], nullptr, static_cast<std::int32_t>(sizeof...(Indices)), staged[Indices + 2]...);
+            // It copies the result into result unbounded, so none is asked for.
+            black::AptCallFunction(staged[0], staged[1], nullptr, static_cast<std::int32_t>(sizeof...(Indices)), staged[Indices + 2]...);
             return true;
         }
 

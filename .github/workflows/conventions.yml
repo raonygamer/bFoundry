@@ -1,0 +1,32 @@
+name: C++ conventions
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      # The runtime builds against bRunner, whose configuration needs SDL's development files.
+      - uses: actions/checkout@v4
+        with:
+          repository: raonygamer/bRunner
+          path: .bRunner
+          submodules: recursive
+      - run: >-
+          sudo apt-get update && sudo apt-get install -y ninja-build g++-14
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev
+          libwayland-dev libxkbcommon-dev wayland-protocols libdecor-0-dev libegl1-mesa-dev libgl-dev libdrm-dev libgbm-dev
+          libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install clang-tidy==23.1.6
+      # Configuring writes the compile commands clang-tidy reads; nothing is built.
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBRUNNER_SOURCE_DIR="$PWD/.bRunner"
+      - run: bash tools/lint.sh build

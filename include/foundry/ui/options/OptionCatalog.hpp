@@ -155,7 +155,7 @@ namespace foundry::ui::options
     };
 
     // A page of options, as an entry of the game's options menu, or a link, opens it.
-    struct OptionPage
+    struct FOUNDRY_API OptionPage
     {
         // Its entry's label and the page's title, in the menus' capitals.
         std::string Title;

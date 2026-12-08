@@ -7,9 +7,11 @@
 #include <foundry/game/CodeSite.hpp>
 
 #include <foundry/HookGroup.hpp>
+#include <foundry/Padding.hpp>
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 
@@ -124,11 +126,22 @@ namespace foundry::fixes
             }
         }
 
+        // The joint's return's stack there: the joint's limits, low and high.
+        struct LimitsFrame
+        {
+            Padding<0x60> Unknown0;
+            black::Vector3 Low;
+            Padding<0x80 - 0x6C> Unknown6C;
+            black::Vector3 High;
+        };
+
+        static_assert(offsetof(LimitsFrame, Low) == 0x60 && offsetof(LimitsFrame, High) == 0x80);
+
         void returnWithinLimits(bjit::InstructionContext& context)
         {
-            const bjit::Address stack = context.registerValue(bjit::Register::ESP);
-            auto* low = bjit::toPointer<black::Vector3>(stack + 0x60);
-            auto* high = bjit::toPointer<black::Vector3>(stack + 0x80);
+            LimitsFrame& frame = *bjit::toPointer<LimitsFrame>(context.registerValue(bjit::Register::ESP));
+            black::Vector3* const low = &frame.Low;
+            black::Vector3* const high = &frame.High;
             const float share = FrameClock::share();
             for (std::size_t axis = 0; axis < low->size(); axis++)
             {
@@ -160,8 +173,8 @@ namespace foundry::fixes
 
     void stepPhysicsInFrameTime(HookGroup& hooks)
     {
-        constexpr std::array sites = { UpdateWorld, BodyDamping, LinearLimit, AngularLimit, CountRest, JointGap, JointReturn, FirstLow, FirstHigh, NextLow, NextHigh, ContactReach, FirstLookAhead, NextLookAhead };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the dynamics' step", sites))
+        constexpr std::array Sites = { UpdateWorld, BodyDamping, LinearLimit, AngularLimit, CountRest, JointGap, JointReturn, FirstLow, FirstHigh, NextLow, NextHigh, ContactReach, FirstLookAhead, NextLookAhead };
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "the dynamics' step", Sites))
         {
             return;
         }
@@ -238,8 +251,8 @@ namespace foundry::fixes
 
     void stepDebrisInFrameTime(HookGroup& hooks)
     {
-        constexpr std::array sites = { UpdateDebris, ShardLifetime, ShardDelay, ShardSpin, ShardTurn, ShardVelocity, ShardPosition };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "debris' step", sites))
+        constexpr std::array Sites = { UpdateDebris, ShardLifetime, ShardDelay, ShardSpin, ShardTurn, ShardVelocity, ShardPosition };
+        if (!game::present(game::CodeSearch(*runner().Recompiler), "debris' step", Sites))
         {
             return;
         }

@@ -22,8 +22,8 @@ namespace foundry::mods
         m_Manager(manager),
         m_Hooks(recompiler)
     {
-        constexpr std::array sites = { FrontEndUpdate };
-        if (!game::present(game::CodeSearch(recompiler), "the mods' activation", sites))
+        constexpr std::array Sites = { FrontEndUpdate };
+        if (!game::present(game::CodeSearch(recompiler), "the mods' activation", Sites))
         {
             Logger::warn("mods: activation disabled: gameplay not detected");
             return;

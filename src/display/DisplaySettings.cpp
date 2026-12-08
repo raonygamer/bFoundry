@@ -39,9 +39,9 @@ namespace foundry::display
         {
             m_Active.Mode = static_cast<runner::WindowMode>(known - ModeKeys.begin());
         }
-        constexpr std::int64_t most = std::numeric_limits<std::uint32_t>::max();
-        const auto width = static_cast<std::uint32_t>(m_Settings.integer(Section, "width", 0, 0, most));
-        const auto height = static_cast<std::uint32_t>(m_Settings.integer(Section, "height", 0, 0, most));
+        constexpr std::int64_t Most = std::numeric_limits<std::uint32_t>::max();
+        const auto width = static_cast<std::uint32_t>(m_Settings.integer(Section, "width", 0, 0, Most));
+        const auto height = static_cast<std::uint32_t>(m_Settings.integer(Section, "height", 0, 0, Most));
         if (width != 0 && height != 0)
         {
             m_Active.Size = { width, height };
