@@ -81,11 +81,16 @@ namespace foundry::input
         static Layout defaults();
         std::string join(const Keys& keys, bool labelled) const;
         void store(std::size_t action, Keys keys);
+        std::shared_ptr<const Layout> snapshot() const;
+        void publish(std::shared_ptr<const Layout> layout);
 
         const DesktopKeys& m_Keys;
         const KeyboardSettings& m_Settings;
         Settings& m_File;
-        std::atomic<std::shared_ptr<const Layout>> m_Layout;
+        // Readers take the layout under a lock of their own, not as an atomic shared_ptr, which
+        // not every standard library has (Android's libc++ lacks it).
+        mutable std::mutex m_LayoutMutex;
+        std::shared_ptr<const Layout> m_Layout;
         std::mutex m_Edit;
         std::atomic<std::uint64_t> m_Revision = 0;
     };

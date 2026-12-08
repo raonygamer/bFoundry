@@ -23,7 +23,7 @@ namespace foundry::input
         {
             (*layout)[i] = parse(m_File.text(Section, KeyboardLayout::Actions[i].ID, KeyboardLayout::Actions[i].Defaults));
         }
-        m_Layout.store(std::move(layout));
+        publish(std::move(layout));
     }
 
     KeyboardMapping::Keys KeyboardMapping::parse(std::string_view list)
@@ -69,12 +69,24 @@ namespace foundry::input
         return list;
     }
 
+    std::shared_ptr<const KeyboardMapping::Layout> KeyboardMapping::snapshot() const
+    {
+        std::scoped_lock lock(m_LayoutMutex);
+        return m_Layout;
+    }
+
+    void KeyboardMapping::publish(std::shared_ptr<const Layout> layout)
+    {
+        std::scoped_lock lock(m_LayoutMutex);
+        m_Layout = std::move(layout);
+    }
+
     void KeyboardMapping::store(std::size_t action, Keys keys)
     {
-        auto updated = std::make_shared<Layout>(*m_Layout.load());
+        auto updated = std::make_shared<Layout>(*snapshot());
         m_File.setText(Section, KeyboardLayout::Actions[action].ID, join(keys, false));
         (*updated)[action] = std::move(keys);
-        m_Layout.store(std::move(updated));
+        publish(std::move(updated));
         m_Revision.fetch_add(1, std::memory_order_relaxed);
     }
 
@@ -90,7 +102,7 @@ namespace foundry::input
         }
         {
             std::scoped_lock lock(m_Edit);
-            const Keys& current = (*m_Layout.load())[action];
+            const Keys& current = (*snapshot())[action];
             std::array<KeyCode, 2> slots = {};
             std::copy_n(current.begin(), std::min(current.size(), slots.size()), slots.begin());
             if (key == slots[1 - slot])
@@ -131,13 +143,13 @@ namespace foundry::input
         {
             m_File.setText(Section, action.ID, action.Defaults);
         }
-        m_Layout.store(std::make_shared<Layout>(defaults()));
+        publish(std::make_shared<Layout>(defaults()));
         m_Revision.fetch_add(1, std::memory_order_relaxed);
     }
 
     bool KeyboardMapping::bound(std::string_view id, KeyCode key) const
     {
-        const auto layout = m_Layout.load();
+        const auto layout = snapshot();
         for (std::size_t i = 0; i < layout->size(); i++)
         {
             if (KeyboardLayout::Actions[i].ID == id)
@@ -150,13 +162,13 @@ namespace foundry::input
 
     std::string KeyboardMapping::labels(std::size_t action) const
     {
-        const auto layout = m_Layout.load();
+        const auto layout = snapshot();
         return action < layout->size() ? join((*layout)[action], true) : std::string();
     }
 
     std::string KeyboardMapping::buttonKey(std::int32_t button) const
     {
-        const auto layout = m_Layout.load();
+        const auto layout = snapshot();
         for (std::size_t i = 0; i < layout->size(); i++)
         {
             const Keys& keys = (*layout)[i];
@@ -176,7 +188,7 @@ namespace foundry::input
 
     bool KeyboardMapping::anyHeld() const
     {
-        const auto layout = m_Layout.load();
+        const auto layout = snapshot();
         return std::ranges::any_of(*layout, [this](const Keys& keys)
         {
             return std::ranges::any_of(keys, [this](KeyCode key)
@@ -189,7 +201,7 @@ namespace foundry::input
     KeyboardSample KeyboardMapping::sample(bool playing, bool menu, bool typing) const
     {
         KeyboardSample result;
-        const auto layout = m_Layout.load();
+        const auto layout = snapshot();
         bool walk = false;
         std::array<std::int32_t, 8> directions = {};
         for (std::size_t i = 0; i < layout->size(); i++)
