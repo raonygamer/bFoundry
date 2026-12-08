@@ -121,10 +121,12 @@ function(foundry_add_mod target)
     )
     configure_file("${MOD_MANIFEST}" "${MOD_PACKAGE_DIR}/mod.json" @ONLY)
 
+    # Libraries of earlier names go; the other system's, built into the same package by its
+    # own build, stays, as a package carries one for each system.
     file(GLOB stale LIST_DIRECTORIES false "${MOD_PACKAGE_DIR}/*.so" "${MOD_PACKAGE_DIR}/*.dll")
     foreach(file IN LISTS stale)
         get_filename_component(name "${file}" NAME)
-        if(NOT name STREQUAL library)
+        if(NOT name STREQUAL linux AND NOT name STREQUAL windows)
             file(REMOVE "${file}")
         endif()
     endforeach()
