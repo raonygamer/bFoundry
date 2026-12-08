@@ -8,7 +8,9 @@ It is drawn as the front end's menus are, smaller: a panel on the left in the cu
 
 At its top, what the game is in: the front end, a mission (its name, level, stage and difficulty) or a load between them; the page the front end shows, NATIVE where a runtime scene stands in for its movie, MOVIE where the game's movie shows, and the page asked for while a transition runs; and the film playing, by its number in the film table and its file name, with the player's state.
 
-Under them, a notice says why the last row could not act.
+Under them, a notice says why the last row could not act, or how to fly or carry.
+
+The tabs are MISSIONS, PLAYER, ENEMIES, FILMS and PAGES. PLAYER and ENEMIES act in a mission.
 
 ## MISSIONS
 
@@ -16,6 +18,37 @@ The tab it opens on.
 
 - **DIFFICULTY** steps through EASY, NORMAL, HARD and BLACK OPS (`Game::Difficulty`, 0x2014C), for the next mission started.
 - Then the campaign's eight missions, in the game's order (`Mission::levels`, 0x288648), by number and name, the one being played tagged PLAYING. Selecting one starts it from its first stage, whether it is unlocked or not, and closes the overlay, as Blackout Legacy's debug panel did: it sets the level, stage 1 and the byte StartNewMission sets (`Game::Level`, `Stage`, `NewMission`, 0x2020C to 0x2020E), then, in the front end, runs StartNewMission past its level 0 (`Mission::startNew`, 0x20DE00), which plays the level's opening film through the FMVPlayer page and then loads it; in a mission, runs the pause menu's RESTART (`Mission::restart`, 0x124190), which loads it at once. Not before PRESS START has taken a controller (`Input::map`), while the front end changes pages, or during a load. Starting one discards the run being played.
+
+## PLAYER
+
+What the debug overlay does to the player in a mission (`foundry::debug::MissionTools`, `src/debug/`), on the title's thread at the end of each frame:
+
+- **FREE CAMERA** flies the world's camera away from the player (`debug::FreeCamera`). Turning it on gives the input back to the game, the overlay left shown, so that it flies at once: the mouse turns it, W, A, S and D move it, Space and Ctrl raise and lower it, and Shift makes it four times faster. Meanwhile the player's controls hold still (`ControllerPorts::Capturer::FreeCamera`), the mouse's motion turns the camera, not the player's view (`DesktopWindow::setDiverted`), and the weapon in hand is not drawn. It flies after the camera's own update (`GameCamera::update`, 0xD2F40), which goes on, by rewriting its frame, while the display's camera looks through the player's (`Display::Camera` targets `Camera::View`, with `Camera::Active` set). It lands, back on the player, when turned off, and wherever the camera is not the player's, as when the level changes. While the overlay or another scene takes the input, it holds still. F7 focuses the overlay again.
+- **CAMERA SPEED** steps through 2, 4, 8, 16, 32 and 64 metres a second.
+- **MOVE TO CAMERA** puts the player's feet 1.7 m below the camera, facing where it looks, as the game's scripts place characters (`Character::place`, 0x1CCCA0), and lands it.
+- **INVULNERABLE** keeps the player's flag that ignores damage (`Character::Invulnerable`, +0x8F2) set.
+- **ENDLESS AMMO** holds the weapon in hand's rounds at the most it has had.
+- **HEAL** gives the player back the most health they have had, which its tag shows with their health now.
+
+## ENEMIES
+
+The characters the AI runs in the mission, the squad's and the enemies' (`debug::EnemyDirector`): its 16 brains (`AIManager::current`, 0x2D1988), each named by its index and the character it runs.
+
+- **FREEZE ALL** stops every character the AI runs thinking, aiming and firing: their brains' thinking (`AIBrain::think`, 0x1E5F70) is skipped and their trigger let go, but for a character dying or leaving, which still needs it.
+- **AI IGNORES ME** scores the player below any target (`TargetRecord::score`, 0x193CF0), so that the enemies leave the player alone, but where a target set says otherwise.
+- **REMOVE ALL ENEMIES** takes every enemy out of the level, as the level's scripts do (`AIBrain::Remove`); the squad stays.
+- Then each character, its tag its health, how it fires, and FROZEN or CARRIED. Selecting one shows its rows; the first goes back.
+  - **TARGETS** shows who it goes after: ME, another character, A POINT the level marks, or NOBODY.
+  - **FREEZE** freezes it alone.
+  - **CARRY** holds it 5 m in front of the camera each frame, facing it, and gives the input back to the game, so that looking around, or flying, carries it; turned off, it drops.
+  - **BRING HERE** puts it 6 m ahead of the camera, facing it, on the player's floor, or below the camera while it flies.
+  - **GO TO** puts the player 4 m short of it, looking as the camera does.
+  - **HEAL** gives it the health of a new character, 100.
+  - **SET TARGET** steps through its own choice, the player and each other character: the target set is scored above any other, and added to its targets (`AIBrain::remember`, 0x1A7930), which it otherwise refuses for a member of its own side, for as long as the target lives. Characters can be set on each other.
+  - **REMOVE** takes it out of the level.
+  - **WEAPON** rows arm it with each weapon the game knows (`WeaponDatabase`, 0x2D12D0), by the game's numbering; the one held is tagged HELD. As the game's own swap does (0x1E88B9): the weapon's model first (`Character::setWeaponModel`, 0x1C5CD0), then its weapon instance given back (`WeaponInstance::release`, 0x1C2A30) and made the other weapon in place (`WeaponInstance::initialize`, 0x1C9FA0), loaded as the weapon is given. A weapon whose model the level has not loaded is refused, and the character keeps its own. How it fires is the AI's choice, which may keep the way it fired before.
+
+What is set for a character is forgotten once another character takes its brain, and a target set once the target dies.
 
 ## FILMS
 

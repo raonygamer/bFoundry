@@ -24,6 +24,11 @@
 #include <memory>
 #include <optional>
 
+namespace foundry::debug
+{
+    class MissionTools;
+}
+
 namespace foundry::ui::debug
 {
     class DebugOverlay;
@@ -133,6 +138,8 @@ namespace foundry
         // The scenes in place of the front end's movies, which it takes off before the stack
         // goes, and before the mods, which may replace movies.
         ui::FrontEndPageRegistry m_Pages;
+        // What F7's does in a mission, with its hooks.
+        std::unique_ptr<debug::MissionTools> m_MissionTools;
         // F7's, over the pages, whose scene it takes off first.
         std::unique_ptr<ui::debug::DebugOverlay> m_Debug;
         mods::ModManager m_Mods;

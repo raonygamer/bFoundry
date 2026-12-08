@@ -70,7 +70,7 @@ namespace foundry::ui::scene
         clear();
         if (m_Controls)
         {
-            m_Controls->ports().setCaptured(false);
+            m_Controls->ports().setCaptured(input::ControllerPorts::Capturer::Scenes, false);
         }
         if (m_TextInput)
         {
@@ -382,7 +382,7 @@ namespace foundry::ui::scene
         }
         if (m_Controls)
         {
-            m_Controls->ports().setCaptured(m_Capturing);
+            m_Controls->ports().setCaptured(input::ControllerPorts::Capturer::Scenes, m_Capturing);
             if (m_Capturing)
             {
                 m_Controls->window().setMenu(true);

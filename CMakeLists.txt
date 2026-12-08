@@ -116,6 +116,11 @@ add_library(bFoundry SHARED
     src/black/Black.cpp
     src/cinematics/FilmFrame.cpp
     src/cinematics/IntroSkip.cpp
+    src/debug/CharacterPlacement.cpp
+    src/debug/EnemyDirector.cpp
+    src/debug/FreeCamera.cpp
+    src/debug/MissionTools.cpp
+    src/debug/PlayerDirector.cpp
     src/display/DisplaySettings.cpp
     src/display/FieldOfView.cpp
     src/display/GameBrightness.cpp

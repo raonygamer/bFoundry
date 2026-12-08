@@ -3,6 +3,9 @@
 #include <foundry/apt/AptCharacter.hpp>
 #include <foundry/apt/AptValue.hpp>
 #include <foundry/apt/UserFunctions.hpp>
+#include <foundry/black/AI.hpp>
+#include <foundry/black/Camera.hpp>
+#include <foundry/black/Character.hpp>
 #include <foundry/black/Container.hpp>
 #include <foundry/black/Display.hpp>
 #include <foundry/black/Draw2D.hpp>
@@ -203,6 +206,41 @@ namespace black
     constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const float>>, InRegister<bjit::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::texturedStrip = { "Batch2D::texturedStrip", Cdecl, { 0x000D6850, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 03 00 00 00" } };
     constinit GFunction<void(InRegister<bjit::Register::EAX, GPointer<const float>>, InRegister<bjit::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::texturedRectangles = { "Batch2D::texturedRectangles", Cdecl, { 0x000D6C00, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 01 00 00 00" } };
 
+    // The world's camera: the camera's view at +0x740 is the display's camera's target
+    // while the player plays (0x15A960); the zoom's update reads Active (0x1BB2BF).
+    constinit GPointer<GPointer<Camera>>::Resolved Camera::current = { "Camera::current", 0x002D12B8 };
+    // and esp, -16; sub esp, 0x98; the display's camera in EDI.
+    constinit GFunction<void(InRegister<bjit::Register::EDI, GPointer<GameCamera>>)>::Resolved GameCamera::update = { "GameCamera::update", Cdecl, { 0x000D2F40, "55 8B EC 83 E4 F0 81 EC 98 00 00 00 53" } };
+    // mov eax, [esi+4]; test eax, eax: the list in ESI.
+    constinit GFunction<void(InRegister<bjit::Register::ESI, GPointer<DrawList>>)>::Resolved DrawList::draw = { "DrawList::draw", Cdecl, { 0x00176F60, "8B 46 04 85 C0 74 13 8B 4E" } };
+
+    // Reads the AI's brain at [esi+0x324] and its Kind at +0x90, then the aligned block in EBX.
+    constinit GFunction<void(InRegister<bjit::Register::ESI, GPointer<Character>>, InRegister<bjit::Register::EBX, GPointer<const std::array<float, 4>>>)>::Resolved Character::place = { "Character::place", Cdecl, { 0x001CCCA0, "55 8B EC 83 E4 F0 83 EC 5C 57" } };
+    // Combines the hash with the model's suffix (0xC09F0), looks the model up (0x1F83E0) and,
+    // where it is loaded, stores it at [[ebx+0x258]+0xC]; the game's swap calls it first
+    // (0x1E88E5), as the character's construction does for one the AI runs (0x1DA8B2).
+    constinit GFunction<void(InRegister<bjit::Register::EBX, GPointer<Character>>, std::uint64_t)>::Resolved Character::setWeaponModel = { "Character::setWeaponModel", Stdcall, { 0x001C5CD0, "8B 44 24 04 8B 4C 24 08 8B D0 81" } };
+
+    // Read by the brains' updates; their brains from +0x2B00, 0x1FE0 apart.
+    constinit GPointer<GPointer<AIManager>>::Resolved AIManager::current = { "AIManager::current", 0x002D1988 };
+    // mov esi, ecx; sets Remove at +0x1FD0.
+    constinit GFunction<void(InRegister<bjit::Register::ECX, GPointer<AIBrain>>)>::Resolved AIBrain::think = { "AIBrain::think", Cdecl, { 0x001E5F70, "56 8B F1 8B C6 E8 ? ? ? ? 8B 86" } };
+    // Ret 0xC.
+    constinit GFunction<std::int32_t(GPointer<std::array<TargetRecord, 3>>, std::int32_t, std::uint32_t)>::Resolved AIBrain::remember = { "AIBrain::remember", Stdcall, { 0x001A7930, "55 8B EC 83 E4 F0 83 EC 74 F3 0F 10 05 ? ? ? ? 53" } };
+    // Reads the targets' list at [ebp+8] and writes the score at [edi+0xC]; ret 4.
+    constinit GFunction<void(InRegister<bjit::Register::EDI, GPointer<TargetRecord>>, GPointer<std::array<TargetRecord, 3>>)>::Resolved TargetRecord::score = { "TargetRecord::score", Stdcall, { 0x00193CF0, "55 8B EC 83 E4 F0 83 EC 48 8B 45 08 8B" } };
+
+    // The weapons' construction reads its table at [[0x2D12D0]] (0x1CA030).
+    constinit GPointer<GPointer<WeaponDatabase>>::Resolved WeaponDatabase::current = { "WeaponDatabase::current", 0x002D12D0 };
+    // Compares the two words at +0 and +4 of each 0x20-byte definition; or al, 0xFF where none.
+    constinit GFunction<std::int8_t(InRegister<bjit::Register::ECX, GPointer<WeaponDatabase>>, std::uint64_t)>::Resolved WeaponDatabase::find = { "WeaponDatabase::find", Stdcall, { 0x00014090, "8B 11 53 55 56 0F" } };
+    // Frees the fire modes at [ebx+0xF4] and [ebx+0xF8], then clears them and the owner at
+    // [ebx+0xF0] (0x1C2AD6).
+    constinit GFunction<bool(InRegister<bjit::Register::EBX, GPointer<WeaponInstance>>)>::Resolved WeaponInstance::release = { "WeaponInstance::release", Cdecl, { 0x001C2A30, "8B 93 F4 00 00 00 55" } };
+    // Stores the owner at [esi+0xF0] and the number at [esi], the definition at +0xE8 and its
+    // optics at +0xEC (0x1C9FA9 to 0x1CA054).
+    constinit GFunction<bool(InRegister<bjit::Register::EAX, std::uint32_t>, InRegister<bjit::Register::ECX, GPointer<Character>>, InRegister<bjit::Register::EDX, GPointer<WeaponInstance>>, std::uint32_t)>::Resolved WeaponInstance::initialize = { "WeaponInstance::initialize", Stdcall, { 0x001C9FA0, "0F 57 C0 53 33 DB 56 8B" } };
+
     // Ret 4; the player's from 0x13C02A; calls each item's draw at 0x2139D.
     constinit GFunction<void(std::uint32_t)>::Resolved HUDList::draw = { "HUDList::draw", Stdcall, { 0x000DA4B0, "53 55 56 57 8B F9 8B F0 E8 ? ? ? ? BB 40 00 00 00 33 ED" } };
 
@@ -305,6 +343,16 @@ namespace black
             &World::waitForLoader,
             &WeaponInstance::updateFire,
             &AnimationController::update,
+            &WeaponInstance::release,
+            &WeaponInstance::initialize,
+            &WeaponDatabase::find,
+            &Character::place,
+            &Character::setWeaponModel,
+            &AIBrain::think,
+            &AIBrain::remember,
+            &TargetRecord::score,
+            &GameCamera::update,
+            &DrawList::draw,
             &StringTable::lookup,
             &foundry::apt::ActionInterpreter::setVariable,
             &foundry::apt::ActionInterpreter::getVariable,
@@ -332,6 +380,9 @@ namespace black
             &GameTimer::frame,
             &GameTimer::retailStep,
             &PhysicsSystem::current,
+            &WeaponDatabase::current,
+            &AIManager::current,
+            &Camera::current,
             &Display::current,
             &Display::gammaRamp,
             &Display::viewport,

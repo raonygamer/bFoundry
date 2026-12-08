@@ -25,6 +25,10 @@ namespace foundry::input
 
     namespace keys
     {
+        constexpr KeyCode A = 0x04;
+        constexpr KeyCode D = 0x07;
+        constexpr KeyCode S = 0x16;
+        constexpr KeyCode W = 0x1A;
         constexpr KeyCode Enter = 0x28;
         constexpr KeyCode Escape = 0x29;
         constexpr KeyCode Backspace = 0x2A;

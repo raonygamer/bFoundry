@@ -76,6 +76,18 @@ namespace foundry::input
         // Taking it keeps the view turning with the mouse.
         std::optional<std::pair<float, float>> take();
 
+        // While diverted, the motion the camera takes turns nothing: it is kept for
+        // takeDiverted instead, as the debug overlay's free camera flies by it.
+        void setDiverted(bool diverted);
+
+        bool diverted() const noexcept
+        {
+            return m_Diverted.load(std::memory_order_relaxed);
+        }
+
+        // The motion diverted since this was last called, in counts.
+        std::pair<float, float> takeDiverted();
+
         // The wheel's notches over the menus since this was last called.
         std::int32_t takeWheel() noexcept
         {
@@ -117,6 +129,9 @@ namespace foundry::input
         std::atomic<bool> m_Menu = false;
         std::atomic<bool> m_Reserved = false;
         std::atomic<bool> m_Text = false;
+        std::atomic<bool> m_Diverted = false;
+        float m_DivertedX = 0.f;
+        float m_DivertedY = 0.f;
         std::atomic<std::int32_t> m_Wheel = 0;
         std::atomic<Clock::rep> m_LastRelative = 0;
         std::atomic<Clock::rep> m_LastMenu = 0;

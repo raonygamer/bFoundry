@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Character.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -15,8 +16,6 @@
 namespace black
 {
     using foundry::Padding;
-
-    struct WeaponInstance;
 
     // A font the game loads, which its text and Apt's draw in; its layout is not known.
     struct Font;
@@ -52,27 +51,13 @@ namespace black
     static_assert(offsetof(GameTimer, WholeSteps) == 0xC && offsetof(GameTimer, Divisor) == 0x18);
     static_assert(offsetof(GameTimer, Delta) == 0x1C && offsetof(GameTimer, Time) == 0x20);
 
-    struct Player
-    {
-        Padding<0x29C> Unknown0;
-        GPointer<WeaponInstance> Weapon;
-        Padding<0x2A4 - 0x2A0> Unknown2A0;
-        // The view's magnification, which the zoom's update at 0x1BB2BA steps toward the
-        // weapon's.
-        float Zoom;
-        Padding<0x32C - 0x2A8> Unknown2A8;
-        // Set while the player asks to fire.
-        std::uint32_t FireRequest;
-    };
-
-    static_assert(offsetof(Player, Weapon) == 0x29C && offsetof(Player, Zoom) == 0x2A4 && offsetof(Player, FireRequest) == 0x32C);
-
     // The world of the level being played, which starts with its clock.
     struct World
     {
         GameTimer Timer;
         Padding<0x30 - sizeof(GameTimer)> Unknown24;
-        Player Local;
+        // The player's character.
+        Character Local;
 
         // Read as the world by the loader's wait at 0x1F9130; null outside a level.
         FOUNDRY_API static GPointer<GPointer<World>>::Resolved current;

@@ -1,10 +1,15 @@
 #include <foundry/ui/debug/DebugOverlay.hpp>
 
+#include <foundry/black/AI.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Character.hpp>
 #include <foundry/black/Container.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/Weapon.hpp>
+#include <foundry/debug/MissionTools.hpp>
 #include <foundry/input/desktop/DesktopKeys.hpp>
+#include <foundry/input/dualsense/TriggerProfile.hpp>
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndPageRegistry.hpp>
@@ -29,6 +34,7 @@
 #include <format>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -46,7 +52,7 @@ namespace foundry::ui::debug
         constexpr float RailInset = 10.f;
         constexpr Edges FramePadding = { 34.f, 18.f, 18.f, 18.f };
         constexpr float RowHeight = 26.f;
-        constexpr float TabWidth = 120.f;
+        constexpr float TabWidth = 96.f;
         constexpr float HeadingSize = 20.f;
         constexpr float TextSize = 16.f;
         constexpr float LabelInset = 10.f;
@@ -54,8 +60,11 @@ namespace foundry::ui::debug
         constexpr float Underline = 2.f;
         // Rows a notch of the wheel scrolls.
         constexpr float WheelRows = 3.f;
-        // How often the pages loaded are listed again, in seconds.
+        // How often the pages loaded and the characters the AI runs are listed again, in
+        // seconds.
         constexpr float PagesEvery = 0.5f;
+        // The free camera's speeds, in metres a second, which its row steps through.
+        constexpr std::array<float, 6> CameraSpeeds = { 2.f, 4.f, 8.f, 16.f, 32.f, 64.f };
         // The rail's ticks, which move down a spacing in the frames the menus' rulers do (the
         // Rolling number& bar's, 20 at 30 a second).
         constexpr float TickSpacing = 12.f;
@@ -91,6 +100,38 @@ namespace foundry::ui::debug
         constexpr std::array<MissionName, 8> Missions = { { { 0, "Veblensk City Streets" }, { 1, "Treneska Border Crossing" }, { 3, "Naszran Foundry" }, { 4, "Tivliz Asylum" }, { 5, "Naszran Town" }, { 6, "Vratska Dockyard" }, { 7, "Graznei Bridge" }, { 8, "Spetriniv Gulag" } } };
 
         constexpr std::array<std::string_view, 4> Difficulties = { "EASY", "NORMAL", "HARD", "BLACK OPS" };
+
+        std::string onOff(bool on)
+        {
+            return on ? "ON" : "OFF";
+        }
+
+        // The weapon numbered id, as the game numbers them.
+        std::string weaponName(std::uint32_t id)
+        {
+            return id < input::WeaponCount ? std::string(input::Weapons[id].Label) : std::format("WEAPON {}", id);
+        }
+
+        // A character the AI runs, by its brain's index, from 1.
+        std::string describe(std::uint32_t index, const black::AIBrain& brain)
+        {
+            return std::format("#{} {}", index + 1, foundry::debug::EnemyDirector::characterName(brain.Type));
+        }
+
+        // The characters the AI runs, by brain and character, so that a list made of them
+        // is made again when another character takes a brain.
+        std::vector<std::pair<std::uint32_t, const black::Character*>> runningBrains()
+        {
+            std::vector<std::pair<std::uint32_t, const black::Character*>> running;
+            for (std::uint32_t index = 0; index < foundry::debug::EnemyDirector::BrainCount; index++)
+            {
+                if (const black::AIBrain* const brain = foundry::debug::EnemyDirector::brain(index))
+                {
+                    running.emplace_back(index, brain->Body.get());
+                }
+            }
+            return running;
+        }
 
         std::string_view missionName(std::uint8_t level) noexcept
         {
@@ -215,8 +256,9 @@ namespace foundry::ui::debug
         class DebugScene final : public Scene
         {
         public:
-            DebugScene(FrontEndPageRegistry& pages, text::NativeFont* font) :
+            DebugScene(FrontEndPageRegistry& pages, foundry::debug::MissionTools& tools, text::NativeFont* font) :
                 m_Pages(pages),
+                m_Tools(tools),
                 m_Font(font ? TextFont(*font) : TextFont())
             {
                 setLayer(SceneLayer::Overlay);
@@ -254,6 +296,24 @@ namespace foundry::ui::debug
                     }
                     m_PendingFilm.reset();
                 }
+                // Not from a row's selection, which the rows would go under.
+                if (std::exchange(m_Refill, false))
+                {
+                    fill();
+                }
+                if (m_Tab == Tab::Enemies)
+                {
+                    m_SincePages += time.Delta;
+                    if (m_SincePages >= PagesEvery)
+                    {
+                        m_SincePages = 0.f;
+                        if (auto running = runningBrains(); running != m_ListedBrains)
+                        {
+                            m_ListedBrains = std::move(running);
+                            fill();
+                        }
+                    }
+                }
                 if (m_Tab == Tab::Pages)
                 {
                     m_SincePages += time.Delta;
@@ -277,6 +337,8 @@ namespace foundry::ui::debug
             enum class Tab : std::uint8_t
             {
                 Missions,
+                Player,
+                Enemies,
                 Films,
                 Pages
             };
@@ -416,7 +478,7 @@ namespace foundry::ui::debug
                 Layout& tabsLayout = tree.editLayout(tabs);
                 tabsLayout.Height = Length::fixed(RowHeight);
                 tree.add<Stack>(tabs, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
-                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" } })
+                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" } })
                 {
                     const NodeID node = tree.create(tabs, label);
                     tree.editLayout(node).Width = Length::fixed(TabWidth);
@@ -509,6 +571,12 @@ namespace foundry::ui::debug
                 case Tab::Missions:
                     fillMissions();
                     break;
+                case Tab::Player:
+                    fillPlayer();
+                    break;
+                case Tab::Enemies:
+                    fillEnemies();
+                    break;
                 case Tab::Films:
                     fillFilms();
                     break;
@@ -594,6 +662,289 @@ namespace foundry::ui::debug
                     black::Mission::restart(GPointer<const char>());
                 }
                 return Outcome::Sounded;
+            }
+
+            // Gives the input back to the game, the overlay left shown, as a click outside it
+            // does: so that the camera flies, or looks around with what it carries.
+            void leave()
+            {
+                setInteractive(false);
+                setModal(false);
+            }
+
+            void fillPlayer()
+            {
+                foundry::debug::FreeCamera& camera = m_Tools.camera();
+                foundry::debug::PlayerDirector& player = m_Tools.player();
+                row(m_List, "FREE CAMERA", [this, &camera]
+                {
+                    if (camera.flying())
+                    {
+                        camera.setFlying(false);
+                        return Outcome::Acted;
+                    }
+                    if (!camera.setFlying(true))
+                    {
+                        m_NoticeText = "not now: no mission camera";
+                        return Outcome::Refused;
+                    }
+                    m_NoticeText = "flying: mouse, WASD, SPACE / CTRL, SHIFT faster; F7 for the overlay";
+                    leave();
+                    return Outcome::Acted;
+                }, [&camera]
+                {
+                    return camera.available() || camera.flying() ? onOff(camera.flying()) : std::string("-");
+                });
+                row(m_List, "CAMERA SPEED", [&camera]
+                {
+                    const auto next = std::ranges::upper_bound(CameraSpeeds, camera.speed());
+                    camera.setSpeed(next != CameraSpeeds.end() ? *next : CameraSpeeds.front());
+                    return Outcome::Acted;
+                }, [&camera]
+                {
+                    return std::format("{:g} M/S", camera.speed());
+                });
+                row(m_List, "MOVE TO CAMERA", [this, &player]
+                {
+                    if (!player.moveToCamera())
+                    {
+                        m_NoticeText = "not now: no player or camera";
+                        return Outcome::Refused;
+                    }
+                    return Outcome::Acted;
+                });
+                row(m_List, "INVULNERABLE", [&player]
+                {
+                    player.setInvulnerable(!player.invulnerable());
+                    return Outcome::Acted;
+                }, [&player]
+                {
+                    return onOff(player.invulnerable());
+                });
+                row(m_List, "ENDLESS AMMO", [&player]
+                {
+                    player.setEndlessAmmo(!player.endlessAmmo());
+                    return Outcome::Acted;
+                }, [&player]
+                {
+                    return onOff(player.endlessAmmo());
+                });
+                row(m_List, "HEAL", [&player]
+                {
+                    return player.heal() ? Outcome::Acted : Outcome::Refused;
+                }, [&player]
+                {
+                    const black::Character* const character = foundry::debug::PlayerDirector::player();
+                    return character ? std::format("{:.0f} / {:.0f}", character->Health, player.mostHealth()) : std::string("-");
+                });
+            }
+
+            void fillEnemies()
+            {
+                foundry::debug::EnemyDirector& enemies = m_Tools.enemies();
+                if (m_Chosen && !foundry::debug::EnemyDirector::brain(*m_Chosen))
+                {
+                    m_Chosen.reset();
+                }
+                if (m_Chosen)
+                {
+                    fillCharacter(*m_Chosen);
+                    return;
+                }
+                row(m_List, "FREEZE ALL", [&enemies]
+                {
+                    enemies.setFrozenAll(!enemies.frozenAll());
+                    return Outcome::Acted;
+                }, [&enemies]
+                {
+                    return onOff(enemies.frozenAll());
+                });
+                row(m_List, "AI IGNORES ME", [&enemies]
+                {
+                    enemies.setIgnoringPlayer(!enemies.ignoringPlayer());
+                    return Outcome::Acted;
+                }, [&enemies]
+                {
+                    return onOff(enemies.ignoringPlayer());
+                });
+                row(m_List, "REMOVE ALL ENEMIES", [this, &enemies]
+                {
+                    const std::uint32_t removed = enemies.removeEnemies();
+                    m_NoticeText = std::format("removed {}", removed);
+                    return removed != 0 ? Outcome::Acted : Outcome::Refused;
+                });
+                for (const auto& [index, body] : m_ListedBrains)
+                {
+                    const black::AIBrain* const brain = foundry::debug::EnemyDirector::brain(index);
+                    if (!brain)
+                    {
+                        continue;
+                    }
+                    row(m_List, describe(index, *brain), [this, index]
+                    {
+                        if (!foundry::debug::EnemyDirector::brain(index))
+                        {
+                            return Outcome::Refused;
+                        }
+                        m_Chosen = index;
+                        m_Refill = true;
+                        return Outcome::Acted;
+                    }, [this, index]
+                    {
+                        return characterStatus(index);
+                    });
+                }
+            }
+
+            // A character's health, how it fires and what was set for it.
+            std::string characterStatus(std::uint32_t index) const
+            {
+                const black::AIBrain* const brain = foundry::debug::EnemyDirector::brain(index);
+                if (!brain)
+                {
+                    return "GONE";
+                }
+                const foundry::debug::EnemyDirector& enemies = m_Tools.enemies();
+                std::string status = brain->Body->LifeState == black::Character::Alive ? std::format("{:.0f} HP  {}", brain->Body->Health, foundry::debug::EnemyDirector::firing(*brain)) : std::string("DOWN");
+                if (enemies.frozen(index))
+                {
+                    status += "  FROZEN";
+                }
+                if (enemies.carried() == index)
+                {
+                    status += "  CARRIED";
+                }
+                return status;
+            }
+
+            std::string targetName(std::int32_t target) const
+            {
+                using foundry::debug::EnemyDirector;
+                if (target == EnemyDirector::PlayerTarget)
+                {
+                    return "ME";
+                }
+                if (target == EnemyDirector::PointTarget)
+                {
+                    return "A POINT";
+                }
+                const black::AIBrain* const brain = target >= 0 ? EnemyDirector::brain(static_cast<std::uint32_t>(target)) : nullptr;
+                return brain ? describe(static_cast<std::uint32_t>(target), *brain) : std::string("NOBODY");
+            }
+
+            // The rows for one character the AI runs, by its brain's index.
+            void fillCharacter(std::uint32_t index)
+            {
+                using foundry::debug::EnemyDirector;
+                EnemyDirector& enemies = m_Tools.enemies();
+                const black::AIBrain* const chosen = EnemyDirector::brain(index);
+                row(m_List, std::format("< {}", describe(index, *chosen)), [this]
+                {
+                    m_Chosen.reset();
+                    m_Refill = true;
+                    return Outcome::Acted;
+                }, [this, index]
+                {
+                    return characterStatus(index);
+                });
+                row(m_List, "TARGETS", []
+                {
+                    return Outcome::Refused;
+                }, [this, index]
+                {
+                    const black::AIBrain* const brain = EnemyDirector::brain(index);
+                    return brain ? targetName(EnemyDirector::target(*brain)) : std::string();
+                });
+                row(m_List, "FREEZE", [&enemies, index]
+                {
+                    return enemies.setFrozen(index, !enemies.frozen(index)) ? Outcome::Acted : Outcome::Refused;
+                }, [&enemies, index]
+                {
+                    return onOff(enemies.frozen(index));
+                });
+                row(m_List, "CARRY", [this, &enemies, index]
+                {
+                    if (enemies.carried() == index)
+                    {
+                        enemies.setCarried(std::nullopt);
+                        return Outcome::Acted;
+                    }
+                    if (!enemies.setCarried(index))
+                    {
+                        return Outcome::Refused;
+                    }
+                    m_NoticeText = "carrying: look around to move it; F7 for the overlay";
+                    leave();
+                    return Outcome::Acted;
+                }, [&enemies, index]
+                {
+                    return onOff(enemies.carried() == index);
+                });
+                row(m_List, "BRING HERE", [&enemies, index]
+                {
+                    return enemies.bring(index) ? Outcome::Acted : Outcome::Refused;
+                });
+                row(m_List, "GO TO", [&enemies, index]
+                {
+                    return enemies.visit(index) ? Outcome::Acted : Outcome::Refused;
+                });
+                row(m_List, "HEAL", [&enemies, index]
+                {
+                    return enemies.heal(index) ? Outcome::Acted : Outcome::Refused;
+                });
+                // Its own choice, the player, then each other character, in turn.
+                row(m_List, "SET TARGET", [this, &enemies, index]
+                {
+                    std::vector<std::int32_t> choices = { EnemyDirector::NoTarget, EnemyDirector::PlayerTarget };
+                    for (const auto& [other, body] : runningBrains())
+                    {
+                        if (other != index)
+                        {
+                            choices.push_back(static_cast<std::int32_t>(other));
+                        }
+                    }
+                    const auto current = std::ranges::find(choices, enemies.forcedTarget(index));
+                    const std::int32_t next = current != choices.end() && current + 1 != choices.end() ? *(current + 1) : choices.front();
+                    if (!enemies.setTarget(index, next))
+                    {
+                        m_NoticeText = "target not taken yet";
+                        return Outcome::Refused;
+                    }
+                    return Outcome::Acted;
+                }, [this, &enemies, index]
+                {
+                    const std::int32_t forced = enemies.forcedTarget(index);
+                    return forced == EnemyDirector::NoTarget ? std::string("ITS OWN CHOICE") : targetName(forced);
+                });
+                row(m_List, "REMOVE", [this, &enemies, index]
+                {
+                    if (!enemies.remove(index))
+                    {
+                        return Outcome::Refused;
+                    }
+                    m_Chosen.reset();
+                    m_Refill = true;
+                    return Outcome::Acted;
+                });
+                const black::WeaponDatabase* const database = black::WeaponDatabase::current ? black::WeaponDatabase::get() : nullptr;
+                const std::uint32_t weapons = database && database->Table ? database->Table->Count : 0;
+                for (std::uint32_t weapon = 0; weapon < weapons; weapon++)
+                {
+                    row(m_List, std::format("WEAPON  {}", weaponName(weapon)), [this, &enemies, index, weapon]
+                    {
+                        if (!enemies.arm(index, weapon))
+                        {
+                            m_NoticeText = std::format("{} is not loaded in this level", weaponName(weapon));
+                            return Outcome::Refused;
+                        }
+                        return Outcome::Acted;
+                    }, [index, weapon]
+                    {
+                        const black::AIBrain* const brain = EnemyDirector::brain(index);
+                        const black::WeaponInstance* const held = brain ? brain->Body->Weapon.get() : nullptr;
+                        return std::string(held && held->ID == weapon ? "HELD" : "");
+                    });
+                }
             }
 
             void fillFilms()
@@ -826,6 +1177,7 @@ namespace foundry::ui::debug
             }
 
             FrontEndPageRegistry& m_Pages;
+            foundry::debug::MissionTools& m_Tools;
             TextFont m_Font;
             Tab m_Tab = Tab::Missions;
             std::vector<TabButton> m_Tabs;
@@ -844,6 +1196,11 @@ namespace foundry::ui::debug
             NodeID m_Focused;
             bool m_PointerMoved = false;
             std::vector<std::string> m_ListedPages;
+            std::vector<std::pair<std::uint32_t, const black::Character*>> m_ListedBrains;
+            // The character the ENEMIES tab shows, by its brain's index.
+            std::optional<std::uint32_t> m_Chosen;
+            // The rows are to be made again at the next update.
+            bool m_Refill = false;
             float m_SincePages = 0.f;
             std::optional<std::uint32_t> m_PendingFilm;
             // While the overlay moves the focus itself, which sounds nothing.
@@ -851,9 +1208,10 @@ namespace foundry::ui::debug
         };
     }
 
-    DebugOverlay::DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& scenes, FrontEndPageRegistry& pages, runner::Input* input, text::NativeFont* font) :
+    DebugOverlay::DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& scenes, FrontEndPageRegistry& pages, foundry::debug::MissionTools& tools, runner::Input* input, text::NativeFont* font) :
         m_Scenes(scenes),
         m_Pages(pages),
+        m_Tools(tools),
         m_Input(input),
         m_Font(font)
     {
@@ -910,7 +1268,7 @@ namespace foundry::ui::debug
             Logger::info("ui: debug overlay closed");
             return;
         }
-        m_Shown = &m_Scenes.push<DebugScene>(m_Pages, m_Font);
+        m_Shown = &m_Scenes.push<DebugScene>(m_Pages, m_Tools, m_Font);
         playSound(black::FrontEnd::Sound::Expand);
         Logger::info("ui: debug overlay open");
     }

@@ -2,6 +2,7 @@
 
 #include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -114,7 +115,7 @@ namespace foundry::fixes
         // shot, which then may not fire again before its wait is over.
         std::atomic<bool> s_IdleEarly = false;
 
-        bool local(const black::Player* player)
+        bool local(const black::Character* player)
         {
             const black::World* world = black::World::get();
             return world && player && player == &world->Local;
@@ -123,7 +124,7 @@ namespace foundry::fixes
         // Whether weapon is the local player's, in hand.
         bool inHand(const black::WeaponInstance& weapon)
         {
-            const black::Player* owner = weapon.Owner ? weapon.Owner.get() : nullptr;
+            const black::Character* owner = weapon.Owner ? weapon.Owner.get() : nullptr;
             return local(owner) && owner->Weapon.get() == &weapon;
         }
 
@@ -157,7 +158,7 @@ namespace foundry::fixes
                     s_Events->shot(*weapon, weapon->Wait);
                 }
             }
-            if (black::Player* owner = weapon->Owner.get(); weapon->Owner && local(owner))
+            if (black::Character* owner = weapon->Owner.get(); weapon->Owner && local(owner))
             {
                 if (weapon->State != 1 || weapon->Wait != fire.Wait)
                 {
@@ -237,7 +238,7 @@ namespace foundry::fixes
         void zoom(bjit::InstructionContext& context)
         {
             auto* weapon = bjit::toPointer<black::WeaponInstance>(context.registerValue(bjit::Register::ECX));
-            const black::Player* owner = weapon->Owner ? weapon->Owner.get() : nullptr;
+            const black::Character* owner = weapon->Owner ? weapon->Owner.get() : nullptr;
             const float old = owner ? owner->Zoom : 0.f;
             float& next = context.xmm(0).F32[0];
             if (!(old > 0.f))

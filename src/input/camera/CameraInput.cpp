@@ -78,6 +78,11 @@ namespace foundry::input
             const auto moved = m_Parts.Window.take();
             auto& look = *bjit::toPointer<black::LookController>(context.registerValue(bjit::Register::ESI));
             const CameraTurn turn = m_Parts.Gyro.take(nanoseconds(), look.AimWanted != 0 || look.AimHeld != 0);
+            // The free camera flies by the mouse: the view holds still.
+            if (m_Parts.Window.diverted())
+            {
+                return;
+            }
             if (!moved && turn.Yaw == 0.f && turn.Pitch == 0.f && !turn.Recenter)
             {
                 return;

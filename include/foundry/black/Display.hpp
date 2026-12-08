@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Camera.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -18,6 +19,17 @@ namespace black
     struct GammaRamp;
     struct Viewport;
 
+    // A list of what the display draws in a frame.
+    struct DrawList
+    {
+        Padding<0x18> Unknown0;
+
+        // Draws the list in ESI (0x176F60). Plain ret.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::ESI, GPointer<DrawList>>)>::Resolved draw;
+    };
+
+    static_assert(sizeof(DrawList) == 0x18);
+
     // The display: the TV's shape, and the views and the 2D stage set up for it.
     struct Display
     {
@@ -25,11 +37,18 @@ namespace black
         Padding<0x0C - 0x04> Unknown4;
         // Nonzero for a widescreen TV: the view setup then draws at 16:9.
         std::uint8_t Wide;
-        Padding<0xD428 - 0x0D> UnknownD;
+        Padding<0xCA6C - 0x0D> UnknownD;
+        // The world's lists, then the weapon in the player's hand's.
+        std::array<DrawList, 5> SceneLists;
+        DrawList Viewmodel;
+        Padding<0xD428 - 0xCAFC> UnknownCAFC;
         // The frame's size in pixels.
         std::int32_t Width;
         std::int32_t Height;
-        Padding<0xD4C4 - 0xD430> UnknownD430;
+        Padding<0xD450 - 0xD430> UnknownD430;
+        // The camera the world is drawn through.
+        GameCamera Camera;
+        Padding<0xD4C4 - 0xD450 - sizeof(GameCamera)> UnknownD4BC;
         // The width over the height the views are drawn at: 4:3, or 16:9 when Wide.
         float Aspect;
         Padding<0xD5B0 - 0xD4C8> UnknownD4C8;
@@ -58,7 +77,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4 && offsetof(Display, Brightness) == 0xD5B4);
+    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4 && offsetof(Display, Brightness) == 0xD5B4);
 
     // A D3DGAMMARAMP: what each level of red, green and blue is shown as.
     struct GammaRamp

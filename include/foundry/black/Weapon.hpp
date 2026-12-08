@@ -1,7 +1,7 @@
 #pragma once
 
 #include <foundry/black/Black.hpp>
-#include <foundry/black/Game.hpp>
+#include <foundry/black/Character.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -39,6 +39,51 @@ namespace black
     static_assert(offsetof(WeaponOptics, Zoom) == 0xB4 && offsetof(WeaponOptics, HighZoom) == 0xB8);
     static_assert(offsetof(WeaponOptics, Rate) == 0xBC && offsetof(WeaponOptics, Scoped) == 0xC0);
 
+    // A weapon the game knows, by the order it numbers them in (WeaponInstance::ID).
+    struct WeaponDefinition
+    {
+        // The hash of its name, as the levels and the spawns name it.
+        std::uint64_t Name;
+        GPointer<const WeaponOptics> Optics;
+        Padding<0x20 - 0x0C> UnknownC;
+    };
+
+    static_assert(sizeof(WeaponDefinition) == 0x20 && offsetof(WeaponDefinition, Optics) == 0x08);
+
+    struct WeaponTable
+    {
+        Padding<0x01> Unknown0;
+        std::uint8_t Count;
+        Padding<0x04 - 0x02> Unknown2;
+        GPointer<const WeaponDefinition> Definitions;
+    };
+
+    static_assert(offsetof(WeaponTable, Count) == 0x01 && offsetof(WeaponTable, Definitions) == 0x04);
+
+    // The weapons the game knows, and the pools their instances and fire modes come from.
+    struct WeaponDatabase
+    {
+        GPointer<const WeaponTable> Table;
+
+        // Read by the weapons' construction (0x1C9FBD) and their lookup's callers
+        // (0x1DA5AB, 0x1E88D0).
+        FOUNDRY_API static GPointer<GPointer<WeaponDatabase>>::Resolved current;
+        // The number of the weapon whose name hashes to the one given, or -1; thiscall, the
+        // database in ECX, ret 8.
+        FOUNDRY_API static GFunction<std::int8_t(InRegister<bjit::Register::ECX, GPointer<WeaponDatabase>>, std::uint64_t)>::Resolved find;
+
+        static WeaponDatabase* get() noexcept
+        {
+            return current->get();
+        }
+
+        // The weapon numbered id, or null.
+        const WeaponDefinition* definition(std::uint32_t id) const noexcept
+        {
+            return Table && Table->Definitions && id < Table->Count ? &Table->Definitions[id] : nullptr;
+        }
+    };
+
     struct WeaponInstance
     {
         // The weapon's number, as the trigger profiles list them.
@@ -49,10 +94,11 @@ namespace black
         // The seconds before the weapon may fire again, which the fire update at 0x1EEFD0
         // counts down by the clock's step.
         float Wait;
-        Padding<0xEC - 0xE0> UnknownE0;
+        Padding<0xE8 - 0xE0> UnknownE0;
+        GPointer<const WeaponDefinition> Definition;
         // The weapon's sight, if it has one to aim down.
         GPointer<WeaponOptics> Optics;
-        GPointer<Player> Owner;
+        GPointer<Character> Owner;
         GPointer<PrimaryFireMode> Primary;
         GPointer<SecondaryFireMode> Secondary;
         Padding<0x102 - 0xFC> UnknownFC;
@@ -65,9 +111,18 @@ namespace black
         std::uint8_t ScopeReady;
 
         FOUNDRY_API static GFunction<void(GPointer<WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved updateFire;
+        // Gives the instance in EBX's fire modes back to their pool and clears its owner,
+        // as the game's swap does before it makes the instance another weapon (0x1E88F3).
+        // Plain ret.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::Register::EBX, GPointer<WeaponInstance>>)>::Resolved release;
+        // (weapon number in AL, owner in ECX, instance in EDX, 0): makes the instance that
+        // weapon, the owner's, its fire modes from the pool, loaded as the weapon is
+        // given, as the weapons' pool does (0x1CEE49) and the game's swap (0x1E8907).
+        // Ret 4.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::Register::EAX, std::uint32_t>, InRegister<bjit::Register::ECX, GPointer<Character>>, InRegister<bjit::Register::EDX, GPointer<WeaponInstance>>, std::uint32_t)>::Resolved initialize;
     };
 
-    static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC);
+    static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC && offsetof(WeaponInstance, Definition) == 0xE8);
     static_assert(offsetof(WeaponInstance, Optics) == 0xEC && offsetof(WeaponInstance, Owner) == 0xF0 && offsetof(WeaponInstance, Primary) == 0xF4);
     static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Stage) == 0x102);
     static_assert(offsetof(WeaponInstance, Aiming) == 0x105 && offsetof(WeaponInstance, ScopeReady) == 0x107);
@@ -117,7 +172,7 @@ namespace black
     // A player's animation, which the update at 0x17B130 takes as its one argument.
     struct AnimationController
     {
-        GPointer<Player> Owner;
+        GPointer<Character> Owner;
         Padding<0x54 - 0x4> Unknown4;
         GPointer<AnimationClip> Clip;
         Padding<0x5C - 0x58> Unknown58;

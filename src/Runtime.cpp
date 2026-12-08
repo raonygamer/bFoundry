@@ -1,5 +1,6 @@
 #include <foundry/Runtime.hpp>
 
+#include <foundry/debug/MissionTools.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
 #include <foundry/ui/screens/ConfirmScene.hpp>
 #include <foundry/ui/screens/LoadingScene.hpp>
@@ -41,7 +42,11 @@ namespace foundry
         m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_FrontEnd, m_FrameEnd, m_Fixes.films(), m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
         m_Scenes(m_FrameEnd, &m_Features.interface().canvas(), runner.Presentation, runner.Input, m_Features.controls()),
         m_Pages(*runner.Recompiler, m_FrontEnd, m_FrameEnd, m_Scenes, m_Events),
-        m_Debug(std::make_unique<ui::debug::DebugOverlay>(m_FrameEnd, m_Scenes, m_Pages, runner.Input, m_Features.developerFont())),
+        m_MissionTools(std::make_unique<debug::MissionTools>(*runner.Recompiler, m_FrameEnd, runner.Input, m_Features.controls(), [this]
+    {
+        return m_Scenes.capturesInput();
+    })),
+        m_Debug(std::make_unique<ui::debug::DebugOverlay>(m_FrameEnd, m_Scenes, m_Pages, *m_MissionTools, runner.Input, m_Features.developerFont())),
         m_Mods(runner, mods, std::move(manifest), m_Symbols),
         m_Gameplay(*runner.Recompiler, m_Mods),
         m_Imports(m_Mods, runner.Window)

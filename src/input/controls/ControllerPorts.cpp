@@ -152,7 +152,7 @@ namespace foundry::input
             return;
         }
         map(port, pad);
-        if (m_Captured.load(std::memory_order_relaxed))
+        if (m_Captured.load(std::memory_order_relaxed) != 0)
         {
             pad = {};
         }

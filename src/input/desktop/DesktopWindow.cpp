@@ -6,6 +6,8 @@
 
 #include <runner/Input.hpp>
 
+#include <utility>
+
 namespace foundry::input
 {
     namespace
@@ -136,7 +138,29 @@ namespace foundry::input
         {
             return std::nullopt;
         }
+        if (m_Diverted.load(std::memory_order_relaxed))
+        {
+            m_DivertedX += x;
+            m_DivertedY += y;
+            return std::nullopt;
+        }
         return std::pair{ x, y };
+    }
+
+    void DesktopWindow::setDiverted(bool diverted)
+    {
+        std::scoped_lock lock(m_Mutex);
+        if (m_Diverted.exchange(diverted, std::memory_order_relaxed) != diverted)
+        {
+            m_DivertedX = 0.f;
+            m_DivertedY = 0.f;
+        }
+    }
+
+    std::pair<float, float> DesktopWindow::takeDiverted()
+    {
+        std::scoped_lock lock(m_Mutex);
+        return { std::exchange(m_DivertedX, 0.f), std::exchange(m_DivertedY, 0.f) };
     }
 
     std::optional<std::array<float, 2>> DesktopWindow::visible(bool& down) const

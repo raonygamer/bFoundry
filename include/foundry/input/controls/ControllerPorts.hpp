@@ -56,11 +56,27 @@ namespace foundry::input
         // The controller in use's buttons and sticks, as it reported them.
         runner::ControllerPad activePad() const;
 
-        // While captured, the title reads nothing on any port, the keyboard's included, as
-        // while a scene takes the input; what the controllers report is still taken in.
-        void setCaptured(bool captured) noexcept
+        // What captures the ports: a scene that takes the input, or the debug overlay's free
+        // camera, which flies by the keyboard and mouse.
+        enum class Capturer : std::uint8_t
         {
-            m_Captured.store(captured, std::memory_order_relaxed);
+            Scenes = 1u << 0,
+            FreeCamera = 1u << 1
+        };
+
+        // While any captures them, the title reads nothing on any port, the keyboard's
+        // included; what the controllers report is still taken in.
+        void setCaptured(Capturer by, bool captured) noexcept
+        {
+            const auto bit = static_cast<std::uint8_t>(by);
+            if (captured)
+            {
+                m_Captured.fetch_or(bit, std::memory_order_relaxed);
+            }
+            else
+            {
+                m_Captured.fetch_and(static_cast<std::uint8_t>(~bit), std::memory_order_relaxed);
+            }
         }
 
         // Whether the player hid the HUD, with the key bound to it, which shows it again.
@@ -90,7 +106,8 @@ namespace foundry::input
         std::mutex m_EventMutex;
         bool m_Sensors = false;
         std::atomic<bool> m_HUDHidden = false;
-        std::atomic<bool> m_Captured = false;
+        // Capturer bits.
+        std::atomic<std::uint8_t> m_Captured = 0;
         // Whether the key that hides the HUD was held, as the first port was last read.
         bool m_HideHeld = false;
     };
