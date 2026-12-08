@@ -5,7 +5,7 @@
 # Makes <target>, a shared library, a mod's. Its library is named after the mod's id in
 # PascalCase, as each system names libraries: libMyMod.so on Linux and MyMod.dll on Windows
 # for my-mod; or after LIBRARY, where given: libbFoundry.so for bFoundry. It is built into
-# the mod's package, PACKAGE_DIR, by default mods/<id> in the build. VERSION is the
+# the mod's package, PACKAGE_DIR, by default <id> in foundry_mods_dir's folder. VERSION is the
 # project's unless given.
 #
 # The package's mod.json is made from MANIFEST, in which CMake replaces @MOD_ID@, @MOD_UUID@,
@@ -29,6 +29,19 @@ if(NOT FOUNDRY_MOD_API_VERSION)
     message(FATAL_ERROR "No ModABIVersion in ${FOUNDRY_MOD_HEADER}")
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FOUNDRY_MOD_HEADER}")
+
+# The mods folder packages are built into: RUNNER_MODS_DIR from the environment, the one
+# bRunner loads mods from where it is set, else mods beside the executables, or in the build.
+function(foundry_mods_dir out)
+    if(DEFINED ENV{RUNNER_MODS_DIR} AND NOT "$ENV{RUNNER_MODS_DIR}" STREQUAL "")
+        file(TO_CMAKE_PATH "$ENV{RUNNER_MODS_DIR}" mods)
+    elseif(CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+        set(mods "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods")
+    else()
+        set(mods "${CMAKE_BINARY_DIR}/mods")
+    endif()
+    set(${out} "${mods}" PARENT_SCOPE)
+endfunction()
 
 function(foundry_add_mod target)
     cmake_parse_arguments(PARSE_ARGV 1 MOD "" "ID;UUID;NAME;AUTHOR;DESCRIPTION;VERSION;MANIFEST;PACKAGE_DIR;LIBRARY" "")
@@ -54,11 +67,8 @@ function(foundry_add_mod target)
         message(FATAL_ERROR "${MOD_ID} is no mod ID: lowercase letters, digits and single hyphens, from a letter")
     endif()
     if(NOT MOD_PACKAGE_DIR)
-        if(CMAKE_RUNTIME_OUTPUT_DIRECTORY)
-            set(MOD_PACKAGE_DIR "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods/${MOD_ID}")
-        else()
-            set(MOD_PACKAGE_DIR "${CMAKE_BINARY_DIR}/mods/${MOD_ID}")
-        endif()
+        foundry_mods_dir(mods)
+        set(MOD_PACKAGE_DIR "${mods}/${MOD_ID}")
     endif()
 
     # The id in PascalCase: each word after a special character, and the first, capitalised.

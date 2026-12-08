@@ -73,13 +73,10 @@ endif()
 include("${PROJECT_SOURCE_DIR}/cmake/FoundryMod.cmake")
 
 # The package: mod.json and the library, in a folder of its own in the mods folder's
-# bundled folder, beside bRunner's executable where it is built with bRunner.
-if(CMAKE_RUNTIME_OUTPUT_DIRECTORY)
-    set(FOUNDRY_PACKAGE_DEFAULT "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/mods/bundled/bfoundry")
-else()
-    set(FOUNDRY_PACKAGE_DEFAULT "${CMAKE_BINARY_DIR}/mods/bundled/bfoundry")
-endif()
-set(FOUNDRY_PACKAGE_DIR "${FOUNDRY_PACKAGE_DEFAULT}" CACHE PATH "Where the runtime's package is built")
+# bundled folder: RUNNER_MODS_DIR's where it is set, else beside bRunner's executable where
+# it is built with bRunner. See foundry_mods_dir.
+foundry_mods_dir(FOUNDRY_MODS_DIR)
+set(FOUNDRY_PACKAGE_DIR "${FOUNDRY_MODS_DIR}/bundled/bfoundry" CACHE PATH "Where the runtime's package is built")
 # The translations, which the runtime reads from its package; copied again as they change.
 file(GLOB FOUNDRY_RUNTIME_TRANSLATIONS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/translations/*.json")
 foreach(translation IN LISTS FOUNDRY_RUNTIME_TRANSLATIONS)
