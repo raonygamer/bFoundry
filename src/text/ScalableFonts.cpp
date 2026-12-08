@@ -22,6 +22,7 @@
 #include <runner/Presentation.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <new>
 
@@ -39,6 +40,17 @@ namespace foundry::text
                 return {};
             }
             return game->Fonts;
+        }
+
+        // The coverage tiles' texels to each of a font bitmap's, for an interface height
+        // tall: twice the interface's pixels to each of the game's 480 lines, so that text
+        // drawn up to twice its size samples them.
+        std::uint32_t coverageScale(std::uint32_t tall)
+        {
+            constexpr std::uint32_t GameLines = 480;
+            constexpr std::uint32_t Finest = 8;
+            const std::uint32_t wanted = (2 * tall + GameLines - 1) / GameLines;
+            return std::clamp(std::bit_ceil(std::max(wanted, 1u)), 2u, Finest);
         }
 
         std::int32_t stepped(std::int32_t percent, std::int32_t most)
@@ -204,10 +216,11 @@ namespace foundry::text
                     continue;
                 }
                 detach(i);
-                m_Active[i] = { prepared.Source, std::move(prepared.Atlas), 0 };
+                m_Active[i] = { prepared.Source, std::move(prepared.Atlas), prepared.Scale, 0 };
                 if (m_Active[i].Atlas)
                 {
-                    Logger::info("text: font {} outlined, atlas {}x{}", i, m_Active[i].Atlas->width(), m_Active[i].Atlas->height());
+                    const FontAtlas& atlas = *m_Active[i].Atlas;
+                    Logger::info("text: font {} outlined, atlas {}x{}, coverage scale {}", i, atlas.width(), atlas.height(), atlas.scale());
                 }
             }
         }
@@ -225,6 +238,7 @@ namespace foundry::text
                     .Texture = active.Source->Texels,
                     .Writer = &writeCurveCoverage,
                     .Size = { atlas.width(), atlas.height() },
+                    .Levels = atlas.levels(),
                     .Texels = atlas.texels(),
                 });
                 applyParameters(active);
@@ -241,7 +255,11 @@ namespace foundry::text
             applySpacing(active, spacing);
         }
         m_ParametersChanged = false;
-        if (m_Enabled && !m_Work.valid() && m_Requested != m_Sources)
+        if (const std::uint32_t tall = m_Presentation.interfaceSize()[1]; tall != 0)
+        {
+            m_Scale = coverageScale(tall);
+        }
+        if (m_Enabled && !m_Work.valid() && (m_Requested != m_Sources || m_RequestedScale != m_Scale))
         {
             prepare();
         }
@@ -250,10 +268,11 @@ namespace foundry::text
     void ScalableFonts::prepare()
     {
         m_Requested = m_Sources;
+        m_RequestedScale = m_Scale;
         std::array<std::shared_ptr<FontSource>, 2> sources = m_Sources;
         for (std::size_t i = 0; i < sources.size(); ++i)
         {
-            if (m_Active[i].Atlas && m_Active[i].Source == sources[i])
+            if (m_Active[i].Atlas && m_Active[i].Source == sources[i] && m_Active[i].Scale == m_Scale)
             {
                 sources[i].reset();
             }
@@ -262,7 +281,7 @@ namespace foundry::text
         {
             return;
         }
-        m_Work = std::async(std::launch::async, [this, sources]
+        m_Work = std::async(std::launch::async, [this, sources, scale = m_Scale]
         {
             PreparedFonts result;
             for (std::size_t i = 0; i < sources.size(); ++i)
@@ -273,6 +292,7 @@ namespace foundry::text
                 }
                 Prepared& item = result[i];
                 item.Source = sources[i];
+                item.Scale = scale;
                 try
                 {
                     sources[i]->decodePixels();
@@ -285,7 +305,7 @@ namespace foundry::text
                     }
                     if (m_Faces[i])
                     {
-                        item.Atlas = FontAtlas::create(*sources[i], *m_Faces[i]);
+                        item.Atlas = FontAtlas::create(*sources[i], *m_Faces[i], scale);
                     }
                 }
                 catch (const std::bad_alloc&)

@@ -207,6 +207,7 @@ add_library(bFoundry SHARED
     src/platform/SystemLanguage.cpp
     src/settings/Settings.cpp
     src/symbols/GSymbolTable.cpp
+    src/text/CoverageRaster.cpp
     src/text/CurveCoverage.cpp
     src/text/FontAtlas.cpp
     src/text/FontCache.cpp

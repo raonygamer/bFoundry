@@ -35,6 +35,8 @@ namespace foundry::text
     // face on a worker, kept in a folder for the next runs; the outlines are then attached
     // to the font's bitmap as a material, which bRunner draws each glyph's pixels through,
     // and the 2D batch's glyph quads are widened for their edges. Artwork keeps its pixels.
+    // The glyphs' coverage is cached at a scale the interface's height sets, and rebuilt on
+    // the worker as it crosses a power of two, the last kept until the new is ready.
     // AA STRENGTH and SHARPNESS STRENGTH set the material's parameters; GLYPH SPACING
     // rewrites the letters' side bearings in the game's glyph tables. On the title's thread.
     class FOUNDRY_API ScalableFonts
@@ -102,15 +104,19 @@ namespace foundry::text
         {
             std::shared_ptr<FontSource> Source;
             std::unique_ptr<FontAtlas> Atlas;
+            // The coverage scale asked for.
+            std::uint32_t Scale = 0;
         };
 
         using PreparedFonts = std::array<Prepared, 2>;
 
-        // A font in use: its atlas, and its material's number once attached.
+        // A font in use: its atlas, the coverage scale asked of it, and its material's
+        // number once attached.
         struct Active
         {
             std::shared_ptr<FontSource> Source;
             std::unique_ptr<FontAtlas> Atlas;
+            std::uint32_t Scale = 0;
             std::uint32_t Material = 0;
         };
 
@@ -136,6 +142,9 @@ namespace foundry::text
         std::array<SourceID, 2> m_Observed = {};
         std::array<std::shared_ptr<FontSource>, 2> m_Sources;
         std::array<std::shared_ptr<FontSource>, 2> m_Requested;
+        // The coverage scale the interface's size asks for, and the one last prepared.
+        std::uint32_t m_Scale = 2;
+        std::uint32_t m_RequestedScale = 0;
         std::array<Active, 2> m_Active;
         // The faces built so far, by the worker only while it runs.
         std::array<std::shared_ptr<FontSource>, 2> m_FaceSources;

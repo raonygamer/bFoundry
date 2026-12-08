@@ -25,6 +25,11 @@ namespace foundry::text
             ShaderValue sampleMaterial(ShaderValue uv, ShaderValue parameters);
 
         private:
+            // The glyph's coverage integrated from its record's curves.
+            ShaderValue integrated(ShaderValue record, ShaderValue p, ShaderValue dx, ShaderValue dy, ShaderValue strength, ShaderValue filtered, ShaderValue parameters);
+            // White, its alpha coverage with the sharpness applied.
+            ShaderValue shaped(ShaderValue coverage, ShaderValue parameters);
+
             ShaderValue f(float value)
             {
                 return m_Writer.constant(value);
@@ -311,56 +316,86 @@ namespace foundry::text
             const ShaderValue dimensions = m_Writer.bitcast(m_Writer.size(m_Sampler), ScalarKind::UInt);
             m_Width = x(dimensions);
             const ShaderValue header = word(u(0));
-            const ShaderValue sourceHeight = m_Writer.bits(header, 0, 16);
-            const ShaderValue tileExtent = m_Writer.convertToFloat(m_Writer.bits(header, 16, 16));
-            const ShaderValue width = m_Writer.convertToFloat(m_Width);
-            const ShaderValue size = m_Writer.compose({ width, m_Writer.convertToFloat(sourceHeight) });
+            const ShaderValue tiles = word(u(1));
+            const ShaderValue sourceWidth = m_Writer.bits(header, 0, 16);
+            const ShaderValue sourceHeight = m_Writer.bits(header, 16, 16);
+            const ShaderValue tileExtent = m_Writer.convertToFloat(m_Writer.bits(tiles, 0, 16));
+            const ShaderValue scaleShift = m_Writer.bits(tiles, 16, 4);
+            const ShaderValue textureSize = m_Writer.convertToFloat(dimensions);
+            const ShaderValue size = m_Writer.convertToFloat(m_Writer.compose({ sourceWidth, sourceHeight }));
             const ShaderValue expanded = m_Writer.logicalAnd(greaterEqual(x(uv), f(2.0f)), greaterEqual(y(uv), f(2.0f)));
             const ShaderValue anchor = m_Writer.subtract(m_Writer.floor(uv), f(2.0f));
+            const ShaderValue inTile = m_Writer.multiply(m_Writer.subtract(uv, m_Writer.floor(uv)), tileExtent);
             const ShaderValue scale = m_Writer.select(expanded, m_Writer.resize(tileExtent, 2), size);
             // Taken here, where every pixel of the quad runs the same code.
             const ShaderValue dx = m_Writer.multiply(m_Writer.derivativeX(uv), scale);
             const ShaderValue dy = m_Writer.multiply(m_Writer.derivativeY(uv), scale);
-            const ShaderValue p = m_Writer.select(expanded, m_Writer.subtract(m_Writer.add(anchor, m_Writer.multiply(m_Writer.subtract(uv, m_Writer.floor(uv)), tileExtent)), f(4.0f)), m_Writer.multiply(uv, size));
+            const ShaderValue p = m_Writer.select(expanded, m_Writer.subtract(m_Writer.add(anchor, inTile), f(4.0f)), m_Writer.multiply(uv, size));
             const ShaderValue cellPosition = clampBetween(m_Writer.select(expanded, anchor, m_Writer.floor(p)), f(0.0f), m_Writer.subtract(size, f(1.0f)));
             const ShaderValue cell = m_Writer.bitcast(m_Writer.convertToInt(cellPosition), ScalarKind::UInt);
-            const ShaderValue row = m_Writer.add(m_Writer.add(u(1), sourceHeight), y(cell));
-            const ShaderValue record = word(m_Writer.add(m_Writer.multiply(row, m_Width), x(cell)));
+            const ShaderValue map = m_Writer.multiply(m_Writer.add(u(1), sourceHeight), m_Width);
+            const ShaderValue record = word(m_Writer.add(map, m_Writer.add(m_Writer.multiply(y(cell), sourceWidth), x(cell))));
             return branch(m_Writer.compare(Op::OpIEqual, record, u(0)), 4, [&]
             {
                 // Artwork and empty texels: the bitmap as it is, one row down.
-                const ShaderValue height = m_Writer.convertToFloat(y(dimensions));
                 const ShaderValue artwork = m_Writer.add(m_Writer.maximum(m_Writer.minimum(p, m_Writer.subtract(size, f(0.5f))), f(0.5f)), m_Writer.compose({ f(0.0f), f(1.0f) }));
-                return m_Writer.sampleLevel(m_Sampler, spv::Dim::Dim2D, m_Writer.divide(artwork, m_Writer.compose({ width, height })), 0.0f);
+                return m_Writer.sampleLevel(m_Sampler, spv::Dim::Dim2D, m_Writer.divide(artwork, textureSize), 0.0f);
             }, [&]
             {
-                const ShaderValue determinant = cross2(dx, dy);
-                return branch(less(m_Writer.absolute(determinant), f(1e-12f)), 4, [&]
+                const ShaderValue strength = m_Writer.add(f(1.0f), x(parameters));
+                const ShaderValue filtered = greater(strength, f(0.0f));
+                // The footprint in the coverage tiles' texels picks their level; finer than
+                // the first, or coarser than the last, it is integrated instead.
+                const ShaderValue tileScale = m_Writer.convertToFloat(m_Writer.integer(Op::OpShiftLeftLogical, u(1), scaleShift));
+                const ShaderValue reach = m_Writer.maximum(m_Writer.squareRoot(m_Writer.dot(dx, dx)), m_Writer.squareRoot(m_Writer.dot(dy, dy)));
+                const ShaderValue level = m_Writer.log2(m_Writer.multiply(m_Writer.multiply(reach, tileScale), strength));
+                const ShaderValue mostLevel = m_Writer.convertToFloat(m_Writer.add(scaleShift, u(1)));
+                const ShaderValue cached = m_Writer.logicalAnd(m_Writer.logicalAnd(filtered, expanded), m_Writer.logicalAnd(greaterEqual(level, f(0.0f)), lessEqual(level, mostLevel)));
+                return branch(cached, 4, [&]
                 {
-                    return f(0.0f);
+                    // The tile starts 2 texels left of and above the cell.
+                    const ShaderValue tile = word(record);
+                    const ShaderValue origin = m_Writer.convertToFloat(m_Writer.compose({ m_Writer.bits(tile, 0, 14), m_Writer.bits(tile, 14, 14) }));
+                    const ShaderValue at = m_Writer.add(origin, m_Writer.multiply(m_Writer.subtract(inTile, f(2.0f)), tileScale));
+                    const ShaderValue texel = m_Writer.sampleLevel(m_Sampler, spv::Dim::Dim2D, m_Writer.divide(at, textureSize), level);
+                    return shaped(m_Writer.componentAt(texel, m_Writer.bits(tile, 28, 2)), parameters);
                 }, [&]
                 {
-                    const ShaderValue strength = m_Writer.add(f(1.0f), x(parameters));
-                    const ShaderValue filtered = greater(strength, f(0.0f));
-                    // Integrates the outline across a footprint measured in output pixels.
-                    const ShaderValue inverse = m_Writer.divide(f(1.0f), m_Writer.multiply(determinant, m_Writer.select(filtered, strength, f(1.0f))));
-                    const ShaderWriter::ID area = m_Writer.variable(ScalarKind::Float, 1, f(0.0f));
-                    const ShaderValue first = m_Writer.add(record, u(1));
-                    const ShaderValue count = word(record);
-                    m_Writer.loop(m_Writer.bitcast(count, ScalarKind::Int), [&](ShaderValue edge)
-                    {
-                        const ShaderValue at = m_Writer.add(first, m_Writer.multiply(m_Writer.bitcast(edge, ScalarKind::UInt), u(3)));
-                        const ShaderValue a = devicePoint(m_Writer.subtract(pointAt(at), p), dx, dy, inverse);
-                        const ShaderValue b = devicePoint(m_Writer.subtract(pointAt(m_Writer.add(at, u(1))), p), dx, dy, inverse);
-                        const ShaderValue c = devicePoint(m_Writer.subtract(pointAt(m_Writer.add(at, u(2))), p), dx, dy, inverse);
-                        m_Writer.store(area, m_Writer.add(m_Writer.load(area, ScalarKind::Float, 1), curveCoverage(a, b, c, filtered)));
-                    });
-                    const ShaderValue coverage = saturate(m_Writer.absolute(m_Writer.load(area, ScalarKind::Float, 1)));
-                    // Steepens partial coverage around the contour, keeping its midpoint.
-                    const ShaderValue sharpened = lerp(coverage, m_Writer.smoothStep(f(0.0f), f(1.0f), coverage), y(parameters));
-                    return m_Writer.compose({ f(1.0f), f(1.0f), f(1.0f), sharpened });
+                    return integrated(record, p, dx, dy, strength, filtered, parameters);
                 });
             });
+        }
+
+        ShaderValue CurveWriter::integrated(ShaderValue record, ShaderValue p, ShaderValue dx, ShaderValue dy, ShaderValue strength, ShaderValue filtered, ShaderValue parameters)
+        {
+            const ShaderValue determinant = cross2(dx, dy);
+            return branch(less(m_Writer.absolute(determinant), f(1e-12f)), 4, [&]
+            {
+                return f(0.0f);
+            }, [&]
+            {
+                // Integrates the outline across a footprint measured in output pixels.
+                const ShaderValue inverse = m_Writer.divide(f(1.0f), m_Writer.multiply(determinant, m_Writer.select(filtered, strength, f(1.0f))));
+                const ShaderWriter::ID area = m_Writer.variable(ScalarKind::Float, 1, f(0.0f));
+                const ShaderValue first = m_Writer.add(record, u(2));
+                const ShaderValue count = word(m_Writer.add(record, u(1)));
+                m_Writer.loop(m_Writer.bitcast(count, ScalarKind::Int), [&](ShaderValue edge)
+                {
+                    const ShaderValue at = m_Writer.add(first, m_Writer.multiply(m_Writer.bitcast(edge, ScalarKind::UInt), u(3)));
+                    const ShaderValue a = devicePoint(m_Writer.subtract(pointAt(at), p), dx, dy, inverse);
+                    const ShaderValue b = devicePoint(m_Writer.subtract(pointAt(m_Writer.add(at, u(1))), p), dx, dy, inverse);
+                    const ShaderValue c = devicePoint(m_Writer.subtract(pointAt(m_Writer.add(at, u(2))), p), dx, dy, inverse);
+                    m_Writer.store(area, m_Writer.add(m_Writer.load(area, ScalarKind::Float, 1), curveCoverage(a, b, c, filtered)));
+                });
+                return shaped(saturate(m_Writer.absolute(m_Writer.load(area, ScalarKind::Float, 1))), parameters);
+            });
+        }
+
+        ShaderValue CurveWriter::shaped(ShaderValue coverage, ShaderValue parameters)
+        {
+            // Steepens partial coverage around the contour, keeping its midpoint.
+            const ShaderValue sharpened = lerp(coverage, m_Writer.smoothStep(f(0.0f), f(1.0f), coverage), y(parameters));
+            return m_Writer.compose({ f(1.0f), f(1.0f), f(1.0f), sharpened });
         }
     }
 
