@@ -75,8 +75,8 @@ namespace foundry
                 }
             };
             (write.template operator()<Parameters>(arguments), ...);
-            const bjit::TitleCallResult result = m_Frame.callOriginal();
-            if (result.Status != bjit::TitleCallStatus::Returned)
+            const bjit::GuestCallResult result = m_Frame.callOriginal();
+            if (result.Status != bjit::GuestCallStatus::Returned)
             {
                 throw TitleCallEnded();
             }

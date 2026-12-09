@@ -14,7 +14,7 @@ namespace foundry
     // A pointer into the title's memory, 32 bits wide as the title's are: a field of a game
     // layout, or a value host code keeps. Null is address 0, however title memory is
     // placed. Writes through it are the host's: those to memory bRunner keeps copies of,
-    // such as textures, are reported through bjit::store or bjit::TitleWrites::note.
+    // such as textures, are reported through bjit::store or bjit::GuestWrites::note.
     template <typename T>
     class GPointer
     {

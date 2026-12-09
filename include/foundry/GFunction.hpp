@@ -138,7 +138,7 @@ namespace foundry
         }
 
         template <TitleResult T>
-        T unpackResult(const bjit::TitleCallResult& result) noexcept
+        T unpackResult(const bjit::GuestCallResult& result) noexcept
         {
             if constexpr (IsTitleAddress<T>)
             {
@@ -188,8 +188,8 @@ namespace foundry
             {
                 throw TitleCallEnded();
             }
-            const bjit::TitleCallResult result = recompiler->call(address, stack, registers);
-            if (result.Status != bjit::TitleCallStatus::Returned)
+            const bjit::GuestCallResult result = recompiler->call(address, stack, registers);
+            if (result.Status != bjit::GuestCallStatus::Returned)
             {
                 throw TitleCallEnded();
             }
