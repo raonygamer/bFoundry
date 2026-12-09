@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -298,6 +299,8 @@ namespace foundry::ui::debug
                 NodeID Message;
                 runner::LogSource Source = runner::LogSource::Runner;
                 std::uint32_t Category = 0;
+                // The message's leading word, which tells lines of a category apart.
+                std::string Kind;
                 std::uint32_t Count = 0;
                 double Born = 0.0;
                 double Last = 0.0;
@@ -312,13 +315,24 @@ namespace foundry::ui::debug
                 return source == runner::LogSource::JIT || source == runner::LogSource::Kernel;
             }
 
+            // A line's leading word, where it starts with a letter: "lifted", "lowered",
+            // "opened". Lines that start with an address are of one kind.
+            static std::string_view kindOf(std::string_view text) noexcept
+            {
+                if (text.empty() || !std::isalpha(static_cast<unsigned char>(text.front())))
+                {
+                    return {};
+                }
+                return text.substr(0, text.find(' '));
+            }
+
             void note(const runner::LogLine& line, std::size_t index, double now)
             {
                 if (merges(line.Source))
                 {
                     const auto same = std::ranges::find_if(m_Toasts, [&](const Toast& toast)
                     {
-                        return toast.Source == line.Source && toast.Category == line.Category && now - toast.Last < Merge;
+                        return toast.Source == line.Source && toast.Category == line.Category && toast.Kind == kindOf(line.Text) && now - toast.Last < Merge;
                     });
                     if (same != m_Toasts.end())
                     {
@@ -351,7 +365,7 @@ namespace foundry::ui::debug
                 const NodeID bar = tree.create(row, "bar");
                 tree.editLayout(bar).Width = Length::fixed(ToastBar);
                 tree.add<Fill>(bar, Fill{ .Tint = White });
-                return { .Node = node, .Bar = bar, .Tag = text(row, "tag", ToastText, White, { 0.f, 0.5f }), .Message = text(row, "message", ToastText, White, { 0.f, 0.5f }), .Source = line.Source, .Category = line.Category, .Count = 1, .Born = now, .Last = now, .Line = index };
+                return { .Node = node, .Bar = bar, .Tag = text(row, "tag", ToastText, White, { 0.f, 0.5f }), .Message = text(row, "message", ToastText, White, { 0.f, 0.5f }), .Source = line.Source, .Category = line.Category, .Kind = std::string(kindOf(line.Text)), .Count = 1, .Born = now, .Last = now, .Line = index };
             }
 
             void showToast(const Toast& toast)
