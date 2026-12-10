@@ -16,9 +16,10 @@
 namespace foundry::ui::debug
 {
     // What the log overlays ask for while shown: the blocks bJIT translates, what Magnum does
-    // to them and the translations it drops (not the exits it links, which come by the
-    // thousand), and all of bKRNL's.
-    inline constexpr std::uint32_t WatchedJITLogs = bjit::LogCategory::Translation | bjit::LogCategory::Optimization | static_cast<std::uint32_t>(bjit::LogCategory::Invalidation) | static_cast<std::uint32_t>(bjit::LogCategory::Coherence);
+    // to them, the translations it drops (not the exits it links, which come by the
+    // thousand), what differs from coherence's and comparison's references, the
+    // translator's throughput, and all of bKRNL's.
+    inline constexpr std::uint32_t WatchedJITLogs = bjit::LogCategory::Translation | bjit::LogCategory::Optimization | static_cast<std::uint32_t>(bjit::LogCategory::Invalidation) | static_cast<std::uint32_t>(bjit::LogCategory::Coherence) | static_cast<std::uint32_t>(bjit::LogCategory::Comparison) | static_cast<std::uint32_t>(bjit::LogCategory::Throughput);
     inline constexpr std::uint32_t WatchedKernelLogs = runner::AllKernelLogs;
 
     // How the log overlays show a line of bRunner's log feed: its tag, what follows it and

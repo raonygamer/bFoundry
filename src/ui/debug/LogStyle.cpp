@@ -36,6 +36,11 @@ namespace foundry::ui::debug
                 return { .Tag = "bJIT link", .Message = text, .Tint = Blue };
             case bjit::LogCategory::Coherence:
                 return { .Tag = "bJIT coherence", .Message = text, .Tint = Red };
+            case bjit::LogCategory::Comparison:
+                // A notice is most often only tighter code.
+                return { .Tag = "bJIT compare", .Message = text, .Tint = text.starts_with("notice: ") ? Green : Amber };
+            case bjit::LogCategory::Throughput:
+                return { .Tag = "bJIT throughput", .Message = text, .Tint = LightCyan };
             }
             return { .Tag = "bJIT", .Message = text, .Tint = Cyan };
         }
