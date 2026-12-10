@@ -20,7 +20,12 @@ namespace foundry::translation
         {
             return false;
         }
-        x86::Assembler& a = emitter.assembler();
+        x86::Assembler* const assembler = emitter.assemblerOf<x86::Assembler>();
+        if (assembler == nullptr)
+        {
+            return false;
+        }
+        x86::Assembler& a = *assembler;
         // Below the return address, where the function's own frame went.
         const x86::Mem integer = x86::qword_ptr(x86::r9, -8);
         a.fisttp(integer);

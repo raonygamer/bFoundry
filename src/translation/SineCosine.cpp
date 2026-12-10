@@ -147,7 +147,12 @@ namespace foundry::translation
 
     bool SineCosine::translate(bjit::TranslationEmitter& emitter, std::uint32_t count) const
     {
-        x86::Assembler& a = emitter.assembler();
+        x86::Assembler* const assembler = emitter.assemblerOf<x86::Assembler>();
+        if (assembler == nullptr)
+        {
+            return false;
+        }
+        x86::Assembler& a = *assembler;
         const ZydisDecodedOperand& x = emitter.at(0)->Operands[0];
         const ZydisDecodedOperand& sine = emitter.at(2)->Operands[0];
         const ZydisDecodedOperand& cosine = emitter.at(5)->Operands[0];
