@@ -294,15 +294,4 @@ namespace foundry::translation
         }
         return true;
     }
-
-    bool SineCosine::translateIR(bjit::IREmitter& emitter, std::uint32_t) const
-    {
-        using bjit::IRType;
-        const bjit::IRValue x = emitter.convert(bjit::IRConversion::FloatToFloat, IRType::F64, emitter.load(IRType::F32, emitter.at(0)->Operands[0]));
-        const bjit::IRValue sine = emitter.unary(bjit::IROperation::FSin, x);
-        const bjit::IRValue cosine = emitter.unary(bjit::IROperation::FCos, x);
-        emitter.store(emitter.at(2)->Operands[0], emitter.convert(bjit::IRConversion::FloatToFloat, IRType::F32, sine));
-        emitter.store(emitter.at(5)->Operands[0], emitter.convert(bjit::IRConversion::FloatToFloat, IRType::F32, cosine));
-        return true;
-    }
 }

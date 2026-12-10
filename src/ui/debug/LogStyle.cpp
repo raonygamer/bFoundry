@@ -34,8 +34,6 @@ namespace foundry::ui::debug
                 return { .Tag = "bJIT drop", .Message = text, .Tint = Amber };
             case bjit::LogCategory::Linking:
                 return { .Tag = "bJIT link", .Message = text, .Tint = Blue };
-            case bjit::LogCategory::Coherence:
-                return { .Tag = "bJIT coherence", .Message = text, .Tint = Red };
             }
             return { .Tag = "bJIT", .Message = text, .Tint = Cyan };
         }

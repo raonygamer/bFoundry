@@ -31,16 +31,4 @@ namespace foundry::translation
         emitter.returnFromFunction(0);
         return true;
     }
-
-    bool FloatToInteger::translateIR(bjit::IREmitter& emitter, std::uint32_t) const
-    {
-        using bjit::IRType;
-        const bjit::IRValue integer = emitter.convert(bjit::IRConversion::FloatToInteger, IRType::I64, emitter.readX87(0));
-        emitter.popX87(1);
-        const bjit::IRValue high = emitter.binary(bjit::IROperation::ShiftRight, integer, emitter.constant(IRType::I64, 32));
-        emitter.writeRegister(ZYDIS_REGISTER_EAX, emitter.convert(bjit::IRConversion::Truncate, IRType::I32, integer));
-        emitter.writeRegister(ZYDIS_REGISTER_EDX, emitter.convert(bjit::IRConversion::Truncate, IRType::I32, high));
-        emitter.returnFromFunction(0);
-        return true;
-    }
 }
