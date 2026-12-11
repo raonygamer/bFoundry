@@ -16,16 +16,13 @@ namespace foundry::translation
     bool FloatToInteger::translate(bjit::TranslationEmitter& emitter, std::uint32_t) const
     {
         using namespace asmjit;
-        if (!CpuInfo::host().features().x86().has_sse3())
-        {
-            return false;
-        }
         x86::Assembler& a = emitter.assembler();
-        // Below the return address, where the function's own frame went.
-        const x86::Mem integer = x86::qword_ptr(x86::r9, -8);
-        a.fisttp(integer);
-        a.mov(x86::eax, x86::dword_ptr(x86::r9, -8));
-        a.mov(x86::edx, x86::dword_ptr(x86::r9, -4));
+        // ST(0), in XMM8, truncated as FISTTP does: out of range, the integer indefinite.
+        a.cvttsd2si(x86::r14, x86::xmm8);
+        a.mov(x86::eax, x86::r14d);
+        a.shr(x86::r14, 32);
+        a.mov(x86::edx, x86::r14d);
+        emitter.popX87(1);
         // As LEAVE and RET leave it: ESP and EBP as they came in. Its callers, being
         // compiled C, read neither the flags it leaves nor ECX, which it no longer changes.
         emitter.returnFromFunction(0);

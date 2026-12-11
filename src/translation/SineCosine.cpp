@@ -160,6 +160,10 @@ namespace foundry::translation
         {
             a.pushfq();
         }
+        // XMM8 holds the guest's ST(0), which the code computes in all the same: kept on
+        // the stack meanwhile. LEA leaves the flags.
+        a.lea(x86::rsp, x86::ptr(x86::rsp, -16));
+        a.movups(x86::ptr(x86::rsp), x86::xmm8);
         // XMM8 = x, if |x| is below the limit.
         const std::optional<x86::Mem> input = emitter.memory(x);
         if (!input)
@@ -288,6 +292,8 @@ namespace foundry::translation
         emitter.markWritten(cosine);
 
         a.bind(done);
+        a.movups(x86::xmm8, x86::ptr(x86::rsp));
+        a.lea(x86::rsp, x86::ptr(x86::rsp, 16));
         if (keepFlags)
         {
             a.popfq();

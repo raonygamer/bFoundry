@@ -12,9 +12,7 @@ namespace foundry::translation
     // FISTP, loads the integer back and corrects it toward zero from the difference, which
     // took 2.1% of the title's code in a level. The function's first block becomes the
     // conversion alone, truncated whatever the rounding, and its return: in bIL, a
-    // conversion toward zero; on x86-64, FISTTP and the two loads, which needs SSE3, which
-    // every x86-64 processor bRunner runs on has but the oldest. Without it, the bIL form
-    // runs instead.
+    // conversion toward zero; on amd64, CVTTSD2SI of ST0, which XMM8 holds, and the pop.
     class FOUNDRY_API FloatToInteger final : public bjit::TranslationRule
     {
     public:
