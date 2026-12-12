@@ -9,6 +9,7 @@
 #include <foundry/ui/scene/components/Text.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/Runner.hpp>
 
 #include <runner/Input.hpp>
 #include <runner/LogFeed.hpp>
@@ -65,10 +66,16 @@ namespace foundry::ui::debug
         constexpr double Life = 4.0;
 
 #ifdef NDEBUG
-        constexpr bool ToastsAtStart = false;
+        constexpr bool DebugBuild = false;
 #else
-        constexpr bool ToastsAtStart = true;
+        constexpr bool DebugBuild = true;
 #endif
+        constexpr bool ToastsAtStart = DebugBuild;
+
+        constexpr const char* buildName(bool debug) noexcept
+        {
+            return debug ? "debug" : "release";
+        }
 
         // What follows a tag, nearer white than it.
         Colour lighter(Colour tint) noexcept
@@ -452,10 +459,20 @@ namespace foundry::ui::debug
         {
             return;
         }
-        // Debug builds start with the toasts shown.
-        if (!std::exchange(m_Started, true) && ToastsAtStart)
+        // Debug builds start with the toasts shown, as does a runtime built apart from
+        // bRunner, which would otherwise run slower with nothing to say why: the warning
+        // comes once the toasts show, to be their first.
+        if (!std::exchange(m_Started, true))
         {
-            m_Toasts.Shown = &m_Scenes.push<ToastScene>(*m_Feed, m_Font);
+            const bool mismatched = foundry::runner().DebugBuild != DebugBuild;
+            if (ToastsAtStart || mismatched)
+            {
+                m_Toasts.Shown = &m_Scenes.push<ToastScene>(*m_Feed, m_Font);
+            }
+            if (mismatched)
+            {
+                Logger::warn("bFoundry is a {} build but bRunner is a {} one, so the game runs slower: build both with the same preset", buildName(DebugBuild), buildName(foundry::runner().DebugBuild));
+            }
         }
         if (!m_Input)
         {

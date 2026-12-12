@@ -38,7 +38,8 @@ namespace foundry::ui::debug
     //   fades out a few seconds after it; only the last few stay.
     //
     // While either shows, the feed has bJIT's and bKRNL's lines that this build logs
-    // (WatchedJITLogs, WatchedKernelLogs). Debug builds start with the toasts shown. See docs/debug-overlay.md. On the title's thread.
+    // (WatchedJITLogs, WatchedKernelLogs). Debug builds start with the toasts shown, as does a
+    // bFoundry built apart from bRunner, debug and release, which then warns. See docs/debug-overlay.md. On the title's thread.
     class FOUNDRY_API LogOverlays
     {
     public:

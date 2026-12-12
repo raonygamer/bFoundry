@@ -22,5 +22,6 @@ namespace foundry::translation
         }
 
         std::uint32_t Match(const bjit::translate::RuleContext& context) const override;
-        bool Translate(bjit::translate::RuleEmitter& emitter, std::uint32_t count) const override;    };
+        bool Translate(bjit::translate::RuleEmitter& emitter, std::uint32_t count) const override;
+    };
 }
