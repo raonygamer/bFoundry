@@ -5,7 +5,7 @@
 
 #include <foundry/Padding.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <cstddef>
@@ -25,7 +25,7 @@ namespace black
         Padding<0x18> Unknown0;
 
         // Draws the list in ESI (0x176F60). Plain ret.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::ESI, GPointer<DrawList>>)>::Resolved draw;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<DrawList>>)>::Resolved draw;
     };
 
     static_assert(sizeof(DrawList) == 0x18);
@@ -155,9 +155,9 @@ namespace black
         // The height of a frame placed at the middle anchors.
         FOUNDRY_API static GPointer<float>::Resolved middleHeight;
 
-        static PlayerHUD* fromList(bjit::Address list) noexcept
+        static PlayerHUD* fromList(bjit::guest::Address list) noexcept
         {
-            return bjit::toPointer<PlayerHUD>(list - static_cast<bjit::Address>(offsetof(PlayerHUD, List)));
+            return bjit::guest::ToPointer<PlayerHUD>(list - static_cast<bjit::guest::Address>(offsetof(PlayerHUD, List)));
         }
 
         static HUDAnchor anchor(std::uint32_t index) noexcept

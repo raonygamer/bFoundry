@@ -3,7 +3,7 @@
 #include <foundry/black/Game.hpp>
 #include <foundry/text/Utf8.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 namespace foundry::ui
 {

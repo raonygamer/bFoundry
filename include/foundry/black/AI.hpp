@@ -30,7 +30,7 @@ namespace black
         Padding<0x60 - 0x1C> Unknown1C;
 
         // Scores the record in EDI, of the targets given (0x193CF0). Ret 4.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::EDI, GPointer<TargetRecord>>, GPointer<std::array<TargetRecord, 3>>)>::Resolved score;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<TargetRecord>>, GPointer<std::array<TargetRecord, 3>>)>::Resolved score;
     };
 
     static_assert(sizeof(TargetRecord) == 0x60 && offsetof(TargetRecord, Visible) == 0x06 && offsetof(TargetRecord, Score) == 0x0C && offsetof(TargetRecord, Distance) == 0x18);
@@ -91,7 +91,7 @@ namespace black
         Padding<0x1FE0 - 0x1FD1> Unknown1FD1;
 
         // Thinks for the brain in ECX, once a frame for each (0x1E5F70). Plain ret.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::ECX, GPointer<AIBrain>>)>::Resolved think;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<AIBrain>>)>::Resolved think;
         // (targets, target ID, update): adds the target to the brain's targets, or updates
         // it; refuses a target of the brain's own group. 0 or more where it took it
         // (0x1A7930).

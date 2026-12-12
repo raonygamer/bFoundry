@@ -9,9 +9,9 @@
 #include <string_view>
 #include <vector>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace foundry::fixes
@@ -25,7 +25,7 @@ namespace foundry::fixes
     public:
         using Handler = std::function<void(black::FrontEndState&)>;
 
-        explicit FilmUpdate(bjit::Recompiler& recompiler);
+        explicit FilmUpdate(bjit::guest::Machine& recompiler);
         FilmUpdate(const FilmUpdate&) = delete;
         FilmUpdate& operator=(const FilmUpdate&) = delete;
 

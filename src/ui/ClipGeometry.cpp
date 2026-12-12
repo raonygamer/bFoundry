@@ -5,7 +5,7 @@
 
 #include <foundry/GAllocator.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <algorithm>
 

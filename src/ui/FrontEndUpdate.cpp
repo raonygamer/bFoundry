@@ -18,7 +18,7 @@ namespace foundry::ui
         constexpr game::CodeSite PageInput = { 0x00124374, "83 BD 84 38 00 00 01 53 0F 85" };
     }
 
-    FrontEndUpdate::FrontEndUpdate(bjit::Recompiler& recompiler) :
+    FrontEndUpdate::FrontEndUpdate(bjit::guest::Machine& recompiler) :
         m_Hooks(recompiler)
     {
         constexpr std::array Sites = { PageInput };
@@ -27,9 +27,9 @@ namespace foundry::ui
         {
             return;
         }
-        m_Hooks.hookInstruction(PageInput.Address, [this](bjit::InstructionContext& context)
+        m_Hooks.hookInstruction(PageInput.Address, [this](bjit::hook::InstructionContext& context)
         {
-            auto& frontEnd = *bjit::toPointer<black::FrontEnd>(context.registerValue(bjit::Register::EBP));
+            auto& frontEnd = *bjit::guest::ToPointer<black::FrontEnd>(context.GetRegister(bjit::guest::Register::EBP));
             for (const Handler& handler : m_Handlers)
             {
                 handler(frontEnd);

@@ -102,9 +102,9 @@ namespace foundry::translation
 
         // The instruction offset on from the context's, if it is mnemonic with operands of
         // its own (an explicit memory one, or none).
-        const bjit::DecodedInstruction* step(const bjit::TranslationContext& context, std::uint32_t offset, ZydisMnemonic mnemonic, bool memory)
+        const bjit::translate::DecodedInstruction* step(const bjit::translate::RuleContext& context, std::uint32_t offset, ZydisMnemonic mnemonic, bool memory)
         {
-            const bjit::DecodedInstruction* const decoded = context.at(offset);
+            const bjit::translate::DecodedInstruction* const decoded = context.GetAt(offset);
             if (!decoded || decoded->Instruction.mnemonic != mnemonic || decoded->Instruction.operand_count_visible != (memory ? 1 : 0))
             {
                 return nullptr;
@@ -124,14 +124,14 @@ namespace foundry::translation
         }
     }
 
-    std::uint32_t SineCosine::match(const bjit::TranslationContext& context) const
+    std::uint32_t SineCosine::Match(const bjit::translate::RuleContext& context) const
     {
-        const bjit::DecodedInstruction* const loadSine = step(context, 0, ZYDIS_MNEMONIC_FLD, true);
-        const bjit::DecodedInstruction* const sine = step(context, 1, ZYDIS_MNEMONIC_FSIN, false);
-        const bjit::DecodedInstruction* const storeSine = step(context, 2, ZYDIS_MNEMONIC_FSTP, true);
-        const bjit::DecodedInstruction* const loadCosine = step(context, 3, ZYDIS_MNEMONIC_FLD, true);
-        const bjit::DecodedInstruction* const cosine = step(context, 4, ZYDIS_MNEMONIC_FCOS, false);
-        const bjit::DecodedInstruction* const storeCosine = step(context, 5, ZYDIS_MNEMONIC_FSTP, true);
+        const bjit::translate::DecodedInstruction* const loadSine = step(context, 0, ZYDIS_MNEMONIC_FLD, true);
+        const bjit::translate::DecodedInstruction* const sine = step(context, 1, ZYDIS_MNEMONIC_FSIN, false);
+        const bjit::translate::DecodedInstruction* const storeSine = step(context, 2, ZYDIS_MNEMONIC_FSTP, true);
+        const bjit::translate::DecodedInstruction* const loadCosine = step(context, 3, ZYDIS_MNEMONIC_FLD, true);
+        const bjit::translate::DecodedInstruction* const cosine = step(context, 4, ZYDIS_MNEMONIC_FCOS, false);
+        const bjit::translate::DecodedInstruction* const storeCosine = step(context, 5, ZYDIS_MNEMONIC_FSTP, true);
         if (!loadSine || !sine || !storeSine || !loadCosine || !cosine || !storeCosine)
         {
             return 0;
@@ -145,14 +145,14 @@ namespace foundry::translation
         return 6;
     }
 
-    bool SineCosine::translate(bjit::TranslationEmitter& emitter, std::uint32_t count) const
+    bool SineCosine::Translate(bjit::translate::RuleEmitter& emitter, std::uint32_t count) const
     {
-        x86::Assembler& a = emitter.assembler();
-        const ZydisDecodedOperand& x = emitter.at(0)->Operands[0];
-        const ZydisDecodedOperand& sine = emitter.at(2)->Operands[0];
-        const ZydisDecodedOperand& cosine = emitter.at(5)->Operands[0];
-        const x86::Mem constants = emitter.constant(std::as_bytes(std::span(Constants)), 16);
-        const bool keepFlags = emitter.flagsLiveAfter(count);
+        x86::Assembler& a = emitter.GetAssembler();
+        const ZydisDecodedOperand& x = emitter.GetAt(0)->Operands[0];
+        const ZydisDecodedOperand& sine = emitter.GetAt(2)->Operands[0];
+        const ZydisDecodedOperand& cosine = emitter.GetAt(5)->Operands[0];
+        const x86::Mem constants = emitter.AddConstant(std::as_bytes(std::span(Constants)), 16);
+        const bool keepFlags = emitter.AreFlagsLiveAfter(count);
         Label fallback = a.new_label();
         Label done = a.new_label();
 
@@ -161,7 +161,7 @@ namespace foundry::translation
             a.pushfq();
         }
         // XMM8 = x, if |x| is below the limit.
-        const std::optional<x86::Mem> input = emitter.memory(x);
+        const std::optional<x86::Mem> input = emitter.GetMemory(x);
         if (!input)
         {
             a.jmp(fallback);
@@ -247,10 +247,10 @@ namespace foundry::translation
         const auto store = [&](const ZydisDecodedOperand& operand, x86::Vec value)
         {
             a.cvtsd2ss(value, value);
-            if (const std::optional<x86::Mem> target = emitter.memory(operand))
+            if (const std::optional<x86::Mem> target = emitter.GetMemory(operand))
             {
                 a.movss(*target, value);
-                emitter.markWritten(operand);
+                emitter.MarkWritten(operand);
             }
         };
         store(sine, x86::xmm14);
@@ -261,7 +261,7 @@ namespace foundry::translation
         a.bind(fallback);
         const auto x87 = [&](const ZydisDecodedOperand& operand, auto&& emit)
         {
-            if (const std::optional<x86::Mem> memory = emitter.memory(operand))
+            if (const std::optional<x86::Mem> memory = emitter.GetMemory(operand))
             {
                 emit(*memory);
             }
@@ -275,7 +275,7 @@ namespace foundry::translation
         {
             a.fstp(memory);
         });
-        emitter.markWritten(sine);
+        emitter.MarkWritten(sine);
         x87(x, [&](x86::Mem memory)
         {
             a.fld(memory);
@@ -285,7 +285,7 @@ namespace foundry::translation
         {
             a.fstp(memory);
         });
-        emitter.markWritten(cosine);
+        emitter.MarkWritten(cosine);
 
         a.bind(done);
         if (keepFlags)

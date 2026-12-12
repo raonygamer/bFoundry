@@ -35,7 +35,7 @@ namespace foundry::interface
     public:
         // atlas is the prompts' artwork, which text shows; it and frameEnd must outlive the
         // interface.
-        Interface(bjit::Recompiler& recompiler, PromptAtlas& atlas, ui::FrameEnd& frameEnd);
+        Interface(bjit::guest::Machine& recompiler, PromptAtlas& atlas, ui::FrameEnd& frameEnd);
 
         // Whether the menus' timing was placed, which its settings change.
         bool timed() const noexcept
@@ -88,7 +88,7 @@ namespace foundry::interface
         // After Apt advances the menus.
         void layOut();
         // Around Apt's drawing of the front end's movies.
-        void draw(bjit::CallFrame& frame);
+        void draw(bjit::guest::CallFrame& frame);
 
         apt::Script m_Script;
         ui::ClipGeometry m_Geometry;

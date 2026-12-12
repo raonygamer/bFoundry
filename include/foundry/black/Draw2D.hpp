@@ -13,13 +13,13 @@ namespace black
     {
         // The texture of each stage the 2D drawing asks for, 0 for none, bound when it next
         // draws; the first is the batch's.
-        FOUNDRY_API static GPointer<bjit::Address>::Resolved material;
+        FOUNDRY_API static GPointer<bjit::guest::Address>::Resolved material;
         // The texture of each stage applyMaterial last bound. Where material holds the same,
         // the stage keeps what D3DDevice_SetTexture bound since, which other drawing calls
         // directly.
-        FOUNDRY_API static GPointer<bjit::Address>::Resolved appliedTextures;
+        FOUNDRY_API static GPointer<bjit::guest::Address>::Resolved appliedTextures;
         // The material applyMaterial last set.
-        FOUNDRY_API static GPointer<bjit::Address>::Resolved appliedMaterial;
+        FOUNDRY_API static GPointer<bjit::guest::Address>::Resolved appliedMaterial;
         // The font its text draws in, which the game sets at 0xC0400.
         FOUNDRY_API static GPointer<GPointer<Font>>::Resolved textFont;
         // The game's texture stage states, which applyMaterial sets on the device where they
@@ -84,9 +84,9 @@ namespace black
         // Count pairs of corners.
         FOUNDRY_API static GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved solidRectangles;
         // A strip of count points.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::EAX, GPointer<const float>>, InRegister<bjit::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedStrip;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const float>>, InRegister<bjit::guest::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedStrip;
         // Count pairs of corners.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::EAX, GPointer<const float>>, InRegister<bjit::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedRectangles;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const float>>, InRegister<bjit::guest::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved texturedRectangles;
     };
 
     static_assert(sizeof(Batch2D::Vertex) == 24);

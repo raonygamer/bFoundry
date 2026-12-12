@@ -49,7 +49,7 @@ namespace foundry::ui::animation
 
         struct FOUNDRY_API ClipPose
         {
-            bjit::Address Data, Parent;
+            bjit::guest::Address Data, Parent;
             std::uint32_t Depth, Frame;
             Transform Values;
             std::array<float, 2> Travel = {};
@@ -78,9 +78,9 @@ namespace foundry::ui::animation
         static void write(GPointer<apt::CIH> clip, const Transform& values) noexcept;
         void visit(const Draw& draw, GPointer<apt::CIH> clip, bool capture, std::uint32_t elapsed, bool parentWrapped);
 
-        bjit::Address m_Root = 0;
+        bjit::guest::Address m_Root = 0;
         std::uint32_t m_Tick = 0, m_Span = 0, m_DrawIndex = 0;
-        std::unordered_map<bjit::Address, ClipPose> m_Previous, m_Current;
+        std::unordered_map<bjit::guest::Address, ClipPose> m_Previous, m_Current;
         std::vector<Change> m_Changes;
         std::vector<Visibility> m_Visibility;
     };

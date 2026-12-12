@@ -224,23 +224,23 @@ namespace foundry::fixes
 
         static_assert(offsetof(HoldSoundFrame, Seconds) == 8);
 
-        void holdSound(bjit::InstructionContext& context)
+        void holdSound(bjit::hook::InstructionContext& context)
         {
             const black::World* world = black::World::get();
             if (!world)
             {
                 return;
             }
-            float& seconds = bjit::toPointer<HoldSoundFrame>(context.registerValue(bjit::Register::ESP))->Seconds;
+            float& seconds = bjit::guest::ToPointer<HoldSoundFrame>(context.GetRegister(bjit::guest::Register::ESP))->Seconds;
             seconds = FrameClock::wholeFrames(seconds, world->Timer.Delta);
         }
 
-        void zoom(bjit::InstructionContext& context)
+        void zoom(bjit::hook::InstructionContext& context)
         {
-            auto* weapon = bjit::toPointer<black::WeaponInstance>(context.registerValue(bjit::Register::ECX));
+            auto* weapon = bjit::guest::ToPointer<black::WeaponInstance>(context.GetRegister(bjit::guest::Register::ECX));
             const black::Character* owner = weapon->Owner ? weapon->Owner.get() : nullptr;
             const float old = owner ? owner->Zoom : 0.f;
-            float& next = context.xmm(0).F32[0];
+            float& next = context.GetXMM(0).F32[0];
             if (!(old > 0.f))
             {
                 return;
@@ -260,15 +260,15 @@ namespace foundry::fixes
             }
         }
 
-        void recoil(bjit::InstructionContext& context)
+        void recoil(bjit::hook::InstructionContext& context)
         {
-            float& kept = context.xmm(0).F32[0];
+            float& kept = context.GetXMM(0).F32[0];
             kept = std::pow(kept, FrameClock::share());
         }
 
-        void beginSway(bjit::InstructionContext& context)
+        void beginSway(bjit::hook::InstructionContext& context)
         {
-            auto* motion = bjit::toPointer<black::WeaponMotion>(context.registerValue(bjit::Register::EAX));
+            auto* motion = bjit::guest::ToPointer<black::WeaponMotion>(context.GetRegister(bjit::guest::Register::EAX));
             s_Sway = { motion, motion->Sway };
             const float share = FrameClock::share();
             for (float& gain : motion->Sway)
@@ -277,7 +277,7 @@ namespace foundry::fixes
             }
         }
 
-        void endSway(bjit::InstructionContext&)
+        void endSway(bjit::hook::InstructionContext&)
         {
             if (const Sway sway = std::exchange(s_Sway, {}); sway.Motion)
             {
@@ -290,10 +290,10 @@ namespace foundry::fixes
         constexpr game::CodeSite ReloadBlur = { 0x0017B31C, "F3 0F 10 0D ? ? ? ? 0F 57 D2 F3 0F 59 C1" };
 
         // The blur holds for the clip's frames at the console's frame rate, not this frame's.
-        void holdReloadBlur(bjit::InstructionContext& context)
+        void holdReloadBlur(bjit::hook::InstructionContext& context)
         {
-            const auto* clip = bjit::toPointer<const black::AnimationClip>(context.registerValue(bjit::Register::ECX));
-            context.xmm(0).F32[0] = clip->Frames * FrameClock::retailSeconds();
+            const auto* clip = bjit::guest::ToPointer<const black::AnimationClip>(context.GetRegister(bjit::guest::Register::ECX));
+            context.GetXMM(0).F32[0] = clip->Frames * FrameClock::retailSeconds();
         }
     }
 
@@ -335,9 +335,9 @@ namespace foundry::fixes
         // The player's movement, its speed per step in XMM1: comiss xmm1, xmm0.
         constexpr game::CodeSite Movement = { 0x001CC672, "0F 2F C8 0F 57 D2 76 10 8D 4C 24 1C" };
 
-        void move(bjit::InstructionContext& context)
+        void move(bjit::hook::InstructionContext& context)
         {
-            context.xmm(1).F32[0] *= FrameClock::share();
+            context.GetXMM(1).F32[0] *= FrameClock::share();
         }
     }
 

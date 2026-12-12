@@ -70,7 +70,7 @@ namespace black
         FOUNDRY_API static GPointer<GPointer<WeaponDatabase>>::Resolved current;
         // The number of the weapon whose name hashes to the one given, or -1; thiscall, the
         // database in ECX, ret 8.
-        FOUNDRY_API static GFunction<std::int8_t(InRegister<bjit::Register::ECX, GPointer<WeaponDatabase>>, std::uint64_t)>::Resolved find;
+        FOUNDRY_API static GFunction<std::int8_t(InRegister<bjit::guest::Register::ECX, GPointer<WeaponDatabase>>, std::uint64_t)>::Resolved find;
 
         static WeaponDatabase* get() noexcept
         {
@@ -114,12 +114,12 @@ namespace black
         // Gives the instance in EBX's fire modes back to their pool and clears its owner,
         // as the game's swap does before it makes the instance another weapon (0x1E88F3).
         // Plain ret.
-        FOUNDRY_API static GFunction<bool(InRegister<bjit::Register::EBX, GPointer<WeaponInstance>>)>::Resolved release;
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EBX, GPointer<WeaponInstance>>)>::Resolved release;
         // (weapon number in AL, owner in ECX, instance in EDX, 0): makes the instance that
         // weapon, the owner's, its fire modes from the pool, loaded as the weapon is
         // given, as the weapons' pool does (0x1CEE49) and the game's swap (0x1E8907).
         // Ret 4.
-        FOUNDRY_API static GFunction<bool(InRegister<bjit::Register::EAX, std::uint32_t>, InRegister<bjit::Register::ECX, GPointer<Character>>, InRegister<bjit::Register::EDX, GPointer<WeaponInstance>>, std::uint32_t)>::Resolved initialize;
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, GPointer<Character>>, InRegister<bjit::guest::Register::EDX, GPointer<WeaponInstance>>, std::uint32_t)>::Resolved initialize;
     };
 
     static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC && offsetof(WeaponInstance, Definition) == 0xE8);

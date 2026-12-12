@@ -115,7 +115,7 @@ CustomChecks:
   # Guest types: pointer fields are GPointer.
   - Name: pointer32
     Query: |
-      match declaratorDecl(hasType(qualType(hasDeclaration(classTemplateSpecializationDecl(hasName("::bjit::Pointer32")))))).bind("pointer")
+      match declaratorDecl(hasType(qualType(hasDeclaration(classTemplateSpecializationDecl(hasName("::bjit::guest::Pointer32")))))).bind("pointer")
     Diagnostic:
       - BindName: pointer
         Message: use GPointer for a pointer into game memory
@@ -126,7 +126,7 @@ CustomChecks:
       let offset ignoringParenImpCasts(binaryOperator(hasAnyOperatorName("+", "-"), hasEitherOperand(ignoringParenImpCasts(integerLiteral()))))
       match expr(anyOf(
         cxxConstructExpr(hasType(qualType(hasDeclaration(classTemplateSpecializationDecl(hasName("::foundry::GPointer"))))), hasArgument(0, offset)),
-        callExpr(callee(functionDecl(hasAnyName("::bjit::toPointer", "::bjit::load", "::bjit::store"))), hasArgument(0, offset)))).bind("address")
+        callExpr(callee(functionDecl(hasAnyName("::bjit::guest::ToPointer", "::bjit::guest::Load", "::bjit::guest::Store"))), hasArgument(0, offset)))).bind("address")
     Diagnostic:
       - BindName: address
         Message: address arithmetic at a call site; declare the memory's layout and use its field

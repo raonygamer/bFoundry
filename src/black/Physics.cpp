@@ -1,6 +1,6 @@
 #include <foundry/black/Physics.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 namespace black
 {
@@ -23,7 +23,7 @@ namespace black
         if (Step > 0.f && Step != dt)
         {
             const float ratio = dt / Step;
-            const GPointer<PhysicsBody> end(bjit::toAddress(BodyListEnd.data()));
+            const GPointer<PhysicsBody> end(bjit::guest::ToAddress(BodyListEnd.data()));
             GPointer<PhysicsBody> body = FirstBody;
             for (int i = 0; body && body != end && i < 4096; i++, body = body->Next)
             {

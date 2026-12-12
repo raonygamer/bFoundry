@@ -75,7 +75,7 @@ const auto applyDamage = context.Symbols.function<int(GPointer<Actor>, float)>("
 context.Hooks.hookFunction(applyDamage, [](GOriginal<int(GPointer<Actor>, float)>& original, GPointer<Actor> target, float amount)
 {
     return original(target, amount * 2.0f);
-}, bjit::CallingConvention::Stdcall);
+}, bjit::guest::CallingConvention::Stdcall);
 ```
 
 Its hooks are removed once it stops.
@@ -83,7 +83,7 @@ Its hooks are removed once it stops.
 Once its `Start` has called `foundry::Mod::initialize(context)`, a mod works with the game's own code and memory through three types:
 
 - `GPointer<T>` ([include/foundry/GPointer.hpp](include/foundry/GPointer.hpp)) is a pointer as the game stores it, four bytes wide, for the layouts of the game's structures; it reads as a host pointer, converts as one does, `GPointer<T>` to `GPointer<const T>`, and a null one reads as null.
-- `GFunction<R(Args...)>` ([include/foundry/GFunction.hpp](include/foundry/GFunction.hpp)) calls a game function, from a hook or from any thread of the mod's own: a thread that is not the game's gets a kernel thread of its own on its first call. An argument it takes in a register is part of its signature, as `InRegister<bjit::Register::ECX, T>`, and passed like the others: `GFunction<GPointer<const char>(InRegister<bjit::Register::ECX, bjit::Address>, std::uint32_t)>` is called as `lookup(table, id)`. A call the game unwinds past throws `TitleCallEnded`, which the hook it was made from catches.
+- `GFunction<R(Args...)>` ([include/foundry/GFunction.hpp](include/foundry/GFunction.hpp)) calls a game function, from a hook or from any thread of the mod's own: a thread that is not the game's gets a kernel thread of its own on its first call. An argument it takes in a register is part of its signature, as `InRegister<bjit::guest::Register::ECX, T>`, and passed like the others: `GFunction<GPointer<const char>(InRegister<bjit::guest::Register::ECX, bjit::guest::Address>, std::uint32_t)>` is called as `lookup(table, id)`. A call the game unwinds past throws `TitleCallEnded`, which the hook it was made from catches.
 - `GAllocator` ([include/foundry/GAllocator.hpp](include/foundry/GAllocator.hpp)) allocates and frees on the game's heap, through `black::Allocator::malloc`, `realloc` and `free`, for memory the game takes as its own.
 
 A mod gives and reads translated texts through the runtime's `I18n` ([include/foundry/I18n.hpp](include/foundry/I18n.hpp)), `foundry::runtime().texts()`: `attach(context.ID, context.Directory)` gives it a source for its keys, named after its ID as `my-mod/greeting`, and their translations, from code or from a JSON file in its package, kept until the source is destroyed; `text`, `caption` and `resource` read them in the language shown, and `revision` changes as it does. Patterns name their arguments as `{count}`.

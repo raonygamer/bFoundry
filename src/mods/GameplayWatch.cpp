@@ -18,7 +18,7 @@ namespace foundry::mods
         constexpr game::CodeSite FrontEndUpdate = { 0x00124330, "81 EC 48 01 00 00 55 8B AC 24 50 01 00 00 D9 85 7C 37 00 00" };
     }
 
-    GameplayWatch::GameplayWatch(bjit::Recompiler& recompiler, ModManager& manager) :
+    GameplayWatch::GameplayWatch(bjit::guest::Machine& recompiler, ModManager& manager) :
         m_Manager(manager),
         m_Hooks(recompiler)
     {
@@ -28,7 +28,7 @@ namespace foundry::mods
             Logger::warn("mods: activation disabled: gameplay not detected");
             return;
         }
-        m_Hooks.hookInstruction(FrontEndUpdate.Address, [this](bjit::InstructionContext&)
+        m_Hooks.hookInstruction(FrontEndUpdate.Address, [this](bjit::hook::InstructionContext&)
         {
             m_Manager.update(gameplay());
         });

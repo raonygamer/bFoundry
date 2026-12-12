@@ -10,9 +10,9 @@
 #include <future>
 #include <memory>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace runner
@@ -49,7 +49,7 @@ namespace foundry::text
         static constexpr std::int32_t DefaultSharpness = 100;
 
         // folder keeps the rebuilt faces; presentation outlives it.
-        ScalableFonts(bjit::Recompiler& recompiler, runner::Presentation& presentation, std::filesystem::path folder);
+        ScalableFonts(bjit::guest::Machine& recompiler, runner::Presentation& presentation, std::filesystem::path folder);
         ~ScalableFonts();
         ScalableFonts(const ScalableFonts&) = delete;
         ScalableFonts& operator=(const ScalableFonts&) = delete;
@@ -91,11 +91,11 @@ namespace foundry::text
         // What the game's font objects and bitmaps are, to tell when they change.
         struct SourceID
         {
-            bjit::Address Object = 0;
-            bjit::Address Material = 0;
-            bjit::Address Texels = 0;
+            bjit::guest::Address Object = 0;
+            bjit::guest::Address Material = 0;
+            bjit::guest::Address Texels = 0;
             std::uint32_t Format = 0;
-            bjit::Address TableEnd = 0;
+            bjit::guest::Address TableEnd = 0;
 
             bool operator==(const SourceID&) const = default;
         };
@@ -138,7 +138,7 @@ namespace foundry::text
         bool m_GlyphSpacing = true;
         bool m_ParametersChanged = false;
         // The texture bound to the device's first stage.
-        bjit::Address m_Bound = 0;
+        bjit::guest::Address m_Bound = 0;
         std::array<SourceID, 2> m_Observed = {};
         std::array<std::shared_ptr<FontSource>, 2> m_Sources;
         std::array<std::shared_ptr<FontSource>, 2> m_Requested;

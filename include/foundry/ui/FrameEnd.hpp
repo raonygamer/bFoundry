@@ -9,9 +9,9 @@
 #include <string_view>
 #include <vector>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace foundry::ui
@@ -33,7 +33,7 @@ namespace foundry::ui
             Overlay
         };
 
-        explicit FrameEnd(bjit::Recompiler& recompiler);
+        explicit FrameEnd(bjit::guest::Machine& recompiler);
         FrameEnd(const FrameEnd&) = delete;
         FrameEnd& operator=(const FrameEnd&) = delete;
 

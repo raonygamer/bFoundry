@@ -207,7 +207,7 @@ namespace foundry::apt
         // In Bits: mbIsVisible, whether the clip is drawn.
         static constexpr std::uint32_t VisibleFlag = 0x100000;
         // Data of a clip that has none.
-        static constexpr bjit::Address NoData = 0xBAADF00D;
+        static constexpr bjit::guest::Address NoData = 0xBAADF00D;
 
         apt::Value Value;
         EAString MyName;
@@ -215,7 +215,7 @@ namespace foundry::apt
         apt::CXForm CXForm;
         GPointer<CIH> Parent;
         // pData: its instance data, of the kind its type tells.
-        bjit::Address Data;
+        bjit::guest::Address Data;
         GPointer<CIH> Prev;
         GPointer<CIH> Next;
         // nDepth in its low 17 bits, signed, then nCreatedOnFrame.
@@ -259,7 +259,7 @@ namespace foundry::apt
 
         // The bounds of the clip in ECX, as drawn in its parent's space, into the four
         // floats at EAX: left, top, right and bottom.
-        static GFunction<void(InRegister<bjit::Register::EAX, GPointer<Bounds>>, InRegister<bjit::Register::ECX, GPointer<CIH>>)>::Resolved measureBounds;
+        static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Bounds>>, InRegister<bjit::guest::Register::ECX, GPointer<CIH>>)>::Resolved measureBounds;
     };
 
     static_assert(offsetof(CIH, MyName) == 0x08 && offsetof(CIH, Matrix) == 0x0C && offsetof(CIH, CXForm) == 0x24);

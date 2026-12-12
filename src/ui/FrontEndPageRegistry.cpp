@@ -12,8 +12,8 @@
 #include <foundry/ui/PageScene.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 
-#include <bjit/Memory.hpp>
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/Machine.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <algorithm>
 #include <array>
@@ -101,7 +101,7 @@ namespace foundry::ui
         }
     }
 
-    FrontEndPageRegistry::FrontEndPageRegistry(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes, events::EventBus& events) :
+    FrontEndPageRegistry::FrontEndPageRegistry(bjit::guest::Machine& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes, events::EventBus& events) :
         m_Scenes(scenes),
         m_Events(events),
         m_Hooks(recompiler)
@@ -114,14 +114,14 @@ namespace foundry::ui
         // aptLoadMovie(movie): the level's path in EAX, as "_level4"; every load into a level
         // comes through it, the loader's (0x122330) and the empty movie the state change
         // loads into the loading screen's level once done (0x20D392).
-        m_Hooks.hookInstruction(black::aptLoadMovie.address(), [this](bjit::InstructionContext& context)
+        m_Hooks.hookInstruction(black::aptLoadMovie.address(), [this](bjit::hook::InstructionContext& context)
         {
-            const std::optional<std::uint32_t> level = levelOf(view(bjit::toPointer<const char>(context.registerValue(bjit::Register::EAX))));
+            const std::optional<std::uint32_t> level = levelOf(view(bjit::guest::ToPointer<const char>(context.GetRegister(bjit::guest::Register::EAX))));
             if (!level || *level >= LevelCount)
             {
                 return;
             }
-            LoadMovieFrame& frame = *bjit::toPointer<LoadMovieFrame>(context.registerValue(bjit::Register::ESP));
+            LoadMovieFrame& frame = *bjit::guest::ToPointer<LoadMovieFrame>(context.GetRegister(bjit::guest::Register::ESP));
             const GPointer<const char> loaded = frame.Movie;
             if (load(*level, movieOf(view(loaded.get())), loaded))
             {
@@ -131,9 +131,9 @@ namespace foundry::ui
         constexpr std::array Sites = { LeavingCheck };
         if (game::present(game::CodeSearch(recompiler), "front end pages playing out", Sites))
         {
-            m_Hooks.hookInstruction(LeavingCheck.Address, [this](bjit::InstructionContext& context)
+            m_Hooks.hookInstruction(LeavingCheck.Address, [this](bjit::hook::InstructionContext& context)
             {
-                leave(*bjit::toPointer<black::FrontEnd>(context.registerValue(bjit::Register::EBP)));
+                leave(*bjit::guest::ToPointer<black::FrontEnd>(context.GetRegister(bjit::guest::Register::EBP)));
             });
         }
         frontEnd.add("front end pages", [this](black::FrontEnd& current)

@@ -26,7 +26,7 @@ namespace foundry::ui::animation
 
         struct Part
         {
-            bjit::Address Data = 0;
+            bjit::guest::Address Data = 0;
             Range Window;
             // How far across the layout aligns the clip's content.
             float ContentX = 0.f;
@@ -49,6 +49,6 @@ namespace foundry::ui::animation
         static ClipViewport* s_Active;
 
         GPointer<apt::CIH> m_Holder;
-        std::unordered_map<bjit::Address, Part> m_Parts;
+        std::unordered_map<bjit::guest::Address, Part> m_Parts;
     };
 }

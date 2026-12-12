@@ -74,7 +74,7 @@ namespace foundry::apt
         // loaded the movie, to its texture page's.
         Matrix Mapping;
         // The page's Direct3D header once Apt has loaded the movie, else 0.
-        bjit::Address Texture;
+        bjit::guest::Address Texture;
         // The image, in the container's images.
         std::uint32_t Image;
     };
@@ -114,7 +114,7 @@ namespace foundry::apt
         apt::Bounds Bounds;
         // The geometry once Apt has loaded the movie; else the character's index, which
         // keys it in the container's geometries.
-        bjit::Address Shape;
+        bjit::guest::Address Shape;
     };
 
     static_assert(offsetof(ShapeCharacter, Shape) == 0x18);
@@ -226,7 +226,7 @@ namespace foundry::apt
         std::uint32_t Movie;
         std::uint32_t Count;
         // The word of the values.
-        bjit::Address Items;
+        bjit::guest::Address Items;
     };
 
     static_assert(sizeof(ConstantFile::Item) == 8 && offsetof(ConstantFile, Movie) == 0x14 && offsetof(ConstantFile, Items) == 0x1C);
@@ -245,7 +245,7 @@ namespace foundry::apt
     struct FrameAction
     {
         std::uint32_t Type;
-        bjit::Address Actions;
+        bjit::guest::Address Actions;
     };
 
     // Starts a sound character.
@@ -315,13 +315,13 @@ namespace foundry::apt
         struct Timeline
         {
             std::uint32_t Count = 0;
-            bjit::Address Frames = 0;
+            bjit::guest::Address Frames = 0;
         };
 
         // How a textured mesh's vertices map onto its page.
         struct Texturing
         {
-            bjit::Address Texture = 0;
+            bjit::guest::Address Texture = 0;
             Matrix Mapping = {};
         };
 
@@ -331,7 +331,7 @@ namespace foundry::apt
         // as the movies' imports name them ("../CorePS2/CorePS2").
         static std::optional<MovieData> find(std::string_view name) noexcept;
 
-        bjit::Address aptData() const noexcept
+        bjit::guest::Address aptData() const noexcept
         {
             return m_Entry->AptData.address();
         }
@@ -356,10 +356,10 @@ namespace foundry::apt
             }
             const GPointer<const TimelineFrame> frames(timeline.Frames);
             const TimelineFrame& commands = frames[frame];
-            const bjit::Address list = resolve(commands.Commands.address());
+            const bjit::guest::Address list = resolve(commands.Commands.address());
             for (std::uint32_t index = 0; list != 0 && index < commands.Count; ++index)
             {
-                if (const bjit::Address command = resolve(GPointer<const bjit::Address>(list)[index]))
+                if (const bjit::guest::Address command = resolve(GPointer<const bjit::guest::Address>(list)[index]))
                 {
                     visit(*GPointer<const std::uint32_t>(command), command);
                 }
@@ -415,7 +415,7 @@ namespace foundry::apt
 
         // The Direct3D header of the container's texture page index, which its load has
         // registered: 0 where it has no such page.
-        bjit::Address page(std::uint32_t index) const noexcept
+        bjit::guest::Address page(std::uint32_t index) const noexcept
         {
             return m_Entry->Pages && index < m_Entry->PageCount ? m_Entry->Pages[index].address() : 0;
         }
@@ -437,9 +437,9 @@ namespace foundry::apt
 
         // A word of Apt's data that points into it: an offset from its start until Apt loads
         // the movie, then a pointer.
-        bjit::Address resolve(bjit::Address word) const noexcept
+        bjit::guest::Address resolve(bjit::guest::Address word) const noexcept
         {
-            const bjit::Address base = m_Entry->AptData.address();
+            const bjit::guest::Address base = m_Entry->AptData.address();
             return word != 0 && word < base ? base + word : word;
         }
 

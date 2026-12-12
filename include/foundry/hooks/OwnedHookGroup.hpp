@@ -4,7 +4,7 @@
 
 #include <foundry/HookGroup.hpp>
 
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/Machine.hpp>
 
 #include <mutex>
 #include <vector>
@@ -17,7 +17,7 @@ namespace foundry::hooks
     class FOUNDRY_API OwnedHookGroup final : public HookGroup
     {
     public:
-        explicit OwnedHookGroup(bjit::Recompiler& recompiler) noexcept :
+        explicit OwnedHookGroup(bjit::guest::Machine& recompiler) noexcept :
             m_Recompiler(recompiler)
         {
         }
@@ -31,13 +31,13 @@ namespace foundry::hooks
         using HookGroup::hookInstruction;
         using HookGroup::hookReturn;
 
-        void hookInstruction(bjit::Address address, bjit::InstructionHook hook) override;
-        void hookFunction(bjit::Address address, bjit::HostFunction function, bjit::CallingConvention convention, std::uint32_t argumentCount) override;
-        void hookReturn(bjit::Address address, bjit::HostFunction after, bjit::CallingConvention convention, std::uint32_t argumentCount) override;
+        void hookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook) override;
+        void hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) override;
+        void hookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) override;
 
     private:
-        bjit::Recompiler& m_Recompiler;
+        bjit::guest::Machine& m_Recompiler;
         std::mutex m_Mutex;
-        std::vector<bjit::HookID> m_Hooks;
+        std::vector<bjit::hook::ID> m_Hooks;
     };
 }

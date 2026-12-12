@@ -339,7 +339,7 @@ namespace foundry::ui::screens
             return clip;
         }
 
-        NodeID image(NodeTree& tree, NodeID parent, const char* name, bjit::Address texture, const Rect& uv, Point size)
+        NodeID image(NodeTree& tree, NodeID parent, const char* name, bjit::guest::Address texture, const Rect& uv, Point size)
         {
             const NodeID made = tree.create(parent, name);
             Layout& layout = tree.editLayout(made);
@@ -354,7 +354,7 @@ namespace foundry::ui::screens
 
     std::unique_ptr<PageScene> LoadingScene::make(GPointer<const char> movie)
     {
-        const bjit::Address texture = texturePage(movie, 0);
+        const bjit::guest::Address texture = texturePage(movie, 0);
         if (texture == 0)
         {
             Logger::warn("ui: loading screen: texture not loaded");
@@ -363,7 +363,7 @@ namespace foundry::ui::screens
         return std::make_unique<LoadingScene>(texture);
     }
 
-    LoadingScene::LoadingScene(bjit::Address texture)
+    LoadingScene::LoadingScene(bjit::guest::Address texture)
     {
         NodeTree& tree = nodes();
         const NodeID background = tree.create(tree.root(), "background");

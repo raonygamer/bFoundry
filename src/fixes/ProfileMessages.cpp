@@ -34,43 +34,43 @@ namespace foundry::fixes
         constexpr float HoldSeconds = 1.f;
 
         // The manager whose work runs, until it shows its next message.
-        std::atomic<bjit::Address> s_Working = 0;
+        std::atomic<bjit::guest::Address> s_Working = 0;
         // Whether the hold must not end yet, from its start to its answer.
         thread_local bool s_KeepHolding = false;
 
-        void showMessage(bjit::InstructionContext& context)
+        void showMessage(bjit::hook::InstructionContext& context)
         {
-            bjit::Address manager = context.registerValue(bjit::Register::ESI);
+            bjit::guest::Address manager = context.GetRegister(bjit::guest::Register::ESI);
             s_Working.compare_exchange_strong(manager, 0);
         }
 
-        void messageShown(bjit::InstructionContext& context)
+        void messageShown(bjit::hook::InstructionContext& context)
         {
-            auto* manager = bjit::toPointer<ProfileManager>(context.registerValue(bjit::Register::ESI));
+            auto* manager = bjit::guest::ToPointer<ProfileManager>(context.GetRegister(bjit::guest::Register::ESI));
             if (manager->SecondsLeft > 0.f)
             {
                 manager->SecondsLeft = HoldSeconds;
             }
         }
 
-        void startWork(bjit::InstructionContext& context)
+        void startWork(bjit::hook::InstructionContext& context)
         {
-            s_Working.store(context.registerValue(bjit::Register::EDI));
+            s_Working.store(context.GetRegister(bjit::guest::Register::EDI));
         }
 
-        void checkHold(bjit::InstructionContext& context)
+        void checkHold(bjit::hook::InstructionContext& context)
         {
-            const bjit::Address address = context.registerValue(bjit::Register::EAX);
-            const auto* manager = bjit::toPointer<const ProfileManager>(address);
+            const bjit::guest::Address address = context.GetRegister(bjit::guest::Register::EAX);
+            const auto* manager = bjit::guest::ToPointer<const ProfileManager>(address);
             s_KeepHolding = address && address == s_Working.load() && manager->SecondsLeft <= 0.f && manager->State != ProfileManager::Work::Done &&
                             manager->State != ProfileManager::Work::Failed;
         }
 
-        void answerHold(bjit::InstructionContext& context)
+        void answerHold(bjit::hook::InstructionContext& context)
         {
             if (std::exchange(s_KeepHolding, false))
             {
-                context.registerValue(bjit::Register::EAX) &= ~std::uint32_t{ 0xFF };
+                context.GetRegister(bjit::guest::Register::EAX) &= ~std::uint32_t{ 0xFF };
             }
         }
     }

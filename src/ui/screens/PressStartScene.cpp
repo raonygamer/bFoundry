@@ -225,7 +225,7 @@ namespace foundry::ui::screens
         }
 
         // A half of the logo at the side align puts it on.
-        void logoHalf(NodeTree& tree, NodeID logo, std::string_view name, bjit::Address texture, float align, const Rect& uv)
+        void logoHalf(NodeTree& tree, NodeID logo, std::string_view name, bjit::guest::Address texture, float align, const Rect& uv)
         {
             const NodeID made = box(tree, logo, name, LogoHalf);
             tree.editLayout(made).Align = { align, 0.f };
@@ -272,7 +272,7 @@ namespace foundry::ui::screens
 
     std::unique_ptr<PageScene> PressStartScene::make(GPointer<const char> movie)
     {
-        const bjit::Address texture = texturePage(movie, 0);
+        const bjit::guest::Address texture = texturePage(movie, 0);
         if (texture == 0)
         {
             Logger::warn("ui: PressStart: texture not loaded");
@@ -281,7 +281,7 @@ namespace foundry::ui::screens
         return std::make_unique<PressStartScene>(texture);
     }
 
-    PressStartScene::PressStartScene(bjit::Address texture)
+    PressStartScene::PressStartScene(bjit::guest::Address texture)
     {
         NodeTree& tree = nodes();
         const NodeID scaled = tree.create(tree.root(), "interface");

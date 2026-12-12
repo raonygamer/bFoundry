@@ -2,7 +2,7 @@
 
 #include <foundry/input/dualsense/TriggerProfile.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@ namespace foundry::input
     namespace
     {
         // The share the zoom falls back by in a step, as the sight is let go.
-        constexpr bjit::Address ReleaseRate = 0x00295CB8;
+        constexpr bjit::guest::Address ReleaseRate = 0x00295CB8;
     }
 
     void WeaponAim::apply(black::WeaponInstance& weapon, float pressure, float previous, float& next, float frameShare)
@@ -36,7 +36,7 @@ namespace foundry::input
             return;
         }
         const float target = 1.f + pressure * (full - 1.f);
-        const float release = bjit::load<float>(ReleaseRate);
+        const float release = bjit::guest::Load<float>(ReleaseRate);
         next = previous <= target ? std::min(next, target) : std::max(target, std::min(next, 1.f + (previous - 1.f) * std::pow(1.f - release, frameShare)));
     }
 }

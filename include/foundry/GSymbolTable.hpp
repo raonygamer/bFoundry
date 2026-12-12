@@ -5,15 +5,15 @@
 #include <foundry/GFunction.hpp>
 #include <foundry/GSymbol.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <memory>
 #include <string_view>
 #include <vector>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace foundry
@@ -28,20 +28,20 @@ namespace foundry
     {
     public:
         // Binds the runtime's guest types to recompiler, then finds and names the game.
-        explicit GSymbolTable(bjit::Recompiler& recompiler);
+        explicit GSymbolTable(bjit::guest::Machine& recompiler);
         GSymbolTable(const GSymbolTable&) = delete;
         GSymbolTable& operator=(const GSymbolTable&) = delete;
 
         // Names what is at address: the symbol so named, or the one held there already
         // where it has that name, address and kind; otherwise null, where name is empty,
         // address is 0, or either is another symbol's.
-        std::shared_ptr<GSymbol> define(std::string_view name, bjit::Address address, SymbolKind kind);
+        std::shared_ptr<GSymbol> define(std::string_view name, bjit::guest::Address address, SymbolKind kind);
 
         // The symbol named name, or null.
         std::shared_ptr<GSymbol> find(std::string_view name) const;
 
         // The symbol at address, or null.
-        std::shared_ptr<GSymbol> at(bjit::Address address) const;
+        std::shared_ptr<GSymbol> at(bjit::guest::Address address) const;
 
         // The function named name, or null.
         template <typename Signature>

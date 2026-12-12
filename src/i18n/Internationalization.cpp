@@ -76,7 +76,7 @@ namespace foundry::i18n
         };
     }
 
-    Internationalization::Internationalization(bjit::Recompiler& recompiler, const runner::Disc* disc, const std::filesystem::path& own) :
+    Internationalization::Internationalization(bjit::guest::Machine& recompiler, const runner::Disc* disc, const std::filesystem::path& own) :
         m_Owner(m_Catalog.attach("bfoundry", own)),
         m_Text(m_Catalog),
         m_Captions(m_Catalog),

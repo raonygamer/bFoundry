@@ -26,16 +26,16 @@ namespace foundry::hooks
 
     OwnedHookGroup::~OwnedHookGroup()
     {
-        bjit::HookManager& manager = m_Recompiler.hookManager();
-        for (const bjit::HookID id : m_Hooks | std::views::reverse)
+        bjit::hook::Manager& manager = m_Recompiler.GetHookManager();
+        for (const bjit::hook::ID id : m_Hooks | std::views::reverse)
         {
-            (void)manager.unhook(id);
+            (void)manager.Unhook(id);
         }
     }
 
-    void OwnedHookGroup::hookInstruction(bjit::Address address, bjit::InstructionHook hook)
+    void OwnedHookGroup::hookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook)
     {
-        const bjit::HookID id = m_Recompiler.hookManager().hookInstruction(address, [hook = std::move(hook)](bjit::InstructionContext& context)
+        const bjit::hook::ID id = m_Recompiler.GetHookManager().HookInstruction(address, [hook = std::move(hook)](bjit::hook::InstructionContext& context)
         {
             runHook(context, hook);
         });
@@ -43,9 +43,9 @@ namespace foundry::hooks
         m_Hooks.push_back(id);
     }
 
-    void OwnedHookGroup::hookFunction(bjit::Address address, bjit::HostFunction function, bjit::CallingConvention convention, std::uint32_t argumentCount)
+    void OwnedHookGroup::hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount)
     {
-        const bjit::HookID id = m_Recompiler.hookManager().hookFunction(address, [function = std::move(function)](bjit::CallFrame& frame)
+        const bjit::hook::ID id = m_Recompiler.GetHookManager().HookFunction(address, [function = std::move(function)](bjit::guest::CallFrame& frame)
         {
             runHook(frame, function);
         }, convention, argumentCount);
@@ -53,9 +53,9 @@ namespace foundry::hooks
         m_Hooks.push_back(id);
     }
 
-    void OwnedHookGroup::hookReturn(bjit::Address address, bjit::HostFunction after, bjit::CallingConvention convention, std::uint32_t argumentCount)
+    void OwnedHookGroup::hookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount)
     {
-        const bjit::HookID id = m_Recompiler.hookManager().hookReturn(address, [after = std::move(after)](bjit::CallFrame& frame)
+        const bjit::hook::ID id = m_Recompiler.GetHookManager().HookReturn(address, [after = std::move(after)](bjit::guest::CallFrame& frame)
         {
             runHook(frame, after);
         }, convention, argumentCount);

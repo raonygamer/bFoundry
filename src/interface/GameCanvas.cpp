@@ -86,9 +86,9 @@ namespace foundry::interface
         return true;
     }
 
-    void GameCanvas::bind(bjit::Address material)
+    void GameCanvas::bind(bjit::guest::Address material)
     {
-        const GPointer<bjit::Address> current = black::Draw2D::material.pointer();
+        const GPointer<bjit::guest::Address> current = black::Draw2D::material.pointer();
         if (*current == material)
         {
             return;
@@ -277,7 +277,7 @@ namespace foundry::interface
         {
             return;
         }
-        const bjit::Address material = *black::Draw2D::material;
+        const bjit::guest::Address material = *black::Draw2D::material;
         const float scale = m_Font->ScaleX;
         m_FontScale = scale;
         m_Font->ScaleX *= m_Narrow;
@@ -447,7 +447,7 @@ namespace foundry::interface
         m_Scratch->UV = { found->Cell.Left, found->Cell.Top, found->Cell.Right, found->Cell.Bottom };
         m_Scratch->Tint = { 1.f, 1.f, 1.f, opacity };
         bind(found->Texture);
-        const bjit::Address scratch = m_Scratch.address();
+        const bjit::guest::Address scratch = m_Scratch.address();
         black::Batch2D::texturedRectangles(GPointer<const float>(scratch + offsetof(Scratch, Position)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 1, GPointer<const float>(scratch + offsetof(Scratch, UV)));
     }
 
@@ -479,7 +479,7 @@ namespace foundry::interface
         m_Scratch->TriangleUV = uv;
         m_Scratch->Tint = colour;
         bind(texture);
-        const bjit::Address scratch = m_Scratch.address();
+        const bjit::guest::Address scratch = m_Scratch.address();
         black::Batch2D::texturedStrip(GPointer<const float>(scratch + offsetof(Scratch, Triangle)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
     }
 
@@ -491,7 +491,7 @@ namespace foundry::interface
         m_Scratch->TriangleUV = {};
         m_Scratch->Tint = colour;
         bind(0);
-        const bjit::Address scratch = m_Scratch.address();
+        const bjit::guest::Address scratch = m_Scratch.address();
         black::Batch2D::texturedStrip(GPointer<const float>(scratch + offsetof(Scratch, Triangle)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
     }
 

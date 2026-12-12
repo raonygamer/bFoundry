@@ -88,7 +88,7 @@ namespace black
         GPointer<const CameraView> Target;
 
         // Moves the camera in EDI to its target's view, once a frame (0xD2F40). Plain ret.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::EDI, GPointer<GameCamera>>)>::Resolved update;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<GameCamera>>)>::Resolved update;
 
         // Its frame, where it has one.
         CameraFrame* frame() const noexcept

@@ -15,9 +15,9 @@
 #include <string_view>
 #include <vector>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace black
@@ -63,7 +63,7 @@ namespace foundry::ui
         static constexpr std::uint32_t LevelCount = 8;
 
         // All outlive it.
-        FrontEndPageRegistry(bjit::Recompiler& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes, events::EventBus& events);
+        FrontEndPageRegistry(bjit::guest::Machine& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes, events::EventBus& events);
         FrontEndPageRegistry(const FrontEndPageRegistry&) = delete;
         FrontEndPageRegistry& operator=(const FrontEndPageRegistry&) = delete;
         ~FrontEndPageRegistry();

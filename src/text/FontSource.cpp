@@ -2,7 +2,7 @@
 
 #include <runner/nv2a/TextureFormat.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -16,7 +16,7 @@ namespace foundry::text
         // The NV2A's DXT3 color format.
         constexpr std::uint32_t DXT3Format = 0x0E;
         // Where the kernel maps physical memory, which textures' data addresses are in.
-        constexpr bjit::Address PhysicalWindow = 0x80000000;
+        constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
 
         static_assert(sizeof(BitmapPixel) == sizeof(std::uint32_t));
 
@@ -91,7 +91,7 @@ namespace foundry::text
         source.LineSpacing = font.LineSpacing;
         // A DXT3 block holds 16 texels in 16 bytes.
         source.m_Blocks.resize(static_cast<std::size_t>(width) * height);
-        std::memcpy(source.m_Blocks.data(), bjit::toPointer<const std::byte>(PhysicalWindow | texture.Data), source.m_Blocks.size());
+        std::memcpy(source.m_Blocks.data(), bjit::guest::ToPointer<const std::byte>(PhysicalWindow | texture.Data), source.m_Blocks.size());
         for (std::uint32_t bucket = 0; bucket < font.Buckets.size(); ++bucket)
         {
             const GPointer<const black::FontGlyph> first = font.Buckets[bucket];

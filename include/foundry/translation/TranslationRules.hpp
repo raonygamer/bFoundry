@@ -2,13 +2,13 @@
 
 #include <foundry/Export.hpp>
 
-#include <bjit/TranslationRule.hpp>
+#include <bjit/translate/Rule.hpp>
 
 #include <vector>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace foundry::translation
@@ -19,14 +19,14 @@ namespace foundry::translation
     class FOUNDRY_API TranslationRules
     {
     public:
-        explicit TranslationRules(bjit::Recompiler& recompiler);
+        explicit TranslationRules(bjit::guest::Machine& recompiler);
         ~TranslationRules();
 
         TranslationRules(const TranslationRules&) = delete;
         TranslationRules& operator=(const TranslationRules&) = delete;
 
     private:
-        bjit::Recompiler& m_Recompiler;
-        std::vector<bjit::TranslationRuleID> m_Rules;
+        bjit::guest::Machine& m_Recompiler;
+        std::vector<bjit::translate::RuleID> m_Rules;
     };
 }

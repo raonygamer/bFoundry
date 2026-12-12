@@ -5,7 +5,7 @@
 
 #include <foundry/game/CodeSite.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <string_view>
 
@@ -52,7 +52,7 @@ namespace foundry::detail
         }
 
         // Where it is in the release being run, or 0.
-        bjit::Address address() const noexcept
+        bjit::guest::Address address() const noexcept
         {
             return m_Address;
         }
@@ -70,6 +70,6 @@ namespace foundry::detail
         std::string_view m_Name;
         game::CodeSite m_Site;
         SymbolKind m_Kind;
-        bjit::Address m_Address = 0;
+        bjit::guest::Address m_Address = 0;
     };
 }

@@ -17,7 +17,7 @@ namespace foundry::fixes
         constexpr game::CodeSite Update = { 0x0020F0DE, "8D 45 4C E8 ? ? ? ? 83 BD F4 01 00 00 37" };
     }
 
-    FilmUpdate::FilmUpdate(bjit::Recompiler& recompiler) :
+    FilmUpdate::FilmUpdate(bjit::guest::Machine& recompiler) :
         m_Hooks(recompiler)
     {
         constexpr std::array Sites = { Update };
@@ -33,9 +33,9 @@ namespace foundry::fixes
         }
         if (m_Handlers.empty())
         {
-            m_Hooks.hookInstruction(Update.Address, [this](bjit::InstructionContext& context)
+            m_Hooks.hookInstruction(Update.Address, [this](bjit::hook::InstructionContext& context)
             {
-                auto& state = *bjit::toPointer<black::FrontEndState>(context.registerValue(bjit::Register::EBP));
+                auto& state = *bjit::guest::ToPointer<black::FrontEndState>(context.GetRegister(bjit::guest::Register::EBP));
                 for (const Handler& handler : m_Handlers)
                 {
                     handler(state);

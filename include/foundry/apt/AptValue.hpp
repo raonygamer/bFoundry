@@ -93,7 +93,7 @@ namespace foundry::apt
         Padding<4> Unknown8;
         // GetNativeHashVirtual: the value's members, or null where it has none. Apt calls
         // it at 0x100ED1.
-        GFunction<GPointer<NativeHash>(InRegister<bjit::Register::ECX, GPointer<Value>>)> GetNativeHash;
+        GFunction<GPointer<NativeHash>(InRegister<bjit::guest::Register::ECX, GPointer<Value>>)> GetNativeHash;
     };
 
     static_assert(offsetof(ValueMethods, GetNativeHash) == 0x0C);
@@ -188,13 +188,13 @@ namespace foundry::apt
         Padding<0x30 - 0x0C> UnknownC;
         // mpCurrentFunction: the script function running, which setVariable reads at
         // 0x100EA3.
-        bjit::Address CurrentFunction;
+        bjit::guest::Address CurrentFunction;
 
         // (this, context, global, lookInFunctionScope, member), the value in EAX and the
         // EAStringC name in EDX.
-        FOUNDRY_API static GFunction<bool(InRegister<bjit::Register::EAX, GPointer<Value>>, InRegister<bjit::Register::EDX, GPointer<const EAString>>, GPointer<ActionInterpreter>, GPointer<Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved setVariable;
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, GPointer<Value>>, InRegister<bjit::guest::Register::EDX, GPointer<const EAString>>, GPointer<ActionInterpreter>, GPointer<Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved setVariable;
         // (context, with, name, global, lookInFunctionScope, member), the interpreter in ECX.
-        FOUNDRY_API static GFunction<GPointer<Value>(InRegister<bjit::Register::ECX, GPointer<ActionInterpreter>>, GPointer<Value>, GPointer<Value>, GPointer<const EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved getVariable;
+        FOUNDRY_API static GFunction<GPointer<Value>(InRegister<bjit::guest::Register::ECX, GPointer<ActionInterpreter>>, GPointer<Value>, GPointer<Value>, GPointer<const EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved getVariable;
     };
 
     static_assert(offsetof(ActionInterpreter, CurrentFunction) == 0x30);

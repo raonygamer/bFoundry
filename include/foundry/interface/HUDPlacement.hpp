@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -17,7 +17,7 @@ namespace foundry
     class HookGroup;
 }
 
-namespace bjit
+namespace bjit::guest
 {
     class CallFrame;
 }
@@ -40,7 +40,7 @@ namespace foundry::interface
         // Draws a batch of textured rectangles in the game's place, as the frame calls it,
         // through draw, which places and draws the batch the frame's EAX and arguments then
         // describe: false where it leaves the batch as it is. On the title's thread.
-        using TexturedBatch = std::function<bool(bjit::CallFrame& frame, const std::function<void()>& draw)>;
+        using TexturedBatch = std::function<bool(bjit::guest::CallFrame& frame, const std::function<void()>& draw)>;
 
         // Before the title runs; one at most, which outlives the hooks.
         void setTexturedBatch(TexturedBatch batch)
@@ -88,11 +88,11 @@ namespace foundry::interface
             float Narrow = 1.f;
         };
 
-        void begin(bjit::CallFrame& frame);
+        void begin(bjit::guest::CallFrame& frame);
         // The item and the stack its draw is called with.
-        void drawItem(bjit::Address item, bjit::Address stack);
-        void drawList(bjit::CallFrame& frame);
-        void batch(bjit::CallFrame& frame, Shape shape);
+        void drawItem(bjit::guest::Address item, bjit::guest::Address stack);
+        void drawList(bjit::guest::CallFrame& frame);
+        void batch(bjit::guest::CallFrame& frame, Shape shape);
 
         TexturedBatch m_Textured;
         std::function<bool()> m_Hidden;
@@ -106,7 +106,7 @@ namespace foundry::interface
         std::atomic<Clock::rep> m_ShownUntil = 0;
         Placement m_Placement;
         // The player's HUD while its list draws.
-        bjit::Address m_PlayerList = 0;
+        bjit::guest::Address m_PlayerList = 0;
         // The x of the points a batch borrows, put back once it is drawn.
         std::vector<float> m_Saved;
     };

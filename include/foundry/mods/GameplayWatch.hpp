@@ -4,9 +4,9 @@
 
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace foundry::mods
@@ -20,7 +20,7 @@ namespace foundry::mods
     {
     public:
         // manager outlives the watch.
-        GameplayWatch(bjit::Recompiler& recompiler, ModManager& manager);
+        GameplayWatch(bjit::guest::Machine& recompiler, ModManager& manager);
         GameplayWatch(const GameplayWatch&) = delete;
         GameplayWatch& operator=(const GameplayWatch&) = delete;
 

@@ -6,7 +6,7 @@
 
 #include <foundry/Logger.hpp>
 
-#include <bjit/HookManager.hpp>
+#include <bjit/hook/Manager.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -448,7 +448,7 @@ namespace foundry::mods
         auto unload = std::make_unique<Unload>();
         unload->UUID = mod->Package.Info.UUID;
         Unload& state = *unload;
-        bjit::HookManager& hooks = m_Runner.Recompiler->hookManager();
+        bjit::hook::Manager& hooks = m_Runner.Recompiler->GetHookManager();
         // Its context and the rest go there too, after the wait, as its hooks may still use
         // them on other threads.
         unload->Worker = std::jthread([&state, &hooks, &revision = m_Revision, mod = std::move(mod)]() mutable
@@ -458,7 +458,7 @@ namespace foundry::mods
             platform::SharedLibrary library = std::move(*mod->Library);
             // The title's threads leave its hooks within a frame, unless one of them is in a
             // hook that wraps a long call.
-            const bool left = hooks.waitForHooks(5s);
+            const bool left = hooks.WaitForHooks(5s);
             if (!left)
             {
                 // A thread may still use its context in a hook: kept with the library.

@@ -13,7 +13,7 @@
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/Machine.hpp>
 
 #include <runner/Presentation.hpp>
 

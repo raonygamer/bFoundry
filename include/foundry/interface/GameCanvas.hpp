@@ -140,7 +140,7 @@ namespace foundry::interface
         void endClips();
         // A rectangle, in units, as two triangles through the batch.
         void quad(const ClipBox& box);
-        void bind(bjit::Address material);
+        void bind(bjit::guest::Address material);
         // Sets the first stage's texture addressing, across and down, as applyMaterial sets
         // it: what it was.
         std::array<std::uint32_t, 2> address(std::array<std::uint32_t, 2> modes);

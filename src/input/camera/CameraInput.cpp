@@ -72,11 +72,11 @@ namespace foundry::input
         {
             return false;
         }
-        hooks.hookInstruction(Turn.Address, [this](bjit::InstructionContext& context)
+        hooks.hookInstruction(Turn.Address, [this](bjit::hook::InstructionContext& context)
         {
             m_Parts.Window.poll();
             const auto moved = m_Parts.Window.take();
-            auto& look = *bjit::toPointer<black::LookController>(context.registerValue(bjit::Register::ESI));
+            auto& look = *bjit::guest::ToPointer<black::LookController>(context.GetRegister(bjit::guest::Register::ESI));
             const CameraTurn turn = m_Parts.Gyro.take(nanoseconds(), look.AimWanted != 0 || look.AimHeld != 0);
             // The free camera flies by the mouse: the view holds still.
             if (m_Parts.Window.diverted())
@@ -87,7 +87,7 @@ namespace foundry::input
             {
                 return;
             }
-            const float scale = context.xmm(2).F32[0];
+            const float scale = context.GetXMM(2).F32[0];
             float x = 0.f;
             float y = 0.f;
             if (moved)
@@ -96,22 +96,22 @@ namespace foundry::input
                 y = moved->second;
                 m_Parts.Keyboard.mouseMotion(x, y, look.zoomed(scale));
             }
-            const auto& timer = *bjit::toPointer<const black::GameTimer>(context.registerValue(bjit::Register::EDI));
+            const auto& timer = *bjit::guest::ToPointer<const black::GameTimer>(context.GetRegister(bjit::guest::Register::EDI));
             input::turn(look, x, y, turn, scale * timer.Delta);
         });
-        hooks.hookInstruction(Stick.Address, [this](bjit::InstructionContext& context)
+        hooks.hookInstruction(Stick.Address, [this](bjit::hook::InstructionContext& context)
         {
             if (m_Parts.Device.keyboardActive())
             {
                 return;
             }
-            const auto& look = *bjit::toPointer<const black::LookController>(context.registerValue(bjit::Register::ESI));
-            m_Parts.Controller.look(context.xmm(3).F32[0], context.xmm(0).F32[0], look.zoomed(context.xmm(2).F32[0]));
+            const auto& look = *bjit::guest::ToPointer<const black::LookController>(context.GetRegister(bjit::guest::Register::ESI));
+            m_Parts.Controller.look(context.GetXMM(3).F32[0], context.GetXMM(0).F32[0], look.zoomed(context.GetXMM(2).F32[0]));
         });
-        hooks.hookInstruction(Latch.Address, [this](bjit::InstructionContext& context)
+        hooks.hookInstruction(Latch.Address, [this](bjit::hook::InstructionContext& context)
         {
-            auto& look = *bjit::toPointer<black::LookController>(context.registerValue(bjit::Register::EBX));
-            const GPointer<const black::WeaponInstance> weapon = bjit::toPointer<const LatchFrame>(context.registerValue(bjit::Register::ESP))->Weapon;
+            auto& look = *bjit::guest::ToPointer<black::LookController>(context.GetRegister(bjit::guest::Register::EBX));
+            const GPointer<const black::WeaponInstance> weapon = bjit::guest::ToPointer<const LatchFrame>(context.GetRegister(bjit::guest::Register::ESP))->Weapon;
             const bool supportsZoom = weapon && weapon->Optics && weapon->Optics->Zoom != 1.f;
             const bool keyboard = m_Parts.Device.keyboardActive();
             aim(look, keyboard, keyboard ? m_Parts.Keyboard.holdAim() : m_Parts.Controller.holdAim(), supportsZoom, m_Parts.Triggers.aim());
@@ -120,18 +120,18 @@ namespace foundry::input
         {
             return !m_Parts.Device.keyboardActive() && m_Parts.Controller.aimAssist();
         };
-        hooks.hookInstruction(TargetAssist.Address, [assisted](bjit::InstructionContext& context)
+        hooks.hookInstruction(TargetAssist.Address, [assisted](bjit::hook::InstructionContext& context)
         {
             if (!assisted())
             {
-                context.continueAt(AfterTargetAssist.Address);
+                context.ContinueAt(AfterTargetAssist.Address);
             }
         });
-        hooks.hookInstruction(ControllerAssist.Address, [assisted](bjit::InstructionContext& context)
+        hooks.hookInstruction(ControllerAssist.Address, [assisted](bjit::hook::InstructionContext& context)
         {
             if (!assisted())
             {
-                context.continueAt(AfterControllerAssist.Address);
+                context.ContinueAt(AfterControllerAssist.Address);
             }
         });
         return true;

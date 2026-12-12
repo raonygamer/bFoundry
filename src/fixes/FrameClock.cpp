@@ -51,14 +51,14 @@ namespace foundry::fixes
         Clock::time_point s_LastFrame = {};
         thread_local Update s_Update;
 
-        void startUpdate(bjit::InstructionContext& context)
+        void startUpdate(bjit::hook::InstructionContext& context)
         {
-            auto* timer = bjit::toPointer<black::GameTimer>(context.registerValue(bjit::Register::ECX));
+            auto* timer = bjit::guest::ToPointer<black::GameTimer>(context.GetRegister(bjit::guest::Register::ECX));
             s_Update = { timer, timer->steps(), timer->Time };
         }
 
         // The steps the update added take this frame's time rather than the console's.
-        void finishUpdate(bjit::InstructionContext&)
+        void finishUpdate(bjit::hook::InstructionContext&)
         {
             black::GameTimer* timer = std::exchange(s_Update.Timer, nullptr);
             if (!timer)

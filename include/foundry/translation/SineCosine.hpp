@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <bjit/TranslationRule.hpp>
+#include <bjit/translate/Rule.hpp>
 
 namespace foundry::translation
 {
@@ -13,14 +13,14 @@ namespace foundry::translation
     // reduction of x by π/2 and fdlibm's kernels, in doubles, then stored as floats, as
     // FSTP rounds them: the same floats but in rare halfway cases. Where |x| is 10⁶ or more,
     // infinite or not a number, the x87 instructions run as they were.
-    class FOUNDRY_API SineCosine final : public bjit::TranslationRule
+    class FOUNDRY_API SineCosine final : public bjit::translate::Rule
     {
     public:
-        std::string_view name() const noexcept override
+        std::string_view GetName() const noexcept override
         {
             return "sincos";
         }
 
-        std::uint32_t match(const bjit::TranslationContext& context) const override;
-        bool translate(bjit::TranslationEmitter& emitter, std::uint32_t count) const override;    };
+        std::uint32_t Match(const bjit::translate::RuleContext& context) const override;
+        bool Translate(bjit::translate::RuleEmitter& emitter, std::uint32_t count) const override;    };
 }

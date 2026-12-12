@@ -10,9 +10,9 @@
 
 #include <functional>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace foundry::ui
@@ -29,7 +29,7 @@ namespace foundry::debug
     {
     public:
         // As FreeCamera's; all outlive it.
-        MissionTools(bjit::Recompiler& recompiler, ui::FrameEnd& frameEnd, runner::Input* input, input::Controls* controls, std::function<bool()> held);
+        MissionTools(bjit::guest::Machine& recompiler, ui::FrameEnd& frameEnd, runner::Input* input, input::Controls* controls, std::function<bool()> held);
         MissionTools(const MissionTools&) = delete;
         MissionTools& operator=(const MissionTools&) = delete;
 

@@ -105,12 +105,12 @@ namespace foundry::apt
 
     GPointer<const CharacterHeader> MovieData::character(std::uint32_t index) const noexcept
     {
-        const bjit::Address characters = resolve(m_Movie->Characters.address());
+        const bjit::guest::Address characters = resolve(m_Movie->Characters.address());
         if (characters == 0 || index >= m_Movie->CharacterCount)
         {
             return nullptr;
         }
-        return GPointer<const CharacterHeader>(resolve(GPointer<const bjit::Address>(characters)[index]));
+        return GPointer<const CharacterHeader>(resolve(GPointer<const bjit::guest::Address>(characters)[index]));
     }
 
     MovieData::Timeline MovieData::timeline(GPointer<const CharacterHeader> character) const noexcept
@@ -159,7 +159,7 @@ namespace foundry::apt
 
     std::optional<MovieData::Imported> MovieData::imported(std::uint32_t character) const noexcept
     {
-        const bjit::Address imports = resolve(m_Movie->Imports.address());
+        const bjit::guest::Address imports = resolve(m_Movie->Imports.address());
         for (std::uint32_t index = 0; imports != 0 && index < m_Movie->ImportCount; ++index)
         {
             const GPointer<const Import> entries(imports);
@@ -176,7 +176,7 @@ namespace foundry::apt
     std::vector<std::string_view> MovieData::importedMovies() const
     {
         std::vector<std::string_view> movies;
-        const bjit::Address imports = resolve(m_Movie->Imports.address());
+        const bjit::guest::Address imports = resolve(m_Movie->Imports.address());
         for (std::uint32_t index = 0; imports != 0 && index < m_Movie->ImportCount; ++index)
         {
             const std::string_view movie = movieOf(text(GPointer<const Import>(imports)[index].File));
@@ -190,7 +190,7 @@ namespace foundry::apt
 
     std::optional<std::uint32_t> MovieData::exported(std::string_view name) const noexcept
     {
-        const bjit::Address exports = resolve(m_Movie->Exports.address());
+        const bjit::guest::Address exports = resolve(m_Movie->Exports.address());
         for (std::uint32_t index = 0; exports != 0 && index < m_Movie->ExportCount; ++index)
         {
             const GPointer<const Export> entries(exports);
@@ -206,7 +206,7 @@ namespace foundry::apt
     std::vector<Export> MovieData::exports() const
     {
         std::vector<Export> made;
-        const bjit::Address exports = resolve(m_Movie->Exports.address());
+        const bjit::guest::Address exports = resolve(m_Movie->Exports.address());
         for (std::uint32_t index = 0; exports != 0 && index < m_Movie->ExportCount; ++index)
         {
             const GPointer<const Export> entries(exports);
@@ -269,7 +269,7 @@ namespace foundry::apt
         struct WordList
         {
             std::uint32_t Count;
-            bjit::Address Items;
+            bjit::guest::Address Items;
         };
 
         static_assert(sizeof(WordList) == 8);
@@ -319,7 +319,7 @@ namespace foundry::apt
 
         const GPointer<const ConstantFile> constants = m_Entry->Constants;
         // A word of the constant file that points into it, as resolve does for Apt's data.
-        const auto inConstants = [base = constants.address()](bjit::Address word)
+        const auto inConstants = [base = constants.address()](bjit::guest::Address word)
         {
             return word != 0 && word < base ? base + word : word;
         };
@@ -352,7 +352,7 @@ namespace foundry::apt
             }
         };
 
-        bjit::Address at = resolve(action.Actions);
+        bjit::guest::Address at = resolve(action.Actions);
         if (at == 0)
         {
             return std::nullopt;
@@ -435,7 +435,7 @@ namespace foundry::apt
         {
             const std::uint8_t operation = *GPointer<const std::uint8_t>(at++);
             const bool byteOperand = operation == PushConstantByte || operation == PushValueOfVariable || operation == GetNamedMember || operation == CallNamedMethodPop || operation == PushByte;
-            const bjit::Address operand = operation >= 0x80 && !byteOperand ? (at + 3) & ~bjit::Address(3) : at;
+            const bjit::guest::Address operand = operation >= 0x80 && !byteOperand ? (at + 3) & ~bjit::guest::Address(3) : at;
             switch (operation)
             {
             case End:
@@ -590,7 +590,7 @@ namespace foundry::apt
 
     std::string_view MovieData::text(GPointer<const char> text) const noexcept
     {
-        const bjit::Address address = resolve(text.address());
+        const bjit::guest::Address address = resolve(text.address());
         return address != 0 ? view(GPointer<const char>(address).get()) : std::string_view();
     }
 }

@@ -5,7 +5,7 @@
 
 #include <foundry/Padding.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <algorithm>
 #include <array>
@@ -128,12 +128,12 @@ namespace black
 
         bool inFrontEnd() const noexcept
         {
-            return State.address() == bjit::toAddress(&FrontEndState);
+            return State.address() == bjit::guest::ToAddress(&FrontEndState);
         }
 
         bool inMission() const noexcept
         {
-            return State.address() == bjit::toAddress(&MissionState);
+            return State.address() == bjit::guest::ToAddress(&MissionState);
         }
     };
 

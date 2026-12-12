@@ -38,8 +38,8 @@ namespace black
 
     struct Font;
 
-    inline constexpr auto Cdecl = bjit::CallingConvention::Cdecl;
-    inline constexpr auto Stdcall = bjit::CallingConvention::Stdcall;
+    inline constexpr auto Cdecl = bjit::guest::CallingConvention::Cdecl;
+    inline constexpr auto Stdcall = bjit::guest::CallingConvention::Stdcall;
 
     // The game's own heap, through its C runtime, which takes its own lock.
     struct Allocator
@@ -141,18 +141,18 @@ namespace black
     struct D3DDevice
     {
         // D3DDevice_SetTexture(stage, texture).
-        FOUNDRY_API static GFunction<void(std::uint32_t, bjit::Address)>::Resolved SetTexture;
+        FOUNDRY_API static GFunction<void(std::uint32_t, bjit::guest::Address)>::Resolved SetTexture;
     };
 
     struct StringTable
     {
         // The game's, in the language shown.
-        FOUNDRY_API static GPointer<bjit::Address>::Resolved current;
+        FOUNDRY_API static GPointer<bjit::guest::Address>::Resolved current;
         // The 256 words string IDs hash by, which the game's hash of a name (0xBF2A0, which
         // the lookup by name at 0x1F3AC0 calls) reads at 0xBF2BD.
         FOUNDRY_API static GPointer<std::uint32_t>::Resolved hashTable;
         // The string with an ID in the language shown, or null; the table in ECX.
-        FOUNDRY_API static GFunction<GPointer<const char>(InRegister<bjit::Register::ECX, bjit::Address>, std::uint32_t)>::Resolved lookup;
+        FOUNDRY_API static GFunction<GPointer<const char>(InRegister<bjit::guest::Register::ECX, bjit::guest::Address>, std::uint32_t)>::Resolved lookup;
     };
 
     // The front end's confirmation, as quitting asks it.
@@ -202,13 +202,13 @@ namespace black
 
     // (method, result, count, ...): calls method of the target whose path is in EAX with
     // count texts after it, and copies its result into result where that is not null.
-    FOUNDRY_API extern GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunction;
+    FOUNDRY_API extern GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunction;
     // As AptCallFunction, with count AptValue* after it.
-    FOUNDRY_API extern GFunction<void(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunctionWithValues;
+    FOUNDRY_API extern GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunctionWithValues;
     // (path, text): sets the variable at path from level 0 to text.
     FOUNDRY_API extern GFunction<void(GPointer<const char>, GPointer<const char>)>::Resolved AptSetVariable;
     // Castaway's _AptGetAnimationAtLevel: the movie at the level in EAX.
-    FOUNDRY_API extern GFunction<GPointer<foundry::apt::CIH>(InRegister<bjit::Register::EAX, std::uint32_t>)>::Resolved AptGetAnimationAtLevel;
+    FOUNDRY_API extern GFunction<GPointer<foundry::apt::CIH>(InRegister<bjit::guest::Register::EAX, std::uint32_t>)>::Resolved AptGetAnimationAtLevel;
     // Advances the movies by milliseconds, running each frame their timelines reach.
     FOUNDRY_API extern GFunction<void(std::uint32_t)>::Resolved AptAdvance;
     // (levels, a, b): draws the movies, the pool's display list in ECX.

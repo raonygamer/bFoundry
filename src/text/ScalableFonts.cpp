@@ -60,7 +60,7 @@ namespace foundry::text
         }
     }
 
-    ScalableFonts::ScalableFonts(bjit::Recompiler& recompiler, runner::Presentation& presentation, std::filesystem::path folder) :
+    ScalableFonts::ScalableFonts(bjit::guest::Machine& recompiler, runner::Presentation& presentation, std::filesystem::path folder) :
         m_Presentation(presentation),
         m_Folder(std::move(folder)),
         m_Hooks(recompiler)
@@ -73,7 +73,7 @@ namespace foundry::text
         }
         // What D3DDevice_SetTexture bound to the first stage, which the batch draws with where
         // the 2D drawing does not bind its own as it flushes.
-        const bool bound = m_Hooks.hookFunction(black::D3DDevice::SetTexture, [this](GOriginal<void(std::uint32_t, bjit::Address)>& original, std::uint32_t stage, bjit::Address texture)
+        const bool bound = m_Hooks.hookFunction(black::D3DDevice::SetTexture, [this](GOriginal<void(std::uint32_t, bjit::guest::Address)>& original, std::uint32_t stage, bjit::guest::Address texture)
         {
             if (stage == 0)
             {
@@ -129,8 +129,8 @@ namespace foundry::text
         tick();
         // The batch's draw binds the texture the 2D drawing asks for first, where it differs
         // from the one it last bound, and keeps the bound one otherwise.
-        const bjit::Address asked = *black::Draw2D::material;
-        const bjit::Address texture = asked != *black::Draw2D::appliedTextures ? asked : m_Bound;
+        const bjit::guest::Address asked = *black::Draw2D::material;
+        const bjit::guest::Address texture = asked != *black::Draw2D::appliedTextures ? asked : m_Bound;
         const Active* font = nullptr;
         for (std::size_t i = 0; i < m_Active.size(); ++i)
         {

@@ -16,10 +16,10 @@ namespace foundry::ui
         // The game's loop at the frame's end, once the scene is finished and before the
         // display: call the scene's finish; mov eax, [display]; call.
         constexpr game::CodeSite SceneFinished = { 0x0020F8BA, "E8 ? ? ? ? A1 ? ? ? ? E8 ? ? ? ? A1 ? ? ? ? 8B" };
-        constexpr bjit::Address AfterFinish = 5;
+        constexpr bjit::guest::Address AfterFinish = 5;
     }
 
-    FrameEnd::FrameEnd(bjit::Recompiler& recompiler) :
+    FrameEnd::FrameEnd(bjit::guest::Machine& recompiler) :
         m_Hooks(recompiler)
     {
         constexpr std::array Sites = { SceneFinished };
@@ -28,7 +28,7 @@ namespace foundry::ui
         {
             return;
         }
-        m_Hooks.hookInstruction(SceneFinished.Address + AfterFinish, [this](bjit::InstructionContext&)
+        m_Hooks.hookInstruction(SceneFinished.Address + AfterFinish, [this](bjit::hook::InstructionContext&)
         {
             for (const Entry& handler : m_Handlers)
             {

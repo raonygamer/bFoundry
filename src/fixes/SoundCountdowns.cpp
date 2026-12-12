@@ -30,18 +30,18 @@ namespace foundry::fixes
         FrameCounter s_Frames;
         std::atomic<bool> s_Counting = true;
 
-        void startCount(bjit::InstructionContext&)
+        void startCount(bjit::hook::InstructionContext&)
         {
             s_Counting.store(s_Frames.advance(), std::memory_order_relaxed);
         }
 
         // Between console frames, the delays stay as they were. The flags the decrement
         // leaves are set again before they are read.
-        void holdDelay(bjit::InstructionContext& context)
+        void holdDelay(bjit::hook::InstructionContext& context)
         {
             if (!s_Counting.load(std::memory_order_relaxed))
             {
-                context.skip();
+                context.Skip();
             }
         }
     }

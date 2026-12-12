@@ -13,7 +13,7 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
 
-#include <bjit/HostCall.hpp>
+#include <bjit/guest/HostCall.hpp>
 
 #include <array>
 #include <utility>
@@ -38,14 +38,14 @@ namespace foundry::interface
         // Draw2D::text's stack: void (font, text, x, y, size, colour), stdcall.
         struct TextCall
         {
-            bjit::Address Return;
+            bjit::guest::Address Return;
             GPointer<const black::Font> Face;
             GPointer<const char16_t> Text;
         };
 
         struct LayoutCall
         {
-            bjit::Address Return;
+            bjit::guest::Address Return;
             std::uint32_t Placement;
             GPointer<InlineFont::Run> Run;
         };
@@ -53,7 +53,7 @@ namespace foundry::interface
         // Batch2D::texturedRectangles' stack: (offset, count, uv), cdecl, the corners in EAX.
         struct RectanglesCall
         {
-            bjit::Address Return;
+            bjit::guest::Address Return;
             std::uint32_t Offset;
             std::uint32_t Count;
             GPointer<SpriteRect> UV;
@@ -71,7 +71,7 @@ namespace foundry::interface
         }
 
         // Binds material to the 2D drawing, drawing what it holds first.
-        void bind(bjit::Address material)
+        void bind(bjit::guest::Address material)
         {
             if (*black::Batch2D::vertexCount != 0)
             {
@@ -94,24 +94,24 @@ namespace foundry::interface
         {
             return false;
         }
-        hooks.hookFunction(black::Draw2D::text, [this](bjit::CallFrame& frame)
+        hooks.hookFunction(black::Draw2D::text, [this](bjit::guest::CallFrame& frame)
         {
             text(frame, false);
         });
-        hooks.hookFunction(black::Pickups::layOutLine, [this](bjit::CallFrame& frame)
+        hooks.hookFunction(black::Pickups::layOutLine, [this](bjit::guest::CallFrame& frame)
         {
             text(frame, true);
         });
-        hud.setTexturedBatch([this](bjit::CallFrame& frame, const std::function<void()>& draw)
+        hud.setTexturedBatch([this](bjit::guest::CallFrame& frame, const std::function<void()>& draw)
         {
             return rectangles(frame, draw);
         });
         return true;
     }
 
-    void InlineRenderer::text(bjit::CallFrame& frame, bool pickup)
+    void InlineRenderer::text(bjit::guest::CallFrame& frame, bool pickup)
     {
-        const bjit::Address stack = frame.registerValue(bjit::Register::ESP);
+        const bjit::guest::Address stack = frame.GetRegister(bjit::guest::Register::ESP);
         TextCall& draw = *GPointer<TextCall>(stack);
         LayoutCall& layout = *GPointer<LayoutCall>(stack);
         const GPointer<InlineFont::Run> run = pickup ? layout.Run : nullptr;
@@ -125,13 +125,13 @@ namespace foundry::interface
         }
         if (!source || !characters)
         {
-            frame.callOriginal();
+            frame.CallOriginal();
             return;
         }
         const std::u16string_view string(characters.get());
         if (!InlineFont::containsArt(string))
         {
-            frame.callOriginal();
+            frame.CallOriginal();
             return;
         }
         std::unique_ptr<InlineFont> font;
@@ -154,60 +154,60 @@ namespace foundry::interface
                 *font->run() = *run;
                 font->run()->Face = font->face();
                 layout.Run = font->run();
-                frame.callOriginal();
+                frame.CallOriginal();
                 layout.Run = run;
-                s_Pickup = frame.registerValue(bjit::Register::EAX) != 0;
+                s_Pickup = frame.GetRegister(bjit::guest::Register::EAX) != 0;
             }
             else
             {
                 const bool prior = std::exchange(s_Inline, true);
                 draw.Face = font->face();
-                frame.callOriginal();
+                frame.CallOriginal();
                 draw.Face = source;
                 s_Inline = prior;
             }
         }
         else
         {
-            frame.callOriginal();
+            frame.CallOriginal();
         }
         std::scoped_lock lock(m_Mutex);
         m_Fonts.push_back(std::move(font));
     }
 
-    bool InlineRenderer::rectangles(bjit::CallFrame& frame, const std::function<void()>& draw)
+    bool InlineRenderer::rectangles(bjit::guest::CallFrame& frame, const std::function<void()>& draw)
     {
         if (!s_Inline && !s_Pickup)
         {
             return false;
         }
-        RectanglesCall& call = *GPointer<RectanglesCall>(frame.registerValue(bjit::Register::ESP));
-        const GPointer<SpriteRect> points(frame.registerValue(bjit::Register::EAX));
+        RectanglesCall& call = *GPointer<RectanglesCall>(frame.GetRegister(bjit::guest::Register::ESP));
+        const GPointer<SpriteRect> points(frame.GetRegister(bjit::guest::Register::EAX));
         const bool pickup = s_Pickup && points.address() == black::Pickups::positions.address() && call.UV.address() == black::Pickups::coordinates.address();
-        if (!pickup && !(s_Inline && call.Return == bjit::Address{ TextRectanglesReturn }))
+        if (!pickup && !(s_Inline && call.Return == bjit::guest::Address{ TextRectanglesReturn }))
         {
             return false;
         }
         const RectanglesCall data = call;
         // Each part is drawn as the call was made: the colour is in ECX, which the drawing
         // does not keep, nor EDX.
-        const std::uint32_t colour = frame.registerValue(bjit::Register::ECX);
-        const std::uint32_t edx = frame.registerValue(bjit::Register::EDX);
+        const std::uint32_t colour = frame.GetRegister(bjit::guest::Register::ECX);
+        const std::uint32_t edx = frame.GetRegister(bjit::guest::Register::EDX);
         const auto submit = [&](std::uint32_t first, std::uint32_t count)
         {
             if (count == 0)
             {
                 return;
             }
-            frame.registerValue(bjit::Register::EAX) = (points + first).address();
-            frame.registerValue(bjit::Register::ECX) = colour;
-            frame.registerValue(bjit::Register::EDX) = edx;
+            frame.GetRegister(bjit::guest::Register::EAX) = (points + first).address();
+            frame.GetRegister(bjit::guest::Register::ECX) = colour;
+            frame.GetRegister(bjit::guest::Register::EDX) = edx;
             call.UV = data.UV + first;
             call.Count = count;
             draw();
         };
         GPointer<TextureHeader> texture;
-        const bjit::Address previous = *black::Draw2D::material;
+        const bjit::guest::Address previous = *black::Draw2D::material;
         std::uint32_t start = 0;
         for (std::uint32_t index = 0; index < data.Count; ++index)
         {
@@ -245,7 +245,7 @@ namespace foundry::interface
         }
         if (start == 0)
         {
-            frame.registerValue(bjit::Register::EAX) = points.address();
+            frame.GetRegister(bjit::guest::Register::EAX) = points.address();
             return false;
         }
         submit(start, data.Count - start);

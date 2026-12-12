@@ -6,7 +6,7 @@
 
 #include <foundry/Padding.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <cstddef>
@@ -142,7 +142,7 @@ namespace black
         static FrontEndState* get() noexcept
         {
             Game* const game = Game::get();
-            return game ? bjit::toPointer<FrontEndState>(bjit::toAddress(&game->FrontEndState)) : nullptr;
+            return game ? bjit::guest::ToPointer<FrontEndState>(bjit::guest::ToAddress(&game->FrontEndState)) : nullptr;
         }
     };
 
@@ -344,7 +344,7 @@ namespace black
         // The movie named as the name in EAX says, its path and its PS2 names as the Xbox's
         // taken, in the containers the front end has loaded, or null (stdcall: the name in
         // EAX, in title memory).
-        FOUNDRY_API static GFunction<GPointer<const ContainerEntry>(InRegister<bjit::Register::EAX, GPointer<const char>>, GPointer<FrontEnd>)>::Resolved findMovie;
+        FOUNDRY_API static GFunction<GPointer<const ContainerEntry>(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, GPointer<FrontEnd>)>::Resolved findMovie;
         // Copies the page to the previous page.
         FOUNDRY_API static GPointer<void>::Resolved rememberPage;
         // "Empty", the movie with nothing in it that the front end loads between pages: the

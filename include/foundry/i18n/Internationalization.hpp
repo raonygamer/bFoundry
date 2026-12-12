@@ -30,7 +30,7 @@ namespace foundry::i18n
     {
     public:
         // own is the runtime's package, which has its translations.
-        Internationalization(bjit::Recompiler& recompiler, const runner::Disc* disc, const std::filesystem::path& own);
+        Internationalization(bjit::guest::Machine& recompiler, const runner::Disc* disc, const std::filesystem::path& own);
 
         Catalog& catalog() noexcept
         {

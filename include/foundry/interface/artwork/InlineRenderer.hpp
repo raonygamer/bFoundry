@@ -9,7 +9,7 @@
 #include <mutex>
 #include <vector>
 
-namespace bjit
+namespace bjit::guest
 {
     class CallFrame;
 }
@@ -45,8 +45,8 @@ namespace foundry::interface
         bool install(HookGroup& hooks, HUDPlacement& hud);
 
     private:
-        void text(bjit::CallFrame& frame, bool pickup);
-        bool rectangles(bjit::CallFrame& frame, const std::function<void()>& draw);
+        void text(bjit::guest::CallFrame& frame, bool pickup);
+        bool rectangles(bjit::guest::CallFrame& frame, const std::function<void()>& draw);
 
         PromptAtlas& m_Atlas;
         std::mutex m_Mutex;

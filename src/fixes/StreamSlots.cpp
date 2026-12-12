@@ -9,7 +9,7 @@
 
 #include <foundry/HookGroup.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <cstdint>
@@ -41,10 +41,10 @@ namespace foundry::fixes
 
         // Only the streams' callbacks are held to the servicer's turn: the other jobs'
         // run as the game runs them.
-        void enter(bjit::InstructionContext& context, bjit::Register job)
+        void enter(bjit::hook::InstructionContext& context, bjit::guest::Register job)
         {
             s_Streams.lock();
-            const bjit::Address callback = bjit::toPointer<black::DiscJob>(context.registerValue(job))->Callback.address();
+            const bjit::guest::Address callback = bjit::guest::ToPointer<black::DiscJob>(context.GetRegister(job))->Callback.address();
             if (callback == black::SoundStreams::closed.address() || callback == black::SoundStreams::readFinished.address())
             {
                 s_Holding = true;
@@ -53,7 +53,7 @@ namespace foundry::fixes
             s_Streams.unlock();
         }
 
-        void leave(bjit::InstructionContext&)
+        void leave(bjit::hook::InstructionContext&)
         {
             if (s_Holding)
             {
@@ -77,14 +77,14 @@ namespace foundry::fixes
             const std::lock_guard turn(s_Streams);
             original(streams);
         });
-        hooks.hookInstruction(ReadCallback.Address, [](bjit::InstructionContext& context)
+        hooks.hookInstruction(ReadCallback.Address, [](bjit::hook::InstructionContext& context)
         {
-            enter(context, bjit::Register::EDI);
+            enter(context, bjit::guest::Register::EDI);
         });
         hooks.hookInstruction(ReadDone.Address, &leave);
-        hooks.hookInstruction(CloseCallback.Address, [](bjit::InstructionContext& context)
+        hooks.hookInstruction(CloseCallback.Address, [](bjit::hook::InstructionContext& context)
         {
-            enter(context, bjit::Register::ESI);
+            enter(context, bjit::guest::Register::ESI);
         });
         hooks.hookInstruction(CloseDone.Address, &leave);
     }

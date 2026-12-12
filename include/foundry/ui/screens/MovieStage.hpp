@@ -7,7 +7,7 @@
 #include <foundry/ui/scene/Node.hpp>
 #include <foundry/ui/scene/blueprints/RulerBlueprint.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <cmath>
 #include <cstddef>
@@ -112,14 +112,14 @@ namespace foundry::ui::screens
     private:
         scene::NodeID m_Node;
         std::uint32_t m_ID = 0;
-        bjit::Address m_Shown = 0;
+        bjit::guest::Address m_Shown = 0;
         bool m_Read = false;
     };
 
     // The Direct3D header of a texture page of the movie named, in title memory, as the
     // front end loaded it (black::FrontEnd::findMovie), or 0 where it has not.
-    FOUNDRY_API bjit::Address texturePage(GPointer<const char> movie, std::uint32_t page);
+    FOUNDRY_API bjit::guest::Address texturePage(GPointer<const char> movie, std::uint32_t page);
     // The same, by a name no string of the game's holds, as the front end's shared "common":
     // the lookup is given a copy of the name, made once in the game's heap and kept.
-    FOUNDRY_API bjit::Address texturePage(std::string_view movie, std::uint32_t page);
+    FOUNDRY_API bjit::guest::Address texturePage(std::string_view movie, std::uint32_t page);
 }

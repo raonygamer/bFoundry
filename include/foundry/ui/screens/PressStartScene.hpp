@@ -6,7 +6,7 @@
 
 #include <foundry/ui/PageScene.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <memory>
@@ -34,7 +34,7 @@ namespace foundry::ui::screens
         static std::unique_ptr<PageScene> make(GPointer<const char> movie);
 
         // texture is the Direct3D header of the movie's texture page, of the logo's halves.
-        explicit PressStartScene(bjit::Address texture);
+        explicit PressStartScene(bjit::guest::Address texture);
 
         void prepare(black::FrontEnd& frontEnd) override;
         void frontEndUpdate(black::FrontEnd& frontEnd) override;

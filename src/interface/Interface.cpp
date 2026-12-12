@@ -12,8 +12,8 @@
 
 #include <foundry/Logger.hpp>
 
-#include <bjit/HostCall.hpp>
-#include <bjit/Memory.hpp>
+#include <bjit/guest/HostCall.hpp>
+#include <bjit/guest/Memory.hpp>
 #include <runner/Presentation.hpp>
 
 #include <array>
@@ -29,7 +29,7 @@ namespace foundry::interface
         constexpr game::CodeSite Display = { 0x00121EC1, "E8 ? ? ? ? 66 FF 0D" };
         constexpr GAddress DisplayReturn = { 0x00121EC6 };
         // In a movie's instance data: the milliseconds since its last frame.
-        constexpr bjit::Address MovieRemainder = 0x30;
+        constexpr bjit::guest::Address MovieRemainder = 0x30;
         // The longest a menu is kept shown between two of its pages.
         constexpr std::chrono::milliseconds LongestBridge(500);
 
@@ -42,7 +42,7 @@ namespace foundry::interface
         }
     }
 
-    Interface::Interface(bjit::Recompiler& recompiler, PromptAtlas& atlas, ui::FrameEnd& frameEnd) :
+    Interface::Interface(bjit::guest::Machine& recompiler, PromptAtlas& atlas, ui::FrameEnd& frameEnd) :
         m_Inline(atlas),
         m_Canvas(atlas, m_HUD),
         m_MenuArtwork(atlas, m_Geometry),
@@ -77,17 +77,17 @@ namespace foundry::interface
             Logger::warn("interface: menu timing and layout disabled");
             return;
         }
-        m_Hooks.hookInstruction(Advance.Address, [this](bjit::InstructionContext& context)
+        m_Hooks.hookInstruction(Advance.Address, [this](bjit::hook::InstructionContext& context)
         {
-            const auto* frontEnd = bjit::toPointer<const black::FrontEnd>(context.registerValue(bjit::Register::EBP));
-            std::uint32_t& elapsed = context.registerValue(bjit::Register::ECX);
+            const auto* frontEnd = bjit::guest::ToPointer<const black::FrontEnd>(context.GetRegister(bjit::guest::Register::EBP));
+            std::uint32_t& elapsed = context.GetRegister(bjit::guest::Register::ECX);
             elapsed = m_Timing.advance(*frontEnd, elapsed, black::AptAdvance.function());
         });
         // After each of Apt's steps, wherever the front end takes it, as a page plays in and
         // out as well as while it runs.
-        m_Hooks.hookFunction(black::AptAdvance, [this](bjit::CallFrame& frame)
+        m_Hooks.hookFunction(black::AptAdvance, [this](bjit::guest::CallFrame& frame)
         {
-            frame.callOriginal();
+            frame.CallOriginal();
             layOut();
         });
         m_Timed = true;
@@ -100,7 +100,7 @@ namespace foundry::interface
         {
             return;
         }
-        m_Hooks.hookFunction(black::AptDisplay, [this](bjit::CallFrame& frame)
+        m_Hooks.hookFunction(black::AptDisplay, [this](bjit::guest::CallFrame& frame)
         {
             draw(frame);
         });
@@ -148,11 +148,11 @@ namespace foundry::interface
         }
     }
 
-    void Interface::draw(bjit::CallFrame& frame)
+    void Interface::draw(bjit::guest::CallFrame& frame)
     {
-        if (frame.returnAddress() != bjit::Address{ DisplayReturn })
+        if (frame.GetReturnAddress() != bjit::guest::Address{ DisplayReturn })
         {
-            frame.callOriginal();
+            frame.CallOriginal();
             return;
         }
         if (m_MenusHidden && m_MenusHidden())
@@ -187,7 +187,7 @@ namespace foundry::interface
         if (const GPointer<const apt::Character> character = first ? first->character() : nullptr)
         {
             draw.Interval = character->FrameMilliseconds;
-            draw.Remainder = bjit::load<std::uint32_t>(first->Data + MovieRemainder);
+            draw.Remainder = bjit::guest::Load<std::uint32_t>(first->Data + MovieRemainder);
         }
         m_Interpolation.begin(draw);
         bridge(menu, page != nullptr);
@@ -199,7 +199,7 @@ namespace foundry::interface
             m_Legends.decorate(page);
             m_MenuArtwork.capture(page, 1.f);
         }
-        frame.callOriginal();
+        frame.CallOriginal();
         if (footers)
         {
             m_MenuArtwork.draw(m_Canvas);

@@ -43,7 +43,7 @@ namespace foundry
 
         mutable std::shared_mutex Mutex;
         std::unordered_map<std::string, Entry, NameHash, std::equal_to<>> ByName;
-        std::unordered_map<bjit::Address, Entry> ByAddress;
+        std::unordered_map<bjit::guest::Address, Entry> ByAddress;
     };
 
     // A symbol's deleter: takes it out of the index as its last holder lets it go. Each
@@ -77,7 +77,7 @@ namespace foundry
         std::shared_ptr<Index> m_Index;
     };
 
-    GSymbolTable::GSymbolTable(bjit::Recompiler& recompiler) :
+    GSymbolTable::GSymbolTable(bjit::guest::Machine& recompiler) :
         m_Index(std::make_shared<Index>())
     {
         detail::initialize(recompiler);
@@ -99,7 +99,7 @@ namespace foundry
         }
     }
 
-    std::shared_ptr<GSymbol> GSymbolTable::define(std::string_view name, bjit::Address address, SymbolKind kind)
+    std::shared_ptr<GSymbol> GSymbolTable::define(std::string_view name, bjit::guest::Address address, SymbolKind kind)
     {
         if (name.empty() || address == 0)
         {
@@ -136,7 +136,7 @@ namespace foundry
         return found;
     }
 
-    std::shared_ptr<GSymbol> GSymbolTable::at(bjit::Address address) const
+    std::shared_ptr<GSymbol> GSymbolTable::at(bjit::guest::Address address) const
     {
         std::shared_ptr<GSymbol> found = nullptr;
         {

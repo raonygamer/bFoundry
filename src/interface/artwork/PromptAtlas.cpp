@@ -20,7 +20,7 @@ namespace foundry::interface
         constexpr std::uintmax_t MostBytes = 16 * 1024 * 1024;
 
         // Where the physical window of Kernel::MmAllocateContiguousMemory's memory starts.
-        constexpr bjit::Address PhysicalWindow = 0x80000000;
+        constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
 
         // A swizzled 1024 by 1024 A8R8G8B8 2D texture of one level, in DMA context A.
         constexpr std::uint32_t TextureFormat = 0x0AA10621;

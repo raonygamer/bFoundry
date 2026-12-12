@@ -9,9 +9,9 @@
 #include <string_view>
 #include <vector>
 
-namespace bjit
+namespace bjit::guest
 {
-    class Recompiler;
+    class Machine;
 }
 
 namespace foundry::ui
@@ -25,7 +25,7 @@ namespace foundry::ui
     public:
         using Handler = std::function<void(black::FrontEnd&)>;
 
-        explicit FrontEndUpdate(bjit::Recompiler& recompiler);
+        explicit FrontEndUpdate(bjit::guest::Machine& recompiler);
         FrontEndUpdate(const FrontEndUpdate&) = delete;
         FrontEndUpdate& operator=(const FrontEndUpdate&) = delete;
 

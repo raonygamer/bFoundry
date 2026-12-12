@@ -75,11 +75,11 @@ namespace black
         // Moves the character in ESI to the feet and heading in EBX, {x, y, z, heading} on
         // 16 bytes, as the game's scripts place characters: it reads the AI's brain, for a
         // character the AI runs (0x1CCCA0). Plain ret.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::ESI, GPointer<Character>>, InRegister<bjit::Register::EBX, GPointer<const std::array<float, 4>>>)>::Resolved place;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Character>>, InRegister<bjit::guest::Register::EBX, GPointer<const std::array<float, 4>>>)>::Resolved place;
         // (character in EBX, weapon's name hash): puts the model of the weapon named on the
         // character, where the level has it loaded; where it does not, leaves the model it
         // had. Ret 8.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::Register::EBX, GPointer<Character>>, std::uint64_t)>::Resolved setWeaponModel;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<Character>>, std::uint64_t)>::Resolved setWeaponModel;
     };
 
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, Attachments) == 0x258);

@@ -62,7 +62,7 @@ namespace foundry::fixes
 
         RestCount s_Rest;
 
-        void stepWorld(bjit::InstructionContext&)
+        void stepWorld(bjit::hook::InstructionContext&)
         {
             const black::PhysicsSystem* system = black::PhysicsSystem::get();
             black::PhysicsWorld* world = system && system->Active ? system->Active->World.get() : nullptr;
@@ -88,20 +88,20 @@ namespace foundry::fixes
 
         // Between console steps, the count stays where it was. The flags the increment
         // leaves are set again before they are read.
-        void countRest(bjit::InstructionContext& context)
+        void countRest(bjit::hook::InstructionContext& context)
         {
             if (!s_Rest.Counts)
             {
-                context.skip();
+                context.Skip();
             }
         }
 
-        void damp(bjit::InstructionContext& context)
+        void damp(bjit::hook::InstructionContext& context)
         {
             const float share = FrameClock::share();
             for (std::uint32_t xmm : { 0u, 1u })
             {
-                float& gain = context.xmm(xmm).F32[0];
+                float& gain = context.GetXMM(xmm).F32[0];
                 if (gain > 0.f)
                 {
                     gain = std::pow(gain, share);
@@ -110,18 +110,18 @@ namespace foundry::fixes
         }
 
         template <std::uint32_t XMM>
-        void scale(bjit::InstructionContext& context)
+        void scale(bjit::hook::InstructionContext& context)
         {
-            context.xmm(XMM).F32[0] *= FrameClock::share();
+            context.GetXMM(XMM).F32[0] *= FrameClock::share();
         }
 
-        void closeGap(bjit::InstructionContext& context)
+        void closeGap(bjit::hook::InstructionContext& context)
         {
             const float share = FrameClock::share();
             for (int i = 0; i < 4; i++)
             {
-                const float motion = context.xmm(2).F32[i];
-                float& gap = context.xmm(1).F32[i];
+                const float motion = context.GetXMM(2).F32[i];
+                float& gap = context.GetXMM(1).F32[i];
                 gap = motion + (gap - motion) * share;
             }
         }
@@ -137,9 +137,9 @@ namespace foundry::fixes
 
         static_assert(offsetof(LimitsFrame, Low) == 0x60 && offsetof(LimitsFrame, High) == 0x80);
 
-        void returnWithinLimits(bjit::InstructionContext& context)
+        void returnWithinLimits(bjit::hook::InstructionContext& context)
         {
-            LimitsFrame& frame = *bjit::toPointer<LimitsFrame>(context.registerValue(bjit::Register::ESP));
+            LimitsFrame& frame = *bjit::guest::ToPointer<LimitsFrame>(context.GetRegister(bjit::guest::Register::ESP));
             black::Vector3* const low = &frame.Low;
             black::Vector3* const high = &frame.High;
             const float share = FrameClock::share();
@@ -157,16 +157,16 @@ namespace foundry::fixes
             }
         }
 
-        void reachInConsoleSteps(bjit::InstructionContext& context)
+        void reachInConsoleSteps(bjit::hook::InstructionContext& context)
         {
-            context.xmm(1).F32[0] = 1.f / FrameClock::retailSeconds();
+            context.GetXMM(1).F32[0] = 1.f / FrameClock::retailSeconds();
         }
 
-        void lookAhead(bjit::InstructionContext& context)
+        void lookAhead(bjit::hook::InstructionContext& context)
         {
             if (const float share = FrameClock::share(); share > 0.f)
             {
-                context.xmm(0).F32[0] /= share;
+                context.GetXMM(0).F32[0] /= share;
             }
         }
     }
@@ -218,31 +218,31 @@ namespace foundry::fixes
         FrameCounter s_DebrisSteps;
         bool s_DebrisCounts = true;
 
-        void updateDebris(bjit::InstructionContext&)
+        void updateDebris(bjit::hook::InstructionContext&)
         {
             s_DebrisCounts = s_DebrisSteps.advance();
         }
 
         // Between console steps, the counts stay where they were. The flags the decrements
         // leave are set again before they are read.
-        void holdCount(bjit::InstructionContext& context)
+        void holdCount(bjit::hook::InstructionContext& context)
         {
             if (!s_DebrisCounts)
             {
-                context.skip();
+                context.Skip();
             }
         }
 
-        void turn(bjit::InstructionContext& context)
+        void turn(bjit::hook::InstructionContext& context)
         {
-            const float angle = bjit::load<float>(context.registerValue(bjit::Register::EBX) + ShardAngle);
-            context.xmm(0).F32[0] = angle + context.xmm(1).F32[0] * FrameClock::share();
+            const float angle = bjit::guest::Load<float>(context.GetRegister(bjit::guest::Register::EBX) + ShardAngle);
+            context.GetXMM(0).F32[0] = angle + context.GetXMM(1).F32[0] * FrameClock::share();
         }
 
-        void move(bjit::InstructionContext& context)
+        void move(bjit::hook::InstructionContext& context)
         {
             const float share = FrameClock::share();
-            for (float& lane : context.xmm(0).F32)
+            for (float& lane : context.GetXMM(0).F32)
             {
                 lane *= share;
             }

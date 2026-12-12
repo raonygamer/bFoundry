@@ -2,7 +2,7 @@
 
 #include <foundry/black/Black.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 namespace foundry::apt
 {

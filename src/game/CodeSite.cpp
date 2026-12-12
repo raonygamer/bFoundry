@@ -12,7 +12,7 @@ namespace foundry::game
         {
             if (!code.matches(site.Address, site.Code))
             {
-                Logger::warn("game: {} disabled: code at {:#010x} differs", fix, bjit::Address{ site.Address });
+                Logger::warn("game: {} disabled: code at {:#010x} differs", fix, bjit::guest::Address{ site.Address });
                 return false;
             }
         }

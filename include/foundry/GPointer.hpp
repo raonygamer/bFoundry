@@ -2,7 +2,7 @@
 
 #include <foundry/ResolvedAddress.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <compare>
 #include <cstddef>
@@ -14,7 +14,7 @@ namespace foundry
     // A pointer into the title's memory, 32 bits wide as the title's are: a field of a game
     // layout, or a value host code keeps. Null is address 0, however title memory is
     // placed. Writes through it are the host's: those to memory bRunner keeps copies of,
-    // such as textures, are reported through bjit::store or bjit::GuestWrites::note.
+    // such as textures, are reported through bjit::guest::Store or bjit::guest::WriteMarks::Note.
     template <typename T>
     class GPointer
     {
@@ -27,7 +27,7 @@ namespace foundry
         {
         }
 
-        explicit constexpr GPointer(bjit::Address address) noexcept :
+        explicit constexpr GPointer(bjit::guest::Address address) noexcept :
             m_Address(address)
         {
         }
@@ -40,7 +40,7 @@ namespace foundry
         {
         }
 
-        constexpr bjit::Address address() const noexcept
+        constexpr bjit::guest::Address address() const noexcept
         {
             return m_Address;
         }
@@ -48,7 +48,7 @@ namespace foundry
         // Where it points in the process, or null.
         T* get() const noexcept
         {
-            return m_Address ? bjit::toPointer<T>(m_Address) : nullptr;
+            return m_Address ? bjit::guest::ToPointer<T>(m_Address) : nullptr;
         }
 
         T* operator->() const noexcept
@@ -80,7 +80,7 @@ namespace foundry
             requires(!std::is_void_v<U>)
         constexpr GPointer operator+(std::ptrdiff_t count) const noexcept
         {
-            return GPointer(static_cast<bjit::Address>(m_Address + count * static_cast<std::ptrdiff_t>(sizeof(U))));
+            return GPointer(static_cast<bjit::guest::Address>(m_Address + count * static_cast<std::ptrdiff_t>(sizeof(U))));
         }
 
         template <typename U = T>
@@ -100,14 +100,14 @@ namespace foundry
         // The pointer to object, which is in title memory.
         static GPointer of(T* object) noexcept
         {
-            return GPointer(object ? bjit::toAddress(object) : 0);
+            return GPointer(object ? bjit::guest::ToAddress(object) : 0);
         }
 
         friend constexpr bool operator==(GPointer, GPointer) noexcept = default;
         friend constexpr auto operator<=>(GPointer, GPointer) noexcept = default;
 
     private:
-        bjit::Address m_Address = 0;
+        bjit::guest::Address m_Address = 0;
     };
 
     static_assert(sizeof(GPointer<int>) == 4 && std::is_trivially_copyable_v<GPointer<int>>);
@@ -121,7 +121,7 @@ namespace foundry
     public:
         // What the USA release keeps at address, which the release being run keeps at the
         // place the release's map gives: a variable that lives in the image's data.
-        constexpr Resolved(std::string_view name, bjit::Address address) noexcept :
+        constexpr Resolved(std::string_view name, bjit::guest::Address address) noexcept :
             ResolvedAddress(name, { { address }, {} }, SymbolKind::Data)
         {
         }

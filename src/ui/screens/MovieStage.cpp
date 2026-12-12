@@ -51,7 +51,7 @@ namespace foundry::ui::screens
         {
             return;
         }
-        const bjit::Address table = *black::StringTable::current;
+        const bjit::guest::Address table = *black::StringTable::current;
         const GPointer<const char> text = table != 0 ? black::StringTable::lookup(table, m_ID) : GPointer<const char>();
         if (m_Read && text.address() == m_Shown)
         {
@@ -89,7 +89,7 @@ namespace foundry::ui::screens
         return made;
     }
 
-    bjit::Address texturePage(GPointer<const char> movie, std::uint32_t page)
+    bjit::guest::Address texturePage(GPointer<const char> movie, std::uint32_t page)
     {
         black::FrontEnd* const frontEnd = black::FrontEnd::get();
         if (!frontEnd || !movie || !black::FrontEnd::findMovie)
@@ -100,7 +100,7 @@ namespace foundry::ui::screens
         return entry && entry->Movie && page < entry->Movie->PageCount ? entry->Movie->Pages[page].address() : 0;
     }
 
-    bjit::Address texturePage(std::string_view movie, std::uint32_t page)
+    bjit::guest::Address texturePage(std::string_view movie, std::uint32_t page)
     {
         // On the title's thread.
         static std::map<std::string, GPointer<char>, std::less<>> s_Names;

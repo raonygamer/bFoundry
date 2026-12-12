@@ -49,7 +49,7 @@ namespace foundry::cinematics
             last = middle + (last - middle) * factor;
         }
 
-        void submitFilm(bjit::InstructionContext& context)
+        void submitFilm(bjit::hook::InstructionContext& context)
         {
             const black::Display* const display = black::Display::get();
             const float aspect = display && display->Aspect > 0.f ? display->Aspect : Narrow;
@@ -73,7 +73,7 @@ namespace foundry::cinematics
                 y = 1.f / x;
                 x = 1.f;
             }
-            auto* batch = bjit::toPointer<FilmBatch>(context.registerValue(bjit::Register::ESP));
+            auto* batch = bjit::guest::ToPointer<FilmBatch>(context.GetRegister(bjit::guest::Register::ESP));
             if (x != 1.f)
             {
                 scale(batch->Left, batch->Right, x);

@@ -12,7 +12,7 @@
 
 namespace foundry::fixes
 {
-    GameFixes::GameFixes(bjit::Recompiler& recompiler, bool consoleTiming) :
+    GameFixes::GameFixes(bjit::guest::Machine& recompiler, bool consoleTiming) :
         m_Films(recompiler),
         m_Hooks(recompiler)
     {

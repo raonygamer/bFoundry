@@ -439,7 +439,7 @@ namespace foundry::ui::screens
             const NodeID logoNode = box(tree, menu, "logo", LogoSize * LogoScale);
             // A little in from the column; over a title, its letters where the title's start.
             tree.editLayout(logoNode).Margin.Left = design.Title ? FieldTextLeft - LogoLetters * LogoScale : LogoLeft;
-            if (const bjit::Address logo = texturePage(LogoMovie, 0); logo != 0)
+            if (const bjit::guest::Address logo = texturePage(LogoMovie, 0); logo != 0)
             {
                 tree.add<Image>(logoNode, Image{ .ID = logo, .UV = LogoUV, .Tint = Shaded });
             }

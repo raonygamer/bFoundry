@@ -70,7 +70,7 @@ namespace foundry::interface
         {
             GPointer<apt::CIH> Text;
             GPointer<apt::CIH> Parent;
-            bjit::Address Data;
+            bjit::guest::Address Data;
             std::string Name;
             std::int32_t Button;
             std::string Key;

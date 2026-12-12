@@ -4,7 +4,7 @@
 #include <foundry/GPointer.hpp>
 #include <foundry/SymbolKind.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <cstdint>
 #include <string>
@@ -27,7 +27,7 @@ namespace foundry
             return m_Name;
         }
 
-        bjit::Address address() const noexcept
+        bjit::guest::Address address() const noexcept
         {
             return m_Address;
         }
@@ -54,7 +54,7 @@ namespace foundry
     private:
         friend class GSymbolTable;
 
-        GSymbol(std::string name, bjit::Address address, SymbolKind kind) :
+        GSymbol(std::string name, bjit::guest::Address address, SymbolKind kind) :
             m_Name(std::move(name)),
             m_Address(address),
             m_Kind(kind)
@@ -62,7 +62,7 @@ namespace foundry
         }
 
         const std::string m_Name;
-        const bjit::Address m_Address;
+        const bjit::guest::Address m_Address;
         const SymbolKind m_Kind;
     };
 }

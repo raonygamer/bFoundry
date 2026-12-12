@@ -9,7 +9,7 @@
 #include <foundry/Padding.hpp>
 #include <foundry/ui/scene/Node.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <cstdint>
 
@@ -19,11 +19,11 @@ namespace foundry::lint
 {
     struct Layout
     {
-        Padding<4> Gap;                      // expect: custom-padding-name
-        bjit::Pointer32<std::uint32_t> Next; // expect: custom-pointer32
-        std::uint32_t hudColour;             // expect: readability-identifier-naming
-        std::uint32_t HudColour;             // expect: custom-acronym-case
-        static std::uint32_t counter;        // expect: custom-public-static-member-name
+        Padding<4> Gap;                             // expect: custom-padding-name
+        bjit::guest::Pointer32<std::uint32_t> Next; // expect: custom-pointer32
+        std::uint32_t hudColour;                    // expect: readability-identifier-naming
+        std::uint32_t HudColour;                    // expect: custom-acronym-case
+        static std::uint32_t counter;               // expect: custom-public-static-member-name
     };
 
     std::uint32_t Layout::counter = 0; // expect: custom-public-static-member-name
@@ -36,13 +36,13 @@ namespace foundry::lint
         return value < limit ? (value < 0 ? -1 : 0) : 1; // expect: custom-chained-conditional
     }
 
-    std::uint32_t read(bjit::Address base)
+    std::uint32_t read(bjit::guest::Address base)
     {
         const GPointer<const std::uint32_t> field(base + 0x10); // expect: custom-address-arithmetic
         return *field;
     }
 
-    void call(bjit::Address address)
+    void call(bjit::guest::Address address)
     {
         const GFunction<void()> function(address); // expect: custom-raw-function-address
         function();

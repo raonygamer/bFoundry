@@ -4,7 +4,7 @@
 #include <foundry/ResolvedAddress.hpp>
 #include <foundry/Title.hpp>
 
-#include <bjit/HostCall.hpp>
+#include <bjit/guest/HostCall.hpp>
 
 #include <array>
 #include <bit>
@@ -20,14 +20,14 @@ namespace foundry
     class GFunction;
 
     // A parameter of a title function's signature that it takes in register Where rather
-    // than on the stack, as T: GFunction<R(InRegister<bjit::Register::EAX, GPointer<const
+    // than on the stack, as T: GFunction<R(InRegister<bjit::guest::Register::EAX, GPointer<const
     // char>>, int)> is called as f(name, 1), the name in EAX and 1 pushed. Of 32 bits at
     // most.
-    template <bjit::Register Where, typename T>
+    template <bjit::guest::Register Where, typename T>
     struct InRegister
     {
         using Type = T;
-        static constexpr bjit::Register Register = Where;
+        static constexpr bjit::guest::Register Register = Where;
     };
 
     namespace detail
@@ -54,7 +54,7 @@ namespace foundry
 
         template <typename T>
         inline constexpr bool IsInRegister = false;
-        template <bjit::Register Where, typename T>
+        template <bjit::guest::Register Where, typename T>
         inline constexpr bool IsInRegister<InRegister<Where, T>> = true;
 
         // A parameter of a title function's signature: an argument on the stack, or one in a
@@ -69,7 +69,7 @@ namespace foundry
             using Type = T;
         };
 
-        template <bjit::Register Where, typename T>
+        template <bjit::guest::Register Where, typename T>
         struct ParameterType<InRegister<Where, T>>
         {
             using Type = T;
@@ -117,7 +117,7 @@ namespace foundry
         {
             if constexpr (IsTitleAddress<T>)
             {
-                return T(static_cast<bjit::Address>(value));
+                return T(static_cast<bjit::guest::Address>(value));
             }
             else if constexpr (std::same_as<T, float>)
             {
@@ -138,7 +138,7 @@ namespace foundry
         }
 
         template <TitleResult T>
-        T unpackResult(const bjit::GuestCallResult& result) noexcept
+        T unpackResult(const bjit::guest::CallResult& result) noexcept
         {
             if constexpr (IsTitleAddress<T>)
             {
@@ -160,10 +160,10 @@ namespace foundry
 
         // Calls the title function at address with arguments, as the parameters place them.
         template <TitleResult R, TitleParameter... Parameters>
-        R callTitle(bjit::Address address, ParameterOf<Parameters>... arguments)
+        R callTitle(bjit::guest::Address address, ParameterOf<Parameters>... arguments)
         {
             std::array<std::uint32_t, StackWordCount<Parameters...>> stack = {};
-            std::array<bjit::RegisterValue, RegisterCount<Parameters...>> registers = {};
+            std::array<bjit::guest::RegisterValue, RegisterCount<Parameters...>> registers = {};
             [[maybe_unused]] std::size_t word = 0;
             [[maybe_unused]] std::size_t held = 0;
             [[maybe_unused]] const auto place = [&]<typename Parameter>(ParameterOf<Parameter> argument)
@@ -183,13 +183,13 @@ namespace foundry
                 }
             };
             (place.template operator()<Parameters>(arguments), ...);
-            bjit::Recompiler* const recompiler = s_TitleRecompiler;
+            bjit::guest::Machine* const recompiler = s_TitleRecompiler;
             if (!recompiler || !address)
             {
                 throw TitleCallEnded();
             }
-            const bjit::GuestCallResult result = recompiler->call(address, stack, registers);
-            if (result.Status != bjit::GuestCallStatus::Returned)
+            const bjit::guest::CallResult result = recompiler->Call(address, stack, registers);
+            if (result.Status != bjit::guest::CallStatus::Returned)
             {
                 throw TitleCallEnded();
             }
@@ -220,12 +220,12 @@ namespace foundry
         {
         }
 
-        explicit constexpr GFunction(bjit::Address address) noexcept :
+        explicit constexpr GFunction(bjit::guest::Address address) noexcept :
             m_Address(address)
         {
         }
 
-        constexpr bjit::Address address() const noexcept
+        constexpr bjit::guest::Address address() const noexcept
         {
             return m_Address;
         }
@@ -243,7 +243,7 @@ namespace foundry
         }
 
     private:
-        bjit::Address m_Address = 0;
+        bjit::guest::Address m_Address = 0;
     };
 
     // One of the game's functions the runtime has inventoried, in namespace black, resolved
@@ -256,13 +256,13 @@ namespace foundry
     public:
         using Signature = R(Parameters...);
 
-        constexpr Resolved(std::string_view name, bjit::CallingConvention convention, game::CodeSite site) noexcept :
+        constexpr Resolved(std::string_view name, bjit::guest::CallingConvention convention, game::CodeSite site) noexcept :
             ResolvedAddress(name, site, SymbolKind::Function),
             m_Convention(convention)
         {
         }
 
-        constexpr bjit::CallingConvention convention() const noexcept
+        constexpr bjit::guest::CallingConvention convention() const noexcept
         {
             return m_Convention;
         }
@@ -279,7 +279,7 @@ namespace foundry
         }
 
     private:
-        bjit::CallingConvention m_Convention;
+        bjit::guest::CallingConvention m_Convention;
     };
 
     // A variadic title function, as the C library's: cdecl, its fixed parameters as
@@ -297,12 +297,12 @@ namespace foundry
         {
         }
 
-        explicit constexpr GFunction(bjit::Address address) noexcept :
+        explicit constexpr GFunction(bjit::guest::Address address) noexcept :
             m_Address(address)
         {
         }
 
-        constexpr bjit::Address address() const noexcept
+        constexpr bjit::guest::Address address() const noexcept
         {
             return m_Address;
         }
@@ -321,7 +321,7 @@ namespace foundry
         }
 
     private:
-        bjit::Address m_Address = 0;
+        bjit::guest::Address m_Address = 0;
     };
 
     // One of the game's variadic functions, as GFunction<R(Parameters...)>::Resolved is one
@@ -337,9 +337,9 @@ namespace foundry
         {
         }
 
-        static constexpr bjit::CallingConvention convention() noexcept
+        static constexpr bjit::guest::CallingConvention convention() noexcept
         {
-            return bjit::CallingConvention::Cdecl;
+            return bjit::guest::CallingConvention::Cdecl;
         }
 
         // Null where it is not located.

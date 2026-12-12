@@ -2,7 +2,7 @@
 
 #include <foundry/Runner.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <concepts>
 
@@ -12,10 +12,10 @@ namespace foundry
     // data as bRunner does; the release being run, the runner's, maps it to its own.
     struct GAddress
     {
-        bjit::Address Value;
+        bjit::guest::Address Value;
 
         // Valid once the runtime has started.
-        operator bjit::Address() const noexcept
+        operator bjit::guest::Address() const noexcept
         {
             return runner().address(Value);
         }
@@ -23,7 +23,7 @@ namespace foundry
         template <std::integral T>
         constexpr GAddress operator+(T offset) const noexcept
         {
-            return { static_cast<bjit::Address>(Value + offset) };
+            return { static_cast<bjit::guest::Address>(Value + offset) };
         }
     };
 }

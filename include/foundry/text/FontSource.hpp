@@ -19,7 +19,7 @@ namespace foundry::text
     struct FOUNDRY_API FontSource : BitmapFace
     {
         // The address of the bitmap's texels, which draws of the font's text sample.
-        bjit::Address Texels = 0;
+        bjit::guest::Address Texels = 0;
         GPointer<const black::FontGlyph> TableEnd;
         std::multimap<GlyphCell, LetterTarget> Letters;
 

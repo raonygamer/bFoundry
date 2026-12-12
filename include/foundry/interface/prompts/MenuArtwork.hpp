@@ -59,7 +59,7 @@ namespace foundry::interface
             GPointer<apt::CIH> Clip;
             GPointer<apt::CIH> Parent;
             GPointer<apt::CIH> Field;
-            bjit::Address Data;
+            bjit::guest::Address Data;
             std::uint32_t Image;
         };
 

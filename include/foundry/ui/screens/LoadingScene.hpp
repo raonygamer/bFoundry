@@ -6,7 +6,7 @@
 
 #include <foundry/ui/PageScene.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <memory>
 #include <string_view>
@@ -28,7 +28,7 @@ namespace foundry::ui::screens
 
         // texture is the Direct3D header of the movie's texture page, of the bullet and its
         // glint.
-        explicit LoadingScene(bjit::Address texture);
+        explicit LoadingScene(bjit::guest::Address texture);
 
         void update(const scene::FrameTime& time, scene::SceneInput& input) override;
 

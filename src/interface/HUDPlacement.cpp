@@ -12,8 +12,8 @@
 
 #include <runner/Presentation.hpp>
 
-#include <bjit/HostCall.hpp>
-#include <bjit/Memory.hpp>
+#include <bjit/guest/HostCall.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <span>
@@ -44,10 +44,10 @@ namespace foundry::interface
         // many, and their texture coordinates; the points in EAX.
         struct BatchCall
         {
-            bjit::Address Return;
+            bjit::guest::Address Return;
             GPointer<const std::array<float, 2>> Offset;
             std::uint32_t Count;
-            bjit::Address UV;
+            bjit::guest::Address UV;
         };
 
         static_assert(offsetof(BatchCall, Count) == 8);
@@ -84,28 +84,28 @@ namespace foundry::interface
         {
             return false;
         }
-        hooks.hookFunction(black::Draw2D::begin, [this](bjit::CallFrame& frame)
+        hooks.hookFunction(black::Draw2D::begin, [this](bjit::guest::CallFrame& frame)
         {
             begin(frame);
         });
-        hooks.hookFunction(black::Draw2D::end, [this](bjit::CallFrame& frame)
+        hooks.hookFunction(black::Draw2D::end, [this](bjit::guest::CallFrame& frame)
         {
-            const bool interface = m_RuntimePass || frame.returnAddress() == bjit::Address{ FlashEndReturn };
+            const bool interface = m_RuntimePass || frame.GetReturnAddress() == bjit::guest::Address{ FlashEndReturn };
             m_Placement = {};
-            frame.callOriginal();
+            frame.CallOriginal();
             if (interface)
             {
                 drawInterface(false);
             }
         });
-        hooks.hookFunction(black::HUDList::draw, [this](bjit::CallFrame& frame)
+        hooks.hookFunction(black::HUDList::draw, [this](bjit::guest::CallFrame& frame)
         {
             drawList(frame);
         });
         // Each batch's hook, drawing its shape.
         const auto drawing = [this](Shape shape)
         {
-            return [this, shape](bjit::CallFrame& frame)
+            return [this, shape](bjit::guest::CallFrame& frame)
             {
                 if (shape == Shape::Textured && m_Textured && m_Textured(frame, [this, &frame]
                 {
@@ -120,17 +120,17 @@ namespace foundry::interface
         hooks.hookFunction(black::Batch2D::solidRectangles, drawing(Shape::Solid));
         hooks.hookFunction(black::Batch2D::texturedStrip, drawing(Shape::Strip));
         hooks.hookFunction(black::Batch2D::texturedRectangles, drawing(Shape::Textured));
-        hooks.hookInstruction(ItemDraw.Address, [this](bjit::InstructionContext& context)
+        hooks.hookInstruction(ItemDraw.Address, [this](bjit::hook::InstructionContext& context)
         {
-            drawItem(context.registerValue(bjit::Register::EBX), context.registerValue(bjit::Register::ESP));
+            drawItem(context.GetRegister(bjit::guest::Register::EBX), context.GetRegister(bjit::guest::Register::ESP));
         });
         return true;
     }
 
-    void HUDPlacement::begin(bjit::CallFrame& frame)
+    void HUDPlacement::begin(bjit::guest::CallFrame& frame)
     {
-        const bool flash = frame.returnAddress() == bjit::Address{ FlashBeginReturn };
-        frame.callOriginal();
+        const bool flash = frame.GetReturnAddress() == bjit::guest::Address{ FlashBeginReturn };
+        frame.CallOriginal();
         // The front end's Flash and the runtime's own passes are interface; the game's
         // other 2D only within the player's HUD.
         if (flash || m_RuntimePass)
@@ -144,10 +144,10 @@ namespace foundry::interface
         m_Placement = { placed ? Centre : -1.f, static_cast<float>(width), WideNarrowing };
     }
 
-    void HUDPlacement::drawList(bjit::CallFrame& frame)
+    void HUDPlacement::drawList(bjit::guest::CallFrame& frame)
     {
-        const bjit::Address list = frame.returnAddress() == bjit::Address{ PlayerListReturn } ? frame.registerValue(bjit::Register::ECX) : 0;
-        const bjit::Address previous = std::exchange(m_PlayerList, list);
+        const bjit::guest::Address list = frame.GetReturnAddress() == bjit::guest::Address{ PlayerListReturn } ? frame.GetRegister(bjit::guest::Register::ECX) : 0;
+        const bjit::guest::Address previous = std::exchange(m_PlayerList, list);
         m_Fade = false;
         if (list != 0)
         {
@@ -155,7 +155,7 @@ namespace foundry::interface
             m_Covered = false;
             drawInterface(true);
         }
-        frame.callOriginal();
+        frame.CallOriginal();
         m_PlayerList = previous;
         if (list != 0)
         {
@@ -168,16 +168,16 @@ namespace foundry::interface
         }
     }
 
-    void HUDPlacement::drawItem(bjit::Address address, bjit::Address stack)
+    void HUDPlacement::drawItem(bjit::guest::Address address, bjit::guest::Address stack)
     {
-        const black::HUDItem& item = *bjit::toPointer<const black::HUDItem>(address);
+        const black::HUDItem& item = *bjit::guest::ToPointer<const black::HUDItem>(address);
         // The title's fade, a rectangle over the whole screen, drawn as an item.
         m_Fade = item.Draw.address() == black::Draw2D::solidRectangle.address();
         if (m_Fade && m_PlayerList != 0)
         {
             // The fade's rectangle, its first argument: covering most of the screen, and more
             // opaque than not.
-            const GPointer<const FadeRectangle> fade(bjit::load<bjit::Address>(stack));
+            const GPointer<const FadeRectangle> fade(bjit::guest::Load<bjit::guest::Address>(stack));
             const black::Viewport& view = (*black::Display::viewport);
             if (fade && fade->Width >= .9f * static_cast<float>(view.Width) && fade->Height >= .9f * static_cast<float>(view.Height) && fade->Colour[3] > .5f)
             {
@@ -210,7 +210,7 @@ namespace foundry::interface
         m_Placement.Anchor = anchor;
     }
 
-    void HUDPlacement::batch(bjit::CallFrame& frame, Shape shape)
+    void HUDPlacement::batch(bjit::guest::CallFrame& frame, Shape shape)
     {
         if (m_PlayerList != 0 && !m_Fade && m_Hidden && m_Hidden())
         {
@@ -221,14 +221,14 @@ namespace foundry::interface
             m_Rendered = true;
         }
         const Placement placement = m_Placement;
-        const BatchCall& call = *bjit::toPointer<const BatchCall>(frame.registerValue(bjit::Register::ESP));
+        const BatchCall& call = *bjit::guest::ToPointer<const BatchCall>(frame.GetRegister(bjit::guest::Register::ESP));
         if (placement.Anchor < 0.f || call.Count == 0 || !call.Offset)
         {
-            frame.callOriginal();
+            frame.CallOriginal();
             return;
         }
         const std::size_t count = shape == Shape::Strip ? call.Count : std::size_t{ call.Count } * 2;
-        const std::span points(bjit::toPointer<std::array<float, 2>>(frame.registerValue(bjit::Register::EAX)), count);
+        const std::span points(bjit::guest::ToPointer<std::array<float, 2>>(frame.GetRegister(bjit::guest::Register::EAX)), count);
         const float offset = (*call.Offset)[0];
         // Nested batches save after the ones they are within.
         const std::size_t first = m_Saved.size();
@@ -243,7 +243,7 @@ namespace foundry::interface
                 point[0] = x * placement.Narrow + placement.Anchor * placement.Width * (1.f - placement.Narrow) - offset;
             }
         }
-        frame.callOriginal();
+        frame.CallOriginal();
         for (std::size_t index = 0; index < count; ++index)
         {
             points[index][0] = m_Saved[first + index];

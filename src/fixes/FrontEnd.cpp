@@ -33,7 +33,7 @@ namespace foundry::fixes
         Clock::time_point s_LastMenuStep = {};
         float s_MenuCarry = 0.f;
 
-        void stepMenus(bjit::InstructionContext& context)
+        void stepMenus(bjit::hook::InstructionContext& context)
         {
             const Clock::time_point now = Clock::now();
             const float seconds = std::chrono::duration<float>(now - s_LastMenuStep).count();
@@ -41,7 +41,7 @@ namespace foundry::fixes
             s_MenuCarry += std::min(seconds, FrameClock::retailSeconds()) * 1000.f;
             const auto milliseconds = static_cast<std::uint32_t>(s_MenuCarry);
             s_MenuCarry -= static_cast<float>(milliseconds);
-            context.registerValue(bjit::Register::EAX) = milliseconds;
+            context.GetRegister(bjit::guest::Register::EAX) = milliseconds;
         }
 
         void timeFilm(black::FrontEndState& state)

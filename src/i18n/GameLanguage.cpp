@@ -10,7 +10,7 @@
 #include <foundry/HookGroup.hpp>
 #include <runner/Disc.hpp>
 
-#include <bjit/Memory.hpp>
+#include <bjit/guest/Memory.hpp>
 
 #include <array>
 #include <format>
@@ -84,7 +84,7 @@ namespace foundry::i18n
         }
         for (const game::CodeSite& site : { SetLanguage, SetLanguageAgain })
         {
-            hooks.hookInstruction(site.Address + SetLanguageLength, [this](bjit::InstructionContext&)
+            hooks.hookInstruction(site.Address + SetLanguageLength, [this](bjit::hook::InstructionContext&)
             {
                 start();
             });
@@ -93,20 +93,20 @@ namespace foundry::i18n
         {
             return black::Language::speechSuffixes[speechIndex(mission)];
         };
-        hooks.hookInstruction(BankPath.Address + LevelLength, [suffix](bjit::InstructionContext& context)
+        hooks.hookInstruction(BankPath.Address + LevelLength, [suffix](bjit::hook::InstructionContext& context)
         {
-            context.registerValue(bjit::Register::ECX) = suffix(context.registerValue(bjit::Register::EDX));
+            context.GetRegister(bjit::guest::Register::ECX) = suffix(context.GetRegister(bjit::guest::Register::EDX));
         });
-        hooks.hookInstruction(StreamPath.Address + LevelLength, [suffix](bjit::InstructionContext& context)
+        hooks.hookInstruction(StreamPath.Address + LevelLength, [suffix](bjit::hook::InstructionContext& context)
         {
-            context.registerValue(bjit::Register::ECX) = suffix(context.registerValue(bjit::Register::EAX));
+            context.GetRegister(bjit::guest::Register::ECX) = suffix(context.GetRegister(bjit::guest::Register::EAX));
         });
-        hooks.hookInstruction(SpeechCheck.Address + SpeechCheckLength, [this](bjit::InstructionContext& context)
+        hooks.hookInstruction(SpeechCheck.Address + SpeechCheckLength, [this](bjit::hook::InstructionContext& context)
         {
             // Speech in any language the strings are shown in.
             if (m_StartIndex.load(std::memory_order_relaxed) > static_cast<std::int32_t>(EnglishIndex))
             {
-                context.registerValue(bjit::Register::ECX) = EnglishIndex;
+                context.GetRegister(bjit::guest::Register::ECX) = EnglishIndex;
             }
         });
         return true;

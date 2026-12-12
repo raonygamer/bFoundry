@@ -69,7 +69,7 @@ namespace foundry::ui::animation
 
     void MovieInterpolation::begin(const Draw& draw)
     {
-        const bjit::Address root = draw.Root.address();
+        const bjit::guest::Address root = draw.Root.address();
         if (root != m_Root || draw.Interval == 0)
         {
             m_Previous.clear();

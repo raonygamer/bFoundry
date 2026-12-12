@@ -1,6 +1,6 @@
 #pragma once
 
-#include <bjit/Recompiler.hpp>
+#include <bjit/guest/Machine.hpp>
 
 #include <stdexcept>
 
@@ -27,11 +27,11 @@ namespace foundry
     namespace detail
     {
         // This library's binding: each module has its own, which it makes as it starts.
-        inline bjit::Recompiler* s_TitleRecompiler = nullptr;
+        inline bjit::guest::Machine* s_TitleRecompiler = nullptr;
 
         // Sets up this library's binding on the runner's recompiler, which outlives it: a
         // mod's through Mod::initialize, the runtime's for itself.
-        inline void initialize(bjit::Recompiler& recompiler) noexcept
+        inline void initialize(bjit::guest::Machine& recompiler) noexcept
         {
             s_TitleRecompiler = &recompiler;
         }

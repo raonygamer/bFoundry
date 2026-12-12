@@ -51,11 +51,11 @@ namespace foundry::display
 
         thread_local View s_View;
 
-        void storeView(bjit::InstructionContext& context)
+        void storeView(bjit::hook::InstructionContext& context)
         {
-            float& degrees = context.xmm(1).F32[0];
-            const float zoom = context.xmm(0).F32[0];
-            const auto* weapon = bjit::toPointer<const black::WeaponInstance>(context.registerValue(bjit::Register::ECX));
+            float& degrees = context.GetXMM(1).F32[0];
+            const float zoom = context.GetXMM(0).F32[0];
+            const auto* weapon = bjit::guest::ToPointer<const black::WeaponInstance>(context.GetRegister(bjit::guest::Register::ECX));
             const float sight = weapon && weapon->Optics ? weapon->Optics->Zoom : 1.f;
             // Wide at the hip, the sight's own view once aimed down.
             const float hip = sight > 1.f ? std::clamp((sight - zoom) / (sight - 1.f), 0.f, 1.f) : 1.f;
@@ -67,21 +67,21 @@ namespace foundry::display
             s_View = { degrees, widening };
         }
 
-        void widenCulling(bjit::InstructionContext& context)
+        void widenCulling(bjit::hook::InstructionContext& context)
         {
-            auto* camera = bjit::toPointer<Camera>(context.registerValue(bjit::Register::EBX));
+            auto* camera = bjit::guest::ToPointer<Camera>(context.GetRegister(bjit::guest::Register::EBX));
             if (camera->FieldOfView == s_View.FieldOfView)
             {
                 camera->CullingTangent *= s_View.Widening;
             }
         }
 
-        void sizeParticles(bjit::InstructionContext& context)
+        void sizeParticles(bjit::hook::InstructionContext& context)
         {
-            const auto* view = bjit::toPointer<const ParticleView>(context.registerValue(bjit::Register::EAX));
+            const auto* view = bjit::guest::ToPointer<const ParticleView>(context.GetRegister(bjit::guest::Register::EAX));
             if (view->FieldOfView == s_View.FieldOfView)
             {
-                context.xmm(1).F32[0] /= s_View.Widening;
+                context.GetXMM(1).F32[0] /= s_View.Widening;
             }
         }
     }
