@@ -43,12 +43,12 @@ namespace foundry::hooks
         m_Hooks.push_back(id);
     }
 
-    void OwnedHookGroup::hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount)
+    void OwnedHookGroup::hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits)
     {
         const bjit::hook::ID id = m_Recompiler.GetHookManager().HookFunction(address, [function = std::move(function)](bjit::guest::CallFrame& frame)
         {
             runHook(frame, function);
-        }, convention, argumentCount);
+        }, convention, argumentCount, traits);
         std::scoped_lock lock(m_Mutex);
         m_Hooks.push_back(id);
     }

@@ -32,7 +32,7 @@ namespace foundry::hooks
         using HookGroup::hookReturn;
 
         void hookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook) override;
-        void hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) override;
+        void hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits) override;
         void hookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) override;
 
     private:

@@ -189,6 +189,12 @@ namespace foundry
     // What is hooked is described by one of the game's functions in namespace black or a
     // GFunction, or else a GSymbol. An address alone is for an instruction within a
     // function, which none of them describes.
+    // What a hook's calls keep of the title's state: nothing, as the library bindings. The
+    // title's functions take no XMM registers as input, all of those hooked checked from
+    // their code; one that does is hooked with bjit::guest::BindingTraits{}, which keeps
+    // everything, see bJIT's hook::Manager::HookFunction.
+    inline constexpr bjit::guest::BindingTraits TitleTraits{ .KeepXMM = false, .UseHostControl = false, .KeepFlags = false };
+
     class HookGroup
     {
     public:
@@ -196,7 +202,7 @@ namespace foundry
 
         // As bJIT's hook::Manager's.
         virtual void hookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook) = 0;
-        virtual void hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) = 0;
+        virtual void hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits) = 0;
         virtual void hookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) = 0;
 
         // Runs hook(GOriginal<R(Parameters...)>&, arguments...) in place of function, with
@@ -205,7 +211,7 @@ namespace foundry
         // GOriginal, hook runs what it replaces. False where function is null.
         template <detail::TitleResult R, detail::TitleParameter... Parameters, typename Hook>
             requires detail::IsTypedHook<Hook, R(Parameters...)>
-        bool hookFunction(GFunction<R(Parameters...)> function, Hook hook, bjit::guest::CallingConvention convention)
+        bool hookFunction(GFunction<R(Parameters...)> function, Hook hook, bjit::guest::CallingConvention convention, bjit::guest::BindingTraits traits = TitleTraits)
         {
             if (!function)
             {
@@ -214,7 +220,7 @@ namespace foundry
             hookFunction(function.address(), [hook = std::move(hook)](bjit::guest::CallFrame& frame)
             {
                 detail::runTypedHook<R, Parameters...>(hook, frame);
-            }, convention, GFunction<R(Parameters...)>::ArgumentWords);
+            }, convention, GFunction<R(Parameters...)>::ArgumentWords, traits);
             return true;
         }
 
@@ -222,19 +228,19 @@ namespace foundry
         // hookFunction<int(int, float)>(symbol, hook, convention). False where it is data.
         template <typename Signature, typename Hook>
             requires detail::IsTypedHook<Hook, Signature>
-        bool hookFunction(const GSymbol& symbol, Hook hook, bjit::guest::CallingConvention convention)
+        bool hookFunction(const GSymbol& symbol, Hook hook, bjit::guest::CallingConvention convention, bjit::guest::BindingTraits traits = TitleTraits)
         {
-            return hookFunction(symbol.function<Signature>(), std::move(hook), convention);
+            return hookFunction(symbol.function<Signature>(), std::move(hook), convention, traits);
         }
 
         // As those by address, for the function symbol is. False where it is data.
-        bool hookFunction(const GSymbol& symbol, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount)
+        bool hookFunction(const GSymbol& symbol, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits = TitleTraits)
         {
             if (symbol.kind() != SymbolKind::Function)
             {
                 return false;
             }
-            hookFunction(symbol.address(), std::move(function), convention, argumentCount);
+            hookFunction(symbol.address(), std::move(function), convention, argumentCount, traits);
             return true;
         }
 
@@ -242,21 +248,21 @@ namespace foundry
         // its own calling convention. False where it is not located.
         template <detail::ResolvedFunction Function, typename Hook>
             requires detail::IsTypedHook<Hook, typename Function::Signature>
-        bool hookFunction(const Function& function, Hook hook)
+        bool hookFunction(const Function& function, Hook hook, bjit::guest::BindingTraits traits = TitleTraits)
         {
-            return hookFunction(function.function(), std::move(hook), function.convention());
+            return hookFunction(function.function(), std::move(hook), function.convention(), traits);
         }
 
         // As those by address, for one of the game's functions in namespace black, by its own
         // calling convention and arguments. False where it is not located.
         template <detail::ResolvedFunction Function>
-        bool hookFunction(const Function& function, bjit::guest::HostFunction hook)
+        bool hookFunction(const Function& function, bjit::guest::HostFunction hook, bjit::guest::BindingTraits traits = TitleTraits)
         {
             if (!function)
             {
                 return false;
             }
-            hookFunction(function.address(), std::move(hook), function.convention(), GFunction<typename Function::Signature>::ArgumentWords);
+            hookFunction(function.address(), std::move(hook), function.convention(), GFunction<typename Function::Signature>::ArgumentWords, traits);
             return true;
         }
 

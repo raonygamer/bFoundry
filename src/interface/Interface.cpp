@@ -85,11 +85,13 @@ namespace foundry::interface
         });
         // After each of Apt's steps, wherever the front end takes it, as a page plays in and
         // out as well as while it runs.
+        // Keeps everything: its code converts into XMM0 before anything else writes it, which
+        // reads as taking it.
         m_Hooks.hookFunction(black::AptAdvance, [this](bjit::guest::CallFrame& frame)
         {
             frame.CallOriginal();
             layOut();
-        });
+        }, bjit::guest::BindingTraits{});
         m_Timed = true;
     }
 
