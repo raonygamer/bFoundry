@@ -471,7 +471,7 @@ namespace foundry::ui::debug
             }
             if (mismatched)
             {
-                Logger::warn("bFoundry is a {} build but bRunner is a {} one, so the game runs slower: build both with the same preset", buildName(DebugBuild), buildName(foundry::runner().DebugBuild));
+                Logger::warn("runtime: {} build loaded by {} bRunner", buildName(DebugBuild), buildName(foundry::runner().DebugBuild));
             }
         }
         if (!m_Input)
