@@ -120,6 +120,7 @@ add_library(bFoundry SHARED
     src/debug/EnemyDirector.cpp
     src/debug/FilmControl.cpp
     src/debug/FreeCamera.cpp
+    src/debug/HeapUsage.cpp
     src/debug/MissionTools.cpp
     src/debug/PlayerDirector.cpp
     src/display/DisplaySettings.cpp

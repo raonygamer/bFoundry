@@ -12,6 +12,7 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Physics.hpp>
+#include <foundry/black/ProcessHeap.hpp>
 #include <foundry/black/Weapon.hpp>
 
 #include <array>
@@ -48,6 +49,8 @@ namespace black
     constinit GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved Game::FontNamed = { "Game::fontNamed", Stdcall, { 0x00013CD0, "53 55 8B 6C 24 0C 56 8D 9D 7C 10 02 00 57 33 F6" } };
     /// @note Read as the world by the loader's wait at 0x1F9130.
     constinit decltype(World::Current) World::Current = { "World::current", 0x002D45D4 };
+    /// @note Read by the CRT heap accessor at 0x26FE9.
+    constinit decltype(ProcessHeap::Current) ProcessHeap::Current = { "ProcessHeap::current", 0x00566154 };
     /// @note The clock's update at 0xBE3F0: cmp against [frame] at 0xBE3F3, movss xmm0, [RetailStep] at 0xBE45B.
     constinit GPointer<std::uint32_t>::Resolved GameTimer::Frame = { "GameTimer::frame", 0x002F4368 };
     constinit GPointer<float>::Resolved GameTimer::RetailStep = { "GameTimer::retailStep", 0x002F3A38 };
@@ -307,6 +310,7 @@ namespace black
             &Allocator::Malloc,
             &Allocator::Realloc,
             &Allocator::Free,
+            &ProcessHeap::Current,
             &FrontEnd::Draw,
             &FrontEnd::RebuildText,
             &FrontEnd::PlaySound,
