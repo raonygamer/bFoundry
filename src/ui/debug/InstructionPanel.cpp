@@ -74,6 +74,7 @@ namespace foundry::ui::debug
             previous.reset();
             selectedThread = id;
         }
+        trail.clear();
         location.reset();
         editing.reset();
     }
@@ -81,6 +82,16 @@ namespace foundry::ui::debug
     void InstructionPanel::Continue()
     {
         debugger.Resume();
+        Hide();
+    }
+
+    void InstructionPanel::Dismiss()
+    {
+        dismissed = true;
+    }
+
+    void InstructionPanel::Hide()
+    {
         requested = false;
         dragging.reset();
         unobstructed = false;
@@ -90,23 +101,46 @@ namespace foundry::ui::debug
         window.SetPanelActive(false);
     }
 
-    void InstructionPanel::Toggle(Address address)
+    void InstructionPanel::ScrollCode(int notches)
     {
-        if (points.contains(address))
+        constexpr std::size_t Limit = 512;
+        const int rows = std::clamp(notches, -5, 5) * 3;
+        for (int row = 0; row < rows && !trail.empty(); ++row)
         {
-            debugger.RemoveBreakpoint(address);
-            points.erase(address);
-            message = std::format("Removed breakpoint at {:08X}", address);
+            location = trail.back();
+            trail.pop_back();
         }
-        else if (debugger.AddBreakpoint(address))
+        for (int row = 0; row > rows; --row)
         {
-            points.insert(address);
-            message = std::format("Breakpoint at {:08X}", address);
+            const Address current = location.value_or(snapshot ? snapshot->Registers.EIP : 0);
+            const auto decoded = machine.Disassemble(current);
+            if (!decoded || current > UINT32_MAX - decoded->Length)
+            {
+                break;
+            }
+            const Address next = current + decoded->Length;
+            if (!machine.Disassemble(next))
+            {
+                break;
+            }
+            if (trail.size() >= Limit)
+            {
+                trail.erase(trail.begin(), trail.begin() + Limit / 2);
+            }
+            trail.push_back(current);
+            location = next;
         }
-        else
+    }
+
+    void InstructionPanel::Toggle(Address address, ThreadID scope, bool remove)
+    {
+        const bool changed = remove ? debugger.RemoveBreakpoint(address, scope) : debugger.AddBreakpoint(address, scope);
+        if (!changed)
         {
-            message = "Breakpoint already set by another controller";
+            message = "Breakpoint changed in another controller";
+            return;
         }
+        message = std::format("{} breakpoint at {:08X}", remove ? "Removed" : "Set", address);
     }
 
     bool InstructionPanel::Key(std::uint32_t key, bool shift)
@@ -143,6 +177,7 @@ namespace foundry::ui::debug
                 }
                 else
                 {
+                    trail.clear();
                     location = target;
                     if (detail == Detail::Blocks)
                     {
@@ -267,11 +302,15 @@ namespace foundry::ui::debug
             {
                 ScrollBlocks(event.Scroll);
             }
-            else if (event.Scroll < 0 && firstThread + Page < threads.size())
+            else if (hovered == Pane::Code)
+            {
+                ScrollCode(event.Scroll);
+            }
+            else if (hovered == Pane::State && event.Scroll < 0 && firstThread + Page < threads.size())
             {
                 firstThread++;
             }
-            else if (event.Scroll > 0 && firstThread)
+            else if (hovered == Pane::State && event.Scroll > 0 && firstThread)
             {
                 firstThread--;
             }
@@ -281,6 +320,10 @@ namespace foundry::ui::debug
 
     void InstructionPanel::Refresh()
     {
+        if (dismissed.exchange(false) && visible)
+        {
+            Hide();
+        }
         threads = debugger.GetThreads();
         const auto latest = std::ranges::max_element(threads, {}, [](const DebugThread& thread)
         {
@@ -391,6 +434,7 @@ namespace foundry::ui::debug
         painter.Text("INSTRUCTIONS", { 382.f, 127.f }, 19.f, White);
         Control(painter, { 535, 122, 105, Row }, "FOLLOW", [this]
         {
+            trail.clear();
             location.reset();
             editing.reset();
         });
@@ -411,6 +455,7 @@ namespace foundry::ui::debug
             painter.Text(symbol->GetName(), { 382.f, 597.f }, 18.f, Amber);
             painter.PopClip();
         }
+        const auto points = debugger.GetBreakpoints();
         for (int index = 0; index < 15; ++index)
         {
             const float y = 159.f + static_cast<float>(index) * Row;
@@ -421,13 +466,20 @@ namespace foundry::ui::debug
                 break;
             }
             const bool at = snapshot && snapshot->Registers.EIP == address;
-            Control(painter, { 380, y, 438, Row }, std::format("{} {:08X}  {}", at ? ">" : " ", address, instruction->Text), [this, address]
+            const bool global = std::ranges::binary_search(points, DebugBreakpoint{ address, 0 });
+            const bool local = selectedThread && std::ranges::binary_search(points, DebugBreakpoint{ address, selectedThread });
+            const ThreadID scope = local ? selectedThread : 0;
+            Control(painter, { 380, y, 438, Row }, std::format("{} {:08X}  {}", at ? ">" : " ", address, instruction->Text), [this, address, scope, remove = global || local]
             {
-                Toggle(address);
+                Toggle(address, scope, remove);
             }, at);
-            if (points.contains(address))
+            if (global)
             {
                 painter.Rectangle({ 370.f, y + 9.f, 6.f, 10.f }, Amber);
+            }
+            if (local)
+            {
+                painter.Rectangle({ 377.f, y + 9.f, 6.f, 10.f }, RGBA(246, 133, 204));
             }
             address += instruction->Length;
         }

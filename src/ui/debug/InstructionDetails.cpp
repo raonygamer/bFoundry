@@ -167,6 +167,7 @@ namespace foundry::ui::debug
             Control(painter, { 851, y, 377, Row }, label, [this, index]
             {
                 selectedBlock = index;
+                trail.clear();
                 location = blocks[index].Entry;
                 editing.reset();
                 message = "Invalidating retires translations covering the entry. Running code can finish.";

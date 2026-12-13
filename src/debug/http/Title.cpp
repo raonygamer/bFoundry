@@ -1,0 +1,347 @@
+#include <foundry/debug/http/Command.hpp>
+
+#include <foundry/Runner.hpp>
+#include <foundry/Runtime.hpp>
+#include <foundry/black/AI.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/black/Character.hpp>
+#include <foundry/black/FrontEnd.hpp>
+#include <foundry/black/Game.hpp>
+#include <foundry/debug/MissionTools.hpp>
+#include <foundry/ui/FrontEndPageRegistry.hpp>
+
+#include <bjit/guest/Machine.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace foundry::debug::http
+{
+    namespace
+    {
+
+        /// @param value A JSON number.
+        /// @return A finite single-precision measurement.
+        float Scalar(const JSON& value)
+        {
+            if (!value.is_number() || !std::isfinite(value.get<float>()))
+            {
+                throw std::invalid_argument("measurement");
+            }
+            return value.get<float>();
+        }
+
+        /// @param value World coordinates or half dimensions.
+        /// @return Three numbers in metres, in game axis order.
+        black::Vector3 Vector(const JSON& value)
+        {
+            if (!value.is_array() || value.size() != 3)
+                throw std::invalid_argument("vector");
+            return { Scalar(value.at(0)), Scalar(value.at(1)), Scalar(value.at(2)) };
+        }
+
+        /// @param tools Active mission services.
+        /// @return Mission, player and view at the same frame boundary.
+        JSON Mission(MissionTools& tools)
+        {
+            const auto* game = black::Game::Get();
+            if (!game)
+                return { { "error", "game unavailable" } };
+            JSON result = {
+                { "mission", game->IsInMission() },
+                { "front_end", game->IsInFrontEnd() },
+                { "level", game->Level },
+                { "stage", game->Stage },
+                { "difficulty", game->Difficulty },
+                { "recording", tools.GetPhysics().IsRecording() },
+                { "looping", tools.GetFilms().IsLooping() },
+            };
+            if (const auto* player = PlayerDirector::GetPlayer())
+            {
+                result["player"] = {
+                    { "health", player->Health },
+                    { "position", player->Position },
+                    { "invulnerable", tools.GetPlayer().IsInvulnerable() },
+                    { "endless", tools.GetPlayer().HasEndlessAmmo() },
+                };
+            }
+            if (const auto view = FreeCamera::GetView())
+            {
+                result["camera"] = {
+                    { "position", view->Position },
+                    { "forward", view->Forward },
+                    { "heading", view->GetHeading() },
+                    { "flying", tools.GetCamera().IsFlying() },
+                    { "speed", tools.GetCamera().GetSpeed() },
+                };
+            }
+            return result;
+        }
+
+        /// @param director AI controls for this mission.
+        /// @return Occupied AI slots and their current targets.
+        JSON Enemies(const EnemyDirector& director)
+        {
+            JSON result = { { "frozen", director.IsAllFrozen() }, { "ignore_player", director.IsIgnoringPlayer() }, { "actors", JSON::array() } };
+            for (std::uint32_t slot = 0; slot < EnemyDirector::BrainCount; ++slot)
+            {
+                if (const auto* brain = EnemyDirector::Brain(slot))
+                {
+                    result["actors"].push_back({
+                        { "slot", slot },
+                        { "type", brain->Type },
+                        { "name", EnemyDirector::CharacterName(brain->Type) },
+                        { "health", brain->Body->Health },
+                        { "position", brain->Body->Position },
+                        { "frozen", director.IsFrozen(slot) },
+                        { "target", EnemyDirector::Target(*brain) },
+                        { "forced_target", director.ForcedTarget(slot) },
+                        { "firing", EnemyDirector::Firing(*brain) },
+                    });
+                }
+            }
+            return result;
+        }
+
+        /// @param command Requested action and validated slot or spawn preset.
+        /// @param director Mission-owned AI service.
+        /// @return Action result, including the allocated slot for spawn requests.
+        JSON ChangeEnemy(const Command& command, EnemyDirector& director)
+        {
+            const auto& args = command.Arguments;
+            const auto action = args.at("action").get<std::string>();
+            if (action == "spawn")
+            {
+                const auto source = command.Number("source");
+                const auto result = args.contains("position") ? director.SpawnAt(source, Vector(args.at("position")), Scalar(args.at("heading"))) : director.Spawn(source);
+                if (!result)
+                    return { { "error", "spawn refused" } };
+                return { { "ok", true }, { "slot", *result } };
+            }
+            if (action == "ignore" || action == "freeze_all")
+            {
+                const bool enabled = args.at("enabled").get<bool>();
+                if (action == "ignore")
+                    director.SetIgnoringPlayer(enabled);
+                else
+                    director.SetFrozenAll(enabled);
+                return { { "ok", true } };
+            }
+            if (action == "release")
+                return { { "ok", director.SetCarried(std::nullopt) } };
+            const auto slot = command.Number("slot");
+            if (slot >= EnemyDirector::BrainCount)
+                throw std::invalid_argument("slot");
+            if (action == "move")
+                return { { "ok", director.Move(slot, Vector(args.at("position")), Scalar(args.at("heading"))) } };
+            if (action == "remove")
+                return { { "ok", director.Remove(slot) } };
+            if (action == "bring")
+                return { { "ok", director.Bring(slot) } };
+            if (action == "visit")
+                return { { "ok", director.Visit(slot) } };
+            if (action == "heal")
+                return { { "ok", director.Heal(slot) } };
+            if (action == "carry")
+                return { { "ok", director.SetCarried(slot) } };
+            if (action == "freeze")
+                return { { "ok", director.SetFrozen(slot, args.at("enabled").get<bool>()) } };
+            if (action == "target")
+            {
+                const auto& target = args.at("target");
+                if (!target.is_number_integer() || target < EnemyDirector::PlayerTarget || target >= EnemyDirector::BrainCount)
+                {
+                    throw std::invalid_argument("target");
+                }
+                return { { "ok", director.SetTarget(slot, target.get<std::int32_t>()) } };
+            }
+            throw std::invalid_argument("enemy action");
+        }
+
+        /// @param command Box operation or platform command.
+        /// @param scene Live session.
+        /// @return Action result or new session ID.
+        JSON Experiment(const Command& command, CollisionScene& scene)
+        {
+            const auto& args = command.Arguments;
+            const auto action = args.at("action").get<std::string>();
+            if (action == "start")
+                return { { "ok", scene.Start() } };
+            if (action == "reset")
+                return { { "ok", scene.Reset() } };
+            if (action == "clear")
+            {
+                scene.Clear();
+                return { { "ok", true } };
+            }
+            if (action == "add")
+            {
+                const auto id = scene.Add(Vector(args.at("position")), Vector(args.at("half")), args.value("fixed", false));
+                return { { "ok", id != 0 }, { "id", id } };
+            }
+            if (action == "remove")
+                return { { "ok", scene.Remove(command.Number("id")) } };
+            if (action == "move")
+                return { { "ok", scene.Move(command.Number("id"), Vector(args.at("position"))) } };
+            throw std::invalid_argument("experiment action");
+        }
+    }
+
+    JSON Command::Title() const
+    {
+        auto& tools = Owner.GetMissionTools();
+        if (Name == "mission")
+            return Mission(tools);
+        if (Name == "settings" || Name == "option")
+            return Options();
+        if (Name == "missions")
+        {
+            auto result = JSON::array();
+            for (std::size_t index = 0; index < black::Mission::Count; ++index)
+            {
+                const auto level = MissionTools::GetLevel(index);
+                result.push_back({ { "level", level }, { "name", MissionTools::GetLevelName(level) }, { "ready", tools.CheckMission(level) == MissionStatus::Ready } });
+            }
+            return result;
+        }
+        if (Name == "films")
+        {
+            auto result = JSON::array();
+            const auto* state = black::FrontEnd::Get() ? black::FrontEndState::Get() : nullptr;
+            for (std::uint32_t film = 1; film < black::FrontEnd::FilmCount; ++film)
+            {
+                result.push_back({
+                    { "id", film },
+                    { "name", FilmControl::GetName(film) },
+                    { "playing", state && state->StartedFilm == film && FilmControl::IsPlaying(state->Films) },
+                });
+            }
+            return result;
+        }
+        if (Name == "hooks")
+        {
+            auto hooks = JSON::array();
+            for (const auto& hook : GetRunner().Machine->GetHookManager().GetHooks())
+            {
+                const auto owner = Owner.GetMods().GetHookOwner(hook.ID);
+                hooks.push_back({
+                    { "id", std::to_underlying(hook.ID) },
+                    { "address", hook.Address },
+                    { "instruction", hook.Instruction },
+                    { "enabled", hook.Enabled },
+                    { "owner", owner.value_or("internal") },
+                    { "editable", owner.has_value() },
+                });
+            }
+            return hooks;
+        }
+        if (Name == "hook")
+        {
+            return { { "ok", Owner.GetMods().SetHookEnabled(static_cast<bjit::hook::ID>(Number("id")), Arguments.at("enabled").get<bool>()) } };
+        }
+        if (Name == "pages" || Name == "page")
+        {
+            auto* front = black::FrontEnd::Get();
+            if (!front || !front->Ready)
+                return { { "error", "front end unavailable" } };
+            const auto loaded = front->GetLoadedPages();
+            if (Name == "pages")
+                return { { "current", front->GetPage() }, { "loaded", loaded }, { "bypassed", Owner.GetPages().IsBypassed() } };
+            if (Arguments.contains("bypassed"))
+            {
+                Owner.GetPages().SetBypassed(Arguments.at("bypassed").get<bool>());
+                return { { "ok", true } };
+            }
+            const auto page = Arguments.at("name").get<std::string>();
+            return { { "ok", std::ranges::contains(loaded, page) && front->Open(page) } };
+        }
+        if (Name == "start")
+        {
+            const auto level = Number("level");
+            if (level > UINT8_MAX || tools.CheckMission(static_cast<std::uint8_t>(level)) != MissionStatus::Ready)
+                return { { "error", "mission unavailable" } };
+            if (Arguments.contains("difficulty") && !tools.SetDifficulty(Number("difficulty")))
+                throw std::invalid_argument("difficulty");
+            return { { "ok", tools.StartMission(static_cast<std::uint8_t>(level)) == MissionStatus::Ready } };
+        }
+        if (Name == "record")
+        {
+            if (Arguments.at("enabled").get<bool>())
+                return { { "ok", tools.GetPhysics().Start() } };
+            tools.GetPhysics().Stop();
+            return { { "ok", true } };
+        }
+        if (Name == "scene")
+        {
+            JSON result = { { "active", tools.GetScene().IsActive() }, { "boxes", JSON::array() } };
+            for (const auto& box : tools.GetScene().GetBoxes())
+            {
+                result["boxes"].push_back({
+                    { "id", box.ID },
+                    { "position", box.Position },
+                    { "orientation", box.Orientation },
+                    { "half", box.Half },
+                    { "fixed", box.Fixed },
+                    { "floor", box.Floor },
+                });
+            }
+            return result;
+        }
+        if (Name == "experiment")
+            return Experiment(*this, tools.GetScene());
+        if (Name == "spawns")
+        {
+            auto result = JSON::array();
+            for (const auto& spawn : EnemyDirector::GetSpawns())
+            {
+                result.push_back({ { "source", spawn.Source }, { "type", spawn.Type }, { "name", EnemyDirector::CharacterName(spawn.Type) } });
+            }
+            return result;
+        }
+        if (Name == "enemies")
+            return Enemies(tools.GetEnemies());
+        if (Name == "enemy")
+            return ChangeEnemy(*this, tools.GetEnemies());
+        if (Name == "camera")
+        {
+            auto& camera = tools.GetCamera();
+            if (Arguments.contains("flying"))
+                return { { "ok", camera.SetFlying(Arguments.at("flying").get<bool>()) } };
+            camera.SetSpeed(Scalar(Arguments.at("speed")));
+            return { { "ok", true }, { "speed", camera.GetSpeed() } };
+        }
+        const auto action = Arguments.at("action").get<std::string>();
+        if (Name == "film")
+        {
+            auto& films = tools.GetFilms();
+            if (action == "play")
+                return { { "ok", films.Play(Number("id")) } };
+            if (action == "skip")
+                return { { "ok", films.Skip() } };
+            if (action == "restart")
+                return { { "ok", films.Restart() } };
+            if (action == "stop")
+                return { { "ok", films.Stop() } };
+            if (action == "loop")
+                return { { "ok", films.SetLooping(Arguments.at("enabled").get<bool>()) } };
+        }
+        if (Name == "player")
+        {
+            auto& player = tools.GetPlayer();
+            if (action == "heal")
+                return { { "ok", player.Heal() } };
+            if (action == "move_to_camera")
+                return { { "ok", player.MoveToCamera() } };
+            const bool enabled = Arguments.at("enabled").get<bool>();
+            if (action == "invulnerable")
+                player.SetInvulnerable(enabled);
+            else if (action == "endless")
+                player.SetEndlessAmmo(enabled);
+            else
+                throw std::invalid_argument("player action");
+            return { { "ok", true } };
+        }
+        throw std::invalid_argument("title action");
+    }
+}

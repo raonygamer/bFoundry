@@ -7,6 +7,8 @@ F7 switches between gameplay and an interactive workspace. Use the launcher to o
 - X closes a tool. Escape backs out of the focused tool, closes it at the root and returns to play when no windows remain.
 - Click a FILTER field and type part of a name, value or thread ID. Delete clears it. Enter or Escape ends text entry. Use the wheel over a list or navigate its rows with the keyboard or controller.
 
+The [local debugger API](debug-http.md) exposes these tools to scripts. It is off by default.
+
 Opening the workspace plays the front end's expand cue. Selecting a tool uses the short navigation click. The title-thread tools share bFoundry's scene tree and native developer font.
 
 ## CPU
@@ -19,7 +21,7 @@ For instruction stops, start with `--debugger --gpu-threads=2`. Open INSTRUCTION
 
 Use Up and Down or click a thread. PENDING beside H and an address means the thread is in a host call. It can stop when it returns to the guest. RUN ONE can release a thread another is waiting for. F11 steps into a call, F10 steps over, and Shift+F11 steps out. Select the instruction rate and press PACE to run the selected thread slowly.
 
-GO TO ADDRESS accepts a hexadecimal guest address. Press Enter to show the code there or Escape to cancel entry. Click an instruction to toggle a breakpoint for all threads. FOLLOW restores the view at EIP. The amber register values changed since the preceding stop on that thread.
+GO TO ADDRESS accepts a hexadecimal guest address. Press Enter to show the code there or Escape to cancel entry. Scroll down over CODE to decode later instructions and up to revisit the boundaries you passed. Click an instruction to add a global breakpoint. Amber markers apply to all threads. Magenta markers come from a breakpoint scoped to the selected thread. Clicking a marked instruction clears that thread’s point first, then the global one. FOLLOW restores the view at EIP. The amber register values changed since the preceding stop on that thread.
 
 DETAILS has three views.
 

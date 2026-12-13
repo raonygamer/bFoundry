@@ -12,7 +12,6 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
-#include <set>
 
 namespace foundry::ui::debug
 {
@@ -32,6 +31,8 @@ namespace foundry::ui::debug
 
         /// Requests the CPU panel from a title-side F7 action.
         void Open();
+        /// Releases presentation on the window thread after an external resume.
+        void Dismiss();
 
     private:
         static constexpr scene::Colour Ink = scene::RGBA(164, 202, 180);   ///< Default front end text.
@@ -74,10 +75,17 @@ namespace foundry::ui::debug
         void Refresh();
         /// Returns input and presentation to the game after releasing all stops.
         void Continue();
+        /// Clears panel state and returns input without changing the guest.
+        void Hide();
         /// @param id Guest thread to follow.
         void Select(bjit::guest::ThreadID id);
+        /// Moves from a known instruction boundary, retaining the path for upward scrolling.
+        /// @param notches Wheel movement, negative for later instructions.
+        void ScrollCode(int notches);
         /// @param address Guest instruction whose breakpoint should change.
-        void Toggle(bjit::guest::Address address);
+        /// @param scope Thread owning the displayed stop, zero for all threads.
+        /// @param remove True when the row showed a breakpoint at click time.
+        void Toggle(bjit::guest::Address address, bjit::guest::ThreadID scope, bool remove);
         /// @param painter Host-only drawing commands.
         /// @param bounds Hit and text area.
         /// @param name Control caption.
@@ -149,6 +157,7 @@ namespace foundry::ui::debug
         scene::DirectCanvas canvas;                            ///< Atlas and tessellation storage.
         scene::DrawList list;                                  ///< Reused commands in logical units.
         std::vector<Button> buttons;                           ///< Controls for the last displayed frame.
+        std::atomic<bool> dismissed = false;                   ///< External resume request.
         std::atomic<bool> requested = false;                   ///< F7 tab request from the title.
         bool visible = false;                                  ///< Input and presentation ownership.
         scene::Point pointer = {};                             ///< Cursor in logical coordinates.
@@ -158,9 +167,9 @@ namespace foundry::ui::debug
         std::uint64_t sequence = 0;                            ///< Latest stop already handled.
         std::optional<bjit::guest::DebugSnapshot> snapshot;    ///< Current paused register file.
         std::optional<bjit::guest::DebugSnapshot> previous;    ///< Previous stop on the same thread.
-        std::set<bjit::guest::Address> points;                 ///< Global breakpoints installed by this view.
         std::size_t firstThread = 0;                           ///< First visible thread.
         std::size_t rate = 0;                                  ///< Index of the selected instruction rate.
+        std::vector<bjit::guest::Address> trail;               ///< Recently visited instruction boundaries.
         std::optional<bjit::guest::Address> location;          ///< Explicit disassembly location, otherwise follow EIP.
         std::optional<std::string> editing;                    ///< Hexadecimal entry when navigating to code.
         std::string message;                                   ///< Result of the last command.

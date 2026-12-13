@@ -3,6 +3,7 @@
 
 #include <foundry/debug/MissionTools.hpp>
 #include <foundry/debug/Performance.hpp>
+#include <foundry/debug/http/Server.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
 #include <foundry/ui/debug/LogOverlays.hpp>
 #include <foundry/ui/screens/ConfirmScene.hpp>
@@ -117,9 +118,21 @@ namespace foundry
         const std::shared_ptr<ui::options::OptionPage> modsPage = options.Page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;
         mods.Start();
+        if (runner.Options.DebugHTTP)
+        {
+            server = std::make_unique<debug::http::Server>(*this, runner.Options.DebugHTTP, runner.Options.DebugWrite);
+        }
     }
 
     Runtime::~Runtime() = default;
+
+    void Runtime::DismissInstructionPanel()
+    {
+        if (inspector)
+        {
+            inspector->Dismiss();
+        }
+    }
 
     void Runtime::OpenInstructionPanel()
     {

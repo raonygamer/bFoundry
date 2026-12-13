@@ -30,6 +30,11 @@ namespace foundry::debug
     class Performance;
 }
 
+namespace foundry::debug::http
+{
+    class Server;
+}
+
 namespace foundry::ui::debug
 {
     class DebugOverlay;
@@ -186,6 +191,8 @@ namespace foundry
 
         /// Asks the window thread to display CPU controls when available.
         void OpenInstructionPanel();
+        /// Requests the inspector to return input after an external resume.
+        void DismissInstructionPanel();
 
     private:
         /// Symbol registry initialized before any service calls or hooks title code.
@@ -219,6 +226,7 @@ namespace foundry
         mods::GameplayWatch gameplay;
         mods::ModImports imports;                               ///< Package picker and staging work completed before the manager is destroyed.
         std::unique_ptr<ui::debug::InstructionPanel> inspector; ///< Independent inspector owned by the window thread.
+        std::unique_ptr<debug::http::Server> server;            ///< Stops before all services it can query.
     };
 
     /// Provides access to runtime services from mod startup through shutdown.

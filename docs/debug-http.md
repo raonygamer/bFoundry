@@ -1,0 +1,116 @@
+# Local debugger API
+
+bFoundry serves one authenticated HTTP/1.1 request at a time on IPv4 loopback. It opens no socket by default. A normal launch with the endpoint enabled can inspect the game and manage translations. Add `--debugger` for instruction stops. That launch mode keeps the original instruction boundaries and disables translation optimizations.
+
+## Connect
+
+Use a fresh random token for each session. In a shell at the bRunner checkout, start the game and client with the same environment. The following session allows writes. Omit `--debug-write` for read-only inspection.
+
+```sh
+export BRUNNER_DEBUG_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+out/build/linux-release/bin/brunner.sh --debugger --gpu-threads=2 --debug-http=8765 --debug-write &
+python3 tools/debug-client.py --port 8765 status
+```
+
+Wait for the listener log before the first request. Use a port from 1 to 65535 and a token of 32 to 256 printable non-space ASCII characters. A missing or invalid token or a bind failure leaves the game running without a listener. Keep the token private. Any local client with it can read guest data and, when granted writes, change game state and saved settings. Use a separate profile for experiments and unset the token afterwards.
+
+Send `POST /v1/<command>` with `Authorization: Bearer <token>`, `Content-Type: application/json` and a byte-counted JSON object. Send `{}` for commands without parameters. Headers are limited to 4096 bytes, the body to 8192 bytes and nesting to six levels. The server rejects browser origins, upgrades and transfer encoding. It closes the connection after the response. The bundled Python client takes `key=value` pairs with JSON values, unquoted words or hexadecimal integers. The wire format uses decimal numbers.
+
+## A stop from another terminal
+
+Use the guest thread IDs returned by `threads`. Host TIDs in `system` belong to OS accounting. In this example 3 is the chosen guest thread.
+
+```sh
+python3 tools/debug-client.py --port 8765 threads
+python3 tools/debug-client.py --port 8765 --wait pause thread=3
+python3 tools/debug-client.py --port 8765 snapshot thread=3
+python3 tools/debug-client.py --port 8765 --wait step thread=3 kind=into
+python3 tools/debug-client.py --port 8765 resume
+```
+
+The client waits up to three seconds for a stop with `--wait`. After a pause without a thread ID, it reports the first paused thread it sees. Check `threads` for outstanding stops. Other clients and the window controls remain responsive during the wait. A wait timeout leaves the original request in effect.
+
+### Host inspection
+
+These operations run independently of title frames. The first system sample can return `{"sampling":true}`. Samples are collected on demand up to four times a second. Unavailable measurements are omitted.
+
+| Command | Arguments and result |
+| --- | --- |
+| `status` | API version, runner version, instruction debugger and write grant |
+| `system` | CPU percentages per logical core, resident bytes, host threads, CRT heap address and byte counts |
+| `threads` | Guest thread ID, state, stop sequence and current host binding, zero outside a binding |
+| `snapshot` | `thread` at a stop. Returns EIP, next fallthrough, stop reason, sequence, integer, SSE and x87 registers. XMM lanes are low to high. |
+| `breakpoints` | Active instruction addresses and thread scopes, including points placed in the inspector |
+| `code` | `address`, optional `count` from 1 to 128. Decodes forward from a guest instruction. |
+| `memory` | `address`, optional `bytes` from 1 to 4096. Returns guest bytes in address order. |
+| `blocks` | Optional zero-based `first`. Returns up to 128 active translations and total count. The set can change between requests. |
+| `rules` | Current T1 and T2 flags, debugger lock, rule IDs, names, owners and states |
+| `physics` | Optional `ago`, zero for newest. Returns one captured solver update with body, joint and contact arrays. |
+
+### Execution changes
+
+Every operation in this table requires `--debug-write`. A returned `ok` reports whether the owner accepted the action. Check the stop sequence before reading the effect of a step. Threads inside host calls or kernel waits can remain pending until their next translated instruction. Pausing preserves kernel waits and suspensions.
+
+| Command | Arguments |
+| --- | --- |
+| `pause`, `resume` | Optional `thread`. Omit for all threads. Resuming all releases the on-screen inspector. |
+| `step` | Stopped `thread`, optional `kind` of `into`, `over` or `out` |
+| `pace` | `thread` and `rate` in instructions per second from 1 through 1000000000. Resume to clear pacing. |
+| `breakpoint` | Guest `address`, boolean `enabled` and optional `thread`. Use the same scope to remove it. |
+| `rule` | `id` from `rules` and boolean `enabled` |
+| `magnum` | Both `t1` and `t2` booleans on an ordinary run |
+| `invalidate` | Existing block `entry` to retire |
+| `rebuild` | `confirm=true` on an ordinary run. Retires all cached translations. Old code remains allocated until exit. |
+
+Magnum and rule choices apply to new translations. Prefer invalidating one entry for repeated comparisons. An executing block can finish.
+
+## Frame-bound operations
+
+The following commands share F7's title-thread services. Send them while the game is running. A command is claimed at a frame boundary. The listener never asks the title to service its own resume. Calls that are still queued after 300 ms are cancelled. Game objects and slot numbers can change on the next frame. Refresh the relevant list before using an ID.
+
+| Read command | Result |
+| --- | --- |
+| `mission` | Current level, stage, difficulty, player, camera, recording and loop state where available |
+| `missions`, `films` | Names and actual IDs. Use the level ID, which can differ from campaign position. |
+| `pages` | Current and loaded front end pages and native replacement bypass |
+| `settings` | Root entries, or rows and available commands for a `path` array of indices |
+| `hooks` | Registration IDs, addresses, kinds, owner, state and editability |
+| `enemies`, `spawns` | AI slots, states and targets, or independent source records from this mission |
+| `scene` | Platform state and current box handles, centres, orientation and half extents |
+
+### Title changes
+
+Use `--debug-write` for these commands. Positions and half extents take three numbers in metres with Y up. Headings are in radians.
+
+| Command | Arguments |
+| --- | --- |
+| `start` | `level` from a ready mission and optional `difficulty` from 0 to 3 |
+| `film` | `action=play` with `id`, `skip`, `restart`, `stop` or `loop` with `enabled` |
+| `page` | Loaded page `name` or boolean `bypassed` |
+| `hook` | Editable registration `id` and boolean `enabled` |
+| `option` | Page `path`, up to 32 `changes` and optional `command` of `apply` or `defaults` |
+| `camera` | Boolean `flying` or `speed` in metres per second |
+| `player` | `action=heal`, `move_to_camera`, `invulnerable` or `endless`. Last two take `enabled`. |
+| `enemy` | `action=spawn` with `source` and optional pair of `position` and `heading`. Returns the assigned slot. |
+| `enemy` | `slot` with `action=move` and both pose fields, `bring`, `visit`, `heal`, `remove`, `carry`, `freeze` with `enabled` or `target` with a target slot, -1 to clear or -2 for the player |
+| `enemy` | `action=release`, `ignore` or `freeze_all`. Last two take `enabled`. |
+| `record` | Boolean `enabled` for the 240-step physics recorder |
+| `experiment` | `action=start`, `reset` or `clear`. The platform shares the loaded mission. Clear removes all test boxes and returns the player. |
+| `experiment` | `action=add` with `position`, `half` and optional `fixed`. Use returned `id` with `move` and `position`, or with `remove`. |
+
+To navigate settings, start at `settings`. The first entry in `path` is a root index. Each later entry is a child row index. Check the returned label, availability and step support. Direction -1 steps left, 1 steps right and 0 confirms. For example, if root 3 is Display and row 2 is FPS Counter, toggle it with the following command.
+
+```sh
+python3 tools/debug-client.py --port 8765 settings 'path=[3]'
+python3 tools/debug-client.py --port 8765 option 'path=[3]' 'changes=[{"row":2,"direction":0}]'
+```
+
+Send pending adjustments and `command=apply` together. The navigator opens and closes the page once per edit request. The response counts successful changes. A later refusal stops the batch and earlier actions can already have taken effect.
+
+## Failure handling
+
+- HTTP 400 indicates invalid input, 401 missing or invalid credentials, 403 a denied operation and 413 a size limit.
+- HTTP 409 means the requested state is unavailable. Check the response and the launch flags.
+- HTTP 503 means the queued operation was cancelled before dispatch. Resume the guest or wait for loading to finish.
+- HTTP 202 means the title claimed the operation before the deadline. Check its effect before deciding whether to retry. A lost connection can also leave the outcome unknown.
+- The client returns 0 on success, 3 for an already dispatched operation, and a nonzero status for errors or a refused action. It never automatically retries a change.

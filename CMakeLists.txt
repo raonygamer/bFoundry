@@ -123,6 +123,11 @@ add_library(bFoundry SHARED
     src/debug/FreeCamera.cpp
     src/debug/HeapUsage.cpp
     src/debug/MissionTools.cpp
+    src/debug/http/Host.cpp
+    src/debug/http/Server.cpp
+    src/debug/http/Title.cpp
+    src/debug/http/Options.cpp
+    src/platform/LocalHTTP.cpp
     src/debug/Performance.cpp
     src/debug/PhysicsTrace.cpp
     src/debug/PlayerDirector.cpp
@@ -307,10 +312,13 @@ if(WIN32)
 else()
     set(FOUNDRY_PLATFORM posix)
 endif()
-target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SharedLibrary.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
+target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/LocalSocket.cpp src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SharedLibrary.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
+if(WIN32)
+    target_link_libraries(bFoundry PRIVATE ws2_32)
+endif()
 target_compile_definitions(bFoundry PRIVATE FOUNDRY_BUILDING)
 
 # What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.
