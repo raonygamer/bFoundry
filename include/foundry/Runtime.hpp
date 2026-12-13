@@ -27,6 +27,7 @@
 namespace foundry::debug
 {
     class MissionTools;
+    class Performance;
 }
 
 namespace foundry::ui::debug
@@ -116,6 +117,12 @@ namespace foundry
             return *missionTools;
         }
 
+        /// @return Host and title counters available during gameplay and debugger stops.
+        debug::Performance& GetPerformance() noexcept
+        {
+            return *performance;
+        }
+
         /// Accesses the native screen stack.
         ///
         /// @return Scene manager for the runtime and mods.
@@ -202,6 +209,7 @@ namespace foundry
         ui::FrontEndPageRegistry pages;
         /// Mission commands and hooks used by the F7 overlay.
         std::unique_ptr<debug::MissionTools> missionTools;
+        std::unique_ptr<debug::Performance> performance; ///< Counter sampler shared by the panels and automation.
         /// F7 panel removed from the stack before the underlying pages.
         std::unique_ptr<ui::debug::DebugOverlay> debug;
         /// F8 and F9 overlays removed before the other screens.

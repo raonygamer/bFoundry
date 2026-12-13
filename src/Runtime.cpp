@@ -1,7 +1,8 @@
-#include "ui/debug/InstructionPanel.hpp"
 #include <foundry/Runtime.hpp>
+#include <foundry/ui/debug/InstructionPanel.hpp>
 
 #include <foundry/debug/MissionTools.hpp>
+#include <foundry/debug/Performance.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
 #include <foundry/ui/debug/LogOverlays.hpp>
 #include <foundry/ui/screens/ConfirmScene.hpp>
@@ -48,6 +49,7 @@ namespace foundry
     {
         return scenes.CapturesInput();
     })),
+        performance(std::make_unique<debug::Performance>(*runner.Machine)),
         debug(std::make_unique<ui::debug::DebugOverlay>(frameEnd, scenes, pages, *missionTools, runner.Input, features.GetDeveloperFont())),
         logs(std::make_unique<ui::debug::LogOverlays>(frameEnd, scenes, runner.Logs, runner.Input, features.GetDeveloperFont())),
         mods(runner, modsFolder, std::move(manifest), symbols),

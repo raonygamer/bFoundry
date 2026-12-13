@@ -30,6 +30,12 @@ The right column has three views.
 - MEMORY reads seven words starting at the paused ESP. Select a stack slot or enter a guest address to watch a word independently of the stack. Click a watch to remove it. The values show the same four bytes as hexadecimal and as a float. A mark highlights recent changes. Other threads can still write these addresses.
 - BLOCKS captures the current dispatch entries in address order. ORIG marks guest code reached through `CallOriginal`. It focuses the translation containing the stopped host instruction when available. Scroll over the list or use the arrows. Select a block to disassemble it. INVALIDATE ENTRY retires translations covering that address, so future calls translate it again. Code already executing can finish. Use REFRESH to see later translations.
 
+## SYSTEM
+
+The System tab and the independent CPU inspector share one sampler and graph. Scroll to see more host threads. CPU is measured in logical cores, so 200% means two full cores. Short intervals can be noisy because thread CPU counters advance in OS ticks. RAM is the process resident set. BLACK's CRT heap shows segment and large-block storage separately from the process. Occupied bytes include allocator overhead. The figure excludes memory allocated directly by the engine outside that heap.
+
+Mods can include `<foundry/debug/Performance.hpp>` and call `GetRuntime().GetPerformance().GetLatest()` on any thread during the runtime's lifetime. This returns the last immutable sample immediately and requests fresh counters when due. It returns null on first use. History spans up to 30 seconds with at most four readings per second. Unavailable readings leave gaps. No OS enumeration runs when nobody requests samples.
+
 ## SETTINGS
 
 Open a category with Enter, controller Confirm or a click. Left and right adjust the selected value. You can also click the left or right half of a value between arrows. Monitor changes await Apply. Defaults and rebinding use their page's own handlers. Leaving a page calls its save and release callback, including when closing F7. The list comes from the runtime option catalog and includes registered mod pages.

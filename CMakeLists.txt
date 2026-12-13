@@ -122,6 +122,7 @@ add_library(bFoundry SHARED
     src/debug/FreeCamera.cpp
     src/debug/HeapUsage.cpp
     src/debug/MissionTools.cpp
+    src/debug/Performance.cpp
     src/debug/PlayerDirector.cpp
     src/display/DisplaySettings.cpp
     src/display/FieldOfView.cpp
@@ -260,6 +261,7 @@ add_library(bFoundry SHARED
     src/ui/debug/InstructionDetails.cpp
     src/ui/debug/LogOverlays.cpp
     src/ui/debug/LogStyle.cpp
+    src/ui/debug/PerformanceView.cpp
     src/ui/mods/ModCatalog.cpp
     src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp
@@ -298,7 +300,7 @@ if(WIN32)
 else()
     set(FOUNDRY_PLATFORM posix)
 endif()
-target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/SharedLibrary.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
+target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SharedLibrary.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})

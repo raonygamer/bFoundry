@@ -1,4 +1,4 @@
-#include "InstructionPanel.hpp"
+#include <foundry/ui/debug/InstructionPanel.hpp>
 
 #include <algorithm>
 #include <bit>

@@ -384,6 +384,7 @@ namespace black
             &World::Current,
             &GameTimer::Frame,
             &GameTimer::RetailStep,
+            &ProcessHeap::Current,
             &PhysicsSystem::Current,
             &WeaponDatabase::Current,
             &AIManager::Current,

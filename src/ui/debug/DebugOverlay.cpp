@@ -1,4 +1,5 @@
 #include <foundry/ui/debug/DebugOverlay.hpp>
+#include <foundry/ui/debug/PerformanceView.hpp>
 
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Black.hpp>
@@ -368,6 +369,7 @@ namespace foundry::ui::debug
                 Enemies,
                 /// Playback controls for front end media.
                 Films,
+                System,   ///< Process, thread and heap counters.
                 CPU,      ///< Independent instruction controls.
                 Settings, ///< Runtime and mod options.
                 Pages     ///< Loaded movies and native replacement settings.
@@ -538,7 +540,7 @@ namespace foundry::ui::debug
                 Layout& tabsLayout = tree.EditLayout(tabRow);
                 tabsLayout.Height = Length::Fixed(RowHeight);
                 tree.Add<Stack>(tabRow, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
-                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" }, std::pair{ Tab::Settings, "SETTINGS" }, std::pair{ Tab::CPU, "CPU" } })
+                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" }, std::pair{ Tab::Settings, "SETTINGS" }, std::pair{ Tab::CPU, "CPU" }, std::pair{ Tab::System, "SYSTEM" } })
                 {
                     const NodeID node = tree.Create(tabRow, label);
                     const NodeID selector = tree.Create(node, "selector");
@@ -632,9 +634,18 @@ namespace foundry::ui::debug
                     tree.Destroy(child);
                 }
                 rows.clear();
+                for (const auto& button : tabs)
+                {
+                    tree.Edit<Selectable>(button.Node)->Down = {};
+                }
                 scroll = 0.f;
                 switch (tab)
                 {
+                case Tab::System:
+                    counters = tree.Create(list, "counters");
+                    tree.EditLayout(counters).Height = Length::Fixed(460.f);
+                    tree.Add<PerformanceView>(counters, PerformanceView{ .Font = font, .Sample = {} });
+                    break;
                 case Tab::CPU:
                     FillCPU();
                     break;
@@ -1471,7 +1482,11 @@ namespace foundry::ui::debug
                 NodeTree& tree = GetNodes();
                 const Rect& viewport = tree.Slot(view);
                 const float most = std::max(tree.Slot(list).Height - viewport.Height, 0.f);
-                if (input.GetWheel() != 0 && input.GetPointer())
+                if (tab == Tab::System)
+                {
+                    tree.Edit<PerformanceView>(counters)->Update(static_cast<float>(input.GetWheel()), tree.Slot(counters).GetSize());
+                }
+                else if (input.GetWheel() != 0 && input.GetPointer())
                 {
                     scroll -= static_cast<float>(input.GetWheel()) * WheelRows * RowHeight;
                 }
@@ -1508,6 +1523,7 @@ namespace foundry::ui::debug
             options::OptionPage* shownPage = nullptr;              ///< Page identity for detecting a removed mod tab.
             std::uint64_t languageRevision = 0;                    ///< Captions shown by the current list.
             std::optional<Point> click;                            ///< Pointer position during activation of a value.
+            NodeID counters;                                       ///< Valid only on the system tab.
             TextFont font;                                         ///< Selected native or game face for labels.
             Tab tab = Tab::Missions;                               ///< Category currently displayed.
             bool showingHooks = false;                             ///< CPU subpage for active hook registrations.

@@ -1,4 +1,4 @@
-#include "InstructionPanel.hpp"
+#include <foundry/ui/debug/InstructionPanel.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/Runtime.hpp>
@@ -84,6 +84,7 @@ namespace foundry::ui::debug
     {
         debugger.Resume();
         requested = false;
+        systemView = false;
         visible = false;
         editing.reset();
         renderer.SubmitDirect({});
@@ -216,7 +217,11 @@ namespace foundry::ui::debug
         }
         else if (visible && event.Type == Kind::Wheel)
         {
-            if (detail == Detail::Blocks && pointer.X >= 832.f)
+            if (systemView)
+            {
+                scroll += event.Scroll;
+            }
+            else if (detail == Detail::Blocks && pointer.X >= 832.f)
             {
                 ScrollBlocks(event.Scroll);
             }
@@ -283,6 +288,7 @@ namespace foundry::ui::debug
         {
             Logger::Warn("debugger: direct presentation unavailable, F5 to resume");
             window.SetPanelActive(false);
+            systemView = false;
             visible = false;
         }
     }
@@ -320,6 +326,11 @@ namespace foundry::ui::debug
         RulerTicks{ .Tint = Faint, .Offset = 20.f * clock }.Draw(painter, { 10.f, size.Y - 50.f });
         painter.SetTransform({});
         painter.Text("bFoundry  /  CPU", { 48.f, 24.f }, 28.f, White);
+        Control(painter, { 365, 23, 145, Row }, systemView ? "INSTRUCTIONS" : "SYSTEM", [this]
+        {
+            systemView = !systemView;
+            editing.reset();
+        }, systemView);
         painter.Text("GUEST  i386     /     F7  RETURN TO GAME", { size.X - 42.f, 28.f }, 18.f, Ink, TextAlign::Right);
         painter.Rectangle({ 48.f, 63.f, size.X - 88.f, 1.f }, Faint);
         Control(painter, { 48, 75, 145, Row }, "F5  RESUME", [this]
@@ -365,6 +376,15 @@ namespace foundry::ui::debug
             }
         });
 
+        if (systemView)
+        {
+            painter.SetTransform(Affine::Translation({ 48.f, 128.f }));
+            const Point extent = { size.X - 96.f, size.Y - 172.f };
+            counters.Update(std::exchange(scroll, 0.f), extent);
+            counters.Draw(painter, extent);
+            painter.SetTransform({});
+            return;
+        }
         painter.Text("GUEST THREADS", { 48.f, 127.f }, 19.f, White);
         painter.Text("UP / DOWN", { 340.f, 127.f }, 17.f, Faint, TextAlign::Right);
         if (firstThread >= threads.size())

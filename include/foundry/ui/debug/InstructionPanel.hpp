@@ -1,6 +1,8 @@
 #pragma once
 
 #include <bjit/guest/Machine.hpp>
+#include <foundry/Export.hpp>
+#include <foundry/ui/debug/PerformanceView.hpp>
 #include <foundry/ui/scene/DirectCanvas.hpp>
 #include <foundry/ui/scene/Painter.hpp>
 #include <runner/platform/Window.hpp>
@@ -14,7 +16,7 @@
 namespace foundry::ui::debug
 {
     /// An instruction view owned by the window loop. Only Open crosses from the game thread.
-    class InstructionPanel
+    class FOUNDRY_API InstructionPanel
     {
     public:
         /// @param cpu Machine whose debugger has been enabled at launch.
@@ -101,6 +103,9 @@ namespace foundry::ui::debug
         /// @param direction Positive to scroll towards lower addresses, negative to scroll forwards.
         void ScrollBlocks(float direction);
 
+        bool systemView = false;                            ///< Display process counters in place of the code view.
+        PerformanceView counters;                           ///< Same graph component as the title's F7 scene.
+        float scroll = 0.f;                                 ///< Wheel movement since the last system frame.
         Detail detail = Detail::Vectors;                    ///< Selected tool.
         bool enteringWatch = false;                         ///< Hex entry targets the watch list instead of disassembly.
         std::vector<Watch> watches;                         ///< Pinned addresses, independent of the selected thread.
