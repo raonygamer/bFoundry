@@ -4,11 +4,11 @@
 #include <foundry/black/Physics.hpp>
 #include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/FrameClock.hpp>
+#include <foundry/fixes/JointPreparation.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
 #include <foundry/HookGroup.hpp>
-#include <foundry/Padding.hpp>
 
 #include <array>
 #include <cstddef>
@@ -145,52 +145,33 @@ namespace foundry::fixes
             context.GetXMM(XMM).F32[0] *= FrameClock::GetShare();
         }
 
-        /// Scales the joint correction relative to the bodies' existing motion.
+        /// Builds the dense joint pool, applying all step-dependent limits at the same frame share.
         ///
-        /// @param context JointGap state with gap in XMM1 and motion in XMM2.
-        void CloseGap(bjit::hook::InstructionContext& context)
+        /// @param original Guest walker for an incompatible row stride.
+        /// @param world Solver state passed in ECX at 0x75657.
+        /// @note 0x77593 includes each link with at least one active body, in list order.
+        void PrepareJoints(GOriginal<black::PhysicsWorld::Solve>& original, GPointer<black::PhysicsWorld> world)
         {
-            const float share = FrameClock::GetShare();
-            for (int i = 0; i < 4; i++)
+            if (world->JointStride != sizeof(black::JointConstraint))
             {
-                const float motion = context.GetXMM(2).F32[i];
-                float& gap = context.GetXMM(1).F32[i];
-                gap = motion + (gap - motion) * share;
+                return original(world);
             }
-        }
-
-        /// Stack layout of the joint correction.
-        ///
-        /// @note JointReturn accesses the limits at ESP+0x60 and ESP+0x80.
-        struct LimitsFrame
-        {
-            Padding<0x60> Unknown0;         ///< Unmapped bytes before Low.
-            black::Vector3 Low;             ///< Lower bounds for the three joint axes.
-            Padding<0x80 - 0x6C> Unknown6C; ///< Unmapped bytes before High.
-            black::Vector3 High;            ///< Upper bounds for the three joint axes.
-        };
-
-        static_assert(offsetof(LimitsFrame, Low) == 0x60 && offsetof(LimitsFrame, High) == 0x80);
-
-        /// Scales both bounds of locked axes and only the corrective bound of displaced axes.
-        ///
-        /// @param context JointReturn state with the limit vectors relative to ESP.
-        void ReturnWithinLimits(bjit::hook::InstructionContext& context)
-        {
-            LimitsFrame& frame = *bjit::guest::ToPointer<LimitsFrame>(context.GetRegister(bjit::guest::Register::ESP));
-            black::Vector3* const low = &frame.Low;
-            black::Vector3* const high = &frame.High;
-            const float share = FrameClock::GetShare();
-            for (std::size_t axis = 0; axis < low->size(); axis++)
+            world->JointCounter = 0;
+            world->ActiveJoints = 0;
+            if (!world->JointCount)
             {
-                const bool locked = (*low)[axis] == (*high)[axis];
-                if (locked || (*high)[axis] < 0.f)
+                return;
+            }
+            const float share = FrameClock::GetShare();
+            auto* const rows = world->PreparedJoints.Get();
+            for (auto link = world->Joints.Next; link && link.Get() != &world->Joints; link = link->Next)
+            {
+                const auto& a = *link->A;
+                const auto& b = *link->B;
+                if ((a.Flags | b.Flags) & 4)
                 {
-                    (*high)[axis] *= share;
-                }
-                if (locked || (*low)[axis] > 0.f)
-                {
-                    (*low)[axis] *= share;
+                    const auto joint = JointCoordinates::Compute(a, b, *link->Frames, *link->Limits, share);
+                    joint.Write(rows[world->ActiveJoints++], a, b, link, link->Flags);
                 }
             }
         }
@@ -218,18 +199,13 @@ namespace foundry::fixes
     void StepPhysicsInFrameTime(HookGroup& hooks)
     {
         constexpr std::array Sites = { UpdateWorld, BodyDamping, AngularLimit, LinearLimit, CountRest, JointGap, JointReturn, FirstLow, FirstHigh, NextLow, NextHigh, ContactReach, FirstLookAhead, NextLookAhead };
-        if (!black::PhysicsWorld::Integrate || !game::Present(game::CodeSearch(*GetRunner().Machine), "the dynamics' step", Sites))
+        if (!black::PhysicsWorld::Integrate || !black::PhysicsWorld::PrepareJoints || !game::Present(game::CodeSearch(*GetRunner().Machine), "the dynamics' step", Sites))
         {
             return;
         }
         hooks.HookInstruction(UpdateWorld.Address, &StepWorld);
         hooks.HookFunction(black::PhysicsWorld::Integrate, &IntegrateBodies);
-        hooks.HookInstruction(JointGap.Address, &CloseGap);
-        hooks.HookInstruction(JointReturn.Address, &ReturnWithinLimits);
-        hooks.HookInstruction(FirstLow.Address, &Scale<0>);
-        hooks.HookInstruction(FirstHigh.Address, &Scale<0>);
-        hooks.HookInstruction(NextLow.Address, &Scale<6>);
-        hooks.HookInstruction(NextHigh.Address, &Scale<6>);
+        hooks.HookFunction(black::PhysicsWorld::PrepareJoints, &PrepareJoints);
         hooks.HookInstruction(ContactReach.Address, &ReachInConsoleSteps);
         hooks.HookInstruction(FirstLookAhead.Address, &LookAhead);
         hooks.HookInstruction(NextLookAhead.Address, &LookAhead);

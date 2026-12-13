@@ -104,6 +104,38 @@ namespace black
     static_assert(offsetof(PhysicsContact, SlidingFriction) == 0x4C && offsetof(PhysicsContact, Tag) == 0x5C);
     static_assert(sizeof(PhysicsContact) == 0x100 && offsetof(PhysicsContact, Relative) == 0x50);
 
+    /// Local transforms used at 0x7860B. The linear basis follows the second body.
+    struct JointFrames
+    {
+        Vector4 Linear;       ///< Local quaternion multiplied at 0x7878B.
+        Vector4 OrientationA; ///< First angular frame.
+        Vector4 OffsetA;      ///< First body-relative lever rotated at 0x78947.
+        Vector4 OrientationB; ///< Second angular frame.
+        Vector4 OffsetB;      ///< Second body-relative lever rotated at 0x78A56.
+    };
+
+    static_assert(sizeof(JointFrames) == 0x50 && offsetof(JointFrames, OffsetB) == 0x40);
+
+    /// Parameters shared by the linear, swing and twist limits of a joint.
+    ///
+    /// @note The two linear ranges intersect at 0x78D5E. The swing dispatch at 0x78E77
+    ///       and the twist test at 0x79045 independently select the angular coordinates.
+    struct JointLimits
+    {
+        Vector4 Motion;       ///< Half width about the predicted anchor separation.
+        Vector4 Separation;   ///< Half width about the incoming relative motion.
+        float TwistStep;      ///< Limit for the primary angular coordinate.
+        float SwingStep;      ///< Limit for both secondary coordinates.
+        Padding<8> Unknown28; ///< Words preceding the angular thresholds.
+        float SwingCosine;    ///< Threshold for the first relative basis column.
+        float TwistCosine;    ///< Threshold for the sum of the other diagonal terms.
+        std::uint32_t Swing;  ///< Swing branch selected at 0x78E6B.
+        std::uint32_t Twist;  ///< Twist branch selected at 0x79045.
+    };
+
+    static_assert(sizeof(JointLimits) == 0x40 && offsetof(JointLimits, Swing) == 0x38);
+    static_assert(offsetof(JointLimits, TwistStep) == 0x20 && offsetof(JointLimits, SwingCosine) == 0x30);
+
     /// Links read by the joint builder at 0x77581 and 0x775AD.
     struct PhysicsJoint
     {
@@ -111,8 +143,13 @@ namespace black
         GPointer<PhysicsJoint> Previous; ///< Preceding link.
         GPointer<PhysicsBody> A;         ///< First constrained body.
         GPointer<PhysicsBody> B;         ///< Second constrained body.
+        GPointer<JointFrames> Frames;    ///< Local frames read at 0x7860B.
+        GPointer<JointLimits> Limits;    ///< Parameters read at 0x78612.
+        Padding<4> Unknown18;            ///< Reserved by the title.
+        std::uint32_t Flags;             ///< Shifted into the prepared row at 0x795B5.
     };
 
+    static_assert(sizeof(PhysicsJoint) == 0x20 && offsetof(PhysicsJoint, Flags) == 0x1C);
     static_assert(offsetof(PhysicsJoint, A) == 8 && offsetof(PhysicsJoint, B) == 12);
 
     /// Constraint storage declared in Constraints.hpp.
@@ -136,7 +173,7 @@ namespace black
         std::uint32_t ContactCount;               ///< Count emitted by narrow phase at 0xA0F16.
         std::uint32_t ContactResults;             ///< Collision records consumed at 0xE0C6A.
         std::uint32_t ActiveJoints;               ///< Prepared rows dispatched at 0x7566A.
-        Padding<4> Unknown3C;                     ///< Counter reset by the joint builder.
+        std::uint32_t JointCounter;               ///< Secondary counter cleared with ActiveJoints at 0x7756A.
         std::uint32_t ContactCapacity;            ///< Upper bound checked at 0xA0EFE.
         Padding<0x50 - 0x44> Unknown44;           ///< Pool limits.
         std::uint32_t JointCount;                 ///< Linked joint count read by 0x77563.
@@ -146,7 +183,6 @@ namespace black
         GPointer<PhysicsBody> FirstBody;   ///< Start of the chain ending at BodyListEnd.
         Padding<0x340 - 0x2A0> Unknown2A0; ///< Other intrusive lists.
         PhysicsJoint Joints;               ///< Intrusive list sentinel at 0x77577.
-        Padding<0x360 - 0x350> Unknown350; ///< Unmapped bytes before Gravity.
         Vector4 Gravity;                   ///< Acceleration before integration over a step.
         /// Gravity over one step.
         Vector4 GravityStep;
@@ -164,6 +200,7 @@ namespace black
 
         /// The constraint and integration passes all take the world in ECX.
         using Solve = void(InRegister<bjit::guest::Register::ECX, GPointer<PhysicsWorld>>);
+        static GFunction<Solve>::Resolved PrepareJoints;   ///< Packs the active links into the joint pool.
         static GFunction<Solve>::Resolved PrepareContacts; ///< Converts raw contacts to rows in place.
         static GFunction<Solve>::Resolved Integrate;       ///< Advances the entire active body list.
         static GFunction<Solve>::Resolved SolveContacts;   ///< Contact rows only.

@@ -148,6 +148,7 @@ add_library(bFoundry SHARED
     src/fixes/GameFixes.cpp
     src/fixes/LoaderWait.cpp
     src/fixes/BodyIntegrator.cpp
+    src/fixes/JointPreparation.cpp
     src/fixes/ConstraintSolver.cpp
     src/fixes/amd64/ConstraintSolver.cpp
     src/fixes/amd64/ContactPreparation.cpp
@@ -336,10 +337,16 @@ add_library(bFoundry::SDK ALIAS bFoundrySDK)
 target_link_libraries(bFoundrySDK INTERFACE bFoundry)
 target_compile_features(bFoundry PRIVATE cxx_std_23)
 # Constraint passes and body integration both rely on the title's single-precision rounding.
+set(physics_sources
+    src/fixes/BodyIntegrator.cpp
+    src/fixes/JointPreparation.cpp
+    src/fixes/amd64/ConstraintSolver.cpp
+    src/fixes/amd64/ContactPreparation.cpp
+)
 if(MSVC)
-    set_source_files_properties(src/fixes/BodyIntegrator.cpp src/fixes/amd64/ConstraintSolver.cpp src/fixes/amd64/ContactPreparation.cpp PROPERTIES COMPILE_OPTIONS "/fp:precise")
+    set_source_files_properties(${physics_sources} PROPERTIES COMPILE_OPTIONS "/fp:precise")
 else()
-    set_source_files_properties(src/fixes/BodyIntegrator.cpp src/fixes/amd64/ConstraintSolver.cpp src/fixes/amd64/ContactPreparation.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+    set_source_files_properties(${physics_sources} PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 endif()
 set_target_properties(bFoundry PROPERTIES
     CXX_EXTENSIONS OFF

@@ -1,6 +1,7 @@
 #include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/ConstraintSolver.hpp>
 #include <foundry/fixes/ContactPreparation.hpp>
+#include <foundry/fixes/JointPreparation.hpp>
 
 #include <cstdio>
 #include <cstdlib>
@@ -205,6 +206,79 @@ namespace
         Check(body.RestCount == 0, "reset at threshold");
     }
 
+    /// @param id Index of a unit body with no initial motion.
+    /// @return An active body with identity orientation and unit inertia.
+    black::PhysicsBody JointBody(std::uint32_t id)
+    {
+        black::PhysicsBody body = {};
+        body.ID = id;
+        body.Flags = 4;
+        body.Orientation[3] = 1.f;
+        body.AxisX[0] = body.AxisY[1] = body.AxisZ[2] = 1.f;
+        body.InverseMass = body.InverseInertiaX[0] = body.InverseInertiaTail[0] = body.InverseInertiaTail[1] = 1.f;
+        return body;
+    }
+
+    /// Verifies link order, scaled separation, mass contributions and fixed-body scratch lanes.
+    void CheckJointPreparation()
+    {
+        using foundry::fixes::JointCoordinates;
+        auto a = JointBody(1);
+        auto b = JointBody(2);
+        black::JointFrames frames = {};
+        frames.OrientationA[3] = frames.OrientationB[3] = frames.Linear[3] = 1.f;
+        black::JointLimits limits = {};
+        b.Position[0] = 2.f;
+        b.Linear[0] = 0.25f;
+        const auto full = JointCoordinates::Compute(a, b, frames, limits, std::nullopt);
+        Check(full.LinearLow[0] == 2.25f && full.LinearHigh[0] == 2.25f, "predicted separation");
+        const auto scaled = JointCoordinates::Compute(a, b, frames, limits, 0.25f);
+        Check(scaled.LinearLow[0] == 0.75f && scaled.LinearHigh[0] == 0.75f, "scale gap independently of motion");
+        black::JointConstraint row = {};
+        scaled.Write(row, a, b, nullptr, 2);
+        Check(row.A.BodyID == 1 && row.B.BodyID == 2 && row.Axes.X.Flags == 5, "participating pair");
+        Check(row.Projection[0].Linear[3] == 0.375f && row.Projection[0].Angular[0] == 0.5f, "joint effective mass");
+        Check(row.First.Angular[0][3] == 0.5f && row.Second.Angular[0][3] == 0.5f, "packed third angular column");
+        a.Flags = 0;
+        row.Second.Angular[0][3] = 9.f;
+        scaled.Write(row, a, b, nullptr, 2);
+        Check(row.A.BodyID == 2 && row.B.BodyID == 1 && row.Axes.X.Flags == 4, "active body first");
+        Check(row.Projection[0].Linear[3] == -0.75f && row.Second.Angular[0][3] == 9.f, "reversed correction and unused lanes");
+        a.Flags = 4;
+        b.Flags = 0;
+        frames.OffsetA[1] = 1.f;
+        const auto offset = JointCoordinates::Compute(a, b, frames, limits, std::nullopt);
+        offset.Write(row, a, b, nullptr, 0);
+        Check(row.First.Linear[0][2] == -1.f && row.Projection[0].Linear[0] == 0.5f, "lever contribution to joint response");
+    }
+
+    /// Verifies the fourth column at 0x78848 and the independent swing and twist dispatches.
+    void CheckJointLimits()
+    {
+        using foundry::fixes::JointCoordinates;
+        const auto a = JointBody(1);
+        const auto b = JointBody(2);
+        black::JointFrames frames = {};
+        frames.OrientationA[3] = frames.Linear[3] = 1.f;
+        frames.OrientationB.fill(0.5f);
+        black::JointLimits limits = {};
+        limits.SwingCosine = limits.TwistCosine = 0.5f;
+        limits.SwingStep = limits.TwistStep = 0.25f;
+        const auto locked = JointCoordinates::Compute(a, b, frames, limits, std::nullopt);
+        Check(locked.AngularLow == black::Vector3{ 0.5f, 0.5f, 0.5f } && locked.AngularHigh == locked.AngularLow, "locked frame error");
+        limits.Swing = limits.Twist = 1;
+        const auto cone = JointCoordinates::Compute(a, b, frames, limits, 0.25f);
+        Check(cone.Angular[1][2] == 1.f && cone.Angular[2][1] == 1.f, "cone basis");
+        Check(cone.AngularLow == black::Vector3{ 0.125f, 0.125f, 0.f } && cone.AngularHigh == cone.AngularLow, "cone and twist return");
+        limits.Swing = 2;
+        const auto hinge = JointCoordinates::Compute(a, b, frames, limits, std::nullopt);
+        Check(hinge.Angular[1][2] == 1.f && hinge.Angular[2][1] == -1.f && hinge.AngularLow[1] == 0.5f, "hinge limit");
+        limits.Swing = 3;
+        limits.Twist = 2;
+        const auto free = JointCoordinates::Compute(a, b, frames, limits, std::nullopt);
+        Check(free.Angular[0][1] == 1.f && free.AngularLow[1] == -0.25f && free.AngularHigh[1] == 0.25f, "unrestricted twist and swing");
+    }
+
     /// Exercises contact feedback and joint cancellation on each of two consecutive passes.
     void CheckOrder()
     {
@@ -230,6 +304,8 @@ int main()
     CheckContactTargets();
     CheckFriction();
     CheckPair();
+    CheckJointPreparation();
+    CheckJointLimits();
     CheckJoint();
     CheckOrder();
     CheckRotation();

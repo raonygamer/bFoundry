@@ -370,6 +370,25 @@ Measure from `0x75650` through `0x75655`, restoring prefixes of the first 44-con
 
 The single hook costs more than the guest loop on short lists. Grouping preparation with the solve would require preserving the dispatcher's independent post-processing and other callers.
 
+## Joint preparation
+
+At `0x75657` the world walker `0x77560` clears the two counters and visits the intrusive list. Each link with at least one active body contributes a row at a stride of 384 bytes. With frame fixes, one world hook replaces that loop and the six separate instruction hooks inside `0x785F0`. Console timing keeps the original loop.
+
+- Compute the two anchor displacements in world coordinates. Their predicted separation includes the relative motion of the anchors. Scale only the difference between that prediction and the motion by the step share.
+- Compose the angular frames separately. The relative quaternion is the **fourth column** of the matrix at `0x78848`. The swing dispatch at `0x78E77` and twist dispatch at `0x79045` determine which axes are locked and which side of a limit needs correction. Retain the original derivative divisions, including their behavior near zero.
+- Preserve link order for the coordinates. If only B participates, put it first in the output, then reverse and negate each interval. For a fixed partner preserve its unused scratch lanes. The third rotational response is split across three fourth lanes.
+
+To compare on the USA release, capture both bodies, frames, limits, flags, step share and old destination at `0x75655`. Compare the levers, bases and limits against the scratch vectors at `0x795A1`, then compare the entire row at `0x7565C`. All 420 console, 1,632 at 120 FPS and 44,004 uncapped captures matched exactly. An independent 32-bit run of the original builder varied five swing selectors (including the default branch), three twist selectors, flags, widths and all three active-body combinations over 810 inputs. All 36,450 rows matched. Subsequent game runs visited the native builder for 45,660 sampled rows, with zero calls inside the guest builder. A console retest still visited the guest builder for all 420 sampled rows.
+
+For timing, alternate the empty world and its first twelve active ragdoll links, keeping poses unchanged. Time from `0x75655` to `0x7565C` in a Linux release build, including probes and dispatch. Discard the first 128 of 4,096 samples per size. Repeat in reverse build order. Median durations in nanoseconds follow.
+
+| Active links | Previous frame fixes | Native |
+| ---: | ---: | ---: |
+| 0 | 80 / 30 | 51 / 40 |
+| 12 | 3,317 / 3,306 | 1,032 / 1,032 |
+
+The 12-link pass took about 69% less time. These are isolated preparation times. No change to correction math or frame scheduling was evaluated here.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.
