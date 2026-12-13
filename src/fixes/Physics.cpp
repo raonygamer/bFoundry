@@ -28,14 +28,14 @@ namespace foundry::fixes
         ///
         /// @note A body's damping, its linear and angular gains in XMM0 and XMM1: movss [esp+0xC], xmm1.
         constexpr game::CodeSite BodyDamping = { 0x00077D9B, "F3 0F 11 4C 24 0C 8D 54 24 0C F3 0F" };
-        /// Comparison preparation for translation speed.
-        ///
-        /// @note The body's linear and angular speed limits, each in XMM1 before it is squared: mulss xmm1, xmm1.
-        constexpr game::CodeSite LinearLimit = { 0x00077DFF, "F3 0F 59 C9 0F 2F C1 0F 28 E0 76 37" };
         /// Comparison preparation for rotation speed.
         ///
-        /// @note The same mulss xmm1, xmm1 squares the angular limit at 0x77E74.
-        constexpr game::CodeSite AngularLimit = { 0x00077E74, "F3 0F 59 C9 0F 2F C1 0F 28 E8 76 37" };
+        /// @note XMM1 is squared before limiting XMM2 at 0x77E3C. The body receives XMM2 at +0x30 (0x77F31).
+        constexpr game::CodeSite AngularLimit = { 0x00077DFF, "F3 0F 59 C9 0F 2F C1 0F 28 E0 76 37" };
+        /// Comparison preparation for translation speed.
+        ///
+        /// @note XMM1 is squared before limiting XMM3 at 0x77EB1. The body receives XMM3 at +0x20 (0x77F26).
+        constexpr game::CodeSite LinearLimit = { 0x00077E74, "F3 0F 59 C9 0F 2F C1 0F 28 E8 76 37" };
         /// Increment used to retire a stationary body.
         ///
         /// @note The body's count toward rest, under the rest limit: inc dword [esi+0xAC].
@@ -231,15 +231,15 @@ namespace foundry::fixes
 
     void StepPhysicsInFrameTime(HookGroup& hooks)
     {
-        constexpr std::array Sites = { UpdateWorld, BodyDamping, LinearLimit, AngularLimit, CountRest, JointGap, JointReturn, FirstLow, FirstHigh, NextLow, NextHigh, ContactReach, FirstLookAhead, NextLookAhead };
+        constexpr std::array Sites = { UpdateWorld, BodyDamping, AngularLimit, LinearLimit, CountRest, JointGap, JointReturn, FirstLow, FirstHigh, NextLow, NextHigh, ContactReach, FirstLookAhead, NextLookAhead };
         if (!game::Present(game::CodeSearch(*GetRunner().Machine), "the dynamics' step", Sites))
         {
             return;
         }
         hooks.HookInstruction(UpdateWorld.Address, &StepWorld);
         hooks.HookInstruction(BodyDamping.Address, &Damp);
-        hooks.HookInstruction(LinearLimit.Address, &Scale<1>);
         hooks.HookInstruction(AngularLimit.Address, &Scale<1>);
+        hooks.HookInstruction(LinearLimit.Address, &Scale<1>);
         hooks.HookInstruction(CountRest.Address, &OnCountRest);
         hooks.HookInstruction(JointGap.Address, &CloseGap);
         hooks.HookInstruction(JointReturn.Address, &ReturnWithinLimits);

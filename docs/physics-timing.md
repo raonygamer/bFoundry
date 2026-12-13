@@ -120,14 +120,31 @@ The uncapped runs peaked 183–199 ms into simulation. The recording shows the b
 1. At `0x7DAEF`, save both ends of each joint by body ID. In the world solve at `0x75640`, sample the same centres at `0x75696`, `0x7569D` and `0x756CA`. They stayed at their input positions through constraint preparation. The displacement appeared across the call to `0x76860`, which visits bodies via `0x77910`. The end-of-solve positions matched the post-integration positions.
 2. Break at `0x779D9` before the packed additions. ESI identifies the body. XMM2 holds its centre. XMM3 comes from the per-body solver record at EDI + 0x10. XMM0 includes incoming linear motion, impulse and the term at EDI + 0x00. Add their XYZ lanes to reproduce the next centre. The two additions precede the position stores at `0x77A0A`–`0x77A1A`.
 3. On an uncapped first step of **0.216 ms**, body 33 moved **5.06 cm**. The incoming linear-plus-impulse magnitude was 0.047 mm. XMM3 contributed +38.19 mm on Y and XMM0 contributed +11.58 mm on Y. At 120 FPS the corresponding vertical terms were +41.48 and +17.18 mm over 8.33 ms. The direct displacement term stayed centimetre-sized as the step shrank.
-4. The linear limit at `0x77DFF` is applied after writing position. The next sample's largest stored linear displacement divided by its own step was 6 m/s in the uncapped runs. Dividing the first centre jump by 0.216 ms would give about 234 m/s, which conflates positional correction with carried velocity. The two are separate.
+4. The linear limit at `0x77E74` is applied after writing position. The next sample's largest stored linear displacement divided by its own step was 6 m/s in the uncapped runs. Dividing the first centre jump by 0.216 ms would give about 234 m/s, which conflates positional correction with carried velocity. The two are separate.
 
 In the 30 FPS control outlier, the two solver contributions had a different balance. The incoming motion plus impulse measured 3.19 cm, XMM0 reached 55.52 cm and XMM3 measured only 0.80 cm. The large jump was already present in XMM0 before position integration. Investigate that path separately from the sustained upward rebound.
 
-The first uncapped step was followed by a longer frame of about 3–4 ms. Incoming poses and contact counts also varied slightly at handoff. The measurements localize the displacement and show the time dependence. They do not isolate a particular constraint writer, prove a precision bug or justify multiplying all corrections by frame time.
+### Which constraints write those terms?
+
+The USA executable separates direct pose corrections from motion that can carry into the next update. The following is a static trace of the instructions around the measured sites.
+
+At `0x75650` and `0x75657` the world prepares contacts and active joints. The counts at world offsets `+0x30` and `+0x38` select the contact-only (`0x76890`), joint-only (`0x76BD0`) or combined (`0x76F20`) solve. In the combined path, each iteration processes 0x100-byte contact rows then 0x180-byte joint rows. Both index the same 0x40-byte body records using the body ID. The integrator reconstructs that address at `0x77920`–`0x77938`.
+
+| Body record | Contact stores for A / B | Joint stores for A / B | Use in integration |
+| --- | --- | --- | --- |
+| `+0x00` | `0x77154` / `0x771D3` | `0x773FD` / `0x7749A` | Linear motion, part of XMM0 at `0x779D9` |
+| `+0x10` | `0x77157` / `0x771D6` | None | Direct translation, XMM3 at `0x779D9` |
+| `+0x20` | `0x771A6` / `0x7721F` | `0x7747B` / `0x77515` | Angular motion |
+| `+0x30` | `0x771AA` / `0x77223` | None | Direct rotation, added at `0x77A48` |
+
+For the 38.19 mm vertical term, start with the **contact** rows. Contact preparation at `0x7AFE0` saves the signed difference of the two contact points at EBP − 0x50, accounting for which body is active. The projected separation feeds the fourth lane of the prepared row at `0x7B8A9` (row offset `+0x6C`). The solver updates the accumulated response at `0x770E2`, takes its difference from the previous iteration at `0x770E6` and broadcasts that fourth lane into XYZ at `0x770FB`. The resulting vector contributes to the direct translation stores above. The contact-only loop has the corresponding stores at `0x76AB7` and `0x76B36`.
+
+The linear path saves XMM0 at ESP + 0xB0 before adding it to position. It reloads that value at `0x77DB6`, applies damping and tests the linear limit at `0x77E74`. The result goes to the body's linear field at `0x77F26`. The angular path uses ESP + 0xC0, the earlier limit at `0x77DFF` and the angular field at `0x77F31`. The game resets all four record vectors at `0x77F3E`–`0x77F4A`. A direct translation changes the current pose without being added directly to the saved linear term.
+
+This narrows the initial lift to a contact contribution plus a mixed motion term. The first uncapped step was followed by a longer frame of about 3–4 ms. Incoming poses and contact counts also varied slightly at handoff. The traces do not identify the individual contact or explain the entire later arc. Joints can still change the shared motion and the next contact geometry.
 
 ## Next checks
 
-- For the rebound, follow both solver record writes back through the combined contact and joint path at `0x76F20`. Separate penetration correction from the term that feeds the next step. Compare identical initial poses and contact sets before changing either. Log the change of step across the first two updates.
+- For the rebound, record each contributing contact's body IDs, normal, prepared fourth lane and change in response at `0x770E9`. Sum contributions over iterations for the same body and compare with XMM3 at `0x779D9`. Track the separate linear stores for the late jumps. Compare identical initial poses and contact sets before changing either path.
 - For the slide, follow the movement vector from `0x1CC6AB` into the character sweep. Capture the requested displacement, contact normal, remaining distance and tangent after each hit, starting with the uninterrupted wall. Repeat at the ±3° seam and on the upper stair edge. A change to collision resolution must preserve free walking and avoid opening the blocked corner.
 - For settling, compare the per-body counter at ESI + 0xAC with the sequence of over-limit resets and previous-motion comparisons. Verify that any proposed change preserves the cube's rest height and releases the body when it should.
