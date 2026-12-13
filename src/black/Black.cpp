@@ -78,6 +78,8 @@ namespace black
     constinit GPointer<float>::Resolved GameTimer::RetailStep = { "GameTimer::retailStep", 0x002F3A38 };
     constinit decltype(PhysicsAssembly::Construct) PhysicsAssembly::Construct = { "PhysicsAssembly::construct", Cdecl, { 0x0007BC40, "83 EC 08 8B 4C 24 10 8B 44 24 0C 51 8D 54" } };
     constinit decltype(PhysicsAssembly::Wake) PhysicsAssembly::Wake = { "PhysicsAssembly::wake", Cdecl, { 0x0007BF20, "55 57 8B F9 8B 47 08 33 ED 85 C0 76 3E 53" } };
+    /// @note 0x75650 passes the world in ECX. The loop visits +0x30 contacts at +0x0C in 0x100-byte steps.
+    constinit decltype(PhysicsWorld::PrepareContacts) PhysicsWorld::PrepareContacts = { "PhysicsWorld::prepareContacts", Cdecl, { { 0x000775C0 }, "53 56 57 8B F9 8B 47 30 8B 5F 0C 33 F6 85 C0 76 15 8B CB E8 08 3A 00 00 8B 47 30 46 81 C3 00 01 00 00" } };
     /// @note 0x75698 passes the world in ECX. Its list walker calls 0x77910 once per body until +0x270.
     constinit decltype(PhysicsWorld::Integrate) PhysicsWorld::Integrate = { "PhysicsWorld::integrate", Cdecl, { { 0x00076860 }, "56 8B B1 9C 02 00 00 57 8D B9 70 02 00 00 8B FF 8B CE E8 99 10 00 00 8B 76 2C 3B F7 75 F2 5F 5E C3" } };
     /// @note The dispatcher at 0x7565C passes the world in ECX to one of three loops, all returning at 0x75696.
@@ -436,6 +438,7 @@ namespace black
             &ProcessHeap::Current,
             &PhysicsAssembly::Construct,
             &PhysicsAssembly::Wake,
+            &PhysicsWorld::PrepareContacts,
             &PhysicsWorld::Integrate,
             &PhysicsWorld::SolveContacts,
             &PhysicsWorld::SolveJoints,

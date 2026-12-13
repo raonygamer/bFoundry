@@ -1,5 +1,6 @@
 #include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/ConstraintSolver.hpp>
+#include <foundry/fixes/ContactPreparation.hpp>
 
 #include <cstdio>
 #include <cstdlib>
@@ -30,6 +31,62 @@ namespace
         row.Projection.Y[3] = 0.5f;
         row.Projection.Z[3] = 0.25f;
         return row;
+    }
+
+    /// Checks both body orders, including the unused response of a stationary body.
+    void CheckContactOrder()
+    {
+        black::PhysicsContact contact = {};
+        contact.Normal[0] = contact.Tangent[1] = contact.Bitangent[2] = 1.f;
+        contact.StaticFriction = 0.75f;
+        contact.SlidingFriction = 0.5f;
+        contact.PointA[1] = 1.f;
+        contact.PointB[1] = 2.f;
+        black::PhysicsBody a = {};
+        black::PhysicsBody b = {};
+        a.ID = 2;
+        b.ID = 7;
+        a.Flags = 8;
+        b.Flags = 4;
+        a.InverseMass = b.InverseMass = 1.f;
+        b.InverseInertiaTail[0] = 0.5f;
+
+        const auto reversed = foundry::fixes::PrepareContact(contact, a, b);
+        Check(reversed.A.BodyID == 7 && reversed.B.BodyID == 2 && reversed.A.Offset[1] == 2.f, "dynamic body first");
+        Check(reversed.Axes[0][0] == -1.f && reversed.Axes[1][1] == -1.f && reversed.Axes[2][2] == 1.f, "preserve basis handedness");
+        Check(reversed.Projection.X.Flags == 8 && reversed.Second.Normal == black::Vector4{}, "inactive body excluded");
+        Check(reversed.First.Normal[2] == 1.f && reversed.First.Normal[3] == 1.f, "normal torque and inverse mass");
+
+        a.Flags |= 4;
+        const auto pair = foundry::fixes::PrepareContact(contact, a, b);
+        Check(pair.A.BodyID == 2 && pair.B.BodyID == 7 && pair.Projection.X.Flags == 9, "participation and material flags");
+        Check(pair.Projection.Y[3] == 0.75f && pair.Projection.Z[3] == 0.5f, "friction coefficients");
+        Check(pair.Second.Normal[2] == -1.f && pair.Second.Normal[3] == 1.f, "second angular response");
+        Check(pair.Projection.X.XYZ[0] > 0.249f && pair.Projection.X.XYZ[0] < 0.251f, "both masses and rotated inertia");
+    }
+
+    /// Verifies the title's separate direct impulse and its vertical restitution term.
+    void CheckContactTargets()
+    {
+        black::PhysicsContact contact = {};
+        contact.Normal[1] = contact.Tangent[0] = contact.Bitangent[2] = 1.f;
+        contact.Restitution = 0.5f;
+        contact.PointB[1] = 1.f;
+        contact.Relative[1] = 2.f;
+        black::PhysicsBody a = {};
+        black::PhysicsBody b = {};
+        a.Flags = 4;
+        a.InverseMass = 1.f;
+        const auto vertical = foundry::fixes::PrepareContact(contact, a, b);
+        const float mass = vertical.Projection.Y[0];
+        Check(vertical.Target[3] == mass && vertical.Target[0] == 4.f * mass, "vertical rebound and direct correction");
+        Check(vertical.Impulse == black::Vector4{}, "reset contact impulses");
+        contact.Normal = { 1.f, 0.f, 0.f };
+        contact.Tangent = { 0.f, 1.f, 0.f };
+        contact.PointB = { 1.f, 0.f, 0.f };
+        contact.Relative = { 2.f, 0.f, 0.f };
+        const auto horizontal = foundry::fixes::PrepareContact(contact, a, b);
+        Check(horizontal.Target[0] == 3.f * mass && horizontal.Target[3] == mass, "horizontal restitution omitted");
     }
 
     /// Checks the transition at both static friction thresholds and persistence of direct correction.
@@ -169,6 +226,8 @@ namespace
 /// @return Success if every check passed.
 int main()
 {
+    CheckContactOrder();
+    CheckContactTargets();
     CheckFriction();
     CheckPair();
     CheckJoint();

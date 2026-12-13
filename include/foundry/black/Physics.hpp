@@ -90,11 +90,18 @@ namespace black
         Vector3 PointB;                  ///< World point on the second body.
         GPointer<PhysicsBody> B;         ///< Body stored at 0xA0F85.
         Vector3 Normal;                  ///< First axis of the contact basis.
-        Padding<0x50 - 0x2C> Unknown2C;  ///< Tangents and material coefficients.
+        float Restitution;               ///< Scales relative motion before projection at 0x7B0F2.
+        Vector3 Tangent;                 ///< First tangential direction written at 0xA1108.
+        float StaticFriction;            ///< Sticking threshold written at 0xA1127.
+        Vector3 Bitangent;               ///< Second tangential direction written at 0xA110C.
+        float SlidingFriction;           ///< Sliding coefficient written at 0xA1131.
         Vector3 Relative;                ///< Relative motion of the two points at 0xA0FDE.
-        Padding<0x100 - 0x5C> Unknown5C; ///< Remaining constraint work area.
+        std::uint32_t Tag;               ///< Word copied into the normal's fourth lane, zero at 0xA1140.
+        Padding<0x100 - 0x60> Unknown60; ///< Remaining constraint work area.
     };
 
+    static_assert(offsetof(PhysicsContact, Restitution) == 0x2C && offsetof(PhysicsContact, StaticFriction) == 0x3C);
+    static_assert(offsetof(PhysicsContact, SlidingFriction) == 0x4C && offsetof(PhysicsContact, Tag) == 0x5C);
     static_assert(sizeof(PhysicsContact) == 0x100 && offsetof(PhysicsContact, Relative) == 0x50);
 
     /// Links read by the joint builder at 0x77581 and 0x775AD.
@@ -157,10 +164,11 @@ namespace black
 
         /// The constraint and integration passes all take the world in ECX.
         using Solve = void(InRegister<bjit::guest::Register::ECX, GPointer<PhysicsWorld>>);
-        static GFunction<Solve>::Resolved Integrate;     ///< Advances the entire active body list.
-        static GFunction<Solve>::Resolved SolveContacts; ///< Contact rows only.
-        static GFunction<Solve>::Resolved SolveJoints;   ///< Joint rows only.
-        static GFunction<Solve>::Resolved SolveCombined; ///< Contacts then joints on every pass.
+        static GFunction<Solve>::Resolved PrepareContacts; ///< Converts raw contacts to rows in place.
+        static GFunction<Solve>::Resolved Integrate;       ///< Advances the entire active body list.
+        static GFunction<Solve>::Resolved SolveContacts;   ///< Contact rows only.
+        static GFunction<Solve>::Resolved SolveJoints;     ///< Joint rows only.
+        static GFunction<Solve>::Resolved SolveCombined;   ///< Contacts then joints on every pass.
 
         /// Updates step length, rate and gravity, rescaling up to 4096 bodies if the previous step was positive
         /// and changed.

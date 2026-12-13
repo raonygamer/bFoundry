@@ -21,7 +21,7 @@ namespace foundry::fixes
     ///       impulses and the body responses after the solve.
     FOUNDRY_API void SolveConstraints(black::BodyResponse* responses, std::span<black::ContactConstraint> contacts, std::span<black::JointConstraint> joints, std::uint32_t iterations) noexcept;
 
-    /// Replaces the three constraint loops if the running title has the expected solver.
+    /// Replaces contact preparation and the three constraint loops if the running title has the expected solver.
     ///
     /// @param hooks Owns the replacements for this session.
     FOUNDRY_API void InstallConstraintSolver(HookGroup& hooks);

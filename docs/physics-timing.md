@@ -349,6 +349,27 @@ The interval before row preparation alone accounts for 11.2–11.9% of frame tim
 
 Even eliminating the entire measured dynamics interval would give about 21–22% more throughput at unchanged cost elsewhere, using `1 / (1 - share)`. This is an optimistic bound for this fixture. A real schedule must still pay for simulation ticks, synchronization and presentation. These measurements do not predict rendered mission FPS or cover the separate character movement sweep.
 
+## Contact preparation
+
+At `0x775C0` the title converts each 256-byte raw contact into a prepared row in the same storage. The [native pass](../src/fixes/amd64/ContactPreparation.cpp) preserves the following details of `0x7AFE0`.
+
+- If both bodies participate, add their angular contributions component by component before the effective mass reduction. If only B participates, exchange the anchors and body references, negate the normal and first tangent, and preserve the bitangent.
+- The effective mass uses the packed reciprocal instruction at `0x7B7B8`. Its rounding affects the response across iterations.
+- The normal correction uses the gap projected in X, Z, Y order. At `0x7B866`, the low lane of `SHUFPS XMM1, XMM0, 1` comes from the old XMM1. This selects the Y product of signed restitution and relative movement. With a purely horizontal normal this term vanishes. Preserve this distinction when isolating the source of energy in the solver.
+
+Capture the unprepared contacts and their two bodies at `0x75650`, then read the same slots at `0x75655`. For the USA release, all 256 bytes matched on 539 console samples, 1,791 at 120 FPS and 64,020 uncapped. A separate 32-bit replay of the original routine varied the two participation bits and retained flags on 10,000 inputs. All 30,000 outputs matched, including 10,000 where only B participated. The new game runs processed 68,012 sampled rows at 120 FPS and uncapped without reaching the probe inside the old builder.
+
+Measure from `0x75650` through `0x75655`, restoring prefixes of the first 44-contact ragdoll update outside the timed section. Median nanoseconds across two opposite-order comparisons of 2,048 calls each, excluding the first 128 per size, include dispatch and the probes.
+
+| Contacts | Original | Native |
+| ---: | ---: | ---: |
+| 0 | 40 / 30 | 50 / 60 |
+| 1 | 50 / 50 | 70 / 71 |
+| 4 | 110 / 110 | 120 / 120 |
+| 32 | 591 / 591 | 521 / 531 |
+
+The single hook costs more than the guest loop on short lists. Grouping preparation with the solve would require preserving the dispatcher's independent post-processing and other callers.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.
