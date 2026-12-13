@@ -12,6 +12,7 @@
 namespace foundry::debug
 {
     MissionTools::MissionTools(bjit::guest::Machine& machine, ui::FrameEnd& frameEnd, runner::Input* input, input::Controls* controls, std::function<bool()> held) :
+        scene(placement),
         camera(input, controls, std::move(held)),
         player(placement, camera),
         enemies(placement, camera),
@@ -25,6 +26,7 @@ namespace foundry::debug
             films.Frame();
             camera.Frame();
             player.Frame();
+            scene.Frame();
             enemies.Frame();
         });
     }
@@ -68,6 +70,7 @@ namespace foundry::debug
             return status;
         }
         black::Game& game = *black::Game::Get();
+        scene.Clear();
         game.Level = level;
         game.Stage = 1;
         game.NewMission = 1;

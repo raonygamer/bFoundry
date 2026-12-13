@@ -21,6 +21,7 @@ namespace foundry::ui::debug
         Hooks,    ///< Hook registrations.
         System,   ///< Process and heap history.
         Threads,  ///< Host thread counters.
+        Scene,    ///< Experimental collision assemblies.
         Physics   ///< Solver history.
     };
 

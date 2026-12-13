@@ -143,3 +143,13 @@ The lines are coloured by where they come from (`LogStyle`), as `--log` colours 
 | the mod's name | the runtime's and the mods' (`foundry`, ...) | mint; amber for warnings, red for errors |
 
 bJIT's and bKRNL's categories other than the game's debug output and the kernel's warnings cost the libraries their work, so the feed has them only while asked for: either overlay asks for bJIT's translations, Magnum's work and drops, and all of bKRNL's (`WatchedJITLogs`, `WatchedKernelLogs`) while it shows, and releases them when hidden. Only what the build has comes: release builds leave bJIT's log and bKRNL's other categories out unless configured with `-DBJIT_LOGGING=ON` and `-DBKRNL_LOGGING=ON`, and the console then says so.
+
+## SCENE
+
+Enter a mission and choose FLAT TEST SCENE to create a 24 by 24 metre platform 24 metres above the current position. Clear existing tests first. The grid has one metre spacing. The mission stays loaded, including its AI, scripts and surrounding geometry. Choose a position with clearance. The platform returns you to its centre after a fall. CLEAR AND RETURN removes test shapes and restores the starting position.
+
+Use the camera, DISTANCE and CUBE WIDTH to place fixed or dynamic boxes. The shapes are wireframes. They use the game's actual rigid bodies, broad phase, contacts and sleep logic. The newest box is selected in pink. SELECT BOX cycles through owned boxes. MOVE IN FRONT OF CAMERA establishes a new reset position. RESET EXPERIMENT replays the drop from the stored poses. The scene accepts up to 24 fixtures including the floor, subject to the solver's remaining capacity.
+
+PHYSICS can overlay velocity arrows, joint links and contact normals on the game. Velocity shows displacement over a quarter second at the captured rate. Amber arrows indicate the contact normal. Turn on RECORD SOLVER to follow live motion again after browsing the trace. The guides project through the current mission camera and can be seen through scenery.
+
+Mods can call `GetRuntime().GetMissionTools().GetScene()` on the title thread. `Add` expects centre coordinates and half extents in metres. A nonzero return value is the handle for `GetBoxes`, `Move` and `Remove`. Keep the handle only for this experiment. Handles expire when the solver changes. `Start`, `Reset` and `Clear` operate on the same scene as F7.

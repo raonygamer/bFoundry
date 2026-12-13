@@ -1,0 +1,94 @@
+#pragma once
+
+#include <foundry/black/Collision.hpp>
+#include <foundry/debug/CharacterPlacement.hpp>
+
+#include <optional>
+#include <vector>
+
+namespace foundry::debug
+{
+    /// Description and current pose of one experiment, independent of guest storage.
+    struct BoxState
+    {
+        std::uint32_t ID;           ///< Session handle, never a solver index.
+        black::Vector3 Position;    ///< Centre in world metres.
+        black::Vector4 Orientation; ///< Solver quaternion, scalar last.
+        black::Vector3 Half;        ///< Half extents along local axes.
+        bool Fixed;                 ///< False for a freely moving box.
+        bool Floor;                 ///< Managed by the flat scene.
+    };
+
+    /// Title-thread owner of experimental assemblies. Only this owner's objects can be edited.
+    class FOUNDRY_API CollisionScene
+    {
+    public:
+        /// @param mover Shared player placement adapter.
+        explicit CollisionScene(CharacterPlacement& mover);
+        CollisionScene(const CollisionScene&) = delete;
+        CollisionScene& operator=(const CollisionScene&) = delete;
+
+        /// @param position Initial centre in world metres.
+        /// @param half Positive half extents.
+        /// @param fixed Whether the box is immovable.
+        /// @return Stable handle, zero on failure.
+        std::uint32_t Add(black::Vector3 position, black::Vector3 half, bool fixed);
+        /// @param id Owned handle.
+        /// @param position New centre, also used on reset.
+        /// @return True if the experiment restarted there.
+        bool Move(std::uint32_t id, black::Vector3 position);
+        /// @param id Owned handle.
+        /// @return True if the box was removed.
+        bool Remove(std::uint32_t id);
+
+        /// @return Whether the scene has no fixtures.
+        bool IsEmpty() const noexcept
+        {
+            return entries.empty();
+        }
+
+        /// @return A copy of the current solver poses.
+        std::vector<BoxState> GetBoxes() const;
+        /// @return True if the player moved onto a new isolated flat platform.
+        bool Start();
+        /// @return True if the original test poses and player placement were restored.
+        bool Reset();
+        /// Removes the test objects and returns the player from the platform.
+        void Clear();
+        /// Retires handles on world changes before any controls use them.
+        void Frame();
+        /// @return True while this mission owns a test platform.
+        bool IsActive() const noexcept;
+
+    private:
+        struct Storage;
+
+        /// Guest allocation and the solver that owns its live body.
+        struct Entry
+        {
+            std::uint32_t ID;                      ///< Public handle.
+            GPointer<std::byte> Allocation;        ///< Start of the CRT allocation before alignment.
+            GPointer<Storage> Data;                ///< Aligned assembly and borrowed shape data.
+            GPointer<black::PhysicsSolver> Solver; ///< Owning table.
+            GPointer<black::PhysicsWorld> World;   ///< World at registration.
+            black::Vector3 Start;                  ///< Initial unrotated position.
+            black::Vector3 Half;                   ///< Box dimensions divided by two.
+            bool Fixed;                            ///< Registration mode.
+            /// @return Whether the active solver still owns this exact assembly.
+            bool Linked() const;
+            /// Registers a box from the stored initial state.
+            void Attach();
+            /// Destroys the native body before freeing its borrowed data.
+            void Release();
+        };
+
+        /// @return Whether the player could be moved to the starting mark.
+        bool PlacePlayer();
+        CharacterPlacement& placement; ///< Shared title call buffer.
+        std::vector<Entry> entries;    ///< Live experiments.
+        std::uint32_t next = 1;        ///< Zero is never a handle.
+        std::uint32_t floor = 0;       ///< Active platform, zero for normal play.
+        black::Vector3 origin = {};    ///< Position before entering the platform.
+        float heading = 0.f;           ///< Original heading.
+    };
+}

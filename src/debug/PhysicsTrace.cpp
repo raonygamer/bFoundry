@@ -58,7 +58,12 @@ namespace foundry::debug
         {
             return {};
         }
-        return std::make_shared<PhysicsStep>(history[(next + history.size() - 1 - ago) % history.size()]);
+        const auto& step = history[(next + history.size() - 1 - ago) % history.size()];
+        if (!published || published->Sequence != step.Sequence)
+        {
+            published = std::make_shared<PhysicsStep>(step);
+        }
+        return published;
     }
 
     std::size_t PhysicsTrace::GetSize() const

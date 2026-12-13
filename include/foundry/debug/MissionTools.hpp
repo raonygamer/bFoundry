@@ -3,6 +3,7 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/debug/CharacterPlacement.hpp>
+#include <foundry/debug/CollisionScene.hpp>
 #include <foundry/debug/EnemyDirector.hpp>
 #include <foundry/debug/FilmControl.hpp>
 #include <foundry/debug/FreeCamera.hpp>
@@ -106,6 +107,12 @@ namespace foundry::debug
             return enemies;
         }
 
+        /// @return Editable collision fixtures in the current mission.
+        CollisionScene& GetScene() noexcept
+        {
+            return scene;
+        }
+
         /// @return Recorder of actual contact and joint solver inputs.
         PhysicsTrace& GetPhysics() noexcept
         {
@@ -115,6 +122,7 @@ namespace foundry::debug
     private:
         FilmControl films;            ///< Keeps a pending film restart alive across scene changes.
         CharacterPlacement placement; ///< Shared placement block for player and AI commands.
+        CollisionScene scene;         ///< Test bodies and the flat scene.
         FreeCamera camera;            ///< Controls the world view independently of the player.
         PlayerDirector player;        ///< Applies player overrides at frame end.
         EnemyDirector enemies;        ///< Maintains overrides for active AI slots.

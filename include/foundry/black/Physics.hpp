@@ -80,7 +80,9 @@ namespace black
         GPointer<PhysicsBody> Fixed;       ///< Body shared by stationary surfaces.
         Padding<8> Unknown4;               ///< Other solver storage.
         GPointer<PhysicsContact> Contacts; ///< Constraint table stepped by 0x100 at 0x775DD.
-        Padding<0x24 - 0x10> Unknown10;    ///< Pool configuration.
+        Padding<8> Unknown10;              ///< Other world pools.
+        std::uint32_t FreeBodies;          ///< Remaining rigid bodies at 0x75A79.
+        Padding<8> Unknown1C;              ///< Pool configuration.
         std::uint32_t BodyCount;           ///< Active body count checked by 0x75643.
         std::uint32_t ContactStride;       ///< Allocation stride read by the contact writer at 0xA0F07.
         std::uint32_t JointStride;         ///< Generated joint constraint size.
@@ -128,14 +130,33 @@ namespace black
     };
 
     /// Link to the world advanced by the current simulation.
+    struct PhysicsAssembly;
+
+    /// Collision pools and registration tables of the level.
     struct PhysicsSolver
     {
-        Padding<0x18> Unknown0;         ///< Unmapped bytes before World.
-        GPointer<PhysicsWorld> World;   ///< World containing the solver's active bodies.
-        GPointer<CollisionPairs> Pairs; ///< Context passed to the contact builder at 0x7DAE7.
+        Padding<0x18> Unknown0;                         ///< Unmapped bytes before World.
+        GPointer<PhysicsWorld> World;                   ///< World containing the solver's active bodies.
+        GPointer<CollisionPairs> Pairs;                 ///< Context passed to the contact builder at 0x7DAE7.
+        std::uint32_t AssemblyCapacity;                 ///< Registration limit.
+        Padding<4> Unknown24;                           ///< Pair capacity.
+        std::uint32_t FixtureCapacity;                  ///< Maximum number of registered fixtures.
+        Padding<4> Unknown2C;                           ///< Other pool limits.
+        std::uint32_t AssemblyCount;                    ///< Live registrations, updated at 0x7C5A6.
+        std::uint32_t FixtureCount;                     ///< Live fixtures.
+        Padding<0x44 - 0x38> Unknown38;                 ///< Broad phase.
+        GPointer<GPointer<PhysicsAssembly>> Assemblies; ///< Sparse table at 0x7C594.
+        Padding<0x60 - 0x48> Unknown48;                 ///< Other solver tables.
+        GPointer<std::uint32_t> Occupied;               ///< One bit per assembly, cleared at 0x7D644.
+
+        /// Registers all fixtures. Mode one is fixed and two is initially asleep.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<PhysicsSolver>>, GPointer<PhysicsAssembly>, std::uint32_t)>::Resolved Attach;
+        /// Releases solver resources, leaving the caller's storage intact.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<PhysicsSolver>>, GPointer<PhysicsAssembly>)>::Resolved Detach;
     };
 
-    static_assert(offsetof(PhysicsSolver, World) == 0x18);
+    static_assert(offsetof(PhysicsSolver, World) == 0x18 && offsetof(PhysicsSolver, Assemblies) == 0x44);
+    static_assert(offsetof(PhysicsSolver, Occupied) == 0x60 && offsetof(PhysicsWorld, FreeBodies) == 0x18);
 
     /// Entry point for the current simulation.
     struct PhysicsSystem

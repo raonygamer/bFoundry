@@ -37,7 +37,7 @@ namespace foundry::ui::debug
         };
 
         /// Matches Tool order.
-        constexpr std::array<Spec, 11> Tools = { { { "MISSIONS", { 450, 328 } }, { "PLAYER", { 438, 328 } }, { "ENEMIES", { 494, 540 }, true }, { "FILMS", { 456, 484 }, true }, { "PAGES", { 484, 458 }, true }, { "SETTINGS", { 560, 524 }, true }, { "CPU", { 574, 292 } }, { "HOOKS", { 616, 532 }, true }, { "SYSTEM", { 472, 508 } }, { "THREADS", { 534, 444 }, true }, { "PHYSICS", { 1108, 564 } } } };
+        constexpr std::array<Spec, 12> Tools = { { { "MISSIONS", { 450, 328 } }, { "PLAYER", { 438, 328 } }, { "ENEMIES", { 494, 540 }, true }, { "FILMS", { 456, 484 }, true }, { "PAGES", { 484, 458 }, true }, { "SETTINGS", { 560, 524 }, true }, { "CPU", { 574, 292 } }, { "HOOKS", { 616, 532 }, true }, { "SYSTEM", { 472, 508 } }, { "THREADS", { 534, 444 }, true }, { "SCENE", { 454, 484 } }, { "PHYSICS", { 1108, 632 } } } };
 
         /// @param tree Scene node storage.
         /// @param node Box to arrange.
@@ -441,7 +441,7 @@ namespace foundry::ui::debug
                 Arrange(*window);
             }
         }
-        if (std::exchange(first, false))
+        if (IsInteractive() && std::exchange(first, false))
         {
             Open(Tool::Missions);
         }

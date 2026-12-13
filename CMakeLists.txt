@@ -117,6 +117,7 @@ add_library(bFoundry SHARED
     src/cinematics/FilmFrame.cpp
     src/cinematics/IntroSkip.cpp
     src/debug/CharacterPlacement.cpp
+    src/debug/CollisionScene.cpp
     src/debug/EnemyDirector.cpp
     src/debug/FilmControl.cpp
     src/debug/FreeCamera.cpp
@@ -260,6 +261,7 @@ add_library(bFoundry SHARED
     src/ui/debug/DebugOverlay.cpp
     src/ui/debug/DebugWorkspace.cpp
     src/ui/debug/WindowPlacement.cpp
+    src/ui/debug/WorldView.cpp
     src/ui/debug/InstructionPanel.cpp
     src/ui/debug/InstructionWorkspace.cpp
     src/ui/debug/InstructionDetails.cpp

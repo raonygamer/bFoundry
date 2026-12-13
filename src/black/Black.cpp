@@ -6,6 +6,7 @@
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/black/Collision.hpp>
 #include <foundry/black/Container.hpp>
 #include <foundry/black/Display.hpp>
 #include <foundry/black/Draw2D.hpp>
@@ -55,6 +56,11 @@ namespace black
     /// @note The clock's update at 0xBE3F0: cmp against [frame] at 0xBE3F3, movss xmm0, [RetailStep] at 0xBE45B.
     constinit GPointer<std::uint32_t>::Resolved GameTimer::Frame = { "GameTimer::frame", 0x002F4368 };
     constinit GPointer<float>::Resolved GameTimer::RetailStep = { "GameTimer::retailStep", 0x002F3A38 };
+    constinit decltype(PhysicsAssembly::Construct) PhysicsAssembly::Construct = { "PhysicsAssembly::construct", Cdecl, { 0x0007BC40, "83 EC 08 8B 4C 24 10 8B 44 24 0C 51 8D 54" } };
+    constinit decltype(PhysicsAssembly::Wake) PhysicsAssembly::Wake = { "PhysicsAssembly::wake", Cdecl, { 0x0007BF20, "55 57 8B F9 8B 47 08 33 ED 85 C0 76 3E 53" } };
+    constinit decltype(PhysicsSolver::Attach) PhysicsSolver::Attach = { "PhysicsSolver::attach", Stdcall, { 0x0007C530, "83 EC 1C 53 8B 5C 24 24 8B 43 08 55 56 8B" } };
+    constinit decltype(PhysicsSolver::Detach) PhysicsSolver::Detach = { "PhysicsSolver::detach", Stdcall, { 0x0007D580, "83 EC 08 8B 44 24 0C 53 55 56 57 8B 38 8B" } };
+    constinit decltype(ShapeMethods::Box) ShapeMethods::Box = { "ShapeMethods::box", 0x0029811C };
     constinit decltype(PhysicsSystem::Current) PhysicsSystem::Current = { "PhysicsSystem::current", 0x002D45F4 };
 
     constinit decltype(Display::Current) Display::Current = { "Display::current", 0x002D67F4 };
@@ -393,6 +399,11 @@ namespace black
             &GameTimer::Frame,
             &GameTimer::RetailStep,
             &ProcessHeap::Current,
+            &PhysicsAssembly::Construct,
+            &PhysicsAssembly::Wake,
+            &PhysicsSolver::Attach,
+            &PhysicsSolver::Detach,
+            &ShapeMethods::Box,
             &PhysicsSystem::Current,
             &WeaponDatabase::Current,
             &MissionObjects::Current,

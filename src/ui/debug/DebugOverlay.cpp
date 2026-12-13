@@ -240,11 +240,13 @@ namespace foundry::ui::debug
             /// @param body Content node below the header.
             /// @param registry Front end page service.
             /// @param missionTools Title-thread mission services.
+            /// @param guides Active overlay options.
             /// @param face Shared panel face.
-            ToolWindow(DebugWorkspace& host, Tool kind, NodeID body, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, TextFont face) :
+            ToolWindow(DebugWorkspace& host, Tool kind, NodeID body, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, WorldLayers& guides, TextFont face) :
                 desktop(host),
                 pages(registry),
                 tools(missionTools),
+                layers(guides),
                 settings(GetRuntime().GetOptions()),
                 font(face),
                 tool(kind)
@@ -536,6 +538,9 @@ namespace foundry::ui::debug
                 scroll = 0.f;
                 switch (tool)
                 {
+                case Tool::Scene:
+                    FillScene();
+                    break;
                 case Tool::Physics:
                     FillPhysics();
                     break;
@@ -573,6 +578,114 @@ namespace foundry::ui::debug
                 }
             }
 
+            /// @return Placement point along the camera ray.
+            std::optional<black::Vector3> DropPoint() const
+            {
+                const auto camera = foundry::debug::FreeCamera::GetView();
+                if (!camera)
+                {
+                    return {};
+                }
+                auto p = camera->Position;
+                for (std::size_t i = 0; i < p.size(); ++i)
+                {
+                    p[i] += camera->Forward[i] * distance;
+                }
+                return p;
+            }
+
+            /// Offers only owned test objects for editing, even if the title recycles a solver slot.
+            void FillScene()
+            {
+                auto& scene = tools.GetScene();
+                noticeText = "Place boxes along the camera ray. Clear returns from the flat scene.";
+                AddRow(list, "FLAT TEST SCENE", [this, &scene]
+                {
+                    if (!scene.Start())
+                    {
+                        noticeText = scene.IsEmpty() ? "Load a supported mission first." : "Clear the existing experiment before starting.";
+                        return Outcome::Refused;
+                    }
+                    noticeText = "24 m platform / 1 m grid. Walk off an edge to return to centre.";
+                    return Outcome::Acted;
+                }, [&scene]
+                {
+                    return scene.IsActive() ? "ACTIVE" : "START";
+                });
+                AddRow(list, "DISTANCE", [this]
+                {
+                    distance = distance >= 10.f ? 2.f : distance + 1.f;
+                    return Outcome::Acted;
+                }, [this]
+                {
+                    return std::format("{:.0f} m", distance);
+                });
+                AddRow(list, "CUBE WIDTH", [this]
+                {
+                    radius = radius >= 1.f ? .2f : radius + .2f;
+                    return Outcome::Acted;
+                }, [this]
+                {
+                    return std::format("{:.1f} m", radius * 2.f);
+                });
+                for (const bool fixed : { false, true })
+                {
+                    AddRow(list, fixed ? "ADD FIXED BOX" : "DROP DYNAMIC BOX", [this, &scene, fixed]
+                    {
+                        const auto point = DropPoint();
+                        const auto id = point ? scene.Add(*point, { radius, radius, radius }, fixed) : 0;
+                        if (!id)
+                        {
+                            noticeText = "No active solver or insufficient room in the physics pools.";
+                            return Outcome::Refused;
+                        }
+                        layers.Selected = id;
+                        noticeText = "Pink shows the selected box. Move changes its reset position.";
+                        return Outcome::Acted;
+                    });
+                }
+                AddRow(list, "SELECT BOX", [this, &scene]
+                {
+                    const auto boxes = scene.GetBoxes();
+                    const auto found = std::ranges::find_if(boxes, [this](const auto& box)
+                    {
+                        return !box.Floor && box.ID > layers.Selected;
+                    });
+                    layers.Selected = found == boxes.end() ? 0 : found->ID;
+                    return Outcome::Acted;
+                }, [this, &scene]
+                {
+                    if (!scene.IsEmpty() && layers.Selected)
+                    {
+                        return std::format("#{}", layers.Selected);
+                    }
+                    return std::string("NONE");
+                });
+                AddRow(list, "MOVE IN FRONT OF CAMERA", [this, &scene]
+                {
+                    const auto point = DropPoint();
+                    return point && scene.Move(layers.Selected, *point) ? Outcome::Acted : Outcome::Refused;
+                });
+                AddRow(list, "REMOVE SELECTED", [this, &scene]
+                {
+                    if (!scene.Remove(layers.Selected))
+                        return Outcome::Refused;
+                    layers.Selected = 0;
+                    return Outcome::Acted;
+                });
+                AddRow(list, "RESET EXPERIMENT", [&scene]
+                {
+                    return scene.Reset() ? Outcome::Acted : Outcome::Refused;
+                });
+                AddRow(list, "CLEAR AND RETURN", [this, &scene]
+                {
+                    scene.Clear();
+                    layers.Selected = 0;
+                    noticeText.clear();
+                    return Outcome::Acted;
+                });
+            }
+
             /// Commands operate on captured history. Browsing pauses recording, leaving gameplay running.
             void FillPhysics()
             {
@@ -584,7 +697,7 @@ namespace foundry::ui::debug
                         trace.Stop();
                         return Outcome::Acted;
                     }
-                    ago = 0;
+                    layers.Ago = 0;
                     if (!trace.Start())
                     {
                         noticeText = "Solver unavailable for this release.";
@@ -597,24 +710,24 @@ namespace foundry::ui::debug
                 });
                 AddRow(list, "PREVIOUS STEP", [this, &trace]
                 {
-                    if (ago + 1 >= trace.GetSize())
+                    if (layers.Ago + 1 >= trace.GetSize())
                     {
                         return Outcome::Refused;
                     }
                     trace.Stop();
-                    ++ago;
+                    ++layers.Ago;
                     return Outcome::Acted;
                 }, [this, &trace]
                 {
-                    return std::format("{} STEPS   /   -{}", trace.GetSize(), ago);
+                    return std::format("{} STEPS   /   -{}", trace.GetSize(), layers.Ago);
                 });
                 AddRow(list, "NEXT STEP", [this]
                 {
-                    if (!ago)
+                    if (!layers.Ago)
                     {
                         return Outcome::Refused;
                     }
-                    --ago;
+                    --layers.Ago;
                     return Outcome::Acted;
                 });
                 AddRow(list, "SOLVER TABLE", [this]
@@ -654,6 +767,25 @@ namespace foundry::ui::debug
                 {
                     return side ? "Z / Y" : "X / Y";
                 });
+                const auto layer = [&](const char* label, bool& flag)
+                {
+                    AddRow(list, label, [this, &flag, &trace]
+                    {
+                        if (!flag && !trace.IsRecording() && !trace.GetSize() && !trace.Start())
+                        {
+                            noticeText = "Solver unavailable for this release.";
+                            return Outcome::Refused;
+                        }
+                        flag = !flag;
+                        return Outcome::Acted;
+                    }, [&flag]
+                    {
+                        return OnOff(flag);
+                    });
+                };
+                layer("3D  /  VELOCITY  (0.25 s)", layers.Velocity);
+                layer("3D  /  CONTACT NORMALS", layers.Contacts);
+                layer("3D  /  JOINT LINKS", layers.Joints);
                 NodeTree& tree = desktop.GetNodes();
                 physics = tree.Create(list, "solver");
                 tree.EditLayout(physics).Height = Length::Fixed(336.f);
@@ -1482,7 +1614,7 @@ namespace foundry::ui::debug
                     auto* graph = tree.Edit<PhysicsView>(physics);
                     graph->Showing = table;
                     graph->Side = side;
-                    graph->Step = tools.GetPhysics().GetStep(ago);
+                    graph->Step = tools.GetPhysics().GetStep(layers.Ago);
                     if (most > 0.f)
                     {
                         scroll -= static_cast<float>(input.GetWheel()) * WheelRows * RowHeight;
@@ -1527,18 +1659,21 @@ namespace foundry::ui::debug
                 }
             }
 
-            DebugWorkspace& desktop;                               ///< Shared scene and input focus.
-            std::string query;                                     ///< Most recently applied filter.
-            bool recheck = true;                                   ///< List or searchable text changed.
-            bool enabled = false;                                  ///< Owned navigation on the last update.
-            FrontEndPageRegistry& pages;                           ///< Borrowed registry used by the native page toggle.
-            foundry::debug::MissionTools& tools;                   ///< Borrowed runtime controls for the current mission.
-            options::OptionNavigator settings;                     ///< Saves and releases the current page on exit.
-            options::OptionPage* shownPage = nullptr;              ///< Page identity for detecting a removed mod tool.
-            std::uint64_t languageRevision = 0;                    ///< Captions shown by the current list.
-            std::optional<Point> click;                            ///< Pointer position during activation of a value.
-            NodeID physics;                                        ///< Active solver diagram.
-            std::size_t ago = 0;                                   ///< Steps back from newest in the trace.
+            DebugWorkspace& desktop;                  ///< Shared scene and input focus.
+            std::string query;                        ///< Most recently applied filter.
+            bool recheck = true;                      ///< List or searchable text changed.
+            bool enabled = false;                     ///< Owned navigation on the last update.
+            FrontEndPageRegistry& pages;              ///< Borrowed registry used by the native page toggle.
+            foundry::debug::MissionTools& tools;      ///< Borrowed runtime controls for the current mission.
+            WorldLayers& layers;                      ///< Display settings for the solver and edit tools.
+            float distance = 4.f;                     ///< Placement distance in front of the camera.
+            float radius = .45f;                      ///< Cube half width.
+            options::OptionNavigator settings;        ///< Saves and releases the current page on exit.
+            options::OptionPage* shownPage = nullptr; ///< Page identity for detecting a removed mod tool.
+            std::uint64_t languageRevision = 0;       ///< Captions shown by the current list.
+            std::optional<Point> click;               ///< Pointer position during activation of a value.
+            NodeID physics;                           ///< Active solver diagram.
+
             PhysicsView::Table table = PhysicsView::Table::Bodies; ///< Selected physics table.
             bool side = false;                                     ///< Side projection of the solver axes.
             NodeID counters;                                       ///< Valid only on the system tool.
@@ -1611,32 +1746,48 @@ namespace foundry::ui::debug
         {
             shown = nullptr;
         }
-        if (!input)
-        {
-            return;
-        }
-        const bool toggleHeld = input->IsKeyHeld(input::keys::F7);
+        const bool drawing = !tools.GetScene().IsEmpty() || layers.Contacts || layers.Joints || layers.Velocity;
+        const bool toggleHeld = input && input->IsKeyHeld(input::keys::F7);
         const bool pressed = toggleHeld && !held;
         held = toggleHeld;
-        if (!pressed)
-        {
-            return;
-        }
         if (IsOpen())
         {
-            const bool editing = !shown->IsInteractive();
-            shown->SetEditing(editing);
-            PlaySound(editing ? black::FrontEnd::Sound::Expand : black::FrontEnd::Sound::Collapse);
+            if (pressed)
+            {
+                const bool editing = !shown->IsInteractive();
+                shown->SetEditing(editing);
+                PlaySound(editing ? black::FrontEnd::Sound::Expand : black::FrontEnd::Sound::Collapse);
+            }
+            auto& nodes = shown->GetNodes();
+            if (drawing || nodes.GetTransform(world).Visible)
+            {
+                nodes.EditTransform(world).Visible = drawing;
+            }
+            return;
+        }
+        if (!pressed && !drawing)
+        {
             return;
         }
         const scene::TextFont face = font ? scene::TextFont(*font) : scene::TextFont();
         shown = &scenes.Push<DebugWorkspace>(face, [this, face](DebugWorkspace& desktop, Tool tool, scene::NodeID body)
         {
-            return std::make_unique<ToolWindow>(desktop, tool, body, pages, tools, face);
+            return std::make_unique<ToolWindow>(desktop, tool, body, pages, tools, layers, face);
         }, []
         {
             PlaySound(black::FrontEnd::Sound::Scroll);
         });
+        auto& nodes = shown->GetNodes();
+        const auto root = nodes.GetRoot();
+        world = nodes.Create(root, "world");
+        nodes.MoveBefore(world, nodes.FirstChild(root));
+        nodes.Add<WorldView>(world, WorldView{ &tools, &layers });
+        nodes.EditTransform(world).Visible = drawing;
+        if (!pressed)
+        {
+            shown->SetEditing(false);
+            return;
+        }
         PlaySound(black::FrontEnd::Sound::Expand);
         Logger::Info("ui: debug overlay open");
     }

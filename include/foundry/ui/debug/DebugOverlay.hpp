@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/Export.hpp>
+#include <foundry/ui/debug/WorldView.hpp>
 
 #include <foundry/ui/scene/Scene.hpp>
 
@@ -76,6 +77,8 @@ namespace foundry::ui::debug
         text::NativeFont* font;              ///< Optional runtime font for the panel.
         /// Borrowed identity checked against the stack because Back can close the scene.
         DebugWorkspace* shown = nullptr;
-        bool held = false; ///< F7 state at the previous sample.
+        WorldLayers layers;  ///< Camera-space overlay options shared with the scene tools.
+        scene::NodeID world; ///< Drawing behind the workspace.
+        bool held = false;   ///< F7 state at the previous sample.
     };
 }

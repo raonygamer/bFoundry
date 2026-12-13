@@ -83,13 +83,14 @@ namespace foundry::debug
         /// @param solver Title solver whose collision generation has just completed.
         void Record(const black::PhysicsSolver& solver);
 
-        bjit::guest::Machine& machine;                 ///< Owns the code being observed.
-        mutable std::mutex mutex;                      ///< Guards history publication.
-        std::array<PhysicsStep, 240> history = {};     ///< Circular history with lazy allocation.
-        std::size_t next = 0;                          ///< Next slot to publish.
-        std::size_t used = 0;                          ///< Number of occupied slots.
-        std::uint64_t sequence = 0;                    ///< Number of recorded steps.
-        PhysicsStep pending = {};                      ///< Reusable writer storage.
-        std::optional<hooks::OwnedHookGroup> observer; ///< Removed before storage is released.
+        bjit::guest::Machine& machine;                        ///< Owns the code being observed.
+        mutable std::mutex mutex;                             ///< Guards history publication.
+        std::array<PhysicsStep, 240> history = {};            ///< Circular history with lazy allocation.
+        std::size_t next = 0;                                 ///< Next slot to publish.
+        std::size_t used = 0;                                 ///< Number of occupied slots.
+        std::uint64_t sequence = 0;                           ///< Number of recorded steps.
+        mutable std::shared_ptr<const PhysicsStep> published; ///< Last immutable reading shared with other views.
+        PhysicsStep pending = {};                             ///< Reusable writer storage.
+        std::optional<hooks::OwnedHookGroup> observer;        ///< Removed before storage is released.
     };
 }
