@@ -55,7 +55,10 @@ namespace black
         Padding<0xD4C4 - 0xD450 - sizeof(GameCamera)> UnknownD4BC; ///< Unmapped bytes before Aspect.
         /// The width over the height the views are drawn at: 4:3, or 16:9 when Wide.
         float Aspect;
-        Padding<0xD5B0 - 0xD4C8> UnknownD4C8; ///< Unmapped bytes before Fade.
+        Padding<0xD5A0 - 0xD4C8> UnknownD4C8; ///< Unmapped bytes before the colour gains.
+        /// Red, green and blue multipliers used at 0x17638D, 0x1763C4 and 0x1763FB.
+        std::array<float, 3> GammaGains;
+        Padding<4> UnknownD5AC; ///< Fourth lane of the vector store, unused by the ramp.
         /// Fraction of the picture visible, from black at zero to fully shown at one.
         ///
         /// @note The screen's fade, from 0 for black to 1 for shown, which the front end's transitions set
@@ -91,7 +94,8 @@ namespace black
         }
     };
 
-    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4 && offsetof(Display, Brightness) == 0xD5B4);
+    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4);
+    static_assert(offsetof(Display, GammaGains) == 0xD5A0 && offsetof(Display, Fade) == 0xD5B0 && offsetof(Display, Brightness) == 0xD5B4);
 
     /// A D3DGAMMARAMP: what each level of red, green and blue is shown as.
     struct GammaRamp
@@ -100,6 +104,8 @@ namespace black
         std::array<std::uint8_t, 256> Green; ///< Output intensity for each input green level.
         std::array<std::uint8_t, 256> Blue;  ///< Output intensity for each input blue level.
     };
+
+    static_assert(sizeof(GammaRamp) == 0x300);
 
     /// The viewport the game draws into, in pixels of its 640 by 480 frame.
     struct Viewport

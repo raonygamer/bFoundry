@@ -234,6 +234,7 @@ add_library(bFoundry SHARED
     src/translation/CollisionVertex.cpp
     src/translation/amd64/CollisionVertex.cpp
     src/translation/FloatToInteger.cpp
+    src/translation/GammaRampCache.cpp
     src/translation/SineCosine.cpp
     src/translation/TranslationRules.cpp
     src/ui/ClipGeometry.cpp

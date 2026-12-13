@@ -1,6 +1,6 @@
 #include <foundry/translation/CollisionVertex.hpp>
 
-#include <array>
+#include <foundry/translation/CodeHash.hpp>
 
 namespace foundry::translation
 {
@@ -23,13 +23,7 @@ namespace foundry::translation
 
         constexpr std::uint64_t USA = 0x5D9C8394A8AF26FB;
         constexpr std::uint64_t EU = 0xB5D55BA16DEADF1B;
-        constexpr std::uint64_t FNVOffset = 14695981039346656037ULL;
-        constexpr std::uint64_t FNVPrime = 1099511628211ULL;
-        std::uint64_t hash = FNVOffset;
-        for (const auto byte : bjit::guest::Load<std::array<std::uint8_t, Bytes>>(start))
-        {
-            hash = (hash ^ byte) * FNVPrime;
-        }
+        const std::uint64_t hash = CodeHash<Bytes>(start);
         return hash == USA || hash == EU ? Instructions : 0;
     }
 }

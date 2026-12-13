@@ -24,7 +24,8 @@ namespace foundry::translation
     }
 
     TranslationRules::TranslationRules(bjit::guest::Machine& guestMachine) :
-        machine(guestMachine)
+        machine(guestMachine),
+        gammaRamp(guestMachine)
     {
         rules.push_back(guestMachine.AddTranslationRule(std::make_shared<SineCosine>()));
         rules.push_back(guestMachine.AddTranslationRule(std::make_shared<CollisionVertex>(CollisionVertexStart)));
