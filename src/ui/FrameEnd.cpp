@@ -15,6 +15,9 @@ namespace foundry::ui
 {
     namespace
     {
+        /// A thread earns the title role on its first visit to the frame hook.
+        thread_local bool Identified = false;
+
         /// The game's loop at the frame's end, once the scene is finished and before the
         /// display.
         ///
@@ -35,7 +38,6 @@ namespace foundry::ui
         }
         hooks.HookInstruction(SceneFinished.Address + AfterFinish, [this](bjit::hook::InstructionContext&)
         {
-            thread_local bool Identified = false;
             if (!Identified)
             {
                 runner::platform::IdentifyThisThread("Title Thread");
