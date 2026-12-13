@@ -33,6 +33,10 @@ namespace foundry::hooks
         /// Keeps responsibility for removal with a single group.
         OwnedHookGroup& operator=(const OwnedHookGroup&) = delete;
 
+        /// @param id Registration returned by the machine's hook manager.
+        /// @return Whether this group installed it.
+        bool Owns(bjit::hook::ID id) const;
+
         using HookGroup::HookFunction;
         using HookGroup::HookInstruction;
         using HookGroup::HookReturn;
@@ -60,7 +64,7 @@ namespace foundry::hooks
 
     private:
         bjit::guest::Machine& machine;     ///< Supplies the hook manager through the group's destruction.
-        std::mutex mutex;                  ///< Serializes recording registrations made by different threads.
+        mutable std::mutex mutex;          ///< Serializes recording registrations made by different threads.
         std::vector<bjit::hook::ID> hooks; ///< Registration IDs in installation order.
     };
 }

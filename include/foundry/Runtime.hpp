@@ -164,6 +164,13 @@ namespace foundry
             return mods;
         }
 
+        /// @param id Machine rule registration.
+        /// @return Whether this rule belongs to the runtime.
+        bool OwnsRule(bjit::translate::RuleID id) const
+        {
+            return translation && translation->Owns(id);
+        }
+
         /// @return Whether the window loop can display the instruction inspector.
         bool HasInstructionPanel() const noexcept
         {
@@ -195,7 +202,6 @@ namespace foundry
         ui::FrontEndPageRegistry pages;
         /// Mission commands and hooks used by the F7 overlay.
         std::unique_ptr<debug::MissionTools> missionTools;
-        std::unique_ptr<ui::debug::InstructionPanel> inspector; ///< Independent inspector owned by the window thread.
         /// F7 panel removed from the stack before the underlying pages.
         std::unique_ptr<ui::debug::DebugOverlay> debug;
         /// F8 and F9 overlays removed before the other screens.
@@ -203,7 +209,8 @@ namespace foundry
         mods::ModManager mods; ///< Mod lifetimes ending before the services their callbacks use.
         /// Starts and stops affected mods on gameplay transitions, detached before mod shutdown.
         mods::GameplayWatch gameplay;
-        mods::ModImports imports; ///< Package picker and staging work completed before the manager is destroyed.
+        mods::ModImports imports;                               ///< Package picker and staging work completed before the manager is destroyed.
+        std::unique_ptr<ui::debug::InstructionPanel> inspector; ///< Independent inspector owned by the window thread.
     };
 
     /// Provides access to runtime services from mod startup through shutdown.

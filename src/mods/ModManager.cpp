@@ -347,6 +347,23 @@ namespace foundry::mods
         return true;
     }
 
+    std::optional<std::string> ModManager::GetHookOwner(bjit::hook::ID id) const
+    {
+        for (const auto& mod : started)
+        {
+            if (mod->Hooks && mod->Hooks->Owns(id))
+            {
+                return std::string(mod->Context->ID);
+            }
+        }
+        return std::nullopt;
+    }
+
+    bool ModManager::SetHookEnabled(bjit::hook::ID id, bool enabled)
+    {
+        return GetHookOwner(id) && runner.Machine->GetHookManager().SetEnabled(id, enabled);
+    }
+
     bool ModManager::IsStarted(const std::string& reference) const
     {
         return reference == runtime.ID || reference == runtime.UUID || std::ranges::any_of(started, [&](const std::unique_ptr<LoadedMod>& mod)

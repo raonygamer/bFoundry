@@ -14,7 +14,11 @@ The tabs are MISSIONS, PLAYER, ENEMIES, FILMS, PAGES, SETTINGS and CPU. PLAYER a
 
 ## CPU
 
-Start with `--debugger --gpu-threads=2`. Open INSTRUCTION DEBUGGER for a running view or press F6 to request a stop on all threads from anywhere. The inspector also opens on a breakpoint. The window loop redraws the same ruler and selector components with its own font atlas, without entering the game. F5, F7 or Escape resumes all threads and returns to the previous view.
+In an ordinary run, select Magnum T1, Magnum T2 and each translation rule independently. These session choices affect new translations. REBUILD CACHED CODE asks for confirmation before retiring all active translations. Code already running may finish. Old blocks remain allocated until exit, so prefer targeted invalidation for repeated experiments.
+
+HOOKS lists registrations by owner and guest address. Managed hooks from started mods appear first. Toggling one preserves its place in the registration order. The callback remains owned by the mod even while disabled. Internal and unmanaged hooks are read-only here. Mods can use `GetRuntime().GetMods().GetHookOwner(id)` and `SetHookEnabled(id, enabled)` on the title thread.
+
+For instruction stops, start with `--debugger --gpu-threads=2`. Open INSTRUCTION DEBUGGER for a running view or press F6 to request a stop on all threads from anywhere. The inspector also opens on a breakpoint. The window loop redraws the same ruler and selector components with its own font atlas, without entering the game. F5, F7 or Escape resumes all threads and returns to the previous view.
 
 Use Up and Down or click a thread. PENDING beside H and an address means the thread is in a host call. It can stop when it returns to the guest. RUN ONE can release a thread another is waiting for. F11 steps into a call, F10 steps over, and Shift+F11 steps out. Select the instruction rate and press PACE to run the selected thread slowly.
 

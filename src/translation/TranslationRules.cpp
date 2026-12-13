@@ -10,6 +10,7 @@
 
 #include <bjit/guest/Machine.hpp>
 
+#include <algorithm>
 #include <array>
 #include <memory>
 
@@ -34,6 +35,11 @@ namespace foundry::translation
             rules.push_back(guestMachine.AddTranslationRule(std::make_shared<FloatToInteger>(FloatToIntegerEntry.Address)));
         }
         Logger::Info("translation: {} rules", rules.size());
+    }
+
+    bool TranslationRules::Owns(bjit::translate::RuleID id) const
+    {
+        return std::ranges::contains(rules, id);
     }
 
     TranslationRules::~TranslationRules()

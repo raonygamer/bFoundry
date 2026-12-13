@@ -2,6 +2,7 @@
 
 #include <foundry/Title.hpp>
 
+#include <algorithm>
 #include <ranges>
 #include <utility>
 
@@ -35,6 +36,12 @@ namespace foundry::hooks
         {
             (void)manager.Unhook(id);
         }
+    }
+
+    bool OwnedHookGroup::Owns(bjit::hook::ID id) const
+    {
+        std::scoped_lock lock(mutex);
+        return std::ranges::contains(hooks, id);
     }
 
     void OwnedHookGroup::HookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook)

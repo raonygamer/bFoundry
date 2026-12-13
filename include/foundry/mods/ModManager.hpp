@@ -82,6 +82,17 @@ namespace foundry::mods
         /// @return One entry per selected installation with dependencies and load problems.
         std::vector<ModEntry> GetEntries() const;
 
+        /// @param id Hook in the current machine.
+        /// @return A copy of the running mod's ID, or no value for internal or unmanaged hooks.
+        /// @note Call on the title thread, as for GetEntries.
+        std::optional<std::string> GetHookOwner(bjit::hook::ID id) const;
+
+        /// @param id Registration of a running mod.
+        /// @param enabled Whether new calls should enter its callback.
+        /// @return False if the registration was removed or belongs to no running mod.
+        /// @note Call on the title thread. This never toggles the frame and input hooks hosting the overlay.
+        bool SetHookEnabled(bjit::hook::ID id, bool enabled);
+
         /// Saves a choice, enabling required dependencies too, then applies available live changes.
         ///
         /// @param uuid Selected installation's UUID.

@@ -23,7 +23,10 @@
 #include <foundry/ui/scene/components/Text.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/Runner.hpp>
 #include <foundry/Runtime.hpp>
+
+#include <bjit/Magnum.hpp>
 
 #include <runner/Input.hpp>
 
@@ -262,6 +265,13 @@ namespace foundry::ui::debug
             /// @return True to consume Back.
             bool Back() override
             {
+                if (tab == Tab::CPU && showingHooks)
+                {
+                    showingHooks = false;
+                    refill = true;
+                    PlaySound(black::FrontEnd::Sound::Collapse);
+                    return true;
+                }
                 if (tab == Tab::Settings && settings.Back())
                 {
                     refill = true;
@@ -300,10 +310,14 @@ namespace foundry::ui::debug
                 tickPhase = std::fmod(tickPhase + time.Delta * TickSpacing / TickCycle, TickSpacing);
                 GetNodes().Edit<RulerTicks>(ticks)->Offset = tickPhase;
                 // Not from a row's selection, which the rows would go under.
+                if (tab == Tab::CPU && modRevision != GetRuntime().GetMods().GetRevision())
+                {
+                    refill = true;
+                }
                 if (std::exchange(refill, false))
                 {
                     FillList();
-                    if (tab == Tab::Settings && !rows.empty())
+                    if ((tab == Tab::Settings || tab == Tab::CPU) && !rows.empty())
                     {
                         quiet = true;
                         Focus(GetNodes().Parent(rows.front().Label));
@@ -571,6 +585,8 @@ namespace foundry::ui::debug
                 settings.Close();
                 refill = false;
                 noticeText.clear();
+                showingHooks = false;
+                confirmRetire = false;
                 tab = opened;
                 sincePages = PagesEvery;
                 for (const TabButton& button : tabs)
@@ -620,24 +636,7 @@ namespace foundry::ui::debug
                 switch (tab)
                 {
                 case Tab::CPU:
-                    if (GetRuntime().HasInstructionPanel())
-                    {
-                        AddRow(list, "INSTRUCTION DEBUGGER", []
-                        {
-                            GetRuntime().OpenInstructionPanel();
-                            return Outcome::Sounded;
-                        }, []
-                        {
-                            return "F6  PAUSE ALL";
-                        });
-                    }
-                    else
-                    {
-                        AddRow(list, "START WITH --debugger --gpu-threads=2 FOR INSTRUCTION STOPS", []
-                        {
-                            return Outcome::Refused;
-                        });
-                    }
+                    FillCPU();
                     break;
                 case Tab::Missions:
                     FillMissions();
@@ -669,6 +668,159 @@ namespace foundry::ui::debug
                             tree.Edit<Selectable>(first)->Up = button.Node;
                         }
                     }
+                }
+            }
+
+            /// Presents a translation stage without changing translations in flight.
+            ///
+            /// @param first True for guest rewriting and false for host lowering.
+            void AddStage(bool first)
+            {
+                using namespace bjit::magnum;
+                AddRow(list, first ? "MAGNUM T1   /   GUEST" : "MAGNUM T2   /   HOST", [this, first]
+                {
+                    const Mode mode = GetMode();
+                    const bool guest = first ? !UsesT1(mode) : UsesT1(mode);
+                    const bool host = first ? UsesT2(mode) : !UsesT2(mode);
+                    const Mode single = guest ? Mode::T1Only : Mode::T2Only;
+                    if (guest == host)
+                    {
+                        SetMode(guest ? Mode::AtTranslation : Mode::Off);
+                    }
+                    else
+                    {
+                        SetMode(single);
+                    }
+                    confirmRetire = false;
+                    noticeText = "New translations use these stages. Rebuild to apply them to cached code.";
+                    return Outcome::Acted;
+                }, [first]
+                {
+                    const Mode mode = GetMode();
+                    return OnOff(first ? UsesT1(mode) : UsesT2(mode));
+                });
+            }
+
+            /// Builds the title-thread controls. Instruction stops are always handled by the window loop.
+            void FillCPU()
+            {
+                modRevision = GetRuntime().GetMods().GetRevision();
+                if (showingHooks)
+                {
+                    FillHooks();
+                    return;
+                }
+                auto& machine = *GetRunner().Machine;
+                noticeText = "Translation changes affect new blocks. Rebuilding also retires cached code.";
+                if (GetRuntime().HasInstructionPanel())
+                {
+                    AddRow(list, "INSTRUCTION DEBUGGER", []
+                    {
+                        GetRuntime().OpenInstructionPanel();
+                        return Outcome::Sounded;
+                    }, []
+                    {
+                        return "F6  PAUSE ALL";
+                    });
+                }
+                else
+                {
+                    AddRow(list, "INSTRUCTION DEBUGGER", [this]
+                    {
+                        noticeText = "Start with --debugger --gpu-threads=2 to pause and step.";
+                        return Outcome::Refused;
+                    }, []
+                    {
+                        return "REQUIRES --debugger";
+                    });
+                }
+                AddRow(list, "HOOKS", [this]
+                {
+                    showingHooks = true;
+                    confirmRetire = false;
+                    refill = true;
+                    return Outcome::Acted;
+                });
+                if (machine.GetDebugger())
+                {
+                    noticeText = "Instruction debugging preserves guest boundaries. Magnum and translation rules are off.";
+                    return;
+                }
+                AddStage(true);
+                AddStage(false);
+                listedRules = machine.GetTranslationRules();
+                for (auto& rule : listedRules)
+                {
+                    const auto label = std::format("RULE   /   {}   /   {}", GetRuntime().OwnsRule(rule.ID) ? "bFoundry" : "external", rule.Name);
+                    AddRow(list, label, [this, &rule, &machine]
+                    {
+                        if (!machine.SetTranslationRuleEnabled(rule.ID, !rule.Enabled))
+                        {
+                            refill = true;
+                            return Outcome::Refused;
+                        }
+                        rule.Enabled = !rule.Enabled;
+                        confirmRetire = false;
+                        noticeText = "New translations use this rule selection. Rebuild to apply it to cached code.";
+                        return Outcome::Acted;
+                    }, [&rule]
+                    {
+                        return OnOff(rule.Enabled);
+                    });
+                }
+                AddRow(list, "REBUILD CACHED CODE", [this, &machine]
+                {
+                    if (!confirmRetire)
+                    {
+                        confirmRetire = true;
+                        noticeText = "Select again to retire all blocks. Old code stays allocated until exit.";
+                        return Outcome::Acted;
+                    }
+                    confirmRetire = false;
+                    machine.Retranslate(0, UINT32_MAX);
+                    noticeText = "Cache retired. Blocks rebuild as the game reaches them.";
+                    return Outcome::Acted;
+                }, [this]
+                {
+                    return confirmRetire ? "CONFIRM" : "";
+                });
+            }
+
+            /// Only hooks installed by live mods through their managed groups are editable from the title.
+            void FillHooks()
+            {
+                noticeText = "Changing hooks can disrupt a mod. Internal and unmanaged hooks are read-only.";
+                AddRow(list, "BACK TO CPU", [this]
+                {
+                    showingHooks = false;
+                    refill = true;
+                    return Outcome::Acted;
+                });
+                listedHooks = GetRunner().Machine->GetHookManager().GetHooks();
+                auto& mods = GetRuntime().GetMods();
+                std::stable_partition(listedHooks.begin(), listedHooks.end(), [&mods](const auto& hook)
+                {
+                    return mods.GetHookOwner(hook.ID).has_value();
+                });
+                for (auto& hook : listedHooks)
+                {
+                    const auto owner = mods.GetHookOwner(hook.ID);
+                    const auto symbol = GetRuntime().GetSymbols().At(hook.Address);
+                    const auto label = std::format("{}  /  {}  {:08X}  {}  #{}", owner.value_or("INTERNAL"), hook.Instruction ? "INS" : "CALL", hook.Address, symbol ? symbol->GetName() : "", std::to_underlying(hook.ID));
+                    AddRow(list, label, [this, &mods, &hook]
+                    {
+                        if (!mods.SetHookEnabled(hook.ID, !hook.Enabled))
+                        {
+                            noticeText = "This hook has no active mod owner. Its registration was left alone.";
+                            return Outcome::Refused;
+                        }
+                        hook.Enabled = !hook.Enabled;
+                        noticeText = std::format("Hook #{} is {}. Existing calls can finish.", std::to_underlying(hook.ID), OnOff(hook.Enabled));
+                        return Outcome::Acted;
+                    }, [&hook, editable = owner.has_value()]
+                    {
+                        return editable ? OnOff(hook.Enabled) : "LOCKED";
+                    });
                 }
             }
 
@@ -1350,30 +1502,35 @@ namespace foundry::ui::debug
                 }
             }
 
-            FrontEndPageRegistry& pages;              ///< Borrowed registry used by the native page toggle.
-            foundry::debug::MissionTools& tools;      ///< Borrowed runtime controls for the current mission.
-            options::OptionNavigator settings;        ///< Saves and releases the current page on exit.
-            options::OptionPage* shownPage = nullptr; ///< Page identity for detecting a removed mod tab.
-            std::uint64_t languageRevision = 0;       ///< Captions shown by the current list.
-            std::optional<Point> click;               ///< Pointer position during activation of a value.
-            TextFont font;                            ///< Selected native or game face for labels.
-            Tab tab = Tab::Missions;                  ///< Category currently displayed.
-            std::vector<TabButton> tabs;              ///< Focusable controls in tab order.
-            std::vector<Row> rows;                    ///< Current list controls in display order.
-            NodeID panel;                             ///< Parent of the complete overlay and hit area for leaving focus.
-            NodeID ticks;                             ///< Scrolling graduations beside the controls.
-            float tickPhase = 0.f;                    ///< Vertical offset within a single tick spacing.
-            NodeID gameStatus;                        ///< Text summarizing the current game state.
-            NodeID pageStatus;                        ///< Text identifying the active page.
-            NodeID filmStatus;                        ///< Text identifying current playback.
-            NodeID notice;                            ///< Label for feedback on an unavailable action.
-            std::string noticeText;                   ///< Feedback retained until the next refresh or replacement.
-            NodeID view;                              ///< Clip restricting drawing to the visible list.
-            NodeID list;                              ///< Stack translated within the viewport.
-            float scroll = 0.f;                       ///< Current vertical scroll distance in canvas units.
-            NodeID focused;                           ///< Previous focus used to detect a move requiring scrolling.
-            bool pointerMoved = false;                ///< Whether the pointer moved or clicked on the previous update.
-            std::vector<std::string> listedPages;     ///< Snapshot of the last page enumeration.
+            FrontEndPageRegistry& pages;                           ///< Borrowed registry used by the native page toggle.
+            foundry::debug::MissionTools& tools;                   ///< Borrowed runtime controls for the current mission.
+            options::OptionNavigator settings;                     ///< Saves and releases the current page on exit.
+            options::OptionPage* shownPage = nullptr;              ///< Page identity for detecting a removed mod tab.
+            std::uint64_t languageRevision = 0;                    ///< Captions shown by the current list.
+            std::optional<Point> click;                            ///< Pointer position during activation of a value.
+            TextFont font;                                         ///< Selected native or game face for labels.
+            Tab tab = Tab::Missions;                               ///< Category currently displayed.
+            bool showingHooks = false;                             ///< CPU subpage for active hook registrations.
+            bool confirmRetire = false;                            ///< Whether the next rebuild request should retire all blocks.
+            std::uint64_t modRevision = 0;                         ///< Mod catalog revision of the current CPU page.
+            std::vector<bjit::hook::Info> listedHooks;             ///< Installation snapshots, never borrowed callbacks.
+            std::vector<bjit::guest::TranslationRule> listedRules; ///< Rule snapshot in matching order.
+            std::vector<TabButton> tabs;                           ///< Focusable controls in tab order.
+            std::vector<Row> rows;                                 ///< Current list controls in display order.
+            NodeID panel;                                          ///< Parent of the complete overlay and hit area for leaving focus.
+            NodeID ticks;                                          ///< Scrolling graduations beside the controls.
+            float tickPhase = 0.f;                                 ///< Vertical offset within a single tick spacing.
+            NodeID gameStatus;                                     ///< Text summarizing the current game state.
+            NodeID pageStatus;                                     ///< Text identifying the active page.
+            NodeID filmStatus;                                     ///< Text identifying current playback.
+            NodeID notice;                                         ///< Label for feedback on an unavailable action.
+            std::string noticeText;                                ///< Feedback retained until the next refresh or replacement.
+            NodeID view;                                           ///< Clip restricting drawing to the visible list.
+            NodeID list;                                           ///< Stack translated within the viewport.
+            float scroll = 0.f;                                    ///< Current vertical scroll distance in canvas units.
+            NodeID focused;                                        ///< Previous focus used to detect a move requiring scrolling.
+            bool pointerMoved = false;                             ///< Whether the pointer moved or clicked on the previous update.
+            std::vector<std::string> listedPages;                  ///< Snapshot of the last page enumeration.
             /// Last observed AI slots and their body identities.
             std::vector<std::pair<std::uint32_t, const black::Character*>> listedBrains;
             /// The character the ENEMIES tab shows, by its brain's index.

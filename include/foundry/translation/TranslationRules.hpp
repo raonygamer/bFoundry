@@ -23,6 +23,9 @@ namespace foundry::translation
         ///
         /// @param guestMachine Translator for the running release, kept alive until the rules are removed.
         explicit TranslationRules(bjit::guest::Machine& guestMachine);
+        /// @param id Registration in the current machine.
+        /// @return Whether the runtime installed the rule.
+        bool Owns(bjit::translate::RuleID id) const;
         /// Withdraws all rules from the machine.
         ~TranslationRules();
 
