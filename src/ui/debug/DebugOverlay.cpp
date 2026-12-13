@@ -556,7 +556,7 @@ namespace foundry::ui::debug
                     tree.Add<Fill>(underline, Fill{ .Tint = Shaded });
                     tree.Add<Selectable>(node, MakeSelectable([this, of]
                     {
-                        PlaySound(black::FrontEnd::Sound::Map);
+                        Scrolled();
                         Show(of);
                     }, [this, selector]
                     {
