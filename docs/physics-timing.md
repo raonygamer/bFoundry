@@ -186,7 +186,50 @@ The console pair had identical body data at handoff. The frame-clock runs had sl
 
 #### First-step lift
 
-The initial lift survives the angular experiment. In an uncapped 0.242 ms first step, bodies 34 and 33 started with a signed separation of −51.86 mm along the contact normal (0.292, −0.950, −0.108). Summing changes to body 33's direct Y translation over ten iterations gave +38.154 mm from row 20 and +0.006 mm from row 21. Both rows pair those same bodies. Together they account for XMM3's +38.160 mm. With the trial calculation the first step took 0.223 ms and those rows still produced +38.159 mm. The first lift here comes from self-contact. This explains one term on one step, with the subsequent rebound still to trace.
+The initial lift survives the angular experiment. In an uncapped 0.242 ms first step, bodies 34 and 33 started with a signed separation of −51.86 mm along the contact normal (0.292, −0.950, −0.108). Summing changes to body 33's direct Y translation over ten iterations gave +38.154 mm from row 20 and +0.006 mm from row 21. Both rows pair those same bodies. Together they account for XMM3's +38.160 mm. With the trial calculation the first step took 0.223 ms and those rows still produced +38.159 mm. The first lift here comes from self-contact. The next section follows the same pair by joint links as the body IDs change between runs.
+
+### From the first contact to the rebound
+
+**The floor supplies the net upward impulse.** Self-contact moves individual bodies apart and changes how they load the floor. The jump continues after the initial overlap clears. In one uncapped run the centre of mass rose 52.36 cm in 212 ms. Direct position corrections accounted for 2.10 cm of that rise. The rest came through the motion term.
+
+Repeat the Checkerboard setup above with bRunner `7fec1ae` and bFoundry `980fc52`. These offscreen runs used 960 × 540 at 50% render resolution. Record at least 480 ms of simulated time. For each step compute the centre of mass of the 13 linked bodies using the reciprocals of the inverse masses in the prepared joint rows at +0xEC and +0x13C. Count each ID once. Divide each body's saved linear displacement by that step's duration before averaging velocities. The last column is an absolute height above the floor.
+
+| Timing | Upward speed after update 1 | Rise of centre of mass to peak | Highest individual centre |
+| --- | ---: | ---: | ---: |
+| Console 30 | 0.315 m/s | 3.44 cm | 0.318 m |
+| Frame clock 30 | 0.324 m/s | 3.45 cm | 0.319 m |
+| Frame clock 120 | 0.852 m/s | 9.88 cm | 0.487 m |
+| Uncapped, three runs | 3.43–3.46 m/s | 44.90–52.36 cm | 1.283–1.322 m |
+
+#### Before contact generation
+
+The USA handoff at `0xDF31A` calls `0xDF080`. It constructs the assembly and calls `0xDEF30` to populate 13 fixtures from the animation transforms. The call at `0xDF32A` registers the assembly in mode 4. Compare the **body centres** just after registration of the bodies at `0x7C566`, at wake (`0x7BF24`), before pair generation (`0x7DAE0`) and at the first solve. In the instrumented registration run all 13 positions agreed to within 0.001 mm. Fixture origins and body centres can differ.
+
+In the 2,734-step uncapped trace the IDs were 28–40 and the fixed floor was 11. The deepest floor contact on body 29 started 61.04 mm below the plane. The anchors of joint 1 were already 22.39 cm apart. The game starts solving a pose with both floor penetration and mismatched anchors.
+
+#### Accounting for vertical motion
+
+Capture the unprepared contacts at `0x75650`, prepared rows at `0x7565C`, solved rows and accumulators at `0x75696` and integrated bodies at `0x756CA`. The change in each row's accumulated response across all iterations gives its net contribution. For contacts use +0x50 with the three response vectors at +0x70, +0x80 and +0x90. The fourth lane acts along the first vector for direct correction. For joints use the first three lanes at +0x80 with vectors at +0xB0, +0xC0 and +0xD0. Multiply by inverse mass, adding for A and subtracting for an active B. Sum by body before weighting. All contact and joint sums agreed with the measured linear and direct accumulators within 0.001 mm. Replaying the original 32-bit combined solve from each update's inputs matched all 13 accumulator records byte for byte across 8,113 baseline updates.
+
+1. In the first **0.189 ms** step the overlap of bodies 33 and 32 moved body 32 up 38.16 mm directly. Their signed separation on successive updates was −51.87, −22.00, −2.02 and +0.01 mm. The pair's direct lift on body 32 fell to 9.90, 0.63 and 0 mm. Internal contributions cancel in the mass-weighted sum before individual limits.
+2. Floor contacts added **4.08 mm of linear displacement** to the centre of mass in that first step. Dividing by the short step gives +21.61 m/s before damping and limits. Rows 23, 33 and 15 on bodies 33, 28 and 35 accounted for +11.01, +5.44 and +3.68 m/s respectively. The centre of mass left the step at **+3.46 m/s**. The 19.55 mm direct correction is separate. The following step lasted 3.108 ms and started with that same +3.46 m/s after rescaling.
+3. During updates 8–82, ending at 19.90 ms, the floor supplied a further +3.67 m/s before damping and limits. Bodies 37, 35 and 39 accounted for nearly all of it. On update 41, joint 8 pulled body 37 down by 0.70 m/s while its floor contact pushed up by 0.65 m/s. The other end of the joint received the opposite impulse. The centre of mass was still rising at 3.95 m/s at 49.89 ms, slowing to 0.31 m/s by 199.89 ms.
+
+#### Controlled checks
+
+With the same first-step inputs, omit the fixed rows in an offline replay. The pre-limit vertical speed falls from +21.60 to −0.008 m/s. Omitting only self-contacts leaves +5.14 m/s. These are separate re-solves. Removing a row changes the reactions at the other rows.
+
+The following checks each used a separate uncapped run. They isolate effects and do not change normal play.
+
+| Test | Vertical speed after update 1 | Rise to peak from that run's start |
+| --- | ---: | ---: |
+| Lift all fixtures 6.5 cm before registration to clear the floor | −0.020 m/s | 35.57 cm |
+| Scale positive contact separation corrections in both targets by the console step fraction | +0.544 m/s | 52.84 cm |
+| Separate direct correction from motion in the combined solver | +0.459 m/s | 22.51 cm |
+| Finite rotation experiment alone | +3.480 m/s | 55.23 cm |
+| Separate correction and use finite rotation | +0.257 m/s | 54.95 cm |
+
+For the separation test subtract the positive penetration term at +0x6C from +0x60, retain +0x6C, and omit the addition of direct correction into relative motion at `0x77020`. In the last run the centre of mass reached +4.12 m/s by 50 ms as the floor continued to supply upward impulses. With separation alone, also suppressing the joint anchor error at `0x78B17` and zeroing the six prepared angular targets reduced the rise to 2.08 cm. That control sacrifices joint behaviour. It shows why a test must follow the coupled joints and floor contacts for the full rebound. Neither a smaller first movement nor the finite rotation change establishes a fix.
 
 ### Veblensk comparison with xemu
 
@@ -207,6 +250,6 @@ For the closest pair, subtract the first body's position and fit one yaw rotatio
 
 - Follow the animation into the initial body transforms. In the console reference the two anchors of joint 1 were already 22.5 cm apart at handoff. Compare the same animation on a known earlier build before attributing this to a regression. A native replay beginning at the solver cannot establish how the pose was produced.
 - Check the finite rotation calculation on other animations, joint types, simultaneous limits, sleeping bodies and near-zero derivatives. Compare the same inputs over a full fall. Keep the early self-contact and later angular snaps as separate measurements.
-- For the rebound, trace the 34–33 contact through the next steps. Compare changes to the direct correction with the carried velocity when step length changes. Check whether the separation closes again and which rows supply the later lift.
+- For the rebound, compare how the animation and physics skeletons place the two anchors of each joint. Test how to restore joint alignment without repeatedly accelerating bodies against the floor. Measure centre-of-mass velocity through the peak, anchor separation, floor penetration and the settled pose together.
 - For the slide, follow the movement vector from `0x1CC6AB` into the character sweep. Capture the requested displacement, contact normal, remaining distance and tangent after each hit, starting with the uninterrupted wall. Repeat at the ±3° seam and on the upper stair edge. A change to collision resolution must preserve free walking and avoid opening the blocked corner.
 - For settling, compare the per-body counter at ESI + 0xAC with the sequence of over-limit resets and previous-motion comparisons. Verify that any proposed change preserves the cube's rest height and releases the body when it should.
