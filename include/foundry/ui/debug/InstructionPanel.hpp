@@ -159,6 +159,7 @@ namespace foundry::ui::debug
         std::vector<Button> buttons;                           ///< Controls for the last displayed frame.
         std::atomic<bool> dismissed = false;                   ///< External resume request.
         std::atomic<bool> requested = false;                   ///< F7 tab request from the title.
+        bool watching = false;                                 ///< Display without capturing gameplay controls.
         bool visible = false;                                  ///< Input and presentation ownership.
         scene::Point pointer = {};                             ///< Cursor in logical coordinates.
         scene::Point size = {};                                ///< Logical panel extent.

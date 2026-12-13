@@ -73,7 +73,7 @@ namespace foundry::input
         {
             keys.TurnWheel(motion.Wheel);
             device.Desktop();
-            if (!IsRelativeMode())
+            if (IsMenu() || !IsRelativeMode())
             {
                 if (motion.Wheel != 0 && !IsInputReserved())
                 {

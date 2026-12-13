@@ -51,7 +51,9 @@ namespace foundry::debug::http
             JSON result = {
                 { "mission", game->IsInMission() },
                 { "front_end", game->IsInFrontEnd() },
-                { "level", game->Level },
+                { "level", tools.GetLevels().Current() },
+                { "resource_level", game->Level },
+                { "ready", LevelRegistry::Ready() != nullptr },
                 { "stage", game->Stage },
                 { "difficulty", game->Difficulty },
                 { "recording", tools.GetPhysics().IsRecording() },
@@ -160,19 +162,43 @@ namespace foundry::debug::http
         }
 
         /// @param command Box operation or platform command.
-        /// @param scene Live session.
+        /// @param tools Live level and experiment services.
         /// @return Action result or new session ID.
-        JSON Experiment(const Command& command, CollisionScene& scene)
+        JSON Experiment(const Command& command, MissionTools& tools)
         {
+            auto& scene = tools.GetScene();
             const auto& args = command.Arguments;
             const auto action = args.at("action").get<std::string>();
+            if (action == "load" || action == "unload" || action == "travel" || action == "teleport")
+            {
+                auto& units = tools.GetUnits();
+                const auto id = command.Number("unit");
+                if (id > UINT8_MAX)
+                    throw std::invalid_argument("unit");
+                const auto unit = static_cast<int>(id);
+                if (action == "travel")
+                    return { { "ok", units.Travel(unit) } };
+                if (action == "teleport")
+                    return { { "ok", units.Teleport(unit) } };
+                return { { "ok", units.Stream(unit, action == "load") } };
+            }
+            if (action == "prop")
+                return { { "ok", tools.GetLevels().PlaceProp(command.Number("model"), Vector(args.at("position"))) } };
+            if (action == "clear_props")
+            {
+                tools.GetLevels().ClearProps();
+                return { { "ok", true } };
+            }
+            if (action == "pickup")
+                return { { "ok", tools.GetLevels().Spawn({ command.Number("kind"), command.Number("variant"), Vector(args.at("position")) }) } };
             if (action == "start")
                 return { { "ok", scene.Start() } };
             if (action == "reset")
                 return { { "ok", scene.Reset() } };
             if (action == "clear")
             {
-                scene.Clear();
+                tools.GetLevels().ClearProps();
+                scene.ClearExperiment();
                 return { { "ok", true } };
             }
             if (action == "add")
@@ -202,6 +228,10 @@ namespace foundry::debug::http
             {
                 const auto level = MissionTools::GetLevel(index);
                 result.push_back({ { "level", level }, { "name", MissionTools::GetLevelName(level) }, { "ready", tools.CheckMission(level) == MissionStatus::Ready } });
+            }
+            for (const auto& [id, level] : tools.GetLevels().Entries())
+            {
+                result.push_back({ { "level", id }, { "name", level.Name }, { "resource_level", level.Resources }, { "ready", tools.CheckMission(id) == MissionStatus::Ready } });
             }
             return result;
         }
@@ -275,6 +305,14 @@ namespace foundry::debug::http
         if (Name == "scene")
         {
             JSON result = { { "active", tools.GetScene().IsActive() }, { "boxes", JSON::array() } };
+            if (const auto* world = LevelRegistry::Ready())
+            {
+                result["available_props"] = { tools.GetLevels().AvailableProps(0), tools.GetLevels().AvailableProps(1) };
+                result["unit"] = world->Unit;
+                result["units"] = world->Definition->UnitCount;
+                for (const auto& slot : world->Slots)
+                    result["slots"].push_back({ { "resident", slot.Resident }, { "requested", slot.Requested }, { "active", slot.Active != 0 }, { "settled", slot.IsSettled() } });
+            }
             for (const auto& box : tools.GetScene().GetBoxes())
             {
                 result["boxes"].push_back({
@@ -289,7 +327,7 @@ namespace foundry::debug::http
             return result;
         }
         if (Name == "experiment")
-            return Experiment(*this, tools.GetScene());
+            return Experiment(*this, tools);
         if (Name == "spawns")
         {
             auto result = JSON::array();
@@ -331,6 +369,14 @@ namespace foundry::debug::http
             auto& player = tools.GetPlayer();
             if (action == "heal")
                 return { { "ok", player.Heal() } };
+            if (action == "health")
+                return { { "ok", player.SetHealth(Scalar(Arguments.at("fraction"))) } };
+            if (action == "mark")
+                return { { "ok", player.Mark() } };
+            if (action == "recall")
+                return { { "ok", player.Recall() } };
+            if (action == "move")
+                return { { "ok", player.Move(Vector(Arguments.at("position")), Scalar(Arguments.at("heading"))) } };
             if (action == "move_to_camera")
                 return { { "ok", player.MoveToCamera() } };
             const bool enabled = Arguments.at("enabled").get<bool>();

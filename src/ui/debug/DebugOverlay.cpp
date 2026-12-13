@@ -1,6 +1,8 @@
+#include <foundry/black/PickupManager.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
 #include <foundry/ui/debug/PerformanceView.hpp>
 #include <foundry/ui/debug/PhysicsView.hpp>
+#include <foundry/ui/debug/WorldRay.hpp>
 
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Black.hpp>
@@ -55,11 +57,11 @@ namespace foundry::ui::debug
 
         constexpr float RailInset = 6.f; ///< Offset from the panel edge to the ruler.
         /// Insets around the panel contents.
-        constexpr Edges FramePadding = { 22.f, 6.f, 12.f, 10.f };
-        constexpr float RowHeight = 25.f; ///< Height of a selectable entry in canvas units.
+        constexpr Edges FramePadding = { 19.f, 4.f, 8.f, 6.f };
+        constexpr float RowHeight = 23.f; ///< Height of a selectable entry in canvas units.
 
         constexpr float TextSize = 15.f;   ///< Font size for labels and status values.
-        constexpr float LabelInset = 10.f; ///< Horizontal inset of a row's label and tag.
+        constexpr float LabelInset = 7.f;  ///< Horizontal inset of a row's label and tag.
         constexpr float SelectorBar = 2.f; ///< Width of the focus selector's end bars.
 
         /// Rows a notch of the wheel scrolls.
@@ -205,6 +207,14 @@ namespace foundry::ui::debug
 
             bool Back() override
             {
+                if (!expanded.empty() || brush != Brush::Select || placeEnemy)
+                {
+                    expanded.clear();
+                    brush = Brush::Select;
+                    placeEnemy = false;
+                    refill = true;
+                    return true;
+                }
                 if (tool == Tool::Enemies && (chosen || spawning))
                 {
                     chosen.reset();
@@ -230,7 +240,98 @@ namespace foundry::ui::debug
                 }
             }
 
-            void Update(const FrameTime& time, SceneInput& input, std::string_view filter, bool active) override
+            bool Pick(Point point) override
+            {
+                if (tool != Tool::Enemies && tool != Tool::Scene)
+                    return false;
+                const auto ray = WorldRay::From(point);
+                if (!ray || !foundry::debug::LevelRegistry::Ready() || !foundry::debug::PlayerDirector::GetPlayer())
+                    return false;
+                auto& scene = tools.GetScene();
+                float nearest = std::numeric_limits<float>::infinity();
+                std::uint32_t selected = 0;
+                std::optional<float> floorHeight;
+                for (const auto& box : scene.GetBoxes())
+                {
+                    if (box.ID == layers.Selected && tool == Tool::Scene && brush == Brush::Move)
+                        continue;
+                    if (const float hit = ray->Hit(box); hit < nearest)
+                    {
+                        selected = box.Floor ? 0 : box.ID;
+                        if (box.Floor)
+                            floorHeight = box.Position[1] + box.Half[1];
+                        else
+                            floorHeight.reset();
+                        nearest = hit;
+                    }
+                }
+                auto destination = ray->At(std::isfinite(nearest) ? nearest : distance);
+                if (floorHeight)
+                    destination[1] = *floorHeight;
+                if (tool == Tool::Enemies)
+                {
+                    using foundry::debug::EnemyDirector;
+                    if (placeEnemy && chosen)
+                    {
+                        if (!std::isfinite(nearest))
+                            destination[1] = foundry::debug::PlayerDirector::GetPlayer()->Position[1];
+                        placeEnemy = false;
+                        noticeText = tools.GetEnemies().Move(*chosen, destination, 0.f) ? "Actor moved." : "Actor unavailable.";
+                        return true;
+                    }
+                    chosen.reset();
+                    for (std::uint32_t slot = 0; slot < EnemyDirector::BrainCount; ++slot)
+                    {
+                        const auto* brain = EnemyDirector::Brain(slot);
+                        if (!brain)
+                            continue;
+                        const auto& p = brain->Body->Position;
+                        const foundry::debug::BoxState bounds = { slot, { p[0], p[1] + .9f, p[2] }, { 0, 0, 0, 1 }, { .4f, .9f, .4f }, false, false };
+                        if (const float hit = ray->Hit(bounds); hit < nearest)
+                        {
+                            chosen = slot;
+                            nearest = hit;
+                        }
+                    }
+                    spawning = false;
+                    refill = true;
+                    noticeText = chosen ? "Selected character." : "No actor here. Click a character in the world.";
+                    return true;
+                }
+                if (brush == Brush::Select)
+                {
+                    layers.Selected = selected;
+                    noticeText = selected ? std::format("Selected box #{}.", selected) : "Click a box to select it.";
+                    return true;
+                }
+                if (brush == Brush::Car || brush == Brush::Metal)
+                {
+                    const unsigned model = brush == Brush::Car ? 0u : 1u;
+                    auto& levels = tools.GetLevels();
+                    if (!std::isfinite(nearest))
+                        noticeText = "Click a surface on the checkerboard.";
+                    else if (levels.PlaceProp(model, destination))
+                        noticeText = std::format("Placed. {} left. ESC to select.", levels.AvailableProps(model));
+                    else
+                        noticeText = levels.AvailableProps(model) ? "Choose a point on the deck." : "No spare slots. Clear placed props to reuse them.";
+                    return true;
+                }
+                if (std::isfinite(nearest))
+                    destination[1] += radius;
+                if (brush == Brush::Move)
+                {
+                    noticeText = scene.Move(layers.Selected, destination) ? "Box moved." : "Select a box first.";
+                    brush = Brush::Select;
+                    return true;
+                }
+                const auto created = scene.Add(destination, { radius, radius, radius }, brush == Brush::Fixed);
+                if (created)
+                    layers.Selected = created;
+                noticeText = created ? "Placed. Click again to repeat, ESC to select." : "Unable to place a box here.";
+                return true;
+            }
+
+            void Update(const FrameTime& time, SceneInput& input, std::string_view filter, bool active, int wheel) override
             {
                 if (tool == Tool::Settings)
                 {
@@ -239,6 +340,19 @@ namespace foundry::ui::debug
                 tickPhase = std::fmod(tickPhase + time.Delta * TickSpacing / TickCycle, TickSpacing);
                 desktop.GetNodes().Edit<RulerTicks>(ticks)->Offset = tickPhase;
                 // Not from a row's selection, which the rows would go under.
+                if (tool == Tool::Missions && levelRevision != tools.GetLevels().GetRevision())
+                {
+                    levelRevision = tools.GetLevels().GetRevision();
+                    refill = true;
+                }
+                if ((tool == Tool::Player || tool == Tool::Scene) && lastLevel != tools.GetLevels().Current())
+                {
+                    lastLevel = tools.GetLevels().Current();
+                    unit = 1;
+                    brush = Brush::Select;
+                    expanded.clear();
+                    refill = true;
+                }
                 if ((tool == Tool::CPU || tool == Tool::Hooks) && modRevision != GetRuntime().GetMods().GetRevision())
                 {
                     refill = true;
@@ -304,11 +418,22 @@ namespace foundry::ui::debug
                         tree.Edit<Selectable>(root)->Enabled = active && match;
                     }
                 }
-                Scroll(input);
-                pointerMoved = input.IsPointerMoved() || input.IsClicked();
+                Scroll(wheel);
+                pointerMoved = wheel != 0 || input.IsPointerMoved() || input.IsClicked();
             }
 
         private:
+            /// Active pointer operation when the scene editor has focus.
+            enum class Brush
+            {
+                Select,  ///< Inspect the nearest box.
+                Fixed,   ///< Place a static collider.
+                Dynamic, ///< Place a dynamic body.
+                Move,    ///< Move the selected body once.
+                Car,     ///< Place an original compact prop.
+                Metal    ///< Place an original compound prop.
+            };
+
             /// Live handles and cached status of one selectable list entry.
             struct Row
             {
@@ -413,11 +538,51 @@ namespace foundry::ui::debug
                     Scrolled();
                 }, [this, selector, name]
                 {
+                    confirm.clear();
                     SetVisible(selector, false);
                     SetTint(name, Ink);
                 }));
                 rows.push_back({ .Selector = selector, .Label = name, .Tag = tag, .Status = std::move(status), .Shown = {} });
                 return node;
+            }
+
+            /// @param label Unique section label within this tool.
+            /// @param value Current selection.
+            /// @return Whether its choices should be listed underneath.
+            bool Expand(std::string label, std::function<std::string()> value)
+            {
+                const bool open = expanded == label;
+                AddRow(list, std::string(open ? "- " : "+ ") + label, [this, label, open]
+                {
+                    expanded = open ? "" : label;
+                    refill = true;
+                    return Outcome::Acted;
+                }, std::move(value));
+                return open;
+            }
+
+            /// @param label Operation which changes mission state.
+            /// @param action Action run on a second activation of the same row.
+            void Risk(std::string label, std::function<bool()> action)
+            {
+                AddRow(list, label, [this, label, action = std::move(action)]
+                {
+                    if (confirm != label)
+                    {
+                        confirm = label;
+                        return Outcome::Sounded;
+                    }
+                    confirm.clear();
+                    const bool ok = action();
+                    noticeText = ok ? "Request accepted." : "Unavailable in the current state.";
+                    return ok ? Outcome::Acted : Outcome::Refused;
+                }, [this, label]
+                {
+                    return std::string(confirm == label ? "CONFIRM" : "UNSAFE");
+                });
+                auto* tag = desktop.GetNodes().Edit<Text>(rows.back().Tag);
+                tag->Tint = RGBA(255, 116, 118);
+                tag->Size = TextSize - 2.f;
             }
 
             /// @param panelNode Window body for the rail, status and scrollable list.
@@ -482,6 +647,7 @@ namespace foundry::ui::debug
                 {
                     tree.Destroy(child);
                 }
+                confirm.clear();
                 rows.clear();
                 recheck = true;
                 scroll = 0.f;
@@ -543,24 +709,186 @@ namespace foundry::ui::debug
                 return p;
             }
 
+            /// Inspects the live staging buffers and queues changes on the title thread.
+            void FillUnits()
+            {
+                using foundry::debug::LevelRegistry;
+                if (!Expand("MAP UNIT", [this]
+                {
+                    const auto* world = LevelRegistry::Ready();
+                    if (!world)
+                        return std::string("-");
+                    return std::format("{} / {}   LIVE {}", unit, world->Definition->UnitCount, world->Unit);
+                }))
+                    return;
+                auto& areas = tools.GetUnits();
+                if (const auto* world = LevelRegistry::Ready())
+                {
+                    const int count = world->Definition->UnitCount;
+                    unit = std::clamp(unit, 1, count);
+                    for (int i = 1; i <= count; ++i)
+                    {
+                        AddRow(list, std::format("   UNIT {}", i), [this, i]
+                        {
+                            unit = i;
+                            confirm.clear();
+                            return Outcome::Acted;
+                        }, [this, i]
+                        {
+                            const auto* live = LevelRegistry::Ready();
+                            std::string state = i == unit ? "* " : "";
+                            if (live)
+                            {
+                                for (const auto& slot : live->Slots)
+                                {
+                                    if (slot.Requested == i && !slot.IsSettled())
+                                        state += "LOADING";
+                                    else if (slot.Resident == i)
+                                        state += live->Unit == i ? "CURRENT" : "RESIDENT";
+                                }
+                            }
+                            return state;
+                        });
+                    }
+                }
+                Risk("LOAD SPARE", [this, &areas]
+                {
+                    return areas.Stream(unit, true);
+                });
+                Risk("UNLOAD SPARE", [this, &areas]
+                {
+                    return areas.Stream(unit, false);
+                });
+                Risk("TELEPORT TO SPAWN", [this, &areas]
+                {
+                    return areas.Teleport(unit);
+                });
+                Risk("RESTART AT UNIT", [this, &areas]
+                {
+                    return areas.Travel(unit);
+                });
+            }
+
+            /// Lists playable definitions with distinct catalog and model identities.
+            void FillEquipment()
+            {
+                if (!Expand("EQUIPMENT", []
+                {
+                    return std::string("DROP");
+                }))
+                    return;
+                if (!foundry::debug::LevelRegistry::Ready() || !black::PickupManager::Current || !*black::PickupManager::Current)
+                    return;
+                const auto manager = *black::PickupManager::Current;
+                if (!manager->Catalog)
+                    return;
+                for (unsigned i = 0; i < manager->Catalog->Counts.front(); ++i)
+                {
+                    const int id = foundry::debug::Equipment::Definition(i);
+                    if (id < 0)
+                        continue;
+                    Risk("   " + WeaponName(static_cast<std::uint32_t>(id)), [this, i, id]
+                    {
+                        const auto cameraView = foundry::debug::FreeCamera::GetView();
+                        const auto* actor = foundry::debug::PlayerDirector::GetPlayer();
+                        if (!cameraView || !actor || !foundry::debug::LevelRegistry::Ready() || foundry::debug::Equipment::Definition(i) != id)
+                            return false;
+                        return tools.GetLevels().Spawn({ 2, i, cameraView->Ahead(1.7f, actor->Position[1] + .25f) });
+                    });
+                }
+            }
+
+            /// Resource choices come from the currently loaded pickup dictionary.
+            void FillProps()
+            {
+                constexpr std::array<std::string_view, 3> Names = { "HEALTH", "AMMO", "ATTACHMENT" };
+                if (!Expand("PICKUP", [this, Names]
+                {
+                    return std::format("{} #{}", Names[category], variant + 1);
+                }))
+                    return;
+                for (unsigned i = 0; i < Names.size(); ++i)
+                    AddRow(list, "   " + std::string(Names[i]), [this, i]
+                    {
+                        category = i;
+                        variant = 0;
+                        return Outcome::Acted;
+                    });
+                AddRow(list, "   NEXT MODEL", [this]
+                {
+                    constexpr std::array<unsigned, 3> Order = { 2, 1, 4 };
+                    if (!foundry::debug::LevelRegistry::Ready() || !black::PickupManager::Current)
+                        return Outcome::Refused;
+                    const auto manager = *black::PickupManager::Current;
+                    if (!manager || !manager->Catalog)
+                        return Outcome::Refused;
+                    const unsigned count = manager->Catalog->Counts[Order[category]];
+                    if (!count)
+                        return Outcome::Refused;
+                    variant = (variant + 1) % count;
+                    return Outcome::Acted;
+                });
+                Risk("SPAWN PICKUP", [this]
+                {
+                    const auto point = DropPoint();
+                    return point && tools.GetLevels().Spawn({ category == 2 ? 4 : category, variant, *point });
+                });
+            }
+
             /// Offers only owned test objects for editing, even if the title recycles a solver slot.
             void FillScene()
             {
                 auto& scene = tools.GetScene();
-                noticeText = "Place boxes along the camera ray. Clear returns from the flat scene.";
-                AddRow(list, "FLAT TEST SCENE", [this, &scene]
+                noticeText = "Click the world to select or place. F4 releases controls.";
+                constexpr std::array<std::string_view, 6> Modes = { "SELECT", "FIXED BOX", "DYNAMIC BOX", "MOVE SELECTED", "CAR", "METAL PROP" };
+                if (Expand("MOUSE", [this, Modes]
                 {
-                    if (!scene.Start())
+                    return std::string(Modes[static_cast<unsigned>(brush)]);
+                }))
+                {
+                    const auto count = scene.IsLevel() ? Modes.size() : static_cast<std::size_t>(Brush::Car);
+                    for (unsigned i = 0; i < count; ++i)
                     {
-                        noticeText = scene.IsEmpty() ? "Load a supported mission first." : "Clear the existing experiment before starting.";
-                        return Outcome::Refused;
+                        AddRow(list, "   " + std::string(Modes[i]), [this, i]
+                        {
+                            brush = static_cast<Brush>(i);
+                            expanded.clear();
+                            refill = true;
+                            return Outcome::Acted;
+                        });
                     }
-                    noticeText = "24 m platform / 1 m grid. Walk off an edge to return to centre.";
-                    return Outcome::Acted;
-                }, [&scene]
+                }
+                if (scene.IsLevel())
                 {
-                    return scene.IsActive() ? "ACTIVE" : "START";
-                });
+                    AddRow(list, "CLEAR PLACED PROPS", [this]
+                    {
+                        tools.GetLevels().ClearProps();
+                        noticeText = "Cleared placed props.";
+                        return Outcome::Acted;
+                    }, [this]
+                    {
+                        const auto& registry = tools.GetLevels();
+                        return std::format("{} CAR / {} METAL LEFT", registry.AvailableProps(0), registry.AvailableProps(1));
+                    });
+                }
+                else
+                    FillUnits();
+                FillProps();
+                FillEquipment();
+                if (!scene.IsLevel())
+                    AddRow(list, "FLAT TEST SCENE", [this, &scene]
+                    {
+                        if (!scene.Start())
+                        {
+                            noticeText = scene.IsEmpty() ? "Load a supported mission first." : "Clear the existing experiment before starting.";
+                            return Outcome::Refused;
+                        }
+                        noticeText = "24 m platform / 1 m grid. Walk off an edge to return to centre.";
+                        return Outcome::Acted;
+                    }, [&scene]
+                    {
+                        return scene.IsActive() ? "ACTIVE" : "START";
+                    });
                 AddRow(list, "DISTANCE", [this]
                 {
                     distance = distance >= 10.f ? 2.f : distance + 1.f;
@@ -626,9 +954,10 @@ namespace foundry::ui::debug
                 {
                     return scene.Reset() ? Outcome::Acted : Outcome::Refused;
                 });
-                AddRow(list, "CLEAR AND RETURN", [this, &scene]
+                AddRow(list, scene.IsLevel() ? "CLEAR FIXTURES" : "CLEAR AND RETURN", [this, &scene]
                 {
-                    scene.Clear();
+                    tools.GetLevels().ClearProps();
+                    scene.ClearExperiment();
                     layers.Selected = 0;
                     noticeText.clear();
                     return Outcome::Acted;
@@ -1022,18 +1351,26 @@ namespace foundry::ui::debug
                     const black::Game* const game = black::Game::Get();
                     return game && game->Difficulty < Difficulties.size() ? std::string(Difficulties[game->Difficulty]) : std::string();
                 });
-                // In the campaign's order, as the game's mission selector lists them.
-                for (std::size_t index = 0; index < black::Mission::Count; index++)
+                const auto add = [this](std::size_t index, std::uint8_t level, std::string_view name)
                 {
-                    const std::uint8_t level = foundry::debug::MissionTools::GetLevel(index);
-                    AddRow(list, std::format("{}  {}", index + 1, foundry::debug::MissionTools::GetLevelName(level)), [this, level]
+                    AddRow(list, std::format("{}  {}", index + 1, name), [this, level]
                     {
                         return StartMission(level);
-                    }, [level]
+                    }, [this, level]
                     {
-                        const black::Game* const game = black::Game::Get();
-                        return std::string(game && game->IsInMission() && game->Level == level ? "PLAYING" : "");
+                        const auto* game = black::Game::Get();
+                        return std::string(game && game->IsInMission() && tools.GetLevels().Current() == level ? "PLAYING" : "");
                     });
+                };
+                for (std::size_t index = 0; index < black::Mission::Count; index++)
+                {
+                    const auto level = foundry::debug::MissionTools::GetLevel(index);
+                    add(index, level, foundry::debug::MissionTools::GetLevelName(level));
+                }
+                std::size_t index = black::Mission::Count;
+                for (const auto& [id, level] : tools.GetLevels().Entries())
+                {
+                    add(index++, id, level.Name);
                 }
             }
 
@@ -1101,15 +1438,20 @@ namespace foundry::ui::debug
                 {
                     return camera.IsAvailable() || camera.IsFlying() ? OnOff(camera.IsFlying()) : std::string("-");
                 });
-                AddRow(list, "CAMERA SPEED", [&camera]
-                {
-                    const auto next = std::ranges::upper_bound(CameraSpeeds, camera.GetSpeed());
-                    camera.SetSpeed(next != CameraSpeeds.end() ? *next : CameraSpeeds.front());
-                    return Outcome::Acted;
-                }, [&camera]
+                if (Expand("CAMERA SPEED", [&camera]
                 {
                     return std::format("{:g} M/S", camera.GetSpeed());
-                });
+                }))
+                {
+                    for (float speed : CameraSpeeds)
+                        AddRow(list, std::format("   {:g} M/S", speed), [this, &camera, speed]
+                        {
+                            camera.SetSpeed(speed);
+                            expanded.clear();
+                            refill = true;
+                            return Outcome::Acted;
+                        });
+                }
                 AddRow(list, "MOVE TO CAMERA", [this, &player]
                 {
                     if (!player.MoveToCamera())
@@ -1119,6 +1461,52 @@ namespace foundry::ui::debug
                     }
                     return Outcome::Acted;
                 });
+                if (Expand("POSITION", []
+                {
+                    const auto* actor = foundry::debug::PlayerDirector::GetPlayer();
+                    if (!actor)
+                        return std::string("-");
+                    const auto& p = actor->Position;
+                    return std::format("{:.1f}  {:.1f}  {:.1f}", p[0], p[1], p[2]);
+                }))
+                {
+                    AddRow(list, "   MARK HERE", [&player]
+                    {
+                        return player.Mark() ? Outcome::Acted : Outcome::Refused;
+                    }, [&player]
+                    {
+                        return player.HasMark() ? "SAVED" : "-";
+                    });
+                    AddRow(list, "   RETURN TO MARK", [&player]
+                    {
+                        return player.Recall() ? Outcome::Acted : Outcome::Refused;
+                    });
+                    for (const auto height : { 1.f, 5.f, -1.f })
+                    {
+                        Risk(std::format("   VERTICAL {:+g} M", height), [&player, height]
+                        {
+                            const auto* actor = foundry::debug::PlayerDirector::GetPlayer();
+                            const auto cameraView = foundry::debug::FreeCamera::GetView();
+                            if (!actor || !cameraView)
+                                return false;
+                            const auto& p = actor->Position;
+                            return player.Move({ p[0], p[1] + height, p[2] }, cameraView->GetHeading());
+                        });
+                    }
+                }
+                if (Expand("HEALTH", [&player]
+                {
+                    const auto* actor = foundry::debug::PlayerDirector::GetPlayer();
+                    return actor ? std::format("{:.0f} / {:.0f}", actor->Health, player.GetMostHealth()) : std::string("-");
+                }))
+                {
+                    for (const int percent : { 1, 10, 25, 50, 75, 100 })
+                        AddRow(list, std::format("   {}%", percent), [&player, percent]
+                        {
+                            return player.SetHealth(static_cast<float>(percent) / 100.f) ? Outcome::Acted : Outcome::Refused;
+                        });
+                }
+                FillEquipment();
                 AddRow(list, "INVULNERABLE", [&player]
                 {
                     player.SetInvulnerable(!player.IsInvulnerable());
@@ -1198,6 +1586,7 @@ namespace foundry::ui::debug
                     FillSpawns();
                     return;
                 }
+                noticeText = "Click a character in the world to inspect it.";
                 AddRow(list, "SPAWN ENEMY", [this]
                 {
                     spawning = true;
@@ -1317,6 +1706,22 @@ namespace foundry::ui::debug
                     const black::AIBrain* const brain = EnemyDirector::Brain(index);
                     return brain ? TargetName(EnemyDirector::Target(*brain)) : std::string();
                 });
+                if (Expand("HEALTH", [index]
+                {
+                    const auto* current = EnemyDirector::Brain(index);
+                    return current ? std::format("{:.0f}", current->Body->Health) : std::string("-");
+                }))
+                {
+                    for (int health : { 1, 25, 50, 100, 200 })
+                        AddRow(list, std::format("   {} HP", health), [index, health]
+                        {
+                            auto* current = EnemyDirector::Brain(index);
+                            if (!current || current->Body->LifeState != black::Character::Alive)
+                                return Outcome::Refused;
+                            current->Body->Health = static_cast<float>(health);
+                            return Outcome::Acted;
+                        });
+                }
                 AddRow(list, "FREEZE", [&enemies, index]
                 {
                     return enemies.SetFrozen(index, !enemies.IsFrozen(index)) ? Outcome::Acted : Outcome::Refused;
@@ -1341,6 +1746,15 @@ namespace foundry::ui::debug
                 }, [&enemies, index]
                 {
                     return OnOff(enemies.GetCarried() == index);
+                });
+                AddRow(list, "MOVE WITH MOUSE", [this]
+                {
+                    placeEnemy = !placeEnemy;
+                    noticeText = placeEnemy ? "Click the destination. ESC cancels." : "Click a character to inspect.";
+                    return Outcome::Acted;
+                }, [this]
+                {
+                    return OnOff(placeEnemy);
                 });
                 AddRow(list, "BRING HERE", [&enemies, index]
                 {
@@ -1491,7 +1905,9 @@ namespace foundry::ui::debug
                     }
                     else if (game->IsInMission())
                     {
-                        SetText(gameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", foundry::debug::MissionTools::GetLevelName(game->Level), game->Level, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
+                        const auto id = tools.GetLevels().Current();
+                        const auto* level = tools.GetLevels().Find(id);
+                        SetText(gameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", level ? std::string_view(level->Name) : foundry::debug::MissionTools::GetLevelName(id), id, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
                     }
                     else
                     {
@@ -1551,8 +1967,8 @@ namespace foundry::ui::debug
 
             /// Scrolls the clipped list by wheel or keeps keyboard focus in view.
             ///
-            /// @param input Input remaining for this panel.
-            void Scroll(const SceneInput& input)
+            /// @param wheel Wheel motion over this tool.
+            void Scroll(int wheel)
             {
                 NodeTree& tree = desktop.GetNodes();
                 const Rect& viewport = tree.Slot(view);
@@ -1565,23 +1981,23 @@ namespace foundry::ui::debug
                     graph->Step = tools.GetPhysics().GetStep(layers.Ago);
                     if (most > 0.f)
                     {
-                        scroll -= static_cast<float>(input.GetWheel()) * WheelRows * RowHeight;
+                        scroll -= static_cast<float>(wheel) * WheelRows * RowHeight;
                     }
                     else
                     {
-                        graph->Scroll(static_cast<float>(input.GetWheel()), tree.Slot(physics).GetSize());
+                        graph->Scroll(static_cast<float>(wheel), tree.Slot(physics).GetSize());
                     }
                 }
                 else if (tool == Tool::System || tool == Tool::Threads)
                 {
-                    tree.Edit<PerformanceView>(counters)->Update(static_cast<float>(input.GetWheel()), tree.Slot(counters).GetSize(), query);
+                    tree.Edit<PerformanceView>(counters)->Update(static_cast<float>(wheel), tree.Slot(counters).GetSize(), query);
                 }
-                else if (input.GetWheel() != 0 && input.GetPointer())
+                else if (wheel != 0)
                 {
-                    scroll -= static_cast<float>(input.GetWheel()) * WheelRows * RowHeight;
+                    scroll -= static_cast<float>(wheel) * WheelRows * RowHeight;
                 }
                 const NodeID focusedNode = desktop.GetFocused();
-                if (focusedNode != focused && !pointerMoved && focusedNode && tree.Parent(focusedNode) == list)
+                if (wheel == 0 && focusedNode != focused && !pointerMoved && focusedNode && tree.Parent(focusedNode) == list)
                 {
                     const Rect& at = tree.Slot(focusedNode);
                     if (at.Y < scroll)
@@ -1628,6 +2044,8 @@ namespace foundry::ui::debug
             TextFont font;                                         ///< Selected native or game face for labels.
             Tool tool;                                             ///< Identity of this window.
 
+            std::uint64_t levelRevision = 0;                       ///< Last displayed registry version.
+            std::uint8_t lastLevel = UINT8_MAX;                    ///< Mission that supplied the current controls.
             bool confirmRetire = false;                            ///< Whether the next rebuild request should retire all blocks.
             std::uint64_t modRevision = 0;                         ///< Mod catalog revision of the current CPU page.
             std::vector<bjit::hook::Info> listedHooks;             ///< Installation snapshots, never borrowed callbacks.
@@ -1652,7 +2070,14 @@ namespace foundry::ui::debug
             std::vector<std::pair<std::uint32_t, const black::Character*>> listedBrains;
             /// The character the ENEMIES tool shows, by its brain's index.
             std::optional<std::uint32_t> chosen;
-            bool spawning = false; ///< Show the current mission's available enemy types.
+            Brush brush = Brush::Select; ///< Active tool for the next scene click.
+            bool placeEnemy = false;     ///< The next world click moves the selected actor.
+            std::string confirm;         ///< Unsafe operation awaiting confirmation.
+            std::string expanded;        ///< One open choice list per tool.
+            int unit = 1;                ///< One-based requested area.
+            unsigned category = 0;       ///< Selected pickup kind.
+            unsigned variant = 0;        ///< Selected pickup variant.
+            bool spawning = false;       ///< Show the current mission's available enemy types.
             /// The rows are to be made again at the next update.
             bool refill = false;
             float sincePages = 0.f; ///< Seconds since the last page or character enumeration.
@@ -1666,7 +2091,8 @@ namespace foundry::ui::debug
         pages(registry),
         tools(missionTools),
         input(hostInput),
-        font(nativeFont)
+        font(nativeFont),
+        world(tools, layers)
     {
         frameEnd.Add("the debug overlay", [this]
         {
@@ -1694,26 +2120,29 @@ namespace foundry::ui::debug
         {
             shown = nullptr;
         }
-        const bool drawing = !tools.GetScene().IsEmpty() || layers.Contacts || layers.Joints || layers.Velocity;
+        world.Update();
         const bool toggleHeld = input && input->IsKeyHeld(input::keys::F7);
         const bool pressed = toggleHeld && !held;
         held = toggleHeld;
+        const bool watchKey = input && input->IsKeyHeld(input::keys::F4);
+        const bool watch = watchKey && !watchHeld;
+        watchHeld = watchKey;
         if (IsOpen())
         {
-            if (pressed)
+            if (watch)
+            {
+                shown->SetEditing(!shown->IsInteractive(), true);
+                PlaySound(black::FrontEnd::Sound::Scroll);
+            }
+            else if (pressed)
             {
                 const bool editing = !shown->IsInteractive();
                 shown->SetEditing(editing);
                 PlaySound(editing ? black::FrontEnd::Sound::Expand : black::FrontEnd::Sound::Collapse);
             }
-            auto& nodes = shown->GetNodes();
-            if (drawing || nodes.GetTransform(world).Visible)
-            {
-                nodes.EditTransform(world).Visible = drawing;
-            }
             return;
         }
-        if (!pressed && !drawing)
+        if (!pressed)
         {
             return;
         }
@@ -1725,17 +2154,6 @@ namespace foundry::ui::debug
         {
             PlaySound(black::FrontEnd::Sound::Scroll);
         });
-        auto& nodes = shown->GetNodes();
-        const auto root = nodes.GetRoot();
-        world = nodes.Create(root, "world");
-        nodes.MoveBefore(world, nodes.FirstChild(root));
-        nodes.Add<WorldView>(world, WorldView{ &tools, &layers });
-        nodes.EditTransform(world).Visible = drawing;
-        if (!pressed)
-        {
-            shown->SetEditing(false);
-            return;
-        }
         PlaySound(black::FrontEnd::Sound::Expand);
         Logger::Info("ui: debug overlay open");
     }

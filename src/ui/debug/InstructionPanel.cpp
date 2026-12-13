@@ -96,6 +96,7 @@ namespace foundry::ui::debug
         dragging.reset();
         unobstructed = false;
         visible = false;
+        watching = false;
         editing.reset();
         renderer.SubmitDirect({});
         window.SetPanelActive(false);
@@ -158,6 +159,21 @@ namespace foundry::ui::debug
             return true;
         }
         if (!visible)
+        {
+            return false;
+        }
+        if (key == F4)
+        {
+            watching = !watching;
+            dragging.reset();
+            editing.reset();
+            unobstructed = false;
+            window.SetPanelActive(!watching);
+            if (watching)
+                debugger.Resume();
+            return true;
+        }
+        if (watching)
         {
             return false;
         }
@@ -341,6 +357,7 @@ namespace foundry::ui::debug
         }
         if (requested.exchange(false))
         {
+            watching = false;
             visible = true;
             window.SetPanelActive(true);
         }

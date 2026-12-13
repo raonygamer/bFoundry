@@ -73,8 +73,6 @@ namespace foundry::ui::scene
         std::bitset<SceneInput::KeyCount> keys; ///< Last keyboard sample indexed by USB usage.
         std::optional<Point> pointer;           ///< Previous optional position for movement detection.
         bool button = false;                    ///< Previous primary pointer button state.
-        bool wheelUp = false;                   ///< Previous upward wheel binding level.
-        bool wheelDown = false;                 ///< Previous downward wheel binding level.
         bool anythingHeld = false;              ///< Last capture decision before scenes consume input.
     };
 }

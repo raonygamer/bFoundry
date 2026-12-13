@@ -2,7 +2,9 @@
 
 #include <foundry/Export.hpp>
 
+#include <array>
 #include <cstdint>
+#include <optional>
 
 namespace black
 {
@@ -71,6 +73,20 @@ namespace foundry::debug
         ///
         /// @return False without a living local character.
         bool Heal();
+        /// @param fraction Portion of maximum observed health, in (0,1].
+        /// @return True for a live player with a known maximum.
+        bool SetHealth(float fraction);
+        /// @return True after saving the current position and direction in this unit.
+        bool Mark();
+        /// @return True if the mark is still in the loaded unit.
+        bool HasMark() const noexcept;
+        /// @return True after placing the player at the mark.
+        bool Recall();
+        /// @param feet World position.
+        /// @param heading Horizontal angle in radians.
+        /// @return True after the title has placed the player.
+        bool Move(const std::array<float, 3>& feet, float heading);
+
         /// Lands and places the player one eye height below the camera.
         ///
         /// @return False without a player or view or if placement fails.
@@ -85,6 +101,16 @@ namespace foundry::debug
         }
 
     private:
+        /// Local to one visit to a streamed unit.
+        struct Marker
+        {
+            std::array<float, 3> Feet; ///< World position.
+            float Heading;             ///< Horizontal angle in radians.
+            std::uint8_t Level;        ///< Disc resource identity.
+            int Unit;                  ///< Owning unit.
+        };
+
+        std::optional<Marker> marker;  ///< Snapshot invalidated on level or unit change.
         CharacterPlacement& placement; ///< Shared service for moving the player.
         FreeCamera& camera;            ///< Flight controller to land before placement.
         bool invulnerable = false;     ///< Whether the next update should set the game's immunity flag.

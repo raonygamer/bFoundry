@@ -2,8 +2,12 @@
 
 #include <foundry/GAllocator.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/debug/FlatUnit.hpp>
 #include <foundry/debug/FreeCamera.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
+
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -16,6 +20,30 @@ namespace foundry::debug
         constexpr float Elevation = 24.f;     ///< Vertical separation from mission geometry.
         constexpr std::uint32_t Reserve = 12; ///< Leave room for mission actors and debris.
         constexpr std::size_t Limit = 24;     ///< Maximum simultaneous test fixtures.
+
+        /// Character support check, immediately after the mission geometry query.
+        /// @note USA 0x1DF6AA calls the world trace with mask 0xA1. The caller tests AL and
+        /// uses the returned fraction, contact point and material to decide whether to land.
+        constexpr game::CodeSite GroundTrace = { { 0x001DF6AF }, "84 C0 8A 8E A0 03 00 00 C6 86 A0 03 00 00 00 0F 84" };
+
+        /// Stack of the vertical support query, including the game's closest intersection.
+        /// @note USA 0x1DF69C passes the end and start in ECX and EAX. The result is read
+        /// at 0x1DF6DC through 0x1DF815. A static surface has no entity or sector owner.
+        struct GroundQuery
+        {
+            Padding<0x10> Unknown0; ///< Caller scratch.
+            black::Vector4 From;    ///< Midpoint of the character.
+            black::Vector4 To;      ///< Lower end of the vertical probe.
+            black::Vector4 Point;   ///< Nearest intersection.
+            black::Vector4 Normal;  ///< Surface normal.
+            float Fraction;         ///< Distance along the segment, normalized to its length.
+            GPointer<void> Entity;  ///< Optional prop.
+            std::uint32_t Material; ///< Surface flags and footstep material.
+            std::uint32_t Flags;    ///< Additional hit classification.
+            std::int32_t Sector;    ///< Mission sector index or -1.
+        };
+
+        static_assert(offsetof(GroundQuery, Point) == 0x30 && offsetof(GroundQuery, Fraction) == 0x50 && offsetof(GroundQuery, Sector) == 0x60);
 
         /// @return The current mission solver, never a cached world.
         GPointer<black::PhysicsSolver> CurrentSolver()
@@ -45,9 +73,58 @@ namespace foundry::debug
         black::CollisionBox Box;             ///< Solid box in fixture-local space.
     };
 
-    CollisionScene::CollisionScene(CharacterPlacement& mover) :
+    CollisionScene::CollisionScene(CharacterPlacement& mover, bjit::guest::Machine& cpu) :
+        machine(cpu),
         placement(mover)
     {
+    }
+
+    void CollisionScene::TraceGround(bjit::hook::InstructionContext& context) const
+    {
+        using bjit::guest::Register;
+        auto& ray = *bjit::guest::ToPointer<GroundQuery>(context.GetRegister(Register::ESP));
+        auto& result = context.GetRegister(Register::EAX);
+        const auto& start = ray.From;
+        const float length = start[1] - ray.To[1];
+        if (!(length > 0.f))
+        {
+            return;
+        }
+        float nearest = (result & 0xFFu) ? ray.Fraction : 1.f;
+        for (const auto& entry : entries)
+        {
+            // Fixed assemblies are axis aligned. The solver registers their shapes for
+            // contacts, but the character's ground probe visits level sectors and props.
+            const auto& centre = entry.Start;
+            const auto& half = entry.Half;
+            if (!entry.Fixed || std::abs(start[0] - centre[0]) > half[0] || std::abs(start[2] - centre[2]) > half[2])
+            {
+                continue;
+            }
+            const float top = centre[1] + half[1];
+            const float fraction = (start[1] - top) / length;
+            if (!(fraction >= 0.f && fraction < nearest) || !entry.Linked())
+            {
+                continue;
+            }
+            nearest = fraction;
+            ray.Point = { start[0], top, start[2], 0.f };
+            ray.Normal = { 0.f, 1.f, 0.f, 0.f };
+            ray.Fraction = fraction;
+            ray.Entity = nullptr;
+            ray.Material = 0;
+            ray.Flags = {};
+            ray.Sector = -1;
+            result = (result & ~0xFFu) | 1u;
+        }
+    }
+
+    void CollisionScene::ReleaseGround()
+    {
+        if (std::ranges::none_of(entries, &Entry::Fixed))
+        {
+            ground.reset();
+        }
     }
 
     bool CollisionScene::Entry::Linked() const
@@ -118,12 +195,23 @@ namespace foundry::debug
         {
             return 0;
         }
+        if (fixed && !ground && !game::Present(game::CodeSearch(machine), "scene ground", std::array{ GroundTrace }))
+        {
+            return 0;
+        }
         entries.reserve(Limit);
         constexpr std::uint32_t Mask = alignof(Storage) - 1;
         const auto allocation = GAllocator::Allocate<std::byte>(sizeof(Storage) + Mask);
         if (!allocation)
         {
             return 0;
+        }
+        if (fixed && !ground)
+        {
+            ground.emplace(machine).HookInstruction(GroundTrace.Address, [this](bjit::hook::InstructionContext& context)
+            {
+                TraceGround(context);
+            });
         }
         const auto data = (allocation + ((0u - allocation.GetAddress()) & Mask)).As<Storage>();
         std::construct_at(data.Get());
@@ -154,12 +242,20 @@ namespace foundry::debug
         }
         entry->Release();
         entries.erase(entry);
+        ReleaseGround();
         return true;
     }
 
     std::vector<BoxState> CollisionScene::GetBoxes() const
     {
         std::vector<BoxState> boxes;
+        ReadBoxes(boxes);
+        return boxes;
+    }
+
+    void CollisionScene::ReadBoxes(std::vector<BoxState>& boxes) const
+    {
+        boxes.clear();
         boxes.reserve(entries.size());
         for (const auto& entry : entries)
         {
@@ -169,7 +265,6 @@ namespace foundry::debug
                 boxes.push_back({ entry.ID, body.Position, body.Orientation, entry.Half, entry.Fixed, entry.ID == floor });
             }
         }
-        return boxes;
     }
 
     bool CollisionScene::IsActive() const noexcept
@@ -177,7 +272,7 @@ namespace foundry::debug
         return floor != 0;
     }
 
-    bool CollisionScene::Start()
+    bool CollisionScene::Start(std::optional<float> facing)
     {
         auto* player = PlayerDirector::GetPlayer();
         const auto view = FreeCamera::GetView();
@@ -186,7 +281,8 @@ namespace foundry::debug
             return false;
         }
         origin = { player->Position[0], player->Position[1], player->Position[2] };
-        heading = view->GetHeading();
+        originalHeading = view->GetHeading();
+        heading = facing.value_or(originalHeading);
         auto centre = origin;
         centre[1] += Elevation;
         floor = Add(centre, { 12.f, .3f, 12.f }, true);
@@ -202,11 +298,40 @@ namespace foundry::debug
         return true;
     }
 
+    bool CollisionScene::StartLevel()
+    {
+        auto* player = PlayerDirector::GetPlayer();
+        const auto view = FreeCamera::GetView();
+        if (!player || !view || !entries.empty())
+            return false;
+        origin = { player->Position[0], player->Position[1], player->Position[2] };
+        heading = view->GetHeading();
+        floor = Add({ 0.f, -.3f, 0.f }, { FlatUnit::Radius, .3f, FlatUnit::Radius }, true);
+        level = floor != 0;
+        return level;
+    }
+
+    void CollisionScene::ClearExperiment()
+    {
+        if (!level)
+        {
+            Clear();
+            return;
+        }
+        while (entries.size() > 1)
+        {
+            entries.back().Release();
+            entries.pop_back();
+        }
+        PlacePlayer();
+    }
+
     bool CollisionScene::PlacePlayer()
     {
         auto* player = PlayerDirector::GetPlayer();
         auto mark = origin;
-        mark[1] += Elevation + .6f;
+        if (!level)
+            mark[1] += Elevation + .6f;
         return player && placement.Move(*player, mark, heading);
     }
 
@@ -229,11 +354,11 @@ namespace foundry::debug
 
     void CollisionScene::Clear()
     {
-        if (floor && !entries.empty() && entries.front().Linked())
+        if (!level && floor && !entries.empty() && entries.front().Linked())
         {
             if (auto* player = PlayerDirector::GetPlayer())
             {
-                placement.Move(*player, origin, heading);
+                placement.Move(*player, origin, originalHeading);
             }
         }
         for (auto it = entries.rbegin(); it != entries.rend(); ++it)
@@ -241,7 +366,9 @@ namespace foundry::debug
             it->Release();
         }
         entries.clear();
+        ground.reset();
         floor = 0;
+        level = false;
     }
 
     void CollisionScene::Frame()
@@ -255,7 +382,7 @@ namespace foundry::debug
             Clear();
             return;
         }
-        if (floor && PlayerDirector::GetPlayer()->Position[1] < origin[1] + Elevation - 3.f)
+        if (floor && PlayerDirector::GetPlayer()->Position[1] < entries.front().Start[1] - 3.f)
         {
             PlacePlayer();
         }

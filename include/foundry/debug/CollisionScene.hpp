@@ -3,6 +3,8 @@
 #include <foundry/black/Collision.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 
+#include <foundry/hooks/OwnedHookGroup.hpp>
+
 #include <optional>
 #include <vector>
 
@@ -24,8 +26,11 @@ namespace foundry::debug
     {
     public:
         /// @param mover Shared player placement adapter.
-        explicit CollisionScene(CharacterPlacement& mover);
+        /// @param cpu Machine running the character support queries.
+        CollisionScene(CharacterPlacement& mover, bjit::guest::Machine& cpu);
+        /// Solver objects have a single owner.
         CollisionScene(const CollisionScene&) = delete;
+        /// Existing solver handles cannot be transferred.
         CollisionScene& operator=(const CollisionScene&) = delete;
 
         /// @param position Initial centre in world metres.
@@ -47,10 +52,25 @@ namespace foundry::debug
             return entries.empty();
         }
 
+        /// @param boxes Reusable destination, cleared before reading the solver.
+        void ReadBoxes(std::vector<BoxState>& boxes) const;
         /// @return A copy of the current solver poses.
         std::vector<BoxState> GetBoxes() const;
         /// @return True if the player moved onto a new isolated flat platform.
-        bool Start();
+        /// @param facing Optional heading about the vertical in radians.
+        bool Start(std::optional<float> facing = {});
+        /// Registers the solver surface of an authored flat unit at the world origin.
+        /// @return Whether the solver accepted the floor.
+        bool StartLevel();
+        /// Removes user fixtures, preserving the floor in a standalone test level.
+        void ClearExperiment();
+
+        /// @return True when the ground belongs to a standalone unit.
+        bool IsLevel() const noexcept
+        {
+            return level;
+        }
+
         /// @return True if the original test poses and player placement were restored.
         bool Reset();
         /// Removes the test objects and returns the player from the platform.
@@ -84,11 +104,20 @@ namespace foundry::debug
 
         /// @return Whether the player could be moved to the starting mark.
         bool PlacePlayer();
-        CharacterPlacement& placement; ///< Shared title call buffer.
-        std::vector<Entry> entries;    ///< Live experiments.
-        std::uint32_t next = 1;        ///< Zero is never a handle.
-        std::uint32_t floor = 0;       ///< Active platform, zero for normal play.
-        black::Vector3 origin = {};    ///< Position before entering the platform.
-        float heading = 0.f;           ///< Original heading.
+        /// Adds fixed test surfaces to the character controller's vertical ground cast.
+        /// @param context Registers and query result just after the world trace.
+        void TraceGround(bjit::hook::InstructionContext& context) const;
+        /// Retires the ground query extension once no fixed bodies remain.
+        void ReleaseGround();
+        bjit::guest::Machine& machine;               ///< Owner of the game's instruction hooks.
+        CharacterPlacement& placement;               ///< Shared title call buffer.
+        std::vector<Entry> entries;                  ///< Live experiments.
+        std::uint32_t next = 1;                      ///< Zero is never a handle.
+        std::uint32_t floor = 0;                     ///< Active platform, zero for normal play.
+        black::Vector3 origin = {};                  ///< Position before entering the platform.
+        bool level = false;                          ///< The unit itself supplies the spawn and the static mesh.
+        float originalHeading = 0.f;                 ///< Mission heading to restore when leaving the deck.
+        float heading = 0.f;                         ///< Deck spawn heading.
+        std::optional<hooks::OwnedHookGroup> ground; ///< Installed only while fixed surfaces exist.
     };
 }

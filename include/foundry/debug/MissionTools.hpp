@@ -7,8 +7,10 @@
 #include <foundry/debug/EnemyDirector.hpp>
 #include <foundry/debug/FilmControl.hpp>
 #include <foundry/debug/FreeCamera.hpp>
+#include <foundry/debug/LevelRegistry.hpp>
 #include <foundry/debug/PhysicsTrace.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
+#include <foundry/debug/UnitDirector.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
 #include <functional>
@@ -115,6 +117,18 @@ namespace foundry::debug
             return enemies;
         }
 
+        /// @return Registry of playable levels outside the disc campaign.
+        LevelRegistry& GetLevels() noexcept
+        {
+            return levels;
+        }
+
+        /// @return Streaming controls for the current mission.
+        UnitDirector& GetUnits() noexcept
+        {
+            return units;
+        }
+
         /// @return Editable collision fixtures in the current mission.
         CollisionScene& GetScene() noexcept
         {
@@ -128,9 +142,11 @@ namespace foundry::debug
         }
 
     private:
+        LevelRegistry levels;         ///< Disc-backed procedural missions.
         FilmControl films;            ///< Keeps a pending film restart alive across scene changes.
         CharacterPlacement placement; ///< Shared placement block for player and AI commands.
         CollisionScene scene;         ///< Test bodies and the flat scene.
+        UnitDirector units;           ///< Resident stage operations.
         FreeCamera camera;            ///< Controls the world view independently of the player.
         PlayerDirector player;        ///< Applies player overrides at frame end.
         EnemyDirector enemies;        ///< Maintains overrides for active AI slots.

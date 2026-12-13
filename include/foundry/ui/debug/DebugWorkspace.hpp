@@ -39,9 +39,13 @@ namespace foundry::ui::debug
         /// @param input Routed input, empty for passive windows.
         /// @param filter Current search string.
         /// @param active Whether this window owns keyboard navigation.
-        virtual void Update(const scene::FrameTime& time, scene::SceneInput& input, std::string_view filter, bool active) = 0;
+        /// @param wheel Signed notches over this window, regardless of keyboard focus.
+        virtual void Update(const scene::FrameTime& time, scene::SceneInput& input, std::string_view filter, bool active, int wheel) = 0;
         /// @return True if a nested view handled Back.
         virtual bool Back() = 0;
+        /// @param point Normalized pointer in the game viewport.
+        /// @return Whether the tool handled a click outside the panels.
+        virtual bool Pick(scene::Point point) = 0;
         /// Releases transient input state when returning to gameplay.
         virtual void Suspend() = 0;
     };
@@ -59,7 +63,8 @@ namespace foundry::ui::debug
         DebugWorkspace(scene::TextFont face, Factory make, std::function<void()> click);
         ~DebugWorkspace() override;
         /// @param edit True to capture input and restore the desktop, false to show pinned tools only.
-        void SetEditing(bool edit);
+        /// @param observe Keep every live tool visible and pass input through to the game.
+        void SetEditing(bool edit, bool observe = false);
         bool Back() override;
 
     private:
@@ -90,6 +95,8 @@ namespace foundry::ui::debug
         Window* dragging = nullptr;                   ///< Pointer capture, released on button up.
         scene::Point grab;                            ///< Pointer offset from the dragged corner.
         bool resizing = false;                        ///< Moving the lower right corner.
+        bool watching = false;                        ///< All tools visible during gameplay.
+        Window* hovered = nullptr;                    ///< Topmost content under the pointer for this frame.
         bool first = true;                            ///< Open the initial panel once the canvas has a size.
     };
 }

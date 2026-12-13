@@ -22,9 +22,9 @@ namespace foundry::ui::debug
         constexpr auto Gold = RGBA(245, 204, 128);   ///< Pinned tools.
         constexpr auto Bright = RGBA(241, 246, 244); ///< Focused labels.
         constexpr auto Bar = RGBA(19, 41, 36, 247);  ///< Window trim.
-        constexpr float Top = 38.f;                  ///< Clearance for the launcher.
+        constexpr float Top = 32.f;                  ///< Clearance for the launcher.
         constexpr float Rim = 5.f;                   ///< Separation at dock boundaries.
-        constexpr float Header = 30.f;               ///< Title and control height.
+        constexpr float Header = 25.f;               ///< Title and control height.
         constexpr float Button = 50.f;               ///< Width of each title control.
         constexpr float Grip = 20.f;                 ///< Resize corner width.
 
@@ -108,7 +108,7 @@ namespace foundry::ui::debug
         auto* scaler = tree.Edit<CanvasScaler>(tree.GetRoot());
         scaler->Scaling = CanvasScaler::Mode::Expand;
         scaler->FollowsUIScale = false;
-        scaler->Reference = { 1280, 720 };
+        scaler->Reference = { 1536, 864 };
         surface = tree.Create(tree.GetRoot(), "desktop");
         strip = tree.Create(surface, "tools");
         tree.EditLayout(strip).Height = Length::Fixed(Top - Rim);
@@ -122,6 +122,13 @@ namespace foundry::ui::debug
             SetEditing(false);
         };
         tree.Add<Selectable>(brand, std::move(play));
+        const NodeID watch = Caption(tree, buttons, font, "F4 / WATCH", Gold);
+        Selectable observe;
+        observe.OnSelect = [this]
+        {
+            SetEditing(false, true);
+        };
+        tree.Add<Selectable>(watch, std::move(observe));
         for (std::size_t i = 0; i < Tools.size(); ++i)
         {
             const NodeID button = tree.Create(buttons, Tools[i].Title);
@@ -242,8 +249,9 @@ namespace foundry::ui::debug
         }
     }
 
-    void DebugWorkspace::SetEditing(bool edit)
+    void DebugWorkspace::SetEditing(bool edit, bool observe)
     {
+        watching = !edit && observe;
         SetInteractive(edit);
         SetModal(edit);
         SetWantsText(false);
@@ -254,7 +262,7 @@ namespace foundry::ui::debug
         tree.EditTransform(preview).Visible = false;
         for (auto& window : windows)
         {
-            tree.EditTransform(window->Root).Visible = edit || window->Pinned;
+            tree.EditTransform(window->Root).Visible = edit || watching || window->Pinned;
             for (NodeID handle : { window->Pin, window->Expand, window->Close, window->GripNode })
             {
                 tree.EditTransform(handle).Visible = edit;
@@ -265,7 +273,7 @@ namespace foundry::ui::debug
                 tree.EditLayout(window->Contents).Margin.Top = edit ? 2.f * Header : Header;
             }
             tree.EditTransform(window->Root).Opacity = edit ? 1.f : .84f;
-            if (!edit)
+            if (!edit && !watching && !window->Pinned)
             {
                 window->Body->Suspend();
             }
@@ -338,11 +346,23 @@ namespace foundry::ui::debug
                     break;
                 }
             }
+            if (hit && cursor.Y >= hit->Bounds.Y + (hit->Filter ? Header * 2.f : Header))
+            {
+                hovered = hit;
+            }
             if (!hit)
             {
                 if (sample.IsClicked())
                 {
-                    SetEditing(false);
+                    const Point point = { cursor.X / size.X, cursor.Y / size.Y };
+                    if (windows.empty() || !windows.back()->Body->Pick(point))
+                    {
+                        SetEditing(false);
+                    }
+                    else
+                    {
+                        sound();
+                    }
                     sample.ConsumeAll();
                     return;
                 }
@@ -394,7 +414,7 @@ namespace foundry::ui::debug
                 }
                 SetWantsText(hit->Filter && local.Y < 2.f * Header);
             }
-            else if (hit != windows.back().get())
+            else if (hit != windows.back().get() && sample.GetWheel() == 0)
             {
                 sample.ConsumePointer();
             }
@@ -445,6 +465,7 @@ namespace foundry::ui::debug
         {
             Open(Tool::Missions);
         }
+        hovered = nullptr;
         if (IsInteractive())
         {
             Route(sample);
@@ -452,7 +473,7 @@ namespace foundry::ui::debug
 
         for (auto& window : windows)
         {
-            if (!IsInteractive() && !window->Pinned)
+            if (!IsInteractive() && !watching && !window->Pinned)
             {
                 continue;
             }
@@ -471,7 +492,7 @@ namespace foundry::ui::debug
                 }
             }
             SceneInput none;
-            window->Body->Update(time, active ? sample : none, window->Query, active);
+            window->Body->Update(time, active ? sample : none, window->Query, active, window.get() == hovered ? sample.GetWheel() : 0);
         }
     }
 }

@@ -3,7 +3,8 @@
 F7 switches between gameplay and an interactive workspace. Use the launcher to open a tool or bring one forward. You can leave as many tools open as you need. The game continues running unless you stop it with the instruction debugger.
 
 - Drag a title bar to move a window. Drop it on an edge or corner to dock. Drag the title away to undock. Drag the lower right grip to resize. MAX fills the desktop and FREE restores the floating size.
-- PIN keeps a tool visible while you play. F7 or a click on the game releases the cursor to the game and hides unpinned tools. F7 restores the arrangement for this session.
+- F4 switches between editing and WATCH. In WATCH you control the game with all open tools still visible. F7 returns to play with only pinned tools visible. F7 restores the arrangement for this session.
+- With SCENE or ENEMIES in front, click outside the panels to pick a box or actor in the world. Escape cancels a placement. Red UNSAFE actions can disrupt the mission. Activate the same row twice to confirm.
 - X closes a tool. Escape backs out of the focused tool, closes it at the root and returns to play when no windows remain.
 - Click a FILTER field and type part of a name, value or thread ID. Delete clears it. Enter or Escape ends text entry. Use the wheel over a list or navigate its rows with the keyboard or controller.
 
@@ -67,10 +68,39 @@ foundry::debug::MissionStatus StartLevel(std::uint8_t level)
 
 ## MISSIONS
 
-The tab it opens on.
+Choose a campaign mission or a registered layout once PRESS START has selected a controller.
 
 - **DIFFICULTY** steps through EASY, NORMAL, HARD and BLACK OPS (`Game::Difficulty`, 0x2014C), for the next mission started.
 - Then the campaign's eight missions, in the game's order (`Mission::Levels`, 0x288648), by number and name, the one being played tagged PLAYING. Selecting one starts it from its first stage, whether it is unlocked or not, and closes the overlay, as Blackout Legacy's debug panel did: it sets the level, stage 1 and the byte StartNewMission sets (`Game::Level`, `Stage`, `NewMission`, 0x2020C to 0x2020E), then, in the front end, runs StartNewMission past its level 0 (`Mission::StartNew`, 0x20DE00), which plays the level's opening film through the FMVPlayer page and then loads it; in a mission, runs the pause menu's RESTART (`Mission::Restart`, 0x124190), which loads it at once. Not before PRESS START has taken a controller (`Input::Map`), while the front end changes pages, or during a load. Starting one discards the run being played.
+
+### Checkerboard
+
+Choose **9 Checkerboard** for a 24 × 24 metre test level with one-metre squares. It starts through the restart path, bypassing the campaign intro. The player starts at (0, 0, −4) facing positive Z. The car and metal prop are original objects. The steps, obstacles and boundary walls are test fixtures. **CLEAR FIXTURES** leaves the floor and original objects in place.
+
+bFoundry retains Veblensk's sky, resource dictionaries and disc ID 0. It rebuilds the first geometry and stage buffers before relocation. The city sectors, emitters and mission event list are removed. The ground uses two collision faces. Two unlinked character templates remain available through ENEMIES. The runtime supplies the checkerboard draw and solver floor. The disc, eight campaign entries and profile layout are unchanged. When switching between the test and retail layouts, the loader discards the previous layout's cached buffers.
+
+On the title thread a mod can register a layout through [LevelRegistry](../include/foundry/debug/LevelRegistry.hpp). The definition is copied. Allocate an unused ID from 10 through 254 and check the result. ID 9 is built in.
+
+```cpp
+auto& levels = foundry::GetRuntime().GetMissionTools().GetLevels();
+foundry::debug::Level layout = { 10, "Drop test", 0, {}, {} };
+layout.Boxes.push_back({ { 0.f, 3.f, 2.f }, { .5f, .5f, .5f }, false });
+const bool registered = levels.Register(std::move(layout));
+```
+
+Use resource ID 0 for the stripped layout. Other valid disc IDs create an elevated test platform with that mission still running. Centres and pickup positions are relative to the floor. Supply up to 23 boxes and 32 pickups. Call `levels.Unregister(10)` after leaving the layout. Removing a pending or active layout fails.
+
+### Inspecting unit files
+
+Build target `bUnit` in the bRunner build. Run the following from its bin directory with an extracted copy of your own disc.
+
+```sh
+./bUnit inspect "$level/Unit_01.bin"
+./bUnit inspect "$level/stg_0001/StUnit01.bin"
+./bUnit flat "$level" ./checkerboard
+```
+
+Set `level` to the extracted `levels/level_00` directory. Inspection accepts version 24 unit headers and version 3 stages. The flat command requires the supported original pair and a new directory. It emits geometry and stage data for inspection, with two authored props. Playing the layout also requires the original resources and the runtime. The in-game loader builds the pair in memory and reserves extra prop slots automatically.
 
 ## PLAYER
 
@@ -83,7 +113,11 @@ What the debug overlay does to the player in a mission (`foundry::debug::Mission
 - **ENDLESS AMMO** holds the weapon in hand's rounds at the most it has had.
 - **HEAL** gives the player back the most health they have had, which its tag shows with their health now.
 
+POSITION can mark the current pose, recall it in the same area or change elevation. HEALTH sets a fraction of the highest health observed for this player. CAMERA SPEED selects a flight speed from the dropdown.
+
 ## ENEMIES
+
+Click a character in the world while this panel is focused to inspect it. Use the placement action and click again to move it. The nearest test fixture blocks picking through it.
 
 The characters the AI runs in the mission, the squad's and the enemies' (`debug::EnemyDirector`): its 16 brains (`AIManager::Current`, 0x2D1988), each named by its index and the character it runs.
 
@@ -150,8 +184,14 @@ bJIT's and bKRNL's categories other than the game's debug output and the kernel'
 
 Enter a mission and choose FLAT TEST SCENE to create a 24 by 24 metre platform 24 metres above the current position. Clear existing tests first. The grid has one metre spacing. The mission stays loaded, including its AI, scripts and surrounding geometry. Choose a position with clearance. The platform returns you to its centre after a fall. CLEAR AND RETURN removes test shapes and restores the starting position.
 
-Use the camera, DISTANCE and CUBE WIDTH to place fixed or dynamic boxes. The shapes are wireframes. They use the game's actual rigid bodies, broad phase, contacts and sleep logic. The newest box is selected in pink. SELECT BOX cycles through owned boxes. MOVE IN FRONT OF CAMERA establishes a new reset position. RESET EXPERIMENT replays the drop from the stored poses. The scene accepts up to 24 fixtures including the floor, subject to the solver's remaining capacity.
+Open MOUSE and choose SELECT, FIXED BOX, DYNAMIC BOX or MOVE SELECTED. Click the test floor or a box. DISTANCE determines placement in empty space. CUBE WIDTH sets the size. Selected boxes turn pink. MOVE IN FRONT OF CAMERA sets a new reset pose. RESET EXPERIMENT replays the drop. The scene accepts 24 fixtures including the floor, subject to solver capacity.
 
-PHYSICS can overlay velocity arrows, joint links and contact normals on the game. Velocity shows displacement over a quarter second at the captured rate. Amber arrows indicate the contact normal. Turn on RECORD SOLVER to follow live motion again after browsing the trace. The guides project through the current mission camera and can be seen through scenery.
+On Checkerboard, MOUSE also offers CAR and METAL PROP. Click a surface to place one. Three spare instances of each model are available at a time. CLEAR PLACED PROPS releases those instances for reuse. The [pointer inventory](prop-pools.md) explains why the editor reserves the slots during load.
+
+PICKUP and EQUIPMENT use the mission's pickup manager. Missing first-person resources can be supplied by another mission on the same disc when the required files and model are available. A failed request leaves the current equipment in place.
+
+In a campaign mission, LOAD SPARE and UNLOAD SPARE operate on the other streaming buffer. Its unit must have the opposite parity to the current unit. TELEPORT TO SPAWN requires a resident unit. Visit the current unit again to release the spare. RESTART AT UNIT discards the current run. These operations can bypass mission triggers.
+
+PHYSICS can overlay velocity arrows, joint links and contact normals on the game. Velocity shows displacement over a quarter second at the captured rate. Amber arrows indicate the contact normal. Turn on RECORD SOLVER to follow live motion again after browsing the trace. The guides use the mission camera, test against world depth when available and draw before the viewmodel and HUD.
 
 Mods can call `GetRuntime().GetMissionTools().GetScene()` on the title thread. `Add` expects centre coordinates and half extents in metres. A nonzero return value is the handle for `GetBoxes`, `Move` and `Remove`. Keep the handle only for this experiment. Handles expire when the solver changes. `Start`, `Reset` and `Clear` operate on the same scene as F7.

@@ -1,0 +1,65 @@
+#pragma once
+
+#include <foundry/Padding.hpp>
+#include <foundry/black/UnitProp.hpp>
+
+/// @file
+/// BLACK's mission descriptor and the two alternating unit buffers.
+
+namespace black
+{
+    /// @note The transition at 0x1B73B0 reads UnitCount and the slot calculation uses the low bit of Flags.
+    struct MissionDefinition
+    {
+        foundry::Padding<0x10> Unknown0; ///< Mission resources.
+        std::uint8_t Level;              ///< Disc level number.
+        std::uint8_t UnitCount;          ///< Last one-based unit number.
+        std::uint8_t Flags;              ///< Bit zero selects which slot holds the first odd unit.
+    };
+
+    /// @note The unit entry transform contains the aligned placement vector at +0x30.
+    struct StageStart
+    {
+        foundry::Padding<0x30> Unknown0; ///< Rotation basis.
+        std::array<float, 4> Placement;  ///< Feet and heading.
+    };
+
+    /// Entry point of the currently streamed stage.
+    struct StageData
+    {
+        foundry::Padding<4> Unknown0; ///< Stage header.
+        GPointer<StageStart> Spawn;   ///< Initial player pose.
+    };
+
+    /// @note The release path at 0x1EB6B0 requires state 0x1C for resident data.
+    struct UnitSlot
+    {
+        static constexpr int Ready = 0x1C;        ///< Stage data can be inspected.
+        std::int32_t State;                       ///< Streaming state.
+        std::int32_t Requested;                   ///< Target unit or -1 to release.
+        std::int32_t Resident;                    ///< Loaded unit or -1.
+        foundry::Padding<4> UnknownC;             ///< Unit buffer.
+        GPointer<StageData> Stage;                ///< Stage-specific data.
+        foundry::Padding<4> Unknown14;            ///< Sector array.
+        GPointer<CompactProp> Compact;            ///< Compact pool.
+        GPointer<CompoundProp> Compound;          ///< Compound pool.
+        foundry::Padding<0x30 - 0x20> Unknown20;  ///< Resource handles.
+        std::int32_t CompactCount;                ///< Compact prop count.
+        std::int32_t CompoundCount;               ///< Streaming metadata.
+        std::uint8_t Active;                      ///< Gameplay still references this unit.
+        foundry::Padding<0x880 - 0x39> Unknown39; ///< Remaining slot resources.
+
+        /// Releases the inactive slot through the title's allocator.
+        FOUNDRY_API static GFunction<bool(GPointer<UnitSlot>)>::Resolved Release;
+
+        /// @return Whether a new request can safely replace the current one.
+        bool IsSettled() const noexcept
+        {
+            return (State == Ready && Requested == Resident) || ((State == 1 || State == 0x37) && Requested == -1 && Resident == -1);
+        }
+    };
+
+    static_assert(offsetof(UnitSlot, Compact) == 0x18 && offsetof(UnitSlot, CompoundCount) == 0x34);
+    static_assert(sizeof(UnitSlot) == 0x880 && offsetof(UnitSlot, Active) == 0x38 && offsetof(UnitSlot, Stage) == 0x10);
+    static_assert(offsetof(MissionDefinition, UnitCount) == 0x11 && offsetof(StageStart, Placement) == 0x30);
+}

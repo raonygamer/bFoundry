@@ -1,10 +1,12 @@
 #include <foundry/debug/PlayerDirector.hpp>
 
+#include <cmath>
 #include <foundry/black/Character.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/FreeCamera.hpp>
+#include <foundry/debug/LevelRegistry.hpp>
 
 #include <algorithm>
 
@@ -26,6 +28,8 @@ namespace foundry::debug
     void PlayerDirector::Frame()
     {
         black::Character* const character = GetPlayer();
+        if (marker && !HasMark())
+            marker.reset();
         if (character != player)
         {
             // Another level's player: what it had is forgotten.
@@ -78,6 +82,50 @@ namespace foundry::debug
         return true;
     }
 
+    bool PlayerDirector::SetHealth(float fraction)
+    {
+        auto* actor = GetPlayer();
+        if (!actor || actor != player || actor->LifeState != black::Character::Alive || !(mostHealth > 0.f && fraction > 0.f && fraction <= 1.f))
+            return false;
+        actor->Health = std::max(1.f, mostHealth * fraction);
+        return true;
+    }
+
+    bool PlayerDirector::Mark()
+    {
+        const auto* world = LevelRegistry::Ready();
+        const auto view = FreeCamera::GetView();
+        if (!world || !view || !GetPlayer())
+            return false;
+        const auto& position = world->Local.Position;
+        marker = Marker{ { position[0], position[1], position[2] }, view->GetHeading(), world->Level, world->Unit };
+        return true;
+    }
+
+    bool PlayerDirector::HasMark() const noexcept
+    {
+        const auto* world = LevelRegistry::Ready();
+        return marker && world && marker->Level == world->Level && marker->Unit == world->Unit;
+    }
+
+    bool PlayerDirector::Recall()
+    {
+        return HasMark() && Move(marker->Feet, marker->Heading);
+    }
+
+    bool PlayerDirector::Move(const std::array<float, 3>& feet, float heading)
+    {
+        auto* actor = GetPlayer();
+        if (!LevelRegistry::Ready() || !actor || actor->LifeState != black::Character::Alive || !std::isfinite(heading) ||
+            !std::ranges::all_of(feet, [](float v)
+        {
+            return std::isfinite(v) && std::abs(v) < 100000.f;
+        }))
+            return false;
+        camera.SetFlying(false);
+        return placement.Move(*actor, feet, heading);
+    }
+
     bool PlayerDirector::MoveToCamera()
     {
         black::Character* const character = GetPlayer();
@@ -86,7 +134,6 @@ namespace foundry::debug
         {
             return false;
         }
-        camera.SetFlying(false);
-        return placement.Move(*character, { view->Position[0], view->Position[1] - EyeHeight, view->Position[2] }, view->GetHeading());
+        return Move({ view->Position[0], view->Position[1] - EyeHeight, view->Position[2] }, view->GetHeading());
     }
 }

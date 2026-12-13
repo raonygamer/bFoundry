@@ -1,7 +1,8 @@
 #pragma once
 
 #include <foundry/debug/CollisionScene.hpp>
-#include <foundry/ui/scene/Painter.hpp>
+#include <foundry/ui/scene/Geometry.hpp>
+#include <runner/render/NativeVertex.hpp>
 
 namespace foundry::debug
 {
@@ -20,13 +21,26 @@ namespace foundry::ui::debug
         std::uint32_t Selected = 0; ///< Highlighted test box.
     };
 
-    /// Projects solver observations and experimental shapes behind the debug windows.
-    struct FOUNDRY_API WorldView
+    /// Draws physics geometry in the mission pass, before the first-person model and the HUD.
+    class FOUNDRY_API WorldView
     {
-        foundry::debug::MissionTools* Tools; ///< Borrowed title services.
-        WorldLayers* Layers;                 ///< Selection shared with the tool windows.
-        /// @param painter Scene drawing commands.
-        /// @param size Logical screen extent.
-        void Draw(scene::Painter& painter, scene::Point size) const;
+    public:
+        /// @param mission Live tools on the title thread.
+        /// @param options Layer selections shared with the debug windows.
+        WorldView(foundry::debug::MissionTools& mission, const WorldLayers& options);
+        /// Detaches the draw observer before retiring the batch image.
+        ~WorldView();
+        /// Attaches the world draw only while a layer has something to show.
+        void Update();
+
+    private:
+        /// Submits one depth-tested triangle batch to the current scene target.
+        void Draw();
+        foundry::debug::MissionTools& tools;                ///< Title-thread mission services.
+        const WorldLayers& layers;                          ///< Layer settings owned by the workspace.
+        std::vector<foundry::debug::BoxState> boxes;        ///< Reused solver snapshot.
+        std::vector<runner::render::NativeVertex> vertices; ///< Storage reused across frames.
+        std::uint32_t white = 0;                            ///< Solid texel for coloured lines.
+        std::optional<hooks::OwnedHookGroup> observer;      ///< Removed at the next idle frame.
     };
 }

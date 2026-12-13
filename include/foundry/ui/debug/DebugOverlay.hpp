@@ -77,8 +77,9 @@ namespace foundry::ui::debug
         text::NativeFont* font;              ///< Optional runtime font for the panel.
         /// Borrowed identity checked against the stack because Back can close the scene.
         DebugWorkspace* shown = nullptr;
-        WorldLayers layers;  ///< Camera-space overlay options shared with the scene tools.
-        scene::NodeID world; ///< Drawing behind the workspace.
-        bool held = false;   ///< F7 state at the previous sample.
+        WorldLayers layers;     ///< Camera-space overlay options shared with the scene tools.
+        WorldView world;        ///< Guides in the mission draw pass.
+        bool watchHeld = false; ///< Previous F4 level.
+        bool held = false;      ///< F7 state at the previous sample.
     };
 }

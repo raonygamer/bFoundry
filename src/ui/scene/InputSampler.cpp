@@ -151,11 +151,7 @@ namespace foundry::ui::scene
         button = leftHeld;
         if (controls)
         {
-            const bool up = controls->GetKeys().Held(input::keys::WheelUp);
-            const bool down = controls->GetKeys().Held(input::keys::WheelDown);
-            sampled.wheel = (up && !wheelUp ? 1 : 0) - (down && !wheelDown ? 1 : 0);
-            wheelUp = up;
-            wheelDown = down;
+            sampled.wheel = controls->GetWindow().TakeWheel(true);
             sampled.keyboard = controls->GetDevice().IsKeyboardActive();
         }
 

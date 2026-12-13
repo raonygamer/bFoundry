@@ -1,4 +1,6 @@
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Equipment.hpp>
+#include <foundry/black/PickupManager.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
 #include <foundry/apt/AptValue.hpp>
@@ -49,6 +51,24 @@ namespace black
     /// @note Read as the game by its loop (0x20F6E5) and its clock's users (0x17B314, 0x206180).
     constinit decltype(Game::Current) Game::Current = { "Game::current", 0x002D45F0 };
     constinit GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved Game::FontNamed = { "Game::fontNamed", Stdcall, { 0x00013CD0, "53 55 8B 6C 24 0C 56 8D 9D 7C 10 02 00 57 33 F6" } };
+    /// @note ESI world, ECX unit. Returns AL and requests transition 2 at 0x1C7660.
+    constinit decltype(World::ActivateNext) World::ActivateNext = { "World::activateNext", Cdecl, { { 0x001C7620 }, "39 8E F0 5A 00 00 74 03 32 C0 C3 8D 51 01 33 C0" } };
+    /// @note ECX world, ret 4. Requests transition 1 at 0x1B73CD.
+    constinit decltype(World::Advance) World::Advance = { "World::advance", Stdcall, { { 0x001B73B0 }, "8B 91 F4 5A 00 00 0F B6 52 11 8B 81 F0 5A 00 00" } };
+    /// @note USA 0x1EB6B1 takes a stack pointer to the slot, ret 4 at 0x1EB7CE.
+    constinit decltype(UnitSlot::Release) UnitSlot::Release = { "UnitSlot::release", Stdcall, { { 0x001EB6B0 }, "55 8B 6C 24 08 8B 45 00 83 F8 02 0F 8C" } };
+    /// @note 0x1EB509 supplies the physics system, prop and zero, with ECX = -1 and EAX = 8.
+    constinit decltype(UnitProp::RegisterPhysics) UnitProp::RegisterPhysics = { "UnitProp::registerPhysics", Stdcall, { { 0x000E0820 }, "55 8B EC 83 E4 F0 51 53 8B 5D 08 56 8B F1 83 FE FF 57" } };
+    /// @note 0x1EB51F pushes the world. 0x1CE207 links EAX into its object list.
+    constinit decltype(UnitProp::Attach) UnitProp::Attach = { "UnitProp::attach", Stdcall, { { 0x001CE1F0 }, "55 8B EC 83 E4 F0 83 EC 14 53 8B 5D 08 56 8B F0 8B 83" } };
+    /// @note 0x1EB2AF and 0x1EB2EF unregister ESI from the world in EDI with the cleanup flag set.
+    constinit decltype(UnitProp::Detach) UnitProp::Detach = { "UnitProp::detach", Stdcall, { { 0x001CE270 }, "8A 86 3B 01 00 00 84 C0 0F 84 A0 00 00 00 8B 15" } };
+    /// @note EAX carries the package base, both dictionary pointers are rebased at 0xB5F32.
+    constinit decltype(ModelBundle::Relocate) ModelBundle::Relocate = { "ModelBundle::relocate", Cdecl, { { 0x000B5F20 }, "53 56 57 8B F8 8B 0F 8B 57 04 03 CF 8B F1 03 D7" } };
+    /// @note USA 0x1E1290 receives the manager in EAX, ret 12 at 0x1E1364.
+    constinit decltype(PickupManager::Spawn) PickupManager::Spawn = { "PickupManager::spawn", Stdcall, { { 0x001E1290 }, "55 56 57 8B F0 33 ED E8 ? ? ? ? 8B F8 85 FF" } };
+    /// @note Gameplay pickup manager used by the mission object loader.
+    constinit decltype(PickupManager::Current) PickupManager::Current = { "PickupManager::current", 0x002D0D64 };
     /// @note Read as the world by the loader's wait at 0x1F9130.
     constinit decltype(World::Current) World::Current = { "World::current", 0x002D45D4 };
     /// @note Read by the CRT heap accessor at 0x26FE9.
@@ -359,6 +379,15 @@ namespace black
             &MovieStream::Open,
             &D3DDevice::SetTexture,
             &World::WaitForLoader,
+            &UnitSlot::Release,
+            &UnitProp::RegisterPhysics,
+            &UnitProp::Attach,
+            &UnitProp::Detach,
+            &World::ActivateNext,
+            &World::Advance,
+            &ModelBundle::Relocate,
+            &PickupManager::Spawn,
+            &PickupManager::Current,
             &WeaponInstance::UpdateFire,
             &AnimationController::Update,
             &WeaponInstance::Release,

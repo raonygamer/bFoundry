@@ -156,7 +156,7 @@ namespace foundry::ui::debug
             }
         }
         painter.Rectangle({ 0, size.Y - 26.f, size.X, 26.f }, RGBA(6, 17, 15, 225));
-        painter.Text(message.empty() ? "Click an instruction to toggle a breakpoint. Drag a title to the edge to dock. Space hides tools while stepping." : message, { 14, size.Y - 22.f }, 16.f, Ink);
+        painter.Text(message.empty() ? "F4  Play with tools  /  Click an instruction for a breakpoint  /  Drag to dock  /  Space hides tools" : message, { 14, size.Y - 22.f }, 16.f, Ink);
     }
 
     void InstructionPanel::DrawPane(Pane pane, Painter& painter)

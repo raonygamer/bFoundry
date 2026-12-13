@@ -118,12 +118,13 @@ namespace foundry::input
         /// @return Horizontal and vertical counts since the last drain.
         std::pair<float, float> TakeDiverted();
 
-        /// Consumes menu scrolling.
+        /// Consumes accumulated notches only for the current owner of the pointer.
+        /// @param scene True for the scene stack, false for the title's front end.
         ///
         /// @return Signed notches accumulated since the last call.
-        std::int32_t TakeWheel() noexcept
+        std::int32_t TakeWheel(bool scene = false) noexcept
         {
-            return wheel.exchange(0, std::memory_order_relaxed);
+            return sceneCapture.load(std::memory_order_relaxed) == scene ? wheel.exchange(0, std::memory_order_relaxed) : 0;
         }
 
         /// Samples the pointer for desktop-driven menus.

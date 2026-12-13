@@ -2,6 +2,7 @@
 
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/black/Streaming.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -68,6 +69,27 @@ namespace black
         Padding<0x30 - sizeof(GameTimer)> Unknown24; ///< Unmapped bytes before Local.
         /// The player's character.
         Character Local;
+        Padding<0x49D0 - 0x30 - sizeof(Character)> Unknown924; ///< Remaining world objects.
+        std::array<UnitSlot, 2> Slots;                         ///< Alternating area buffers.
+        Padding<0x10> Unknown5AD0;                             ///< Streaming bookkeeping.
+        std::int32_t LoadState;                                ///< 0x1EE73E marks the world ready with 0x1C.
+        Padding<4> Unknown5AE4;                                ///< Following loader step.
+        std::uint32_t Transition;                              ///< Nonzero during a unit handover.
+        std::uint8_t Level;                                    ///< Active disc level.
+        Padding<3> Unknown5AED;                                ///< Alignment before the unit index.
+        std::int32_t Unit;                                     ///< Current one-based area number.
+        GPointer<MissionDefinition> Definition;                ///< Level metadata loaded from the disc.
+
+        /// @return The active buffer in a ready world.
+        std::size_t GetSlot() const noexcept
+        {
+            return (static_cast<unsigned>(Unit) + !(Definition->Flags & 1u)) % 2;
+        }
+
+        /// Checks for a resident successor of the current unit (0x1C7620).
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ESI, GPointer<World>>, InRegister<bjit::guest::Register::ECX, std::int32_t>)>::Resolved ActivateNext;
+        /// Requests the next scripted unit (0x1B73B0).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<World>>, std::int32_t)>::Resolved Advance;
 
         /// Cell for the currently loaded world.
         ///
@@ -86,6 +108,7 @@ namespace black
     };
 
     static_assert(offsetof(World, Local) == 0x30);
+    static_assert(offsetof(World, Slots) == 0x49D0 && offsetof(World, LoadState) == 0x5AE0 && offsetof(World, Unit) == 0x5AF0 && offsetof(World, Definition) == 0x5AF4);
 
     /// A state the game is in, as its loop enters and updates it; past its start, each state's layout is its own,
     /// as FrontEndState's.
@@ -134,7 +157,8 @@ namespace black
         ///
         /// @note The state the game is in, which entering the next (0x20D3B7) changes.
         GPointer<void> State;
-        Padding<0x2107C - 0x21074> Unknown21074; ///< Unmapped bytes before Fonts.
+        GPointer<void> Next;     ///< Next game state queued at 0x20DCA0.
+        Padding<4> Unknown21078; ///< Unmapped bytes before Fonts.
         /// Loaded bitmap faces available to Apt.
         ///
         /// @note The fonts it loads, of which the font lookup at 0x13CD0 searches both.

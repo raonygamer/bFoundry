@@ -122,6 +122,10 @@ add_library(bFoundry SHARED
     src/debug/FilmControl.cpp
     src/debug/FreeCamera.cpp
     src/debug/HeapUsage.cpp
+    src/debug/FlatUnit.cpp
+    src/debug/LevelRegistry.cpp
+    src/debug/Equipment.cpp
+    src/debug/UnitDirector.cpp
     src/debug/MissionTools.cpp
     src/debug/http/Host.cpp
     src/debug/http/Server.cpp
@@ -266,6 +270,7 @@ add_library(bFoundry SHARED
     src/ui/debug/DebugOverlay.cpp
     src/ui/debug/DebugWorkspace.cpp
     src/ui/debug/WindowPlacement.cpp
+    src/ui/debug/WorldRay.cpp
     src/ui/debug/WorldView.cpp
     src/ui/debug/InstructionPanel.cpp
     src/ui/debug/InstructionWorkspace.cpp
@@ -352,3 +357,9 @@ if(UNIX AND NOT APPLE)
     # Everything it calls is in itself, bRunner's library, bJIT or the system.
     target_link_options(bFoundry PRIVATE "LINKER:--no-undefined" "LINKER:--exclude-libs,ALL")
 endif()
+
+# Standalone file inspection and conversion share the runtime's serializer.
+add_executable(bUnit EXCLUDE_FROM_ALL tools/UnitTool.cpp src/debug/FlatUnit.cpp)
+target_compile_features(bUnit PRIVATE cxx_std_23)
+target_include_directories(bUnit PRIVATE "${PROJECT_SOURCE_DIR}/include")
+target_compile_definitions(bUnit PRIVATE FOUNDRY_BUILDING)

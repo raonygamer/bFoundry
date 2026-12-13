@@ -47,13 +47,16 @@ namespace foundry::debug
     }
 
     MissionTools::MissionTools(bjit::guest::Machine& machine, ui::FrameEnd& frameEnd, runner::Input* input, input::Controls* controls, std::function<bool()> held) :
-        scene(placement),
+        scene(placement, machine),
+        units(placement, scene),
         camera(input, controls, std::move(held)),
         player(placement, camera),
         enemies(placement, camera),
         hooks(machine),
         physics(std::make_unique<PhysicsTrace>(machine))
     {
+        levels.Install(hooks);
+        units.Install(hooks);
         camera.Install(hooks);
         enemies.Install(hooks);
         frameEnd.Add("mission tools", [this]
@@ -62,20 +65,25 @@ namespace foundry::debug
             camera.Frame();
             player.Frame();
             scene.Frame();
+            levels.Frame(scene);
+            units.Frame();
             enemies.Frame();
         });
     }
 
     MissionStatus MissionTools::CheckMission(std::uint8_t level) const
     {
-        const auto* const levels = black::Mission::Levels.Get();
+        const auto* const order = black::Mission::Levels.Get();
         const auto* const game = black::Game::Get();
         const auto* const frontEnd = black::FrontEnd::Get();
-        if (!levels || !game || !frontEnd || !frontEnd->Ready || !black::Input::Map)
+        if (!order || !game || !frontEnd || !frontEnd->Ready || !black::Input::Map)
         {
             return MissionStatus::Unavailable;
         }
-        if (!std::ranges::contains(std::span(levels, black::Mission::Count), level))
+        const auto* extra = levels.Find(level);
+        if (extra && !levels.CanLoad(*extra))
+            return MissionStatus::Unavailable;
+        if (!std::ranges::contains(std::span(order, black::Mission::Count), extra ? extra->Resources : level))
         {
             return MissionStatus::InvalidLevel;
         }
@@ -89,9 +97,11 @@ namespace foundry::debug
             {
                 return MissionStatus::ChangingPage;
             }
+            if (extra)
+                return black::Mission::Restart ? MissionStatus::Ready : MissionStatus::Unavailable;
             return black::Mission::StartNew ? MissionStatus::Ready : MissionStatus::Unavailable;
         }
-        if (!game->IsInMission())
+        if (!LevelRegistry::Ready())
         {
             return MissionStatus::Loading;
         }
@@ -106,11 +116,11 @@ namespace foundry::debug
         }
         black::Game& game = *black::Game::Get();
         scene.Clear();
-        game.Level = level;
+        game.Level = levels.Prepare(level);
         game.Stage = 1;
         game.NewMission = 1;
         Logger::Info("debug: starting level {}", level);
-        if (game.IsInFrontEnd())
+        if (game.IsInFrontEnd() && !levels.Find(level))
         {
             black::Mission::StartNew(GPointer<const char>());
         }

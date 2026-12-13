@@ -84,7 +84,18 @@ namespace black
     {
         Padding<0x04> Unknown0;      ///< Unmapped bytes before Frame.
         GPointer<CameraFrame> Frame; ///< Frame whose transform places the view in the scene.
+        Padding<0x20 - 8> Unknown8;  ///< Update callbacks and camera mode.
+        /// World to homogeneous viewport coordinates. Divide X and Y by Z for the screen fraction.
+        /// @note The world camera stores this at 0x20 and mirrors it at Display::Camera, before drawing the world.
+        std::array<CameraAxis, 4> Projection;
+        Padding<8> Unknown60;            ///< Colour and depth raster references.
+        std::array<float, 2> ViewWindow; ///< Half extents one unit in front of the camera.
+        Padding<0x80 - 0x70> Unknown70;  ///< Reciprocal view window and offset.
+        float NearPlane;                 ///< First visible distance in world units.
+        float FarPlane;                  ///< Last visible distance in world units.
     };
+
+    static_assert(offsetof(RenderCamera, Projection) == 0x20 && offsetof(RenderCamera, ViewWindow) == 0x68 && offsetof(RenderCamera, NearPlane) == 0x80);
 
     /// The camera the display draws the world through (Display::Camera).
     struct GameCamera
