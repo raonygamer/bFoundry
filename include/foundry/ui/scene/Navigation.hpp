@@ -7,9 +7,10 @@ namespace foundry::ui::scene
     class Scene;
     class SceneInput;
 
-    // Moves the scene's focus by what is left of the frame's input after its update, and
-    // selects: the directions, Confirm, Back, and the pointer. Its tree laid out and
-    // transformed first, as the pointer and the directions find its nodes where they were
-    // last drawn. See docs/ui-scenes.md, "Focus and pointer".
+    /// Handles Back, focus movement, pointer hits and confirmation after the scene's update.
+    ///
+    /// @param scene Scene whose nodes are already laid out and transformed for hit testing.
+    /// @param input Remaining frame input, consumed as commands and hits are handled.
+    /// @see docs/ui-scenes.md, Focus and pointer
     FOUNDRY_API void Navigate(Scene& scene, SceneInput& input);
 }

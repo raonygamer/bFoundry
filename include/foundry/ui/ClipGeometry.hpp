@@ -19,9 +19,13 @@ namespace foundry::ui
     class FOUNDRY_API ClipGeometry
     {
     public:
+        /// Defers allocating a result in title memory until the first measurement.
         ClipGeometry() = default;
+        /// Keeps the scratch allocation under a single owner.
         ClipGeometry(const ClipGeometry&) = delete;
+        /// Prevents two measurers from freeing the same result.
         ClipGeometry& operator=(const ClipGeometry&) = delete;
+        /// Releases the result in title memory if it was allocated.
         ~ClipGeometry();
 
         /// How far past each side of the stage the display shows.

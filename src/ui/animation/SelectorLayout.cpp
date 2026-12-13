@@ -9,25 +9,32 @@ namespace foundry::ui::animation
 {
     namespace
     {
-        // The frame the selector stands open on a row.
+        /// The frame the selector stands open on a row.
         constexpr std::uint32_t OpenFrame = 9;
-        constexpr float StageWidth = 640.f;
-        constexpr std::uint32_t MostParents = 32;
+        constexpr float StageWidth = 640.f;       ///< Width of the authored 4:3 stage in movie units.
+        constexpr std::uint32_t MostParents = 32; ///< Bound on the ancestor walk for the stage transform.
 
-        // The selector's parts, at depths 1, 3, 5, 7, 9 and 11.
+        /// Indices into each cached pose.
+        ///
+        /// @note BLACK places these parts at successive odd depths 1, 3, 5, 7, 9 and 11 in ButtonSelector.
         enum Part : std::uint32_t
         {
+            /// Highlight spanning the two ticks.
             Box,
+            /// Line from the left tick toward the outer edge.
             LeftArm,
+            /// Line from the right tick toward the outer edge.
             RightArm,
+            /// Inner endpoint of the right arm.
             RightTick,
+            /// Inner endpoint of the left arm.
             LeftTick,
-            Scan
+            Scan ///< Moving highlight scaled with the box.
         };
 
-        constexpr std::int32_t LeftArmDepth = 3;
-        constexpr std::int32_t RightArmDepth = 5;
-        constexpr std::int32_t LastPartDepth = 11;
+        constexpr std::int32_t LeftArmDepth = 3;   ///< Depth of the stroke extending to the left.
+        constexpr std::int32_t RightArmDepth = 5;  ///< Depth of the stroke extending to the right.
+        constexpr std::int32_t LastPartDepth = 11; ///< Last depth participating in the fit.
     }
 
     void SelectorLayout::Bind(GPointer<apt::CIH> selectorClip, GPointer<apt::CIH> anchor)

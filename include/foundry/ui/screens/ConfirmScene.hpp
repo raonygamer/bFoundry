@@ -16,57 +16,79 @@
 
 namespace foundry::ui::screens
 {
-    // What a confirmation asks: its title and its text, the page NO and Back go back to, and
-    // what YES does, on the title's thread, which returns whether it acted.
+    /// Prompt and responses for a one-shot front end decision.
+    ///
+    /// @note The affirmative callback runs on the title's thread.
     struct FOUNDRY_API Confirmation
     {
-        MenuLabel Title;
-        MenuLabel Body;
-        std::string Return;
-        MenuCallback Yes;
+        MenuLabel Title;    ///< Heading above the question.
+        MenuLabel Body;     ///< Question shown before the two choices.
+        std::string Return; ///< Page opened by NO or Back.
+        MenuCallback Yes;   ///< Action returning whether it acted on YES.
     };
 
-    // The confirmation a page of the runtime's has asked, which the front end's next
-    // ConfirmWarning shows natively. Where none is asked, as for the pause menu's, the game's
-    // own movie shows, which its pages set up.
+    /// Stores the runtime's next ConfirmWarning request. Without one the game's movie handles its own
+    /// confirmations, including the pause menu's.
     class FOUNDRY_API Confirmations
     {
     public:
+        /// Replaces any pending request for the next ConfirmWarning load.
+        ///
+        /// @param confirmation Question and responses to retain.
         void Ask(Confirmation confirmation)
         {
             asked = std::move(confirmation);
         }
 
+        /// Consumes the pending question.
+        ///
+        /// @return Request if present, otherwise no value so the game's movie can load.
         std::optional<Confirmation> Take() noexcept
         {
             return std::exchange(asked, std::nullopt);
         }
 
     private:
-        std::optional<Confirmation> asked;
+        std::optional<Confirmation> asked; ///< Pending request, cleared after one use.
     };
 
-    // The front end's confirmation, in place of the confirmwarning movie where the runtime
-    // asked it: a menu page with the confirmation's title in the heading, its text under it,
-    // and YES and NO, NO focused. YES does what the confirmation says; NO and Back go back
-    // to the page that asked. See docs/front-end-pages.md.
+    /// Replaces confirmwarning for runtime requests, showing the heading and question above YES and NO, with NO
+    /// focused.
+    ///
+    /// YES runs the supplied callback. NO and Back return to the requesting page. See docs/front-end-pages.md.
     class FOUNDRY_API ConfirmScene final : public MenuPageScene
     {
     public:
-        // The front end's name for the movie, in its container, and for its page.
+        /// Name of the confirmation movie in InGameOn.
         static constexpr std::string_view Movie = "confirmwarning";
+        /// Name used to request the confirmation through the front end.
         static constexpr std::string_view Page = "ConfirmWarning";
 
-        // The confirmation asked, or none, where none is.
+        /// Consumes a pending request for the next confirmation.
+        ///
+        /// @param confirmations Shared source of pending requests.
+        /// @return New scene or null to let the original movie handle the game's own requests.
         static std::unique_ptr<PageScene> Make(Confirmations& confirmations);
 
+        /// Builds the question with NO initially focused.
+        ///
+        /// @param request Request retained until the page closes.
         explicit ConfirmScene(Confirmation request);
 
     protected:
+        /// Runs the affirmative callback on YES or returns to the asking page.
+        ///
+        /// @param frontEnd Live front end.
+        /// @param row Selected row, with YES first.
+        /// @return False if the callback is absent, declines or the return page cannot be opened.
         bool Confirm(black::FrontEnd& frontEnd, std::size_t row) override;
+        /// Handles Back like NO.
+        ///
+        /// @param frontEnd Live front end.
+        /// @return Whether the front end accepted the return page.
         bool GoBack(black::FrontEnd& frontEnd) override;
 
     private:
-        Confirmation confirmation;
+        Confirmation confirmation; ///< Text, return destination and affirmative callback owned by this page.
     };
 }

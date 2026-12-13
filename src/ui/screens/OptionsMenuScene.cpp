@@ -11,12 +11,14 @@ namespace foundry::ui::screens
         using black::FrontEnd;
         using scene::ButtonPromptBlueprint;
 
-        // What PagePrepare asks of the front end: its second film, looped.
+        /// Looping second film requested by the options movie's PagePrepare.
         constexpr std::uint32_t Film = 2;
 
-        // As the movie has it: $FE_OPTIONS in its title field (297.5 across, down to the
-        // rows), the rows' labels by the pages they open, and FEMain's options Main and
-        // TextAnim, its markers tracing the title and the rows.
+        /// Builds the menu layout matching FEMain's options page.
+        ///
+        /// @note The options movie shows $FE_OPTIONS in a field 297.5 units across down to the rows. Main and
+        ///       TextAnim trace the title and rows together.
+        /// @return Four setup labels in page order with SELECT, CONFIRM and BACK prompts.
         MenuPageDesign GetDesign()
         {
             return {

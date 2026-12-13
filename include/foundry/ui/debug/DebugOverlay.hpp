@@ -30,35 +30,50 @@ namespace foundry::ui
     }
 }
 
+/// Interactive debug panel and passive log overlays drawn above the game.
 namespace foundry::ui::debug
 {
-    // The debug overlay, which F7 opens and closes, as Back closes it: a scene over every
-    // other (SceneLayer::Overlay), modal while focused, so that the mouse shows and the game
-    // reads nothing. A click outside its panel leaves it shown, dimmed, and gives the input
-    // back to the game; F7 then focuses it again. It starts the missions, plays the front
-    // end's films and opens its pages, native or the game's movies, and in a mission runs
-    // its tools on the player and the AI. See docs/debug-overlay.md. On the title's thread.
+    /// Controls the F7 panel for missions, characters, films and front end pages.
+    ///
+    /// The focused overlay is modal, shows the pointer and captures input. Back or F7 closes it. Clicking outside
+    /// leaves it visible but dimmed, returning input to the game until F7 restores focus.
+    ///
+    /// @note Use on the title's thread. See docs/debug-overlay.md.
     class FOUNDRY_API DebugOverlay
     {
     public:
-        // All outlive it; hostInput and nativeFont may be null, without which F7 does nothing or the
-        // overlay draws in the game's font.
+        /// Registers the F7 handler before the title starts.
+        ///
+        /// @note The services must outlive the overlay. Keep it alive until frame callbacks stop.
+        /// @param frameEnd Dispatcher retaining the frame callback.
+        /// @param sceneManager Stack owning displayed overlays.
+        /// @param registry Page replacement service to inspect and bypass.
+        /// @param missionTools Runtime services used by the mission tabs.
+        /// @param hostInput Keyboard input, null to disable hotkeys.
+        /// @param nativeFont Optional borrowed face, null for the game's font.
         DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& sceneManager, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, runner::Input* hostInput, text::NativeFont* nativeFont);
+        /// Keeps the frame callback bound to one overlay controller.
         DebugOverlay(const DebugOverlay&) = delete;
+        /// Prevents replacing the owner of an active overlay.
         DebugOverlay& operator=(const DebugOverlay&) = delete;
+        /// Removes the panel if it is still on the stack.
         ~DebugOverlay();
 
     private:
+        /// Forgets a closed panel and handles each new F7 press once.
         void Frame();
+        /// Checks whether the stack still owns the panel.
+        ///
+        /// @return True for either a focused or dimmed panel.
         bool IsOpen() const noexcept;
 
-        scene::SceneManager& scenes;
-        FrontEndPageRegistry& pages;
-        foundry::debug::MissionTools& tools;
-        runner::Input* input;
-        text::NativeFont* font;
-        // The scene shown, by its address alone: it closes itself on Back.
+        scene::SceneManager& scenes;         ///< Borrowed stack displaying the debug panel.
+        FrontEndPageRegistry& pages;         ///< Page registrations used by the page browser.
+        foundry::debug::MissionTools& tools; ///< Borrowed mission controls for the player and AI tabs.
+        runner::Input* input;                ///< Optional keyboard source for F7.
+        text::NativeFont* font;              ///< Optional runtime font for the panel.
+        /// Borrowed identity checked against the stack because Back can close the scene.
         scene::Scene* shown = nullptr;
-        bool held = false;
+        bool held = false; ///< F7 state at the previous sample.
     };
 }

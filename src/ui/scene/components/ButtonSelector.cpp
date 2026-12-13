@@ -15,23 +15,27 @@ namespace foundry::ui::scene
 
     namespace
     {
-        // A frame of the opening, as the movie's clip keys it, its matrices taken as parts of
-        // the open selector: the box's size, of the open box's; its opacity, of its colour's;
-        // where the bars stand from the box's centre, of its half width, and their height, of
-        // the open bars'; for each line, the left's then the right's, where it starts from
-        // the centre, of the half width, and how far past the box's end it runs, of the way
-        // to the slot's edge on its side; and the bars' and lines' opacity.
+        /// Normalized geometry and opacity for one authored frame of the selector opening.
         struct Key
         {
-            float BoxWidth, BoxHeight, BoxOpacity;
-            float BarAt, BarHeight;
-            float LeftFrom, LeftTo, RightFrom, RightTo;
-            float Opacity;
+            float BoxWidth, ///< Fraction of open width.
+                BoxHeight,  ///< Fraction of open height.
+                BoxOpacity; ///< Multiplier on box alpha.
+            float BarAt,    ///< Distance from centre in half-widths.
+                BarHeight;  ///< Fraction of open bar height.
+            float LeftFrom, ///< Left stroke start in half-widths from centre.
+                LeftTo,     ///< Reach across the left gap beyond the box.
+                RightFrom,  ///< Right stroke start in half-widths from centre.
+                RightTo;    ///< Reach across the right gap beyond the box.
+            float Opacity;  ///< Common fade for both bars and lines.
         };
 
+        /// Frames zero through nine of a selector opening.
         using Keys = std::array<Key, 10>;
 
-        // FEMain's PressStart, its ButtonSelector (ch13): its box 350 wide, its lines alike.
+        /// Symmetric opening for the start prompt.
+        ///
+        /// @note FEMain's PressStart ButtonSelector (ch13) has a 350-unit box and equal lines.
         constexpr Keys PressStartKeys = { {
             { 0.0714f, 0.1154f, 0.f, 0.08f, 0.3077f, 0.3939f, 0.262f, 0.3939f, 0.262f, 0.f },
             { 0.0714f, 0.1154f, 0.f, 0.0514f, 0.3077f, -0.0107f, 1.0463f, -0.0107f, 1.0463f, 0.f },
@@ -45,11 +49,10 @@ namespace foundry::ui::scene
             { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f },
         } };
 
-        // common's Button_Selector_Animation (ch101): its box 250 wide, its left line 45
-        // long and its right 400, which open each its own way. Its frame 1 shows both lines
-        // whole and opaque, across the box, before they close in, faint, at its frame 2. The
-        // game's pages never show that frame: their selector comes in faint, from frame 2,
-        // and only brightens (MenuFirstShown).
+        /// Independent left and right strokes of the standard opening.
+        ///
+        /// @note Common's Button_Selector_Animation (ch101) has a 250-unit box, a 45-unit left stroke and a
+        ///       400-unit right stroke. Frame 1 spans the box at full opacity before a faint frame 2.
         constexpr Keys MenuKeys = { {
             { 0.1f, 0.1154f, 0.f, 0.112f, 0.3077f, 1.024f, 0.6222f, 0.104f, 0.22f, 0.f },
             { 0.1f, 0.1154f, 0.f, 0.072f, 0.3077f, 0.104f, 1.0667f, 0.104f, 1.f, 1.f },
@@ -63,25 +66,42 @@ namespace foundry::ui::scene
             { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f },
         } };
 
-        // The menus' Scan (ch100), placed once the selector is open: a white box the open
-        // box's width, 1 left of it, as high as the bars, its opacity by frame.
+        /// First visible key on a menu page.
+        ///
+        /// @note BLACK skips the opaque frame 1 and brightens from frame 2.
         constexpr float MenuFirstShown = 2.f;
 
+        /// White flash alpha per frame.
+        ///
+        /// @note The open menu selector's Scan (ch100) spans the box width and bar height, one unit to the left.
         constexpr std::array<float, 11> ScanOpacityFrames = { 0.f, 0.f, 0.f, 0.f, 0.f, 0x59 / 255.f, 0xAC / 255.f, 1.f, 0xAA / 255.f, 0x54 / 255.f, 0.f };
-        constexpr float ScanLeft = -1.f;
+        constexpr float ScanLeft = -1.f; ///< Horizontal displacement from the open box in movie units.
 
+        /// Blends one key channel.
+        ///
+        /// @param from Initial sample.
+        /// @param to Following sample.
+        /// @param u Progress between samples.
+        /// @return Linearly interpolated value.
         float Mix(float from, float to, float u) noexcept
         {
             return from + (to - from) * u;
         }
 
+        /// Chooses the opening timeline.
+        ///
+        /// @param clip Source movie.
+        /// @return View into the static frame table.
         std::span<const Key> KeysOf(ButtonSelector::Clip clip) noexcept
         {
             return clip == ButtonSelector::Clip::Menu ? std::span<const Key>(MenuKeys) : std::span<const Key>(PressStartKeys);
         }
 
-        // The clip's key at frame, moving on toward the next between frames; before the first
-        // frame the game shows, its first, which shows nothing.
+        /// Samples the opening between frames.
+        ///
+        /// @param clip Source movie.
+        /// @param frame Fractional opening frame.
+        /// @return Interpolated pose, hidden before the first displayed key and held open past the end.
         Key At(ButtonSelector::Clip clip, float frame) noexcept
         {
             const std::span<const Key> keys = KeysOf(clip);
@@ -101,6 +121,10 @@ namespace foundry::ui::scene
             return { Mix(from.BoxWidth, to.BoxWidth, u), Mix(from.BoxHeight, to.BoxHeight, u), Mix(from.BoxOpacity, to.BoxOpacity, u), Mix(from.BarAt, to.BarAt, u), Mix(from.BarHeight, to.BarHeight, u), Mix(from.LeftFrom, to.LeftFrom, u), Mix(from.LeftTo, to.LeftTo, u), Mix(from.RightFrom, to.RightFrom, u), Mix(from.RightTo, to.RightTo, u), Mix(from.Opacity, to.Opacity, u) };
         }
 
+        /// Samples the focus flash between keys.
+        ///
+        /// @param frame Fractional scan frame.
+        /// @return Interpolated alpha, zero outside the flash.
         float ScanOpacity(float frame) noexcept
         {
             frame = std::clamp(frame, 0.f, ButtonSelector::ScanFrames);
@@ -108,6 +132,13 @@ namespace foundry::ui::scene
             return Mix(ScanOpacityFrames[index], ScanOpacityFrames[index + 1], frame - static_cast<float>(index));
         }
 
+        /// Normalizes possibly reversed endpoints.
+        ///
+        /// @param left First horizontal edge.
+        /// @param right Second horizontal edge.
+        /// @param top First vertical edge.
+        /// @param bottom Second vertical edge.
+        /// @return Rectangle with nonnegative size.
         Rect Between(float left, float right, float top, float bottom) noexcept
         {
             return { std::min(left, right), std::min(top, bottom), std::abs(right - left), std::abs(bottom - top) };

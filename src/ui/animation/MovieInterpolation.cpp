@@ -10,10 +10,11 @@ namespace foundry::ui::animation
 {
     namespace
     {
-        // A span of Apt's clock longer than this is a new movie, not motion.
+        /// Largest Apt clock step in milliseconds treated as continuous motion.
         constexpr std::uint32_t LongestSpan = 250;
-        constexpr std::size_t XIndex = 4;
-        constexpr std::size_t YIndex = 5;
+        constexpr std::size_t XIndex = 4; ///< Horizontal translation channel of the sampled matrix.
+        constexpr std::size_t YIndex = 5; ///< Vertical translation channel of the sampled matrix.
+        /// Traversal bound for a sibling chain, including the top-level movie list.
         constexpr std::uint32_t MostChildren = 4096;
     }
 

@@ -51,7 +51,9 @@ namespace foundry::ui::scene
     public:
         /// Destroys its nodes.
         virtual ~Scene();
+        /// Keeps a scene's node tree and recording under one owner.
         Scene(const Scene&) = delete;
+        /// Prevents replacing a scene behind the stack's callbacks.
         Scene& operator=(const Scene&) = delete;
 
         /// Its tree of nodes, whose root covers the game canvas.
@@ -260,6 +262,7 @@ namespace foundry::ui::scene
         }
 
     private:
+        /// Lets the stack manage scene membership, lifecycle and cached drawings.
         friend class SceneManager;
 
         NodeTree nodes;                        ///< Its nodes.

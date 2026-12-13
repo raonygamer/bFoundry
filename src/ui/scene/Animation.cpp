@@ -10,7 +10,13 @@ namespace foundry::ui::scene
 {
     namespace
     {
-        // Writes value into transform's property: true where it changed it.
+        /// Prepares a transform with one channel replaced.
+        ///
+        /// @param current Transform before this track.
+        /// @param property Channel to change.
+        /// @param value Sampled and stretched value.
+        /// @param changed Output transform including unchanged channels.
+        /// @return True if the resulting transform differs.
         bool Apply(const Transform& current, AnimatedProperty property, float value, Transform& changed) noexcept
         {
             changed = current;
@@ -60,6 +66,11 @@ namespace foundry::ui::scene
             return changed != current;
         }
 
+        /// Resolves every track path relative to the node playing the clip.
+        ///
+        /// @param tree Tree to search.
+        /// @param owner Owner and default target.
+        /// @param animation Playback state with a valid clip, receiving the resolved handles.
         void Bind(const NodeTree& tree, NodeID owner, Animation& animation)
         {
             const AnimationClip& clip = *animation.Clip;

@@ -11,11 +11,17 @@ namespace foundry::ui::scene
 {
     namespace
     {
-        // By the console's controller's order.
+        /// Console index for confirmation artwork.
         constexpr std::int32_t ConfirmButton = 0;
-        constexpr std::int32_t BackButton = 1;
-        constexpr std::int32_t PadUp = 8;
+        constexpr std::int32_t BackButton = 1; ///< Console index for return artwork.
+        constexpr std::int32_t PadUp = 8;      ///< Console up direction represented by a combined up/down icon.
 
+        /// Pairs controller and keyboard artwork with a caption.
+        ///
+        /// @param button Controller button index.
+        /// @param key Keyboard artwork name.
+        /// @param label Prompt caption.
+        /// @return A footer prompt ready for construction.
         ButtonPromptBlueprint Prompt(std::int32_t button, std::string key, std::string label)
         {
             ButtonPromptBlueprint made;

@@ -10,8 +10,9 @@ namespace foundry::ui::animation
 {
     namespace
     {
-        // Bounds the walk round a page's buttons.
+        /// Bounds the walk round a page's buttons.
         constexpr std::size_t MostButtons = 64;
+        /// Four ActionScript links followed from each button.
         constexpr std::array<std::string_view, 4> Neighbours = { "buttonDown", "buttonUp", "buttonLeft", "buttonRight" };
     }
 

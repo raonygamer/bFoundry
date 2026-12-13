@@ -7,6 +7,7 @@
 
 namespace foundry::ui
 {
+    /// Directional presses used to follow ActionScript links.
     using black::MenuInput;
 
     FocusGraph::FocusGraph(GPointer<apt::Value> focus, Links links)

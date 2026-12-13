@@ -16,14 +16,14 @@ namespace foundry::ui
 
 namespace foundry::ui::animation
 {
-    // The menus' movie as the layout finds it once Apt has advanced it: the movie in level
-    // 4, its Main clip, and what measures and changes them. Borrowed for one pass, on the
-    // title's thread.
+    /// Movie and services borrowed for one layout pass after Apt advances.
+    ///
+    /// @note Use only on the title's thread. BLACK places the page on level 4 with its contents under Main.
     struct MenuFrame
     {
-        GPointer<apt::CIH> Root;
-        GPointer<apt::CIH> Main;
-        apt::Script& Script;
-        ClipGeometry& Geometry;
+        GPointer<apt::CIH> Root; ///< Root of the loaded menu movie.
+        GPointer<apt::CIH> Main; ///< Page timeline holding the selector and row container.
+        apt::Script& Script;     ///< Access to the movie's ActionScript objects and clip duplication.
+        ClipGeometry& Geometry;  ///< Measures clip bounds for fitting and hit tests.
     };
 }

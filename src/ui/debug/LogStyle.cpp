@@ -6,7 +6,15 @@ namespace foundry::ui::debug
 {
     namespace
     {
+        /// Canvas RGBA used for source and category tags.
         using scene::Colour;
+        /// Converts byte components to normalized overlay colour.
+        ///
+        /// @param red Red intensity.
+        /// @param green Green intensity.
+        /// @param blue Blue intensity.
+        /// @param alpha Opacity.
+        /// @return Canvas colour with the requested alpha.
         using scene::RGBA;
 
         constexpr Colour Cyan = RGBA(0x4F, 0xD8, 0xE8);         ///< The colour of bJIT's translations.

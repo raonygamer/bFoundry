@@ -4,7 +4,7 @@ namespace foundry::ui::animation
 {
     namespace
     {
-        constexpr float Tolerance = .001f;
+        constexpr float Tolerance = .001f; ///< Margin in holder units for rounding at either edge.
     }
 
     ClipViewport* ClipViewport::Active = nullptr;

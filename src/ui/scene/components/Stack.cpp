@@ -10,62 +10,109 @@ namespace foundry::ui::scene
 
     namespace
     {
-        // A point, rectangle, length or edges by the stack's axis: along it, then across.
+        /// Projects points, dimensions and insets onto the stack's main and cross axes.
         struct Axes
         {
-            bool Horizontal;
+            bool Horizontal; ///< Whether the stack advances on the X axis.
 
+            /// Projects a point onto the stacking direction.
+            ///
+            /// @param point Position or size in node units.
+            /// @return Main-axis coordinate.
             float Along(Point point) const noexcept
             {
                 return Horizontal ? point.X : point.Y;
             }
 
+            /// Projects a point across the stacking direction.
+            ///
+            /// @param point Position or size in node units.
+            /// @return Cross-axis coordinate.
             float Across(Point point) const noexcept
             {
                 return Horizontal ? point.Y : point.X;
             }
 
+            /// Selects the sizing rule along the stack.
+            ///
+            /// @param layout Child's size rules.
+            /// @return Borrowed width for horizontal stacks or height for vertical stacks.
             const Length& Along(const Layout& layout) const noexcept
             {
                 return Horizontal ? layout.Width : layout.Height;
             }
 
+            /// Selects the perpendicular sizing rule.
+            ///
+            /// @param layout Child's size rules.
+            /// @return Borrowed height for horizontal stacks or width for vertical stacks.
             const Length& Across(const Layout& layout) const noexcept
             {
                 return Horizontal ? layout.Height : layout.Width;
             }
 
+            /// Reads the leading margin along the stack.
+            ///
+            /// @param edges Child's margins.
+            /// @return Left or top margin.
             float Before(const Edges& edges) const noexcept
             {
                 return Horizontal ? edges.Left : edges.Top;
             }
 
+            /// Reads the trailing margin along the stack.
+            ///
+            /// @param edges Child's margins.
+            /// @return Right or bottom margin.
             float After(const Edges& edges) const noexcept
             {
                 return Horizontal ? edges.Right : edges.Bottom;
             }
 
+            /// Reads the leading margin across the stack.
+            ///
+            /// @param edges Child's margins.
+            /// @return Top or left margin.
             float Beside(const Edges& edges) const noexcept
             {
                 return Horizontal ? edges.Top : edges.Left;
             }
 
+            /// Reads the trailing margin across the stack.
+            ///
+            /// @param edges Child's margins.
+            /// @return Bottom or right margin.
             float BesideAfter(const Edges& edges) const noexcept
             {
                 return Horizontal ? edges.Bottom : edges.Right;
             }
 
+            /// Restores Cartesian component order.
+            ///
+            /// @param along Main-axis extent.
+            /// @param across Cross-axis extent.
+            /// @return Coordinates in node space.
             Point MakePoint(float along, float across) const noexcept
             {
                 return Horizontal ? Point{ along, across } : Point{ across, along };
             }
         };
 
+        /// Applies the child's dimension limits.
+        ///
+        /// @param value Resolved size.
+        /// @param minimum Smallest permitted size.
+        /// @param maximum Largest permitted size.
+        /// @return Bounded length, with the minimum taking precedence on conflict.
         float Clamped(float value, float minimum, float maximum) noexcept
         {
             return std::max(std::min(value, maximum), minimum);
         }
 
+        /// Resolves a filling child's relative share.
+        ///
+        /// @param length Fill rule to inspect.
+        /// @return Positive weight or one for a nonpositive value.
         float Weight(const Length& length) noexcept
         {
             return length.Value > 0.f ? length.Value : 1.f;

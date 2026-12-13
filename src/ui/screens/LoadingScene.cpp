@@ -25,26 +25,33 @@ namespace foundry::ui::screens
     {
         using namespace scene;
 
-        // A bullet's flight, which loops.
+        /// Number of keys in one loop of a moving sprite.
         constexpr std::size_t FlightFrames = 35;
 
-        // The texture page: the glint above, the bullet below.
+        /// Region in the upper half of the loading movie texture containing the glint.
         constexpr Rect GlintUV = { 0.f, 0.f, 0.5f, 0.5f };
+        /// Lower half of the loading texture containing the body.
         constexpr Rect BulletUV = { 0.f, 0.5f, 1.f, 0.5f };
+        /// Natural dimensions of the glint in movie units.
         constexpr Point GlintSize = { 64.f, 128.f };
+        /// Natural dimensions of the moving body.
         constexpr Point BulletSize = { 128.f, 128.f };
-        // The glint over the bullet, in the bullet's units.
+        /// The glint over the bullet, in the bullet's units.
         constexpr Point GlintOffset = { -2.f, 8.f };
-        constexpr float GlintScale = 2.1f;
+        constexpr float GlintScale = 2.1f; ///< Uniform scale applied to the glint before the flight transform.
 
-        // A frame of a flight, as the movie keys it: a matrix that rotates and scales alike
-        // on both axes (A and B of [A -B; B A]) and moves.
+        /// One authored translation, rotation and uniform scale sample.
         struct ArcKey
         {
-            float A, B, X, Y;
+            float A, ///< Uniform scale times the cosine of the rotation.
+                B,   ///< Uniform scale times the sine of the rotation.
+                X,   ///< Horizontal displacement from the instance origin.
+                Y;   ///< Vertical displacement from the instance origin.
         };
 
-        // The movie's sprite 8.
+        /// First flight path.
+        ///
+        /// @note Loading movie sprite 8 supplies its placement keys.
         constexpr std::array<ArcKey, FlightFrames> ArcA = { {
             ArcKey{ 0.492f, 0.34f, -435.8f, 298.6f },
             ArcKey{ 0.547f, 0.304f, -393.15f, 280.65f },
@@ -82,7 +89,9 @@ namespace foundry::ui::screens
             ArcKey{ -0.022f, -1.24f, 506.7f, -142.f },
             ArcKey{ -0.065f, -1.248f, 520.75f, -149.05f },
         } };
-        // The movie's sprite 17.
+        /// Second flight path.
+        ///
+        /// @note Loading movie sprite 17 supplies its placement keys.
         constexpr std::array<ArcKey, FlightFrames> ArcB = { {
             ArcKey{ 0.474f, 0.363f, -365.75f, 270.75f },
             ArcKey{ 0.491f, 0.338f, -325.3f, 257.25f },
@@ -120,7 +129,9 @@ namespace foundry::ui::screens
             ArcKey{ 0.533f, -0.269f, 546.4f, -32.35f },
             ArcKey{ 0.528f, -0.279f, 560.5f, -36.9f },
         } };
-        // The movie's sprite 18.
+        /// Third flight path.
+        ///
+        /// @note Loading movie sprite 18 supplies its placement keys.
         constexpr std::array<ArcKey, FlightFrames> ArcC = { {
             ArcKey{ 0.519f, 0.297f, -402.85f, 286.2f },
             ArcKey{ 0.544f, 0.266f, -361.75f, 270.15f },
@@ -158,7 +169,9 @@ namespace foundry::ui::screens
             ArcKey{ 0.493f, -0.622f, 523.8f, -75.f },
             ArcKey{ 0.483f, -0.636f, 538.f, -80.6f },
         } };
-        // The movie's sprite 19.
+        /// Fourth flight path.
+        ///
+        /// @note Loading movie sprite 19 supplies its placement keys.
         constexpr std::array<ArcKey, FlightFrames> ArcD = { {
             ArcKey{ 0.348f, 0.486f, -372.3f, 287.45f },
             ArcKey{ 0.386f, 0.479f, -331.1f, 269.7f },
@@ -197,9 +210,10 @@ namespace foundry::ui::screens
             ArcKey{ 0.932f, -0.359f, 569.6f, -117.8f },
         } };
 
+        /// Authored paths indexed by launch, shared among repeated sprites.
         constexpr std::array<const std::array<ArcKey, FlightFrames>*, 4> Arcs = { &ArcA, &ArcB, &ArcC, &ArcD };
 
-        // The glint's opacity over a flight, by frame: in from frame 7, out by 24.
+        /// Glint opacity from its appearance at frame 7 to disappearance by frame 24.
         constexpr std::array<std::pair<int, float>, 16> GlintKeys = { {
             { 0, 0.f },
             { 7, 0.f },
@@ -219,16 +233,17 @@ namespace foundry::ui::screens
             { 24, 0.f },
         } };
 
-        // A bullet as the movie's main timeline places it: its flight, where on the stage,
-        // and the frame it starts on; each loops from then on.
+        /// One looping instance on the loading movie's main timeline, identified by path, stage anchor and
+        /// starting frame.
         struct Launch
         {
-            // In Arcs.
+            /// In Arcs.
             std::size_t Arc;
-            Point Origin;
-            int Start;
+            Point Origin; ///< Anchor on the reference stage.
+            int Start;    ///< First movie frame on which this instance appears.
         };
 
+        /// Instances in display order with their path, anchor and delay.
         constexpr std::array<Launch, 8> Launches = { {
             { 0, { 308.05f, 81.95f }, 0 },
             { 1, { 242.75f, 80.85f }, 4 },
@@ -240,35 +255,40 @@ namespace foundry::ui::screens
             { 1, { 238.75f, 59.8f }, 34 },
         } };
 
-        // LOADING, the line under it and the squares along the line's end, as the movie
-        // places them on its stage: one group, which UI SCALE sizes, its own size and place
-        // the movie's.
+        /// Bounds of the UI-scaled group containing LOADING, its underline and the running squares at the line's
+        /// end.
         constexpr Rect Bar = { 53.95f, 340.5f, 532.1f, 34.6f };
-        // The movie's text field, at the group's top left: the string named, in the game's
-        // first font.
+        /// Game string in the first font at the upper left of the loading group.
         constexpr std::string_view LabelName = "FE_LOADING";
-        constexpr float LabelSize = 30.f;
-        // The field's bounds' top left, 2 above and left of its origin, where Apt sets its
-        // text, FieldInset in.
+        constexpr float LabelSize = 30.f; ///< Font size of the loading field in movie units.
+        /// The field's bounds' top left, 2 above and left of its origin, where Apt sets its text, FieldInset in.
         constexpr Point LabelBounds = { -2.f, -2.f };
+        /// Label origin after applying Apt's field inset.
         constexpr Point LabelOffset = { LabelBounds.X + FieldInset.X, LabelBounds.Y + FieldInset.Y };
-        // LOADING's opacity, by frame: down to half and back, over 40.
+        /// Frames for LOADING to fade to half opacity and back.
         constexpr std::size_t PulseFrames = 40;
-        // The line: its square stretched, centred under the text at the group's bottom.
+        /// Dimensions of the stretched square forming the line centred below the label.
         constexpr Point LineSize = { 530.2f, 2.f };
-        // The squares, the movie's 8 at 0.571 times 1.75, 20 of its units apart at 0.571,
-        // centred on (545.23, 365.05) the first.
+        /// Number of lights beside the loading label.
+        ///
+        /// @note The movie scales each 8-unit square by 0.571 times 1.75 and places their centres 20 units apart
+        ///       at 0.571 scale, starting at (545.23, 365.05).
         constexpr std::size_t SquareCount = 4;
-        constexpr float SquareSize = 8.f;
-        constexpr float SquareSpacing = 0.571f * 20.f - SquareSize;
+        constexpr float SquareSize = 8.f;                           ///< Displayed edge length in stage units.
+        constexpr float SquareSpacing = 0.571f * 20.f - SquareSize; ///< Gap between consecutive lights.
+        /// Stage coordinates of the first light's centre.
         constexpr Point FirstSquare = { 545.23f, 365.05f };
-        // A run of the squares, which loops.
+        /// A run of the squares, which loops.
         constexpr std::size_t RunFrames = 25;
-        // The opacities a square goes through after it lights, two frames each.
+        /// The opacities a square goes through after it lights, two frames each.
         constexpr std::array<float, 4> Trail = { 1.f, 178.f / 255.f, 127.f / 255.f, 76.f / 255.f };
-        // The first's, which skips the third.
+        /// The first's, which skips the third.
         constexpr std::array<float, 4> FirstTrail = { 1.f, 178.f / 255.f, 76.f / 255.f, 76.f / 255.f };
 
+        /// Converts a movie path into translation, short-turn rotation, scale and glint tracks.
+        ///
+        /// @param arc One complete sequence of movie transforms.
+        /// @return Shared immutable clip for all instances of this path.
         std::shared_ptr<const AnimationClip> Flight(const std::array<ArcKey, FlightFrames>& arc)
         {
             auto clip = std::make_shared<AnimationClip>();
@@ -305,6 +325,9 @@ namespace foundry::ui::screens
             return clip;
         }
 
+        /// Builds the loading label's fade to half opacity and back.
+        ///
+        /// @return Loopable opacity clip.
         std::shared_ptr<const AnimationClip> GetPulse()
         {
             auto clip = std::make_shared<AnimationClip>();
@@ -318,7 +341,9 @@ namespace foundry::ui::screens
             return clip;
         }
 
-        // Each square lights two frames after the one before, and dims through its trail.
+        /// Lights successive squares two frames apart and fades each through its trail.
+        ///
+        /// @return Loopable clip targeting the numbered children.
         std::shared_ptr<const AnimationClip> Run()
         {
             auto clip = std::make_shared<AnimationClip>();
@@ -339,6 +364,15 @@ namespace foundry::ui::screens
             return clip;
         }
 
+        /// Adds a shaded image centred on its parent's origin.
+        ///
+        /// @param tree Tree receiving the image.
+        /// @param parent Anchor for the flight.
+        /// @param name Copied child name.
+        /// @param texture Borrowed texture header in title memory.
+        /// @param uv Region of the texture.
+        /// @param size Natural dimensions in movie units.
+        /// @return New image handle.
         NodeID AddImage(NodeTree& tree, NodeID parent, const char* name, bjit::guest::Address texture, const Rect& uv, Point size)
         {
             const NodeID made = tree.Create(parent, name);

@@ -6,6 +6,7 @@ namespace foundry::ui
 {
     namespace
     {
+        /// ActionScript object that handles focus and menu sounds on level 4.
         constexpr std::string_view MenuPath = "_level4.MyMenu";
     }
 

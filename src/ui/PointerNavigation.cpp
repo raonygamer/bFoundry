@@ -8,13 +8,24 @@
 
 namespace foundry::ui
 {
+    /// Presses accepted by the front end.
     using black::MenuInput;
 
     namespace
     {
-        // How far around a value or an arrow the pointer still reaches it.
+        /// Extra stage units around a value or arrow for hit testing.
         constexpr float ChoiceMargin = 6.f;
 
+        /// Tests a clip's visible stage bounds at its drawn position.
+        ///
+        /// @param geometry Measures visible clips on the stage.
+        /// @param drawn Optional correction from clip placement to drawn position.
+        /// @param clip Candidate under the pointer.
+        /// @param x Horizontal pointer position on the stage.
+        /// @param y Vertical pointer position on the stage.
+        /// @param pad Extra margin around the hit area in stage units.
+        /// @param across Optional output for horizontal fraction from the unpadded left edge when bounds exist.
+        /// @return True for a hit including the padded edges, false for missing or hidden clips.
         bool Contains(ClipGeometry& geometry, const PointerNavigation::DrawnOffset& drawn, GPointer<apt::CIH> clip, float x, float y, float pad = 0.f, float* across = nullptr)
         {
             std::optional<apt::Bounds> box = clip ? geometry.StageBounds(clip) : std::nullopt;
@@ -37,6 +48,14 @@ namespace foundry::ui
             return x >= box->Left - pad && x <= box->Right + pad && y >= box->Top - pad && y <= box->Bottom + pad;
         }
 
+        /// Searches the values linked from mActive in focus order.
+        ///
+        /// @param geometry Measures visible clips on the stage.
+        /// @param drawn Optional correction from clip placement to drawn position.
+        /// @param choices Row's value list or the mission map.
+        /// @param x Horizontal pointer position on the stage.
+        /// @param y Vertical pointer position on the stage.
+        /// @return First value whose movieClip is under the pointer, or null.
         GPointer<apt::Value> ValueAt(ClipGeometry& geometry, const PointerNavigation::DrawnOffset& drawn, GPointer<apt::Value> choices, float x, float y)
         {
             const FocusGraph graph(MenuScript::Member(choices, "mActive"), FocusGraph::Links::Values);
@@ -50,7 +69,16 @@ namespace foundry::ui
             return nullptr;
         }
 
-        // A slider held: the step towards where the pointer is along it.
+        /// Converts a held pointer into one step along the focused slider.
+        ///
+        /// @note BLACK's mChoiceList stores mValue on a 0 to 100 scale with increments of mChange.
+        /// @param geometry Measures visible clips on the stage.
+        /// @param drawn Optional correction from clip placement to drawn position.
+        /// @param row Focused button that may hold a slider.
+        /// @param x Horizontal pointer position on the stage.
+        /// @param y Vertical pointer position on the stage.
+        /// @return Left or Right beyond half a step, otherwise None, including a miss or a missing or invalid
+        ///         slider.
         MenuInput Drag(ClipGeometry& geometry, const PointerNavigation::DrawnOffset& drawn, GPointer<apt::Value> row, float x, float y)
         {
             const GPointer<apt::Value> slider = MenuScript::Member(row, "mChoiceList");

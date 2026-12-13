@@ -12,11 +12,15 @@ namespace foundry::ui::screens
         using black::FrontEnd;
         using scene::ButtonPromptBlueprint;
 
-        constexpr std::size_t YesRow = 0;
-        constexpr std::size_t NoRow = 1;
-        // As the movie has it: brought in by Main alone, with no TextAnim, Core's Ruler_Line1
-        // on the left, and the rulers as InGameOn's Main moves them.
+        constexpr std::size_t YesRow = 0; ///< First choice, dispatching the requested action.
+        constexpr std::size_t NoRow = 1;  ///< Initially focused choice, returning to the calling page.
 
+        /// Builds the question, buttons and footer.
+        ///
+        /// @note BLACK's confirmwarning uses Main alone without TextAnim, Core's Ruler_Line1 on the left and
+        ///       InGameOn's ruler motion.
+        /// @param confirmation Request supplying the heading and body.
+        /// @return Menu specification with NO focused.
         MenuPageDesign Design(const Confirmation& confirmation)
         {
             return {

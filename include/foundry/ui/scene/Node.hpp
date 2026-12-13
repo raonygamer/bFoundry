@@ -7,67 +7,92 @@
 #include <optional>
 #include <string_view>
 
-// The plain data a node of a scene's tree has: how it is laid out in its parent, and how it
-// is transformed from the slot that gives it. See NodeTree and docs/ui-scenes.md.
 namespace foundry::ui::scene
 {
-    // A node of a NodeTree: its index, and which of the nodes that had that index it is, so
-    // that a node destroyed is not taken for the one made in its place.
+    /// Identifies a node across reuse of its index.
+    ///
+    /// NodeTree separates layout within a parent from transforms applied to that layout. See docs/ui-scenes.md.
     struct NodeID
     {
+        /// Sentinel for missing nodes and links.
         static constexpr std::uint32_t NoIndex = std::numeric_limits<std::uint32_t>::max();
 
-        std::uint32_t Index = NoIndex;
-        std::uint32_t Generation = 0;
+        std::uint32_t Index = NoIndex; ///< Slot in the issuing tree.
+        std::uint32_t Generation = 0;  ///< Incarnation of the slot when this handle was acquired.
 
+        /// Tests whether a handle carries an index.
+        ///
+        /// @return True for a nonempty handle, which still needs NodeTree::IsAlive before use.
         constexpr explicit operator bool() const noexcept
         {
             return Index != NoIndex;
         }
 
+        /// Compares node identities within a tree.
+        ///
+        /// @return True for the same index and generation.
         constexpr bool operator==(const NodeID&) const noexcept = default;
     };
 
-    // A length along one axis of a node's slot.
+    /// A length along one axis of a node's slot.
     struct Length
     {
+        /// Source of the requested length.
         enum class Mode : std::uint8_t
         {
-            // Value units.
+            /// Value units.
             Fixed,
-            // What its parent has left for it.
+            /// What its parent has left for it.
             Fill,
-            // What its content measures: its children's, or what its components set.
+            /// Use the intrinsic size requested by children or a sizing component.
             Fit,
-            // Value times what its parent has for it, from 0 to 1.
+            /// Value times what its parent has for it, from 0 to 1.
             Fraction
         };
 
-        Mode Type = Mode::Fill;
-        float Value = 0.f;
+        Mode Type = Mode::Fill; ///< Resolution rule for this axis.
+        float Value = 0.f;      ///< Units for Fixed or share for Fraction.
 
+        /// Requests an explicit size.
+        ///
+        /// @param units Size in parent units.
+        /// @return A length independent of the available space.
         static constexpr Length Fixed(float units) noexcept
         {
             return { Mode::Fixed, units };
         }
 
+        /// Requests remaining space.
+        ///
+        /// @return A length that uses the space inside the margin.
         static constexpr Length Fill() noexcept
         {
             return { Mode::Fill, 0.f };
         }
 
+        /// Requests the content's measured size.
+        ///
+        /// @return A length following the intrinsic measurement.
         static constexpr Length Fit() noexcept
         {
             return { Mode::Fit, 0.f };
         }
 
+        /// Requests a share of the full parent extent.
+        ///
+        /// @param share Fraction of the parent extent from zero to one.
+        /// @return A proportional length.
         static constexpr Length Fraction(float share) noexcept
         {
             return { Mode::Fraction, share };
         }
 
-        // What it takes along its axis: of available, what its parent has for it there inside
-        // its margin, where it fills; of whole, all its parent has, where it is a fraction.
+        /// Evaluates the sizing rule before minimum and maximum limits.
+        ///
+        /// @param measured Content size for Fit.
+        /// @param available Remaining space inside the margin for Fill.
+        /// @param whole Parent extent before margins for Fraction.
+        /// @return Requested extent in parent units.
         constexpr float Resolve(float measured, float available, float whole) const noexcept
         {
             switch (Type)
@@ -84,121 +109,156 @@ namespace foundry::ui::scene
             return available;
         }
 
+        /// Compares sizing rules.
+        ///
+        /// @return True if both mode and stored value agree.
         constexpr bool operator==(const Length&) const noexcept = default;
     };
 
+    /// Insets around a slot or its content.
     struct Edges
     {
-        float Left = 0.f;
-        float Top = 0.f;
-        float Right = 0.f;
-        float Bottom = 0.f;
+        float Left = 0.f;   ///< Distance from the left edge.
+        float Top = 0.f;    ///< Distance from the upper edge.
+        float Right = 0.f;  ///< Distance from the right edge.
+        float Bottom = 0.f; ///< Distance from the lower edge.
 
+        /// Sets equal insets on every side.
+        ///
+        /// @param units Inset per edge.
+        /// @return Four identical distances.
         static constexpr Edges All(float units) noexcept
         {
             return { units, units, units, units };
         }
 
+        /// Computes the space taken by opposite edges.
+        ///
+        /// @return Combined horizontal and vertical insets.
         constexpr Point GetTotal() const noexcept
         {
             return { Left + Right, Top + Bottom };
         }
 
+        /// Compares all four insets.
+        ///
+        /// @return True if each side matches.
         constexpr bool operator==(const Edges&) const noexcept = default;
     };
 
-    // How a node takes its slot from its parent: its size, within its bounds, inside its
-    // margin, and where it sits in what its parent has for it. Changing it lays the tree out
-    // again, as far up as sizes change.
+    /// Determines a node's slot within its parent using bounded dimensions, margins and alignment. Edits request
+    /// layout up the ancestor chain.
     struct Layout
     {
-        Length Width;
-        Length Height;
-        Point Minimum;
+        Length Width;  ///< Requested horizontal extent of the slot.
+        Length Height; ///< Requested vertical extent of the slot.
+        Point Minimum; ///< Lower bounds on both slot dimensions.
+        /// Upper bounds on both slot dimensions.
         Point Maximum = { std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity() };
-        // Around its slot, within what its parent has for it.
+        /// Around its slot, within what its parent has for it.
         Edges Margin;
-        // Inside its slot, around its children's.
+        /// Inside its slot, around its children's.
         Edges Padding;
-        // Where its slot sits in what its parent has for it, from 0 to 1 on each axis: the
-        // top left, the centre or the bottom right.
+        /// Position within unused space from zero at top left through one half at centre to one at bottom right.
         Point Align;
-        // Out of its parent's arrangement: a stack lays it out apart from the rest, as a node
-        // without an arranging component places its children, by its own size, margin and
-        // align within the parent's content, and the parent does not measure it.
+        /// Exclude this child from the parent's measurement and regular arrangement. A stack overlays it inside
+        /// the content box using its own size, margin and alignment.
         bool Absolute = false;
 
+        /// Compares the inputs to placement.
+        ///
+        /// @return True when dimensions, bounds, insets, alignment and arrangement policy agree.
         constexpr bool operator==(const Layout&) const noexcept = default;
     };
 
-    // How a node is drawn from its slot, which it never changes: moved, scaled and rotated
-    // around its pivot, its colours transformed, and faded. Its children inherit it, opacity
-    // multiplying down and the colour transform applying after theirs.
+    /// Changes the drawing of a laid-out node and its descendants without altering their slots.
+    ///
+    /// Scale and rotation act around the pivot. Opacity multiplies through the tree and a parent's colour
+    /// adjustment follows its children's.
     struct Transform
     {
-        // From the slot's origin, in its parent's units.
+        /// From the slot's origin, in its parent's units.
         Point Translation;
-        // On each axis.
+        /// Horizontal and vertical multipliers about the pivot.
         Point Scale = { 1.f, 1.f };
-        // In radians.
+        /// Clockwise angle in radians about the pivot.
         float Rotation = 0.f;
-        // The point of its slot it scales and rotates around, from 0 to 1 on each axis.
+        /// The point of its slot it scales and rotates around, from 0 to 1 on each axis.
         Point Pivot = { 0.5f, 0.5f };
-        float Opacity = 1.f;
-        ColourTransform Colour;
-        // Where set, what it and its children draw is cut to it, in its own units, from its
-        // slot's origin: within its parents' clips, and to the box around it where it is
-        // drawn rotated. Neither it nor its children are drawn where it is empty.
+        float Opacity = 1.f;    ///< Alpha factor multiplied through the subtree.
+        ColourTransform Colour; ///< RGB adjustment applied after each child's transform.
+        /// Optional local clip from the slot origin for the whole subtree. Drawing intersects its transformed
+        /// bounds with ancestor clips, using a bounding box under rotation. Empty clips suppress all drawing.
         std::optional<Rect> Clip;
-        // Where it is drawn among its siblings, with its children: after those of lower
-        // layers, before those of higher, in the tree's order within one. Its place in the
-        // tree, which layout follows, stays as it is.
+        /// Draw the subtree after siblings on lower layers, preserving tree order within a layer and leaving
+        /// layout order unchanged.
         std::int16_t Layer = 0;
-        // A hidden node and its children are not drawn; they are still laid out.
+        /// Draw this node and its children when visible. Hidden nodes still participate in layout.
         bool Visible = true;
 
+        /// Checks the complete visual state.
+        ///
+        /// @return True when geometry, colour, opacity, clipping, layer and visibility match.
         constexpr bool operator==(const Transform&) const noexcept = default;
     };
 
-    // The units a node's children are laid out and drawn in, where they are not its own:
-    // their origin in its units, and how many of its units one of theirs is. Set by a
-    // component that starts a space of its own, as a CanvasScaler does; it never changes the
-    // node's own slot.
+    /// Defines child coordinates independently of the node's own slot. Arrangers such as CanvasScaler set the
+    /// origin and scale for layout and drawing.
     struct ContentSpace
     {
-        Point Offset;
-        float Scale = 1.f;
+        Point Offset;      ///< Origin of the child space in node units.
+        float Scale = 1.f; ///< Number of node units per child unit.
 
+        /// Compares child coordinate systems.
+        ///
+        /// @return True for identical origins and scales.
         constexpr bool operator==(const ContentSpace&) const noexcept = default;
     };
 
-    // Measures text as it will be drawn, in the units of size: for the components that fit
-    // their text, as a scene's tree is laid out.
+    /// Measures text in the same units and face used for drawing so nodes can fit their labels.
     class TextMeasure
     {
     public:
+        /// Releases the concrete service through the measurement interface.
         virtual ~TextMeasure() = default;
 
+        /// Measures one line before applying node transforms.
+        ///
+        /// @param text UTF-8 text.
+        /// @param size Font size in layout units.
+        /// @param font Font used to draw the line.
+        /// @return Line width in the units of @p size.
         virtual float Width(std::string_view text, float size, TextFont font) const = 0;
+        /// Measures the vertical band of capital letters.
+        ///
+        /// @param size Font size in layout units.
+        /// @param font Font used for the measurement.
+        /// @return Top offset and ink height in layout units.
         virtual CapitalBand Capitals(float size, TextFont font) const = 0;
 
     protected:
+        /// Allows a concrete text provider to implement layout measurements.
         TextMeasure() = default;
+        /// Allows derived providers to copy their stateless interface.
         TextMeasure(const TextMeasure&) = default;
+        /// Preserves the destination's identity during derived assignment.
+        ///
+        /// @return The destination provider.
         TextMeasure& operator=(const TextMeasure&) = default;
     };
 
-    // What a tree is shown on: its root's size, in the units the scene draws in, how many of
-    // the display's pixels one of those units is, and the user's UI SCALE, by which a canvas
-    // scaler shrinks or grows its canvas's units, and what measures its text, none where
-    // nothing draws it.
+    /// Root canvas size, display density, user scale and optional text metrics for layout.
     struct Surface
     {
-        Point Size;
-        float PixelsPerUnit = 1.f;
-        float UIScale = 1.f;
+        Point Size;                ///< Canvas width and height assigned to the root.
+        float PixelsPerUnit = 1.f; ///< Display pixels occupied by one root unit.
+        float UIScale = 1.f;       ///< User multiplier for canvases following UI scale.
+        /// Borrowed metrics service for the active surface, null without text measurement.
         const TextMeasure* Text = nullptr;
 
+        /// Compares the inputs to surface-dependent layout.
+        ///
+        /// @return True when size, pixel density, UI scale and metrics provider match.
         constexpr bool operator==(const Surface&) const noexcept = default;
     };
 }

@@ -18,114 +18,197 @@ namespace foundry
     struct ModContext;
 }
 
+/// Pages, rows and bindings shared by the game's options menus and mods.
 namespace foundry::ui::options
 {
     struct OptionPage;
 
+    /// Determines how the menu displays a definition and whether it stores a value.
     enum class ModSettingKind : std::uint8_t
     {
+        /// On or off switch.
         Toggle,
+        /// Integer adjusted in fixed increments.
         Range,
+        /// Entry selected from a named list.
         Choice,
-        // A button: a press runs it.
+        /// Invoke a callback when pressed.
         Action,
-        // A line of text.
+        /// A line of text.
         Status,
-        // A page of the rows that follow it, up to the next tab.
+        /// A page of the rows that follow it, up to the next tab.
         Tab
     };
 
-    // One row of a mod's settings page. Every setting is a whole number: 0 or 1, a number,
-    // or the index of a choice. Buttons, status lines and tabs hold no value and are not
-    // kept.
+    /// Defines a row on a mod's settings page.
+    ///
+    /// Toggles store zero or one. Ranges store integers and choices store indices. Buttons, status lines and tabs
+    /// hold no value.
     struct FOUNDRY_API ModSetting
     {
-        // Its name in the mod's settings, in lowercase snake_case; a tab's names its page.
+        /// Lowercase snake_case settings key or page identifier for a tab.
         std::string Key;
-        // Its label: a translation key or English text.
+        /// Translation key or English caption.
         std::string Label;
-        ModSettingKind Kind = ModSettingKind::Toggle;
-        std::int32_t Default = 0;
-        std::int32_t Minimum = 0;
-        std::int32_t Maximum = 1;
-        std::int32_t Step = 1;
-        // A choice's names, by its index.
+        ModSettingKind Kind = ModSettingKind::Toggle; ///< Control to build for this definition.
+        std::int32_t Default = 0;                     ///< Initial integer, toggle state or choice index.
+        std::int32_t Minimum = 0;                     ///< First selectable value.
+        std::int32_t Maximum = 1;                     ///< Inclusive upper bound before rounding to a step.
+        std::int32_t Step = 1;                        ///< Positive distance between successive values.
+        /// A choice's names, by its index.
         std::vector<std::string> Names;
-        // Shown after a number.
+        /// Shown after a number.
         std::string Suffix;
 
+        /// Defines a switch stored as a flag.
+        ///
+        /// @param key Stable lowercase snake_case key.
+        /// @param label Translation key or English caption.
+        /// @param on Initial switch state.
+        /// @return A row with values zero and one.
         static ModSetting Toggle(std::string key, std::string label, bool on = false);
+        /// Defines a stepped integer setting.
+        ///
+        /// @param key Stable lowercase snake_case key.
+        /// @param label Translation key or English caption.
+        /// @param value Default integer.
+        /// @param minimum First selectable integer.
+        /// @param maximum Inclusive upper limit.
+        /// @param step Increment from the minimum.
+        /// @param suffix Text appended to the displayed number.
+        /// @return A range with the upper bound raised to at least the minimum and step raised to at least one.
         static ModSetting Range(std::string key, std::string label, std::int32_t value, std::int32_t minimum, std::int32_t maximum, std::int32_t step = 1, std::string suffix = {});
+        /// Defines a setting stored by position in a list.
+        ///
+        /// @param key Stable lowercase snake_case key.
+        /// @param label Translation key or English caption.
+        /// @param names Labels in choice order.
+        /// @param chosen Default zero-based index.
+        /// @return A row spanning the supplied indices, limited to zero when empty.
         static ModSetting Choice(std::string key, std::string label, std::vector<std::string> names, std::int32_t chosen = 0);
+        /// Defines a button that calls the mod on activation.
+        ///
+        /// @param key Stable lowercase snake_case key.
+        /// @param label Translation key or English caption.
+        /// @return A row with no stored value.
         static ModSetting Action(std::string key, std::string label);
+        /// Defines a line of text supplied by the mod.
+        ///
+        /// @param key Stable lowercase snake_case key.
+        /// @param label Translation key or English caption.
+        /// @return A read-only row with no stored value.
         static ModSetting Status(std::string key, std::string label);
-        // The rows after it, up to the next tab, are on a page of their own, opened from a
-        // row of the mod's page where the tab stands; a tab without rows is left out.
+        /// Groups the following rows up to the next tab on a separate page.
+        ///
+        /// @param key Stable lowercase snake_case key.
+        /// @param label Translation key or English caption.
+        /// @return A link definition on the mod page, omitted if its group has no rows.
         static ModSetting Tab(std::string key, std::string label);
 
+        /// Tests whether this row participates in persistence.
+        ///
+        /// @return True for toggles, ranges and choices.
         bool IsKept() const noexcept
         {
             return Kind != ModSettingKind::Action && Kind != ModSettingKind::Status && Kind != ModSettingKind::Tab;
         }
 
-        // The nearest value the menu can show.
+        /// Clamps a value to the range and rounds down to an available step.
+        ///
+        /// @param value Requested integer.
+        /// @return The resulting value measured from Minimum.
         std::int32_t Nearest(std::int32_t value) const noexcept;
-        // One press of left or right, going round at either end.
+        /// Moves through the allowed values, wrapping at both ends.
+        ///
+        /// @param value Requested integer.
+        /// @param direction Signed step count, typically -1 for left or 1 for right.
+        /// @return Value after rounding the starting value down to a step and applying the offset.
         std::int32_t Stepped(std::int32_t value, int direction) const noexcept;
     };
 
-    // What a page asks of its mod, on the title's thread, each frame the row shows. Any may
-    // be null.
+    /// Optional callbacks indexed by position in the mod's definition list.
+    ///
+    /// @note The page queries displayed rows on the title's thread. Any callback may be empty.
     struct ModSettingHooks
     {
-        // The text beside a button or on a status line, by the row's index.
+        /// The text beside a button or on a status line, by the row's index.
         std::function<std::string(std::size_t index)> Describe;
-        // Whether the row can change now: greyed out where not.
+        /// Returns whether the row can change now, dimming it when false.
         std::function<bool(std::size_t index)> Available;
-        // A button was pressed.
+        /// Receives a pressed button's definition index.
         std::function<void(std::size_t index)> Activate;
     };
 
-    // A mod's tab under the options menus' MOD SETTINGS, its values kept in settings.json in
-    // the mod's data folder and read from any thread. Made in the mod's Start and destroyed
-    // in its Stop at the latest, which removes the tab; set and restore run on the title's
-    // thread.
+    /// Registers a MOD SETTINGS tab backed by settings.json in the mod's data directory.
+    ///
+    /// @note Create in the mod's Start and destroy by Stop. Values can be read from any thread while the page
+    ///       lives. Call Set and Restore on the title's thread.
     class FOUNDRY_API ModSettingsPage
     {
     public:
-        // After a setting changed, by its index, on the title's thread.
+        /// Receives a definition index on the title's thread after its stored value changes.
         using Listener = std::function<void(std::size_t index)>;
 
-        // Adds the tab, titled title, with a row for each of definitions in their order, to the
-        // runtime's options.
+        /// Reads saved settings, registers the mod tab and builds its rows and nonempty child tabs.
+        ///
+        /// @param context Mod ID and data directory for registration and storage.
+        /// @param title Caption for the mod tab.
+        /// @param definitions Rows in display order, including all tab markers.
+        /// @param listener Optional notification after a value changes.
+        /// @param settingHooks Optional display and activation callbacks retained by the page.
         ModSettingsPage(const ModContext& context, std::string title, std::vector<ModSetting> definitions, Listener listener = {}, ModSettingHooks settingHooks = {});
+        /// Removes the mod's tabs before their callbacks can outlive the mod.
         ~ModSettingsPage();
+        /// Keeps the registered callbacks tied to their original page.
         ModSettingsPage(const ModSettingsPage&) = delete;
+        /// Prevents replacing definitions underneath registered rows.
         ModSettingsPage& operator=(const ModSettingsPage&) = delete;
 
+        /// Reads one setting atomically from any thread.
+        ///
+        /// @param index Zero-based definition index.
+        /// @return Current integer or zero for an invalid index.
         std::int32_t Value(std::size_t index) const noexcept;
 
+        /// Reads a toggle or tests another setting for a nonzero value.
+        ///
+        /// @param index Zero-based definition index.
+        /// @return False for zero or an invalid index.
         bool IsEnabled(std::size_t index) const noexcept
         {
             return Value(index) != 0;
         }
 
-        // Keeps and applies a setting's value, at the nearest the menu can show: false for
-        // a row that holds none.
+        /// Updates the settings file in memory and publishes a value rounded down to a valid step.
+        ///
+        /// The page saves on close and notifies listeners only when a value changes.
+        ///
+        /// @param index Zero-based definition index.
+        /// @param value Requested integer.
+        /// @return True for a stored setting, including unchanged values. False for a missing or non-value row.
         bool Set(std::size_t index, std::int32_t value);
 
-        // Every setting back to its default.
+        /// Applies every stored setting's default and saves the file.
         void Restore();
 
     private:
+        /// Populates a page with rows bound to the mod and saves changes on close.
+        ///
+        /// @param page Destination page.
+        /// @param first First definition to include.
+        /// @param end One past the last definition.
         void AddRows(OptionPage& page, std::size_t first, std::size_t end);
+        /// Publishes a normalized value and calls the listener only if it changed.
+        ///
+        /// @param index Zero-based definition index.
+        /// @param value Normalized setting.
         void Apply(std::size_t index, std::int32_t value);
 
-        std::vector<ModSetting> settings;
-        Listener changed;
-        ModSettingHooks hooks;
-        Settings file;
-        std::string section;
-        std::unique_ptr<std::atomic<std::int32_t>[]> values;
+        std::vector<ModSetting> settings;                    ///< Definitions in the order used for all callback indices.
+        Listener changed;                                    ///< Optional notification after publishing a setting.
+        ModSettingHooks hooks;                               ///< Mod-specific descriptions, availability tests and button actions.
+        Settings file;                                       ///< Per-mod settings persisted when closing or restoring.
+        std::string section;                                 ///< Mod ID shared by the file section and menu registration.
+        std::unique_ptr<std::atomic<std::int32_t>[]> values; ///< Independently readable integers indexed by definition.
     };
 }

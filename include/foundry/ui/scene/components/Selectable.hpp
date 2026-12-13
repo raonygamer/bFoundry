@@ -8,21 +8,20 @@
 
 namespace foundry::ui::scene
 {
-    // Makes its node one the scene's focus can be on, and that Confirm or a click selects.
-    // Its node takes the focus while shown and enabled. Up, Down, Left and Right name the
-    // node the focus moves to that way, in place of the nearest one there.
-    //
-    // The functions run on the title's thread, as the scene's update does; they may change
-    // the tree, the focus or the stack.
+    /// Makes a shown, enabled node eligible for focus and activation by Confirm or click.
+    ///
+    /// Explicit direction links override the nearest-node search.
+    ///
+    /// @note Callbacks run on the title's thread and may change the tree, focus or stack.
     struct FOUNDRY_API Selectable
     {
-        std::function<void()> OnSelect;
-        std::function<void()> OnFocus;
-        std::function<void()> OnBlur;
-        NodeID Up;
-        NodeID Down;
-        NodeID Left;
-        NodeID Right;
-        bool Enabled = true;
+        std::function<void()> OnSelect; ///< Runs on activation while focused.
+        std::function<void()> OnFocus;  ///< Runs when the node gains focus.
+        std::function<void()> OnBlur;   ///< Runs when the node loses focus.
+        NodeID Up;                      ///< Explicit destination above, empty for spatial navigation.
+        NodeID Down;                    ///< Explicit destination below, empty for spatial navigation.
+        NodeID Left;                    ///< Explicit destination to the left, empty for spatial navigation.
+        NodeID Right;                   ///< Explicit destination to the right, empty for spatial navigation.
+        bool Enabled = true;            ///< Whether the node can currently receive focus and selection.
     };
 }

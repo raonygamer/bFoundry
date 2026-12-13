@@ -8,7 +8,7 @@ namespace foundry::ui::mods
 {
     namespace
     {
-        // The widest a detail line is, in characters.
+        /// Target line width in bytes, allowing a longer unbroken word.
         constexpr std::size_t LineWidth = 36;
     }
 

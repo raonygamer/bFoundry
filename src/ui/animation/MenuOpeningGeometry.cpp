@@ -10,17 +10,21 @@ namespace foundry::ui::animation
 {
     namespace
     {
-        // The selector's frames up to the one it opens on, and its box.
+        /// Number of ButtonSelector frames through its open pose, inclusive.
         constexpr std::uint32_t OpeningFrames = 10;
-        constexpr std::uint32_t BoxDepth = 1;
-        constexpr std::uint32_t OpenFrame = 9;
-        // Clips the runtime and the movies' scripts make sit at or above this depth.
+        constexpr std::uint32_t BoxDepth = 1;  ///< Depth occupied by the box in ButtonSelector.
+        constexpr std::uint32_t OpenFrame = 9; ///< Frame at which the selector rests on a row.
+        /// Clips the runtime and the movies' scripts make sit at or above this depth.
         constexpr std::int32_t ScriptDepth = 16384;
-        // How much longer one side of a marker's stroke is than the other.
+        /// How much longer one side of a marker's stroke is than the other.
         constexpr float StrokeRatio = 3.f;
-        constexpr float LeastSweepWidth = 40.f;
-        constexpr float LeastSweepHeight = 20.f;
+        constexpr float LeastSweepWidth = 40.f;  ///< Horizontal travel required to identify a marker in holder units.
+        constexpr float LeastSweepHeight = 20.f; ///< Vertical travel required to identify a marker in holder units.
 
+        /// Identifies unnamed sprite instances on the authored timeline.
+        ///
+        /// @param clip Candidate marker.
+        /// @return False for a missing, named or non-sprite clip.
         bool AnonymousSprite(GPointer<apt::CIH> clip) noexcept
         {
             return clip && clip->Value.GetType() == apt::ValueType::CharacterSpriteInst && clip->GetName().empty();

@@ -27,35 +27,50 @@ namespace foundry::ui
 {
     namespace
     {
-        // aptLoadMovie's stack at its entry: the return address, then the movie's name.
+        /// Stack prefix at aptLoadMovie entry.
+        ///
+        /// @note The loader at 0x122330 passes the level in EAX and the movie name on the stack, after the return
+        ///       address.
         struct LoadMovieFrame
         {
-            Padding<4> Unknown0;
-            GPointer<const char> Movie;
+            Padding<4> Unknown0;        ///< Return address pushed by the caller.
+            GPointer<const char> Movie; ///< Guest argument replaced with the empty movie on substitution.
         };
 
         static_assert(offsetof(LoadMovieFrame, Movie) == 4);
 
-        // A widescreen TV's movie is named with this after the movie's name.
+        /// Ending BLACK adds to a movie name for its widescreen variant.
         constexpr std::string_view WideSuffix = "_wide";
-        // The front end's levels, as it names them where it loads a movie into one
-        // (FrontEnd + 0x38BF + level * 10).
+        /// Prefix before a decimal level number.
+        ///
+        /// @note BLACK stores each load path at FrontEnd + 0x38BF + level * 10.
         constexpr std::string_view LevelPrefix = "_level";
 
-        // The front end's update (0x124330), with the front end in EBP, where it loads the
-        // next page once the one shown has gone (Leaving 1), or else waits while its movie
-        // plays out (2): mov eax, [ebp+0x388C]; cmp eax, 1; jne.
+        /// Point at which the front end can advance to the next page.
+        ///
+        /// @note BLACK's update at 0x124330 keeps the front end in EBP. At 0x124487 it reads EAX from
+        ///       [EBP+0x388C], compares it with 1 and branches away if unequal. Leaving 2 waits for the closing
+        ///       movie.
         constexpr game::CodeSite LeavingCheck = { 0x00124487, "8B 85 8C 38 00 00 83 F8 01 0F 85" };
-        // Leaving once the page has gone.
+        /// Leaving value that passes the comparison at LeavingCheck.
         constexpr std::uint32_t Gone = 1;
-        // PageState once the page's movie has loaded, until its PagePrepare says it runs.
+        /// PageState before PagePrepare signals that the page is running.
         constexpr std::uint32_t PageLoaded = 1;
 
+        /// Bounds a borrowed guest string for a movie or level lookup.
+        ///
+        /// @param text Address of the mapped name.
+        /// @return Up to 64 bytes before the first NUL, empty for null.
         std::string_view View(const char* text) noexcept
         {
             return text ? std::string_view(text, strnlen(text, 64)) : std::string_view();
         }
 
+        /// Compares movie names ignoring ASCII case.
+        ///
+        /// @param left First spelling.
+        /// @param right Second spelling.
+        /// @return True for identical lengths and case-folded bytes.
         bool SameName(std::string_view left, std::string_view right) noexcept
         {
             return std::ranges::equal(left, right, [](char a, char b)
@@ -68,11 +83,19 @@ namespace foundry::ui
             });
         }
 
+        /// Maps a loaded movie to its registry key.
+        ///
+        /// @param loaded Exact name passed to Apt.
+        /// @return A view of the original name with a final _wide removed.
         std::string_view MovieOf(std::string_view loaded) noexcept
         {
             return loaded.ends_with(WideSuffix) ? loaded.substr(0, loaded.size() - WideSuffix.size()) : loaded;
         }
 
+        /// Parses a complete Apt level path.
+        ///
+        /// @param path Path such as _level4.
+        /// @return Unsigned level, or no value for a missing prefix, invalid number, overflow or trailing text.
         std::optional<std::uint32_t> LevelOf(std::string_view path) noexcept
         {
             if (!path.starts_with(LevelPrefix))
@@ -85,9 +108,11 @@ namespace foundry::ui
             return error == std::errc() && end == path.data() + path.size() ? std::optional(level) : std::nullopt;
         }
 
-        // What loading a page's movie left the game that the empty movie does not: the
-        // numbers of the sounds its natives play, which the game keeps as each movie's sounds
-        // load (FrontEnd::LoadSound), by the game's own names for them.
+        /// Registers the scroll and map sounds normally supplied by a movie, if the game exposes the required
+        /// symbols.
+        ///
+        /// @note BLACK's LoadSound at 0x113DE0 records the numbers its natives play under names from SoundNames
+        ///       at 0x2AC284. The empty movie supplies neither.
         void GiveSounds()
         {
             if (!black::FrontEnd::LoadSound || !black::FrontEnd::SoundNames)

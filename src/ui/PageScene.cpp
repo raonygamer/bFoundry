@@ -9,8 +9,7 @@ namespace foundry::ui
 {
     namespace
     {
-        // The most milliseconds of a frame the title screen's boost multiplies, as
-        // MenuTiming's.
+        /// Maximum elapsed milliseconds per frame receiving the title opening boost, matching MenuTiming.
         constexpr float MostBoosted = 50.f;
     }
 

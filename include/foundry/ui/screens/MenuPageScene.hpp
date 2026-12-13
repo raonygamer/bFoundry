@@ -19,213 +19,253 @@
 
 namespace foundry::ui::screens
 {
-    // A prompt a menu page shows at its foot: a button's glyph, as the device in use shows it,
-    // and what the button does.
+    /// A footer prompt pairing an action caption with artwork for the active device.
     struct FOUNDRY_API MenuPrompt
     {
-        scene::ButtonPromptBlueprint Button;
-        MenuLabel Label;
+        scene::ButtonPromptBlueprint Button; ///< Device-dependent glyph and footer layout.
+        MenuLabel Label;                     ///< Caption resolved from the page's current language.
     };
 
-    // Whose Main moves a menu page's rulers: the front end's title menus' (FEMain's), the
-    // in-game menus' (InGameOn's), which bring them in less far and rest them further right,
-    // or the options' (FEMain's optionsmenuxbox), which move them nearly as InGameOn's do.
+    /// Main timeline controlling the rulers' opening and closing.
     enum class MenuRulers
     {
+        /// FEMain title menu motion.
         FrontEnd,
+        /// InGameOn motion, entering less far and resting further right.
         InGame,
-        Options
+        Options ///< FEMain optionsmenuxbox motion, close to InGameOn.
     };
 
-    // Which of the movies' TextAnim brings a menu page's heading and rows in: none, which
-    // shows them at once, the title menus', which shows the rows, each with its flash, and
-    // traces them with its markers, or the options', which shows the title first, under its
-    // flash, then the rows a little later, its markers' paths running around one box.
+    /// Sequence used to reveal the title, rows and corner markers.
     enum class MenuTextAnim
     {
+        /// Display all text immediately.
         None,
+        /// Stagger the rows and trace their flashes.
         TitleMenu,
-        Options
+        Options ///< Flash the heading before the rows and trace both together.
     };
 
-    // What a menu page shows, right of its ruler, top to bottom: the game's logo, a title, a
-    // text, its rows, of which Focus is focused as it opens, and, at its foot, its prompts;
-    // and how: the title's field, the rows' pitch, which TextAnim brings them in, the ruler on
-    // the left and whose Main moves the rulers.
+    /// Specifies the page column to the right of the ruler, from logo and text to selectable rows and footer
+    /// prompts, together with the opening choreography.
     struct FOUNDRY_API MenuPageDesign
     {
-        // The logo, 192 by 24 (common's at 0.75, Core's at 1.5).
+        /// The logo, 192 by 24 (common's at 0.75, Core's at 1.5).
         bool Logo = true;
-        // In the game's first font ("ITC Machine Std"), white, in the movie's title field,
-        // where set; the logo's letters line up with it.
+        /// Optional white heading in the game's first font, ITC Machine Std, aligned with the logo lettering.
         std::optional<MenuLabel> Title;
-        // The title's field: across, the movie's; down, to what follows it, which the movies'
-        // fields overlap (confirmwarning's by default).
+        /// Title field with the movie's width and height extending to the next field, avoiding the movie's
+        /// overlap. Defaults to confirmwarning's dimensions.
         scene::Point TitleField = { 238.f, 60.6f };
-        // In the menus' font, white, in the movie's message field, where set; the rows under
-        // the field, however many lines it fills.
+        /// Optional white message in the menu font. Rows start below its field regardless of the number of
+        /// wrapped lines.
         std::optional<MenuLabel> Body;
-        std::vector<MenuLabel> Rows;
-        std::size_t Focus = 0;
-        // 23 by default, a little closer than the movies' 25 (30 on the confirmation's).
+        std::vector<MenuLabel> Rows; ///< Selectable captions from top to bottom.
+        std::size_t Focus = 0;       ///< Preferred zero-based selection, clamped to the last row.
+        /// 23 by default, a little closer than the movies' 25 (30 on the confirmation's).
         float RowPitch = 23.f;
-        MenuTextAnim TextAnim = MenuTextAnim::TitleMenu;
-        // Whether TextAnim's markers trace the title with the rows, as the options' do; by
-        // default, the rows alone.
+        MenuTextAnim TextAnim = MenuTextAnim::TitleMenu; ///< Source of the title and row reveal timing.
+        /// Include the title with the rows in the marker sweep as on the options page. By default only the rows
+        /// are traced.
         bool MarkersTraceTitle = false;
-        scene::RulerType LeftRuler = scene::RulerType::RollingBar;
-        MenuRulers Rulers = MenuRulers::FrontEnd;
-        std::vector<MenuPrompt> Prompts;
+        scene::RulerType LeftRuler = scene::RulerType::RollingBar; ///< Artwork on the opposite side from ruler_ line 2.
+        MenuRulers Rulers = MenuRulers::FrontEnd;                  ///< Movement applied to the two rails and the page.
+        std::vector<MenuPrompt> Prompts;                           ///< Footer entries in display order.
     };
 
-    // The front end's menu pages, as the movies built on Main and TextAnim draw them (the
-    // title menus, the options and the confirmations): the rulers, which come in, part and go
-    // back out with Main's frames, and, right of the ruler_ line 2, which carries it, the
-    // page: the heading and the rows from the top, growing down, and the prompts from the
-    // bottom, growing up, the rows scrolling where more than fit. The selector stands on the
-    // focused row, gliding to it as the focus moves; TextAnim shows the title under its flash
-    // and the rows with theirs, and traces them with its markers. Up and Down move the focus, wrapping;
-    // Confirm and Back are the page's. See docs/front-end-pages.md.
+    /// Runs the layout, animation and input shared by the title, options and confirmation pages.
+    ///
+    /// The heading and scrolling rows grow down from the logo. Prompts grow up from the foot. The selector glides
+    /// between rows, wrapping on Up and Down, and each page decides how to handle Confirm and Back. See
+    /// docs/front-end-pages.md.
+    ///
+    /// @note BLACK's Main timeline moves the page with ruler_ line 2 as the rulers part and close. TextAnim
+    ///       reveals the title and rows under their flashes and traces their bounds with markers.
     class FOUNDRY_API MenuPageScene : public PageScene
     {
     public:
+        /// Starts the opening clocks and skips to the open pose with sound when animations are disabled.
+        ///
+        /// @param frontEnd Front end that loaded this page.
         void Prepare(black::FrontEnd& frontEnd) override;
+        /// Handles directions and delegates Confirm and Back, playing the sound for each outcome.
+        ///
+        /// @note The movies' Update accepts input from the first frame until release or a page request.
+        /// @param frontEnd Live state containing the press and any pending destination.
         void FrontEndUpdate(black::FrontEnd& frontEnd) override;
+        /// Begins closing if Main reached its open pose.
+        ///
+        /// @return False for immediate removal before the opening completes.
         bool Release() override;
+        /// Checks whether the closing has finished.
+        ///
+        /// @return True once released and the closing clock reaches its end.
         bool IsPlayedOut() const override;
 
     protected:
+        /// Builds the page and clamps the initial focus to its available rows.
+        ///
+        /// @param design Page content, positive row pitch, ruler design and animation choices.
         explicit MenuPageScene(const MenuPageDesign& design);
 
+        /// Refreshes labels, applies the current movie poses and advances the page clocks.
+        ///
+        /// @param time Frame timing from the scene stack.
+        /// @param input Unused stack input. The front end supplies page commands.
         void Update(const scene::FrameTime& time, scene::SceneInput& input) override;
-        // Confirm on row: whether it acted, which its sound says.
+        /// Handles activation of a row.
+        ///
+        /// @param frontEnd Front end handling the action.
+        /// @param row Zero-based focused row.
+        /// @return True to play the selection sound, false for the error sound.
         virtual bool Confirm(black::FrontEnd& frontEnd, std::size_t row) = 0;
 
-        // Back: whether it acted, which its sound says. A page with nowhere to go back to
-        // does nothing.
+        /// Handles Back using the supplied front end.
+        ///
+        /// @return True if the page accepted Back, false by default for pages without a destination.
         virtual bool GoBack(black::FrontEnd&)
         {
             return false;
         }
 
-        // The row focused.
+        /// Reads the current selection.
+        ///
+        /// @return Zero-based focused row, zero for an empty page.
         std::size_t GetFocus() const noexcept;
 
     private:
-        // A text the screen shows, as its label says: a game string asked again each frame,
-        // a runtime or mod text set again as the texts change, or text as it is.
+        /// Caption resolved from the page's current language.
         struct Label
         {
-            scene::NodeID Node;
-            MenuLabel::Source From = MenuLabel::Source::Literal;
-            std::string Key;
-            GameStringText Game;
-            // The texts' revision it was set at.
+            scene::NodeID Node;                                  ///< Text node whose caption is refreshed.
+            MenuLabel::Source From = MenuLabel::Source::Literal; ///< Determines when and how the caption is resolved.
+            std::string Key;                                     ///< Lookup key for a runtime or mod translation.
+            GameStringText Game;                                 ///< Binding for a string supplied by the game.
+            /// The texts' revision it was set at.
             std::optional<std::uint64_t> Revision;
-            // In the game's first font, not the menus'.
+            /// In the game's first font, not the menus'.
             bool Big = false;
         };
 
-        // A button's row, and its clip's frame (BkMenuButton's movieClip, 19 frames): its
-        // highlight plays from its first to its 10th, where it stops, white; let go, from its
-        // 11th back to its first, where it stops again.
+        /// Highlight and reveal state of one menu button.
+        ///
+        /// @note BkMenuButton's movieClip plays frames 1 through 10 toward white, stops and returns through
+        ///       frames 11 to 19 before stopping on the first frame.
         struct Row
         {
-            // Across the rows, as the stack lays it out.
+            /// Across the rows, as the stack lays it out.
             scene::NodeID Node;
-            // Its clip, its label in it, which the highlight scales and colours.
+            /// Its clip, its label in it, which the highlight scales and colours.
             scene::NodeID Clip;
-            // Its flash, over it as it shows, where the selector's box would be on it.
+            /// Its flash, over it as it shows, where the selector's box would be on it.
             scene::NodeID Strip;
-            float Frame = 0.f;
-            bool Playing = false;
+            float Frame = 0.f;    ///< Fractional zero-based highlight frame.
+            bool Playing = false; ///< Whether the highlight is advancing toward a stop.
         };
 
+        /// Installs a caption and tracks the source needed for later refreshes.
+        ///
+        /// @param node Live text node.
+        /// @param label Literal, translated or game string descriptor.
+        /// @param big Use the game's first font for a large heading.
         void AddLabel(scene::NodeID node, const MenuLabel& label, bool big = false);
+        /// Checks game strings every frame and refreshes runtime labels when translations change.
         void RefreshLabels();
-        // The game's font for the texts, set as soon as the game has it.
+        /// Applies the menu or heading font to every registered label.
+        ///
+        /// @return False until both fonts are available.
         bool SetFont();
-        // The rulers where Main's frame puts them, and the logo, rows and prompts with the
-        // ruler_ line 2.
+        /// The rulers where Main's frame puts them, and the logo, rows and prompts with the ruler_ line 2.
         void ShowRulers();
-        // Plays the rows' clips and the Scan by frames of the movie.
+        /// Advances button clips and the selector scan to their next stops.
+        ///
+        /// @param frames Elapsed movie frames, including fractions.
         void Advance(float frames);
-        // The rows as their clips show them, as TextAnim shows them, scrolled to the focus.
+        /// The rows as their clips show them, as TextAnim shows them, scrolled to the focus.
         void ShowRows();
-        // TextAnim's markers, around the rows shown, and the title where they trace it.
+        /// TextAnim's markers, around the rows shown, and the title where they trace it.
         void ShowMarkers();
-        // The title as TextAnim shows it, and its flash.
+        /// The title as TextAnim shows it, and its flash.
         void ShowTitle();
-        // How many rows the view shows, once laid out.
+        /// Computes the number of rows that fit after layout.
+        ///
+        /// @return Available whole rows, at least one for a nonempty list and capped by its length.
         std::size_t GetRowsShown() const;
-        // The selector as Main's frame and the focused row put it.
+        /// The selector as Main's frame and the focused row put it.
         void ShowSelector();
-        // How far the selector and the rows' scroll have glided to the focus, 0 to 1: by the
-        // focused row's clip, over its 10th frame (InterpSelector), whole once it is there.
+        /// Synchronizes scrolling and selector motion to the focused row's highlight.
+        ///
+        /// @note BkMenuList's InterpSelector uses the current frame divided by the tenth frame.
+        /// @return Fraction toward the destination, one when the highlight has settled. Requires a focused row.
         float GetGlide() const noexcept;
-        // Moves the focus by step, wrapping.
+        /// Wraps focus, plays the scan and starts gliding from the current position.
+        ///
+        /// @param step Signed row step, normally -1 or 1.
         void Move(std::ptrdiff_t step);
-        // BkMenuButton's HighLight and UnHighLight: plays row's clip toward white or back.
+        /// Runs BkMenuButton's HighLight transition toward white.
+        ///
+        /// @param row Newly focused row.
         static void Highlight(Row& row) noexcept;
+        /// Runs BkMenuButton's UnHighLight transition toward the resting colour.
+        ///
+        /// @param row Previously focused row.
         static void Unhighlight(Row& row) noexcept;
 
-        std::size_t focus = 0;
+        std::size_t focus = 0; ///< Current zero-based selection.
 
-        // A ruler's holder, standing at its side of the window at rest, and how far across it
-        // stands from the ruler's point there.
+        /// A ruler's holder, standing at its side of the window at rest, and how far across it stands from the
+        /// ruler's point there.
         struct RulerHolder
         {
-            scene::NodeID Holder;
-            float Across = 0.f;
+            scene::NodeID Holder; ///< Node translated with the corresponding ruler.
+            float Across = 0.f;   ///< Horizontal offset between the ruler origin and the holder at rest.
         };
 
-        std::vector<Label> labels;
-        std::vector<Row> rows;
-        // The Rolling number& bar's, then the ruler_ line 2's.
+        std::vector<Label> labels; ///< Text bindings retained for font and language changes.
+        std::vector<Row> rows;     ///< Highlight state in menu order.
+        /// The Rolling number& bar's, then the ruler_ line 2's.
         std::array<RulerHolder, 2> rulers;
-        // The menu and the prompts, which the ruler_ line 2 carries.
+        /// The menu and the prompts, which the ruler_ line 2 carries.
         scene::NodeID page;
-        // What shows of the rows, and what moves up as they scroll.
+        /// Clip limiting the list to the visible rows.
         scene::NodeID rowsView;
-        scene::NodeID rowsNode;
-        // The rows themselves, over the selector.
+        scene::NodeID rowsNode; ///< Scrolling container shared by the rows and selector.
+        /// The rows themselves, over the selector.
         scene::NodeID rowList;
-        scene::NodeID markers;
-        // The one along the box's top and left, then the one down its right and along its
-        // bottom.
+        scene::NodeID markers; ///< Overlay aligned to the menu for tracing the visible area.
+        /// The one along the box's top and left, then the one down its right and along its bottom.
         std::array<scene::NodeID, 2> markerNodes;
-        // Each marker's sweep across and down, from its path in the movie.
+        /// Each marker's sweep across and down, from its path in the movie.
         std::array<std::array<animation::MenuSweepAxis, 2>, 2> sweeps;
-        // The first row shown.
+        /// The first row shown.
         std::size_t firstRow = 0;
-        // Where the rows' scroll glides from, once placed: where it stood as the focus last
-        // moved; and where it stands.
+        /// Scroll offset when focus last moved, empty before initial placement.
         std::optional<float> scrollFrom;
-        float scroll = 0.f;
-        scene::NodeID selector;
-        // Where the selector glides from, down the rows, once placed: where it stood as the
-        // focus last moved (BkMenuList's mSelectorPrevY).
+        float scroll = 0.f;     ///< Current vertical movement of the row container.
+        scene::NodeID selector; ///< Highlight spanning from the rail to the display edge.
+        /// Selector offset at the last focus change, corresponding to BkMenuList's mSelectorPrevY, empty before
+        /// first placement.
         std::optional<float> selectorFrom;
-        float selectorTop = 0.f;
-        // The Scan's frame, and whether it plays.
+        float selectorTop = 0.f; ///< Current vertical position in the scrolling list.
+        /// Frame of the selector's focus-change flash.
         float scan = 0.f;
-        bool scanning = false;
-        bool hasFont = false;
-        float rowPitch;
-        MenuTextAnim textAnim;
-        // The title, where there is one, and its flash over it: the box and the squares that
-        // sweep across it.
+        bool scanning = false; ///< Whether the selector flash clock is advancing.
+        bool hasFont = false;  ///< Whether all labels received their game fonts.
+        float rowPitch;        ///< Vertical distance between consecutive row origins.
+        MenuTextAnim textAnim; ///< Caption and row reveal sequence.
+        /// Optional title text beneath the logo.
         scene::NodeID title;
-        scene::NodeID titleFlash;
-        scene::NodeID flashBox;
+        scene::NodeID titleFlash; ///< Overlay spanning the title field.
+        scene::NodeID flashBox;   ///< Pulsing white background in the title flash.
+        /// Five staggered strokes that cross the title field.
         std::array<scene::NodeID, 5> flashSquares;
-        MenuRulers rulerMotion;
-        bool markersTraceTitle;
-        // Milliseconds of the movie played since it opened, or since it was let go.
+        MenuRulers rulerMotion; ///< Source timeline for the ruler movement.
+        bool markersTraceTitle; ///< Whether marker bounds include the title flash.
+        /// Milliseconds of the movie played since it opened, or since it was let go.
         float played = 0.f;
-        // TextAnim's frame, which plays on from the page's start, let go or not.
+        /// TextAnim's frame, which plays on from the page's start, let go or not.
         float textFrame = 0.f;
-        bool openSounded = false;
-        bool released = false;
+        bool openSounded = false; ///< Whether the delayed expansion sound has already played.
+        bool released = false;    ///< Whether Main is playing its closing frames.
     };
 }

@@ -17,69 +17,105 @@ namespace foundry::interface
 
 namespace foundry::ui::scene
 {
-    // A frame's drawing, as the scenes' painters record it, in canvas units and already
-    // transformed: kept in host memory and reused from frame to frame, then replayed by a
-    // backend, so that what draws it can change without the scenes changing.
+    /// Stores transformed commands in canvas units for later replay.
+    ///
+    /// Scene painters reuse the host buffers across frames so the drawing backend can change independently.
     class FOUNDRY_API DrawList
     {
     public:
+        /// One primitive or clip operation ready for canvas replay.
         struct Command
         {
+            /// Selects the payload and drawing operation.
             enum class Kind : std::uint8_t
             {
+                /// Filled axis-aligned box.
                 Rectangle,
+                /// Three solid vertices.
                 Triangle,
+                /// Stroke between two endpoints.
                 Line,
+                /// Line stored in the shared character buffer.
                 Text,
+                /// Three positions and matching texture coordinates.
                 TexturedTriangle,
-                // Cuts what follows to a rectangle, within the clips before it, until its
-                // ClipEnd.
+                /// Cuts what follows to a rectangle, within the clips before it, until its ClipEnd.
                 Clip,
-                ClipEnd
+                ClipEnd ///< Return to the enclosing clip.
             };
 
-            Kind Type = Kind::Rectangle;
-            bool Shadow = false;
-            TextFont Font = {};
-            Colour Tint = {};
-            // A rectangle's left, top, width and height; a triangle's three corners; a
-            // line's ends and width; text's left, top and size.
+            Kind Type = Kind::Rectangle; ///< Operation to issue at this position in the list.
+            bool Shadow = false;         ///< Whether the text has a drop shadow.
+            TextFont Font = {};          ///< Font selection retaining a borrowed native face if present.
+            Colour Tint = {};            ///< Final RGBA for a shape, line, image or text.
+            /// Packed canvas geometry for a box (left, top, width, height), three vertices, a segment with its
+            /// width or a line of text (left, top, size).
             std::array<float, 6> Values = {};
-            // A textured triangle's corners' places on its texture, and the texture: the
-            // title-memory address of its Direct3D header.
+            /// Three pairs of texture coordinates matching the triangle corners.
             std::array<float, 6> UV = {};
-            std::uint32_t Texture = 0;
-            // Text, in the list's characters.
+            std::uint32_t Texture = 0; ///< Title address of the Direct3D texture header.
+            /// Byte offset of a line in the shared character buffer.
             std::uint32_t TextStart = 0;
-            std::uint32_t TextLength = 0;
+            std::uint32_t TextLength = 0; ///< Number of UTF-8 bytes in the line.
         };
 
+        /// Discards all commands and copied text, retaining capacity for reuse.
         void Clear() noexcept
         {
             commands.clear();
             characters.clear();
         }
 
+        /// Checks for work awaiting replay.
+        ///
+        /// @return True if there are no commands.
         bool IsEmpty() const noexcept
         {
             return commands.empty();
         }
 
+        /// Records an axis-aligned filled box in canvas units.
+        ///
+        /// @param x Left edge.
+        /// @param y Top edge.
+        /// @param width Horizontal extent in canvas units.
+        /// @param height Vertical extent in canvas units.
+        /// @param colour Final RGBA after all painter adjustments.
         void Rectangle(float x, float y, float width, float height, Colour colour)
         {
             commands.push_back({ .Type = Command::Kind::Rectangle, .Tint = colour, .Values = { x, y, width, height } });
         }
 
+        /// Records a solid triangle in canvas coordinates.
+        ///
+        /// @param a First vertex.
+        /// @param b Second vertex.
+        /// @param c Third vertex.
+        /// @param colour Final RGBA after all painter adjustments.
         void Triangle(Point a, Point b, Point c, Colour colour)
         {
             commands.push_back({ .Type = Command::Kind::Triangle, .Tint = colour, .Values = { a.X, a.Y, b.X, b.Y, c.X, c.Y } });
         }
 
+        /// Records a segment with a canvas-space stroke width.
+        ///
+        /// @param from First endpoint.
+        /// @param to Second endpoint.
+        /// @param colour Final RGBA after all painter adjustments.
+        /// @param width Stroke thickness in canvas units.
         void Line(Point from, Point to, Colour colour, float width)
         {
             commands.push_back({ .Type = Command::Kind::Line, .Tint = colour, .Values = { from.X, from.Y, to.X, to.Y, width } });
         }
 
+        /// Copies a line into the character buffer and records its placement.
+        ///
+        /// @param text UTF-8 line.
+        /// @param at Top-left origin.
+        /// @param size Font size in drawing units.
+        /// @param colour Final RGBA after all painter adjustments.
+        /// @param shadow Whether to draw a shadow.
+        /// @param font Font to use, borrowing any native face through replay.
         void Text(std::string_view text, Point at, float size, Colour colour, bool shadow, TextFont font)
         {
             const auto start = static_cast<std::uint32_t>(characters.size());
@@ -87,22 +123,34 @@ namespace foundry::ui::scene
             commands.push_back({ .Type = Command::Kind::Text, .Shadow = shadow, .Font = font, .Tint = colour, .Values = { at.X, at.Y, size }, .TextStart = start, .TextLength = static_cast<std::uint32_t>(text.size()) });
         }
 
+        /// Records a textured triangle without copying the texture.
+        ///
+        /// @param texture Title address of a Direct3D texture header valid through replay.
+        /// @param corners Three positions in drawing order.
+        /// @param uv Corresponding texture coordinates from zero to one across and down.
+        /// @param colour Final RGBA after all painter adjustments.
         void TexturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour)
         {
             commands.push_back({ .Type = Command::Kind::TexturedTriangle, .Tint = colour, .Values = { corners[0].X, corners[0].Y, corners[1].X, corners[1].Y, corners[2].X, corners[2].Y }, .UV = { uv[0].X, uv[0].Y, uv[1].X, uv[1].Y, uv[2].X, uv[2].Y }, .Texture = texture });
         }
 
+        /// Restricts subsequent commands to the intersection with the current clip.
+        ///
+        /// @param box Canvas rectangle active until EndClip.
         void Clip(const Rect& box)
         {
             commands.push_back({ .Type = Command::Kind::Clip, .Values = { box.X, box.Y, box.Width, box.Height } });
         }
 
+        /// Restores the clip preceding the latest unmatched Clip.
         void EndClip()
         {
             commands.push_back({ .Type = Command::Kind::ClipEnd });
         }
 
-        // other's commands after its own.
+        /// Copies another list after the current commands and adjusts its text offsets.
+        ///
+        /// @param other Distinct list whose commands and characters to copy.
         void Append(const DrawList& other)
         {
             const auto offset = static_cast<std::uint32_t>(characters.size());
@@ -115,12 +163,13 @@ namespace foundry::ui::scene
             }
         }
 
-        // Draws the list through the game's 2D drawing, and its text in the runtime's fonts
-        // natively, within the canvas's pass.
+        /// Issues the recorded commands within an active canvas pass, drawing native fonts through the runtime.
+        ///
+        /// @param canvas Canvas receiving commands in recording order.
         void Replay(interface::GameCanvas& canvas) const;
 
     private:
-        std::vector<Command> commands;
-        std::string characters;
+        std::vector<Command> commands; ///< Ordered replay stream reused across frames.
+        std::string characters;        ///< UTF-8 bytes shared by text commands through offsets.
     };
 }

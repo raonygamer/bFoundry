@@ -26,143 +26,165 @@ namespace foundry::ui::screens
     namespace
     {
         using black::FrontEnd;
+        /// Presses dispatched by the active front end.
         using black::MenuInput;
         using namespace scene;
 
-        // The movie lays Main out by hand, at frame 29, once open, and its TextAnim at its
-        // last frame; the scene lays the same out in a column, where the ruler_ line 2 has
-        // its content, from the prompts' glyphs' left, the rows indented so that their labels
-        // start where the prompts' do, as the movie's do.
-        // A left-aligned field's text starts 4 in from its bounds: Apt's FieldInset, then the
-        // 2 the game's layout keeps at either side of the bounds.
+        /// Horizontal offset to a left-aligned label's first glyph.
+        ///
+        /// @note BLACK's Main places the open page by hand at frame 29 and TextAnim at its last frame. Align the
+        ///       column at the prompts' glyphs and indent the rows to the prompts' labels. Apt adds two units
+        ///       inside FieldInset, four in all.
         constexpr float FieldTextLeft = FieldInset.X + 2.f;
-        // The page's margins down the stage: the logo at its top, the prompts at its foot.
+        /// Stage margin above the logo.
         constexpr float PageTop = 36.f;
-        constexpr float PageBottom = 12.f;
+        constexpr float PageBottom = 12.f; ///< Stage margin below the footer.
 
-        // g_BLACK_Logo, of the front end's shared common movie (Common.bin): one shape,
-        // 256 by 32, showing its image 21, BLACK_Logo.tif, the top eighth of common's only
-        // texture page, mapped whole, its mesh at half intensity; Main has it at 0.75, its
-        // top left a little in from the column, at its top. The in-game menus show Core's,
-        // half the size, at 1.5: the same. Its letters start 20 into the image.
+        /// Source of the shared menu logo.
+        ///
+        /// @note Common.bin's g_BLACK_Logo maps image 21 (BLACK_Logo.tif) across a 256 by 32 shape at half
+        ///       intensity. Main draws it at 0.75 scale, slightly inside the column. Core's half-size logo at 1.5
+        ///       scale gives the same result.
         constexpr std::string_view LogoMovie = "common";
+        /// Native dimensions of the shared logo.
         constexpr Point LogoSize = { 256.f, 32.f };
-        constexpr float LogoScale = 0.75f;
+        constexpr float LogoScale = 0.75f; ///< Scale from the common movie to the menu.
+        /// Top eighth of common's single texture page.
         constexpr Rect LogoUV = { 0.f, 0.f, 1.f, 0.125f };
-        constexpr float LogoLeft = 6.3f;
-        constexpr float LogoLetters = 20.f;
+        constexpr float LogoLeft = 6.3f;    ///< Inset from the column to the logo's left edge.
+        constexpr float LogoLetters = 20.f; ///< Horizontal inset to the first lettering in the source image.
 
-        // The buttons' text fields, under the logo, 25 apart: size 15, ff6f917c, left
-        // aligned, their text 4 in.
+        /// Vertical separation for the first button beneath the logo.
+        ///
+        /// @note The movie places left-aligned fields 25 units apart with size 15 text in ARGB 0xFF6F917C, four
+        ///       units inside the bounds.
         constexpr float RowsBelowLogo = 67.f;
-        // confirmwarning's &FE_CONFIRMTITLE, in the game's first font, size 30, right under
-        // the logo, and &FE_CONFIRMMESSAGE, size 15, both white: each in its field, wrapped
-        // across it, FieldInset in at either side. The title's field reaches down to the
-        // message's, where the movie overlaps them; the message's to the rows.
+        /// Heading size in stage units.
+        ///
+        /// @note In confirmwarning, &FE_CONFIRMTITLE uses the first font at 30 below the logo and
+        ///       &FE_CONFIRMMESSAGE uses 15. Both wrap in white inside FieldInset. The scene ends the title field
+        ///       at the message instead of overlapping their bounds.
         constexpr float TitleSize = 30.f;
-        constexpr float BodySize = 15.f;
+        constexpr float BodySize = 15.f; ///< Message font size.
+        /// Message area down to the first row.
         constexpr Point MessageField = { 299.f, 86.8f };
-        constexpr float RowSize = 15.f;
-        constexpr Colour RowTint = ShadedFromARGB(0xFF6F917C);
+        constexpr float RowSize = 15.f;                        ///< Menu button font size.
+        constexpr Colour RowTint = ShadedFromARGB(0xFF6F917C); ///< Pre-ramp ink of an unfocused row.
 
-        // Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox), their labels,
-        // $FE_SELECT and $FE_CONFIRM, size 15, white; the movies have them 28 apart, the
-        // device's glyphs, larger than the movies', a little closer. The glyphs stand as the
-        // footers had them: 20 across, 4 before the label.
+        /// Vertical spacing of the footer prompts.
+        ///
+        /// @note Corexbox's Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM show $FE_SELECT and $FE_CONFIRM
+        ///       in white at 15, spaced 28 apart. The scene packs larger glyphs closer with a 20-unit slot and a
+        ///       four-unit gap.
         constexpr float PromptPitch = 22.f;
-        constexpr float PromptSize = 15.f;
+        constexpr float PromptSize = 15.f; ///< Label size shared by the footer prompts.
 
-        // Each button's clip (BkMenuButton's movieClip, 19 frames). Its highlight, frames 1
-        // to 10, scales it up to 1.1 around its row's left middle and takes its colour to
-        // white: each frame multiplies by 1 - t and adds t times 254, t from 0 to 1; frames
-        // 11 to 19 play it back.
+        /// Origin of the row highlight at the left midpoint.
+        ///
+        /// @note BkMenuButton's movieClip scales to 1.1 and turns white on frames 1 through 10 by multiplying by
+        ///       1 minus progress and adding progress times 254. Frames 11 through 19 reverse it.
         constexpr Point HighlightPivot = { 0.f, 0.5f };
-        // Its 10th frame, where it stops highlighted (HighlightFrame, (19 + 1) / 2).
+        /// Zero-based stop at HighlightFrame, the tenth of nineteen frames.
         constexpr float HighlightFrame = 9.f;
-        constexpr float ClipFrames = 19.f;
-        constexpr float HighlightScale = 0.1f;
-        constexpr float HighlightAdd = 254.f / 255.f;
+        constexpr float ClipFrames = 19.f;            ///< Length of a complete highlight and return.
+        constexpr float HighlightScale = 0.1f;        ///< Extra scale at full highlight.
+        constexpr float HighlightAdd = 254.f / 255.f; ///< Maximum normalized RGB offset before Apt shading.
 
-        // Main's ButtonSelector, common's Button_Selector_Animation, on the focused row
-        // (LockSelectorPos): its box, open, 250 by 26, its bars 2 wide, its left line from
-        // the ruler_ line 2's rail's back, its right running to the screen's edge. Laid
-        // out on the row, centred down it, its box reaching a little left of the row to frame
-        // the label.
+        /// Open selector dimensions.
+        ///
+        /// @note Main's LockSelectorPos puts common's Button_Selector_Animation on the focused row. Its 250 by 26
+        ///       box has two-unit bars and lines reaching from the rail's back to the screen edge.
         constexpr Point SelectorBox = { 250.f, 26.f };
-        constexpr float SelectorBarWidth = 2.f;
-        constexpr float SelectorInset = 5.f;
+        constexpr float SelectorBarWidth = 2.f; ///< Thickness of the vertical selector strokes.
+        constexpr float SelectorInset = 5.f;    ///< How far the centred selector box extends left of the row.
 
-        // The box's height on rows of pitch: the movie's, or the row's where the rows stand
-        // closer, so that the box and the rows' flashes keep within their row.
+        /// Keeps the selector and flash within closely spaced rows.
+        ///
+        /// @param pitch Distance between row origins.
+        /// @return Smaller of the authored height and row pitch.
         constexpr float SelectorHeight(float pitch) noexcept
         {
             return std::min(SelectorBox.Y, pitch);
         }
 
-        // Above and below a row of pitch, what the selector's box takes past it.
+        /// Centres the selector vertically in its row.
+        ///
+        /// @param pitch Distance between row origins.
+        /// @return Space above and below the box.
         constexpr float SelectorOver(float pitch) noexcept
         {
             return (pitch - SelectorHeight(pitch)) / 2.f;
         }
 
-        // Between the rows shown and the prompts, a row's height; the rows' view cuts them
-        // there, and a little above their top, where the highlight scales the first.
+        /// Allowance for first-row highlight growth above the clip.
+        ///
+        /// A row's height separates the visible list from the footer.
         constexpr float ViewAbove = 2.f;
 
-        // TextAnim plays from the page's first frame, on past Main's stop at 29. Each row
-        // shows at once, the top one first and each next 3 frames after, with a flash over it
-        // (the title menus' ch17, the options' ch25, alike, 10 frames): a white box where the
-        // selector's would be on the row, flickering, then fading; it stops at its last
-        // frame, which shows nothing.
+        /// Frames between consecutive reveals.
+        ///
+        /// @note TextAnim starts on the page's first frame and continues past Main's stop at 29. The title menus'
+        ///       ch17 and options' ch25 both flash a white box over each selector position for ten frames.
         constexpr float RowsShownApart = 3.f;
+        /// Frame-by-frame row flicker and fade ending fully transparent.
         constexpr std::array<float, 10> StripOpacity = { 1.f, 0x4C / 255.f, 1.f, 0x4C / 255.f, 1.f, 1.f, 0xBF / 255.f, 0x7F / 255.f, 0x3F / 255.f, 0.f };
 
-        // TextAnim's markers, a white dash 10 by 2 and one 2 by 10, trace what TextAnim
-        // brings in, one key a frame, then flicker for 4 frames and are gone at the 5th. The
-        // movie's paths, by frame, give only how far along each side a dash is: the interface
-        // places them around the laid-out bounds, each dash's inner edge on theirs, as
-        // MenuSweepAxis does.
+        /// Dimensions of the horizontal marker, swapped for the vertical stroke.
+        ///
+        /// @note TextAnim keys white 10 by 2 and 2 by 10 dashes once per frame. MenuSweepAxis maps their progress
+        ///       to the laid-out bounds with each inner edge touching the box.
         constexpr Point MarkerAcross = { 10.f, 2.f };
+        /// Four frames of flicker followed by disappearance.
         constexpr std::array<float, 5> MarkersFlicker = { 0x4C / 255.f, 1.f, 0x4C / 255.f, 1.f, 0.f };
+        /// Title menu sweep from the right across the top and down the left.
         constexpr std::array<Point, 35> TopMarkerPath = { { { 257.f, 0.f }, { 256.45f, 0.f }, { 254.85f, 0.f }, { 252.2f, 0.f }, { 248.5f, 0.f }, { 243.75f, 0.f }, { 237.9f, 0.f }, { 231.f, 0.f }, { 223.f, 0.f }, { 214.f, 0.f }, { 203.9f, 0.f }, { 192.75f, 0.f }, { 180.55f, 0.f }, { 167.25f, 0.f }, { 152.9f, 0.f }, { 137.5f, 0.f }, { 121.05f, 0.f }, { 103.55f, 0.f }, { 84.95f, 0.f }, { 65.3f, 0.f }, { 44.6f, 0.f }, { 22.85f, 0.f }, { 0.f, 0.f }, { 0.f, 0.0068f }, { 0.f, 0.0263f }, { 0.f, 0.0598f }, { 0.f, 0.106f }, { 0.f, 0.1654f }, { 0.f, 0.2383f }, { 0.f, 0.3244f }, { 0.f, 0.4236f }, { 0.f, 0.536f }, { 0.f, 0.662f }, { 0.f, 0.8011f }, { 0.f, 0.9533f } } };
+        /// Title menu sweep down the right and back along the bottom.
         constexpr std::array<Point, 35> RightMarkerPath = { { { 261.2f, 0.0467f }, { 261.2f, 0.0506f }, { 261.2f, 0.0618f }, { 261.2f, 0.0803f }, { 261.2f, 0.1065f }, { 261.2f, 0.1396f }, { 261.2f, 0.1809f }, { 261.2f, 0.2291f }, { 261.2f, 0.285f }, { 261.2f, 0.3482f }, { 261.2f, 0.4193f }, { 261.2f, 0.4971f }, { 261.2f, 0.5832f }, { 261.2f, 0.6761f }, { 261.2f, 0.7768f }, { 261.2f, 0.8847f }, { 261.2f, 1.f }, { 260.4f, 1.f }, { 258.05f, 1.f }, { 254.1f, 1.f }, { 248.55f, 1.f }, { 241.45f, 1.f }, { 232.75f, 1.f }, { 222.5f, 1.f }, { 210.65f, 1.f }, { 197.2f, 1.f }, { 182.2f, 1.f }, { 165.6f, 1.f }, { 147.4f, 1.f }, { 127.65f, 1.f }, { 106.35f, 1.f }, { 83.4f, 1.f }, { 58.95f, 1.f }, { 32.85f, 1.f }, { 5.2f, 1.f } } };
 
-        // optionsmenuxbox's (d37 and d39, frames 4 to 62): the first along a line under the
-        // title, out to the right and back, then down the left; the second up the left, along
-        // the top, over the title, down the right and back along the bottom. They trace the
-        // title and the rows together, between the extremes of both paths.
+        /// Sweep under the title and down the left.
+        ///
+        /// @note Optionsmenuxbox keys the markers at depths 37 and 39 on frames 4 through 62. Both trace the
+        ///       title and rows between their combined extremes. The first goes right and back before descending.
         constexpr std::array<Point, 59> OptionsTopMarkerPath = { { { -12.2f, -118.6f }, { -11.6f, -118.6f }, { -9.6f, -118.6f }, { -6.3f, -118.6f }, { -1.7f, -118.6f }, { 4.2f, -118.6f }, { 11.5f, -118.6f }, { 20.1f, -118.6f }, { 30.f, -118.6f }, { 41.2f, -118.6f }, { 53.8f, -118.6f }, { 67.6f, -118.6f }, { 82.8f, -118.6f }, { 99.3f, -118.6f }, { 117.1f, -118.6f }, { 136.2f, -118.6f }, { 156.7f, -118.6f }, { 178.5f, -118.6f }, { 201.6f, -118.6f }, { 226.f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 251.8f, -118.6f }, { 217.9f, -118.6f }, { 186.1f, -118.6f }, { 156.6f, -118.6f }, { 129.2f, -118.6f }, { 104.1f, -118.6f }, { 81.2f, -118.6f }, { 60.3f, -118.6f }, { 41.8f, -118.6f }, { 25.4f, -118.6f }, { 11.1f, -118.6f }, { -0.9f, -118.6f }, { -10.8f, -118.6f }, { -18.4f, -118.6f }, { -23.9f, -118.6f }, { -27.1f, -118.6f }, { -28.2f, -118.6f }, { -28.2f, -117.8f }, { -28.2f, -115.2f }, { -28.2f, -110.9f }, { -28.2f, -104.9f }, { -28.2f, -97.2f }, { -28.2f, -87.8f }, { -28.2f, -76.7f }, { -28.1f, -63.9f }, { -28.1f, -49.3f }, { -28.1f, -33.1f }, { -28.1f, -15.1f }, { -28.f, 4.6f }, { -28.f, 25.9f }, { -28.f, 49.f } } };
+        /// Second options stroke, rising up the left, crossing the title and returning along the right and
+        /// bottom.
         constexpr std::array<Point, 59> OptionsRightMarkerPath = { { { -20.9f, -128.1f }, { -20.8f, -130.6f }, { -20.5f, -138.1f }, { -20.2f, -150.8f }, { -19.7f, -168.2f }, { -2.2f, -168.2f }, { 15.1f, -168.2f }, { 32.6f, -168.2f }, { 50.f, -168.2f }, { 67.4f, -168.2f }, { 84.8f, -168.2f }, { 102.3f, -168.2f }, { 119.8f, -168.1f }, { 137.1f, -168.1f }, { 154.6f, -168.1f }, { 172.f, -168.1f }, { 189.4f, -168.1f }, { 206.9f, -168.1f }, { 224.3f, -168.1f }, { 241.7f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -168.1f }, { 259.1f, -166.8f }, { 259.1f, -162.8f }, { 259.1f, -156.1f }, { 259.1f, -146.8f }, { 259.1f, -134.8f }, { 259.1f, -120.1f }, { 259.1f, -102.8f }, { 259.1f, -82.7f }, { 259.1f, -60.f }, { 259.1f, -34.7f }, { 259.1f, -6.7f }, { 259.1f, 24.f }, { 259.1f, 57.5f }, { 258.2f, 57.5f }, { 255.4f, 57.5f }, { 250.6f, 57.5f }, { 243.9f, 57.5f }, { 235.2f, 57.5f }, { 224.8f, 57.5f }, { 212.4f, 57.5f }, { 198.f, 57.5f }, { 181.8f, 57.6f }, { 163.6f, 57.7f }, { 143.6f, 57.7f }, { 121.6f, 57.7f }, { 97.7f, 57.8f }, { 71.8f, 57.8f }, { 44.2f, 57.9f }, { 14.6f, 58.f }, { -17.f, 58.f } } };
 
-        // A TextAnim's timeline: its frames; when the top row shows; when the title shows,
-        // its flash with it; when the markers start, and their paths, as long as each other;
-        // and whether the markers run between both paths' extremes, as the options' do around
-        // one box, or each between its own.
+        /// Timing and paired marker paths for one TextAnim reveal.
         struct TextAnimTimeline
         {
-            float Frames;
-            float RowsShownAt;
-            float TitleShownAt;
-            float MarkersFrom;
+            float Frames;       ///< Duration of the independent text reveal timeline.
+            float RowsShownAt;  ///< Frame when the first row appears.
+            float TitleShownAt; ///< Start of the title reveal and flash.
+            float MarkersFrom;  ///< First frame of marker motion.
+            /// Equal-length paths for the two strokes.
             std::array<std::span<const Point>, 2> Markers;
-            bool SharedExtremes;
+            bool SharedExtremes; ///< Whether both paths map from a common bounding box.
         };
 
-        // The title menus' (blacktitlemenu's d13 and d15, ch15): no title; the markers trace
-        // the rows from frame 23: the first along their top, from the right, then down their
-        // left; the second down their right, then along their bottom, from the right.
+        /// Row-only timeline.
+        ///
+        /// @note Blacktitlemenu ch15 uses depths 13 and 15 to trace the rows from frame 23, with no title.
         constexpr TextAnimTimeline TitleMenuText = { 95.f, 43.f, 0.f, 23.f, { TopMarkerPath, RightMarkerPath }, false };
+        /// Timeline for the heading flash followed by the setup rows.
         constexpr TextAnimTimeline OptionsText = { 99.f, 46.f, 11.f, 4.f, { OptionsTopMarkerPath, OptionsRightMarkerPath }, true };
 
         const TextAnimTimeline* Timeline(MenuTextAnim anim) noexcept;
 
-        // How many frames the TextAnim plays; none without one.
+        /// Looks up the independent text duration.
+        ///
+        /// @param anim Reveal sequence selected by the page.
+        /// @return Number of frames, zero without TextAnim.
         float TextFrames(MenuTextAnim anim) noexcept
         {
             const TextAnimTimeline* const text = Timeline(anim);
             return text ? text->Frames : 0.f;
         }
 
+        /// Resolves the page's reveal sequence.
+        ///
+        /// @param anim Sequence selected by the page.
+        /// @return Static timeline or null for immediate display.
         const TextAnimTimeline* Timeline(MenuTextAnim anim) noexcept
         {
             switch (anim)
@@ -176,29 +198,33 @@ namespace foundry::ui::screens
             }
         }
 
-        // The options' title flash (ch24, 21 frames), which TextAnim places over the title as
-        // it shows it: across the title's field, as high as its line and a little over it, a
-        // white box (ch23, 300 by 32 in the movie) fades in over frames 6 to 10, blinks off,
-        // on and off, then fades out by 20; over frames 0 to 10, five white squares (common's
-        // Square, 8 across and the box's height) sweep across it, each a frame after the
-        // last, faint at first, widening to 4 times as they slow, and are gone at 11. Their
-        // keys give where each square's centre is, along the box as the clip has it, its
-        // width's scale and its opacity, held between frames.
+        /// Length of the title flash.
+        ///
+        /// @note Options TextAnim places ch24 over the heading. Its white ch23 box (300 by 32) fades in on frames
+        ///       6 through 10, blinks off, on and off, then fades out by frame 20.
         constexpr float TitleFlashFrames = 21.f;
-        constexpr float TitleFlashHeight = 32.f;
-        // The box reaches this far above the title's text.
+        constexpr float TitleFlashHeight = 32.f; ///< Height of the heading overlay in stage units.
+        /// The box reaches this far above the title's text.
         constexpr float TitleFlashOver = 5.f;
-        constexpr float FlashSquareWidth = 8.f;
-        // The box's left and right in the clip, along which the squares' keys run.
+        constexpr float FlashSquareWidth = 8.f; ///< Unscaled width of common's Square stretched to the box height.
+        /// Authored left endpoint for mapping the square movement.
         constexpr float FlashBoxFrom = -0.6f;
-        constexpr float FlashBoxTo = 299.4f;
+        constexpr float FlashBoxTo = 299.4f; ///< Authored right endpoint for mapping the square movement.
+        /// Held alpha keys for the white title backdrop.
         constexpr std::array<float, 21> FlashBoxOpacity = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0x0E / 255.f, 0x3D / 255.f, 0x89 / 255.f, 0xF5 / 255.f, 0.f, 1.f, 0.f, 0xB2 / 255.f, 0x94 / 255.f, 0x76 / 255.f, 0x59 / 255.f, 0x3B / 255.f, 0x1D / 255.f, 0.f };
 
+        /// One sample of a travelling square over the heading.
         struct FlashSquare
         {
-            float Across, Width, Opacity;
+            float Across, ///< Centre along the flash in movie units.
+                Width,    ///< Multiplier on the base width.
+                Opacity;  ///< Alpha held for this sample.
         };
 
+        /// Five staggered title strokes.
+        ///
+        /// @note Ch24 shows them over frames 0 through 10, one new square per frame. They start faint, widen to
+        ///       four times their size as they slow, and vanish by frame 11.
         constexpr std::array<std::array<FlashSquare, 5>, 11> FlashSquares = { {
             { { { 1.3f, 1.f, 1.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } } },
             { { { 54.9f, 1.57f, 1.f }, { 7.3f, 1.f, 0xB2 / 255.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } } },
@@ -213,28 +239,32 @@ namespace foundry::ui::screens
             { { { 283.3f, 4.f, 1.f }, { 251.3f, 4.f, 1.f }, { 219.3f, 4.f, 1.f }, { 187.3f, 4.f, 1.f }, { 155.3f, 4.f, 1.f } } },
         } };
 
-        // A held key's value at frame: its own, until the next.
+        /// Samples a step sequence without interpolation.
+        ///
+        /// @tparam Extent Positive number of keys.
+        /// @param keys One value per movie frame.
+        /// @param frame Fractional frame to sample.
+        /// @return Current key clamped to the first or last at the ends.
         template <std::size_t Extent>
         float HeldAt(const std::array<float, Extent>& keys, float frame) noexcept
         {
             return keys[std::min(static_cast<std::size_t>(std::max(frame, 0.f)), Extent - 1)];
         }
 
-        // Main's rulers, its left one (d1: FEMain's Rolling number& bar, InGameOn's
-        // Ruler_Line1) and its ruler_ line 2, where its frames put them, each key held until
-        // the next: in from the right over frames 0 to 11, held until 20, parted to the left
-        // by 29, where they rest open; let go, back off to the right by 39. At rest, each stands on its own side of the window between
-        // their rails, through which the film shows as it is; their curtains hang out to
-        // either side, under the rest. The window runs between the rails' edges that face
-        // it, the rulers at its sides, their points as far down as Main has them; they move
-        // from there.
+        /// Held placements on Main's timeline.
+        ///
+        /// @note The left ruler at depth 1 is FEMain's Rolling number& bar or InGameOn's Ruler_Line1. Together
+        ///       with ruler_ line 2 it enters from the right by frame 11, holds to 20, parts by 29 and exits
+        ///       right by 39. At rest the inward rail edges frame the film, curtains outside. Motion is relative
+        ///       to these resting points at Main's heights.
         struct RulerKey
         {
-            std::uint16_t Frame;
-            Point RollingBar, Line;
+            std::uint16_t Frame; ///< First Main frame to use this placement.
+            Point RollingBar,    ///< Origin of the left ruler.
+                Line;            ///< Origin of ruler_ line 2 on the right.
         };
 
-        // FEMain's Main.
+        /// FEMain title page ruler placements.
         constexpr std::array<RulerKey, 31> FrontEndRulerKeys = { {
             { 0, { 784.2f, 245.35f }, { 726.35f, 229.45f } },
             { 1, { 677.7f, 245.35f }, { 627.6f, 229.2f } },
@@ -268,7 +298,7 @@ namespace foundry::ui::screens
             { 38, { 777.6f, 246.25f }, { 722.8f, 228.f } },
             { 39, { 784.2f, 246.25f }, { 727.9f, 228.f } },
         } };
-        // InGameOn's Main (confirmwarning's): its rulers level throughout.
+        /// InGameOn confirmation placements with rulers level throughout.
         constexpr std::array<RulerKey, 31> InGameRulerKeys = { {
             { 0, { 840.f, 245.3f }, { 777.1f, 228.7f } },
             { 1, { 727.2f, 245.3f }, { 673.f, 228.7f } },
@@ -302,7 +332,7 @@ namespace foundry::ui::screens
             { 38, { 833.1f, 245.3f }, { 771.8f, 228.7f } },
             { 39, { 840.f, 245.3f }, { 777.1f, 228.7f } },
         } };
-        // optionsmenuxbox's Main: nearly InGameOn's, a little higher.
+        /// Optionsmenuxbox placements slightly above those in InGameOn.
         constexpr std::array<RulerKey, 31> OptionsRulerKeys = { {
             { 0, { 784.1f, 244.5f }, { 727.8f, 228.9f } },
             { 1, { 681.1f, 244.5f }, { 632.2f, 228.9f } },
@@ -336,10 +366,14 @@ namespace foundry::ui::screens
             { 38, { 777.8f, 244.5f }, { 722.9f, 228.9f } },
             { 39, { 784.1f, 244.5f }, { 727.8f, 228.9f } },
         } };
-        // Each Main's key at its frame 29.
+        /// Index of the open pose at Main frame 29 in all three sequences.
         constexpr std::size_t RestKey = 20;
         static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29 && OptionsRulerKeys[RestKey].Frame == 29);
 
+        /// Resolves the pair of rail trajectories.
+        ///
+        /// @param rulers Page movement style.
+        /// @return Static sequence, defaulting to the front end.
         std::span<const RulerKey> RulerKeys(MenuRulers rulers) noexcept
         {
             switch (rulers)
@@ -353,19 +387,26 @@ namespace foundry::ui::screens
             }
         }
 
-        // The movie's frame.
+        /// Duration of one Main frame in milliseconds.
         constexpr float FrameMilliseconds = 33.f;
-        // SNDOpen plays its sound 9 frames after PagePrepare starts it (gotoAndPlay(2), the
-        // sound on frame 10).
+        /// Delay before the opening sound.
+        ///
+        /// @note PagePrepare starts SNDOpen with gotoAndPlay(2). The sound on frame 10 follows nine frames later.
         constexpr float OpenSoundAt = 9.f * FrameMilliseconds;
-        // Main stops open at its frame 29; let go, it plays on to its last, 39, where Update
-        // says it has gone (FERelease 1).
+        /// Frame at which Main stops for input.
         constexpr std::uint16_t OpenFrame = 29;
+        /// End of the closing animation.
+        ///
+        /// @note After leaving frame 29, Main's Update signals FERelease 1 at frame 39.
         constexpr std::uint16_t LastFrame = 39;
-        constexpr float OpenedAt = OpenFrame * FrameMilliseconds;
+        constexpr float OpenedAt = OpenFrame * FrameMilliseconds; ///< Milliseconds from entry until Main stops open.
+        /// Milliseconds of closing motion after release.
         constexpr float ClosedAt = (LastFrame - OpenFrame) * FrameMilliseconds;
 
-        // How far a clip's frame has it highlighted, from 0 to 1.
+        /// Evaluates the rising and falling halves of a button highlight.
+        ///
+        /// @param frame Nonnegative frame within the button clip.
+        /// @return Highlight intensity from zero to one.
         float HighlightOf(float frame) noexcept
         {
             return frame <= HighlightFrame ? frame / HighlightFrame : std::max((ClipFrames - 1.f - frame) / HighlightFrame, 0.f);

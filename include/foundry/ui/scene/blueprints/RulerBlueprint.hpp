@@ -8,58 +8,71 @@
 
 namespace foundry::ui::scene
 {
-    // The front end's rulers, from the movies' common movie, which frame their pages at the
-    // sides.
+    /// The front end's rulers, from the movies' common movie, which frame their pages at the sides.
     enum class RulerType : std::uint8_t
     {
-        // "ruler_ line 2", on the right: two side strips, a bar, and ticks scrolling up, a
-        // spacing every 10 frames.
+        /// Right-hand ruler_ line 2 with two strips, a bar and ticks moving up one spacing every ten frames.
         Line,
-        // "Rolling number& bar", on the left: a wider bar, one side strip at 60%, two small
-        // squares near its top, and ticks scrolling down, a spacing every 20 frames.
+        /// Left-hand Rolling number& bar with a wider rail, one 60% strip, two top squares and ticks moving down
+        /// one spacing every twenty frames.
         RollingBar,
-        // Core's "Ruler_Line1", on the left, as the confirmation has it: the Rolling number&
-        // bar without its squares.
+        /// Core's Ruler_Line1 on the confirmation page, matching the rolling bar without the squares.
         PlainBar
     };
 
-    // A ruler of the front end's, as its movie draws it: its pieces in their colour, its
-    // ticks scrolling as the movie keys them, and a dark curtain, 1000 by 600, hanging out
-    // from it on its side. Its node is a point, the movie's origin for it, which the page
-    // moves; the rest stands around it in its units. Mirrored where it stands on the side
-    // its type does not. A page lays it out by its rail, its bar, whose edge facing the page
-    // the page's selectors run to.
+    /// Constructs a side ruler around a movable point with coloured pieces, scrolling ticks and an outward
+    /// curtain of roughly 1000 by 600 movie units.
+    ///
+    /// The layout mirrors artwork placed opposite its authored side. Pages align selectors with the inward rail
+    /// edge.
     struct FOUNDRY_API RulerBlueprint final : NodeBlueprint
     {
+        /// Edge of the page occupied by the ruler.
         enum class Side : std::uint8_t
         {
+            /// Stand on the left with the curtain extending leftward.
             Left,
-            Right
+            Right ///< Stand on the right with the curtain extending rightward.
         };
 
-        RulerType Type = RulerType::Line;
-        // Where unset, the side its type stands on.
+        RulerType Type = RulerType::Line; ///< Movie design supplying the rail geometry and tick timing.
+        /// Where unset, the side its type stands on.
         std::optional<Side> Standing;
+        /// Colour applied to strips, bar, squares and ticks.
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
+        /// Background colour extending away from the page.
         Colour Curtain = RGBA(9, 16, 16, 217);
-        bool Scrolls = true;
-        // How far in from its rail's back, the rail's edge on its curtain's side, what it
-        // frames on its curtain stands: a page's column. A selector's line runs from the
-        // rail's back to its box.
+        bool Scrolls = true; ///< Whether to loop the tick animation.
+        /// Distance from the curtain-facing rail edge to the content column. The selector line runs from that
+        /// edge to its box.
         float ContentInset = 30.f;
 
-        // Where its curtain starts across from its point: the edge that faces the page.
+        /// Locates the inner edge of the curtain.
+        ///
+        /// @return Horizontal offset facing the page from the ruler origin.
         float GetCurtainEdge() const noexcept;
-        // Where its rail's edge on its curtain's side stands across from its point.
+        /// Locates the bar edge on the curtain side.
+        ///
+        /// @return Horizontal offset from the ruler origin.
         float GetRailBack() const noexcept;
-        // Where what it frames on its curtain starts across from its point: ContentInset in
-        // from its rail's back.
+        /// Positions the page column over the curtain.
+        ///
+        /// @return Rail back offset shifted toward the curtain by ContentInset.
         float GetContentEdge() const noexcept;
-        // Its rail, its bar, from its point.
+        /// Resolves the bar for the chosen side.
+        ///
+        /// @return Bar rectangle relative to the origin, mirrored when needed.
         Rect GetRail() const noexcept;
-        // Where its rail's edge that faces the page stands across from its point.
+        /// Locates the bar edge facing the page.
+        ///
+        /// @return Horizontal offset used to align the selector.
         float GetRailEdge() const noexcept;
 
+        /// Builds a ruler with its curtain, pieces and optionally scrolling ticks.
+        ///
+        /// @param tree Tree receiving the parts.
+        /// @param parent Node to append the ruler to.
+        /// @return Zero-size origin node carrying the ruler.
         NodeID Construct(NodeTree& tree, NodeID parent) const override;
     };
 }

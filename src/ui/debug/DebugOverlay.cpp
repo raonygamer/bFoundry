@@ -46,80 +46,101 @@ namespace foundry::ui::debug
     {
         using namespace scene;
 
-        // On the scene's canvas, 1080 lines high: the menus' parts, smaller.
+        /// Width of the compact menu panel on a 1080-line canvas.
         constexpr float PanelWidth = 560.f;
-        constexpr float PanelMargin = 28.f;
-        constexpr float RailInset = 10.f;
+        constexpr float PanelMargin = 28.f; ///< Distance from the outer edges of the canvas.
+        constexpr float RailInset = 10.f;   ///< Offset from the panel edge to the ruler.
+        /// Insets around the panel contents.
         constexpr Edges FramePadding = { 34.f, 18.f, 18.f, 18.f };
-        constexpr float RowHeight = 26.f;
-        constexpr float TabWidth = 96.f;
-        constexpr float HeadingSize = 20.f;
-        constexpr float TextSize = 16.f;
-        constexpr float LabelInset = 10.f;
-        constexpr float SelectorBar = 2.f;
-        constexpr float Underline = 2.f;
-        // Rows a notch of the wheel scrolls.
+        constexpr float RowHeight = 26.f;   ///< Height of a selectable entry in canvas units.
+        constexpr float TabWidth = 96.f;    ///< Width reserved for each tab button.
+        constexpr float HeadingSize = 20.f; ///< Font size for the panel title.
+        constexpr float TextSize = 16.f;    ///< Font size for labels and status values.
+        constexpr float LabelInset = 10.f;  ///< Horizontal inset of a row's label and tag.
+        constexpr float SelectorBar = 2.f;  ///< Width of the focus selector's end bars.
+        constexpr float Underline = 2.f;    ///< Thickness of the active tab indicator.
+        /// Rows a notch of the wheel scrolls.
         constexpr float WheelRows = 3.f;
-        // How often the pages loaded and the characters the AI runs are listed again, in
-        // seconds.
+        /// How often the pages loaded and the characters the AI runs are listed again, in seconds.
         constexpr float PagesEvery = 0.5f;
-        // The free camera's speeds, in metres a second, which its row steps through.
+        /// The free camera's speeds, in metres a second, which its row steps through.
         constexpr std::array<float, 6> CameraSpeeds = { 2.f, 4.f, 8.f, 16.f, 32.f, 64.f };
-        // The rail's ticks, which move down a spacing in the frames the menus' rulers do (the
-        // Rolling number& bar's, 20 at 30 a second).
+        /// Distance between long ruler ticks.
         constexpr float TickSpacing = 12.f;
+        /// Seconds per tick spacing.
+        ///
+        /// @note The menus' Rolling number& bar moves down one spacing every 20 frames at 30 Hz.
         constexpr float TickCycle = 20.f / 30.f;
-        // The panel's opacity while the game has the input.
+        /// The panel's opacity while the game has the input.
         constexpr float LeftOpacity = 0.55f;
 
-        // The front end's curtains and the menus' rows, as the movies colour them.
+        /// Background based on the front end's dark curtains.
         constexpr Colour Curtain = RGBA(9, 16, 16, 0xD8);
+        /// Unfocused text matching the front end's rows.
         constexpr Colour Ink = RGBA(0x6F, 0x91, 0x7C, 0xFF);
+        /// Muted colour for secondary information.
         constexpr Colour Faint = RGBA(0x6F, 0x91, 0x7C, 0x80);
+        /// Highlighted caption colour.
         constexpr Colour White = { 1.f, 1.f, 1.f, 1.f };
+        /// Half-intensity ink used for the selector.
         constexpr Colour Shaded = { 0.5f, 0.5f, 0.5f, 1.f };
 
-        // The film player's states from its film's start to its end.
+        /// First film player state considered active.
         constexpr std::uint32_t FirstPlaying = 2;
-        constexpr std::uint32_t LastPlaying = 0x1C;
-        // The film that is a random menu background, which has no name of its own.
+        constexpr std::uint32_t LastPlaying = 0x1C; ///< Last film player state considered active.
+        /// The film that is a random menu background, which has no name of its own.
         constexpr std::uint32_t RandomBackground = 2;
 
-        // Movies of the containers that are not pages: the shared ones, the sounds and the
-        // overlays, which the front end does not open as its page.
+        /// Shared assets, audio and overlays excluded from the list of movies the front end can open as pages.
         constexpr std::array<std::string_view, 14> Parts = { "empty", "core", "corexbox", "common", "commonxbox", "feaudio", "paudio", "loading_screen", "loadoverlayblack", "loadoverlayhard", "loadoverlayeasy", "controllerdisconnected", "hitring", "sniperhud" };
 
-        // The campaign's missions by their level, as Blackout Legacy's debug panel named
-        // them; by level, the campaign's order being the game's (black::Mission::levels).
+        /// Display name associated with a game level.
+        ///
+        /// @note Names follow Blackout Legacy's debug panel. BLACK's mission selector determines campaign order
+        ///       through black::Mission.
         struct MissionEntry
         {
-            std::uint8_t Level;
-            std::string_view Name;
+            std::uint8_t Level;    ///< Level ID, independent of its position in the campaign.
+            std::string_view Name; ///< Mission caption for the debug panel.
         };
 
+        /// Known campaign captions indexed by lookup of the level ID.
         constexpr std::array<MissionEntry, 8> MissionNames = { { { 0, "Veblensk City Streets" }, { 1, "Treneska Border Crossing" }, { 3, "Naszran Foundry" }, { 4, "Tivliz Asylum" }, { 5, "Naszran Town" }, { 6, "Vratska Dockyard" }, { 7, "Graznei Bridge" }, { 8, "Spetriniv Gulag" } } };
 
+        /// Display names in game difficulty order.
         constexpr std::array<std::string_view, 4> Difficulties = { "EASY", "NORMAL", "HARD", "BLACK OPS" };
 
+        /// Formats a boolean for a row's tag.
+        ///
+        /// @param on Current toggle state.
+        /// @return ON when set and OFF otherwise.
         std::string OnOff(bool on)
         {
             return on ? "ON" : "OFF";
         }
 
-        // The weapon numbered id, as the game numbers them.
+        /// Formats the game's inventory entry for a character row.
+        ///
+        /// @param id Game inventory index.
+        /// @return Known label or a numbered fallback.
         std::string WeaponName(std::uint32_t id)
         {
             return id < input::WeaponCount ? std::string(input::Weapons[id].Label) : std::format("WEAPON {}", id);
         }
 
-        // A character the AI runs, by its brain's index, from 1.
+        /// Formats a character for display.
+        ///
+        /// @param index Zero-based AI brain slot.
+        /// @param brain Live game state for the chosen character.
+        /// @return One-based slot number followed by the character type.
         std::string Describe(std::uint32_t index, const black::AIBrain& brain)
         {
             return std::format("#{} {}", index + 1, foundry::debug::EnemyDirector::CharacterName(brain.Type));
         }
 
-        // The characters the AI runs, by brain and character, so that a list made of them
-        // is made again when another character takes a brain.
+        /// Takes a snapshot for detecting newly assigned characters.
+        ///
+        /// @return Live brain indices paired with borrowed body identities in index order.
         std::vector<std::pair<std::uint32_t, const black::Character*>> GetRunningBrains()
         {
             std::vector<std::pair<std::uint32_t, const black::Character*>> running;
@@ -133,12 +154,21 @@ namespace foundry::ui::debug
             return running;
         }
 
+        /// Looks up a campaign caption.
+        ///
+        /// @param level Game level identifier.
+        /// @return Static name or a question mark for an unknown level.
         std::string_view MissionName(std::uint8_t level) noexcept
         {
             const auto found = std::ranges::find(MissionNames, level, &MissionEntry::Level);
             return found != MissionNames.end() ? found->Name : std::string_view("?");
         }
 
+        /// Compares movie names with ASCII case folding.
+        ///
+        /// @param left First name.
+        /// @param right Second name.
+        /// @return True if their folded bytes match.
         bool SameName(std::string_view left, std::string_view right) noexcept
         {
             return std::ranges::equal(left, right, [](char a, char b)
@@ -151,13 +181,20 @@ namespace foundry::ui::debug
             });
         }
 
+        /// Tests the range of active film states.
+        ///
+        /// @param player Live film player.
+        /// @return True between FirstPlaying and LastPlaying inclusive.
         bool IsPlaying(const black::FilmPlayer& player) noexcept
         {
             return player.State >= FirstPlaying && player.State <= LastPlaying;
         }
 
-        // The film's name as the table formats it, its region's and language's parts left
-        // out: "LO" for "LO_%s_%s".
+        /// Formats a title from the film table without region and language placeholders.
+        ///
+        /// @param film Valid film table index or the random background entry.
+        /// @return Short name such as LO for LO_%s_%s, a menu background label for the random entry or a question
+        ///         mark without a format.
         std::string FilmName(std::uint32_t film)
         {
             if (film == RandomBackground)
@@ -178,7 +215,10 @@ namespace foundry::ui::debug
             return name;
         }
 
-        // The movies of the containers the front end has loaded that it can open as its page.
+        /// Enumerates possible pages in loaded front end containers.
+        ///
+        /// @param frontEnd Front end supplying container entries.
+        /// @return Distinct names in load order, excluding empty names, shared assets, audio and overlays.
         std::vector<std::string> LoadedPages(const black::FrontEnd& frontEnd)
         {
             std::vector<std::string> pages;
@@ -214,8 +254,9 @@ namespace foundry::ui::debug
             return pages;
         }
 
-        // One of the front end's sounds, as its menus play them, where the game's sound
-        // player is there to play it.
+        /// Requests a menu sound when the sound system is playable.
+        ///
+        /// @param sound Front end sound ID.
         void PlaySound(black::FrontEnd::Sound sound)
         {
             const black::SoundSystem* const system = black::SoundSystem::Get();
@@ -225,16 +266,20 @@ namespace foundry::ui::debug
             }
         }
 
-        // What selecting a row did: acted, which SNDSelect says, did nothing, which SNDError
-        // says, or played its own sound.
+        /// Feedback policy after a row selection, using SNDSelect for success or SNDError on refusal unless the
+        /// row supplied its own sound.
         enum class Outcome : std::uint8_t
         {
+            /// Play the selection sound.
             Acted,
+            /// Play the error sound.
             Refused,
-            Sounded
+            Sounded ///< Skip feedback because the action supplied its own.
         };
 
-        // The menus' selector, open, its box the slot's.
+        /// Configures the open selector for an overlay row.
+        ///
+        /// @return A menu selector spanning its slot.
         ButtonSelector GetSelector()
         {
             ButtonSelector made;
@@ -244,6 +289,12 @@ namespace foundry::ui::debug
             return made;
         }
 
+        /// Builds the callbacks for a row or tab.
+        ///
+        /// @param select Action on activation.
+        /// @param focus Action when focused.
+        /// @param blur Action when focus leaves.
+        /// @return Enabled focus target with automatic direction links.
         Selectable MakeSelectable(std::function<void()> select, std::function<void()> focus, std::function<void()> blur)
         {
             Selectable made;
@@ -253,9 +304,15 @@ namespace foundry::ui::debug
             return made;
         }
 
+        /// A modal debug panel that continues refreshing when the game regains input.
         class DebugScene final : public Scene
         {
         public:
+            /// Creates the tabs and initial mission list above the game.
+            ///
+            /// @param registry Page replacement service to inspect and bypass.
+            /// @param missionTools Runtime services used by the mission tabs.
+            /// @param nativeFont Optional borrowed face, null for the game's font.
             DebugScene(FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, text::NativeFont* nativeFont) :
                 pages(registry),
                 tools(missionTools),
@@ -265,6 +322,9 @@ namespace foundry::ui::debug
                 Build();
             }
 
+            /// Closes the panel with the collapse sound.
+            ///
+            /// @return True to consume Back.
             bool Back() override
             {
                 PlaySound(black::FrontEnd::Sound::Collapse);
@@ -273,6 +333,10 @@ namespace foundry::ui::debug
             }
 
         protected:
+            /// Refreshes state, handles scrolling and releases focus on an outside click.
+            ///
+            /// @param time Elapsed time for the ruler and periodic list refresh.
+            /// @param input Pointer and navigation state remaining for this panel.
             void Update(const FrameTime& time, SceneInput& input) override
             {
                 // A click outside the panel gives the input back to the game.
@@ -334,34 +398,50 @@ namespace foundry::ui::debug
             }
 
         private:
+            /// Active source of rows in the debug panel.
             enum class Tab : std::uint8_t
             {
+                /// Campaign and difficulty controls.
                 Missions,
+                /// Player state and camera settings.
                 Player,
+                /// Running AI characters and their details.
                 Enemies,
+                /// Playback controls for front end media.
                 Films,
-                Pages
+                Pages ///< Loaded movies and native replacement settings.
             };
 
+            /// Live handles and cached status of one selectable list entry.
             struct Row
             {
-                NodeID Selector;
-                NodeID Label;
-                NodeID Tag;
-                // What the tag says now, asked again each frame.
+                NodeID Selector; ///< Row highlight visible during focus.
+                NodeID Label;    ///< Left-aligned caption.
+                NodeID Tag;      ///< Right-aligned status text.
+                /// What the tag says now, asked again each frame.
                 std::function<std::string()> Status;
-                std::string Shown;
+                std::string Shown; ///< Last status written to the tag.
             };
 
+            /// Nodes representing one category in the tab strip.
             struct TabButton
             {
-                Tab Of;
-                NodeID Node;
-                NodeID Selector;
-                NodeID Label;
-                NodeID Underline;
+                Tab Of;           ///< Category selected on activation.
+                NodeID Node;      ///< Focusable root of this tab.
+                NodeID Selector;  ///< Highlight behind the tab caption.
+                NodeID Label;     ///< Category caption.
+                NodeID Underline; ///< Indicator for the current category.
             };
 
+            /// Adds a fitted label using the panel font.
+            ///
+            /// @param parent Container for the label.
+            /// @param name Local child name.
+            /// @param value Initial UTF-8 content.
+            /// @param size Font size in canvas units.
+            /// @param tint Initial colour.
+            /// @param align Alignment of the slot and text.
+            /// @return New text node.
             NodeID AddText(NodeID parent, std::string_view name, std::string value, float size, Colour tint, Point align)
             {
                 NodeTree& tree = GetNodes();
@@ -374,6 +454,10 @@ namespace foundry::ui::debug
                 return node;
             }
 
+            /// Updates a live label only if the caption changed.
+            ///
+            /// @param node Candidate text node.
+            /// @param value Replacement UTF-8 caption.
             void SetText(NodeID node, std::string_view value)
             {
                 const Text* const shown = GetNodes().IsAlive(node) ? GetNodes().GetComponent<Text>(node) : nullptr;
@@ -383,6 +467,10 @@ namespace foundry::ui::debug
                 }
             }
 
+            /// Updates a live label only if the colour changed.
+            ///
+            /// @param node Candidate text node.
+            /// @param tint Replacement colour.
             void SetTint(NodeID node, Colour tint)
             {
                 const Text* const shown = GetNodes().IsAlive(node) ? GetNodes().GetComponent<Text>(node) : nullptr;
@@ -392,6 +480,10 @@ namespace foundry::ui::debug
                 }
             }
 
+            /// Changes visibility if the node still exists and the desired state differs.
+            ///
+            /// @param node Candidate scene node.
+            /// @param visible Whether to show its subtree.
             void SetVisible(NodeID node, bool visible)
             {
                 if (GetNodes().IsAlive(node) && GetNodes().GetTransform(node).Visible != visible)
@@ -400,8 +492,13 @@ namespace foundry::ui::debug
                 }
             }
 
-            // A row: the menus' selector over it while focused, its label from the left and
-            // its tag from the right, over the selector.
+            /// Appends a selectable row with a focus highlight, left label and right status tag.
+            ///
+            /// @param parent List containing the row.
+            /// @param label Caption to display.
+            /// @param select Action returning the sound policy for this press.
+            /// @param status Optional current tag formatter called during updates.
+            /// @return New row handle.
             NodeID AddRow(NodeID parent, std::string label, std::function<Outcome()> select, std::function<std::string()> status = {})
             {
                 NodeTree& tree = GetNodes();
@@ -436,6 +533,7 @@ namespace foundry::ui::debug
                 return node;
             }
 
+            /// Creates the left-hand panel, ruler, status fields, tabs and scrolling view.
             void Build()
             {
                 NodeTree& tree = GetNodes();
@@ -518,6 +616,9 @@ namespace foundry::ui::debug
                 Show(Tab::Missions);
             }
 
+            /// Activates a category, rebuilds its list and quietly focuses its tab.
+            ///
+            /// @param opened Category to display.
             void Show(Tab opened)
             {
                 tab = opened;
@@ -538,7 +639,7 @@ namespace foundry::ui::debug
                 quiet = false;
             }
 
-            // SNDChange, as the focus moves, but not where the overlay moves it itself.
+            /// SNDChange, as the focus moves, but not where the overlay moves it itself.
             void Scrolled()
             {
                 if (!quiet)
@@ -547,7 +648,7 @@ namespace foundry::ui::debug
                 }
             }
 
-            // The list's rows, as the tab has them.
+            /// Moves focus away from outgoing rows, resets scrolling and repopulates the selected tab.
             void FillList()
             {
                 NodeTree& tree = GetNodes();
@@ -586,6 +687,7 @@ namespace foundry::ui::debug
                 }
             }
 
+            /// Adds the difficulty control and campaign rows in mission selector order.
             void FillMissions()
             {
                 AddRow(list, "DIFFICULTY", []
@@ -618,9 +720,13 @@ namespace foundry::ui::debug
                 }
             }
 
-            // Starts the mission at level from its first stage, as the mission selector and
-            // the pause menu's RESTART do: from the front end through the level's opening
-            // film, in a mission at once. The overlay closes, so the game takes its input.
+            /// Starts the first stage and closes the overlay before changing state.
+            ///
+            /// @note BLACK's mission selector starts through the opening film, while the pause menu's RESTART
+            ///       enters immediately.
+            /// @param level Game level identifier.
+            /// @return Sounded after dispatch, Refused while loading, switching pages, missing a ready front end
+            ///         or before player selection.
             Outcome StartMission(std::uint8_t level)
             {
                 black::Game* const game = black::Game::Get();
@@ -664,14 +770,15 @@ namespace foundry::ui::debug
                 return Outcome::Sounded;
             }
 
-            // Gives the input back to the game, the overlay left shown, as a click outside it
-            // does: so that the camera flies, or looks around with what it carries.
+            /// Keeps the overlay visible and returns input to the game for camera movement, matching an outside
+            /// click.
             void Leave()
             {
                 SetInteractive(false);
                 SetModal(false);
             }
 
+            /// Adds player state and free camera controls with live status tags.
             void FillPlayer()
             {
                 foundry::debug::FreeCamera& camera = tools.GetCamera();
@@ -739,6 +846,7 @@ namespace foundry::ui::debug
                 });
             }
 
+            /// Populates the AI overview or the selected character's detail rows.
             void FillEnemies()
             {
                 foundry::debug::EnemyDirector& enemies = tools.GetEnemies();
@@ -796,7 +904,10 @@ namespace foundry::ui::debug
                 }
             }
 
-            // A character's health, how it fires and what was set for it.
+            /// Formats a character's health, activity and debug state.
+            ///
+            /// @param index Zero-based AI brain slot.
+            /// @return Current status, or GONE after the brain disappears.
             std::string CharacterStatus(std::uint32_t index) const
             {
                 const black::AIBrain* const brain = foundry::debug::EnemyDirector::Brain(index);
@@ -817,6 +928,10 @@ namespace foundry::ui::debug
                 return status;
             }
 
+            /// Formats the current AI target.
+            ///
+            /// @param target Brain index or special target code.
+            /// @return Player, point or character label, or NOBODY for an absent target.
             std::string TargetName(std::int32_t target) const
             {
                 using foundry::debug::EnemyDirector;
@@ -832,7 +947,9 @@ namespace foundry::ui::debug
                 return brain ? Describe(static_cast<std::uint32_t>(target), *brain) : std::string("NOBODY");
             }
 
-            // The rows for one character the AI runs, by its brain's index.
+            /// Adds the selected character's status and controls.
+            ///
+            /// @param index Zero-based AI brain slot.
             void FillCharacter(std::uint32_t index)
             {
                 using foundry::debug::EnemyDirector;
@@ -947,6 +1064,7 @@ namespace foundry::ui::debug
                 }
             }
 
+            /// Adds playback controls and available front end films.
             void FillFilms()
             {
                 AddRow(list, "STOP", [this]
@@ -1017,6 +1135,7 @@ namespace foundry::ui::debug
                 }
             }
 
+            /// Adds the native-page switch and links to the loaded movies.
             void FillPages()
             {
                 AddRow(list, "NATIVE PAGES", [this]
@@ -1045,15 +1164,18 @@ namespace foundry::ui::debug
                 }
             }
 
-            // The front end's state while the front end runs, which plays the films; none in
-            // a mission.
+            /// Finds the front end's playback state.
+            ///
+            /// @return Borrowed state or null when the front end or its state is absent.
             static black::FrontEndState* GetFilmState() noexcept
             {
                 return black::FrontEnd::Get() ? black::FrontEndState::Get() : nullptr;
             }
 
-            // Starts film; where it is the one started, stops it first, for a frame, so that
-            // the update starts it again.
+            /// Requests a film, inserting a stopped frame first if the same film is already selected.
+            ///
+            /// @param state Front end state accepting the request.
+            /// @param film Valid film table index or the random background entry.
             void Play(black::FrontEndState& state, std::uint32_t film)
             {
                 if (state.StartedFilm == film)
@@ -1067,7 +1189,7 @@ namespace foundry::ui::debug
                 }
             }
 
-            // The status lines and the rows' tags as they are now.
+            /// Updates game, page and film summaries and the visible rows' status tags.
             void Refresh()
             {
                 const black::Game* const game = black::Game::Get();
@@ -1125,7 +1247,10 @@ namespace foundry::ui::debug
                 }
             }
 
-            // Whether point, in canvas units, falls on the panel as it is drawn.
+            /// Tests the laid-out panel through its inverse transform.
+            ///
+            /// @param point Pointer in canvas coordinates.
+            /// @return True inside its bounds, false for a singular transform.
             bool OnPanel(Point point) const
             {
                 const NodeTree& tree = GetNodes();
@@ -1139,7 +1264,9 @@ namespace foundry::ui::debug
                 return local.X >= 0.f && local.Y >= 0.f && local.X <= size.X && local.Y <= size.Y;
             }
 
-            // The wheel scrolls the list; the keys scroll it to the focus.
+            /// Scrolls the clipped list by wheel or keeps keyboard focus in view.
+            ///
+            /// @param input Input remaining for this panel.
             void Scroll(const SceneInput& input)
             {
                 NodeTree& tree = GetNodes();
@@ -1176,34 +1303,35 @@ namespace foundry::ui::debug
                 }
             }
 
-            FrontEndPageRegistry& pages;
-            foundry::debug::MissionTools& tools;
-            TextFont font;
-            Tab tab = Tab::Missions;
-            std::vector<TabButton> tabs;
-            std::vector<Row> rows;
-            NodeID panel;
-            NodeID ticks;
-            float tickPhase = 0.f;
-            NodeID gameStatus;
-            NodeID pageStatus;
-            NodeID filmStatus;
-            NodeID notice;
-            std::string noticeText;
-            NodeID view;
-            NodeID list;
-            float scroll = 0.f;
-            NodeID focused;
-            bool pointerMoved = false;
-            std::vector<std::string> listedPages;
+            FrontEndPageRegistry& pages;          ///< Borrowed registry used by the native page toggle.
+            foundry::debug::MissionTools& tools;  ///< Borrowed runtime controls for the current mission.
+            TextFont font;                        ///< Selected native or game face for labels.
+            Tab tab = Tab::Missions;              ///< Category currently displayed.
+            std::vector<TabButton> tabs;          ///< Focusable controls in tab order.
+            std::vector<Row> rows;                ///< Current list controls in display order.
+            NodeID panel;                         ///< Parent of the complete overlay and hit area for leaving focus.
+            NodeID ticks;                         ///< Scrolling graduations beside the controls.
+            float tickPhase = 0.f;                ///< Vertical offset within a single tick spacing.
+            NodeID gameStatus;                    ///< Text summarizing the current game state.
+            NodeID pageStatus;                    ///< Text identifying the active page.
+            NodeID filmStatus;                    ///< Text identifying current playback.
+            NodeID notice;                        ///< Label for feedback on an unavailable action.
+            std::string noticeText;               ///< Feedback retained until the next refresh or replacement.
+            NodeID view;                          ///< Clip restricting drawing to the visible list.
+            NodeID list;                          ///< Stack translated within the viewport.
+            float scroll = 0.f;                   ///< Current vertical scroll distance in canvas units.
+            NodeID focused;                       ///< Previous focus used to detect a move requiring scrolling.
+            bool pointerMoved = false;            ///< Whether the pointer moved or clicked on the previous update.
+            std::vector<std::string> listedPages; ///< Snapshot of the last page enumeration.
+            /// Last observed AI slots and their body identities.
             std::vector<std::pair<std::uint32_t, const black::Character*>> listedBrains;
-            // The character the ENEMIES tab shows, by its brain's index.
+            /// The character the ENEMIES tab shows, by its brain's index.
             std::optional<std::uint32_t> chosen;
-            // The rows are to be made again at the next update.
+            /// The rows are to be made again at the next update.
             bool refill = false;
-            float sincePages = 0.f;
-            std::optional<std::uint32_t> pendingFilm;
-            // While the overlay moves the focus itself, which sounds nothing.
+            float sincePages = 0.f;                   ///< Seconds since the last page or character enumeration.
+            std::optional<std::uint32_t> pendingFilm; ///< Film to restart after a stopped frame.
+            /// While the overlay moves the focus itself, which sounds nothing.
             bool quiet = false;
         };
     }

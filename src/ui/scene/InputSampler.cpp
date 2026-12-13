@@ -11,29 +11,37 @@ namespace foundry::ui::scene
 {
     namespace
     {
-        // A direction held repeats after RepeatDelay, then each RepeatInterval.
+        /// Seconds from a new directional press to its first repeat.
         constexpr float RepeatDelay = 0.4f;
-        constexpr float RepeatInterval = 0.08f;
-        // Past half the stick's travel.
+        constexpr float RepeatInterval = 0.08f; ///< Seconds between subsequent directional repeats.
+        /// Exclusive half-travel threshold for the left stick.
         constexpr std::int32_t StickThreshold = 16384;
-        // Past a quarter of an analog button's travel, as the ports count one held.
+        /// Minimum pressure for A or B, matching the controller ports.
         constexpr std::uint8_t AnalogThreshold = 64;
 
-        constexpr runner::KeyPosition Enter = 0x28;
-        constexpr runner::KeyPosition Escape = 0x29;
-        constexpr runner::KeyPosition Backspace = 0x2A;
-        constexpr runner::KeyPosition Space = 0x2C;
-        constexpr runner::KeyPosition Right = 0x4F;
-        constexpr runner::KeyPosition Left = 0x50;
-        constexpr runner::KeyPosition Down = 0x51;
-        constexpr runner::KeyPosition Up = 0x52;
-        constexpr runner::KeyPosition KeypadEnter = 0x58;
+        constexpr runner::KeyPosition Enter = 0x28;       ///< USB usage for main keyboard confirmation.
+        constexpr runner::KeyPosition Escape = 0x29;      ///< USB usage for cancel.
+        constexpr runner::KeyPosition Backspace = 0x2A;   ///< USB usage for cancel outside text entry.
+        constexpr runner::KeyPosition Space = 0x2C;       ///< USB usage for the alternate confirmation key.
+        constexpr runner::KeyPosition Right = 0x4F;       ///< USB usage for navigating right.
+        constexpr runner::KeyPosition Left = 0x50;        ///< USB usage for navigating left.
+        constexpr runner::KeyPosition Down = 0x51;        ///< USB usage for navigating down.
+        constexpr runner::KeyPosition Up = 0x52;          ///< USB usage for navigating up.
+        constexpr runner::KeyPosition KeypadEnter = 0x58; ///< USB usage for numeric keypad confirmation.
 
+        /// Maps a menu command into the sampled arrays.
+        ///
+        /// @param action Command to address.
+        /// @return Zero-based command index.
         constexpr std::size_t At(MenuAction action) noexcept
         {
             return static_cast<std::size_t>(action);
         }
 
+        /// Tests the repeat policy for a held command.
+        ///
+        /// @param action Index in the action array.
+        /// @return True only for directional indices.
         constexpr bool Repeats(std::size_t action) noexcept
         {
             return action <= At(MenuAction::Right);

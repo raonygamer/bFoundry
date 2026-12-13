@@ -13,11 +13,14 @@ namespace foundry::ui::scene
 
     namespace
     {
-        constexpr char LineFeed = '\n';
-        constexpr char CarriageReturn = '\r';
-        constexpr char Space = ' ';
+        constexpr char LineFeed = '\n';       ///< Explicit paragraph break in a wrapping field.
+        constexpr char CarriageReturn = '\r'; ///< Control character discarded at line ends.
+        constexpr char Space = ' ';           ///< Word boundary used for wrapping.
 
-        // A line without the carriage returns and spaces at its end.
+        /// Removes trailing spaces and carriage returns.
+        ///
+        /// @param line Candidate UTF-8 line.
+        /// @return A view into the input ending at the last retained byte.
         std::string_view Trimmed(std::string_view line) noexcept
         {
             while (!line.empty() && (line.back() == CarriageReturn || line.back() == Space))
@@ -27,8 +30,14 @@ namespace foundry::ui::scene
             return line;
         }
 
-        // The lines of text, wrapped to width by measure, as the game breaks a wrapping
-        // field's; carriage returns within a line are drawn as the font has them.
+        /// Breaks paragraphs into the longest whole-word lines that fit, retaining internal carriage returns for
+        /// the font.
+        ///
+        /// @tparam Measure Callable measuring one UTF-8 line.
+        /// @param text Text to split.
+        /// @param width Maximum width before an additional word wraps.
+        /// @param measure Returns a line's width in the same units.
+        /// @return Line views borrowing the original text.
         template <typename Measure>
         std::vector<std::string_view> Wrap(std::string_view text, float width, const Measure& measure)
         {
@@ -74,7 +83,12 @@ namespace foundry::ui::scene
             }
         }
 
-        // How many of count lines Size apart are drawn under maxHeight.
+        /// Limits wrapped text by the top of each line.
+        ///
+        /// @param count Number of wrapped lines.
+        /// @param size Distance between line tops.
+        /// @param maxHeight Maximum vertical offset of a line top.
+        /// @return Number of lines starting at or above the height limit, all for a nonpositive limit.
         std::size_t Shown(std::size_t count, float size, float maxHeight) noexcept
         {
             if (maxHeight <= 0.f)

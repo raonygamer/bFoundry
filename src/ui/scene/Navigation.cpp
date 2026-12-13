@@ -16,27 +16,38 @@ namespace foundry::ui::scene
 {
     namespace
     {
-        // How much a step across the way the focus moves counts against a node, by a step
-        // along it.
+        /// How much a step across the way the focus moves counts against a node, by a step along it.
         constexpr float SidewaysWeight = 2.f;
-        // How far along the way a node's centre must be from the focused one's to be that
-        // way, in canvas units.
+        /// How far along the way a node's centre must be from the focused one's to be that way, in canvas units.
         constexpr float LeastAlong = 0.01f;
 
+        /// Looks up focus behavior without using stale handles.
+        ///
+        /// @param tree Current layout and component state.
+        /// @param node Node to test.
+        /// @return Borrowed component or null for a missing component, empty handle or dead node.
         const Selectable* FindSelectable(const NodeTree& tree, NodeID node) noexcept
         {
             return node && tree.IsAlive(node) ? tree.GetComponent<Selectable>(node) : nullptr;
         }
 
-        // Whether the focus can be on node.
+        /// Checks focus eligibility.
+        ///
+        /// @param tree Current layout and component state.
+        /// @param node Node to test.
+        /// @return True for a live, shown and enabled selectable.
         bool Takes(const NodeTree& tree, NodeID node) noexcept
         {
             const Selectable* found = FindSelectable(tree, node);
             return found && found->Enabled && tree.IsShown(node);
         }
 
-        // Each node in tree order, the order it is drawn in, until visit returns true: the
-        // one it stopped on.
+        /// Visits parents before children in sibling order until the predicate succeeds.
+        ///
+        /// @tparam Visit Predicate callable with a node handle.
+        /// @param tree Current layout and component state.
+        /// @param visit Returns true to end the walk.
+        /// @return First accepted node, empty if none matched.
         template <typename Visit>
         NodeID InTreeOrder(const NodeTree& tree, Visit&& visit)
         {
@@ -61,13 +72,22 @@ namespace foundry::ui::scene
             return {};
         }
 
+        /// Maps a slot's midpoint through its current transform.
+        ///
+        /// @param tree Current layout and component state.
+        /// @param node Node to test.
+        /// @return Centre in canvas units.
         Point Centre(const NodeTree& tree, NodeID node) noexcept
         {
             return tree.World(node).Apply(tree.Slot(node).GetSize().Scaled({ 0.5f, 0.5f }));
         }
 
-        // Whether point, in canvas units, falls in node's slot as it was last drawn, within
-        // its own clip and those above it, as they cut what it draws.
+        /// Tests the transformed slot and its own and ancestor clips.
+        ///
+        /// @param tree Current layout and component state.
+        /// @param node Node to test.
+        /// @param point Pointer position in canvas units.
+        /// @return False outside any bound or if a required transform cannot be inverted.
         bool Hits(const NodeTree& tree, NodeID node, Point point) noexcept
         {
             Affine inverse;
@@ -102,7 +122,10 @@ namespace foundry::ui::scene
             return true;
         }
 
-        // The first node in tree order the focus can be on.
+        /// Chooses an initial focus in tree order.
+        ///
+        /// @param tree Current layout and component state.
+        /// @return First eligible node, empty if none is available.
         NodeID First(const NodeTree& tree)
         {
             return InTreeOrder(tree, [&](NodeID node)
@@ -111,7 +134,11 @@ namespace foundry::ui::scene
             });
         }
 
-        // The top-most node the focus can be on under point: the last drawn.
+        /// Picks the last eligible hit in tree order.
+        ///
+        /// @param tree Current layout and component state.
+        /// @param point Pointer position in canvas units.
+        /// @return Matching node or an empty handle.
         NodeID Under(const NodeTree& tree, Point point)
         {
             NodeID top;
@@ -126,8 +153,13 @@ namespace foundry::ui::scene
             return top;
         }
 
-        // The node the focus moves to from from, the way of direction: the one from names
-        // that way, or the nearest whose centre lies that way.
+        /// Follows an explicit directional link or ranks candidates ahead by distance with a sideways penalty.
+        ///
+        /// @param tree Current layout and component state.
+        /// @param from Currently focused node.
+        /// @param named Explicit target, empty to search by position.
+        /// @param direction Unit direction of travel.
+        /// @return Eligible target or an empty handle, including when a specified link cannot receive focus.
         NodeID Neighbour(const NodeTree& tree, NodeID from, NodeID named, Point direction)
         {
             if (named)
@@ -167,6 +199,10 @@ namespace foundry::ui::scene
             return best;
         }
 
+        /// Copies and calls an available selection callback so it can safely destroy its node.
+        ///
+        /// @param scene Owner of the selection.
+        /// @param node Node to activate.
         void Select(Scene& scene, NodeID node)
         {
             const Selectable* found = FindSelectable(scene.GetNodes(), node);
@@ -178,13 +214,15 @@ namespace foundry::ui::scene
             }
         }
 
+        /// Associates a directional command with its search vector and explicit link.
         struct Way
         {
-            MenuAction Action;
-            Point Direction;
-            NodeID Selectable::* Named;
+            MenuAction Action;          ///< Press or repeat that requests the move.
+            Point Direction;            ///< Unit direction in canvas coordinates.
+            NodeID Selectable::* Named; ///< Member supplying an optional destination on the focused component.
         };
 
+        /// Directional commands in processing order for simultaneous input.
         constexpr std::array<Way, 4> Ways = { {
             { MenuAction::Up, { 0.f, -1.f }, &Selectable::Up },
             { MenuAction::Down, { 0.f, 1.f }, &Selectable::Down },

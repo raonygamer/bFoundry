@@ -12,7 +12,7 @@ namespace foundry::ui::options
 {
     namespace
     {
-        // The ids of mods' tabs, ahead of the mod's ID and the tab's.
+        /// Namespace for tab IDs followed by the mod ID and tab name.
         constexpr std::string_view ModTabPrefix = "mod-tab.";
     }
 

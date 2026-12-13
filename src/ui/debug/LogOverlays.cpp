@@ -33,61 +33,78 @@ namespace foundry::ui::debug
     {
         using namespace scene;
 
-        // On the scene's canvas, 1080 lines high.
+        /// Distance to the canvas edges at 1080 lines.
         constexpr float ScreenMargin = 28.f;
+        /// Translucent backing behind each display.
         constexpr Colour Curtain = RGBA(9, 16, 16, 0xD0);
+        /// Secondary ink for timestamps and notes.
         constexpr Colour Faint = RGBA(0x6F, 0x91, 0x7C, 0xC0);
+        /// Default caption ink before source styling.
         constexpr Colour White = { 1.f, 1.f, 1.f, 1.f };
 
-        // The console: its lines, newest at the bottom, each cut to fit its width.
+        /// Number of width-limited lines visible in the console, newest at the bottom.
         constexpr std::size_t ConsoleRows = 30;
-        constexpr float ConsoleWidth = 900.f;
+        constexpr float ConsoleWidth = 900.f; ///< Panel width in canvas units.
+        /// Insets around the heading and log lines.
         constexpr Edges ConsolePadding = { 14.f, 10.f, 14.f, 12.f };
-        constexpr float ConsoleHeading = 18.f;
-        constexpr float ConsoleText = 14.f;
-        constexpr float ConsoleLine = 16.f;
-        constexpr float TimeWidth = 70.f;
-        constexpr float TagWidth = 90.f;
-        constexpr std::size_t ConsoleChars = 100;
+        constexpr float ConsoleHeading = 18.f;    ///< Title font size.
+        constexpr float ConsoleText = 14.f;       ///< Font size of log entries.
+        constexpr float ConsoleLine = 16.f;       ///< Height of one console row.
+        constexpr float TimeWidth = 70.f;         ///< Width reserved for elapsed seconds.
+        constexpr float TagWidth = 90.f;          ///< Width reserved for the source tag.
+        constexpr std::size_t ConsoleChars = 100; ///< UTF-8 byte limit for a console message including any ellipsis.
 
-        // The toasts: at most ToastCount, newest at the bottom.
+        /// Maximum simultaneous notifications, newest at the bottom.
         constexpr std::size_t ToastCount = 8;
-        constexpr float ToastWidth = 620.f;
+        constexpr float ToastWidth = 620.f; ///< Width of a single notification panel.
+        /// Insets around a notification's contents.
         constexpr Edges ToastPadding = { 10.f, 6.f, 12.f, 6.f };
-        constexpr float ToastSpacing = 6.f;
-        constexpr float ToastText = 15.f;
-        constexpr float ToastBar = 3.f;
-        constexpr std::size_t ToastChars = 64;
-        // In seconds: a line within Merge of its kind's last joins its note, which fades in
-        // over FadeIn, and out over FadeOut up to Life after its last line.
+        constexpr float ToastSpacing = 6.f;    ///< Vertical separation between adjacent notifications.
+        constexpr float ToastText = 15.f;      ///< Font size of each short message.
+        constexpr float ToastBar = 3.f;        ///< Width of the source-coloured stripe.
+        constexpr std::size_t ToastChars = 64; ///< UTF-8 byte limit for a notification including any ellipsis.
+        /// Maximum gap in seconds for joining a burst of related lines.
         constexpr double Merge = 0.75;
-        constexpr double FadeIn = 0.15;
-        constexpr double FadeOut = 1.0;
-        constexpr double Life = 4.0;
+        constexpr double FadeIn = 0.15; ///< Seconds from creation to full opacity.
+        constexpr double FadeOut = 1.0; ///< Duration in seconds of the final fade.
+        constexpr double Life = 4.0;    ///< Seconds from the last line to removal.
 
 #ifdef NDEBUG
+        /// Whether this runtime was compiled with debug checks.
         constexpr bool DebugBuild = false;
 #else
-        constexpr bool DebugBuild = true;
+        constexpr bool DebugBuild = true; ///< Whether this runtime was compiled with debug checks.
 #endif
+        /// Default notification visibility before checking for a build mismatch.
         constexpr bool ToastsAtStart = DebugBuild;
 
+        /// Formats the build kind for the startup warning.
+        ///
+        /// @param debug Whether debug checks were enabled.
+        /// @return Static debug or release label.
         constexpr const char* BuildName(bool debug) noexcept
         {
             return debug ? "debug" : "release";
         }
 
-        // What follows a tag, nearer white than it.
+        /// Lightens the message relative to its source tag.
+        ///
+        /// @param tint Tag colour.
+        /// @return Colour halfway to white with the same alpha.
         Colour Lighter(Colour tint) noexcept
         {
             return { (tint[0] + 1.f) * 0.5f, (tint[1] + 1.f) * 0.5f, (tint[2] + 1.f) * 0.5f, tint[3] };
         }
 
-        // A scene of the overlays': over the others, leaving the game the input, with its
-        // text nodes edited in place.
+        /// Noninteractive overlay that edits existing labels and subscribes to additional log categories while
+        /// visible.
         class LogScene : public Scene
         {
         public:
+            /// Requests JIT and kernel categories and leaves input available below the overlay.
+            ///
+            /// @param logFeed Source of runner and mod messages.
+            /// @param nativeFont Optional borrowed face, null for the game's font.
             LogScene(runner::LogFeed& logFeed, text::NativeFont* nativeFont) :
                 feed(logFeed),
                 font(nativeFont ? TextFont(*nativeFont) : TextFont())
@@ -98,15 +115,27 @@ namespace foundry::ui::debug
                 request = feed.Request(WatchedJITLogs, WatchedKernelLogs);
             }
 
+            /// Releases this scene's logging request.
             ~LogScene() override
             {
                 feed.Release(request);
             }
 
+            /// Keeps the feed subscription under a single owner.
             LogScene(const LogScene&) = delete;
+            /// Prevents replacing an active subscription.
             LogScene& operator=(const LogScene&) = delete;
 
         protected:
+            /// Creates an empty label using the overlay font.
+            ///
+            /// @param parent Receiving container.
+            /// @param name Local child name.
+            /// @param size Font size.
+            /// @param tint Initial text colour.
+            /// @param align Placement of the label and its text.
+            /// @param width Slot width, fitted by default.
+            /// @return New text node.
             NodeID AddText(NodeID parent, std::string_view name, float size, Colour tint, Point align, Length width = Length::Fit())
             {
                 NodeTree& tree = GetNodes();
@@ -119,7 +148,11 @@ namespace foundry::ui::debug
                 return node;
             }
 
-            // Sets node's text to value and tint where they differ, its string reused.
+            /// Reuses the label's string and updates only changed text or tint.
+            ///
+            /// @param node Live node with a Text component.
+            /// @param value New UTF-8 string.
+            /// @param tint New colour.
             void Show(NodeID node, std::string_view value, Colour tint)
             {
                 const Text* const shown = GetNodes().GetComponent<Text>(node);
@@ -133,21 +166,26 @@ namespace foundry::ui::debug
                 }
             }
 
-            runner::LogFeed& feed;
-            TextFont font;
-            // The lines read at the last update, their strings reused at the next.
+            runner::LogFeed& feed; ///< Borrowed feed serving this overlay.
+            TextFont font;         ///< Borrowed native face or default game font.
+            /// The lines read at the last update, their strings reused at the next.
             std::vector<runner::LogEntry> batch;
-            std::uint64_t read = 0;
-            // What each value is formatted into before show compares it.
+            std::uint64_t read = 0; ///< Sequence cursor for the next batch.
+            /// What each value is formatted into before show compares it.
             std::string scratch;
 
         private:
-            std::uint32_t request = 0;
+            std::uint32_t request = 0; ///< Feed token released when the overlay closes.
         };
 
+        /// Fixed-size console retaining only the latest lines.
         class ConsoleScene final : public LogScene
         {
         public:
+            /// Allocates the reusable heading and console rows.
+            ///
+            /// @param logFeed Source of runner and mod messages.
+            /// @param nativeFont Optional borrowed face, null for the game's font.
             ConsoleScene(runner::LogFeed& logFeed, text::NativeFont* nativeFont) :
                 LogScene(logFeed, nativeFont)
             {
@@ -155,6 +193,7 @@ namespace foundry::ui::debug
             }
 
         protected:
+            /// Reads new lines and refreshes the console only when the feed advances.
             void Update(const FrameTime&, SceneInput&) override
             {
                 read = feed.Read(read, batch);
@@ -183,14 +222,17 @@ namespace foundry::ui::debug
             }
 
         private:
+            /// Three text nodes reused as the log advances.
             struct Row
             {
-                NodeID Time;
-                NodeID Tag;
-                NodeID Message;
+                NodeID Time;    ///< Elapsed seconds at the start of the line.
+                NodeID Tag;     ///< Coloured source label.
+                NodeID Message; ///< Truncated message following the tag.
             };
 
-            // The rows are filled from the bottom, the newest line last.
+            /// Fills a console row from the ring with the newest entry at the bottom, clearing unused rows.
+            ///
+            /// @param row Zero-based visual row from the top.
             void ShowRow(std::size_t row)
             {
                 const Row& rowNodes = rows[row];
@@ -213,6 +255,7 @@ namespace foundry::ui::debug
                 Show(rowNodes.Message, scratch, Lighter(style.Tint));
             }
 
+            /// Creates the top-right panel, optional logging notice and fixed set of rows.
             void Build()
             {
                 NodeTree& tree = GetNodes();
@@ -251,16 +294,22 @@ namespace foundry::ui::debug
                 }
             }
 
+            /// Text handles in visual order.
             std::array<Row, ConsoleRows> rows = {};
-            // The lines shown, a ring whose next slot is next.
+            /// The lines shown, a ring whose next slot is next.
             std::array<runner::LogEntry, ConsoleRows> recent = {};
-            std::size_t next = 0;
-            std::size_t count = 0;
+            std::size_t next = 0;  ///< Ring slot to overwrite on the next line.
+            std::size_t count = 0; ///< Number of valid entries in the ring.
         };
 
+        /// Short-lived notifications grouped by source, category and leading word.
         class ToastScene final : public LogScene
         {
         public:
+            /// Starts a bottom-right notification list at the feed's current end.
+            ///
+            /// @param logFeed Source of runner and mod messages.
+            /// @param nativeFont Optional borrowed face, null for the game's font.
             ToastScene(runner::LogFeed& logFeed, text::NativeFont* nativeFont) :
                 LogScene(logFeed, nativeFont)
             {
@@ -277,6 +326,9 @@ namespace foundry::ui::debug
             }
 
         protected:
+            /// Processes each new line, refreshes changed notifications once and fades the list.
+            ///
+            /// @param time Scene clock used for grouping and expiry.
             void Update(const FrameTime& time, SceneInput&) override
             {
                 read = feed.Read(read, batch);
@@ -296,34 +348,42 @@ namespace foundry::ui::debug
             }
 
         private:
+            /// Sentinel for a notification with no pending text change.
             static constexpr std::size_t NoLine = static_cast<std::size_t>(-1);
 
+            /// Display state and grouping key for one notification.
             struct Toast
             {
-                NodeID Node;
-                NodeID Bar;
-                NodeID Tag;
-                NodeID Message;
+                NodeID Node;    ///< Root to fade and eventually destroy.
+                NodeID Bar;     ///< Stripe tinted by log category.
+                NodeID Tag;     ///< Source tag with an optional repetition count.
+                NodeID Message; ///< Latest message in the group.
+                /// Producer used to decide whether lines may merge.
                 runner::LogSource Source = runner::LogSource::Runner;
-                std::uint32_t Category = 0;
-                // The message's leading word, which tells lines of a category apart.
+                std::uint32_t Category = 0; ///< Producer-specific classification of the burst.
+                /// The message's leading word, which tells lines of a category apart.
                 std::string Kind;
-                std::uint32_t Count = 0;
-                double Born = 0.0;
-                double Last = 0.0;
-                // The batch's line it shows next, NoLine once shown.
+                std::uint32_t Count = 0; ///< Number of lines represented.
+                double Born = 0.0;       ///< Scene time of creation in seconds.
+                double Last = 0.0;       ///< Scene time of the latest merged message in seconds.
+                /// The batch's line it shows next, NoLine once shown.
                 std::size_t Line = NoLine;
             };
 
-            // bJIT's and bKRNL's lines come in kinds, many at a time; bRunner's and the mods'
-            // are each worth a note.
+            /// Checks which producers can combine repeated lines.
+            ///
+            /// @param source Producer of the new line.
+            /// @return True for JIT and kernel lines. Runner and mod lines receive separate notifications.
             static bool Merges(runner::LogSource source) noexcept
             {
                 return source == runner::LogSource::JIT || source == runner::LogSource::Kernel;
             }
 
-            // A line's leading word, where it starts with a letter: "lifted", "lowered",
-            // "opened". Lines that start with an address are of one kind.
+            /// Groups lines by their first word, such as lifted, lowered or opened.
+            ///
+            /// @param text Original log message.
+            /// @return Borrowed prefix, empty for a missing or nonalphabetic start so address-led lines group
+            ///         together.
             static std::string_view KindOf(std::string_view text) noexcept
             {
                 if (text.empty() || !std::isalpha(static_cast<unsigned char>(text.front())))
@@ -333,6 +393,11 @@ namespace foundry::ui::debug
                 return text.substr(0, text.find(' '));
             }
 
+            /// Extends a matching recent burst or appends a notification, evicting the oldest at capacity.
+            ///
+            /// @param line Entry from the current feed batch.
+            /// @param index Position of the entry within the batch.
+            /// @param now Current scene time in seconds.
             void Note(const runner::LogEntry& line, std::size_t index, double now)
             {
                 if (Merges(line.Source))
@@ -357,6 +422,12 @@ namespace foundry::ui::debug
                 toasts.push_back(Make(line, index, now));
             }
 
+            /// Adds an initially transparent row to the list.
+            ///
+            /// @param line Entry from the current feed batch.
+            /// @param index Position of the entry within the batch.
+            /// @param now Current scene time in seconds.
+            /// @return Notification carrying its new nodes and the first message's grouping key.
             Toast Make(const runner::LogEntry& line, std::size_t index, double now)
             {
                 NodeTree& tree = GetNodes();
@@ -375,6 +446,9 @@ namespace foundry::ui::debug
                 return { .Node = node, .Bar = bar, .Tag = AddText(row, "tag", ToastText, White, { 0.f, 0.5f }), .Message = AddText(row, "message", ToastText, White, { 0.f, 0.5f }), .Source = line.Source, .Category = line.Category, .Kind = std::string(KindOf(line.Text)), .Count = 1, .Born = now, .Last = now, .Line = index };
             }
 
+            /// Displays the latest line and count using the source colour.
+            ///
+            /// @param toast Notification with a valid pending index into the current batch.
             void ShowToast(const Toast& toast)
             {
                 const LogStyle style = LogStyle::Of(batch[toast.Line]);
@@ -393,6 +467,9 @@ namespace foundry::ui::debug
                 Show(toast.Message, scratch, Lighter(style.Tint));
             }
 
+            /// Updates opacity and destroys rows past their lifetime.
+            ///
+            /// @param now Current scene time in seconds.
             void Fade(double now)
             {
                 std::erase_if(toasts, [&](const Toast& toast)
@@ -412,8 +489,8 @@ namespace foundry::ui::debug
                 });
             }
 
-            NodeID list;
-            // Oldest first, as their nodes are.
+            NodeID list; ///< Stack of notifications aligned to the bottom right.
+            /// Oldest first, as their nodes are.
             std::vector<Toast> toasts;
         };
     }

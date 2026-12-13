@@ -40,7 +40,9 @@ namespace foundry::ui
         ///
         /// @param machine The guest machine whose code is hooked; outlives this.
         explicit FrameEnd(bjit::guest::Machine& machine);
+        /// Keeps each hook bound to its original list of handlers.
         FrameEnd(const FrameEnd&) = delete;
+        /// Prevents replacing handlers underneath the installed hook.
         FrameEnd& operator=(const FrameEnd&) = delete;
 
         /// Runs a handler each frame, after those of lower layers and those of its own layer

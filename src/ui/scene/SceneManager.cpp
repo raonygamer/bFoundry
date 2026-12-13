@@ -22,28 +22,43 @@ namespace foundry::ui::scene
 {
     namespace
     {
-        constexpr float LongestDelta = 0.1f;
+        constexpr float LongestDelta = 0.1f; ///< Upper bound in seconds for one scene update after a stall.
 
+        /// Adapts the game canvas's text measurements for tree layout.
         class CanvasTextMeasure final : public TextMeasure
         {
         public:
+            /// Borrows the same metrics source used for drawing.
+            ///
+            /// @param gameCanvas Canvas that outlives the adapter.
             explicit CanvasTextMeasure(interface::GameCanvas& gameCanvas) noexcept :
                 canvas(gameCanvas)
             {
             }
 
+            /// Measures a line with the rendering font.
+            ///
+            /// @param text UTF-8 line.
+            /// @param size Requested font size.
+            /// @param font Game or native face.
+            /// @return Width in layout units, zero when game metrics are unavailable.
             float Width(std::string_view text, float size, TextFont font) const override
             {
                 return canvas.Measure(text, size, font);
             }
 
+            /// Finds the font's capital ink band.
+            ///
+            /// @param size Requested font size.
+            /// @param font Game or native face.
+            /// @return Top and height, using the full line for missing game metrics.
             CapitalBand Capitals(float size, TextFont font) const override
             {
                 return canvas.Capitals(size, font);
             }
 
         private:
-            interface::GameCanvas& canvas;
+            interface::GameCanvas& canvas; ///< Borrowed text metrics provider.
         };
     }
 

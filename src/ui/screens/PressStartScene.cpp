@@ -31,43 +31,49 @@ namespace foundry::ui::screens
         using black::FrontEnd;
         using namespace scene;
 
-        // The screen is laid out across from the stage's centre, where the movie placed its
-        // pieces by hand, a few units off it; down, it keeps the movie's places.
-
-        // The logo, its halves side by side on the texture page's two halves, the left one
-        // below, centred, at the movie's height.
+        /// Size of either half of the centred logo.
+        ///
+        /// The scene centres the elements horizontally and retains their movie heights. The movie's
+        /// hand-placed pieces sit a few units off centre.
+        ///
+        /// @note PressStart's first texture page stores the left half below the right.
         constexpr Point LogoHalf = { 256.f, 128.f };
-        constexpr float LogoTop = 71.7f;
+        constexpr float LogoTop = 71.7f; ///< Height of the logo's top edge below the stage origin.
+        /// Lower half of the texture, placed on the left.
         constexpr Rect LogoLeftUV = { 0.f, 0.5f, 1.f, 0.5f };
+        /// Upper half of the texture, placed on the right.
         constexpr Rect LogoRightUV = { 0.f, 0.f, 1.f, 0.5f };
 
-        // A text field of the movie's, its bounds centred, their top where the stage has it,
-        // 2 above its origin: its text set FieldInset in, laid out across the bounds less the
-        // inset at either side.
+        /// A text field of the movie's, its bounds centred, their top where the stage has it, 2 above its origin:
+        /// its text set FieldInset in, laid out across the bounds less the inset at either side.
         struct Field
         {
-            std::string_view Name;
-            float Top;
-            Point Bounds;
-            float Size;
-            Colour Tint;
-            bool Wraps;
+            std::string_view Name; ///< String table key and local name for the field.
+            float Top;             ///< Upper edge measured down from the stage origin.
+            Point Bounds;          ///< Outer width and height before the text inset.
+            float Size;            ///< Font size in stage units.
+            Colour Tint;           ///< Pre-ramp text colour.
+            bool Wraps;            ///< Whether to wrap lines within the remaining height.
         };
 
-        // In Main at (-1, 110), then (1, -12), the field at (-187, 2), its bounds 379 wide:
-        // one line.
+        /// Single-line title prompt.
+        ///
+        /// @note Main places its clips at (-1, 110) then (1, -12) with the field at (-187, 2) and a width of 379.
         constexpr Field PressStart = { "FE_PRESSSTARTTOBEGIN", 338.7f, { 379.f, 31.35f }, 15.f, ShadedFromARGB(0xFF6F917C), false };
-        // PRESS START's pulse, its sprite's 30 frames, looped: each frame's colour transform,
-        // the same on red, green and blue, by frame as the movie keys it, toward white and
-        // back, drawn between frames; the last frames hold it as it is. Apt adds to colours
-        // it draws at half intensity.
+        /// Length of the looping PRESS START pulse.
+        ///
+        /// @note The movie's 30-frame sprite keys all RGB channels together toward white and back, holding the
+        ///       final frames. Apt halves additive intensity.
         constexpr std::size_t PulseFrames = 30;
 
+        /// Shared RGB adjustment for a frame of the prompt's pulse.
         struct PulseKey
         {
-            std::uint8_t Multiply, Add;
+            std::uint8_t Multiply, ///< RGB gain in units of 1/255.
+                Add;               ///< RGB offset before half-intensity shading.
         };
 
+        /// Authored keys before the hold at the end of each loop.
         constexpr std::array<PulseKey, 25> Pulse = { {
             { 0xFF, 0x00 },
             { 0xE3, 0x1B },
@@ -96,18 +102,19 @@ namespace foundry::ui::screens
             { 0xFF, 0x00 },
         } };
 
-        // The rulers, which part over the opening to frame the screen and close as it ends:
-        // where Main's frames put them across, by its ruler_ line 2 (d1), standing on the
-        // right, and its Rolling number& bar (d146), on the left, each holding until the
-        // next key, each as the movie has it (RulerType). Laid out from where the last key
-        // of their opening rests them, their rails RailSpan apart, centred, as the movie
-        // has them to within a unit, their rails' middles at the stage's.
+        /// Horizontal ruler positions held until the next key.
+        ///
+        /// @note Main places ruler_ line 2 at depth 1 on the right and Rolling number& bar at depth 146 on the
+        ///       left. Their final opening positions define the resting rails, centred within a unit, with their
+        ///       middles at stage centre.
         struct RulerKey
         {
-            std::uint16_t Frame;
-            float Right, Left;
+            std::uint16_t Frame; ///< First Main frame displaying this placement.
+            float Right,         ///< Right ruler position in Main.
+                Left;            ///< Left ruler position in Main.
         };
 
+        /// Placement changes during the opening, hold and closing.
         constexpr std::array<RulerKey, 26> RulerKeys = { {
             { 0, 379.6f, 433.55f },
             { 1, 313.65f, 365.85f },
@@ -136,45 +143,57 @@ namespace foundry::ui::screens
             { 130, 337.4f, 390.2f },
             { 131, 379.6f, 433.55f },
         } };
-        constexpr RulerKey Rest = RulerKeys[19];
-        constexpr float RailSpan = 505.375f;
+        constexpr RulerKey Rest = RulerKeys[19]; ///< End of the opening movement at frame 24.
+        constexpr float RailSpan = 505.375f;     ///< Separation of the page-facing edges at rest.
         static_assert(Rest.Frame == 24);
-        // The frame the page is let go at, from which its closing plays.
+        /// The frame the page is let go at, from which its closing plays.
         constexpr std::uint16_t ReleasedFrame = 125;
-        // Main's frames, 0 to 131.
+        /// Main's frames, 0 to 131.
         constexpr std::uint32_t MainFrames = 132;
 
-        // Where Main's frame puts the rulers: its last key's places, held until the next.
+        /// Samples the ruler timeline without interpolation.
+        ///
+        /// @param frame Zero-based Main frame.
+        /// @return Last placement at or before the frame.
         RulerKey RulersAt(std::uint32_t frame) noexcept
         {
             return HeldKey(std::span(RulerKeys), frame);
         }
 
-        // The selector behind PRESS START: Main's ButtonSelector at (3.75, 110.15), its box,
-        // open, from (-176, -13) in it, 350 by 26, centred; its lines run to the rails.
+        /// Top edge of the centred highlight behind PRESS START.
+        ///
+        /// @note Main places ButtonSelector at (3.75, 110.15). Its open box begins at (-176, -13) and measures
+        ///       350 by 26, with lines to the rails.
         constexpr float SelectorTop = 337.85f;
+        /// Open dimensions in stage units.
         constexpr Point SelectorBox = { 350.f, 26.f };
 
-        // In Main at (0, 193.55), the field at (-255, -22), its bounds 514.95 wide: wraps,
-        // as many lines as its height shows.
+        /// Wrapping legal field with height-limited lines.
+        ///
+        /// @note Main places its clip at (0, 193.55) and the field at (-255, -22) with bounds 514.95 wide.
         constexpr Field Legal = { "FE_LEGALSCREENTEXT", 410.25f, { 514.95f, 40.8f }, 14.f, Shaded, true };
-        // Under it, as many lines down as it takes, the runner's and the runtime's versions.
+        /// Under it, as many lines down as it takes, the runner's and the runtime's versions.
         constexpr float CreditSize = 11.f;
-        constexpr float CreditSpacing = 2.f;
+        constexpr float CreditSpacing = 2.f; ///< Vertical gap after the last line of legal text.
 
-        // The movie's frame.
+        /// Duration of one Main frame in milliseconds.
         constexpr float FrameMilliseconds = 33.f;
-        // Where its opening ends: Main's frame 124, whose script listens for the start press.
+        /// End of the boosted hold in milliseconds.
+        ///
+        /// @note Main frame 124 listens for the player's start press.
         constexpr float OpenedAt = 124.f * FrameMilliseconds;
-        // SNDOpen plays its sound 9 frames after the page starts it (gotoAndPlay(2), the
-        // sound on frame 10).
+        /// Delay before the opening sound.
+        ///
+        /// @note SNDOpen starts at gotoAndPlay(2) and sounds on frame 10, nine frames after the start.
         constexpr float OpenSoundAt = 9.f * FrameMilliseconds;
-        // Its closing, Main's frames 125 to 131.
+        /// Duration in milliseconds of Main frames 125 through 131.
         constexpr float ClosedAt = 7.f * FrameMilliseconds;
-        // What PagePrepare asks of the front end: its second film, looped, and the attract
-        // mode once left idle.
+        /// Looping second film requested by PagePrepare alongside idle attract mode.
         constexpr std::uint32_t Film = 2;
 
+        /// Converts the prompt's colour keys into interpolated tracks.
+        ///
+        /// @return A shared clip holding the final pose until the loop repeats.
         std::shared_ptr<const AnimationClip> GetPulse()
         {
             auto clip = std::make_shared<AnimationClip>();
@@ -192,7 +211,14 @@ namespace foundry::ui::screens
             return clip;
         }
 
-        // A node of size centred across parent, top down.
+        /// Aligns a fixed box horizontally with its parent.
+        ///
+        /// @param tree Destination scene tree.
+        /// @param parent Container receiving the new node.
+        /// @param name Local child name.
+        /// @param top Distance from the parent's top edge.
+        /// @param size Dimensions in stage units.
+        /// @return New child handle.
         NodeID Centred(NodeTree& tree, NodeID parent, std::string_view name, float top, Point size)
         {
             const NodeID made = Box(tree, parent, name, size);
@@ -202,19 +228,27 @@ namespace foundry::ui::screens
             return made;
         }
 
-        // How the frame's children are drawn, from the bottom: what the rulers reveal, the
-        // logo and the legal text; the rulers, whole, where Main's mask left their strips
-        // under what it revealed; the selector, its lines over their strips; and PRESS
-        // START, which Main has over the selector, revealed as the rest.
+        /// Layer order preserving the whole rulers above the revealed logo and legal text.
+        ///
+        /// @note Main's mask originally covers the strips. The scene keeps them intact below the selector lines,
+        ///       with PRESS START above the selector and clipped to the same reveal.
         enum Stacking : std::int16_t
         {
+            /// Logo and legal text cut to the space between the rails.
             Revealed,
+            /// Curtains and complete ruler strips.
             Rulers,
+            /// Highlight with its lines over the strips.
             Selector,
-            Prompt
+            Prompt ///< Pulsing label above the selector, clipped like the logo.
         };
 
-        // A layer of what the rulers reveal, as wide as the frame, cut as they part.
+        /// Adds a full-width layer initially hidden by an empty clip.
+        ///
+        /// @param tree Destination scene tree.
+        /// @param frame Node containing the rails.
+        /// @param layer Drawing order relative to the rulers.
+        /// @return New layer handle.
         NodeID AddRevealed(NodeTree& tree, NodeID frame, Stacking layer)
         {
             const NodeID made = Box(tree, frame, "revealed", { RailSpan, Stage.Y });
@@ -224,7 +258,14 @@ namespace foundry::ui::screens
             return made;
         }
 
-        // A half of the logo at the side align puts it on.
+        /// Places a shaded segment of the logo beside the other half.
+        ///
+        /// @param tree Destination scene tree.
+        /// @param logo Container spanning both halves.
+        /// @param name Local child name.
+        /// @param texture Borrowed movie texture address.
+        /// @param align Horizontal alignment, zero left and one right.
+        /// @param uv Region of the logo texture.
         void AddLogoHalf(NodeTree& tree, NodeID logo, std::string_view name, bjit::guest::Address texture, float align, const Rect& uv)
         {
             const NodeID made = Box(tree, logo, name, LogoHalf);
@@ -232,8 +273,13 @@ namespace foundry::ui::screens
             tree.Add<Image>(made, Image{ .ID = texture, .UV = uv, .Tint = Shaded });
         }
 
-        // A text node of the field's in parent, as its bounds set it, as tall as its lines,
-        // its string shown by text.
+        /// Insets text within the field and binds its localized string.
+        ///
+        /// @param tree Destination scene tree.
+        /// @param parent Container receiving the new node.
+        /// @param field Movie typography and wrapping constraints.
+        /// @param text Output binding for later string refreshes.
+        /// @return Text node fitted to the visible lines.
         NodeID FieldText(NodeTree& tree, NodeID parent, const Field& field, GameStringText& text)
         {
             const Point bounds = field.Bounds;
@@ -256,13 +302,21 @@ namespace foundry::ui::screens
             return node;
         }
 
-        // The field's text node, in its bounds.
+        /// Creates a centred field with inset text.
+        ///
+        /// @param tree Destination scene tree.
+        /// @param parent Container receiving the new node.
+        /// @param field Movie typography and wrapping constraints.
+        /// @param text Output binding for later string refreshes.
+        /// @return Text node within the field.
         NodeID AddField(NodeTree& tree, NodeID parent, const Field& field, GameStringText& text)
         {
             return FieldText(tree, Centred(tree, parent, field.Name, field.Top, field.Bounds), field, text);
         }
 
-        // What runs the game, by name and version.
+        /// Formats the version credit below the legal text.
+        ///
+        /// @return Runtime version preceded by the runner version when available.
         std::string GetCredit()
         {
             const std::string_view runner = foundry::GetRunner().RunnerVersion;

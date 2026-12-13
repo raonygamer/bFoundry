@@ -9,8 +9,10 @@ namespace foundry::ui
 {
     namespace
     {
-        // The next character of UTF-8 text, as a glyph's code holds it: one of the Basic
-        // Multilingual Plane, or U+FFFD.
+        /// Consumes one UTF-8 character for the game's 16-bit glyph lookup.
+        ///
+        /// @param text Remaining input, advanced past the character.
+        /// @return Code in the Basic Multilingual Plane, or U+FFFD for a malformed or supplementary character.
         std::uint16_t NextCharacter(std::string_view& text) noexcept
         {
             const char32_t code = text::NextCodePoint(text);

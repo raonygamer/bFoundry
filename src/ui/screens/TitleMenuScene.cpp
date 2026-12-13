@@ -15,21 +15,34 @@ namespace foundry::ui::screens
         using black::FrontEnd;
         using scene::ButtonPromptBlueprint;
 
-        // What PagePrepare asks of the front end: its second film, looped, and the attract
-        // mode once left idle.
+        /// Looping second film requested by the title movies' PagePrepare alongside attract mode.
         constexpr std::uint32_t Film = 2;
-        // Both movies' OPTIONS opens the Xbox's options page.
+        /// Xbox options destination of both title movies.
         constexpr std::string_view OptionsPage = "OptionsMenuXbox";
-        // The game's "are you sure you want to quit?", by its ID.
+        /// String ID for the game's quit question.
+        ///
+        /// @note BLACK's string table retains the question by ID alone. FE_QUITWARNING refers to losing mission
+        ///       checkpoints.
         constexpr std::uint32_t QuitText = 0x50756353;
 
+        /// Makes a title entry that opens a page.
+        ///
+        /// @param id Stable button identifier.
+        /// @param label Game string key.
+        /// @param page Destination accepted by the front end.
+        /// @return A button with a localized game caption.
         MenuButton PageButton(std::string id, std::string label, std::string page)
         {
             return { .ID = std::move(id), .Label = MenuLabel::GameString(std::move(label)), .Action = OpenPage{ std::move(page) } };
         }
 
-        // The buttons each movie's PagePrepare makes, top to bottom, and where they open,
-        // then QUIT.
+        /// Builds the default list before mod callbacks.
+        ///
+        /// @note PagePrepare in blacktitlemenu offers Continue, Options and Operator Profile. In blacktitlemenu2
+        ///       it offers Start and Options.
+        /// @param set Profile-specific menu.
+        /// @param quit Handler copied into the extra button.
+        /// @return Stock buttons in movie order followed by QUIT.
         std::vector<MenuButton> BaseButtons(TitleMenuSet set, const MenuCallback& quit)
         {
             std::vector<MenuButton> buttons;
@@ -48,6 +61,11 @@ namespace foundry::ui::screens
             return buttons;
         }
 
+        /// Extracts row labels and adds the SELECT, CONFIRM and QUIT footer.
+        ///
+        /// @param buttons Final buttons in display order.
+        /// @param focus Preferred initial row.
+        /// @return Page specification for the edited button list.
         MenuPageDesign Design(const std::vector<MenuButton>& buttons, std::size_t focus)
         {
             MenuPageDesign made;

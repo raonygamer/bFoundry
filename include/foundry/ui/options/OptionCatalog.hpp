@@ -18,228 +18,334 @@ namespace foundry::ui::options
 {
     struct OptionPage;
 
-    // One row of an options page: a setting the player changes with left and right, or
-    // with a press. Its getter and setter are the feature's own, and run on the title's
-    // thread, from the front end's update. Its label and value show as text in the language
-    // shown: a key's text, or English text with the phrases the translations have.
+    /// A menu row backed by a feature's own getters and actions.
+    ///
+    /// Labels and values can be translation keys or English text whose phrases are translated for display.
+    ///
+    /// @note Callbacks run on the title's thread during front end updates. Check IsAvailable before sending
+    ///       input.
     class FOUNDRY_API OptionRow
     {
     public:
-        // On or off; a press, left or right turns it.
+        /// Creates an on/off switch.
+        ///
+        /// @param label Translation key or English caption.
+        /// @param read Required getter for the current value.
+        /// @param write Required setter for the new value.
+        /// @return A row toggled by either direction or a press.
         static OptionRow Toggle(std::string label, std::function<bool()> read, std::function<void(bool)> write);
 
-        // A whole number from least to most, in steps of step, shown with unit after it.
+        /// Creates a bounded integer control that steps from its lower limit.
+        ///
+        /// @param label Translation key or English caption.
+        /// @param least Inclusive minimum.
+        /// @param most Inclusive maximum, raised to the minimum if smaller.
+        /// @param step Increment, raised to one if smaller.
+        /// @param unit Suffix for the displayed number.
+        /// @param read Required getter for the current value.
+        /// @param write Required setter for the new value.
+        /// @return A row displaying the current value followed by its unit.
         static OptionRow Range(std::string label, std::int32_t least, std::int32_t most, std::int32_t step, std::string unit, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
 
-        // One of names, by its index; left and right go round them, as a press goes on.
+        /// Creates a list with wraparound selection.
+        ///
+        /// @param label Translation key or English caption.
+        /// @param names Labels in zero-based index order.
+        /// @param read Required getter for the current value.
+        /// @param write Required setter for the new value.
+        /// @return A row whose press advances to the next name.
         static OptionRow Choice(std::string label, std::vector<std::string> names, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
 
-        // A value of the feature's own: value shows it, step(-1 or 1) changes it with left
-        // and right, and press with a press; each returns whether it changed.
+        /// Delegates display and input to feature callbacks.
+        ///
+        /// @param label Translation key or English caption.
+        /// @param value Optional formatter for the current value.
+        /// @param step Optional callback receiving -1 or 1 and reporting a change.
+        /// @param press Optional callback reporting whether confirmation acted.
+        /// @return A row ignoring inputs for which no callback is supplied.
         static OptionRow Custom(std::string label, std::function<std::string()> value, std::function<bool(int)> step, std::function<bool()> press);
 
-        // Opens page, over the same game page, as a press does; Back returns.
+        /// Opens a nested page over the same game menu.
+        ///
+        /// @param label Translation key or English caption.
+        /// @param page Shared destination of the link.
+        /// @return A link from which Back returns to this page.
         static OptionRow Link(std::string label, std::shared_ptr<OptionPage> page);
 
-        // Does what run does, as a press does.
+        /// Creates a button that runs a command on a press.
+        ///
+        /// @param label Translation key or English caption.
+        /// @param run Optional command invoked on confirmation.
+        /// @return An action without a displayed value.
         static OptionRow Action(std::string label, std::function<void()> run);
 
-        // The page a link opens, or null.
+        /// Checks whether the row opens another page.
+        ///
+        /// @return Borrowed destination, null for a non-link or missing page.
         OptionPage* GetLinked() const noexcept;
 
-        // Whether the row can change now: greyed out, and deaf to presses, where not.
-        // Always where availability is null.
+        /// Controls whether the menu dims the row and skips its input.
+        ///
+        /// @param availability Stored predicate, empty for always available.
         void SetAvailable(std::function<bool()> availability);
+        /// Evaluates the current input policy.
+        ///
+        /// @return True if no predicate is installed or it accepts input.
         bool IsAvailable() const;
 
-        // A page of the row's own settings, which the footer's SETTINGS opens while the row
-        // has the focus, in place of APPLY: while it has rows and the row is available.
+        /// Associates a page for the SETTINGS footer prompt in place of APPLY.
+        ///
+        /// @param page Shared page to offer while focused, or null to remove.
         void SetDetails(std::shared_ptr<OptionPage> page);
+        /// Checks whether the menu can offer SETTINGS.
+        ///
+        /// @return Borrowed nonempty detail page, or null when missing, empty or unavailable.
         OptionPage* GetDetails() const;
 
-        // Where the row is among its page's, the least first.
+        /// Reads the sorting priority assigned by the page.
+        ///
+        /// @return Insertion priority, lowest first.
         std::int32_t GetOrder() const noexcept
         {
             return order;
         }
 
+        /// Reads the caption before localization.
+        ///
+        /// @return The row's stored key or English label.
         const std::string& GetLabel() const noexcept
         {
             return label;
         }
 
-        // The value as the row shows it.
+        /// Formats the current value for localization.
+        ///
+        /// @return Text or key, empty for a link, action, invalid index or missing custom formatter.
         std::string GetValue() const;
 
-        // Left (direction -1) or right (1); whether the value changed.
+        /// Sends a left or right press to the control.
+        ///
+        /// @param direction Positive to advance, otherwise move back.
+        /// @return True when a built-in control writes a value or the custom step accepts it. False at a range
+        ///         limit, with fewer than two choices or without directional input.
         bool Step(int direction);
 
-        // A press; whether the value changed.
+        /// Invokes an action, toggles a switch, advances a choice or calls the custom press handler.
+        ///
+        /// @return True for actions, toggles and accepted changes. False for ranges, links and unhandled presses.
         bool Press();
 
     private:
+        /// Bindings for a binary switch.
         struct ToggleRow
         {
-            std::function<bool()> Read;
-            std::function<void(bool)> Write;
+            std::function<bool()> Read;      ///< Current state supplied by the feature.
+            std::function<void(bool)> Write; ///< Applies the inverted state.
         };
 
+        /// Integer limits and callbacks for a bounded control.
         struct RangeRow
         {
-            std::int32_t Least, Most, Step;
-            std::string Unit;
-            std::function<std::int32_t()> Read;
-            std::function<void(std::int32_t)> Write;
+            std::int32_t Least,                      ///< Inclusive lower bound.
+                Most,                                ///< Inclusive upper bound.
+                Step;                                ///< Positive increment from the lower bound.
+            std::string Unit;                        ///< Suffix displayed beside the number.
+            std::function<std::int32_t()> Read;      ///< Supplies the current integer, including values between steps.
+            std::function<void(std::int32_t)> Write; ///< Receives the next bounded value.
         };
 
+        /// Ordered alternatives and bindings for a cyclic selection.
         struct ChoiceRow
         {
-            std::vector<std::string> Names;
-            std::function<std::int32_t()> Read;
-            std::function<void(std::int32_t)> Write;
+            std::vector<std::string> Names;          ///< Captions indexed by the value supplied by the feature.
+            std::function<std::int32_t()> Read;      ///< Current zero-based choice.
+            std::function<void(std::int32_t)> Write; ///< Applies the wrapped index.
         };
 
+        /// Feature-defined presentation and input behavior.
         struct CustomRow
         {
-            std::function<std::string()> Value;
-            std::function<bool(int)> Step;
-            std::function<bool()> Press;
+            std::function<std::string()> Value; ///< Optional formatter for the current state.
+            std::function<bool(int)> Step;      ///< Optional directional action accepting -1 or 1.
+            std::function<bool()> Press;        ///< Optional confirmation action reporting whether it handled the press.
         };
 
+        /// Navigation to a nested page.
         struct LinkRow
         {
-            std::shared_ptr<OptionPage> Page;
+            std::shared_ptr<OptionPage> Page; ///< Destination retained for the lifetime of the link.
         };
 
+        /// Button with no editable value.
         struct ActionRow
         {
-            std::function<void()> Run;
+            std::function<void()> Run; ///< Optional command invoked when pressed.
         };
 
+        /// Behavior and data specific to one control.
         using Kind = std::variant<ToggleRow, RangeRow, ChoiceRow, CustomRow, LinkRow, ActionRow>;
 
+        /// Stores the row's caption and bindings.
+        ///
+        /// @param caption Translation key or English label.
+        /// @param content Control-specific state.
         OptionRow(std::string caption, Kind content);
 
+        /// Allows the containing page to assign insertion order.
         friend struct OptionPage;
 
-        std::string label;
-        Kind kind;
-        std::int32_t order = 0;
-        std::function<bool()> available;
-        std::shared_ptr<OptionPage> details;
+        std::string label;                   ///< Caption before translation.
+        Kind kind;                           ///< Active control and its bindings.
+        std::int32_t order = 0;              ///< Sorting priority assigned on insertion.
+        std::function<bool()> available;     ///< Optional predicate for menu input.
+        std::shared_ptr<OptionPage> details; ///< Optional nested settings for the focused row.
     };
 
-    // Which of the game's options pages a page's entry is on.
+    /// Which of the game's options pages a page's entry is on.
     enum class OptionMenus : std::uint32_t
     {
+        /// Offer on the title menu.
         Title = 1,
+        /// Offer on the pause menu.
         Pause = 2,
-        Both = 3
+        Both = 3 ///< Offer in both menus.
     };
 
-    // A page's commands, offered beside the menus' prompts: APPLY and DEFAULTS.
+    /// Commands offered beside the menu prompts.
     enum class OptionCommand : std::uint8_t
     {
+        /// Commit changes made on this page.
         Apply,
-        Defaults
+        Defaults ///< Restore the page's original settings.
     };
 
+    /// Footer command with a label, availability and handler.
     struct OptionAction
     {
-        // Its label; the command is not offered without one.
+        /// Command caption, empty to omit the command.
         std::string Label;
-        // Whether it can run now: dimmed where not. Always where null.
+        /// Optional predicate to dim an unavailable command, defaulting to enabled.
         std::function<bool()> Enabled;
-        // Runs it: whether it changed anything, to keep.
+        /// Returns whether the action changed anything to persist.
         std::function<bool()> Run;
     };
 
-    // A page of options, as an entry of the game's options menu, or a link, opens it.
+    /// A page of options, as an entry of the game's options menu, or a link, opens it.
     struct FOUNDRY_API OptionPage
     {
-        // Its entry's label and the page's title, in the menus' capitals.
+        /// Its entry's label and the page's title, in the menus' capitals.
         std::string Title;
-        // In their order; rows of one order keep the order they were added in.
+        /// Rows sorted by priority with ties in insertion order.
         std::vector<OptionRow> Rows;
-        // Runs as the page closes, to keep what changed, and as another opens from it.
+        /// Runs as the page closes, to keep what changed, and as another opens from it.
         std::function<void()> Closed;
-        // Runs as the page opens, and as it shows again from a page it opened.
+        /// Runs as the page opens, and as it shows again from a page it opened.
         std::function<void()> Opened;
-        // Runs each frame the page shows, before its rows take the frame's press, with the
-        // row focused and the press: true where the page takes the frame's press itself, as
-        // while it waits for a key to bind, when the menus see none.
+        /// Receives the focused index and input each frame before the rows. Return true to consume the press, for
+        /// example while waiting for a key binding.
         std::function<bool(std::size_t row, black::MenuInput input)> Command;
-        // Its commands, by OptionCommand's order.
+        /// Its commands, by OptionCommand's order.
         std::array<OptionAction, 2> Actions;
-        // Where its entry is, as a page of the catalog's.
+        /// Where its entry is, as a page of the catalog's.
         OptionMenus Menus = OptionMenus::Both;
-        // Listed, as an entry or a link, though it has no rows, as MOD SETTINGS and its
-        // tabs are: choosing it then plays the game's error sound.
+        /// Keeps an empty entry or link visible, as for MOD SETTINGS and its tabs. Choosing it while empty plays
+        /// the game's error sound.
         bool Persistent = false;
-        // Where its entry is among the catalog's, the least first; pages of one order keep
-        // the order they were added in.
+        /// Entry priority, with lower values first and ties in registration order.
         std::int32_t Order = 0;
 
-        // Adds row at order among the rows.
+        /// Inserts a row after existing rows at the same priority.
+        ///
+        /// @param row Row to transfer to the page.
+        /// @param order Priority, lowest first.
         void Add(OptionRow row, std::int32_t order);
     };
 
-    // The pages the options menu adds. Features and mods share a page by its id, each adding
-    // its rows at their orders, and a page under another is a link among its rows rather than
-    // an entry of the menu. Filled before the title runs; read on the title's thread after.
+    /// Combines features' and mods' rows on shared pages and links nested pages under their parents.
+    ///
+    /// @note Populate before the title runs. Read on the title's thread and remove a mod's pages only while they
+    ///       are out of use.
     class FOUNDRY_API OptionCatalog
     {
     public:
-        // The page id names, made with title and order where it is new. Its entry is at the
-        // least order any caller gave.
+        /// Finds or creates a shared page, keeping the lowest priority supplied.
+        ///
+        /// @param id Stable page identifier.
+        /// @param title Entry caption for a newly created page.
+        /// @param order Proposed priority, lowest first.
+        /// @return Shared page with its original title.
         std::shared_ptr<OptionPage> Page(std::string_view id, std::string title, std::int32_t order = 0);
 
-        // Shows the page child names under the page parent names, as a link labelled label at
-        // order among its rows, rather than as an entry of the menu.
+        /// Registers a child as a link within its parent and omits it from the top-level entries.
+        ///
+        /// @param parent Containing page ID.
+        /// @param child Nested page ID.
+        /// @param label Link caption.
+        /// @param order Link priority among the parent's rows.
         void Branch(std::string_view parent, std::string_view child, std::string label, std::int32_t order);
 
-        // A mod's tab under MOD SETTINGS, titled title, by the mod's ID and the tab's own:
-        // listed though it has no rows yet, at order among the tabs.
+        /// Gets or creates a persistent tab under MOD SETTINGS, listed even when empty.
+        ///
+        /// @param mod Owning mod's ID.
+        /// @param tab Tab identifier local to the mod.
+        /// @param title Caption for a new page and link.
+        /// @param order Priority among mod tabs.
+        /// @return Shared page identified by the mod and tab.
         std::shared_ptr<OptionPage> ModTab(std::string_view mod, std::string_view tab, std::string title, std::int32_t order = 0);
 
-        // Removes the mod's tabs and the links to them, as the mod stops: on the title's
-        // thread, while the menus do not show them.
+        /// Removes a mod's registered tabs and links when it stops.
+        ///
+        /// @note Call on the title's thread while these pages are hidden.
+        /// @param mod Owning mod's ID.
         void RemoveModTabs(std::string_view mod);
 
-        // The pages with entries, in their order, the empty ones left out; links to empty
-        // pages are left out of their pages' rows.
+        /// Resolves pending branches and orders the top-level entries.
+        ///
+        /// @return Borrowed list until the next rebuild. Empty pages and links are omitted unless persistent.
         std::span<OptionPage* const> GetEntries();
 
-        // The page id names, its links as GetEntries() leaves them; null where there is none.
+        /// Resolves pending links and searches all pages.
+        ///
+        /// @param id Registered page identifier.
+        /// @return Borrowed page including nested or empty pages, null if unknown.
         OptionPage* Find(std::string_view id);
 
-        // Whether any page has been made.
+        /// Checks whether any page has been registered.
+        ///
+        /// @return True if there are no pages, including nested ones.
         bool IsEmpty() const noexcept
         {
             return pages.empty();
         }
 
     private:
+        /// Registration shared across contributors.
         struct NamedPage
         {
-            std::string ID;
-            std::shared_ptr<OptionPage> Page;
+            std::string ID;                   ///< Unique lookup key within the catalog.
+            std::shared_ptr<OptionPage> Page; ///< Page retained by the registration.
         };
 
+        /// Deferred link between two page IDs.
         struct PageBranch
         {
-            std::string Parent;
-            std::string Child;
-            std::string Label;
-            std::int32_t Order;
+            std::string Parent; ///< Page to receive the link.
+            std::string Child;  ///< Page to omit from top-level entries.
+            std::string Label;  ///< Link caption in the parent.
+            std::int32_t Order; ///< Position among the parent's rows.
         };
 
+        /// Looks up a registration without resolving branches.
+        ///
+        /// @param id Registered page identifier.
+        /// @return Borrowed registration until the catalog changes, or null if unknown.
         NamedPage* Named(std::string_view id) noexcept;
+        /// Rebuilds nested links until no more pages become visible and orders the remaining entries.
         void Link();
 
-        std::vector<NamedPage> pages;
-        std::vector<PageBranch> branches;
-        std::vector<OptionPage*> entries;
-        bool linked = false;
+        std::vector<NamedPage> pages;     ///< Registrations in creation order.
+        std::vector<PageBranch> branches; ///< Links to resolve after contributors populate the pages.
+        std::vector<OptionPage*> entries; ///< Cached top-level pages in display order.
+        bool linked = false;              ///< Whether the cached entries reflect the registered pages and branches.
     };
 }

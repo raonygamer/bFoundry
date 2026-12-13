@@ -8,14 +8,24 @@ namespace foundry::ui::scene
 {
     namespace
     {
-        constexpr std::uint32_t RootIndex = 0;
+        constexpr std::uint32_t RootIndex = 0; ///< Permanent slot occupied by the root.
 
+        /// Bounds a requested dimension.
+        ///
+        /// @param value Requested extent.
+        /// @param minimum Lower limit.
+        /// @param maximum Upper limit.
+        /// @return Constrained size, giving the minimum precedence when bounds conflict.
         float Clamped(float value, float minimum, float maximum) noexcept
         {
             return std::max(std::min(value, maximum), minimum);
         }
 
-        // What a node of length on an axis wants, content being its children's or its own.
+        /// Determines the intrinsic request before arrangement.
+        ///
+        /// @param length Sizing rule for one axis.
+        /// @param content Space requested by the node's content or children.
+        /// @return Fixed dimension or measured content for other modes.
         float Wanted(const Length& length, float content) noexcept
         {
             return length.Type == Length::Mode::Fixed ? length.Value : content;

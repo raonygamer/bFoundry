@@ -10,27 +10,37 @@ namespace foundry::ui::scene
 {
     class NodeTree;
 
-    // Lays its node's children out one after another, down or across, Spacing apart. Along
-    // its direction, each takes its Fixed length, what it measures where it fits, its
-    // fraction of the stack's, or, where it fills, a share of what is left by its Value as a
-    // weight (1 where 0); where nothing fills, Justify places them together, from the start
-    // (0) to the end (1). Across, each takes its slot by its own layout, as in a node
-    // without one. It measures its children's lengths and spacing along, and the widest
-    // across, so that a stack can fit them. Its absolute children (Layout::Absolute) are
-    // laid out apart, over its content.
+    /// Arranges children along one axis and aligns each independently across it.
+    ///
+    /// Fixed, fitted and fractional lengths reserve space first. Fill children divide the remainder by weight,
+    /// using one for a nonpositive Value. Justify positions the group in any unused space. Absolute children are
+    /// overlaid separately and contribute nothing to measurement.
     struct FOUNDRY_API Stack
     {
+        /// Direction in which siblings consume space.
         enum class Axis : std::uint8_t
         {
+            /// Place children from top to bottom.
             Vertical,
-            Horizontal
+            Horizontal ///< Place children from left to right.
         };
 
-        Axis Direction = Axis::Vertical;
-        float Spacing = 0.f;
-        float Justify = 0.f;
+        Axis Direction = Axis::Vertical; ///< Primary axis used for sizing and placement.
+        float Spacing = 0.f;             ///< Distance between consecutive children in addition to their margins.
+        float Justify = 0.f;             ///< Fraction of unused space placed before the group, zero to one.
 
+        /// Combines non-absolute children with spacing and margins.
+        ///
+        /// @param tree Tree containing the component.
+        /// @param node Node owning the stack.
+        /// @return Total requested length along the stack and largest request across it, in node coordinates.
         Point Measure(const NodeTree& tree, NodeID node) const;
+        /// Divides remaining space among weighted fills, aligns each child across the stack and overlays absolute
+        /// children separately.
+        ///
+        /// @param tree Tree containing the component.
+        /// @param node Node owning the stack.
+        /// @param content Interior rectangle after padding.
         void Arrange(NodeTree& tree, NodeID node, Rect content) const;
     };
 }

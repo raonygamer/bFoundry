@@ -17,45 +17,66 @@ namespace foundry::ui::animation
 {
     class SelectorLayout;
 
-    // A menu's opening, as its page's timeline plays it: two corner markers that sweep
-    // around the authored list, and a flash over each row. Both are moved to the rows the
-    // page shows, the markers around their extent and the flashes onto them.
+    /// Fits two moving corner markers and each opening flash to the visible rows while retaining the page's
+    /// authored timing.
     class FOUNDRY_API MenuOpeningGeometry
     {
     public:
-        // Places the markers in holder, the clip of the page's rows, around rows: rows width
-        // times the selector's row wide, and, in stageSpace, placed in the stage's units, the
-        // markers shown, rather than fitted to the selector laid out.
+        /// Maps the two marker paths onto the bounds of the displayed rows.
+        ///
+        /// @note BLACK's page timeline places the markers as anonymous sprites two depths apart with one narrow
+        ///       stroke each in perpendicular directions. Missing or unmeasurable markers are left alone.
+        /// @param frame Current movie and measurement services.
+        /// @param selector Fitted tick positions for the normal menu layout.
+        /// @param holder Live sprite containing the rows and markers.
+        /// @param rows Nonempty span of live row clips.
+        /// @param width Width as a multiple of the selector box.
+        /// @param stageSpace Use the rows' stage scale and show the markers explicitly for a full-screen page.
         void Update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, float width = 1.f, bool stageSpace = false);
-        // Places the flash clip over rowClip.
+        /// Scales and moves a flash over the row, leaving it alone if either extent is unavailable.
+        ///
+        /// @param frame Current movie and measurement services.
+        /// @param clip Live flash sprite to align.
+        /// @param rowClip Live row providing the position.
         void AlignFlash(const MenuFrame& frame, GPointer<apt::CIH> clip, GPointer<apt::CIH> rowClip) const;
 
     private:
+        /// Pivot of a marker in the holder.
         struct Point
         {
-            float X, Y;
+            float X, ///< Horizontal placement.
+                Y;   ///< Vertical placement.
         };
 
-        // One marker: its authored path, frame by frame.
+        /// One marker's authored path by frame.
         struct FOUNDRY_API Track
         {
-            std::int32_t Depth = -1;
-            GPointer<const apt::Character> Character;
-            apt::Bounds Extent = {};
-            std::vector<Point> Positions;
-            MenuSweepAxis Horizontal, Vertical;
+            std::int32_t Depth = -1;                  ///< Display depth of the marker, negative until identified.
+            GPointer<const apt::Character> Character; ///< Identifies the expected sprite at that depth.
+            apt::Bounds Extent = {};                  ///< Extremes of the marker's authored path.
+            std::vector<Point> Positions;             ///< Pivot per frame, carrying forward the last placement.
+            MenuSweepAxis Horizontal,                 ///< Path mapped across the list.
+                Vertical;                             ///< Path mapped down the list.
 
+            /// Snaps nearly straight runs to a common edge to remove drift across held frames.
+            ///
+            /// @param strokeWeight Thickness of the marker stroke in holder units.
             void FitEdges(float strokeWeight);
         };
 
+        /// Applies the current mapping to one row.
+        ///
+        /// @param rowClip Live row providing the position.
+        /// @return Box covered by the selector in holder coordinates.
         apt::Bounds RowBounds(GPointer<apt::CIH> rowClip) const;
 
-        std::uint32_t lastSearchFrame = UINT32_MAX;
-        // The holder's axes, from the selector's space.
+        std::uint32_t lastSearchFrame = UINT32_MAX; ///< Last holder frame checked for marker sprites.
+        /// The holder's axes, from the selector's space.
         std::array<float, 4> axes = { 1.f, 0.f, 0.f, 1.f };
-        // A row's extent as the selector's box covers it, and as placed in the holder.
+        /// Authored extent of the open selector box.
         apt::Bounds row = {};
-        apt::Bounds target = {};
+        apt::Bounds target = {}; ///< Box adjusted for row width and the holder's coordinate system.
+        /// Paths of the two moving corner strokes.
         std::array<Track, 2> tracks = {};
     };
 }

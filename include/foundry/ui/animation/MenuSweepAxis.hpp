@@ -7,12 +7,18 @@
 
 namespace foundry::ui::animation
 {
-    // One axis of a corner marker's sweep as a menu opens: where its authored path runs
-    // between the extremes of the authored list, placed instead between those of the list
-    // shown.
+    /// Maps one coordinate of a corner marker's path onto the displayed list.
     class MenuSweepAxis
     {
     public:
+        /// Finds the final turn and corrects for an inset pivot on the last leg.
+        ///
+        /// @note BLACK's options markers trace two sides at full scale before approaching their final corners.
+        /// @tparam Point Sample type with a floating-point coordinate.
+        /// @param positions Nonempty path ordered by movie frame.
+        /// @param coordinate Member along this axis.
+        /// @param authoredLow Smallest authored coordinate.
+        /// @param authoredHigh Largest authored coordinate, greater than the smallest.
         template <typename Point>
         void Measure(std::span<const Point> positions, float Point::* coordinate, float authoredLow, float authoredHigh)
         {
@@ -35,8 +41,15 @@ namespace foundry::ui::animation
             anchor = positions[turn].*coordinate;
         }
 
-        // Where the marker goes at frame, authored at position, for a list from targetLow
-        // to targetHigh, the marker's ink from inkLow to inkHigh about its pivot.
+        /// Aligns the inward tip with the list edge at each extreme.
+        ///
+        /// @param frame Zero-based movie frame.
+        /// @param position Authored pivot at this frame.
+        /// @param targetLow Near edge of the displayed list.
+        /// @param targetHigh Far edge of the displayed list.
+        /// @param inkLow Lower ink extent relative to the marker pivot.
+        /// @param inkHigh Upper ink extent relative to the marker pivot.
+        /// @return Pivot coordinate clamped to the measured sweep.
         float Place(std::size_t frame, float position, float targetLow, float targetHigh, float inkLow, float inkHigh) const
         {
             float progress = (position - low) / (high - low);
@@ -50,7 +63,11 @@ namespace foundry::ui::animation
         }
 
     private:
-        float low = 0.f, high = 0.f, last = 0.f, end = 0.f, anchor = 0.f;
-        std::size_t turn = 0;
+        float low = 0.f,      ///< Smallest authored coordinate.
+            high = 0.f,       ///< Largest authored coordinate.
+            last = 0.f,       ///< Final authored pivot.
+            end = 0.f,        ///< Normalized destination edge, zero or one.
+            anchor = 0.f;     ///< Pivot at the last turn.
+        std::size_t turn = 0; ///< Last sample at the opposite extreme, or the start if never reached.
     };
 }

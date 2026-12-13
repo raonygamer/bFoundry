@@ -7,50 +7,59 @@
 
 namespace foundry::ui
 {
-    // A scene in place of one of the front end's movies (FrontEndPageRegistry), which the
-    // front end runs as it ran the movie: it is prepared as the front end loads the page,
-    // takes the front end's update with the press the front end has read for the frame,
-    // and plays out as the front end lets it go. Its input is the front end's, not the
-    // stack's, so that the game's controller handling (the player's port, the start press)
-    // stays the game's: it is not modal, and Back does not close it. It calls the game's
-    // natives and sets its variables directly. See docs/front-end-pages.md. On the title's
-    // thread.
+    /// Replaces a front end movie while preserving the game's page lifecycle.
+    ///
+    /// The page calls natives and sets front end variables directly. It receives the player's port and Start
+    /// press through the front end, leaves stack input available below it and does not close automatically on
+    /// Back. See docs/front-end-pages.md.
+    ///
+    /// @note The registry invokes page callbacks on the title's thread.
     class FOUNDRY_API PageScene : public scene::Scene
     {
     public:
-        // Once the front end has loaded it as its page, where the movie's PagePrepare ran.
-        // Not for an overlay, as the loading screen.
+        /// Receives the front end once after the page loads, in place of the movie's PagePrepare. Overlays such
+        /// as the loading screen skip this step.
         virtual void Prepare(black::FrontEnd&)
         {
         }
 
-        // Each update of the front end while it is shown and not let go, after the front end
-        // has read the frame's press into FrontEnd::Input and before the page runs.
+        /// Receives the active front end on each update until release, after input is read and before the page
+        /// runs.
         virtual void FrontEndUpdate(black::FrontEnd&)
         {
         }
 
-        // The front end has let it go, as it loads another movie into its level: true where
-        // it plays out, and stays shown until IsPlayedOut(), under what comes next.
+        /// Offers a closing animation when the front end lets go of the page.
+        ///
+        /// @return True to stay visible until IsPlayedOut() succeeds, false for immediate removal.
         virtual bool Release()
         {
             return false;
         }
 
+        /// Reports whether the front end can finish leaving.
+        ///
+        /// @return True once the closing animation is done, immediately by default.
         virtual bool IsPlayedOut() const
         {
             return true;
         }
 
     protected:
+        /// Creates a nonmodal page that takes its commands through the front end.
         PageScene();
 
-        // Plays one of the front end's sounds.
+        /// Plays a front end sound if the game function is available.
+        ///
+        /// @param sound Numbered sound in the front end bank.
         static void Play(black::FrontEnd::Sound sound);
 
-        // The milliseconds a page's movie advances by in delta seconds, at the menus' speed;
-        // boosted as the title screen's opening is (interface::MenuTiming). Whether pages'
-        // movies play at all is interface::MenuTiming::HasAnimations().
+        /// Scales elapsed time at the configured menu speed.
+        ///
+        /// @note Check interface::MenuTiming::HasAnimations separately to decide whether to play.
+        /// @param delta Elapsed seconds.
+        /// @param boosted Apply the title opening boost to at most the first 50 milliseconds.
+        /// @return Milliseconds to advance the movie clock.
         static float MovieMilliseconds(float delta, bool boosted = false);
     };
 }

@@ -33,7 +33,9 @@ namespace foundry::ui
         ///
         /// @param machine The guest machine whose code is hooked; outlives this.
         explicit FrontEndUpdate(bjit::guest::Machine& machine);
+        /// Keeps the update hook bound to its original dispatcher.
         FrontEndUpdate(const FrontEndUpdate&) = delete;
+        /// Prevents replacing a dispatcher while its hook is installed.
         FrontEndUpdate& operator=(const FrontEndUpdate&) = delete;
 
         /// Runs a handler each update, after those added before it.

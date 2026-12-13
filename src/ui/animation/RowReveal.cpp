@@ -12,26 +12,28 @@ namespace foundry::ui::animation
 {
     namespace
     {
-        // Clips the runtime and the movies' scripts make sit at or above this depth.
+        /// Clips the runtime and the movies' scripts make sit at or above this depth.
         constexpr std::int32_t ScriptDepth = 16384;
-        // The depths, ActionScript's, the copies are made at.
+        /// The depths, ActionScript's, the copies are made at.
         constexpr std::int32_t FirstCopyDepth = 1024;
-        // The member of the holder that names the flash copied.
+        /// The member of the holder that names the flash copied.
         constexpr std::string_view SourceMember = "BO_RevealSource";
-        // How close a flash sits to a row it covers, and its shape: a short, wide bar.
+        /// Maximum vertical separation between flash and row in holder units.
         constexpr float RowTolerance = 6.f;
-        constexpr float LeastFlashHeight = 5.f;
-        constexpr float MostFlashHeight = 40.f;
-        constexpr float FlashWidthRatio = 4.f;
-        constexpr float LeastFlashScale = 8.f;
-        // How many frames into the page its flashes are still looked for, and the most a
-        // copy starts after the first.
+        constexpr float LeastFlashHeight = 5.f; ///< Exclusive lower bound on a flash's stage height.
+        constexpr float MostFlashHeight = 40.f; ///< Exclusive upper bound on a flash's stage height.
+        constexpr float FlashWidthRatio = 4.f;  ///< Minimum width relative to height for an authored flash.
+        constexpr float LeastFlashScale = 8.f;  ///< Minimum absolute horizontal scale of a flash's first child.
+        /// Frames from the first flash during which to hide other matching characters.
         constexpr std::uint32_t FlashSearchFrames = 20;
-        constexpr std::size_t MostStagger = 9;
-        constexpr std::size_t StaggerPerRow = 3;
-        constexpr std::uint32_t MostParents = 32;
+        constexpr std::size_t MostStagger = 9;    ///< Maximum delay in frames between the first and last flash.
+        constexpr std::size_t StaggerPerRow = 3;  ///< Frames between starts before the total delay is capped.
+        constexpr std::uint32_t MostParents = 32; ///< Bound on the parent walk for a source path.
 
-        // clip's path from level 0, as ActionScript names it.
+        /// Builds the ActionScript path used to copy an authored flash.
+        ///
+        /// @param clip Source holder whose path is needed from level zero.
+        /// @return Menu level followed by the collected names, starting at the outermost parent.
         std::string PathOf(GPointer<apt::CIH> clip)
         {
             std::vector<std::string_view> names;
