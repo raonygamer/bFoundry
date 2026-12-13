@@ -412,14 +412,14 @@ namespace foundry::fixes
 
     namespace
     {
-        /// Per-step movement before the speed comparison.
+        /// Maximum change in the player's movement vector per update.
         ///
-        /// @note The player's movement, its speed per step in XMM1: comiss xmm1, xmm0.
+        /// @note The smaller of XMM1 and XMM0 scales the vector added to [ESI+0xF0] at 0x1CC6AB.
         constexpr game::CodeSite Movement = { 0x001CC672, "0F 2F C8 0F 57 D2 76 10 8D 4C 24 1C" };
 
-        /// Converts the pending movement to the current step length.
+        /// Scales the change limit to the current step length.
         ///
-        /// @param context State with movement in XMM1 before the comparison.
+        /// @param context State with the change limit in XMM1 before the comparison.
         void Move(bjit::hook::InstructionContext& context)
         {
             context.GetXMM(1).F32[0] *= FrameClock::GetShare();

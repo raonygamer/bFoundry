@@ -203,7 +203,7 @@ namespace foundry::debug::http
             }
             if (action == "add")
             {
-                const auto id = scene.Add(Vector(args.at("position")), Vector(args.at("half")), args.value("fixed", false));
+                const auto id = scene.Add(Vector(args.at("position")), Vector(args.at("half")), args.value("fixed", false), args.contains("heading") ? Scalar(args.at("heading")) : 0.f);
                 return { { "ok", id != 0 }, { "id", id } };
             }
             if (action == "remove")

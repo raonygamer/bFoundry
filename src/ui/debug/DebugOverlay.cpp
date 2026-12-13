@@ -43,6 +43,7 @@
 #include <format>
 #include <functional>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -324,7 +325,7 @@ namespace foundry::ui::debug
                     brush = Brush::Select;
                     return true;
                 }
-                const auto created = scene.Add(destination, { radius, radius, radius }, brush == Brush::Fixed);
+                const auto created = scene.Add(destination, { radius, radius, radius }, brush == Brush::Fixed, BoxHeading());
                 if (created)
                     layers.Selected = created;
                 noticeText = created ? "Placed. Click again to repeat, ESC to select." : "Unable to place a box here.";
@@ -693,6 +694,12 @@ namespace foundry::ui::debug
                 }
             }
 
+            /// @return Initial yaw of new cubes, in radians.
+            float BoxHeading() const noexcept
+            {
+                return static_cast<float>(boxDegrees) * std::numbers::pi_v<float> / 180.f;
+            }
+
             /// @return Placement point along the camera ray.
             std::optional<black::Vector3> DropPoint() const
             {
@@ -905,12 +912,20 @@ namespace foundry::ui::debug
                 {
                     return std::format("{:.1f} m", radius * 2.f);
                 });
+                AddRow(list, "BOX HEADING", [this]
+                {
+                    boxDegrees = (boxDegrees + 5) % 90;
+                    return Outcome::Acted;
+                }, [this]
+                {
+                    return std::format("{} DEG", boxDegrees);
+                });
                 for (const bool fixed : { false, true })
                 {
                     AddRow(list, fixed ? "ADD FIXED BOX" : "DROP DYNAMIC BOX", [this, &scene, fixed]
                     {
                         const auto point = DropPoint();
-                        const auto id = point ? scene.Add(*point, { radius, radius, radius }, fixed) : 0;
+                        const auto id = point ? scene.Add(*point, { radius, radius, radius }, fixed, BoxHeading()) : 0;
                         if (!id)
                         {
                             noticeText = "No active solver or insufficient room in the physics pools.";
@@ -2031,6 +2046,7 @@ namespace foundry::ui::debug
             foundry::debug::MissionTools& tools;      ///< Borrowed runtime controls for the current mission.
             WorldLayers& layers;                      ///< Display settings for the solver and edit tools.
             float distance = 4.f;                     ///< Placement distance in front of the camera.
+            unsigned boxDegrees = 0;                  ///< Quarter-turn range for the symmetric cube.
             float radius = .45f;                      ///< Cube half width.
             options::OptionNavigator settings;        ///< Saves and releases the current page on exit.
             options::OptionPage* shownPage = nullptr; ///< Page identity for detecting a removed mod tool.

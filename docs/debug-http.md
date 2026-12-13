@@ -100,7 +100,7 @@ Use `--debug-write` for these commands. Positions and half extents take three nu
 | `experiment` | `action=prop` with `model` 0 for car or 1 for metal, and `position` at the contact point. `clear_props` releases the placed instances. Checkerboard only. |
 | `experiment` | `action=pickup` with `position`, zero-based `variant` and `kind` (0 health, 1 ammo, 2 equipment, 3 objective, 4 attachment). Availability depends on the catalog. |
 | `experiment` | `action=load`, `unload`, `teleport` or `travel` with a one-based `unit`. A successful load or unload queues work. Check `scene.slots` for completion. Travel restarts the mission at the requested unit. |
-| `experiment` | `action=add` with `position`, `half` and optional `fixed`. Use returned `id` with `move` and `position`, or with `remove`. |
+| `experiment` | `action=add` with `position`, `half` and optional `fixed` and `heading`. Half extents are local. Heading defaults to zero radians and turns +Z towards +X about the vertical axis. Use returned `id` with `move` and `position`, or with `remove`. |
 
 To navigate settings, start at `settings`. The first entry in `path` is a root index. Each later entry is a child row index. Check the returned label, availability and step support. Direction -1 steps left, 1 steps right and 0 confirms. For example, if root 3 is Display and row 2 is FPS Counter, toggle it with the following command.
 

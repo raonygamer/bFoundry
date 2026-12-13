@@ -93,11 +93,13 @@ namespace foundry::debug
         float nearest = (result & 0xFFu) ? ray.Fraction : 1.f;
         for (const auto& entry : entries)
         {
-            // Fixed assemblies are axis aligned. The solver registers their shapes for
-            // contacts, but the character's ground probe visits level sectors and props.
+            // The character's ground probe visits level sectors and props. Test the
+            // same local footprint as the solver, including the rotation at registration.
             const auto& centre = entry.Start;
             const auto& half = entry.Half;
-            if (!entry.Fixed || std::abs(start[0] - centre[0]) > half[0] || std::abs(start[2] - centre[2]) > half[2])
+            const float x = start[0] - centre[0];
+            const float z = start[2] - centre[2];
+            if (!entry.Fixed || std::abs(entry.Cosine * x - entry.Sine * z) > half[0] || std::abs(entry.Sine * x + entry.Cosine * z) > half[2])
             {
                 continue;
             }
@@ -167,6 +169,9 @@ namespace foundry::debug
         const auto assembly = GPointer<black::PhysicsAssembly>::Of(&storage.Assembly);
         black::PhysicsAssembly::Construct(assembly, GPointer<black::PhysicsDefinition>::Of(&storage.Definition));
         assembly->Layer = 8;
+        storage.Fixture.Basis[0] = { Cosine, 0.f, -Sine, 0.f };
+        storage.Fixture.Basis[1] = { 0.f, 1.f, 0.f, 0.f };
+        storage.Fixture.Basis[2] = { Sine, 0.f, Cosine, 0.f };
         storage.Fixture.Position = Start;
         black::PhysicsSolver::Attach(Solver, assembly, Fixed ? 1u : 2u);
         if (!Fixed)
@@ -186,8 +191,13 @@ namespace foundry::debug
 
     std::uint32_t CollisionScene::Add(black::Vector3 position, black::Vector3 half, bool fixed)
     {
+        return Add(position, half, fixed, 0.f);
+    }
+
+    std::uint32_t CollisionScene::Add(black::Vector3 position, black::Vector3 half, bool fixed, float yaw)
+    {
         const auto solver = CurrentSolver();
-        if (!PlayerDirector::GetPlayer() || !Valid(position) || !std::ranges::all_of(half, [](float extent)
+        if (!PlayerDirector::GetPlayer() || !Valid(position) || !std::isfinite(yaw) || !std::ranges::all_of(half, [](float extent)
         {
             return extent >= .05f && extent <= 16.f;
         }) ||
@@ -215,7 +225,7 @@ namespace foundry::debug
         }
         const auto data = (allocation + ((0u - allocation.GetAddress()) & Mask)).As<Storage>();
         std::construct_at(data.Get());
-        auto& entry = entries.emplace_back(next++, allocation, data, solver, solver->World, position, half, fixed);
+        auto& entry = entries.emplace_back(next++, allocation, data, solver, solver->World, position, half, fixed, std::cos(yaw), std::sin(yaw));
         entry.Attach();
         return entry.ID;
     }

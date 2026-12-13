@@ -107,7 +107,7 @@ namespace black
         Padding<0x390 - 0x388> Unknown388; ///< Unmapped bytes before RestLimit.
         /// Threshold for counting a body toward rest.
         ///
-        /// @note The rest test compares motion against it at 0x77EDC.
+        /// @note The rest test compares motion against it at 0x77ED7, then loads the previous value at 0x77EDC.
         float RestLimit;
 
         /// Updates step length, rate and gravity, rescaling up to 4096 bodies if the previous step was positive

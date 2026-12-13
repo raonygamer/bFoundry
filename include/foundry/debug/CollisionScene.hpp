@@ -38,6 +38,13 @@ namespace foundry::debug
         /// @param fixed Whether the box is immovable.
         /// @return Stable handle, zero on failure.
         std::uint32_t Add(black::Vector3 position, black::Vector3 half, bool fixed);
+        /// Adds a box with an initial rotation about the vertical axis.
+        /// @param position Initial centre in world metres.
+        /// @param half Positive half extents along local axes.
+        /// @param fixed Whether the box is immovable.
+        /// @param yaw Heading in radians, positive from +Z towards +X.
+        /// @return Stable handle, zero on failure.
+        std::uint32_t Add(black::Vector3 position, black::Vector3 half, bool fixed, float yaw);
         /// @param id Owned handle.
         /// @param position New centre, also used on reset.
         /// @return True if the experiment restarted there.
@@ -91,9 +98,11 @@ namespace foundry::debug
             GPointer<Storage> Data;                ///< Aligned assembly and borrowed shape data.
             GPointer<black::PhysicsSolver> Solver; ///< Owning table.
             GPointer<black::PhysicsWorld> World;   ///< World at registration.
-            black::Vector3 Start;                  ///< Initial unrotated position.
+            black::Vector3 Start;                  ///< Initial world centre.
             black::Vector3 Half;                   ///< Box dimensions divided by two.
             bool Fixed;                            ///< Registration mode.
+            float Cosine;                          ///< X component of the initial right axis.
+            float Sine;                            ///< X component of the initial forward axis.
             /// @return Whether the active solver still owns this exact assembly.
             bool Linked() const;
             /// Registers a box from the stored initial state.
