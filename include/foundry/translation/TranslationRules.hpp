@@ -13,9 +13,7 @@ namespace bjit::guest
 
 namespace foundry::translation
 {
-    // The runtime's translation rules, which translate BLACK's slow x87 code faster: added
-    // as it is made, before the title runs, and removed as it is destroyed. Each that
-    // depends on the game's code checks it, and is left out where it differs.
+    /// Registers the title's translation rules before execution and removes them at shutdown.
     class FOUNDRY_API TranslationRules
     {
     public:

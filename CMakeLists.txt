@@ -231,6 +231,8 @@ add_library(bFoundry SHARED
     src/text/reconstruction/RoundedContour.cpp
     src/text/reconstruction/RoundedFit.cpp
     src/text/reconstruction/ScalableFont.cpp
+    src/translation/CollisionVertex.cpp
+    src/translation/amd64/CollisionVertex.cpp
     src/translation/FloatToInteger.cpp
     src/translation/SineCosine.cpp
     src/translation/TranslationRules.cpp
