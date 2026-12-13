@@ -12,50 +12,50 @@ namespace foundry::i18n
         class CatalogSource final : public I18n::Source
         {
         public:
-            CatalogSource(Catalog& catalog, Catalog::Owner owner) noexcept :
-                m_Catalog(catalog),
-                m_Owner(owner)
+            CatalogSource(Catalog& target, Catalog::Owner giver) noexcept :
+                catalog(target),
+                owner(giver)
             {
             }
 
             ~CatalogSource() override
             {
-                m_Catalog.detach(m_Owner);
+                catalog.Detach(owner);
             }
 
-            bool language(const Language& language) override
+            bool AddLanguage(const Language& language) override
             {
-                return m_Catalog.language(m_Owner, language);
+                return catalog.AddLanguage(owner, language);
             }
 
-            bool keys(std::span<const TextEntry> keys) override
+            bool Keys(std::span<const TextEntry> keys) override
             {
-                return m_Catalog.keys(m_Owner, keys);
+                return catalog.Keys(owner, keys);
             }
 
-            bool translations(std::string_view language, std::span<const TextEntry> translations, int priority) override
+            bool Translations(std::string_view language, std::span<const TextEntry> translations, int priority) override
             {
-                return m_Catalog.translations(m_Owner, language, translations, priority);
+                return catalog.Translations(owner, language, translations, priority);
             }
 
-            bool resources(std::string_view language, std::span<const TextResource> resources, int priority) override
+            bool Resources(std::string_view language, std::span<const TextResource> resources, int priority) override
             {
-                return m_Catalog.resources(m_Owner, language, resources, priority);
+                return catalog.Resources(owner, language, resources, priority);
             }
 
-            bool asset(const std::filesystem::path& relative) override
+            bool Asset(const std::filesystem::path& relative) override
             {
-                return m_Catalog.asset(m_Owner, relative);
+                return catalog.Asset(owner, relative);
             }
 
-            void clear() override
+            void Clear() override
             {
-                m_Catalog.clear(m_Owner);
+                catalog.Clear(owner);
             }
 
         private:
-            Catalog& m_Catalog;
-            Catalog::Owner m_Owner;
+            Catalog& catalog;
+            Catalog::Owner owner;
         };
 
         // The runtime's translations, each with its keys' owner.
@@ -76,83 +76,83 @@ namespace foundry::i18n
         };
     }
 
-    Internationalization::Internationalization(bjit::guest::Machine& recompiler, const runner::Disc* disc, const std::filesystem::path& own) :
-        m_Owner(m_Catalog.attach("bfoundry", own)),
-        m_Text(m_Catalog),
-        m_Captions(m_Catalog),
-        m_Game(m_Catalog, m_Owner, disc),
-        m_Hooks(recompiler)
+    Internationalization::Internationalization(bjit::guest::Machine& machine, const runner::Disc* disc, const std::filesystem::path& own) :
+        owner(catalog.Attach("bfoundry", own)),
+        text(catalog),
+        captions(catalog),
+        game(catalog, owner, disc),
+        hooks(machine)
     {
         for (const Translations& file : Files)
         {
-            if (!m_Catalog.asset(m_Owner, file.Asset, file.Namespace))
+            if (!catalog.Asset(owner, file.Asset, file.Namespace))
             {
-                Logger::warn("i18n: translations unreadable: {}", file.Asset);
+                Logger::Warn("i18n: translations unreadable: {}", file.Asset);
             }
         }
-        m_Text.hook(m_Hooks);
-        m_Game.install(m_Hooks);
+        text.Hook(hooks);
+        game.Install(hooks);
     }
 
-    std::unique_ptr<I18n::Source> Internationalization::attach(std::string_view id, const std::filesystem::path& directory) const
+    std::unique_ptr<I18n::Source> Internationalization::Attach(std::string_view id, const std::filesystem::path& directory) const
     {
-        const Catalog::Owner owner = m_Catalog.attach(std::string(id), directory);
-        return owner != 0 ? std::make_unique<CatalogSource>(m_Catalog, owner) : nullptr;
+        const Catalog::Owner attached = catalog.Attach(std::string(id), directory);
+        return attached != 0 ? std::make_unique<CatalogSource>(catalog, attached) : nullptr;
     }
 
-    std::vector<Language> Internationalization::languages() const
+    std::vector<Language> Internationalization::GetLanguages() const
     {
-        return m_Catalog.languages();
+        return catalog.GetLanguages();
     }
 
-    bool Internationalization::select(std::string_view language) const
+    bool Internationalization::Select(std::string_view language) const
     {
-        if (m_Setting)
+        if (setting)
         {
-            return m_Setting->select(std::string(language));
+            return setting->Select(std::string(language));
         }
-        const std::string tag = Message::canonical(language);
+        const std::string tag = Message::Canonical(language);
         if (tag.empty())
         {
             return false;
         }
-        m_Catalog.prefer(tag);
+        catalog.Prefer(tag);
         return true;
     }
 
-    std::string Internationalization::selected() const
+    std::string Internationalization::GetSelected() const
     {
-        return m_Catalog.active();
+        return catalog.GetActive();
     }
 
-    bool Internationalization::hasKey(std::string_view key) const
+    bool Internationalization::HasKey(std::string_view key) const
     {
-        return m_Catalog.hasKey(key);
+        return catalog.HasKey(key);
     }
 
-    bool Internationalization::hasTranslation(std::string_view language, std::string_view key) const
+    bool Internationalization::HasTranslation(std::string_view language, std::string_view key) const
     {
-        return m_Catalog.hasTranslation(language, key);
+        return catalog.HasTranslation(language, key);
     }
 
-    std::string Internationalization::text(std::string_view language, std::string_view key, std::span<const TextArgument> arguments) const
+    std::string Internationalization::Text(std::string_view language, std::string_view key, std::span<const TextArgument> arguments) const
     {
         bool found = false;
-        return m_Catalog.text(language, key, arguments, found);
+        return catalog.GetText(language, key, arguments, found);
     }
 
-    std::string Internationalization::resource(std::string_view language, std::string_view key, TextDomain kind) const
+    std::string Internationalization::Resource(std::string_view language, std::string_view key, TextDomain kind) const
     {
-        return m_Catalog.resource(language, key, kind);
+        return catalog.GetResourcePath(language, key, kind);
     }
 
-    std::string Internationalization::caption(std::string_view text, bool caps) const
+    std::string Internationalization::Caption(std::string_view source, bool caps) const
     {
-        return m_Captions.render(text, caps);
+        return captions.Render(source, caps);
     }
 
-    std::uint64_t Internationalization::revision() const noexcept
+    std::uint64_t Internationalization::GetRevision() const noexcept
     {
-        return m_Catalog.revision();
+        return catalog.GetRevision();
     }
 }

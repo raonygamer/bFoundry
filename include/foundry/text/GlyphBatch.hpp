@@ -23,22 +23,22 @@ namespace foundry::text
     public:
         using Vertex = black::Batch2D::Vertex;
 
-        GlyphBatch(int width, int height) :
-            m_Width(width),
-            m_Height(height)
+        GlyphBatch(int textureWidth, int textureHeight) :
+            width(textureWidth),
+            height(textureHeight)
         {
         }
 
-        void add(GlyphCell cell);
+        void Add(GlyphCell cell);
 
-        unsigned tileExtent() const
+        unsigned GetTileExtent() const
         {
-            return m_TileExtent;
+            return tileExtent;
         }
 
         // Writes into output the batch's vertices, original, widened where they draw a
         // glyph added; the rest as they are.
-        void expand(std::uint32_t primitive, std::span<const Vertex> original, std::span<Vertex> output) const;
+        void Expand(std::uint32_t primitive, std::span<const Vertex> original, std::span<Vertex> output) const;
 
     private:
         static constexpr unsigned Margin = 2;
@@ -47,11 +47,11 @@ namespace foundry::text
         /// @param triangle Three original vertices.
         /// @param output Corresponding vertices in the writable copy.
         /// @param previous Last cell verified in this batch, shared by adjacent triangles.
-        void expandTriangle(const Vertex* triangle, Vertex* output, std::optional<GlyphCell>& previous) const;
+        void ExpandTriangle(const Vertex* triangle, Vertex* output, std::optional<GlyphCell>& previous) const;
 
-        unsigned m_TileExtent = 0;
-        int m_Width;
-        int m_Height;
-        std::set<GlyphCell> m_Cells;
+        unsigned tileExtent = 0;
+        int width;
+        int height;
+        std::set<GlyphCell> cells;
     };
 }

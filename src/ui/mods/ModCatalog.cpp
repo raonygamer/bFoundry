@@ -12,11 +12,11 @@ namespace foundry::ui::mods
         constexpr std::size_t LineWidth = 36;
     }
 
-    void ModCatalog::refresh(const foundry::mods::ModManager& manager)
+    void ModCatalog::Refresh(const foundry::mods::ModManager& manager)
     {
-        m_Entries.clear();
-        const foundry::mods::Manifest& runtime = manager.runtimeManifest();
-        m_Entries.push_back({
+        entries.clear();
+        const foundry::mods::Manifest& runtime = manager.GetRuntimeManifest();
+        entries.push_back({
             .UUID = runtime.UUID,
             .Name = runtime.Name,
             .Status = "Runs the mods",
@@ -31,21 +31,21 @@ namespace foundry::ui::mods
             .AlwaysActive = true,
             .Runtime = true,
         });
-        for (foundry::mods::ModEntry& mod : manager.entries())
+        for (foundry::mods::ModEntry& mod : manager.GetEntries())
         {
             const foundry::mods::Manifest& info = mod.Package.Info;
-            m_Entries.push_back({ info.UUID, info.Name, std::move(mod.Status), mod.Package.Bundled ? "Bundled" : "Mod folder", info.VersionText, info.Author, info.ID, info.Description, std::move(mod.Blocker), std::move(mod.Dependencies), mod.Enabled, info.AlwaysActive, !mod.Reloadable });
+            entries.push_back({ info.UUID, info.Name, std::move(mod.Status), mod.Package.Bundled ? "Bundled" : "Mod folder", info.VersionText, info.Author, info.ID, info.Description, std::move(mod.Blocker), std::move(mod.Dependencies), mod.Enabled, info.AlwaysActive, !mod.Reloadable });
         }
     }
 
-    std::vector<std::string> ModCatalog::details(std::size_t index) const
+    std::vector<std::string> ModCatalog::Details(std::size_t index) const
     {
         std::vector<std::string> lines;
-        if (index >= m_Entries.size())
+        if (index >= entries.size())
         {
             return lines;
         }
-        const ModListing& entry = m_Entries[index];
+        const ModListing& entry = entries[index];
         const auto append = [&lines](const std::string& text)
         {
             std::istringstream words(text);

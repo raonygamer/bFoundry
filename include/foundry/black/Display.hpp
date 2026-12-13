@@ -25,7 +25,7 @@ namespace black
         Padding<0x18> Unknown0;
 
         // Draws the list in ESI (0x176F60). Plain ret.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<DrawList>>)>::Resolved draw;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<DrawList>>)>::Resolved Draw;
     };
 
     static_assert(sizeof(DrawList) == 0x18);
@@ -60,20 +60,20 @@ namespace black
         float Brightness;
 
         // Read by the view setup at 0x15A960.
-        FOUNDRY_API static GPointer<GPointer<Display>>::Resolved current;
+        FOUNDRY_API static GPointer<GPointer<Display>>::Resolved Current;
         // The gamma ramp the game's picture is shown through, which 0x176360 builds from the
         // display's brightness, colour gains and fade.
-        FOUNDRY_API static GPointer<const GammaRamp>::Resolved gammaRamp;
+        FOUNDRY_API static GPointer<const GammaRamp>::Resolved ActiveGammaRamp;
         // The viewport the game draws into, in pixels of its 640 by 480 frame: 0xEE0 into
         // the device's state at 0x279B50.
-        FOUNDRY_API static GPointer<Viewport>::Resolved viewport;
+        FOUNDRY_API static GPointer<Viewport>::Resolved ActiveViewport;
         // How far the Flash stage reaches past each side of 640 at the display's aspect:
         // 106.67 = 320 × (16:9 ÷ 4:3 − 1) for a widescreen TV, which the view setup reads.
-        FOUNDRY_API static GPointer<float>::Resolved stageInset;
+        FOUNDRY_API static GPointer<float>::Resolved StageInset;
 
-        static Display* get() noexcept
+        static Display* Get() noexcept
         {
-            return current->get();
+            return Current->Get();
         }
     };
 
@@ -138,7 +138,7 @@ namespace black
         Padding<0x60> Unknown0;
 
         // Draws a HUD's items, the list in ECX.
-        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved draw;
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved Draw;
     };
 
     static_assert(sizeof(HUDList) == 0x60);
@@ -151,18 +151,18 @@ namespace black
         GPointer<HUDComponent> Components;
 
         // Where each anchor its components are placed by sits.
-        FOUNDRY_API static GPointer<HUDAnchor>::Resolved anchors;
+        FOUNDRY_API static GPointer<HUDAnchor>::Resolved Anchors;
         // The height of a frame placed at the middle anchors.
-        FOUNDRY_API static GPointer<float>::Resolved middleHeight;
+        FOUNDRY_API static GPointer<float>::Resolved MiddleHeight;
 
-        static PlayerHUD* fromList(bjit::guest::Address list) noexcept
+        static PlayerHUD* FromList(bjit::guest::Address list) noexcept
         {
             return bjit::guest::ToPointer<PlayerHUD>(list - static_cast<bjit::guest::Address>(offsetof(PlayerHUD, List)));
         }
 
-        static HUDAnchor anchor(std::uint32_t index) noexcept
+        static HUDAnchor Anchor(std::uint32_t index) noexcept
         {
-            return anchors[index];
+            return Anchors[index];
         }
     };
 

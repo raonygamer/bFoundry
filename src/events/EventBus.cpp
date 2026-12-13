@@ -5,8 +5,8 @@
 namespace foundry::events
 {
     EventBus::Subscription::Subscription(Subscription&& other) noexcept :
-        m_Bus(std::exchange(other.m_Bus, nullptr)),
-        m_ID(std::exchange(other.m_ID, 0))
+        bus(std::exchange(other.bus, nullptr)),
+        id(std::exchange(other.id, 0))
     {
     }
 
@@ -14,51 +14,51 @@ namespace foundry::events
     {
         if (this != &other)
         {
-            reset();
-            m_Bus = std::exchange(other.m_Bus, nullptr);
-            m_ID = std::exchange(other.m_ID, 0);
+            Reset();
+            bus = std::exchange(other.bus, nullptr);
+            id = std::exchange(other.id, 0);
         }
         return *this;
     }
 
     EventBus::Subscription::~Subscription()
     {
-        reset();
+        Reset();
     }
 
-    void EventBus::Subscription::reset() noexcept
+    void EventBus::Subscription::Reset() noexcept
     {
-        if (EventBus* const bus = std::exchange(m_Bus, nullptr))
+        if (EventBus* const owner = std::exchange(bus, nullptr))
         {
-            bus->unsubscribe(std::exchange(m_ID, 0));
+            owner->Unsubscribe(std::exchange(id, 0));
         }
     }
 
-    EventBus::Subscription EventBus::subscribe(std::string_view name, Handler handler, std::int32_t order)
+    EventBus::Subscription EventBus::Subscribe(std::string_view name, Handler handler, std::int32_t order)
     {
         if (!handler)
         {
             return {};
         }
-        std::scoped_lock lock(m_Mutex);
-        const std::uint64_t id = m_NextID++;
+        std::scoped_lock lock(mutex);
+        const std::uint64_t id = nextID++;
         Entry entry = { .ID = id, .Order = order, .Call = std::move(handler) };
-        if (m_Depth != 0)
+        if (depth != 0)
         {
-            m_Added.emplace_back(std::string(name), std::move(entry));
+            added.emplace_back(std::string(name), std::move(entry));
         }
         else
         {
-            insert(std::string(name), std::move(entry));
+            Insert(std::string(name), std::move(entry));
         }
         return Subscription(*this, id);
     }
 
-    void EventBus::publish(Event& event)
+    void EventBus::Publish(Event& event)
     {
-        std::scoped_lock lock(m_Mutex);
-        const auto found = m_Handlers.find(event.name());
-        if (found == m_Handlers.end())
+        std::scoped_lock lock(mutex);
+        const auto found = handlers.find(event.GetName());
+        if (found == handlers.end())
         {
             return;
         }
@@ -71,14 +71,14 @@ namespace foundry::events
 
             ~Running()
             {
-                if (--Bus.m_Depth == 0)
+                if (--Bus.depth == 0)
                 {
-                    Bus.settle();
+                    Bus.Settle();
                 }
             }
         };
 
-        m_Depth++;
+        depth++;
         const Running running = { *this };
         for (const Entry& entry : found->second)
         {
@@ -89,28 +89,28 @@ namespace foundry::events
         }
     }
 
-    void EventBus::unsubscribe(std::uint64_t id) noexcept
+    void EventBus::Unsubscribe(std::uint64_t id) noexcept
     {
-        std::scoped_lock lock(m_Mutex);
-        const std::size_t pending = std::erase_if(m_Added, [&](const auto& added)
+        std::scoped_lock lock(mutex);
+        const std::size_t pending = std::erase_if(added, [&](const auto& queued)
         {
-            return added.second.ID == id;
+            return queued.second.ID == id;
         });
         if (pending != 0)
         {
             return;
         }
-        for (auto& [name, entries] : m_Handlers)
+        for (auto& [name, entries] : handlers)
         {
             const auto found = std::ranges::find(entries, id, &Entry::ID);
             if (found == entries.end())
             {
                 continue;
             }
-            if (m_Depth != 0)
+            if (depth != 0)
             {
                 found->ID = 0;
-                m_Removed = true;
+                removed = true;
             }
             else
             {
@@ -120,19 +120,19 @@ namespace foundry::events
         }
     }
 
-    void EventBus::insert(std::string name, Entry entry)
+    void EventBus::Insert(std::string name, Entry entry)
     {
-        std::vector<Entry>& entries = m_Handlers[std::move(name)];
+        std::vector<Entry>& entries = handlers[std::move(name)];
         const auto at = std::ranges::upper_bound(entries, entry.Order, {}, &Entry::Order);
         entries.insert(at, std::move(entry));
     }
 
-    void EventBus::settle()
+    void EventBus::Settle()
     {
-        if (m_Removed)
+        if (removed)
         {
-            m_Removed = false;
-            for (auto& [name, entries] : m_Handlers)
+            removed = false;
+            for (auto& [name, entries] : handlers)
             {
                 std::erase_if(entries, [](const Entry& entry)
                 {
@@ -140,11 +140,11 @@ namespace foundry::events
                 });
             }
         }
-        std::vector<std::pair<std::string, Entry>> added = std::move(m_Added);
-        m_Added.clear();
-        for (auto& [name, entry] : added)
+        std::vector<std::pair<std::string, Entry>> queued = std::move(added);
+        added.clear();
+        for (auto& [name, entry] : queued)
         {
-            insert(std::move(name), std::move(entry));
+            Insert(std::move(name), std::move(entry));
         }
     }
 }

@@ -20,17 +20,17 @@ The game's side of the boundary starts at about 0x112600.
 
 | When | Code | What |
 |---|---|---|
-| Front-end start | `FrontEnd::startApt` 0x121FC0 | Calls 0x115CE0. Then `installAptFuncs` (0x121CB0) fills `gAptFuncs`. Then `AptAllocatorInitialize(0x8000, 0x2000, 0x8000, 0x2000)`. Then `AptInitialize`, which copies the 0x3C-byte `AptInitParmsT` to 0x2AEA3C and keeps `&gAptFuncs` at 0x2F4304. |
+| Front-end start | `FrontEnd::StartApt` 0x121FC0 | Calls 0x115CE0. Then `installAptFuncs` (0x121CB0) fills `gAptFuncs`. Then `AptAllocatorInitialize(0x8000, 0x2000, 0x8000, 0x2000)`. Then `AptInitialize`, which copies the 0x3C-byte `AptInitParmsT` to 0x2AEA3C and keeps `&gAptFuncs` at 0x2F4304. |
 | Each update | 0x124625 | `AptAdvance(ms)`. |
-| Each render | `FrontEnd::draw` 0x121E60 | `AptDisplay` at 0x121EC1, inside the game's Draw2D begin/end. Each game state's render calls it. |
+| Each render | `FrontEnd::Draw` 0x121E60 | `AptDisplay` at 0x121EC1, inside the game's Draw2D begin/end. Each game state's render calls it. |
 | Level unload | 0x122280 | `AptCallFunction("Destruct")` on the level's target, then `AptAdvance(0)`, then `aptLoadMovie("Empty")` into the level. |
-| Front-end stop | `FrontEnd::stopApt` 0x122210 | Clears the four extern-variable tables at FE+0x13A8 (stride 0x8C4, each with 0x1146F0), then `AptShutdown(0)`, then a tail jump to `AptAllocatorShutdown`. |
+| Front-end stop | `FrontEnd::StopApt` 0x122210 | Clears the four extern-variable tables at FE+0x13A8 (stride 0x8C4, each with 0x1146F0), then `AptShutdown(0)`, then a tail jump to `AptAllocatorShutdown`. |
 
 Movies are loaded into levels (`_level%d`; the target of level n is FE+0x38BF+n×10) by `aptLoadMovie` (0x110760), which has 21 callers.
 
 The movies come from the game's asset database, under "Flash" (0x2901DC) and "Flash_Loc" (0x28FA70). They are not files on the disc.
 
-On a widescreen TV (the byte at Display+0xC), `FrontEnd::findMovie` first tries "%s_wide" (0x293270) (code at 0x122421–0x12244F).
+On a widescreen TV (the byte at Display+0xC), `FrontEnd::FindMovie` first tries "%s_wide" (0x293270) (code at 0x122421–0x12244F).
 
 ## The callbacks: `gAptFuncs` (0x562B58)
 
@@ -46,7 +46,7 @@ On a widescreen TV (the byte at Display+0xC), `FrontEnd::findMovie` first tries 
 | 0x14 | DebugPrint | 0x112C40 | |
 | 0x18 | DebugAddSavedInput | 0x112C30 | |
 | 0x1C | DebugSetScreenGrabPending | 0x112C20 | |
-| 0x20 | LoadAnimation | 0x121C30 | `FrontEnd::findMovie`, then `AptCompleteAnimationAsyncLoad` |
+| 0x20 | LoadAnimation | 0x121C30 | `FrontEnd::FindMovie`, then `AptCompleteAnimationAsyncLoad` |
 | 0x24 | FreeAnimation | 0x112C10 | |
 | 0x28 | FreeConstantTable | 0x112C00 | |
 | 0x2C | LoadAnimationCompleted | 0x112BD0 | |
@@ -96,9 +96,9 @@ ActionScript does not call natives directly. A movie sets `externObject.FEFuncti
 | FE+0x378 | FEFunctionName | 32 characters |
 | FE+0x398, +0x3D4, +0x410 | FEFunctionParam1 to 3 | 60 characters each; the setter writes at most 31 |
 
-The front end (`[0x2D199C]`, null in a mission) runs the call in its update, after `AptAdvance`: 0x112F30, called at 0x12465C and 0x1246CA with ESI = FE+4. Where the trigger is 1, it hashes the name with the game's name hash (0xBF2A0, `game::nameHash`), calls the matching function as cdecl `fn(FE+0x398)`, and clears the trigger, the name and the parameters. An unregistered name is cleared without a call. One call runs per update.
+The front end (`[0x2D199C]`, null in a mission) runs the call in its update, after `AptAdvance`: 0x112F30, called at 0x12465C and 0x1246CA with ESI = FE+4. Where the trigger is 1, it hashes the name with the game's name hash (0xBF2A0, `game::NameHash`), calls the matching function as cdecl `fn(FE+0x398)`, and clears the trigger, the name and the parameters. An unregistered name is cleared without a call. One call runs per update.
 
-`FrontEnd::registerNative` (0x112FC0) takes the name in ECX and the function pushed. There are 77 registrations, made by the enter of a page group or of the front-end state. The memcard group's enter (0x120A70) writes its own into the table without it (MemcardSelectOption, StartAutosaveSelect, StartAutosaveSettings, StartAutosaveChallenge, StartAutosaveProfile, StartBootCheckProfile, StartSaveProfile, StartLoadProfile, StartNewProfile, FE_KeyBoardDone, FE_UpdateCursor, FE_UpdateString), and its leave (0x116440) clears them.
+`FrontEnd::RegisterNative` (0x112FC0) takes the name in ECX and the function pushed. There are 77 registrations, made by the enter of a page group or of the front-end state. The memcard group's enter (0x120A70) writes its own into the table without it (MemcardSelectOption, StartAutosaveSelect, StartAutosaveSettings, StartAutosaveChallenge, StartAutosaveProfile, StartBootCheckProfile, StartSaveProfile, StartLoadProfile, StartNewProfile, FE_KeyBoardDone, FE_UpdateCursor, FE_UpdateString), and its leave (0x116440) clears them.
 
 | Registered by | Natives |
 |---|---|
@@ -124,7 +124,7 @@ The front end (`[0x2D199C]`, null in a mission) runs the call in its update, aft
 | 0x124810 | RestartMission 0x124190, ContinueMission 0x1240D0, QuitFromMissionFailed 0x124750 |
 | 0x124920 | SetCurrentObjectives 0x11E280, ClosePauseMenu 0x1234B0, RestartLevel 0x124250, QuitLevel 0x124850, ChangeObjectiveHint 0x11B730 |
 | 0x124F30 | LevelSelect 0x11B890, MissionModeSelect_StartLevel 0x124CF0, UpdateDificulty 0x11B7F0, SelectedDifficulty 0x124F00, DifficultyBack 0x1138F0 |
-| `FrontEndState::enter` 0x20F280 | StartGame 0x20DE00, StartMainMenu 0x1F8EE0, SkipIntroCredits 0x1F8E70, StartMainMenuSkip 0x1F8F00, StartVideo 0x1F8C10, StartVideoPage 0x1F8DB0, StartNewMission 0x20DEF0 |
+| `FrontEndState::Enter` 0x20F280 | StartGame 0x20DE00, StartMainMenu 0x1F8EE0, SkipIntroCredits 0x1F8E70, StartMainMenuSkip 0x1F8F00, StartVideo 0x1F8C10, StartVideoPage 0x1F8DB0, StartNewMission 0x20DEF0 |
 
 Two groups register their own ToggleInvertLook, ToggleCrouchOnOff, ToggleVibration, SetSfxValue and SetMusicValue: the options pages register one set and the in-game pages the other.
 
@@ -140,7 +140,7 @@ The callbacks pick one of the front end's tables by the name's prefix, compared 
 | `FE` | FE+0x2530 (2) | The whole name |
 | Others | FE+0x13A8 (0) | The whole name |
 
-Each table is 4 bytes, then 0x70 entries of 0x14 bytes: type (1 int, 2 float, 5 text of 32 characters), pointer to the bound value, name hash (0xFFFFFFFF where free), bindings, and a count of reads and writes. `FrontEnd::bindVariable` (0x1146A0) binds an int and 0x114560 a text, with the table in EDI and the hash in ESI. A group binds its variables on enter and clears them on leave. SetExternVariable (0x114050) gets the value as text: `atoi` for an int, `atof` for a float, and at most 31 characters for a text; it reads through a null pointer for a name no group has bound.
+Each table is 4 bytes, then 0x70 entries of 0x14 bytes: type (1 int, 2 float, 5 text of 32 characters), pointer to the bound value, name hash (0xFFFFFFFF where free), bindings, and a count of reads and writes. `FrontEnd::BindVariable` (0x1146A0) binds an int and 0x114560 a text, with the table in EDI and the hash in ESI. A group binds its variables on enter and clears them on leave. SetExternVariable (0x114050) gets the value as text: `atoi` for an int, `atof` for a float, and at most 31 characters for a text; it reads through a null pointer for a name no group has bound.
 
 The names the game's code holds:
 
@@ -158,14 +158,14 @@ The names the game's code holds:
 | `AptSetVariable` | `%s._visible` (0 or 1), ControllerDisconnected, LoadOverlayBlack. The HUD sets its variables from 0x13BC74–0x13C019, 0x207B1B and 0x207D01. |
 | `aptGetVariable` (0x101720) | Main._currentframe, `%s._visible`, `%s.%s` |
 
-In a mission, Apt plays only the sniper scope (`sniperhud`), the hit ring (`hitring`), and the pause, mission-failed, mission-complete, loading and controller-disconnected screens. `HUDList::draw` draws the HUD itself. The game's in-mission calls to SetFireRateMode, aptCallReload, SetReticuleType and HealthPacks name methods that no movie on the disc defines; Apt ignores a call to an undefined method, so they do nothing.
+In a mission, Apt plays only the sniper scope (`sniperhud`), the hit ring (`hitring`), and the pause, mission-failed, mission-complete, loading and controller-disconnected screens. `HUDList::Draw` draws the HUD itself. The game's in-mission calls to SetFireRateMode, aptCallReload, SetReticuleType and HealthPacks name methods that no movie on the disc defines; Apt ignores a call to an undefined method, so they do nothing.
 
 Other Apt entry points the game calls:
 
 | Address | Called from | What |
 |---|---|---|
 | 0xE1A00 | 0x25A27 | Called once at game start |
-| 0xE4420 | 0x121EB1 | Called in `FrontEnd::draw`, before `AptDisplay` |
+| 0xE4420 | 0x121EB1 | Called in `FrontEnd::Draw`, before `AptDisplay` |
 | 0xE5880 | | Allocator free |
 | 0xE8630 / 0xE86E0 / 0xE87B0 | | AptValue free-list allocators (0x2F42F4, 0x2F42F8, 0x2F42FC) |
 | `AptString::Create` | | |
@@ -174,10 +174,10 @@ Other Apt entry points the game calls:
 
 ## Pages, groups and states
 
-The game's state objects and the front end's page groups are small vtable objects owned by the game object (`Game::current`, 0x2D45F0).
+The game's state objects and the front end's page groups are small vtable objects owned by the game object (`Game::Current`, 0x2D45F0).
 
 - **Game states** have 9 slots: [0] enter, [1] update, [2] render, [3] leave. The front end runs in `FrontEndState` (vtable 0x295314, at Game+0x20220):
-  - Its enter registers the natives listed under `FrontEndState::enter` above, then calls slot 1 of its 14 groups (0x20F470–0x20F4EB), which sit at +0x0C…+0x40.
+  - Its enter registers the natives listed under `FrontEndState::Enter` above, then calls slot 1 of its 14 groups (0x20F470–0x20F4EB), which sit at +0x0C…+0x40.
   - Its update (0x20ECF0) calls slot 2 of the groups that update.
   - Its leave is 0x20CFC0 (also 0x20D12C).
 - **Page groups** gather the natives and bindings of a feature (difficulty, options, controller, challenge, demo and so on), not of one page. They have 5 slots: [0] 0x1128B0 (empty), [1] enter (registers natives and binds variables), [2] update (0x1128A0 by default, empty), [3] leave (clears its bindings), [4] 0x112890 (empty).
@@ -208,6 +208,6 @@ The game's state objects and the front end's page groups are small vtable object
 - **Showing it:**
   - Setting FE+0x3884 shows it with a transition.
   - Setting FE+0x388C means no page is shown.
-- **The current page** is at FE+0x3840 (`Page`). `FrontEnd::rememberPage` (0x112CA0) copies it to FE+0x3860 (the previous page).
+- **The current page** is at FE+0x3840 (`Page`). `FrontEnd::RememberPage` (0x112CA0) copies it to FE+0x3860 (the previous page).
 - **ActionScript** does most of the navigation, through `FETargetPage` and `FEChangePage`.
 - **Pages the game's own code navigates to:** MainMenu, OptionsMenuXbox, BlackTitleMenu2, memcardslots, VirtualKeyboard, memcardmessage, Empty, FMVPlayer, BlackIntroSequence and Unlocks.

@@ -14,41 +14,41 @@ namespace foundry::i18n
     namespace
     {
         // The table's lookup, thiscall: the string with an ID, or null.
-        using Lookup = GPointer<const char>(InRegister<bjit::guest::Register::ECX, bjit::guest::Address>, std::uint32_t);
+        using LookupSignature = GPointer<const char>(InRegister<bjit::guest::Register::ECX, bjit::guest::Address>, std::uint32_t);
     }
 
     GameText::~GameText()
     {
-        for (const auto& [text, stored] : m_Strings)
+        for (const auto& [text, stored] : strings)
         {
-            GAllocator::free(stored);
+            GAllocator::Free(stored);
         }
-        for (const Buffer& buffer : m_Buffers)
+        for (const Buffer& buffer : buffers)
         {
-            GAllocator::free(buffer.Text);
+            GAllocator::Free(buffer.Text);
         }
     }
 
-    bool GameText::hook(HookGroup& hooks)
+    bool GameText::Hook(HookGroup& hooks)
     {
-        m_Hooked = hooks.hookFunction(black::StringTable::lookup, [this](GOriginal<Lookup>& original, bjit::guest::Address table, std::uint32_t id)
+        hooked = hooks.HookFunction(black::StringTable::Lookup, [this](GOriginal<LookupSignature>& original, bjit::guest::Address table, std::uint32_t id)
         {
-            return this->lookup(id, original(table, id));
+            return this->Lookup(id, original(table, id));
         });
-        if (!m_Hooked)
+        if (!hooked)
         {
-            Logger::warn("i18n: string replacement disabled: StringTable::lookup not found");
+            Logger::Warn("i18n: string replacement disabled: StringTable::lookup not found");
         }
-        return m_Hooked;
+        return hooked;
     }
 
-    bool GameText::bind(std::uint32_t id, std::string key)
+    bool GameText::Bind(std::uint32_t id, std::string key)
     {
         if (key.empty())
         {
             return false;
         }
-        const auto [row, inserted] = m_Rows.try_emplace(id);
+        const auto [row, inserted] = rows.try_emplace(id);
         if (inserted)
         {
             row->second.Key = std::move(key);
@@ -56,13 +56,13 @@ namespace foundry::i18n
         return inserted;
     }
 
-    bool GameText::bindLiteral(std::uint32_t id, std::string text)
+    bool GameText::BindLiteral(std::uint32_t id, std::string text)
     {
         if (text.empty())
         {
             return false;
         }
-        const auto [row, inserted] = m_Rows.try_emplace(id);
+        const auto [row, inserted] = rows.try_emplace(id);
         if (inserted)
         {
             row->second.Literal = std::move(text);
@@ -70,7 +70,7 @@ namespace foundry::i18n
         return inserted;
     }
 
-    bool GameText::bindSubstitution(std::span<const std::uint32_t> ids, Substitution substitution)
+    bool GameText::BindSubstitution(std::span<const std::uint32_t> ids, Substitution substitution)
     {
         if (!substitution.Format)
         {
@@ -78,7 +78,7 @@ namespace foundry::i18n
         }
         for (const std::uint32_t id : ids)
         {
-            const auto [row, inserted] = m_Rows.try_emplace(id);
+            const auto [row, inserted] = rows.try_emplace(id);
             if (!inserted)
             {
                 return false;
@@ -88,14 +88,14 @@ namespace foundry::i18n
         return true;
     }
 
-    GPointer<char> GameText::buffer(std::uint32_t id, std::uint32_t capacity)
+    GPointer<char> GameText::GetBuffer(std::uint32_t id, std::uint32_t capacity)
     {
-        std::scoped_lock lock(m_Mutex);
-        if (capacity == 0 || m_Rows.contains(id))
+        std::scoped_lock lock(mutex);
+        if (capacity == 0 || rows.contains(id))
         {
             return nullptr;
         }
-        std::atomic<const Buffer*>& bucket = m_Buckets[id % m_Buckets.size()];
+        std::atomic<const Buffer*>& bucket = buckets[id % buckets.size()];
         for (const Buffer* buffer = bucket.load(std::memory_order_relaxed); buffer; buffer = buffer->Next)
         {
             if (buffer->ID == id)
@@ -103,75 +103,75 @@ namespace foundry::i18n
                 return buffer->Capacity == capacity ? buffer->Text : nullptr;
             }
         }
-        const GPointer<char> text = GAllocator::allocate<char>(capacity);
+        const GPointer<char> text = GAllocator::Allocate<char>(capacity);
         if (!text)
         {
             return nullptr;
         }
         *text = '\0';
-        const Buffer& added = m_Buffers.emplace_front(Buffer{ id, capacity, text, bucket.load(std::memory_order_relaxed) });
+        const Buffer& added = buffers.emplace_front(Buffer{ id, capacity, text, bucket.load(std::memory_order_relaxed) });
         bucket.store(&added, std::memory_order_release);
         return text;
     }
 
-    GPointer<const char> GameText::lookup(std::uint32_t id, GPointer<const char> original)
+    GPointer<const char> GameText::Lookup(std::uint32_t id, GPointer<const char> original)
     {
-        for (const Buffer* buffer = m_Buckets[id % m_Buckets.size()].load(std::memory_order_acquire); buffer; buffer = buffer->Next)
+        for (const Buffer* buffer = buckets[id % buckets.size()].load(std::memory_order_acquire); buffer; buffer = buffer->Next)
         {
             if (buffer->ID == id)
             {
                 return buffer->Text;
             }
         }
-        const auto found = m_Rows.find(id);
-        if (found == m_Rows.end() || (!original && !found->second.Literal))
+        const auto found = rows.find(id);
+        if (found == rows.end() || (!original && !found->second.Literal))
         {
             return original;
         }
         Row& row = found->second;
-        const GPointer<const char> replacement = row.Expansion ? substitute(id, *row.Expansion, original) : text(row);
+        const GPointer<const char> replacement = row.Expansion ? Substitute(id, *row.Expansion, original) : Text(row);
         return replacement ? replacement : original;
     }
 
-    GPointer<const char> GameText::text(Row& row)
+    GPointer<const char> GameText::Text(Row& row)
     {
-        const std::uint64_t revision = row.Literal ? 1 : m_Catalog.revision();
+        const std::uint64_t revision = row.Literal ? 1 : catalog.GetRevision();
         if (row.Revision.load(std::memory_order_acquire) == revision)
         {
             return GPointer<const char>(row.Text.load(std::memory_order_relaxed));
         }
-        std::scoped_lock lock(m_Mutex);
+        std::scoped_lock lock(mutex);
         bool found = row.Literal.has_value();
-        const std::string value = row.Literal ? *row.Literal : m_Catalog.text({}, row.Key, {}, found);
+        const std::string value = row.Literal ? *row.Literal : catalog.GetText({}, row.Key, {}, found);
         if (!found || value.empty())
         {
             return nullptr;
         }
-        const GPointer<const char> stored = store(value);
+        const GPointer<const char> stored = Store(value);
         if (stored)
         {
-            row.Text.store(stored.address(), std::memory_order_relaxed);
+            row.Text.store(stored.GetAddress(), std::memory_order_relaxed);
             row.Revision.store(revision, std::memory_order_release);
         }
         return stored;
     }
 
-    GPointer<const char> GameText::substitute(std::uint32_t id, BoundSubstitution& row, GPointer<const char> original)
+    GPointer<const char> GameText::Substitute(std::uint32_t id, BoundSubstitution& row, GPointer<const char> original)
     {
         const std::string_view argument = row.Rule.Argument ? row.Rule.Argument(id) : std::string_view();
         if (row.Rule.Argument && argument.empty())
         {
             return nullptr;
         }
-        const std::string_view source(original.get());
-        std::scoped_lock lock(m_Mutex);
-        const std::uint64_t revision = m_Catalog.revision();
+        const std::string_view source(original.Get());
+        std::scoped_lock lock(mutex);
+        const std::uint64_t revision = catalog.GetRevision();
         if (row.Source == source && row.Argument == argument && row.Revision == revision)
         {
             return row.Text;
         }
         const std::string formatted = row.Rule.Format(source, argument);
-        const GPointer<const char> replacement = formatted == source ? nullptr : store(formatted);
+        const GPointer<const char> replacement = formatted == source ? nullptr : Store(formatted);
         if (formatted != source && !replacement)
         {
             return nullptr;
@@ -183,17 +183,17 @@ namespace foundry::i18n
         return replacement;
     }
 
-    GPointer<const char> GameText::store(const std::string& value)
+    GPointer<const char> GameText::Store(const std::string& value)
     {
-        GPointer<char>& stored = m_Strings[value];
+        GPointer<char>& stored = strings[value];
         if (!stored)
         {
-            stored = GAllocator::allocate<char>(static_cast<std::uint32_t>(value.size() + 1));
+            stored = GAllocator::Allocate<char>(static_cast<std::uint32_t>(value.size() + 1));
             if (!stored)
             {
                 return nullptr;
             }
-            std::memcpy(stored.get(), value.c_str(), value.size() + 1);
+            std::memcpy(stored.Get(), value.c_str(), value.size() + 1);
         }
         return stored;
     }

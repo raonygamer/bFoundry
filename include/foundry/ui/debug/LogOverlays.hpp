@@ -43,9 +43,9 @@ namespace foundry::ui::debug
     class FOUNDRY_API LogOverlays
     {
     public:
-        // All outlive it; feed, input and font may be null, without which F8 and F9 do
+        // All outlive it; logFeed, hostInput and nativeFont may be null, without which F8 and F9 do
         // nothing or the overlays draw in the game's font.
-        LogOverlays(FrameEnd& frameEnd, scene::SceneManager& scenes, runner::LogFeed* feed, runner::Input* input, text::NativeFont* font);
+        LogOverlays(FrameEnd& frameEnd, scene::SceneManager& sceneManager, runner::LogFeed* logFeed, runner::Input* hostInput, text::NativeFont* nativeFont);
         LogOverlays(const LogOverlays&) = delete;
         LogOverlays& operator=(const LogOverlays&) = delete;
         ~LogOverlays();
@@ -58,18 +58,18 @@ namespace foundry::ui::debug
             bool Held = false;
         };
 
-        void frame();
+        void Frame();
         // Whether key, toggle's, was pressed since the last frame.
-        bool pressed(Toggle& toggle, input::KeyCode key);
-        void hide(Toggle& toggle);
+        bool Pressed(Toggle& toggle, input::KeyCode key);
+        void Hide(Toggle& toggle);
 
-        scene::SceneManager& m_Scenes;
-        runner::LogFeed* m_Feed;
-        runner::Input* m_Input;
-        text::NativeFont* m_Font;
-        Toggle m_Console;
-        Toggle m_Toasts;
+        scene::SceneManager& scenes;
+        runner::LogFeed* feed;
+        runner::Input* input;
+        text::NativeFont* font;
+        Toggle console;
+        Toggle toasts;
         // Past the first frame, at which debug builds show the toasts.
-        bool m_Started = false;
+        bool started = false;
     };
 }

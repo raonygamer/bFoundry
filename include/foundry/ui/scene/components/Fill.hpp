@@ -13,6 +13,6 @@ namespace foundry::ui::scene
     {
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
 
-        void draw(Painter& painter, Point size) const;
+        void Draw(Painter& painter, Point size) const;
     };
 }

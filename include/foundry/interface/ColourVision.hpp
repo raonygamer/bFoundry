@@ -31,25 +31,25 @@ namespace foundry::interface
         };
 
         // The modes' names, in the menus' capitals, in their order.
-        static std::vector<std::string> names();
+        static std::vector<std::string> GetNames();
 
-        // presentation may be null, where bRunner does not show the frames.
-        explicit ColourVision(runner::Presentation* presentation) noexcept :
-            m_Presentation(presentation)
+        // display may be null, where bRunner does not show the frames.
+        explicit ColourVision(runner::Presentation* display) noexcept :
+            presentation(display)
         {
         }
 
-        Mode mode() const noexcept
+        Mode GetMode() const noexcept
         {
-            return m_Mode;
+            return mode;
         }
 
-        void setMode(std::int32_t mode);
+        void SetMode(std::int32_t modeNumber);
 
     private:
-        static std::optional<std::array<float, 9>> matrix(Mode mode);
+        static std::optional<std::array<float, 9>> Matrix(Mode mode);
 
-        runner::Presentation* m_Presentation;
-        Mode m_Mode = Off;
+        runner::Presentation* presentation;
+        Mode mode = Off;
     };
 }

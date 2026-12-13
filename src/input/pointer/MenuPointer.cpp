@@ -14,7 +14,7 @@ namespace foundry::input
     namespace
     {
 
-        bool startsWith(std::string_view page, std::string_view prefix)
+        bool StartsWith(std::string_view page, std::string_view prefix)
         {
             return page.size() >= prefix.size() && std::ranges::equal(page.substr(0, prefix.size()), prefix, [](unsigned char a, unsigned char b)
             {
@@ -23,80 +23,80 @@ namespace foundry::input
         }
 
         // Whether the page is a menu, rather than a film the front end plays.
-        bool interactive(std::string_view page)
+        bool IsInteractive(std::string_view page)
         {
             constexpr std::string_view Films[] = { "FMVPlayer", "BootSequence", "IntroCredits", "BlackIntroSequence" };
             return !page.empty() && std::ranges::none_of(Films, [page](std::string_view film)
             {
-                return startsWith(page, film);
+                return StartsWith(page, film);
             });
         }
 
-        bool acceptsInput(const black::FrontEnd& frontEnd)
+        bool AcceptsInput(const black::FrontEnd& frontEnd)
         {
-            return frontEnd.takesInput() && frontEnd.Leaving == 0;
+            return frontEnd.TakesInput() && frontEnd.Leaving == 0;
         }
 
         // The pointer, from 0 to 1 over the picture, on the page's stage.
-        bool toStage(const black::FrontEnd& frontEnd, float& x, float& y)
+        bool ToStage(const black::FrontEnd& frontEnd, float& x, float& y)
         {
-            const black::Display* display = black::Display::get();
+            const black::Display* display = black::Display::Get();
             if (!display || display->Width <= 0 || display->Height <= 0 || !(frontEnd.StageScaleX > 0.f && frontEnd.StageScaleY > 0.f))
             {
                 return false;
             }
             const float scaleX = frontEnd.StageScaleX / static_cast<float>(display->Width);
             const float scaleY = frontEnd.StageScaleY / static_cast<float>(display->Height);
-            x = x / scaleX - (display->Wide != 0 ? ui::ClipGeometry::stageInset() : 0.f);
+            x = x / scaleX - (display->Wide != 0 ? ui::ClipGeometry::GetStageInset() : 0.f);
             y /= scaleY;
             return true;
         }
     }
 
-    MenuPointer::MenuPointer(DesktopWindow& window, KeyboardPad& pad) :
-        m_Window(window),
-        m_Pad(pad)
+    MenuPointer::MenuPointer(DesktopWindow& desktopWindow, KeyboardPad& keyboardPad) :
+        window(desktopWindow),
+        pad(keyboardPad)
     {
     }
 
-    bool MenuPointer::install(ui::FrontEndUpdate& frontEnd)
+    bool MenuPointer::Install(ui::FrontEndUpdate& frontEnd)
     {
-        return frontEnd.add("the menus' pointer", [this](black::FrontEnd& page)
+        return frontEnd.Add("the menus' pointer", [this](black::FrontEnd& page)
         {
-            update(page);
+            Update(page);
         });
     }
 
-    void MenuPointer::update(black::FrontEnd& frontEnd)
+    void MenuPointer::Update(black::FrontEnd& frontEnd)
     {
         // While the runtime's scenes take the input, the window stays in menu mode for their
         // pointer, which the scene stack also asks for at the frame's end: the two never
         // disagree, which would hide and show the cursor each frame.
-        const bool suspended = m_Suspended && m_Suspended();
-        const bool menu = interactive(frontEnd.page());
-        m_Window.setMenu(menu || suspended);
-        const std::int32_t wheel = m_Window.takeWheel();
-        bool down = false;
-        const std::optional<std::array<float, 2>> pointer = menu && !suspended ? m_Window.visible(down) : std::nullopt;
-        const bool click = down && !m_Down;
-        m_Down = down;
+        const bool suspendedNow = suspended && suspended();
+        const bool menu = IsInteractive(frontEnd.GetPage());
+        window.SetMenu(menu || suspendedNow);
+        const std::int32_t wheel = window.TakeWheel();
+        bool buttonDown = false;
+        const std::optional<std::array<float, 2>> pointer = menu && !suspendedNow ? window.Visible(buttonDown) : std::nullopt;
+        const bool click = buttonDown && !down;
+        down = buttonDown;
         if (pointer && frontEnd.WaitingForStart != 0 && click)
         {
-            m_Pad.tapConfirm();
+            pad.TapConfirm();
         }
-        if (!pointer || frontEnd.WaitingForStart != 0 || !acceptsInput(frontEnd))
+        if (!pointer || frontEnd.WaitingForStart != 0 || !AcceptsInput(frontEnd))
         {
-            m_Navigation.reset();
+            navigation.Reset();
             return;
         }
         float x = (*pointer)[0];
         float y = (*pointer)[1];
-        if (!toStage(frontEnd, x, y))
+        if (!ToStage(frontEnd, x, y))
         {
-            m_Navigation.reset();
+            navigation.Reset();
             return;
         }
-        if (const black::MenuInput command = m_Navigation.update(m_Geometry, x, y, down, click, wheel, frontEnd.Input != black::MenuInput::None); command != black::MenuInput::None)
+        if (const black::MenuInput command = navigation.Update(geometry, x, y, buttonDown, click, wheel, frontEnd.Input != black::MenuInput::None); command != black::MenuInput::None)
         {
             frontEnd.Input = command;
         }

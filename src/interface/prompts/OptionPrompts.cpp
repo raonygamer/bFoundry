@@ -24,42 +24,42 @@ namespace foundry::interface
         constexpr std::array<CommandInput, 2> Inputs = { { { "menu_apply_key", "F", 2 }, { "menu_defaults_key", "R", 3 } } };
     }
 
-    OptionPrompts::OptionPrompts(input::Controls& controls, const MenuLegends& legends, Settings& settings) :
-        m_Controls(controls),
-        m_Legends(legends)
+    OptionPrompts::OptionPrompts(input::Controls& playerControls, const MenuLegends& menuLegends, Settings& settings) :
+        controls(playerControls),
+        legends(menuLegends)
     {
         for (std::size_t index = 0; index < Inputs.size(); ++index)
         {
-            m_Keys[index] = input::DesktopKeys::code(settings.text("interface", Inputs[index].Setting, Inputs[index].Key));
-            if (m_Keys[index] == 0)
+            keys[index] = input::DesktopKeys::Code(settings.Text("interface", Inputs[index].Setting, Inputs[index].Key));
+            if (keys[index] == 0)
             {
-                m_Keys[index] = input::DesktopKeys::code(Inputs[index].Key);
+                keys[index] = input::DesktopKeys::Code(Inputs[index].Key);
             }
         }
     }
 
-    std::int32_t OptionPrompts::button(ui::options::OptionCommand command) const
+    std::int32_t OptionPrompts::Button(ui::options::OptionCommand command) const
     {
-        return m_Controls.bindings().layout().physical(Inputs[static_cast<std::size_t>(command)].Action);
+        return controls.GetBindings().GetLayout().Physical(Inputs[static_cast<std::size_t>(command)].Action);
     }
 
-    bool OptionPrompts::held(ui::options::OptionCommand command) const
+    bool OptionPrompts::Held(ui::options::OptionCommand command) const
     {
-        return m_Controls.keys().held(m_Keys[static_cast<std::size_t>(command)]) || m_Controls.ports().held(button(command));
+        return controls.GetKeys().Held(keys[static_cast<std::size_t>(command)]) || controls.GetPorts().Held(Button(command));
     }
 
-    std::uint32_t OptionPrompts::glyph(ui::options::OptionCommand command) const
+    std::uint32_t OptionPrompts::Glyph(ui::options::OptionCommand command) const
     {
-        return m_Legends.glyph(button(command), "K:" + m_Controls.keys().label(m_Keys[static_cast<std::size_t>(command)]));
+        return legends.Glyph(Button(command), "K:" + controls.GetKeys().Label(keys[static_cast<std::size_t>(command)]));
     }
 
-    bool OptionPrompts::held(std::string_view key, std::int32_t button) const
+    bool OptionPrompts::Held(std::string_view key, std::int32_t button) const
     {
-        return m_Controls.keys().held(input::DesktopKeys::code(key)) || m_Controls.ports().held(button);
+        return controls.GetKeys().Held(input::DesktopKeys::Code(key)) || controls.GetPorts().Held(button);
     }
 
-    std::uint32_t OptionPrompts::glyph(std::int32_t button, std::string_view key) const
+    std::uint32_t OptionPrompts::Glyph(std::int32_t button, std::string_view key) const
     {
-        return m_Legends.glyph(button, key);
+        return legends.Glyph(button, key);
     }
 }

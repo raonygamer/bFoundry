@@ -5,7 +5,7 @@
 namespace foundry::input
 {
     // A trigger's positional feedback has ten zones of travel and eight levels of force.
-    void DualSense::resistance(std::uint8_t* effect, std::int32_t strength, std::int32_t point, AimMode mode)
+    void DualSense::Resistance(std::uint8_t* effect, std::int32_t strength, std::int32_t point, AimMode mode)
     {
         if (strength == 0 || mode == AimMode::Off)
         {
@@ -48,7 +48,7 @@ namespace foundry::input
         }
     }
 
-    void DualSense::fireEffect(std::uint8_t* effect, const TriggerProfile& profile, bool firing, bool heldPastBreak)
+    void DualSense::FireEffect(std::uint8_t* effect, const TriggerProfile& profile, bool firing, bool heldPastBreak)
     {
         if (profile.FireShape == FireMode::Off)
         {
@@ -76,7 +76,7 @@ namespace foundry::input
         else if (profile.Fire != 0 && !(heldPastBreak && profile.FireShape == FireMode::Kick && profile.Recoil != 0 && profile.Duration != 0))
         {
             // The wall is felt on the pull; once it breaks, the motor rests between kicks.
-            resistance(effect, profile.Fire, profile.FirePoint, AimMode::Constant);
+            Resistance(effect, profile.Fire, profile.FirePoint, AimMode::Constant);
         }
     }
 }

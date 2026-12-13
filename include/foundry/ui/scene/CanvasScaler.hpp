@@ -18,8 +18,8 @@ namespace foundry::ui::scene
     // its slot from its layout, filling its parent's unless that says otherwise; its children
     // are placed in the canvas each by its own layout.
     //
-    // The canvas's size is its node's children's units across its slot (contentSpace's Scale
-    // into the slot's size), and a canvas unit is unitPixels of a child's pixels. A window
+    // The canvas's size is its node's children's units across its slot (ContentSpace's Scale
+    // into the slot's size), and a canvas unit is UnitPixels of a child's pixels. A window
     // resized keeps the canvas's size and lays nothing out, other than in Pixels mode.
     struct FOUNDRY_API CanvasScaler
     {
@@ -50,7 +50,7 @@ namespace foundry::ui::scene
         bool FollowsUIScale = true;
 
         // Takes the slot it is given: it measures nothing.
-        Point measure(const NodeTree& tree, NodeID node) const;
-        void arrange(NodeTree& tree, NodeID node, Rect content) const;
+        Point Measure(const NodeTree& tree, NodeID node) const;
+        void Arrange(NodeTree& tree, NodeID node, Rect content) const;
     };
 }

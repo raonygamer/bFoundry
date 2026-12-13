@@ -35,11 +35,11 @@ namespace black
         // Set while it is in use.
         std::uint8_t Active;
 
-        FOUNDRY_API static GPointer<GPointer<Camera>>::Resolved current;
+        FOUNDRY_API static GPointer<GPointer<Camera>>::Resolved Current;
 
-        static Camera* get() noexcept
+        static Camera* Get() noexcept
         {
-            return current->get();
+            return Current->Get();
         }
     };
 
@@ -88,12 +88,12 @@ namespace black
         GPointer<const CameraView> Target;
 
         // Moves the camera in EDI to its target's view, once a frame (0xD2F40). Plain ret.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<GameCamera>>)>::Resolved update;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<GameCamera>>)>::Resolved Update;
 
         // Its frame, where it has one.
-        CameraFrame* frame() const noexcept
+        CameraFrame* GetFrame() const noexcept
         {
-            return Render && Render->Frame ? Render->Frame.get() : nullptr;
+            return Render && Render->Frame ? Render->Frame.Get() : nullptr;
         }
     };
 

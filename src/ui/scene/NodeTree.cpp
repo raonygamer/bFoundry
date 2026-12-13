@@ -10,13 +10,13 @@ namespace foundry::ui::scene
     {
         constexpr std::uint32_t RootIndex = 0;
 
-        float clamped(float value, float minimum, float maximum) noexcept
+        float Clamped(float value, float minimum, float maximum) noexcept
         {
             return std::max(std::min(value, maximum), minimum);
         }
 
         // What a node of length on an axis wants, content being its children's or its own.
-        float wanted(const Length& length, float content) noexcept
+        float Wanted(const Length& length, float content) noexcept
         {
             return length.Type == Length::Mode::Fixed ? length.Value : content;
         }
@@ -25,130 +25,130 @@ namespace foundry::ui::scene
 
     NodeTree::NodeTree()
     {
-        m_Root = create({}, "root");
+        root = Create({}, "root");
     }
 
     NodeTree::~NodeTree() = default;
 
-    NodeID NodeTree::create(NodeID parent, std::string_view name)
+    NodeID NodeTree::Create(NodeID parent, std::string_view name)
     {
         std::uint32_t index;
-        if (!m_Free.empty())
+        if (!free.empty())
         {
-            index = m_Free.back();
-            m_Free.pop_back();
+            index = free.back();
+            free.pop_back();
         }
         else
         {
-            index = static_cast<std::uint32_t>(m_Nodes.size());
-            m_Nodes.emplace_back();
-            m_Names.emplace_back();
-            m_Layouts.emplace_back();
-            m_Transforms.emplace_back();
-            m_ContentSizes.emplace_back();
-            m_Measured.emplace_back();
-            m_Slots.emplace_back();
-            m_Worlds.emplace_back();
-            m_Opacities.emplace_back();
-            m_Colours.emplace_back();
-            m_Spaces.emplace_back();
+            index = static_cast<std::uint32_t>(nodes.size());
+            nodes.emplace_back();
+            names.emplace_back();
+            layouts.emplace_back();
+            transforms.emplace_back();
+            contentSizes.emplace_back();
+            measured.emplace_back();
+            slots.emplace_back();
+            worlds.emplace_back();
+            opacities.emplace_back();
+            colours.emplace_back();
+            spaces.emplace_back();
         }
-        Record& made = m_Nodes[index];
+        Record& made = nodes[index];
         made = Record{ .Generation = made.Generation, .Alive = true };
-        m_Names[index] = name;
-        m_Layouts[index] = {};
-        m_Transforms[index] = {};
-        m_ContentSizes[index] = {};
-        m_Measured[index] = {};
-        m_Slots[index] = {};
-        m_Worlds[index] = {};
-        m_Opacities[index] = 1.f;
-        m_Colours[index] = {};
-        m_Spaces[index] = {};
+        names[index] = name;
+        layouts[index] = {};
+        transforms[index] = {};
+        contentSizes[index] = {};
+        measured[index] = {};
+        slots[index] = {};
+        worlds[index] = {};
+        opacities[index] = 1.f;
+        colours[index] = {};
+        spaces[index] = {};
         if (parent)
         {
-            link(index, parent.Index, m_Nodes[parent.Index].LastChild);
+            Link(index, parent.Index, nodes[parent.Index].LastChild);
         }
-        markLayout(index);
-        markTransform(index);
-        m_DrawingChanged = true;
+        MarkLayout(index);
+        MarkTransform(index);
+        drawingChanged = true;
         return { index, made.Generation };
     }
 
-    void NodeTree::destroy(NodeID node)
+    void NodeTree::Destroy(NodeID node)
     {
-        if (!alive(node) || node.Index == RootIndex)
+        if (!IsAlive(node) || node.Index == RootIndex)
         {
             return;
         }
         // Its children first, while they are still linked.
-        while (m_Nodes[node.Index].FirstChild != NodeID::NoIndex)
+        while (nodes[node.Index].FirstChild != NodeID::NoIndex)
         {
-            destroy(idOf(m_Nodes[node.Index].FirstChild));
+            Destroy(IDOf(nodes[node.Index].FirstChild));
         }
-        for (std::size_t type = 0; type < m_Storages.size(); type++)
+        for (std::size_t type = 0; type < storages.size(); type++)
         {
-            if (!m_Storages[type])
+            if (!storages[type])
             {
                 continue;
             }
-            if (const std::uint32_t index = m_Storages[type]->indexOf(node.Index); index != ComponentStorage::None)
+            if (const std::uint32_t index = storages[type]->IndexOf(node.Index); index != ComponentStorage::None)
             {
-                removeComponent(static_cast<std::uint16_t>(type), node.Index, index);
+                RemoveComponent(static_cast<std::uint16_t>(type), node.Index, index);
             }
         }
-        Record& gone = m_Nodes[node.Index];
-        unlink(node.Index);
-        markLayout(gone.Parent);
+        Record& gone = nodes[node.Index];
+        Unlink(node.Index);
+        MarkLayout(gone.Parent);
         gone.Alive = false;
         gone.Generation++;
-        m_Names[node.Index].clear();
-        m_Free.push_back(node.Index);
-        m_DrawingChanged = true;
+        names[node.Index].clear();
+        free.push_back(node.Index);
+        drawingChanged = true;
     }
 
-    bool NodeTree::moveBefore(NodeID node, NodeID sibling)
+    bool NodeTree::MoveBefore(NodeID node, NodeID sibling)
     {
-        if (!siblings(node, sibling))
+        if (!Siblings(node, sibling))
         {
             return false;
         }
-        const std::uint32_t parent = m_Nodes[node.Index].Parent;
-        unlink(node.Index);
-        link(node.Index, parent, m_Nodes[sibling.Index].Previous);
-        markLayout(parent);
-        markTransform(node.Index);
-        m_DrawingChanged = true;
+        const std::uint32_t parent = nodes[node.Index].Parent;
+        Unlink(node.Index);
+        Link(node.Index, parent, nodes[sibling.Index].Previous);
+        MarkLayout(parent);
+        MarkTransform(node.Index);
+        drawingChanged = true;
         return true;
     }
 
-    bool NodeTree::moveAfter(NodeID node, NodeID sibling)
+    bool NodeTree::MoveAfter(NodeID node, NodeID sibling)
     {
-        if (!siblings(node, sibling))
+        if (!Siblings(node, sibling))
         {
             return false;
         }
-        const std::uint32_t parent = m_Nodes[node.Index].Parent;
-        unlink(node.Index);
-        link(node.Index, parent, sibling.Index);
-        markLayout(parent);
-        markTransform(node.Index);
-        m_DrawingChanged = true;
+        const std::uint32_t parent = nodes[node.Index].Parent;
+        Unlink(node.Index);
+        Link(node.Index, parent, sibling.Index);
+        MarkLayout(parent);
+        MarkTransform(node.Index);
+        drawingChanged = true;
         return true;
     }
 
-    bool NodeTree::siblings(NodeID node, NodeID sibling) const noexcept
+    bool NodeTree::Siblings(NodeID node, NodeID sibling) const noexcept
     {
-        return alive(node) && alive(sibling) && node.Index != sibling.Index && node.Index != RootIndex && m_Nodes[node.Index].Parent == m_Nodes[sibling.Index].Parent;
+        return IsAlive(node) && IsAlive(sibling) && node.Index != sibling.Index && node.Index != RootIndex && nodes[node.Index].Parent == nodes[sibling.Index].Parent;
     }
 
-    void NodeTree::unlink(std::uint32_t node) noexcept
+    void NodeTree::Unlink(std::uint32_t node) noexcept
     {
-        Record& gone = m_Nodes[node];
-        Record& above = m_Nodes[gone.Parent];
+        Record& gone = nodes[node];
+        Record& above = nodes[gone.Parent];
         if (gone.Previous != NodeID::NoIndex)
         {
-            m_Nodes[gone.Previous].Next = gone.Next;
+            nodes[gone.Previous].Next = gone.Next;
         }
         else
         {
@@ -156,7 +156,7 @@ namespace foundry::ui::scene
         }
         if (gone.Next != NodeID::NoIndex)
         {
-            m_Nodes[gone.Next].Previous = gone.Previous;
+            nodes[gone.Next].Previous = gone.Previous;
         }
         else
         {
@@ -166,16 +166,16 @@ namespace foundry::ui::scene
         gone.Next = NodeID::NoIndex;
     }
 
-    void NodeTree::link(std::uint32_t node, std::uint32_t parent, std::uint32_t previous) noexcept
+    void NodeTree::Link(std::uint32_t node, std::uint32_t parent, std::uint32_t previous) noexcept
     {
-        Record& linked = m_Nodes[node];
-        Record& above = m_Nodes[parent];
+        Record& linked = nodes[node];
+        Record& above = nodes[parent];
         linked.Parent = parent;
         linked.Previous = previous;
-        linked.Next = previous != NodeID::NoIndex ? m_Nodes[previous].Next : above.FirstChild;
+        linked.Next = previous != NodeID::NoIndex ? nodes[previous].Next : above.FirstChild;
         if (previous != NodeID::NoIndex)
         {
-            m_Nodes[previous].Next = node;
+            nodes[previous].Next = node;
         }
         else
         {
@@ -183,7 +183,7 @@ namespace foundry::ui::scene
         }
         if (linked.Next != NodeID::NoIndex)
         {
-            m_Nodes[linked.Next].Previous = node;
+            nodes[linked.Next].Previous = node;
         }
         else
         {
@@ -191,7 +191,7 @@ namespace foundry::ui::scene
         }
     }
 
-    NodeID NodeTree::find(NodeID from, std::string_view path) const noexcept
+    NodeID NodeTree::Find(NodeID from, std::string_view path) const noexcept
     {
         NodeID at = from;
         while (at && !path.empty())
@@ -199,310 +199,310 @@ namespace foundry::ui::scene
             const std::size_t slash = path.find('/');
             const std::string_view step = path.substr(0, slash);
             path = slash == std::string_view::npos ? std::string_view{} : path.substr(slash + 1);
-            NodeID child = firstChild(at);
-            while (child && m_Names[child.Index] != step)
+            NodeID child = FirstChild(at);
+            while (child && names[child.Index] != step)
             {
-                child = nextSibling(child);
+                child = NextSibling(child);
             }
             at = child;
         }
         return at;
     }
 
-    void NodeTree::setContentSize(NodeID node, Point size) noexcept
+    void NodeTree::SetContentSize(NodeID node, Point size) noexcept
     {
-        if (m_ContentSizes[node.Index] != size)
+        if (contentSizes[node.Index] != size)
         {
-            m_ContentSizes[node.Index] = size;
-            markLayout(node.Index);
+            contentSizes[node.Index] = size;
+            MarkLayout(node.Index);
         }
     }
 
-    void NodeTree::place(NodeID child, const Rect& slot) noexcept
+    void NodeTree::Place(NodeID child, const Rect& slot) noexcept
     {
-        Rect& current = m_Slots[child.Index];
+        Rect& current = slots[child.Index];
         if (current == slot)
         {
             return;
         }
         const bool resized = current.Width != slot.Width || current.Height != slot.Height;
         current = slot;
-        markTransform(child.Index);
+        MarkTransform(child.Index);
         if (resized)
         {
             // Its children are placed again in its new size; nothing above it changes.
-            m_Nodes[child.Index].LayoutChanged = true;
+            nodes[child.Index].LayoutChanged = true;
         }
     }
 
-    void NodeTree::overlay(NodeID node, const Rect& content) noexcept
+    void NodeTree::Overlay(NodeID node, const Rect& content) noexcept
     {
-        for (std::uint32_t child = m_Nodes[node.Index].FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+        for (std::uint32_t child = nodes[node.Index].FirstChild; child != NodeID::NoIndex; child = nodes[child].Next)
         {
-            overlayChild(child, content);
+            OverlayChild(child, content);
         }
     }
 
-    void NodeTree::overlayAbsolute(NodeID node, const Rect& content) noexcept
+    void NodeTree::OverlayAbsolute(NodeID node, const Rect& content) noexcept
     {
-        for (std::uint32_t child = m_Nodes[node.Index].FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+        for (std::uint32_t child = nodes[node.Index].FirstChild; child != NodeID::NoIndex; child = nodes[child].Next)
         {
-            if (m_Layouts[child].Absolute)
+            if (layouts[child].Absolute)
             {
-                overlayChild(child, content);
+                OverlayChild(child, content);
             }
         }
     }
 
-    void NodeTree::overlayChild(std::uint32_t child, const Rect& content) noexcept
+    void NodeTree::OverlayChild(std::uint32_t child, const Rect& content) noexcept
     {
-        const Layout& layout = m_Layouts[child];
+        const Layout& layout = layouts[child];
         const Point available = { std::max(content.Width - layout.Margin.Left - layout.Margin.Right, 0.f), std::max(content.Height - layout.Margin.Top - layout.Margin.Bottom, 0.f) };
-        const Point measured = m_Measured[child];
-        const Point size = { std::max(clamped(layout.Width.resolve(measured.X, available.X, content.Width), layout.Minimum.X, layout.Maximum.X), 0.f), std::max(clamped(layout.Height.resolve(measured.Y, available.Y, content.Height), layout.Minimum.Y, layout.Maximum.Y), 0.f) };
-        place(idOf(child), { content.X + layout.Margin.Left + layout.Align.X * (available.X - size.X), content.Y + layout.Margin.Top + layout.Align.Y * (available.Y - size.Y), size.X, size.Y });
+        const Point natural = measured[child];
+        const Point size = { std::max(Clamped(layout.Width.Resolve(natural.X, available.X, content.Width), layout.Minimum.X, layout.Maximum.X), 0.f), std::max(Clamped(layout.Height.Resolve(natural.Y, available.Y, content.Height), layout.Minimum.Y, layout.Maximum.Y), 0.f) };
+        Place(IDOf(child), { content.X + layout.Margin.Left + layout.Align.X * (available.X - size.X), content.Y + layout.Margin.Top + layout.Align.Y * (available.Y - size.Y), size.X, size.Y });
     }
 
-    void NodeTree::setContentSpace(NodeID node, const ContentSpace& space) noexcept
+    void NodeTree::SetContentSpace(NodeID node, const ContentSpace& space) noexcept
     {
-        if (m_Spaces[node.Index] != space)
+        if (spaces[node.Index] != space)
         {
-            m_Spaces[node.Index] = space;
-            markTransform(node.Index);
+            spaces[node.Index] = space;
+            MarkTransform(node.Index);
         }
     }
 
-    float NodeTree::unitPixels(NodeID node) const noexcept
+    float NodeTree::UnitPixels(NodeID node) const noexcept
     {
-        float pixels = m_Surface.PixelsPerUnit;
-        for (std::uint32_t at = m_Nodes[node.Index].Parent; at != NodeID::NoIndex; at = m_Nodes[at].Parent)
+        float pixels = surface.PixelsPerUnit;
+        for (std::uint32_t at = nodes[node.Index].Parent; at != NodeID::NoIndex; at = nodes[at].Parent)
         {
-            pixels *= m_Spaces[at].Scale;
+            pixels *= spaces[at].Scale;
         }
         return pixels;
     }
 
-    bool NodeTree::update(const Surface& surface)
+    bool NodeTree::Update(const Surface& latest)
     {
-        if (surface.Size != m_Surface.Size)
+        if (latest.Size != surface.Size)
         {
-            markLayout(RootIndex);
+            MarkLayout(RootIndex);
         }
-        const bool scaled = surface.PixelsPerUnit != m_Surface.PixelsPerUnit || surface.UIScale != m_Surface.UIScale;
-        const bool measured = surface.Text != m_Surface.Text;
-        if (scaled || measured)
+        const bool scaled = latest.PixelsPerUnit != surface.PixelsPerUnit || latest.UIScale != surface.UIScale;
+        const bool remeasured = latest.Text != surface.Text;
+        if (scaled || remeasured)
         {
             // Those that size their space by them, as canvas scalers do, and those that
             // measure their text.
-            for (const std::unique_ptr<ComponentStorage>& storage : m_Storages)
+            for (const std::unique_ptr<ComponentStorage>& storage : storages)
             {
-                if (storage && ((scaled && storage->followsSurface()) || (measured && storage->sizes())))
+                if (storage && ((scaled && storage->FollowsSurface()) || (remeasured && storage->Sizes())))
                 {
-                    for (std::uint32_t index = 0; index < storage->size(); index++)
+                    for (std::uint32_t index = 0; index < storage->GetSize(); index++)
                     {
-                        markLayout(storage->ownerAt(index));
+                        MarkLayout(storage->OwnerAt(index));
                     }
                 }
             }
         }
-        m_Surface = surface;
-        if (m_Nodes[RootIndex].LayoutChanged)
+        surface = latest;
+        if (nodes[RootIndex].LayoutChanged)
         {
-            measure(RootIndex);
-            place(m_Root, { 0.f, 0.f, surface.Size.X, surface.Size.Y });
-            arrange(RootIndex);
+            Measure(RootIndex);
+            Place(root, { 0.f, 0.f, latest.Size.X, latest.Size.Y });
+            Arrange(RootIndex);
         }
-        if (m_Nodes[RootIndex].TransformChanged)
+        if (nodes[RootIndex].TransformChanged)
         {
-            transformTree(RootIndex, {}, 1.f, {}, true, false);
+            TransformTree(RootIndex, {}, 1.f, {}, true, false);
         }
-        return m_DrawingChanged;
+        return drawingChanged;
     }
 
-    void NodeTree::draw(Painter& painter)
+    void NodeTree::Draw(Painter& painter)
     {
-        drawTree(RootIndex, painter);
-        painter.setTransform({});
-        painter.setOpacity(1.f);
-        painter.setColourTransform({});
-        m_DrawingChanged = false;
+        DrawTree(RootIndex, painter);
+        painter.SetTransform({});
+        painter.SetOpacity(1.f);
+        painter.SetColourTransform({});
+        drawingChanged = false;
     }
 
-    void NodeTree::removeComponent(std::uint16_t type, std::uint32_t node, std::uint32_t index) noexcept
+    void NodeTree::RemoveComponent(std::uint16_t type, std::uint32_t node, std::uint32_t index) noexcept
     {
-        Record& owner = m_Nodes[node];
+        Record& owner = nodes[node];
         if (owner.Drawer == type)
         {
             owner.Drawer = NoType;
-            if (m_Storages[type]->sizes())
+            if (storages[type]->Sizes())
             {
-                markLayout(node);
+                MarkLayout(node);
             }
         }
         if (owner.Arranger == type)
         {
             owner.Arranger = NoType;
-            markLayout(node);
+            MarkLayout(node);
         }
-        m_Storages[type]->removeAt(index);
-        m_DrawingChanged = true;
+        storages[type]->RemoveAt(index);
+        drawingChanged = true;
     }
 
-    void NodeTree::dropStorage(std::uint16_t type) noexcept
+    void NodeTree::DropStorage(std::uint16_t type) noexcept
     {
-        ComponentStorage& storage = *m_Storages[type];
-        while (storage.size() != 0)
+        ComponentStorage& storage = *storages[type];
+        while (storage.GetSize() != 0)
         {
-            const auto last = static_cast<std::uint32_t>(storage.size() - 1);
-            removeComponent(type, storage.ownerAt(last), last);
+            const auto last = static_cast<std::uint32_t>(storage.GetSize() - 1);
+            RemoveComponent(type, storage.OwnerAt(last), last);
         }
-        m_Storages[type].reset();
+        storages[type].reset();
     }
 
-    void NodeTree::markLayout(std::uint32_t node) noexcept
+    void NodeTree::MarkLayout(std::uint32_t node) noexcept
     {
         // Up to where it is already marked, as everything above that is.
-        for (std::uint32_t at = node; at != NodeID::NoIndex && !m_Nodes[at].LayoutChanged; at = m_Nodes[at].Parent)
+        for (std::uint32_t at = node; at != NodeID::NoIndex && !nodes[at].LayoutChanged; at = nodes[at].Parent)
         {
-            m_Nodes[at].LayoutChanged = true;
+            nodes[at].LayoutChanged = true;
         }
     }
 
-    void NodeTree::markTransform(std::uint32_t node) noexcept
+    void NodeTree::MarkTransform(std::uint32_t node) noexcept
     {
-        m_Nodes[node].OwnTransformChanged = true;
-        for (std::uint32_t at = node; at != NodeID::NoIndex && !m_Nodes[at].TransformChanged; at = m_Nodes[at].Parent)
+        nodes[node].OwnTransformChanged = true;
+        for (std::uint32_t at = node; at != NodeID::NoIndex && !nodes[at].TransformChanged; at = nodes[at].Parent)
         {
-            m_Nodes[at].TransformChanged = true;
+            nodes[at].TransformChanged = true;
         }
     }
 
-    Point NodeTree::measure(std::uint32_t node)
+    Point NodeTree::Measure(std::uint32_t node)
     {
-        const Record& measuring = m_Nodes[node];
+        const Record& measuring = nodes[node];
         if (!measuring.LayoutChanged)
         {
-            return m_Measured[node];
+            return measured[node];
         }
         Point content;
-        for (std::uint32_t child = measuring.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+        for (std::uint32_t child = measuring.FirstChild; child != NodeID::NoIndex; child = nodes[child].Next)
         {
-            const Point wants = measure(child) + m_Layouts[child].Margin.total();
+            const Point wants = Measure(child) + layouts[child].Margin.GetTotal();
             // Measured for its own slot, not its parent's.
-            if (!m_Layouts[child].Absolute)
+            if (!layouts[child].Absolute)
             {
                 content = { std::max(content.X, wants.X), std::max(content.Y, wants.Y) };
             }
         }
         // In its own units.
-        content = content * m_Spaces[node].Scale;
+        content = content * spaces[node].Scale;
         if (measuring.Arranger != NoType)
         {
-            const ComponentStorage& arranger = *m_Storages[measuring.Arranger];
-            content = arranger.measureAt(arranger.indexOf(node), *this, idOf(node));
+            const ComponentStorage& arranger = *storages[measuring.Arranger];
+            content = arranger.MeasureAt(arranger.IndexOf(node), *this, IDOf(node));
         }
         // Its own content, its text or image, which its children may outgrow.
-        Point own = m_ContentSizes[node];
-        if (measuring.Drawer != NoType && m_Storages[measuring.Drawer]->sizes())
+        Point own = contentSizes[node];
+        if (measuring.Drawer != NoType && storages[measuring.Drawer]->Sizes())
         {
-            const ComponentStorage& drawer = *m_Storages[measuring.Drawer];
-            own = drawer.contentSizeAt(drawer.indexOf(node), *this);
+            const ComponentStorage& drawer = *storages[measuring.Drawer];
+            own = drawer.ContentSizeAt(drawer.IndexOf(node), *this);
         }
         content = { std::max(content.X, own.X), std::max(content.Y, own.Y) };
-        const Layout& layout = m_Layouts[node];
-        content = content + layout.Padding.total();
-        const Point wants = { clamped(wanted(layout.Width, content.X), layout.Minimum.X, layout.Maximum.X), clamped(wanted(layout.Height, content.Y), layout.Minimum.Y, layout.Maximum.Y) };
-        m_Measured[node] = wants;
+        const Layout& layout = layouts[node];
+        content = content + layout.Padding.GetTotal();
+        const Point wants = { Clamped(Wanted(layout.Width, content.X), layout.Minimum.X, layout.Maximum.X), Clamped(Wanted(layout.Height, content.Y), layout.Minimum.Y, layout.Maximum.Y) };
+        measured[node] = wants;
         return wants;
     }
 
-    void NodeTree::arrange(std::uint32_t node)
+    void NodeTree::Arrange(std::uint32_t node)
     {
-        Record& arranging = m_Nodes[node];
+        Record& arranging = nodes[node];
         arranging.LayoutChanged = false;
-        const Rect& slot = m_Slots[node];
-        const Edges& padding = m_Layouts[node].Padding;
+        const Rect& slot = slots[node];
+        const Edges& padding = layouts[node].Padding;
         const Rect content = { padding.Left, padding.Top, std::max(slot.Width - padding.Left - padding.Right, 0.f), std::max(slot.Height - padding.Top - padding.Bottom, 0.f) };
         if (arranging.Arranger != NoType)
         {
-            const ComponentStorage& arranger = *m_Storages[arranging.Arranger];
-            arranger.arrangeAt(arranger.indexOf(node), *this, idOf(node), content);
+            const ComponentStorage& arranger = *storages[arranging.Arranger];
+            arranger.ArrangeAt(arranger.IndexOf(node), *this, IDOf(node), content);
         }
         else
         {
             // In its children's units.
-            const ContentSpace& space = m_Spaces[node];
-            overlay(idOf(node), { (content.X - space.Offset.X) / space.Scale, (content.Y - space.Offset.Y) / space.Scale, content.Width / space.Scale, content.Height / space.Scale });
+            const ContentSpace& space = spaces[node];
+            Overlay(IDOf(node), { (content.X - space.Offset.X) / space.Scale, (content.Y - space.Offset.Y) / space.Scale, content.Width / space.Scale, content.Height / space.Scale });
         }
         // Those whose size or layout changed place their own children again.
-        for (std::uint32_t child = m_Nodes[node].FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+        for (std::uint32_t child = nodes[node].FirstChild; child != NodeID::NoIndex; child = nodes[child].Next)
         {
-            if (m_Nodes[child].LayoutChanged)
+            if (nodes[child].LayoutChanged)
             {
-                arrange(child);
+                Arrange(child);
             }
         }
     }
 
-    void NodeTree::transformTree(std::uint32_t node, const Affine& parent, float opacity, const ColourTransform& colour, bool shown, bool changed)
+    void NodeTree::TransformTree(std::uint32_t node, const Affine& parent, float opacity, const ColourTransform& colour, bool shown, bool changed)
     {
-        Record& transforming = m_Nodes[node];
+        Record& transforming = nodes[node];
         changed = changed || transforming.OwnTransformChanged;
         if (changed)
         {
-            const Rect& slot = m_Slots[node];
-            const Transform& transform = m_Transforms[node];
-            const Point pivot = slot.size().scaled(transform.Pivot);
-            const Affine local = Affine::translation(slot.origin() + transform.Translation + pivot) * Affine::rotation(transform.Rotation) * Affine::scaling(transform.Scale) * Affine::translation({ -pivot.X, -pivot.Y });
-            m_Worlds[node] = parent * local;
-            m_Opacities[node] = opacity * transform.Opacity;
-            m_Colours[node] = transform.Colour.then(colour);
+            const Rect& slot = slots[node];
+            const Transform& transform = transforms[node];
+            const Point pivot = slot.GetSize().Scaled(transform.Pivot);
+            const Affine local = Affine::Translation(slot.GetOrigin() + transform.Translation + pivot) * Affine::Rotation(transform.Rotation) * Affine::Scaling(transform.Scale) * Affine::Translation({ -pivot.X, -pivot.Y });
+            worlds[node] = parent * local;
+            opacities[node] = opacity * transform.Opacity;
+            colours[node] = transform.Colour.Then(colour);
             transforming.Shown = shown && transform.Visible;
-            m_DrawingChanged = true;
+            drawingChanged = true;
         }
         if (changed || transforming.TransformChanged)
         {
-            const ContentSpace& space = m_Spaces[node];
-            const Affine inner = space == ContentSpace{} ? m_Worlds[node] : m_Worlds[node] * Affine::translation(space.Offset) * Affine::scaling({ space.Scale, space.Scale });
-            for (std::uint32_t child = transforming.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+            const ContentSpace& space = spaces[node];
+            const Affine inner = space == ContentSpace{} ? worlds[node] : worlds[node] * Affine::Translation(space.Offset) * Affine::Scaling({ space.Scale, space.Scale });
+            for (std::uint32_t child = transforming.FirstChild; child != NodeID::NoIndex; child = nodes[child].Next)
             {
-                transformTree(child, inner, m_Opacities[node], m_Colours[node], transforming.Shown, changed);
+                TransformTree(child, inner, opacities[node], colours[node], transforming.Shown, changed);
             }
         }
         transforming.TransformChanged = false;
         transforming.OwnTransformChanged = false;
     }
 
-    void NodeTree::drawTree(std::uint32_t node, Painter& painter) const
+    void NodeTree::DrawTree(std::uint32_t node, Painter& painter) const
     {
-        const Record& drawing = m_Nodes[node];
-        if (!drawing.Shown || m_Opacities[node] <= 0.f)
+        const Record& drawing = nodes[node];
+        if (!drawing.Shown || opacities[node] <= 0.f)
         {
             return;
         }
-        const std::optional<Rect>& clip = m_Transforms[node].Clip;
+        const std::optional<Rect>& clip = transforms[node].Clip;
         if (clip)
         {
             if (clip->Width <= 0.f || clip->Height <= 0.f)
             {
                 return;
             }
-            painter.setTransform(m_Worlds[node]);
-            painter.pushClip(*clip);
+            painter.SetTransform(worlds[node]);
+            painter.PushClip(*clip);
         }
         if (drawing.Drawer != NoType)
         {
-            const ComponentStorage& drawer = *m_Storages[drawing.Drawer];
-            painter.setTransform(m_Worlds[node]);
-            painter.setOpacity(m_Opacities[node]);
-            painter.setColourTransform(m_Colours[node]);
-            drawer.drawAt(drawer.indexOf(node), painter, m_Slots[node].size());
+            const ComponentStorage& drawer = *storages[drawing.Drawer];
+            painter.SetTransform(worlds[node]);
+            painter.SetOpacity(opacities[node]);
+            painter.SetColourTransform(colours[node]);
+            drawer.DrawAt(drawer.IndexOf(node), painter, slots[node].GetSize());
         }
         const bool layered = [&]
         {
-            for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+            for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = nodes[child].Next)
             {
-                if (m_Transforms[child].Layer != 0)
+                if (transforms[child].Layer != 0)
                 {
                     return true;
                 }
@@ -511,34 +511,34 @@ namespace foundry::ui::scene
         }();
         if (!layered)
         {
-            for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+            for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = nodes[child].Next)
             {
-                drawTree(child, painter);
+                DrawTree(child, painter);
             }
         }
         else
         {
             // Its children by layer, in the tree's order within one, after those of the
             // nodes being drawn above it; theirs follow, and are gone again as they end.
-            const std::size_t start = m_DrawOrder.size();
-            for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = m_Nodes[child].Next)
+            const std::size_t start = drawOrder.size();
+            for (std::uint32_t child = drawing.FirstChild; child != NodeID::NoIndex; child = nodes[child].Next)
             {
-                m_DrawOrder.push_back(child);
+                drawOrder.push_back(child);
             }
-            const std::size_t end = m_DrawOrder.size();
-            std::stable_sort(m_DrawOrder.begin() + static_cast<std::ptrdiff_t>(start), m_DrawOrder.end(), [this](std::uint32_t left, std::uint32_t right)
+            const std::size_t end = drawOrder.size();
+            std::stable_sort(drawOrder.begin() + static_cast<std::ptrdiff_t>(start), drawOrder.end(), [this](std::uint32_t left, std::uint32_t right)
             {
-                return m_Transforms[left].Layer < m_Transforms[right].Layer;
+                return transforms[left].Layer < transforms[right].Layer;
             });
             for (std::size_t at = start; at < end; at++)
             {
-                drawTree(m_DrawOrder[at], painter);
+                DrawTree(drawOrder[at], painter);
             }
-            m_DrawOrder.resize(start);
+            drawOrder.resize(start);
         }
         if (clip)
         {
-            painter.popClip();
+            painter.PopClip();
         }
     }
 }

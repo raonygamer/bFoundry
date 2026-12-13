@@ -6,10 +6,10 @@
 
 namespace foundry::detail
 {
-    bool ResolvedAddress::resolve(const game::CodeSearch& code)
+    bool ResolvedAddress::Resolve(const game::CodeSearch& code)
     {
-        const bool there = m_Site.Code.empty() || game::present(code, m_Name, std::span(&m_Site, 1));
-        m_Address = there ? bjit::guest::Address{ m_Site.Address } : 0;
-        return m_Address != 0;
+        const bool there = site.Code.empty() || game::Present(code, name, std::span(&site, 1));
+        address = there ? bjit::guest::Address{ site.Address } : 0;
+        return address != 0;
     }
 }

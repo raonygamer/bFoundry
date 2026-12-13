@@ -28,20 +28,20 @@ namespace foundry::interface
     class FOUNDRY_API OptionPrompts final : public ui::options::OptionControls
     {
     public:
-        // controls and legends must outlive the prompts.
-        OptionPrompts(input::Controls& controls, const MenuLegends& legends, Settings& settings);
+        // playerControls and menuLegends must outlive the prompts.
+        OptionPrompts(input::Controls& playerControls, const MenuLegends& menuLegends, Settings& settings);
 
-        bool held(ui::options::OptionCommand command) const override;
-        std::uint32_t glyph(ui::options::OptionCommand command) const override;
-        bool held(std::string_view key, std::int32_t button) const override;
-        std::uint32_t glyph(std::int32_t button, std::string_view key) const override;
+        bool Held(ui::options::OptionCommand command) const override;
+        std::uint32_t Glyph(ui::options::OptionCommand command) const override;
+        bool Held(std::string_view key, std::int32_t button) const override;
+        std::uint32_t Glyph(std::int32_t button, std::string_view key) const override;
 
     private:
         // The controller's button command is on, as bound.
-        std::int32_t button(ui::options::OptionCommand command) const;
+        std::int32_t Button(ui::options::OptionCommand command) const;
 
-        input::Controls& m_Controls;
-        const MenuLegends& m_Legends;
-        std::array<input::KeyCode, 2> m_Keys = {};
+        input::Controls& controls;
+        const MenuLegends& legends;
+        std::array<input::KeyCode, 2> keys = {};
     };
 }

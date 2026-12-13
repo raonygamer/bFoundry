@@ -26,15 +26,15 @@ namespace foundry::apt
 
     NameTable::~NameTable()
     {
-        for (const auto& [text, name] : m_Names)
+        for (const auto& [text, name] : names)
         {
-            GAllocator::free(name);
+            GAllocator::Free(name);
         }
     }
 
-    GPointer<const EAString> NameTable::intern(std::string_view text)
+    GPointer<const EAString> NameTable::Intern(std::string_view text)
     {
-        if (const auto found = m_Names.find(text); found != m_Names.end())
+        if (const auto found = names.find(text); found != names.end())
         {
             return found->second;
         }
@@ -43,12 +43,12 @@ namespace foundry::apt
             return nullptr;
         }
         const auto length = static_cast<std::uint32_t>(text.size());
-        const GPointer<InternedName> block = GAllocator::allocate(offsetof(InternedName, Data.Text) + length + 1).as<InternedName>();
+        const GPointer<InternedName> block = GAllocator::Allocate(offsetof(InternedName, Data.Text) + length + 1).As<InternedName>();
         if (!block)
         {
             return nullptr;
         }
-        block->Name.Data = GPointer<StringData>(block.address() + offsetof(InternedName, Data));
+        block->Name.Data = GPointer<StringData>(block.GetAddress() + offsetof(InternedName, Data));
         block->Data.References = PinnedReferences;
         block->Data.Length = static_cast<std::uint16_t>(length);
         block->Data.Capacity = static_cast<std::uint16_t>(length);
@@ -56,13 +56,13 @@ namespace foundry::apt
         char* const characters = block->Data.Text;
         std::memcpy(characters, text.data(), length);
         characters[length] = '\0';
-        const GPointer<const EAString> name = block.as<const EAString>();
-        m_Names.emplace(text, name);
+        const GPointer<const EAString> name = block.As<const EAString>();
+        names.emplace(text, name);
         return name;
     }
 
-    GPointer<const char> NameTable::text(GPointer<const EAString> name) noexcept
+    GPointer<const char> NameTable::Text(GPointer<const EAString> name) noexcept
     {
-        return name && name->Data ? GPointer<const char>(name->Data.address() + offsetof(StringData, Text)) : nullptr;
+        return name && name->Data ? GPointer<const char>(name->Data.GetAddress() + offsetof(StringData, Text)) : nullptr;
     }
 }

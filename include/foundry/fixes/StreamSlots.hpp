@@ -20,5 +20,5 @@ namespace foundry::fixes
     // and its stream, a level's speech or the gun banks a load waits for, stops; or a read
     // posted as the last one finishes is dropped. The servicer and the streams' callbacks,
     // with the disc thread's steps around them, now run one at a time.
-    FOUNDRY_API void serviceStreamsInTurn(HookGroup& hooks);
+    FOUNDRY_API void ServiceStreamsInTurn(HookGroup& hooks);
 }

@@ -32,18 +32,18 @@ namespace foundry::ui::screens
     class FOUNDRY_API Confirmations
     {
     public:
-        void ask(Confirmation confirmation)
+        void Ask(Confirmation confirmation)
         {
-            m_Asked = std::move(confirmation);
+            asked = std::move(confirmation);
         }
 
-        std::optional<Confirmation> take() noexcept
+        std::optional<Confirmation> Take() noexcept
         {
-            return std::exchange(m_Asked, std::nullopt);
+            return std::exchange(asked, std::nullopt);
         }
 
     private:
-        std::optional<Confirmation> m_Asked;
+        std::optional<Confirmation> asked;
     };
 
     // The front end's confirmation, in place of the confirmwarning movie where the runtime
@@ -58,15 +58,15 @@ namespace foundry::ui::screens
         static constexpr std::string_view Page = "ConfirmWarning";
 
         // The confirmation asked, or none, where none is.
-        static std::unique_ptr<PageScene> make(Confirmations& confirmations);
+        static std::unique_ptr<PageScene> Make(Confirmations& confirmations);
 
-        explicit ConfirmScene(Confirmation confirmation);
+        explicit ConfirmScene(Confirmation request);
 
     protected:
-        bool confirm(black::FrontEnd& frontEnd, std::size_t row) override;
-        bool goBack(black::FrontEnd& frontEnd) override;
+        bool Confirm(black::FrontEnd& frontEnd, std::size_t row) override;
+        bool GoBack(black::FrontEnd& frontEnd) override;
 
     private:
-        Confirmation m_Confirmation;
+        Confirmation confirmation;
     };
 }

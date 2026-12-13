@@ -16,10 +16,10 @@ namespace foundry::ui::scene
     // measured, and is laid out again as it is edited. One line, unless it wraps.
     struct FOUNDRY_API Text
     {
-        std::string Value;
+        std::string Value = {};
         float Size = 32.f;
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
-        Point Align;
+        Point Align = {};
         bool Shadow = false;
         // A font of the game's, by its title-memory address, 0 for the 2D drawing's own, or one
         // of the runtime's.
@@ -37,7 +37,7 @@ namespace foundry::ui::scene
         // out by them, as beside a glyph centred on them. Not with WrapWidth.
         bool Capitals = false;
 
-        Point contentSize(const NodeTree& tree) const;
-        void draw(Painter& painter, Point size) const;
+        Point ContentSize(const NodeTree& tree) const;
+        void Draw(Painter& painter, Point size) const;
     };
 }

@@ -15,29 +15,29 @@ namespace foundry
     {
     public:
         // Null where the heap has no room, or the game's C runtime is not found.
-        static GPointer<void> allocate(std::uint32_t bytes)
+        static GPointer<void> Allocate(std::uint32_t bytes)
         {
-            return black::Allocator::malloc ? black::Allocator::malloc(bytes) : nullptr;
+            return black::Allocator::Malloc ? black::Allocator::Malloc(bytes) : nullptr;
         }
 
         template <typename T>
-        static GPointer<T> allocate(std::uint32_t count = 1)
+        static GPointer<T> Allocate(std::uint32_t count = 1)
         {
-            return allocate(count * static_cast<std::uint32_t>(sizeof(T))).template as<T>();
+            return Allocate(count * static_cast<std::uint32_t>(sizeof(T))).template As<T>();
         }
 
         template <typename T>
-        static GPointer<T> reallocate(GPointer<T> block, std::uint32_t count)
+        static GPointer<T> Reallocate(GPointer<T> block, std::uint32_t count)
         {
-            return black::Allocator::realloc ? black::Allocator::realloc(block.template as<void>(), count * static_cast<std::uint32_t>(sizeof(T))).template as<T>() : nullptr;
+            return black::Allocator::Realloc ? black::Allocator::Realloc(block.template As<void>(), count * static_cast<std::uint32_t>(sizeof(T))).template As<T>() : nullptr;
         }
 
         template <typename T>
-        static void free(GPointer<T> block)
+        static void Free(GPointer<T> block)
         {
-            if (block && black::Allocator::free)
+            if (block && black::Allocator::Free)
             {
-                black::Allocator::free(block.template as<void>());
+                black::Allocator::Free(block.template As<void>());
             }
         }
     };

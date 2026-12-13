@@ -32,12 +32,12 @@ namespace foundry::ui::animation
         constexpr std::uint32_t MostParents = 32;
 
         // clip's path from level 0, as ActionScript names it.
-        std::string pathOf(GPointer<apt::CIH> clip)
+        std::string PathOf(GPointer<apt::CIH> clip)
         {
             std::vector<std::string_view> names;
             for (std::uint32_t count = 0; clip && clip->Parent && count < MostParents; ++count, clip = clip->Parent)
             {
-                names.push_back(clip->name());
+                names.push_back(clip->GetName());
             }
             std::string path = std::format("_level{}", apt::AnimationPool::MenuLevel);
             for (auto name = names.rbegin(); name != names.rend(); ++name)
@@ -49,13 +49,13 @@ namespace foundry::ui::animation
         }
     }
 
-    bool RowReveal::looksLikeRowFlash(const MenuFrame& frame, GPointer<apt::CIH> part, std::span<const GPointer<apt::CIH>> rows, bool onRow)
+    bool RowReveal::LooksLikeRowFlash(const MenuFrame& frame, GPointer<apt::CIH> part, std::span<const GPointer<apt::CIH>> rows, bool onRow)
     {
-        if (!part->character() || !part->name().empty() || part->depth() >= ScriptDepth)
+        if (!part->GetCharacter() || !part->GetName().empty() || part->GetDepth() >= ScriptDepth)
         {
             return false;
         }
-        const GPointer<apt::CIH> child = part->firstChild();
+        const GPointer<apt::CIH> child = part->GetFirstChild();
         if (!child || std::abs(child->Matrix.A) < LeastFlashScale)
         {
             return false;
@@ -78,7 +78,7 @@ namespace foundry::ui::animation
         {
             return false;
         }
-        const std::optional<apt::Bounds> bounds = frame.Geometry.stageBounds(part, true);
+        const std::optional<apt::Bounds> bounds = frame.Geometry.StageBounds(part, true);
         if (!bounds)
         {
             return false;
@@ -88,117 +88,117 @@ namespace foundry::ui::animation
         return height > LeastFlashHeight && height < MostFlashHeight && width > FlashWidthRatio * height;
     }
 
-    void RowReveal::hideFlashes(const MenuFrame& frame, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, bool searching)
+    void RowReveal::HideFlashes(const MenuFrame& frame, GPointer<apt::CIH> container, std::span<const GPointer<apt::CIH>> rows, bool searching)
     {
         // Some pages use several characters for the same flash.
-        for (GPointer<apt::CIH> part = holder->firstChild(); part; part = part->Next)
+        for (GPointer<apt::CIH> part = container->GetFirstChild(); part; part = part->Next)
         {
-            if (part->depth() >= ScriptDepth)
+            if (part->GetDepth() >= ScriptDepth)
             {
                 continue;
             }
-            if ((m_Character && part->character() == m_Character) || (searching && looksLikeRowFlash(frame, part, rows, false)))
+            if ((character && part->GetCharacter() == character) || (searching && LooksLikeRowFlash(frame, part, rows, false)))
             {
-                part->setVisible(false);
+                part->SetVisible(false);
             }
         }
     }
 
-    void RowReveal::update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, bool animated, const RowRevealStyle& style)
+    void RowReveal::Update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> container, std::span<const GPointer<apt::CIH>> rows, bool animated, const RowRevealStyle& style)
     {
-        const GPointer<apt::SpriteInst> holderData = holder ? holder->sprite() : nullptr;
-        if (!holderData || !holder->character() || rows.empty())
+        const GPointer<apt::SpriteInst> holderData = container ? container->GetSprite() : nullptr;
+        if (!holderData || !container->GetCharacter() || rows.empty())
         {
             return;
         }
         const std::uint32_t at = holderData->Frame;
-        if (holder != m_Holder || at < m_LastFrame)
+        if (container != holder || at < lastFrame)
         {
             *this = {};
-            m_Holder = holder;
+            holder = container;
         }
-        m_LastFrame = at;
+        lastFrame = at;
         if (!animated)
         {
-            hideFlashes(frame, holder, rows, true);
-            for (const GPointer<apt::CIH> copy : m_Copies)
+            HideFlashes(frame, container, rows, true);
+            for (const GPointer<apt::CIH> copy : copies)
             {
                 if (copy)
                 {
-                    copy->setVisible(false);
+                    copy->SetVisible(false);
                 }
             }
             return;
         }
-        m_Geometry.update(frame, selector, holder, rows, style.Width, style.StageSpace);
-        if (!m_Character)
+        geometry.Update(frame, selector, container, rows, style.Width, style.StageSpace);
+        if (!character)
         {
             GPointer<apt::CIH> source;
             if (style.FlashDepth >= 0)
             {
-                source = holder->childAtDepth(style.FlashDepth);
+                source = container->ChildAtDepth(style.FlashDepth);
             }
             else
             {
-                for (GPointer<apt::CIH> part = holder->firstChild(); part; part = part->Next)
+                for (GPointer<apt::CIH> part = container->GetFirstChild(); part; part = part->Next)
                 {
-                    if (looksLikeRowFlash(frame, part, rows, true))
+                    if (LooksLikeRowFlash(frame, part, rows, true))
                     {
                         source = part;
                         break;
                     }
                 }
             }
-            const GPointer<apt::SpriteInst> sourceData = source ? source->sprite() : nullptr;
-            if (!sourceData || !source->character())
+            const GPointer<apt::SpriteInst> sourceData = source ? source->GetSprite() : nullptr;
+            if (!sourceData || !source->GetCharacter())
             {
                 return;
             }
             const std::uint32_t age = sourceData->Frame;
-            if (age >= source->character()->Count || age > at || !frame.Script.setMember(holder.as<apt::Value>(), SourceMember, source.as<apt::Value>()))
+            if (age >= source->GetCharacter()->Count || age > at || !frame.Script.SetMember(container.As<apt::Value>(), SourceMember, source.As<apt::Value>()))
             {
                 return;
             }
-            m_Character = source->character();
-            m_FirstFrame = at - age;
+            character = source->GetCharacter();
+            firstFrame = at - age;
         }
-        const std::uint32_t elapsed = at - m_FirstFrame;
+        const std::uint32_t elapsed = at - firstFrame;
         // The authored flashes go; the copies over the rows stand for them.
-        hideFlashes(frame, holder, rows, elapsed < FlashSearchFrames);
+        HideFlashes(frame, container, rows, elapsed < FlashSearchFrames);
         // Staggered starts, each copy playing the whole authored fade.
-        const std::uint32_t duration = m_Character->Count;
+        const std::uint32_t duration = character->Count;
         const std::size_t spread = std::min(MostStagger, StaggerPerRow * (rows.size() - 1));
-        for (std::size_t index = rows.size(); index < m_Copies.size(); ++index)
+        for (std::size_t index = rows.size(); index < copies.size(); ++index)
         {
-            if (m_Copies[index])
+            if (copies[index])
             {
-                m_Copies[index]->setVisible(false);
+                copies[index]->SetVisible(false);
             }
         }
-        m_Copies.resize(rows.size());
-        const std::string source = pathOf(holder) + "." + std::string(SourceMember);
+        copies.resize(rows.size());
+        const std::string source = PathOf(container) + "." + std::string(SourceMember);
         for (std::size_t index = 0; index < rows.size(); ++index)
         {
             const std::size_t start = rows.size() == 1 ? 0 : (index * spread + (rows.size() - 1) / 2) / (rows.size() - 1);
-            GPointer<apt::CIH>& copy = m_Copies[index];
+            GPointer<apt::CIH>& copy = copies[index];
             if (elapsed < start || elapsed >= start + duration)
             {
                 if (copy)
                 {
-                    copy->setVisible(false);
+                    copy->SetVisible(false);
                 }
                 continue;
             }
             if (!copy)
             {
-                copy = frame.Script.duplicateClip(holder, source, std::format("BO_Reveal{}", index), FirstCopyDepth + static_cast<std::int32_t>(index));
+                copy = frame.Script.DuplicateClip(container, source, std::format("BO_Reveal{}", index), FirstCopyDepth + static_cast<std::int32_t>(index));
                 if (!copy)
                 {
                     continue;
                 }
             }
-            copy->setVisible(true);
-            m_Geometry.alignFlash(frame, copy, rows[index]);
+            copy->SetVisible(true);
+            geometry.AlignFlash(frame, copy, rows[index]);
         }
     }
 }

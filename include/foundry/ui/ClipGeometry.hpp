@@ -10,9 +10,12 @@
 
 namespace foundry::ui
 {
-    // Where the menus' clips are, as Apt measures them: the stage is the menus' movie's
-    // space, 640 by 480, whose sides the display widens by stageInset() each. On the
-    // title's thread, from the front end's update or its drawing.
+    /// Where the menus' clips are, as Apt measures them.
+    ///
+    /// The stage is the menus' movie's space, 640 by 480, whose sides the display widens by
+    /// GetStageInset() each.
+    ///
+    /// @note On the title's thread, from the front end's update or its drawing.
     class FOUNDRY_API ClipGeometry
     {
     public:
@@ -21,23 +24,45 @@ namespace foundry::ui
         ClipGeometry& operator=(const ClipGeometry&) = delete;
         ~ClipGeometry();
 
-        // How far past each side of the stage the display shows: 0 at 4:3.
-        static float stageInset() noexcept;
+        /// How far past each side of the stage the display shows.
+        ///
+        /// @return The inset in stage units: 0 at 4:3.
+        static float GetStageInset() noexcept;
 
-        // clip's extent in its parent's space, as drawn, or invalid bounds.
-        apt::Bounds parentBounds(GPointer<apt::CIH> clip);
-        // clip's extent in its own space.
-        apt::Bounds localBounds(GPointer<apt::CIH> clip);
-        // clip's extent on the stage, where it and its parents are shown; with ignoreSelf,
-        // whether it is shown itself is not asked.
-        std::optional<apt::Bounds> stageBounds(GPointer<apt::CIH> clip, bool ignoreSelf = false);
+        /// Measures a clip's extent in its parent's space, as drawn.
+        ///
+        /// @param clip The clip to measure.
+        /// @return Its extent; invalid (empty) bounds where @p clip is null, the game's measure
+        ///     was not found, or title memory for the result could not be allocated.
+        apt::Bounds ParentBounds(GPointer<apt::CIH> clip);
+        /// Measures a clip's extent in its own space.
+        ///
+        /// @param clip The clip to measure. Its matrix is set to identity while it is measured,
+        ///     then restored.
+        /// @return Its extent; invalid bounds as ParentBounds() gives them.
+        apt::Bounds LocalBounds(GPointer<apt::CIH> clip);
+        /// Measures a clip's extent on the stage, where it and its parents are shown.
+        ///
+        /// @param clip The clip to measure.
+        /// @param ignoreSelf Whether to leave out whether @p clip is shown itself, asking only
+        ///     its parents.
+        /// @return Its extent on the stage; nothing where @p clip is null, has no extent, is
+        ///     hidden or has a hidden parent, or its parents run deeper than the walk allows.
+        std::optional<apt::Bounds> StageBounds(GPointer<apt::CIH> clip, bool ignoreSelf = false);
 
-        // The matrix from clip's parent's space to the stage.
-        static apt::Matrix parentTransform(GPointer<const apt::CIH> clip) noexcept;
-        // bounds through matrix's linear part, without its translation.
-        static apt::Bounds transform(const apt::Bounds& bounds, const apt::Matrix& matrix) noexcept;
+        /// Composes the matrices of a clip's parents.
+        ///
+        /// @param clip The clip; null gives identity.
+        /// @return The matrix from @p clip's parent's space to the stage.
+        static apt::Matrix ParentTransform(GPointer<const apt::CIH> clip) noexcept;
+        /// Passes bounds through a matrix's linear part, without its translation.
+        ///
+        /// @param bounds The bounds to transform.
+        /// @param matrix The matrix whose scale, rotation and skew apply.
+        /// @return The axis-aligned bounds of the transformed box.
+        static apt::Bounds Transform(const apt::Bounds& bounds, const apt::Matrix& matrix) noexcept;
 
     private:
-        GPointer<apt::Bounds> m_Result;
+        GPointer<apt::Bounds> result; ///< Title memory the game's measure writes into, allocated on first use.
     };
 }

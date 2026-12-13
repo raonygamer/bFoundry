@@ -7,22 +7,27 @@ namespace foundry::ui::debug
     namespace
     {
         using scene::Colour;
-        using scene::rgba;
+        using scene::RGBA;
 
-        constexpr Colour Cyan = rgba(0x4F, 0xD8, 0xE8);
-        constexpr Colour Magenta = rgba(0xE0, 0x6C, 0xE8);
-        constexpr Colour Amber = rgba(0xF0, 0xB0, 0x40);
-        constexpr Colour Blue = rgba(0x6A, 0x96, 0xF4);
-        constexpr Colour Green = rgba(0x8C, 0xE0, 0x6C);
-        constexpr Colour Red = rgba(0xF0, 0x5A, 0x5A);
-        constexpr Colour LightBlue = rgba(0x9C, 0xBE, 0xFF);
-        constexpr Colour LightCyan = rgba(0x9C, 0xEC, 0xEC);
-        constexpr Colour LightYellow = rgba(0xF0, 0xE2, 0x96);
-        constexpr Colour LightMagenta = rgba(0xF0, 0xA8, 0xF0);
-        constexpr Colour White = rgba(0xE8, 0xE8, 0xE8);
-        constexpr Colour Mint = rgba(0x6F, 0xC8, 0x8C);
+        constexpr Colour Cyan = RGBA(0x4F, 0xD8, 0xE8);         ///< The colour of bJIT's translations.
+        constexpr Colour Magenta = RGBA(0xE0, 0x6C, 0xE8);      ///< The colour of Magnum's optimisations.
+        constexpr Colour Amber = RGBA(0xF0, 0xB0, 0x40);        ///< The colour of bJIT's dropped translations, and mods' warnings.
+        constexpr Colour Blue = RGBA(0x6A, 0x96, 0xF4);         ///< The colour of bJIT's linking.
+        constexpr Colour Green = RGBA(0x8C, 0xE0, 0x6C);        ///< The colour of the title's own debug output.
+        constexpr Colour Red = RGBA(0xF0, 0x5A, 0x5A);          ///< The colour of bKRNL's diagnostics, and mods' errors.
+        constexpr Colour LightBlue = RGBA(0x9C, 0xBE, 0xFF);    ///< The colour of bKRNL's thread lines.
+        constexpr Colour LightCyan = RGBA(0x9C, 0xEC, 0xEC);    ///< The colour of bKRNL's memory lines.
+        constexpr Colour LightYellow = RGBA(0xF0, 0xE2, 0x96);  ///< The colour of bJIT's hooks and bKRNL's file lines.
+        constexpr Colour LightMagenta = RGBA(0xF0, 0xA8, 0xF0); ///< The colour of bKRNL's section lines.
+        constexpr Colour White = RGBA(0xE8, 0xE8, 0xE8);        ///< The colour of bRunner's own lines.
+        constexpr Colour Mint = RGBA(0x6F, 0xC8, 0x8C);         ///< The colour of mods' lines.
 
-        LogStyle jit(std::uint32_t category, std::string_view text) noexcept
+        /// Styles a line of bJIT's by its category.
+        ///
+        /// @param category The line's bjit::LogCategory.
+        /// @param text The line's text.
+        /// @return The style, tagged "bJIT" in cyan for a category it does not know.
+        LogStyle JIT(std::uint32_t category, std::string_view text) noexcept
         {
             switch (static_cast<bjit::LogCategory>(category))
             {
@@ -40,7 +45,12 @@ namespace foundry::ui::debug
             return { .Tag = "bJIT", .Message = text, .Tint = Cyan };
         }
 
-        LogStyle kernel(std::uint32_t category, std::string_view text) noexcept
+        /// Styles a line of bKRNL's by its category.
+        ///
+        /// @param category The line's runner::KernelLog.
+        /// @param text The line's text.
+        /// @return The style, tagged "bKRNL" in red for a category it does not know.
+        LogStyle Kernel(std::uint32_t category, std::string_view text) noexcept
         {
             switch (static_cast<runner::KernelLog>(category))
             {
@@ -60,9 +70,12 @@ namespace foundry::ui::debug
             return { .Tag = "bKRNL", .Message = text, .Tint = Red };
         }
 
-        // "foundry: warning: ...", as Logger writes: its source as the tag, warnings and
-        // errors in their colours.
-        LogStyle module(std::string_view text) noexcept
+        /// Styles a mod's line, "foundry: warning: ...", as Logger writes it: its source as the
+        /// tag, warnings and errors in their colours.
+        ///
+        /// @param text The line's text.
+        /// @return The style, tagged "mod" with the whole text for a line without a ": ".
+        LogStyle Module(std::string_view text) noexcept
         {
             constexpr std::string_view Separator = ": ";
             const std::size_t end = text.find(Separator);
@@ -84,23 +97,23 @@ namespace foundry::ui::debug
         }
     }
 
-    LogStyle LogStyle::of(const runner::LogLine& line) noexcept
+    LogStyle LogStyle::Of(const runner::LogEntry& line) noexcept
     {
         switch (line.Source)
         {
         case runner::LogSource::JIT:
-            return jit(line.Category, line.Text);
+            return JIT(line.Category, line.Text);
         case runner::LogSource::Kernel:
-            return kernel(line.Category, line.Text);
+            return Kernel(line.Category, line.Text);
         case runner::LogSource::Module:
-            return module(line.Text);
+            return Module(line.Text);
         case runner::LogSource::Runner:
             break;
         }
         return { .Tag = "bRunner", .Message = line.Text, .Tint = White };
     }
 
-    void appendCut(std::string& into, std::string_view text, std::size_t limit)
+    void AppendCut(std::string& into, std::string_view text, std::size_t limit)
     {
         constexpr std::string_view Ellipsis = "...";
         if (text.size() <= limit)

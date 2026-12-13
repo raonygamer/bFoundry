@@ -11,15 +11,15 @@
 
 namespace foundry::game
 {
-    std::optional<bjit::guest::Address> CodeSearch::find(std::string_view section, std::string_view signature, std::int32_t offset) const
+    std::optional<bjit::guest::Address> CodeSearch::Find(std::string_view section, std::string_view signature, std::int32_t offset) const
     {
         const auto parsed = hat::parse_signature(signature);
         if (!parsed.has_value())
         {
-            Logger::error("game: signature {} invalid", signature);
+            Logger::Error("game: signature {} invalid", signature);
             return std::nullopt;
         }
-        const bjit::xbe::File* image = m_Recompiler.GetExecutable();
+        const bjit::xbe::File* image = machine.GetExecutable();
         if (!image)
         {
             return std::nullopt;
@@ -27,7 +27,7 @@ namespace foundry::game
         for (std::size_t index = 0; index < image->GetSections().size(); index++)
         {
             const bjit::xbe::Section& candidate = image->GetSections()[index];
-            if (candidate.Name != section || !m_Recompiler.IsSectionLoaded(index))
+            if (candidate.Name != section || !machine.IsSectionLoaded(index))
             {
                 continue;
             }
@@ -40,24 +40,24 @@ namespace foundry::game
             }
             if (hat::find_pattern(first.get() + 1, end, parsed.value()).has_result())
             {
-                Logger::warn("game: signature {} ambiguous in {}", signature, section);
+                Logger::Warn("game: signature {} ambiguous in {}", signature, section);
                 return std::nullopt;
             }
             return static_cast<bjit::guest::Address>(bjit::guest::ToAddress(first.get()) + offset);
         }
-        Logger::warn("game: signature {} not found in {}", signature, section);
+        Logger::Warn("game: signature {} not found in {}", signature, section);
         return std::nullopt;
     }
 
-    bool CodeSearch::matches(bjit::guest::Address address, std::string_view signature) const
+    bool CodeSearch::Matches(bjit::guest::Address address, std::string_view signature) const
     {
         const auto parsed = hat::parse_signature(signature);
         if (!parsed.has_value())
         {
-            Logger::error("game: signature {} invalid", signature);
+            Logger::Error("game: signature {} invalid", signature);
             return false;
         }
-        const bjit::xbe::File* image = m_Recompiler.GetExecutable();
+        const bjit::xbe::File* image = machine.GetExecutable();
         if (!image)
         {
             return false;
@@ -66,7 +66,7 @@ namespace foundry::game
         for (std::size_t index = 0; index < image->GetSections().size(); index++)
         {
             const bjit::xbe::Section& section = image->GetSections()[index];
-            if (address < section.VirtualAddress || end > std::uint64_t{ section.VirtualAddress } + section.VirtualSize || !m_Recompiler.IsSectionLoaded(index))
+            if (address < section.VirtualAddress || end > std::uint64_t{ section.VirtualAddress } + section.VirtualSize || !machine.IsSectionLoaded(index))
             {
                 continue;
             }

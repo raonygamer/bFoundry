@@ -30,52 +30,52 @@ namespace foundry::i18n
     {
     public:
         // own is the runtime's package, which has its translations.
-        Internationalization(bjit::guest::Machine& recompiler, const runner::Disc* disc, const std::filesystem::path& own);
+        Internationalization(bjit::guest::Machine& machine, const runner::Disc* disc, const std::filesystem::path& own);
 
-        Catalog& catalog() noexcept
+        Catalog& GetCatalog() noexcept
         {
-            return m_Catalog;
+            return catalog;
         }
 
-        GameText& gameText() noexcept
+        GameText& GetGameText() noexcept
         {
-            return m_Text;
+            return text;
         }
 
-        const Captions& captions() const noexcept
+        const Captions& GetCaptions() const noexcept
         {
-            return m_Captions;
+            return captions;
         }
 
-        const GameLanguage& gameLanguage() const noexcept
+        const GameLanguage& GetGameLanguage() const noexcept
         {
-            return m_Game;
+            return game;
         }
 
-        void setLanguageSetting(LanguageSetting* setting) noexcept
+        void SetLanguageSetting(LanguageSetting* languageSetting) noexcept
         {
-            m_Setting = setting;
+            setting = languageSetting;
         }
 
-        std::unique_ptr<Source> attach(std::string_view id, const std::filesystem::path& directory) const override;
-        std::vector<Language> languages() const override;
-        bool select(std::string_view language) const override;
-        std::string selected() const override;
-        bool hasKey(std::string_view key) const override;
-        bool hasTranslation(std::string_view language, std::string_view key) const override;
-        std::string text(std::string_view language, std::string_view key, std::span<const TextArgument> arguments) const override;
-        std::string resource(std::string_view language, std::string_view key, TextDomain kind) const override;
-        std::string caption(std::string_view text, bool caps) const override;
-        std::uint64_t revision() const noexcept override;
+        std::unique_ptr<Source> Attach(std::string_view id, const std::filesystem::path& directory) const override;
+        std::vector<Language> GetLanguages() const override;
+        bool Select(std::string_view language) const override;
+        std::string GetSelected() const override;
+        bool HasKey(std::string_view key) const override;
+        bool HasTranslation(std::string_view language, std::string_view key) const override;
+        std::string Text(std::string_view language, std::string_view key, std::span<const TextArgument> arguments) const override;
+        std::string Resource(std::string_view language, std::string_view key, TextDomain kind) const override;
+        std::string Caption(std::string_view source, bool caps) const override;
+        std::uint64_t GetRevision() const noexcept override;
 
     private:
-        mutable Catalog m_Catalog;
-        Catalog::Owner m_Owner = 0;
-        GameText m_Text;
-        Captions m_Captions;
-        GameLanguage m_Game;
-        LanguageSetting* m_Setting = nullptr;
+        mutable Catalog catalog;
+        Catalog::Owner owner = 0;
+        GameText text;
+        Captions captions;
+        GameLanguage game;
+        LanguageSetting* setting = nullptr;
         // Last, so that its hooks go first.
-        hooks::OwnedHookGroup m_Hooks;
+        hooks::OwnedHookGroup hooks;
     };
 }

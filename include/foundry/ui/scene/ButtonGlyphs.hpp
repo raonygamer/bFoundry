@@ -15,9 +15,9 @@ namespace foundry::ui::scene
         // button's glyph, by the console's controller's order, or key's, as "K:ENTER", while
         // the keyboard is used: the prompts' artwork's image (PromptAtlas), 1 plus its index,
         // or 0 where there is none.
-        virtual std::uint32_t glyph(std::int32_t button, std::string_view key) const = 0;
+        virtual std::uint32_t Glyph(std::int32_t button, std::string_view key) const = 0;
         // Changes as the glyphs it gives do.
-        virtual std::uint64_t state() const = 0;
+        virtual std::uint64_t GetState() const = 0;
 
     protected:
         ButtonGlyphs() = default;

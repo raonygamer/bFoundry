@@ -29,136 +29,136 @@ namespace foundry::ui::scene
         constexpr runner::KeyPosition Up = 0x52;
         constexpr runner::KeyPosition KeypadEnter = 0x58;
 
-        constexpr std::size_t at(MenuAction action) noexcept
+        constexpr std::size_t At(MenuAction action) noexcept
         {
             return static_cast<std::size_t>(action);
         }
 
-        constexpr bool repeats(std::size_t action) noexcept
+        constexpr bool Repeats(std::size_t action) noexcept
         {
-            return action <= at(MenuAction::Right);
+            return action <= At(MenuAction::Right);
         }
     }
 
-    std::array<bool, SceneInput::ActionCount> InputSampler::actionsHeld() const
+    std::array<bool, SceneInput::ActionCount> InputSampler::GetActionsHeld() const
     {
-        std::array<bool, SceneInput::ActionCount> held = {};
-        if (m_Controls)
+        std::array<bool, SceneInput::ActionCount> heldActions = {};
+        if (controls)
         {
-            const runner::ControllerPad pad = m_Controls->ports().activePad();
+            const runner::ControllerPad pad = controls->GetPorts().GetActivePad();
             const auto digital = [&pad](std::uint16_t bit)
             {
                 return (pad.Buttons & bit) != 0;
             };
-            held[at(MenuAction::Up)] = digital(runner::ControllerPad::DpadUp) || pad.LeftY > StickThreshold;
-            held[at(MenuAction::Down)] = digital(runner::ControllerPad::DpadDown) || pad.LeftY < -StickThreshold;
-            held[at(MenuAction::Left)] = digital(runner::ControllerPad::DpadLeft) || pad.LeftX < -StickThreshold;
-            held[at(MenuAction::Right)] = digital(runner::ControllerPad::DpadRight) || pad.LeftX > StickThreshold;
-            held[at(MenuAction::Confirm)] = pad.Analog[runner::ControllerPad::A] >= AnalogThreshold;
-            held[at(MenuAction::Back)] = pad.Analog[runner::ControllerPad::B] >= AnalogThreshold || digital(runner::ControllerPad::Back);
-            held[at(MenuAction::Start)] = digital(runner::ControllerPad::Start);
+            heldActions[At(MenuAction::Up)] = digital(runner::ControllerPad::DpadUp) || pad.LeftY > StickThreshold;
+            heldActions[At(MenuAction::Down)] = digital(runner::ControllerPad::DpadDown) || pad.LeftY < -StickThreshold;
+            heldActions[At(MenuAction::Left)] = digital(runner::ControllerPad::DpadLeft) || pad.LeftX < -StickThreshold;
+            heldActions[At(MenuAction::Right)] = digital(runner::ControllerPad::DpadRight) || pad.LeftX > StickThreshold;
+            heldActions[At(MenuAction::Confirm)] = pad.Analog[runner::ControllerPad::A] >= AnalogThreshold;
+            heldActions[At(MenuAction::Back)] = pad.Analog[runner::ControllerPad::B] >= AnalogThreshold || digital(runner::ControllerPad::Back);
+            heldActions[At(MenuAction::Start)] = digital(runner::ControllerPad::Start);
         }
         const auto key = [this](runner::KeyPosition position)
         {
-            return m_Keys[position];
+            return keys[position];
         };
-        held[at(MenuAction::Up)] = held[at(MenuAction::Up)] || key(Up);
-        held[at(MenuAction::Down)] = held[at(MenuAction::Down)] || key(Down);
-        held[at(MenuAction::Left)] = held[at(MenuAction::Left)] || key(Left);
-        held[at(MenuAction::Right)] = held[at(MenuAction::Right)] || key(Right);
-        held[at(MenuAction::Confirm)] = held[at(MenuAction::Confirm)] || key(Enter) || key(KeypadEnter) || key(Space);
-        held[at(MenuAction::Back)] = held[at(MenuAction::Back)] || key(Escape);
-        return held;
+        heldActions[At(MenuAction::Up)] = heldActions[At(MenuAction::Up)] || key(Up);
+        heldActions[At(MenuAction::Down)] = heldActions[At(MenuAction::Down)] || key(Down);
+        heldActions[At(MenuAction::Left)] = heldActions[At(MenuAction::Left)] || key(Left);
+        heldActions[At(MenuAction::Right)] = heldActions[At(MenuAction::Right)] || key(Right);
+        heldActions[At(MenuAction::Confirm)] = heldActions[At(MenuAction::Confirm)] || key(Enter) || key(KeypadEnter) || key(Space);
+        heldActions[At(MenuAction::Back)] = heldActions[At(MenuAction::Back)] || key(Escape);
+        return heldActions;
     }
 
-    SceneInput InputSampler::sample(float delta, float width, bool text)
+    SceneInput InputSampler::Sample(float delta, float width, bool text)
     {
-        SceneInput input;
-        const bool focused = m_Input && m_Input->focused();
+        SceneInput sampled;
+        const bool focused = input && input->IsFocused();
 
         // The keyboard.
-        std::bitset<SceneInput::KeyCount> keys;
+        std::bitset<SceneInput::KeyCount> heldKeys;
         if (focused)
         {
             for (std::size_t position = 1; position < SceneInput::KeyCount; ++position)
             {
-                keys[position] = m_Input->keyHeld(static_cast<runner::KeyPosition>(position));
+                heldKeys[position] = input->IsKeyHeld(static_cast<runner::KeyPosition>(position));
             }
         }
-        const std::bitset<SceneInput::KeyCount> previousKeys = m_Fresh ? keys : m_Keys;
-        m_Keys = keys;
-        input.m_KeysHeld = keys;
-        input.m_KeysPressed = keys & ~previousKeys;
-        if (text && m_Input)
+        const std::bitset<SceneInput::KeyCount> previousKeys = fresh ? heldKeys : keys;
+        keys = heldKeys;
+        sampled.keysHeld = heldKeys;
+        sampled.keysPressed = heldKeys & ~previousKeys;
+        if (text && input)
         {
-            while (const std::optional<char32_t> character = m_Input->takeText())
+            while (const std::optional<char32_t> character = input->TakeText())
             {
-                input.m_Text.push_back(*character);
+                sampled.text.push_back(*character);
             }
         }
 
         // The menu actions; Backspace goes Back only while no text is typed.
-        std::array<bool, SceneInput::ActionCount> held = actionsHeld();
+        std::array<bool, SceneInput::ActionCount> heldActions = GetActionsHeld();
         if (!text)
         {
-            held[at(MenuAction::Back)] = held[at(MenuAction::Back)] || keys[Backspace];
+            heldActions[At(MenuAction::Back)] = heldActions[At(MenuAction::Back)] || heldKeys[Backspace];
         }
-        for (std::size_t action = 0; action < held.size(); ++action)
+        for (std::size_t action = 0; action < heldActions.size(); ++action)
         {
-            const bool was = m_Fresh ? held[action] : m_Held[action];
-            bool pressed = held[action] && !was;
+            const bool was = fresh ? heldActions[action] : held[action];
+            bool pressed = heldActions[action] && !was;
             if (pressed)
             {
-                m_Repeat[action] = RepeatDelay;
+                repeat[action] = RepeatDelay;
             }
-            else if (held[action] && repeats(action))
+            else if (heldActions[action] && Repeats(action))
             {
-                m_Repeat[action] -= delta;
-                if (m_Repeat[action] <= 0.f)
+                repeat[action] -= delta;
+                if (repeat[action] <= 0.f)
                 {
                     pressed = true;
-                    m_Repeat[action] = std::max(m_Repeat[action] + RepeatInterval, 0.f);
+                    repeat[action] = std::max(repeat[action] + RepeatInterval, 0.f);
                 }
             }
-            input.m_Held[action] = held[action];
-            input.m_Pressed[action] = pressed;
+            sampled.held[action] = heldActions[action];
+            sampled.pressed[action] = pressed;
         }
-        m_Held = held;
+        held = heldActions;
 
         // The pointer.
-        bool button = false;
-        if (m_Input)
+        bool leftHeld = false;
+        if (input)
         {
-            if (const std::optional<std::array<float, 2>> pointer = m_Input->pointer())
+            if (const std::optional<std::array<float, 2>> cursor = input->GetPointer())
             {
-                input.m_Pointer = Point{ (*pointer)[0] * width, (*pointer)[1] * 480.f };
+                sampled.pointer = Point{ (*cursor)[0] * width, (*cursor)[1] * 480.f };
             }
-            button = focused && (m_Input->mouseButtons() & static_cast<std::uint32_t>(runner::MouseButton::Left)) != 0;
+            leftHeld = focused && (input->GetMouseButtons() & static_cast<std::uint32_t>(runner::MouseButton::Left)) != 0;
         }
-        input.m_PointerMoved = !m_Fresh && input.m_Pointer && input.m_Pointer != m_Pointer;
-        input.m_Clicked = button && !m_Button && !m_Fresh;
-        input.m_PointerHeld = button;
-        m_Pointer = input.m_Pointer;
-        m_Button = button;
-        if (m_Controls)
+        sampled.pointerMoved = !fresh && sampled.pointer && sampled.pointer != pointer;
+        sampled.clicked = leftHeld && !button && !fresh;
+        sampled.pointerHeld = leftHeld;
+        pointer = sampled.pointer;
+        button = leftHeld;
+        if (controls)
         {
-            const bool up = m_Controls->keys().held(input::keys::WheelUp);
-            const bool down = m_Controls->keys().held(input::keys::WheelDown);
-            input.m_Wheel = (up && !m_WheelUp ? 1 : 0) - (down && !m_WheelDown ? 1 : 0);
-            m_WheelUp = up;
-            m_WheelDown = down;
-            input.m_Keyboard = m_Controls->device().keyboardActive();
+            const bool up = controls->GetKeys().Held(input::keys::WheelUp);
+            const bool down = controls->GetKeys().Held(input::keys::WheelDown);
+            sampled.wheel = (up && !wheelUp ? 1 : 0) - (down && !wheelDown ? 1 : 0);
+            wheelUp = up;
+            wheelDown = down;
+            sampled.keyboard = controls->GetDevice().IsKeyboardActive();
         }
 
-        m_AnythingHeld = keys.any() || button || std::ranges::any_of(held, [](bool value)
+        anythingHeld = heldKeys.any() || leftHeld || std::ranges::any_of(heldActions, [](bool value)
         {
             return value;
         });
-        if (m_Controls && !m_AnythingHeld)
+        if (controls && !anythingHeld)
         {
-            m_AnythingHeld = m_Controls->ports().pressed() >= 0;
+            anythingHeld = controls->GetPorts().GetPressed() >= 0;
         }
-        m_Fresh = false;
-        return input;
+        fresh = false;
+        return sampled;
     }
 }

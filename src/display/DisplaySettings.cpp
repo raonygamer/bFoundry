@@ -22,140 +22,140 @@ namespace foundry::display
         constexpr std::array<std::string_view, 3> ModeKeys = { "fullscreen", "borderless", "windowed" };
         constexpr std::array<std::string_view, 3> ModeNames = { "FULLSCREEN", "BORDERLESS", "WINDOWED" };
 
-        int cycle(int index, int steps, int count)
+        int Cycle(int index, int steps, int count)
         {
             return ((index + steps) % count + count) % count;
         }
     }
 
-    DisplaySettings::DisplaySettings(runner::Presentation& presentation, Settings& settings) :
-        m_Presentation(presentation),
-        m_Settings(settings),
-        m_Render(presentation)
+    DisplaySettings::DisplaySettings(runner::Presentation& presenter, Settings& store) :
+        presentation(presenter),
+        settings(store),
+        render(presenter)
     {
-        m_Active.Display = m_Settings.text(Section, "monitor", "");
-        const std::string mode = m_Settings.text(Section, "display_mode", ModeKeys[static_cast<std::size_t>(runner::WindowMode::Borderless)]);
+        active.Display = settings.Text(Section, "monitor", "");
+        const std::string mode = settings.Text(Section, "display_mode", ModeKeys[static_cast<std::size_t>(runner::WindowMode::Borderless)]);
         if (const auto known = std::ranges::find(ModeKeys, mode); known != ModeKeys.end())
         {
-            m_Active.Mode = static_cast<runner::WindowMode>(known - ModeKeys.begin());
+            active.Mode = static_cast<runner::WindowMode>(known - ModeKeys.begin());
         }
         constexpr std::int64_t Most = std::numeric_limits<std::uint32_t>::max();
-        const auto width = static_cast<std::uint32_t>(m_Settings.integer(Section, "width", 0, 0, Most));
-        const auto height = static_cast<std::uint32_t>(m_Settings.integer(Section, "height", 0, 0, Most));
+        const auto width = static_cast<std::uint32_t>(settings.Integer(Section, "width", 0, 0, Most));
+        const auto height = static_cast<std::uint32_t>(settings.Integer(Section, "height", 0, 0, Most));
         if (width != 0 && height != 0)
         {
-            m_Active.Size = { width, height };
+            active.Size = { width, height };
         }
-        m_Render.setPercent(static_cast<std::int32_t>(m_Settings.integer(Section, "render_percent", RenderResolution::DefaultPercent, RenderResolution::LeastPercent, RenderResolution::MostPercent)));
-        m_UIPercent = static_cast<std::int32_t>(m_Settings.integer(Section, "ui_percent", DefaultUIPercent, LeastUIPercent, MostUIPercent));
-        m_FrameLimit = static_cast<std::uint32_t>(m_Settings.integer(Section, "fps_cap", RefreshRate, 0, std::numeric_limits<std::int32_t>::max()));
-        m_VerticalSync = m_Settings.flag(Section, "vsync", true);
-        m_HDR = m_Settings.flag(Section, "hdr_output", true);
-        m_Presentation.setFrameLimit(m_FrameLimit);
-        m_Presentation.setVerticalSync(m_VerticalSync);
-        m_Presentation.setHDROutput(m_HDR, runner::HDRGrading::ExpandHighlights);
-        begin();
-        applyPlacement();
+        render.SetPercent(static_cast<std::int32_t>(settings.Integer(Section, "render_percent", RenderResolution::DefaultPercent, RenderResolution::LeastPercent, RenderResolution::MostPercent)));
+        uiPercent = static_cast<std::int32_t>(settings.Integer(Section, "ui_percent", DefaultUIPercent, LeastUIPercent, MostUIPercent));
+        frameLimit = static_cast<std::uint32_t>(settings.Integer(Section, "fps_cap", RefreshRate, 0, std::numeric_limits<std::int32_t>::max()));
+        verticalSync = settings.Flag(Section, "vsync", true);
+        hdr = settings.Flag(Section, "hdr_output", true);
+        presentation.SetFrameLimit(frameLimit);
+        presentation.SetVerticalSync(verticalSync);
+        presentation.SetHDROutput(hdr, runner::HDRGrading::ExpandHighlights);
+        Begin();
+        ApplyPlacement();
     }
 
-    void DisplaySettings::add(ui::options::OptionPage& monitor)
+    void DisplaySettings::Add(ui::options::OptionPage& monitor)
     {
         using ui::options::OptionCommand;
         using ui::options::OptionRow;
         monitor.Opened = [this]
         {
-            begin();
+            Begin();
         };
-        monitor.add(OptionRow::custom("foundry-display/monitor", [this]
+        monitor.Add(OptionRow::Custom("foundry-display/monitor", [this]
         {
-            return monitorLabel();
+            return GetMonitorLabel();
         }, [this](int steps)
         {
-            return stepMonitor(steps);
+            return StepMonitor(steps);
         }, []
         {
             return false;
         }),
                     1);
-        monitor.add(OptionRow::custom("foundry-display/display_mode", [this]
+        monitor.Add(OptionRow::Custom("foundry-display/display_mode", [this]
         {
-            return modeLabel();
+            return GetModeLabel();
         }, [this](int steps)
         {
-            return stepMode(steps);
+            return StepMode(steps);
         }, []
         {
             return false;
         }),
                     2);
-        monitor.add(OptionRow::custom("foundry-display/resolution", [this]
+        monitor.Add(OptionRow::Custom("foundry-display/resolution", [this]
         {
-            return resolutionLabel();
+            return GetResolutionLabel();
         }, [this](int steps)
         {
-            return stepResolution(steps);
+            return StepResolution(steps);
         }, []
         {
             return false;
         }),
                     3);
-        monitor.add(OptionRow::custom("foundry-display/render_resolution", [this]
+        monitor.Add(OptionRow::Custom("foundry-display/render_resolution", [this]
         {
-            return m_Render.label();
+            return render.GetLabel();
         }, [this](int steps)
         {
-            m_Render.step(steps);
-            m_Settings.setInteger(Section, "render_percent", m_Render.percent());
+            render.Step(steps);
+            settings.SetInteger(Section, "render_percent", render.GetPercent());
             return true;
         }, []
         {
             return false;
         }),
                     4);
-        monitor.add(OptionRow::range("foundry-display/ui_scale", LeastUIPercent, MostUIPercent, UIPercentStep, "%", [this]
+        monitor.Add(OptionRow::Range("foundry-display/ui_scale", LeastUIPercent, MostUIPercent, UIPercentStep, "%", [this]
         {
-            return m_UIPercent;
+            return uiPercent;
         }, [this](std::int32_t percent)
         {
-            setUIPercent(percent);
+            SetUIPercent(percent);
         }),
                     5);
-        monitor.add(OptionRow::toggle("foundry-display/vertical_sync", [this]
+        monitor.Add(OptionRow::Toggle("foundry-display/vertical_sync", [this]
         {
-            return m_VerticalSync;
+            return verticalSync;
         }, [this](bool on)
         {
-            setVerticalSync(on);
+            SetVerticalSync(on);
         }),
                     11);
-        monitor.add(OptionRow::custom("foundry-display/hdr_output", [this]
+        monitor.Add(OptionRow::Custom("foundry-display/hdr_output", [this]
         {
-            return hdrLabel();
+            return GetHDRLabel();
         }, [this](int)
         {
-            return toggleHDR();
+            return ToggleHDR();
         }, [this]
         {
-            return toggleHDR();
+            return ToggleHDR();
         }),
                     12);
-        monitor.add(OptionRow::custom("foundry-display/max_frame_rate", [this]
+        monitor.Add(OptionRow::Custom("foundry-display/max_frame_rate", [this]
         {
-            return frameLimitLabel();
+            return GetFrameLimitLabel();
         }, [this](int steps)
         {
-            return stepFrameLimit(steps);
+            return StepFrameLimit(steps);
         }, []
         {
             return false;
         }),
                     13);
-        monitor.add(OptionRow::custom("foundry-display/brightness", [this]
+        monitor.Add(OptionRow::Custom("foundry-display/brightness", [this]
         {
-            return brightnessLabel();
+            return GetBrightnessLabel();
         }, [this](int steps)
         {
-            return stepBrightness(steps);
+            return StepBrightness(steps);
         }, []
         {
             return false;
@@ -163,41 +163,41 @@ namespace foundry::display
                     14);
         monitor.Actions[static_cast<std::size_t>(OptionCommand::Apply)] = { "foundry-display/apply", [this]
         {
-            return m_Pending != m_Active;
+            return pending != active;
         }, [this]
         {
-            return apply();
+            return Apply();
         } };
         monitor.Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "foundry-display/defaults", {}, [this]
         {
-            return reset();
+            return Reset();
         } };
     }
 
-    void DisplaySettings::begin()
+    void DisplaySettings::Begin()
     {
-        m_Displays = m_Presentation.displays();
-        m_Pending = m_Active;
+        displays = presentation.GetDisplays();
+        pending = active;
     }
 
-    const runner::DisplayInfo* DisplaySettings::display(const std::string& name, int steps) const
+    const runner::DisplayInfo* DisplaySettings::Display(const std::string& name, int steps) const
     {
-        if (m_Displays.empty())
+        if (displays.empty())
         {
             return nullptr;
         }
-        auto found = std::ranges::find(m_Displays, name, &runner::DisplayInfo::Name);
-        if (found == m_Displays.end())
+        auto found = std::ranges::find(displays, name, &runner::DisplayInfo::Name);
+        if (found == displays.end())
         {
-            found = std::ranges::find(m_Displays, true, &runner::DisplayInfo::Primary);
+            found = std::ranges::find(displays, true, &runner::DisplayInfo::Primary);
         }
-        const int index = found == m_Displays.end() ? 0 : static_cast<int>(found - m_Displays.begin());
-        return &m_Displays[static_cast<std::size_t>(cycle(index, steps, static_cast<int>(m_Displays.size())))];
+        const int index = found == displays.end() ? 0 : static_cast<int>(found - displays.begin());
+        return &displays[static_cast<std::size_t>(Cycle(index, steps, static_cast<int>(displays.size())))];
     }
 
-    std::string DisplaySettings::monitorLabel() const
+    std::string DisplaySettings::GetMonitorLabel() const
     {
-        const runner::DisplayInfo* const shown = display(m_Pending.Display);
+        const runner::DisplayInfo* const shown = Display(pending.Display);
         if (!shown)
         {
             return "PRIMARY";
@@ -206,181 +206,181 @@ namespace foundry::display
         return std::format("{}: {}x{}", shown->Number, shown->Desktop[0], shown->Desktop[1]);
     }
 
-    bool DisplaySettings::stepMonitor(int steps)
+    bool DisplaySettings::StepMonitor(int steps)
     {
-        const runner::DisplayInfo* const shown = display(m_Pending.Display);
-        const runner::DisplayInfo* const next = display(m_Pending.Display, steps);
+        const runner::DisplayInfo* const shown = Display(pending.Display);
+        const runner::DisplayInfo* const next = Display(pending.Display, steps);
         if (!next || next == shown)
         {
             return false;
         }
-        m_Pending.Display = next->Name;
-        m_Pending.Size = {};
+        pending.Display = next->Name;
+        pending.Size = {};
         return true;
     }
 
-    std::string DisplaySettings::modeLabel() const
+    std::string DisplaySettings::GetModeLabel() const
     {
-        return std::string(ModeNames[static_cast<std::size_t>(m_Pending.Mode)]);
+        return std::string(ModeNames[static_cast<std::size_t>(pending.Mode)]);
     }
 
-    bool DisplaySettings::stepMode(int steps)
+    bool DisplaySettings::StepMode(int steps)
     {
-        m_Pending.Mode = static_cast<runner::WindowMode>(cycle(static_cast<int>(m_Pending.Mode), steps, static_cast<int>(ModeKeys.size())));
+        pending.Mode = static_cast<runner::WindowMode>(Cycle(static_cast<int>(pending.Mode), steps, static_cast<int>(ModeKeys.size())));
         return true;
     }
 
-    std::string DisplaySettings::resolutionLabel() const
+    std::string DisplaySettings::GetResolutionLabel() const
     {
-        const runner::DisplayInfo* const shown = display(m_Pending.Display);
-        const std::array<std::uint32_t, 2> size = m_Pending.Size[0] == 0 && shown ? shown->Desktop : m_Pending.Size;
+        const runner::DisplayInfo* const shown = Display(pending.Display);
+        const std::array<std::uint32_t, 2> size = pending.Size[0] == 0 && shown ? shown->Desktop : pending.Size;
         return std::format("{}x{}", size[0], size[1]);
     }
 
-    bool DisplaySettings::stepResolution(int steps)
+    bool DisplaySettings::StepResolution(int steps)
     {
-        const runner::DisplayInfo* const shown = display(m_Pending.Display);
+        const runner::DisplayInfo* const shown = Display(pending.Display);
         if (!shown || shown->Modes.empty())
         {
             return false;
         }
-        const std::array<std::uint32_t, 2> size = m_Pending.Size[0] == 0 ? shown->Desktop : m_Pending.Size;
+        const std::array<std::uint32_t, 2> size = pending.Size[0] == 0 ? shown->Desktop : pending.Size;
         const auto found = std::ranges::find(shown->Modes, size);
         const int index = found == shown->Modes.end() ? 0 : static_cast<int>(found - shown->Modes.begin());
-        const std::array<std::uint32_t, 2> next = shown->Modes[static_cast<std::size_t>(cycle(index, steps, static_cast<int>(shown->Modes.size())))];
-        m_Pending.Size = next == shown->Desktop ? std::array<std::uint32_t, 2>{} : next;
+        const std::array<std::uint32_t, 2> next = shown->Modes[static_cast<std::size_t>(Cycle(index, steps, static_cast<int>(shown->Modes.size())))];
+        pending.Size = next == shown->Desktop ? std::array<std::uint32_t, 2>{} : next;
         return true;
     }
 
-    std::string DisplaySettings::frameLimitLabel() const
+    std::string DisplaySettings::GetFrameLimitLabel() const
     {
-        if (m_FrameLimit > RefreshRate)
+        if (frameLimit > RefreshRate)
         {
-            return std::to_string(m_FrameLimit);
+            return std::to_string(frameLimit);
         }
-        return m_FrameLimit == RefreshRate ? "REFRESH RATE" : "UNLIMITED";
+        return frameLimit == RefreshRate ? "REFRESH RATE" : "UNLIMITED";
     }
 
-    bool DisplaySettings::stepFrameLimit(int steps)
+    bool DisplaySettings::StepFrameLimit(int steps)
     {
         // From the offered limit nearest the one kept, which the settings may set to any.
         const auto nearest = std::ranges::min_element(FrameLimits, {}, [this](std::uint32_t limit)
         {
-            return std::llabs(static_cast<long long>(limit) - static_cast<long long>(m_FrameLimit));
+            return std::llabs(static_cast<long long>(limit) - static_cast<long long>(frameLimit));
         });
-        m_FrameLimit = FrameLimits[static_cast<std::size_t>(cycle(static_cast<int>(nearest - FrameLimits.begin()), steps, static_cast<int>(FrameLimits.size())))];
-        m_Presentation.setFrameLimit(m_FrameLimit);
-        m_Settings.setInteger(Section, "fps_cap", m_FrameLimit);
+        frameLimit = FrameLimits[static_cast<std::size_t>(Cycle(static_cast<int>(nearest - FrameLimits.begin()), steps, static_cast<int>(FrameLimits.size())))];
+        presentation.SetFrameLimit(frameLimit);
+        settings.SetInteger(Section, "fps_cap", frameLimit);
         return true;
     }
 
-    void DisplaySettings::setUIScaleChanged(std::function<void(float)> changed)
+    void DisplaySettings::SetUIScaleChanged(std::function<void(float)> changed)
     {
-        m_UIScaleChanged = std::move(changed);
-        if (m_UIScaleChanged)
+        uiScaleChanged = std::move(changed);
+        if (uiScaleChanged)
         {
-            m_UIScaleChanged(uiScale());
+            uiScaleChanged(GetUIScale());
         }
     }
 
-    void DisplaySettings::setUIPercent(std::int32_t percent)
+    void DisplaySettings::SetUIPercent(std::int32_t percent)
     {
-        m_UIPercent = std::clamp(percent, LeastUIPercent, MostUIPercent);
-        m_Settings.setInteger(Section, "ui_percent", m_UIPercent);
-        if (m_UIScaleChanged)
+        uiPercent = std::clamp(percent, LeastUIPercent, MostUIPercent);
+        settings.SetInteger(Section, "ui_percent", uiPercent);
+        if (uiScaleChanged)
         {
-            m_UIScaleChanged(uiScale());
+            uiScaleChanged(GetUIScale());
         }
     }
 
-    std::string DisplaySettings::brightnessLabel() const
+    std::string DisplaySettings::GetBrightnessLabel() const
     {
-        const std::int32_t level = brightness::percent();
+        const std::int32_t level = brightness::GetPercent();
         return level < 0 ? "-" : std::format("{}%", level);
     }
 
-    bool DisplaySettings::stepBrightness(int steps)
+    bool DisplaySettings::StepBrightness(int steps)
     {
         // The game's own setting, kept with its profile.
-        const std::int32_t level = brightness::percent();
+        const std::int32_t level = brightness::GetPercent();
         if (level < 0)
         {
             return false;
         }
-        brightness::setPercent(level + steps * brightness::Step);
+        brightness::SetPercent(level + steps * brightness::Step);
         return true;
     }
 
-    std::string DisplaySettings::hdrLabel() const
+    std::string DisplaySettings::GetHDRLabel() const
     {
-        if (!m_Presentation.hdrAvailable())
+        if (!presentation.IsHDRAvailable())
         {
             return "foundry-i18n/not_supported";
         }
-        return m_HDR ? "foundry-i18n/on" : "foundry-i18n/off";
+        return hdr ? "foundry-i18n/on" : "foundry-i18n/off";
     }
 
-    bool DisplaySettings::toggleHDR()
+    bool DisplaySettings::ToggleHDR()
     {
-        if (!m_Presentation.hdrAvailable())
+        if (!presentation.IsHDRAvailable())
         {
             return false;
         }
-        m_HDR = !m_HDR;
-        m_Presentation.setHDROutput(m_HDR, runner::HDRGrading::ExpandHighlights);
-        m_Settings.setFlag(Section, "hdr_output", m_HDR);
+        hdr = !hdr;
+        presentation.SetHDROutput(hdr, runner::HDRGrading::ExpandHighlights);
+        settings.SetFlag(Section, "hdr_output", hdr);
         return true;
     }
 
-    void DisplaySettings::setVerticalSync(bool on)
+    void DisplaySettings::SetVerticalSync(bool on)
     {
-        m_VerticalSync = on;
-        m_Presentation.setVerticalSync(on);
-        m_Settings.setFlag(Section, "vsync", on);
+        verticalSync = on;
+        presentation.SetVerticalSync(on);
+        settings.SetFlag(Section, "vsync", on);
     }
 
-    bool DisplaySettings::apply()
+    bool DisplaySettings::Apply()
     {
-        if (m_Pending == m_Active)
+        if (pending == active)
         {
             return false;
         }
-        m_Active = m_Pending;
-        applyPlacement();
-        persistPlacement();
+        active = pending;
+        ApplyPlacement();
+        PersistPlacement();
         return true;
     }
 
-    bool DisplaySettings::reset()
+    bool DisplaySettings::Reset()
     {
-        m_Active = m_Pending = {};
-        m_Render.setPercent(RenderResolution::DefaultPercent);
-        m_Settings.setInteger(Section, "render_percent", m_Render.percent());
-        m_FrameLimit = RefreshRate;
-        m_Presentation.setFrameLimit(m_FrameLimit);
-        m_Settings.setInteger(Section, "fps_cap", m_FrameLimit);
-        setVerticalSync(true);
-        m_HDR = true;
-        m_Presentation.setHDROutput(m_HDR, runner::HDRGrading::ExpandHighlights);
-        m_Settings.setFlag(Section, "hdr_output", m_HDR);
-        brightness::setPercent(brightness::Default);
-        setUIPercent(DefaultUIPercent);
-        applyPlacement();
-        persistPlacement();
+        active = pending = {};
+        render.SetPercent(RenderResolution::DefaultPercent);
+        settings.SetInteger(Section, "render_percent", render.GetPercent());
+        frameLimit = RefreshRate;
+        presentation.SetFrameLimit(frameLimit);
+        settings.SetInteger(Section, "fps_cap", frameLimit);
+        SetVerticalSync(true);
+        hdr = true;
+        presentation.SetHDROutput(hdr, runner::HDRGrading::ExpandHighlights);
+        settings.SetFlag(Section, "hdr_output", hdr);
+        brightness::SetPercent(brightness::Default);
+        SetUIPercent(DefaultUIPercent);
+        ApplyPlacement();
+        PersistPlacement();
         return true;
     }
 
-    void DisplaySettings::applyPlacement()
+    void DisplaySettings::ApplyPlacement()
     {
-        const runner::DisplayInfo* const shown = display(m_Active.Display);
-        m_Presentation.placeWindow({ shown ? shown->Name : std::string(), m_Active.Mode, m_Active.Size });
+        const runner::DisplayInfo* const shown = Display(active.Display);
+        presentation.PlaceWindow({ shown ? shown->Name : std::string(), active.Mode, active.Size });
     }
 
-    void DisplaySettings::persistPlacement()
+    void DisplaySettings::PersistPlacement()
     {
-        m_Settings.setInteger(Section, "width", m_Active.Size[0]);
-        m_Settings.setInteger(Section, "height", m_Active.Size[1]);
-        m_Settings.setText(Section, "monitor", m_Active.Display);
-        m_Settings.setText(Section, "display_mode", ModeKeys[static_cast<std::size_t>(m_Active.Mode)]);
+        settings.SetInteger(Section, "width", active.Size[0]);
+        settings.SetInteger(Section, "height", active.Size[1]);
+        settings.SetText(Section, "monitor", active.Display);
+        settings.SetText(Section, "display_mode", ModeKeys[static_cast<std::size_t>(active.Mode)]);
     }
 }

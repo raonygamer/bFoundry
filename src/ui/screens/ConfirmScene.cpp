@@ -17,29 +17,29 @@ namespace foundry::ui::screens
         // As the movie has it: brought in by Main alone, with no TextAnim, Core's Ruler_Line1
         // on the left, and the rulers as InGameOn's Main moves them.
 
-        MenuPageDesign design(const Confirmation& confirmation)
+        MenuPageDesign Design(const Confirmation& confirmation)
         {
             return {
                 .Logo = true,
                 .Title = confirmation.Title,
                 .Body = confirmation.Body,
-                .Rows = { MenuLabel::gameString("$FE_YES"), MenuLabel::gameString("$FE_NO") },
+                .Rows = { MenuLabel::GameString("$FE_YES"), MenuLabel::GameString("$FE_NO") },
                 .Focus = NoRow,
                 .TextAnim = MenuTextAnim::None,
                 .LeftRuler = scene::RulerType::PlainBar,
                 .Rulers = MenuRulers::InGame,
                 .Prompts = {
-                    { ButtonPromptBlueprint::select({}), MenuLabel::gameString("$FE_SELECT") },
-                    { ButtonPromptBlueprint::confirm({}), MenuLabel::gameString("$FE_CONFIRM") },
-                    { ButtonPromptBlueprint::back({}), MenuLabel::gameString("$FE_BACK") },
+                    { ButtonPromptBlueprint::Select({}), MenuLabel::GameString("$FE_SELECT") },
+                    { ButtonPromptBlueprint::Confirm({}), MenuLabel::GameString("$FE_CONFIRM") },
+                    { ButtonPromptBlueprint::Back({}), MenuLabel::GameString("$FE_BACK") },
                 },
             };
         }
     }
 
-    std::unique_ptr<PageScene> ConfirmScene::make(Confirmations& confirmations)
+    std::unique_ptr<PageScene> ConfirmScene::Make(Confirmations& confirmations)
     {
-        std::optional<Confirmation> asked = confirmations.take();
+        std::optional<Confirmation> asked = confirmations.Take();
         if (!asked)
         {
             return nullptr;
@@ -47,25 +47,25 @@ namespace foundry::ui::screens
         return std::make_unique<ConfirmScene>(std::move(*asked));
     }
 
-    ConfirmScene::ConfirmScene(Confirmation confirmation) :
-        MenuPageScene(design(confirmation)),
-        m_Confirmation(std::move(confirmation))
+    ConfirmScene::ConfirmScene(Confirmation request) :
+        MenuPageScene(Design(request)),
+        confirmation(std::move(request))
     {
     }
 
-    bool ConfirmScene::confirm(FrontEnd& frontEnd, std::size_t row)
+    bool ConfirmScene::Confirm(FrontEnd& frontEnd, std::size_t row)
     {
         if (row == YesRow)
         {
-            Logger::info("ui: confirm: yes");
-            return m_Confirmation.Yes && m_Confirmation.Yes(frontEnd);
+            Logger::Info("ui: confirm: yes");
+            return confirmation.Yes && confirmation.Yes(frontEnd);
         }
-        return goBack(frontEnd);
+        return GoBack(frontEnd);
     }
 
-    bool ConfirmScene::goBack(FrontEnd& frontEnd)
+    bool ConfirmScene::GoBack(FrontEnd& frontEnd)
     {
-        Logger::info("ui: confirm: no -> {}", m_Confirmation.Return);
-        return frontEnd.open(m_Confirmation.Return);
+        Logger::Info("ui: confirm: no -> {}", confirmation.Return);
+        return frontEnd.Open(confirmation.Return);
     }
 }

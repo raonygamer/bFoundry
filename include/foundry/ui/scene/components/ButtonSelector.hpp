@@ -39,7 +39,7 @@ namespace foundry::ui::scene
         // Of the Scan's flash, played over the open box as the focus moves, 0 to ScanFrames:
         // 0 and ScanFrames show nothing. The menus' clip only.
         float Scan = 0.f;
-        Colour Box = rgba(0, 0, 0, 0x7F);
+        Colour Box = RGBA(0, 0, 0, 0x7F);
         Colour Lines = { 1.f, 1.f, 1.f, 1.f };
         // The box's width, open; where unset, the slot's, which leaves the lines none.
         std::optional<float> BoxWidth;
@@ -50,6 +50,6 @@ namespace foundry::ui::scene
         float BarWidth = 2.25f;
         float LineThickness = 2.f;
 
-        void draw(Painter& painter, Point size) const;
+        void Draw(Painter& painter, Point size) const;
     };
 }

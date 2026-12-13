@@ -19,57 +19,57 @@ namespace foundry::debug
     class FOUNDRY_API PlayerDirector
     {
     public:
-        PlayerDirector(CharacterPlacement& placement, FreeCamera& camera) noexcept;
+        PlayerDirector(CharacterPlacement& placer, FreeCamera& freeCamera) noexcept;
 
         // The player's character, in a mission.
-        static black::Character* player() noexcept;
+        static black::Character* GetPlayer() noexcept;
 
         // Each frame: keeps what is set.
-        void frame();
+        void Frame();
 
-        bool invulnerable() const noexcept
+        bool IsInvulnerable() const noexcept
         {
-            return m_Invulnerable;
+            return invulnerable;
         }
 
-        void setInvulnerable(bool invulnerable) noexcept
+        void SetInvulnerable(bool immune) noexcept
         {
-            m_Invulnerable = invulnerable;
+            invulnerable = immune;
         }
 
         // The weapon in hand's rounds held at the most it has had.
-        bool endlessAmmo() const noexcept
+        bool HasEndlessAmmo() const noexcept
         {
-            return m_EndlessAmmo;
+            return endlessAmmo;
         }
 
-        void setEndlessAmmo(bool endless) noexcept
+        void SetEndlessAmmo(bool endless) noexcept
         {
-            m_EndlessAmmo = endless;
+            endlessAmmo = endless;
         }
 
         // Back to the most health the player has had: false where there is no living player.
-        bool heal();
+        bool Heal();
         // Where the camera is, its feet below it, which lands it: false where there is no
         // player or camera.
-        bool moveToCamera();
+        bool MoveToCamera();
 
-        float mostHealth() const noexcept
+        float GetMostHealth() const noexcept
         {
-            return m_MostHealth;
+            return mostHealth;
         }
 
     private:
-        CharacterPlacement& m_Placement;
-        FreeCamera& m_Camera;
-        bool m_Invulnerable = false;
-        bool m_EndlessAmmo = false;
+        CharacterPlacement& placement;
+        FreeCamera& camera;
+        bool invulnerable = false;
+        bool endlessAmmo = false;
         // Whether it set the player's invulnerability, which it clears once off.
-        bool m_Protecting = false;
-        const black::Character* m_Player = nullptr;
-        float m_MostHealth = 0.f;
+        bool protecting = false;
+        const black::Character* player = nullptr;
+        float mostHealth = 0.f;
         // The weapon whose rounds it holds, and the most it has had.
-        const void* m_Weapon = nullptr;
-        std::uint16_t m_MostRounds = 0;
+        const void* weapon = nullptr;
+        std::uint16_t mostRounds = 0;
     };
 }

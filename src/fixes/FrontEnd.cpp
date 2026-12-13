@@ -30,45 +30,45 @@ namespace foundry::fixes
         constexpr std::uint32_t LastPlayingState = 0x1C;
 
         // The front end updates on the title's main thread only.
-        Clock::time_point s_LastMenuStep = {};
-        float s_MenuCarry = 0.f;
+        Clock::time_point LastMenuStep = {};
+        float MenuCarry = 0.f;
 
-        void stepMenus(bjit::hook::InstructionContext& context)
+        void StepMenus(bjit::hook::InstructionContext& context)
         {
             const Clock::time_point now = Clock::now();
-            const float seconds = std::chrono::duration<float>(now - s_LastMenuStep).count();
-            s_LastMenuStep = now;
-            s_MenuCarry += std::min(seconds, FrameClock::retailSeconds()) * 1000.f;
-            const auto milliseconds = static_cast<std::uint32_t>(s_MenuCarry);
-            s_MenuCarry -= static_cast<float>(milliseconds);
+            const float seconds = std::chrono::duration<float>(now - LastMenuStep).count();
+            LastMenuStep = now;
+            MenuCarry += std::min(seconds, FrameClock::GetRetailSeconds()) * 1000.f;
+            const auto milliseconds = static_cast<std::uint32_t>(MenuCarry);
+            MenuCarry -= static_cast<float>(milliseconds);
             context.GetRegister(bjit::guest::Register::EAX) = milliseconds;
         }
 
-        void timeFilm(black::FrontEndState& state)
+        void TimeFilm(black::FrontEndState& state)
         {
             const black::FilmPlayer& player = state.Films;
-            const black::Game* game = black::Game::get();
+            const black::Game* game = black::Game::Get();
             if (!game || !player.Movie || player.State < FirstDecodingState || player.State > LastPlayingState)
             {
                 return;
             }
-            black::FilmMovie* movie = player.Movie.get();
-            movie->FrameLength = FrameClock::retailSeconds();
+            black::FilmMovie* movie = player.Movie.Get();
+            movie->FrameLength = FrameClock::GetRetailSeconds();
             movie->ClockStep = game->Timer.Delta;
         }
     }
 
-    void timeMenusInFrameTime(HookGroup& hooks)
+    void TimeMenusInFrameTime(HookGroup& hooks)
     {
         constexpr std::array Sites = { MenuStep };
-        if (game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing", Sites))
+        if (game::Present(game::CodeSearch(*GetRunner().Machine), "the menus' timing", Sites))
         {
-            hooks.hookInstruction(MenuStep.Address, &stepMenus);
+            hooks.HookInstruction(MenuStep.Address, &StepMenus);
         }
     }
 
-    void timeFilmsInFrameTime(FilmUpdate& films)
+    void TimeFilmsInFrameTime(FilmUpdate& films)
     {
-        films.add("the films' timing", &timeFilm);
+        films.Add("the films' timing", &TimeFilm);
     }
 }

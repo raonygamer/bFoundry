@@ -30,55 +30,55 @@ namespace foundry::debug
         constexpr float LongestStep = 0.05f;
     }
 
-    float CameraView::heading() const noexcept
+    float CameraView::GetHeading() const noexcept
     {
         return std::atan2(Forward[0], Forward[2]);
     }
 
-    std::array<float, 3> CameraView::ahead(float distance, float height) const noexcept
+    std::array<float, 3> CameraView::Ahead(float distance, float height) const noexcept
     {
         const float length = std::hypot(Forward[0], Forward[2]);
         const float scale = length > 0.001f ? distance / length : 0.f;
         return { Position[0] + Forward[0] * scale, height, Position[2] + Forward[2] * scale };
     }
 
-    FreeCamera::FreeCamera(runner::Input* input, input::Controls* controls, std::function<bool()> held) :
-        m_Input(input),
-        m_Controls(controls),
-        m_Held(std::move(held)),
-        m_Speed(DefaultSpeed)
+    FreeCamera::FreeCamera(runner::Input* hostInput, input::Controls* inputControls, std::function<bool()> sceneHeld) :
+        input(hostInput),
+        controls(inputControls),
+        held(std::move(sceneHeld)),
+        speed(DefaultSpeed)
     {
     }
 
     FreeCamera::~FreeCamera()
     {
-        setFlying(false);
+        SetFlying(false);
     }
 
-    bool FreeCamera::install(HookGroup& hooks)
+    bool FreeCamera::Install(HookGroup& hooks)
     {
-        if (!black::GameCamera::update || !black::DrawList::draw || !black::Display::current || !black::Camera::current)
+        if (!black::GameCamera::Update || !black::DrawList::Draw || !black::Display::Current || !black::Camera::Current)
         {
-            Logger::warn("debug: free camera disabled: camera update not found");
+            Logger::Warn("debug: free camera disabled: camera update not found");
             return false;
         }
-        hooks.hookFunction(black::GameCamera::update, [this](auto& original, GPointer<black::GameCamera> camera)
+        hooks.HookFunction(black::GameCamera::Update, [this](auto& original, GPointer<black::GameCamera> camera)
         {
             original(camera);
-            if (!flying() || camera.get() != find())
+            if (!IsFlying() || camera.Get() != Find())
             {
                 return;
             }
-            if (black::CameraFrame* const frame = camera->frame())
+            if (black::CameraFrame* const frame = camera->GetFrame())
             {
-                fly(*frame);
+                Fly(*frame);
             }
         });
         // The weapon in hand is drawn where the player is, not where the camera flies.
-        hooks.hookFunction(black::DrawList::draw, [this](auto& original, GPointer<black::DrawList> list)
+        hooks.HookFunction(black::DrawList::Draw, [this](auto& original, GPointer<black::DrawList> list)
         {
-            const black::Display* const display = flying() ? black::Display::get() : nullptr;
-            if (display && list.get() == &display->Viewmodel)
+            const black::Display* const display = IsFlying() ? black::Display::Get() : nullptr;
+            if (display && list.Get() == &display->Viewmodel)
             {
                 return;
             }
@@ -87,21 +87,21 @@ namespace foundry::debug
         return true;
     }
 
-    black::GameCamera* FreeCamera::find() noexcept
+    black::GameCamera* FreeCamera::Find() noexcept
     {
-        black::Display* const display = black::Display::current ? black::Display::get() : nullptr;
-        const black::Camera* const camera = black::Camera::current ? black::Camera::get() : nullptr;
-        if (!display || !camera || camera->Active == 0 || display->Camera.Target.get() != &camera->View)
+        black::Display* const display = black::Display::Current ? black::Display::Get() : nullptr;
+        const black::Camera* const camera = black::Camera::Current ? black::Camera::Get() : nullptr;
+        if (!display || !camera || camera->Active == 0 || display->Camera.Target.Get() != &camera->View)
         {
             return nullptr;
         }
         return &display->Camera;
     }
 
-    std::optional<CameraView> FreeCamera::view()
+    std::optional<CameraView> FreeCamera::GetView()
     {
-        const black::GameCamera* const camera = find();
-        const black::CameraFrame* const frame = camera ? camera->frame() : nullptr;
+        const black::GameCamera* const camera = Find();
+        const black::CameraFrame* const frame = camera ? camera->GetFrame() : nullptr;
         if (!frame)
         {
             return std::nullopt;
@@ -109,104 +109,104 @@ namespace foundry::debug
         return CameraView{ .Position = frame->Local.Position.Direction, .Forward = frame->Local.Forward.Direction };
     }
 
-    void FreeCamera::frame()
+    void FreeCamera::Frame()
     {
-        const bool available = find() != nullptr;
-        m_Available.store(available, std::memory_order_relaxed);
-        m_Suspended.store(m_Held && m_Held(), std::memory_order_relaxed);
-        if (!available && flying())
+        const bool cameraFound = Find() != nullptr;
+        available.store(cameraFound, std::memory_order_relaxed);
+        suspended.store(held && held(), std::memory_order_relaxed);
+        if (!cameraFound && IsFlying())
         {
-            setFlying(false);
+            SetFlying(false);
         }
     }
 
-    bool FreeCamera::setFlying(bool flying)
+    bool FreeCamera::SetFlying(bool airborne)
     {
-        if (flying && !available())
+        if (airborne && !IsAvailable())
         {
             return false;
         }
-        if (m_Flying.exchange(flying, std::memory_order_relaxed) == flying)
+        if (flying.exchange(airborne, std::memory_order_relaxed) == airborne)
         {
             return true;
         }
-        if (flying)
+        if (airborne)
         {
-            m_Takeoff.fetch_add(1, std::memory_order_relaxed);
+            takeoff.fetch_add(1, std::memory_order_relaxed);
         }
-        if (m_Controls)
+        if (controls)
         {
-            m_Controls->ports().setCaptured(input::ControllerPorts::Capturer::FreeCamera, flying);
-            m_Controls->window().setDiverted(flying);
+            controls->GetPorts().SetCaptured(input::ControllerPorts::Capturer::FreeCamera, airborne);
+            controls->GetWindow().SetDiverted(airborne);
         }
-        Logger::info("debug: free camera {}", flying ? "flying" : "landed");
+        Logger::Info("debug: free camera {}", airborne ? "flying" : "landed");
         return true;
     }
 
-    void FreeCamera::setSpeed(float speed) noexcept
+    void FreeCamera::SetSpeed(float flightSpeed) noexcept
     {
-        if (std::isfinite(speed))
+        if (std::isfinite(flightSpeed))
         {
-            m_Speed.store(std::clamp(speed, SlowestSpeed, FastestSpeed), std::memory_order_relaxed);
+            speed.store(std::clamp(flightSpeed, SlowestSpeed, FastestSpeed), std::memory_order_relaxed);
         }
     }
 
-    void FreeCamera::fly(black::CameraFrame& frame)
+    void FreeCamera::Fly(black::CameraFrame& frame)
     {
         black::CameraMatrix& local = frame.Local;
         const Clock::time_point now = Clock::now();
-        if (const std::uint32_t takeoff = m_Takeoff.load(std::memory_order_relaxed); takeoff != m_Flight)
+        if (const std::uint32_t latestTakeoff = takeoff.load(std::memory_order_relaxed); latestTakeoff != flight)
         {
             // From where the camera is, turned as it is.
-            m_Flight = takeoff;
-            m_LastStep = now;
-            m_Position = local.Position.Direction;
+            flight = latestTakeoff;
+            lastStep = now;
+            position = local.Position.Direction;
             const std::array<float, 3>& forward = local.Forward.Direction;
             const std::array<float, 3>& right = local.Right.Direction;
-            m_Yaw = std::atan2(forward[0], forward[2]);
-            m_Pitch = std::asin(std::clamp(forward[1], -1.f, 1.f));
-            m_Hand = std::cos(m_Yaw) * right[0] - std::sin(m_Yaw) * right[2] < 0.f ? -1.f : 1.f;
-            m_UpSign = m_Hand * local.Up.Direction[1] < 0.f ? -1.f : 1.f;
-            if (m_Controls)
+            yaw = std::atan2(forward[0], forward[2]);
+            pitch = std::asin(std::clamp(forward[1], -1.f, 1.f));
+            hand = std::cos(yaw) * right[0] - std::sin(yaw) * right[2] < 0.f ? -1.f : 1.f;
+            upSign = hand * local.Up.Direction[1] < 0.f ? -1.f : 1.f;
+            if (controls)
             {
-                static_cast<void>(m_Controls->window().takeDiverted());
+                static_cast<void>(controls->GetWindow().TakeDiverted());
             }
         }
-        const float step = std::clamp(std::chrono::duration<float>(now - m_LastStep).count(), 0.f, LongestStep);
-        m_LastStep = now;
-        const auto [turnX, turnY] = m_Controls ? m_Controls->window().takeDiverted() : std::pair{ 0.f, 0.f };
-        const bool controlled = m_Input && m_Input->focused() && !m_Suspended.load(std::memory_order_relaxed);
+        const float step = std::clamp(std::chrono::duration<float>(now - lastStep).count(), 0.f, LongestStep);
+        lastStep = now;
+        const auto [turnX, turnY] = controls ? controls->GetWindow().TakeDiverted() : std::pair{ 0.f, 0.f };
+        const bool controlled = input && input->IsFocused() && !suspended.load(std::memory_order_relaxed);
         if (controlled)
         {
-            m_Yaw -= m_Hand * turnX * MouseTurn;
-            m_Pitch = std::clamp(m_Pitch - turnY * MouseTurn, -MostPitch, MostPitch);
+            yaw -= hand * turnX * MouseTurn;
+            pitch = std::clamp(pitch - turnY * MouseTurn, -MostPitch, MostPitch);
         }
-        const float sinYaw = std::sin(m_Yaw);
-        const float cosYaw = std::cos(m_Yaw);
-        const float sinPitch = std::sin(m_Pitch);
-        const float cosPitch = std::cos(m_Pitch);
-        const float up = m_Hand * m_UpSign;
-        local.Right.Direction = { m_Hand * cosYaw, 0.f, -m_Hand * sinYaw };
+        const float sinYaw = std::sin(yaw);
+        const float cosYaw = std::cos(yaw);
+        const float sinPitch = std::sin(pitch);
+        const float cosPitch = std::cos(pitch);
+        const float up = hand * upSign;
+        local.Right.Direction = { hand * cosYaw, 0.f, -hand * sinYaw };
         local.Up.Direction = { -up * sinPitch * sinYaw, up * cosPitch, -up * sinPitch * cosYaw };
         local.Forward.Direction = { cosPitch * sinYaw, sinPitch, cosPitch * cosYaw };
         if (controlled)
         {
-            const auto held = [this](input::KeyCode key)
+            const auto keyHeld = [this](input::KeyCode key)
             {
-                return m_Input->keyHeld(static_cast<runner::KeyPosition>(key)) ? 1.f : 0.f;
+                return input->IsKeyHeld(static_cast<runner::KeyPosition>(key)) ? 1.f : 0.f;
             };
-            const float forward = held(input::keys::W) - held(input::keys::S);
-            const float side = held(input::keys::D) - held(input::keys::A);
-            const float vertical = held(input::keys::Space) - held(input::keys::LeftControl);
-            const float boost = held(input::keys::LeftShift) != 0.f ? ShiftFactor : 1.f;
-            const float distance = speed() * step * boost / std::max(1.f, std::sqrt(forward * forward + side * side + vertical * vertical));
-            for (std::size_t axis = 0; axis < m_Position.size(); axis++)
+            const float forward = keyHeld(input::keys::W) - keyHeld(input::keys::S);
+            const float side = keyHeld(input::keys::D) - keyHeld(input::keys::A);
+            const float vertical = keyHeld(input::keys::Space) - keyHeld(input::keys::LeftControl);
+            const float boost = keyHeld(input::keys::LeftShift) != 0.f ? ShiftFactor : 1.f;
+            const float distance = GetSpeed() * step * boost / std::max(1.f, std::sqrt(forward * forward + side * side + vertical * vertical));
+            for (std::size_t axis = 0; axis < position.size(); axis++)
             {
-                m_Position[axis] += distance * (forward * local.Forward.Direction[axis] - side * local.Right.Direction[axis]);
+                position[axis] += distance * (forward * local.Forward.Direction[axis] - side * local.Right.Direction[axis]);
             }
-            m_Position[1] += distance * vertical;
+            position[1] += distance * vertical;
         }
-        local.Position.Direction = m_Position;
+        local.Position.Direction = position;
         frame.World.Right.Direction = local.Right.Direction;
         frame.World.Up.Direction = local.Up.Direction;
         frame.World.Forward.Direction = local.Forward.Direction;

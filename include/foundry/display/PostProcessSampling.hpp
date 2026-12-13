@@ -17,15 +17,15 @@ namespace foundry::display
     class FOUNDRY_API PostProcessSampling
     {
     public:
-        // presentation outlives it.
-        explicit PostProcessSampling(runner::Presentation& presentation) noexcept;
+        // presenter outlives it.
+        explicit PostProcessSampling(runner::Presentation& presenter) noexcept;
         ~PostProcessSampling();
         PostProcessSampling(const PostProcessSampling&) = delete;
         PostProcessSampling& operator=(const PostProcessSampling&) = delete;
 
-        static bool select(const runner::nv2a::TargetRead& read, runner::nv2a::ResampleKernel& kernel) noexcept;
+        static bool Select(const runner::nv2a::TargetRead& read, runner::nv2a::ResampleKernel& kernel) noexcept;
 
     private:
-        runner::Presentation& m_Presentation;
+        runner::Presentation& presentation;
     };
 }

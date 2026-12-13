@@ -29,25 +29,25 @@ namespace foundry::input
         explicit KeyboardSettings(Settings& settings);
 
         // The left stick's part while walking.
-        float walkMultiplier() const noexcept
+        float GetWalkMultiplier() const noexcept
         {
-            return static_cast<float>(m_Values.value(Control::WalkSpeed) / 100.);
+            return static_cast<float>(values.Value(Control::WalkSpeed) / 100.);
         }
 
         // Scales and inverts the mouse's motion, aimed or not.
-        void mouseMotion(float& x, float& y, bool aiming) const noexcept;
+        void MouseMotion(float& x, float& y, bool aiming) const noexcept;
 
-        bool holdAim() const noexcept
+        bool UsesHoldAim() const noexcept
         {
-            return m_Values.on(Control::HoldAim);
+            return values.On(Control::HoldAim);
         }
 
-        InputPreferences<Control, Count>& values() noexcept
+        InputPreferences<Control, Count>& GetValues() noexcept
         {
-            return m_Values;
+            return values;
         }
 
     private:
-        InputPreferences<Control, Count> m_Values;
+        InputPreferences<Control, Count> values;
     };
 }

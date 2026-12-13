@@ -9,196 +9,269 @@
 #include <cstdint>
 #include <memory>
 
+/// Scenes: screens and overlays drawn over the game at each frame's end, each a tree of nodes
+/// laid out and drawn by their components, run by the SceneManager on the title's thread.
+///
+/// @see docs/ui-scenes.md
 namespace foundry::ui::scene
 {
     class DrawList;
     class SceneManager;
 
-    // Where a scene stands on the stack: the screens, as the front end's pages, then over
-    // them all the overlays, as the debug overlay, which a screen pushed later stays under.
+    /// Where a scene stands on the stack: the screens, as the front end's pages, then over
+    /// them all the overlays, as the debug overlay, which a screen pushed later stays under.
     enum class SceneLayer : std::uint8_t
     {
-        Screen,
-        Overlay
+        Screen, ///< A screen, under every overlay.
+        Overlay ///< An overlay, over every screen.
     };
 
+    /// The time a scene's frame is run at.
     struct FrameTime
     {
-        // Seconds since the last frame, at most a tenth of one.
-        float Delta = 0.f;
-        // Seconds since the stack started.
-        double Time = 0.0;
+        float Delta = 0.f; ///< Seconds since the last frame, at most a tenth of one.
+        double Time = 0.0; ///< Seconds since the stack started.
     };
 
-    // A screen on the scene stack, full or over the others: what it draws and how it takes
-    // the input. Subclassed by the runtime and by mods; owned by the stack while on it. On
-    // the title's thread. See docs/ui-scenes.md.
-    //
-    // Its nodes are drawn each frame it shows, under what its draw adds; their drawing is
-    // recorded again only where it changed. The root covers the game canvas and holds a
-    // CanvasScaler, MatchHeight at 1080 lines, so that the root's children are laid out in
-    // canvas units; a scene changes it through nodes().edit<CanvasScaler>(nodes().root()).
-    // What draw adds is in the game canvas's units, 480 high, as the painter's size says.
+    /// A screen on the scene stack, full or over the others: what it draws and how it takes
+    /// the input.
+    ///
+    /// Subclassed by the runtime and by mods; owned by the stack while on it.
+    ///
+    /// Its nodes are drawn each frame it shows, under what its Draw adds; their drawing is
+    /// recorded again only where it changed. The root covers the game canvas and holds a
+    /// CanvasScaler, MatchHeight at 1080 lines, so that the root's children are laid out in
+    /// canvas units; a scene changes it through GetNodes().Edit<CanvasScaler>(GetNodes().GetRoot()).
+    /// What Draw adds is in the game canvas's units, 480 high, as the painter's size says.
+    ///
+    /// @note On the title's thread only, as all scene code is.
+    /// @see SceneManager, docs/ui-scenes.md
     class FOUNDRY_API Scene
     {
     public:
+        /// Destroys its nodes.
         virtual ~Scene();
         Scene(const Scene&) = delete;
         Scene& operator=(const Scene&) = delete;
 
-        NodeTree& nodes() noexcept
+        /// Its tree of nodes, whose root covers the game canvas.
+        ///
+        /// @return The tree, which lives as long as the scene.
+        NodeTree& GetNodes() noexcept
         {
-            return m_Nodes;
+            return nodes;
         }
 
-        const NodeTree& nodes() const noexcept
+        /// Its tree of nodes, whose root covers the game canvas.
+        ///
+        /// @return The tree, which lives as long as the scene.
+        const NodeTree& GetNodes() const noexcept
         {
-            return m_Nodes;
+            return nodes;
         }
 
-        // The stack it is on, or null.
-        SceneManager* manager() const noexcept
+        /// The stack it is on.
+        ///
+        /// @return The stack, or null where it is on none.
+        SceneManager* GetManager() const noexcept
         {
-            return m_Manager;
+            return manager;
         }
 
-        // Takes it off its stack, which then destroys it: once the stack's frame ends, where
-        // called within it.
-        void close();
+        /// Takes it off its stack, which then destroys it.
+        ///
+        /// Nothing where it is on no stack.
+        ///
+        /// @note Called within the stack's frame, as from Update, it takes effect once the
+        /// frame ends, so the scene lives until then.
+        void Close();
 
-        // Input stops at it: the scenes below and the game get none.
-        bool modal() const noexcept
+        /// Whether input stops at it: the scenes below and the game get none.
+        ///
+        /// @return True where it is modal, as a scene is made.
+        bool IsModal() const noexcept
         {
-            return m_Modal;
+            return modal;
         }
 
-        // It covers the screen: the scenes below are not drawn.
-        bool opaque() const noexcept
+        /// Whether it covers the screen: the scenes below are not drawn.
+        ///
+        /// @return True where it is opaque; a scene is made not.
+        bool IsOpaque() const noexcept
         {
-            return m_Opaque;
+            return opaque;
         }
 
-        // The game's Apt menus are not drawn while it is on the stack.
-        bool hidesMenus() const noexcept
+        /// Whether the game's Apt menus are not drawn while it is on the stack.
+        ///
+        /// @return True where it hides them; a scene is made not to.
+        bool HidesMenus() const noexcept
         {
-            return m_HidesMenus;
+            return hidesMenus;
         }
 
-        // While the top scene that wants text has no modal scene over it, what the keys
-        // type is gathered, and they press nothing of the controller's.
-        bool wantsText() const noexcept
+        /// Whether it wants what the keys type.
+        ///
+        /// While the top scene that wants text has no modal scene over it, what the keys
+        /// type is gathered, and they press nothing of the controller's.
+        ///
+        /// @return True where it wants text; a scene is made not to.
+        /// @see SceneInput::GetText
+        bool WantsText() const noexcept
         {
-            return m_WantsText;
+            return wantsText;
         }
 
-        void setModal(bool modal) noexcept
+        /// Sets whether input stops at it.
+        ///
+        /// @param blocks True for the scenes below and the game to get no input.
+        /// @see IsModal
+        void SetModal(bool blocks) noexcept
         {
-            m_Modal = modal;
+            modal = blocks;
         }
 
-        void setOpaque(bool opaque) noexcept
+        /// Sets whether it covers the screen.
+        ///
+        /// @param covers True for the scenes below not to be drawn.
+        /// @see IsOpaque
+        void SetOpaque(bool covers) noexcept
         {
-            m_Opaque = opaque;
+            opaque = covers;
         }
 
-        void setHidesMenus(bool hides) noexcept
+        /// Sets whether the game's Apt menus are hidden while it is on the stack.
+        ///
+        /// @param hides True to hide them.
+        /// @see HidesMenus
+        void SetHidesMenus(bool hides) noexcept
         {
-            m_HidesMenus = hides;
+            hidesMenus = hides;
         }
 
-        void setWantsText(bool wants) noexcept
+        /// Sets whether it wants what the keys type.
+        ///
+        /// @param wants True to gather text while it is the top scene that wants it.
+        /// @see WantsText
+        void SetWantsText(bool wants) noexcept
         {
-            m_WantsText = wants;
+            wantsText = wants;
         }
 
-        SceneLayer layer() const noexcept
+        /// The layer it stands in on the stack.
+        ///
+        /// @return Its layer, SceneLayer::Screen as a scene is made.
+        SceneLayer GetLayer() const noexcept
         {
-            return m_Layer;
+            return layer;
         }
 
-        // Whether it takes input: one that does not updates with none, its focus left as it
-        // is, and passes what it is given on to the scenes below and the game, unless modal.
-        bool interactive() const noexcept
+        /// Whether it takes input.
+        ///
+        /// One that does not updates with none, its focus left as it is, and passes what it
+        /// is given on to the scenes below and the game, unless modal.
+        ///
+        /// @return True where it takes input, as a scene is made.
+        bool IsInteractive() const noexcept
         {
-            return m_Interactive;
+            return interactive;
         }
 
-        void setInteractive(bool interactive) noexcept
+        /// Sets whether it takes input.
+        ///
+        /// @param takesInput False for it to update with none and pass its input on.
+        /// @see IsInteractive
+        void SetInteractive(bool takesInput) noexcept
         {
-            m_Interactive = interactive;
+            interactive = takesInput;
         }
 
-        // Before it is pushed; on the stack, it stays where it is.
-        void setLayer(SceneLayer layer) noexcept
+        /// Sets the layer it stands in on the stack.
+        ///
+        /// @param stackLayer The layer.
+        /// @note Takes effect only before it is pushed; on the stack, it stays where it is.
+        void SetLayer(SceneLayer stackLayer) noexcept
         {
-            m_Layer = layer;
+            layer = stackLayer;
         }
 
-        // The node with a Selectable the focus is on, or none. See docs/ui-scenes.md, "Focus
-        // and pointer".
-        NodeID focused() const noexcept
+        /// The node with a Selectable the focus is on.
+        ///
+        /// @return The node, or none where nothing has the focus.
+        /// @see docs/ui-scenes.md, "Focus and pointer"
+        NodeID GetFocused() const noexcept
         {
-            return m_Focused;
+            return focused;
         }
 
-        // Moves the focus to node, or takes it off where node is none: the Selectable it
-        // leaves blurred, the one it takes focused. Nothing where node has no Selectable.
-        void focus(NodeID node);
+        /// Moves the focus to a node, running the Selectable::OnBlur of the one it leaves and
+        /// the Selectable::OnFocus of the one it takes.
+        ///
+        /// @param node The node to focus, or none to take the focus off where it is. Where
+        /// @p node is dead or has no Selectable, nothing changes.
+        /// @note Where OnBlur moves the focus again, OnFocus of @p node is not run.
+        void Focus(NodeID node);
 
-        // Back was pressed, and nothing above or in its update took it: whether it took it.
-        // Takes none unless overridden.
-        virtual bool back()
+        /// Called where Back was pressed, and nothing above or in its Update took it.
+        ///
+        /// @return Whether it took the press; false unless overridden.
+        virtual bool Back()
         {
             return false;
         }
 
     protected:
+        /// Makes a scene with a tree whose root holds a CanvasScaler.
         Scene();
 
-        // Pushed onto the stack.
-        virtual void enter()
+        /// Called once it is pushed onto the stack.
+        virtual void Enter()
         {
         }
 
-        // Taken off it; destroyed after.
-        virtual void exit()
+        /// Called once it is taken off the stack; it is destroyed after.
+        virtual void Exit()
         {
         }
 
-        // Another scene of its layer went on top of it.
-        virtual void pause()
+        /// Called when another scene of its layer goes on top of it.
+        virtual void Pause()
         {
         }
 
-        // It is the top of its layer again.
-        virtual void resume()
+        /// Called when it is the top of its layer again.
+        virtual void Resume()
         {
         }
 
-        // Each frame, with the input the scenes above have left it.
-        virtual void update(const FrameTime&, SceneInput&)
+        /// Called each frame, from the top of the stack down, with the frame's time and the
+        /// input the scenes above have left it, before its nodes are laid out.
+        ///
+        /// It takes from the input what it uses; where it is not interactive, the input is
+        /// empty.
+        virtual void Update(const FrameTime&, SceneInput&)
         {
         }
 
-        // Each frame it shows, from the bottom up.
-        virtual void draw(Painter&, const FrameTime&)
+        /// Called each frame it shows, from the bottom of the stack up, after its nodes'
+        /// drawing, with a painter in the game canvas's units and the frame's time.
+        virtual void Draw(Painter&, const FrameTime&)
         {
         }
 
     private:
         friend class SceneManager;
 
-        NodeTree m_Nodes;
-        // Its nodes' drawing, as last recorded.
-        std::unique_ptr<DrawList> m_Drawn;
-        bool m_Recorded = false;
-        SceneManager* m_Manager = nullptr;
-        bool m_Modal = true;
-        bool m_Opaque = false;
-        bool m_HidesMenus = false;
-        bool m_WantsText = false;
-        SceneLayer m_Layer = SceneLayer::Screen;
-        bool m_Interactive = true;
-        NodeID m_Focused;
+        NodeTree nodes;                        ///< Its nodes.
+        std::unique_ptr<DrawList> drawn;       ///< Its nodes' drawing, as last recorded.
+        bool recorded = false;                 ///< Whether drawn holds a recording yet.
+        SceneManager* manager = nullptr;       ///< The stack it is on, or null.
+        bool modal = true;                     ///< Whether input stops at it.
+        bool opaque = false;                   ///< Whether it covers the scenes below.
+        bool hidesMenus = false;               ///< Whether it hides the game's Apt menus.
+        bool wantsText = false;                ///< Whether it wants what the keys type.
+        SceneLayer layer = SceneLayer::Screen; ///< The layer it stands in.
+        bool interactive = true;               ///< Whether it takes input.
+        NodeID focused;                        ///< The node the focus is on, or none.
     };
 }

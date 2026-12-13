@@ -15,14 +15,14 @@ namespace foundry::ui::options
     {
     public:
         // Whether command's key or button is held.
-        virtual bool held(OptionCommand command) const = 0;
-        virtual std::uint32_t glyph(OptionCommand command) const = 0;
+        virtual bool Held(OptionCommand command) const = 0;
+        virtual std::uint32_t Glyph(OptionCommand command) const = 0;
 
         // Whether key, as input::DesktopKeys names it, or button, by the console's
         // controller's order, is held.
-        virtual bool held(std::string_view key, std::int32_t button) const = 0;
+        virtual bool Held(std::string_view key, std::int32_t button) const = 0;
         // button's glyph, or key's, as "K:T", while the keyboard is used.
-        virtual std::uint32_t glyph(std::int32_t button, std::string_view key) const = 0;
+        virtual std::uint32_t Glyph(std::int32_t button, std::string_view key) const = 0;
 
     protected:
         ~OptionControls() = default;

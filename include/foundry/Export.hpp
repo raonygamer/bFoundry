@@ -1,7 +1,7 @@
 #pragma once
 
-// What the runtime's library exports to mods: its classes and functions that are defined out
-// of line. Everything else in it stays hidden.
+/// Marks what the runtime's library exports to mods: its classes and functions that are
+/// defined out of line. Everything else in it stays hidden.
 #if defined(_WIN32)
 #if defined(FOUNDRY_BUILDING)
 #define FOUNDRY_API __declspec(dllexport)

@@ -19,14 +19,14 @@ namespace foundry::mods
     class FOUNDRY_API VersionRange
     {
     public:
-        static std::optional<VersionRange> parse(std::string_view text);
+        static std::optional<VersionRange> Parse(std::string_view text);
 
-        bool matches(const ModVersion& version) const;
+        bool Matches(const ModVersion& version) const;
 
         // As the manifest wrote it.
-        const std::string& text() const noexcept
+        const std::string& GetText() const noexcept
         {
-            return m_Text;
+            return text;
         }
 
     private:
@@ -44,11 +44,11 @@ namespace foundry::mods
             Comparison Test;
             ModVersion Version;
 
-            bool holds(const ModVersion& version) const;
+            bool Holds(const ModVersion& version) const;
         };
 
-        std::string m_Text;
+        std::string text;
         // Alternatives, each of bounds that all must hold.
-        std::vector<std::vector<Bound>> m_Alternatives;
+        std::vector<std::vector<Bound>> alternatives;
     };
 }

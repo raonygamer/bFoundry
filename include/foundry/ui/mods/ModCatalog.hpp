@@ -24,7 +24,7 @@ namespace foundry::ui::mods
         // Whether it is the runtime, which loads the others.
         bool Runtime = false;
 
-        bool canToggle() const noexcept
+        bool CanToggle() const noexcept
         {
             return !Runtime && !AlwaysActive && Blocker.empty();
         }
@@ -35,17 +35,17 @@ namespace foundry::ui::mods
     class FOUNDRY_API ModCatalog
     {
     public:
-        void refresh(const foundry::mods::ModManager& manager);
+        void Refresh(const foundry::mods::ModManager& manager);
 
-        const std::vector<ModListing>& entries() const noexcept
+        const std::vector<ModListing>& GetEntries() const noexcept
         {
-            return m_Entries;
+            return entries;
         }
 
         // The details of the mod at index, a line each, wrapped to the page's column.
-        std::vector<std::string> details(std::size_t index) const;
+        std::vector<std::string> Details(std::size_t index) const;
 
     private:
-        std::vector<ModListing> m_Entries;
+        std::vector<ModListing> entries;
     };
 }

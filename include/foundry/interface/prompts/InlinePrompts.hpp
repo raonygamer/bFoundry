@@ -36,10 +36,10 @@ namespace foundry::interface
     class FOUNDRY_API InlinePrompts
     {
     public:
-        InlinePrompts(const PromptAtlas& atlas, input::Controls& controls, const i18n::Catalog& catalog) noexcept :
-            m_Atlas(atlas),
-            m_Controls(controls),
-            m_Catalog(catalog)
+        InlinePrompts(const PromptAtlas& promptAtlas, input::Controls& playerControls, const i18n::Catalog& textCatalog) noexcept :
+            atlas(promptAtlas),
+            controls(playerControls),
+            catalog(textCatalog)
         {
         }
 
@@ -48,11 +48,11 @@ namespace foundry::interface
 
         // Rewrites the hints through text, which must not use them past the prompts: false
         // where they were bound already, or the game's code is not as expected.
-        bool bind(i18n::GameText& text);
+        bool Bind(i18n::GameText& text);
 
         // Writes the pickups' prompts where the bindings or the device in use changed. On
         // the title's thread, each front-end update.
-        void update();
+        void Update();
 
     private:
         // What the prompts are written for.
@@ -73,17 +73,17 @@ namespace foundry::interface
             bool Glyph = false;
         };
 
-        Bindings bindings(bool keyboard) const;
-        ButtonText button(std::int32_t action, const Bindings& bindings) const;
-        std::string_view hintButton(std::uint32_t id) const;
-        std::string hintText(std::string_view original, std::string_view button) const;
+        Bindings GetBindings(bool keyboard) const;
+        ButtonText Button(std::int32_t action, const Bindings& bindings) const;
+        std::string_view HintButton(std::uint32_t id) const;
+        std::string HintText(std::string_view gameHint, std::string_view button) const;
 
-        const PromptAtlas& m_Atlas;
-        input::Controls& m_Controls;
-        const i18n::Catalog& m_Catalog;
-        std::optional<Bindings> m_Last;
+        const PromptAtlas& atlas;
+        input::Controls& controls;
+        const i18n::Catalog& catalog;
+        std::optional<Bindings> last;
         // The pickups' prompts, a slot each, in the game's memory, kept for the process.
-        GPointer<char> m_Storage;
-        std::array<GPointer<const char>, 4> m_Original = {};
+        GPointer<char> storage;
+        std::array<GPointer<const char>, 4> original = {};
     };
 }

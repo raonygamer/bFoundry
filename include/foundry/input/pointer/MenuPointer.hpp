@@ -26,33 +26,33 @@ namespace foundry::input
     class FOUNDRY_API MenuPointer
     {
     public:
-        MenuPointer(DesktopWindow& window, KeyboardPad& pad);
+        MenuPointer(DesktopWindow& desktopWindow, KeyboardPad& keyboardPad);
 
         // Runs on each of the front end's updates; false where they are not hooked.
-        bool install(ui::FrontEndUpdate& frontEnd);
+        bool Install(ui::FrontEndUpdate& frontEnd);
 
-        // While suspended returns true, the pointer leaves the menus to the keyboard and the
+        // While shouldSuspend returns true, the pointer leaves the menus to the keyboard and the
         // controllers, as while a full-screen scene shows; before the title runs.
-        void setSuspended(std::function<bool()> suspended)
+        void SetSuspended(std::function<bool()> shouldSuspend)
         {
-            m_Suspended = std::move(suspended);
+            suspended = std::move(shouldSuspend);
         }
 
         // Where the menu is drawn away from its own place, which the pointer is over;
         // before the title runs.
-        void setDrawnOffset(ui::PointerNavigation::DrawnOffset offset)
+        void SetDrawnOffset(ui::PointerNavigation::DrawnOffset offset)
         {
-            m_Navigation.setDrawnOffset(std::move(offset));
+            navigation.SetDrawnOffset(std::move(offset));
         }
 
     private:
-        void update(black::FrontEnd& frontEnd);
+        void Update(black::FrontEnd& frontEnd);
 
-        DesktopWindow& m_Window;
-        KeyboardPad& m_Pad;
-        ui::ClipGeometry m_Geometry;
-        ui::PointerNavigation m_Navigation;
-        std::function<bool()> m_Suspended;
-        bool m_Down = false;
+        DesktopWindow& window;
+        KeyboardPad& pad;
+        ui::ClipGeometry geometry;
+        ui::PointerNavigation navigation;
+        std::function<bool()> suspended;
+        bool down = false;
     };
 }

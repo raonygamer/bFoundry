@@ -11,7 +11,7 @@ namespace foundry::i18n
     {
         constexpr std::string_view English = "en-US";
 
-        bool validKey(std::string_view key)
+        bool IsValidKey(std::string_view key)
         {
             const std::size_t slash = key.find('/');
             return slash != 0 && slash != std::string_view::npos && slash + 1 < key.size() && std::ranges::all_of(key, [](char c)
@@ -20,13 +20,13 @@ namespace foundry::i18n
             });
         }
 
-        bool owns(std::string_view id, std::string_view key)
+        bool Owns(std::string_view id, std::string_view key)
         {
-            return validKey(key) && key.starts_with(id) && key.size() > id.size() && key[id.size()] == '/';
+            return IsValidKey(key) && key.starts_with(id) && key.size() > id.size() && key[id.size()] == '/';
         }
 
         // The file at relative in root, where it is one and stays in root.
-        std::filesystem::path assetPath(const std::filesystem::path& root, const std::filesystem::path& relative)
+        std::filesystem::path AssetPath(const std::filesystem::path& root, const std::filesystem::path& relative)
         {
             if (relative.empty() || relative.is_absolute() || relative.has_root_name())
             {
@@ -43,66 +43,66 @@ namespace foundry::i18n
         }
     }
 
-    Catalog::Owner Catalog::attach(std::string id, std::filesystem::path directory)
+    Catalog::Owner Catalog::Attach(std::string id, std::filesystem::path directory)
     {
-        std::scoped_lock lock(m_Mutex);
-        if (id.empty() || std::ranges::any_of(m_Sources, [&id](const auto& source)
+        std::scoped_lock lock(mutex);
+        if (id.empty() || std::ranges::any_of(sources, [&id](const auto& source)
         {
             return source.second.ID == id;
         }))
         {
             return 0;
         }
-        const Owner owner = ++m_Next;
-        m_Sources.emplace(owner, Source{ std::move(id), std::move(directory), {} });
+        const Owner owner = ++next;
+        sources.emplace(owner, Source{ std::move(id), std::move(directory), {} });
         return owner;
     }
 
-    void Catalog::detach(Owner owner)
+    void Catalog::Detach(Owner owner)
     {
-        std::scoped_lock lock(m_Mutex);
-        if (m_Sources.erase(owner) != 0)
+        std::scoped_lock lock(mutex);
+        if (sources.erase(owner) != 0)
         {
-            rebuild();
+            Rebuild();
         }
     }
 
-    void Catalog::clear(Owner owner)
+    void Catalog::Clear(Owner owner)
     {
-        std::scoped_lock lock(m_Mutex);
-        if (const auto source = m_Sources.find(owner); source != m_Sources.end())
+        std::scoped_lock lock(mutex);
+        if (const auto source = sources.find(owner); source != sources.end())
         {
             source->second.Data = {};
-            rebuild();
+            Rebuild();
         }
     }
 
-    bool Catalog::language(Owner owner, const LanguageInfo& info)
+    bool Catalog::AddLanguage(Owner owner, const LanguageInfo& info)
     {
-        const std::string tag = Message::canonical(info.ID);
-        const std::string parent = Message::canonical(info.Fallback);
+        const std::string tag = Message::Canonical(info.ID);
+        const std::string parent = Message::Canonical(info.Fallback);
         if (tag.empty() || info.Name.empty() || tag == parent || (!info.Fallback.empty() && parent.empty()) || (info.Domains & ~7u) != 0)
         {
             return false;
         }
-        std::scoped_lock lock(m_Mutex);
-        const auto source = m_Sources.find(owner);
-        if (source == m_Sources.end())
+        std::scoped_lock lock(mutex);
+        const auto source = sources.find(owner);
+        if (source == sources.end())
         {
             return false;
         }
         source->second.Data.Languages[tag] = { tag, info.Name, parent, info.Domains };
-        rebuild();
+        Rebuild();
         return true;
     }
 
-    bool Catalog::keys(Owner owner, std::span<const Text> keys)
+    bool Catalog::Keys(Owner owner, std::span<const Text> keys)
     {
-        std::scoped_lock lock(m_Mutex);
-        const auto source = m_Sources.find(owner);
-        if (source == m_Sources.end() || std::ranges::any_of(keys, [&source](const Text& key)
+        std::scoped_lock lock(mutex);
+        const auto source = sources.find(owner);
+        if (source == sources.end() || std::ranges::any_of(keys, [&source](const Text& key)
         {
-            return !owns(source->second.ID, key.Key) || key.Value.empty();
+            return !Owns(source->second.ID, key.Key) || key.Value.empty();
         }))
         {
             return false;
@@ -111,22 +111,22 @@ namespace foundry::i18n
         {
             source->second.Data.Keys.insert_or_assign(std::string(key.Key), std::string(key.Value));
         }
-        rebuild();
+        Rebuild();
         return true;
     }
 
-    bool Catalog::translations(Owner owner, std::string_view language, std::span<const Text> translations, int priority)
+    bool Catalog::Translations(Owner owner, std::string_view language, std::span<const Text> translations, int priority)
     {
-        const std::string tag = Message::canonical(language);
+        const std::string tag = Message::Canonical(language);
         if (tag.empty())
         {
             return false;
         }
-        std::scoped_lock lock(m_Mutex);
-        const auto source = m_Sources.find(owner);
-        if (source == m_Sources.end() || std::ranges::any_of(translations, [](const Text& text)
+        std::scoped_lock lock(mutex);
+        const auto source = sources.find(owner);
+        if (source == sources.end() || std::ranges::any_of(translations, [](const Text& text)
         {
-            return !validKey(text.Key) || text.Value.empty();
+            return !IsValidKey(text.Key) || text.Value.empty();
         }))
         {
             return false;
@@ -135,22 +135,22 @@ namespace foundry::i18n
         {
             source->second.Data.Translations.insert_or_assign({ tag, std::string(text.Key) }, Value{ std::string(text.Value), priority });
         }
-        rebuild();
+        Rebuild();
         return true;
     }
 
-    bool Catalog::resources(Owner owner, std::string_view language, std::span<const Resource> resources, int priority)
+    bool Catalog::Resources(Owner owner, std::string_view language, std::span<const Resource> resources, int priority)
     {
-        const std::string tag = Message::canonical(language);
+        const std::string tag = Message::Canonical(language);
         if (tag.empty())
         {
             return false;
         }
-        std::scoped_lock lock(m_Mutex);
-        const auto source = m_Sources.find(owner);
-        if (source == m_Sources.end() || std::ranges::any_of(resources, [](const Resource& resource)
+        std::scoped_lock lock(mutex);
+        const auto source = sources.find(owner);
+        if (source == sources.end() || std::ranges::any_of(resources, [](const Resource& resource)
         {
-            return !validKey(resource.Key) || resource.Path.empty() || (resource.Kind != Domain::GameText && resource.Kind != Domain::Speech && resource.Kind != Domain::Interface);
+            return !IsValidKey(resource.Key) || resource.Path.empty() || (resource.Kind != Domain::GameText && resource.Kind != Domain::Speech && resource.Kind != Domain::Interface);
         }))
         {
             return false;
@@ -159,25 +159,25 @@ namespace foundry::i18n
         {
             source->second.Data.Resources.insert_or_assign({ tag, std::string(resource.Key), resource.Kind }, Value{ std::string(resource.Path), priority });
         }
-        rebuild();
+        Rebuild();
         return true;
     }
 
-    bool Catalog::asset(Owner owner, const std::filesystem::path& relative, std::string_view keyNamespace)
+    bool Catalog::Asset(Owner owner, const std::filesystem::path& relative, std::string_view keyNamespace)
     {
         std::string id;
         std::filesystem::path directory;
         {
-            std::scoped_lock lock(m_Mutex);
-            const auto source = m_Sources.find(owner);
-            if (source == m_Sources.end())
+            std::scoped_lock lock(mutex);
+            const auto source = sources.find(owner);
+            if (source == sources.end())
             {
                 return false;
             }
             id = source->second.ID;
             directory = source->second.Directory;
         }
-        const std::filesystem::path path = assetPath(directory, relative);
+        const std::filesystem::path path = AssetPath(directory, relative);
         if (path.empty())
         {
             return false;
@@ -192,12 +192,12 @@ namespace foundry::i18n
             }
             // The whole file, checked as it would be given, before any of it is kept.
             Catalog parsed;
-            const Owner staging = parsed.attach(keyNamespace.empty() ? id : std::string(keyNamespace), directory);
+            const Owner staging = parsed.Attach(keyNamespace.empty() ? id : std::string(keyNamespace), directory);
             const int priority = document.value("priority", 0);
             for (const nlohmann::json& record : document.value("languages", nlohmann::json::array()))
             {
                 const LanguageInfo info = { record.at("id").get<std::string>(), record.at("display_name").get<std::string>(), record.value("fallback", std::string()), record.value("domains", 0u) };
-                if (!parsed.language(staging, info))
+                if (!parsed.AddLanguage(staging, info))
                 {
                     return false;
                 }
@@ -209,7 +209,7 @@ namespace foundry::i18n
                 {
                     batch.push_back({ key, value.get_ref<const std::string&>() });
                 }
-                if (!keys->is_object() || !parsed.keys(staging, batch))
+                if (!keys->is_object() || !parsed.Keys(staging, batch))
                 {
                     return false;
                 }
@@ -227,7 +227,7 @@ namespace foundry::i18n
                     {
                         batch.push_back({ key, value.get_ref<const std::string&>() });
                     }
-                    if (!records.is_object() || !parsed.translations(staging, tag, batch, priority))
+                    if (!records.is_object() || !parsed.Translations(staging, tag, batch, priority))
                     {
                         return false;
                     }
@@ -245,19 +245,19 @@ namespace foundry::i18n
                 {
                     kind = Domain::GameText;
                 }
-                const std::string file = assetPath(directory, record.at("path").get<std::string>()).string();
+                const std::string resourceFile = AssetPath(directory, record.at("path").get<std::string>()).string();
                 const std::string language = record.at("language").get<std::string>();
                 const std::string key = record.at("key").get<std::string>();
-                const Resource resource = { key, file, kind };
-                if (file.empty() || (kind == Domain::Interface && domain != "interface") || !parsed.resources(staging, language, { &resource, 1 }, priority))
+                const Resource resource = { key, resourceFile, kind };
+                if (resourceFile.empty() || (kind == Domain::Interface && domain != "interface") || !parsed.Resources(staging, language, { &resource, 1 }, priority))
                 {
                     return false;
                 }
             }
-            const Contribution& batch = parsed.m_Sources.at(staging).Data;
-            std::scoped_lock lock(m_Mutex);
-            const auto source = m_Sources.find(owner);
-            if (source == m_Sources.end())
+            const Contribution& batch = parsed.sources.at(staging).Data;
+            std::scoped_lock lock(mutex);
+            const auto source = sources.find(owner);
+            if (source == sources.end())
             {
                 return false;
             }
@@ -274,7 +274,7 @@ namespace foundry::i18n
             merge(merged.Translations, batch.Translations);
             merge(merged.Resources, batch.Resources);
             source->second.Data = std::move(merged);
-            rebuild();
+            Rebuild();
             return true;
         }
         catch (const std::exception&)
@@ -283,15 +283,15 @@ namespace foundry::i18n
         }
     }
 
-    void Catalog::rebuild()
+    void Catalog::Rebuild()
     {
-        Contribution next;
-        std::vector<const Source*> sources;
-        for (const auto& [owner, source] : m_Sources)
+        Contribution combined;
+        std::vector<const Source*> ordered;
+        for (const auto& [owner, source] : sources)
         {
-            sources.push_back(&source);
+            ordered.push_back(&source);
         }
-        std::ranges::sort(sources, {}, &Source::ID);
+        std::ranges::sort(ordered, {}, &Source::ID);
         const auto merge = [](auto& target, const auto& incoming)
         {
             for (const auto& [key, value] : incoming)
@@ -303,48 +303,48 @@ namespace foundry::i18n
                 }
             }
         };
-        for (const Source* source : sources)
+        for (const Source* source : ordered)
         {
             for (const auto& [id, language] : source->Data.Languages)
             {
-                LanguageInfo& record = next.Languages.try_emplace(id, language).first->second;
+                LanguageInfo& record = combined.Languages.try_emplace(id, language).first->second;
                 record.Domains |= language.Domains;
                 if (record.Fallback.empty())
                 {
                     record.Fallback = language.Fallback;
                 }
             }
-            next.Keys.insert(source->Data.Keys.begin(), source->Data.Keys.end());
-            merge(next.Translations, source->Data.Translations);
-            merge(next.Resources, source->Data.Resources);
+            combined.Keys.insert(source->Data.Keys.begin(), source->Data.Keys.end());
+            merge(combined.Translations, source->Data.Translations);
+            merge(combined.Resources, source->Data.Resources);
         }
         // A language has a domain where something is given for it.
-        const auto mark = [&next](const std::string& tag, Domain domain)
+        const auto mark = [&combined](const std::string& tag, Domain domain)
         {
-            next.Languages.try_emplace(tag, LanguageInfo{ tag, tag, {}, 0 }).first->second.Domains |= static_cast<std::uint32_t>(domain);
+            combined.Languages.try_emplace(tag, LanguageInfo{ tag, tag, {}, 0 }).first->second.Domains |= static_cast<std::uint32_t>(domain);
         };
-        for (const auto& [id, value] : next.Translations)
+        for (const auto& [id, value] : combined.Translations)
         {
             mark(id.first, Domain::Interface);
         }
-        for (const auto& [id, value] : next.Resources)
+        for (const auto& [id, value] : combined.Resources)
         {
             mark(std::get<0>(id), std::get<2>(id));
         }
-        m_Index = std::move(next);
-        m_Active = English;
-        for (const std::string& id : fallback(m_Preferred))
+        index = std::move(combined);
+        active = English;
+        for (const std::string& id : Fallback(preferred))
         {
-            if (const auto language = m_Index.Languages.find(id); language != m_Index.Languages.end() && language->second.Domains != 0)
+            if (const auto language = index.Languages.find(id); language != index.Languages.end() && language->second.Domains != 0)
             {
-                m_Active = id;
+                active = id;
                 break;
             }
         }
-        m_Revision.fetch_add(1, std::memory_order_acq_rel);
+        revision.fetch_add(1, std::memory_order_acq_rel);
     }
 
-    std::vector<std::string> Catalog::fallback(const std::string& tag) const
+    std::vector<std::string> Catalog::Fallback(const std::string& tag) const
     {
         std::vector<std::string> chain;
         const auto append = [&](auto&& self, const std::string& id) -> void
@@ -354,7 +354,7 @@ namespace foundry::i18n
                 return;
             }
             chain.push_back(id);
-            if (const auto language = m_Index.Languages.find(id); language != m_Index.Languages.end())
+            if (const auto language = index.Languages.find(id); language != index.Languages.end())
             {
                 self(self, language->second.Fallback);
             }
@@ -368,70 +368,70 @@ namespace foundry::i18n
         return chain;
     }
 
-    std::vector<LanguageInfo> Catalog::languages() const
+    std::vector<LanguageInfo> Catalog::GetLanguages() const
     {
-        std::scoped_lock lock(m_Mutex);
+        std::scoped_lock lock(mutex);
         std::vector<LanguageInfo> result;
-        for (const auto& [id, info] : m_Index.Languages)
+        for (const auto& [id, info] : index.Languages)
         {
             result.push_back(info);
         }
         return result;
     }
 
-    std::string Catalog::active() const
+    std::string Catalog::GetActive() const
     {
-        std::scoped_lock lock(m_Mutex);
-        return m_Active;
+        std::scoped_lock lock(mutex);
+        return active;
     }
 
-    void Catalog::prefer(std::string tag)
+    void Catalog::Prefer(std::string tag)
     {
-        std::scoped_lock lock(m_Mutex);
-        if (tag != m_Preferred)
+        std::scoped_lock lock(mutex);
+        if (tag != preferred)
         {
-            m_Preferred = std::move(tag);
-            rebuild();
+            preferred = std::move(tag);
+            Rebuild();
         }
     }
 
-    std::map<std::string, std::string, std::less<>> Catalog::defaults() const
+    std::map<std::string, std::string, std::less<>> Catalog::GetDefaults() const
     {
-        std::scoped_lock lock(m_Mutex);
-        return m_Index.Keys;
+        std::scoped_lock lock(mutex);
+        return index.Keys;
     }
 
-    bool Catalog::hasKey(std::string_view key) const
+    bool Catalog::HasKey(std::string_view key) const
     {
-        std::scoped_lock lock(m_Mutex);
-        return m_Index.Keys.contains(key);
+        std::scoped_lock lock(mutex);
+        return index.Keys.contains(key);
     }
 
-    bool Catalog::hasTranslation(std::string_view language, std::string_view key) const
+    bool Catalog::HasTranslation(std::string_view language, std::string_view key) const
     {
-        const std::string tag = Message::canonical(language);
-        std::scoped_lock lock(m_Mutex);
-        return m_Index.Translations.contains(std::pair(tag, std::string(key)));
+        const std::string tag = Message::Canonical(language);
+        std::scoped_lock lock(mutex);
+        return index.Translations.contains(std::pair(tag, std::string(key)));
     }
 
-    std::string Catalog::text(std::string_view language, std::string_view key, std::span<const MessageArgument> arguments, bool& found) const
+    std::string Catalog::GetText(std::string_view language, std::string_view key, std::span<const MessageArgument> arguments, bool& found) const
     {
         found = false;
-        const std::string tag = Message::canonical(language);
+        const std::string tag = Message::Canonical(language);
         std::string pattern;
         std::string base;
         {
-            std::scoped_lock lock(m_Mutex);
-            const auto english = m_Index.Keys.find(key);
-            if (english == m_Index.Keys.end())
+            std::scoped_lock lock(mutex);
+            const auto english = index.Keys.find(key);
+            if (english == index.Keys.end())
             {
                 return std::string(key);
             }
             found = true;
             base = english->second;
-            for (const std::string& id : fallback(tag.empty() ? m_Active : tag))
+            for (const std::string& id : Fallback(tag.empty() ? active : tag))
             {
-                if (const auto translation = m_Index.Translations.find(std::pair(id, std::string(key))); translation != m_Index.Translations.end())
+                if (const auto translation = index.Translations.find(std::pair(id, std::string(key))); translation != index.Translations.end())
                 {
                     pattern = translation->second.Text;
                     break;
@@ -446,13 +446,13 @@ namespace foundry::i18n
         {
             return pattern;
         }
-        if (std::optional<std::string> formatted = Message::format(pattern, arguments))
+        if (std::optional<std::string> formatted = Message::Format(pattern, arguments))
         {
             return *formatted;
         }
         if (pattern != base)
         {
-            if (std::optional<std::string> formatted = Message::format(base, arguments))
+            if (std::optional<std::string> formatted = Message::Format(base, arguments))
             {
                 return *formatted;
             }
@@ -460,13 +460,13 @@ namespace foundry::i18n
         return base;
     }
 
-    std::string Catalog::resource(std::string_view language, std::string_view key, Domain kind) const
+    std::string Catalog::GetResourcePath(std::string_view language, std::string_view key, Domain kind) const
     {
-        const std::string tag = Message::canonical(language);
-        std::scoped_lock lock(m_Mutex);
-        for (const std::string& id : fallback(tag.empty() ? m_Active : tag))
+        const std::string tag = Message::Canonical(language);
+        std::scoped_lock lock(mutex);
+        for (const std::string& id : Fallback(tag.empty() ? active : tag))
         {
-            if (const auto resource = m_Index.Resources.find(std::tuple(id, std::string(key), kind)); resource != m_Index.Resources.end())
+            if (const auto resource = index.Resources.find(std::tuple(id, std::string(key), kind)); resource != index.Resources.end())
             {
                 return resource->second.Text;
             }

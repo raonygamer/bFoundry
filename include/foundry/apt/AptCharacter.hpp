@@ -40,7 +40,7 @@ namespace foundry::apt
     {
         float Left = 0.f, Top = 0.f, Right = 0.f, Bottom = 0.f;
 
-        bool valid() const noexcept
+        bool IsValid() const noexcept
         {
             return Right > Left && Bottom > Top;
         }
@@ -65,7 +65,7 @@ namespace foundry::apt
         std::uint32_t Character;
         Matrix Transform;
 
-        bool placesWithMatrix() const noexcept
+        bool PlacesWithMatrix() const noexcept
         {
             return Type == PlaceObjectType && (Flags & HasMatrix) != 0;
         }
@@ -96,7 +96,7 @@ namespace foundry::apt
         // Runs visit(frame, command) for each PlaceObject command with a matrix in the
         // first limit frames, in order, until it returns false.
         template <typename Visitor>
-        void visitPlacements(std::uint32_t limit, Visitor visit) const
+        void VisitPlacements(std::uint32_t limit, Visitor visit) const
         {
             for (std::uint32_t frame = 0; Frames && frame < Count && frame < limit; ++frame)
             {
@@ -104,7 +104,7 @@ namespace foundry::apt
                 for (std::uint32_t index = 0; commands.Commands && index < commands.Count; ++index)
                 {
                     const GPointer<const FrameCommand> command = commands.Commands[index];
-                    if (command && command->placesWithMatrix() && !visit(frame, *command))
+                    if (command && command->PlacesWithMatrix() && !visit(frame, *command))
                     {
                         return;
                     }
@@ -192,7 +192,7 @@ namespace foundry::apt
 
         // Makes the field lay its text out again, as the front end does once it changes the
         // text the field shows.
-        void relayout() noexcept
+        void Relayout() noexcept
         {
             Flags = (Flags & ~0x1u) | 0x204u;
         }
@@ -223,43 +223,43 @@ namespace foundry::apt
         // nZombieCounter, mbASChange, mbHasClass, mbIsZombie, mbIsVisible, mbInCtor.
         std::uint32_t StateBits;
 
-        std::int32_t depth() const noexcept
+        std::int32_t GetDepth() const noexcept
         {
             return static_cast<std::int32_t>(DepthBits << 15) >> 15;
         }
 
-        std::string_view name() const noexcept
+        std::string_view GetName() const noexcept
         {
-            return MyName.view();
+            return MyName.GetView();
         }
 
-        bool visible() const noexcept
+        bool IsVisible() const noexcept
         {
             return (StateBits & VisibleFlag) != 0;
         }
 
-        void setVisible(bool visible) noexcept
+        void SetVisible(bool visible) noexcept
         {
             StateBits = visible ? StateBits | VisibleFlag : StateBits & ~VisibleFlag;
         }
 
         // A sprite's or a movie's instance data, if it is one.
-        GPointer<SpriteInst> sprite() const noexcept;
+        GPointer<SpriteInst> GetSprite() const noexcept;
         // What a sprite or a movie plays, if it is one.
-        GPointer<const Character> character() const noexcept;
+        GPointer<const Character> GetCharacter() const noexcept;
         // Whether a sprite's or a movie's timeline plays.
-        bool playing() const noexcept;
+        bool IsPlaying() const noexcept;
         // A text field's instance data, if it is one.
-        GPointer<TextInst> text() const noexcept;
+        GPointer<TextInst> GetText() const noexcept;
         // The first of a sprite's or a movie's children, if any.
-        GPointer<CIH> firstChild() const noexcept;
-        GPointer<CIH> childAtDepth(std::int32_t depth) const noexcept;
+        GPointer<CIH> GetFirstChild() const noexcept;
+        GPointer<CIH> ChildAtDepth(std::int32_t depth) const noexcept;
         // The child named name, case ignored as ActionScript does.
-        GPointer<CIH> child(std::string_view name) const noexcept;
+        GPointer<CIH> Child(std::string_view name) const noexcept;
 
         // The bounds of the clip in ECX, as drawn in its parent's space, into the four
         // floats at EAX: left, top, right and bottom.
-        static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Bounds>>, InRegister<bjit::guest::Register::ECX, GPointer<CIH>>)>::Resolved measureBounds;
+        static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Bounds>>, InRegister<bjit::guest::Register::ECX, GPointer<CIH>>)>::Resolved MeasureBounds;
     };
 
     static_assert(offsetof(CIH, MyName) == 0x08 && offsetof(CIH, Matrix) == 0x0C && offsetof(CIH, CXForm) == 0x24);
@@ -278,12 +278,12 @@ namespace foundry::apt
         GPointer<const GPointer<CIH>> Levels;
 
         // The pool, while the front end has one.
-        static GPointer<AnimationPool> current() noexcept;
-        static bool ready() noexcept;
+        static GPointer<AnimationPool> GetCurrent() noexcept;
+        static bool IsReady() noexcept;
         // Runs the actions queued in the pool's action queue.
-        static GFunction<void(GPointer<AnimationPool>)>::Resolved runActions;
+        static GFunction<void(GPointer<AnimationPool>)>::Resolved RunActions;
         // The movie in level, if one is loaded there.
-        GPointer<CIH> level(std::int32_t level) const noexcept;
+        GPointer<CIH> Level(std::int32_t level) const noexcept;
     };
 
     static_assert(offsetof(AnimationPool, Levels) == 0x18);

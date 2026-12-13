@@ -25,18 +25,18 @@ namespace foundry::interface
         constexpr float ClipGap = 2.f;
         constexpr std::string_view AnyKey = "K:KEY";
 
-        GPointer<apt::CIH> firstField(GPointer<apt::CIH> clip, unsigned depth)
+        GPointer<apt::CIH> FirstField(GPointer<apt::CIH> clip, unsigned depth)
         {
             unsigned remaining = 256;
-            for (GPointer<apt::CIH> child = clip->firstChild(); child && remaining-- != 0; child = child->Next)
+            for (GPointer<apt::CIH> child = clip->GetFirstChild(); child && remaining-- != 0; child = child->Next)
             {
-                if (child->text())
+                if (child->GetText())
                 {
                     return child;
                 }
                 if (depth != 0)
                 {
-                    if (const GPointer<apt::CIH> field = firstField(child, depth - 1))
+                    if (const GPointer<apt::CIH> field = FirstField(child, depth - 1))
                     {
                         return field;
                     }
@@ -47,23 +47,23 @@ namespace foundry::interface
 
         // Where the middle of line's capitals is, down from its top, in the field's space:
         // the middle of its box where its font is not one the game loaded.
-        float capitalsMiddle(const apt::TextLine& line)
+        float CapitalsMiddle(const apt::TextLine& line)
         {
             constexpr std::uint16_t Capital = u'H';
-            const black::Game* const fonts = black::Game::get();
+            const black::Game* const fonts = black::Game::Get();
             if (!fonts || !line.Face || std::ranges::find(fonts->Fonts, line.Face) == fonts->Fonts.end())
             {
                 return .5f * line.Height;
             }
-            const GPointer<const black::FontGlyph> glyph = line.Face->glyph(Capital);
+            const GPointer<const black::FontGlyph> glyph = line.Face->Glyph(Capital);
             const float middle = line.Size * line.Face->ScaleY * (glyph->Top + .5f * glyph->Height);
             return glyph->Code == Capital && std::isfinite(middle) && middle > 0.f ? middle : .5f * line.Height;
         }
 
         // Where the caption's first line starts, on the stage, across, and its capitals' middle.
-        bool captionOrigin(GPointer<apt::CIH> field, float& x, float& y)
+        bool CaptionOrigin(GPointer<apt::CIH> field, float& x, float& y)
         {
-            const GPointer<apt::TextInst> text = field ? field->text() : nullptr;
+            const GPointer<apt::TextInst> text = field ? field->GetText() : nullptr;
             if (!text || !text->Layout || !text->Layout->Line)
             {
                 return false;
@@ -73,11 +73,11 @@ namespace foundry::interface
             {
                 return false;
             }
-            const float middle = line.Top + capitalsMiddle(line);
+            const float middle = line.Top + CapitalsMiddle(line);
             const apt::Matrix& local = field->Matrix;
             const float px = local.A * line.Left + local.C * middle + local.X;
             const float py = local.B * line.Left + local.D * middle + local.Y;
-            const apt::Matrix parent = ui::ClipGeometry::parentTransform(field);
+            const apt::Matrix parent = ui::ClipGeometry::ParentTransform(field);
             const float left = parent.A * px + parent.C * py + parent.X;
             const float centre = parent.B * px + parent.D * py + parent.Y;
             if (!std::isfinite(left) || !std::isfinite(centre))
@@ -90,51 +90,51 @@ namespace foundry::interface
         }
     }
 
-    std::uint32_t MenuArtwork::image(std::string_view name) const noexcept
+    std::uint32_t MenuArtwork::Image(std::string_view name) const noexcept
     {
-        const std::uint32_t found = name.empty() ? 0 : m_Atlas.find(name);
-        return found == 0 && name.starts_with("K:") ? m_Atlas.find(AnyKey) : found;
+        const std::uint32_t found = name.empty() ? 0 : atlas.Find(name);
+        return found == 0 && name.starts_with("K:") ? atlas.Find(AnyKey) : found;
     }
 
-    bool MenuArtwork::place(GPointer<apt::CIH> clip, std::string_view name)
+    bool MenuArtwork::Place(GPointer<apt::CIH> clip, std::string_view name)
     {
         if (!clip || name.empty())
         {
             return false;
         }
-        const std::uint32_t image = MenuArtwork::image(name);
+        const std::uint32_t image = MenuArtwork::Image(name);
         if (image == 0)
         {
             return false;
         }
-        m_Anchors.push_back({ clip, clip->Parent, firstField(clip, CaptionDepth), clip->Data, image });
+        anchors.push_back({ clip, clip->Parent, FirstField(clip, CaptionDepth), clip->Data, image });
         return true;
     }
 
-    void MenuArtwork::capture(GPointer<apt::CIH> root, float most)
+    void MenuArtwork::Capture(GPointer<apt::CIH> root, float most)
     {
-        m_Frame.clear();
-        if (!m_Anchors.empty() && root && most > 0.f)
+        frame.clear();
+        if (!anchors.empty() && root && most > 0.f)
         {
-            collect(root, ui::ClipGeometry::stageInset(), most);
+            Collect(root, ui::ClipGeometry::GetStageInset(), most);
         }
     }
 
-    void MenuArtwork::collect(GPointer<apt::CIH> parent, float inset, float most)
+    void MenuArtwork::Collect(GPointer<apt::CIH> parent, float inset, float most)
     {
-        for (GPointer<apt::CIH> child = parent->firstChild(); child; child = child->Next)
+        for (GPointer<apt::CIH> child = parent->GetFirstChild(); child; child = child->Next)
         {
-            if (!child->visible())
+            if (!child->IsVisible())
             {
                 continue;
             }
-            for (const Anchor& anchor : m_Anchors)
+            for (const Anchor& anchor : anchors)
             {
                 if (anchor.Clip != child || anchor.Parent != parent || anchor.Data != child->Data)
                 {
                     continue;
                 }
-                const std::optional<apt::Bounds> box = m_Geometry.stageBounds(child);
+                const std::optional<apt::Bounds> box = geometry.StageBounds(child);
                 const float height = box ? box->Bottom - box->Top : 0.f;
                 if (!(height > 0.f && std::isfinite(height)))
                 {
@@ -143,31 +143,31 @@ namespace foundry::interface
                 const float size = std::clamp(height, LeastSize, MostSize);
                 float left = box->Left;
                 float middle = .5f * (box->Top + box->Bottom);
-                const bool captioned = captionOrigin(anchor.Field, left, middle);
+                const bool captioned = CaptionOrigin(anchor.Field, left, middle);
                 float opacity = 1.f;
                 for (GPointer<apt::CIH> node = child; node; node = node->Parent)
                 {
                     opacity *= std::bit_cast<float>(node->CXForm.Words[0]);
                 }
-                m_Frame.push_back({ anchor.Image, left - size - (captioned ? CaptionGap : ClipGap) + inset, middle - .5f * size, size, std::clamp(std::min(opacity, most), 0.f, 1.f) });
+                frame.push_back({ anchor.Image, left - size - (captioned ? CaptionGap : ClipGap) + inset, middle - .5f * size, size, std::clamp(std::min(opacity, most), 0.f, 1.f) });
             }
-            collect(child, inset, most);
+            Collect(child, inset, most);
         }
     }
 
-    void MenuArtwork::draw(GameCanvas& canvas)
+    void MenuArtwork::Draw(GameCanvas& canvas)
     {
-        if (m_Frame.empty())
+        if (frame.empty())
         {
             return;
         }
-        canvas.drawInMovie([this, &canvas]
+        canvas.DrawInMovie([this, &canvas]
         {
-            for (const Sprite& sprite : m_Frame)
+            for (const Sprite& sprite : frame)
             {
-                canvas.sprite(sprite.Image, sprite.X, sprite.Y, sprite.Size, sprite.Size, sprite.Opacity);
+                canvas.Sprite(sprite.Image, sprite.X, sprite.Y, sprite.Size, sprite.Size, sprite.Opacity);
             }
         });
-        m_Frame.clear();
+        frame.clear();
     }
 }

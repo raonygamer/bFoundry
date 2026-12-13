@@ -35,6 +35,6 @@ namespace foundry::text
         std::map<std::uint16_t, BitmapGlyph> Glyphs;
         std::vector<BitmapPixel> Pixels;
         bool operator==(const BitmapFace&) const = default;
-        float baseline() const;
+        float GetBaseline() const;
     };
 }

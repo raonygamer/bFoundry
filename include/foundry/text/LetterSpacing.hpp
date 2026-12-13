@@ -27,16 +27,16 @@ namespace foundry::text
     class FOUNDRY_API LetterSpacing
     {
     public:
-        explicit LetterSpacing(GPointer<const black::FontGlyph> tableEnd) :
-            m_TableEnd(tableEnd)
+        explicit LetterSpacing(GPointer<const black::FontGlyph> glyphTableEnd) :
+            tableEnd(glyphTableEnd)
         {
         }
 
         // A letter of cell in face, its outline's ink from inkLeft to inkRight in texels.
-        void add(LetterTarget target, const BitmapFace& face, GlyphCell cell, float inkLeft, float inkRight);
+        void Add(LetterTarget target, const BitmapFace& face, GlyphCell cell, float inkLeft, float inkRight);
         // Writes the letters' spacing, or the game's own, into font, where it is still the
         // font the letters were read from.
-        void setEnabled(const black::Font& font, bool enabled);
+        void SetEnabled(const black::Font& font, bool on);
 
     private:
         struct Letter
@@ -47,8 +47,8 @@ namespace foundry::text
             bool Applied = false;
         };
 
-        GPointer<const black::FontGlyph> m_TableEnd;
-        std::vector<Letter> m_Letters;
-        bool m_Enabled = false;
+        GPointer<const black::FontGlyph> tableEnd;
+        std::vector<Letter> letters;
+        bool enabled = false;
     };
 }

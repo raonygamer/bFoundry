@@ -19,53 +19,53 @@ namespace foundry::interface
         constexpr float Size = 11.f;
         constexpr float Ink = 186.f / 255.f;
 
-        std::atomic<bool> s_Shown = { false };
+        std::atomic<bool> Shown = { false };
     }
 
-    void FrameCounter::setShown(bool shown) noexcept
+    void FrameCounter::SetShown(bool shown) noexcept
     {
-        s_Shown = shown;
+        Shown = shown;
     }
 
-    bool FrameCounter::shown() noexcept
+    bool FrameCounter::IsShown() noexcept
     {
-        return s_Shown;
+        return Shown;
     }
 
-    bool FrameCounter::install(ui::FrameEnd& frameEnd, GameCanvas& canvas)
+    bool FrameCounter::Install(ui::FrameEnd& frameEnd, GameCanvas& target)
     {
-        if (!m_Presentation)
+        if (!presentation)
         {
             return false;
         }
-        m_Canvas = &canvas;
-        return frameEnd.add("the frame counter", [this]
+        canvas = &target;
+        return frameEnd.Add("the frame counter", [this]
         {
-            if (shown())
+            if (IsShown())
             {
-                draw();
+                Draw();
             }
         }, ui::FrameEnd::Layer::Overlay);
     }
 
-    void FrameCounter::draw()
+    void FrameCounter::Draw()
     {
-        if (!m_Canvas->available())
+        if (!canvas->IsAvailable())
         {
             return;
         }
         // In tenths of a frame a second.
-        const auto rate = static_cast<std::int32_t>(std::lround(m_Presentation->framesPerSecond() * 10.0));
-        if (rate != m_Shown)
+        const auto rate = static_cast<std::int32_t>(std::lround(presentation->GetFramesPerSecond() * 10.0));
+        if (rate != shown)
         {
-            m_Text = std::format("{}.{}", rate / 10, rate % 10);
-            m_Shown = rate;
+            text = std::format("{}.{}", rate / 10, rate % 10);
+            shown = rate;
         }
-        if (!m_Canvas->begin())
+        if (!canvas->Begin())
         {
             return;
         }
-        m_Canvas->text(m_Text, Left, Top, Size, { Ink, Ink, Ink, 1.f }, true);
-        m_Canvas->end();
+        canvas->Text(text, Left, Top, Size, { Ink, Ink, Ink, 1.f }, true);
+        canvas->End();
     }
 }

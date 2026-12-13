@@ -1,3 +1,4 @@
+#include <foundry/ui/scene/NodeTree.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
 
 #include <foundry/ui/scene/Painter.hpp>
@@ -10,6 +11,8 @@
 
 namespace foundry::ui::scene
 {
+    static_assert(DrawingComponent<ButtonSelector>, "ButtonSelector must draw its node: NodeTree finds it by these member functions' names");
+
     namespace
     {
         // A frame of the opening, as the movie's clip keys it, its matrices taken as parts of
@@ -64,24 +67,24 @@ namespace foundry::ui::scene
         // box's width, 1 left of it, as high as the bars, its opacity by frame.
         constexpr float MenuFirstShown = 2.f;
 
-        constexpr std::array<float, 11> ScanOpacity = { 0.f, 0.f, 0.f, 0.f, 0.f, 0x59 / 255.f, 0xAC / 255.f, 1.f, 0xAA / 255.f, 0x54 / 255.f, 0.f };
+        constexpr std::array<float, 11> ScanOpacityFrames = { 0.f, 0.f, 0.f, 0.f, 0.f, 0x59 / 255.f, 0xAC / 255.f, 1.f, 0xAA / 255.f, 0x54 / 255.f, 0.f };
         constexpr float ScanLeft = -1.f;
 
-        float mix(float from, float to, float u) noexcept
+        float Mix(float from, float to, float u) noexcept
         {
             return from + (to - from) * u;
         }
 
-        std::span<const Key> keysOf(ButtonSelector::Clip clip) noexcept
+        std::span<const Key> KeysOf(ButtonSelector::Clip clip) noexcept
         {
             return clip == ButtonSelector::Clip::Menu ? std::span<const Key>(MenuKeys) : std::span<const Key>(PressStartKeys);
         }
 
         // The clip's key at frame, moving on toward the next between frames; before the first
         // frame the game shows, its first, which shows nothing.
-        Key at(ButtonSelector::Clip clip, float frame) noexcept
+        Key At(ButtonSelector::Clip clip, float frame) noexcept
         {
-            const std::span<const Key> keys = keysOf(clip);
+            const std::span<const Key> keys = KeysOf(clip);
             if (clip == ButtonSelector::Clip::Menu && frame < MenuFirstShown)
             {
                 return keys.front();
@@ -95,32 +98,32 @@ namespace foundry::ui::scene
             const Key& from = keys[index];
             const Key& to = keys[index + 1];
             const float u = frame - static_cast<float>(index);
-            return { mix(from.BoxWidth, to.BoxWidth, u), mix(from.BoxHeight, to.BoxHeight, u), mix(from.BoxOpacity, to.BoxOpacity, u), mix(from.BarAt, to.BarAt, u), mix(from.BarHeight, to.BarHeight, u), mix(from.LeftFrom, to.LeftFrom, u), mix(from.LeftTo, to.LeftTo, u), mix(from.RightFrom, to.RightFrom, u), mix(from.RightTo, to.RightTo, u), mix(from.Opacity, to.Opacity, u) };
+            return { Mix(from.BoxWidth, to.BoxWidth, u), Mix(from.BoxHeight, to.BoxHeight, u), Mix(from.BoxOpacity, to.BoxOpacity, u), Mix(from.BarAt, to.BarAt, u), Mix(from.BarHeight, to.BarHeight, u), Mix(from.LeftFrom, to.LeftFrom, u), Mix(from.LeftTo, to.LeftTo, u), Mix(from.RightFrom, to.RightFrom, u), Mix(from.RightTo, to.RightTo, u), Mix(from.Opacity, to.Opacity, u) };
         }
 
-        float scanOpacity(float frame) noexcept
+        float ScanOpacity(float frame) noexcept
         {
             frame = std::clamp(frame, 0.f, ButtonSelector::ScanFrames);
-            const auto index = std::min(static_cast<std::size_t>(frame), ScanOpacity.size() - 2);
-            return mix(ScanOpacity[index], ScanOpacity[index + 1], frame - static_cast<float>(index));
+            const auto index = std::min(static_cast<std::size_t>(frame), ScanOpacityFrames.size() - 2);
+            return Mix(ScanOpacityFrames[index], ScanOpacityFrames[index + 1], frame - static_cast<float>(index));
         }
 
-        Rect between(float left, float right, float top, float bottom) noexcept
+        Rect Between(float left, float right, float top, float bottom) noexcept
         {
             return { std::min(left, right), std::min(top, bottom), std::abs(right - left), std::abs(bottom - top) };
         }
     }
 
-    void ButtonSelector::draw(Painter& painter, Point size) const
+    void ButtonSelector::Draw(Painter& painter, Point size) const
     {
-        const Key shown = at(Movie, Frame);
+        const Key shown = At(Movie, Frame);
         const float boxWidth = std::min(BoxWidth.value_or(size.X), size.X);
         const float boxLeft = std::clamp(BoxLeft.value_or((size.X - boxWidth) / 2.f), 0.f, size.X - boxWidth);
         const Point half = { boxWidth / 2.f, size.Y / 2.f };
         const Point centre = { boxLeft + half.X, half.Y };
-        painter.rectangle({ centre.X - half.X * shown.BoxWidth, centre.Y - half.Y * shown.BoxHeight, 2.f * half.X * shown.BoxWidth, size.Y * shown.BoxHeight }, faded(Box, shown.BoxOpacity));
+        painter.Rectangle({ centre.X - half.X * shown.BoxWidth, centre.Y - half.Y * shown.BoxHeight, 2.f * half.X * shown.BoxWidth, size.Y * shown.BoxHeight }, Faded(Box, shown.BoxOpacity));
 
-        const Colour lines = faded(Lines, shown.Opacity);
+        const Colour lines = Faded(Lines, shown.Opacity);
         const float barTop = centre.Y - half.Y * shown.BarHeight;
         const float barBottom = centre.Y + half.Y * shown.BarHeight;
         const float lineTop = centre.Y - LineThickness / 2.f;
@@ -128,20 +131,20 @@ namespace foundry::ui::scene
         {
             const bool left = side < 0.f;
             const float bar = centre.X + side * half.X * shown.BarAt;
-            painter.rectangle(between(bar - BarWidth / 2.f, bar + BarWidth / 2.f, barTop, barBottom), lines);
+            painter.Rectangle(Between(bar - BarWidth / 2.f, bar + BarWidth / 2.f, barTop, barBottom), lines);
             // From the box's end to the slot's edge on this side.
             const float gap = left ? boxLeft : size.X - boxLeft - boxWidth;
             const float from = centre.X + side * half.X * (left ? shown.LeftFrom : shown.RightFrom);
             // The movie's lines run past their length as they open; they stop at the slot's
             // edge.
             const float to = centre.X + side * std::min(half.X + gap * (left ? shown.LeftTo : shown.RightTo), half.X + gap);
-            painter.rectangle(between(from, to, lineTop, lineTop + LineThickness), lines);
+            painter.Rectangle(Between(from, to, lineTop, lineTop + LineThickness), lines);
         }
 
         // The Scan is the open selector's.
         if (Movie == Clip::Menu && Frame >= OpenFrame && Scan > 0.f)
         {
-            painter.rectangle({ boxLeft + ScanLeft, 0.f, boxWidth, size.Y }, faded(Lines, scanOpacity(Scan)));
+            painter.Rectangle({ boxLeft + ScanLeft, 0.f, boxWidth, size.Y }, Faded(Lines, ScanOpacity(Scan)));
         }
     }
 }

@@ -28,49 +28,49 @@ namespace foundry::input
     {
     public:
         // The keyboard or mouse was used: whether that changed which is active.
-        bool desktop() noexcept
+        bool Desktop() noexcept
         {
-            return select(true);
+            return Select(true);
         }
 
         // A controller's report, after its triggers settle: whether a button held, a stick
         // pushed past half way or a trigger pulled, connected, made the controller active.
-        bool observe(const runner::ControllerPad& pad, bool connected, bool aimPressed) noexcept;
+        bool Observe(const runner::ControllerPad& pad, bool connected, bool aimPressed) noexcept;
 
         // What a host's controller did.
-        bool gamepad(const runner::ControllerEvent& event);
+        bool Gamepad(const runner::ControllerEvent& event);
 
         // Whether the mouse's packet is the mouse's own, rather than a touchpad's.
-        bool pointer(const PointerPacket& packet);
+        bool Pointer(const PointerPacket& packet);
 
-        bool keyboardActive() const noexcept
+        bool IsKeyboardActive() const noexcept
         {
-            return m_Keyboard.load(std::memory_order_relaxed);
+            return keyboard.load(std::memory_order_relaxed);
         }
 
         // The device of the host's controller used last, or 0.
-        std::uint32_t selectedGamepad() const noexcept
+        std::uint32_t GetSelectedGamepad() const noexcept
         {
-            return m_Gamepad.load(std::memory_order_relaxed);
+            return gamepad.load(std::memory_order_relaxed);
         }
 
         // The mouse buttons pressed by a touchpad, which the keyboard's bindings do not see.
-        std::uint32_t suppressedButtons() const noexcept
+        std::uint32_t GetSuppressedButtons() const noexcept
         {
-            return m_MouseButtons.load(std::memory_order_relaxed);
+            return mouseButtons.load(std::memory_order_relaxed);
         }
 
     private:
-        bool select(bool keyboard) noexcept
+        bool Select(bool useKeyboard) noexcept
         {
-            return m_Keyboard.load(std::memory_order_relaxed) != keyboard && m_Keyboard.exchange(keyboard, std::memory_order_relaxed) != keyboard;
+            return keyboard.load(std::memory_order_relaxed) != useKeyboard && keyboard.exchange(useKeyboard, std::memory_order_relaxed) != useKeyboard;
         }
 
-        std::atomic<bool> m_Keyboard = true;
-        std::atomic<std::uint32_t> m_Gamepad = 0;
-        std::atomic<std::uint32_t> m_MouseButtons = 0;
-        std::mutex m_PointerMutex;
+        std::atomic<bool> keyboard = true;
+        std::atomic<std::uint32_t> gamepad = 0;
+        std::atomic<std::uint32_t> mouseButtons = 0;
+        std::mutex pointerMutex;
         // The fingers on each controller's touchpad, bit 0 its press.
-        std::map<std::uint32_t, std::uint64_t> m_Contacts;
+        std::map<std::uint32_t, std::uint64_t> contacts;
     };
 }

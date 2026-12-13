@@ -10,143 +10,143 @@
 
 namespace foundry
 {
-    Settings::Settings(std::filesystem::path file) :
-        m_File(std::move(file))
+    Settings::Settings(std::filesystem::path settingsPath) :
+        file(std::move(settingsPath))
     {
-        std::ifstream stream(m_File);
+        std::ifstream stream(file);
         if (!stream)
         {
             return;
         }
-        nlohmann::json values = nlohmann::json::parse(stream, nullptr, false);
-        if (!values.is_object())
+        nlohmann::json parsed = nlohmann::json::parse(stream, nullptr, false);
+        if (!parsed.is_object())
         {
-            Logger::warn("settings: {}: not JSON object, defaults used", m_File.string());
+            Logger::Warn("settings: {}: not JSON object, defaults used", file.string());
             return;
         }
-        m_Values = std::move(values);
+        values = std::move(parsed);
     }
 
-    nlohmann::json& Settings::value(std::string_view feature, std::string_view name)
+    nlohmann::json& Settings::Value(std::string_view feature, std::string_view name)
     {
-        nlohmann::json& section = m_Values[std::string(feature)];
+        nlohmann::json& section = values[std::string(feature)];
         if (!section.is_object())
         {
             section = nlohmann::json::object();
-            m_Changed = true;
+            changed = true;
         }
         return section[std::string(name)];
     }
 
-    bool Settings::flag(std::string_view feature, std::string_view name, bool fallback)
+    bool Settings::Flag(std::string_view feature, std::string_view name, bool fallback)
     {
-        nlohmann::json& stored = value(feature, name);
+        nlohmann::json& stored = Value(feature, name);
         if (!stored.is_boolean())
         {
             stored = fallback;
-            m_Changed = true;
+            changed = true;
         }
         return stored.get<bool>();
     }
 
-    std::int64_t Settings::integer(std::string_view feature, std::string_view name, std::int64_t fallback, std::int64_t minimum, std::int64_t maximum)
+    std::int64_t Settings::Integer(std::string_view feature, std::string_view name, std::int64_t fallback, std::int64_t minimum, std::int64_t maximum)
     {
-        nlohmann::json& stored = value(feature, name);
+        nlohmann::json& stored = Value(feature, name);
         if (!stored.is_number_integer() || stored.get<std::int64_t>() < minimum || stored.get<std::int64_t>() > maximum)
         {
             stored = std::clamp(fallback, minimum, maximum);
-            m_Changed = true;
+            changed = true;
         }
         return stored.get<std::int64_t>();
     }
 
-    double Settings::real(std::string_view feature, std::string_view name, double fallback)
+    double Settings::Real(std::string_view feature, std::string_view name, double fallback)
     {
-        nlohmann::json& stored = value(feature, name);
+        nlohmann::json& stored = Value(feature, name);
         if (!stored.is_number())
         {
             stored = fallback;
-            m_Changed = true;
+            changed = true;
         }
         return stored.get<double>();
     }
 
-    std::string Settings::text(std::string_view feature, std::string_view name, std::string_view fallback)
+    std::string Settings::Text(std::string_view feature, std::string_view name, std::string_view fallback)
     {
-        nlohmann::json& stored = value(feature, name);
+        nlohmann::json& stored = Value(feature, name);
         if (!stored.is_string())
         {
             stored = std::string(fallback);
-            m_Changed = true;
+            changed = true;
         }
         return stored.get<std::string>();
     }
 
-    void Settings::setFlag(std::string_view feature, std::string_view name, bool setting)
+    void Settings::SetFlag(std::string_view feature, std::string_view name, bool setting)
     {
-        nlohmann::json& stored = value(feature, name);
+        nlohmann::json& stored = Value(feature, name);
         if (!stored.is_boolean() || stored.get<bool>() != setting)
         {
             stored = setting;
-            m_Changed = true;
+            changed = true;
         }
     }
 
-    void Settings::setInteger(std::string_view feature, std::string_view name, std::int64_t setting)
+    void Settings::SetInteger(std::string_view feature, std::string_view name, std::int64_t setting)
     {
-        nlohmann::json& stored = value(feature, name);
+        nlohmann::json& stored = Value(feature, name);
         if (!stored.is_number_integer() || stored.get<std::int64_t>() != setting)
         {
             stored = setting;
-            m_Changed = true;
+            changed = true;
         }
     }
 
-    void Settings::setReal(std::string_view feature, std::string_view name, double setting)
+    void Settings::SetReal(std::string_view feature, std::string_view name, double setting)
     {
-        nlohmann::json& stored = value(feature, name);
+        nlohmann::json& stored = Value(feature, name);
         if (!stored.is_number() || stored.get<double>() != setting)
         {
             stored = setting;
-            m_Changed = true;
+            changed = true;
         }
     }
 
-    void Settings::setText(std::string_view feature, std::string_view name, std::string_view setting)
+    void Settings::SetText(std::string_view feature, std::string_view name, std::string_view setting)
     {
-        nlohmann::json& stored = value(feature, name);
+        nlohmann::json& stored = Value(feature, name);
         if (!stored.is_string() || stored.get<std::string>() != setting)
         {
             stored = std::string(setting);
-            m_Changed = true;
+            changed = true;
         }
     }
 
-    void Settings::save()
+    void Settings::Save()
     {
-        if (!m_Changed)
+        if (!changed)
         {
             return;
         }
         std::error_code error;
-        std::filesystem::create_directories(m_File.parent_path(), error);
-        std::filesystem::path written = m_File;
+        std::filesystem::create_directories(file.parent_path(), error);
+        std::filesystem::path written = file;
         written += ".new";
         {
             std::ofstream stream(written, std::ios::trunc);
-            stream << m_Values.dump(4) << '\n';
+            stream << values.dump(4) << '\n';
             if (!stream)
             {
-                Logger::error("settings: write failed: {}", written.string());
+                Logger::Error("settings: write failed: {}", written.string());
                 return;
             }
         }
-        std::filesystem::rename(written, m_File, error);
+        std::filesystem::rename(written, file, error);
         if (error)
         {
-            Logger::error("settings: write failed: {}: {}", m_File.string(), error.message());
+            Logger::Error("settings: write failed: {}: {}", file.string(), error.message());
             return;
         }
-        m_Changed = false;
+        changed = false;
     }
 }

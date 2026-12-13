@@ -17,24 +17,24 @@ namespace foundry::fixes
         // symbols names the game's functions the fixes hook. With consoleTiming, the game
         // keeps the console's 30 frames a second and its steps of a thirtieth, and only the
         // fixes that do not depend on the frame rate apply.
-        GameFixes(bjit::guest::Machine& recompiler, bool consoleTiming);
+        GameFixes(bjit::guest::Machine& machine, bool consoleTiming);
 
         // Whether the game's clock follows the time frames take, so that the game may run
         // at the display's rate rather than the console's.
-        bool frameTime() const noexcept
+        bool UsesFrameTime() const noexcept
         {
-            return m_FrameTime;
+            return frameTime;
         }
 
         // The front end's film update, which features that change the films add to.
-        FilmUpdate& films() noexcept
+        FilmUpdate& GetFilms() noexcept
         {
-            return m_Films;
+            return films;
         }
 
     private:
-        FilmUpdate m_Films;
-        hooks::OwnedHookGroup m_Hooks;
-        bool m_FrameTime = false;
+        FilmUpdate films;
+        hooks::OwnedHookGroup hooks;
+        bool frameTime = false;
     };
 }

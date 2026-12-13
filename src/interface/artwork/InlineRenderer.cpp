@@ -22,15 +22,15 @@ namespace foundry::interface
 {
     namespace
     {
-        // Draw2D::text drawing its rectangles: call Batch2D::texturedRectangles; movss.
+        // Draw2D::text drawing its rectangles: call Batch2D::TexturedRectangles; movss.
         constexpr game::CodeSite TextRectangles = { 0x000D987B, "E8 ? ? ? ? F3 0F 10 45 F8 F3 0F 10 4D A0" };
         constexpr GAddress TextRectanglesReturn = { 0x000D9880 };
 
         // Each thread's own, as the game draws text on more than one: while a text with the
         // artwork draws, and since a pickup's line with the artwork was laid out, until the
         // next is.
-        thread_local bool s_Inline = false;
-        thread_local bool s_Pickup = false;
+        thread_local bool Inline = false;
+        thread_local bool Pickup = false;
 
         // An image's size against the line's height, to match the keycaps' look.
         constexpr float ImageScale = 1.65f;
@@ -50,7 +50,7 @@ namespace foundry::interface
             GPointer<InlineFont::Run> Run;
         };
 
-        // Batch2D::texturedRectangles' stack: (offset, count, uv), cdecl, the corners in EAX.
+        // Batch2D::TexturedRectangles' stack: (offset, count, uv), cdecl, the corners in EAX.
         struct RectanglesCall
         {
             bjit::guest::Address Return;
@@ -60,7 +60,7 @@ namespace foundry::interface
         };
 
         // Fits box around the image's ink, centred, as large as the line is high.
-        void fit(SpriteRect& box, const SpriteRect& ink)
+        void Fit(SpriteRect& box, const SpriteRect& ink)
         {
             const float width = ink.Right - ink.Left;
             const float height = ink.Bottom - ink.Top;
@@ -71,45 +71,45 @@ namespace foundry::interface
         }
 
         // Binds material to the 2D drawing, drawing what it holds first.
-        void bind(bjit::guest::Address material)
+        void Bind(bjit::guest::Address material)
         {
-            if (*black::Batch2D::vertexCount != 0)
+            if (*black::Batch2D::VertexCount != 0)
             {
-                black::Batch2D::flush();
+                black::Batch2D::Flush();
             }
-            *black::Draw2D::material = material;
-            black::Draw2D::applyMaterial();
+            *black::Draw2D::Material = material;
+            black::Draw2D::ApplyMaterial();
         }
     }
 
-    bool InlineRenderer::install(HookGroup& hooks, HUDPlacement& hud)
+    bool InlineRenderer::Install(HookGroup& hooks, HUDPlacement& hud)
     {
         constexpr std::array Sites = { TextRectangles };
-        if (!black::Draw2D::text || !black::Batch2D::texturedRectangles || !black::Pickups::layOutLine || !black::Batch2D::flush || !black::Draw2D::applyMaterial)
+        if (!black::Draw2D::Text || !black::Batch2D::TexturedRectangles || !black::Pickups::LayOutLine || !black::Batch2D::Flush || !black::Draw2D::ApplyMaterial)
         {
-            Logger::warn("interface: inline prompt artwork disabled: 2D text drawing not found");
+            Logger::Warn("interface: inline prompt artwork disabled: 2D text drawing not found");
             return false;
         }
-        if (!m_Atlas.loaded() || !game::present(game::CodeSearch(*runner().Recompiler), "the prompts' artwork in text", Sites))
+        if (!atlas.IsLoaded() || !game::Present(game::CodeSearch(*GetRunner().Machine), "the prompts' artwork in text", Sites))
         {
             return false;
         }
-        hooks.hookFunction(black::Draw2D::text, [this](bjit::guest::CallFrame& frame)
+        hooks.HookFunction(black::Draw2D::Text, [this](bjit::guest::CallFrame& frame)
         {
-            text(frame, false);
+            Text(frame, false);
         });
-        hooks.hookFunction(black::Pickups::layOutLine, [this](bjit::guest::CallFrame& frame)
+        hooks.HookFunction(black::Pickups::LayOutLine, [this](bjit::guest::CallFrame& frame)
         {
-            text(frame, true);
+            Text(frame, true);
         });
-        hud.setTexturedBatch([this](bjit::guest::CallFrame& frame, const std::function<void()>& draw)
+        hud.SetTexturedBatch([this](bjit::guest::CallFrame& frame, const std::function<void()>& draw)
         {
-            return rectangles(frame, draw);
+            return Rectangles(frame, draw);
         });
         return true;
     }
 
-    void InlineRenderer::text(bjit::guest::CallFrame& frame, bool pickup)
+    void InlineRenderer::Text(bjit::guest::CallFrame& frame, bool pickup)
     {
         const bjit::guest::Address stack = frame.GetRegister(bjit::guest::Register::ESP);
         TextCall& draw = *GPointer<TextCall>(stack);
@@ -121,70 +121,70 @@ namespace foundry::interface
         {
             source = run ? run->Face : nullptr;
             characters = run ? run->String : nullptr;
-            s_Pickup = false;
+            Pickup = false;
         }
         if (!source || !characters)
         {
             frame.CallOriginal();
             return;
         }
-        const std::u16string_view string(characters.get());
-        if (!InlineFont::containsArt(string))
+        const std::u16string_view string(characters.Get());
+        if (!InlineFont::ContainsArt(string))
         {
             frame.CallOriginal();
             return;
         }
         std::unique_ptr<InlineFont> font;
         {
-            std::scoped_lock lock(m_Mutex);
-            if (!m_Fonts.empty())
+            std::scoped_lock lock(mutex);
+            if (!fonts.empty())
             {
-                font = std::move(m_Fonts.back());
-                m_Fonts.pop_back();
+                font = std::move(fonts.back());
+                fonts.pop_back();
             }
         }
         if (!font)
         {
             font = std::make_unique<InlineFont>();
         }
-        if (font->prepare(source, string, pickup))
+        if (font->Prepare(source, string, pickup))
         {
             if (pickup)
             {
-                *font->run() = *run;
-                font->run()->Face = font->face();
-                layout.Run = font->run();
+                *font->GetRun() = *run;
+                font->GetRun()->Face = font->GetFace();
+                layout.Run = font->GetRun();
                 frame.CallOriginal();
                 layout.Run = run;
-                s_Pickup = frame.GetRegister(bjit::guest::Register::EAX) != 0;
+                Pickup = frame.GetRegister(bjit::guest::Register::EAX) != 0;
             }
             else
             {
-                const bool prior = std::exchange(s_Inline, true);
-                draw.Face = font->face();
+                const bool prior = std::exchange(Inline, true);
+                draw.Face = font->GetFace();
                 frame.CallOriginal();
                 draw.Face = source;
-                s_Inline = prior;
+                Inline = prior;
             }
         }
         else
         {
             frame.CallOriginal();
         }
-        std::scoped_lock lock(m_Mutex);
-        m_Fonts.push_back(std::move(font));
+        std::scoped_lock lock(mutex);
+        fonts.push_back(std::move(font));
     }
 
-    bool InlineRenderer::rectangles(bjit::guest::CallFrame& frame, const std::function<void()>& draw)
+    bool InlineRenderer::Rectangles(bjit::guest::CallFrame& frame, const std::function<void()>& draw)
     {
-        if (!s_Inline && !s_Pickup)
+        if (!Inline && !Pickup)
         {
             return false;
         }
         RectanglesCall& call = *GPointer<RectanglesCall>(frame.GetRegister(bjit::guest::Register::ESP));
         const GPointer<SpriteRect> points(frame.GetRegister(bjit::guest::Register::EAX));
-        const bool pickup = s_Pickup && points.address() == black::Pickups::positions.address() && call.UV.address() == black::Pickups::coordinates.address();
-        if (!pickup && !(s_Inline && call.Return == bjit::guest::Address{ TextRectanglesReturn }))
+        const bool pickup = Pickup && points.GetAddress() == black::Pickups::Positions.GetAddress() && call.UV.GetAddress() == black::Pickups::Coordinates.GetAddress();
+        if (!pickup && !(Inline && call.Return == bjit::guest::Address{ TextRectanglesReturn }))
         {
             return false;
         }
@@ -199,7 +199,7 @@ namespace foundry::interface
             {
                 return;
             }
-            frame.GetRegister(bjit::guest::Register::EAX) = (points + first).address();
+            frame.GetRegister(bjit::guest::Register::EAX) = (points + first).GetAddress();
             frame.GetRegister(bjit::guest::Register::ECX) = colour;
             frame.GetRegister(bjit::guest::Register::EDX) = edx;
             call.UV = data.UV + first;
@@ -207,28 +207,28 @@ namespace foundry::interface
             draw();
         };
         GPointer<TextureHeader> texture;
-        const bjit::guest::Address previous = *black::Draw2D::material;
+        const bjit::guest::Address previous = *black::Draw2D::Material;
         std::uint32_t start = 0;
         for (std::uint32_t index = 0; index < data.Count; ++index)
         {
             SpriteRect& uv = data.UV[index];
-            const std::int32_t image = InlineFont::image(uv);
+            const std::int32_t image = InlineFont::Image(uv);
             if (image < 0)
             {
                 continue;
             }
-            if (!texture && !(texture = m_Atlas.texture()))
+            if (!texture && !(texture = atlas.Texture()))
             {
                 break;
             }
             submit(start, index - start);
             const SpriteRect savedUV = uv;
             const SpriteRect savedPoints = points[index];
-            const SpriteRect& ink = m_Atlas.ink(static_cast<std::uint32_t>(image));
+            const SpriteRect& ink = atlas.Ink(static_cast<std::uint32_t>(image));
             if (pickup)
             {
                 uv = ink;
-                fit(points[index], ink);
+                Fit(points[index], ink);
             }
             else
             {
@@ -236,16 +236,16 @@ namespace foundry::interface
                 const float y = static_cast<float>(image / PromptAtlas::Grid) / PromptAtlas::Grid;
                 uv = { x, y, x + 1.f / PromptAtlas::Grid, y + 1.f / PromptAtlas::Grid };
             }
-            bind(texture.address());
+            Bind(texture.GetAddress());
             submit(index, 1);
-            bind(previous);
+            Bind(previous);
             uv = savedUV;
             points[index] = savedPoints;
             start = index + 1;
         }
         if (start == 0)
         {
-            frame.GetRegister(bjit::guest::Register::EAX) = points.address();
+            frame.GetRegister(bjit::guest::Register::EAX) = points.GetAddress();
             return false;
         }
         submit(start, data.Count - start);

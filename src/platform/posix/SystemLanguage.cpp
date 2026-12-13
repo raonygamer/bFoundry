@@ -5,7 +5,7 @@
 
 namespace foundry::platform
 {
-    std::string systemLanguage()
+    std::string GetSystemLanguage()
     {
         // As gettext reads them: LANGUAGE's first choice, unless the locale is C, then the
         // locale for messages.

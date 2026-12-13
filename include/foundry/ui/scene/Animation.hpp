@@ -25,7 +25,7 @@ namespace foundry::ui::scene
     };
 
     // Where a curve has gone at u, from 0 to 1 of the way between two keys.
-    FOUNDRY_API float eased(Curve curve, float u) noexcept;
+    FOUNDRY_API float Eased(Curve curve, float u) noexcept;
 
     struct Keyframe
     {
@@ -65,13 +65,13 @@ namespace foundry::ui::scene
     {
         // The node it moves: the animation's own where empty, or one under it by its names,
         // as "glint" or "row/label".
-        std::string Target;
+        std::string Target = {};
         AnimatedProperty Property = AnimatedProperty::Opacity;
         // In time order.
-        std::vector<Keyframe> Keys;
+        std::vector<Keyframe> Keys = {};
 
         // Its value at time: the first key's before it, the last's after.
-        float valueAt(float time) const noexcept;
+        float ValueAt(float time) const noexcept;
     };
 
     // Keyed tracks, plain data, shared by the animations that play them: built once and
@@ -82,7 +82,7 @@ namespace foundry::ui::scene
         // In seconds; 0 for the last key's time.
         float Length = 0.f;
 
-        float length() const noexcept;
+        float GetLength() const noexcept;
     };
 
     // Plays a clip on its node and the nodes under it, which animate does each frame. Its
@@ -108,11 +108,11 @@ namespace foundry::ui::scene
         Point Stretch = { 1.f, 1.f };
 
         // Its tracks' nodes, as animate last found them for Bound.
-        std::vector<NodeID> Targets;
+        std::vector<NodeID> Targets = {};
         const AnimationClip* Bound = nullptr;
 
         // Plays from at, seconds into the clip.
-        void play(float at = 0.f) noexcept
+        void Play(float at = 0.f) noexcept
         {
             Time = at;
             Playing = true;
@@ -121,5 +121,5 @@ namespace foundry::ui::scene
 
     // Advances every animation of tree by seconds and applies it: on the title's thread, as
     // a scene's frame begins, before the tree is laid out.
-    FOUNDRY_API void animate(NodeTree& tree, float seconds);
+    FOUNDRY_API void Animate(NodeTree& tree, float seconds);
 }

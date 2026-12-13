@@ -13,67 +13,89 @@ namespace foundry::mods
 {
     namespace
     {
+        /// Orders mods after what they need, remembering which it added and why others
+        /// failed, so that each is checked once.
         class Planner
         {
         public:
-            Planner(const std::map<std::string, InstalledMod>& installed, const Manifest& runtime) :
-                m_Installed(installed),
-                m_Runtime(runtime)
+            /// Indexes the installed mods by their IDs as well as their UUIDs.
+            ///
+            /// @param installedMods The installed mods, by UUID, which outlive the planner.
+            /// @param runtimeManifest The runtime's manifest, which outlives the planner.
+            Planner(const std::map<std::string, InstalledMod>& installedMods, const Manifest& runtimeManifest) :
+                installed(installedMods),
+                runtime(runtimeManifest)
             {
-                for (const auto& [uuid, mod] : installed)
+                for (const auto& [uuid, mod] : installedMods)
                 {
                     if (!mod.Info.ID.empty())
                     {
-                        m_ByID.emplace(mod.Info.ID, &mod);
+                        byID.emplace(mod.Info.ID, &mod);
                     }
                 }
             }
 
-            // Adds mod after what it needs; returns why it cannot load, or none.
-            std::optional<std::string> add(const InstalledMod& mod)
+            /// Adds a mod after what it needs, which it adds first.
+            ///
+            /// @param mod The mod, one of the installed mods.
+            /// @return Why the mod cannot load: an ABI it is not built for, a dependency
+            ///         missing, in a version it does not accept or that cannot load itself, or
+            ///         a cycle; none where it was added or had been.
+            std::optional<std::string> Add(const InstalledMod& mod)
             {
                 const std::string& uuid = mod.Info.UUID;
-                if (const auto failed = m_Failed.find(uuid); failed != m_Failed.end())
+                if (const auto priorFailure = failed.find(uuid); priorFailure != failed.end())
                 {
-                    return failed->second;
+                    return priorFailure->second;
                 }
-                if (m_Added.contains(uuid))
+                if (added.contains(uuid))
                 {
                     return std::nullopt;
                 }
-                if (!m_Visiting.insert(uuid).second)
+                if (!visiting.insert(uuid).second)
                 {
                     return "it depends on itself through other mods";
                 }
-                std::optional<std::string> problem = check(mod);
-                m_Visiting.erase(uuid);
+                std::optional<std::string> problem = Check(mod);
+                visiting.erase(uuid);
                 if (problem)
                 {
-                    m_Failed.emplace(uuid, *problem);
+                    failed.emplace(uuid, *problem);
                     return problem;
                 }
-                m_Added.insert(uuid);
-                m_Order.push_back(&mod);
+                added.insert(uuid);
+                order.push_back(&mod);
                 return std::nullopt;
             }
 
-            std::vector<const InstalledMod*> take()
+            /// Hands over the mods added, in order, leaving the planner without them.
+            ///
+            /// @return Each mod added, after those it depends on.
+            std::vector<const InstalledMod*> Take()
             {
-                return std::move(m_Order);
+                return std::move(order);
             }
 
         private:
-            const InstalledMod* lookUp(const std::string& reference) const
+            /// Finds the installed mod a dependency names.
+            ///
+            /// @param reference A mod's UUID or ID.
+            /// @return The mod, or null where none installed has that UUID or ID.
+            const InstalledMod* LookUp(const std::string& reference) const
             {
-                if (const auto found = m_Installed.find(reference); found != m_Installed.end())
+                if (const auto found = installed.find(reference); found != installed.end())
                 {
                     return &found->second;
                 }
-                const auto named = m_ByID.find(reference);
-                return named == m_ByID.end() ? nullptr : named->second;
+                const auto named = byID.find(reference);
+                return named == byID.end() ? nullptr : named->second;
             }
 
-            std::optional<std::string> check(const InstalledMod& mod)
+            /// Checks a mod's ABI and dependencies, adding the mods it needs.
+            ///
+            /// @param mod The mod, one of the installed mods.
+            /// @return Why the mod cannot load, or none where it can.
+            std::optional<std::string> Check(const InstalledMod& mod)
             {
                 if (mod.Info.APIVersion != ModABIVersion)
                 {
@@ -81,15 +103,15 @@ namespace foundry::mods
                 }
                 for (const Dependency& dependency : mod.Info.Dependencies)
                 {
-                    if (dependency.Reference == m_Runtime.ID || dependency.Reference == m_Runtime.UUID)
+                    if (dependency.Reference == runtime.ID || dependency.Reference == runtime.UUID)
                     {
-                        if (!dependency.Versions.matches(m_Runtime.Version))
+                        if (!dependency.Versions.Matches(runtime.Version))
                         {
-                            return std::format("it needs the runtime {}, and this is {}", dependency.Versions.text(), m_Runtime.VersionText);
+                            return std::format("it needs the runtime {}, and this is {}", dependency.Versions.GetText(), runtime.VersionText);
                         }
                         continue;
                     }
-                    const InstalledMod* needed = lookUp(dependency.Reference);
+                    const InstalledMod* needed = LookUp(dependency.Reference);
                     if (!needed)
                     {
                         if (dependency.Optional)
@@ -98,11 +120,11 @@ namespace foundry::mods
                         }
                         return std::format("it needs {}, which is not installed", dependency.Reference);
                     }
-                    if (!dependency.Versions.matches(needed->Info.Version))
+                    if (!dependency.Versions.Matches(needed->Info.Version))
                     {
-                        return std::format("it needs {} {}, and {} is installed", dependency.Reference, dependency.Versions.text(), needed->Info.VersionText);
+                        return std::format("it needs {} {}, and {} is installed", dependency.Reference, dependency.Versions.GetText(), needed->Info.VersionText);
                     }
-                    if (const std::optional<std::string> problem = add(*needed))
+                    if (const std::optional<std::string> problem = Add(*needed))
                     {
                         return std::format("it needs {}, which cannot load: {}", dependency.Reference, *problem);
                     }
@@ -110,36 +132,37 @@ namespace foundry::mods
                 return std::nullopt;
             }
 
-            const std::map<std::string, InstalledMod>& m_Installed;
-            const Manifest& m_Runtime;
-            std::map<std::string, const InstalledMod*> m_ByID;
-            std::set<std::string> m_Added;
-            std::set<std::string> m_Visiting;
-            std::map<std::string, std::string> m_Failed;
-            std::vector<const InstalledMod*> m_Order;
+            const std::map<std::string, InstalledMod>& installed; ///< The installed mods, by UUID.
+            const Manifest& runtime;                              ///< The runtime's manifest.
+            std::map<std::string, const InstalledMod*> byID;      ///< The installed mods with an ID, by it.
+            std::set<std::string> added;                          ///< The UUIDs of the mods in the order.
+            /// The UUIDs of the mods whose dependencies are being added, to find cycles.
+            std::set<std::string> visiting;
+            std::map<std::string, std::string> failed; ///< Why each mod that cannot load cannot, by UUID.
+            std::vector<const InstalledMod*> order;    ///< The mods added, each after those it needs.
         };
     }
 
-    LoadPlan LoadOrder::plan(const std::map<std::string, InstalledMod>& installed, const Manifest& runtime, const ModPreferences& preferences)
+    LoadPlan LoadOrder::Plan(const std::map<std::string, InstalledMod>& installed, const Manifest& runtime, const ModPreferences& preferences)
     {
         Planner planner(installed, runtime);
         LoadPlan result;
         for (const auto& [uuid, mod] : installed)
         {
-            if (!mod.Info.AlwaysActive && !preferences.enabled(uuid, mod.Info.DefaultEnabled))
+            if (!mod.Info.AlwaysActive && !preferences.IsEnabled(uuid, mod.Info.DefaultEnabled))
             {
                 continue;
             }
-            if (const std::optional<std::string> problem = planner.add(mod))
+            if (const std::optional<std::string> problem = planner.Add(mod))
             {
                 result.Problems.emplace(uuid, *problem);
             }
         }
-        result.Order = planner.take();
+        result.Order = planner.Take();
         return result;
     }
 
-    bool LoadOrder::loads(const LoadPlan& plan, const std::string& uuid)
+    bool LoadOrder::Loads(const LoadPlan& plan, const std::string& uuid)
     {
         return std::ranges::any_of(plan.Order, [&uuid](const InstalledMod* mod)
         {

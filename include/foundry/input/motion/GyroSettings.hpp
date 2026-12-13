@@ -36,27 +36,27 @@ namespace foundry::input
             DeadZone
         };
 
-        explicit GyroSettings(Settings& settings);
+        explicit GyroSettings(Settings& store);
 
         // Whether the gyro aims, and so needs the sensors.
-        bool enabled() const;
+        bool IsEnabled() const;
 
         // Takes in a controller's event: its sensors' readings, its extra buttons, its
         // disconnection.
-        void receive(const runner::ControllerEvent& event);
+        void Receive(const runner::ControllerEvent& event);
 
         // The turn gathered since it was last taken.
-        CameraTurn take(std::uint64_t nanoseconds, bool aiming);
+        CameraTurn Take(std::uint64_t nanoseconds, bool aiming);
 
-        std::string value(Control control, std::int32_t step);
-        void reset();
+        std::string Value(Control control, std::int32_t step);
+        void Reset();
 
     private:
-        void save();
+        void Save();
 
-        Settings& m_Settings;
-        mutable std::mutex m_Mutex;
-        GyroOptions m_Options;
-        MotionTracker m_Motion;
+        Settings& settings;
+        mutable std::mutex mutex;
+        GyroOptions options;
+        MotionTracker motion;
     };
 }

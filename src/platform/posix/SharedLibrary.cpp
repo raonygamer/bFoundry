@@ -4,7 +4,7 @@
 
 namespace foundry::platform
 {
-    std::expected<SharedLibrary, std::string> SharedLibrary::open(const std::filesystem::path& path)
+    std::expected<SharedLibrary, std::string> SharedLibrary::Open(const std::filesystem::path& path)
     {
         void* handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
         if (!handle)
@@ -15,34 +15,34 @@ namespace foundry::platform
         return SharedLibrary(handle, path);
     }
 
-    SharedLibrary::Address SharedLibrary::address(std::string_view name) const
+    SharedLibrary::Address SharedLibrary::FindAddress(std::string_view name) const
     {
-        if (!m_Handle)
+        if (!handle)
         {
             return nullptr;
         }
         const std::string symbol(name);
-        return reinterpret_cast<Address>(dlsym(m_Handle, symbol.c_str()));
+        return reinterpret_cast<Address>(dlsym(handle, symbol.c_str()));
     }
 
-    void SharedLibrary::close() noexcept
+    void SharedLibrary::Close() noexcept
     {
-        if (m_Handle)
+        if (handle)
         {
-            dlclose(m_Handle);
-            m_Handle = nullptr;
+            dlclose(handle);
+            handle = nullptr;
         }
     }
 
-    bool SharedLibrary::unload() noexcept
+    bool SharedLibrary::Unload() noexcept
     {
-        if (!m_Handle)
+        if (!handle)
         {
             return false;
         }
-        close();
+        Close();
         // Opened again only where it is still there, then closed again.
-        void* const remaining = dlopen(m_Path.c_str(), RTLD_LAZY | RTLD_NOLOAD);
+        void* const remaining = dlopen(path.c_str(), RTLD_LAZY | RTLD_NOLOAD);
         if (remaining)
         {
             dlclose(remaining);
@@ -50,7 +50,7 @@ namespace foundry::platform
         return remaining == nullptr;
     }
 
-    std::string_view SharedLibrary::systemName() noexcept
+    std::string_view SharedLibrary::GetSystemName() noexcept
     {
         return "linux";
     }

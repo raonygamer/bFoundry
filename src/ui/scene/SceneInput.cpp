@@ -2,27 +2,27 @@
 
 namespace foundry::ui::scene
 {
-    void SceneInput::consumePointer() noexcept
+    void SceneInput::ConsumePointer() noexcept
     {
-        m_Pointer.reset();
-        m_PointerMoved = false;
-        m_Clicked = false;
-        m_PointerHeld = false;
-        m_Wheel = 0;
+        pointer.reset();
+        pointerMoved = false;
+        clicked = false;
+        pointerHeld = false;
+        wheel = 0;
     }
 
-    void SceneInput::consumeKeys() noexcept
+    void SceneInput::ConsumeKeys() noexcept
     {
-        m_KeysPressed.reset();
-        m_KeysHeld.reset();
-        m_Text.clear();
+        keysPressed.reset();
+        keysHeld.reset();
+        text.clear();
     }
 
-    void SceneInput::consumeAll() noexcept
+    void SceneInput::ConsumeAll() noexcept
     {
-        m_Pressed = {};
-        m_Held = {};
-        consumePointer();
-        consumeKeys();
+        pressed = {};
+        held = {};
+        ConsumePointer();
+        ConsumeKeys();
     }
 }

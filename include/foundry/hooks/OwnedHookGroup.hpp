@@ -17,8 +17,8 @@ namespace foundry::hooks
     class FOUNDRY_API OwnedHookGroup final : public HookGroup
     {
     public:
-        explicit OwnedHookGroup(bjit::guest::Machine& recompiler) noexcept :
-            m_Recompiler(recompiler)
+        explicit OwnedHookGroup(bjit::guest::Machine& guestMachine) noexcept :
+            machine(guestMachine)
         {
         }
 
@@ -27,17 +27,17 @@ namespace foundry::hooks
         OwnedHookGroup(const OwnedHookGroup&) = delete;
         OwnedHookGroup& operator=(const OwnedHookGroup&) = delete;
 
-        using HookGroup::hookFunction;
-        using HookGroup::hookInstruction;
-        using HookGroup::hookReturn;
+        using HookGroup::HookFunction;
+        using HookGroup::HookInstruction;
+        using HookGroup::HookReturn;
 
-        void hookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook) override;
-        void hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits) override;
-        void hookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) override;
+        void HookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook) override;
+        void HookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits) override;
+        void HookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) override;
 
     private:
-        bjit::guest::Machine& m_Recompiler;
-        std::mutex m_Mutex;
-        std::vector<bjit::hook::ID> m_Hooks;
+        bjit::guest::Machine& machine;
+        std::mutex mutex;
+        std::vector<bjit::hook::ID> hooks;
     };
 }

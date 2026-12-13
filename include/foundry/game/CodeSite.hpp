@@ -23,5 +23,5 @@ namespace foundry::game
     // Whether every site holds its code. A fix hooks all of its sites or none, so that a
     // game whose code differs runs unfixed rather than with hooks in the wrong places; the
     // first site that differs is logged.
-    FOUNDRY_API bool present(const CodeSearch& code, std::string_view fix, std::span<const CodeSite> sites);
+    FOUNDRY_API bool Present(const CodeSearch& code, std::string_view fix, std::span<const CodeSite> sites);
 }

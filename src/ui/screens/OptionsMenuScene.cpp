@@ -17,18 +17,18 @@ namespace foundry::ui::screens
         // As the movie has it: $FE_OPTIONS in its title field (297.5 across, down to the
         // rows), the rows' labels by the pages they open, and FEMain's options Main and
         // TextAnim, its markers tracing the title and the rows.
-        MenuPageDesign design()
+        MenuPageDesign GetDesign()
         {
             return {
                 .Logo = true,
-                .Title = MenuLabel::gameString("$FE_OPTIONS"),
+                .Title = MenuLabel::GameString("$FE_OPTIONS"),
                 .TitleField = { 297.5f, 62.8f },
                 .Body = std::nullopt,
                 .Rows = {
-                    MenuLabel::gameString("$FE_CONTROLLERSETUP"),
-                    MenuLabel::gameString("$FE_SOUNDSETUP"),
-                    MenuLabel::gameString("$FE_PICTURESETUP"),
-                    MenuLabel::gameString("$FE_PLAYERPROFILE"),
+                    MenuLabel::GameString("$FE_CONTROLLERSETUP"),
+                    MenuLabel::GameString("$FE_SOUNDSETUP"),
+                    MenuLabel::GameString("$FE_PICTURESETUP"),
+                    MenuLabel::GameString("$FE_PLAYERPROFILE"),
                 },
                 .Focus = 0,
                 .TextAnim = MenuTextAnim::Options,
@@ -36,52 +36,52 @@ namespace foundry::ui::screens
                 .LeftRuler = scene::RulerType::RollingBar,
                 .Rulers = MenuRulers::Options,
                 .Prompts = {
-                    { ButtonPromptBlueprint::select({}), MenuLabel::gameString("$FE_SELECT") },
-                    { ButtonPromptBlueprint::confirm({}), MenuLabel::gameString("$FE_CONFIRM") },
-                    { ButtonPromptBlueprint::back({}), MenuLabel::gameString("$FE_BACK") },
+                    { ButtonPromptBlueprint::Select({}), MenuLabel::GameString("$FE_SELECT") },
+                    { ButtonPromptBlueprint::Confirm({}), MenuLabel::GameString("$FE_CONFIRM") },
+                    { ButtonPromptBlueprint::Back({}), MenuLabel::GameString("$FE_BACK") },
                 },
             };
         }
     }
 
-    std::unique_ptr<PageScene> OptionsMenuScene::make()
+    std::unique_ptr<PageScene> OptionsMenuScene::Make()
     {
         return std::make_unique<OptionsMenuScene>();
     }
 
     OptionsMenuScene::OptionsMenuScene() :
-        MenuPageScene(design())
+        MenuPageScene(GetDesign())
     {
     }
 
-    void OptionsMenuScene::prepare(FrontEnd& frontEnd)
+    void OptionsMenuScene::Prepare(FrontEnd& frontEnd)
     {
-        if (black::FrontEndState* const state = black::FrontEndState::get())
+        if (black::FrontEndState* const state = black::FrontEndState::Get())
         {
             state->Film = Film;
             state->LoopFilm = 1;
         }
-        MenuPageScene::prepare(frontEnd);
+        MenuPageScene::Prepare(frontEnd);
     }
 
-    bool OptionsMenuScene::confirm(FrontEnd& frontEnd, std::size_t row)
+    bool OptionsMenuScene::Confirm(FrontEnd& frontEnd, std::size_t row)
     {
         if (row >= Pages.size())
         {
             return false;
         }
-        Logger::info("ui: options: -> {}", Pages[row]);
-        return frontEnd.open(Pages[row]);
+        Logger::Info("ui: options: -> {}", Pages[row]);
+        return frontEnd.Open(Pages[row]);
     }
 
-    bool OptionsMenuScene::goBack(FrontEnd& frontEnd)
+    bool OptionsMenuScene::GoBack(FrontEnd& frontEnd)
     {
-        const GPointer<const char> zero = nativeParameters(frontEnd);
+        const GPointer<const char> zero = NativeParameters(frontEnd);
         if (!zero || !black::FrontEnd::StartAutosaveSettings)
         {
             return false;
         }
-        Logger::info("ui: options: back");
+        Logger::Info("ui: options: back");
         black::FrontEnd::StartAutosaveSettings(zero);
         return true;
     }

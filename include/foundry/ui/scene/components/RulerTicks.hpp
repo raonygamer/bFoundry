@@ -21,6 +21,6 @@ namespace foundry::ui::scene
         bool Leftward = false;
         float Offset = 0.f;
 
-        void draw(Painter& painter, Point size) const;
+        void Draw(Painter& painter, Point size) const;
     };
 }

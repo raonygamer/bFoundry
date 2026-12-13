@@ -34,52 +34,52 @@ namespace foundry::i18n
         using Resource = TextResource;
 
         // An owner for id, whose asset files are read from directory; 0 where id has one.
-        Owner attach(std::string id, std::filesystem::path directory);
+        Owner Attach(std::string id, std::filesystem::path directory);
         // Forgets owner and all it gave.
-        void detach(Owner owner);
+        void Detach(Owner owner);
         // Forgets what owner gave.
-        void clear(Owner owner);
+        void Clear(Owner owner);
 
-        bool language(Owner owner, const LanguageInfo& info);
+        bool AddLanguage(Owner owner, const LanguageInfo& info);
         // The English texts of owner's keys, each named after it.
-        bool keys(Owner owner, std::span<const Text> keys);
+        bool Keys(Owner owner, std::span<const Text> keys);
         // Translations into language; where owners translate a key alike, the higher
         // priority's wins.
-        bool translations(Owner owner, std::string_view language, std::span<const Text> translations, int priority);
-        bool resources(Owner owner, std::string_view language, std::span<const Resource> resources, int priority);
+        bool Translations(Owner owner, std::string_view language, std::span<const Text> translations, int priority);
+        bool Resources(Owner owner, std::string_view language, std::span<const Resource> resources, int priority);
         // Adds what a JSON file in owner's directory gives, all or nothing: its "languages"
         // ({"id", "display_name", "fallback", "domains"}), "keys", "translations" by
         // language, "resources" ({"language", "key", "domain", "path"}) and "priority".
         // keyNamespace names its keys' owner where it is not owner's ID.
-        bool asset(Owner owner, const std::filesystem::path& relative, std::string_view keyNamespace = {});
+        bool Asset(Owner owner, const std::filesystem::path& relative, std::string_view keyNamespace = {});
 
-        std::vector<LanguageInfo> languages() const;
+        std::vector<LanguageInfo> GetLanguages() const;
         // The language the texts are shown in: the one preferred, or the nearest the
         // catalog has, or English.
-        std::string active() const;
-        void prefer(std::string tag);
+        std::string GetActive() const;
+        void Prefer(std::string tag);
         // Every key, with its English text.
-        std::map<std::string, std::string, std::less<>> defaults() const;
-        bool hasKey(std::string_view key) const;
-        bool hasTranslation(std::string_view language, std::string_view key) const;
+        std::map<std::string, std::string, std::less<>> GetDefaults() const;
+        bool HasKey(std::string_view key) const;
+        bool HasTranslation(std::string_view language, std::string_view key) const;
         // key's text in language, or the active language where it is empty, formatted with
         // arguments; key itself where there is no such key, found then false.
-        std::string text(std::string_view language, std::string_view key, std::span<const MessageArgument> arguments, bool& found) const;
+        std::string GetText(std::string_view language, std::string_view key, std::span<const MessageArgument> arguments, bool& found) const;
 
-        std::string text(std::string_view key) const
+        std::string GetText(std::string_view key) const
         {
             bool found = false;
-            return text({}, key, {}, found);
+            return GetText({}, key, {}, found);
         }
 
         // The path of key's resource of kind in language, or the active language; empty
         // where it has none.
-        std::string resource(std::string_view language, std::string_view key, Domain kind) const;
+        std::string GetResourcePath(std::string_view language, std::string_view key, Domain kind) const;
 
         // Changes as anything the texts depend on changes.
-        std::uint64_t revision() const noexcept
+        std::uint64_t GetRevision() const noexcept
         {
-            return m_Revision.load(std::memory_order_acquire);
+            return revision.load(std::memory_order_acquire);
         }
 
     private:
@@ -104,15 +104,15 @@ namespace foundry::i18n
             Contribution Data;
         };
 
-        void rebuild();
-        std::vector<std::string> fallback(const std::string& tag) const;
+        void Rebuild();
+        std::vector<std::string> Fallback(const std::string& tag) const;
 
-        mutable std::mutex m_Mutex;
-        std::map<Owner, Source> m_Sources;
-        Contribution m_Index;
-        std::string m_Preferred = "en-US";
-        std::string m_Active = "en-US";
-        Owner m_Next = 0;
-        std::atomic<std::uint64_t> m_Revision = 0;
+        mutable std::mutex mutex;
+        std::map<Owner, Source> sources;
+        Contribution index;
+        std::string preferred = "en-US";
+        std::string active = "en-US";
+        Owner next = 0;
+        std::atomic<std::uint64_t> revision = 0;
     };
 }

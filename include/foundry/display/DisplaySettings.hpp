@@ -37,8 +37,8 @@ namespace foundry::display
         static constexpr std::uint32_t Unlimited = 0;
         static constexpr std::array<std::uint32_t, 11> FrameLimits = { 30, 60, 75, 90, 120, 144, 165, 240, 360, RefreshRate, Unlimited };
 
-        // presentation and settings must outlive it.
-        DisplaySettings(runner::Presentation& presentation, Settings& settings);
+        // presenter and store must outlive it.
+        DisplaySettings(runner::Presentation& presenter, Settings& store);
 
         // UI SCALE, as a percent: how large the runtime's scenes draw their canvases' units.
         static constexpr std::int32_t LeastUIPercent = 50;
@@ -46,23 +46,23 @@ namespace foundry::display
         static constexpr std::int32_t UIPercentStep = 5;
         static constexpr std::int32_t DefaultUIPercent = 100;
 
-        RenderResolution& render() noexcept
+        RenderResolution& Render() noexcept
         {
-            return m_Render;
+            return render;
         }
 
         // UI SCALE, 1 at 100%.
-        float uiScale() const noexcept
+        float GetUIScale() const noexcept
         {
-            return static_cast<float>(m_UIPercent) / 100.f;
+            return static_cast<float>(uiPercent) / 100.f;
         }
 
         // Calls changed with UI SCALE now, then whenever it changes.
-        void setUIScaleChanged(std::function<void(float)> changed);
+        void SetUIScaleChanged(std::function<void(float)> changed);
 
         // Adds MONITOR's rows at their orders, its APPLY and DEFAULTS, and takes the
         // displays in again as it opens, its placement as it is.
-        void add(ui::options::OptionPage& monitor);
+        void Add(ui::options::OptionPage& monitor);
 
     private:
         struct Placement
@@ -74,40 +74,40 @@ namespace foundry::display
             bool operator==(const Placement&) const = default;
         };
 
-        void begin();
+        void Begin();
         // The display named, or the primary, then the one steps away; null without any.
-        const runner::DisplayInfo* display(const std::string& name, int steps = 0) const;
+        const runner::DisplayInfo* Display(const std::string& name, int steps = 0) const;
 
-        std::string monitorLabel() const;
-        bool stepMonitor(int steps);
-        std::string modeLabel() const;
-        bool stepMode(int steps);
-        std::string resolutionLabel() const;
-        bool stepResolution(int steps);
-        std::string frameLimitLabel() const;
-        bool stepFrameLimit(int steps);
-        std::string brightnessLabel() const;
-        bool stepBrightness(int steps);
-        void setUIPercent(std::int32_t percent);
-        void setVerticalSync(bool on);
-        std::string hdrLabel() const;
-        bool toggleHDR();
+        std::string GetMonitorLabel() const;
+        bool StepMonitor(int steps);
+        std::string GetModeLabel() const;
+        bool StepMode(int steps);
+        std::string GetResolutionLabel() const;
+        bool StepResolution(int steps);
+        std::string GetFrameLimitLabel() const;
+        bool StepFrameLimit(int steps);
+        std::string GetBrightnessLabel() const;
+        bool StepBrightness(int steps);
+        void SetUIPercent(std::int32_t percent);
+        void SetVerticalSync(bool on);
+        std::string GetHDRLabel() const;
+        bool ToggleHDR();
 
-        bool apply();
-        bool reset();
-        void applyPlacement();
-        void persistPlacement();
+        bool Apply();
+        bool Reset();
+        void ApplyPlacement();
+        void PersistPlacement();
 
-        runner::Presentation& m_Presentation;
-        Settings& m_Settings;
-        RenderResolution m_Render;
-        std::vector<runner::DisplayInfo> m_Displays;
-        Placement m_Active;
-        Placement m_Pending;
-        std::uint32_t m_FrameLimit = RefreshRate;
-        bool m_VerticalSync = true;
-        bool m_HDR = true;
-        std::int32_t m_UIPercent = DefaultUIPercent;
-        std::function<void(float)> m_UIScaleChanged;
+        runner::Presentation& presentation;
+        Settings& settings;
+        RenderResolution render;
+        std::vector<runner::DisplayInfo> displays;
+        Placement active;
+        Placement pending;
+        std::uint32_t frameLimit = RefreshRate;
+        bool verticalSync = true;
+        bool hdr = true;
+        std::int32_t uiPercent = DefaultUIPercent;
+        std::function<void(float)> uiScaleChanged;
     };
 }

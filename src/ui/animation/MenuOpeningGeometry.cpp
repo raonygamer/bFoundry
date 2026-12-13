@@ -21,13 +21,13 @@ namespace foundry::ui::animation
         constexpr float LeastSweepWidth = 40.f;
         constexpr float LeastSweepHeight = 20.f;
 
-        bool anonymousSprite(GPointer<apt::CIH> clip) noexcept
+        bool AnonymousSprite(GPointer<apt::CIH> clip) noexcept
         {
-            return clip && clip->Value.type() == apt::ValueType::CharacterSpriteInst && clip->name().empty();
+            return clip && clip->Value.GetType() == apt::ValueType::CharacterSpriteInst && clip->GetName().empty();
         }
     }
 
-    void MenuOpeningGeometry::Track::fitEdges(float strokeWeight)
+    void MenuOpeningGeometry::Track::FitEdges(float strokeWeight)
     {
         // A straight side of the authored marker drifts by a few twips along its length.
         // Each side is found by its direction and the stroke's width, and keeps one edge
@@ -69,48 +69,48 @@ namespace foundry::ui::animation
         fit(&Point::Y, &Point::X, Extent.Top, Extent.Bottom);
     }
 
-    void MenuOpeningGeometry::update(const MenuFrame& frame, const SelectorLayout& selectorLayout, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, float width, bool stageSpace)
+    void MenuOpeningGeometry::Update(const MenuFrame& frame, const SelectorLayout& selectorLayout, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, float width, bool stageSpace)
     {
-        const GPointer<apt::CIH> selector = frame.Main->child("ButtonSelector");
-        if (!m_Row.valid())
+        const GPointer<apt::CIH> selector = frame.Main->Child("ButtonSelector");
+        if (!row.IsValid())
         {
-            const GPointer<apt::CIH> box = selector ? selector->childAtDepth(BoxDepth) : nullptr;
-            const GPointer<const apt::Character> character = selector ? selector->character() : nullptr;
+            const GPointer<apt::CIH> box = selector ? selector->ChildAtDepth(BoxDepth) : nullptr;
+            const GPointer<const apt::Character> character = selector ? selector->GetCharacter() : nullptr;
             if (!box || !character)
             {
                 return;
             }
-            const apt::Bounds bounds = frame.Geometry.localBounds(box);
-            if (!bounds.valid())
+            const apt::Bounds bounds = frame.Geometry.LocalBounds(box);
+            if (!bounds.IsValid())
             {
                 return;
             }
-            character->visitPlacements(OpeningFrames, [&](std::uint32_t, const apt::FrameCommand& command)
+            character->VisitPlacements(OpeningFrames, [&](std::uint32_t, const apt::FrameCommand& command)
             {
                 if (command.Depth == BoxDepth)
                 {
                     const apt::Matrix& m = command.Transform;
-                    m_Row = { m.X + bounds.Left * m.A, m.Y + bounds.Top * m.D, m.X + bounds.Right * m.A, m.Y + bounds.Bottom * m.D };
+                    row = { m.X + bounds.Left * m.A, m.Y + bounds.Top * m.D, m.X + bounds.Right * m.A, m.Y + bounds.Bottom * m.D };
                 }
                 return true;
             });
-            if (!m_Row.valid())
+            if (!row.IsValid())
             {
                 return;
             }
         }
-        m_Axes = { 1.f, 0.f, 0.f, 1.f };
-        m_Target = m_Row;
-        m_Target.Right = m_Row.Left + (m_Row.Right - m_Row.Left) * width;
-        const GPointer<apt::SpriteInst> selectorData = selector ? selector->sprite() : nullptr;
+        axes = { 1.f, 0.f, 0.f, 1.f };
+        target = row;
+        target.Right = row.Left + (row.Right - row.Left) * width;
+        const GPointer<apt::SpriteInst> selectorData = selector ? selector->GetSprite() : nullptr;
         if (stageSpace)
         {
             // The rows are placed in the stage's units, the selector with them.
-            m_Target = ClipGeometry::transform(m_Target, rows.front()->Matrix);
+            target = ClipGeometry::Transform(target, rows.front()->Matrix);
         }
         else
         {
-            selectorLayout.measure(selector, m_Target.Left, m_Target.Right);
+            selectorLayout.Measure(selector, target.Left, target.Right);
         }
         // The buttons' script places ButtonSelector in Main by the row's coordinates in its
         // own parent, which the flashes share: the row is taken into the holder's space.
@@ -121,31 +121,31 @@ namespace foundry::ui::animation
             if (std::abs(determinant) > .00001f)
             {
                 const apt::Matrix inverse = { h.D / determinant, -h.B / determinant, -h.C / determinant, h.A / determinant, 0.f, 0.f };
-                m_Axes = { inverse.A, inverse.B, inverse.C, inverse.D };
-                m_Target = ClipGeometry::transform(m_Target, inverse);
+                axes = { inverse.A, inverse.B, inverse.C, inverse.D };
+                target = ClipGeometry::Transform(target, inverse);
                 const float dx = inverse.A * h.X + inverse.C * h.Y;
                 const float dy = inverse.B * h.X + inverse.D * h.Y;
-                m_Target.Left -= dx;
-                m_Target.Right -= dx;
-                m_Target.Top -= dy;
-                m_Target.Bottom -= dy;
+                target.Left -= dx;
+                target.Right -= dx;
+                target.Top -= dy;
+                target.Bottom -= dy;
             }
         }
-        const std::uint32_t holderFrame = holder->sprite()->Frame;
-        if (m_Tracks.front().Depth < 0 && holderFrame != m_LastSearchFrame)
+        const std::uint32_t holderFrame = holder->GetSprite()->Frame;
+        if (tracks.front().Depth < 0 && holderFrame != lastSearchFrame)
         {
-            m_LastSearchFrame = holderFrame;
+            lastSearchFrame = holderFrame;
             // The corner markers are neighbouring anonymous sprites, each one narrow stroke,
             // one across and one down.
             const auto orientation = [&](GPointer<apt::CIH> clip)
             {
-                const GPointer<apt::CIH> child = clip->firstChild();
+                const GPointer<apt::CIH> child = clip->GetFirstChild();
                 if (!child || child->Next)
                 {
                     return 0;
                 }
-                const apt::Bounds b = frame.Geometry.localBounds(clip);
-                if (!b.valid())
+                const apt::Bounds b = frame.Geometry.LocalBounds(clip);
+                if (!b.IsValid())
                 {
                     return 0;
                 }
@@ -159,27 +159,27 @@ namespace foundry::ui::animation
                 }
                 return y > StrokeRatio * x ? -1 : 0;
             };
-            const GPointer<const apt::Character> holderCharacter = holder->character();
-            for (GPointer<apt::CIH> part = holder->firstChild(); part && holderCharacter; part = part->Next)
+            const GPointer<const apt::Character> holderCharacter = holder->GetCharacter();
+            for (GPointer<apt::CIH> part = holder->GetFirstChild(); part && holderCharacter; part = part->Next)
             {
-                if (!anonymousSprite(part) || part->depth() >= ScriptDepth)
+                if (!AnonymousSprite(part) || part->GetDepth() >= ScriptDepth)
                 {
                     continue;
                 }
-                const std::int32_t depth = part->depth();
-                const GPointer<apt::CIH> other = holder->childAtDepth(depth + 2);
-                if (!anonymousSprite(other) || orientation(part) * orientation(other) != -1)
+                const std::int32_t depth = part->GetDepth();
+                const GPointer<apt::CIH> other = holder->ChildAtDepth(depth + 2);
+                if (!AnonymousSprite(other) || orientation(part) * orientation(other) != -1)
                 {
                     continue;
                 }
-                std::array<Track, 2> tracks;
-                tracks[0].Depth = depth;
-                tracks[1].Depth = depth + 2;
-                tracks[0].Character = part->character();
-                tracks[1].Character = other->character();
-                holderCharacter->visitPlacements(UINT32_MAX, [&](std::uint32_t at, const apt::FrameCommand& command)
+                std::array<Track, 2> found;
+                found[0].Depth = depth;
+                found[1].Depth = depth + 2;
+                found[0].Character = part->GetCharacter();
+                found[1].Character = other->GetCharacter();
+                holderCharacter->VisitPlacements(UINT32_MAX, [&](std::uint32_t at, const apt::FrameCommand& command)
                 {
-                    for (Track& track : tracks)
+                    for (Track& track : found)
                     {
                         if (command.Depth != static_cast<std::uint32_t>(track.Depth))
                         {
@@ -200,7 +200,7 @@ namespace foundry::ui::animation
                     }
                     return true;
                 });
-                const bool sweeps = std::ranges::all_of(tracks, [](const Track& track)
+                const bool sweeps = std::ranges::all_of(found, [](const Track& track)
                 {
                     return track.Extent.Right - track.Extent.Left > LeastSweepWidth && track.Extent.Bottom - track.Extent.Top > LeastSweepHeight;
                 });
@@ -208,82 +208,82 @@ namespace foundry::ui::animation
                 {
                     continue;
                 }
-                for (Track& track : tracks)
+                for (Track& track : found)
                 {
-                    const GPointer<apt::CIH> stroke = holder->childAtDepth(track.Depth);
-                    const apt::Bounds shape = ClipGeometry::transform(frame.Geometry.localBounds(stroke), stroke->Matrix);
-                    if (shape.valid())
+                    const GPointer<apt::CIH> stroke = holder->ChildAtDepth(track.Depth);
+                    const apt::Bounds shape = ClipGeometry::Transform(frame.Geometry.LocalBounds(stroke), stroke->Matrix);
+                    if (shape.IsValid())
                     {
-                        track.fitEdges(std::min(shape.Right - shape.Left, shape.Bottom - shape.Top));
+                        track.FitEdges(std::min(shape.Right - shape.Left, shape.Bottom - shape.Top));
                     }
                     const std::span<const Point> points(track.Positions);
-                    track.Horizontal.measure(points, &Point::X, track.Extent.Left, track.Extent.Right);
-                    track.Vertical.measure(points, &Point::Y, track.Extent.Top, track.Extent.Bottom);
+                    track.Horizontal.Measure(points, &Point::X, track.Extent.Left, track.Extent.Right);
+                    track.Vertical.Measure(points, &Point::Y, track.Extent.Top, track.Extent.Bottom);
                 }
-                m_Tracks = std::move(tracks);
+                tracks = std::move(found);
                 break;
             }
         }
-        apt::Bounds list = rowBounds(rows.front());
-        for (const GPointer<apt::CIH> row : rows.subspan(1))
+        apt::Bounds list = RowBounds(rows.front());
+        for (const GPointer<apt::CIH> listed : rows.subspan(1))
         {
-            const apt::Bounds bounds = rowBounds(row);
+            const apt::Bounds bounds = RowBounds(listed);
             list.Left = std::min(list.Left, bounds.Left);
             list.Top = std::min(list.Top, bounds.Top);
             list.Right = std::max(list.Right, bounds.Right);
             list.Bottom = std::max(list.Bottom, bounds.Bottom);
         }
-        for (const Track& track : m_Tracks)
+        for (const Track& track : tracks)
         {
             if (track.Positions.empty())
             {
                 continue;
             }
-            const GPointer<apt::CIH> part = holder->childAtDepth(track.Depth);
-            if (!part || part->Value.type() != apt::ValueType::CharacterSpriteInst || part->character() != track.Character)
+            const GPointer<apt::CIH> part = holder->ChildAtDepth(track.Depth);
+            if (!part || part->Value.GetType() != apt::ValueType::CharacterSpriteInst || part->GetCharacter() != track.Character)
             {
                 continue;
             }
             if (stageSpace)
             {
-                part->setVisible(true);
+                part->SetVisible(true);
             }
             const Point point = track.Positions[std::min<std::size_t>(holderFrame, track.Positions.size() - 1)];
             // The stroke is measured about its pivot: measured where it was last placed, the
             // rounding would feed back into each frame.
             const apt::Matrix placed = part->Matrix;
             part->Matrix.X = part->Matrix.Y = 0.f;
-            const apt::Bounds ink = frame.Geometry.parentBounds(part);
+            const apt::Bounds ink = frame.Geometry.ParentBounds(part);
             part->Matrix = placed;
-            if (!ink.valid())
+            if (!ink.IsValid())
             {
                 continue;
             }
-            part->Matrix.X = track.Horizontal.place(holderFrame, point.X, list.Left, list.Right, ink.Left, ink.Right);
-            part->Matrix.Y = track.Vertical.place(holderFrame, point.Y, list.Top, list.Bottom, ink.Top, ink.Bottom);
+            part->Matrix.X = track.Horizontal.Place(holderFrame, point.X, list.Left, list.Right, ink.Left, ink.Right);
+            part->Matrix.Y = track.Vertical.Place(holderFrame, point.Y, list.Top, list.Bottom, ink.Top, ink.Bottom);
         }
     }
 
-    apt::Bounds MenuOpeningGeometry::rowBounds(GPointer<apt::CIH> row) const
+    apt::Bounds MenuOpeningGeometry::RowBounds(GPointer<apt::CIH> rowClip) const
     {
-        const float x = row->Matrix.X, y = row->Matrix.Y;
-        const float left = m_Axes[0] * x + m_Axes[2] * y;
-        const float top = m_Axes[1] * x + m_Axes[3] * y;
-        return { left + m_Target.Left, top + m_Target.Top, left + m_Target.Right, top + m_Target.Bottom };
+        const float x = rowClip->Matrix.X, y = rowClip->Matrix.Y;
+        const float left = axes[0] * x + axes[2] * y;
+        const float top = axes[1] * x + axes[3] * y;
+        return { left + target.Left, top + target.Top, left + target.Right, top + target.Bottom };
     }
 
-    void MenuOpeningGeometry::alignFlash(const MenuFrame& frame, GPointer<apt::CIH> clip, GPointer<apt::CIH> row) const
+    void MenuOpeningGeometry::AlignFlash(const MenuFrame& frame, GPointer<apt::CIH> clip, GPointer<apt::CIH> rowClip) const
     {
-        if (!m_Target.valid())
+        if (!target.IsValid())
         {
             return;
         }
-        const apt::Bounds art = frame.Geometry.localBounds(clip);
-        if (!art.valid())
+        const apt::Bounds art = frame.Geometry.LocalBounds(clip);
+        if (!art.IsValid())
         {
             return;
         }
-        const apt::Bounds bounds = rowBounds(row);
+        const apt::Bounds bounds = RowBounds(rowClip);
         const float sx = (bounds.Right - bounds.Left) / (art.Right - art.Left);
         const float sy = (bounds.Bottom - bounds.Top) / (art.Bottom - art.Top);
         clip->Matrix.A = sx;

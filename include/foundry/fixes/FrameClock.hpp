@@ -14,24 +14,24 @@ namespace foundry::fixes
     // gives each step the time its frame took, at most the thirtieth, so that the game
     // keeps its speed at any frame rate and slows down below 30 as it did on the console.
     // The game's code that counts in steps rather than seconds is fixed beside it, scaled
-    // by share().
+    // by GetShare().
     class FOUNDRY_API FrameClock
     {
     public:
         // Whether the clock was fixed.
-        static bool install(HookGroup& hooks);
+        static bool Install(HookGroup& hooks);
 
         // The seconds of this frame's step: the real time since the last frame's, at most
-        // retailSeconds().
-        static float seconds();
+        // GetRetailSeconds().
+        static float GetSeconds();
         // The seconds of a step at the console's frame rate.
-        static float retailSeconds();
+        static float GetRetailSeconds();
         // This frame's step as a share of the console's, from 0 to 1.
-        static float share();
+        static float GetShare();
         // wait, which the game counts down by the step, rounded up to whole steps of the
         // console's, plus rest: so that what waits keeps the console's cadence. Unchanged
         // at or below the console's frame rate.
-        static float wholeFrames(float wait, float rest);
+        static float WholeFrames(float wait, float rest);
     };
 
     // Counts what the game does once a step at the console's rate, at a share of it each
@@ -40,18 +40,18 @@ namespace foundry::fixes
     {
     public:
         // Whether the count reached a console step.
-        bool advance()
+        bool Advance()
         {
-            m_Phase += FrameClock::share();
-            if (m_Phase < 1.f)
+            phase += FrameClock::GetShare();
+            if (phase < 1.f)
             {
                 return false;
             }
-            m_Phase -= 1.f;
+            phase -= 1.f;
             return true;
         }
 
     private:
-        float m_Phase = 0.f;
+        float phase = 0.f;
     };
 }

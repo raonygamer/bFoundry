@@ -31,8 +31,8 @@ namespace foundry::interface
     class FOUNDRY_API InlineRenderer
     {
     public:
-        explicit InlineRenderer(PromptAtlas& atlas) noexcept :
-            m_Atlas(atlas)
+        explicit InlineRenderer(PromptAtlas& promptAtlas) noexcept :
+            atlas(promptAtlas)
         {
         }
 
@@ -42,16 +42,16 @@ namespace foundry::interface
         // Hooks the game's text and pickups' layout, and draws the artwork through hud's
         // batch of textured rectangles, before the title runs: false where the game's code
         // is not as expected, when text shows the artwork's characters as the font has them.
-        bool install(HookGroup& hooks, HUDPlacement& hud);
+        bool Install(HookGroup& hooks, HUDPlacement& hud);
 
     private:
-        void text(bjit::guest::CallFrame& frame, bool pickup);
-        bool rectangles(bjit::guest::CallFrame& frame, const std::function<void()>& draw);
+        void Text(bjit::guest::CallFrame& frame, bool pickup);
+        bool Rectangles(bjit::guest::CallFrame& frame, const std::function<void()>& draw);
 
-        PromptAtlas& m_Atlas;
-        std::mutex m_Mutex;
+        PromptAtlas& atlas;
+        std::mutex mutex;
         // The fonts' copies not in use, kept for the next texts; the game's memory they take
         // is kept for the process, as the game may still draw from it.
-        std::vector<std::unique_ptr<InlineFont>> m_Fonts;
+        std::vector<std::unique_ptr<InlineFont>> fonts;
     };
 }

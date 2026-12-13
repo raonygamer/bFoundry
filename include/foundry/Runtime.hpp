@@ -45,113 +45,113 @@ namespace foundry
     class FOUNDRY_API Runtime
     {
     public:
-        // manifest is the runtime's own; mods is the mods folder.
+        // manifest is the runtime's own; modsFolder is the mods folder.
         // own is the runtime's package.
-        Runtime(runner::Context& runner, const std::filesystem::path& mods, const std::filesystem::path& own, mods::Manifest manifest);
+        Runtime(runner::Context& runner, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest);
         ~Runtime();
         Runtime(const Runtime&) = delete;
         Runtime& operator=(const Runtime&) = delete;
 
         // Whether the game's clock follows the time frames take.
-        bool frameTime() const noexcept
+        bool UsesFrameTime() const noexcept
         {
-            return m_Fixes.frameTime();
+            return fixes.UsesFrameTime();
         }
 
         // The runtime's parts, for mods to work with.
-        GSymbolTable& symbols() noexcept
+        GSymbolTable& GetSymbols() noexcept
         {
-            return m_Symbols;
+            return symbols;
         }
 
-        fixes::GameFixes& fixes() noexcept
+        fixes::GameFixes& GetFixes() noexcept
         {
-            return m_Fixes;
+            return fixes;
         }
 
-        ui::FrontEndUpdate& frontEnd() noexcept
+        ui::FrontEndUpdate& GetFrontEnd() noexcept
         {
-            return m_FrontEnd;
+            return frontEnd;
         }
 
-        ui::FrameEnd& frameEnd() noexcept
+        ui::FrameEnd& GetFrameEnd() noexcept
         {
-            return m_FrameEnd;
+            return frameEnd;
         }
 
         // The events the runtime and the mods publish.
-        events::EventBus& events() noexcept
+        events::EventBus& GetEvents() noexcept
         {
-            return m_Events;
+            return events;
         }
 
         // The scene stack, which the runtime's and the mods' native screens go on.
-        ui::scene::SceneManager& scenes() noexcept
+        ui::scene::SceneManager& GetScenes() noexcept
         {
-            return m_Scenes;
+            return scenes;
         }
 
         // The scenes in place of the front end's movies, the runtime's own pages among them.
-        ui::FrontEndPageRegistry& pages() noexcept
+        ui::FrontEndPageRegistry& GetPages() noexcept
         {
-            return m_Pages;
+            return pages;
         }
 
-        i18n::Internationalization& texts() noexcept
+        i18n::Internationalization& GetTexts() noexcept
         {
-            return m_Texts;
+            return texts;
         }
 
-        ui::options::OptionCatalog& options() noexcept
+        ui::options::OptionCatalog& GetOptions() noexcept
         {
-            return m_Options;
+            return options;
         }
 
-        Features& features() noexcept
+        Features& GetFeatures() noexcept
         {
-            return m_Features;
+            return features;
         }
 
-        mods::ModManager& mods() noexcept
+        mods::ModManager& GetMods() noexcept
         {
-            return m_Mods;
+            return mods;
         }
 
     private:
         // Before anything that calls or hooks the game.
-        GSymbolTable m_Symbols;
-        fixes::GameFixes m_Fixes;
+        GSymbolTable symbols;
+        fixes::GameFixes fixes;
         // Unless the runner was asked to leave them out, for comparing.
-        std::optional<translation::TranslationRules> m_Translation;
+        std::optional<translation::TranslationRules> translation;
         // Before what it runs, which it outlives.
-        ui::FrontEndUpdate m_FrontEnd;
-        ui::FrameEnd m_FrameEnd;
+        ui::FrontEndUpdate frontEnd;
+        ui::FrameEnd frameEnd;
         // Before what publishes on it, and the mods, whose subscriptions it outlives.
-        events::EventBus m_Events;
+        events::EventBus events;
         // Before what shows text, which it outlives.
-        i18n::Internationalization m_Texts;
+        i18n::Internationalization texts;
         // The pages the features add to the options menu, which outlive it.
-        ui::options::OptionCatalog m_Options;
-        Features m_Features;
+        ui::options::OptionCatalog options;
+        Features features;
         // After the features, whose canvas and input it uses, and before the mods, whose
         // scenes it may hold until it is destroyed after them.
-        ui::scene::SceneManager m_Scenes;
+        ui::scene::SceneManager scenes;
         // The scenes in place of the front end's movies, which it takes off before the stack
         // goes, and before the mods, which may replace movies.
-        ui::FrontEndPageRegistry m_Pages;
+        ui::FrontEndPageRegistry pages;
         // What F7's does in a mission, with its hooks.
-        std::unique_ptr<debug::MissionTools> m_MissionTools;
+        std::unique_ptr<debug::MissionTools> missionTools;
         // F7's, over the pages, whose scene it takes off first.
-        std::unique_ptr<ui::debug::DebugOverlay> m_Debug;
+        std::unique_ptr<ui::debug::DebugOverlay> debug;
         // F8's and F9's, over the others, whose scenes they take off first.
-        std::unique_ptr<ui::debug::LogOverlays> m_Logs;
-        mods::ModManager m_Mods;
+        std::unique_ptr<ui::debug::LogOverlays> logs;
+        mods::ModManager mods;
         // After the mods, which it starts and stops as the game enters and leaves gameplay.
-        mods::GameplayWatch m_Gameplay;
-        mods::ModImports m_Imports;
+        mods::GameplayWatch gameplay;
+        mods::ModImports imports;
     };
 
     // The runtime, from before the mods start until it stops: what mods reach its parts
     // through.
-    FOUNDRY_API Runtime& runtime() noexcept;
+    FOUNDRY_API Runtime& GetRuntime() noexcept;
 }

@@ -13,9 +13,9 @@
 
 namespace foundry::mods
 {
-    ModImports::ModImports(ModManager& manager, runner::platform::Window* window) :
-        m_Manager(manager),
-        m_Window(window)
+    ModImports::ModImports(ModManager& modManager, runner::platform::Window* dialogWindow) :
+        manager(modManager),
+        window(dialogWindow)
     {
     }
 
@@ -24,8 +24,8 @@ namespace foundry::mods
         // A package being read finishes, its folder going with it.
         std::future<std::unique_ptr<PackageImport>> reading;
         {
-            const std::lock_guard lock(m_Shared->Mutex);
-            reading = std::move(m_Shared->Reading);
+            const std::lock_guard lock(shared->Mutex);
+            reading = std::move(shared->Reading);
         }
         if (reading.valid())
         {
@@ -33,21 +33,21 @@ namespace foundry::mods
         }
     }
 
-    void ModImports::choose()
+    void ModImports::Choose()
     {
         {
-            const std::lock_guard lock(m_Shared->Mutex);
-            if (!m_Window || m_Shared->Choosing || m_Shared->Reading.valid() || m_Shared->Pending)
+            const std::lock_guard lock(shared->Mutex);
+            if (!window || shared->Choosing || shared->Reading.valid() || shared->Pending)
             {
                 return;
             }
-            m_Shared->Choosing = true;
+            shared->Choosing = true;
         }
         // Read against the mods and the choices as they are now.
-        const std::weak_ptr<Shared> shared = m_Shared;
-        const bool shown = m_Window->chooseFile("Import bFoundry mods", { { "bFoundry packages", "bmod;bpack" } }, [shared, mods = m_Manager.folder(), runtime = m_Manager.runtimeManifest(), preferences = m_Manager.preferences()](std::filesystem::path file)
+        const std::weak_ptr<Shared> weakState = shared;
+        const bool shown = window->ChooseFile("Import bFoundry mods", { { "bFoundry packages", "bmod;bpack" } }, [weakState, mods = manager.GetFolder(), runtime = manager.GetRuntimeManifest(), preferences = manager.GetPreferences()](std::filesystem::path file)
         {
-            const std::shared_ptr<Shared> state = shared.lock();
+            const std::shared_ptr<Shared> state = weakState.lock();
             if (!state)
             {
                 return;
@@ -61,57 +61,57 @@ namespace foundry::mods
             state->Message = "Reading package...";
             state->Reading = std::async(std::launch::async, [file = std::move(file), mods, runtime, preferences]
             {
-                return PackageImport::prepare(file, mods, runtime, preferences);
+                return PackageImport::Prepare(file, mods, runtime, preferences);
             });
         });
         if (!shown)
         {
-            const std::lock_guard lock(m_Shared->Mutex);
-            m_Shared->Choosing = false;
+            const std::lock_guard lock(shared->Mutex);
+            shared->Choosing = false;
         }
     }
 
-    std::optional<std::string> ModImports::poll()
+    std::optional<std::string> ModImports::Poll()
     {
         std::optional<std::string> message;
         std::future<std::unique_ptr<PackageImport>> reading;
         {
-            const std::lock_guard lock(m_Shared->Mutex);
-            if (!m_Shared->Message.empty())
+            const std::lock_guard lock(shared->Mutex);
+            if (!shared->Message.empty())
             {
-                message = std::exchange(m_Shared->Message, {});
+                message = std::exchange(shared->Message, {});
             }
-            if (!m_Shared->Reading.valid() || m_Shared->Reading.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            if (!shared->Reading.valid() || shared->Reading.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
             {
                 return message;
             }
-            reading = std::move(m_Shared->Reading);
+            reading = std::move(shared->Reading);
         }
         try
         {
-            const std::uint32_t count = offer(reading.get());
+            const std::uint32_t count = Offer(reading.get());
             message = count != 0 ? std::format("{} imported", count) : std::string();
         }
         catch (const std::exception& failure)
         {
-            Logger::warn("mods: import failed: {}", failure.what());
+            Logger::Warn("mods: import failed: {}", failure.what());
             message = failure.what();
         }
         return message;
     }
 
-    std::vector<std::string> ModImports::preview() const
+    std::vector<std::string> ModImports::GetPreview() const
     {
-        const std::lock_guard lock(m_Shared->Mutex);
-        return m_Shared->Pending ? m_Shared->Pending->summary() : std::vector<std::string>();
+        const std::lock_guard lock(shared->Mutex);
+        return shared->Pending ? shared->Pending->GetSummary() : std::vector<std::string>();
     }
 
-    std::string ModImports::finish(bool accept)
+    std::string ModImports::Finish(bool accept)
     {
         std::unique_ptr<PackageImport> package;
         {
-            const std::lock_guard lock(m_Shared->Mutex);
-            package = std::move(m_Shared->Pending);
+            const std::lock_guard lock(shared->Mutex);
+            package = std::move(shared->Pending);
         }
         if (!package || !accept)
         {
@@ -119,37 +119,37 @@ namespace foundry::mods
         }
         try
         {
-            return std::format("{} imported", commit(*package));
+            return std::format("{} imported", Commit(*package));
         }
         catch (const std::exception& failure)
         {
-            Logger::warn("mods: import failed: {}", failure.what());
+            Logger::Warn("mods: import failed: {}", failure.what());
             return failure.what();
         }
     }
 
-    std::uint32_t ModImports::offer(std::unique_ptr<PackageImport> package)
+    std::uint32_t ModImports::Offer(std::unique_ptr<PackageImport> package)
     {
-        if (package->needsConfirmation())
+        if (package->NeedsConfirmation())
         {
-            const std::lock_guard lock(m_Shared->Mutex);
-            if (m_Shared->Pending)
+            const std::lock_guard lock(shared->Mutex);
+            if (shared->Pending)
             {
                 throw std::runtime_error("Finish the current import first");
             }
-            m_Shared->Pending = std::move(package);
+            shared->Pending = std::move(package);
             return 0;
         }
-        return commit(*package);
+        return Commit(*package);
     }
 
-    std::uint32_t ModImports::commit(PackageImport& package)
+    std::uint32_t ModImports::Commit(PackageImport& package)
     {
-        ModPreferences chosen = m_Manager.preferences();
-        const std::uint32_t count = package.commit(chosen);
+        ModPreferences chosen = manager.GetPreferences();
+        const std::uint32_t count = package.Commit(chosen);
         if (count != 0)
         {
-            m_Manager.installed();
+            manager.Installed();
         }
         return count;
     }

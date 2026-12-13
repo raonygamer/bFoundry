@@ -35,9 +35,9 @@ namespace foundry::input
         std::int32_t Increment = 0;
 
         // value, as read, made one this can hold.
-        double validate(double value) const noexcept;
+        double Validate(double value) const noexcept;
 
         // Steps value step times, wrapping around, and returns it as the menu shows it.
-        std::string describe(double& value, std::int32_t step) const;
+        std::string Describe(double& value, std::int32_t step) const;
     };
 }

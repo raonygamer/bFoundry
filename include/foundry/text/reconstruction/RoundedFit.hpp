@@ -8,6 +8,6 @@ namespace foundry::text
     class FOUNDRY_API RoundedFit
     {
     public:
-        static bool refine(Outline& outline, const BitmapFace& face, GlyphCell cell);
+        static bool Refine(Outline& outline, const BitmapFace& face, GlyphCell cell);
     };
 }

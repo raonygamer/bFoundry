@@ -1,3 +1,4 @@
+#include <foundry/ui/scene/NodeTree.hpp>
 #include <foundry/ui/scene/components/Image.hpp>
 
 #include <foundry/ui/scene/Painter.hpp>
@@ -7,12 +8,14 @@
 
 namespace foundry::ui::scene
 {
-    Point Image::contentSize(const NodeTree&) const
+    static_assert(SizingComponent<Image>, "Image must draw and size its node: NodeTree finds it by these member functions' names");
+
+    Point Image::ContentSize(const NodeTree&) const
     {
         return Natural;
     }
 
-    void Image::draw(Painter& painter, Point size) const
+    void Image::Draw(Painter& painter, Point size) const
     {
         if (ID == 0 || size.X <= 0.f || size.Y <= 0.f)
         {
@@ -36,12 +39,12 @@ namespace foundry::ui::scene
         }
         if (Kind == Source::Prompt)
         {
-            painter.image(ID, box, Tint);
+            painter.Image(ID, box, Tint);
             return;
         }
         const std::array<Point, 4> corners = { Point{ box.X, box.Y }, Point{ box.X + box.Width, box.Y }, Point{ box.X + box.Width, box.Y + box.Height }, Point{ box.X, box.Y + box.Height } };
         const std::array<Point, 4> mapped = { Point{ uv.X, uv.Y }, Point{ uv.X + uv.Width, uv.Y }, Point{ uv.X + uv.Width, uv.Y + uv.Height }, Point{ uv.X, uv.Y + uv.Height } };
-        painter.texturedTriangle(ID, { corners[0], corners[1], corners[2] }, { mapped[0], mapped[1], mapped[2] }, Tint);
-        painter.texturedTriangle(ID, { corners[0], corners[2], corners[3] }, { mapped[0], mapped[2], mapped[3] }, Tint);
+        painter.TexturedTriangle(ID, { corners[0], corners[1], corners[2] }, { mapped[0], mapped[1], mapped[2] }, Tint);
+        painter.TexturedTriangle(ID, { corners[0], corners[2], corners[3] }, { mapped[0], mapped[2], mapped[3] }, Tint);
     }
 }

@@ -6,61 +6,61 @@
 
 namespace foundry::input
 {
-    Controls::Controls(runner::Input& input, Settings& settings) :
-        m_Input(input),
-        m_Keys(input, m_Device),
-        m_KeyboardSettings(settings),
-        m_ControllerSettings(settings),
-        m_Mapping(m_Keys, m_KeyboardSettings, settings),
-        m_Pad(m_Keys, m_Mapping),
-        m_Window(input, m_Device, m_Keys, m_Pad),
-        m_TriggerSettings(settings),
-        m_Triggers(input, m_TriggerSettings),
-        m_Gyro(settings),
-        m_Bindings(
+    Controls::Controls(runner::Input& hostInput, Settings& settings) :
+        input(hostInput),
+        keys(hostInput, device),
+        keyboardSettings(settings),
+        controllerSettings(settings),
+        mapping(keys, keyboardSettings, settings),
+        pad(keys, mapping),
+        window(hostInput, device, keys, pad),
+        triggerSettings(settings),
+        triggers(hostInput, triggerSettings),
+        gyro(settings),
+        bindings(
             settings,
             [this]
     {
-        return m_Ports.pressed();
+        return ports.GetPressed();
     },
             [this]
     {
-        return m_Keys.held(keys::Escape);
+        return keys.Held(keys::Escape);
     }
         ),
-        m_Ports(input, { m_Device, m_Bindings, m_Triggers, m_ControllerSettings, m_Pad, m_Window, m_Gyro }),
-        m_Artwork(m_Ports, m_Bindings),
-        m_Camera({ m_Device, m_Window, m_Gyro, m_Triggers, m_KeyboardSettings, m_ControllerSettings }),
-        m_Pointer(m_Window, m_Pad)
+        ports(hostInput, { device, bindings, triggers, controllerSettings, pad, window, gyro }),
+        artwork(ports, bindings),
+        camera({ device, window, gyro, triggers, keyboardSettings, controllerSettings }),
+        pointer(window, pad)
     {
     }
 
     Controls::~Controls()
     {
-        m_Input.setControllerFilter(nullptr);
-        m_Input.setMotionSensors(false);
-        if (m_Installed)
+        input.SetControllerFilter(nullptr);
+        input.SetMotionSensors(false);
+        if (installed)
         {
-            fixes::setWeaponEvents(nullptr);
+            fixes::SetWeaponEvents(nullptr);
         }
     }
 
-    bool Controls::install(HookGroup& hooks, ui::FrontEndUpdate& frontEnd)
+    bool Controls::Install(HookGroup& hooks, ui::FrontEndUpdate& frontEnd)
     {
-        m_Installed = true;
-        m_Input.setControllerFilter(&m_Ports);
-        fixes::setWeaponEvents(this);
-        const bool pointing = m_Pointer.install(frontEnd);
-        return m_Camera.install(hooks) && pointing;
+        installed = true;
+        input.SetControllerFilter(&ports);
+        fixes::SetWeaponEvents(this);
+        const bool pointing = pointer.Install(frontEnd);
+        return camera.Install(hooks) && pointing;
     }
 
-    void Controls::zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare)
+    void Controls::Zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare)
     {
-        m_Triggers.zoom(weapon, previous, next, frameShare, m_Device.keyboardActive());
+        triggers.Zoom(weapon, previous, next, frameShare, device.IsKeyboardActive());
     }
 
-    void Controls::shot(const black::WeaponInstance& weapon, float interval)
+    void Controls::Shot(const black::WeaponInstance& weapon, float interval)
     {
-        m_Triggers.shot(weapon, interval);
+        triggers.Shot(weapon, interval);
     }
 }

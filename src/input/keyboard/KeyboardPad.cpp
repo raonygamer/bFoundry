@@ -9,55 +9,55 @@ namespace foundry::input
         constexpr std::array<KeyCode, 4> Arrows = { keys::Up, keys::Down, keys::Left, keys::Right };
     }
 
-    KeyboardPad::KeyboardPad(const DesktopKeys& keys, const KeyboardMapping& mapping) noexcept :
-        m_Keys(keys),
-        m_Mapping(mapping)
+    KeyboardPad::KeyboardPad(const DesktopKeys& desktopKeys, const KeyboardMapping& keyboardMapping) noexcept :
+        keys(desktopKeys),
+        mapping(keyboardMapping)
     {
     }
 
-    void KeyboardPad::applyPause(KeyboardSample& sample, bool menu)
+    void KeyboardPad::ApplyPause(KeyboardSample& sample, bool menu)
     {
         if (!sample.Pause)
         {
-            m_Pause = PauseAction::Released;
+            pause = PauseAction::Released;
         }
-        else if (m_Pause == PauseAction::Released)
+        else if (pause == PauseAction::Released)
         {
-            m_Pause = menu ? PauseAction::Back : PauseAction::Start;
+            pause = menu ? PauseAction::Back : PauseAction::Start;
         }
-        if (m_Pause == PauseAction::Start)
+        if (pause == PauseAction::Start)
         {
             sample.Pad.Buttons |= runner::ControllerPad::Start;
         }
-        else if (m_Pause == PauseAction::Back && menu)
+        else if (pause == PauseAction::Back && menu)
         {
             sample.Pad.Analog[runner::ControllerPad::B] = 255;
         }
     }
 
-    KeyboardSample KeyboardPad::sample(bool playing, bool menu, bool typing)
+    KeyboardSample KeyboardPad::Sample(bool playing, bool menu, bool typing)
     {
-        std::scoped_lock lock(m_Mutex);
+        std::scoped_lock lock(mutex);
         std::uint16_t arrows = 0;
         for (std::size_t i = 0; i < Arrows.size(); i++)
         {
-            arrows |= m_Keys.held(Arrows[i]) ? static_cast<std::uint16_t>(1u << i) : 0;
+            arrows |= keys.Held(Arrows[i]) ? static_cast<std::uint16_t>(1u << i) : 0;
         }
-        const bool enter = m_Keys.held(keys::Enter);
-        const bool back = m_Keys.held(keys::Backspace);
-        const bool space = !playing && !typing && m_Keys.held(keys::Space);
-        const bool mouseBack = menu && m_Keys.held(keys::RightButton);
-        if (m_WaitForRelease)
+        const bool enter = keys.Held(keys::Enter);
+        const bool back = keys.Held(keys::Backspace);
+        const bool space = !playing && !typing && keys.Held(keys::Space);
+        const bool mouseBack = menu && keys.Held(keys::RightButton);
+        if (waitForRelease)
         {
-            if (arrows != 0 || enter || back || space || mouseBack || m_Mapping.anyHeld())
+            if (arrows != 0 || enter || back || space || mouseBack || mapping.IsAnyHeld())
             {
                 return {};
             }
-            m_WaitForRelease = false;
+            waitForRelease = false;
         }
-        KeyboardSample result = m_Mapping.sample(playing, menu, typing);
-        applyPause(result, menu);
-        if ((!playing && !typing && (enter || space)) || std::chrono::steady_clock::now() < m_ConfirmUntil)
+        KeyboardSample result = mapping.Sample(playing, menu, typing);
+        ApplyPause(result, menu);
+        if ((!playing && !typing && (enter || space)) || std::chrono::steady_clock::now() < confirmUntil)
         {
             result.Pad.Analog[runner::ControllerPad::A] = 255;
         }
@@ -73,23 +73,23 @@ namespace foundry::input
         return result;
     }
 
-    void KeyboardPad::suspend()
+    void KeyboardPad::Suspend()
     {
-        std::scoped_lock lock(m_Mutex);
-        m_WaitForRelease = true;
-        m_Pause = PauseAction::Released;
-        m_ConfirmUntil = {};
+        std::scoped_lock lock(mutex);
+        waitForRelease = true;
+        pause = PauseAction::Released;
+        confirmUntil = {};
     }
 
-    bool KeyboardPad::ready() const
+    bool KeyboardPad::IsReady() const
     {
-        std::scoped_lock lock(m_Mutex);
-        return !m_WaitForRelease;
+        std::scoped_lock lock(mutex);
+        return !waitForRelease;
     }
 
-    void KeyboardPad::tapConfirm()
+    void KeyboardPad::TapConfirm()
     {
-        std::scoped_lock lock(m_Mutex);
-        m_ConfirmUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(80);
+        std::scoped_lock lock(mutex);
+        confirmUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(80);
     }
 }

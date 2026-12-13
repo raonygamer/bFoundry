@@ -21,7 +21,7 @@ namespace foundry::interface
         // Taps along each axis of the footprint.
         constexpr std::uint32_t Taps = 2;
 
-        std::int32_t stepped(std::int32_t percent, std::int32_t most)
+        std::int32_t Stepped(std::int32_t percent, std::int32_t most)
         {
             const std::int32_t bounded = std::clamp(percent, 0, most);
             return (bounded + IconFiltering::PercentStep / 2) / IconFiltering::PercentStep * IconFiltering::PercentStep;
@@ -31,134 +31,134 @@ namespace foundry::interface
         // the coordinates' derivatives times the AA strength (x + 1), each at the level whose
         // texels are as far apart as the taps; then the alpha steepened toward a smooth step
         // by y.
-        ShaderValue writeIconFootprint(ShaderWriter& w, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue parameters)
+        ShaderValue WriteIconFootprint(ShaderWriter& w, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue parameters)
         {
             const ShaderValue uv = coordinates;
-            const ShaderValue strength = w.maximum(w.add(w.component(parameters, 0), w.constant(1.0f)), w.constant(0.0f));
-            const ShaderValue sharpness = w.clamp(w.component(parameters, 1), 0.0f, 1.0f);
+            const ShaderValue strength = w.Maximum(w.Add(w.Component(parameters, 0), w.Constant(1.0f)), w.Constant(0.0f));
+            const ShaderValue sharpness = w.Clamp(w.Component(parameters, 1), 0.0f, 1.0f);
             // Taken here, where every pixel of the quad runs the same code.
-            const ShaderValue dx = w.multiply(w.derivativeX(uv), strength);
-            const ShaderValue dy = w.multiply(w.derivativeY(uv), strength);
-            const ShaderValue size = w.convertToFloat(w.bitcast(w.size(sampler), ScalarKind::UInt));
-            const ShaderValue texelsX = w.multiply(dx, size);
-            const ShaderValue texelsY = w.multiply(dy, size);
-            const ShaderValue spacing = w.divide(w.squareRoot(w.maximum(w.dot(texelsX, texelsX), w.dot(texelsY, texelsY))), w.constant(static_cast<float>(Taps)));
-            const ShaderValue level = w.maximum(w.extended(GLSLstd450Log2, w.maximum(spacing, w.constant(1e-6f))), w.constant(0.0f));
-            ShaderValue sum = w.constant({ 0.0f, 0.0f, 0.0f, 0.0f });
+            const ShaderValue dx = w.Multiply(w.DerivativeX(uv), strength);
+            const ShaderValue dy = w.Multiply(w.DerivativeY(uv), strength);
+            const ShaderValue size = w.ConvertToFloat(w.Bitcast(w.QuerySize(sampler), ScalarKind::UInt));
+            const ShaderValue texelsX = w.Multiply(dx, size);
+            const ShaderValue texelsY = w.Multiply(dy, size);
+            const ShaderValue spacing = w.Divide(w.SquareRoot(w.Maximum(w.Dot(texelsX, texelsX), w.Dot(texelsY, texelsY))), w.Constant(static_cast<float>(Taps)));
+            const ShaderValue level = w.Maximum(w.Extended(GLSLstd450Log2, w.Maximum(spacing, w.Constant(1e-6f))), w.Constant(0.0f));
+            ShaderValue sum = w.Constant({ 0.0f, 0.0f, 0.0f, 0.0f });
             for (std::uint32_t j = 0; j < Taps; ++j)
             {
                 for (std::uint32_t i = 0; i < Taps; ++i)
                 {
                     const float a = (static_cast<float>(i) + 0.5f) / Taps - 0.5f;
                     const float b = (static_cast<float>(j) + 0.5f) / Taps - 0.5f;
-                    const ShaderValue tap = w.add(uv, w.add(w.multiply(dx, w.constant(a)), w.multiply(dy, w.constant(b))));
-                    sum = w.add(sum, w.sampleLevel(sampler, spv::Dim::Dim2D, tap, level));
+                    const ShaderValue tap = w.Add(uv, w.Add(w.Multiply(dx, w.Constant(a)), w.Multiply(dy, w.Constant(b))));
+                    sum = w.Add(sum, w.SampleLevel(sampler, spv::Dim::Dim2D, tap, level));
                 }
             }
-            const ShaderValue mean = w.multiply(sum, w.constant(1.0f / (Taps * Taps)));
-            const ShaderValue alpha = w.component(mean, 3);
-            const ShaderValue steep = w.smoothStep(w.constant(0.125f), w.constant(0.875f), alpha);
-            const ShaderValue shaped = w.mix(alpha, steep, sharpness);
-            return w.compose({ w.component(mean, 0), w.component(mean, 1), w.component(mean, 2), shaped });
+            const ShaderValue mean = w.Multiply(sum, w.Constant(1.0f / (Taps * Taps)));
+            const ShaderValue alpha = w.Component(mean, 3);
+            const ShaderValue steep = w.SmoothStep(w.Constant(0.125f), w.Constant(0.875f), alpha);
+            const ShaderValue shaped = w.Mix(alpha, steep, sharpness);
+            return w.Compose({ w.Component(mean, 0), w.Component(mean, 1), w.Component(mean, 2), shaped });
         }
     }
 
-    IconFiltering::IconFiltering(PromptAtlas& atlas, runner::Presentation& presentation) :
-        m_Atlas(atlas),
-        m_Presentation(presentation)
+    IconFiltering::IconFiltering(PromptAtlas& promptAtlas, runner::Presentation& display) :
+        atlas(promptAtlas),
+        presentation(display)
     {
-        m_Atlas.whenMade([this](std::uint32_t data)
+        atlas.WhenMade([this](std::uint32_t data)
         {
-            const std::lock_guard lock(m_Mutex);
-            m_Texture = data;
-            update();
+            const std::lock_guard lock(mutex);
+            texture = data;
+            Update();
         });
     }
 
     IconFiltering::~IconFiltering()
     {
-        m_Atlas.whenMade(nullptr);
-        std::future<void> work;
+        atlas.WhenMade(nullptr);
+        std::future<void> outstanding;
         {
-            const std::lock_guard lock(m_Mutex);
-            m_Enabled = false;
-            work = std::move(m_Work);
+            const std::lock_guard lock(mutex);
+            enabled = false;
+            outstanding = std::move(work);
         }
-        if (work.valid())
+        if (outstanding.valid())
         {
-            work.wait();
+            outstanding.wait();
         }
-        const std::lock_guard lock(m_Mutex);
-        update();
+        const std::lock_guard lock(mutex);
+        Update();
     }
 
-    void IconFiltering::setEnabled(bool enabled)
+    void IconFiltering::SetEnabled(bool on)
     {
-        const std::lock_guard lock(m_Mutex);
-        m_Enabled = enabled;
-        update();
+        const std::lock_guard lock(mutex);
+        enabled = on;
+        Update();
     }
 
-    void IconFiltering::setAAStrength(std::int32_t percent)
+    void IconFiltering::SetAAStrength(std::int32_t percent)
     {
-        const std::lock_guard lock(m_Mutex);
-        m_AAStrength = stepped(percent, MostAAStrength);
-        applyParameters();
+        const std::lock_guard lock(mutex);
+        aaStrength = Stepped(percent, MostAAStrength);
+        ApplyParameters();
     }
 
-    void IconFiltering::setSharpness(std::int32_t percent)
+    void IconFiltering::SetSharpness(std::int32_t percent)
     {
-        const std::lock_guard lock(m_Mutex);
-        m_Sharpness = stepped(percent, MostSharpness);
-        applyParameters();
+        const std::lock_guard lock(mutex);
+        sharpness = Stepped(percent, MostSharpness);
+        ApplyParameters();
     }
 
-    void IconFiltering::update()
+    void IconFiltering::Update()
     {
-        if (!m_Enabled)
+        if (!enabled)
         {
-            if (m_Material != 0)
+            if (material != 0)
             {
-                m_Presentation.detachTextureMaterial(m_Material);
-                m_Material = 0;
+                presentation.DetachTextureMaterial(material);
+                material = 0;
             }
             return;
         }
-        if (m_Texture == 0 || m_Material != 0 || m_Building)
+        if (texture == 0 || material != 0 || building)
         {
             return;
         }
-        m_Building = true;
-        m_Work = std::async(std::launch::async, [this, texture = m_Texture]
+        building = true;
+        work = std::async(std::launch::async, [this, sourceTexture = texture]
         {
-            std::vector<std::uint32_t> texels = m_Atlas.filteredLevels();
-            const std::lock_guard lock(m_Mutex);
-            m_Building = false;
+            std::vector<std::uint32_t> texels = atlas.GetFilteredLevels();
+            const std::lock_guard lock(mutex);
+            building = false;
             if (texels.empty())
             {
-                Logger::warn("interface: icon levels not built");
+                Logger::Warn("interface: icon levels not built");
                 return;
             }
-            if (!m_Enabled || m_Material != 0)
+            if (!enabled || material != 0)
             {
                 return;
             }
-            m_Material = m_Presentation.attachTextureMaterial({
-                .Texture = texture,
-                .Writer = &writeIconFootprint,
+            material = presentation.AttachTextureMaterial({
+                .Texture = sourceTexture,
+                .Writer = &WriteIconFootprint,
                 .Size = { PromptAtlas::FilteredSide, PromptAtlas::FilteredSide },
                 .Levels = PromptAtlas::FilteredLevels,
                 .Texels = std::move(texels),
             });
-            applyParameters();
+            ApplyParameters();
         });
     }
 
-    void IconFiltering::applyParameters()
+    void IconFiltering::ApplyParameters()
     {
-        if (m_Material != 0)
+        if (material != 0)
         {
-            m_Presentation.setTextureMaterialParameters(m_Material, { static_cast<float>(m_AAStrength) * 0.01f - 1.0f, static_cast<float>(m_Sharpness) * 0.01f, 0.0f, 0.0f });
+            presentation.SetTextureMaterialParameters(material, { static_cast<float>(aaStrength) * 0.01f - 1.0f, static_cast<float>(sharpness) * 0.01f, 0.0f, 0.0f });
         }
     }
 }

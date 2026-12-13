@@ -14,16 +14,16 @@ namespace foundry::text
             double Offset = {}, IncomingRadius = {}, OutgoingRadius = {};
         };
 
-        static std::optional<RoundedContour> detect(const Contour& contour);
-        bool render(Contour& contour, Ring& boundary) const;
+        static std::optional<RoundedContour> Detect(const Contour& contour);
+        bool Render(Contour& contour, Ring& boundary) const;
 
-        std::vector<Side>& sides()
+        std::vector<Side>& GetSides()
         {
-            return m_Sides;
+            return sides;
         }
 
     private:
-        PolygonVertex corner(std::size_t index) const;
-        std::vector<Side> m_Sides;
+        PolygonVertex Corner(std::size_t index) const;
+        std::vector<Side> sides;
     };
 }

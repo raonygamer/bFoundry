@@ -35,58 +35,58 @@ namespace foundry::text
         // The atlas of source's outlined glyphs in face, its coverage at scale, a power of
         // two, or the finest lower one that fits; none where it has no outlined glyph, or
         // would not fit in 4096 by 4096 texels.
-        static std::unique_ptr<FontAtlas> create(const FontSource& source, const FontFace& face, std::uint32_t scale);
+        static std::unique_ptr<FontAtlas> Create(const FontSource& source, const FontFace& face, std::uint32_t scale);
 
-        const GlyphBatch& batch() const noexcept
+        const GlyphBatch& GetBatch() const noexcept
         {
-            return m_Batch;
+            return batch;
         }
 
-        LetterSpacing& spacing() noexcept
+        LetterSpacing& GetSpacing() noexcept
         {
-            return m_Spacing;
+            return spacing;
         }
 
-        std::uint32_t width() const noexcept
+        std::uint32_t GetWidth() const noexcept
         {
-            return m_Width;
+            return width;
         }
 
-        std::uint32_t height() const noexcept
+        std::uint32_t GetHeight() const noexcept
         {
-            return m_Height;
+            return height;
         }
 
         // The coverage tiles' texels to each of the bitmap's.
-        std::uint32_t scale() const noexcept
+        std::uint32_t GetScale() const noexcept
         {
-            return m_Scale;
+            return scale;
         }
 
-        std::uint32_t levels() const noexcept
+        std::uint32_t GetLevels() const noexcept
         {
-            return m_Levels;
+            return levels;
         }
 
-        // The data texture's words, width() by height(), then its other levels'.
-        const std::vector<std::uint32_t>& texels() const noexcept
+        // The data texture's words, GetWidth() by GetHeight(), then its other levels'.
+        const std::vector<std::uint32_t>& GetTexels() const noexcept
         {
-            return m_Texels;
+            return texels;
         }
 
     private:
         FontAtlas(const FontSource& source) :
-            m_Spacing(source.TableEnd),
-            m_Batch(source.Width, source.Height)
+            spacing(source.TableEnd),
+            batch(source.Width, source.Height)
         {
         }
 
-        LetterSpacing m_Spacing;
-        GlyphBatch m_Batch;
-        std::uint32_t m_Width = 0;
-        std::uint32_t m_Height = 0;
-        std::uint32_t m_Scale = 1;
-        std::uint32_t m_Levels = 1;
-        std::vector<std::uint32_t> m_Texels;
+        LetterSpacing spacing;
+        GlyphBatch batch;
+        std::uint32_t width = 0;
+        std::uint32_t height = 0;
+        std::uint32_t scale = 1;
+        std::uint32_t levels = 1;
+        std::vector<std::uint32_t> texels;
     };
 }

@@ -29,31 +29,31 @@ namespace foundry::debug
     {
     public:
         // As FreeCamera's; all outlive it.
-        MissionTools(bjit::guest::Machine& recompiler, ui::FrameEnd& frameEnd, runner::Input* input, input::Controls* controls, std::function<bool()> held);
+        MissionTools(bjit::guest::Machine& machine, ui::FrameEnd& frameEnd, runner::Input* input, input::Controls* controls, std::function<bool()> held);
         MissionTools(const MissionTools&) = delete;
         MissionTools& operator=(const MissionTools&) = delete;
 
-        FreeCamera& camera() noexcept
+        FreeCamera& GetCamera() noexcept
         {
-            return m_Camera;
+            return camera;
         }
 
-        PlayerDirector& player() noexcept
+        PlayerDirector& GetPlayer() noexcept
         {
-            return m_Player;
+            return player;
         }
 
-        EnemyDirector& enemies() noexcept
+        EnemyDirector& GetEnemies() noexcept
         {
-            return m_Enemies;
+            return enemies;
         }
 
     private:
-        CharacterPlacement m_Placement;
-        FreeCamera m_Camera;
-        PlayerDirector m_Player;
-        EnemyDirector m_Enemies;
+        CharacterPlacement placement;
+        FreeCamera camera;
+        PlayerDirector player;
+        EnemyDirector enemies;
         // Last, so that the hooks go before what they run.
-        hooks::OwnedHookGroup m_Hooks;
+        hooks::OwnedHookGroup hooks;
     };
 }

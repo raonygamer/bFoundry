@@ -18,5 +18,5 @@ namespace foundry::fixes
     // before and stays unfinished, and sound streaming, and with it a level's load, waits
     // for it forever. A read could start with the last read's buffer and offset. The job is
     // now written before its flag.
-    FOUNDRY_API void postDiscJobsInOrder(HookGroup& hooks);
+    FOUNDRY_API void PostDiscJobsInOrder(HookGroup& hooks);
 }

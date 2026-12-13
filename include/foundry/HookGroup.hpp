@@ -27,8 +27,8 @@ namespace foundry
     class GOriginal<R(Parameters...)>
     {
     public:
-        explicit GOriginal(bjit::guest::CallFrame& frame) noexcept :
-            m_Frame(frame)
+        explicit GOriginal(bjit::guest::CallFrame& replacedCall) noexcept :
+            frame(replacedCall)
         {
         }
 
@@ -36,20 +36,20 @@ namespace foundry
         GOriginal& operator=(const GOriginal&) = delete;
 
         // The hooked function's address.
-        bjit::guest::Address address() const noexcept
+        bjit::guest::Address GetAddress() const noexcept
         {
-            return m_Frame.GetFunction();
+            return frame.GetFunction();
         }
 
         // The hooked function, which calling runs the hooks again.
-        GFunction<R(Parameters...)> function() const noexcept
+        GFunction<R(Parameters...)> GetFunction() const noexcept
         {
-            return GFunction<R(Parameters...)>(address());
+            return GFunction<R(Parameters...)>(GetAddress());
         }
 
-        bjit::guest::CallFrame& frame() const noexcept
+        bjit::guest::CallFrame& GetFrame() const noexcept
         {
-            return m_Frame;
+            return frame;
         }
 
         // Runs it with arguments, which take the place of the caller's, and returns its
@@ -59,51 +59,51 @@ namespace foundry
             [[maybe_unused]] std::uint32_t word = 0;
             [[maybe_unused]] const auto write = [&]<typename Parameter>(detail::ParameterOf<Parameter> argument)
             {
-                const std::uint64_t value = detail::packArgument(argument);
+                const std::uint64_t value = detail::PackArgument(argument);
                 if constexpr (detail::IsInRegister<Parameter>)
                 {
-                    m_Frame.GetRegister(Parameter::Register) = static_cast<std::uint32_t>(value);
+                    frame.GetRegister(Parameter::Register) = static_cast<std::uint32_t>(value);
                     return;
                 }
                 else
                 {
-                    writeWord(word++, static_cast<std::uint32_t>(value));
+                    WriteWord(word++, static_cast<std::uint32_t>(value));
                     if constexpr (detail::ArgumentWords<detail::ParameterOf<Parameter>> == 2)
                     {
-                        writeWord(word++, static_cast<std::uint32_t>(value >> 32));
+                        WriteWord(word++, static_cast<std::uint32_t>(value >> 32));
                     }
                 }
             };
             (write.template operator()<Parameters>(arguments), ...);
-            const bjit::guest::CallResult result = m_Frame.CallOriginal();
+            const bjit::guest::CallResult result = frame.CallOriginal();
             if (result.Status != bjit::guest::CallStatus::Returned)
             {
                 throw TitleCallEnded();
             }
             if constexpr (!std::is_void_v<R>)
             {
-                return detail::unpackResult<R>(result);
+                return detail::UnpackResult<R>(result);
             }
         }
 
     private:
         // Puts an argument's word where CallFrame::GetArgument reads it.
-        void writeWord(std::uint32_t index, std::uint32_t value) const noexcept
+        void WriteWord(std::uint32_t index, std::uint32_t value) const noexcept
         {
-            if (m_Frame.GetConvention() == bjit::guest::CallingConvention::Fastcall)
+            if (frame.GetConvention() == bjit::guest::CallingConvention::Fastcall)
             {
                 if (index < 2)
                 {
-                    m_Frame.GetRegister(index == 0 ? bjit::guest::Register::ECX : bjit::guest::Register::EDX) = value;
+                    frame.GetRegister(index == 0 ? bjit::guest::Register::ECX : bjit::guest::Register::EDX) = value;
                     return;
                 }
                 index -= 2;
             }
             // Above the return address.
-            bjit::guest::Store<std::uint32_t>(m_Frame.GetRegister(bjit::guest::Register::ESP) + 4 + index * 4, value);
+            bjit::guest::Store<std::uint32_t>(frame.GetRegister(bjit::guest::Register::ESP) + 4 + index * 4, value);
         }
 
-        bjit::guest::CallFrame& m_Frame;
+        bjit::guest::CallFrame& frame;
     };
 
     namespace detail
@@ -111,11 +111,11 @@ namespace foundry
         // A parameter's argument from the frame of the call: from its register, or from the
         // stack at word.
         template <TitleParameter T>
-        ParameterOf<T> unpackParameter(bjit::guest::CallFrame& frame, std::uint32_t word) noexcept
+        ParameterOf<T> UnpackParameter(bjit::guest::CallFrame& frame, std::uint32_t word) noexcept
         {
             if constexpr (IsInRegister<T>)
             {
-                return unpackArgument<ParameterOf<T>>(frame.GetRegister(T::Register));
+                return UnpackArgument<ParameterOf<T>>(frame.GetRegister(T::Register));
             }
             else
             {
@@ -124,13 +124,13 @@ namespace foundry
                 {
                     value |= static_cast<std::uint64_t>(frame.GetArgument(word + 1)) << 32;
                 }
-                return unpackArgument<T>(value);
+                return UnpackArgument<T>(value);
             }
         }
 
         // The first stack word of each parameter.
         template <TitleParameter... Parameters>
-        constexpr std::array<std::uint32_t, sizeof...(Parameters)> firstWords() noexcept
+        constexpr std::array<std::uint32_t, sizeof...(Parameters)> GetFirstWords() noexcept
         {
             std::array<std::uint32_t, sizeof...(Parameters)> first = {};
             [[maybe_unused]] std::uint32_t word = 0;
@@ -140,11 +140,11 @@ namespace foundry
         }
 
         template <TitleResult R>
-        void setResult(bjit::guest::CallFrame& frame, R result) noexcept
+        void SetResult(bjit::guest::CallFrame& frame, R result) noexcept
         {
             if constexpr (IsTitleAddress<R>)
             {
-                frame.SetResult(result.address());
+                frame.SetResult(result.GetAddress());
             }
             else if constexpr (sizeof(R) == 8)
             {
@@ -158,19 +158,19 @@ namespace foundry
 
         // Runs a typed function hook on the frame of the call it replaces.
         template <TitleResult R, TitleParameter... Parameters, typename Hook>
-        void runTypedHook(const Hook& hook, bjit::guest::CallFrame& frame)
+        void RunTypedHook(const Hook& hook, bjit::guest::CallFrame& frame)
         {
-            constexpr auto First = firstWords<Parameters...>();
+            constexpr auto First = GetFirstWords<Parameters...>();
             GOriginal<R(Parameters...)> original(frame);
             [&]<std::size_t... Index>(std::index_sequence<Index...>)
             {
                 if constexpr (std::is_void_v<R>)
                 {
-                    hook(original, unpackParameter<Parameters>(frame, First[Index])...);
+                    hook(original, UnpackParameter<Parameters>(frame, First[Index])...);
                 }
                 else
                 {
-                    setResult<R>(frame, hook(original, unpackParameter<Parameters>(frame, First[Index])...));
+                    SetResult<R>(frame, hook(original, UnpackParameter<Parameters>(frame, First[Index])...));
                 }
             }(std::index_sequence_for<Parameters...>());
         }
@@ -193,7 +193,7 @@ namespace foundry
     // title's functions take no XMM registers as input, all of those hooked checked from
     // their code; one that does is hooked with bjit::guest::BindingTraits{}, which keeps
     // everything, see bJIT's hook::Manager::HookFunction.
-    inline constexpr bjit::guest::BindingTraits TitleTraits{ .KeepXMM = false, .UseHostControl = false, .KeepFlags = false };
+    inline constexpr bjit::guest::BindingTraits TitleTraits = { .KeepXMM = false, .UseHostControl = false, .KeepFlags = false };
 
     class HookGroup
     {
@@ -201,9 +201,9 @@ namespace foundry
         virtual ~HookGroup() = default;
 
         // As bJIT's hook::Manager's.
-        virtual void hookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook) = 0;
-        virtual void hookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits) = 0;
-        virtual void hookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) = 0;
+        virtual void HookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook) = 0;
+        virtual void HookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits) = 0;
+        virtual void HookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) = 0;
 
         // Runs hook(GOriginal<R(Parameters...)>&, arguments...) in place of function, with
         // the function's arguments as their types, those in registers (InRegister) read
@@ -211,36 +211,36 @@ namespace foundry
         // GOriginal, hook runs what it replaces. False where function is null.
         template <detail::TitleResult R, detail::TitleParameter... Parameters, typename Hook>
             requires detail::IsTypedHook<Hook, R(Parameters...)>
-        bool hookFunction(GFunction<R(Parameters...)> function, Hook hook, bjit::guest::CallingConvention convention, bjit::guest::BindingTraits traits = TitleTraits)
+        bool HookFunction(GFunction<R(Parameters...)> function, Hook hook, bjit::guest::CallingConvention convention, bjit::guest::BindingTraits traits = TitleTraits)
         {
             if (!function)
             {
                 return false;
             }
-            hookFunction(function.address(), [hook = std::move(hook)](bjit::guest::CallFrame& frame)
+            HookFunction(function.GetAddress(), [hook = std::move(hook)](bjit::guest::CallFrame& frame)
             {
-                detail::runTypedHook<R, Parameters...>(hook, frame);
+                detail::RunTypedHook<R, Parameters...>(hook, frame);
             }, convention, GFunction<R(Parameters...)>::ArgumentWords, traits);
             return true;
         }
 
         // The same, for the function symbol is, as Signature:
-        // hookFunction<int(int, float)>(symbol, hook, convention). False where it is data.
+        // HookFunction<int(int, float)>(symbol, hook, convention). False where it is data.
         template <typename Signature, typename Hook>
             requires detail::IsTypedHook<Hook, Signature>
-        bool hookFunction(const GSymbol& symbol, Hook hook, bjit::guest::CallingConvention convention, bjit::guest::BindingTraits traits = TitleTraits)
+        bool HookFunction(const GSymbol& symbol, Hook hook, bjit::guest::CallingConvention convention, bjit::guest::BindingTraits traits = TitleTraits)
         {
-            return hookFunction(symbol.function<Signature>(), std::move(hook), convention, traits);
+            return hookFunction(symbol.GetFunction<Signature>(), std::move(hook), convention, traits);
         }
 
         // As those by address, for the function symbol is. False where it is data.
-        bool hookFunction(const GSymbol& symbol, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits = TitleTraits)
+        bool HookFunction(const GSymbol& symbol, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits = TitleTraits)
         {
-            if (symbol.kind() != SymbolKind::Function)
+            if (symbol.GetKind() != SymbolKind::Function)
             {
                 return false;
             }
-            hookFunction(symbol.address(), std::move(function), convention, argumentCount, traits);
+            HookFunction(symbol.GetAddress(), std::move(function), convention, argumentCount, traits);
             return true;
         }
 
@@ -248,49 +248,49 @@ namespace foundry
         // its own calling convention. False where it is not located.
         template <detail::ResolvedFunction Function, typename Hook>
             requires detail::IsTypedHook<Hook, typename Function::Signature>
-        bool hookFunction(const Function& function, Hook hook, bjit::guest::BindingTraits traits = TitleTraits)
+        bool HookFunction(const Function& function, Hook hook, bjit::guest::BindingTraits traits = TitleTraits)
         {
-            return hookFunction(function.function(), std::move(hook), function.convention(), traits);
+            return HookFunction(function.GetFunction(), std::move(hook), function.GetConvention(), traits);
         }
 
         // As those by address, for one of the game's functions in namespace black, by its own
         // calling convention and arguments. False where it is not located.
         template <detail::ResolvedFunction Function>
-        bool hookFunction(const Function& function, bjit::guest::HostFunction hook, bjit::guest::BindingTraits traits = TitleTraits)
+        bool HookFunction(const Function& function, bjit::guest::HostFunction hook, bjit::guest::BindingTraits traits = TitleTraits)
         {
             if (!function)
             {
                 return false;
             }
-            hookFunction(function.address(), std::move(hook), function.convention(), GFunction<typename Function::Signature>::ArgumentWords, traits);
+            HookFunction(function.GetAddress(), std::move(hook), function.GetConvention(), GFunction<typename Function::Signature>::ArgumentWords, traits);
             return true;
         }
 
         template <detail::ResolvedFunction Function>
-        bool hookReturn(const Function& function, bjit::guest::HostFunction after)
+        bool HookReturn(const Function& function, bjit::guest::HostFunction after)
         {
             if (!function)
             {
                 return false;
             }
-            hookReturn(function.address(), std::move(after), function.convention(), GFunction<typename Function::Signature>::ArgumentWords);
+            HookReturn(function.GetAddress(), std::move(after), function.GetConvention(), GFunction<typename Function::Signature>::ArgumentWords);
             return true;
         }
 
-        bool hookReturn(const GSymbol& symbol, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount)
+        bool HookReturn(const GSymbol& symbol, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount)
         {
-            if (symbol.kind() != SymbolKind::Function)
+            if (symbol.GetKind() != SymbolKind::Function)
             {
                 return false;
             }
-            hookReturn(symbol.address(), std::move(after), convention, argumentCount);
+            HookReturn(symbol.GetAddress(), std::move(after), convention, argumentCount);
             return true;
         }
 
         // For the instruction at symbol: a function's first, or one a symbol names.
-        void hookInstruction(const GSymbol& symbol, bjit::hook::InstructionHook hook)
+        void HookInstruction(const GSymbol& symbol, bjit::hook::InstructionHook hook)
         {
-            hookInstruction(symbol.address(), std::move(hook));
+            HookInstruction(symbol.GetAddress(), std::move(hook));
         }
     };
 }

@@ -63,94 +63,94 @@ namespace foundry
     class FOUNDRY_API Features
     {
     public:
-        // settings is the runtime's settings file, which gains the settings it lacks. The
+        // settingsPath is the runtime's settings file, which gains the settings it lacks. The
         // pages added to options refer to the features, which must outlive the menu.
-        // presentation, sound and input are bRunner's, or null where it shows no frames,
+        // presenter, soundOutput and input are bRunner's, or null where it shows no frames,
         // plays no sound or reads no input.
-        // texts takes the language chosen, which it must not use past the features. assets
+        // localization takes the language chosen, which it must not use past the features. assets
         // is the runtime's package's assets folder.
-        Features(bjit::guest::Machine& recompiler, runner::Presentation* presentation, runner::Sound* sound, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
+        Features(bjit::guest::Machine& machine, runner::Presentation* presenter, runner::Sound* soundOutput, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
         ~Features();
 
-        interface::Interface& interface() noexcept
+        interface::Interface& GetInterface() noexcept
         {
-            return m_Interface;
+            return interface;
         }
 
-        const interface::Interface& interface() const noexcept
+        const interface::Interface& GetInterface() const noexcept
         {
-            return m_Interface;
+            return interface;
         }
 
         // The keyboard, mouse and controllers as the game reads them; none where the game's
         // controllers could not be taken over.
-        input::Controls* controls() noexcept
+        input::Controls* GetControls() noexcept
         {
-            return m_Controls ? &*m_Controls : nullptr;
+            return controls ? &*controls : nullptr;
         }
 
         // How the options pages' commands are pressed and shown; none without controls.
-        interface::OptionPrompts* optionPrompts() noexcept
+        interface::OptionPrompts* GetOptionPrompts() noexcept
         {
-            return m_OptionPrompts ? &*m_OptionPrompts : nullptr;
+            return optionPrompts ? &*optionPrompts : nullptr;
         }
 
         // How bRunner shows the game; none without its presentation.
-        display::DisplaySettings* display() noexcept
+        display::DisplaySettings* GetDisplay() noexcept
         {
-            return m_Display ? &*m_Display : nullptr;
+            return display ? &*display : nullptr;
         }
 
-        interface::PromptAtlas& atlas() noexcept
+        interface::PromptAtlas& GetAtlas() noexcept
         {
-            return m_Atlas;
+            return atlas;
         }
 
         // The runtime's developer font (JetBrains Mono), for its own tools' text; none where it
         // could not be read.
-        text::NativeFont* developerFont() noexcept
+        text::NativeFont* GetDeveloperFont() noexcept
         {
-            return m_DeveloperFont.get();
+            return developerFont.get();
         }
 
         // The runtime's own settings.
-        Settings& settings() noexcept
+        Settings& GetSettings() noexcept
         {
-            return m_Settings;
+            return settings;
         }
 
     private:
-        void setPauseUnfocused(bool pausing);
+        void SetPauseUnfocused(bool pausing);
         // TEXT, under INTERFACE, onto page.
-        void addTextRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page);
+        void AddTextRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page);
         // ICONS, under INTERFACE, onto page.
-        void addIconRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page);
-        void setSpeakerMode(runner::SpeakerMode mode);
+        void AddIconRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page);
+        void SetSpeakerMode(runner::SpeakerMode mode);
 
-        Settings m_Settings;
-        i18n::Internationalization& m_Texts;
-        i18n::LanguageSetting m_Language;
-        runner::Presentation* m_Presentation;
-        runner::Sound* m_Sound;
-        runner::SpeakerMode m_SpeakerMode = runner::SpeakerMode::Automatic;
+        Settings settings;
+        i18n::Internationalization& texts;
+        i18n::LanguageSetting language;
+        runner::Presentation* presentation;
+        runner::Sound* sound;
+        runner::SpeakerMode speakerMode = runner::SpeakerMode::Automatic;
         // Where and how bRunner shows the game.
-        std::optional<display::DisplaySettings> m_Display;
-        std::optional<display::PostProcessSampling> m_Sampling;
-        std::optional<text::ScalableFonts> m_Fonts;
-        bool m_PauseUnfocused = true;
-        interface::ColourVision m_ColourVision;
-        interface::FrameCounter m_FrameCounter;
-        interface::PromptAtlas m_Atlas;
+        std::optional<display::DisplaySettings> display;
+        std::optional<display::PostProcessSampling> sampling;
+        std::optional<text::ScalableFonts> fonts;
+        bool pauseUnfocused = true;
+        interface::ColourVision colourVision;
+        interface::FrameCounter frameCounter;
+        interface::PromptAtlas atlas;
         // Before the interface, whose scenes draw in it.
-        std::unique_ptr<text::NativeFont> m_DeveloperFont;
+        std::unique_ptr<text::NativeFont> developerFont;
         // After the atlas, so that it goes first.
-        std::optional<interface::IconFiltering> m_Icons;
-        interface::Interface m_Interface;
-        std::optional<input::Controls> m_Controls;
-        std::optional<input::InputMenus> m_InputMenus;
-        std::optional<interface::InlinePrompts> m_Prompts;
-        std::optional<interface::OptionPrompts> m_OptionPrompts;
+        std::optional<interface::IconFiltering> icons;
+        interface::Interface interface;
+        std::optional<input::Controls> controls;
+        std::optional<input::InputMenus> inputMenus;
+        std::optional<interface::InlinePrompts> prompts;
+        std::optional<interface::OptionPrompts> optionPrompts;
         // Last, so that its hooks go first.
-        hooks::OwnedHookGroup m_Hooks;
+        hooks::OwnedHookGroup hooks;
     };
 }

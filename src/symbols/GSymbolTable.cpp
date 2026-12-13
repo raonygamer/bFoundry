@@ -35,7 +35,7 @@ namespace foundry
 
         // The symbol an entry holds, where it is still held.
         template <typename Map, typename Key>
-        static std::shared_ptr<GSymbol> held(const Map& map, const Key& key)
+        static std::shared_ptr<GSymbol> Held(const Map& map, const Key& key)
         {
             const auto found = map.find(key);
             return found != map.end() ? found->second.Held.lock() : nullptr;
@@ -51,55 +51,55 @@ namespace foundry
     class GSymbolTable::Release
     {
     public:
-        explicit Release(std::shared_ptr<Index> index) noexcept :
-            m_Index(std::move(index))
+        explicit Release(std::shared_ptr<Index> sharedIndex) noexcept :
+            index(std::move(sharedIndex))
         {
         }
 
         void operator()(GSymbol* symbol) const
         {
             {
-                std::scoped_lock lock(m_Index->Mutex);
+                std::scoped_lock lock(index->Mutex);
                 // Its name or address may be another's by now.
-                if (const auto found = m_Index->ByName.find(symbol->m_Name); found != m_Index->ByName.end() && found->second.Symbol == symbol)
+                if (const auto found = index->ByName.find(symbol->name); found != index->ByName.end() && found->second.Symbol == symbol)
                 {
-                    m_Index->ByName.erase(found);
+                    index->ByName.erase(found);
                 }
-                if (const auto found = m_Index->ByAddress.find(symbol->m_Address); found != m_Index->ByAddress.end() && found->second.Symbol == symbol)
+                if (const auto found = index->ByAddress.find(symbol->address); found != index->ByAddress.end() && found->second.Symbol == symbol)
                 {
-                    m_Index->ByAddress.erase(found);
+                    index->ByAddress.erase(found);
                 }
             }
             delete symbol;
         }
 
     private:
-        std::shared_ptr<Index> m_Index;
+        std::shared_ptr<Index> index;
     };
 
-    GSymbolTable::GSymbolTable(bjit::guest::Machine& recompiler) :
-        m_Index(std::make_shared<Index>())
+    GSymbolTable::GSymbolTable(bjit::guest::Machine& machine) :
+        index(std::make_shared<Index>())
     {
-        detail::initialize(recompiler);
-        const game::CodeSearch code(recompiler);
-        for (detail::ResolvedAddress* const symbol : black::symbols())
+        detail::Initialize(machine);
+        const game::CodeSearch code(machine);
+        for (detail::ResolvedAddress* const symbol : black::GetSymbols())
         {
-            if (!symbol->resolve(code))
+            if (!symbol->Resolve(code))
             {
                 continue;
             }
-            if (std::shared_ptr<GSymbol> defined = define(symbol->name(), symbol->address(), symbol->kind()))
+            if (std::shared_ptr<GSymbol> defined = Define(symbol->GetName(), symbol->GetAddress(), symbol->GetKind()))
             {
-                m_Game.push_back(std::move(defined));
+                game.push_back(std::move(defined));
             }
             else
             {
-                Logger::error("symbols: {} at {:#x} named twice", symbol->name(), symbol->address());
+                Logger::Error("symbols: {} at {:#x} named twice", symbol->GetName(), symbol->GetAddress());
             }
         }
     }
 
-    std::shared_ptr<GSymbol> GSymbolTable::define(std::string_view name, bjit::guest::Address address, SymbolKind kind)
+    std::shared_ptr<GSymbol> GSymbolTable::Define(std::string_view name, bjit::guest::Address address, SymbolKind kind)
     {
         if (name.empty() || address == 0)
         {
@@ -107,41 +107,41 @@ namespace foundry
         }
         // Before the lock, so that where it is let go last, its deleter runs after it.
         std::shared_ptr<GSymbol> existing = nullptr;
-        std::scoped_lock lock(m_Index->Mutex);
-        existing = Index::held(m_Index->ByName, name);
+        std::scoped_lock lock(index->Mutex);
+        existing = Index::Held(index->ByName, name);
         if (!existing)
         {
-            existing = Index::held(m_Index->ByAddress, address);
+            existing = Index::Held(index->ByAddress, address);
         }
         if (existing)
         {
-            const bool same = existing->m_Name == name && existing->m_Address == address && existing->m_Kind == kind;
+            const bool same = existing->name == name && existing->address == address && existing->kind == kind;
             return same ? existing : nullptr;
         }
         // An entry whose symbol is dying is replaced; its deleter leaves the new one.
-        const std::shared_ptr<GSymbol> symbol = std::shared_ptr<GSymbol>(new GSymbol(std::string(name), address, kind), Release(m_Index));
+        const std::shared_ptr<GSymbol> symbol = std::shared_ptr<GSymbol>(new GSymbol(std::string(name), address, kind), Release(index));
         const Index::Entry entry = { symbol.get(), symbol };
-        m_Index->ByName.insert_or_assign(symbol->m_Name, entry);
-        m_Index->ByAddress.insert_or_assign(address, entry);
+        index->ByName.insert_or_assign(symbol->name, entry);
+        index->ByAddress.insert_or_assign(address, entry);
         return symbol;
     }
 
-    std::shared_ptr<GSymbol> GSymbolTable::find(std::string_view name) const
+    std::shared_ptr<GSymbol> GSymbolTable::Find(std::string_view name) const
     {
         std::shared_ptr<GSymbol> found = nullptr;
         {
-            std::shared_lock lock(m_Index->Mutex);
-            found = Index::held(m_Index->ByName, name);
+            std::shared_lock lock(index->Mutex);
+            found = Index::Held(index->ByName, name);
         }
         return found;
     }
 
-    std::shared_ptr<GSymbol> GSymbolTable::at(bjit::guest::Address address) const
+    std::shared_ptr<GSymbol> GSymbolTable::At(bjit::guest::Address address) const
     {
         std::shared_ptr<GSymbol> found = nullptr;
         {
-            std::shared_lock lock(m_Index->Mutex);
-            found = Index::held(m_Index->ByAddress, address);
+            std::shared_lock lock(index->Mutex);
+            found = Index::Held(index->ByAddress, address);
         }
         return found;
     }

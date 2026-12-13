@@ -31,7 +31,7 @@ namespace foundry::interface
 
         // A mask from its run-length coding: a byte with its top bit set repeats the next
         // 1 plus its low bits times; one without copies that many bytes after it.
-        bool unpack(std::span<const std::uint8_t> source, std::span<std::uint8_t> mask)
+        bool Unpack(std::span<const std::uint8_t> source, std::span<std::uint8_t> mask)
         {
             while (!mask.empty() && !source.empty())
             {
@@ -58,7 +58,7 @@ namespace foundry::interface
         }
 
         // Each coordinate's bits, spread to every other bit, for a swizzled texture's order.
-        constexpr std::array<std::uint32_t, PromptAtlas::Side> spread()
+        constexpr std::array<std::uint32_t, PromptAtlas::Side> GetSpread()
         {
             std::array<std::uint32_t, PromptAtlas::Side> offsets = {};
             for (std::uint32_t index = 0; index < offsets.size(); ++index)
@@ -71,7 +71,7 @@ namespace foundry::interface
             return offsets;
         }
 
-        constexpr std::array<std::array<char, 4>, PromptAtlas::Count> characters()
+        constexpr std::array<std::array<char, 4>, PromptAtlas::Count> GetCharacters()
         {
             std::array<std::array<char, 4>, PromptAtlas::Count> codes = {};
             for (std::uint32_t index = 0; index < PromptAtlas::Count; ++index)
@@ -82,35 +82,35 @@ namespace foundry::interface
             return codes;
         }
 
-        constexpr auto Spread = spread();
-        constexpr auto Characters = characters();
+        constexpr auto Spread = GetSpread();
+        constexpr auto Characters = GetCharacters();
     }
 
-    bool PromptAtlas::load(const std::filesystem::path& assets)
+    bool PromptAtlas::Load(const std::filesystem::path& assets)
     {
         const std::filesystem::path path = assets / "prompts" / "icons.bin";
         std::error_code error;
         const std::uintmax_t size = std::filesystem::file_size(path, error);
         if (error || size == 0 || size > MostBytes)
         {
-            Logger::warn("interface: prompt artwork missing: {}", path.string());
+            Logger::Warn("interface: prompt artwork missing: {}", path.string());
             return false;
         }
-        std::vector<std::uint8_t> data(static_cast<std::size_t>(size));
+        std::vector<std::uint8_t> contents(static_cast<std::size_t>(size));
         std::ifstream file(path, std::ios::binary);
-        if (!file.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size())))
+        if (!file.read(reinterpret_cast<char*>(contents.data()), static_cast<std::streamsize>(contents.size())))
         {
-            Logger::warn("interface: prompt artwork unreadable: {}", path.string());
+            Logger::Warn("interface: prompt artwork unreadable: {}", path.string());
             return false;
         }
-        std::vector<std::uint32_t> pixels(std::size_t{ Side } * Side, 0x00FFFFFFu);
+        std::vector<std::uint32_t> texels(std::size_t{ Side } * Side, 0x00FFFFFFu);
         std::array<std::uint8_t, Cell * Cell> mask = {};
         for (std::uint32_t index = 0; index < Count; ++index)
         {
             const std::uint32_t offset = ArtworkEntries[index].Offsets[CellMask];
-            if (offset >= data.size() || !unpack(std::span(data).subspan(offset), mask))
+            if (offset >= contents.size() || !Unpack(std::span(contents).subspan(offset), mask))
             {
-                Logger::warn("interface: prompt artwork {} damaged at {}", path.string(), ArtworkEntries[index].Name);
+                Logger::Warn("interface: prompt artwork {} damaged at {}", path.string(), ArtworkEntries[index].Name);
                 return false;
             }
             std::uint32_t left = Cell;
@@ -132,21 +132,21 @@ namespace foundry::interface
                     right = std::max(right, x + 1);
                     top = std::min(top, y);
                     bottom = std::max(bottom, y + 1);
-                    pixels[Spread[column + x] | (Spread[row + y] << 1)] = (std::uint32_t{ alpha } << 24) | 0xFFFFFFu;
+                    texels[Spread[column + x] | (Spread[row + y] << 1)] = (std::uint32_t{ alpha } << 24) | 0xFFFFFFu;
                 }
             }
             constexpr float Extent = Side;
-            m_Ink[index] = { static_cast<float>(column + left) / Extent, static_cast<float>(row + top) / Extent, static_cast<float>(column + right) / Extent, static_cast<float>(row + bottom) / Extent };
+            ink[index] = { static_cast<float>(column + left) / Extent, static_cast<float>(row + top) / Extent, static_cast<float>(column + right) / Extent, static_cast<float>(row + bottom) / Extent };
         }
-        std::scoped_lock lock(m_Mutex);
-        m_Pixels = std::move(pixels);
-        m_Data = std::move(data);
+        std::scoped_lock lock(mutex);
+        pixels = std::move(texels);
+        data = std::move(contents);
         return true;
     }
 
-    std::vector<std::uint32_t> PromptAtlas::filteredLevels() const
+    std::vector<std::uint32_t> PromptAtlas::GetFilteredLevels() const
     {
-        if (m_Data.empty())
+        if (data.empty())
         {
             return {};
         }
@@ -174,7 +174,7 @@ namespace foundry::interface
                 for (std::uint32_t index = 0; index < Count; ++index)
                 {
                     const std::uint32_t offset = ArtworkEntries[index].Offsets[which];
-                    if (offset >= m_Data.size() || !unpack(std::span(m_Data).subspan(offset), mask))
+                    if (offset >= data.size() || !Unpack(std::span(data).subspan(offset), mask))
                     {
                         return {};
                     }
@@ -208,26 +208,26 @@ namespace foundry::interface
         return texels;
     }
 
-    void PromptAtlas::whenMade(std::function<void(std::uint32_t)> made)
+    void PromptAtlas::WhenMade(std::function<void(std::uint32_t)> listener)
     {
-        std::uint32_t data = 0;
+        std::uint32_t physicalAddress = 0;
         {
-            std::scoped_lock lock(m_Mutex);
-            m_Made = std::move(made);
-            if (m_Texture)
+            std::scoped_lock lock(mutex);
+            made = std::move(listener);
+            if (texture)
             {
-                data = m_Texture->Data;
+                physicalAddress = texture->Data;
             }
         }
-        if (data != 0 && m_Made)
+        if (physicalAddress != 0 && made)
         {
-            m_Made(data);
+            made(physicalAddress);
         }
     }
 
-    std::uint32_t PromptAtlas::find(std::string_view name) const noexcept
+    std::uint32_t PromptAtlas::Find(std::string_view name) const noexcept
     {
-        if (!loaded())
+        if (!IsLoaded())
         {
             return 0;
         }
@@ -235,38 +235,38 @@ namespace foundry::interface
         return entry != ArtworkEntries.end() && entry->Name == name ? static_cast<std::uint32_t>(entry - ArtworkEntries.begin() + 1) : 0;
     }
 
-    std::string_view PromptAtlas::character(std::string_view name) const noexcept
+    std::string_view PromptAtlas::Character(std::string_view name) const noexcept
     {
-        const std::uint32_t image = find(name);
+        const std::uint32_t image = Find(name);
         return image != 0 ? std::string_view(Characters[image - 1].data(), 3) : std::string_view();
     }
 
-    GPointer<TextureHeader> PromptAtlas::texture()
+    GPointer<TextureHeader> PromptAtlas::Texture()
     {
-        std::unique_lock lock(m_Mutex);
-        if (m_Texture || m_Failed || m_Pixels.empty())
+        std::unique_lock lock(mutex);
+        if (texture || failed || pixels.empty())
         {
-            return m_Texture;
+            return texture;
         }
-        const std::uint32_t bytes = static_cast<std::uint32_t>(m_Pixels.size() * sizeof(std::uint32_t));
+        const std::uint32_t bytes = static_cast<std::uint32_t>(pixels.size() * sizeof(std::uint32_t));
         const GPointer<std::uint8_t> block = black::Kernel::MmAllocateContiguousMemory(HeaderRoom + bytes);
         if (!block)
         {
-            Logger::warn("interface: prompt artwork allocation failed in title memory");
-            m_Failed = true;
+            Logger::Warn("interface: prompt artwork allocation failed in title memory");
+            failed = true;
             return nullptr;
         }
-        std::memset(block.get(), 0, HeaderRoom);
-        std::memcpy(block.get() + HeaderRoom, m_Pixels.data(), bytes);
-        const GPointer<TextureHeader> header = block.as<TextureHeader>();
-        *header = { TextureCommon, block.address() + HeaderRoom - PhysicalWindow, 0, TextureFormat, 0 };
-        m_Pixels = {};
-        m_Texture = header;
-        const std::function<void(std::uint32_t)> made = m_Made;
+        std::memset(block.Get(), 0, HeaderRoom);
+        std::memcpy(block.Get() + HeaderRoom, pixels.data(), bytes);
+        const GPointer<TextureHeader> header = block.As<TextureHeader>();
+        *header = { TextureCommon, block.GetAddress() + HeaderRoom - PhysicalWindow, 0, TextureFormat, 0 };
+        pixels = {};
+        texture = header;
+        const std::function<void(std::uint32_t)> listener = made;
         lock.unlock();
-        if (made)
+        if (listener)
         {
-            made(header->Data);
+            listener(header->Data);
         }
         return header;
     }

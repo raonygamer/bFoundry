@@ -13,39 +13,42 @@ namespace foundry::ui
 {
     namespace
     {
-        // The game's loop at the frame's end, once the scene is finished and before the
-        // display: call the scene's finish; mov eax, [display]; call.
+        /// The game's loop at the frame's end, once the scene is finished and before the
+        /// display.
+        ///
+        /// @note BLACK: call the scene's finish; mov eax, [display]; call, at 0x0020F8BA.
         constexpr game::CodeSite SceneFinished = { 0x0020F8BA, "E8 ? ? ? ? A1 ? ? ? ? E8 ? ? ? ? A1 ? ? ? ? 8B" };
+        /// The length of the call to the scene's finish, which the hook goes after.
         constexpr bjit::guest::Address AfterFinish = 5;
     }
 
-    FrameEnd::FrameEnd(bjit::guest::Machine& recompiler) :
-        m_Hooks(recompiler)
+    FrameEnd::FrameEnd(bjit::guest::Machine& machine) :
+        hooks(machine)
     {
         constexpr std::array Sites = { SceneFinished };
-        m_Present = game::present(game::CodeSearch(recompiler), "the frame's end", Sites);
-        if (!m_Present)
+        present = game::Present(game::CodeSearch(machine), "the frame's end", Sites);
+        if (!present)
         {
             return;
         }
-        m_Hooks.hookInstruction(SceneFinished.Address + AfterFinish, [this](bjit::hook::InstructionContext&)
+        hooks.HookInstruction(SceneFinished.Address + AfterFinish, [this](bjit::hook::InstructionContext&)
         {
-            for (const Entry& handler : m_Handlers)
+            for (const Entry& handler : handlers)
             {
                 handler.Run();
             }
         });
     }
 
-    bool FrameEnd::add(std::string_view needs, Handler handler, Layer layer)
+    bool FrameEnd::Add(std::string_view needs, Handler handler, Layer layer)
     {
-        if (!m_Present)
+        if (!present)
         {
-            Logger::warn("ui: {} disabled: frame end not hooked", needs);
+            Logger::Warn("ui: {} disabled: frame end not hooked", needs);
             return false;
         }
-        const auto after = std::ranges::upper_bound(m_Handlers, layer, {}, &Entry::On);
-        m_Handlers.insert(after, { layer, std::move(handler) });
+        const auto after = std::ranges::upper_bound(handlers, layer, {}, &Entry::On);
+        handlers.insert(after, { layer, std::move(handler) });
         return true;
     }
 }

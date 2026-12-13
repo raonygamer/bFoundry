@@ -26,87 +26,87 @@ namespace foundry
 {
     namespace
     {
-        Runtime* s_Current = nullptr;
+        Runtime* Current = nullptr;
     }
 
-    Runtime& runtime() noexcept
+    Runtime& GetRuntime() noexcept
     {
-        return *s_Current;
+        return *Current;
     }
 
-    Runtime::Runtime(runner::Context& runner, const std::filesystem::path& mods, const std::filesystem::path& own, mods::Manifest manifest) :
-        m_Symbols(*runner.Recompiler),
-        m_Fixes(*runner.Recompiler, runner.Options.ConsoleTiming),
-        m_FrontEnd(*runner.Recompiler),
-        m_FrameEnd(*runner.Recompiler),
-        m_Texts(*runner.Recompiler, runner.Disc, own),
-        m_Features(*runner.Recompiler, runner.Presentation, runner.Sound, runner.Input, m_FrontEnd, m_FrameEnd, m_Fixes.films(), m_Texts, mods / "data" / manifest.ID / "settings.json", own / "assets", m_Options),
-        m_Scenes(m_FrameEnd, &m_Features.interface().canvas(), runner.Presentation, runner.Input, m_Features.controls()),
-        m_Pages(*runner.Recompiler, m_FrontEnd, m_FrameEnd, m_Scenes, m_Events),
-        m_MissionTools(std::make_unique<debug::MissionTools>(*runner.Recompiler, m_FrameEnd, runner.Input, m_Features.controls(), [this]
+    Runtime::Runtime(runner::Context& runner, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest) :
+        symbols(*runner.Machine),
+        fixes(*runner.Machine, runner.Options.ConsoleTiming),
+        frontEnd(*runner.Machine),
+        frameEnd(*runner.Machine),
+        texts(*runner.Machine, runner.Disc, own),
+        features(*runner.Machine, runner.Presentation, runner.Sound, runner.Input, frontEnd, frameEnd, fixes.GetFilms(), texts, modsFolder / "data" / manifest.ID / "settings.json", own / "assets", options),
+        scenes(frameEnd, &features.GetInterface().GetCanvas(), runner.Presentation, runner.Input, features.GetControls()),
+        pages(*runner.Machine, frontEnd, frameEnd, scenes, events),
+        missionTools(std::make_unique<debug::MissionTools>(*runner.Machine, frameEnd, runner.Input, features.GetControls(), [this]
     {
-        return m_Scenes.capturesInput();
+        return scenes.CapturesInput();
     })),
-        m_Debug(std::make_unique<ui::debug::DebugOverlay>(m_FrameEnd, m_Scenes, m_Pages, *m_MissionTools, runner.Input, m_Features.developerFont())),
-        m_Logs(std::make_unique<ui::debug::LogOverlays>(m_FrameEnd, m_Scenes, runner.Logs, runner.Input, m_Features.developerFont())),
-        m_Mods(runner, mods, std::move(manifest), m_Symbols),
-        m_Gameplay(*runner.Recompiler, m_Mods),
-        m_Imports(m_Mods, runner.Window)
+        debug(std::make_unique<ui::debug::DebugOverlay>(frameEnd, scenes, pages, *missionTools, runner.Input, features.GetDeveloperFont())),
+        logs(std::make_unique<ui::debug::LogOverlays>(frameEnd, scenes, runner.Logs, runner.Input, features.GetDeveloperFont())),
+        mods(runner, modsFolder, std::move(manifest), symbols),
+        gameplay(*runner.Machine, mods),
+        imports(mods, runner.Window)
     {
-        s_Current = this;
+        Current = this;
         if (runner.Options.TranslationRules)
         {
-            m_Translation.emplace(*runner.Recompiler);
+            translation.emplace(*runner.Machine);
         }
-        m_Features.interface().setMenusHidden([this]
+        features.GetInterface().SetMenusHidden([this]
         {
-            return m_Scenes.hidesMenus();
+            return scenes.HidesMenus();
         });
-        if (input::Controls* const controls = m_Features.controls())
+        if (input::Controls* const controls = features.GetControls())
         {
-            controls->menuPointer().setSuspended([this]
+            controls->GetMenuPointer().SetSuspended([this]
             {
-                return m_Scenes.capturesInput();
+                return scenes.CapturesInput();
             });
         }
-        if (display::DisplaySettings* const display = m_Features.display())
+        if (display::DisplaySettings* const display = features.GetDisplay())
         {
-            display->setUIScaleChanged([this](float scale)
+            display->SetUIScaleChanged([this](float scale)
             {
-                m_Scenes.setUIScale(scale);
+                scenes.SetUIScale(scale);
             });
         }
-        m_Scenes.setGlyphs(&m_Features.interface().legends());
-        m_Pages.replace(std::string(ui::screens::LoadingScene::Movie), &ui::screens::LoadingScene::make);
-        m_Pages.replace(std::string(ui::screens::PressStartScene::Movie), &ui::screens::PressStartScene::make);
+        scenes.SetGlyphs(&features.GetInterface().GetLegends());
+        pages.Replace(std::string(ui::screens::LoadingScene::Movie), &ui::screens::LoadingScene::Make);
+        pages.Replace(std::string(ui::screens::PressStartScene::Movie), &ui::screens::PressStartScene::Make);
         // The title menus' QUIT asks the native confirmation, whose YES ends the run.
         auto confirmations = std::make_shared<ui::screens::Confirmations>();
         const std::function<void()> exit = [presentation = runner.Presentation]
         {
             if (presentation)
             {
-                presentation->requestExit();
+                presentation->RequestExit();
             }
         };
-        m_Pages.replace(std::string(ui::screens::TitleMenuScene::ContinueMovie), [this, confirmations, exit](GPointer<const char>)
+        pages.Replace(std::string(ui::screens::TitleMenuScene::ContinueMovie), [this, confirmations, exit](GPointer<const char>)
         {
-            return ui::screens::TitleMenuScene::make(m_Events, ui::screens::TitleMenuSet::Continue, confirmations, exit);
+            return ui::screens::TitleMenuScene::Make(events, ui::screens::TitleMenuSet::Continue, confirmations, exit);
         });
-        m_Pages.replace(std::string(ui::screens::TitleMenuScene::NewProfileMovie), [this, confirmations, exit](GPointer<const char>)
+        pages.Replace(std::string(ui::screens::TitleMenuScene::NewProfileMovie), [this, confirmations, exit](GPointer<const char>)
         {
-            return ui::screens::TitleMenuScene::make(m_Events, ui::screens::TitleMenuSet::NewProfile, confirmations, exit);
+            return ui::screens::TitleMenuScene::Make(events, ui::screens::TitleMenuSet::NewProfile, confirmations, exit);
         });
-        m_Pages.replace(std::string(ui::screens::ConfirmScene::Movie), [confirmations](GPointer<const char>)
+        pages.Replace(std::string(ui::screens::ConfirmScene::Movie), [confirmations](GPointer<const char>)
         {
-            return ui::screens::ConfirmScene::make(*confirmations);
+            return ui::screens::ConfirmScene::Make(*confirmations);
         });
-        m_Pages.replace(std::string(ui::screens::OptionsMenuScene::Movie), [](GPointer<const char>)
+        pages.Replace(std::string(ui::screens::OptionsMenuScene::Movie), [](GPointer<const char>)
         {
-            return ui::screens::OptionsMenuScene::make();
+            return ui::screens::OptionsMenuScene::Make();
         });
-        const std::shared_ptr<ui::options::OptionPage> modsPage = m_Options.page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
+        const std::shared_ptr<ui::options::OptionPage> modsPage = options.Page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;
-        m_Mods.start();
+        mods.Start();
     }
 
     Runtime::~Runtime() = default;

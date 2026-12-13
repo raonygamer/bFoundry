@@ -13,26 +13,26 @@ namespace foundry::input
         constexpr std::string_view Section = "keys";
     }
 
-    KeyboardMapping::KeyboardMapping(const DesktopKeys& keys, const KeyboardSettings& settings, Settings& file) :
-        m_Keys(keys),
-        m_Settings(settings),
-        m_File(file)
+    KeyboardMapping::KeyboardMapping(const DesktopKeys& desktopKeys, const KeyboardSettings& keyboardSettings, Settings& settingsFile) :
+        keys(desktopKeys),
+        settings(keyboardSettings),
+        file(settingsFile)
     {
-        auto layout = std::make_shared<Layout>();
-        for (std::size_t i = 0; i < layout->size(); i++)
+        auto parsed = std::make_shared<Layout>();
+        for (std::size_t i = 0; i < parsed->size(); i++)
         {
-            (*layout)[i] = parse(m_File.text(Section, KeyboardLayout::Actions[i].ID, KeyboardLayout::Actions[i].Defaults));
+            (*parsed)[i] = Parse(file.Text(Section, KeyboardLayout::Actions[i].ID, KeyboardLayout::Actions[i].Defaults));
         }
-        publish(std::move(layout));
+        Publish(std::move(parsed));
     }
 
-    KeyboardMapping::Keys KeyboardMapping::parse(std::string_view list)
+    KeyboardMapping::Keys KeyboardMapping::Parse(std::string_view list)
     {
         Keys keys;
         while (!list.empty())
         {
             const std::size_t comma = list.find(',');
-            if (const KeyCode key = DesktopKeys::code(list.substr(0, comma)))
+            if (const KeyCode key = DesktopKeys::Code(list.substr(0, comma)))
             {
                 keys.push_back(key);
             }
@@ -45,64 +45,64 @@ namespace foundry::input
         return keys;
     }
 
-    KeyboardMapping::Layout KeyboardMapping::defaults()
+    KeyboardMapping::Layout KeyboardMapping::GetDefaults()
     {
         Layout layout;
         for (std::size_t i = 0; i < layout.size(); i++)
         {
-            layout[i] = parse(KeyboardLayout::Actions[i].Defaults);
+            layout[i] = Parse(KeyboardLayout::Actions[i].Defaults);
         }
         return layout;
     }
 
-    std::string KeyboardMapping::join(const Keys& keys, bool labelled) const
+    std::string KeyboardMapping::Join(const Keys& actionKeys, bool labelled) const
     {
         std::string list;
-        for (const KeyCode key : keys)
+        for (const KeyCode key : actionKeys)
         {
             if (!list.empty())
             {
                 list += ',';
             }
-            list += labelled ? m_Keys.label(key) : std::string(DesktopKeys::name(key));
+            list += labelled ? keys.Label(key) : std::string(DesktopKeys::Name(key));
         }
         return list;
     }
 
-    std::shared_ptr<const KeyboardMapping::Layout> KeyboardMapping::snapshot() const
+    std::shared_ptr<const KeyboardMapping::Layout> KeyboardMapping::GetSnapshot() const
     {
-        std::scoped_lock lock(m_LayoutMutex);
-        return m_Layout;
+        std::scoped_lock lock(layoutMutex);
+        return layout;
     }
 
-    void KeyboardMapping::publish(std::shared_ptr<const Layout> layout)
+    void KeyboardMapping::Publish(std::shared_ptr<const Layout> replacement)
     {
-        std::scoped_lock lock(m_LayoutMutex);
-        m_Layout = std::move(layout);
+        std::scoped_lock lock(layoutMutex);
+        layout = std::move(replacement);
     }
 
-    void KeyboardMapping::store(std::size_t action, Keys keys)
+    void KeyboardMapping::Store(std::size_t action, Keys actionKeys)
     {
-        auto updated = std::make_shared<Layout>(*snapshot());
-        m_File.setText(Section, KeyboardLayout::Actions[action].ID, join(keys, false));
-        (*updated)[action] = std::move(keys);
-        publish(std::move(updated));
-        m_Revision.fetch_add(1, std::memory_order_relaxed);
+        auto updated = std::make_shared<Layout>(*GetSnapshot());
+        file.SetText(Section, KeyboardLayout::Actions[action].ID, Join(actionKeys, false));
+        (*updated)[action] = std::move(actionKeys);
+        Publish(std::move(updated));
+        revision.fetch_add(1, std::memory_order_relaxed);
     }
 
-    void KeyboardMapping::change(std::size_t action, KeyCode key, std::int32_t slot)
+    void KeyboardMapping::Change(std::size_t action, KeyCode key, std::int32_t slot)
     {
         if (action >= KeyboardLayout::ActionCount || slot < 0 || slot > 1)
         {
             return;
         }
-        if (key != 0 && (DesktopKeys::name(key).empty() || (KeyboardLayout::Actions[action].Button == KeyboardLayout::RuntimeKey && DesktopKeys::mouse(key))))
+        if (key != 0 && (DesktopKeys::Name(key).empty() || (KeyboardLayout::Actions[action].Button == KeyboardLayout::RuntimeKey && DesktopKeys::IsMouse(key))))
         {
             return;
         }
         {
-            std::scoped_lock lock(m_Edit);
-            const Keys& current = (*snapshot())[action];
+            std::scoped_lock lock(edit);
+            const Keys& current = (*GetSnapshot())[action];
             std::array<KeyCode, 2> slots = {};
             std::copy_n(current.begin(), std::min(current.size(), slots.size()), slots.begin());
             if (key == slots[1 - slot])
@@ -110,73 +110,73 @@ namespace foundry::input
                 slots[1 - slot] = 0;
             }
             slots[slot] = key;
-            Keys keys;
+            Keys actionKeys;
             for (const KeyCode code : slots)
             {
                 if (code != 0)
                 {
-                    keys.push_back(code);
+                    actionKeys.push_back(code);
                 }
             }
-            store(action, std::move(keys));
+            Store(action, std::move(actionKeys));
         }
-        m_File.save();
+        file.Save();
     }
 
-    void KeyboardMapping::clear(std::size_t action)
+    void KeyboardMapping::Clear(std::size_t action)
     {
         if (action >= KeyboardLayout::ActionCount)
         {
             return;
         }
         {
-            std::scoped_lock lock(m_Edit);
-            store(action, {});
+            std::scoped_lock lock(edit);
+            Store(action, {});
         }
-        m_File.save();
+        file.Save();
     }
 
-    void KeyboardMapping::reset()
+    void KeyboardMapping::Reset()
     {
-        std::scoped_lock lock(m_Edit);
+        std::scoped_lock lock(edit);
         for (const KeyboardAction& action : KeyboardLayout::Actions)
         {
-            m_File.setText(Section, action.ID, action.Defaults);
+            file.SetText(Section, action.ID, action.Defaults);
         }
-        publish(std::make_shared<Layout>(defaults()));
-        m_Revision.fetch_add(1, std::memory_order_relaxed);
+        Publish(std::make_shared<Layout>(GetDefaults()));
+        revision.fetch_add(1, std::memory_order_relaxed);
     }
 
-    bool KeyboardMapping::bound(std::string_view id, KeyCode key) const
+    bool KeyboardMapping::IsBound(std::string_view id, KeyCode key) const
     {
-        const auto layout = snapshot();
-        for (std::size_t i = 0; i < layout->size(); i++)
+        const auto current = GetSnapshot();
+        for (std::size_t i = 0; i < current->size(); i++)
         {
             if (KeyboardLayout::Actions[i].ID == id)
             {
-                return std::ranges::find((*layout)[i], key) != (*layout)[i].end();
+                return std::ranges::find((*current)[i], key) != (*current)[i].end();
             }
         }
         return false;
     }
 
-    std::string KeyboardMapping::labels(std::size_t action) const
+    std::string KeyboardMapping::Labels(std::size_t action) const
     {
-        const auto layout = snapshot();
-        return action < layout->size() ? join((*layout)[action], true) : std::string();
+        const auto current = GetSnapshot();
+        return action < current->size() ? Join((*current)[action], true) : std::string();
     }
 
-    std::string KeyboardMapping::buttonKey(std::int32_t button) const
+    std::string KeyboardMapping::ButtonKey(std::int32_t button) const
     {
-        const auto layout = snapshot();
-        for (std::size_t i = 0; i < layout->size(); i++)
+        const auto current = GetSnapshot();
+        for (std::size_t i = 0; i < current->size(); i++)
         {
-            const Keys& keys = (*layout)[i];
-            if (KeyboardLayout::Actions[i].Button != button || keys.empty())
+            const Keys& actionKeys = (*current)[i];
+            if (KeyboardLayout::Actions[i].Button != button || actionKeys.empty())
             {
                 continue;
             }
-            std::string text = keys.front() == keys::Escape ? "Esc" : m_Keys.label(keys.front());
+            std::string text = actionKeys.front() == keys::Escape ? "Esc" : keys.Label(actionKeys.front());
             std::ranges::transform(text, text.begin(), [](unsigned char c)
             {
                 return static_cast<char>(std::toupper(c));
@@ -186,30 +186,30 @@ namespace foundry::input
         return {};
     }
 
-    bool KeyboardMapping::anyHeld() const
+    bool KeyboardMapping::IsAnyHeld() const
     {
-        const auto layout = snapshot();
-        return std::ranges::any_of(*layout, [this](const Keys& keys)
+        const auto current = GetSnapshot();
+        return std::ranges::any_of(*current, [this](const Keys& actionKeys)
         {
-            return std::ranges::any_of(keys, [this](KeyCode key)
+            return std::ranges::any_of(actionKeys, [this](KeyCode key)
             {
-                return m_Keys.held(key);
+                return keys.Held(key);
             });
         });
     }
 
-    KeyboardSample KeyboardMapping::sample(bool playing, bool menu, bool typing) const
+    KeyboardSample KeyboardMapping::Sample(bool playing, bool menu, bool typing) const
     {
         KeyboardSample result;
-        const auto layout = snapshot();
+        const auto current = GetSnapshot();
         bool walk = false;
         std::array<std::int32_t, 8> directions = {};
-        for (std::size_t i = 0; i < layout->size(); i++)
+        for (std::size_t i = 0; i < current->size(); i++)
         {
             const std::int32_t button = KeyboardLayout::Actions[i].Button;
-            const bool held = std::ranges::any_of((*layout)[i], [&](KeyCode key)
+            const bool held = std::ranges::any_of((*current)[i], [&](KeyCode key)
             {
-                return !(menu && key == keys::Delete) && (playing || !DesktopKeys::wheel(key)) && m_Keys.held(key);
+                return !(menu && key == keys::Delete) && (playing || !DesktopKeys::IsWheel(key)) && keys.Held(key);
             });
             if (!held)
             {
@@ -248,7 +248,7 @@ namespace foundry::input
             }
         }
         constexpr float Full = 32767.f;
-        const float scale = walk ? m_Settings.walkMultiplier() : 1.f;
+        const float scale = walk ? settings.GetWalkMultiplier() : 1.f;
         result.Pad.LeftX = static_cast<std::int16_t>((directions[3] - directions[2]) * scale * Full);
         result.Pad.LeftY = static_cast<std::int16_t>((directions[0] - directions[1]) * scale * Full);
         result.Pad.RightX = static_cast<std::int16_t>((directions[7] - directions[6]) * Full);

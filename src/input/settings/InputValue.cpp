@@ -8,7 +8,7 @@ namespace foundry::input
 {
     namespace
     {
-        std::int32_t stepRange(std::int32_t value, std::int32_t first, std::int32_t last, std::int32_t increment, std::int32_t step)
+        std::int32_t StepRange(std::int32_t value, std::int32_t first, std::int32_t last, std::int32_t increment, std::int32_t step)
         {
             const std::int32_t count = (last - first) / increment + 1;
             const std::int32_t index = (std::clamp(value, first, last) - first) / increment;
@@ -16,7 +16,7 @@ namespace foundry::input
         }
     }
 
-    double InputValue::validate(double value) const noexcept
+    double InputValue::Validate(double value) const noexcept
     {
         if (!std::isfinite(value))
         {
@@ -35,7 +35,7 @@ namespace foundry::input
         }
     }
 
-    std::string InputValue::describe(double& value, std::int32_t step) const
+    std::string InputValue::Describe(double& value, std::int32_t step) const
     {
         switch (Display)
         {
@@ -43,7 +43,7 @@ namespace foundry::input
             std::int32_t shown = static_cast<std::int32_t>(std::lround(std::clamp(value * 50., 1., 200.)));
             if (step != 0)
             {
-                shown = stepRange(shown, 1, 200, 1, step);
+                shown = StepRange(shown, 1, 200, 1, step);
                 value = shown / 50.;
             }
             return std::format("{:.1f}", shown / 10.);
@@ -52,7 +52,7 @@ namespace foundry::input
             if (step != 0)
             {
                 const auto hundredths = static_cast<std::int32_t>(std::lround((value > 0. ? value : RetailDeadZone) * 100.));
-                value = stepRange(hundredths, 1, 100, 1, step) / 100.;
+                value = StepRange(hundredths, 1, 100, 1, step) / 100.;
             }
             return value == 0. ? std::format("{:.2f} (DEFAULT)", RetailDeadZone) : std::format("{:.2f}", value);
         case Format::Toggle:
@@ -64,7 +64,7 @@ namespace foundry::input
         case Format::Percent:
             if (step != 0)
             {
-                value = stepRange(static_cast<std::int32_t>(value), Minimum, Maximum, Increment, step);
+                value = StepRange(static_cast<std::int32_t>(value), Minimum, Maximum, Increment, step);
             }
             return std::format("{}%", static_cast<std::int32_t>(value));
         }

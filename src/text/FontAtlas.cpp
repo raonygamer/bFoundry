@@ -20,18 +20,18 @@ namespace foundry::text
         constexpr std::uint32_t Planes = 4;
 
         // A point's coordinate in texels, as the record keeps it.
-        std::uint32_t coordinate(float value)
+        std::uint32_t Coordinate(float value)
         {
             return static_cast<std::uint32_t>(std::clamp(std::lround((value + 1.0f) * 128.0f), 0l, 65535l));
         }
 
-        std::uint32_t alignUp(std::uint32_t value, std::uint32_t alignment)
+        std::uint32_t AlignUp(std::uint32_t value, std::uint32_t alignment)
         {
             return (value + alignment - 1) / alignment * alignment;
         }
 
         // The byte of a word that the material's sample returns as component plane.
-        std::uint32_t planeShift(std::uint32_t plane)
+        std::uint32_t PlaneShift(std::uint32_t plane)
         {
             return plane == 3 ? 24 : (2 - plane) * 8;
         }
@@ -57,14 +57,14 @@ namespace foundry::text
         class TilePacker
         {
         public:
-            explicit TilePacker(std::uint32_t width) :
-                m_Width(width)
+            explicit TilePacker(std::uint32_t planeWidth) :
+                width(planeWidth)
             {
             }
 
-            bool place(std::uint32_t width, std::uint32_t height, Placement& placement)
+            bool Place(std::uint32_t tileWidth, std::uint32_t tileHeight, Placement& placement)
             {
-                if (width > m_Width)
+                if (tileWidth > width)
                 {
                     return false;
                 }
@@ -72,29 +72,29 @@ namespace foundry::text
                 std::uint32_t bestBottom = ~0u;
                 for (std::uint32_t plane = 0; plane < Planes; ++plane)
                 {
-                    const Shelf& shelf = m_Shelves[plane];
-                    const std::uint32_t bottom = shelf.X + width <= m_Width ? std::max(shelf.Y + shelf.Height, shelf.Y + height) : shelf.Y + shelf.Height + height;
+                    const Shelf& shelf = shelves[plane];
+                    const std::uint32_t bottom = shelf.X + tileWidth <= width ? std::max(shelf.Y + shelf.Height, shelf.Y + tileHeight) : shelf.Y + shelf.Height + tileHeight;
                     if (bottom < bestBottom)
                     {
                         best = plane;
                         bestBottom = bottom;
                     }
                 }
-                Shelf& shelf = m_Shelves[best];
-                if (shelf.X + width > m_Width)
+                Shelf& shelf = shelves[best];
+                if (shelf.X + tileWidth > width)
                 {
                     shelf = { 0, shelf.Y + shelf.Height, 0 };
                 }
                 placement = { shelf.X, shelf.Y, best };
-                shelf.X += width;
-                shelf.Height = std::max(shelf.Height, height);
-                m_Height = std::max(m_Height, bestBottom);
+                shelf.X += tileWidth;
+                shelf.Height = std::max(shelf.Height, tileHeight);
+                height = std::max(height, bestBottom);
                 return true;
             }
 
-            std::uint32_t height() const noexcept
+            std::uint32_t GetHeight() const noexcept
             {
-                return m_Height;
+                return height;
             }
 
         private:
@@ -105,13 +105,13 @@ namespace foundry::text
                 std::uint32_t Height = 0;
             };
 
-            std::uint32_t m_Width;
-            std::uint32_t m_Height = 0;
-            std::array<Shelf, Planes> m_Shelves = {};
+            std::uint32_t width;
+            std::uint32_t height = 0;
+            std::array<Shelf, Planes> shelves = {};
         };
 
         // Each level after the first, the average of each 2x2 block of the last, byte by byte.
-        void appendLevels(std::vector<std::uint32_t>& data, std::uint32_t width, std::uint32_t height, std::uint32_t levels)
+        void AppendLevels(std::vector<std::uint32_t>& data, std::uint32_t width, std::uint32_t height, std::uint32_t levels)
         {
             std::size_t source = 0;
             for (std::uint32_t level = 1; level < levels; ++level)
@@ -149,11 +149,11 @@ namespace foundry::text
         }
     }
 
-    std::unique_ptr<FontAtlas> FontAtlas::create(const FontSource& source, const FontFace& face, std::uint32_t scale)
+    std::unique_ptr<FontAtlas> FontAtlas::Create(const FontSource& source, const FontFace& face, std::uint32_t scale)
     {
         const auto w = static_cast<std::uint32_t>(source.Width);
         const auto h = static_cast<std::uint32_t>(source.Height);
-        const float baseline = source.baseline();
+        const float baseline = source.GetBaseline();
         const float scaleX = static_cast<float>(w) / source.ScaleX;
         const float scaleY = static_cast<float>(h) / source.ScaleY;
         std::unique_ptr<FontAtlas> atlas(new FontAtlas(source));
@@ -173,7 +173,7 @@ namespace foundry::text
         {
             const GlyphCell& cell = glyph.Cell;
             GlyphInk ink;
-            if (!cell.W || reserved.contains(cell) || !face.glyph(code, ink) || !face.curves(ink.Index, segments) || !(ink.Right > ink.Left && ink.Bottom > ink.Top))
+            if (!cell.W || reserved.contains(cell) || !face.Glyph(code, ink) || !face.Curves(ink.Index, segments) || !(ink.Right > ink.Left && ink.Bottom > ink.Top))
             {
                 continue;
             }
@@ -182,7 +182,7 @@ namespace foundry::text
             const float originX = static_cast<float>(cell.X) + left;
             const float originY = static_cast<float>(cell.Y) + top;
             reserved.insert(cell);
-            atlas->m_Batch.add(cell);
+            atlas->batch.Add(cell);
             Outlined& item = outlined.emplace_back(cell, std::vector<Quadratic>(), static_cast<std::uint32_t>(records.size()));
             records.push_back(0);
             records.push_back(static_cast<std::uint32_t>(segments.size()));
@@ -195,13 +195,13 @@ namespace foundry::text
                 const Quadratic& placed = item.Curves.emplace_back(texels(curve.Start), texels(curve.Control), texels(curve.End));
                 for (const CurvePoint& point : { placed.Start, placed.Control, placed.End })
                 {
-                    records.push_back(coordinate(point.X) | coordinate(point.Y) << 16);
+                    records.push_back(Coordinate(point.X) | Coordinate(point.Y) << 16);
                 }
             }
             const auto [first, last] = source.Letters.equal_range(cell);
             for (auto it = first; it != last; ++it)
             {
-                atlas->m_Spacing.add(it->second, source, cell, left + ink.Left * scaleX, left + ink.Right * scaleX);
+                atlas->spacing.Add(it->second, source, cell, left + ink.Left * scaleX, left + ink.Right * scaleX);
             }
         }
         if (outlined.empty())
@@ -225,25 +225,25 @@ namespace foundry::text
             const std::uint32_t alignment = 2 * scale;
             const auto tileSize = [&](int extent)
             {
-                return alignUp((static_cast<std::uint32_t>(extent) + 2 * TileMargin) * scale, alignment);
+                return AlignUp((static_cast<std::uint32_t>(extent) + 2 * TileMargin) * scale, alignment);
             };
-            for (std::uint32_t candidate = alignUp(w, alignment); candidate <= MostSize && !width; candidate *= 2)
+            for (std::uint32_t candidate = AlignUp(w, alignment); candidate <= MostSize && !width; candidate *= 2)
             {
                 const std::size_t linearEnd = static_cast<std::size_t>(1 + h) * candidate + std::size_t{ w } * h + records.size();
-                const auto top = static_cast<std::uint32_t>(alignUp(static_cast<std::uint32_t>((linearEnd + candidate - 1) / candidate), alignment));
+                const auto top = static_cast<std::uint32_t>(AlignUp(static_cast<std::uint32_t>((linearEnd + candidate - 1) / candidate), alignment));
                 TilePacker packer(candidate);
                 bool placed = true;
                 for (const std::uint32_t i : order)
                 {
-                    placed = placed && packer.place(tileSize(outlined[i].Cell.W), tileSize(outlined[i].Cell.H), placements[i]);
+                    placed = placed && packer.Place(tileSize(outlined[i].Cell.W), tileSize(outlined[i].Cell.H), placements[i]);
                 }
-                const std::uint32_t total = alignUp(top + packer.height(), alignment);
+                const std::uint32_t total = AlignUp(top + packer.GetHeight(), alignment);
                 if (placed && total <= MostSize)
                 {
                     width = candidate;
                     rows = total;
                     cacheTop = top;
-                    atlas->m_Scale = scale;
+                    atlas->scale = scale;
                 }
             }
         }
@@ -251,12 +251,12 @@ namespace foundry::text
         {
             return nullptr;
         }
-        scale = atlas->m_Scale;
+        scale = atlas->scale;
         const auto shift = static_cast<std::uint32_t>(std::countr_zero(scale));
-        std::vector<std::uint32_t>& data = atlas->m_Texels;
+        std::vector<std::uint32_t>& data = atlas->texels;
         data.assign(static_cast<std::size_t>(width) * rows, 0);
         data[0] = w | h << 16;
-        data[1] = atlas->m_Batch.tileExtent() | shift << 16;
+        data[1] = atlas->batch.GetTileExtent() | shift << 16;
         for (std::size_t i = 0; i < source.Pixels.size(); ++i)
         {
             const BitmapPixel& p = source.Pixels[i];
@@ -288,26 +288,26 @@ namespace foundry::text
             {
                 return CurvePoint{ (point.X - originX) * static_cast<float>(scale), (point.Y - originY) * static_cast<float>(scale) };
             };
-            raster.reset(tileWidth, tileHeight);
+            raster.Reset(tileWidth, tileHeight);
             for (const Quadratic& curve : item.Curves)
             {
-                raster.quadratic(toTile(curve.Start), toTile(curve.Control), toTile(curve.End));
+                raster.Quadratic(toTile(curve.Start), toTile(curve.Control), toTile(curve.End));
             }
-            raster.resolve();
-            const std::uint32_t byte = planeShift(placement.Plane);
+            raster.Resolve();
+            const std::uint32_t byte = PlaneShift(placement.Plane);
             for (std::uint32_t y = 0; y < tileHeight; ++y)
             {
                 std::uint32_t* row = data.data() + static_cast<std::size_t>(tileY + y) * width + tileX;
                 for (std::uint32_t x = 0; x < tileWidth; ++x)
                 {
-                    row[x] |= static_cast<std::uint32_t>(std::lround(raster.coverage(x, y) * 255.0f)) << byte;
+                    row[x] |= static_cast<std::uint32_t>(std::lround(raster.Coverage(x, y) * 255.0f)) << byte;
                 }
             }
         }
-        atlas->m_Levels = shift + 2;
-        appendLevels(data, width, rows, atlas->m_Levels);
-        atlas->m_Width = width;
-        atlas->m_Height = rows;
+        atlas->levels = shift + 2;
+        AppendLevels(data, width, rows, atlas->levels);
+        atlas->width = width;
+        atlas->height = rows;
         return atlas;
     }
 }

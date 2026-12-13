@@ -64,45 +64,45 @@ namespace foundry
         public:
             virtual ~Source() = default;
 
-            virtual bool language(const Language& language) = 0;
+            virtual bool AddLanguage(const Language& language) = 0;
             // The English texts of keys named after the giver.
-            virtual bool keys(std::span<const TextEntry> keys) = 0;
+            virtual bool Keys(std::span<const TextEntry> keys) = 0;
             // Where givers translate a key alike, the higher priority's wins.
-            virtual bool translations(std::string_view language, std::span<const TextEntry> translations, int priority) = 0;
-            virtual bool resources(std::string_view language, std::span<const TextResource> resources, int priority) = 0;
+            virtual bool Translations(std::string_view language, std::span<const TextEntry> translations, int priority) = 0;
+            virtual bool Resources(std::string_view language, std::span<const TextResource> resources, int priority) = 0;
             // Adds what a JSON file in the giver's directory gives, all or nothing: its
             // "languages" ({"id", "display_name", "fallback", "domains"}), "keys",
             // "translations" by language, "resources" ({"language", "key", "domain",
             // "path"}) and "priority".
-            virtual bool asset(const std::filesystem::path& relative) = 0;
+            virtual bool Asset(const std::filesystem::path& relative) = 0;
             // Forgets what it gave.
-            virtual void clear() = 0;
+            virtual void Clear() = 0;
         };
 
         virtual ~I18n() = default;
 
         // A giver named id, as a mod's ID, whose files are in directory; none where id gives
         // already.
-        virtual std::unique_ptr<Source> attach(std::string_view id, const std::filesystem::path& directory) const = 0;
+        virtual std::unique_ptr<Source> Attach(std::string_view id, const std::filesystem::path& directory) const = 0;
 
         // The languages there are, with what each has.
-        virtual std::vector<Language> languages() const = 0;
+        virtual std::vector<Language> GetLanguages() const = 0;
         // The language the player chose, as the options do: a tag, or "auto" for the
         // system's. False where there is no such language.
-        virtual bool select(std::string_view language) const = 0;
+        virtual bool Select(std::string_view language) const = 0;
         // The language the texts are shown in.
-        virtual std::string selected() const = 0;
-        virtual bool hasKey(std::string_view key) const = 0;
-        virtual bool hasTranslation(std::string_view language, std::string_view key) const = 0;
+        virtual std::string GetSelected() const = 0;
+        virtual bool HasKey(std::string_view key) const = 0;
+        virtual bool HasTranslation(std::string_view language, std::string_view key) const = 0;
         // key's text in language, or the one shown where it is empty, with arguments in it;
         // key itself where there is no such key.
-        virtual std::string text(std::string_view language, std::string_view key, std::span<const TextArgument> arguments = {}) const = 0;
+        virtual std::string Text(std::string_view language, std::string_view key, std::span<const TextArgument> arguments = {}) const = 0;
         // The path of key's resource of kind in language, or the one shown; empty where none.
-        virtual std::string resource(std::string_view language, std::string_view key, TextDomain kind) const = 0;
+        virtual std::string Resource(std::string_view language, std::string_view key, TextDomain kind) const = 0;
         // text as the runtime shows it: a key's text, or English text with the phrases the
         // texts translate in their place; in capitals where caps is set.
-        virtual std::string caption(std::string_view text, bool caps) const = 0;
+        virtual std::string Caption(std::string_view text, bool caps) const = 0;
         // Changes whenever the texts shown change, as when the player chooses a language.
-        virtual std::uint64_t revision() const noexcept = 0;
+        virtual std::uint64_t GetRevision() const noexcept = 0;
     };
 }

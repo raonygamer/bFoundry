@@ -89,27 +89,27 @@ namespace foundry::ui::screens
     class FOUNDRY_API MenuPageScene : public PageScene
     {
     public:
-        void prepare(black::FrontEnd& frontEnd) override;
-        void frontEndUpdate(black::FrontEnd& frontEnd) override;
-        bool release() override;
-        bool playedOut() const override;
+        void Prepare(black::FrontEnd& frontEnd) override;
+        void FrontEndUpdate(black::FrontEnd& frontEnd) override;
+        bool Release() override;
+        bool IsPlayedOut() const override;
 
     protected:
         explicit MenuPageScene(const MenuPageDesign& design);
 
-        void update(const scene::FrameTime& time, scene::SceneInput& input) override;
+        void Update(const scene::FrameTime& time, scene::SceneInput& input) override;
         // Confirm on row: whether it acted, which its sound says.
-        virtual bool confirm(black::FrontEnd& frontEnd, std::size_t row) = 0;
+        virtual bool Confirm(black::FrontEnd& frontEnd, std::size_t row) = 0;
 
         // Back: whether it acted, which its sound says. A page with nowhere to go back to
         // does nothing.
-        virtual bool goBack(black::FrontEnd&)
+        virtual bool GoBack(black::FrontEnd&)
         {
             return false;
         }
 
         // The row focused.
-        std::size_t focus() const noexcept;
+        std::size_t GetFocus() const noexcept;
 
     private:
         // A text the screen shows, as its label says: a game string asked again each frame,
@@ -141,91 +141,91 @@ namespace foundry::ui::screens
             bool Playing = false;
         };
 
-        void addLabel(scene::NodeID node, const MenuLabel& label, bool big = false);
-        void refreshLabels();
+        void AddLabel(scene::NodeID node, const MenuLabel& label, bool big = false);
+        void RefreshLabels();
         // The game's font for the texts, set as soon as the game has it.
-        bool setFont();
+        bool SetFont();
         // The rulers where Main's frame puts them, and the logo, rows and prompts with the
         // ruler_ line 2.
-        void showRulers();
+        void ShowRulers();
         // Plays the rows' clips and the Scan by frames of the movie.
-        void advance(float frames);
+        void Advance(float frames);
         // The rows as their clips show them, as TextAnim shows them, scrolled to the focus.
-        void showRows();
+        void ShowRows();
         // TextAnim's markers, around the rows shown, and the title where they trace it.
-        void showMarkers();
+        void ShowMarkers();
         // The title as TextAnim shows it, and its flash.
-        void showTitle();
+        void ShowTitle();
         // How many rows the view shows, once laid out.
-        std::size_t rowsShown() const;
+        std::size_t GetRowsShown() const;
         // The selector as Main's frame and the focused row put it.
-        void showSelector();
+        void ShowSelector();
         // How far the selector and the rows' scroll have glided to the focus, 0 to 1: by the
         // focused row's clip, over its 10th frame (InterpSelector), whole once it is there.
-        float glide() const noexcept;
+        float GetGlide() const noexcept;
         // Moves the focus by step, wrapping.
-        void move(std::ptrdiff_t step);
+        void Move(std::ptrdiff_t step);
         // BkMenuButton's HighLight and UnHighLight: plays row's clip toward white or back.
-        static void highlight(Row& row) noexcept;
-        static void unhighlight(Row& row) noexcept;
+        static void Highlight(Row& row) noexcept;
+        static void Unhighlight(Row& row) noexcept;
 
-        std::size_t m_Focus = 0;
+        std::size_t focus = 0;
 
         // A ruler's holder, standing at its side of the window at rest, and how far across it
         // stands from the ruler's point there.
-        struct Ruler
+        struct RulerHolder
         {
             scene::NodeID Holder;
             float Across = 0.f;
         };
 
-        std::vector<Label> m_Labels;
-        std::vector<Row> m_Rows;
+        std::vector<Label> labels;
+        std::vector<Row> rows;
         // The Rolling number& bar's, then the ruler_ line 2's.
-        std::array<Ruler, 2> m_Rulers;
+        std::array<RulerHolder, 2> rulers;
         // The menu and the prompts, which the ruler_ line 2 carries.
-        scene::NodeID m_Page;
+        scene::NodeID page;
         // What shows of the rows, and what moves up as they scroll.
-        scene::NodeID m_RowsView;
-        scene::NodeID m_RowsNode;
+        scene::NodeID rowsView;
+        scene::NodeID rowsNode;
         // The rows themselves, over the selector.
-        scene::NodeID m_RowList;
-        scene::NodeID m_Markers;
+        scene::NodeID rowList;
+        scene::NodeID markers;
         // The one along the box's top and left, then the one down its right and along its
         // bottom.
-        std::array<scene::NodeID, 2> m_MarkerNodes;
+        std::array<scene::NodeID, 2> markerNodes;
         // Each marker's sweep across and down, from its path in the movie.
-        std::array<std::array<animation::MenuSweepAxis, 2>, 2> m_Sweeps;
+        std::array<std::array<animation::MenuSweepAxis, 2>, 2> sweeps;
         // The first row shown.
-        std::size_t m_FirstRow = 0;
+        std::size_t firstRow = 0;
         // Where the rows' scroll glides from, once placed: where it stood as the focus last
         // moved; and where it stands.
-        std::optional<float> m_ScrollFrom;
-        float m_Scroll = 0.f;
-        scene::NodeID m_Selector;
+        std::optional<float> scrollFrom;
+        float scroll = 0.f;
+        scene::NodeID selector;
         // Where the selector glides from, down the rows, once placed: where it stood as the
         // focus last moved (BkMenuList's mSelectorPrevY).
-        std::optional<float> m_SelectorFrom;
-        float m_SelectorTop = 0.f;
+        std::optional<float> selectorFrom;
+        float selectorTop = 0.f;
         // The Scan's frame, and whether it plays.
-        float m_Scan = 0.f;
-        bool m_Scanning = false;
-        bool m_HasFont = false;
-        float m_RowPitch;
-        MenuTextAnim m_TextAnim;
+        float scan = 0.f;
+        bool scanning = false;
+        bool hasFont = false;
+        float rowPitch;
+        MenuTextAnim textAnim;
         // The title, where there is one, and its flash over it: the box and the squares that
         // sweep across it.
-        scene::NodeID m_Title;
-        scene::NodeID m_TitleFlash;
-        scene::NodeID m_FlashBox;
-        std::array<scene::NodeID, 5> m_FlashSquares;
-        MenuRulers m_RulerMotion;
-        bool m_MarkersTraceTitle;
+        scene::NodeID title;
+        scene::NodeID titleFlash;
+        scene::NodeID flashBox;
+        std::array<scene::NodeID, 5> flashSquares;
+        MenuRulers rulerMotion;
+        bool markersTraceTitle;
         // Milliseconds of the movie played since it opened, or since it was let go.
-        float m_Played = 0.f;
+        float played = 0.f;
         // TextAnim's frame, which plays on from the page's start, let go or not.
-        float m_TextFrame = 0.f;
-        bool m_OpenSounded = false;
-        bool m_Released = false;
+        float textFrame = 0.f;
+        bool openSounded = false;
+        bool released = false;
     };
 }

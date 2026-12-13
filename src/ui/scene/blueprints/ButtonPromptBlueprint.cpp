@@ -16,7 +16,7 @@ namespace foundry::ui::scene
         constexpr std::int32_t BackButton = 1;
         constexpr std::int32_t PadUp = 8;
 
-        ButtonPromptBlueprint prompt(std::int32_t button, std::string key, std::string label)
+        ButtonPromptBlueprint Prompt(std::int32_t button, std::string key, std::string label)
         {
             ButtonPromptBlueprint made;
             made.Button = button;
@@ -26,43 +26,43 @@ namespace foundry::ui::scene
         }
     }
 
-    ButtonPromptBlueprint ButtonPromptBlueprint::select(std::string label)
+    ButtonPromptBlueprint ButtonPromptBlueprint::Select(std::string label)
     {
-        return prompt(PadUp, "K:UP+DOWN", std::move(label));
+        return Prompt(PadUp, "K:UP+DOWN", std::move(label));
     }
 
-    ButtonPromptBlueprint ButtonPromptBlueprint::confirm(std::string label)
+    ButtonPromptBlueprint ButtonPromptBlueprint::Confirm(std::string label)
     {
-        return prompt(ConfirmButton, "K:ENTER", std::move(label));
+        return Prompt(ConfirmButton, "K:ENTER", std::move(label));
     }
 
-    ButtonPromptBlueprint ButtonPromptBlueprint::back(std::string label)
+    ButtonPromptBlueprint ButtonPromptBlueprint::Back(std::string label)
     {
-        return prompt(BackButton, "K:ESCAPE", std::move(label));
+        return Prompt(BackButton, "K:ESCAPE", std::move(label));
     }
 
-    NodeID ButtonPromptBlueprint::construct(NodeTree& tree, NodeID parent) const
+    NodeID ButtonPromptBlueprint::Construct(NodeTree& tree, NodeID parent) const
     {
-        const NodeID made = tree.create(parent, "prompt");
-        Layout& layout = tree.editLayout(made);
-        layout.Width = Length::fit();
-        layout.Height = Length::fit();
-        tree.add<Stack>(made, Stack{ .Direction = Stack::Axis::Horizontal });
+        const NodeID made = tree.Create(parent, "prompt");
+        Layout& layout = tree.EditLayout(made);
+        layout.Width = Length::Fit();
+        layout.Height = Length::Fit();
+        tree.Add<Stack>(made, Stack{ .Direction = Stack::Axis::Horizontal });
 
-        const NodeID glyph = tree.create(made, "glyph");
-        Layout& glyphLayout = tree.editLayout(glyph);
-        glyphLayout.Width = Length::fixed(Slot);
-        glyphLayout.Height = Length::fit();
+        const NodeID glyph = tree.Create(made, "glyph");
+        Layout& glyphLayout = tree.EditLayout(glyph);
+        glyphLayout.Width = Length::Fixed(Slot);
+        glyphLayout.Height = Length::Fit();
         glyphLayout.Align = { 0.f, 0.5f };
-        tree.add<ButtonGlyph>(glyph, ButtonGlyph{ .Button = Button, .Key = Key, .Natural = Glyph, .Tint = GlyphTint });
+        tree.Add<ButtonGlyph>(glyph, ButtonGlyph{ .Button = Button, .Key = Key, .Natural = Glyph, .Tint = GlyphTint });
 
-        const NodeID label = tree.create(made, "label");
-        Layout& labelLayout = tree.editLayout(label);
-        labelLayout.Width = Length::fit();
-        labelLayout.Height = Length::fit();
+        const NodeID label = tree.Create(made, "label");
+        Layout& labelLayout = tree.EditLayout(label);
+        labelLayout.Width = Length::Fit();
+        labelLayout.Height = Length::Fit();
         labelLayout.Margin.Left = Gap;
         labelLayout.Align = { 0.f, 0.5f };
-        tree.add<Text>(label, Text{ .Value = Label, .Size = Size, .Tint = Tint, .Capitals = true });
+        tree.Add<Text>(label, Text{ .Value = Label, .Size = Size, .Tint = Tint, .Capitals = true });
         return made;
     }
 }

@@ -21,7 +21,7 @@ namespace foundry::ui::animation
         {
             float First = 0.f, Last = 0.f;
 
-            bool contains(float y) const noexcept;
+            bool Contains(float y) const noexcept;
         };
 
         struct Part
@@ -37,18 +37,18 @@ namespace foundry::ui::animation
         ClipViewport& operator=(const ClipViewport&) = delete;
         ~ClipViewport();
 
-        // Makes it the one in use, over the clips of holder.
-        void bind(GPointer<apt::CIH> holder);
+        // Makes it the one in use, over the clips of container.
+        void Bind(GPointer<apt::CIH> container);
         // Puts clip in range, its content aligned by contentX: whether it is in it now.
-        bool place(GPointer<apt::CIH> clip, Range range, float contentX = 0.f);
+        bool Place(GPointer<apt::CIH> clip, Range range, float contentX = 0.f);
 
         // Where clip is a part of the one in use, its part.
-        static const Part* find(GPointer<const apt::CIH> clip) noexcept;
+        static const Part* Find(GPointer<const apt::CIH> clip) noexcept;
 
     private:
-        static ClipViewport* s_Active;
+        static ClipViewport* Active;
 
-        GPointer<apt::CIH> m_Holder;
-        std::unordered_map<bjit::guest::Address, Part> m_Parts;
+        GPointer<apt::CIH> holder;
+        std::unordered_map<bjit::guest::Address, Part> parts;
     };
 }

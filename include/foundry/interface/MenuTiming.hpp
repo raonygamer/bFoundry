@@ -24,21 +24,21 @@ namespace foundry::interface
         // The most frames run through at once with animations off.
         static constexpr std::uint32_t MostSteps = 150;
 
-        static void setAnimations(bool playing) noexcept;
-        static bool animations() noexcept;
-        static void setSpeed(std::int32_t speed) noexcept;
-        static std::int32_t speed() noexcept;
+        static void SetAnimations(bool playing) noexcept;
+        static bool HasAnimations() noexcept;
+        static void SetSpeed(std::int32_t speed) noexcept;
+        static std::int32_t GetSpeed() noexcept;
 
         // The milliseconds Apt is to advance by, for the elapsed that passed; with
         // animations off, advances it through the page's opening or closing first.
-        std::uint32_t advance(const black::FrontEnd& frontEnd, std::uint32_t elapsed, const GFunction<void(std::uint32_t)>& aptAdvance);
+        std::uint32_t Advance(const black::FrontEnd& frontEnd, std::uint32_t elapsed, const GFunction<void(std::uint32_t)>& aptAdvance);
 
     private:
         // Whether the page's opening plays: its Main, or Main's TextAnim.
-        static bool openingPlays();
+        static bool OpeningPlays();
         // Whether a page that goes out has played out.
-        static bool playedOut();
+        static bool IsPlayedOut();
 
-        bool m_OpeningDone = false;
+        bool openingDone = false;
     };
 }

@@ -20,10 +20,10 @@ namespace foundry::display
     // it with a view of its own needs bRunner to draw a group of the game's draws with a
     // projection of their own, which it does not offer. Places its hooks where the game's
     // code is as it expects; false where it is not.
-    FOUNDRY_API bool widenView(HookGroup& hooks);
+    FOUNDRY_API bool WidenView(HookGroup& hooks);
 
     // The field of view in degrees, from LeastFieldOfView to MostFieldOfView, which the
     // hooks take up from the next frame on. Thread-safe.
-    FOUNDRY_API void setFieldOfView(int degrees);
-    FOUNDRY_API int fieldOfView() noexcept;
+    FOUNDRY_API void SetFieldOfView(int degrees);
+    FOUNDRY_API int GetFieldOfView() noexcept;
 }

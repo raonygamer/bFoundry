@@ -30,15 +30,15 @@ namespace foundry::ui::animation
         constexpr std::int32_t LastPartDepth = 11;
     }
 
-    void SelectorLayout::bind(GPointer<apt::CIH> selector, GPointer<apt::CIH> anchor)
+    void SelectorLayout::Bind(GPointer<apt::CIH> selectorClip, GPointer<apt::CIH> anchor)
     {
-        m_RowOrigin.reset();
+        rowOrigin.reset();
         // The pause menu's timeline slides Main's children one by one. Its first frame with
         // an action is the pose that takes input, before the sequence that leaves: the row
         // is measured there, so that its two columns travel together both ways.
-        if (anchor && selector && anchor->Parent == selector->Parent)
+        if (anchor && selectorClip && anchor->Parent == selectorClip->Parent)
         {
-            const GPointer<const apt::Character> page = anchor->Parent->character();
+            const GPointer<const apt::Character> page = anchor->Parent->GetCharacter();
             std::optional<float> rowX;
             for (std::uint32_t frame = 0; page && page->Frames && frame < page->Count; ++frame)
             {
@@ -55,39 +55,39 @@ namespace foundry::ui::animation
                     {
                         action = true;
                     }
-                    else if (command->placesWithMatrix() && command->Depth == static_cast<std::uint32_t>(anchor->depth()))
+                    else if (command->PlacesWithMatrix() && command->Depth == static_cast<std::uint32_t>(anchor->GetDepth()))
                     {
                         rowX = command->Transform.X;
                     }
                 }
                 if (action && rowX)
                 {
-                    m_RowOrigin = rowX;
+                    rowOrigin = rowX;
                     break;
                 }
             }
         }
-        m_Selector = selector;
-        m_Character = selector ? selector->character() : nullptr;
-        m_Poses.clear();
-        m_ArmBounds = {};
-        if (!m_Character || !m_Character->Frames || m_Character->Count <= OpenFrame)
+        selector = selectorClip;
+        character = selectorClip ? selectorClip->GetCharacter() : nullptr;
+        poses.clear();
+        armBounds = {};
+        if (!character || !character->Frames || character->Count <= OpenFrame)
         {
             return;
         }
-        m_Poses.resize(m_Character->Count);
-        for (std::uint32_t frame = 0; frame < m_Poses.size(); ++frame)
+        poses.resize(character->Count);
+        for (std::uint32_t frame = 0; frame < poses.size(); ++frame)
         {
-            Pose& pose = m_Poses[frame];
+            Pose& pose = poses[frame];
             if (frame != 0)
             {
-                pose = m_Poses[frame - 1];
+                pose = poses[frame - 1];
             }
-            const apt::TimelineFrame& commands = m_Character->Frames[frame];
+            const apt::TimelineFrame& commands = character->Frames[frame];
             for (std::uint32_t index = 0; commands.Commands && index < commands.Count; ++index)
             {
                 const GPointer<const apt::FrameCommand> command = commands.Commands[index];
-                if (command && command->placesWithMatrix() && command->Depth <= LastPartDepth && command->Depth % 2 != 0)
+                if (command && command->PlacesWithMatrix() && command->Depth <= LastPartDepth && command->Depth % 2 != 0)
                 {
                     pose[command->Depth / 2] = command->Transform;
                 }
@@ -95,43 +95,43 @@ namespace foundry::ui::animation
         }
     }
 
-    void SelectorLayout::place(const MenuFrame& frame)
+    void SelectorLayout::Place(const MenuFrame& frame)
     {
-        const GPointer<apt::CIH> selector = frame.Main->child("ButtonSelector");
-        const GPointer<const apt::Character> character = selector ? selector->character() : nullptr;
-        if (selector != m_Selector || character != m_Character)
+        const GPointer<apt::CIH> selectorClip = frame.Main->Child("ButtonSelector");
+        const GPointer<const apt::Character> selectorCharacter = selectorClip ? selectorClip->GetCharacter() : nullptr;
+        if (selectorClip != selector || selectorCharacter != character)
         {
-            bind(selector, frame.Main->child("ToggleCrouch"));
+            Bind(selectorClip, frame.Main->Child("ToggleCrouch"));
         }
-        m_Fitted = false;
-        if (!m_Poses.empty() && selector->sprite()->Frame < m_Poses.size())
+        fitted = false;
+        if (!poses.empty() && selectorClip->GetSprite()->Frame < poses.size())
         {
-            fit(frame);
+            Fit(frame);
         }
     }
 
-    void SelectorLayout::fit(const MenuFrame& frame)
+    void SelectorLayout::Fit(const MenuFrame& frame)
     {
-        const Pose& open = m_Poses[OpenFrame];
-        const float left = open[LeftTick].X;
-        const float right = open[RightTick].X;
-        if (right <= left)
+        const Pose& open = poses[OpenFrame];
+        const float innerLeft = open[LeftTick].X;
+        const float innerRight = open[RightTick].X;
+        if (innerRight <= innerLeft)
         {
             return;
         }
-        for (std::size_t side = 0; side < m_ArmBounds.size(); ++side)
+        for (std::size_t side = 0; side < armBounds.size(); ++side)
         {
-            if (m_ArmBounds[side].valid())
+            if (armBounds[side].IsValid())
             {
                 continue;
             }
-            const GPointer<apt::CIH> arm = m_Selector->childAtDepth(side == 0 ? LeftArmDepth : RightArmDepth);
+            const GPointer<apt::CIH> arm = selector->ChildAtDepth(side == 0 ? LeftArmDepth : RightArmDepth);
             if (!arm)
             {
                 return;
             }
-            m_ArmBounds[side] = frame.Geometry.localBounds(arm);
-            if (!m_ArmBounds[side].valid())
+            armBounds[side] = frame.Geometry.LocalBounds(arm);
+            if (!armBounds[side].IsValid())
             {
                 return;
             }
@@ -139,7 +139,7 @@ namespace foundry::ui::animation
         // The selector's space on the stage, which only scales and moves it.
         float origin = 0.f;
         float scale = 1.f;
-        GPointer<apt::CIH> node = m_Selector;
+        GPointer<apt::CIH> node = selector;
         for (std::uint32_t count = 0; node && count < MostParents; ++count, node = node->Parent)
         {
             const apt::Matrix& m = node->Matrix;
@@ -147,12 +147,12 @@ namespace foundry::ui::animation
             {
                 return;
             }
-            origin = m.A * origin + (node == m_Selector ? m_RowOrigin.value_or(m.X) : m.X);
+            origin = m.A * origin + (node == selector ? rowOrigin.value_or(m.X) : m.X);
             scale *= m.A;
         }
-        const float inset = ClipGeometry::stageInset();
-        const float outerLeft = open[LeftArm].X + m_ArmBounds[0].Left * open[LeftArm].A;
-        const float outerRight = open[RightArm].X + m_ArmBounds[1].Right * open[RightArm].A;
+        const float inset = ClipGeometry::GetStageInset();
+        const float outerLeft = open[LeftArm].X + armBounds[0].Left * open[LeftArm].A;
+        const float outerRight = open[RightArm].X + armBounds[1].Right * open[RightArm].A;
         const bool openLeft = origin + outerLeft * scale <= 0.f;
         const bool openRight = origin + outerRight * scale >= StageWidth;
         if (openLeft == openRight)
@@ -161,17 +161,17 @@ namespace foundry::ui::animation
         }
         const float leftEdge = (-inset - origin) / scale;
         const float rightEdge = (StageWidth + inset - origin) / scale;
-        m_Left = openLeft ? std::min(left, leftEdge + outerRight - right) : left;
-        m_Right = openRight ? std::max(right, rightEdge - (left - outerLeft)) : right;
-        const float stretch = (m_Right - m_Left) / (right - left);
+        left = openLeft ? std::min(innerLeft, leftEdge + outerRight - innerRight) : innerLeft;
+        right = openRight ? std::max(innerRight, rightEdge - (innerLeft - outerLeft)) : innerRight;
+        const float stretch = (right - left) / (innerRight - innerLeft);
         const auto map = [&](float x)
         {
-            return m_Left + (x - left) * stretch;
+            return left + (x - innerLeft) * stretch;
         };
-        const Pose& pose = m_Poses[m_Selector->sprite()->Frame];
-        for (GPointer<apt::CIH> part = m_Selector->firstChild(); part; part = part->Next)
+        const Pose& pose = poses[selector->GetSprite()->Frame];
+        for (GPointer<apt::CIH> part = selector->GetFirstChild(); part; part = part->Next)
         {
-            const std::int32_t layer = part->depth();
+            const std::int32_t layer = part->GetDepth();
             if (layer < 1 || layer > LastPartDepth || layer % 2 == 0)
             {
                 continue;
@@ -182,7 +182,7 @@ namespace foundry::ui::animation
             if (index == LeftArm || index == RightArm)
             {
                 const bool nearLeft = index == LeftArm;
-                const apt::Bounds& bounds = m_ArmBounds[index - LeftArm];
+                const apt::Bounds& bounds = armBounds[index - LeftArm];
                 const float tick = pose[nearLeft ? LeftTick : RightTick].X;
                 const float outer = authored.X + (nearLeft ? bounds.Left : bounds.Right) * authored.A;
                 const float moved = map(tick);
@@ -214,24 +214,24 @@ namespace foundry::ui::animation
                 }
             }
         }
-        m_Fitted = true;
+        fitted = true;
     }
 
-    float SelectorLayout::rightEdge(GPointer<apt::CIH> selector) const noexcept
+    float SelectorLayout::RightEdge(GPointer<apt::CIH> selectorClip) const noexcept
     {
-        if (!selector || selector != m_Selector || m_Poses.empty())
+        if (!selectorClip || selectorClip != selector || poses.empty())
         {
             return 0.f;
         }
-        return m_Fitted ? m_Right : m_Poses[OpenFrame][RightTick].X;
+        return fitted ? right : poses[OpenFrame][RightTick].X;
     }
 
-    void SelectorLayout::measure(GPointer<apt::CIH> selector, float& left, float& right) const noexcept
+    void SelectorLayout::Measure(GPointer<apt::CIH> selectorClip, float& leftTick, float& rightTick) const noexcept
     {
-        if (m_Fitted && selector == m_Selector)
+        if (fitted && selectorClip == selector)
         {
-            left = m_Left;
-            right = m_Right;
+            leftTick = left;
+            rightTick = right;
         }
     }
 }

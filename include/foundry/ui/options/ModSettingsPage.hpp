@@ -54,24 +54,24 @@ namespace foundry::ui::options
         // Shown after a number.
         std::string Suffix;
 
-        static ModSetting toggle(std::string key, std::string label, bool on = false);
-        static ModSetting range(std::string key, std::string label, std::int32_t value, std::int32_t minimum, std::int32_t maximum, std::int32_t step = 1, std::string suffix = {});
-        static ModSetting choice(std::string key, std::string label, std::vector<std::string> names, std::int32_t chosen = 0);
-        static ModSetting action(std::string key, std::string label);
-        static ModSetting status(std::string key, std::string label);
+        static ModSetting Toggle(std::string key, std::string label, bool on = false);
+        static ModSetting Range(std::string key, std::string label, std::int32_t value, std::int32_t minimum, std::int32_t maximum, std::int32_t step = 1, std::string suffix = {});
+        static ModSetting Choice(std::string key, std::string label, std::vector<std::string> names, std::int32_t chosen = 0);
+        static ModSetting Action(std::string key, std::string label);
+        static ModSetting Status(std::string key, std::string label);
         // The rows after it, up to the next tab, are on a page of their own, opened from a
         // row of the mod's page where the tab stands; a tab without rows is left out.
-        static ModSetting tab(std::string key, std::string label);
+        static ModSetting Tab(std::string key, std::string label);
 
-        bool kept() const noexcept
+        bool IsKept() const noexcept
         {
             return Kind != ModSettingKind::Action && Kind != ModSettingKind::Status && Kind != ModSettingKind::Tab;
         }
 
         // The nearest value the menu can show.
-        std::int32_t nearest(std::int32_t value) const noexcept;
+        std::int32_t Nearest(std::int32_t value) const noexcept;
         // One press of left or right, going round at either end.
-        std::int32_t stepped(std::int32_t value, int direction) const noexcept;
+        std::int32_t Stepped(std::int32_t value, int direction) const noexcept;
     };
 
     // What a page asks of its mod, on the title's thread, each frame the row shows. Any may
@@ -96,36 +96,36 @@ namespace foundry::ui::options
         // After a setting changed, by its index, on the title's thread.
         using Listener = std::function<void(std::size_t index)>;
 
-        // Adds the tab, titled title, with a row for each of settings in their order, to the
+        // Adds the tab, titled title, with a row for each of definitions in their order, to the
         // runtime's options.
-        ModSettingsPage(const ModContext& context, std::string title, std::vector<ModSetting> settings, Listener changed = {}, ModSettingHooks hooks = {});
+        ModSettingsPage(const ModContext& context, std::string title, std::vector<ModSetting> definitions, Listener listener = {}, ModSettingHooks settingHooks = {});
         ~ModSettingsPage();
         ModSettingsPage(const ModSettingsPage&) = delete;
         ModSettingsPage& operator=(const ModSettingsPage&) = delete;
 
-        std::int32_t value(std::size_t index) const noexcept;
+        std::int32_t Value(std::size_t index) const noexcept;
 
-        bool enabled(std::size_t index) const noexcept
+        bool IsEnabled(std::size_t index) const noexcept
         {
-            return value(index) != 0;
+            return Value(index) != 0;
         }
 
         // Keeps and applies a setting's value, at the nearest the menu can show: false for
         // a row that holds none.
-        bool set(std::size_t index, std::int32_t value);
+        bool Set(std::size_t index, std::int32_t value);
 
         // Every setting back to its default.
-        void restore();
+        void Restore();
 
     private:
-        void addRows(OptionPage& page, std::size_t first, std::size_t end);
-        void apply(std::size_t index, std::int32_t value);
+        void AddRows(OptionPage& page, std::size_t first, std::size_t end);
+        void Apply(std::size_t index, std::int32_t value);
 
-        std::vector<ModSetting> m_Settings;
-        Listener m_Changed;
-        ModSettingHooks m_Hooks;
-        Settings m_File;
-        std::string m_Section;
-        std::unique_ptr<std::atomic<std::int32_t>[]> m_Values;
+        std::vector<ModSetting> settings;
+        Listener changed;
+        ModSettingHooks hooks;
+        Settings file;
+        std::string section;
+        std::unique_ptr<std::atomic<std::int32_t>[]> values;
     };
 }

@@ -43,9 +43,9 @@ namespace foundry::debug
 
         // The direction it looks along the ground, in radians about the vertical, as the
         // game heads characters.
-        float heading() const noexcept;
+        float GetHeading() const noexcept;
         // The point distance ahead of it along the ground, at height.
-        std::array<float, 3> ahead(float distance, float height) const noexcept;
+        std::array<float, 3> Ahead(float distance, float height) const noexcept;
     };
 
     // Flies the world's camera away from the player in a mission: the mouse turns it, W, A, S
@@ -55,70 +55,70 @@ namespace foundry::debug
     class FOUNDRY_API FreeCamera
     {
     public:
-        // input and controls may be null, without which it does not move; held says whether
+        // hostInput and inputControls may be null, without which it does not move; sceneHeld says whether
         // a scene takes the input, while which it holds still.
-        FreeCamera(runner::Input* input, input::Controls* controls, std::function<bool()> held);
+        FreeCamera(runner::Input* hostInput, input::Controls* inputControls, std::function<bool()> sceneHeld);
         ~FreeCamera();
         FreeCamera(const FreeCamera&) = delete;
         FreeCamera& operator=(const FreeCamera&) = delete;
 
         // Hooks the camera's update and the display's lists: false where either is not found.
-        bool install(HookGroup& hooks);
+        bool Install(HookGroup& hooks);
 
         // Each frame, on the title's thread: lands where the world's camera is not the
         // player's.
-        void frame();
+        void Frame();
 
         // Whether the world's camera is the player's, which it can fly.
-        bool available() const noexcept
+        bool IsAvailable() const noexcept
         {
-            return m_Available.load(std::memory_order_relaxed);
+            return available.load(std::memory_order_relaxed);
         }
 
-        bool flying() const noexcept
+        bool IsFlying() const noexcept
         {
-            return m_Flying.load(std::memory_order_relaxed);
+            return flying.load(std::memory_order_relaxed);
         }
 
         // Takes off from where the camera is, or lands it back on the player; false where it
         // is not available.
-        bool setFlying(bool flying);
+        bool SetFlying(bool airborne);
 
         // In metres a second, before Shift's.
-        float speed() const noexcept
+        float GetSpeed() const noexcept
         {
-            return m_Speed.load(std::memory_order_relaxed);
+            return speed.load(std::memory_order_relaxed);
         }
 
-        void setSpeed(float speed) noexcept;
+        void SetSpeed(float flightSpeed) noexcept;
 
         // The world's camera's view, flying or not; none outside a mission.
-        static std::optional<CameraView> view();
+        static std::optional<CameraView> GetView();
 
     private:
         using Clock = std::chrono::steady_clock;
 
         // The display's camera, while it looks through the player's.
-        static black::GameCamera* find() noexcept;
-        void fly(black::CameraFrame& frame);
+        static black::GameCamera* Find() noexcept;
+        void Fly(black::CameraFrame& frame);
 
-        runner::Input* m_Input;
-        input::Controls* m_Controls;
-        std::function<bool()> m_Held;
-        std::atomic<bool> m_Available = false;
-        std::atomic<bool> m_Flying = false;
-        std::atomic<bool> m_Suspended = false;
-        std::atomic<float> m_Speed;
+        runner::Input* input;
+        input::Controls* controls;
+        std::function<bool()> held;
+        std::atomic<bool> available = false;
+        std::atomic<bool> flying = false;
+        std::atomic<bool> suspended = false;
+        std::atomic<float> speed;
         // Raised as it takes off, so that the flight starts from the camera.
-        std::atomic<std::uint32_t> m_Takeoff = 0;
+        std::atomic<std::uint32_t> takeoff = 0;
         // The flight, on the camera's update's thread.
-        std::uint32_t m_Flight = 0;
-        Clock::time_point m_LastStep;
-        std::array<float, 3> m_Position = {};
-        float m_Yaw = 0.f;
-        float m_Pitch = 0.f;
+        std::uint32_t flight = 0;
+        Clock::time_point lastStep;
+        std::array<float, 3> position = {};
+        float yaw = 0.f;
+        float pitch = 0.f;
         // The signs of the camera's right and up axes, as the game's matrices are handed.
-        float m_Hand = 1.f;
-        float m_UpSign = 1.f;
+        float hand = 1.f;
+        float upSign = 1.f;
     };
 }

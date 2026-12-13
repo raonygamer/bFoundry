@@ -52,31 +52,31 @@ namespace foundry::interface
         // there is no artwork.
         explicit PromptAtlas(const std::filesystem::path& assets)
         {
-            load(assets);
+            Load(assets);
         }
 
         PromptAtlas(const PromptAtlas&) = delete;
         PromptAtlas& operator=(const PromptAtlas&) = delete;
 
-        bool loaded() const noexcept
+        bool IsLoaded() const noexcept
         {
-            return !m_Pixels.empty() || m_Texture;
+            return !pixels.empty() || texture;
         }
 
         // The image named name, as 1 plus its index, or 0.
-        std::uint32_t find(std::string_view name) const noexcept;
+        std::uint32_t Find(std::string_view name) const noexcept;
 
         // The character that shows the image named name in text, as UTF-8, or empty.
-        std::string_view character(std::string_view name) const noexcept;
+        std::string_view Character(std::string_view name) const noexcept;
 
         // The texture, made on the first call: null where the artwork is not loaded or the
         // console's memory has no room. On the title's thread.
-        GPointer<TextureHeader> texture();
+        GPointer<TextureHeader> Texture();
 
-        // Has made called with the texture's data, its texels' physical address, as the
+        // Has listener called with the texture's data, its texels' physical address, as the
         // texture is made, on the title's thread; at once where it is made already. Before
-        // the title runs, or on the title's thread; made outlives the atlas's use.
-        void whenMade(std::function<void(std::uint32_t data)> made);
+        // the title runs, or on the title's thread; listener outlives the atlas's use.
+        void WhenMade(std::function<void(std::uint32_t data)> listener);
 
         // The images over the same grid, laid out row by row, white with their masks as
         // alpha: FilteredSide texels square, then each smaller level down to 1 by 1, the first
@@ -84,25 +84,25 @@ namespace foundry::interface
         // the one before. Empty where the artwork is not loaded.
         static constexpr std::uint32_t FilteredSide = Grid * 128;
         static constexpr std::uint32_t FilteredLevels = 12;
-        std::vector<std::uint32_t> filteredLevels() const;
+        std::vector<std::uint32_t> GetFilteredLevels() const;
 
         // Where the opaque part of the image at index is in the texture.
-        const SpriteRect& ink(std::uint32_t index) const noexcept
+        const SpriteRect& Ink(std::uint32_t index) const noexcept
         {
-            return m_Ink[index];
+            return ink[index];
         }
 
     private:
-        bool load(const std::filesystem::path& assets);
+        bool Load(const std::filesystem::path& assets);
 
-        std::mutex m_Mutex;
+        std::mutex mutex;
         // The texture's pixels until it is made, swizzled as the console's textures are.
-        std::vector<std::uint32_t> m_Pixels;
+        std::vector<std::uint32_t> pixels;
         // The artwork's file, for its other sizes.
-        std::vector<std::uint8_t> m_Data;
-        std::function<void(std::uint32_t)> m_Made;
-        GPointer<TextureHeader> m_Texture;
-        bool m_Failed = false;
-        std::array<SpriteRect, Count> m_Ink = {};
+        std::vector<std::uint8_t> data;
+        std::function<void(std::uint32_t)> made;
+        GPointer<TextureHeader> texture;
+        bool failed = false;
+        std::array<SpriteRect, Count> ink = {};
     };
 }

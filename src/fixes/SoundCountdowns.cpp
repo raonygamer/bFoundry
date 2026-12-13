@@ -27,37 +27,37 @@ namespace foundry::fixes
             { 0x0014B552, "FE C8 A2 ? ? ? ? C3 CC" },
         } };
 
-        FrameCounter s_Frames;
-        std::atomic<bool> s_Counting = true;
+        FrameCounter Frames;
+        std::atomic<bool> Counting = true;
 
-        void startCount(bjit::hook::InstructionContext&)
+        void StartCount(bjit::hook::InstructionContext&)
         {
-            s_Counting.store(s_Frames.advance(), std::memory_order_relaxed);
+            Counting.store(Frames.Advance(), std::memory_order_relaxed);
         }
 
         // Between console frames, the delays stay as they were. The flags the decrement
         // leaves are set again before they are read.
-        void holdDelay(bjit::hook::InstructionContext& context)
+        void HoldDelay(bjit::hook::InstructionContext& context)
         {
-            if (!s_Counting.load(std::memory_order_relaxed))
+            if (!Counting.load(std::memory_order_relaxed))
             {
                 context.Skip();
             }
         }
     }
 
-    void countSoundsInConsoleFrames(HookGroup& hooks)
+    void CountSoundsInConsoleFrames(HookGroup& hooks)
     {
         constexpr std::array Sites = { CountDown, StepDelay, StepByteDelays[0], StepByteDelays[1], StepByteDelays[2], StepByteDelays[3] };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the sounds' delays", Sites))
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "the sounds' delays", Sites))
         {
             return;
         }
-        hooks.hookInstruction(CountDown.Address, &startCount);
-        hooks.hookInstruction(StepDelay.Address, &holdDelay);
+        hooks.HookInstruction(CountDown.Address, &StartCount);
+        hooks.HookInstruction(StepDelay.Address, &HoldDelay);
         for (const game::CodeSite& site : StepByteDelays)
         {
-            hooks.hookInstruction(site.Address, &holdDelay);
+            hooks.HookInstruction(site.Address, &HoldDelay);
         }
     }
 }

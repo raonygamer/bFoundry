@@ -16,18 +16,18 @@ namespace foundry::input
     } };
 
     KeyboardSettings::KeyboardSettings(Settings& settings) :
-        m_Values(settings, "keyboard", Fields)
+        values(settings, "keyboard", Fields)
     {
     }
 
-    void KeyboardSettings::mouseMotion(float& x, float& y, bool aiming) const noexcept
+    void KeyboardSettings::MouseMotion(float& x, float& y, bool aiming) const noexcept
     {
-        m_Values.look(x, y, aiming);
-        if (m_Values.on(Control::InvertX))
+        values.Look(x, y, aiming);
+        if (values.On(Control::InvertX))
         {
             x = -x;
         }
-        if (m_Values.on(Control::InvertY))
+        if (values.On(Control::InvertY))
         {
             y = -y;
         }

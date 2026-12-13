@@ -17,32 +17,32 @@ namespace foundry::fixes
         constexpr game::CodeSite Update = { 0x0020F0DE, "8D 45 4C E8 ? ? ? ? 83 BD F4 01 00 00 37" };
     }
 
-    FilmUpdate::FilmUpdate(bjit::guest::Machine& recompiler) :
-        m_Hooks(recompiler)
+    FilmUpdate::FilmUpdate(bjit::guest::Machine& machine) :
+        hooks(machine)
     {
         constexpr std::array Sites = { Update };
-        m_Present = game::present(game::CodeSearch(recompiler), "the front end's film update", Sites);
+        present = game::Present(game::CodeSearch(machine), "the front end's film update", Sites);
     }
 
-    bool FilmUpdate::add(std::string_view needs, Handler handler)
+    bool FilmUpdate::Add(std::string_view needs, Handler handler)
     {
-        if (!m_Present)
+        if (!present)
         {
-            Logger::warn("fixes: {} disabled: film update not hooked", needs);
+            Logger::Warn("fixes: {} disabled: film update not hooked", needs);
             return false;
         }
-        if (m_Handlers.empty())
+        if (handlers.empty())
         {
-            m_Hooks.hookInstruction(Update.Address, [this](bjit::hook::InstructionContext& context)
+            hooks.HookInstruction(Update.Address, [this](bjit::hook::InstructionContext& context)
             {
                 auto& state = *bjit::guest::ToPointer<black::FrontEndState>(context.GetRegister(bjit::guest::Register::EBP));
-                for (const Handler& handler : m_Handlers)
+                for (const Handler& registered : handlers)
                 {
-                    handler(state);
+                    registered(state);
                 }
             });
         }
-        m_Handlers.push_back(std::move(handler));
+        handlers.push_back(std::move(handler));
         return true;
     }
 }

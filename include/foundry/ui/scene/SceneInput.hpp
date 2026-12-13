@@ -40,96 +40,96 @@ namespace foundry::ui::scene
         static constexpr std::size_t KeyCount = 0x100;
 
         // Went down this frame, or repeats while held, as a direction does.
-        bool pressed(MenuAction action) const noexcept
+        bool Pressed(MenuAction action) const noexcept
         {
-            return m_Pressed[index(action)];
+            return pressed[Index(action)];
         }
 
-        bool held(MenuAction action) const noexcept
+        bool Held(MenuAction action) const noexcept
         {
-            return m_Held[index(action)];
+            return held[Index(action)];
         }
 
         // Where the pointer is, in canvas units; none outside the picture.
-        std::optional<Point> pointer() const noexcept
+        std::optional<Point> GetPointer() const noexcept
         {
-            return m_Pointer;
+            return pointer;
         }
 
-        bool pointerMoved() const noexcept
+        bool IsPointerMoved() const noexcept
         {
-            return m_PointerMoved;
+            return pointerMoved;
         }
 
         // The left button went down.
-        bool clicked() const noexcept
+        bool IsClicked() const noexcept
         {
-            return m_Clicked;
+            return clicked;
         }
 
-        bool pointerHeld() const noexcept
+        bool IsPointerHeld() const noexcept
         {
-            return m_PointerHeld;
+            return pointerHeld;
         }
 
         // The wheel's notches, away from the user positive.
-        std::int32_t wheel() const noexcept
+        std::int32_t GetWheel() const noexcept
         {
-            return m_Wheel;
+            return wheel;
         }
 
-        bool keyPressed(std::uint32_t key) const noexcept
+        bool IsKeyPressed(std::uint32_t key) const noexcept
         {
-            return key < KeyCount && m_KeysPressed[key];
+            return key < KeyCount && keysPressed[key];
         }
 
-        bool keyHeld(std::uint32_t key) const noexcept
+        bool IsKeyHeld(std::uint32_t key) const noexcept
         {
-            return key < KeyCount && m_KeysHeld[key];
+            return key < KeyCount && keysHeld[key];
         }
 
         // What was typed this frame, while a scene wants text: Backspace as U'\b', Enter as
         // U'\r'.
-        std::u32string_view text() const noexcept
+        std::u32string_view GetText() const noexcept
         {
-            return m_Text;
+            return text;
         }
 
         // Whether the player uses the keyboard and mouse, rather than a controller.
-        bool keyboard() const noexcept
+        bool IsKeyboard() const noexcept
         {
-            return m_Keyboard;
+            return keyboard;
         }
 
-        void consume(MenuAction action) noexcept
+        void Consume(MenuAction action) noexcept
         {
-            m_Pressed[index(action)] = false;
-            m_Held[index(action)] = false;
+            pressed[Index(action)] = false;
+            held[Index(action)] = false;
         }
 
-        void consumePointer() noexcept;
+        void ConsumePointer() noexcept;
         // The keys and the text.
-        void consumeKeys() noexcept;
-        void consumeAll() noexcept;
+        void ConsumeKeys() noexcept;
+        void ConsumeAll() noexcept;
 
     private:
         friend class InputSampler;
 
-        static constexpr std::size_t index(MenuAction action) noexcept
+        static constexpr std::size_t Index(MenuAction action) noexcept
         {
             return static_cast<std::size_t>(action);
         }
 
-        std::array<bool, ActionCount> m_Pressed = {};
-        std::array<bool, ActionCount> m_Held = {};
-        std::optional<Point> m_Pointer;
-        bool m_PointerMoved = false;
-        bool m_Clicked = false;
-        bool m_PointerHeld = false;
-        std::int32_t m_Wheel = 0;
-        std::bitset<KeyCount> m_KeysPressed;
-        std::bitset<KeyCount> m_KeysHeld;
-        std::u32string m_Text;
-        bool m_Keyboard = true;
+        std::array<bool, ActionCount> pressed = {};
+        std::array<bool, ActionCount> held = {};
+        std::optional<Point> pointer;
+        bool pointerMoved = false;
+        bool clicked = false;
+        bool pointerHeld = false;
+        std::int32_t wheel = 0;
+        std::bitset<KeyCount> keysPressed;
+        std::bitset<KeyCount> keysHeld;
+        std::u32string text;
+        bool keyboard = true;
     };
 }

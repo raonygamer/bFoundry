@@ -4,9 +4,9 @@
 
 namespace foundry::game
 {
-    std::uint32_t nameHash(std::string_view name) noexcept
+    std::uint32_t NameHash(std::string_view name) noexcept
     {
-        const std::uint32_t* const table = black::StringTable::hashTable.get();
+        const std::uint32_t* const table = black::StringTable::HashTable.Get();
         std::uint32_t result = ~0u;
         for (const char character : name)
         {

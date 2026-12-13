@@ -60,45 +60,45 @@ namespace foundry::fixes
             bool Counts = true;
         };
 
-        RestCount s_Rest;
+        RestCount Rest;
 
-        void stepWorld(bjit::hook::InstructionContext&)
+        void StepWorld(bjit::hook::InstructionContext&)
         {
-            const black::PhysicsSystem* system = black::PhysicsSystem::get();
-            black::PhysicsWorld* world = system && system->Active ? system->Active->World.get() : nullptr;
-            const float dt = FrameClock::seconds();
+            const black::PhysicsSystem* system = black::PhysicsSystem::Get();
+            black::PhysicsWorld* world = system && system->Active ? system->Active->World.Get() : nullptr;
+            const float dt = FrameClock::GetSeconds();
             if (!world || !(dt > 0.f))
             {
                 return;
             }
-            world->rescale(dt);
-            if (world != s_Rest.World)
+            world->Rescale(dt);
+            if (world != Rest.World)
             {
-                s_Rest = RestCount{ .World = world, .Limit = world->RestLimit, .Written = 0.f, .Steps = {}, .Counts = true };
+                Rest = RestCount{ .World = world, .Limit = world->RestLimit, .Written = 0.f, .Steps = {}, .Counts = true };
             }
-            else if (world->RestLimit != s_Rest.Written)
+            else if (world->RestLimit != Rest.Written)
             {
-                s_Rest.Limit = world->RestLimit;
+                Rest.Limit = world->RestLimit;
             }
             // The limit is on motion per step, squared.
-            const float share = FrameClock::share();
-            world->RestLimit = s_Rest.Written = s_Rest.Limit * share * share;
-            s_Rest.Counts = s_Rest.Steps.advance();
+            const float share = FrameClock::GetShare();
+            world->RestLimit = Rest.Written = Rest.Limit * share * share;
+            Rest.Counts = Rest.Steps.Advance();
         }
 
         // Between console steps, the count stays where it was. The flags the increment
         // leaves are set again before they are read.
-        void countRest(bjit::hook::InstructionContext& context)
+        void OnCountRest(bjit::hook::InstructionContext& context)
         {
-            if (!s_Rest.Counts)
+            if (!Rest.Counts)
             {
                 context.Skip();
             }
         }
 
-        void damp(bjit::hook::InstructionContext& context)
+        void Damp(bjit::hook::InstructionContext& context)
         {
-            const float share = FrameClock::share();
+            const float share = FrameClock::GetShare();
             for (std::uint32_t xmm : { 0u, 1u })
             {
                 float& gain = context.GetXMM(xmm).F32[0];
@@ -110,14 +110,14 @@ namespace foundry::fixes
         }
 
         template <std::uint32_t XMM>
-        void scale(bjit::hook::InstructionContext& context)
+        void Scale(bjit::hook::InstructionContext& context)
         {
-            context.GetXMM(XMM).F32[0] *= FrameClock::share();
+            context.GetXMM(XMM).F32[0] *= FrameClock::GetShare();
         }
 
-        void closeGap(bjit::hook::InstructionContext& context)
+        void CloseGap(bjit::hook::InstructionContext& context)
         {
-            const float share = FrameClock::share();
+            const float share = FrameClock::GetShare();
             for (int i = 0; i < 4; i++)
             {
                 const float motion = context.GetXMM(2).F32[i];
@@ -137,12 +137,12 @@ namespace foundry::fixes
 
         static_assert(offsetof(LimitsFrame, Low) == 0x60 && offsetof(LimitsFrame, High) == 0x80);
 
-        void returnWithinLimits(bjit::hook::InstructionContext& context)
+        void ReturnWithinLimits(bjit::hook::InstructionContext& context)
         {
             LimitsFrame& frame = *bjit::guest::ToPointer<LimitsFrame>(context.GetRegister(bjit::guest::Register::ESP));
             black::Vector3* const low = &frame.Low;
             black::Vector3* const high = &frame.High;
-            const float share = FrameClock::share();
+            const float share = FrameClock::GetShare();
             for (std::size_t axis = 0; axis < low->size(); axis++)
             {
                 const bool locked = (*low)[axis] == (*high)[axis];
@@ -157,41 +157,41 @@ namespace foundry::fixes
             }
         }
 
-        void reachInConsoleSteps(bjit::hook::InstructionContext& context)
+        void ReachInConsoleSteps(bjit::hook::InstructionContext& context)
         {
-            context.GetXMM(1).F32[0] = 1.f / FrameClock::retailSeconds();
+            context.GetXMM(1).F32[0] = 1.f / FrameClock::GetRetailSeconds();
         }
 
-        void lookAhead(bjit::hook::InstructionContext& context)
+        void LookAhead(bjit::hook::InstructionContext& context)
         {
-            if (const float share = FrameClock::share(); share > 0.f)
+            if (const float share = FrameClock::GetShare(); share > 0.f)
             {
                 context.GetXMM(0).F32[0] /= share;
             }
         }
     }
 
-    void stepPhysicsInFrameTime(HookGroup& hooks)
+    void StepPhysicsInFrameTime(HookGroup& hooks)
     {
         constexpr std::array Sites = { UpdateWorld, BodyDamping, LinearLimit, AngularLimit, CountRest, JointGap, JointReturn, FirstLow, FirstHigh, NextLow, NextHigh, ContactReach, FirstLookAhead, NextLookAhead };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the dynamics' step", Sites))
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "the dynamics' step", Sites))
         {
             return;
         }
-        hooks.hookInstruction(UpdateWorld.Address, &stepWorld);
-        hooks.hookInstruction(BodyDamping.Address, &damp);
-        hooks.hookInstruction(LinearLimit.Address, &scale<1>);
-        hooks.hookInstruction(AngularLimit.Address, &scale<1>);
-        hooks.hookInstruction(CountRest.Address, &countRest);
-        hooks.hookInstruction(JointGap.Address, &closeGap);
-        hooks.hookInstruction(JointReturn.Address, &returnWithinLimits);
-        hooks.hookInstruction(FirstLow.Address, &scale<0>);
-        hooks.hookInstruction(FirstHigh.Address, &scale<0>);
-        hooks.hookInstruction(NextLow.Address, &scale<6>);
-        hooks.hookInstruction(NextHigh.Address, &scale<6>);
-        hooks.hookInstruction(ContactReach.Address, &reachInConsoleSteps);
-        hooks.hookInstruction(FirstLookAhead.Address, &lookAhead);
-        hooks.hookInstruction(NextLookAhead.Address, &lookAhead);
+        hooks.HookInstruction(UpdateWorld.Address, &StepWorld);
+        hooks.HookInstruction(BodyDamping.Address, &Damp);
+        hooks.HookInstruction(LinearLimit.Address, &Scale<1>);
+        hooks.HookInstruction(AngularLimit.Address, &Scale<1>);
+        hooks.HookInstruction(CountRest.Address, &OnCountRest);
+        hooks.HookInstruction(JointGap.Address, &CloseGap);
+        hooks.HookInstruction(JointReturn.Address, &ReturnWithinLimits);
+        hooks.HookInstruction(FirstLow.Address, &Scale<0>);
+        hooks.HookInstruction(FirstHigh.Address, &Scale<0>);
+        hooks.HookInstruction(NextLow.Address, &Scale<6>);
+        hooks.HookInstruction(NextHigh.Address, &Scale<6>);
+        hooks.HookInstruction(ContactReach.Address, &ReachInConsoleSteps);
+        hooks.HookInstruction(FirstLookAhead.Address, &LookAhead);
+        hooks.HookInstruction(NextLookAhead.Address, &LookAhead);
     }
 
     namespace
@@ -215,33 +215,33 @@ namespace foundry::fixes
         // The shard's angle, which the turn adds to.
         constexpr std::uint32_t ShardAngle = 0xF4;
 
-        FrameCounter s_DebrisSteps;
-        bool s_DebrisCounts = true;
+        FrameCounter DebrisSteps;
+        bool DebrisCounts = true;
 
-        void updateDebris(bjit::hook::InstructionContext&)
+        void OnUpdateDebris(bjit::hook::InstructionContext&)
         {
-            s_DebrisCounts = s_DebrisSteps.advance();
+            DebrisCounts = DebrisSteps.Advance();
         }
 
         // Between console steps, the counts stay where they were. The flags the decrements
         // leave are set again before they are read.
-        void holdCount(bjit::hook::InstructionContext& context)
+        void HoldCount(bjit::hook::InstructionContext& context)
         {
-            if (!s_DebrisCounts)
+            if (!DebrisCounts)
             {
                 context.Skip();
             }
         }
 
-        void turn(bjit::hook::InstructionContext& context)
+        void Turn(bjit::hook::InstructionContext& context)
         {
             const float angle = bjit::guest::Load<float>(context.GetRegister(bjit::guest::Register::EBX) + ShardAngle);
-            context.GetXMM(0).F32[0] = angle + context.GetXMM(1).F32[0] * FrameClock::share();
+            context.GetXMM(0).F32[0] = angle + context.GetXMM(1).F32[0] * FrameClock::GetShare();
         }
 
-        void move(bjit::hook::InstructionContext& context)
+        void Move(bjit::hook::InstructionContext& context)
         {
-            const float share = FrameClock::share();
+            const float share = FrameClock::GetShare();
             for (float& lane : context.GetXMM(0).F32)
             {
                 lane *= share;
@@ -249,19 +249,19 @@ namespace foundry::fixes
         }
     }
 
-    void stepDebrisInFrameTime(HookGroup& hooks)
+    void StepDebrisInFrameTime(HookGroup& hooks)
     {
         constexpr std::array Sites = { UpdateDebris, ShardLifetime, ShardDelay, ShardSpin, ShardTurn, ShardVelocity, ShardPosition };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "debris' step", Sites))
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "debris' step", Sites))
         {
             return;
         }
-        hooks.hookInstruction(UpdateDebris.Address, &updateDebris);
-        hooks.hookInstruction(ShardLifetime.Address, &holdCount);
-        hooks.hookInstruction(ShardDelay.Address, &holdCount);
-        hooks.hookInstruction(ShardSpin.Address, &scale<1>);
-        hooks.hookInstruction(ShardTurn.Address, &turn);
-        hooks.hookInstruction(ShardVelocity.Address, &move);
-        hooks.hookInstruction(ShardPosition.Address, &move);
+        hooks.HookInstruction(UpdateDebris.Address, &OnUpdateDebris);
+        hooks.HookInstruction(ShardLifetime.Address, &HoldCount);
+        hooks.HookInstruction(ShardDelay.Address, &HoldCount);
+        hooks.HookInstruction(ShardSpin.Address, &Scale<1>);
+        hooks.HookInstruction(ShardTurn.Address, &Turn);
+        hooks.HookInstruction(ShardVelocity.Address, &Move);
+        hooks.HookInstruction(ShardPosition.Address, &Move);
     }
 }

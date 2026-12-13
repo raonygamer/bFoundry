@@ -13,77 +13,77 @@
 
 namespace foundry::input
 {
-    // A group of input settings, kept in the settings' section feature: read as made, read
+    // A group of input settings, kept in the settings' section featureName: read as made, read
     // on any thread, and changed by the options menu, which saves them.
     template <class Control, std::size_t Count>
     class InputPreferences
     {
     public:
-        InputPreferences(Settings& settings, std::string_view feature, const std::array<InputValue, Count>& fields) :
-            m_Settings(settings),
-            m_Feature(feature),
-            m_Fields(fields)
+        InputPreferences(Settings& store, std::string_view featureName, const std::array<InputValue, Count>& definitions) :
+            settings(store),
+            feature(featureName),
+            fields(definitions)
         {
             const auto horizontal = static_cast<std::size_t>(Control::Horizontal);
             const auto vertical = static_cast<std::size_t>(Control::Vertical);
             for (std::size_t i = 0; i < Count; i++)
             {
                 // Where there is no vertical setting, the view tilts as fast as it turns.
-                const double fallback = i == vertical ? value(static_cast<Control>(horizontal)) : m_Fields[i].Default;
-                const double read = m_Fields[i].validate(m_Settings.real(m_Feature, m_Fields[i].Name, fallback));
-                m_Values[i].store(read, std::memory_order_relaxed);
-                m_Settings.setReal(m_Feature, m_Fields[i].Name, read);
+                const double fallback = i == vertical ? Value(static_cast<Control>(horizontal)) : fields[i].Default;
+                const double read = fields[i].Validate(settings.Real(feature, fields[i].Name, fallback));
+                values[i].store(read, std::memory_order_relaxed);
+                settings.SetReal(feature, fields[i].Name, read);
             }
         }
 
-        double value(Control control) const noexcept
+        double Value(Control control) const noexcept
         {
-            return m_Values[static_cast<std::size_t>(control)].load(std::memory_order_relaxed);
+            return values[static_cast<std::size_t>(control)].load(std::memory_order_relaxed);
         }
 
-        bool on(Control control) const noexcept
+        bool On(Control control) const noexcept
         {
-            return value(control) != 0.;
+            return Value(control) != 0.;
         }
 
         // Scales the view's turn by the sensitivities, aimed or not.
-        void look(float& x, float& y, bool aiming) const noexcept
+        void Look(float& x, float& y, bool aiming) const noexcept
         {
-            x *= static_cast<float>(value(aiming ? Control::AimHorizontal : Control::Horizontal));
-            y *= static_cast<float>(value(aiming ? Control::AimVertical : Control::Vertical));
+            x *= static_cast<float>(Value(aiming ? Control::AimHorizontal : Control::Horizontal));
+            y *= static_cast<float>(Value(aiming ? Control::AimVertical : Control::Vertical));
         }
 
         // Steps the setting step times, saving it where it changed, and returns it as the menu
         // shows it.
-        std::string step(Control control, std::int32_t step)
+        std::string Step(Control control, std::int32_t step)
         {
             const auto i = static_cast<std::size_t>(control);
-            std::scoped_lock lock(m_Mutex);
-            double current = m_Values[i].load(std::memory_order_relaxed);
-            std::string text = m_Fields[i].describe(current, step);
+            std::scoped_lock lock(mutex);
+            double current = values[i].load(std::memory_order_relaxed);
+            std::string text = fields[i].Describe(current, step);
             if (step != 0)
             {
-                m_Values[i].store(current, std::memory_order_relaxed);
-                m_Settings.setReal(m_Feature, m_Fields[i].Name, current);
+                values[i].store(current, std::memory_order_relaxed);
+                settings.SetReal(feature, fields[i].Name, current);
             }
             return text;
         }
 
-        void reset()
+        void Reset()
         {
-            std::scoped_lock lock(m_Mutex);
+            std::scoped_lock lock(mutex);
             for (std::size_t i = 0; i < Count; i++)
             {
-                m_Values[i].store(m_Fields[i].Default, std::memory_order_relaxed);
-                m_Settings.setReal(m_Feature, m_Fields[i].Name, m_Fields[i].Default);
+                values[i].store(fields[i].Default, std::memory_order_relaxed);
+                settings.SetReal(feature, fields[i].Name, fields[i].Default);
             }
         }
 
     private:
-        Settings& m_Settings;
-        std::string m_Feature;
-        const std::array<InputValue, Count>& m_Fields;
-        std::array<std::atomic<double>, Count> m_Values = {};
-        std::mutex m_Mutex;
+        Settings& settings;
+        std::string feature;
+        const std::array<InputValue, Count>& fields;
+        std::array<std::atomic<double>, Count> values = {};
+        std::mutex mutex;
     };
 }

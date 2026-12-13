@@ -42,7 +42,7 @@ namespace black
 
         // Whether the view looks down a sight that zooms: aimed, the stick's turn scaled
         // down by scale.
-        bool zoomed(float scale) const noexcept
+        bool IsZoomed(float scale) const noexcept
         {
             return AimWanted != 0 && scale < 1.f;
         }

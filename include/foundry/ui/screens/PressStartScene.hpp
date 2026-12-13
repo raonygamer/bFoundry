@@ -31,43 +31,43 @@ namespace foundry::ui::screens
 
         // For the movie, as the front end loads it; null where its texture is not loaded: the
         // movie then shows as before.
-        static std::unique_ptr<PageScene> make(GPointer<const char> movie);
+        static std::unique_ptr<PageScene> Make(GPointer<const char> movie);
 
         // texture is the Direct3D header of the movie's texture page, of the logo's halves.
         explicit PressStartScene(bjit::guest::Address texture);
 
-        void prepare(black::FrontEnd& frontEnd) override;
-        void frontEndUpdate(black::FrontEnd& frontEnd) override;
-        bool release() override;
-        bool playedOut() const override;
+        void Prepare(black::FrontEnd& frontEnd) override;
+        void FrontEndUpdate(black::FrontEnd& frontEnd) override;
+        bool Release() override;
+        bool IsPlayedOut() const override;
 
     protected:
-        void update(const scene::FrameTime& time, scene::SceneInput& input) override;
+        void Update(const scene::FrameTime& time, scene::SceneInput& input) override;
 
     private:
         // The game's font for the texts, set as soon as the game has it.
-        bool setFont();
+        bool SetFont();
         // The selector at the frame the movie's clock has it at.
-        void showSelector();
+        void ShowSelector();
         // The rulers where Main's frame puts them, and what they reveal between them.
-        void showRulers();
+        void ShowRulers();
 
-        scene::NodeID m_PressStart;
-        scene::NodeID m_Selector;
+        scene::NodeID pressStart;
+        scene::NodeID selector;
         // The right ruler's and the left's, and what they reveal.
-        std::array<scene::NodeID, 2> m_Rulers;
+        std::array<scene::NodeID, 2> rulers;
         // What they reveal under them, and over the selector.
-        std::array<scene::NodeID, 2> m_Revealed;
+        std::array<scene::NodeID, 2> revealed;
         // Where their rails' edges that face the page stand across from their points.
-        std::array<float, 2> m_RailEdges = {};
-        std::array<scene::NodeID, 3> m_Texts;
-        std::array<GameStringText, 2> m_Strings;
-        bool m_HasFont = false;
+        std::array<float, 2> railEdges = {};
+        std::array<scene::NodeID, 3> texts;
+        std::array<GameStringText, 2> strings;
+        bool hasFont = false;
         // Milliseconds of the movie played since it opened, or since it was let go.
-        float m_Played = 0.f;
-        bool m_OpenSounded = false;
-        bool m_Listening = false;
-        bool m_Started = false;
-        bool m_Released = false;
+        float played = 0.f;
+        bool openSounded = false;
+        bool listening = false;
+        bool started = false;
+        bool released = false;
     };
 }

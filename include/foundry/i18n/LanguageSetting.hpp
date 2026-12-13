@@ -21,25 +21,25 @@ namespace foundry::i18n
     {
     public:
         // Reads the choice and has the catalog prefer it.
-        LanguageSetting(Catalog& catalog, Settings& settings, const GameLanguage* game);
+        LanguageSetting(Catalog& target, Settings& store, const GameLanguage* gameLanguage);
 
         // Chooses language, a tag the catalog has a language for, or "auto": false where it
         // has none.
-        bool select(const std::string& language);
+        bool Select(const std::string& language);
 
         // The choice as the options show it: the language's name, or SYSTEM DEFAULT, with
         // (RESTART) while the game's own text waits for it to start again.
-        std::string describe() const;
+        std::string Describe() const;
         // The choice after this one, or before it, round the languages and SYSTEM DEFAULT.
-        void step(int direction);
+        void Step(int direction);
 
     private:
-        std::string choice() const;
+        std::string GetChoice() const;
 
-        Catalog& m_Catalog;
-        Settings& m_Settings;
-        const GameLanguage* m_Game;
-        mutable std::mutex m_Mutex;
-        std::string m_Choice = "auto";
+        Catalog& catalog;
+        Settings& settings;
+        const GameLanguage* game;
+        mutable std::mutex mutex;
+        std::string choice = "auto";
     };
 }

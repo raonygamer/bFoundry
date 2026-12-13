@@ -44,81 +44,81 @@ namespace foundry::ui::scene
     // with the input those above left it, and draw from the highest opaque one up, through
     // the game canvas. While a modal scene is on it, the game reads no input. A change takes
     // effect at once, or once the stack's frame ends where made within it. Reached as
-    // foundry::runtime().scenes(). On the title's thread. See docs/ui-scenes.md.
+    // foundry::GetRuntime().GetScenes(). On the title's thread. See docs/ui-scenes.md.
     class FOUNDRY_API SceneManager
     {
     public:
-        // canvas, presentation, input and controls may be null, which leaves the scenes
+        // gameCanvas, display, hostInput and playerControls may be null, which leaves the scenes
         // undrawn, their pixels guessed from the game's viewport, or without that input; all
         // outlive the manager.
-        SceneManager(FrameEnd& frameEnd, interface::GameCanvas* canvas, runner::Presentation* presentation, runner::Input* input, input::Controls* controls);
+        SceneManager(FrameEnd& frameEnd, interface::GameCanvas* gameCanvas, runner::Presentation* display, runner::Input* hostInput, input::Controls* playerControls);
         ~SceneManager();
         SceneManager(const SceneManager&) = delete;
         SceneManager& operator=(const SceneManager&) = delete;
 
-        Scene& push(std::unique_ptr<Scene> scene);
+        Scene& Push(std::unique_ptr<Scene> scene);
 
         // Makes a T and pushes it.
         template <std::derived_from<Scene> T, typename... Arguments>
-        T& push(Arguments&&... arguments)
+        T& Push(Arguments&&... arguments)
         {
-            return static_cast<T&>(push(std::make_unique<T>(std::forward<Arguments>(arguments)...)));
+            return static_cast<T&>(Push(std::make_unique<T>(std::forward<Arguments>(arguments)...)));
         }
 
         // Takes the top off.
-        void pop();
+        void Pop();
         // Takes scene off, wherever it is: false where it is not on the stack.
-        bool remove(const Scene& scene);
+        bool Remove(const Scene& scene);
         // Pops, then pushes scene.
-        Scene& replace(std::unique_ptr<Scene> scene);
-        void clear();
+        Scene& Replace(std::unique_ptr<Scene> scene);
+        void Clear();
 
-        Scene* top() const noexcept;
+        Scene* GetTop() const noexcept;
         // Whether scene is on the stack, by its address alone: scene need not be alive.
-        bool contains(const Scene* scene) const noexcept;
+        bool Contains(const Scene* scene) const noexcept;
 
-        std::size_t size() const noexcept
+        std::size_t GetSize() const noexcept
         {
-            return m_Stack.size();
+            return stack.size();
         }
 
-        bool empty() const noexcept
+        bool IsEmpty() const noexcept
         {
-            return m_Stack.empty();
+            return stack.empty();
         }
 
         // A modal scene is on the stack, or the press that closed the last is still held.
-        bool capturesInput() const noexcept
+        bool CapturesInput() const noexcept
         {
-            return m_Capturing;
+            return capturing;
         }
 
-        bool hidesMenus() const noexcept;
+        bool HidesMenus() const noexcept;
 
         // The canvas's width, in its units, as the display shows it; its height is 480.
-        float width() const noexcept;
+        float GetWidth() const noexcept;
 
         // What the scenes' trees are shown on: the game canvas, the display's pixels in one
         // of its units, as the picture is shown in the window now, UI SCALE, and the game's
         // fonts to measure text in.
-        Surface surface() const noexcept;
+        Surface GetSurface() const noexcept;
 
         // UI SCALE, by which canvas scalers shrink or grow their units: 1 as made.
-        float uiScale() const noexcept
+        float GetUIScale() const noexcept
         {
-            return m_UIScale;
+            return uiScale;
         }
 
-        void setUIScale(float scale) noexcept
+        void SetUIScale(float scale) noexcept
         {
-            m_UIScale = scale;
+            uiScale = scale;
         }
 
         // What draws ButtonGlyph, which outlives the stack; the scenes are recorded again as
         // its state changes.
-        void setGlyphs(const ButtonGlyphs* glyphs) noexcept
+        void SetGlyphs(const ButtonGlyphs* glyphDrawer) noexcept
         {
-            m_Glyphs = glyphs;
+            glyphs = glyphDrawer;
         }
 
     private:
@@ -137,37 +137,37 @@ namespace foundry::ui::scene
             const Scene* Removed = nullptr;
         };
 
-        void frame();
-        void apply(Change change);
-        void add(std::unique_ptr<Scene> scene);
-        void erase(std::size_t index);
+        void Frame();
+        void Apply(Change change);
+        void Add(std::unique_ptr<Scene> scene);
+        void Erase(std::size_t index);
         // Sets the game's input capture and the text gathering as the stack now asks.
-        void capture(bool anythingHeld);
+        void Capture(bool anythingHeld);
         // Whether the top scene that wants text has no modal scene over it, which takes the
         // keys; and the text input turned on or off.
-        bool textWanted() const noexcept;
-        void setTextInput(bool on);
+        bool IsTextWanted() const noexcept;
+        void SetTextInput(bool on);
 
-        interface::GameCanvas* m_Canvas;
-        runner::Presentation* m_Presentation;
-        runner::Input* m_Input;
-        input::Controls* m_Controls;
-        const ButtonGlyphs* m_Glyphs = nullptr;
+        interface::GameCanvas* canvas;
+        runner::Presentation* presentation;
+        runner::Input* input;
+        input::Controls* controls;
+        const ButtonGlyphs* glyphs = nullptr;
         // Its state as the scenes were last recorded.
-        std::uint64_t m_GlyphState = 0;
-        std::unique_ptr<InputSampler> m_Sampler;
+        std::uint64_t glyphState = 0;
+        std::unique_ptr<InputSampler> sampler;
         // Measures the scenes' text in the game's fonts; none without the canvas.
-        std::unique_ptr<TextMeasure> m_TextMeasure;
+        std::unique_ptr<TextMeasure> textMeasure;
         // Reused from frame to frame.
-        std::unique_ptr<DrawList> m_DrawList;
-        std::vector<std::unique_ptr<Scene>> m_Stack;
+        std::unique_ptr<DrawList> drawList;
+        std::vector<std::unique_ptr<Scene>> stack;
         // Changes made within the frame, applied once it ends.
-        std::vector<Change> m_Pending;
-        bool m_InFrame = false;
-        bool m_Capturing = false;
-        bool m_TextInput = false;
-        float m_UIScale = 1.f;
-        std::chrono::steady_clock::time_point m_Start;
-        std::chrono::steady_clock::time_point m_Last;
+        std::vector<Change> pending;
+        bool inFrame = false;
+        bool capturing = false;
+        bool textInput = false;
+        float uiScale = 1.f;
+        std::chrono::steady_clock::time_point start;
+        std::chrono::steady_clock::time_point last;
     };
 }

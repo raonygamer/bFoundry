@@ -8,14 +8,14 @@
 
 namespace foundry::fixes
 {
-    void skipLoaderWait(HookGroup& hooks)
+    void SkipLoaderWait(HookGroup& hooks)
     {
         // In place of the wait, which it never calls.
-        if (!hooks.hookFunction(black::World::waitForLoader, [](GOriginal<void(std::uint32_t)>&, std::uint32_t)
+        if (!hooks.HookFunction(black::World::WaitForLoader, [](GOriginal<void(std::uint32_t)>&, std::uint32_t)
         {
         }))
         {
-            Logger::warn("fixes: loader wait disabled: World::waitForLoader not found");
+            Logger::Warn("fixes: loader wait disabled: World::waitForLoader not found");
         }
     }
 }

@@ -27,8 +27,8 @@ namespace foundry
         {
         }
 
-        explicit constexpr GPointer(bjit::guest::Address address) noexcept :
-            m_Address(address)
+        explicit constexpr GPointer(bjit::guest::Address target) noexcept :
+            address(target)
         {
         }
 
@@ -36,43 +36,43 @@ namespace foundry
         template <typename U>
             requires(!std::is_same_v<U, T> && std::is_convertible_v<U*, T*>)
         constexpr GPointer(GPointer<U> other) noexcept :
-            m_Address(other.address())
+            address(other.GetAddress())
         {
         }
 
-        constexpr bjit::guest::Address address() const noexcept
+        constexpr bjit::guest::Address GetAddress() const noexcept
         {
-            return m_Address;
+            return address;
         }
 
         // Where it points in the process, or null.
-        T* get() const noexcept
+        T* Get() const noexcept
         {
-            return m_Address ? bjit::guest::ToPointer<T>(m_Address) : nullptr;
+            return address ? bjit::guest::ToPointer<T>(address) : nullptr;
         }
 
         T* operator->() const noexcept
         {
-            return get();
+            return Get();
         }
 
         template <typename U = T>
             requires(!std::is_void_v<U>)
         U& operator*() const noexcept
         {
-            return *get();
+            return *Get();
         }
 
         template <typename U = T>
             requires(!std::is_void_v<U>)
         U& operator[](std::ptrdiff_t index) const noexcept
         {
-            return get()[index];
+            return Get()[index];
         }
 
         explicit constexpr operator bool() const noexcept
         {
-            return m_Address != 0;
+            return address != 0;
         }
 
         // Steps by elements, as a pointer does.
@@ -80,7 +80,7 @@ namespace foundry
             requires(!std::is_void_v<U>)
         constexpr GPointer operator+(std::ptrdiff_t count) const noexcept
         {
-            return GPointer(static_cast<bjit::guest::Address>(m_Address + count * static_cast<std::ptrdiff_t>(sizeof(U))));
+            return GPointer(static_cast<bjit::guest::Address>(address + count * static_cast<std::ptrdiff_t>(sizeof(U))));
         }
 
         template <typename U = T>
@@ -92,13 +92,13 @@ namespace foundry
 
         // The same address, as a pointer to another type.
         template <typename U>
-        constexpr GPointer<U> as() const noexcept
+        constexpr GPointer<U> As() const noexcept
         {
-            return GPointer<U>(m_Address);
+            return GPointer<U>(address);
         }
 
         // The pointer to object, which is in title memory.
-        static GPointer of(T* object) noexcept
+        static GPointer Of(T* object) noexcept
         {
             return GPointer(object ? bjit::guest::ToAddress(object) : 0);
         }
@@ -107,7 +107,7 @@ namespace foundry
         friend constexpr auto operator<=>(GPointer, GPointer) noexcept = default;
 
     private:
-        bjit::guest::Address m_Address = 0;
+        bjit::guest::Address address = 0;
     };
 
     static_assert(sizeof(GPointer<int>) == 4 && std::is_trivially_copyable_v<GPointer<int>>);
@@ -119,48 +119,48 @@ namespace foundry
     class GPointer<T>::Resolved : public detail::ResolvedAddress
     {
     public:
-        // What the USA release keeps at address, which the release being run keeps at the
+        // What the USA release keeps at usaAddress, which the release being run keeps at the
         // place the release's map gives: a variable that lives in the image's data.
-        constexpr Resolved(std::string_view name, bjit::guest::Address address) noexcept :
-            ResolvedAddress(name, { { address }, {} }, SymbolKind::Data)
+        constexpr Resolved(std::string_view symbolName, bjit::guest::Address usaAddress) noexcept :
+            ResolvedAddress(symbolName, { { usaAddress }, {} }, SymbolKind::Data)
         {
         }
 
-        // What is at site, where its code shows it is there: kind is Function for a
+        // What is at usaSite, where its code shows it is there: symbolKind is Function for a
         // function whose signature is not known yet.
-        constexpr Resolved(std::string_view name, game::CodeSite site, SymbolKind kind = SymbolKind::Data) noexcept :
-            ResolvedAddress(name, site, kind)
+        constexpr Resolved(std::string_view symbolName, game::CodeSite usaSite, SymbolKind symbolKind = SymbolKind::Data) noexcept :
+            ResolvedAddress(symbolName, usaSite, symbolKind)
         {
         }
 
         // Null where it is not resolved.
-        GPointer pointer() const noexcept
+        GPointer GetPointer() const noexcept
         {
-            return GPointer(address());
+            return GPointer(GetAddress());
         }
 
-        T* get() const noexcept
+        T* Get() const noexcept
         {
-            return pointer().get();
+            return GetPointer().Get();
         }
 
         T* operator->() const noexcept
         {
-            return get();
+            return Get();
         }
 
         template <typename U = T>
             requires(!std::is_void_v<U>)
         U& operator*() const noexcept
         {
-            return *get();
+            return *Get();
         }
 
         template <typename U = T>
             requires(!std::is_void_v<U>)
         U& operator[](std::ptrdiff_t index) const noexcept
         {
-            return get()[index];
+            return Get()[index];
         }
     };
 }

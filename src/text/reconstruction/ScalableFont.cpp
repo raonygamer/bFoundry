@@ -17,7 +17,7 @@ namespace foundry::text
         constexpr int EM = 2048;
         constexpr std::uint32_t Checksum = 0xb1b0afba;
 
-        int units(double value)
+        int Units(double value)
         {
             return int(std::lround(std::clamp(value * EM, -16000., 16000.)));
         }
@@ -28,7 +28,7 @@ namespace foundry::text
 
         // The big font's glyph of code, where it is one borrowed, fitted into cell; none
         // otherwise.
-        std::optional<Outline> borrow(const BitmapFace* big, std::uint16_t code, GlyphCell cell)
+        std::optional<Outline> Borrow(const BitmapFace* big, std::uint16_t code, GlyphCell cell)
         {
             if (!big || std::ranges::find(Borrowed, code) == Borrowed.end())
                 return std::nullopt;
@@ -36,7 +36,7 @@ namespace foundry::text
             if (found == big->Glyphs.end() || !found->second.Cell.H || !found->second.Cell.W)
                 return std::nullopt;
             const GlyphCell from = found->second.Cell;
-            std::optional<Outline> outline = OutlineTracer::trace(*big, from);
+            std::optional<Outline> outline = OutlineTracer::Trace(*big, from);
             if (!outline || outline->empty())
                 return std::nullopt;
             const double across = double(cell.W) / from.W, down = double(cell.H) / from.H;
@@ -53,9 +53,9 @@ namespace foundry::text
         {
             int Left = {}, Bottom = {}, Right = {}, Top = {};
 
-            void write(FontTable& table) const
+            void Write(FontTable& table) const
             {
-                for (int n : { Left, Bottom, Right, Top }) table.word(n);
+                for (int n : { Left, Bottom, Right, Top }) table.Word(n);
             }
         };
 
@@ -66,10 +66,10 @@ namespace foundry::text
             int Advance = {}, Points = {}, Contours = {};
         };
 
-        GlyphData encode(const BitmapFace& face, const BitmapGlyph& glyph, const Outline& outline, float baseline)
+        GlyphData Encode(const BitmapFace& face, const BitmapGlyph& glyph, const Outline& outline, float baseline)
         {
             GlyphData result;
-            result.Advance = std::max(0, units(glyph.Advance * face.ScaleX));
+            result.Advance = std::max(0, Units(glyph.Advance * face.ScaleX));
             if (outline.empty())
                 return result;
             std::vector<int> ends, xs, ys;
@@ -80,8 +80,8 @@ namespace foundry::text
                     return {};
                 for (auto& p : contour)
                 {
-                    xs.push_back(units((glyph.Left + p.X / face.Width) * face.ScaleX));
-                    ys.push_back(units(baseline - (glyph.Top + p.Y / face.Height) * face.ScaleY));
+                    xs.push_back(Units((glyph.Left + p.X / face.Width) * face.ScaleX));
+                    ys.push_back(Units(baseline - (glyph.Top + p.Y / face.Height) * face.ScaleY));
                     flags.push_back(p.OnCurve);
                 }
                 ends.push_back(static_cast<int>(xs.size()) - 1);
@@ -92,32 +92,32 @@ namespace foundry::text
             result.Points = static_cast<int>(xs.size());
             result.Contours = static_cast<int>(ends.size());
             auto& table = result.Data;
-            table.word(result.Contours);
-            result.Box.write(table);
-            for (int end : ends) table.word(end);
-            table.word(0);
+            table.Word(result.Contours);
+            result.Box.Write(table);
+            for (int end : ends) table.Word(end);
+            table.Word(0);
             table.Bytes.insert(table.Bytes.end(), flags.begin(), flags.end());
             for (auto* axis : { &xs, &ys })
             {
                 int last = 0;
                 for (int p : *axis)
                 {
-                    table.word(p - last);
+                    table.Word(p - last);
                     last = p;
                 }
             }
             return result;
         }
 
-        void searchHeader(FontTable& table, unsigned count, unsigned stride)
+        void SearchHeader(FontTable& table, unsigned count, unsigned stride)
         {
             auto power = std::bit_floor(count);
-            table.word(power * stride);
-            table.word(std::bit_width(power) - 1);
-            table.word((count - power) * stride);
+            table.Word(power * stride);
+            table.Word(std::bit_width(power) - 1);
+            table.Word((count - power) * stride);
         }
 
-        FontTable characterMap(const std::map<std::uint16_t, int>& codes)
+        FontTable CharacterMap(const std::map<std::uint16_t, int>& codes)
         {
             struct Segment
             {
@@ -135,37 +135,37 @@ namespace foundry::text
             }
             ranges.push_back({ 65535, 65535, 1 });
             FontTable t;
-            t.word(0);
-            t.word(1);
-            t.word(3);
-            t.word(1);
-            t.wide(12);
-            t.word(4);
-            t.word(static_cast<int>(16 + 8 * ranges.size()));
-            t.word(0);
-            t.word(static_cast<int>(2 * ranges.size()));
-            searchHeader(t, static_cast<unsigned>(ranges.size()), 2);
-            for (auto r : ranges) t.word(r.Last);
-            t.word(0);
-            for (auto r : ranges) t.word(r.First);
-            for (auto r : ranges) t.word(r.Delta);
-            for (std::size_t i = 0; i < ranges.size(); ++i) t.word(0);
+            t.Word(0);
+            t.Word(1);
+            t.Word(3);
+            t.Word(1);
+            t.Wide(12);
+            t.Word(4);
+            t.Word(static_cast<int>(16 + 8 * ranges.size()));
+            t.Word(0);
+            t.Word(static_cast<int>(2 * ranges.size()));
+            SearchHeader(t, static_cast<unsigned>(ranges.size()), 2);
+            for (auto r : ranges) t.Word(r.Last);
+            t.Word(0);
+            for (auto r : ranges) t.Word(r.First);
+            for (auto r : ranges) t.Word(r.Delta);
+            for (std::size_t i = 0; i < ranges.size(); ++i) t.Word(0);
             return t;
         }
 
-        FontTable names(std::string_view family)
+        FontTable Names(std::string_view family)
         {
             FontTable t, strings;
             std::string postscript(family);
             std::erase(postscript, ' ');
             const std::array<std::pair<int, std::string_view>, 6> records = { { { 1, family }, { 2, "Regular" }, { 3, postscript }, { 4, family }, { 5, "Version 1.0" }, { 6, postscript } } };
-            t.word(0);
-            t.word(records.size());
-            t.word(6 + 12 * records.size());
+            t.Word(0);
+            t.Word(records.size());
+            t.Word(6 + 12 * records.size());
             for (auto [id, name] : records)
             {
-                for (int v : { 3, 1, 0x409, id, int(name.size() * 2), int(strings.Bytes.size()) }) t.word(v);
-                for (auto c : name) strings.word(static_cast<unsigned char>(c));
+                for (int v : { 3, 1, 0x409, id, int(name.size() * 2), int(strings.Bytes.size()) }) t.Word(v);
+                for (auto c : name) strings.Word(static_cast<unsigned char>(c));
             }
             t.Bytes.insert(t.Bytes.end(), strings.Bytes.begin(), strings.Bytes.end());
             return t;
@@ -173,35 +173,35 @@ namespace foundry::text
 
         using Tables = std::map<std::string, FontTable>;
 
-        std::vector<std::uint8_t> assemble(Tables& tables)
+        std::vector<std::uint8_t> Assemble(Tables& tables)
         {
             FontTable sfnt;
-            sfnt.wide(0x10000);
-            sfnt.word(static_cast<int>(tables.size()));
-            searchHeader(sfnt, static_cast<unsigned>(tables.size()), 16);
+            sfnt.Wide(0x10000);
+            sfnt.Word(static_cast<int>(tables.size()));
+            SearchHeader(sfnt, static_cast<unsigned>(tables.size()), 16);
             std::size_t offset = 12 + 16 * tables.size(), head = 0;
             for (auto& [tag, data] : tables)
             {
-                sfnt.tag(tag);
-                sfnt.wide(data.checksum());
-                sfnt.wide(static_cast<std::uint32_t>(offset));
-                sfnt.wide(static_cast<std::uint32_t>(data.Bytes.size()));
+                sfnt.Tag(tag);
+                sfnt.Wide(data.GetChecksum());
+                sfnt.Wide(static_cast<std::uint32_t>(offset));
+                sfnt.Wide(static_cast<std::uint32_t>(data.Bytes.size()));
                 if (tag == "head")
                     head = offset;
-                data.pad();
+                data.Pad();
                 offset += data.Bytes.size();
             }
             for (auto& [tag, data] : tables) sfnt.Bytes.insert(sfnt.Bytes.end(), data.Bytes.begin(), data.Bytes.end());
-            sfnt.patch(head + 8, Checksum - sfnt.checksum());
+            sfnt.Patch(head + 8, Checksum - sfnt.GetChecksum());
             return std::move(sfnt.Bytes);
         }
     }
 
-    std::vector<std::uint8_t> ScalableFont::build(const BitmapFace& face, std::string_view family, std::uint64_t fingerprint, const BitmapFace* big)
+    std::vector<std::uint8_t> ScalableFont::Build(const BitmapFace& face, std::string_view family, std::uint64_t fingerprint, const BitmapFace* big)
     {
         if (face.Glyphs.empty() || face.Glyphs.size() > 4096 || face.Width <= 0 || face.Height <= 0 || family.empty() || family.size() > 100)
             return {};
-        const auto baseline = face.baseline();
+        const auto baseline = face.GetBaseline();
         std::map<GlyphCell, std::optional<Outline>> outlines;
         std::map<std::tuple<GlyphCell, float, float, float>, int> aliases;
         std::vector<GlyphData> glyphs(1);
@@ -211,9 +211,9 @@ namespace foundry::text
             if (code == 0 || code == 65535 || (code >= 0xd800 && code <= 0xdfff) || g.Artwork)
                 continue;
             if (g.Cell.H && g.Cell.W)
-                if (const auto lent = borrow(big, code, g.Cell))
+                if (const auto lent = Borrow(big, code, g.Cell))
                 {
-                    auto glyph = encode(face, g, *lent, baseline);
+                    auto glyph = Encode(face, g, *lent, baseline);
                     if (glyph.Points)
                     {
                         codes.emplace(code, static_cast<int>(glyphs.size()));
@@ -232,10 +232,10 @@ namespace foundry::text
                 continue;
             auto [it, inserted] = outlines.try_emplace(g.Cell);
             if (inserted)
-                it->second = blank ? std::optional<Outline>(Outline{}) : OutlineTracer::trace(face, g.Cell);
+                it->second = blank ? std::optional<Outline>(Outline{}) : OutlineTracer::Trace(face, g.Cell);
             if (!it->second)
                 continue;
-            auto glyph = encode(face, g, *it->second, baseline);
+            auto glyph = Encode(face, g, *it->second, baseline);
             if (!blank && !glyph.Points)
                 continue;
             int index = static_cast<int>(glyphs.size());
@@ -246,8 +246,8 @@ namespace foundry::text
         if (glyphs.size() < 2)
             return {};
         Tables tables;
-        tables["BKID"].wide(static_cast<std::uint32_t>(fingerprint >> 32));
-        tables["BKID"].wide(static_cast<std::uint32_t>(fingerprint));
+        tables["BKID"].Wide(static_cast<std::uint32_t>(fingerprint >> 32));
+        tables["BKID"].Wide(static_cast<std::uint32_t>(fingerprint));
         auto& loca = tables["loca"];
         auto& glyf = tables["glyf"];
         auto& hmtx = tables["hmtx"];
@@ -255,11 +255,11 @@ namespace foundry::text
         int maxPoints = 0, maxContours = 0, maxAdvance = 0, minRight = 0, maxExtent = 0, totalAdvance = 0;
         for (auto& g : glyphs)
         {
-            loca.wide(static_cast<std::uint32_t>(glyf.Bytes.size()));
+            loca.Wide(static_cast<std::uint32_t>(glyf.Bytes.size()));
             glyf.Bytes.insert(glyf.Bytes.end(), g.Data.Bytes.begin(), g.Data.Bytes.end());
-            glyf.pad();
-            hmtx.word(g.Advance);
-            hmtx.word(g.Box.Left);
+            glyf.Pad();
+            hmtx.Word(g.Advance);
+            hmtx.Word(g.Box.Left);
             box.Left = std::min(box.Left, g.Box.Left);
             box.Right = std::max(box.Right, g.Box.Right);
             box.Bottom = std::min(box.Bottom, g.Box.Bottom);
@@ -273,62 +273,62 @@ namespace foundry::text
         }
         if (!maxPoints)
             return {};
-        loca.wide(static_cast<std::uint32_t>(glyf.Bytes.size()));
+        loca.Wide(static_cast<std::uint32_t>(glyf.Bytes.size()));
         auto& head = tables["head"];
-        head.wide(0x10000);
-        head.wide(0x10000);
-        head.wide(0);
-        head.wide(0x5f0f3cf5);
-        head.word(3);
-        head.word(EM);
+        head.Wide(0x10000);
+        head.Wide(0x10000);
+        head.Wide(0);
+        head.Wide(0x5f0f3cf5);
+        head.Word(3);
+        head.Word(EM);
         // Deterministic OpenType timestamps at the Unix epoch.
         for (int i = 0; i < 2; ++i)
         {
-            head.wide(0);
-            head.wide(2082844800u);
+            head.Wide(0);
+            head.Wide(2082844800u);
         }
-        box.write(head);
-        for (int n : { 0, 8, 2, 1, 0 }) head.word(n);
-        const int ascent = std::max(1, units(baseline)), descent = std::min(0, ascent - units(face.LineSpacing));
-        const int gap = units(face.LineSpacing) - ascent + descent;
+        box.Write(head);
+        for (int n : { 0, 8, 2, 1, 0 }) head.Word(n);
+        const int ascent = std::max(1, Units(baseline)), descent = std::min(0, ascent - Units(face.LineSpacing));
+        const int gap = Units(face.LineSpacing) - ascent + descent;
         const int count = static_cast<int>(glyphs.size());
         auto& hhea = tables["hhea"];
-        hhea.wide(0x10000);
-        for (int n : { ascent, descent, gap, maxAdvance, box.Left, minRight, maxExtent, 1, 0, 0, 0, 0, 0, 0, 0, count }) hhea.word(n);
+        hhea.Wide(0x10000);
+        for (int n : { ascent, descent, gap, maxAdvance, box.Left, minRight, maxExtent, 1, 0, 0, 0, 0, 0, 0, 0, count }) hhea.Word(n);
         auto& maxp = tables["maxp"];
-        maxp.wide(0x10000);
-        for (int n : { count, maxPoints, maxContours, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 }) maxp.word(n);
+        maxp.Wide(0x10000);
+        for (int n : { count, maxPoints, maxContours, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 }) maxp.Word(n);
         auto& os = tables["OS/2"];
-        os.word(4);
-        os.word(totalAdvance / count);
-        os.word(400);
-        os.word(5);
-        os.word(0);
-        for (int n : { 1331, 1331, 0, 143, 1331, 1331, 0, 983, 102, 512, 0 }) os.word(n);
+        os.Word(4);
+        os.Word(totalAdvance / count);
+        os.Word(400);
+        os.Word(5);
+        os.Word(0);
+        for (int n : { 1331, 1331, 0, 143, 1331, 1331, 0, 983, 102, 512, 0 }) os.Word(n);
         os.Bytes.resize(42);
-        os.wide(1);
-        os.wide(0);
-        os.wide(0);
-        os.wide(0);
-        os.tag("BLKO");
-        os.word(0xc0);
-        for (int n : { int(codes.begin()->first), int(codes.rbegin()->first), ascent, descent, gap, box.Top, -box.Bottom }) os.word(n);
-        os.wide(0);
-        os.wide(0);
+        os.Wide(1);
+        os.Wide(0);
+        os.Wide(0);
+        os.Wide(0);
+        os.Tag("BLKO");
+        os.Word(0xc0);
+        for (int n : { int(codes.begin()->first), int(codes.rbegin()->first), ascent, descent, gap, box.Top, -box.Bottom }) os.Word(n);
+        os.Wide(0);
+        os.Wide(0);
         auto glyphHeight = [&](std::uint16_t code)
         {
             auto it = codes.find(code);
             return it == codes.end() ? 0 : glyphs[it->second].Box.Top;
         };
-        for (int n : { glyphHeight('x'), glyphHeight('H'), 0, 32, 1 }) os.word(n);
+        for (int n : { glyphHeight('x'), glyphHeight('H'), 0, 32, 1 }) os.Word(n);
         auto& post = tables["post"];
-        post.wide(0x30000);
+        post.Wide(0x30000);
         post.Bytes.resize(32);
         auto& gasp = tables["gasp"];
-        for (int n : { 1, 1, 65535, 10 }) gasp.word(n);
-        tables["cmap"] = characterMap(codes);
-        tables["name"] = names(family);
-        return assemble(tables);
+        for (int n : { 1, 1, 65535, 10 }) gasp.Word(n);
+        tables["cmap"] = CharacterMap(codes);
+        tables["name"] = Names(family);
+        return Assemble(tables);
     }
 
 }

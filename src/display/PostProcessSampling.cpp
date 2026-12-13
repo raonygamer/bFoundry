@@ -4,18 +4,18 @@
 
 namespace foundry::display
 {
-    PostProcessSampling::PostProcessSampling(runner::Presentation& presentation) noexcept :
-        m_Presentation(presentation)
+    PostProcessSampling::PostProcessSampling(runner::Presentation& presenter) noexcept :
+        presentation(presenter)
     {
-        m_Presentation.setTargetResampling(&select);
+        presentation.SetTargetResampling(&Select);
     }
 
     PostProcessSampling::~PostProcessSampling()
     {
-        m_Presentation.setTargetResampling(nullptr);
+        presentation.SetTargetResampling(nullptr);
     }
 
-    bool PostProcessSampling::select(const runner::nv2a::TargetRead& read, runner::nv2a::ResampleKernel& kernel) noexcept
+    bool PostProcessSampling::Select(const runner::nv2a::TargetRead& read, runner::nv2a::ResampleKernel& kernel) noexcept
     {
         // Rounding alone can put a target at the console's resolution slightly above one
         // rendered pixel per console pixel.

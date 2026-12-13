@@ -35,21 +35,21 @@ namespace foundry::ui::animation
     class FOUNDRY_API RowReveal
     {
     public:
-        // rows are the page's shown rows, in holder, top to bottom. Without animations, no
+        // rows are the page's shown rows, in container, top to bottom. Without animations, no
         // flash shows.
-        void update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, bool animated, const RowRevealStyle& style = {});
+        void Update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> container, std::span<const GPointer<apt::CIH>> rows, bool animated, const RowRevealStyle& style = {});
 
     private:
-        void hideFlashes(const MenuFrame& frame, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, bool searching);
+        void HideFlashes(const MenuFrame& frame, GPointer<apt::CIH> container, std::span<const GPointer<apt::CIH>> rows, bool searching);
 
         // Whether part looks like one of the authored row flashes: over one of rows if
         // onRow, else anywhere from the first down.
-        static bool looksLikeRowFlash(const MenuFrame& frame, GPointer<apt::CIH> part, std::span<const GPointer<apt::CIH>> rows, bool onRow);
+        static bool LooksLikeRowFlash(const MenuFrame& frame, GPointer<apt::CIH> part, std::span<const GPointer<apt::CIH>> rows, bool onRow);
 
-        GPointer<apt::CIH> m_Holder;
-        GPointer<const apt::Character> m_Character;
-        std::uint32_t m_FirstFrame = 0, m_LastFrame = 0;
-        MenuOpeningGeometry m_Geometry;
-        std::vector<GPointer<apt::CIH>> m_Copies;
+        GPointer<apt::CIH> holder;
+        GPointer<const apt::Character> character;
+        std::uint32_t firstFrame = 0, lastFrame = 0;
+        MenuOpeningGeometry geometry;
+        std::vector<GPointer<apt::CIH>> copies;
     };
 }

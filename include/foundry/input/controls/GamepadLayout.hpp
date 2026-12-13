@@ -19,7 +19,7 @@ namespace foundry::input
         std::array<char, Count> Keys = { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f' };
 
         // The button the action reads.
-        std::int32_t physical(std::int32_t action) const noexcept
+        std::int32_t Physical(std::int32_t action) const noexcept
         {
             if (action < 0 || static_cast<std::size_t>(action) >= Count)
             {
@@ -30,7 +30,7 @@ namespace foundry::input
         }
 
         // The action that reads the button.
-        std::int32_t action(std::int32_t physical) const noexcept
+        std::int32_t Action(std::int32_t physical) const noexcept
         {
             if (physical < 0 || static_cast<std::size_t>(physical) >= Count)
             {
@@ -40,12 +40,12 @@ namespace foundry::input
             return key == Keys.end() ? -1 : static_cast<std::int32_t>(key - Keys.begin());
         }
 
-        bool original() const noexcept
+        bool IsOriginal() const noexcept
         {
             return std::ranges::equal(Keys, Buttons);
         }
 
-        std::string_view text() const noexcept
+        std::string_view GetText() const noexcept
         {
             return { Keys.data(), Keys.size() };
         }

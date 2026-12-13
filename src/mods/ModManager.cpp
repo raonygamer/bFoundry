@@ -19,18 +19,18 @@
 
 namespace foundry::mods
 {
-    ModManager::ModManager(runner::Context& runner, std::filesystem::path mods, Manifest runtime, GSymbolTable& symbols) :
-        m_Runner(runner),
-        m_Mods(std::move(mods)),
-        m_Runtime(std::move(runtime)),
-        m_Symbols(symbols)
+    ModManager::ModManager(runner::Context& runnerContext, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable) :
+        runner(runnerContext),
+        mods(std::move(modsFolder)),
+        runtime(std::move(ownManifest)),
+        symbols(symbolTable)
     {
     }
 
     namespace
     {
         // Whether reference names mod, by its UUID or its ID.
-        bool names(const std::string& reference, const InstalledMod& mod)
+        bool Names(const std::string& reference, const InstalledMod& mod)
         {
             return reference == mod.Info.UUID || (!mod.Info.ID.empty() && reference == mod.Info.ID);
         }
@@ -39,35 +39,35 @@ namespace foundry::mods
     ModManager::~ModManager()
     {
         // The libraries closing go first; the title has stopped, so their waits end at once.
-        m_Unloads.clear();
-        for (const std::unique_ptr<LoadedMod>& mod : m_Started | std::views::reverse)
+        unloads.clear();
+        for (const std::unique_ptr<LoadedMod>& mod : started | std::views::reverse)
         {
             mod->Module->Stop();
             mod->Hooks.reset();
             // bJIT keeps the functions of the hooks it removed until it goes, after this.
             if (mod->Library)
             {
-                mod->Library->keep();
+                mod->Library->Keep();
             }
         }
     }
 
-    void ModManager::start()
+    void ModManager::Start()
     {
-        m_Preferences = ModPreferences::load(m_Mods);
-        m_Installed = ModDiscovery::find(m_Mods, m_Runtime, m_Preferences);
-        const std::map<std::string, InstalledMod>& installed = m_Installed;
-        std::set<std::string>& failed = m_Failed;
-        const LoadPlan plan = LoadOrder::plan(installed, m_Runtime, m_Preferences);
+        preferences = ModPreferences::Load(mods);
+        installed = ModDiscovery::Find(mods, runtime, preferences);
+        const std::map<std::string, InstalledMod>& installedMods = installed;
+        std::set<std::string>& failedMods = failed;
+        const LoadPlan plan = LoadOrder::Plan(installedMods, runtime, preferences);
         for (const auto& [uuid, problem] : plan.Problems)
         {
-            const InstalledMod& mod = installed.at(uuid);
-            Logger::warn("mods: {} {} skipped: {}", mod.Info.Name, mod.Info.VersionText, problem);
+            const InstalledMod& mod = installedMods.at(uuid);
+            Logger::Warn("mods: {} {} skipped: {}", mod.Info.Name, mod.Info.VersionText, problem);
         }
         for (const InstalledMod* mod : plan.Order)
         {
             // A reloadable mod whose activation waits starts as the game gets there.
-            if (!active(*mod))
+            if (!IsActive(*mod))
             {
                 continue;
             }
@@ -75,40 +75,40 @@ namespace foundry::mods
             // starts once it has.
             const auto missing = std::ranges::find_if(mod->Info.Dependencies, [&](const Dependency& dependency)
             {
-                return !dependency.Optional && !started(dependency.Reference);
+                return !dependency.Optional && !IsStarted(dependency.Reference);
             });
             if (missing != mod->Info.Dependencies.end())
             {
                 if (!mod->Info.Reloadable)
                 {
-                    Logger::warn("mods: {} {} skipped: dependency {} not started", mod->Info.Name, mod->Info.VersionText, missing->Reference);
-                    failed.insert(mod->Info.UUID);
+                    Logger::Warn("mods: {} {} skipped: dependency {} not started", mod->Info.Name, mod->Info.VersionText, missing->Reference);
+                    failedMods.insert(mod->Info.UUID);
                 }
                 continue;
             }
-            if (!startMod(*mod))
+            if (!StartMod(*mod))
             {
-                failed.insert(mod->Info.UUID);
+                failedMods.insert(mod->Info.UUID);
                 continue;
             }
-            m_Loaded.insert(mod->Info.UUID);
+            loaded.insert(mod->Info.UUID);
         }
     }
 
-    bool ModManager::active(const InstalledMod& mod) const
+    bool ModManager::IsActive(const InstalledMod& mod) const
     {
-        if (mod.Info.Activation == ModActivation::Always || alwaysActive(mod))
+        if (mod.Info.Activation == ModActivation::Always || AlwaysActive(mod))
         {
             return true;
         }
-        return (mod.Info.Activation == ModActivation::Gameplay) == m_Gameplay;
+        return (mod.Info.Activation == ModActivation::Gameplay) == gameplay;
     }
 
-    bool ModManager::alwaysActive(const InstalledMod& mod) const
+    bool ModManager::AlwaysActive(const InstalledMod& mod) const
     {
         // Always active, or needed by one that is, at any depth.
         std::vector<const InstalledMod*> pending;
-        for (const auto& [uuid, other] : m_Installed)
+        for (const auto& [uuid, other] : installed)
         {
             if (other.Info.AlwaysActive)
             {
@@ -130,11 +130,11 @@ namespace foundry::mods
             }
             for (const Dependency& dependency : current->Info.Dependencies)
             {
-                const auto needed = std::ranges::find_if(m_Installed, [&](const auto& other)
+                const auto needed = std::ranges::find_if(installed, [&](const auto& other)
                 {
-                    return names(dependency.Reference, other.second);
+                    return Names(dependency.Reference, other.second);
                 });
-                if (!dependency.Optional && needed != m_Installed.end())
+                if (!dependency.Optional && needed != installed.end())
                 {
                     pending.push_back(&needed->second);
                 }
@@ -143,27 +143,27 @@ namespace foundry::mods
         return false;
     }
 
-    void ModManager::update(bool gameplay)
+    void ModManager::Update(bool inGameplay)
     {
-        const bool changed = gameplay != m_Gameplay && std::ranges::any_of(m_Installed, [](const auto& entry)
+        const bool changed = inGameplay != gameplay && std::ranges::any_of(installed, [](const auto& entry)
         {
             return entry.second.Info.Activation != ModActivation::Always;
         });
-        m_Gameplay = gameplay;
-        const bool closed = m_Retry && std::ranges::any_of(m_Unloads, [](const std::unique_ptr<Unload>& unload)
+        gameplay = inGameplay;
+        const bool closed = retry && std::ranges::any_of(unloads, [](const std::unique_ptr<Unload>& unload)
         {
             return unload->Result == Unload::State::Closed;
         });
         if (changed || closed)
         {
-            applyLive();
-            m_Revision.fetch_add(1, std::memory_order_release);
+            ApplyLive();
+            revision.fetch_add(1, std::memory_order_release);
         }
     }
 
-    std::string ModManager::blocker(const std::string& uuid, const LoadPlan& plan) const
+    std::string ModManager::Blocker(const std::string& uuid, const LoadPlan& plan) const
     {
-        const InstalledMod& needed = m_Installed.at(uuid);
+        const InstalledMod& needed = installed.at(uuid);
         for (const InstalledMod* consumer : plan.Order)
         {
             const bool needs = std::ranges::any_of(consumer->Info.Dependencies, [&](const Dependency& dependency)
@@ -178,45 +178,45 @@ namespace foundry::mods
         return {};
     }
 
-    std::vector<ModEntry> ModManager::entries() const
+    std::vector<ModEntry> ModManager::GetEntries() const
     {
-        const LoadPlan plan = LoadOrder::plan(m_Installed, m_Runtime, m_Preferences);
+        const LoadPlan plan = LoadOrder::Plan(installed, runtime, preferences);
         std::vector<ModEntry> entries;
-        for (const auto& [uuid, mod] : m_Installed)
+        for (const auto& [uuid, mod] : installed)
         {
             ModEntry& entry = entries.emplace_back();
             entry.Package = mod;
-            entry.Enabled = mod.Info.AlwaysActive || m_Preferences.enabled(uuid, mod.Info.DefaultEnabled);
-            entry.Loaded = m_Loaded.contains(uuid);
-            const bool loads = LoadOrder::loads(plan, uuid);
+            entry.Enabled = mod.Info.AlwaysActive || preferences.IsEnabled(uuid, mod.Info.DefaultEnabled);
+            entry.Loaded = loaded.contains(uuid);
+            const bool loads = LoadOrder::Loads(plan, uuid);
             entry.Reloadable = mod.Info.Reloadable;
-            const bool unloading = std::ranges::any_of(m_Unloads, [&](const std::unique_ptr<Unload>& unload)
+            const bool unloading = std::ranges::any_of(unloads, [&](const std::unique_ptr<Unload>& unload)
             {
                 return unload->UUID == uuid && unload->Result == Unload::State::Pending;
             });
             // A reloadable mod whose dependency loads at the next run waits for it, as it
             // starts once that has, rather than for a restart of its own.
-            const bool pending = mod.Info.Reloadable && loads && !entry.Loaded && !m_Failed.contains(uuid) && !closing(uuid);
+            const bool pending = mod.Info.Reloadable && loads && !entry.Loaded && !failed.contains(uuid) && !IsClosing(uuid);
             // One whose activation waits starts as the game gets there, without a restart.
-            const bool inactive = pending && !active(mod);
+            const bool inactive = pending && !IsActive(mod);
             std::string waiting;
             if (pending && !inactive)
             {
                 for (const Dependency& dependency : mod.Info.Dependencies)
                 {
-                    if (dependency.Optional || started(dependency.Reference))
+                    if (dependency.Optional || IsStarted(dependency.Reference))
                     {
                         continue;
                     }
-                    const auto needed = std::ranges::find_if(m_Installed, [&](const auto& other)
+                    const auto needed = std::ranges::find_if(installed, [&](const auto& other)
                     {
-                        return names(dependency.Reference, other.second);
+                        return Names(dependency.Reference, other.second);
                     });
-                    waiting = needed != m_Installed.end() ? needed->second.Info.Name : dependency.Reference;
+                    waiting = needed != installed.end() ? needed->second.Info.Name : dependency.Reference;
                     break;
                 }
             }
-            entry.PendingRestart = loads != entry.Loaded && !(loads && m_Failed.contains(uuid)) && waiting.empty() && !inactive && !unloading;
+            entry.PendingRestart = loads != entry.Loaded && !(loads && failed.contains(uuid)) && waiting.empty() && !inactive && !unloading;
             if (const auto problem = plan.Problems.find(uuid); problem != plan.Problems.end())
             {
                 entry.Status = problem->second;
@@ -251,24 +251,24 @@ namespace foundry::mods
             }
             if (loads)
             {
-                entry.Blocker = blocker(uuid, plan);
+                entry.Blocker = Blocker(uuid, plan);
             }
             for (const Dependency& dependency : mod.Info.Dependencies)
             {
-                const auto named = std::ranges::find_if(m_Installed, [&](const auto& other)
+                const auto named = std::ranges::find_if(installed, [&](const auto& other)
                 {
                     return other.first == dependency.Reference || other.second.Info.ID == dependency.Reference;
                 });
                 std::string name = dependency.Reference;
-                if (named != m_Installed.end())
+                if (named != installed.end())
                 {
                     name = named->second.Info.Name;
                 }
-                else if (dependency.Reference == m_Runtime.ID || dependency.Reference == m_Runtime.UUID)
+                else if (dependency.Reference == runtime.ID || dependency.Reference == runtime.UUID)
                 {
-                    name = m_Runtime.Name;
+                    name = runtime.Name;
                 }
-                entry.Dependencies.push_back(std::format("{} {}{}", name, dependency.Versions.text(), dependency.Optional ? " (optional)" : ""));
+                entry.Dependencies.push_back(std::format("{} {}{}", name, dependency.Versions.GetText(), dependency.Optional ? " (optional)" : ""));
             }
         }
         std::ranges::stable_sort(entries, {}, [](const ModEntry& entry)
@@ -278,22 +278,22 @@ namespace foundry::mods
         return entries;
     }
 
-    bool ModManager::setEnabled(const std::string& uuid, bool on)
+    bool ModManager::SetEnabled(const std::string& uuid, bool on)
     {
-        const auto found = m_Installed.find(uuid);
-        if (found == m_Installed.end())
+        const auto found = installed.find(uuid);
+        if (found == installed.end())
         {
             return false;
         }
         // Its library opened again while the last is still there would keep its state.
-        if (on && std::ranges::any_of(m_Unloads, [&](const std::unique_ptr<Unload>& unload)
+        if (on && std::ranges::any_of(unloads, [&](const std::unique_ptr<Unload>& unload)
         {
             return unload->UUID == uuid && unload->Result == Unload::State::Pending;
         }))
         {
             return false;
         }
-        ModPreferences chosen = m_Preferences;
+        ModPreferences chosen = preferences;
         if (on)
         {
             // With what it needs, which would load for it anyway.
@@ -307,14 +307,14 @@ namespace foundry::mods
                 {
                     continue;
                 }
-                chosen.setEnabled(mod->Info.UUID, true);
+                chosen.SetEnabled(mod->Info.UUID, true);
                 for (const Dependency& dependency : mod->Info.Dependencies)
                 {
-                    const auto needed = std::ranges::find_if(m_Installed, [&](const auto& other)
+                    const auto needed = std::ranges::find_if(installed, [&](const auto& other)
                     {
                         return other.first == dependency.Reference || other.second.Info.ID == dependency.Reference;
                     });
-                    if (!dependency.Optional && needed != m_Installed.end())
+                    if (!dependency.Optional && needed != installed.end())
                     {
                         pending.push_back(&needed->second);
                     }
@@ -323,90 +323,90 @@ namespace foundry::mods
         }
         else
         {
-            if (found->second.Info.AlwaysActive || !blocker(uuid, LoadOrder::plan(m_Installed, m_Runtime, m_Preferences)).empty())
+            if (found->second.Info.AlwaysActive || !Blocker(uuid, LoadOrder::Plan(installed, runtime, preferences)).empty())
             {
                 return false;
             }
-            chosen.setEnabled(uuid, false);
+            chosen.SetEnabled(uuid, false);
         }
-        if (chosen == m_Preferences)
+        if (chosen == preferences)
         {
             return true;
         }
-        if (!chosen.save(m_Mods))
+        if (!chosen.Save(mods))
         {
             return false;
         }
-        m_Preferences = std::move(chosen);
-        applyLive();
-        m_Revision.fetch_add(1, std::memory_order_release);
+        preferences = std::move(chosen);
+        ApplyLive();
+        revision.fetch_add(1, std::memory_order_release);
         return true;
     }
 
-    bool ModManager::started(const std::string& reference) const
+    bool ModManager::IsStarted(const std::string& reference) const
     {
-        return reference == m_Runtime.ID || reference == m_Runtime.UUID || std::ranges::any_of(m_Started, [&](const std::unique_ptr<LoadedMod>& mod)
+        return reference == runtime.ID || reference == runtime.UUID || std::ranges::any_of(started, [&](const std::unique_ptr<LoadedMod>& mod)
         {
-            return names(reference, mod->Package);
+            return Names(reference, mod->Package);
         });
     }
 
-    bool ModManager::closing(const std::string& uuid) const
+    bool ModManager::IsClosing(const std::string& uuid) const
     {
-        return std::ranges::any_of(m_Unloads, [&](const std::unique_ptr<Unload>& unload)
+        return std::ranges::any_of(unloads, [&](const std::unique_ptr<Unload>& unload)
         {
             return unload->UUID == uuid && unload->Result != Unload::State::Closed;
         });
     }
 
-    void ModManager::applyLive()
+    void ModManager::ApplyLive()
     {
-        std::erase_if(m_Unloads, [](const std::unique_ptr<Unload>& unload)
+        std::erase_if(unloads, [](const std::unique_ptr<Unload>& unload)
         {
             return unload->Result == Unload::State::Closed;
         });
-        m_Retry = false;
-        const LoadPlan plan = LoadOrder::plan(m_Installed, m_Runtime, m_Preferences);
+        retry = false;
+        const LoadPlan plan = LoadOrder::Plan(installed, runtime, preferences);
         // Off first, the last started first, so that what one needs goes after it. A mod
         // that a loaded mod names, even as optional, may hold its code, and stays.
-        for (std::size_t index = m_Started.size(); index-- > 0;)
+        for (std::size_t index = started.size(); index-- > 0;)
         {
-            const InstalledMod& mod = m_Started[index]->Package;
-            if (!mod.Info.Reloadable || (LoadOrder::loads(plan, mod.Info.UUID) && active(mod)))
+            const InstalledMod& mod = started[index]->Package;
+            if (!mod.Info.Reloadable || (LoadOrder::Loads(plan, mod.Info.UUID) && IsActive(mod)))
             {
                 continue;
             }
-            const bool named = std::ranges::any_of(m_Started, [&](const std::unique_ptr<LoadedMod>& other)
+            const bool named = std::ranges::any_of(started, [&](const std::unique_ptr<LoadedMod>& other)
             {
                 return &other->Package != &mod && std::ranges::any_of(other->Package.Info.Dependencies, [&](const Dependency& dependency)
                 {
-                    return names(dependency.Reference, mod);
+                    return Names(dependency.Reference, mod);
                 });
             });
             if (!named)
             {
-                stopLive(index);
+                StopLive(index);
             }
         }
         // A reloadable mod that failed is tried again once turned off and on.
-        for (const auto& [uuid, mod] : m_Installed)
+        for (const auto& [uuid, mod] : installed)
         {
-            if (mod.Info.Reloadable && !LoadOrder::loads(plan, uuid))
+            if (mod.Info.Reloadable && !LoadOrder::Loads(plan, uuid))
             {
-                m_Failed.erase(uuid);
+                failed.erase(uuid);
             }
         }
         // In the plan's order, so that what one needs has started before it.
         for (const InstalledMod* mod : plan.Order)
         {
             const std::string& uuid = mod->Info.UUID;
-            if (!mod->Info.Reloadable || !active(*mod) || m_Loaded.contains(uuid) || m_Failed.contains(uuid))
+            if (!mod->Info.Reloadable || !IsActive(*mod) || loaded.contains(uuid) || failed.contains(uuid))
             {
                 continue;
             }
-            if (closing(uuid))
+            if (IsClosing(uuid))
             {
-                m_Retry = m_Retry || std::ranges::any_of(m_Unloads, [&](const std::unique_ptr<Unload>& unload)
+                retry = retry || std::ranges::any_of(unloads, [&](const std::unique_ptr<Unload>& unload)
                 {
                     return unload->UUID == uuid && unload->Result == Unload::State::Pending;
                 });
@@ -414,44 +414,44 @@ namespace foundry::mods
             }
             const bool ready = std::ranges::all_of(mod->Info.Dependencies, [&](const Dependency& dependency)
             {
-                return dependency.Optional || started(dependency.Reference);
+                return dependency.Optional || IsStarted(dependency.Reference);
             });
             if (!ready)
             {
                 continue;
             }
-            if (startMod(*mod))
+            if (StartMod(*mod))
             {
-                m_Loaded.insert(uuid);
+                loaded.insert(uuid);
             }
             else
             {
-                m_Failed.insert(uuid);
+                failed.insert(uuid);
             }
         }
     }
 
-    void ModManager::stopLive(std::size_t index)
+    void ModManager::StopLive(std::size_t index)
     {
-        std::unique_ptr<LoadedMod> mod = std::move(m_Started[index]);
-        m_Started.erase(m_Started.begin() + static_cast<std::ptrdiff_t>(index));
+        std::unique_ptr<LoadedMod> mod = std::move(started[index]);
+        started.erase(started.begin() + static_cast<std::ptrdiff_t>(index));
         const InstalledMod& package = mod->Package;
-        m_Loaded.erase(package.Info.UUID);
+        loaded.erase(package.Info.UUID);
         mod->Module->Stop();
         mod->Hooks.reset();
-        Logger::info("mods: stopped {} {}", package.Info.Name, package.Info.VersionText);
-        closeLater(std::move(mod));
+        Logger::Info("mods: stopped {} {}", package.Info.Name, package.Info.VersionText);
+        CloseLater(std::move(mod));
     }
 
-    void ModManager::closeLater(std::unique_ptr<LoadedMod> mod)
+    void ModManager::CloseLater(std::unique_ptr<LoadedMod> mod)
     {
         auto unload = std::make_unique<Unload>();
         unload->UUID = mod->Package.Info.UUID;
         Unload& state = *unload;
-        bjit::hook::Manager& hooks = m_Runner.Recompiler->GetHookManager();
+        bjit::hook::Manager& hooks = runner.Machine->GetHookManager();
         // Its context and the rest go there too, after the wait, as its hooks may still use
         // them on other threads.
-        unload->Worker = std::jthread([&state, &hooks, &revision = m_Revision, mod = std::move(mod)]() mutable
+        unload->Worker = std::jthread([&state, &hooks, &revision = revision, mod = std::move(mod)]() mutable
         {
             using namespace std::chrono_literals;
             const std::string name = std::format("{} {}", mod->Package.Info.Name, mod->Package.Info.VersionText);
@@ -467,87 +467,87 @@ namespace foundry::mods
             mod.reset();
             if (!left)
             {
-                library.keep();
-                Logger::warn("mods: {} library kept loaded: thread still in hooks", name);
+                library.Keep();
+                Logger::Warn("mods: {} library kept loaded: thread still in hooks", name);
                 state.Result = Unload::State::Kept;
                 revision.fetch_add(1, std::memory_order_release);
                 return;
             }
-            if (!library.unload())
+            if (!library.Unload())
             {
-                Logger::warn("mods: {} library kept loaded: unload refused by system", name);
+                Logger::Warn("mods: {} library kept loaded: unload refused by system", name);
                 state.Result = Unload::State::Kept;
                 revision.fetch_add(1, std::memory_order_release);
                 return;
             }
-            Logger::info("mods: {} library closed", name);
+            Logger::Info("mods: {} library closed", name);
             state.Result = Unload::State::Closed;
             revision.fetch_add(1, std::memory_order_release);
         });
-        m_Unloads.push_back(std::move(unload));
+        unloads.push_back(std::move(unload));
     }
 
-    bool ModManager::restartPending() const
+    bool ModManager::IsRestartPending() const
     {
-        return m_Imported || std::ranges::any_of(entries(), &ModEntry::PendingRestart);
+        return imported || std::ranges::any_of(GetEntries(), &ModEntry::PendingRestart);
     }
 
-    void ModManager::installed()
+    void ModManager::Installed()
     {
-        m_Preferences = ModPreferences::load(m_Mods);
-        m_Installed = ModDiscovery::find(m_Mods, m_Runtime, m_Preferences);
-        m_Imported = true;
-        m_Revision.fetch_add(1, std::memory_order_release);
+        preferences = ModPreferences::Load(mods);
+        installed = ModDiscovery::Find(mods, runtime, preferences);
+        imported = true;
+        revision.fetch_add(1, std::memory_order_release);
     }
 
-    bool ModManager::startMod(const InstalledMod& mod)
+    bool ModManager::StartMod(const InstalledMod& mod)
     {
-        auto library = platform::SharedLibrary::open(mod.Library);
+        auto library = platform::SharedLibrary::Open(mod.Library);
         if (!library)
         {
-            Logger::error("mods: {} {} load failed: {}", mod.Info.Name, mod.Info.VersionText, library.error());
+            Logger::Error("mods: {} {} load failed: {}", mod.Info.Name, mod.Info.VersionText, library.error());
             return false;
         }
-        const auto query = library->function<QueryMod>(QueryModSymbol);
+        const auto query = library->FindFunction<QueryMod>(QueryModSymbol);
         const ModModule* module = query ? query(ModABIVersion) : nullptr;
-        if (!module || !module->compatible())
+        if (!module || !module->IsCompatible())
         {
-            Logger::error("mods: {} {}: no FoundryQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
+            Logger::Error("mods: {} {}: no FoundryQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
             return false;
         }
         // From Start on, its hooks may run from the library: kept until the
         // process exits, or closed once a reloadable mod has stopped.
-        auto loaded = std::make_unique<LoadedMod>();
+        auto starting = std::make_unique<LoadedMod>();
         if (mod.Info.Reloadable)
         {
-            loaded->Library = std::move(*library);
+            starting->Library = std::move(*library);
         }
         else
         {
-            library->keep();
+            library->Keep();
         }
-        loaded->Package = mod;
-        loaded->Module = module;
-        loaded->Hooks = std::make_unique<hooks::OwnedHookGroup>(*m_Runner.Recompiler);
-        const std::string& name = loaded->Package.Info.ID.empty() ? loaded->Package.Info.UUID : loaded->Package.Info.ID;
-        std::filesystem::path data = m_Mods / "data" / name;
+        starting->Package = mod;
+        starting->Module = module;
+        starting->Hooks = std::make_unique<hooks::OwnedHookGroup>(*runner.Machine);
+        const std::string& name = starting->Package.Info.ID.empty() ? starting->Package.Info.UUID : starting->Package.Info.ID;
+        std::filesystem::path data = mods / "data" / name;
         std::error_code error;
         std::filesystem::create_directories(data, error);
-        loaded->Context = std::make_unique<ModContext>(ModContext{ m_Runner, name, loaded->Package.Directory, std::move(data), m_Symbols, *loaded->Hooks });
-        if (!module->Start(*loaded->Context))
+        starting->Context = std::make_unique<ModContext>(ModContext{ runner, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks });
+        if (!module->Start(*starting->Context))
         {
-            Logger::error("mods: {} {} start failed", mod.Info.Name, mod.Info.VersionText);
-            loaded->Hooks.reset();
-            if (loaded->Library)
+            Logger::Error("mods: {} {} start failed", mod.Info.Name, mod.Info.VersionText);
+            starting->Hooks.reset();
+            if (starting->Library)
             {
                 // Closed as when it stops, so that it may start anew.
-                closeLater(std::move(loaded));
+                CloseLater(std::move(starting));
                 return false;
             }
             return false;
         }
-        Logger::info("mods: started {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? " (bundled)" : "");
-        m_Started.push_back(std::move(loaded));
+        Logger::Info("mods: started {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? " (bundled)" : "");
+        started.push_back(std::move(starting));
         return true;
     }
 }

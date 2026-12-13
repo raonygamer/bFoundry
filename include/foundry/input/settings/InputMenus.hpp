@@ -37,9 +37,9 @@ namespace foundry::input
     class FOUNDRY_API InputMenus
     {
     public:
-        InputMenus(Controls& controls, Settings& settings) noexcept :
-            m_Controls(controls),
-            m_Settings(settings)
+        InputMenus(Controls& inputControls, Settings& store) noexcept :
+            controls(inputControls),
+            settings(store)
         {
         }
 
@@ -47,7 +47,7 @@ namespace foundry::input
         InputMenus& operator=(const InputMenus&) = delete;
 
         // Adds the pages to options, and renames the game's CONTROLLER SETUP through text.
-        void add(ui::options::OptionCatalog& options, i18n::GameText& text);
+        void Add(ui::options::OptionCatalog& options, i18n::GameText& text);
 
     private:
         // Where a key's capture is: waiting for the keys held as it began to be let go, for
@@ -60,30 +60,30 @@ namespace foundry::input
             Finish
         };
 
-        std::shared_ptr<ui::options::OptionPage> mousePage();
-        std::shared_ptr<ui::options::OptionPage> keyboardPage();
-        std::shared_ptr<ui::options::OptionPage> generalPage();
-        std::shared_ptr<ui::options::OptionPage> triggerPage();
-        std::shared_ptr<ui::options::OptionPage> bindingPage();
-        std::shared_ptr<ui::options::OptionPage> gyroPage();
+        std::shared_ptr<ui::options::OptionPage> MousePage();
+        std::shared_ptr<ui::options::OptionPage> KeyboardPage();
+        std::shared_ptr<ui::options::OptionPage> GeneralPage();
+        std::shared_ptr<ui::options::OptionPage> TriggerPage();
+        std::shared_ptr<ui::options::OptionPage> BindingPage();
+        std::shared_ptr<ui::options::OptionPage> GyroPage();
 
         // The keys bound to the keyboard's action, as the KEYBOARD page shows them.
-        std::string keyLabel(std::size_t action) const;
+        std::string KeyLabel(std::size_t action) const;
 
-        bool keyboardCommand(std::size_t row, black::MenuInput input);
-        bool bindingCommand();
-        void release();
-        void resetKeyboard();
-        void resetController();
+        bool KeyboardCommand(std::size_t row, black::MenuInput input);
+        bool BindingCommand();
+        void Release();
+        void ResetKeyboard();
+        void ResetController();
 
-        Controls& m_Controls;
-        Settings& m_Settings;
+        Controls& controls;
+        Settings& settings;
         // The keyboard's action whose key is captured.
-        std::size_t m_Key = 0;
-        Capture m_Capture = Capture::Idle;
-        bool m_DeleteHeld = false;
+        std::size_t key = 0;
+        Capture capture = Capture::Idle;
+        bool deleteHeld = false;
         // The game's action whose button is captured, or -1.
-        std::int32_t m_Button = -1;
-        GamepadCapture m_ButtonCapture;
+        std::int32_t button = -1;
+        GamepadCapture buttonCapture;
     };
 }

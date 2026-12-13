@@ -24,7 +24,7 @@ namespace foundry::interface
         } };
 
         // The identity plus the shift of what the simulation loses.
-        constexpr std::array<float, 9> daltonize(std::size_t index)
+        constexpr std::array<float, 9> Daltonize(std::size_t index)
         {
             const std::array<float, 9>& simulation = Simulations[index];
             const std::array<float, 9>& shift = Shifts[index];
@@ -44,15 +44,15 @@ namespace foundry::interface
             return result;
         }
 
-        constexpr std::array<std::array<float, 9>, 3> Matrices = { daltonize(0), daltonize(1), daltonize(2) };
+        constexpr std::array<std::array<float, 9>, 3> Matrices = { Daltonize(0), Daltonize(1), Daltonize(2) };
     }
 
-    std::vector<std::string> ColourVision::names()
+    std::vector<std::string> ColourVision::GetNames()
     {
         return { "OFF", "PROTANOPIA", "DEUTERANOPIA", "TRITANOPIA" };
     }
 
-    std::optional<std::array<float, 9>> ColourVision::matrix(Mode mode)
+    std::optional<std::array<float, 9>> ColourVision::Matrix(Mode mode)
     {
         if (mode <= Off || mode >= ModeCount)
         {
@@ -61,12 +61,12 @@ namespace foundry::interface
         return Matrices[static_cast<std::size_t>(mode - Protanopia)];
     }
 
-    void ColourVision::setMode(std::int32_t mode)
+    void ColourVision::SetMode(std::int32_t modeNumber)
     {
-        m_Mode = static_cast<Mode>(std::clamp<std::int32_t>(mode, Off, ModeCount - 1));
-        if (m_Presentation)
+        mode = static_cast<Mode>(std::clamp<std::int32_t>(modeNumber, Off, ModeCount - 1));
+        if (presentation)
         {
-            m_Presentation->setColourMatrix(matrix(m_Mode));
+            presentation->SetColourMatrix(Matrix(mode));
         }
     }
 }

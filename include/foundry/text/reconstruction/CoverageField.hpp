@@ -9,10 +9,10 @@ namespace foundry::text
     {
     public:
         CoverageField(const BitmapFace& face, GlyphCell cell);
-        float sample(double x, double y) const;
+        float Sample(double x, double y) const;
 
     private:
-        int m_Width, m_Height;
-        std::vector<float> m_Values;
+        int width, height;
+        std::vector<float> values;
     };
 }

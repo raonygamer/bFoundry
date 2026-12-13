@@ -34,13 +34,13 @@
 // A mod works on the game through what it is handed: it hooks the title's code through
 // its HookGroup, finds what it works on by name in the symbol table, and calls and reads
 // the title through GFunction, GPointer and GAllocator, and writes to bRunner's log through
-// Logger, once its Start has called Mod::initialize(context). It reaches the runtime's parts
-// through foundry::runtime(), and bRunner's through the context's. It builds against the
+// Logger, once its Start has called Mod::Initialize(context). It reaches the runtime's parts
+// through foundry::GetRuntime(), and bRunner's through the context's. It builds against the
 // runtime's, bRunner's and bJIT's headers and links their libraries through bFoundry::SDK.
 namespace foundry
 {
     // The manifest's "api_version" for this ABI.
-    inline constexpr std::uint32_t ModABIVersion = 48;
+    inline constexpr std::uint32_t ModABIVersion = 49;
 
     // What a mod is started with. Valid until the mod stops.
     struct ModContext
@@ -80,7 +80,7 @@ namespace foundry
         // which go by themselves. Its library may then be loaded again, its state anew.
         void (*Stop)();
 
-        bool compatible() const noexcept
+        bool IsCompatible() const noexcept
         {
             return Version == ModABIVersion && Size >= sizeof(ModModule) && Start && Stop;
         }
@@ -92,10 +92,10 @@ namespace foundry
         // Sets up the mod's calls into the game, through GFunction, namespace black and
         // GAllocator, and its Logger, whose lines go under the mod's ID, which each library
         // has its own of. Called first in a mod's Start.
-        static void initialize(const ModContext& context)
+        static void Initialize(const ModContext& context)
         {
-            detail::initialize(*context.Runner.Recompiler);
-            detail::initializeLog(context.ID, context.Runner.Log);
+            detail::Initialize(*context.Runner.Machine);
+            detail::InitializeLog(context.ID, context.Runner.Log);
         }
     };
 

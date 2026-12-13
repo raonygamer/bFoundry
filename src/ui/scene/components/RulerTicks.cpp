@@ -1,3 +1,4 @@
+#include <foundry/ui/scene/NodeTree.hpp>
 #include <foundry/ui/scene/components/RulerTicks.hpp>
 
 #include <foundry/ui/scene/Painter.hpp>
@@ -6,7 +7,9 @@
 
 namespace foundry::ui::scene
 {
-    void RulerTicks::draw(Painter& painter, Point size) const
+    static_assert(DrawingComponent<RulerTicks>, "RulerTicks must draw its node: NodeTree finds it by these member functions' names");
+
+    void RulerTicks::Draw(Painter& painter, Point size) const
     {
         if (Spacing <= 0.f)
         {
@@ -16,7 +19,7 @@ namespace foundry::ui::scene
         {
             if (y >= 0.f && y <= size.Y)
             {
-                painter.rectangle({ Leftward ? size.X - length : 0.f, y - Thickness / 2.f, length, Thickness }, Tint);
+                painter.Rectangle({ Leftward ? size.X - length : 0.f, y - Thickness / 2.f, length, Thickness }, Tint);
             }
         };
         // From the last long tick above the top, so that the short one below it shows.

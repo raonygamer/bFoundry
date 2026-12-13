@@ -29,6 +29,6 @@ namespace foundry::mods
         // of each, the version the user pinned, else the newest, a copy the user installed
         // before a bundled one of the same version. Runtimes, the mods runtime supersedes
         // and those for other systems are left out; broken ones are logged.
-        static std::map<std::string, InstalledMod> find(const std::filesystem::path& mods, const Manifest& runtime, const ModPreferences& preferences);
+        static std::map<std::string, InstalledMod> Find(const std::filesystem::path& mods, const Manifest& runtime, const ModPreferences& preferences);
     };
 }

@@ -63,7 +63,7 @@ namespace foundry::ui::screens
         constexpr float BodySize = 15.f;
         constexpr Point MessageField = { 299.f, 86.8f };
         constexpr float RowSize = 15.f;
-        constexpr Colour RowTint = shaded(0xFF6F917C);
+        constexpr Colour RowTint = ShadedFromARGB(0xFF6F917C);
 
         // Control_Prompt_SELECT_Ver and Control_Prompt_CONFIRM (corexbox), their labels,
         // $FE_SELECT and $FE_CONFIRM, size 15, white; the movies have them 28 apart, the
@@ -94,15 +94,15 @@ namespace foundry::ui::screens
 
         // The box's height on rows of pitch: the movie's, or the row's where the rows stand
         // closer, so that the box and the rows' flashes keep within their row.
-        constexpr float selectorHeight(float pitch) noexcept
+        constexpr float SelectorHeight(float pitch) noexcept
         {
             return std::min(SelectorBox.Y, pitch);
         }
 
         // Above and below a row of pitch, what the selector's box takes past it.
-        constexpr float selectorOver(float pitch) noexcept
+        constexpr float SelectorOver(float pitch) noexcept
         {
-            return (pitch - selectorHeight(pitch)) / 2.f;
+            return (pitch - SelectorHeight(pitch)) / 2.f;
         }
 
         // Between the rows shown and the prompts, a row's height; the rows' view cuts them
@@ -154,16 +154,16 @@ namespace foundry::ui::screens
         constexpr TextAnimTimeline TitleMenuText = { 95.f, 43.f, 0.f, 23.f, { TopMarkerPath, RightMarkerPath }, false };
         constexpr TextAnimTimeline OptionsText = { 99.f, 46.f, 11.f, 4.f, { OptionsTopMarkerPath, OptionsRightMarkerPath }, true };
 
-        const TextAnimTimeline* timeline(MenuTextAnim anim) noexcept;
+        const TextAnimTimeline* Timeline(MenuTextAnim anim) noexcept;
 
         // How many frames the TextAnim plays; none without one.
-        float textFrames(MenuTextAnim anim) noexcept
+        float TextFrames(MenuTextAnim anim) noexcept
         {
-            const TextAnimTimeline* const text = timeline(anim);
+            const TextAnimTimeline* const text = Timeline(anim);
             return text ? text->Frames : 0.f;
         }
 
-        const TextAnimTimeline* timeline(MenuTextAnim anim) noexcept
+        const TextAnimTimeline* Timeline(MenuTextAnim anim) noexcept
         {
             switch (anim)
             {
@@ -215,7 +215,7 @@ namespace foundry::ui::screens
 
         // A held key's value at frame: its own, until the next.
         template <std::size_t Extent>
-        float heldAt(const std::array<float, Extent>& keys, float frame) noexcept
+        float HeldAt(const std::array<float, Extent>& keys, float frame) noexcept
         {
             return keys[std::min(static_cast<std::size_t>(std::max(frame, 0.f)), Extent - 1)];
         }
@@ -340,7 +340,7 @@ namespace foundry::ui::screens
         constexpr std::size_t RestKey = 20;
         static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29 && OptionsRulerKeys[RestKey].Frame == 29);
 
-        std::span<const RulerKey> rulerKeys(MenuRulers rulers) noexcept
+        std::span<const RulerKey> RulerKeys(MenuRulers rulers) noexcept
         {
             switch (rulers)
             {
@@ -366,46 +366,46 @@ namespace foundry::ui::screens
         constexpr float ClosedAt = (LastFrame - OpenFrame) * FrameMilliseconds;
 
         // How far a clip's frame has it highlighted, from 0 to 1.
-        float highlightOf(float frame) noexcept
+        float HighlightOf(float frame) noexcept
         {
             return frame <= HighlightFrame ? frame / HighlightFrame : std::max((ClipFrames - 1.f - frame) / HighlightFrame, 0.f);
         }
     }
 
     MenuPageScene::MenuPageScene(const MenuPageDesign& design) :
-        m_Focus(design.Rows.empty() ? 0 : std::min(design.Focus, design.Rows.size() - 1)),
-        m_RowPitch(design.RowPitch),
-        m_TextAnim(design.TextAnim),
-        m_RulerMotion(design.Rulers),
-        m_MarkersTraceTitle(design.MarkersTraceTitle)
+        focus(design.Rows.empty() ? 0 : std::min(design.Focus, design.Rows.size() - 1)),
+        rowPitch(design.RowPitch),
+        textAnim(design.TextAnim),
+        rulerMotion(design.Rulers),
+        markersTraceTitle(design.MarkersTraceTitle)
     {
-        const float over = selectorOver(m_RowPitch);
-        NodeTree& tree = nodes();
-        const NodeID scaled = tree.create(tree.root(), "interface");
-        tree.add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
+        const float over = SelectorOver(rowPitch);
+        NodeTree& tree = GetNodes();
+        const NodeID scaled = tree.Create(tree.GetRoot(), "interface");
+        tree.Add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
         // From the bottom, as Main has them: the rulers, on the stage, and the page.
-        const NodeID rulersStage = box(tree, scaled, "rulers-stage", Stage);
-        tree.editLayout(rulersStage).Align = { 0.5f, 0.5f };
+        const NodeID rulersStage = Box(tree, scaled, "rulers-stage", Stage);
+        tree.EditLayout(rulersStage).Align = { 0.5f, 0.5f };
 
         // Under the rest, their curtains with them.
-        const RulerBlueprint left = ruler(design.LeftRuler);
-        const RulerBlueprint lineRuler = ruler(RulerType::Line);
-        const RulerKey& rest = rulerKeys(m_RulerMotion)[RestKey];
-        const float windowLeft = rest.RollingBar.X + left.railEdge();
-        const NodeID window = tree.create(rulersStage, "rulers");
-        Layout& windowLayout = tree.editLayout(window);
-        windowLayout.Width = Length::fixed(rest.Line.X + lineRuler.railEdge() - windowLeft);
+        const RulerBlueprint left = Ruler(design.LeftRuler);
+        const RulerBlueprint lineRuler = Ruler(RulerType::Line);
+        const RulerKey& rest = RulerKeys(rulerMotion)[RestKey];
+        const float windowLeft = rest.RollingBar.X + left.GetRailEdge();
+        const NodeID window = tree.Create(rulersStage, "rulers");
+        Layout& windowLayout = tree.EditLayout(window);
+        windowLayout.Width = Length::Fixed(rest.Line.X + lineRuler.GetRailEdge() - windowLeft);
         windowLayout.Margin.Left = windowLeft;
         for (const auto& [blueprint, at, side] : { std::tuple{ left, rest.RollingBar, 0.f }, std::tuple{ lineRuler, rest.Line, 1.f } })
         {
-            const NodeID holder = tree.create(window, "ruler");
-            Layout& holderLayout = tree.editLayout(holder);
-            holderLayout.Width = Length::fixed(0.f);
-            holderLayout.Height = Length::fixed(0.f);
+            const NodeID holder = tree.Create(window, "ruler");
+            Layout& holderLayout = tree.EditLayout(holder);
+            holderLayout.Width = Length::Fixed(0.f);
+            holderLayout.Height = Length::Fixed(0.f);
             holderLayout.Align = { side, 0.f };
             holderLayout.Margin.Top = at.Y;
-            blueprint.construct(tree, holder);
-            m_Rulers[static_cast<std::size_t>(side)] = { holder, -blueprint.railEdge() };
+            blueprint.Construct(tree, holder);
+            rulers[static_cast<std::size_t>(side)] = { holder, -blueprint.GetRailEdge() };
         }
         // From the ruler_ line 2's rail's back, as it carries it in and out, to the screen's
         // right edge, as high as the stage: the page, its column where the ruler has its
@@ -413,151 +413,151 @@ namespace foundry::ui::screens
         // the menu, the logo with the rows under it, from the top, growing down, and the
         // prompts, from the bottom, growing up. The rows show as many as fit above the
         // prompts, scrolling to the focus.
-        const float pageEdge = rest.Line.X + lineRuler.railBack();
-        const NodeID right = tree.create(scaled, "right-of-centre");
-        Layout& rightLayout = tree.editLayout(right);
-        rightLayout.Width = Length::fraction(0.5f);
-        rightLayout.Height = Length::fixed(Stage.Y);
+        const float pageEdge = rest.Line.X + lineRuler.GetRailBack();
+        const NodeID right = tree.Create(scaled, "right-of-centre");
+        Layout& rightLayout = tree.EditLayout(right);
+        rightLayout.Width = Length::Fraction(0.5f);
+        rightLayout.Height = Length::Fixed(Stage.Y);
         rightLayout.Align = { 1.f, 0.5f };
-        m_Page = tree.create(right, "page");
-        Layout& pageLayout = tree.editLayout(m_Page);
+        page = tree.Create(right, "page");
+        Layout& pageLayout = tree.EditLayout(page);
         pageLayout.Margin.Left = pageEdge - Stage.X / 2.f;
         pageLayout.Padding = { lineRuler.ContentInset, PageTop, 0.f, PageBottom };
-        tree.add<Stack>(m_Page, Stack{});
+        tree.Add<Stack>(page, Stack{});
 
         // The menu, and over it the markers that trace it as it comes in, which start where
         // it does.
-        const NodeID framed = tree.create(m_Page, "menu-frame");
-        const NodeID menu = tree.create(framed, "menu");
-        tree.add<Stack>(menu, Stack{});
+        const NodeID framed = tree.Create(page, "menu-frame");
+        const NodeID menu = tree.Create(framed, "menu");
+        tree.Add<Stack>(menu, Stack{});
         // The logo, the title and the text, each under the last, the rows under them.
-        const ButtonPromptBlueprint select = ButtonPromptBlueprint::select({});
-        const float labels = select.Slot + select.Gap;
+        const ButtonPromptBlueprint select = ButtonPromptBlueprint::Select({});
+        const float labelStart = select.Slot + select.Gap;
         float rowsGap = 0.f;
         if (design.Logo)
         {
-            const NodeID logoNode = box(tree, menu, "logo", LogoSize * LogoScale);
+            const NodeID logoNode = Box(tree, menu, "logo", LogoSize * LogoScale);
             // A little in from the column; over a title, its letters where the title's start.
-            tree.editLayout(logoNode).Margin.Left = design.Title ? FieldTextLeft - LogoLetters * LogoScale : LogoLeft;
-            if (const bjit::guest::Address logo = texturePage(LogoMovie, 0); logo != 0)
+            tree.EditLayout(logoNode).Margin.Left = design.Title ? FieldTextLeft - LogoLetters * LogoScale : LogoLeft;
+            if (const bjit::guest::Address logo = TexturePage(LogoMovie, 0); logo != 0)
             {
-                tree.add<Image>(logoNode, Image{ .ID = logo, .UV = LogoUV, .Tint = Shaded });
+                tree.Add<Image>(logoNode, Image{ .ID = logo, .UV = LogoUV, .Tint = Shaded });
             }
             else
             {
-                Logger::warn("ui: menu page: {} texture not loaded", LogoMovie);
+                Logger::Warn("ui: menu page: {} texture not loaded", LogoMovie);
             }
             rowsGap = RowsBelowLogo;
         }
         // The title's field from the column, as the prompts' glyphs, reaching down to the
         // text's; the text's where the rows' labels and the prompts' start, the rows right
         // under it. Each field holds its text, FieldInset in, wrapped across it.
-        for (const auto& [shown, name, size, big, left, field] : { std::tuple{ &design.Title, "title", TitleSize, true, 0.f, design.TitleField }, std::tuple{ &design.Body, "body", BodySize, false, labels - FieldTextLeft, MessageField } })
+        for (const auto& [shown, name, size, big, indent, field] : { std::tuple{ &design.Title, "title", TitleSize, true, 0.f, design.TitleField }, std::tuple{ &design.Body, "body", BodySize, false, labelStart - FieldTextLeft, MessageField } })
         {
             if (!*shown)
             {
                 continue;
             }
-            const NodeID fieldNode = tree.create(menu, name);
-            Layout& fieldLayout = tree.editLayout(fieldNode);
-            fieldLayout.Width = Length::fixed(field.X);
-            fieldLayout.Height = Length::fixed(field.Y);
-            fieldLayout.Margin.Left = left;
-            const NodeID text = tree.create(fieldNode, "text");
-            Layout& textLayout = tree.editLayout(text);
-            textLayout.Width = Length::fit();
-            textLayout.Height = Length::fit();
+            const NodeID fieldNode = tree.Create(menu, name);
+            Layout& fieldLayout = tree.EditLayout(fieldNode);
+            fieldLayout.Width = Length::Fixed(field.X);
+            fieldLayout.Height = Length::Fixed(field.Y);
+            fieldLayout.Margin.Left = indent;
+            const NodeID text = tree.Create(fieldNode, "text");
+            Layout& textLayout = tree.EditLayout(text);
+            textLayout.Width = Length::Fit();
+            textLayout.Height = Length::Fit();
             textLayout.Margin = { FieldTextLeft, FieldInset.Y, 0.f, 0.f };
-            tree.add<Text>(text, Text{ .Size = size, .Tint = Shaded, .WrapWidth = field.X - 2.f * FieldInset.X });
-            addLabel(text, **shown, big);
+            tree.Add<Text>(text, Text{ .Size = size, .Tint = Shaded, .WrapWidth = field.X - 2.f * FieldInset.X });
+            AddLabel(text, **shown, big);
             rowsGap = 0.f;
             if (!big)
             {
                 continue;
             }
-            m_Title = text;
+            title = text;
             // Its flash, across the field, over the title's line: the box, and the squares
             // that sweep along it.
-            m_TitleFlash = tree.create(fieldNode, "flash");
-            Layout& flashLayout = tree.editLayout(m_TitleFlash);
-            flashLayout.Height = Length::fixed(TitleFlashHeight);
+            titleFlash = tree.Create(fieldNode, "flash");
+            Layout& flashLayout = tree.EditLayout(titleFlash);
+            flashLayout.Height = Length::Fixed(TitleFlashHeight);
             flashLayout.Margin.Top = FieldInset.Y - TitleFlashOver;
-            tree.editTransform(m_TitleFlash).Visible = false;
-            m_FlashBox = tree.create(m_TitleFlash, "box");
-            tree.add<Fill>(m_FlashBox, Fill{ .Tint = Shaded });
-            for (NodeID& square : m_FlashSquares)
+            tree.EditTransform(titleFlash).Visible = false;
+            flashBox = tree.Create(titleFlash, "box");
+            tree.Add<Fill>(flashBox, Fill{ .Tint = Shaded });
+            for (NodeID& square : flashSquares)
             {
-                square = tree.create(m_TitleFlash, "square");
-                tree.editLayout(square).Width = Length::fixed(FlashSquareWidth);
-                tree.add<Fill>(square, Fill{ .Tint = Shaded });
-                tree.editTransform(square).Pivot = { 0.5f, 0.5f };
+                square = tree.Create(titleFlash, "square");
+                tree.EditLayout(square).Width = Length::Fixed(FlashSquareWidth);
+                tree.Add<Fill>(square, Fill{ .Tint = Shaded });
+                tree.EditTransform(square).Pivot = { 0.5f, 0.5f };
             }
         }
 
         // The rows' labels start where the prompts' do.
-        m_RowsView = tree.create(menu, "rows-view");
-        Layout& viewLayout = tree.editLayout(m_RowsView);
+        rowsView = tree.Create(menu, "rows-view");
+        Layout& viewLayout = tree.EditLayout(rowsView);
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
-        viewLayout.Margin = { rowsIndent, rowsGap, 0.f, m_RowPitch };
+        viewLayout.Margin = { rowsIndent, rowsGap, 0.f, rowPitch };
         // What scrolls: the selector, and over it the rows.
-        m_RowsNode = tree.create(m_RowsView, "rows");
+        rowsNode = tree.Create(rowsView, "rows");
         // On the focused row, the selector: from the page's edge, the ruler's rail's back,
         // where its left line starts, to the screen's edge.
-        m_Selector = tree.create(m_RowsNode, "selector");
-        Layout& selectorLayout = tree.editLayout(m_Selector);
-        selectorLayout.Height = Length::fixed(selectorHeight(m_RowPitch));
+        selector = tree.Create(rowsNode, "selector");
+        Layout& selectorLayout = tree.EditLayout(selector);
+        selectorLayout.Height = Length::Fixed(SelectorHeight(rowPitch));
         const float rowsLeft = lineRuler.ContentInset + rowsIndent;
         selectorLayout.Margin = { -rowsLeft, over, 0.f, 0.f };
-        tree.add<ButtonSelector>(m_Selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
-        m_RowList = tree.create(m_RowsNode, "row-list");
-        Layout& listLayout = tree.editLayout(m_RowList);
-        listLayout.Height = Length::fit();
-        tree.add<Stack>(m_RowList, Stack{});
+        tree.Add<ButtonSelector>(selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
+        rowList = tree.Create(rowsNode, "row-list");
+        Layout& listLayout = tree.EditLayout(rowList);
+        listLayout.Height = Length::Fit();
+        tree.Add<Stack>(rowList, Stack{});
         // Each row across the rows: its clip, the label, which its highlight scales, and over
         // it, unscaled, its flash, where the selector's box would be on it.
         for (const MenuLabel& label : design.Rows)
         {
-            const NodeID row = tree.create(m_RowList, "row");
-            tree.editLayout(row).Height = Length::fixed(m_RowPitch);
-            const NodeID clip = tree.create(row, "clip");
-            tree.editLayout(clip).Width = Length::fit();
-            tree.editTransform(clip).Pivot = HighlightPivot;
-            const NodeID text = tree.create(clip, "label");
-            Layout& textLayout = tree.editLayout(text);
-            textLayout.Width = Length::fit();
-            textLayout.Height = Length::fit();
+            const NodeID row = tree.Create(rowList, "row");
+            tree.EditLayout(row).Height = Length::Fixed(rowPitch);
+            const NodeID clip = tree.Create(row, "clip");
+            tree.EditLayout(clip).Width = Length::Fit();
+            tree.EditTransform(clip).Pivot = HighlightPivot;
+            const NodeID text = tree.Create(clip, "label");
+            Layout& textLayout = tree.EditLayout(text);
+            textLayout.Width = Length::Fit();
+            textLayout.Height = Length::Fit();
             textLayout.Margin.Left = FieldTextLeft;
             textLayout.Align.Y = 0.5f;
             // By its capitals, centred down the row, as the selector and flash are.
-            tree.add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint, .Capitals = true });
-            addLabel(text, label);
-            const NodeID strip = tree.create(row, "flash");
-            Layout& stripLayout = tree.editLayout(strip);
-            stripLayout.Width = Length::fixed(SelectorBox.X);
+            tree.Add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint, .Capitals = true });
+            AddLabel(text, label);
+            const NodeID strip = tree.Create(row, "flash");
+            Layout& stripLayout = tree.EditLayout(strip);
+            stripLayout.Width = Length::Fixed(SelectorBox.X);
             stripLayout.Margin = { -SelectorInset, over, 0.f, over };
-            tree.add<Fill>(strip, Fill{ .Tint = Shaded });
-            tree.editTransform(strip).Opacity = 0.f;
-            m_Rows.push_back({ .Node = row, .Clip = clip, .Strip = strip });
+            tree.Add<Fill>(strip, Fill{ .Tint = Shaded });
+            tree.EditTransform(strip).Opacity = 0.f;
+            rows.push_back({ .Node = row, .Clip = clip, .Strip = strip });
         }
         // The movie's PagePrepare focuses its first (SetFocusButton): highlighted, the
         // selector on it.
-        if (!m_Rows.empty())
+        if (!rows.empty())
         {
-            highlight(m_Rows[m_Focus]);
+            Highlight(rows[focus]);
         }
 
         // The markers, over the menu, from its top left.
-        m_Markers = tree.create(framed, "markers");
-        Layout& markersLayout = tree.editLayout(m_Markers);
-        markersLayout.Width = Length::fixed(0.f);
-        markersLayout.Height = Length::fixed(0.f);
-        const TextAnimTimeline* const text = timeline(m_TextAnim);
-        for (std::size_t index = 0; index < m_MarkerNodes.size(); index++)
+        markers = tree.Create(framed, "markers");
+        Layout& markersLayout = tree.EditLayout(markers);
+        markersLayout.Width = Length::Fixed(0.f);
+        markersLayout.Height = Length::Fixed(0.f);
+        const TextAnimTimeline* const text = Timeline(textAnim);
+        for (std::size_t index = 0; index < markerNodes.size(); index++)
         {
             const Point size = index == 0 ? MarkerAcross : Point{ MarkerAcross.Y, MarkerAcross.X };
-            m_MarkerNodes[index] = box(tree, m_Markers, "marker", size);
-            tree.add<Fill>(m_MarkerNodes[index], Fill{ .Tint = Shaded });
-            tree.editTransform(m_MarkerNodes[index]).Visible = false;
+            markerNodes[index] = Box(tree, markers, "marker", size);
+            tree.Add<Fill>(markerNodes[index], Fill{ .Tint = Shaded });
+            tree.EditTransform(markerNodes[index]).Visible = false;
             if (!text)
             {
                 continue;
@@ -571,33 +571,33 @@ namespace foundry::ui::screens
                 return std::ranges::minmax(values);
             };
             const std::span<const Point> path = text->Markers[index];
-            const auto [left, right] = extremes(&Point::X);
+            const auto [leftmost, rightmost] = extremes(&Point::X);
             const auto [top, bottom] = extremes(&Point::Y);
-            m_Sweeps[index][0].measure(path, &Point::X, left, right);
-            m_Sweeps[index][1].measure(path, &Point::Y, top, bottom);
+            sweeps[index][0].Measure(path, &Point::X, leftmost, rightmost);
+            sweeps[index][1].Measure(path, &Point::Y, top, bottom);
         }
 
-        const NodeID prompts = tree.create(m_Page, "prompts");
-        Layout& promptsLayout = tree.editLayout(prompts);
-        promptsLayout.Width = Length::fit();
-        promptsLayout.Height = Length::fit();
-        tree.add<Stack>(prompts, Stack{ .Spacing = PromptPitch - select.Glyph.Y });
+        const NodeID prompts = tree.Create(page, "prompts");
+        Layout& promptsLayout = tree.EditLayout(prompts);
+        promptsLayout.Width = Length::Fit();
+        promptsLayout.Height = Length::Fit();
+        tree.Add<Stack>(prompts, Stack{ .Spacing = PromptPitch - select.Glyph.Y });
         for (const MenuPrompt& shown : design.Prompts)
         {
             ButtonPromptBlueprint prompt = shown.Button;
             prompt.Size = PromptSize;
             prompt.Tint = Shaded;
-            const NodeID made = prompt.construct(tree, prompts);
-            addLabel(tree.find(made, "label"), shown.Label);
+            const NodeID made = prompt.Construct(tree, prompts);
+            AddLabel(tree.Find(made, "label"), shown.Label);
         }
-        setFont();
-        showRulers();
-        showRows();
-        showMarkers();
-        showTitle();
+        SetFont();
+        ShowRulers();
+        ShowRows();
+        ShowMarkers();
+        ShowTitle();
     }
 
-    void MenuPageScene::addLabel(NodeID node, const MenuLabel& label, bool big)
+    void MenuPageScene::AddLabel(NodeID node, const MenuLabel& label, bool big)
     {
         Label added = { .Node = node, .From = label.From, .Key = {}, .Game = {}, .Revision = {}, .Big = big };
         if (label.From == MenuLabel::Source::GameString)
@@ -610,68 +610,68 @@ namespace foundry::ui::screens
         {
             added.Key = label.Value;
         }
-        else if (Text* const text = nodes().edit<Text>(node))
+        else if (Text* const text = GetNodes().Edit<Text>(node))
         {
             text->Value = label.Value;
         }
-        m_Labels.push_back(std::move(added));
-        refreshLabels();
+        labels.push_back(std::move(added));
+        RefreshLabels();
     }
 
-    void MenuPageScene::refreshLabels()
+    void MenuPageScene::RefreshLabels()
     {
-        const I18n& texts = runtime().texts();
-        for (Label& label : m_Labels)
+        const I18n& texts = GetRuntime().GetTexts();
+        for (Label& label : labels)
         {
             if (label.From == MenuLabel::Source::GameString)
             {
-                label.Game.refresh(nodes());
+                label.Game.Refresh(GetNodes());
             }
-            else if (label.From == MenuLabel::Source::Text && label.Revision != texts.revision())
+            else if (label.From == MenuLabel::Source::Text && label.Revision != texts.GetRevision())
             {
-                label.Revision = texts.revision();
-                if (Text* const text = nodes().edit<Text>(label.Node))
+                label.Revision = texts.GetRevision();
+                if (Text* const text = GetNodes().Edit<Text>(label.Node))
                 {
-                    text->Value = texts.text({}, label.Key);
+                    text->Value = texts.Text({}, label.Key);
                 }
             }
         }
     }
 
-    void MenuPageScene::showRulers()
+    void MenuPageScene::ShowRulers()
     {
         // Main's frame on the movie's clock, drawn between frames: before the page runs, its
         // first; open, its frame 29; let go, its closing's.
-        const float played = std::max(m_Played, 0.f) / FrameMilliseconds;
-        const float frame = m_Released ? std::min(OpenFrame + played, static_cast<float>(LastFrame)) : std::min(played, static_cast<float>(OpenFrame));
+        const float elapsedFrames = std::max(played, 0.f) / FrameMilliseconds;
+        const float frame = released ? std::min(OpenFrame + elapsedFrames, static_cast<float>(LastFrame)) : std::min(elapsedFrames, static_cast<float>(OpenFrame));
         const float whole = std::floor(frame);
-        const std::span<const RulerKey> keys = rulerKeys(m_RulerMotion);
+        const std::span<const RulerKey> keys = RulerKeys(rulerMotion);
         const RulerKey& rest = keys[RestKey];
-        const RulerKey& from = heldKey(keys, static_cast<std::uint32_t>(whole));
-        const RulerKey& to = heldKey(keys, static_cast<std::uint32_t>(whole) + 1);
+        const RulerKey& from = HeldKey(keys, static_cast<std::uint32_t>(whole));
+        const RulerKey& to = HeldKey(keys, static_cast<std::uint32_t>(whole) + 1);
         const float u = frame - whole;
         const std::array<Point, 2> moved = { from.RollingBar + (to.RollingBar - from.RollingBar) * u - rest.RollingBar, from.Line + (to.Line - from.Line) * u - rest.Line };
-        NodeTree& tree = nodes();
-        for (std::size_t index = 0; index < m_Rulers.size(); index++)
+        NodeTree& tree = GetNodes();
+        for (std::size_t index = 0; index < rulers.size(); index++)
         {
-            const Point translation = { m_Rulers[index].Across + moved[index].X, moved[index].Y };
-            if (tree.transform(m_Rulers[index].Holder).Translation != translation)
+            const Point translation = { rulers[index].Across + moved[index].X, moved[index].Y };
+            if (tree.GetTransform(rulers[index].Holder).Translation != translation)
             {
-                tree.editTransform(m_Rulers[index].Holder).Translation = translation;
+                tree.EditTransform(rulers[index].Holder).Translation = translation;
             }
         }
         // Main moves the logo, TextAnim and the prompts across with the ruler_ line 2, each
         // within a few units of it.
         const Point carried = { moved[1].X, 0.f };
-        if (tree.transform(m_Page).Translation != carried)
+        if (tree.GetTransform(page).Translation != carried)
         {
-            tree.editTransform(m_Page).Translation = carried;
+            tree.EditTransform(page).Translation = carried;
         }
     }
 
-    void MenuPageScene::advance(float frames)
+    void MenuPageScene::Advance(float frames)
     {
-        for (Row& row : m_Rows)
+        for (Row& row : rows)
         {
             if (!row.Playing)
             {
@@ -691,100 +691,100 @@ namespace foundry::ui::screens
                 row.Playing = false;
             }
         }
-        if (m_Scanning)
+        if (scanning)
         {
             // Past its last frame, it is back on its first, which stops it.
-            m_Scan += frames;
-            if (m_Scan >= ButtonSelector::ScanFrames + 1.f)
+            scan += frames;
+            if (scan >= ButtonSelector::ScanFrames + 1.f)
             {
-                m_Scan = 0.f;
-                m_Scanning = false;
+                scan = 0.f;
+                scanning = false;
             }
         }
     }
 
-    std::size_t MenuPageScene::rowsShown() const
+    std::size_t MenuPageScene::GetRowsShown() const
     {
-        const float height = nodes().slot(m_RowsView).Height;
-        return std::min(m_Rows.size(), std::max<std::size_t>(static_cast<std::size_t>(std::floor(height / m_RowPitch)), 1));
+        const float height = GetNodes().Slot(rowsView).Height;
+        return std::min(rows.size(), std::max<std::size_t>(static_cast<std::size_t>(std::floor(height / rowPitch)), 1));
     }
 
-    void MenuPageScene::showRows()
+    void MenuPageScene::ShowRows()
     {
-        NodeTree& tree = nodes();
+        NodeTree& tree = GetNodes();
         // Scrolled so that the focus shows, a row at a time, once laid out.
-        if (!m_Rows.empty() && tree.slot(m_RowsView).Height > 0.f)
+        if (!rows.empty() && tree.Slot(rowsView).Height > 0.f)
         {
-            const std::size_t shown = rowsShown();
-            if (m_Focus < m_FirstRow)
+            const std::size_t shown = GetRowsShown();
+            if (focus < firstRow)
             {
-                m_FirstRow = m_Focus;
+                firstRow = focus;
             }
-            else if (m_Focus >= m_FirstRow + shown)
+            else if (focus >= firstRow + shown)
             {
-                m_FirstRow = m_Focus + 1 - shown;
+                firstRow = focus + 1 - shown;
             }
-            m_FirstRow = std::min(m_FirstRow, m_Rows.size() - shown);
+            firstRow = std::min(firstRow, rows.size() - shown);
             // Across, all the page has and the selector's left line past it; down, the rows
             // that show whole, the highlight's growth and the selector's box over them.
-            const Rect& view = tree.slot(m_RowsView);
-            const std::optional<Rect> clip = Rect{ -Stage.X, -ViewAbove, view.Width + 2.f * Stage.X, static_cast<float>(shown) * m_RowPitch + 2.f * ViewAbove };
-            if (tree.transform(m_RowsView).Clip != clip)
+            const Rect& view = tree.Slot(rowsView);
+            const std::optional<Rect> clip = Rect{ -Stage.X, -ViewAbove, view.Width + 2.f * Stage.X, static_cast<float>(shown) * rowPitch + 2.f * ViewAbove };
+            if (tree.GetTransform(rowsView).Clip != clip)
             {
-                tree.editTransform(m_RowsView).Clip = clip;
+                tree.EditTransform(rowsView).Clip = clip;
             }
             // Gliding to it with the selector, as the focused row highlights.
-            const float target = -static_cast<float>(m_FirstRow) * m_RowPitch;
-            const float progress = glide();
-            if (!m_ScrollFrom || progress >= 1.f)
+            const float target = -static_cast<float>(firstRow) * rowPitch;
+            const float progress = GetGlide();
+            if (!scrollFrom || progress >= 1.f)
             {
-                m_ScrollFrom = target;
+                scrollFrom = target;
             }
-            m_Scroll = *m_ScrollFrom + (target - *m_ScrollFrom) * progress;
-            const Point scrolled = { 0.f, m_Scroll };
-            if (tree.transform(m_RowsNode).Translation != scrolled)
+            scroll = *scrollFrom + (target - *scrollFrom) * progress;
+            const Point scrolled = { 0.f, scroll };
+            if (tree.GetTransform(rowsNode).Translation != scrolled)
             {
-                tree.editTransform(m_RowsNode).Translation = scrolled;
+                tree.EditTransform(rowsNode).Translation = scrolled;
             }
         }
 
-        for (std::size_t index = 0; index < m_Rows.size(); index++)
+        for (std::size_t index = 0; index < rows.size(); index++)
         {
-            const Row& row = m_Rows[index];
+            const Row& row = rows[index];
             // TextAnim shows it at once, at its frame, its flash over it.
-            const TextAnimTimeline* const text = timeline(m_TextAnim);
-            const float since = text ? m_TextFrame - (text->RowsShownAt + RowsShownApart * static_cast<float>(index)) : static_cast<float>(StripOpacity.size());
-            const float highlighted = highlightOf(row.Frame);
-            Transform transform = tree.transform(row.Clip);
+            const TextAnimTimeline* const text = Timeline(textAnim);
+            const float since = text ? textFrame - (text->RowsShownAt + RowsShownApart * static_cast<float>(index)) : static_cast<float>(StripOpacity.size());
+            const float highlighted = HighlightOf(row.Frame);
+            Transform transform = tree.GetTransform(row.Clip);
             transform.Opacity = since >= 0.f ? 1.f : 0.f;
             transform.Scale = { 1.f + HighlightScale * highlighted, 1.f + HighlightScale * highlighted };
             // Apt adds to the colours it draws at half intensity.
             const float add = HighlightAdd * highlighted * Shaded[0];
             transform.Colour = { .Multiply = { 1.f - highlighted, 1.f - highlighted, 1.f - highlighted }, .Add = { add, add, add } };
-            if (tree.transform(row.Clip) != transform)
+            if (tree.GetTransform(row.Clip) != transform)
             {
-                tree.editTransform(row.Clip) = transform;
+                tree.EditTransform(row.Clip) = transform;
             }
-            const float flash = since >= 0.f ? heldAt(StripOpacity, since) : 0.f;
-            if (tree.transform(row.Strip).Opacity != flash)
+            const float flash = since >= 0.f ? HeldAt(StripOpacity, since) : 0.f;
+            if (tree.GetTransform(row.Strip).Opacity != flash)
             {
-                tree.editTransform(row.Strip).Opacity = flash;
+                tree.EditTransform(row.Strip).Opacity = flash;
             }
         }
     }
 
-    void MenuPageScene::showMarkers()
+    void MenuPageScene::ShowMarkers()
     {
-        NodeTree& tree = nodes();
-        const TextAnimTimeline* const text = timeline(m_TextAnim);
-        const float frame = text ? m_TextFrame - text->MarkersFrom : -1.f;
+        NodeTree& tree = GetNodes();
+        const TextAnimTimeline* const text = Timeline(textAnim);
+        const float frame = text ? textFrame - text->MarkersFrom : -1.f;
         const auto keys = text ? static_cast<float>(text->Markers[0].size()) : 0.f;
-        const bool shown = text && frame >= 0.f && frame < keys + static_cast<float>(MarkersFlicker.size()) - 1.f && !m_Rows.empty() && tree.slot(m_RowsView).Height > 0.f;
-        for (const NodeID marker : m_MarkerNodes)
+        const bool shown = text && frame >= 0.f && frame < keys + static_cast<float>(MarkersFlicker.size()) - 1.f && !rows.empty() && tree.Slot(rowsView).Height > 0.f;
+        for (const NodeID marker : markerNodes)
         {
-            if (tree.transform(marker).Visible != shown)
+            if (tree.GetTransform(marker).Visible != shown)
             {
-                tree.editTransform(marker).Visible = shown;
+                tree.EditTransform(marker).Visible = shown;
             }
         }
         if (!shown)
@@ -794,83 +794,83 @@ namespace foundry::ui::screens
         // Around the flashes of the rows that show, as the view has them, in the menu's
         // units, which the markers' node starts at; where they trace the title too, from the
         // top of its flash, as wide as either.
-        const Point rows = tree.slot(m_RowsView).origin() + tree.slot(m_RowsNode).origin() + tree.transform(m_RowsNode).Translation + tree.slot(m_RowList).origin();
-        const std::size_t last = m_FirstRow + rowsShown() - 1;
-        const Rect first = tree.slot(m_Rows[m_FirstRow].Strip);
-        const Rect end = tree.slot(m_Rows[last].Strip);
-        Point top = rows + tree.slot(m_Rows[m_FirstRow].Node).origin() + first.origin();
-        Point bottom = rows + tree.slot(m_Rows[last].Node).origin() + end.origin() + end.size();
-        if (m_MarkersTraceTitle && m_TitleFlash)
+        const Point rowsOrigin = tree.Slot(rowsView).GetOrigin() + tree.Slot(rowsNode).GetOrigin() + tree.GetTransform(rowsNode).Translation + tree.Slot(rowList).GetOrigin();
+        const std::size_t last = firstRow + GetRowsShown() - 1;
+        const Rect first = tree.Slot(rows[firstRow].Strip);
+        const Rect end = tree.Slot(rows[last].Strip);
+        Point top = rowsOrigin + tree.Slot(rows[firstRow].Node).GetOrigin() + first.GetOrigin();
+        Point bottom = rowsOrigin + tree.Slot(rows[last].Node).GetOrigin() + end.GetOrigin() + end.GetSize();
+        if (markersTraceTitle && titleFlash)
         {
-            const NodeID field = tree.parent(m_TitleFlash);
-            const Rect flash = tree.slot(m_TitleFlash);
-            const Point flashTop = tree.slot(field).origin() + flash.origin();
+            const NodeID field = tree.Parent(titleFlash);
+            const Rect flash = tree.Slot(titleFlash);
+            const Point flashTop = tree.Slot(field).GetOrigin() + flash.GetOrigin();
             top = { std::min(top.X, flashTop.X), flashTop.Y };
             bottom.X = std::max(bottom.X, flashTop.X + flash.Width);
         }
-        const float opacity = frame < keys ? 1.f : heldAt(MarkersFlicker, frame - keys);
+        const float opacity = frame < keys ? 1.f : HeldAt(MarkersFlicker, frame - keys);
         const float whole = std::min(std::floor(frame), keys - 1.f);
         const float u = std::min(frame - whole, 1.f);
         const auto index = static_cast<std::size_t>(whole);
         const std::size_t next = std::min(index + 1, text->Markers[0].size() - 1);
-        for (std::size_t marker = 0; marker < m_MarkerNodes.size(); marker++)
+        for (std::size_t marker = 0; marker < markerNodes.size(); marker++)
         {
             const std::span<const Point> path = text->Markers[marker];
-            const auto& [across, down] = m_Sweeps[marker];
-            const Point size = tree.slot(m_MarkerNodes[marker]).size();
+            const auto& [across, down] = sweeps[marker];
+            const Point size = tree.Slot(markerNodes[marker]).GetSize();
             const auto place = [&](std::size_t at)
             {
-                return Point{ across.place(at, path[at].X, top.X, bottom.X, 0.f, size.X), down.place(at, path[at].Y, top.Y, bottom.Y, 0.f, size.Y) };
+                return Point{ across.Place(at, path[at].X, top.X, bottom.X, 0.f, size.X), down.Place(at, path[at].Y, top.Y, bottom.Y, 0.f, size.Y) };
             };
             const Point from = place(index);
-            Transform transform = tree.transform(m_MarkerNodes[marker]);
+            Transform transform = tree.GetTransform(markerNodes[marker]);
             transform.Translation = from + (place(next) - from) * u;
             transform.Opacity = opacity;
-            if (tree.transform(m_MarkerNodes[marker]) != transform)
+            if (tree.GetTransform(markerNodes[marker]) != transform)
             {
-                tree.editTransform(m_MarkerNodes[marker]) = transform;
+                tree.EditTransform(markerNodes[marker]) = transform;
             }
         }
     }
 
-    void MenuPageScene::showTitle()
+    void MenuPageScene::ShowTitle()
     {
-        if (!m_Title)
+        if (!title)
         {
             return;
         }
-        NodeTree& tree = nodes();
+        NodeTree& tree = GetNodes();
         // TextAnim shows it at its frame, and plays its flash over it from there.
-        const TextAnimTimeline* const text = timeline(m_TextAnim);
-        const float since = text ? m_TextFrame - text->TitleShownAt : TitleFlashFrames;
+        const TextAnimTimeline* const text = Timeline(textAnim);
+        const float since = text ? textFrame - text->TitleShownAt : TitleFlashFrames;
         const float opacity = since >= 0.f ? 1.f : 0.f;
-        if (tree.transform(m_Title).Opacity != opacity)
+        if (tree.GetTransform(title).Opacity != opacity)
         {
-            tree.editTransform(m_Title).Opacity = opacity;
+            tree.EditTransform(title).Opacity = opacity;
         }
-        const bool flashing = since >= 0.f && since < TitleFlashFrames && tree.slot(m_TitleFlash).Width > 0.f;
-        if (tree.transform(m_TitleFlash).Visible != flashing)
+        const bool flashing = since >= 0.f && since < TitleFlashFrames && tree.Slot(titleFlash).Width > 0.f;
+        if (tree.GetTransform(titleFlash).Visible != flashing)
         {
-            tree.editTransform(m_TitleFlash).Visible = flashing;
+            tree.EditTransform(titleFlash).Visible = flashing;
         }
         if (!flashing)
         {
             return;
         }
-        const float box = heldAt(FlashBoxOpacity, since);
-        if (tree.transform(m_FlashBox).Opacity != box)
+        const float box = HeldAt(FlashBoxOpacity, since);
+        if (tree.GetTransform(flashBox).Opacity != box)
         {
-            tree.editTransform(m_FlashBox).Opacity = box;
+            tree.EditTransform(flashBox).Opacity = box;
         }
         // The squares along the flash, as the clip has them along its box, gone past their
         // last key.
-        const float width = tree.slot(m_TitleFlash).Width;
+        const float width = tree.Slot(titleFlash).Width;
         const float whole = std::floor(since);
         const auto index = static_cast<std::size_t>(whole);
         const float u = since - whole;
-        for (std::size_t square = 0; square < m_FlashSquares.size(); square++)
+        for (std::size_t square = 0; square < flashSquares.size(); square++)
         {
-            Transform transform = tree.transform(m_FlashSquares[square]);
+            Transform transform = tree.GetTransform(flashSquares[square]);
             if (index >= FlashSquares.size())
             {
                 transform.Opacity = 0.f;
@@ -887,201 +887,201 @@ namespace foundry::ui::screens
                 transform.Scale = { scale, 1.f };
                 transform.Opacity = from.Opacity;
             }
-            if (tree.transform(m_FlashSquares[square]) != transform)
+            if (tree.GetTransform(flashSquares[square]) != transform)
             {
-                tree.editTransform(m_FlashSquares[square]) = transform;
+                tree.EditTransform(flashSquares[square]) = transform;
             }
         }
     }
 
-    void MenuPageScene::showSelector()
+    void MenuPageScene::ShowSelector()
     {
-        NodeTree& tree = nodes();
+        NodeTree& tree = GetNodes();
         // Main's frame 29 plays it, from its next frame, until it stops open; Main's frame 30,
         // as the page is let go, sends it to its 11th, which shows nothing.
         float frame = 0.f;
-        if (!m_Released && !m_Rows.empty())
+        if (!released && !rows.empty())
         {
-            frame = std::clamp((m_Played - OpenedAt) / FrameMilliseconds, 0.f, ButtonSelector::OpenFrame);
+            frame = std::clamp((played - OpenedAt) / FrameMilliseconds, 0.f, ButtonSelector::OpenFrame);
         }
-        if (const ButtonSelector* const selector = std::as_const(tree).get<ButtonSelector>(m_Selector); selector && (selector->Frame != frame || selector->Scan != m_Scan))
+        if (const ButtonSelector* const drawnSelector = std::as_const(tree).GetComponent<ButtonSelector>(selector); drawnSelector && (drawnSelector->Frame != frame || drawnSelector->Scan != scan))
         {
-            ButtonSelector* const edited = tree.edit<ButtonSelector>(m_Selector);
+            ButtonSelector* const edited = tree.Edit<ButtonSelector>(selector);
             edited->Frame = frame;
-            edited->Scan = m_Scan;
+            edited->Scan = scan;
         }
         // Not until the rows are laid out.
-        if (m_Rows.empty() || nodes().slot(m_RowsView).Height <= 0.f)
+        if (rows.empty() || GetNodes().Slot(rowsView).Height <= 0.f)
         {
             return;
         }
 
         // Down the rows, gliding to the focused one as its clip highlights, by its frame over
         // its 10th (InterpSelector), and on it once it is (LockSelectorPos).
-        const float target = tree.slot(m_RowList).Y + tree.slot(m_Rows[m_Focus].Node).Y;
-        const float progress = glide();
-        if (!m_SelectorFrom || progress >= 1.f)
+        const float target = tree.Slot(rowList).Y + tree.Slot(rows[focus].Node).Y;
+        const float progress = GetGlide();
+        if (!selectorFrom || progress >= 1.f)
         {
-            m_SelectorFrom = target;
+            selectorFrom = target;
         }
-        m_SelectorTop = *m_SelectorFrom + (target - *m_SelectorFrom) * progress;
-        const Point translation = { 0.f, m_SelectorTop };
-        if (tree.transform(m_Selector).Translation != translation)
+        selectorTop = *selectorFrom + (target - *selectorFrom) * progress;
+        const Point translation = { 0.f, selectorTop };
+        if (tree.GetTransform(selector).Translation != translation)
         {
-            tree.editTransform(m_Selector).Translation = translation;
+            tree.EditTransform(selector).Translation = translation;
         }
     }
 
-    float MenuPageScene::glide() const noexcept
+    float MenuPageScene::GetGlide() const noexcept
     {
-        const Row& focused = m_Rows[m_Focus];
-        return focused.Playing && focused.Frame < HighlightFrame ? std::min((focused.Frame + 1.f) / (HighlightFrame + 1.f), 1.f) : 1.f;
+        const Row& focusedRow = rows[focus];
+        return focusedRow.Playing && focusedRow.Frame < HighlightFrame ? std::min((focusedRow.Frame + 1.f) / (HighlightFrame + 1.f), 1.f) : 1.f;
     }
 
-    bool MenuPageScene::setFont()
+    bool MenuPageScene::SetFont()
     {
-        const GPointer<const Font> font = menuFont();
-        const GPointer<const Font> big = bigFont();
+        const GPointer<const Font> font = GetMenuFont();
+        const GPointer<const Font> big = GetBigFont();
         if (!font || !big)
         {
             return false;
         }
-        for (const Label& label : m_Labels)
+        for (const Label& label : labels)
         {
-            if (Text* const text = nodes().edit<Text>(label.Node))
+            if (Text* const text = GetNodes().Edit<Text>(label.Node))
             {
-                text->Font = (label.Big ? big : font).address();
+                text->Font = (label.Big ? big : font).GetAddress();
             }
         }
-        m_HasFont = true;
+        hasFont = true;
         return true;
     }
 
-    void MenuPageScene::prepare(FrontEnd&)
+    void MenuPageScene::Prepare(FrontEnd&)
     {
-        m_Played = 0.f;
-        m_TextFrame = 0.f;
-        if (!interface::MenuTiming::animations())
+        played = 0.f;
+        textFrame = 0.f;
+        if (!interface::MenuTiming::HasAnimations())
         {
             // Run through at once, its sounds with it.
-            m_Played = OpenedAt;
-            m_TextFrame = textFrames(m_TextAnim);
-            m_OpenSounded = true;
-            play(black::FrontEnd::Sound::Expand);
+            played = OpenedAt;
+            textFrame = TextFrames(textAnim);
+            openSounded = true;
+            Play(black::FrontEnd::Sound::Expand);
         }
     }
 
-    std::size_t MenuPageScene::focus() const noexcept
+    std::size_t MenuPageScene::GetFocus() const noexcept
     {
-        return m_Focus;
+        return focus;
     }
 
-    void MenuPageScene::update(const scene::FrameTime& time, scene::SceneInput&)
+    void MenuPageScene::Update(const scene::FrameTime& time, scene::SceneInput&)
     {
-        if (!m_HasFont)
+        if (!hasFont)
         {
-            setFont();
+            SetFont();
         }
-        refreshLabels();
+        RefreshLabels();
         // The clips play on the movie's clock; with animations off, they are where they stop.
-        advance(interface::MenuTiming::animations() ? movieMilliseconds(time.Delta) / FrameMilliseconds : ClipFrames + ButtonSelector::ScanFrames);
-        showRulers();
-        showRows();
-        showMarkers();
-        showTitle();
-        showSelector();
-        const float played = interface::MenuTiming::animations() ? movieMilliseconds(time.Delta) : ClosedAt;
-        if (m_Released)
+        Advance(interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) / FrameMilliseconds : ClipFrames + ButtonSelector::ScanFrames);
+        ShowRulers();
+        ShowRows();
+        ShowMarkers();
+        ShowTitle();
+        ShowSelector();
+        const float step = interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) : ClosedAt;
+        if (released)
         {
-            m_Played += played;
-            m_TextFrame = std::min(m_TextFrame + played / FrameMilliseconds, textFrames(m_TextAnim));
+            played += step;
+            textFrame = std::min(textFrame + step / FrameMilliseconds, TextFrames(textAnim));
             return;
         }
-        const FrontEnd* const frontEnd = FrontEnd::get();
+        const FrontEnd* const frontEnd = FrontEnd::Get();
         if (!frontEnd || frontEnd->PageState != FrontEnd::RunningPage)
         {
             return;
         }
-        m_Played += movieMilliseconds(time.Delta);
-        m_TextFrame = interface::MenuTiming::animations() ? std::min(m_TextFrame + movieMilliseconds(time.Delta) / FrameMilliseconds, textFrames(m_TextAnim)) : textFrames(m_TextAnim);
-        if (!m_OpenSounded && m_Played >= OpenSoundAt)
+        played += MovieMilliseconds(time.Delta);
+        textFrame = interface::MenuTiming::HasAnimations() ? std::min(textFrame + MovieMilliseconds(time.Delta) / FrameMilliseconds, TextFrames(textAnim)) : TextFrames(textAnim);
+        if (!openSounded && played >= OpenSoundAt)
         {
-            m_OpenSounded = true;
-            play(black::FrontEnd::Sound::Expand);
+            openSounded = true;
+            Play(black::FrontEnd::Sound::Expand);
         }
     }
 
-    void MenuPageScene::frontEndUpdate(FrontEnd& frontEnd)
+    void MenuPageScene::FrontEndUpdate(FrontEnd& frontEnd)
     {
         // The movie's Update takes input from its first frame until it is let go; once a
         // page is asked for, the front end moves on.
-        if (m_Released || !frontEnd.requested().empty())
+        if (released || !frontEnd.GetRequested().empty())
         {
             return;
         }
         switch (frontEnd.Input)
         {
         case MenuInput::Up:
-            move(-1);
+            Move(-1);
             break;
         case MenuInput::Down:
-            move(1);
+            Move(1);
             break;
         case MenuInput::Confirm:
-            play(!m_Rows.empty() && confirm(frontEnd, m_Focus) ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
+            Play(!rows.empty() && Confirm(frontEnd, focus) ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
             break;
         case MenuInput::Back:
-            play(goBack(frontEnd) ? black::FrontEnd::Sound::Back : black::FrontEnd::Sound::Cancel);
+            Play(GoBack(frontEnd) ? black::FrontEnd::Sound::Back : black::FrontEnd::Sound::Cancel);
             break;
         default:
             break;
         }
     }
 
-    bool MenuPageScene::release()
+    bool MenuPageScene::Release()
     {
         // Let go before it opened, it is gone at once, as the front end has it.
-        if (!playsOut(std::min(m_Played, OpenedAt) / FrameMilliseconds, LastFrame + 1u))
+        if (!PlaysOut(std::min(played, OpenedAt) / FrameMilliseconds, LastFrame + 1u))
         {
             return false;
         }
-        m_Released = true;
-        m_Played = interface::MenuTiming::animations() ? 0.f : ClosedAt;
-        play(black::FrontEnd::Sound::Collapse);
+        released = true;
+        played = interface::MenuTiming::HasAnimations() ? 0.f : ClosedAt;
+        Play(black::FrontEnd::Sound::Collapse);
         return true;
     }
 
-    bool MenuPageScene::playedOut() const
+    bool MenuPageScene::IsPlayedOut() const
     {
-        return m_Released && m_Played >= ClosedAt;
+        return released && played >= ClosedAt;
     }
 
-    void MenuPageScene::move(std::ptrdiff_t step)
+    void MenuPageScene::Move(std::ptrdiff_t step)
     {
         // A button with no neighbour does nothing (ChangeFocusButton).
-        if (m_Rows.size() < 2)
+        if (rows.size() < 2)
         {
             return;
         }
-        const auto count = static_cast<std::ptrdiff_t>(m_Rows.size());
+        const auto count = static_cast<std::ptrdiff_t>(rows.size());
         // ChangeFocusButton: the old button let go, the selector's Scan played, the selector
         // gliding from where it stands, the new button highlighted.
-        play(black::FrontEnd::Sound::Scroll);
-        unhighlight(m_Rows[m_Focus]);
-        m_Scanning = true;
-        if (m_SelectorFrom)
+        Play(black::FrontEnd::Sound::Scroll);
+        Unhighlight(rows[focus]);
+        scanning = true;
+        if (selectorFrom)
         {
-            m_SelectorFrom = m_SelectorTop;
+            selectorFrom = selectorTop;
         }
-        if (m_ScrollFrom)
+        if (scrollFrom)
         {
-            m_ScrollFrom = m_Scroll;
+            scrollFrom = scroll;
         }
-        m_Focus = static_cast<std::size_t>((static_cast<std::ptrdiff_t>(m_Focus) + step + count) % count);
-        highlight(m_Rows[m_Focus]);
+        focus = static_cast<std::size_t>((static_cast<std::ptrdiff_t>(focus) + step + count) % count);
+        Highlight(rows[focus]);
     }
 
-    void MenuPageScene::highlight(Row& row) noexcept
+    void MenuPageScene::Highlight(Row& row) noexcept
     {
         // Past its 10th, it goes to the frame across from it there and plays.
         const float frame = std::floor(row.Frame) + 1.f;
@@ -1098,7 +1098,7 @@ namespace foundry::ui::screens
         row.Playing = true;
     }
 
-    void MenuPageScene::unhighlight(Row& row) noexcept
+    void MenuPageScene::Unhighlight(Row& row) noexcept
     {
         // Before its 10th, it goes to the frame across from it there and plays.
         const float frame = std::floor(row.Frame) + 1.f;

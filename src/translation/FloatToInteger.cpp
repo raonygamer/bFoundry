@@ -4,7 +4,7 @@ namespace foundry::translation
 {
     std::uint32_t FloatToInteger::Match(const bjit::translate::RuleContext& context) const
     {
-        if (context.GetInstruction().Address != m_Entry || context.GetBlock().size() - context.GetIndex() < Instructions)
+        if (context.GetInstruction().Address != entry || context.GetBlock().size() - context.GetIndex() < Instructions)
         {
             return 0;
         }

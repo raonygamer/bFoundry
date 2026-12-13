@@ -35,120 +35,193 @@ namespace foundry::ui
     class FrontEndUpdate;
 }
 
+/// The player's input as the game reads it: the keyboard and mouse played as the console's first
+/// controller, the host's controllers on the console's ports with their bindings, adaptive
+/// triggers and gyro, the view they turn and the menus' pointer, with their settings.
 namespace foundry::input
 {
-    // The player's input: the keyboard and mouse played as the console's first controller,
-    // the host's controllers on its ports with their bindings, adaptive triggers and gyro,
-    // and the view they turn; with their settings, read from the settings. Made before the
-    // title runs and destroyed once it has stopped, after the hooks have gone.
+    /// The player's input: the keyboard and mouse played as the console's first controller,
+    /// the host's controllers on its ports with their bindings, adaptive triggers and gyro,
+    /// and the view they turn; with their settings, read from the settings.
+    ///
+    /// @note Made before the title runs and destroyed once it has stopped, after the hooks have
+    ///       gone.
     class FOUNDRY_API Controls final : private fixes::WeaponEvents
     {
     public:
-        Controls(runner::Input& input, Settings& settings);
+        /// Reads the input's settings and joins its parts; nothing reaches the game before
+        /// Install().
+        ///
+        /// @param hostInput bRunner's keyboard, mouse and controllers, which outlive it.
+        /// @param settings The settings the parts read and save theirs in, which outlive it.
+        Controls(runner::Input& hostInput, Settings& settings);
+
+        /// Takes the controllers' filter and the weapons' listener back, and turns the
+        /// controllers' motion sensors off.
         ~Controls();
         Controls(const Controls&) = delete;
         Controls& operator=(const Controls&) = delete;
 
-        // Sets the controllers' filter, places the camera's hooks where the game's code is as
-        // they expect, and runs the menus' pointer on the front end's updates:
-        // false where any is left out, when the rest still plays.
-        bool install(HookGroup& hooks, ui::FrontEndUpdate& frontEnd);
+        /// Sets the controllers' filter and the weapons' listener, places the camera's hooks
+        /// where the game's code is as they expect, and runs the menus' pointer on the front
+        /// end's updates.
+        ///
+        /// @param hooks The group the camera's hooks are placed in.
+        /// @param frontEnd The front end's update the menus' pointer runs on.
+        /// @return False where the camera's hooks or the pointer are left out, when the rest
+        ///         still plays.
+        bool Install(HookGroup& hooks, ui::FrontEndUpdate& frontEnd);
 
-        runner::Input& input() noexcept
+        /// bRunner's keyboard, mouse and controllers.
+        ///
+        /// @return The host's input given at construction.
+        runner::Input& GetInput() noexcept
         {
-            return m_Input;
+            return input;
         }
 
-        ActiveDevice& device() noexcept
+        /// Which device the player uses.
+        ///
+        /// @return The active device's tracker.
+        ActiveDevice& GetDevice() noexcept
         {
-            return m_Device;
+            return device;
         }
 
-        DesktopKeys& keys() noexcept
+        /// The keyboard's keys and the mouse's buttons, by the names bindings give them.
+        ///
+        /// @return The desktop's keys.
+        DesktopKeys& GetKeys() noexcept
         {
-            return m_Keys;
+            return keys;
         }
 
-        DesktopWindow& window() noexcept
+        /// The title's window as the keyboard and mouse reach the game.
+        ///
+        /// @return The desktop's window.
+        DesktopWindow& GetWindow() noexcept
         {
-            return m_Window;
+            return window;
         }
 
-        KeyboardSettings& keyboardSettings() noexcept
+        /// The keyboard and mouse's settings.
+        ///
+        /// @return The keyboard's settings.
+        KeyboardSettings& GetKeyboardSettings() noexcept
         {
-            return m_KeyboardSettings;
+            return keyboardSettings;
         }
 
-        ControllerSettings& controllerSettings() noexcept
+        /// The controllers' settings: their sticks' dead zones, rumble and aim.
+        ///
+        /// @return The controllers' settings.
+        ControllerSettings& GetControllerSettings() noexcept
         {
-            return m_ControllerSettings;
+            return controllerSettings;
         }
 
-        KeyboardMapping& mapping() noexcept
+        /// The keys bound to each of the game's actions.
+        ///
+        /// @return The keyboard's bindings.
+        KeyboardMapping& GetMapping() noexcept
         {
-            return m_Mapping;
+            return mapping;
         }
 
-        MenuPointer& menuPointer() noexcept
+        /// The mouse in the front end's menus.
+        ///
+        /// @return The menus' pointer.
+        MenuPointer& GetMenuPointer() noexcept
         {
-            return m_Pointer;
+            return pointer;
         }
 
-        KeyboardPad& pad() noexcept
+        /// The keyboard and mouse as the console's first controller.
+        ///
+        /// @return The keyboard's pad.
+        KeyboardPad& Pad() noexcept
         {
-            return m_Pad;
+            return pad;
         }
 
-        Bindings& bindings() noexcept
+        /// The controller's button bindings.
+        ///
+        /// @return The controller's bindings.
+        Bindings& GetBindings() noexcept
         {
-            return m_Bindings;
+            return bindings;
         }
 
-        TriggerSettings& triggerSettings() noexcept
+        /// The adaptive triggers' settings.
+        ///
+        /// @return The triggers' settings.
+        TriggerSettings& GetTriggerSettings() noexcept
         {
-            return m_TriggerSettings;
+            return triggerSettings;
         }
 
-        AdaptiveTriggers& triggers() noexcept
+        /// The DualSense's adaptive triggers.
+        ///
+        /// @return The adaptive triggers.
+        AdaptiveTriggers& GetTriggers() noexcept
         {
-            return m_Triggers;
+            return triggers;
         }
 
-        GyroSettings& gyro() noexcept
+        /// The gyro's settings and the motion it gathers.
+        ///
+        /// @return The gyro.
+        GyroSettings& GetGyro() noexcept
         {
-            return m_Gyro;
+            return gyro;
         }
 
-        const interface::ControllerArtwork& artwork() const noexcept
+        /// The names and glyphs of the buttons of the controller the player uses.
+        ///
+        /// @return The controller's artwork.
+        const interface::ControllerArtwork& GetArtwork() const noexcept
         {
-            return m_Artwork;
+            return artwork;
         }
 
-        ControllerPorts& ports() noexcept
+        /// The console's ports as the title reads them.
+        ///
+        /// @return The ports.
+        ControllerPorts& GetPorts() noexcept
         {
-            return m_Ports;
+            return ports;
         }
 
     private:
-        void zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare) override;
-        void shot(const black::WeaponInstance& weapon, float interval) override;
+        /// Lets the adaptive triggers follow the weapon's zoom, as a controller zooms it.
+        ///
+        /// @param weapon The local player's weapon in hand.
+        /// @param previous Its zoom before the step.
+        /// @param next Its zoom after the step, which may be changed.
+        /// @param frameShare The step's share of the console's frame.
+        void Zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare) override;
+        /// Lets the adaptive triggers feel the weapon's shot.
+        ///
+        /// @param weapon The local player's weapon in hand.
+        /// @param interval The seconds before it may fire again.
+        void Shot(const black::WeaponInstance& weapon, float interval) override;
 
-        runner::Input& m_Input;
-        ActiveDevice m_Device;
-        DesktopKeys m_Keys;
-        KeyboardSettings m_KeyboardSettings;
-        ControllerSettings m_ControllerSettings;
-        KeyboardMapping m_Mapping;
-        KeyboardPad m_Pad;
-        DesktopWindow m_Window;
-        TriggerSettings m_TriggerSettings;
-        AdaptiveTriggers m_Triggers;
-        GyroSettings m_Gyro;
-        Bindings m_Bindings;
-        ControllerPorts m_Ports;
-        interface::ControllerArtwork m_Artwork;
-        CameraInput m_Camera;
-        MenuPointer m_Pointer;
-        bool m_Installed = false;
+        runner::Input& input;                  ///< bRunner's keyboard, mouse and controllers.
+        ActiveDevice device;                   ///< Which device the player uses.
+        DesktopKeys keys;                      ///< The keyboard's keys and the mouse's buttons.
+        KeyboardSettings keyboardSettings;     ///< The keyboard and mouse's settings.
+        ControllerSettings controllerSettings; ///< The controllers' settings.
+        KeyboardMapping mapping;               ///< The keys bound to each action.
+        KeyboardPad pad;                       ///< The keyboard and mouse as the first controller.
+        DesktopWindow window;                  ///< The title's window as the keyboard and mouse reach the game.
+        TriggerSettings triggerSettings;       ///< The adaptive triggers' settings.
+        AdaptiveTriggers triggers;             ///< The DualSense's adaptive triggers.
+        GyroSettings gyro;                     ///< The gyro's settings and motion.
+        Bindings bindings;                     ///< The controller's button bindings.
+        ControllerPorts ports;                 ///< The console's ports, the controllers' filter.
+        interface::ControllerArtwork artwork;  ///< The buttons' names and glyphs.
+        CameraInput camera;                    ///< The view as the input turns and aims it.
+        MenuPointer pointer;                   ///< The mouse in the front end's menus.
+        bool installed = false;                ///< Whether Install() ran, so the weapons' listener is taken back.
     };
 }

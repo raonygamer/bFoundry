@@ -41,7 +41,7 @@ namespace foundry::ui::scene
         // Where unset, the side its type stands on.
         std::optional<Side> Standing;
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
-        Colour Curtain = rgba(9, 16, 16, 217);
+        Colour Curtain = RGBA(9, 16, 16, 217);
         bool Scrolls = true;
         // How far in from its rail's back, the rail's edge on its curtain's side, what it
         // frames on its curtain stands: a page's column. A selector's line runs from the
@@ -49,17 +49,17 @@ namespace foundry::ui::scene
         float ContentInset = 30.f;
 
         // Where its curtain starts across from its point: the edge that faces the page.
-        float curtainEdge() const noexcept;
+        float GetCurtainEdge() const noexcept;
         // Where its rail's edge on its curtain's side stands across from its point.
-        float railBack() const noexcept;
+        float GetRailBack() const noexcept;
         // Where what it frames on its curtain starts across from its point: ContentInset in
         // from its rail's back.
-        float contentEdge() const noexcept;
+        float GetContentEdge() const noexcept;
         // Its rail, its bar, from its point.
-        Rect rail() const noexcept;
+        Rect GetRail() const noexcept;
         // Where its rail's edge that faces the page stands across from its point.
-        float railEdge() const noexcept;
+        float GetRailEdge() const noexcept;
 
-        NodeID construct(NodeTree& tree, NodeID parent) const override;
+        NodeID Construct(NodeTree& tree, NodeID parent) const override;
     };
 }

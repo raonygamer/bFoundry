@@ -26,7 +26,7 @@ namespace foundry::ui::scene
         Point Natural = { 20.f, 20.f };
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
 
-        Point contentSize(const NodeTree& tree) const;
-        void draw(Painter& painter, Point size) const;
+        Point ContentSize(const NodeTree& tree) const;
+        void Draw(Painter& painter, Point size) const;
     };
 }

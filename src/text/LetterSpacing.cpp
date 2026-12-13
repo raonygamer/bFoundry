@@ -7,7 +7,7 @@ namespace foundry::text
 {
     namespace
     {
-        float sideBearing(std::vector<float>& edges, float inkEdge)
+        float SideBearing(std::vector<float>& edges, float inkEdge)
         {
             constexpr float FlatBearing = .75f;
             if (edges.empty())
@@ -20,14 +20,14 @@ namespace foundry::text
         }
 
         template <typename Iterator>
-        float rowEdge(Iterator first, Iterator edge)
+        float RowEdge(Iterator first, Iterator edge)
         {
             const float previous = edge == first ? 0.f : (edge - 1)->A;
             return static_cast<float>(edge - first) - .5f + (127.5f - previous) / (edge->A - previous);
         }
     }
 
-    void LetterSpacing::add(LetterTarget target, const BitmapFace& face, GlyphCell cell, float inkLeft, float inkRight)
+    void LetterSpacing::Add(LetterTarget target, const BitmapFace& face, GlyphCell cell, float inkLeft, float inkRight)
     {
         std::vector<float> leftEdges, rightEdges;
         leftEdges.reserve(cell.H);
@@ -42,25 +42,25 @@ namespace foundry::text
             const auto first = std::find_if(row.begin(), row.end(), visible);
             if (first == row.end())
                 continue;
-            leftEdges.push_back(rowEdge(row.begin(), first));
-            rightEdges.push_back(rowEdge(row.rbegin(), std::find_if(row.rbegin(), row.rend(), visible)));
+            leftEdges.push_back(RowEdge(row.begin(), first));
+            rightEdges.push_back(RowEdge(row.rbegin(), std::find_if(row.rbegin(), row.rend(), visible)));
         }
-        const float left = sideBearing(leftEdges, inkLeft);
-        const float right = sideBearing(rightEdges, cell.W - inkRight);
-        m_Letters.push_back({ target, (left - inkLeft) / face.Width, (inkRight - inkLeft + left + right) / face.Width });
+        const float left = SideBearing(leftEdges, inkLeft);
+        const float right = SideBearing(rightEdges, cell.W - inkRight);
+        letters.push_back({ target, (left - inkLeft) / face.Width, (inkRight - inkLeft + left + right) / face.Width });
     }
 
-    void LetterSpacing::setEnabled(const black::Font& font, bool enabled)
+    void LetterSpacing::SetEnabled(const black::Font& font, bool on)
     {
-        if (m_Enabled == enabled || font.Last != m_TableEnd)
+        if (enabled == on || font.Last != tableEnd)
         {
             return;
         }
-        m_Enabled = enabled;
-        for (Letter& letter : m_Letters)
+        enabled = on;
+        for (Letter& letter : letters)
         {
             const LetterTarget& target = letter.Target;
-            if (letter.Applied == enabled || font.Buckets[target.Code & 127] != target.Bucket)
+            if (letter.Applied == on || font.Buckets[target.Code & 127] != target.Bucket)
             {
                 continue;
             }
@@ -71,15 +71,15 @@ namespace foundry::text
             }
             // Written only over what was last written, so that a table the game changed
             // keeps its own.
-            const float left = enabled ? target.OriginalLeft : letter.Left;
-            const float advance = enabled ? target.OriginalAdvance : letter.Advance;
+            const float left = on ? target.OriginalLeft : letter.Left;
+            const float advance = on ? target.OriginalAdvance : letter.Advance;
             if (current.Left == left && current.Advance == advance)
             {
-                current.Left = enabled ? letter.Left : target.OriginalLeft;
-                current.Advance = enabled ? letter.Advance : target.OriginalAdvance;
-                letter.Applied = enabled;
+                current.Left = on ? letter.Left : target.OriginalLeft;
+                current.Advance = on ? letter.Advance : target.OriginalAdvance;
+                letter.Applied = on;
             }
-            else if (!enabled)
+            else if (!on)
             {
                 letter.Applied = false;
             }

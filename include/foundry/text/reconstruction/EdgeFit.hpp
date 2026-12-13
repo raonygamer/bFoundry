@@ -13,7 +13,7 @@ namespace foundry::text
         int Polarity = 1;
         bool Corner = {};
 
-        double distance(double x, double y) const;
-        static EdgeFit fit(const std::array<double, 9>& coverage);
+        double Distance(double x, double y) const;
+        static EdgeFit Fit(const std::array<double, 9>& coverage);
     };
 }

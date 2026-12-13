@@ -269,7 +269,7 @@ namespace foundry::ui::screens
         // The first's, which skips the third.
         constexpr std::array<float, 4> FirstTrail = { 1.f, 178.f / 255.f, 76.f / 255.f, 76.f / 255.f };
 
-        std::shared_ptr<const AnimationClip> flight(const std::array<ArcKey, FlightFrames>& arc)
+        std::shared_ptr<const AnimationClip> Flight(const std::array<ArcKey, FlightFrames>& arc)
         {
             auto clip = std::make_shared<AnimationClip>();
             clip->Length = static_cast<float>(FlightFrames) * FrameSeconds;
@@ -305,7 +305,7 @@ namespace foundry::ui::screens
             return clip;
         }
 
-        std::shared_ptr<const AnimationClip> pulse()
+        std::shared_ptr<const AnimationClip> GetPulse()
         {
             auto clip = std::make_shared<AnimationClip>();
             clip->Length = static_cast<float>(PulseFrames) * FrameSeconds;
@@ -319,7 +319,7 @@ namespace foundry::ui::screens
         }
 
         // Each square lights two frames after the one before, and dims through its trail.
-        std::shared_ptr<const AnimationClip> run()
+        std::shared_ptr<const AnimationClip> Run()
         {
             auto clip = std::make_shared<AnimationClip>();
             clip->Length = static_cast<float>(RunFrames) * FrameSeconds;
@@ -339,25 +339,25 @@ namespace foundry::ui::screens
             return clip;
         }
 
-        NodeID image(NodeTree& tree, NodeID parent, const char* name, bjit::guest::Address texture, const Rect& uv, Point size)
+        NodeID AddImage(NodeTree& tree, NodeID parent, const char* name, bjit::guest::Address texture, const Rect& uv, Point size)
         {
-            const NodeID made = tree.create(parent, name);
-            Layout& layout = tree.editLayout(made);
-            layout.Width = Length::fixed(size.X);
-            layout.Height = Length::fixed(size.Y);
+            const NodeID made = tree.Create(parent, name);
+            Layout& layout = tree.EditLayout(made);
+            layout.Width = Length::Fixed(size.X);
+            layout.Height = Length::Fixed(size.Y);
             // Centred on its parent's point.
             layout.Align = { 0.5f, 0.5f };
-            tree.add<Image>(made, Image{ .ID = texture, .UV = uv, .Tint = Shaded });
+            tree.Add<Image>(made, Image{ .ID = texture, .UV = uv, .Tint = Shaded });
             return made;
         }
     }
 
-    std::unique_ptr<PageScene> LoadingScene::make(GPointer<const char> movie)
+    std::unique_ptr<PageScene> LoadingScene::Make(GPointer<const char> movie)
     {
-        const bjit::guest::Address texture = texturePage(movie, 0);
+        const bjit::guest::Address texture = TexturePage(movie, 0);
         if (texture == 0)
         {
-            Logger::warn("ui: loading screen: texture not loaded");
+            Logger::Warn("ui: loading screen: texture not loaded");
             return nullptr;
         }
         return std::make_unique<LoadingScene>(texture);
@@ -365,103 +365,103 @@ namespace foundry::ui::screens
 
     LoadingScene::LoadingScene(bjit::guest::Address texture)
     {
-        NodeTree& tree = nodes();
-        const NodeID background = tree.create(tree.root(), "background");
-        tree.add<Fill>(background, Fill{ .Tint = rgba(0, 0, 0) });
+        NodeTree& tree = GetNodes();
+        const NodeID background = tree.Create(tree.GetRoot(), "background");
+        tree.Add<Fill>(background, Fill{ .Tint = RGBA(0, 0, 0) });
 
         // The movie's units, 480 lines high whatever UI SCALE, and its 4:3 stage centred in
         // them. The flights run past the stage's sides, as the movie's do, so on a wider
         // display they cross it from edge to edge as the movie's did there.
-        const NodeID bullets = tree.create(tree.root(), "bullets");
-        tree.add<CanvasScaler>(bullets, CanvasScaler{ .Reference = Stage, .FollowsUIScale = false });
-        const NodeID field = tree.create(bullets, "stage");
-        Layout& stage = tree.editLayout(field);
-        stage.Width = Length::fixed(Stage.X);
-        stage.Height = Length::fixed(Stage.Y);
+        const NodeID bullets = tree.Create(tree.GetRoot(), "bullets");
+        tree.Add<CanvasScaler>(bullets, CanvasScaler{ .Reference = Stage, .FollowsUIScale = false });
+        const NodeID field = tree.Create(bullets, "stage");
+        Layout& stage = tree.EditLayout(field);
+        stage.Width = Length::Fixed(Stage.X);
+        stage.Height = Length::Fixed(Stage.Y);
         stage.Align = { 0.5f, 0.5f };
 
         std::array<std::shared_ptr<const AnimationClip>, Arcs.size()> flights;
         for (std::size_t arc = 0; arc < Arcs.size(); arc++)
         {
-            flights[arc] = flight(*Arcs[arc]);
+            flights[arc] = Flight(*Arcs[arc]);
         }
         for (std::size_t index = 0; index < Launches.size(); index++)
         {
             const Launch& launch = Launches[index];
             // A point where the movie places it on the stage.
-            const NodeID bullet = tree.create(field, "bullet");
-            Layout& layout = tree.editLayout(bullet);
-            layout.Width = Length::fixed(0.f);
-            layout.Height = Length::fixed(0.f);
+            const NodeID bullet = tree.Create(field, "bullet");
+            Layout& layout = tree.EditLayout(bullet);
+            layout.Width = Length::Fixed(0.f);
+            layout.Height = Length::Fixed(0.f);
             layout.Align = { launch.Origin.X / Stage.X, launch.Origin.Y / Stage.Y };
-            tree.editTransform(bullet).Visible = false;
-            image(tree, bullet, "body", texture, BulletUV, BulletSize);
-            const NodeID glint = image(tree, bullet, "glint", texture, GlintUV, GlintSize);
-            Transform& shine = tree.editTransform(glint);
+            tree.EditTransform(bullet).Visible = false;
+            AddImage(tree, bullet, "body", texture, BulletUV, BulletSize);
+            const NodeID glint = AddImage(tree, bullet, "glint", texture, GlintUV, GlintSize);
+            Transform& shine = tree.EditTransform(glint);
             shine.Translation = GlintOffset;
             shine.Scale = { GlintScale, GlintScale };
             shine.Opacity = 0.f;
-            tree.add<Animation>(bullet, Animation{ .Clip = flights[launch.Arc], .Time = -static_cast<float>(launch.Start) * FrameSeconds, .AtEnd = Animation::Ending::Loop });
+            tree.Add<Animation>(bullet, Animation{ .Clip = flights[launch.Arc], .Time = -static_cast<float>(launch.Start) * FrameSeconds, .AtEnd = Animation::Ending::Loop });
         }
 
         // The movie's units again, which UI SCALE sizes, and the group placed in them as on
         // the stage: centred across, as far down.
-        const NodeID interface = tree.create(tree.root(), "interface");
-        tree.add<CanvasScaler>(interface, CanvasScaler{ .Reference = Stage });
+        const NodeID interface = tree.Create(tree.GetRoot(), "interface");
+        tree.Add<CanvasScaler>(interface, CanvasScaler{ .Reference = Stage });
         const Point barSize = { Bar.Width, Bar.Height };
-        const NodeID bar = box(tree, interface, "bar", barSize);
-        tree.editLayout(bar).Align = alignment({ Bar.X, Bar.Y }, barSize, Stage);
+        const NodeID bar = Box(tree, interface, "bar", barSize);
+        tree.EditLayout(bar).Align = Alignment({ Bar.X, Bar.Y }, barSize, Stage);
 
-        m_Label = tree.create(bar, "label");
-        Layout& label = tree.editLayout(m_Label);
-        label.Width = Length::fit();
-        label.Height = Length::fit();
-        label.Margin.Left = LabelOffset.X;
-        label.Margin.Top = LabelOffset.Y;
-        tree.add<Text>(m_Label, Text{ .Size = LabelSize, .Tint = Shaded });
-        m_LabelText = GameStringText(m_Label, LabelName);
-        m_LabelText.refresh(tree);
-        tree.add<Animation>(m_Label, Animation{ .Clip = pulse(), .AtEnd = Animation::Ending::Loop });
-        setFont();
+        label = tree.Create(bar, "label");
+        Layout& labelLayout = tree.EditLayout(label);
+        labelLayout.Width = Length::Fit();
+        labelLayout.Height = Length::Fit();
+        labelLayout.Margin.Left = LabelOffset.X;
+        labelLayout.Margin.Top = LabelOffset.Y;
+        tree.Add<Text>(label, Text{ .Size = LabelSize, .Tint = Shaded });
+        labelText = GameStringText(label, LabelName);
+        labelText.Refresh(tree);
+        tree.Add<Animation>(label, Animation{ .Clip = GetPulse(), .AtEnd = Animation::Ending::Loop });
+        SetFont();
 
-        const NodeID line = box(tree, bar, "line", LineSize);
-        tree.editLayout(line).Align = { 0.5f, 1.f };
-        tree.add<Fill>(line, Fill{ .Tint = Shaded });
+        const NodeID line = Box(tree, bar, "line", LineSize);
+        tree.EditLayout(line).Align = { 0.5f, 1.f };
+        tree.Add<Fill>(line, Fill{ .Tint = Shaded });
 
         const float squaresWidth = SquareCount * SquareSize + (SquareCount - 1) * SquareSpacing;
         const Point squaresSize = { squaresWidth, SquareSize };
-        const NodeID squares = box(tree, bar, "squares", squaresSize);
+        const NodeID squares = Box(tree, bar, "squares", squaresSize);
         const Point squaresCorner = { FirstSquare.X - SquareSize / 2.f - Bar.X, FirstSquare.Y - SquareSize / 2.f - Bar.Y };
-        tree.editLayout(squares).Align = alignment(squaresCorner, squaresSize, barSize);
-        tree.add<Stack>(squares, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = SquareSpacing });
+        tree.EditLayout(squares).Align = Alignment(squaresCorner, squaresSize, barSize);
+        tree.Add<Stack>(squares, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = SquareSpacing });
         for (std::size_t index = 0; index < SquareCount; index++)
         {
-            const NodeID square = box(tree, squares, std::to_string(index), { SquareSize, SquareSize });
-            tree.add<Fill>(square, Fill{ .Tint = Shaded });
-            tree.editTransform(square).Opacity = 0.f;
+            const NodeID square = Box(tree, squares, std::to_string(index), { SquareSize, SquareSize });
+            tree.Add<Fill>(square, Fill{ .Tint = Shaded });
+            tree.EditTransform(square).Opacity = 0.f;
         }
-        tree.add<Animation>(squares, Animation{ .Clip = run(), .AtEnd = Animation::Ending::Loop });
+        tree.Add<Animation>(squares, Animation{ .Clip = Run(), .AtEnd = Animation::Ending::Loop });
     }
 
-    void LoadingScene::update(const scene::FrameTime&, scene::SceneInput&)
+    void LoadingScene::Update(const scene::FrameTime&, scene::SceneInput&)
     {
-        m_LabelText.refresh(nodes());
-        if (!m_HasFont)
+        labelText.Refresh(GetNodes());
+        if (!hasFont)
         {
-            setFont();
+            SetFont();
         }
     }
 
-    bool LoadingScene::setFont()
+    bool LoadingScene::SetFont()
     {
-        const GPointer<const Font> font = bigFont();
-        Text* const text = font ? nodes().edit<Text>(m_Label) : nullptr;
+        const GPointer<const Font> font = GetBigFont();
+        Text* const text = font ? GetNodes().Edit<Text>(label) : nullptr;
         if (!text)
         {
             return false;
         }
-        text->Font = font.address();
-        m_HasFont = true;
+        text->Font = font.GetAddress();
+        hasFont = true;
         return true;
     }
 }

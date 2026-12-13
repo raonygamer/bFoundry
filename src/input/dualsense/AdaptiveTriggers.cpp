@@ -18,119 +18,119 @@ namespace foundry::input
         // 3 the trigger at it.
         constexpr std::string_view TriggerFeedback = "black.dualsense.trigger_feedback";
 
-        std::uint64_t milliseconds()
+        std::uint64_t GetMilliseconds()
         {
             using namespace std::chrono;
             return static_cast<std::uint64_t>(duration_cast<std::chrono::milliseconds>(steady_clock::now().time_since_epoch()).count());
         }
     }
 
-    AdaptiveTriggers::AdaptiveTriggers(runner::Input& input, const TriggerSettings& settings) noexcept :
-        m_Input(input),
-        m_Settings(settings)
+    AdaptiveTriggers::AdaptiveTriggers(runner::Input& hostInput, const TriggerSettings& triggerSettings) noexcept :
+        input(hostInput),
+        settings(triggerSettings)
     {
     }
 
     AdaptiveTriggers::~AdaptiveTriggers()
     {
-        std::scoped_lock lock(m_MotorMutex);
-        m_Motor.release(m_Input);
+        std::scoped_lock lock(motorMutex);
+        motor.Release(input);
     }
 
-    void AdaptiveTriggers::equip(std::int32_t weapon)
+    void AdaptiveTriggers::Equip(std::int32_t weapon)
     {
-        if (m_Equipped != weapon)
+        if (equipped != weapon)
         {
-            m_Duration = 0;
+            duration = 0;
         }
-        m_Equipped = weapon;
-        m_EquippedUntil = milliseconds() + 200;
+        equipped = weapon;
+        equippedUntil = GetMilliseconds() + 200;
     }
 
-    void AdaptiveTriggers::shot(const black::WeaponInstance& weapon, float interval)
+    void AdaptiveTriggers::Shot(const black::WeaponInstance& weapon, float interval)
     {
         if (!std::isfinite(interval) || interval <= 0.f || weapon.ID >= WeaponCount)
         {
             return;
         }
-        std::scoped_lock lock(m_StateMutex);
-        equip(weapon.ID);
-        m_Sequence++;
-        const TriggerProfile profile = m_Settings.selection(weapon.ID).Profile;
-        float duration = interval * static_cast<float>(profile.Duration) * 10.f;
+        std::scoped_lock lock(stateMutex);
+        Equip(weapon.ID);
+        sequence++;
+        const TriggerProfile profile = settings.GetSelection(weapon.ID).Profile;
+        float effectLength = interval * static_cast<float>(profile.Duration) * 10.f;
         if (profile.FireShape == FireMode::Kick && profile.Duration > 0)
         {
-            duration = std::max(duration, std::min(45.f, interval * 500.f));
+            effectLength = std::max(effectLength, std::min(45.f, interval * 500.f));
         }
-        m_Duration = static_cast<std::uint32_t>(std::clamp(duration, 0.f, 2000.f));
+        duration = static_cast<std::uint32_t>(std::clamp(effectLength, 0.f, 2000.f));
     }
 
-    void AdaptiveTriggers::zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare, bool keyboard)
+    void AdaptiveTriggers::Zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare, bool keyboard)
     {
         {
-            std::scoped_lock lock(m_StateMutex);
-            equip(weapon.ID);
+            std::scoped_lock lock(stateMutex);
+            Equip(weapon.ID);
         }
-        const AimPressure pressure = aim();
+        const AimPressure pressure = GetAim();
         if (!keyboard && pressure.Pressed)
         {
-            WeaponAim::apply(weapon, pressure.Zoom, previous, next, frameShare);
+            WeaponAim::Apply(weapon, pressure.Zoom, previous, next, frameShare);
         }
     }
 
-    void AdaptiveTriggers::filter(const GamepadSample& sample, std::uint8_t& left, std::uint8_t& right)
+    void AdaptiveTriggers::Filter(const GamepadSample& sample, std::uint8_t& left, std::uint8_t& right)
     {
-        if (sample.Port >= m_Ports.size() || sample.Bindings.size() != 16)
+        if (sample.Port >= ports.size() || sample.Bindings.size() != 16)
         {
             return;
         }
         std::uint32_t feedback = 0;
-        if (sample.Device.Device != 0 && sample.Device.Device == m_FeedbackDevice.load(std::memory_order_relaxed) && sample.Gameplay && sample.Connected)
+        if (sample.Device.Device != 0 && sample.Device.Device == feedbackDevice.load(std::memory_order_relaxed) && sample.Gameplay && sample.Connected)
         {
-            feedback = static_cast<std::uint32_t>(m_Input.controllerProperty(sample.Device.Device, TriggerFeedback));
+            feedback = static_cast<std::uint32_t>(input.ControllerProperty(sample.Device.Device, TriggerFeedback));
         }
-        std::scoped_lock lock(m_StateMutex);
+        std::scoped_lock lock(stateMutex);
         if (sample.Active && sample.Connected)
         {
-            m_ActivePort = sample.Port;
+            activePort = sample.Port;
         }
-        const std::int32_t weapon = sample.Gameplay && sample.Connected ? m_Equipped : -1;
-        const TriggerSettings::Selection selected = m_Settings.selection(weapon);
-        TriggerGauges gauges = {};
-        const AimPressure pressure = m_Ports[sample.Port].filter(sample, weapon, selected.Profile, selected.Effects ? feedback : 0, left, right, gauges);
-        if (m_ActivePort == sample.Port)
+        const std::int32_t weapon = sample.Gameplay && sample.Connected ? equipped : -1;
+        const TriggerSettings::Selection selected = settings.GetSelection(weapon);
+        TriggerGauges portGauges = {};
+        const AimPressure pressure = ports[sample.Port].Filter(sample, weapon, selected.Profile, selected.Effects ? feedback : 0, left, right, portGauges);
+        if (activePort == sample.Port)
         {
-            m_Aim.store(pressure, std::memory_order_relaxed);
-            m_Gauges = gauges;
+            aim.store(pressure, std::memory_order_relaxed);
+            gauges = portGauges;
         }
     }
 
-    TriggerGauges AdaptiveTriggers::update(const runner::ControllerInfo& device, std::string_view bindings, bool playing)
+    TriggerGauges AdaptiveTriggers::Update(const runner::ControllerInfo& device, std::string_view bindings, bool playing)
     {
-        const std::uint64_t now = milliseconds();
-        std::uint64_t sequence = 0;
+        const std::uint64_t now = GetMilliseconds();
+        std::uint64_t shotSequence = 0;
         std::int32_t weapon = -1;
-        std::uint32_t duration = 0;
-        TriggerGauges gauges = {};
+        std::uint32_t effectLength = 0;
+        TriggerGauges latestGauges = {};
         {
-            std::scoped_lock lock(m_StateMutex);
-            weapon = now < m_EquippedUntil ? m_Equipped : -1;
-            duration = m_Duration;
-            sequence = m_Sequence;
-            gauges = m_Gauges;
+            std::scoped_lock lock(stateMutex);
+            weapon = now < equippedUntil ? equipped : -1;
+            effectLength = duration;
+            shotSequence = sequence;
+            latestGauges = gauges;
         }
-        const TriggerSettings::Selection selected = m_Settings.selection(weapon);
-        std::scoped_lock lock(m_MotorMutex);
+        const TriggerSettings::Selection selected = settings.GetSelection(weapon);
+        std::scoped_lock lock(motorMutex);
         const std::uint32_t dualSense = device.Family == runner::ControllerFamily::DualSense ? device.Device : 0;
-        m_Motor.update(m_Input, dualSense, playing && selected.Effects, bindings, selected.Profile, sequence, duration, now, gauges);
-        m_FeedbackDevice.store(m_Motor.feedbackDevice(), std::memory_order_relaxed);
-        m_Presented = gauges;
-        return gauges;
+        motor.Update(input, dualSense, playing && selected.Effects, bindings, selected.Profile, shotSequence, effectLength, now, latestGauges);
+        feedbackDevice.store(motor.GetFeedbackDevice(), std::memory_order_relaxed);
+        presented = latestGauges;
+        return latestGauges;
     }
 
-    TriggerGauges AdaptiveTriggers::gauges() const
+    TriggerGauges AdaptiveTriggers::GetGauges() const
     {
-        std::scoped_lock lock(m_MotorMutex);
-        return m_Presented;
+        std::scoped_lock lock(motorMutex);
+        return presented;
     }
 }

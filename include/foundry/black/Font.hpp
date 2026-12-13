@@ -44,7 +44,7 @@ namespace black
         std::array<GPointer<const FontGlyph>, 128> Buckets;
 
         // The glyph of code, or Last.
-        GPointer<const FontGlyph> glyph(std::uint16_t code) const noexcept;
+        GPointer<const FontGlyph> Glyph(std::uint16_t code) const noexcept;
     };
 
     static_assert(offsetof(Font, Material) == 0x4 && offsetof(Font, ScaleX) == 0x8 && offsetof(Font, Last) == 0x1C && offsetof(Font, Buckets) == 0x20);

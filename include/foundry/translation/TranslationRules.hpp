@@ -17,14 +17,16 @@ namespace foundry::translation
     class FOUNDRY_API TranslationRules
     {
     public:
-        explicit TranslationRules(bjit::guest::Machine& recompiler);
+        /// @param guestMachine The translator that runs this release.
+        explicit TranslationRules(bjit::guest::Machine& guestMachine);
+        /// Withdraws all rules from the machine.
         ~TranslationRules();
 
         TranslationRules(const TranslationRules&) = delete;
         TranslationRules& operator=(const TranslationRules&) = delete;
 
     private:
-        bjit::guest::Machine& m_Recompiler;
-        std::vector<bjit::translate::RuleID> m_Rules;
+        bjit::guest::Machine& machine;              ///< The translator owning the registrations.
+        std::vector<bjit::translate::RuleID> rules; ///< Registrations owned by the runtime.
     };
 }

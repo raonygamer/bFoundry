@@ -34,15 +34,15 @@ namespace foundry::debug
         constexpr std::array<std::string_view, 3> Squad = { "Matt", "Tom", "Cae" };
         constexpr std::array<std::string_view, 7> Enemies = { "Regular", "Soldier", "Shock", "Large", "Shield", "Commando", "Elite" };
 
-        std::uint32_t bit(std::uint32_t index) noexcept
+        std::uint32_t Bit(std::uint32_t index) noexcept
         {
             return 1u << index;
         }
 
         // The brain whose targets these are.
-        black::AIBrain* owner(const std::array<black::TargetRecord, 3>* targets) noexcept
+        black::AIBrain* Owner(const std::array<black::TargetRecord, 3>* targets) noexcept
         {
-            black::AIManager* const manager = black::AIManager::current ? black::AIManager::get() : nullptr;
+            black::AIManager* const manager = black::AIManager::Current ? black::AIManager::Get() : nullptr;
             if (!manager)
             {
                 return nullptr;
@@ -55,50 +55,50 @@ namespace foundry::debug
         }
     }
 
-    EnemyDirector::EnemyDirector(CharacterPlacement& placement, FreeCamera& camera) noexcept :
-        m_Placement(placement),
-        m_Camera(camera)
+    EnemyDirector::EnemyDirector(CharacterPlacement& placer, FreeCamera& freeCamera) noexcept :
+        placement(placer),
+        camera(freeCamera)
     {
-        for (std::atomic<std::int32_t>& id : m_ForcedID)
+        for (std::atomic<std::int32_t>& id : forcedID)
         {
             id.store(NoTarget, std::memory_order_relaxed);
         }
-        m_Forced.fill(NoTarget);
+        forced.fill(NoTarget);
     }
 
-    bool EnemyDirector::install(HookGroup& hooks)
+    bool EnemyDirector::Install(HookGroup& hooks)
     {
-        if (!black::AIManager::current || !black::AIBrain::think || !black::TargetRecord::score)
+        if (!black::AIManager::Current || !black::AIBrain::Think || !black::TargetRecord::ScoreTargets)
         {
-            Logger::warn("debug: AI commands disabled: brains not found");
+            Logger::Warn("debug: AI commands disabled: brains not found");
             return false;
         }
-        hooks.hookFunction(black::AIBrain::think, [this](auto& original, GPointer<black::AIBrain> found)
+        hooks.HookFunction(black::AIBrain::Think, [this](auto& original, GPointer<black::AIBrain> found)
         {
             black::AIBrain& brain = *found;
-            const bool frozen = m_FreezeAll.load(std::memory_order_relaxed) || (brain.Index < BrainCount && (m_Frozen.load(std::memory_order_relaxed) & bit(brain.Index)) != 0);
+            const bool brainFrozen = freezeAll.load(std::memory_order_relaxed) || (brain.Index < BrainCount && (frozen.load(std::memory_order_relaxed) & Bit(brain.Index)) != 0);
             // A character dying or leaving still needs its brain.
-            if (!frozen || brain.Remove != 0 || !brain.Body || brain.Body->LifeState != black::Character::Alive)
+            if (!brainFrozen || brain.Remove != 0 || !brain.Body || brain.Body->LifeState != black::Character::Alive)
             {
                 original(found);
                 return;
             }
             brain.Trigger = 0;
         });
-        hooks.hookFunction(black::TargetRecord::score, [this](auto& original, GPointer<black::TargetRecord> record, GPointer<std::array<black::TargetRecord, 3>> targets)
+        hooks.HookFunction(black::TargetRecord::ScoreTargets, [this](auto& original, GPointer<black::TargetRecord> record, GPointer<std::array<black::TargetRecord, 3>> targets)
         {
             original(record, targets);
-            const black::AIBrain* const brain = owner(targets.get());
+            const black::AIBrain* const brain = Owner(targets.Get());
             if (!brain || record->ID < 0 || brain->Index >= BrainCount)
             {
                 return;
             }
-            if (record->ID == m_ForcedID[brain->Index].load(std::memory_order_relaxed))
+            if (record->ID == forcedID[brain->Index].load(std::memory_order_relaxed))
             {
                 record->Score += ForcedScore;
                 return;
             }
-            const black::Character* const player = m_IgnorePlayer.load(std::memory_order_relaxed) ? PlayerDirector::player() : nullptr;
+            const black::Character* const player = ignorePlayer.load(std::memory_order_relaxed) ? PlayerDirector::GetPlayer() : nullptr;
             if (player && record->ID == player->TargetID)
             {
                 record->Score = IgnoredScore;
@@ -107,18 +107,18 @@ namespace foundry::debug
         return true;
     }
 
-    black::AIBrain* EnemyDirector::brain(std::uint32_t index) noexcept
+    black::AIBrain* EnemyDirector::Brain(std::uint32_t index) noexcept
     {
-        black::AIManager* const manager = black::AIManager::current && PlayerDirector::player() ? black::AIManager::get() : nullptr;
+        black::AIManager* const manager = black::AIManager::Current && PlayerDirector::GetPlayer() ? black::AIManager::Get() : nullptr;
         if (!manager || index >= BrainCount)
         {
             return nullptr;
         }
         black::AIBrain& found = manager->Brains[index];
-        return found.running() ? &found : nullptr;
+        return found.IsRunning() ? &found : nullptr;
     }
 
-    std::string_view EnemyDirector::characterName(std::uint32_t type) noexcept
+    std::string_view EnemyDirector::CharacterName(std::uint32_t type) noexcept
     {
         if (type >= black::AIBrain::FirstSquad && type < black::AIBrain::FirstSquad + Squad.size())
         {
@@ -131,9 +131,9 @@ namespace foundry::debug
         return "Character";
     }
 
-    std::string_view EnemyDirector::firing(const black::AIBrain& brain) noexcept
+    std::string_view EnemyDirector::Firing(const black::AIBrain& brain) noexcept
     {
-        const black::FiringBehaviour* const behaviour = brain.Behaviour.get();
+        const black::FiringBehaviour* const behaviour = brain.Behaviour.Get();
         if (!behaviour)
         {
             return "holding fire";
@@ -157,20 +157,20 @@ namespace foundry::debug
         return "sweeping";
     }
 
-    std::int32_t EnemyDirector::target(const black::AIBrain& brain) noexcept
+    std::int32_t EnemyDirector::Target(const black::AIBrain& brain) noexcept
     {
         if (brain.Selected < 0 || static_cast<std::size_t>(brain.Selected) >= brain.Targets.size())
         {
             return NoTarget;
         }
         const std::int32_t id = brain.Targets[static_cast<std::size_t>(brain.Selected)].ID;
-        if (const black::Character* const player = PlayerDirector::player(); player && id == player->TargetID)
+        if (const black::Character* const player = PlayerDirector::GetPlayer(); player && id == player->TargetID)
         {
             return PlayerTarget;
         }
         for (std::uint32_t other = 0; other < BrainCount; other++)
         {
-            if (const black::AIBrain* const candidate = EnemyDirector::brain(other); candidate && candidate->Body->TargetID == id)
+            if (const black::AIBrain* const candidate = EnemyDirector::Brain(other); candidate && candidate->Body->TargetID == id)
             {
                 return static_cast<std::int32_t>(other);
             }
@@ -178,62 +178,62 @@ namespace foundry::debug
         return PointTarget;
     }
 
-    void EnemyDirector::forget(std::uint32_t index) noexcept
+    void EnemyDirector::Forget(std::uint32_t index) noexcept
     {
-        m_Frozen.fetch_and(~bit(index), std::memory_order_relaxed);
-        m_ForcedID[index].store(NoTarget, std::memory_order_relaxed);
-        m_Forced[index] = NoTarget;
-        if (m_Carried == index)
+        frozen.fetch_and(~Bit(index), std::memory_order_relaxed);
+        forcedID[index].store(NoTarget, std::memory_order_relaxed);
+        forced[index] = NoTarget;
+        if (carried == index)
         {
-            m_Carried.reset();
+            carried.reset();
         }
     }
 
-    void EnemyDirector::frame()
+    void EnemyDirector::Frame()
     {
         for (std::uint32_t index = 0; index < BrainCount; index++)
         {
-            black::AIBrain* const found = brain(index);
-            const black::Character* const body = found ? found->Body.get() : nullptr;
-            if (m_Bodies[index] != body)
+            black::AIBrain* const found = Brain(index);
+            const black::Character* const body = found ? found->Body.Get() : nullptr;
+            if (bodies[index] != body)
             {
                 // Another character took the brain, and what was set for the one gone, or
                 // against it, goes.
-                m_Bodies[index] = body;
-                forget(index);
+                bodies[index] = body;
+                Forget(index);
                 for (std::uint32_t other = 0; other < BrainCount; other++)
                 {
-                    if (m_Forced[other] == static_cast<std::int32_t>(index))
+                    if (forced[other] == static_cast<std::int32_t>(index))
                     {
-                        m_ForcedID[other].store(NoTarget, std::memory_order_relaxed);
-                        m_Forced[other] = NoTarget;
+                        forcedID[other].store(NoTarget, std::memory_order_relaxed);
+                        forced[other] = NoTarget;
                     }
                 }
             }
-            if (!found || m_Forced[index] == NoTarget)
+            if (!found || forced[index] == NoTarget)
             {
                 continue;
             }
-            black::Character* const prey = victim(index, m_Forced[index]);
+            black::Character* const prey = Victim(index, forced[index]);
             if (!prey || prey->LifeState != black::Character::Alive)
             {
-                m_ForcedID[index].store(NoTarget, std::memory_order_relaxed);
-                m_Forced[index] = NoTarget;
+                forcedID[index].store(NoTarget, std::memory_order_relaxed);
+                forced[index] = NoTarget;
                 continue;
             }
-            m_ForcedID[index].store(prey->TargetID, std::memory_order_relaxed);
+            forcedID[index].store(prey->TargetID, std::memory_order_relaxed);
             if (std::ranges::find(found->Targets, prey->TargetID, &black::TargetRecord::ID) == found->Targets.end())
             {
-                remember(*found, *prey);
+                Remember(*found, *prey);
             }
         }
-        if (m_Carried)
+        if (carried)
         {
-            black::AIBrain* const found = brain(*m_Carried);
-            const std::optional<CameraView> view = FreeCamera::view();
+            black::AIBrain* const found = Brain(*carried);
+            const std::optional<CameraView> view = FreeCamera::GetView();
             if (!found || !view)
             {
-                m_Carried.reset();
+                carried.reset();
                 return;
             }
             std::array<float, 3> feet;
@@ -242,16 +242,16 @@ namespace foundry::debug
                 feet[axis] = view->Position[axis] + CarryDistance * view->Forward[axis];
             }
             feet[1] -= CarryHeight;
-            m_Placement.move(*found->Body, feet, view->heading() + std::numbers::pi_v<float>);
+            placement.Move(*found->Body, feet, view->GetHeading() + std::numbers::pi_v<float>);
         }
     }
 
-    std::uint32_t EnemyDirector::removeEnemies()
+    std::uint32_t EnemyDirector::RemoveEnemies()
     {
         std::uint32_t removed = 0;
         for (std::uint32_t index = 0; index < BrainCount; index++)
         {
-            if (black::AIBrain* const found = brain(index); found && found->Type >= black::AIBrain::FirstEnemy && found->Remove == 0)
+            if (black::AIBrain* const found = Brain(index); found && found->Type >= black::AIBrain::FirstEnemy && found->Remove == 0)
             {
                 found->Remove = 1;
                 removed++;
@@ -260,51 +260,51 @@ namespace foundry::debug
         return removed;
     }
 
-    bool EnemyDirector::frozen(std::uint32_t index) const noexcept
+    bool EnemyDirector::IsFrozen(std::uint32_t index) const noexcept
     {
-        return index < BrainCount && (m_Frozen.load(std::memory_order_relaxed) & bit(index)) != 0;
+        return index < BrainCount && (frozen.load(std::memory_order_relaxed) & Bit(index)) != 0;
     }
 
-    bool EnemyDirector::setFrozen(std::uint32_t index, bool frozen)
+    bool EnemyDirector::SetFrozen(std::uint32_t index, bool freeze)
     {
-        if (!brain(index))
+        if (!Brain(index))
         {
             return false;
         }
-        if (frozen)
+        if (freeze)
         {
-            m_Frozen.fetch_or(bit(index), std::memory_order_relaxed);
+            frozen.fetch_or(Bit(index), std::memory_order_relaxed);
         }
         else
         {
-            m_Frozen.fetch_and(~bit(index), std::memory_order_relaxed);
+            frozen.fetch_and(~Bit(index), std::memory_order_relaxed);
         }
         return true;
     }
 
-    std::int32_t EnemyDirector::forcedTarget(std::uint32_t index) const noexcept
+    std::int32_t EnemyDirector::ForcedTarget(std::uint32_t index) const noexcept
     {
-        return index < BrainCount ? m_Forced[index] : NoTarget;
+        return index < BrainCount ? forced[index] : NoTarget;
     }
 
-    black::Character* EnemyDirector::victim(std::uint32_t attacker, std::int32_t other) const noexcept
+    black::Character* EnemyDirector::Victim(std::uint32_t attacker, std::int32_t other) const noexcept
     {
         black::Character* found = nullptr;
         if (other == PlayerTarget)
         {
-            found = PlayerDirector::player();
+            found = PlayerDirector::GetPlayer();
         }
         else if (other >= 0 && static_cast<std::uint32_t>(other) != attacker)
         {
-            const black::AIBrain* const prey = brain(static_cast<std::uint32_t>(other));
-            found = prey ? prey->Body.get() : nullptr;
+            const black::AIBrain* const prey = Brain(static_cast<std::uint32_t>(other));
+            found = prey ? prey->Body.Get() : nullptr;
         }
         return found && found->TargetID >= 0 ? found : nullptr;
     }
 
-    bool EnemyDirector::remember(black::AIBrain& brain, black::Character& victim)
+    bool EnemyDirector::Remember(black::AIBrain& brain, black::Character& victim)
     {
-        if (!black::AIBrain::remember)
+        if (!black::AIBrain::Remember)
         {
             return false;
         }
@@ -314,66 +314,66 @@ namespace foundry::debug
         {
             victim.Group = group ^ 1u;
         }
-        const std::int32_t taken = black::AIBrain::remember(GPointer<std::array<black::TargetRecord, 3>>::of(&brain.Targets), victim.TargetID, 1);
+        const std::int32_t taken = black::AIBrain::Remember(GPointer<std::array<black::TargetRecord, 3>>::Of(&brain.Targets), victim.TargetID, 1);
         victim.Group = group;
         return taken >= 0;
     }
 
-    bool EnemyDirector::setTarget(std::uint32_t index, std::int32_t other)
+    bool EnemyDirector::SetTarget(std::uint32_t index, std::int32_t other)
     {
-        black::AIBrain* const found = brain(index);
+        black::AIBrain* const found = Brain(index);
         if (!found)
         {
             return false;
         }
-        m_ForcedID[index].store(NoTarget, std::memory_order_relaxed);
-        m_Forced[index] = NoTarget;
+        forcedID[index].store(NoTarget, std::memory_order_relaxed);
+        forced[index] = NoTarget;
         if (other == NoTarget)
         {
             return true;
         }
-        black::Character* const prey = victim(index, other);
+        black::Character* const prey = Victim(index, other);
         if (!prey)
         {
             return false;
         }
-        m_ForcedID[index].store(prey->TargetID, std::memory_order_relaxed);
-        m_Forced[index] = other;
-        return remember(*found, *prey);
+        forcedID[index].store(prey->TargetID, std::memory_order_relaxed);
+        forced[index] = other;
+        return Remember(*found, *prey);
     }
 
-    bool EnemyDirector::bring(std::uint32_t index)
+    bool EnemyDirector::Bring(std::uint32_t index)
     {
-        black::AIBrain* const found = brain(index);
-        const black::Character* const player = PlayerDirector::player();
-        const std::optional<CameraView> view = FreeCamera::view();
+        black::AIBrain* const found = Brain(index);
+        const black::Character* const player = PlayerDirector::GetPlayer();
+        const std::optional<CameraView> view = FreeCamera::GetView();
         if (!found || !player || !view)
         {
             return false;
         }
-        const float height = m_Camera.flying() ? view->Position[1] - EyeHeight : player->Position[1];
-        return m_Placement.move(*found->Body, view->ahead(BringDistance, height), view->heading() + std::numbers::pi_v<float>);
+        const float height = camera.IsFlying() ? view->Position[1] - EyeHeight : player->Position[1];
+        return placement.Move(*found->Body, view->Ahead(BringDistance, height), view->GetHeading() + std::numbers::pi_v<float>);
     }
 
-    bool EnemyDirector::visit(std::uint32_t index)
+    bool EnemyDirector::Visit(std::uint32_t index)
     {
-        const black::AIBrain* const found = brain(index);
-        black::Character* const player = PlayerDirector::player();
-        const std::optional<CameraView> view = FreeCamera::view();
+        const black::AIBrain* const found = Brain(index);
+        black::Character* const player = PlayerDirector::GetPlayer();
+        const std::optional<CameraView> view = FreeCamera::GetView();
         if (!found || !player || !view)
         {
             return false;
         }
-        m_Camera.setFlying(false);
+        camera.SetFlying(false);
         const std::array<float, 4>& at = found->Body->Position;
         const float length = std::max(0.001f, std::hypot(view->Forward[0], view->Forward[2]));
         const std::array<float, 3> feet = { at[0] - VisitDistance * view->Forward[0] / length, at[1], at[2] - VisitDistance * view->Forward[2] / length };
-        return m_Placement.move(*player, feet, view->heading());
+        return placement.Move(*player, feet, view->GetHeading());
     }
 
-    bool EnemyDirector::heal(std::uint32_t index)
+    bool EnemyDirector::Heal(std::uint32_t index)
     {
-        black::AIBrain* const found = brain(index);
+        black::AIBrain* const found = Brain(index);
         if (!found || found->Body->LifeState != black::Character::Alive)
         {
             return false;
@@ -382,9 +382,9 @@ namespace foundry::debug
         return true;
     }
 
-    bool EnemyDirector::remove(std::uint32_t index)
+    bool EnemyDirector::Remove(std::uint32_t index)
     {
-        black::AIBrain* const found = brain(index);
+        black::AIBrain* const found = Brain(index);
         if (!found)
         {
             return false;
@@ -393,18 +393,18 @@ namespace foundry::debug
         return true;
     }
 
-    bool EnemyDirector::arm(std::uint32_t index, std::uint32_t weapon)
+    bool EnemyDirector::Arm(std::uint32_t index, std::uint32_t weapon)
     {
-        black::AIBrain* const found = brain(index);
-        const black::WeaponDatabase* const database = black::WeaponDatabase::current ? black::WeaponDatabase::get() : nullptr;
-        const black::WeaponDefinition* const definition = database ? database->definition(weapon) : nullptr;
-        if (!found || !definition || !black::Character::setWeaponModel || !black::WeaponInstance::release || !black::WeaponInstance::initialize)
+        black::AIBrain* const found = Brain(index);
+        const black::WeaponDatabase* const database = black::WeaponDatabase::Current ? black::WeaponDatabase::Get() : nullptr;
+        const black::WeaponDefinition* const definition = database ? database->Definition(weapon) : nullptr;
+        if (!found || !definition || !black::Character::SetWeaponModel || !black::WeaponInstance::Release || !black::WeaponInstance::Initialize)
         {
             return false;
         }
         const GPointer<black::Character> body = found->Body;
         const GPointer<black::WeaponInstance> held = body->Weapon;
-        black::CharacterAttachments* const attachments = body->Attachments.get();
+        black::CharacterAttachments* const attachments = body->Attachments.Get();
         if (!held || !attachments)
         {
             return false;
@@ -416,24 +416,24 @@ namespace foundry::debug
         // As the game's swap (0x1E88B9): the model first, which shows whether the level has
         // it; then the instance, given back and made the other weapon in place.
         const GPointer<const void> model = attachments->Weapon;
-        black::Character::setWeaponModel(body, definition->Name);
+        black::Character::SetWeaponModel(body, definition->Name);
         if (attachments->Weapon == model)
         {
             return false;
         }
-        black::WeaponInstance::release(held);
-        black::WeaponInstance::initialize(weapon, body, held, 0);
-        Logger::info("debug: brain {} armed with weapon {}", index, weapon);
+        black::WeaponInstance::Release(held);
+        black::WeaponInstance::Initialize(weapon, body, held, 0);
+        Logger::Info("debug: brain {} armed with weapon {}", index, weapon);
         return true;
     }
 
-    bool EnemyDirector::setCarried(std::optional<std::uint32_t> index)
+    bool EnemyDirector::SetCarried(std::optional<std::uint32_t> index)
     {
-        if (index && !brain(*index))
+        if (index && !Brain(*index))
         {
             return false;
         }
-        m_Carried = index;
+        carried = index;
         return true;
     }
 }

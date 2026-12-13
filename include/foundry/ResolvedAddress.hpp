@@ -25,10 +25,10 @@ namespace foundry::detail
     class ResolvedAddress
     {
     public:
-        constexpr ResolvedAddress(std::string_view name, game::CodeSite site, SymbolKind kind) noexcept :
-            m_Name(name),
-            m_Site(site),
-            m_Kind(kind)
+        constexpr ResolvedAddress(std::string_view symbolName, game::CodeSite usaSite, SymbolKind symbolKind) noexcept :
+            name(symbolName),
+            site(usaSite),
+            kind(symbolKind)
         {
         }
 
@@ -36,40 +36,40 @@ namespace foundry::detail
         ResolvedAddress& operator=(const ResolvedAddress&) = delete;
 
         // As the runtime names it in the symbol table, as "FrontEnd::draw".
-        constexpr std::string_view name() const noexcept
+        constexpr std::string_view GetName() const noexcept
         {
-            return m_Name;
+            return name;
         }
 
-        constexpr const game::CodeSite& site() const noexcept
+        constexpr const game::CodeSite& GetSite() const noexcept
         {
-            return m_Site;
+            return site;
         }
 
-        constexpr SymbolKind kind() const noexcept
+        constexpr SymbolKind GetKind() const noexcept
         {
-            return m_Kind;
+            return kind;
         }
 
         // Where it is in the release being run, or 0.
-        bjit::guest::Address address() const noexcept
+        bjit::guest::Address GetAddress() const noexcept
         {
-            return m_Address;
+            return address;
         }
 
         explicit operator bool() const noexcept
         {
-            return m_Address != 0;
+            return address != 0;
         }
 
         // For the runtime as it starts: its place in the release being run, where its site's
         // code, if it has any, is there; logged where it differs.
-        FOUNDRY_API bool resolve(const game::CodeSearch& code);
+        FOUNDRY_API bool Resolve(const game::CodeSearch& code);
 
     private:
-        std::string_view m_Name;
-        game::CodeSite m_Site;
-        SymbolKind m_Kind;
-        bjit::guest::Address m_Address = 0;
+        std::string_view name;
+        game::CodeSite site;
+        SymbolKind kind;
+        bjit::guest::Address address = 0;
     };
 }

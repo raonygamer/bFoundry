@@ -57,7 +57,7 @@ namespace foundry::ui::scene
         constexpr std::array PlainBarPieces = { Piece{ "bar", RollingBarBar }, Piece{ "strip", { -47.2f, -288.348f, 2.f, 552.996f }, 0.6f } };
         constexpr Design PlainBar = { RulerBlueprint::Side::Left, RollingBar.Curtain, RollingBarBar, PlainBarPieces, RollingBar.Ticks, RollingBarScroll };
 
-        const Design& design(RulerType type) noexcept
+        const Design& GetDesign(RulerType type) noexcept
         {
             if (type == RulerType::RollingBar)
             {
@@ -71,7 +71,7 @@ namespace foundry::ui::scene
         }
 
         // box on the other side of the origin where mirrored.
-        Rect across(Rect box, bool mirrored) noexcept
+        Rect Across(Rect box, bool mirrored) noexcept
         {
             if (mirrored)
             {
@@ -80,67 +80,67 @@ namespace foundry::ui::scene
             return box;
         }
 
-        NodeID place(NodeTree& tree, NodeID ruler, std::string_view name, const Rect& box)
+        NodeID Place(NodeTree& tree, NodeID ruler, std::string_view name, const Rect& box)
         {
-            const NodeID made = tree.create(ruler, name);
-            Layout& layout = tree.editLayout(made);
-            layout.Width = Length::fixed(box.Width);
-            layout.Height = Length::fixed(box.Height);
-            tree.editTransform(made).Translation = box.origin();
+            const NodeID made = tree.Create(ruler, name);
+            Layout& layout = tree.EditLayout(made);
+            layout.Width = Length::Fixed(box.Width);
+            layout.Height = Length::Fixed(box.Height);
+            tree.EditTransform(made).Translation = box.GetOrigin();
             return made;
         }
     }
 
-    float RulerBlueprint::curtainEdge() const noexcept
+    float RulerBlueprint::GetCurtainEdge() const noexcept
     {
-        const Design& drawn = design(Type);
+        const Design& drawn = GetDesign(Type);
         const bool mirrored = Standing.value_or(drawn.Standing) != drawn.Standing;
-        const Rect curtain = across(drawn.Curtain, mirrored);
+        const Rect curtain = Across(drawn.Curtain, mirrored);
         return Standing.value_or(drawn.Standing) == Side::Right ? curtain.X : curtain.X + curtain.Width;
     }
 
-    float RulerBlueprint::railBack() const noexcept
+    float RulerBlueprint::GetRailBack() const noexcept
     {
-        const Rect bar = rail();
-        return Standing.value_or(design(Type).Standing) == Side::Right ? bar.X + bar.Width : bar.X;
+        const Rect bar = GetRail();
+        return Standing.value_or(GetDesign(Type).Standing) == Side::Right ? bar.X + bar.Width : bar.X;
     }
 
-    float RulerBlueprint::contentEdge() const noexcept
+    float RulerBlueprint::GetContentEdge() const noexcept
     {
-        const bool right = Standing.value_or(design(Type).Standing) == Side::Right;
-        return railBack() + (right ? ContentInset : -ContentInset);
+        const bool right = Standing.value_or(GetDesign(Type).Standing) == Side::Right;
+        return GetRailBack() + (right ? ContentInset : -ContentInset);
     }
 
-    Rect RulerBlueprint::rail() const noexcept
+    Rect RulerBlueprint::GetRail() const noexcept
     {
-        const Design& drawn = design(Type);
-        return across(drawn.Rail, Standing.value_or(drawn.Standing) != drawn.Standing);
+        const Design& drawn = GetDesign(Type);
+        return Across(drawn.Rail, Standing.value_or(drawn.Standing) != drawn.Standing);
     }
 
-    float RulerBlueprint::railEdge() const noexcept
+    float RulerBlueprint::GetRailEdge() const noexcept
     {
-        const Rect bar = rail();
-        return Standing.value_or(design(Type).Standing) == Side::Right ? bar.X : bar.X + bar.Width;
+        const Rect bar = GetRail();
+        return Standing.value_or(GetDesign(Type).Standing) == Side::Right ? bar.X : bar.X + bar.Width;
     }
 
-    NodeID RulerBlueprint::construct(NodeTree& tree, NodeID parent) const
+    NodeID RulerBlueprint::Construct(NodeTree& tree, NodeID parent) const
     {
-        const Design& drawn = design(Type);
+        const Design& drawn = GetDesign(Type);
         const bool mirrored = Standing.value_or(drawn.Standing) != drawn.Standing;
-        const NodeID ruler = tree.create(parent, "ruler");
-        Layout& point = tree.editLayout(ruler);
-        point.Width = Length::fixed(0.f);
-        point.Height = Length::fixed(0.f);
+        const NodeID ruler = tree.Create(parent, "ruler");
+        Layout& point = tree.EditLayout(ruler);
+        point.Width = Length::Fixed(0.f);
+        point.Height = Length::Fixed(0.f);
 
-        tree.add<Fill>(place(tree, ruler, "curtain", across(drawn.Curtain, mirrored)), Fill{ .Tint = Curtain });
+        tree.Add<Fill>(Place(tree, ruler, "curtain", Across(drawn.Curtain, mirrored)), Fill{ .Tint = Curtain });
         for (const Piece& piece : drawn.Pieces)
         {
-            tree.add<Fill>(place(tree, ruler, piece.Name, across(piece.Box, mirrored)), Fill{ .Tint = faded(Tint, piece.Opacity) });
+            tree.Add<Fill>(Place(tree, ruler, piece.Name, Across(piece.Box, mirrored)), Fill{ .Tint = Faded(Tint, piece.Opacity) });
         }
-        const Rect ticksBox = across(drawn.Ticks, mirrored);
-        const NodeID ticks = place(tree, ruler, "ticks", ticksBox);
+        const Rect ticksBox = Across(drawn.Ticks, mirrored);
+        const NodeID ticks = Place(tree, ruler, "ticks", ticksBox);
         const bool leftward = (drawn.Standing == Side::Left) != mirrored;
-        tree.add<RulerTicks>(ticks, RulerTicks{ .Tint = Tint, .Leftward = leftward });
+        tree.Add<RulerTicks>(ticks, RulerTicks{ .Tint = Tint, .Leftward = leftward });
         if (Scrolls && !drawn.Scroll.empty())
         {
             auto clip = std::make_shared<AnimationClip>();
@@ -155,7 +155,7 @@ namespace foundry::ui::scene
             const float spacing = drawn.Scroll.back() < 0.f ? -RulerTicks{}.Spacing : RulerTicks{}.Spacing;
             scroll.Keys.push_back({ clip->Length, ticksBox.Y + spacing });
             clip->Tracks.push_back(std::move(scroll));
-            tree.add<Animation>(ticks, Animation{ .Clip = std::move(clip), .AtEnd = Animation::Ending::Loop });
+            tree.Add<Animation>(ticks, Animation{ .Clip = std::move(clip), .AtEnd = Animation::Ending::Loop });
         }
         return ruler;
     }

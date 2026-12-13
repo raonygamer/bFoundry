@@ -29,52 +29,52 @@ namespace foundry::input
     class FOUNDRY_API AdaptiveTriggers
     {
     public:
-        AdaptiveTriggers(runner::Input& input, const TriggerSettings& settings) noexcept;
+        AdaptiveTriggers(runner::Input& hostInput, const TriggerSettings& triggerSettings) noexcept;
         ~AdaptiveTriggers();
         AdaptiveTriggers(const AdaptiveTriggers&) = delete;
         AdaptiveTriggers& operator=(const AdaptiveTriggers&) = delete;
 
         // Gates the port's triggers, left and right, as the title reads them.
-        void filter(const GamepadSample& sample, std::uint8_t& left, std::uint8_t& right);
+        void Filter(const GamepadSample& sample, std::uint8_t& left, std::uint8_t& right);
 
         // Sets the motor for device, the controller in use, each frame: playing, the game is
         // in play with the controller.
-        TriggerGauges update(const runner::ControllerInfo& device, std::string_view bindings, bool playing);
+        TriggerGauges Update(const runner::ControllerInfo& device, std::string_view bindings, bool playing);
 
         // The gauges as last updated, for the HUD.
-        TriggerGauges gauges() const;
+        TriggerGauges GetGauges() const;
 
-        AimPressure aim() const noexcept
+        AimPressure GetAim() const noexcept
         {
-            return m_Aim.load(std::memory_order_relaxed);
+            return aim.load(std::memory_order_relaxed);
         }
 
         // The weapon's zoom moving from previous to next in a step of frameShare of the
         // console's: the weapon is in hand, and the aim trigger's pull sets its zoom.
-        void zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare, bool keyboard);
+        void Zoom(black::WeaponInstance& weapon, float previous, float& next, float frameShare, bool keyboard);
 
         // The weapon fired, interval seconds before it may again.
-        void shot(const black::WeaponInstance& weapon, float interval);
+        void Shot(const black::WeaponInstance& weapon, float interval);
 
     private:
-        // The weapon is in hand. Needs m_StateMutex.
-        void equip(std::int32_t weapon);
+        // The weapon is in hand. Needs stateMutex.
+        void Equip(std::int32_t weapon);
 
-        runner::Input& m_Input;
-        const TriggerSettings& m_Settings;
-        std::mutex m_StateMutex;
-        mutable std::mutex m_MotorMutex;
+        runner::Input& input;
+        const TriggerSettings& settings;
+        std::mutex stateMutex;
+        mutable std::mutex motorMutex;
         // One for each of the console's ports.
-        std::array<TriggerGate, 4> m_Ports = {};
-        TriggerMotor m_Motor;
-        TriggerGauges m_Gauges = {};
-        TriggerGauges m_Presented = {};
-        std::atomic<AimPressure> m_Aim = AimPressure{};
-        std::atomic<std::uint32_t> m_FeedbackDevice = 0;
-        std::uint32_t m_ActivePort = 0;
-        std::int32_t m_Equipped = -1;
-        std::uint64_t m_EquippedUntil = 0;
-        std::uint64_t m_Sequence = 0;
-        std::uint32_t m_Duration = 0;
+        std::array<TriggerGate, 4> ports = {};
+        TriggerMotor motor;
+        TriggerGauges gauges = {};
+        TriggerGauges presented = {};
+        std::atomic<AimPressure> aim = AimPressure{};
+        std::atomic<std::uint32_t> feedbackDevice = 0;
+        std::uint32_t activePort = 0;
+        std::int32_t equipped = -1;
+        std::uint64_t equippedUntil = 0;
+        std::uint64_t sequence = 0;
+        std::uint32_t duration = 0;
     };
 }

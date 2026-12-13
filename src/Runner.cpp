@@ -4,16 +4,17 @@ namespace foundry
 {
     namespace
     {
-        runner::Context* s_Runner = nullptr;
+        /// The runner SetRunner keeps, or null before the runtime starts.
+        runner::Context* Runner = nullptr;
     }
 
-    runner::Context& runner() noexcept
+    runner::Context& GetRunner() noexcept
     {
-        return *s_Runner;
+        return *Runner;
     }
 
-    void setRunner(runner::Context& runner) noexcept
+    void SetRunner(runner::Context& runner) noexcept
     {
-        s_Runner = &runner;
+        Runner = &runner;
     }
 }

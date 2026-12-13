@@ -71,26 +71,26 @@ namespace foundry::translation
             1.0,
         };
 
-        bool generalOrNone(ZydisRegister reg) noexcept
+        bool IsGeneralOrNone(ZydisRegister reg) noexcept
         {
             return reg == ZYDIS_REGISTER_NONE || (reg >= ZYDIS_REGISTER_EAX && reg <= ZYDIS_REGISTER_EDI);
         }
 
         // A 32-bit float in memory, through the flat segments, as the emitter reaches it.
-        bool isFloat(const ZydisDecodedOperand& operand) noexcept
+        bool IsFloat(const ZydisDecodedOperand& operand) noexcept
         {
             const ZydisRegister segment = operand.mem.segment;
-            return operand.type == ZYDIS_OPERAND_TYPE_MEMORY && operand.mem.type == ZYDIS_MEMOP_TYPE_MEM && operand.size == 32 && (segment == ZYDIS_REGISTER_DS || segment == ZYDIS_REGISTER_SS) && generalOrNone(operand.mem.base) && generalOrNone(operand.mem.index);
+            return operand.type == ZYDIS_OPERAND_TYPE_MEMORY && operand.mem.type == ZYDIS_MEMOP_TYPE_MEM && operand.size == 32 && (segment == ZYDIS_REGISTER_DS || segment == ZYDIS_REGISTER_SS) && IsGeneralOrNone(operand.mem.base) && IsGeneralOrNone(operand.mem.index);
         }
 
-        bool sameAddress(const ZydisDecodedOperand& a, const ZydisDecodedOperand& b) noexcept
+        bool SameAddress(const ZydisDecodedOperand& a, const ZydisDecodedOperand& b) noexcept
         {
             return a.mem.segment == b.mem.segment && a.mem.base == b.mem.base && a.mem.index == b.mem.index && a.mem.scale == b.mem.scale && a.mem.disp.value == b.mem.disp.value;
         }
 
         // Whether a 4-byte store to a cannot reach the 4 bytes at b: both off the same
         // registers, apart.
-        bool apart(const ZydisDecodedOperand& a, const ZydisDecodedOperand& b) noexcept
+        bool Apart(const ZydisDecodedOperand& a, const ZydisDecodedOperand& b) noexcept
         {
             if (a.mem.segment != b.mem.segment || a.mem.base != b.mem.base || a.mem.index != b.mem.index || a.mem.scale != b.mem.scale)
             {
@@ -102,21 +102,21 @@ namespace foundry::translation
 
         // The instruction offset on from the context's, if it is mnemonic with operands of
         // its own (an explicit memory one, or none).
-        const bjit::translate::DecodedInstruction* step(const bjit::translate::RuleContext& context, std::uint32_t offset, ZydisMnemonic mnemonic, bool memory)
+        const bjit::translate::DecodedInstruction* Step(const bjit::translate::RuleContext& context, std::uint32_t offset, ZydisMnemonic mnemonic, bool memory)
         {
             const bjit::translate::DecodedInstruction* const decoded = context.GetAt(offset);
             if (!decoded || decoded->Instruction.mnemonic != mnemonic || decoded->Instruction.operand_count_visible != (memory ? 1 : 0))
             {
                 return nullptr;
             }
-            if (memory && !isFloat(decoded->Operands[0]))
+            if (memory && !IsFloat(decoded->Operands[0]))
             {
                 return nullptr;
             }
             return decoded;
         }
 
-        x86::Mem at(const x86::Mem& constants, Constant index)
+        x86::Mem At(const x86::Mem& constants, Constant index)
         {
             x86::Mem field = constants;
             field.add_offset(static_cast<std::int64_t>(index) * 8);
@@ -126,19 +126,19 @@ namespace foundry::translation
 
     std::uint32_t SineCosine::Match(const bjit::translate::RuleContext& context) const
     {
-        const bjit::translate::DecodedInstruction* const loadSine = step(context, 0, ZYDIS_MNEMONIC_FLD, true);
-        const bjit::translate::DecodedInstruction* const sine = step(context, 1, ZYDIS_MNEMONIC_FSIN, false);
-        const bjit::translate::DecodedInstruction* const storeSine = step(context, 2, ZYDIS_MNEMONIC_FSTP, true);
-        const bjit::translate::DecodedInstruction* const loadCosine = step(context, 3, ZYDIS_MNEMONIC_FLD, true);
-        const bjit::translate::DecodedInstruction* const cosine = step(context, 4, ZYDIS_MNEMONIC_FCOS, false);
-        const bjit::translate::DecodedInstruction* const storeCosine = step(context, 5, ZYDIS_MNEMONIC_FSTP, true);
+        const bjit::translate::DecodedInstruction* const loadSine = Step(context, 0, ZYDIS_MNEMONIC_FLD, true);
+        const bjit::translate::DecodedInstruction* const sine = Step(context, 1, ZYDIS_MNEMONIC_FSIN, false);
+        const bjit::translate::DecodedInstruction* const storeSine = Step(context, 2, ZYDIS_MNEMONIC_FSTP, true);
+        const bjit::translate::DecodedInstruction* const loadCosine = Step(context, 3, ZYDIS_MNEMONIC_FLD, true);
+        const bjit::translate::DecodedInstruction* const cosine = Step(context, 4, ZYDIS_MNEMONIC_FCOS, false);
+        const bjit::translate::DecodedInstruction* const storeCosine = Step(context, 5, ZYDIS_MNEMONIC_FSTP, true);
         if (!loadSine || !sine || !storeSine || !loadCosine || !cosine || !storeCosine)
         {
             return 0;
         }
         const ZydisDecodedOperand& x = loadSine->Operands[0];
         // Both of x, which the sine's store leaves alone.
-        if (!sameAddress(x, loadCosine->Operands[0]) || !apart(storeSine->Operands[0], x))
+        if (!SameAddress(x, loadCosine->Operands[0]) || !Apart(storeSine->Operands[0], x))
         {
             return 0;
         }
@@ -171,48 +171,48 @@ namespace foundry::translation
             a.cvtss2sd(x86::xmm8, *input);
         }
         a.movapd(x86::xmm9, x86::xmm8);
-        a.andpd(x86::xmm9, at(constants, AbsoluteMask));
-        a.ucomisd(x86::xmm9, at(constants, Limit));
+        a.andpd(x86::xmm9, At(constants, AbsoluteMask));
+        a.ucomisd(x86::xmm9, At(constants, Limit));
         a.jae(fallback);
         a.jp(fallback);
 
         // k = x × 2/π rounded, as R14's low bits and in XMM9; r = x - k × π/2 in XMM8.
         a.movapd(x86::xmm9, x86::xmm8);
-        a.mulsd(x86::xmm9, at(constants, TwoOverPi));
-        a.addsd(x86::xmm9, at(constants, RoundingMagic));
+        a.mulsd(x86::xmm9, At(constants, TwoOverPi));
+        a.addsd(x86::xmm9, At(constants, RoundingMagic));
         a.movq(x86::r14, x86::xmm9);
-        a.subsd(x86::xmm9, at(constants, RoundingMagic));
+        a.subsd(x86::xmm9, At(constants, RoundingMagic));
         for (const Constant part : { HalfPi1, HalfPi2, HalfPi3 })
         {
             a.movapd(x86::xmm10, x86::xmm9);
-            a.mulsd(x86::xmm10, at(constants, part));
+            a.mulsd(x86::xmm10, At(constants, part));
             a.subsd(x86::xmm8, x86::xmm10);
         }
         // z = r² in XMM9.
         a.movapd(x86::xmm9, x86::xmm8);
         a.mulsd(x86::xmm9, x86::xmm9);
         // sin r in XMM10.
-        a.movsd(x86::xmm10, at(constants, S6));
+        a.movsd(x86::xmm10, At(constants, S6));
         for (const Constant term : { S5, S4, S3, S2, S1 })
         {
             a.mulsd(x86::xmm10, x86::xmm9);
-            a.addsd(x86::xmm10, at(constants, term));
+            a.addsd(x86::xmm10, At(constants, term));
         }
         a.mulsd(x86::xmm10, x86::xmm9);
         a.mulsd(x86::xmm10, x86::xmm8);
         a.addsd(x86::xmm10, x86::xmm8);
         // cos r in XMM12.
-        a.movsd(x86::xmm11, at(constants, C6));
+        a.movsd(x86::xmm11, At(constants, C6));
         for (const Constant term : { C5, C4, C3, C2, C1 })
         {
             a.mulsd(x86::xmm11, x86::xmm9);
-            a.addsd(x86::xmm11, at(constants, term));
+            a.addsd(x86::xmm11, At(constants, term));
         }
         a.mulsd(x86::xmm11, x86::xmm9);
         a.mulsd(x86::xmm11, x86::xmm9);
         a.movapd(x86::xmm8, x86::xmm9);
-        a.mulsd(x86::xmm8, at(constants, Half));
-        a.movsd(x86::xmm12, at(constants, One));
+        a.mulsd(x86::xmm8, At(constants, Half));
+        a.movsd(x86::xmm12, At(constants, One));
         a.subsd(x86::xmm12, x86::xmm8);
         a.addsd(x86::xmm12, x86::xmm11);
 

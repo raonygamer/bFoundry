@@ -20,6 +20,7 @@
 #include <foundry/Logger.hpp>
 
 #include <runner/Presentation.hpp>
+#include <runner/d3d/D3DLayout.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -32,9 +33,9 @@ namespace foundry::text
     {
 
         // The game's fonts, where it has loaded them.
-        std::array<GPointer<const black::Font>, 2> fontObjects()
+        std::array<GPointer<const black::Font>, 2> GetFontObjects()
         {
-            const black::Game* const game = black::Game::get();
+            const black::Game* const game = black::Game::Get();
             if (!game)
             {
                 return {};
@@ -45,7 +46,7 @@ namespace foundry::text
         // The coverage tiles' texels to each of a font bitmap's, for an interface height
         // tall: twice the interface's pixels to each of the game's 480 lines, so that text
         // drawn up to twice its size samples them.
-        std::uint32_t coverageScale(std::uint32_t tall)
+        std::uint32_t CoverageScale(std::uint32_t tall)
         {
             constexpr std::uint32_t GameLines = 480;
             constexpr std::uint32_t Finest = 8;
@@ -53,37 +54,27 @@ namespace foundry::text
             return std::clamp(std::bit_ceil(std::max(wanted, 1u)), 2u, Finest);
         }
 
-        std::int32_t stepped(std::int32_t percent, std::int32_t most)
+        std::int32_t Stepped(std::int32_t percent, std::int32_t most)
         {
             const std::int32_t bounded = std::clamp(percent, 0, most);
             return (bounded + ScalableFonts::PercentStep / 2) / ScalableFonts::PercentStep * ScalableFonts::PercentStep;
         }
     }
 
-    ScalableFonts::ScalableFonts(bjit::guest::Machine& recompiler, runner::Presentation& presentation, std::filesystem::path folder) :
-        m_Presentation(presentation),
-        m_Folder(std::move(folder)),
-        m_Hooks(recompiler)
+    ScalableFonts::ScalableFonts(bjit::guest::Machine& machine, runner::Presentation& display, std::filesystem::path fontFolder) :
+        presentation(display),
+        folder(std::move(fontFolder)),
+        hooks(machine)
     {
         constexpr std::array Sites = { interface::draw2d::BatchDraw, interface::draw2d::ApplyTextures };
-        if (!black::D3DDevice::SetTexture || !black::Batch2D::flush || !game::present(game::CodeSearch(recompiler), "scalable fonts", Sites))
+        if (!black::Batch2D::Flush || !game::Present(game::CodeSearch(machine), "scalable fonts", Sites))
         {
-            Logger::warn("text: scalable fonts disabled: 2D batch not hooked");
+            Logger::Warn("text: scalable fonts disabled: 2D batch not hooked");
             return;
         }
-        // What D3DDevice_SetTexture bound to the first stage, which the batch draws with where
-        // the 2D drawing does not bind its own as it flushes.
-        const bool bound = m_Hooks.hookFunction(black::D3DDevice::SetTexture, [this](GOriginal<void(std::uint32_t, bjit::guest::Address)>& original, std::uint32_t stage, bjit::guest::Address texture)
+        available = hooks.HookFunction(black::Batch2D::Flush, [this](GOriginal<void()>& original)
         {
-            if (stage == 0)
-            {
-                m_Bound = texture;
-            }
-            original(stage, texture);
-        });
-        m_Available = bound && m_Hooks.hookFunction(black::Batch2D::flush, [this](GOriginal<void()>& original)
-        {
-            flush([&original]
+            Flush([&original]
             {
                 original();
             });
@@ -92,65 +83,66 @@ namespace foundry::text
 
     ScalableFonts::~ScalableFonts()
     {
-        if (m_Work.valid())
+        if (work.valid())
         {
-            m_Work.wait();
+            work.wait();
         }
-        for (std::size_t i = 0; i < m_Active.size(); ++i)
+        for (std::size_t i = 0; i < active.size(); ++i)
         {
-            detach(i);
+            Detach(i);
         }
     }
 
-    void ScalableFonts::setEnabled(bool enabled) noexcept
+    void ScalableFonts::SetEnabled(bool on) noexcept
     {
-        m_Enabled = enabled;
+        enabled = on;
     }
 
-    void ScalableFonts::setAAStrength(std::int32_t percent) noexcept
+    void ScalableFonts::SetAAStrength(std::int32_t percent) noexcept
     {
-        m_AAStrength = stepped(percent, MostAAStrength);
-        m_ParametersChanged = true;
+        aaStrength = Stepped(percent, MostAAStrength);
+        parametersChanged = true;
     }
 
-    void ScalableFonts::setSharpness(std::int32_t percent) noexcept
+    void ScalableFonts::SetSharpness(std::int32_t percent) noexcept
     {
-        m_Sharpness = stepped(percent, MostSharpness);
-        m_ParametersChanged = true;
+        sharpness = Stepped(percent, MostSharpness);
+        parametersChanged = true;
     }
 
-    void ScalableFonts::setGlyphSpacing(bool spacing) noexcept
+    void ScalableFonts::SetGlyphSpacing(bool spacing) noexcept
     {
-        m_GlyphSpacing = spacing;
+        glyphSpacing = spacing;
     }
 
-    void ScalableFonts::flush(const std::function<void()>& original)
+    void ScalableFonts::Flush(const std::function<void()>& original)
     {
-        tick();
+        Tick();
         // The batch's draw binds the texture the 2D drawing asks for first, where it differs
         // from the one it last bound, and keeps the bound one otherwise.
-        const bjit::guest::Address asked = *black::Draw2D::material;
-        const bjit::guest::Address texture = asked != *black::Draw2D::appliedTextures ? asked : m_Bound;
+        const bjit::guest::Address asked = *black::Draw2D::Material;
+        using runner::d3d::layout::Device;
+        const bjit::guest::Address texture = asked != *black::Draw2D::AppliedTextures ? asked : GPointer<const Device>(Device::Instance)->Textures[0];
         const Active* font = nullptr;
-        for (std::size_t i = 0; i < m_Active.size(); ++i)
+        for (std::size_t i = 0; i < active.size(); ++i)
         {
-            if (m_Active[i].Material != 0 && texture != 0 && m_Observed[i].Material == texture)
+            if (active[i].Material != 0 && texture != 0 && observed[i].Material == texture)
             {
-                font = &m_Active[i];
+                font = &active[i];
             }
         }
-        const std::uint32_t count = *black::Batch2D::vertexCount;
-        const std::uint32_t primitive = *black::Batch2D::primitive;
+        const std::uint32_t count = *black::Batch2D::VertexCount;
+        const std::uint32_t primitive = *black::Batch2D::Primitive;
         // Without AA, each pixel samples its centre, which needs no fringe.
-        if (!font || m_AAStrength <= 0 || count < 3 || count > black::Batch2D::Capacity || (primitive != black::Batch2D::Quads && primitive != black::Batch2D::Strip))
+        if (!font || aaStrength <= 0 || count < 3 || count > black::Batch2D::Capacity || (primitive != black::Batch2D::Quads && primitive != black::Batch2D::Strip))
         {
             original();
             return;
         }
-        const std::span<black::Batch2D::Vertex> vertices = { black::Batch2D::vertices.get(), black::Batch2D::Capacity };
+        const std::span<black::Batch2D::Vertex> vertices = { black::Batch2D::Vertices.Get(), black::Batch2D::Capacity };
         std::array<black::Batch2D::Vertex, black::Batch2D::Capacity> saved;
         std::copy_n(vertices.begin(), count, saved.begin());
-        font->Atlas->batch().expand(primitive, std::span(saved).first(count), vertices.first(count));
+        font->Atlas->GetBatch().Expand(primitive, std::span(saved).first(count), vertices.first(count));
         original();
         // The strip's writer seeds the next batch from the last two vertices of a full
         // batch after the flush returns.
@@ -160,152 +152,152 @@ namespace foundry::text
         }
     }
 
-    void ScalableFonts::tick()
+    void ScalableFonts::Tick()
     {
-        const std::array<GPointer<const black::Font>, 2> objects = fontObjects();
+        const std::array<GPointer<const black::Font>, 2> objects = GetFontObjects();
         std::array<SourceID, 2> current = {};
         for (std::size_t i = 0; i < current.size(); ++i)
         {
             if (objects[i] && objects[i]->Material)
             {
                 const runner::d3d::layout::Texture& texture = *objects[i]->Material;
-                current[i] = { objects[i].address(), objects[i]->Material.address(), texture.Data, texture.Format, objects[i]->Last.address() };
+                current[i] = { objects[i].GetAddress(), objects[i]->Material.GetAddress(), texture.Data, texture.Format, objects[i]->Last.GetAddress() };
             }
         }
-        if (current != m_Observed)
+        if (current != observed)
         {
             for (std::size_t i = 0; i < current.size(); ++i)
             {
-                if (current[i] == m_Observed[i])
+                if (current[i] == observed[i])
                 {
                     continue;
                 }
                 // Spacing is written back only into the font it was written into.
-                if (current[i].Object != m_Observed[i].Object)
+                if (current[i].Object != observed[i].Object)
                 {
-                    m_Active[i].Atlas.reset();
+                    active[i].Atlas.reset();
                 }
-                detach(i);
-                m_Sources[i].reset();
+                Detach(i);
+                sources[i].reset();
                 if (current[i].Material)
                 {
-                    if (std::optional<FontSource> source = FontSource::capture(*objects[i]))
+                    if (std::optional<FontSource> source = FontSource::Capture(*objects[i]))
                     {
-                        m_Sources[i] = std::make_shared<FontSource>(std::move(*source));
+                        sources[i] = std::make_shared<FontSource>(std::move(*source));
                     }
                 }
             }
-            m_Observed = current;
+            observed = current;
         }
-        if (m_Work.valid() && m_Work.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        if (work.valid() && work.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
         {
             PreparedFonts result;
             try
             {
-                result = m_Work.get();
+                result = work.get();
             }
             catch (const std::exception& error)
             {
-                Logger::warn("text: font reconstruction failed: {}", error.what());
+                Logger::Warn("text: font reconstruction failed: {}", error.what());
             }
             for (std::size_t i = 0; i < result.size(); ++i)
             {
                 Prepared& prepared = result[i];
-                if (!prepared.Source || prepared.Source != m_Sources[i])
+                if (!prepared.Source || prepared.Source != sources[i])
                 {
                     continue;
                 }
-                detach(i);
-                m_Active[i] = { prepared.Source, std::move(prepared.Atlas), prepared.Scale, 0 };
-                if (m_Active[i].Atlas)
+                Detach(i);
+                active[i] = { prepared.Source, std::move(prepared.Atlas), prepared.Scale, 0 };
+                if (active[i].Atlas)
                 {
-                    const FontAtlas& atlas = *m_Active[i].Atlas;
-                    Logger::info("text: font {} outlined, atlas {}x{}, coverage scale {}", i, atlas.width(), atlas.height(), atlas.scale());
+                    const FontAtlas& atlas = *active[i].Atlas;
+                    Logger::Info("text: font {} outlined, atlas {}x{}, coverage scale {}", i, atlas.GetWidth(), atlas.GetHeight(), atlas.GetScale());
                 }
             }
         }
-        const bool spacing = m_Enabled && m_GlyphSpacing;
-        for (Active& active : m_Active)
+        const bool spacing = enabled && glyphSpacing;
+        for (Active& slot : active)
         {
-            if (!active.Atlas)
+            if (!slot.Atlas)
             {
                 continue;
             }
-            if (m_Enabled && active.Material == 0)
+            if (enabled && slot.Material == 0)
             {
-                const FontAtlas& atlas = *active.Atlas;
-                active.Material = m_Presentation.attachTextureMaterial({
-                    .Texture = active.Source->Texels,
-                    .Writer = &writeCurveCoverage,
-                    .Size = { atlas.width(), atlas.height() },
-                    .Levels = atlas.levels(),
-                    .Texels = atlas.texels(),
+                const FontAtlas& atlas = *slot.Atlas;
+                slot.Material = presentation.AttachTextureMaterial({
+                    .Texture = slot.Source->Texels,
+                    .Writer = &WriteCurveCoverage,
+                    .Size = { atlas.GetWidth(), atlas.GetHeight() },
+                    .Levels = atlas.GetLevels(),
+                    .Texels = atlas.GetTexels(),
                 });
-                applyParameters(active);
+                ApplyParameters(slot);
             }
-            else if (!m_Enabled && active.Material != 0)
+            else if (!enabled && slot.Material != 0)
             {
-                m_Presentation.detachTextureMaterial(active.Material);
-                active.Material = 0;
+                presentation.DetachTextureMaterial(slot.Material);
+                slot.Material = 0;
             }
-            else if (m_ParametersChanged)
+            else if (parametersChanged)
             {
-                applyParameters(active);
+                ApplyParameters(slot);
             }
-            applySpacing(active, spacing);
+            ApplySpacing(slot, spacing);
         }
-        m_ParametersChanged = false;
-        if (const std::uint32_t tall = m_Presentation.interfaceSize()[1]; tall != 0)
+        parametersChanged = false;
+        if (const std::uint32_t tall = presentation.GetInterfaceSize()[1]; tall != 0)
         {
-            m_Scale = coverageScale(tall);
+            scale = CoverageScale(tall);
         }
-        if (m_Enabled && !m_Work.valid() && (m_Requested != m_Sources || m_RequestedScale != m_Scale))
+        if (enabled && !work.valid() && (requested != sources || requestedScale != scale))
         {
-            prepare();
+            Prepare();
         }
     }
 
-    void ScalableFonts::prepare()
+    void ScalableFonts::Prepare()
     {
-        m_Requested = m_Sources;
-        m_RequestedScale = m_Scale;
-        std::array<std::shared_ptr<FontSource>, 2> sources = m_Sources;
-        for (std::size_t i = 0; i < sources.size(); ++i)
+        requested = sources;
+        requestedScale = scale;
+        std::array<std::shared_ptr<FontSource>, 2> pending = sources;
+        for (std::size_t i = 0; i < pending.size(); ++i)
         {
-            if (m_Active[i].Atlas && m_Active[i].Source == sources[i] && m_Active[i].Scale == m_Scale)
+            if (active[i].Atlas && active[i].Source == pending[i] && active[i].Scale == scale)
             {
-                sources[i].reset();
+                pending[i].reset();
             }
         }
-        if (!sources[0] && !sources[1])
+        if (!pending[0] && !pending[1])
         {
             return;
         }
-        m_Work = std::async(std::launch::async, [this, sources, scale = m_Scale]
+        work = std::async(std::launch::async, [this, pending, targetScale = scale]
         {
             PreparedFonts result;
-            for (std::size_t i = 0; i < sources.size(); ++i)
+            for (std::size_t i = 0; i < pending.size(); ++i)
             {
-                if (!sources[i])
+                if (!pending[i])
                 {
                     continue;
                 }
                 Prepared& item = result[i];
-                item.Source = sources[i];
-                item.Scale = scale;
+                item.Source = pending[i];
+                item.Scale = targetScale;
                 try
                 {
-                    sources[i]->decodePixels();
-                    if (!m_FaceSources[i] || !(*m_FaceSources[i] == *sources[i]))
+                    pending[i]->DecodePixels();
+                    if (!faceSources[i] || !(*faceSources[i] == *pending[i]))
                     {
                         // The first font is the big one, whose symbols the small one takes.
-                        std::unique_ptr<FontFace> face = FontCache::load(m_Folder, *sources[i], i == 0, m_FaceSources[0].get());
-                        m_Faces[i] = std::move(face);
-                        m_FaceSources[i] = m_Faces[i] ? sources[i] : nullptr;
+                        std::unique_ptr<FontFace> face = FontCache::Load(folder, *pending[i], i == 0, faceSources[0].get());
+                        faces[i] = std::move(face);
+                        faceSources[i] = faces[i] ? pending[i] : nullptr;
                     }
-                    if (m_Faces[i])
+                    if (faces[i])
                     {
-                        item.Atlas = FontAtlas::create(*sources[i], *m_Faces[i], scale);
+                        item.Atlas = FontAtlas::Create(*pending[i], *faces[i], targetScale);
                     }
                 }
                 catch (const std::bad_alloc&)
@@ -317,35 +309,35 @@ namespace foundry::text
         });
     }
 
-    void ScalableFonts::detach(std::size_t index)
+    void ScalableFonts::Detach(std::size_t index)
     {
-        Active& active = m_Active[index];
-        if (active.Atlas)
+        Active& slot = active[index];
+        if (slot.Atlas)
         {
-            applySpacing(active, false);
+            ApplySpacing(slot, false);
         }
-        if (active.Material != 0)
+        if (slot.Material != 0)
         {
-            m_Presentation.detachTextureMaterial(active.Material);
+            presentation.DetachTextureMaterial(slot.Material);
         }
-        active = {};
+        slot = {};
     }
 
-    void ScalableFonts::applyParameters(const Active& active)
+    void ScalableFonts::ApplyParameters(const Active& slot)
     {
-        if (active.Material != 0)
+        if (slot.Material != 0)
         {
-            m_Presentation.setTextureMaterialParameters(active.Material, { static_cast<float>(m_AAStrength) * 0.01f - 1.0f, static_cast<float>(m_Sharpness) * 0.01f, 0.0f, 0.0f });
+            presentation.SetTextureMaterialParameters(slot.Material, { static_cast<float>(aaStrength) * 0.01f - 1.0f, static_cast<float>(sharpness) * 0.01f, 0.0f, 0.0f });
         }
     }
 
-    void ScalableFonts::applySpacing(Active& active, bool spacing)
+    void ScalableFonts::ApplySpacing(Active& slot, bool spacing)
     {
-        for (std::size_t i = 0; i < m_Active.size(); ++i)
+        for (std::size_t i = 0; i < active.size(); ++i)
         {
-            if (&m_Active[i] == &active && m_Observed[i].Object != 0)
+            if (&active[i] == &slot && observed[i].Object != 0)
             {
-                active.Atlas->spacing().setEnabled(*GPointer<const black::Font>(m_Observed[i].Object), spacing);
+                slot.Atlas->GetSpacing().SetEnabled(*GPointer<const black::Font>(observed[i].Object), spacing);
             }
         }
     }

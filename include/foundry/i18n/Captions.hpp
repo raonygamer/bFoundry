@@ -17,13 +17,13 @@ namespace foundry::i18n
     class FOUNDRY_API Captions
     {
     public:
-        explicit Captions(const Catalog& catalog) noexcept :
-            m_Catalog(catalog)
+        explicit Captions(const Catalog& source) noexcept :
+            catalog(source)
         {
         }
 
         // text shown, in capitals where caps is set, as the menus show it.
-        std::string render(std::string_view text, bool caps) const;
+        std::string Render(std::string_view text, bool caps) const;
 
     private:
         struct Phrase
@@ -41,8 +41,8 @@ namespace foundry::i18n
             std::vector<Phrase> Phrases;
         };
 
-        void refresh(Index& index) const;
+        void Refresh(Index& index) const;
 
-        const Catalog& m_Catalog;
+        const Catalog& catalog;
     };
 }

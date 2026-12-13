@@ -30,7 +30,7 @@ namespace black
         Padding<0x60 - 0x1C> Unknown1C;
 
         // Scores the record in EDI, of the targets given (0x193CF0). Ret 4.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<TargetRecord>>, GPointer<std::array<TargetRecord, 3>>)>::Resolved score;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<TargetRecord>>, GPointer<std::array<TargetRecord, 3>>)>::Resolved ScoreTargets;
     };
 
     static_assert(sizeof(TargetRecord) == 0x60 && offsetof(TargetRecord, Visible) == 0x06 && offsetof(TargetRecord, Score) == 0x0C && offsetof(TargetRecord, Distance) == 0x18);
@@ -91,16 +91,16 @@ namespace black
         Padding<0x1FE0 - 0x1FD1> Unknown1FD1;
 
         // Thinks for the brain in ECX, once a frame for each (0x1E5F70). Plain ret.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<AIBrain>>)>::Resolved think;
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<AIBrain>>)>::Resolved Think;
         // (targets, target ID, update): adds the target to the brain's targets, or updates
         // it; refuses a target of the brain's own group. 0 or more where it took it
         // (0x1A7930).
-        FOUNDRY_API static GFunction<std::int32_t(GPointer<std::array<TargetRecord, 3>>, std::int32_t, std::uint32_t)>::Resolved remember;
+        FOUNDRY_API static GFunction<std::int32_t(GPointer<std::array<TargetRecord, 3>>, std::int32_t, std::uint32_t)>::Resolved Remember;
 
         // Whether it runs a character as the AI.
-        bool running() const noexcept
+        bool IsRunning() const noexcept
         {
-            return InUse != 0 && Kind == Artificial && Body && Body->Brain.get() == this;
+            return InUse != 0 && Kind == Artificial && Body && Body->Brain.Get() == this;
         }
     };
 
@@ -115,11 +115,11 @@ namespace black
         Padding<0x2B00> Unknown0;
         std::array<AIBrain, 16> Brains;
 
-        FOUNDRY_API static GPointer<GPointer<AIManager>>::Resolved current;
+        FOUNDRY_API static GPointer<GPointer<AIManager>>::Resolved Current;
 
-        static AIManager* get() noexcept
+        static AIManager* Get() noexcept
         {
-            return current->get();
+            return Current->Get();
         }
     };
 

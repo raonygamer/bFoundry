@@ -10,83 +10,83 @@
 
 namespace foundry::debug
 {
-    PlayerDirector::PlayerDirector(CharacterPlacement& placement, FreeCamera& camera) noexcept :
-        m_Placement(placement),
-        m_Camera(camera)
+    PlayerDirector::PlayerDirector(CharacterPlacement& placer, FreeCamera& freeCamera) noexcept :
+        placement(placer),
+        camera(freeCamera)
     {
     }
 
-    black::Character* PlayerDirector::player() noexcept
+    black::Character* PlayerDirector::GetPlayer() noexcept
     {
-        const black::Game* const game = black::Game::current ? black::Game::get() : nullptr;
-        black::World* const world = game && game->inMission() && black::World::current ? black::World::get() : nullptr;
+        const black::Game* const game = black::Game::Current ? black::Game::Get() : nullptr;
+        black::World* const world = game && game->IsInMission() && black::World::Current ? black::World::Get() : nullptr;
         return world && world->Local.Type == black::Character::Player ? &world->Local : nullptr;
     }
 
-    void PlayerDirector::frame()
+    void PlayerDirector::Frame()
     {
-        black::Character* const character = player();
-        if (character != m_Player)
+        black::Character* const character = GetPlayer();
+        if (character != player)
         {
             // Another level's player: what it had is forgotten.
-            m_Player = character;
-            m_MostHealth = 0.f;
-            m_Weapon = nullptr;
-            m_Protecting = false;
+            player = character;
+            mostHealth = 0.f;
+            weapon = nullptr;
+            protecting = false;
         }
         if (!character)
         {
             return;
         }
-        m_MostHealth = std::max(m_MostHealth, character->Health);
-        if (m_Invulnerable)
+        mostHealth = std::max(mostHealth, character->Health);
+        if (invulnerable)
         {
             character->Invulnerable = 1;
-            m_Protecting = true;
+            protecting = true;
         }
-        else if (m_Protecting)
+        else if (protecting)
         {
             character->Invulnerable = 0;
-            m_Protecting = false;
+            protecting = false;
         }
-        black::WeaponInstance* const weapon = character->Weapon.get();
-        black::PrimaryFireMode* const primary = weapon ? weapon->Primary.get() : nullptr;
-        if (!m_EndlessAmmo || !primary)
+        black::WeaponInstance* const inHand = character->Weapon.Get();
+        black::PrimaryFireMode* const primary = inHand ? inHand->Primary.Get() : nullptr;
+        if (!endlessAmmo || !primary)
         {
-            m_Weapon = nullptr;
+            weapon = nullptr;
             return;
         }
-        if (m_Weapon != primary || primary->Rounds > m_MostRounds)
+        if (weapon != primary || primary->Rounds > mostRounds)
         {
-            m_Weapon = primary;
-            m_MostRounds = primary->Rounds;
+            weapon = primary;
+            mostRounds = primary->Rounds;
         }
         else
         {
-            primary->Rounds = m_MostRounds;
+            primary->Rounds = mostRounds;
         }
     }
 
-    bool PlayerDirector::heal()
+    bool PlayerDirector::Heal()
     {
-        black::Character* const character = player();
+        black::Character* const character = GetPlayer();
         if (!character || character->LifeState != black::Character::Alive)
         {
             return false;
         }
-        character->Health = std::max(m_MostHealth, character->Health);
+        character->Health = std::max(mostHealth, character->Health);
         return true;
     }
 
-    bool PlayerDirector::moveToCamera()
+    bool PlayerDirector::MoveToCamera()
     {
-        black::Character* const character = player();
-        const std::optional<CameraView> view = FreeCamera::view();
+        black::Character* const character = GetPlayer();
+        const std::optional<CameraView> view = FreeCamera::GetView();
         if (!character || !view)
         {
             return false;
         }
-        m_Camera.setFlying(false);
-        return m_Placement.move(*character, { view->Position[0], view->Position[1] - EyeHeight, view->Position[2] }, view->heading());
+        camera.SetFlying(false);
+        return placement.Move(*character, { view->Position[0], view->Position[1] - EyeHeight, view->Position[2] }, view->GetHeading());
     }
 }

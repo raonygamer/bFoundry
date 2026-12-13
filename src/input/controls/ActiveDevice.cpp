@@ -4,7 +4,7 @@
 
 namespace foundry::input
 {
-    bool ActiveDevice::observe(const runner::ControllerPad& pad, bool connected, bool aimPressed) noexcept
+    bool ActiveDevice::Observe(const runner::ControllerPad& pad, bool connected, bool aimPressed) noexcept
     {
         if (!connected)
         {
@@ -20,19 +20,19 @@ namespace foundry::input
         });
         if (pad.Buttons != 0 || Pushed(pad.LeftX) || Pushed(pad.LeftY) || Pushed(pad.RightX) || Pushed(pad.RightY) || pressed || aimPressed)
         {
-            return select(false);
+            return Select(false);
         }
         return false;
     }
 
-    bool ActiveDevice::gamepad(const runner::ControllerEvent& event)
+    bool ActiveDevice::Gamepad(const runner::ControllerEvent& event)
     {
         using Kind = runner::ControllerEvent::Kind;
         switch (event.Type)
         {
         case Kind::ButtonDown:
         case Kind::Axis:
-            m_Gamepad.store(event.Device, std::memory_order_relaxed);
+            gamepad.store(event.Device, std::memory_order_relaxed);
             break;
         case Kind::Touch:
         case Kind::ReleaseTouch: {
@@ -41,27 +41,27 @@ namespace foundry::input
                 break;
             }
             const std::uint64_t bit = std::uint64_t(1) << (event.Value + 1);
-            std::scoped_lock lock(m_PointerMutex);
+            std::scoped_lock lock(pointerMutex);
             if (event.Type == Kind::Touch)
             {
-                m_Contacts[event.Device] |= bit;
+                contacts[event.Device] |= bit;
             }
-            else if (const auto contact = m_Contacts.find(event.Device); contact != m_Contacts.end() && (contact->second &= ~bit) == 0)
+            else if (const auto contact = contacts.find(event.Device); contact != contacts.end() && (contact->second &= ~bit) == 0)
             {
-                m_Contacts.erase(contact);
+                contacts.erase(contact);
             }
-            m_Gamepad.store(event.Device, std::memory_order_relaxed);
-            return select(false);
+            gamepad.store(event.Device, std::memory_order_relaxed);
+            return Select(false);
         }
         case Kind::Removed: {
-            std::scoped_lock lock(m_PointerMutex);
-            m_Contacts.erase(event.Device);
-            if (m_Contacts.empty())
+            std::scoped_lock lock(pointerMutex);
+            contacts.erase(event.Device);
+            if (contacts.empty())
             {
-                m_MouseButtons.store(0, std::memory_order_relaxed);
+                mouseButtons.store(0, std::memory_order_relaxed);
             }
             std::uint32_t device = event.Device;
-            m_Gamepad.compare_exchange_strong(device, 0, std::memory_order_relaxed);
+            gamepad.compare_exchange_strong(device, 0, std::memory_order_relaxed);
         }
         break;
         default:
@@ -70,17 +70,17 @@ namespace foundry::input
         return false;
     }
 
-    bool ActiveDevice::pointer(const PointerPacket& packet)
+    bool ActiveDevice::Pointer(const PointerPacket& packet)
     {
-        std::scoped_lock lock(m_PointerMutex);
-        const std::uint32_t suppressed = m_MouseButtons.load(std::memory_order_relaxed);
-        const bool touchpad = !m_Contacts.empty();
+        std::scoped_lock lock(pointerMutex);
+        const std::uint32_t suppressed = mouseButtons.load(std::memory_order_relaxed);
+        const bool touchpad = !contacts.empty();
         // A release can follow the last finger's lifting, and still be the touchpad's.
         const std::uint32_t released = packet.Up & ~suppressed;
-        m_MouseButtons.store((suppressed & ~(packet.Down | packet.Up)) | (touchpad ? packet.Down : 0), std::memory_order_relaxed);
+        mouseButtons.store((suppressed & ~(packet.Down | packet.Up)) | (touchpad ? packet.Down : 0), std::memory_order_relaxed);
         if (touchpad)
         {
-            select(false);
+            Select(false);
             return false;
         }
         return packet.MotionOrWheel || packet.Down != 0 || released != 0;

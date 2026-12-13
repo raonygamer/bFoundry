@@ -23,7 +23,7 @@ namespace foundry::text
         // The table that holds the fingerprint a face was built from.
         constexpr std::uint32_t FingerprintTag = 0x424B4944;
 
-        std::uint64_t fingerprint(const BitmapFace& source, bool big)
+        std::uint64_t Fingerprint(const BitmapFace& source, bool big)
         {
             std::uint64_t hash = 14695981039346656037ull;
             const auto byte = [&](std::uint8_t v)
@@ -56,13 +56,13 @@ namespace foundry::text
             return hash;
         }
 
-        std::uint32_t bigEndian(const std::vector<std::uint8_t>& bytes, std::size_t at)
+        std::uint32_t BigEndian(const std::vector<std::uint8_t>& bytes, std::size_t at)
         {
             return std::uint32_t{ bytes[at] } << 24 | std::uint32_t{ bytes[at + 1] } << 16 | std::uint32_t{ bytes[at + 2] } << 8 | bytes[at + 3];
         }
 
         // The face stored at path, where it was built from key and is whole.
-        std::unique_ptr<FontFace> read(const std::filesystem::path& path, std::uint64_t key)
+        std::unique_ptr<FontFace> Read(const std::filesystem::path& path, std::uint64_t key)
         {
             std::ifstream file(path, std::ios::binary);
             std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
@@ -70,36 +70,36 @@ namespace foundry::text
             {
                 return nullptr;
             }
-            const std::uint32_t count = bigEndian(bytes, 4) >> 16;
-            if (bigEndian(bytes, 0) != 0x10000 || count > (bytes.size() - 12) / 16)
+            const std::uint32_t count = BigEndian(bytes, 4) >> 16;
+            if (BigEndian(bytes, 0) != 0x10000 || count > (bytes.size() - 12) / 16)
             {
                 return nullptr;
             }
             for (std::uint32_t i = 0; i < count; ++i)
             {
                 const std::size_t at = 12 + 16 * std::size_t{ i };
-                if (bigEndian(bytes, at) != FingerprintTag)
+                if (BigEndian(bytes, at) != FingerprintTag)
                 {
                     continue;
                 }
-                const std::uint32_t offset = bigEndian(bytes, at + 8);
-                if (bigEndian(bytes, at + 12) != 8 || offset > bytes.size() - 8 || (std::uint64_t{ bigEndian(bytes, offset) } << 32 | bigEndian(bytes, offset + 4)) != key)
+                const std::uint32_t offset = BigEndian(bytes, at + 8);
+                if (BigEndian(bytes, at + 12) != 8 || offset > bytes.size() - 8 || (std::uint64_t{ BigEndian(bytes, offset) } << 32 | BigEndian(bytes, offset + 4)) != key)
                 {
                     return nullptr;
                 }
                 std::uint32_t sum = 0;
                 for (std::size_t p = 0; p < bytes.size(); p += 4)
                 {
-                    sum += bigEndian(bytes, p);
+                    sum += BigEndian(bytes, p);
                 }
-                return sum == Checksum ? FontFace::load(std::move(bytes)) : nullptr;
+                return sum == Checksum ? FontFace::Load(std::move(bytes)) : nullptr;
             }
             return nullptr;
         }
 
         // Writes bytes to path through a file of its own beside it, so that a face is never
         // seen half written.
-        void store(const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes)
+        void Store(const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes)
         {
             std::error_code error;
             std::filesystem::create_directories(path.parent_path(), error);
@@ -127,26 +127,26 @@ namespace foundry::text
         }
     }
 
-    std::unique_ptr<FontFace> FontCache::load(const std::filesystem::path& folder, const BitmapFace& source, bool big, const BitmapFace* bigSource)
+    std::unique_ptr<FontFace> FontCache::Load(const std::filesystem::path& folder, const BitmapFace& source, bool big, const BitmapFace* bigSource)
     {
-        const std::uint64_t key = fingerprint(source, big);
+        const std::uint64_t key = Fingerprint(source, big);
         const std::filesystem::path path = folder / (big ? "Big.ttf" : "Small.ttf");
         if (!folder.empty())
         {
-            if (std::unique_ptr<FontFace> face = read(path, key))
+            if (std::unique_ptr<FontFace> face = Read(path, key))
             {
                 return face;
             }
         }
-        std::vector<std::uint8_t> bytes = ScalableFont::build(source, big ? "BLACK Retail Big" : "BLACK Retail Small", key, big ? nullptr : bigSource);
+        std::vector<std::uint8_t> bytes = ScalableFont::Build(source, big ? "BLACK Retail Big" : "BLACK Retail Small", key, big ? nullptr : bigSource);
         if (bytes.empty())
         {
             return nullptr;
         }
         if (!folder.empty())
         {
-            store(path, bytes);
+            Store(path, bytes);
         }
-        return FontFace::load(std::move(bytes));
+        return FontFace::Load(std::move(bytes));
     }
 }

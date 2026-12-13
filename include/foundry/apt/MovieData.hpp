@@ -93,9 +93,9 @@ namespace foundry::apt
         // TexturedTriangles where Fill is TexturedFill.
         GPointer<const Triangles> Corners;
 
-        GPointer<const TexturedTriangles> textured() const noexcept
+        GPointer<const TexturedTriangles> GetTextured() const noexcept
         {
-            return Fill == TexturedFill ? GPointer<const TexturedTriangles>(Corners.address()) : nullptr;
+            return Fill == TexturedFill ? GPointer<const TexturedTriangles>(Corners.GetAddress()) : nullptr;
         }
     };
 
@@ -153,7 +153,7 @@ namespace foundry::apt
     static_assert(offsetof(TextCharacter, Size) == 0x24 && offsetof(TextCharacter, Variable) == 0x38);
 
     // A sound: the number Apt hands the game's StartSound, which plays the sound of that
-    // number (black::FrontEnd::playSound).
+    // number (black::FrontEnd::PlaySound).
     struct SoundCharacter
     {
         CharacterHeader Header;
@@ -304,7 +304,7 @@ namespace foundry::apt
     // The key a shape's geometry has in its container, from the shape's index, as the
     // game's geometry callback (0x112B00) makes it: the index in decimal, coded in base 40
     // as the game's resource names are (0xC0C00).
-    FOUNDRY_API std::uint64_t geometryKey(std::uint32_t index) noexcept;
+    FOUNDRY_API std::uint64_t GeometryKey(std::uint32_t index) noexcept;
 
     // A movie in the containers the front end has loaded, read whether Apt has it loaded or
     // not. On the title's thread, while the front end runs.
@@ -326,29 +326,29 @@ namespace foundry::apt
         };
 
         // The movie named name, as Apt names it ("loading_screen"), where the front end has
-        // its container loaded. As the front end's findMovie (0x114280) does, a path is
+        // its container loaded. As the front end's FindMovie (0x114280) does, a path is
         // taken by its last part, and the PS2's core and common movies stand for the Xbox's,
         // as the movies' imports name them ("../CorePS2/CorePS2").
-        static std::optional<MovieData> find(std::string_view name) noexcept;
+        static std::optional<MovieData> Find(std::string_view name) noexcept;
 
-        bjit::guest::Address aptData() const noexcept
+        bjit::guest::Address GetAptData() const noexcept
         {
-            return m_Entry->AptData.address();
+            return entry->AptData.GetAddress();
         }
 
-        const MovieCharacter& movie() const noexcept
+        const MovieCharacter& GetMovie() const noexcept
         {
-            return *m_Movie;
+            return *movie;
         }
 
         // Character index, or null.
-        GPointer<const CharacterHeader> character(std::uint32_t index) const noexcept;
+        GPointer<const CharacterHeader> Character(std::uint32_t index) const noexcept;
         // A sprite's or a movie's timeline: none for other characters.
-        Timeline timeline(GPointer<const CharacterHeader> character) const noexcept;
+        Timeline GetTimeline(GPointer<const CharacterHeader> character) const noexcept;
 
         // Runs visit(type, command) for each command of frame of timeline.
         template <typename Visitor>
-        void visit(const Timeline& timeline, std::uint32_t frame, Visitor visit) const
+        void Visit(const Timeline& timeline, std::uint32_t frame, Visitor visit) const
         {
             if (timeline.Frames == 0 || frame >= timeline.Count)
             {
@@ -356,10 +356,10 @@ namespace foundry::apt
             }
             const GPointer<const TimelineFrame> frames(timeline.Frames);
             const TimelineFrame& commands = frames[frame];
-            const bjit::guest::Address list = resolve(commands.Commands.address());
+            const bjit::guest::Address list = Resolve(commands.Commands.GetAddress());
             for (std::uint32_t index = 0; list != 0 && index < commands.Count; ++index)
             {
-                if (const bjit::guest::Address command = resolve(GPointer<const bjit::guest::Address>(list)[index]))
+                if (const bjit::guest::Address command = Resolve(GPointer<const bjit::guest::Address>(list)[index]))
                 {
                     visit(*GPointer<const std::uint32_t>(command), command);
                 }
@@ -396,54 +396,54 @@ namespace foundry::apt
             std::string Label;
         };
 
-        std::optional<Imported> imported(std::uint32_t character) const noexcept;
+        std::optional<Imported> GetImported(std::uint32_t character) const noexcept;
         // The movies it imports from, by the names Apt gives them, each once.
-        std::vector<std::string_view> importedMovies() const;
+        std::vector<std::string_view> GetImportedMovies() const;
         // The character the movie exports as name.
-        std::optional<std::uint32_t> exported(std::string_view name) const noexcept;
+        std::optional<std::uint32_t> Exported(std::string_view name) const noexcept;
         // What it exports, each name where it is in title memory.
-        std::vector<Export> exports() const;
+        std::vector<Export> GetExports() const;
         // A frame's script, in order, read where all it does is play, stop and go to frames
         // of its own timeline or of the clips it names: none where it does anything else,
         // which the scene playing it does instead.
-        std::optional<std::vector<ClipCall>> clipScript(const FrameAction& action) const;
+        std::optional<std::vector<ClipCall>> ClipScript(const FrameAction& action) const;
 
         // A shape's geometry, or null.
-        GPointer<const Geometry> geometry(std::uint32_t index, const ShapeCharacter& shape) const noexcept;
+        GPointer<const Geometry> GetGeometry(std::uint32_t index, const ShapeCharacter& shape) const noexcept;
         // How a textured mesh maps onto its page: no texture where its image is not found.
-        Texturing texturing(const TexturedTriangles& mesh) const noexcept;
+        Texturing GetTexturing(const TexturedTriangles& mesh) const noexcept;
 
         // The Direct3D header of the container's texture page index, which its load has
         // registered: 0 where it has no such page.
-        bjit::guest::Address page(std::uint32_t index) const noexcept
+        bjit::guest::Address Page(std::uint32_t index) const noexcept
         {
-            return m_Entry->Pages && index < m_Entry->PageCount ? m_Entry->Pages[index].address() : 0;
+            return entry->Pages && index < entry->PageCount ? entry->Pages[index].GetAddress() : 0;
         }
 
         // Text the movie's data holds, as a field's or a label's, and where it is.
-        std::string_view text(GPointer<const char> text) const noexcept;
+        std::string_view Text(GPointer<const char> text) const noexcept;
 
-        GPointer<const char> pointer(GPointer<const char> text) const noexcept
+        GPointer<const char> Pointer(GPointer<const char> text) const noexcept
         {
-            return GPointer<const char>(resolve(text.address()));
+            return GPointer<const char>(Resolve(text.GetAddress()));
         }
 
     private:
-        MovieData(const black::ContainerEntry::Data& entry, GPointer<const MovieCharacter> movie) noexcept :
-            m_Entry(&entry),
-            m_Movie(movie)
+        MovieData(const black::ContainerEntry::Data& entryData, GPointer<const MovieCharacter> movieCharacter) noexcept :
+            entry(&entryData),
+            movie(movieCharacter)
         {
         }
 
         // A word of Apt's data that points into it: an offset from its start until Apt loads
         // the movie, then a pointer.
-        bjit::guest::Address resolve(bjit::guest::Address word) const noexcept
+        bjit::guest::Address Resolve(bjit::guest::Address word) const noexcept
         {
-            const bjit::guest::Address base = m_Entry->AptData.address();
+            const bjit::guest::Address base = entry->AptData.GetAddress();
             return word != 0 && word < base ? base + word : word;
         }
 
-        const black::ContainerEntry::Data* m_Entry;
-        GPointer<const MovieCharacter> m_Movie;
+        const black::ContainerEntry::Data* entry;
+        GPointer<const MovieCharacter> movie;
     };
 }

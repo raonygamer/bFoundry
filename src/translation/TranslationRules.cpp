@@ -23,23 +23,23 @@ namespace foundry::translation
         constexpr game::CodeSite FloatToIntegerEntry = { 0x000A34D4, FloatToInteger::Code };
     }
 
-    TranslationRules::TranslationRules(bjit::guest::Machine& recompiler) :
-        m_Recompiler(recompiler)
+    TranslationRules::TranslationRules(bjit::guest::Machine& guestMachine) :
+        machine(guestMachine)
     {
-        m_Rules.push_back(recompiler.AddTranslationRule(std::make_shared<SineCosine>()));
-        m_Rules.push_back(recompiler.AddTranslationRule(std::make_shared<CollisionVertex>(CollisionVertexStart)));
-        if (game::present(game::CodeSearch(recompiler), "ftol2 rule", std::array{ FloatToIntegerEntry }))
+        rules.push_back(guestMachine.AddTranslationRule(std::make_shared<SineCosine>()));
+        rules.push_back(guestMachine.AddTranslationRule(std::make_shared<CollisionVertex>(CollisionVertexStart)));
+        if (game::Present(game::CodeSearch(guestMachine), "ftol2 rule", std::array{ FloatToIntegerEntry }))
         {
-            m_Rules.push_back(recompiler.AddTranslationRule(std::make_shared<FloatToInteger>(FloatToIntegerEntry.Address)));
+            rules.push_back(guestMachine.AddTranslationRule(std::make_shared<FloatToInteger>(FloatToIntegerEntry.Address)));
         }
-        Logger::info("translation: {} rules", m_Rules.size());
+        Logger::Info("translation: {} rules", rules.size());
     }
 
     TranslationRules::~TranslationRules()
     {
-        for (const bjit::translate::RuleID id : m_Rules)
+        for (const bjit::translate::RuleID id : rules)
         {
-            static_cast<void>(m_Recompiler.RemoveTranslationRule(id));
+            static_cast<void>(machine.RemoveTranslationRule(id));
         }
     }
 }

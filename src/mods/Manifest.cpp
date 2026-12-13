@@ -23,7 +23,7 @@ namespace foundry::mods
             using std::runtime_error::runtime_error;
         };
 
-        std::string text(const JSON& object, const char* key)
+        std::string Text(const JSON& object, const char* key)
         {
             if (!object.contains(key) || !object.at(key).is_string())
             {
@@ -37,14 +37,14 @@ namespace foundry::mods
             return value;
         }
 
-        bool looksLikeUUID(std::string_view id)
+        bool LooksLikeUUID(std::string_view id)
         {
             return id.size() == 36 && id[8] == '-' && id[13] == '-' && id[18] == '-' && id[23] == '-';
         }
 
-        std::string uuid(std::string id)
+        std::string UUID(std::string id)
         {
-            if (!looksLikeUUID(id))
+            if (!LooksLikeUUID(id))
             {
                 throw ManifestError(std::format("{} is no UUID", id));
             }
@@ -64,23 +64,23 @@ namespace foundry::mods
             return id;
         }
 
-        std::string namedID(std::string id)
+        std::string NamedID(std::string id)
         {
             const bool shaped = !id.empty() && id.size() <= 64 && id.front() >= 'a' && id.front() <= 'z' && id.back() != '-' && id.find("--") == std::string::npos &&
                                 std::ranges::all_of(id, [](char c)
             {
                 return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
             });
-            if (!shaped || looksLikeUUID(id))
+            if (!shaped || LooksLikeUUID(id))
             {
                 throw ManifestError(std::format("{} is no mod ID: lowercase letters, digits and single hyphens, from a letter", id));
             }
             return id;
         }
 
-        ModVersion version(const std::string& text)
+        ModVersion Version(const std::string& text)
         {
-            const std::optional<ModVersion> parsed = ModVersion::parse(text);
+            const std::optional<ModVersion> parsed = ModVersion::Parse(text);
             if (!parsed)
             {
                 throw ManifestError(std::format("{} is no version like 1.0.0", text));
@@ -88,7 +88,7 @@ namespace foundry::mods
             return *parsed;
         }
 
-        ModActivation activation(const std::string& text)
+        ModActivation Activation(const std::string& text)
         {
             if (text == "always")
             {
@@ -105,7 +105,7 @@ namespace foundry::mods
             throw ManifestError(std::format("\"activation\" {} is none of always, gameplay and frontend", text));
         }
 
-        Manifest parse(const JSON& document)
+        Manifest Parse(const JSON& document)
         {
             if (!document.is_object())
             {
@@ -123,7 +123,7 @@ namespace foundry::mods
             manifest.Reloadable = document.value("reloadable", false);
             if (document.contains("activation"))
             {
-                manifest.Activation = activation(text(document, "activation"));
+                manifest.Activation = Activation(Text(document, "activation"));
                 if (manifest.Activation != ModActivation::Always && !manifest.Reloadable)
                 {
                     throw ManifestError("\"activation\" other than always needs \"reloadable\"");
@@ -131,19 +131,19 @@ namespace foundry::mods
             }
             if (document.contains("uuid"))
             {
-                manifest.UUID = uuid(text(document, "uuid"));
-                manifest.ID = namedID(text(document, "id"));
+                manifest.UUID = UUID(Text(document, "uuid"));
+                manifest.ID = NamedID(Text(document, "id"));
             }
             else
             {
                 // Mods named by UUID alone, as the first manifests were.
-                manifest.UUID = uuid(text(document, "id"));
+                manifest.UUID = UUID(Text(document, "id"));
             }
-            manifest.Name = text(document, "name");
-            manifest.Author = text(document, "author");
-            manifest.Description = text(document, "description");
-            manifest.VersionText = text(document, "version");
-            manifest.Version = version(manifest.VersionText);
+            manifest.Name = Text(document, "name");
+            manifest.Author = Text(document, "author");
+            manifest.Description = Text(document, "description");
+            manifest.VersionText = Text(document, "version");
+            manifest.Version = Version(manifest.VersionText);
             if (document.contains("executables"))
             {
                 if (!document.at("executables").is_object())
@@ -170,7 +170,7 @@ namespace foundry::mods
                 std::set<std::string> seen;
                 for (const JSON& previous : document.at("supersedes"))
                 {
-                    std::string identity = uuid(previous.is_string() ? previous.get<std::string>() : std::string());
+                    std::string identity = UUID(previous.is_string() ? previous.get<std::string>() : std::string());
                     if (identity == manifest.UUID || !seen.insert(identity).second)
                     {
                         throw ManifestError("\"supersedes\" names the runtime itself, or a mod twice");
@@ -191,14 +191,14 @@ namespace foundry::mods
                     {
                         throw ManifestError("a dependency names its mod by \"id\" or \"uuid\"");
                     }
-                    std::string reference = text(entry, entry.contains("uuid") ? "uuid" : "id");
-                    reference = entry.contains("uuid") || looksLikeUUID(reference) ? uuid(reference) : namedID(reference);
+                    std::string reference = Text(entry, entry.contains("uuid") ? "uuid" : "id");
+                    reference = entry.contains("uuid") || LooksLikeUUID(reference) ? UUID(reference) : NamedID(reference);
                     if (reference == manifest.UUID || reference == manifest.ID || !seen.insert(reference).second)
                     {
                         throw ManifestError("a dependency names the mod itself, or a mod twice");
                     }
-                    const std::string expression = text(entry, "version");
-                    std::optional<VersionRange> range = VersionRange::parse(expression);
+                    const std::string expression = Text(entry, "version");
+                    std::optional<VersionRange> range = VersionRange::Parse(expression);
                     if (!range)
                     {
                         throw ManifestError(std::format("{} is no version range", expression));
@@ -210,7 +210,7 @@ namespace foundry::mods
         }
     }
 
-    std::expected<Manifest, std::string> Manifest::read(const std::filesystem::path& path)
+    std::expected<Manifest, std::string> Manifest::Read(const std::filesystem::path& path)
     {
         std::ifstream input(path);
         if (!input)
@@ -224,7 +224,7 @@ namespace foundry::mods
         }
         try
         {
-            return parse(document);
+            return Parse(document);
         }
         catch (const ManifestError& error)
         {
@@ -236,9 +236,9 @@ namespace foundry::mods
         }
     }
 
-    std::optional<std::string> Manifest::executable() const
+    std::optional<std::string> Manifest::GetExecutable() const
     {
-        const auto found = Executables.find(std::string(platform::SharedLibrary::systemName()));
+        const auto found = Executables.find(std::string(platform::SharedLibrary::GetSystemName()));
         return found != Executables.end() ? std::optional(found->second) : std::nullopt;
     }
 }

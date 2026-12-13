@@ -11,7 +11,7 @@ namespace foundry::input
     {
         // The axis's value, from a dead zone of zone to the game's, which it then takes off:
         // so that the stick starts to turn where set, and turns as far at the edge.
-        std::int16_t moveDeadZone(std::int16_t value, double zone)
+        std::int16_t MoveDeadZone(std::int16_t value, double zone)
         {
             constexpr double Full = 32767.;
             const double fraction = std::min(std::abs(static_cast<double>(value)) / Full, 1.);
@@ -37,29 +37,29 @@ namespace foundry::input
     } };
 
     ControllerSettings::ControllerSettings(Settings& settings) :
-        m_Values(settings, "controller", Fields)
+        values(settings, "controller", Fields)
     {
     }
 
-    void ControllerSettings::axes(std::int16_t& leftX, std::int16_t& leftY, std::int16_t& rightX, std::int16_t& rightY) const noexcept
+    void ControllerSettings::Axes(std::int16_t& leftX, std::int16_t& leftY, std::int16_t& rightX, std::int16_t& rightY) const noexcept
     {
-        if (m_Values.on(Control::InvertX))
+        if (values.On(Control::InvertX))
         {
             rightX = static_cast<std::int16_t>(-1 - rightX);
         }
-        const double zone = m_Values.value(Control::DeadZone);
+        const double zone = values.Value(Control::DeadZone);
         if (zone > 0. && zone != InputValue::RetailDeadZone)
         {
             for (std::int16_t* axis : { &leftX, &leftY, &rightX, &rightY })
             {
-                *axis = moveDeadZone(*axis, zone);
+                *axis = MoveDeadZone(*axis, zone);
             }
         }
     }
 
-    void ControllerSettings::rumble(std::uint16_t& low, std::uint16_t& high) const noexcept
+    void ControllerSettings::Rumble(std::uint16_t& low, std::uint16_t& high) const noexcept
     {
-        const auto percent = static_cast<std::uint32_t>(std::clamp(m_Values.value(Control::Rumble), 10., 200.));
+        const auto percent = static_cast<std::uint32_t>(std::clamp(values.Value(Control::Rumble), 10., 200.));
         low = static_cast<std::uint16_t>(std::min(low * percent / 100, 65535u));
         high = static_cast<std::uint16_t>(std::min(high * percent / 100, 65535u));
     }

@@ -41,24 +41,24 @@ namespace foundry::ui::debug
     class FOUNDRY_API DebugOverlay
     {
     public:
-        // All outlive it; input and font may be null, without which F7 does nothing or the
+        // All outlive it; hostInput and nativeFont may be null, without which F7 does nothing or the
         // overlay draws in the game's font.
-        DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& scenes, FrontEndPageRegistry& pages, foundry::debug::MissionTools& tools, runner::Input* input, text::NativeFont* font);
+        DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& sceneManager, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, runner::Input* hostInput, text::NativeFont* nativeFont);
         DebugOverlay(const DebugOverlay&) = delete;
         DebugOverlay& operator=(const DebugOverlay&) = delete;
         ~DebugOverlay();
 
     private:
-        void frame();
-        bool open() const noexcept;
+        void Frame();
+        bool IsOpen() const noexcept;
 
-        scene::SceneManager& m_Scenes;
-        FrontEndPageRegistry& m_Pages;
-        foundry::debug::MissionTools& m_Tools;
-        runner::Input* m_Input;
-        text::NativeFont* m_Font;
+        scene::SceneManager& scenes;
+        FrontEndPageRegistry& pages;
+        foundry::debug::MissionTools& tools;
+        runner::Input* input;
+        text::NativeFont* font;
         // The scene shown, by its address alone: it closes itself on Back.
-        scene::Scene* m_Shown = nullptr;
-        bool m_Held = false;
+        scene::Scene* shown = nullptr;
+        bool held = false;
     };
 }

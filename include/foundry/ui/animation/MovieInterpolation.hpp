@@ -33,9 +33,9 @@ namespace foundry::ui::animation
         };
 
         // Before the draw: moves the clips.
-        void begin(const Draw& draw);
+        void Begin(const Draw& draw);
         // After it: puts them back.
-        void end();
+        void End();
 
     private:
         // A clip's matrix, then its colour transform.
@@ -57,9 +57,9 @@ namespace foundry::ui::animation
             std::vector<Sample> Changes;
             std::uint32_t LastDraw = 0;
 
-            const Transform& latest() const noexcept;
-            void record(std::uint32_t offset, const Transform& values);
-            bool samePlacement(const ClipPose& other) const noexcept;
+            const Transform& GetLatest() const noexcept;
+            void Record(std::uint32_t offset, const Transform& values);
+            bool SamePlacement(const ClipPose& other) const noexcept;
         };
 
         struct Change
@@ -74,14 +74,14 @@ namespace foundry::ui::animation
             bool Shown;
         };
 
-        static Transform read(GPointer<const apt::CIH> clip) noexcept;
-        static void write(GPointer<apt::CIH> clip, const Transform& values) noexcept;
-        void visit(const Draw& draw, GPointer<apt::CIH> clip, bool capture, std::uint32_t elapsed, bool parentWrapped);
+        static Transform Read(GPointer<const apt::CIH> clip) noexcept;
+        static void Write(GPointer<apt::CIH> clip, const Transform& values) noexcept;
+        void Visit(const Draw& draw, GPointer<apt::CIH> clip, bool capture, std::uint32_t elapsed, bool parentWrapped);
 
-        bjit::guest::Address m_Root = 0;
-        std::uint32_t m_Tick = 0, m_Span = 0, m_DrawIndex = 0;
-        std::unordered_map<bjit::guest::Address, ClipPose> m_Previous, m_Current;
-        std::vector<Change> m_Changes;
-        std::vector<Visibility> m_Visibility;
+        bjit::guest::Address root = 0;
+        std::uint32_t tick = 0, span = 0, drawIndex = 0;
+        std::unordered_map<bjit::guest::Address, ClipPose> previous, current;
+        std::vector<Change> changes;
+        std::vector<Visibility> visibility;
     };
 }

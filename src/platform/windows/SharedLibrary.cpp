@@ -5,7 +5,7 @@
 
 namespace foundry::platform
 {
-    std::expected<SharedLibrary, std::string> SharedLibrary::open(const std::filesystem::path& path)
+    std::expected<SharedLibrary, std::string> SharedLibrary::Open(const std::filesystem::path& path)
     {
         // The library's own folder is searched for what it needs, as dlopen's RPATH does.
         HMODULE handle = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
@@ -16,36 +16,36 @@ namespace foundry::platform
         return SharedLibrary(handle, path);
     }
 
-    SharedLibrary::Address SharedLibrary::address(std::string_view name) const
+    SharedLibrary::Address SharedLibrary::FindAddress(std::string_view name) const
     {
-        if (!m_Handle)
+        if (!handle)
         {
             return nullptr;
         }
         const std::string symbol(name);
-        return reinterpret_cast<Address>(GetProcAddress(static_cast<HMODULE>(m_Handle), symbol.c_str()));
+        return reinterpret_cast<Address>(GetProcAddress(static_cast<HMODULE>(handle), symbol.c_str()));
     }
 
-    void SharedLibrary::close() noexcept
+    void SharedLibrary::Close() noexcept
     {
-        if (m_Handle)
+        if (handle)
         {
-            FreeLibrary(static_cast<HMODULE>(m_Handle));
-            m_Handle = nullptr;
+            FreeLibrary(static_cast<HMODULE>(handle));
+            handle = nullptr;
         }
     }
 
-    bool SharedLibrary::unload() noexcept
+    bool SharedLibrary::Unload() noexcept
     {
-        if (!m_Handle)
+        if (!handle)
         {
             return false;
         }
-        close();
-        return GetModuleHandleW(m_Path.c_str()) == nullptr;
+        Close();
+        return GetModuleHandleW(path.c_str()) == nullptr;
     }
 
-    std::string_view SharedLibrary::systemName() noexcept
+    std::string_view SharedLibrary::GetSystemName() noexcept
     {
         return "windows";
     }

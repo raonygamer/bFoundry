@@ -33,16 +33,16 @@ namespace foundry::interface
         };
 
         // Whether text shows any of the artwork.
-        static bool containsArt(std::u16string_view text) noexcept;
+        static bool ContainsArt(std::u16string_view text) noexcept;
 
         // The image a glyph at uv shows, or -1 for the font's own.
-        static std::int32_t image(const SpriteRect& uv) noexcept;
+        static std::int32_t Image(const SpriteRect& uv) noexcept;
 
-        // Makes the copy of source for text: false where the game's memory has no room.
-        bool prepare(GPointer<const black::Font> source, std::u16string_view text, bool pickup);
+        // Makes the copy of source for shownText: false where the game's memory has no room.
+        bool Prepare(GPointer<const black::Font> source, std::u16string_view shownText, bool pickup);
 
-        GPointer<black::Font> face() const noexcept;
-        GPointer<Run> run() const noexcept;
+        GPointer<black::Font> GetFace() const noexcept;
+        GPointer<Run> GetRun() const noexcept;
 
     private:
         struct Storage
@@ -51,11 +51,11 @@ namespace foundry::interface
             Run Layout;
         };
 
-        GPointer<Storage> m_Block;
-        std::size_t m_Capacity = 0;
+        GPointer<Storage> block;
+        std::size_t capacity = 0;
         // The characters text shows and a space, which the game's word wrap measures, in
         // the order of the font's buckets.
-        std::vector<char16_t> m_Codes;
-        std::u16string m_Text;
+        std::vector<char16_t> codes;
+        std::u16string text;
     };
 }

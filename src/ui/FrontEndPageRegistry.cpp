@@ -51,12 +51,12 @@ namespace foundry::ui
         // PageState once the page's movie has loaded, until its PagePrepare says it runs.
         constexpr std::uint32_t PageLoaded = 1;
 
-        std::string_view view(const char* text) noexcept
+        std::string_view View(const char* text) noexcept
         {
             return text ? std::string_view(text, strnlen(text, 64)) : std::string_view();
         }
 
-        bool sameName(std::string_view left, std::string_view right) noexcept
+        bool SameName(std::string_view left, std::string_view right) noexcept
         {
             return std::ranges::equal(left, right, [](char a, char b)
             {
@@ -68,12 +68,12 @@ namespace foundry::ui
             });
         }
 
-        std::string_view movieOf(std::string_view loaded) noexcept
+        std::string_view MovieOf(std::string_view loaded) noexcept
         {
             return loaded.ends_with(WideSuffix) ? loaded.substr(0, loaded.size() - WideSuffix.size()) : loaded;
         }
 
-        std::optional<std::uint32_t> levelOf(std::string_view path) noexcept
+        std::optional<std::uint32_t> LevelOf(std::string_view path) noexcept
         {
             if (!path.starts_with(LevelPrefix))
             {
@@ -87,232 +87,232 @@ namespace foundry::ui
 
         // What loading a page's movie left the game that the empty movie does not: the
         // numbers of the sounds its natives play, which the game keeps as each movie's sounds
-        // load (FrontEnd::loadSound), by the game's own names for them.
-        void giveSounds()
+        // load (FrontEnd::LoadSound), by the game's own names for them.
+        void GiveSounds()
         {
-            if (!black::FrontEnd::loadSound || !black::FrontEnd::soundNames)
+            if (!black::FrontEnd::LoadSound || !black::FrontEnd::SoundNames)
             {
                 return;
             }
             constexpr std::size_t ScrollName = 1;
             constexpr std::size_t MapName = 2;
-            black::FrontEnd::loadSound(0, static_cast<std::uint32_t>(black::FrontEnd::Sound::Scroll), black::FrontEnd::soundNames[ScrollName]);
-            black::FrontEnd::loadSound(0, static_cast<std::uint32_t>(black::FrontEnd::Sound::Map), black::FrontEnd::soundNames[MapName]);
+            black::FrontEnd::LoadSound(0, static_cast<std::uint32_t>(black::FrontEnd::Sound::Scroll), black::FrontEnd::SoundNames[ScrollName]);
+            black::FrontEnd::LoadSound(0, static_cast<std::uint32_t>(black::FrontEnd::Sound::Map), black::FrontEnd::SoundNames[MapName]);
         }
     }
 
-    FrontEndPageRegistry::FrontEndPageRegistry(bjit::guest::Machine& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes, events::EventBus& events) :
-        m_Scenes(scenes),
-        m_Events(events),
-        m_Hooks(recompiler)
+    FrontEndPageRegistry::FrontEndPageRegistry(bjit::guest::Machine& machine, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& sceneManager, events::EventBus& eventBus) :
+        scenes(sceneManager),
+        events(eventBus),
+        hooks(machine)
     {
-        if (!black::aptLoadMovie || !black::FrontEnd::emptyMovie)
+        if (!black::aptLoadMovie || !black::FrontEnd::EmptyMovie)
         {
-            Logger::warn("ui: front end pages disabled: aptLoadMovie not found");
+            Logger::Warn("ui: front end pages disabled: aptLoadMovie not found");
             return;
         }
         // aptLoadMovie(movie): the level's path in EAX, as "_level4"; every load into a level
         // comes through it, the loader's (0x122330) and the empty movie the state change
         // loads into the loading screen's level once done (0x20D392).
-        m_Hooks.hookInstruction(black::aptLoadMovie.address(), [this](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(black::aptLoadMovie.GetAddress(), [this](bjit::hook::InstructionContext& context)
         {
-            const std::optional<std::uint32_t> level = levelOf(view(bjit::guest::ToPointer<const char>(context.GetRegister(bjit::guest::Register::EAX))));
+            const std::optional<std::uint32_t> level = LevelOf(View(bjit::guest::ToPointer<const char>(context.GetRegister(bjit::guest::Register::EAX))));
             if (!level || *level >= LevelCount)
             {
                 return;
             }
             LoadMovieFrame& frame = *bjit::guest::ToPointer<LoadMovieFrame>(context.GetRegister(bjit::guest::Register::ESP));
             const GPointer<const char> loaded = frame.Movie;
-            if (load(*level, movieOf(view(loaded.get())), loaded))
+            if (Load(*level, MovieOf(View(loaded.Get())), loaded))
             {
-                frame.Movie = GPointer<const char>(black::FrontEnd::emptyMovie.address());
+                frame.Movie = GPointer<const char>(black::FrontEnd::EmptyMovie.GetAddress());
             }
         });
         constexpr std::array Sites = { LeavingCheck };
-        if (game::present(game::CodeSearch(recompiler), "front end pages playing out", Sites))
+        if (game::Present(game::CodeSearch(machine), "front end pages playing out", Sites))
         {
-            m_Hooks.hookInstruction(LeavingCheck.Address, [this](bjit::hook::InstructionContext& context)
+            hooks.HookInstruction(LeavingCheck.Address, [this](bjit::hook::InstructionContext& context)
             {
-                leave(*bjit::guest::ToPointer<black::FrontEnd>(context.GetRegister(bjit::guest::Register::EBP)));
+                Leave(*bjit::guest::ToPointer<black::FrontEnd>(context.GetRegister(bjit::guest::Register::EBP)));
             });
         }
-        frontEnd.add("front end pages", [this](black::FrontEnd& current)
+        frontEnd.Add("front end pages", [this](black::FrontEnd& current)
         {
-            update(current);
+            Update(current);
         });
-        frameEnd.add("taking front end pages off", [this]
+        frameEnd.Add("taking front end pages off", [this]
         {
-            frameEnded();
+            FrameEnded();
         });
     }
 
     FrontEndPageRegistry::~FrontEndPageRegistry()
     {
-        for (Level& level : m_Levels)
+        for (Level& level : levels)
         {
-            takeOff(level);
+            TakeOff(level);
         }
-        for (PageScene* scene : m_Leaving)
+        for (PageScene* scene : leaving)
         {
-            takeOff(scene);
+            TakeOff(scene);
         }
     }
 
-    void FrontEndPageRegistry::replace(std::string movie, Factory factory)
+    void FrontEndPageRegistry::Replace(std::string movie, Factory factory)
     {
-        const auto found = std::ranges::find_if(m_Entries, [&](const Entry& entry)
+        const auto found = std::ranges::find_if(entries, [&](const Entry& entry)
         {
-            return sameName(entry.Movie, movie);
+            return SameName(entry.Movie, movie);
         });
-        if (found != m_Entries.end())
+        if (found != entries.end())
         {
             found->Make = std::move(factory);
             return;
         }
-        m_Entries.push_back({ .Movie = std::move(movie), .Make = std::move(factory) });
+        entries.push_back({ .Movie = std::move(movie), .Make = std::move(factory) });
     }
 
-    bool FrontEndPageRegistry::remove(std::string_view movie)
+    bool FrontEndPageRegistry::Remove(std::string_view movie)
     {
-        const auto found = std::ranges::find_if(m_Entries, [&](const Entry& entry)
+        const auto found = std::ranges::find_if(entries, [&](const Entry& entry)
         {
-            return sameName(entry.Movie, movie);
+            return SameName(entry.Movie, movie);
         });
-        if (found == m_Entries.end())
+        if (found == entries.end())
         {
             return false;
         }
-        m_Entries.erase(found);
-        for (Level& level : m_Levels)
+        entries.erase(found);
+        for (Level& level : levels)
         {
-            if (sameName(level.Movie, movie))
+            if (SameName(level.Movie, movie))
             {
-                takeOff(level);
+                TakeOff(level);
             }
         }
         return true;
     }
 
-    bool FrontEndPageRegistry::replaced(std::string_view movie) const noexcept
+    bool FrontEndPageRegistry::IsReplaced(std::string_view movie) const noexcept
     {
-        return find(movie) != nullptr;
+        return Find(movie) != nullptr;
     }
 
-    PageScene* FrontEndPageRegistry::shown(std::uint32_t level) const noexcept
+    PageScene* FrontEndPageRegistry::Shown(std::uint32_t level) const noexcept
     {
         if (level >= LevelCount)
         {
             return nullptr;
         }
-        PageScene* const scene = m_Levels[level].Shown;
-        return alive(scene) ? scene : nullptr;
+        PageScene* const scene = levels[level].Shown;
+        return IsAlive(scene) ? scene : nullptr;
     }
 
-    const FrontEndPageRegistry::Entry* FrontEndPageRegistry::find(std::string_view movie) const noexcept
+    const FrontEndPageRegistry::Entry* FrontEndPageRegistry::Find(std::string_view movie) const noexcept
     {
-        const auto found = std::ranges::find_if(m_Entries, [&](const Entry& entry)
+        const auto found = std::ranges::find_if(entries, [&](const Entry& entry)
         {
-            return sameName(entry.Movie, movie);
+            return SameName(entry.Movie, movie);
         });
-        return found != m_Entries.end() && found->Make ? &*found : nullptr;
+        return found != entries.end() && found->Make ? &*found : nullptr;
     }
 
-    bool FrontEndPageRegistry::load(std::uint32_t index, std::string_view movie, GPointer<const char> loaded)
+    bool FrontEndPageRegistry::Load(std::uint32_t index, std::string_view movie, GPointer<const char> loaded)
     {
-        Level& level = m_Levels[index];
+        Level& level = levels[index];
         // A movie loaded onto a level replaces the one there at once, as Apt does: only the
         // front end's leave lets a page play out.
-        takeOff(level);
+        TakeOff(level);
         level.Movie = movie;
         level.Prepared = false;
-        const Entry* const entry = find(movie);
-        if (!entry || m_Bypassed)
+        const Entry* const entry = Find(movie);
+        if (!entry || bypassed)
         {
             return false;
         }
         std::unique_ptr<PageScene> made = entry->Make(loaded);
         if (!made)
         {
-            Logger::info("ui: page {}: no scene, movie shown", movie);
+            Logger::Info("ui: page {}: no scene, movie shown", movie);
             return false;
         }
         PageSceneMade event(movie, *made);
-        m_Events.publish(event);
-        level.Shown = &static_cast<PageScene&>(m_Scenes.push(std::move(made)));
-        giveSounds();
-        Logger::info("ui: page {} level {}", movie, index);
+        events.Publish(event);
+        level.Shown = &static_cast<PageScene&>(scenes.Push(std::move(made)));
+        GiveSounds();
+        Logger::Info("ui: page {} level {}", movie, index);
         return true;
     }
 
-    void FrontEndPageRegistry::update(black::FrontEnd& frontEnd)
+    void FrontEndPageRegistry::Update(black::FrontEnd& frontEnd)
     {
-        Level& page = m_Levels[PageLevel];
+        Level& page = levels[PageLevel];
         // The empty movie has no PagePrepare to say the page runs.
-        if (alive(page.Shown) && !page.Prepared && frontEnd.PageState == PageLoaded && sameName(frontEnd.page(), page.Movie))
+        if (IsAlive(page.Shown) && !page.Prepared && frontEnd.PageState == PageLoaded && SameName(frontEnd.GetPage(), page.Movie))
         {
             page.Prepared = true;
-            page.Shown->prepare(frontEnd);
+            page.Shown->Prepare(frontEnd);
             frontEnd.PageState = black::FrontEnd::RunningPage;
         }
-        for (const Level& level : m_Levels)
+        for (const Level& level : levels)
         {
-            if (alive(level.Shown))
+            if (IsAlive(level.Shown))
             {
-                level.Shown->frontEndUpdate(frontEnd);
+                level.Shown->FrontEndUpdate(frontEnd);
             }
         }
     }
 
-    void FrontEndPageRegistry::leave(black::FrontEnd& frontEnd)
+    void FrontEndPageRegistry::Leave(black::FrontEnd& frontEnd)
     {
         if (frontEnd.Leaving == Gone)
         {
             // The front end has let the page go, which for the empty movie in its place is at
             // once: its scene plays out first, as the movie's PageRelease did.
-            takeOff(m_Levels[PageLevel], true);
+            TakeOff(levels[PageLevel], true);
         }
-        else if (frontEnd.Leaving != black::FrontEnd::PlayingOut || !m_HoldingLeave)
+        else if (frontEnd.Leaving != black::FrontEnd::PlayingOut || !holdingLeave)
         {
             return;
         }
         // The front end waits as for the movie's closing, until its last frame says it has
         // gone, which the scene's last says here.
-        m_HoldingLeave = std::ranges::any_of(m_Leaving, [this](const PageScene* scene)
+        holdingLeave = std::ranges::any_of(leaving, [this](const PageScene* scene)
         {
-            return alive(scene) && !scene->playedOut();
+            return IsAlive(scene) && !scene->IsPlayedOut();
         });
-        frontEnd.Leaving = m_HoldingLeave ? black::FrontEnd::PlayingOut : Gone;
+        frontEnd.Leaving = holdingLeave ? black::FrontEnd::PlayingOut : Gone;
     }
 
-    void FrontEndPageRegistry::frameEnded()
+    void FrontEndPageRegistry::FrameEnded()
     {
-        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
+        const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
         const bool running = frontEnd && frontEnd->Ready;
-        m_HoldingLeave = m_HoldingLeave && running;
-        std::erase_if(m_Leaving, [&](PageScene* scene)
+        holdingLeave = holdingLeave && running;
+        std::erase_if(leaving, [&](PageScene* scene)
         {
-            if (!alive(scene))
+            if (!IsAlive(scene))
             {
                 return true;
             }
-            if (running && !scene->playedOut())
+            if (running && !scene->IsPlayedOut())
             {
                 return false;
             }
-            m_Scenes.remove(*scene);
+            scenes.Remove(*scene);
             return true;
         });
         for (std::uint32_t index = 0; index < LevelCount; ++index)
         {
-            Level& level = m_Levels[index];
+            Level& level = levels[index];
             // A page goes with the front end; an overlay, as the loading screen, stays until
             // its level loads another movie, as it shows while the game's state changes.
             if (index == PageLevel && !running)
             {
-                takeOff(level);
+                TakeOff(level);
                 level.Movie.clear();
             }
-            else if (level.Shown && !alive(level.Shown))
+            else if (level.Shown && !IsAlive(level.Shown))
             {
                 // It closed itself; the level stays empty until the next movie.
                 level.Shown = nullptr;
@@ -320,31 +320,31 @@ namespace foundry::ui
         }
     }
 
-    void FrontEndPageRegistry::takeOff(Level& level, bool letGo)
+    void FrontEndPageRegistry::TakeOff(Level& level, bool letGo)
     {
         PageScene* const shown = std::exchange(level.Shown, nullptr);
-        if (!alive(shown))
+        if (!IsAlive(shown))
         {
             return;
         }
-        if (letGo && shown->release())
+        if (letGo && shown->Release())
         {
-            m_Leaving.push_back(shown);
+            leaving.push_back(shown);
             return;
         }
-        m_Scenes.remove(*shown);
+        scenes.Remove(*shown);
     }
 
-    void FrontEndPageRegistry::takeOff(PageScene* shown)
+    void FrontEndPageRegistry::TakeOff(PageScene* shown)
     {
-        if (alive(shown))
+        if (IsAlive(shown))
         {
-            m_Scenes.remove(*shown);
+            scenes.Remove(*shown);
         }
     }
 
-    bool FrontEndPageRegistry::alive(const PageScene* shown) const noexcept
+    bool FrontEndPageRegistry::IsAlive(const PageScene* shown) const noexcept
     {
-        return shown && m_Scenes.contains(shown);
+        return shown && scenes.Contains(shown);
     }
 }

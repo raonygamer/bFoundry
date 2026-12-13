@@ -29,39 +29,39 @@ namespace foundry::interface
     class FOUNDRY_API MenuLegends final : public ui::scene::ButtonGlyphs
     {
     public:
-        explicit MenuLegends(MenuArtwork& artwork) noexcept :
-            m_Artwork(artwork)
+        explicit MenuLegends(MenuArtwork& menuArtwork) noexcept :
+            artwork(menuArtwork)
         {
         }
 
         // The controllers' names for their buttons, and which device the player uses; none
         // while there is no input, when the footers are left as they are. Before the title
         // runs, outliving the legends.
-        void setInput(const ControllerArtwork* controllers, const input::ActiveDevice* device) noexcept
+        void SetInput(const ControllerArtwork* controllerArtwork, const input::ActiveDevice* activeDevice) noexcept
         {
-            m_Controllers = controllers;
-            m_Device = device;
+            controllers = controllerArtwork;
+            device = activeDevice;
         }
 
         // The button a footer's names say it is for, by the console's controller's order, or -1.
-        static std::int32_t legend(std::string_view names) noexcept;
+        static std::int32_t Legend(std::string_view names) noexcept;
 
         // The image of button's glyph, by the console's controller's order, or of key's, as
         // "K:ENTER", while the keyboard is used: the prompts' artwork's, 1 plus its index, or
         // 0 while there is no input. For the runtime's own scenes.
-        std::uint32_t glyph(std::int32_t button, std::string_view key) const override;
+        std::uint32_t Glyph(std::int32_t button, std::string_view key) const override;
         // The device in use and the controller's family, which the glyphs follow.
-        std::uint64_t state() const override;
+        std::uint64_t GetState() const override;
 
         // Shows button's glyph, by the console's controller's order, or key's while the
         // keyboard is used, left of text, a clip the runtime added to a footer, until shown
         // again or hidden. Placed only while text is in the movie decorated, and forgotten once
         // another clip is where text was.
-        void show(GPointer<apt::CIH> text, std::int32_t button, std::string key);
-        void hide(GPointer<apt::CIH> text);
+        void Show(GPointer<apt::CIH> text, std::int32_t button, std::string key);
+        void Hide(GPointer<apt::CIH> text);
 
         // Places the glyphs of the footers under root, the menus' movie.
-        void decorate(GPointer<apt::CIH> root);
+        void Decorate(GPointer<apt::CIH> root);
 
     private:
         // A command's clip, with what told it apart as it was shown: once its page has gone,
@@ -77,20 +77,20 @@ namespace foundry::interface
             // Whether this draw's glyph is placed, as a clip may be reached twice.
             bool Placed = false;
 
-            bool showsAt(GPointer<apt::CIH> clip) const noexcept
+            bool ShowsAt(GPointer<apt::CIH> clip) const noexcept
             {
-                return clip->Parent == Parent && clip->Data == Data && clip->name() == Name;
+                return clip->Parent == Parent && clip->Data == Data && clip->GetName() == Name;
             }
         };
 
         // Places clip's glyph, where it is a command's: whether it is.
-        bool placeCommand(GPointer<apt::CIH> clip, bool keyboard);
-        void place(GPointer<apt::CIH> root, bool keyboard, unsigned depth);
-        std::int32_t action(GPointer<apt::CIH> group, GPointer<apt::CIH> text) const;
+        bool PlaceCommand(GPointer<apt::CIH> clip, bool keyboard);
+        void Place(GPointer<apt::CIH> root, bool keyboard, unsigned depth);
+        std::int32_t Action(GPointer<apt::CIH> group, GPointer<apt::CIH> text) const;
 
-        MenuArtwork& m_Artwork;
-        const ControllerArtwork* m_Controllers = nullptr;
-        const input::ActiveDevice* m_Device = nullptr;
-        std::vector<Command> m_Commands;
+        MenuArtwork& artwork;
+        const ControllerArtwork* controllers = nullptr;
+        const input::ActiveDevice* device = nullptr;
+        std::vector<Command> commands;
     };
 }

@@ -321,7 +321,7 @@ foundry_add_mod(bFoundry
 if(MSVC)
     target_compile_options(bFoundry PRIVATE /W4 /permissive-)
 else()
-    target_compile_options(bFoundry PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(bFoundry PRIVATE -Wall -Wextra -Wpedantic -Werror=shadow)
 endif()
 if(UNIX AND NOT APPLE)
     # Everything it calls is in itself, bRunner's library, bJIT or the system.

@@ -41,12 +41,12 @@ namespace foundry::apt
         // The buffer of every empty string, which also marks a free item in a NativeHash.
         FOUNDRY_API static GPointer<StringData>::Resolved s_EmptyInternalData;
 
-        bool empty() const noexcept
+        bool IsEmpty() const noexcept
         {
-            return !Data || Data.address() == s_EmptyInternalData.address() || Data->Length == 0;
+            return !Data || Data.GetAddress() == s_EmptyInternalData.GetAddress() || Data->Length == 0;
         }
 
-        std::string_view view() const noexcept
+        std::string_view GetView() const noexcept
         {
             if (!Data || Data->Length > Data->Capacity)
             {
@@ -109,14 +109,14 @@ namespace foundry::apt
         GPointer<const ValueMethods> Methods;
         std::uint32_t Bits;
 
-        ValueType type() const noexcept
+        ValueType GetType() const noexcept
         {
             return Bits & DefinedFlag ? static_cast<ValueType>(Bits >> TypeShift) : ValueType::Undefined;
         }
 
-        bool isCharacter() const noexcept
+        bool IsCharacter() const noexcept
         {
-            const ValueType kind = type();
+            const ValueType kind = GetType();
             return kind >= ValueType::CharacterShapeInst && kind <= ValueType::CharacterLevelInst;
         }
     };
@@ -168,7 +168,7 @@ namespace foundry::apt
         GPointer<apt::Value> Proto;
 
         // The member named name, case ignored as ActionScript does, or null.
-        GPointer<apt::Value> find(std::string_view name) const noexcept;
+        GPointer<apt::Value> Find(std::string_view name) const noexcept;
     };
 
     static_assert(offsetof(NativeHash, Proto) == 0x08);
@@ -186,25 +186,25 @@ namespace foundry::apt
     {
         ValueStack Stack;
         Padding<0x30 - 0x0C> UnknownC;
-        // mpCurrentFunction: the script function running, which setVariable reads at
+        // mpCurrentFunction: the script function running, which SetVariable reads at
         // 0x100EA3.
         bjit::guest::Address CurrentFunction;
 
         // (this, context, global, lookInFunctionScope, member), the value in EAX and the
         // EAStringC name in EDX.
-        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, GPointer<Value>>, InRegister<bjit::guest::Register::EDX, GPointer<const EAString>>, GPointer<ActionInterpreter>, GPointer<Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved setVariable;
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, GPointer<Value>>, InRegister<bjit::guest::Register::EDX, GPointer<const EAString>>, GPointer<ActionInterpreter>, GPointer<Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved SetVariable;
         // (context, with, name, global, lookInFunctionScope, member), the interpreter in ECX.
-        FOUNDRY_API static GFunction<GPointer<Value>(InRegister<bjit::guest::Register::ECX, GPointer<ActionInterpreter>>, GPointer<Value>, GPointer<Value>, GPointer<const EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved getVariable;
+        FOUNDRY_API static GFunction<GPointer<Value>(InRegister<bjit::guest::Register::ECX, GPointer<ActionInterpreter>>, GPointer<Value>, GPointer<Value>, GPointer<const EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved GetVariable;
     };
 
     static_assert(offsetof(ActionInterpreter, CurrentFunction) == 0x30);
 
     // Whether two names are the same, case ignored as ActionScript's names are.
-    FOUNDRY_API bool sameName(std::string_view left, std::string_view right) noexcept;
+    FOUNDRY_API bool SameName(std::string_view left, std::string_view right) noexcept;
 
     // The text of a string value; empty for any other.
-    FOUNDRY_API std::string_view text(GPointer<const Value> value) noexcept;
+    FOUNDRY_API std::string_view Text(GPointer<const Value> value) noexcept;
 
     // The number a value holds: a float, an integer, or a string of a decimal integer.
-    FOUNDRY_API std::optional<double> number(GPointer<const Value> value) noexcept;
+    FOUNDRY_API std::optional<double> Number(GPointer<const Value> value) noexcept;
 }

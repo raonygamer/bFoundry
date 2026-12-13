@@ -35,8 +35,8 @@ namespace foundry::ui::debug
 
         // On the scene's canvas, 1080 lines high.
         constexpr float ScreenMargin = 28.f;
-        constexpr Colour Curtain = rgba(9, 16, 16, 0xD0);
-        constexpr Colour Faint = rgba(0x6F, 0x91, 0x7C, 0xC0);
+        constexpr Colour Curtain = RGBA(9, 16, 16, 0xD0);
+        constexpr Colour Faint = RGBA(0x6F, 0x91, 0x7C, 0xC0);
         constexpr Colour White = { 1.f, 1.f, 1.f, 1.f };
 
         // The console: its lines, newest at the bottom, each cut to fit its width.
@@ -72,13 +72,13 @@ namespace foundry::ui::debug
 #endif
         constexpr bool ToastsAtStart = DebugBuild;
 
-        constexpr const char* buildName(bool debug) noexcept
+        constexpr const char* BuildName(bool debug) noexcept
         {
             return debug ? "debug" : "release";
         }
 
         // What follows a tag, nearer white than it.
-        Colour lighter(Colour tint) noexcept
+        Colour Lighter(Colour tint) noexcept
         {
             return { (tint[0] + 1.f) * 0.5f, (tint[1] + 1.f) * 0.5f, (tint[2] + 1.f) * 0.5f, tint[3] };
         }
@@ -88,97 +88,97 @@ namespace foundry::ui::debug
         class LogScene : public Scene
         {
         public:
-            LogScene(runner::LogFeed& feed, text::NativeFont* font) :
-                m_Feed(feed),
-                m_Font(font ? TextFont(*font) : TextFont())
+            LogScene(runner::LogFeed& logFeed, text::NativeFont* nativeFont) :
+                feed(logFeed),
+                font(nativeFont ? TextFont(*nativeFont) : TextFont())
             {
-                setLayer(SceneLayer::Overlay);
-                setModal(false);
-                setInteractive(false);
-                m_Request = m_Feed.request(WatchedJITLogs, WatchedKernelLogs);
+                SetLayer(SceneLayer::Overlay);
+                SetModal(false);
+                SetInteractive(false);
+                request = feed.Request(WatchedJITLogs, WatchedKernelLogs);
             }
 
             ~LogScene() override
             {
-                m_Feed.release(m_Request);
+                feed.Release(request);
             }
 
             LogScene(const LogScene&) = delete;
             LogScene& operator=(const LogScene&) = delete;
 
         protected:
-            NodeID text(NodeID parent, std::string_view name, float size, Colour tint, Point align, Length width = Length::fit())
+            NodeID AddText(NodeID parent, std::string_view name, float size, Colour tint, Point align, Length width = Length::Fit())
             {
-                NodeTree& tree = nodes();
-                const NodeID node = tree.create(parent, name);
-                Layout& layout = tree.editLayout(node);
+                NodeTree& tree = GetNodes();
+                const NodeID node = tree.Create(parent, name);
+                Layout& layout = tree.EditLayout(node);
                 layout.Width = width;
-                layout.Height = Length::fit();
+                layout.Height = Length::Fit();
                 layout.Align = align;
-                tree.add<Text>(node, Text{ .Value = {}, .Size = size, .Tint = tint, .Align = align, .Font = m_Font });
+                tree.Add<Text>(node, Text{ .Value = {}, .Size = size, .Tint = tint, .Align = align, .Font = font });
                 return node;
             }
 
             // Sets node's text to value and tint where they differ, its string reused.
-            void show(NodeID node, std::string_view value, Colour tint)
+            void Show(NodeID node, std::string_view value, Colour tint)
             {
-                const Text* const shown = nodes().get<Text>(node);
+                const Text* const shown = GetNodes().GetComponent<Text>(node);
                 if (shown->Value != value)
                 {
-                    nodes().edit<Text>(node)->Value.assign(value);
+                    GetNodes().Edit<Text>(node)->Value.assign(value);
                 }
                 if (shown->Tint != tint)
                 {
-                    nodes().edit<Text>(node)->Tint = tint;
+                    GetNodes().Edit<Text>(node)->Tint = tint;
                 }
             }
 
-            runner::LogFeed& m_Feed;
-            TextFont m_Font;
+            runner::LogFeed& feed;
+            TextFont font;
             // The lines read at the last update, their strings reused at the next.
-            std::vector<runner::LogLine> m_Batch;
-            std::uint64_t m_Read = 0;
+            std::vector<runner::LogEntry> batch;
+            std::uint64_t read = 0;
             // What each value is formatted into before show compares it.
-            std::string m_Scratch;
+            std::string scratch;
 
         private:
-            std::uint32_t m_Request = 0;
+            std::uint32_t request = 0;
         };
 
         class ConsoleScene final : public LogScene
         {
         public:
-            ConsoleScene(runner::LogFeed& feed, text::NativeFont* font) :
-                LogScene(feed, font)
+            ConsoleScene(runner::LogFeed& logFeed, text::NativeFont* nativeFont) :
+                LogScene(logFeed, nativeFont)
             {
-                build();
+                Build();
             }
 
         protected:
-            void update(const FrameTime&, SceneInput&) override
+            void Update(const FrameTime&, SceneInput&) override
             {
-                m_Read = m_Feed.read(m_Read, m_Batch);
-                if (m_Batch.empty())
+                read = feed.Read(read, batch);
+                if (batch.empty())
                 {
                     return;
                 }
                 // Only the lines that still show.
-                const std::size_t skipped = m_Batch.size() > ConsoleRows ? m_Batch.size() - ConsoleRows : 0;
-                for (std::size_t index = skipped; index < m_Batch.size(); index++)
+                const std::size_t skipped = batch.size() > ConsoleRows ? batch.size() - ConsoleRows : 0;
+                for (std::size_t index = skipped; index < batch.size(); index++)
                 {
-                    runner::LogLine& kept = m_Recent[m_Next];
-                    const runner::LogLine& line = m_Batch[index];
+                    runner::LogEntry& kept = recent[next];
+                    const runner::LogEntry& line = batch[index];
                     kept.Sequence = line.Sequence;
                     kept.Source = line.Source;
                     kept.Category = line.Category;
                     kept.Seconds = line.Seconds;
                     kept.Text.assign(line.Text);
-                    m_Next = (m_Next + 1) % ConsoleRows;
-                    m_Count = std::min(m_Count + 1, ConsoleRows);
+                    next = (next + 1) % ConsoleRows;
+                    count = std::min(count + 1, ConsoleRows);
                 }
                 for (std::size_t row = 0; row < ConsoleRows; row++)
                 {
-                    showRow(row);
+                    ShowRow(row);
                 }
             }
 
@@ -191,108 +191,108 @@ namespace foundry::ui::debug
             };
 
             // The rows are filled from the bottom, the newest line last.
-            void showRow(std::size_t row)
+            void ShowRow(std::size_t row)
             {
-                const Row& nodes = m_Rows[row];
-                const std::size_t empty = ConsoleRows - m_Count;
+                const Row& rowNodes = rows[row];
+                const std::size_t empty = ConsoleRows - count;
                 if (row < empty)
                 {
-                    show(nodes.Time, {}, Faint);
-                    show(nodes.Tag, {}, White);
-                    show(nodes.Message, {}, White);
+                    Show(rowNodes.Time, {}, Faint);
+                    Show(rowNodes.Tag, {}, White);
+                    Show(rowNodes.Message, {}, White);
                     return;
                 }
-                const runner::LogLine& line = m_Recent[(m_Next + ConsoleRows - m_Count + row - empty) % ConsoleRows];
-                const LogStyle style = LogStyle::of(line);
-                m_Scratch.clear();
-                std::format_to(std::back_inserter(m_Scratch), "{:9.3f}", line.Seconds);
-                show(nodes.Time, m_Scratch, Faint);
-                show(nodes.Tag, style.Tag, style.Tint);
-                m_Scratch.clear();
-                appendCut(m_Scratch, style.Message, ConsoleChars);
-                show(nodes.Message, m_Scratch, lighter(style.Tint));
+                const runner::LogEntry& line = recent[(next + ConsoleRows - count + row - empty) % ConsoleRows];
+                const LogStyle style = LogStyle::Of(line);
+                scratch.clear();
+                std::format_to(std::back_inserter(scratch), "{:9.3f}", line.Seconds);
+                Show(rowNodes.Time, scratch, Faint);
+                Show(rowNodes.Tag, style.Tag, style.Tint);
+                scratch.clear();
+                AppendCut(scratch, style.Message, ConsoleChars);
+                Show(rowNodes.Message, scratch, Lighter(style.Tint));
             }
 
-            void build()
+            void Build()
             {
-                NodeTree& tree = nodes();
-                const NodeID panel = tree.create(tree.root(), "console");
-                Layout& panelLayout = tree.editLayout(panel);
-                panelLayout.Width = Length::fixed(ConsoleWidth);
-                panelLayout.Height = Length::fit();
-                panelLayout.Margin = Edges::all(ScreenMargin);
+                NodeTree& tree = GetNodes();
+                const NodeID panel = tree.Create(tree.GetRoot(), "console");
+                Layout& panelLayout = tree.EditLayout(panel);
+                panelLayout.Width = Length::Fixed(ConsoleWidth);
+                panelLayout.Height = Length::Fit();
+                panelLayout.Margin = Edges::All(ScreenMargin);
                 panelLayout.Align = { 1.f, 0.f };
-                tree.add<Fill>(tree.create(panel, "curtain"), Fill{ .Tint = Curtain });
+                tree.Add<Fill>(tree.Create(panel, "curtain"), Fill{ .Tint = Curtain });
 
-                const NodeID frame = tree.create(panel, "frame");
-                Layout& frameLayout = tree.editLayout(frame);
-                frameLayout.Height = Length::fit();
+                const NodeID frame = tree.Create(panel, "frame");
+                Layout& frameLayout = tree.EditLayout(frame);
+                frameLayout.Height = Length::Fit();
                 frameLayout.Padding = ConsolePadding;
-                tree.add<Stack>(frame, Stack{ .Spacing = 6.f });
+                tree.Add<Stack>(frame, Stack{ .Spacing = 6.f });
 
-                const NodeID heading = tree.create(frame, "heading");
-                tree.editLayout(heading).Height = Length::fit();
-                show(text(heading, "title", ConsoleHeading, White, { 0.f, 0.5f }), "LOG", White);
-                show(text(heading, "keys", ConsoleText, Faint, { 1.f, 0.5f }), "F8", Faint);
-                if (m_Feed.builtJITCategories() == 0)
+                const NodeID heading = tree.Create(frame, "heading");
+                tree.EditLayout(heading).Height = Length::Fit();
+                Show(AddText(heading, "title", ConsoleHeading, White, { 0.f, 0.5f }), "LOG", White);
+                Show(AddText(heading, "keys", ConsoleText, Faint, { 1.f, 0.5f }), "F8", Faint);
+                if (feed.GetBuiltJITCategories() == 0)
                 {
-                    show(text(frame, "note", ConsoleText, Faint, { 0.f, 0.f }), "bJIT log not built in: -DBJIT_LOGGING=ON", Faint);
+                    Show(AddText(frame, "note", ConsoleText, Faint, { 0.f, 0.f }), "bJIT log not built in: -DBJIT_LOGGING=ON", Faint);
                 }
 
-                const NodeID lines = tree.create(frame, "lines");
-                tree.editLayout(lines).Height = Length::fit();
-                tree.add<Stack>(lines, Stack{});
+                const NodeID lines = tree.Create(frame, "lines");
+                tree.EditLayout(lines).Height = Length::Fit();
+                tree.Add<Stack>(lines, Stack{});
                 for (std::size_t row = 0; row < ConsoleRows; row++)
                 {
-                    const NodeID line = tree.create(lines, "line");
-                    tree.editLayout(line).Height = Length::fixed(ConsoleLine);
-                    tree.add<Stack>(line, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 8.f });
-                    m_Rows[row] = { .Time = text(line, "time", ConsoleText, Faint, { 1.f, 0.5f }, Length::fixed(TimeWidth)), .Tag = text(line, "tag", ConsoleText, White, { 0.f, 0.5f }, Length::fixed(TagWidth)), .Message = text(line, "message", ConsoleText, White, { 0.f, 0.5f }) };
+                    const NodeID line = tree.Create(lines, "line");
+                    tree.EditLayout(line).Height = Length::Fixed(ConsoleLine);
+                    tree.Add<Stack>(line, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 8.f });
+                    rows[row] = { .Time = AddText(line, "time", ConsoleText, Faint, { 1.f, 0.5f }, Length::Fixed(TimeWidth)), .Tag = AddText(line, "tag", ConsoleText, White, { 0.f, 0.5f }, Length::Fixed(TagWidth)), .Message = AddText(line, "message", ConsoleText, White, { 0.f, 0.5f }) };
                 }
             }
 
-            std::array<Row, ConsoleRows> m_Rows = {};
-            // The lines shown, a ring whose next slot is m_Next.
-            std::array<runner::LogLine, ConsoleRows> m_Recent = {};
-            std::size_t m_Next = 0;
-            std::size_t m_Count = 0;
+            std::array<Row, ConsoleRows> rows = {};
+            // The lines shown, a ring whose next slot is next.
+            std::array<runner::LogEntry, ConsoleRows> recent = {};
+            std::size_t next = 0;
+            std::size_t count = 0;
         };
 
         class ToastScene final : public LogScene
         {
         public:
-            ToastScene(runner::LogFeed& feed, text::NativeFont* font) :
-                LogScene(feed, font)
+            ToastScene(runner::LogFeed& logFeed, text::NativeFont* nativeFont) :
+                LogScene(logFeed, nativeFont)
             {
                 // Only what comes from now.
-                m_Read = m_Feed.last();
-                NodeTree& tree = nodes();
-                m_List = tree.create(tree.root(), "toasts");
-                Layout& layout = tree.editLayout(m_List);
-                layout.Width = Length::fixed(ToastWidth);
-                layout.Height = Length::fit();
-                layout.Margin = Edges::all(ScreenMargin);
+                read = feed.GetLast();
+                NodeTree& tree = GetNodes();
+                list = tree.Create(tree.GetRoot(), "toasts");
+                Layout& layout = tree.EditLayout(list);
+                layout.Width = Length::Fixed(ToastWidth);
+                layout.Height = Length::Fit();
+                layout.Margin = Edges::All(ScreenMargin);
                 layout.Align = { 1.f, 1.f };
-                tree.add<Stack>(m_List, Stack{ .Spacing = ToastSpacing });
+                tree.Add<Stack>(list, Stack{ .Spacing = ToastSpacing });
             }
 
         protected:
-            void update(const FrameTime& time, SceneInput&) override
+            void Update(const FrameTime& time, SceneInput&) override
             {
-                m_Read = m_Feed.read(m_Read, m_Batch);
-                for (std::size_t index = 0; index < m_Batch.size(); index++)
+                read = feed.Read(read, batch);
+                for (std::size_t index = 0; index < batch.size(); index++)
                 {
-                    note(m_Batch[index], index, time.Time);
+                    Note(batch[index], index, time.Time);
                 }
-                for (Toast& toast : m_Toasts)
+                for (Toast& toast : toasts)
                 {
                     if (toast.Line != NoLine)
                     {
-                        showToast(toast);
+                        ShowToast(toast);
                         toast.Line = NoLine;
                     }
                 }
-                fade(time.Time);
+                Fade(time.Time);
             }
 
         private:
@@ -317,14 +317,14 @@ namespace foundry::ui::debug
 
             // bJIT's and bKRNL's lines come in kinds, many at a time; bRunner's and the mods'
             // are each worth a note.
-            static bool merges(runner::LogSource source) noexcept
+            static bool Merges(runner::LogSource source) noexcept
             {
                 return source == runner::LogSource::JIT || source == runner::LogSource::Kernel;
             }
 
             // A line's leading word, where it starts with a letter: "lifted", "lowered",
             // "opened". Lines that start with an address are of one kind.
-            static std::string_view kindOf(std::string_view text) noexcept
+            static std::string_view KindOf(std::string_view text) noexcept
             {
                 if (text.empty() || !std::isalpha(static_cast<unsigned char>(text.front())))
                 {
@@ -333,15 +333,15 @@ namespace foundry::ui::debug
                 return text.substr(0, text.find(' '));
             }
 
-            void note(const runner::LogLine& line, std::size_t index, double now)
+            void Note(const runner::LogEntry& line, std::size_t index, double now)
             {
-                if (merges(line.Source))
+                if (Merges(line.Source))
                 {
-                    const auto same = std::ranges::find_if(m_Toasts, [&](const Toast& toast)
+                    const auto same = std::ranges::find_if(toasts, [&](const Toast& toast)
                     {
-                        return toast.Source == line.Source && toast.Category == line.Category && toast.Kind == kindOf(line.Text) && now - toast.Last < Merge;
+                        return toast.Source == line.Source && toast.Category == line.Category && toast.Kind == KindOf(line.Text) && now - toast.Last < Merge;
                     });
-                    if (same != m_Toasts.end())
+                    if (same != toasts.end())
                     {
                         same->Count++;
                         same->Last = now;
@@ -349,168 +349,168 @@ namespace foundry::ui::debug
                         return;
                     }
                 }
-                if (m_Toasts.size() == ToastCount)
+                if (toasts.size() == ToastCount)
                 {
-                    nodes().destroy(m_Toasts.front().Node);
-                    m_Toasts.erase(m_Toasts.begin());
+                    GetNodes().Destroy(toasts.front().Node);
+                    toasts.erase(toasts.begin());
                 }
-                m_Toasts.push_back(make(line, index, now));
+                toasts.push_back(Make(line, index, now));
             }
 
-            Toast make(const runner::LogLine& line, std::size_t index, double now)
+            Toast Make(const runner::LogEntry& line, std::size_t index, double now)
             {
-                NodeTree& tree = nodes();
-                const NodeID node = tree.create(m_List, "toast");
-                tree.editLayout(node).Height = Length::fit();
-                tree.editTransform(node).Opacity = 0.f;
-                tree.add<Fill>(tree.create(node, "curtain"), Fill{ .Tint = Curtain });
-                const NodeID row = tree.create(node, "row");
-                Layout& rowLayout = tree.editLayout(row);
-                rowLayout.Height = Length::fit();
+                NodeTree& tree = GetNodes();
+                const NodeID node = tree.Create(list, "toast");
+                tree.EditLayout(node).Height = Length::Fit();
+                tree.EditTransform(node).Opacity = 0.f;
+                tree.Add<Fill>(tree.Create(node, "curtain"), Fill{ .Tint = Curtain });
+                const NodeID row = tree.Create(node, "row");
+                Layout& rowLayout = tree.EditLayout(row);
+                rowLayout.Height = Length::Fit();
                 rowLayout.Padding = ToastPadding;
-                tree.add<Stack>(row, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 10.f });
-                const NodeID bar = tree.create(row, "bar");
-                tree.editLayout(bar).Width = Length::fixed(ToastBar);
-                tree.add<Fill>(bar, Fill{ .Tint = White });
-                return { .Node = node, .Bar = bar, .Tag = text(row, "tag", ToastText, White, { 0.f, 0.5f }), .Message = text(row, "message", ToastText, White, { 0.f, 0.5f }), .Source = line.Source, .Category = line.Category, .Kind = std::string(kindOf(line.Text)), .Count = 1, .Born = now, .Last = now, .Line = index };
+                tree.Add<Stack>(row, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 10.f });
+                const NodeID bar = tree.Create(row, "bar");
+                tree.EditLayout(bar).Width = Length::Fixed(ToastBar);
+                tree.Add<Fill>(bar, Fill{ .Tint = White });
+                return { .Node = node, .Bar = bar, .Tag = AddText(row, "tag", ToastText, White, { 0.f, 0.5f }), .Message = AddText(row, "message", ToastText, White, { 0.f, 0.5f }), .Source = line.Source, .Category = line.Category, .Kind = std::string(KindOf(line.Text)), .Count = 1, .Born = now, .Last = now, .Line = index };
             }
 
-            void showToast(const Toast& toast)
+            void ShowToast(const Toast& toast)
             {
-                const LogStyle style = LogStyle::of(m_Batch[toast.Line]);
-                if (nodes().get<Fill>(toast.Bar)->Tint != style.Tint)
+                const LogStyle style = LogStyle::Of(batch[toast.Line]);
+                if (GetNodes().GetComponent<Fill>(toast.Bar)->Tint != style.Tint)
                 {
-                    nodes().edit<Fill>(toast.Bar)->Tint = style.Tint;
+                    GetNodes().Edit<Fill>(toast.Bar)->Tint = style.Tint;
                 }
-                m_Scratch.assign(style.Tag);
+                scratch.assign(style.Tag);
                 if (toast.Count > 1)
                 {
-                    std::format_to(std::back_inserter(m_Scratch), " x{}", toast.Count);
+                    std::format_to(std::back_inserter(scratch), " x{}", toast.Count);
                 }
-                show(toast.Tag, m_Scratch, style.Tint);
-                m_Scratch.clear();
-                appendCut(m_Scratch, style.Message, ToastChars);
-                show(toast.Message, m_Scratch, lighter(style.Tint));
+                Show(toast.Tag, scratch, style.Tint);
+                scratch.clear();
+                AppendCut(scratch, style.Message, ToastChars);
+                Show(toast.Message, scratch, Lighter(style.Tint));
             }
 
-            void fade(double now)
+            void Fade(double now)
             {
-                std::erase_if(m_Toasts, [&](const Toast& toast)
+                std::erase_if(toasts, [&](const Toast& toast)
                 {
                     const double left = Life - (now - toast.Last);
                     if (left <= 0.0)
                     {
-                        nodes().destroy(toast.Node);
+                        GetNodes().Destroy(toast.Node);
                         return true;
                     }
                     const auto opacity = static_cast<float>(std::min({ 1.0, (now - toast.Born) / FadeIn, left / FadeOut }));
-                    if (nodes().transform(toast.Node).Opacity != opacity)
+                    if (GetNodes().GetTransform(toast.Node).Opacity != opacity)
                     {
-                        nodes().editTransform(toast.Node).Opacity = opacity;
+                        GetNodes().EditTransform(toast.Node).Opacity = opacity;
                     }
                     return false;
                 });
             }
 
-            NodeID m_List;
+            NodeID list;
             // Oldest first, as their nodes are.
-            std::vector<Toast> m_Toasts;
+            std::vector<Toast> toasts;
         };
     }
 
-    LogOverlays::LogOverlays(FrameEnd& frameEnd, scene::SceneManager& scenes, runner::LogFeed* feed, runner::Input* input, text::NativeFont* font) :
-        m_Scenes(scenes),
-        m_Feed(feed),
-        m_Input(input),
-        m_Font(font)
+    LogOverlays::LogOverlays(FrameEnd& frameEnd, scene::SceneManager& sceneManager, runner::LogFeed* logFeed, runner::Input* hostInput, text::NativeFont* nativeFont) :
+        scenes(sceneManager),
+        feed(logFeed),
+        input(hostInput),
+        font(nativeFont)
     {
-        frameEnd.add("the log overlays", [this]
+        frameEnd.Add("the log overlays", [this]
         {
-            frame();
+            Frame();
         });
     }
 
     LogOverlays::~LogOverlays()
     {
-        hide(m_Console);
-        hide(m_Toasts);
+        Hide(console);
+        Hide(toasts);
     }
 
-    bool LogOverlays::pressed(Toggle& toggle, input::KeyCode key)
+    bool LogOverlays::Pressed(Toggle& toggle, input::KeyCode key)
     {
-        const bool held = m_Input->keyHeld(key);
+        const bool held = input->IsKeyHeld(key);
         const bool pressed = held && !toggle.Held;
         toggle.Held = held;
         return pressed;
     }
 
-    void LogOverlays::hide(Toggle& toggle)
+    void LogOverlays::Hide(Toggle& toggle)
     {
-        if (toggle.Shown && m_Scenes.contains(toggle.Shown))
+        if (toggle.Shown && scenes.Contains(toggle.Shown))
         {
-            m_Scenes.remove(*toggle.Shown);
+            scenes.Remove(*toggle.Shown);
         }
         toggle.Shown = nullptr;
     }
 
-    void LogOverlays::frame()
+    void LogOverlays::Frame()
     {
-        if (!m_Feed)
+        if (!feed)
         {
             return;
         }
         // Debug builds start with the toasts shown, as does a runtime built apart from
         // bRunner, which would otherwise run slower with nothing to say why: the warning
         // comes once the toasts show, to be their first.
-        if (!std::exchange(m_Started, true))
+        if (!std::exchange(started, true))
         {
-            const bool mismatched = foundry::runner().DebugBuild != DebugBuild;
+            const bool mismatched = foundry::GetRunner().DebugBuild != DebugBuild;
             if (ToastsAtStart || mismatched)
             {
-                m_Toasts.Shown = &m_Scenes.push<ToastScene>(*m_Feed, m_Font);
+                toasts.Shown = &scenes.Push<ToastScene>(*feed, font);
             }
             if (mismatched)
             {
-                Logger::warn("runtime: {} build loaded by {} bRunner", buildName(DebugBuild), buildName(foundry::runner().DebugBuild));
+                Logger::Warn("runtime: {} build loaded by {} bRunner", BuildName(DebugBuild), BuildName(foundry::GetRunner().DebugBuild));
             }
         }
-        if (!m_Input)
+        if (!input)
         {
             return;
         }
         // Taken off by the stack: forgotten at once, before another scene can be made where
         // it was.
-        for (Toggle* const toggle : { &m_Console, &m_Toasts })
+        for (Toggle* const toggle : { &console, &toasts })
         {
-            if (toggle->Shown && !m_Scenes.contains(toggle->Shown))
+            if (toggle->Shown && !scenes.Contains(toggle->Shown))
             {
                 toggle->Shown = nullptr;
             }
         }
-        if (pressed(m_Console, input::keys::F8))
+        if (Pressed(console, input::keys::F8))
         {
-            if (m_Console.Shown)
+            if (console.Shown)
             {
-                hide(m_Console);
-                Logger::info("ui: log console closed");
+                Hide(console);
+                Logger::Info("ui: log console closed");
             }
             else
             {
-                m_Console.Shown = &m_Scenes.push<ConsoleScene>(*m_Feed, m_Font);
-                Logger::info("ui: log console open");
+                console.Shown = &scenes.Push<ConsoleScene>(*feed, font);
+                Logger::Info("ui: log console open");
             }
         }
-        if (pressed(m_Toasts, input::keys::F9))
+        if (Pressed(toasts, input::keys::F9))
         {
-            if (m_Toasts.Shown)
+            if (toasts.Shown)
             {
-                hide(m_Toasts);
-                Logger::info("ui: log toasts closed");
+                Hide(toasts);
+                Logger::Info("ui: log toasts closed");
             }
             else
             {
-                m_Toasts.Shown = &m_Scenes.push<ToastScene>(*m_Feed, m_Font);
-                Logger::info("ui: log toasts open");
+                toasts.Shown = &scenes.Push<ToastScene>(*feed, font);
+                Logger::Info("ui: log toasts open");
             }
         }
     }

@@ -34,32 +34,32 @@ namespace foundry::input
 
         // Inverts the right stick across, as set, and moves the sticks' dead zone from the
         // game's own to the one set.
-        void axes(std::int16_t& leftX, std::int16_t& leftY, std::int16_t& rightX, std::int16_t& rightY) const noexcept;
+        void Axes(std::int16_t& leftX, std::int16_t& leftY, std::int16_t& rightX, std::int16_t& rightY) const noexcept;
 
         // Scales the right stick's turn, aimed or not.
-        void look(float& x, float& y, bool aiming) const noexcept
+        void Look(float& x, float& y, bool aiming) const noexcept
         {
-            m_Values.look(x, y, aiming);
+            values.Look(x, y, aiming);
         }
 
-        void rumble(std::uint16_t& low, std::uint16_t& high) const noexcept;
+        void Rumble(std::uint16_t& low, std::uint16_t& high) const noexcept;
 
-        bool holdAim() const noexcept
+        bool UsesHoldAim() const noexcept
         {
-            return m_Values.on(Control::HoldAim);
+            return values.On(Control::HoldAim);
         }
 
-        bool aimAssist() const noexcept
+        bool HasAimAssist() const noexcept
         {
-            return m_Values.on(Control::AimAssist);
+            return values.On(Control::AimAssist);
         }
 
-        InputPreferences<Control, Count>& values() noexcept
+        InputPreferences<Control, Count>& GetValues() noexcept
         {
-            return m_Values;
+            return values;
         }
 
     private:
-        InputPreferences<Control, Count> m_Values;
+        InputPreferences<Control, Count> values;
     };
 }

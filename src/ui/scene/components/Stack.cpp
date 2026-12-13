@@ -6,158 +6,160 @@
 
 namespace foundry::ui::scene
 {
+    static_assert(ArrangingComponent<Stack>, "Stack must arrange its node's children: NodeTree finds it by these member functions' names");
+
     namespace
     {
         // A point, rectangle, length or edges by the stack's axis: along it, then across.
         struct Axes
         {
-            bool Across;
+            bool Horizontal;
 
-            float along(Point point) const noexcept
+            float Along(Point point) const noexcept
             {
-                return Across ? point.X : point.Y;
+                return Horizontal ? point.X : point.Y;
             }
 
-            float across(Point point) const noexcept
+            float Across(Point point) const noexcept
             {
-                return Across ? point.Y : point.X;
+                return Horizontal ? point.Y : point.X;
             }
 
-            const Length& along(const Layout& layout) const noexcept
+            const Length& Along(const Layout& layout) const noexcept
             {
-                return Across ? layout.Width : layout.Height;
+                return Horizontal ? layout.Width : layout.Height;
             }
 
-            const Length& across(const Layout& layout) const noexcept
+            const Length& Across(const Layout& layout) const noexcept
             {
-                return Across ? layout.Height : layout.Width;
+                return Horizontal ? layout.Height : layout.Width;
             }
 
-            float before(const Edges& edges) const noexcept
+            float Before(const Edges& edges) const noexcept
             {
-                return Across ? edges.Left : edges.Top;
+                return Horizontal ? edges.Left : edges.Top;
             }
 
-            float after(const Edges& edges) const noexcept
+            float After(const Edges& edges) const noexcept
             {
-                return Across ? edges.Right : edges.Bottom;
+                return Horizontal ? edges.Right : edges.Bottom;
             }
 
-            float beside(const Edges& edges) const noexcept
+            float Beside(const Edges& edges) const noexcept
             {
-                return Across ? edges.Top : edges.Left;
+                return Horizontal ? edges.Top : edges.Left;
             }
 
-            float besideAfter(const Edges& edges) const noexcept
+            float BesideAfter(const Edges& edges) const noexcept
             {
-                return Across ? edges.Bottom : edges.Right;
+                return Horizontal ? edges.Bottom : edges.Right;
             }
 
-            Point point(float along, float across) const noexcept
+            Point MakePoint(float along, float across) const noexcept
             {
-                return Across ? Point{ along, across } : Point{ across, along };
+                return Horizontal ? Point{ along, across } : Point{ across, along };
             }
         };
 
-        float clamped(float value, float minimum, float maximum) noexcept
+        float Clamped(float value, float minimum, float maximum) noexcept
         {
             return std::max(std::min(value, maximum), minimum);
         }
 
-        float weight(const Length& length) noexcept
+        float Weight(const Length& length) noexcept
         {
             return length.Value > 0.f ? length.Value : 1.f;
         }
     }
 
-    Point Stack::measure(const NodeTree& tree, NodeID node) const
+    Point Stack::Measure(const NodeTree& tree, NodeID node) const
     {
         const Axes axes = { Direction == Axis::Horizontal };
         float along = 0.f;
         float across = 0.f;
         bool first = true;
-        for (NodeID child = tree.firstChild(node); child; child = tree.nextSibling(child))
+        for (NodeID child = tree.FirstChild(node); child; child = tree.NextSibling(child))
         {
-            if (tree.layout(child).Absolute)
+            if (tree.GetLayout(child).Absolute)
             {
                 continue;
             }
-            const Edges& margin = tree.layout(child).Margin;
-            const Point measured = tree.measured(child);
-            along += axes.along(measured) + axes.before(margin) + axes.after(margin) + (first ? 0.f : Spacing);
-            across = std::max(across, axes.across(measured) + axes.beside(margin) + axes.besideAfter(margin));
+            const Edges& margin = tree.GetLayout(child).Margin;
+            const Point measured = tree.Measured(child);
+            along += axes.Along(measured) + axes.Before(margin) + axes.After(margin) + (first ? 0.f : Spacing);
+            across = std::max(across, axes.Across(measured) + axes.Beside(margin) + axes.BesideAfter(margin));
             first = false;
         }
-        return axes.point(along, across);
+        return axes.MakePoint(along, across);
     }
 
-    void Stack::arrange(NodeTree& tree, NodeID node, Rect content) const
+    void Stack::Arrange(NodeTree& tree, NodeID node, Rect content) const
     {
         const Axes axes = { Direction == Axis::Horizontal };
-        const float whole = axes.along(content.size());
-        const float wholeAcross = axes.across(content.size());
+        const float whole = axes.Along(content.GetSize());
+        const float wholeAcross = axes.Across(content.GetSize());
         // What the lengths that do not fill take, the fills' weights, and the rest.
         float taken = 0.f;
         float weights = 0.f;
         bool first = true;
-        for (NodeID child = tree.firstChild(node); child; child = tree.nextSibling(child))
+        for (NodeID child = tree.FirstChild(node); child; child = tree.NextSibling(child))
         {
-            const Layout& layout = tree.layout(child);
+            const Layout& layout = tree.GetLayout(child);
             if (layout.Absolute)
             {
                 continue;
             }
-            const Length& length = axes.along(layout);
-            taken += axes.before(layout.Margin) + axes.after(layout.Margin) + (first ? 0.f : Spacing);
+            const Length& length = axes.Along(layout);
+            taken += axes.Before(layout.Margin) + axes.After(layout.Margin) + (first ? 0.f : Spacing);
             if (length.Type == Length::Mode::Fill)
             {
-                weights += weight(length);
+                weights += Weight(length);
             }
             else
             {
-                taken += clamped(length.resolve(axes.along(tree.measured(child)), 0.f, whole), axes.along(layout.Minimum), axes.along(layout.Maximum));
+                taken += Clamped(length.Resolve(axes.Along(tree.Measured(child)), 0.f, whole), axes.Along(layout.Minimum), axes.Along(layout.Maximum));
             }
             first = false;
         }
         const float rest = std::max(whole - taken, 0.f);
         const auto lengthOf = [&](NodeID child)
         {
-            const Layout& layout = tree.layout(child);
-            const Length& length = axes.along(layout);
-            const float wanted = length.Type == Length::Mode::Fill ? rest * weight(length) / weights : length.resolve(axes.along(tree.measured(child)), 0.f, whole);
-            return std::max(clamped(wanted, axes.along(layout.Minimum), axes.along(layout.Maximum)), 0.f);
+            const Layout& layout = tree.GetLayout(child);
+            const Length& length = axes.Along(layout);
+            const float wanted = length.Type == Length::Mode::Fill ? rest * Weight(length) / weights : length.Resolve(axes.Along(tree.Measured(child)), 0.f, whole);
+            return std::max(Clamped(wanted, axes.Along(layout.Minimum), axes.Along(layout.Maximum)), 0.f);
         };
         // Where fills are held by their maximum, the rest is left over, as where none fill.
         float used = 0.f;
         first = true;
-        for (NodeID child = tree.firstChild(node); child; child = tree.nextSibling(child))
+        for (NodeID child = tree.FirstChild(node); child; child = tree.NextSibling(child))
         {
-            if (tree.layout(child).Absolute)
+            if (tree.GetLayout(child).Absolute)
             {
                 continue;
             }
-            const Edges& margin = tree.layout(child).Margin;
-            used += lengthOf(child) + axes.before(margin) + axes.after(margin) + (first ? 0.f : Spacing);
+            const Edges& margin = tree.GetLayout(child).Margin;
+            used += lengthOf(child) + axes.Before(margin) + axes.After(margin) + (first ? 0.f : Spacing);
             first = false;
         }
-        float at = axes.along(content.origin()) + Justify * std::max(whole - used, 0.f);
-        for (NodeID child = tree.firstChild(node); child; child = tree.nextSibling(child))
+        float at = axes.Along(content.GetOrigin()) + Justify * std::max(whole - used, 0.f);
+        for (NodeID child = tree.FirstChild(node); child; child = tree.NextSibling(child))
         {
-            const Layout& layout = tree.layout(child);
+            const Layout& layout = tree.GetLayout(child);
             if (layout.Absolute)
             {
                 continue;
             }
             const float length = lengthOf(child);
-            const float available = std::max(wholeAcross - axes.beside(layout.Margin) - axes.besideAfter(layout.Margin), 0.f);
-            const float breadth = std::max(clamped(axes.across(layout).resolve(axes.across(tree.measured(child)), available, wholeAcross), axes.across(layout.Minimum), axes.across(layout.Maximum)), 0.f);
-            const float side = axes.across(content.origin()) + axes.beside(layout.Margin) + axes.across(layout.Align) * (available - breadth);
-            at += axes.before(layout.Margin);
-            const Point origin = axes.point(at, side);
-            const Point size = axes.point(length, breadth);
-            tree.place(child, { origin.X, origin.Y, size.X, size.Y });
-            at += length + axes.after(layout.Margin) + Spacing;
+            const float available = std::max(wholeAcross - axes.Beside(layout.Margin) - axes.BesideAfter(layout.Margin), 0.f);
+            const float breadth = std::max(Clamped(axes.Across(layout).Resolve(axes.Across(tree.Measured(child)), available, wholeAcross), axes.Across(layout.Minimum), axes.Across(layout.Maximum)), 0.f);
+            const float side = axes.Across(content.GetOrigin()) + axes.Beside(layout.Margin) + axes.Across(layout.Align) * (available - breadth);
+            at += axes.Before(layout.Margin);
+            const Point origin = axes.MakePoint(at, side);
+            const Point size = axes.MakePoint(length, breadth);
+            tree.Place(child, { origin.X, origin.Y, size.X, size.Y });
+            at += length + axes.After(layout.Margin) + Spacing;
         }
-        tree.overlayAbsolute(node, content);
+        tree.OverlayAbsolute(node, content);
     }
 }

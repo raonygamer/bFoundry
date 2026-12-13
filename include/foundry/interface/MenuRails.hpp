@@ -13,6 +13,6 @@ namespace foundry::interface
     class FOUNDRY_API MenuRails
     {
     public:
-        static void place(const ui::animation::MenuFrame& frame);
+        static void Place(const ui::animation::MenuFrame& frame);
     };
 }

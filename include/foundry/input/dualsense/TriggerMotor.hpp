@@ -20,17 +20,17 @@ namespace foundry::input
     class FOUNDRY_API TriggerMotor
     {
     public:
-        // device is the DualSense in use, or 0; effects whether they play. sequence counts
+        // dualSense is the DualSense in use, or 0; effects whether they play. sequence counts
         // the shots, each pulsing for duration milliseconds. Fills in the gauges' resistance.
-        void update(runner::Input& input, std::uint32_t device, bool effects, std::string_view layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, TriggerGauges& gauges);
+        void Update(runner::Input& input, std::uint32_t dualSense, bool effects, std::string_view layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, TriggerGauges& gauges);
 
         // Lets the triggers go.
-        void release(runner::Input& input);
+        void Release(runner::Input& input);
 
         // The device whose trigger feedback follows the effects sent, or 0.
-        std::uint32_t feedbackDevice() const noexcept
+        std::uint32_t GetFeedbackDevice() const noexcept
         {
-            return m_FeedbackDevice;
+            return feedbackDevice;
         }
 
     private:
@@ -40,15 +40,15 @@ namespace foundry::input
         static constexpr std::size_t RightTrigger = 10;
         static constexpr std::size_t LeftTrigger = 21;
 
-        static Report neutral();
-        void describe(TriggerGauges& gauges) const;
+        static Report GetNeutral();
+        void Describe(TriggerGauges& gauges) const;
 
-        Report m_Previous = {};
-        std::uint32_t m_Device = 0;
-        std::uint32_t m_FeedbackDevice = 0;
-        std::uint64_t m_RetryAfter = 0;
-        std::uint64_t m_KickUntil = 0;
-        std::uint64_t m_RecoverUntil = 0;
-        std::uint64_t m_Delivered = 0;
+        Report previous = {};
+        std::uint32_t device = 0;
+        std::uint32_t feedbackDevice = 0;
+        std::uint64_t retryAfter = 0;
+        std::uint64_t kickUntil = 0;
+        std::uint64_t recoverUntil = 0;
+        std::uint64_t delivered = 0;
     };
 }

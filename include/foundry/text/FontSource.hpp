@@ -25,12 +25,12 @@ namespace foundry::text
 
         // Reads font, whose bitmap is DXT3 of at most 256 by 256 texels; none otherwise.
         // On the title's thread, while it does not change the font.
-        static std::optional<FontSource> capture(const black::Font& font);
+        static std::optional<FontSource> Capture(const black::Font& font);
 
         // Decodes the bitmap read by capture into Pixels, on any thread.
-        void decodePixels();
+        void DecodePixels();
 
     private:
-        std::vector<std::byte> m_Blocks;
+        std::vector<std::byte> blocks;
     };
 }

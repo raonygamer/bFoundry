@@ -22,7 +22,7 @@ namespace black
 
     // The game's clock, which counts the game's steps in the frames shown. Its update at
     // 0xBE3F0 takes the clock in ECX: it adds the frames since the last update at frame to
-    // the steps, and sets Time from them in steps of retailStep (0xBE45B to 0xBE485).
+    // the steps, and sets Time from them in steps of RetailStep (0xBE45B to 0xBE485).
     struct GameTimer
     {
         std::uint32_t LastFrame;
@@ -37,11 +37,11 @@ namespace black
         float Time;
 
         // The frames shown, which a clock's update compares with the last it saw (0xBE3F3).
-        FOUNDRY_API static GPointer<std::uint32_t>::Resolved frame;
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved Frame;
         // The seconds of a step at the console's frame rate: a thirtieth.
-        FOUNDRY_API static GPointer<float>::Resolved retailStep;
+        FOUNDRY_API static GPointer<float>::Resolved RetailStep;
 
-        double steps() const
+        double GetSteps() const
         {
             return WholeSteps + static_cast<double>(PartialSteps) / std::max(Divisor, 1u);
         }
@@ -60,13 +60,13 @@ namespace black
         Character Local;
 
         // Read as the world by the loader's wait at 0x1F9130; null outside a level.
-        FOUNDRY_API static GPointer<GPointer<World>>::Resolved current;
+        FOUNDRY_API static GPointer<GPointer<World>>::Resolved Current;
         // Waits for the world's loader at the end of each frame; its argument is not known.
-        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved waitForLoader;
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved WaitForLoader;
 
-        static World* get() noexcept
+        static World* Get() noexcept
         {
-            return current->get();
+            return Current->Get();
         }
     };
 
@@ -115,25 +115,25 @@ namespace black
 
         // Read as the game by its loop (0x20F6E5) and its clock's users (0x17B314,
         // 0x206180).
-        FOUNDRY_API static GPointer<GPointer<Game>>::Resolved current;
+        FOUNDRY_API static GPointer<GPointer<Game>>::Resolved Current;
         // (game, name): the game's font a movie's font named name is drawn in, as Apt's text
         // asks for it: "ITC Machine Std" the first, "Eurostile LT Std" the second (the names
         // at 0x29D998), and the first for any other.
-        FOUNDRY_API static GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved fontNamed;
+        FOUNDRY_API static GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved FontNamed;
 
-        static Game* get() noexcept
+        static Game* Get() noexcept
         {
-            return current->get();
+            return Current->Get();
         }
 
-        bool inFrontEnd() const noexcept
+        bool IsInFrontEnd() const noexcept
         {
-            return State.address() == bjit::guest::ToAddress(&FrontEndState);
+            return State.GetAddress() == bjit::guest::ToAddress(&FrontEndState);
         }
 
-        bool inMission() const noexcept
+        bool IsInMission() const noexcept
         {
-            return State.address() == bjit::guest::ToAddress(&MissionState);
+            return State.GetAddress() == bjit::guest::ToAddress(&MissionState);
         }
     };
 

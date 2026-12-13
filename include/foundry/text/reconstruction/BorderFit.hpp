@@ -8,6 +8,6 @@ namespace foundry::text
     class FOUNDRY_API BorderFit
     {
     public:
-        static void refine(Outline& outline, const BitmapFace& face, GlyphCell cell, bool fittedSides);
+        static void Refine(Outline& outline, const BitmapFace& face, GlyphCell cell, bool fittedSides);
     };
 }

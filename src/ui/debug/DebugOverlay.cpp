@@ -73,9 +73,9 @@ namespace foundry::ui::debug
         constexpr float LeftOpacity = 0.55f;
 
         // The front end's curtains and the menus' rows, as the movies colour them.
-        constexpr Colour Curtain = rgba(9, 16, 16, 0xD8);
-        constexpr Colour Ink = rgba(0x6F, 0x91, 0x7C, 0xFF);
-        constexpr Colour Faint = rgba(0x6F, 0x91, 0x7C, 0x80);
+        constexpr Colour Curtain = RGBA(9, 16, 16, 0xD8);
+        constexpr Colour Ink = RGBA(0x6F, 0x91, 0x7C, 0xFF);
+        constexpr Colour Faint = RGBA(0x6F, 0x91, 0x7C, 0x80);
         constexpr Colour White = { 1.f, 1.f, 1.f, 1.f };
         constexpr Colour Shaded = { 0.5f, 0.5f, 0.5f, 1.f };
 
@@ -91,55 +91,55 @@ namespace foundry::ui::debug
 
         // The campaign's missions by their level, as Blackout Legacy's debug panel named
         // them; by level, the campaign's order being the game's (black::Mission::levels).
-        struct MissionName
+        struct MissionEntry
         {
             std::uint8_t Level;
             std::string_view Name;
         };
 
-        constexpr std::array<MissionName, 8> Missions = { { { 0, "Veblensk City Streets" }, { 1, "Treneska Border Crossing" }, { 3, "Naszran Foundry" }, { 4, "Tivliz Asylum" }, { 5, "Naszran Town" }, { 6, "Vratska Dockyard" }, { 7, "Graznei Bridge" }, { 8, "Spetriniv Gulag" } } };
+        constexpr std::array<MissionEntry, 8> MissionNames = { { { 0, "Veblensk City Streets" }, { 1, "Treneska Border Crossing" }, { 3, "Naszran Foundry" }, { 4, "Tivliz Asylum" }, { 5, "Naszran Town" }, { 6, "Vratska Dockyard" }, { 7, "Graznei Bridge" }, { 8, "Spetriniv Gulag" } } };
 
         constexpr std::array<std::string_view, 4> Difficulties = { "EASY", "NORMAL", "HARD", "BLACK OPS" };
 
-        std::string onOff(bool on)
+        std::string OnOff(bool on)
         {
             return on ? "ON" : "OFF";
         }
 
         // The weapon numbered id, as the game numbers them.
-        std::string weaponName(std::uint32_t id)
+        std::string WeaponName(std::uint32_t id)
         {
             return id < input::WeaponCount ? std::string(input::Weapons[id].Label) : std::format("WEAPON {}", id);
         }
 
         // A character the AI runs, by its brain's index, from 1.
-        std::string describe(std::uint32_t index, const black::AIBrain& brain)
+        std::string Describe(std::uint32_t index, const black::AIBrain& brain)
         {
-            return std::format("#{} {}", index + 1, foundry::debug::EnemyDirector::characterName(brain.Type));
+            return std::format("#{} {}", index + 1, foundry::debug::EnemyDirector::CharacterName(brain.Type));
         }
 
         // The characters the AI runs, by brain and character, so that a list made of them
         // is made again when another character takes a brain.
-        std::vector<std::pair<std::uint32_t, const black::Character*>> runningBrains()
+        std::vector<std::pair<std::uint32_t, const black::Character*>> GetRunningBrains()
         {
             std::vector<std::pair<std::uint32_t, const black::Character*>> running;
             for (std::uint32_t index = 0; index < foundry::debug::EnemyDirector::BrainCount; index++)
             {
-                if (const black::AIBrain* const brain = foundry::debug::EnemyDirector::brain(index))
+                if (const black::AIBrain* const brain = foundry::debug::EnemyDirector::Brain(index))
                 {
-                    running.emplace_back(index, brain->Body.get());
+                    running.emplace_back(index, brain->Body.Get());
                 }
             }
             return running;
         }
 
-        std::string_view missionName(std::uint8_t level) noexcept
+        std::string_view MissionName(std::uint8_t level) noexcept
         {
-            const auto found = std::ranges::find(Missions, level, &MissionName::Level);
-            return found != Missions.end() ? found->Name : std::string_view("?");
+            const auto found = std::ranges::find(MissionNames, level, &MissionEntry::Level);
+            return found != MissionNames.end() ? found->Name : std::string_view("?");
         }
 
-        bool sameName(std::string_view left, std::string_view right) noexcept
+        bool SameName(std::string_view left, std::string_view right) noexcept
         {
             return std::ranges::equal(left, right, [](char a, char b)
             {
@@ -151,21 +151,21 @@ namespace foundry::ui::debug
             });
         }
 
-        bool playing(const black::FilmPlayer& player) noexcept
+        bool IsPlaying(const black::FilmPlayer& player) noexcept
         {
             return player.State >= FirstPlaying && player.State <= LastPlaying;
         }
 
         // The film's name as the table formats it, its region's and language's parts left
         // out: "LO" for "LO_%s_%s".
-        std::string filmName(std::uint32_t film)
+        std::string FilmName(std::uint32_t film)
         {
             if (film == RandomBackground)
             {
                 return "(menu background)";
             }
-            const black::FilmEntry* const films = black::FrontEnd::films.get();
-            const char* const format = films ? films[film].NameFormat.get() : nullptr;
+            const black::FilmEntry* const films = black::FrontEnd::Films.Get();
+            const char* const format = films ? films[film].NameFormat.Get() : nullptr;
             if (!format)
             {
                 return "?";
@@ -179,7 +179,7 @@ namespace foundry::ui::debug
         }
 
         // The movies of the containers the front end has loaded that it can open as its page.
-        std::vector<std::string> loadedPages(const black::FrontEnd& frontEnd)
+        std::vector<std::string> LoadedPages(const black::FrontEnd& frontEnd)
         {
             std::vector<std::string> pages;
             for (const GPointer<const black::Container> container : frontEnd.Containers)
@@ -191,7 +191,7 @@ namespace foundry::ui::debug
                 for (std::uint32_t index = 0; index < container->Count; index++)
                 {
                     const GPointer<const black::ContainerEntry> entry = container->Entries[index];
-                    const char* const name = entry ? entry->Name.get() : nullptr;
+                    const char* const name = entry ? entry->Name.Get() : nullptr;
                     if (!name)
                     {
                         continue;
@@ -199,11 +199,11 @@ namespace foundry::ui::debug
                     const std::string_view movie(name, strnlen(name, 64));
                     const bool part = std::ranges::any_of(Parts, [movie](std::string_view known)
                     {
-                        return sameName(known, movie);
+                        return SameName(known, movie);
                     });
                     const bool listed = std::ranges::any_of(pages, [movie](const std::string& page)
                     {
-                        return sameName(page, movie);
+                        return SameName(page, movie);
                     });
                     if (!movie.empty() && !part && !listed)
                     {
@@ -216,12 +216,12 @@ namespace foundry::ui::debug
 
         // One of the front end's sounds, as its menus play them, where the game's sound
         // player is there to play it.
-        void playSound(black::FrontEnd::Sound sound)
+        void PlaySound(black::FrontEnd::Sound sound)
         {
-            const black::SoundSystem* const system = black::SoundSystem::get();
-            if (black::FrontEnd::playSound && system && system->playable())
+            const black::SoundSystem* const system = black::SoundSystem::Get();
+            if (black::FrontEnd::PlaySound && system && system->IsPlayable())
             {
-                black::FrontEnd::playSound(static_cast<std::uint32_t>(sound));
+                black::FrontEnd::PlaySound(static_cast<std::uint32_t>(sound));
             }
         }
 
@@ -235,7 +235,7 @@ namespace foundry::ui::debug
         };
 
         // The menus' selector, open, its box the slot's.
-        ButtonSelector selector()
+        ButtonSelector GetSelector()
         {
             ButtonSelector made;
             made.Movie = ButtonSelector::Clip::Menu;
@@ -244,7 +244,7 @@ namespace foundry::ui::debug
             return made;
         }
 
-        Selectable selectable(std::function<void()> select, std::function<void()> focus, std::function<void()> blur)
+        Selectable MakeSelectable(std::function<void()> select, std::function<void()> focus, std::function<void()> blur)
         {
             Selectable made;
             made.OnSelect = std::move(select);
@@ -256,81 +256,81 @@ namespace foundry::ui::debug
         class DebugScene final : public Scene
         {
         public:
-            DebugScene(FrontEndPageRegistry& pages, foundry::debug::MissionTools& tools, text::NativeFont* font) :
-                m_Pages(pages),
-                m_Tools(tools),
-                m_Font(font ? TextFont(*font) : TextFont())
+            DebugScene(FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, text::NativeFont* nativeFont) :
+                pages(registry),
+                tools(missionTools),
+                font(nativeFont ? TextFont(*nativeFont) : TextFont())
             {
-                setLayer(SceneLayer::Overlay);
-                build();
+                SetLayer(SceneLayer::Overlay);
+                Build();
             }
 
-            bool back() override
+            bool Back() override
             {
-                playSound(black::FrontEnd::Sound::Collapse);
-                close();
+                PlaySound(black::FrontEnd::Sound::Collapse);
+                Close();
                 return true;
             }
 
         protected:
-            void update(const FrameTime& time, SceneInput& input) override
+            void Update(const FrameTime& time, SceneInput& input) override
             {
                 // A click outside the panel gives the input back to the game.
-                if (const std::optional<Point> pointer = input.pointer(); interactive() && input.clicked() && pointer && !onPanel(*pointer))
+                if (const std::optional<Point> pointer = input.GetPointer(); IsInteractive() && input.IsClicked() && pointer && !OnPanel(*pointer))
                 {
-                    playSound(black::FrontEnd::Sound::Collapse);
-                    setInteractive(false);
-                    setModal(false);
+                    PlaySound(black::FrontEnd::Sound::Collapse);
+                    SetInteractive(false);
+                    SetModal(false);
                 }
-                if (const float opacity = interactive() ? 1.f : LeftOpacity; nodes().transform(m_Panel).Opacity != opacity)
+                if (const float opacity = IsInteractive() ? 1.f : LeftOpacity; GetNodes().GetTransform(panel).Opacity != opacity)
                 {
-                    nodes().editTransform(m_Panel).Opacity = opacity;
+                    GetNodes().EditTransform(panel).Opacity = opacity;
                 }
-                m_TickPhase = std::fmod(m_TickPhase + time.Delta * TickSpacing / TickCycle, TickSpacing);
-                nodes().edit<RulerTicks>(m_Ticks)->Offset = m_TickPhase;
-                if (m_PendingFilm)
+                tickPhase = std::fmod(tickPhase + time.Delta * TickSpacing / TickCycle, TickSpacing);
+                GetNodes().Edit<RulerTicks>(ticks)->Offset = tickPhase;
+                if (pendingFilm)
                 {
-                    if (black::FrontEndState* const state = black::FrontEndState::get())
+                    if (black::FrontEndState* const state = black::FrontEndState::Get())
                     {
-                        state->Film = *m_PendingFilm;
+                        state->Film = *pendingFilm;
                     }
-                    m_PendingFilm.reset();
+                    pendingFilm.reset();
                 }
                 // Not from a row's selection, which the rows would go under.
-                if (std::exchange(m_Refill, false))
+                if (std::exchange(refill, false))
                 {
-                    fill();
+                    FillList();
                 }
-                if (m_Tab == Tab::Enemies)
+                if (tab == Tab::Enemies)
                 {
-                    m_SincePages += time.Delta;
-                    if (m_SincePages >= PagesEvery)
+                    sincePages += time.Delta;
+                    if (sincePages >= PagesEvery)
                     {
-                        m_SincePages = 0.f;
-                        if (auto running = runningBrains(); running != m_ListedBrains)
+                        sincePages = 0.f;
+                        if (auto running = GetRunningBrains(); running != listedBrains)
                         {
-                            m_ListedBrains = std::move(running);
-                            fill();
+                            listedBrains = std::move(running);
+                            FillList();
                         }
                     }
                 }
-                if (m_Tab == Tab::Pages)
+                if (tab == Tab::Pages)
                 {
-                    m_SincePages += time.Delta;
-                    if (m_SincePages >= PagesEvery)
+                    sincePages += time.Delta;
+                    if (sincePages >= PagesEvery)
                     {
-                        m_SincePages = 0.f;
-                        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
-                        if (std::vector<std::string> pages = frontEnd ? loadedPages(*frontEnd) : std::vector<std::string>(); pages != m_ListedPages)
+                        sincePages = 0.f;
+                        const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
+                        if (std::vector<std::string> loaded = frontEnd ? LoadedPages(*frontEnd) : std::vector<std::string>(); loaded != listedPages)
                         {
-                            m_ListedPages = std::move(pages);
-                            fill();
+                            listedPages = std::move(loaded);
+                            FillList();
                         }
                     }
                 }
-                refresh();
-                scroll(input);
-                m_PointerMoved = input.pointerMoved() || input.clicked();
+                Refresh();
+                Scroll(input);
+                pointerMoved = input.IsPointerMoved() || input.IsClicked();
             }
 
         private:
@@ -362,235 +362,235 @@ namespace foundry::ui::debug
                 NodeID Underline;
             };
 
-            NodeID text(NodeID parent, std::string_view name, std::string value, float size, Colour tint, Point align)
+            NodeID AddText(NodeID parent, std::string_view name, std::string value, float size, Colour tint, Point align)
             {
-                NodeTree& tree = nodes();
-                const NodeID node = tree.create(parent, name);
-                Layout& layout = tree.editLayout(node);
-                layout.Width = Length::fit();
-                layout.Height = Length::fit();
+                NodeTree& tree = GetNodes();
+                const NodeID node = tree.Create(parent, name);
+                Layout& layout = tree.EditLayout(node);
+                layout.Width = Length::Fit();
+                layout.Height = Length::Fit();
                 layout.Align = align;
-                tree.add<Text>(node, Text{ .Value = std::move(value), .Size = size, .Tint = tint, .Align = align, .Font = m_Font });
+                tree.Add<Text>(node, Text{ .Value = std::move(value), .Size = size, .Tint = tint, .Align = align, .Font = font });
                 return node;
             }
 
-            void setText(NodeID node, std::string_view value)
+            void SetText(NodeID node, std::string_view value)
             {
-                const Text* const shown = nodes().alive(node) ? nodes().get<Text>(node) : nullptr;
+                const Text* const shown = GetNodes().IsAlive(node) ? GetNodes().GetComponent<Text>(node) : nullptr;
                 if (shown && shown->Value != value)
                 {
-                    nodes().edit<Text>(node)->Value = value;
+                    GetNodes().Edit<Text>(node)->Value = value;
                 }
             }
 
-            void setTint(NodeID node, Colour tint)
+            void SetTint(NodeID node, Colour tint)
             {
-                const Text* const shown = nodes().alive(node) ? nodes().get<Text>(node) : nullptr;
+                const Text* const shown = GetNodes().IsAlive(node) ? GetNodes().GetComponent<Text>(node) : nullptr;
                 if (shown && shown->Tint != tint)
                 {
-                    nodes().edit<Text>(node)->Tint = tint;
+                    GetNodes().Edit<Text>(node)->Tint = tint;
                 }
             }
 
-            void setVisible(NodeID node, bool visible)
+            void SetVisible(NodeID node, bool visible)
             {
-                if (nodes().alive(node) && nodes().transform(node).Visible != visible)
+                if (GetNodes().IsAlive(node) && GetNodes().GetTransform(node).Visible != visible)
                 {
-                    nodes().editTransform(node).Visible = visible;
+                    GetNodes().EditTransform(node).Visible = visible;
                 }
             }
 
             // A row: the menus' selector over it while focused, its label from the left and
             // its tag from the right, over the selector.
-            NodeID row(NodeID parent, std::string label, std::function<Outcome()> select, std::function<std::string()> status = {})
+            NodeID AddRow(NodeID parent, std::string label, std::function<Outcome()> select, std::function<std::string()> status = {})
             {
-                NodeTree& tree = nodes();
-                const NodeID node = tree.create(parent, "row");
-                Layout& layout = tree.editLayout(node);
-                layout.Height = Length::fixed(RowHeight);
-                const NodeID selector = tree.create(node, "selector");
-                tree.add<ButtonSelector>(selector, debug::selector());
-                tree.editTransform(selector).Visible = false;
-                const NodeID name = text(node, "label", std::move(label), TextSize, Ink, { 0.f, 0.5f });
-                tree.editLayout(name).Margin.Left = LabelInset;
-                const NodeID tag = text(node, "tag", {}, TextSize, Faint, { 1.f, 0.5f });
-                tree.editLayout(tag).Margin.Right = LabelInset;
-                tree.add<Selectable>(node, selectable([select = std::move(select)]
+                NodeTree& tree = GetNodes();
+                const NodeID node = tree.Create(parent, "row");
+                Layout& layout = tree.EditLayout(node);
+                layout.Height = Length::Fixed(RowHeight);
+                const NodeID selector = tree.Create(node, "selector");
+                tree.Add<ButtonSelector>(selector, debug::GetSelector());
+                tree.EditTransform(selector).Visible = false;
+                const NodeID name = AddText(node, "label", std::move(label), TextSize, Ink, { 0.f, 0.5f });
+                tree.EditLayout(name).Margin.Left = LabelInset;
+                const NodeID tag = AddText(node, "tag", {}, TextSize, Faint, { 1.f, 0.5f });
+                tree.EditLayout(tag).Margin.Right = LabelInset;
+                tree.Add<Selectable>(node, MakeSelectable([select = std::move(select)]
                 {
                     const Outcome outcome = select();
                     if (outcome != Outcome::Sounded)
                     {
-                        playSound(outcome == Outcome::Acted ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
+                        PlaySound(outcome == Outcome::Acted ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
                     }
                 }, [this, selector, name]
                 {
-                    setVisible(selector, true);
-                    setTint(name, White);
-                    scrolled();
+                    SetVisible(selector, true);
+                    SetTint(name, White);
+                    Scrolled();
                 }, [this, selector, name]
                 {
-                    setVisible(selector, false);
-                    setTint(name, Ink);
+                    SetVisible(selector, false);
+                    SetTint(name, Ink);
                 }));
-                m_Rows.push_back({ .Selector = selector, .Label = name, .Tag = tag, .Status = std::move(status), .Shown = {} });
+                rows.push_back({ .Selector = selector, .Label = name, .Tag = tag, .Status = std::move(status), .Shown = {} });
                 return node;
             }
 
-            void build()
+            void Build()
             {
-                NodeTree& tree = nodes();
+                NodeTree& tree = GetNodes();
                 // The panel, on the left: the curtain, the rail and what it frames, overlaid.
-                const NodeID panel = tree.create(tree.root(), "panel");
-                m_Panel = panel;
-                Layout& panelLayout = tree.editLayout(panel);
-                panelLayout.Width = Length::fixed(PanelWidth);
-                panelLayout.Margin = Edges::all(PanelMargin);
-                tree.add<Fill>(tree.create(panel, "curtain"), Fill{ .Tint = Curtain });
+                const NodeID panelNode = tree.Create(tree.GetRoot(), "panel");
+                panel = panelNode;
+                Layout& panelLayout = tree.EditLayout(panelNode);
+                panelLayout.Width = Length::Fixed(PanelWidth);
+                panelLayout.Margin = Edges::All(PanelMargin);
+                tree.Add<Fill>(tree.Create(panelNode, "curtain"), Fill{ .Tint = Curtain });
 
-                const NodeID rail = tree.create(panel, "rail");
-                Layout& railLayout = tree.editLayout(rail);
-                railLayout.Width = Length::fixed(FramePadding.Left - 2.f * RailInset);
+                const NodeID rail = tree.Create(panelNode, "rail");
+                Layout& railLayout = tree.EditLayout(rail);
+                railLayout.Width = Length::Fixed(FramePadding.Left - 2.f * RailInset);
                 railLayout.Margin = { RailInset, FramePadding.Top, 0.f, FramePadding.Bottom };
-                const NodeID line = tree.create(rail, "line");
-                tree.editLayout(line).Width = Length::fixed(SelectorBar);
-                tree.add<Fill>(line, Fill{ .Tint = Shaded });
-                m_Ticks = tree.create(rail, "ticks");
-                tree.add<RulerTicks>(m_Ticks, RulerTicks{ .Tint = Shaded, .Spacing = TickSpacing, .Long = 8.f, .Short = 4.f });
+                const NodeID line = tree.Create(rail, "line");
+                tree.EditLayout(line).Width = Length::Fixed(SelectorBar);
+                tree.Add<Fill>(line, Fill{ .Tint = Shaded });
+                ticks = tree.Create(rail, "ticks");
+                tree.Add<RulerTicks>(ticks, RulerTicks{ .Tint = Shaded, .Spacing = TickSpacing, .Long = 8.f, .Short = 4.f });
 
-                const NodeID frame = tree.create(panel, "frame");
-                tree.editLayout(frame).Padding = FramePadding;
-                tree.add<Stack>(frame, Stack{ .Spacing = 8.f });
+                const NodeID frame = tree.Create(panelNode, "frame");
+                tree.EditLayout(frame).Padding = FramePadding;
+                tree.Add<Stack>(frame, Stack{ .Spacing = 8.f });
 
-                const NodeID heading = tree.create(frame, "heading");
-                tree.editLayout(heading).Height = Length::fit();
-                text(heading, "title", "DEBUG", HeadingSize, White, { 0.f, 0.5f });
-                text(heading, "keys", "F7 / ESC", TextSize, Faint, { 1.f, 0.5f });
+                const NodeID heading = tree.Create(frame, "heading");
+                tree.EditLayout(heading).Height = Length::Fit();
+                AddText(heading, "title", "DEBUG", HeadingSize, White, { 0.f, 0.5f });
+                AddText(heading, "keys", "F7 / ESC", TextSize, Faint, { 1.f, 0.5f });
 
-                const NodeID status = tree.create(frame, "status");
-                tree.editLayout(status).Height = Length::fit();
-                tree.add<Stack>(status, Stack{ .Spacing = 2.f });
-                m_GameStatus = text(status, "game", {}, TextSize, Ink, {});
-                m_PageStatus = text(status, "page", {}, TextSize, Ink, {});
-                m_FilmStatus = text(status, "film", {}, TextSize, Ink, {});
-                m_Notice = text(status, "notice", {}, TextSize, White, {});
+                const NodeID status = tree.Create(frame, "status");
+                tree.EditLayout(status).Height = Length::Fit();
+                tree.Add<Stack>(status, Stack{ .Spacing = 2.f });
+                gameStatus = AddText(status, "game", {}, TextSize, Ink, {});
+                pageStatus = AddText(status, "page", {}, TextSize, Ink, {});
+                filmStatus = AddText(status, "film", {}, TextSize, Ink, {});
+                notice = AddText(status, "notice", {}, TextSize, White, {});
 
-                const NodeID tabs = tree.create(frame, "tabs");
-                Layout& tabsLayout = tree.editLayout(tabs);
-                tabsLayout.Height = Length::fixed(RowHeight);
-                tree.add<Stack>(tabs, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
+                const NodeID tabRow = tree.Create(frame, "tabs");
+                Layout& tabsLayout = tree.EditLayout(tabRow);
+                tabsLayout.Height = Length::Fixed(RowHeight);
+                tree.Add<Stack>(tabRow, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
                 for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" } })
                 {
-                    const NodeID node = tree.create(tabs, label);
-                    tree.editLayout(node).Width = Length::fixed(TabWidth);
-                    const NodeID selector = tree.create(node, "selector");
-                    tree.add<ButtonSelector>(selector, debug::selector());
-                    tree.editTransform(selector).Visible = false;
-                    const NodeID name = text(node, "label", label, TextSize, Ink, { 0.5f, 0.5f });
-                    const NodeID underline = tree.create(node, "underline");
-                    Layout& underlineLayout = tree.editLayout(underline);
-                    underlineLayout.Height = Length::fixed(Underline);
+                    const NodeID node = tree.Create(tabRow, label);
+                    tree.EditLayout(node).Width = Length::Fixed(TabWidth);
+                    const NodeID selector = tree.Create(node, "selector");
+                    tree.Add<ButtonSelector>(selector, debug::GetSelector());
+                    tree.EditTransform(selector).Visible = false;
+                    const NodeID name = AddText(node, "label", label, TextSize, Ink, { 0.5f, 0.5f });
+                    const NodeID underline = tree.Create(node, "underline");
+                    Layout& underlineLayout = tree.EditLayout(underline);
+                    underlineLayout.Height = Length::Fixed(Underline);
                     underlineLayout.Align = { 0.f, 1.f };
-                    tree.add<Fill>(underline, Fill{ .Tint = Shaded });
-                    tree.add<Selectable>(node, selectable([this, of]
+                    tree.Add<Fill>(underline, Fill{ .Tint = Shaded });
+                    tree.Add<Selectable>(node, MakeSelectable([this, of]
                     {
-                        playSound(black::FrontEnd::Sound::Map);
-                        show(of);
+                        PlaySound(black::FrontEnd::Sound::Map);
+                        Show(of);
                     }, [this, selector]
                     {
-                        setVisible(selector, true);
-                        scrolled();
+                        SetVisible(selector, true);
+                        Scrolled();
                     }, [this, selector]
                     {
-                        setVisible(selector, false);
+                        SetVisible(selector, false);
                     }));
-                    m_Tabs.push_back({ of, node, selector, name, underline });
+                    tabs.push_back({ of, node, selector, name, underline });
                 }
 
-                const NodeID rule = tree.create(frame, "rule");
-                tree.editLayout(rule).Height = Length::fixed(1.f);
-                tree.add<Fill>(rule, Fill{ .Tint = Faint });
+                const NodeID rule = tree.Create(frame, "rule");
+                tree.EditLayout(rule).Height = Length::Fixed(1.f);
+                tree.Add<Fill>(rule, Fill{ .Tint = Faint });
 
                 // What shows of the list, and the list, which scrolls up in it.
-                m_View = tree.create(frame, "view");
-                m_List = tree.create(m_View, "list");
-                tree.editLayout(m_List).Height = Length::fit();
-                tree.add<Stack>(m_List, Stack{});
-                show(Tab::Missions);
+                view = tree.Create(frame, "view");
+                list = tree.Create(view, "list");
+                tree.EditLayout(list).Height = Length::Fit();
+                tree.Add<Stack>(list, Stack{});
+                Show(Tab::Missions);
             }
 
-            void show(Tab tab)
+            void Show(Tab opened)
             {
-                m_Tab = tab;
-                m_SincePages = PagesEvery;
-                for (const TabButton& button : m_Tabs)
+                tab = opened;
+                sincePages = PagesEvery;
+                for (const TabButton& button : tabs)
                 {
-                    const bool shown = button.Of == tab;
-                    setTint(button.Label, shown ? White : Ink);
-                    setVisible(button.Underline, shown);
+                    const bool shown = button.Of == opened;
+                    SetTint(button.Label, shown ? White : Ink);
+                    SetVisible(button.Underline, shown);
                 }
-                m_Quiet = true;
-                fill();
-                const auto selected = std::ranges::find(m_Tabs, tab, &TabButton::Of);
-                if (selected != m_Tabs.end())
+                quiet = true;
+                FillList();
+                const auto selected = std::ranges::find(tabs, opened, &TabButton::Of);
+                if (selected != tabs.end())
                 {
-                    focus(selected->Node);
+                    Focus(selected->Node);
                 }
-                m_Quiet = false;
+                quiet = false;
             }
 
             // SNDChange, as the focus moves, but not where the overlay moves it itself.
-            void scrolled()
+            void Scrolled()
             {
-                if (!m_Quiet)
+                if (!quiet)
                 {
-                    playSound(black::FrontEnd::Sound::Scroll);
+                    PlaySound(black::FrontEnd::Sound::Scroll);
                 }
             }
 
             // The list's rows, as the tab has them.
-            void fill()
+            void FillList()
             {
-                NodeTree& tree = nodes();
+                NodeTree& tree = GetNodes();
                 // The focus off the rows that go, onto the tab, quietly.
-                if (const NodeID focused = this->focused(); focused && tree.parent(focused) == m_List)
+                if (const NodeID focusedNode = this->GetFocused(); focusedNode && tree.Parent(focusedNode) == list)
                 {
-                    const bool quiet = m_Quiet;
-                    m_Quiet = true;
-                    const auto selected = std::ranges::find(m_Tabs, m_Tab, &TabButton::Of);
-                    focus(selected != m_Tabs.end() ? selected->Node : NodeID{});
-                    m_Quiet = quiet;
+                    const bool wasQuiet = quiet;
+                    quiet = true;
+                    const auto selected = std::ranges::find(tabs, tab, &TabButton::Of);
+                    Focus(selected != tabs.end() ? selected->Node : NodeID{});
+                    quiet = wasQuiet;
                 }
-                while (const NodeID child = tree.firstChild(m_List))
+                while (const NodeID child = tree.FirstChild(list))
                 {
-                    tree.destroy(child);
+                    tree.Destroy(child);
                 }
-                m_Rows.clear();
-                m_Scroll = 0.f;
-                switch (m_Tab)
+                rows.clear();
+                scroll = 0.f;
+                switch (tab)
                 {
                 case Tab::Missions:
-                    fillMissions();
+                    FillMissions();
                     break;
                 case Tab::Player:
-                    fillPlayer();
+                    FillPlayer();
                     break;
                 case Tab::Enemies:
-                    fillEnemies();
+                    FillEnemies();
                     break;
                 case Tab::Films:
-                    fillFilms();
+                    FillFilms();
                     break;
                 case Tab::Pages:
-                    fillPages();
+                    FillPages();
                     break;
                 }
             }
 
-            void fillMissions()
+            void FillMissions()
             {
-                row(m_List, "DIFFICULTY", []
+                AddRow(list, "DIFFICULTY", []
                 {
-                    black::Game* const game = black::Game::get();
+                    black::Game* const game = black::Game::Get();
                     if (!game)
                     {
                         return Outcome::Refused;
@@ -599,21 +599,21 @@ namespace foundry::ui::debug
                     return Outcome::Acted;
                 }, []
                 {
-                    const black::Game* const game = black::Game::get();
+                    const black::Game* const game = black::Game::Get();
                     return game && game->Difficulty < Difficulties.size() ? std::string(Difficulties[game->Difficulty]) : std::string();
                 });
                 // In the campaign's order, as the game's mission selector lists them.
-                const std::uint8_t* const order = black::Mission::levels.get();
+                const std::uint8_t* const order = black::Mission::Levels.Get();
                 for (std::size_t index = 0; index < black::Mission::Count; index++)
                 {
-                    const std::uint8_t level = order ? order[index] : Missions[index].Level;
-                    row(m_List, std::format("{}  {}", index + 1, missionName(level)), [this, level]
+                    const std::uint8_t level = order ? order[index] : MissionNames[index].Level;
+                    AddRow(list, std::format("{}  {}", index + 1, MissionName(level)), [this, level]
                     {
-                        return startMission(level);
+                        return StartMission(level);
                     }, [level]
                     {
-                        const black::Game* const game = black::Game::get();
-                        return std::string(game && game->inMission() && game->Level == level ? "PLAYING" : "");
+                        const black::Game* const game = black::Game::Get();
+                        return std::string(game && game->IsInMission() && game->Level == level ? "PLAYING" : "");
                     });
                 }
             }
@@ -621,203 +621,203 @@ namespace foundry::ui::debug
             // Starts the mission at level from its first stage, as the mission selector and
             // the pause menu's RESTART do: from the front end through the level's opening
             // film, in a mission at once. The overlay closes, so the game takes its input.
-            Outcome startMission(std::uint8_t level)
+            Outcome StartMission(std::uint8_t level)
             {
-                black::Game* const game = black::Game::get();
-                const black::FrontEnd* const frontEnd = black::FrontEnd::get();
+                black::Game* const game = black::Game::Get();
+                const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
                 if (!game || !frontEnd || !frontEnd->Ready)
                 {
-                    m_NoticeText = "not now: the game is between states";
+                    noticeText = "not now: the game is between states";
                     return Outcome::Refused;
                 }
-                if (*black::Input::map == 0)
+                if (*black::Input::Map == 0)
                 {
-                    m_NoticeText = "press start first";
+                    noticeText = "press start first";
                     return Outcome::Refused;
                 }
-                const bool fromFrontEnd = game->inFrontEnd();
+                const bool fromFrontEnd = game->IsInFrontEnd();
                 if (fromFrontEnd && (frontEnd->PageState != black::FrontEnd::RunningPage || frontEnd->Requested == 1 || frontEnd->Leaving != 0))
                 {
-                    m_NoticeText = "not now: the front end is changing pages";
+                    noticeText = "not now: the front end is changing pages";
                     return Outcome::Refused;
                 }
-                if (!fromFrontEnd && !game->inMission())
+                if (!fromFrontEnd && !game->IsInMission())
                 {
-                    m_NoticeText = "not now: the game is loading";
+                    noticeText = "not now: the game is loading";
                     return Outcome::Refused;
                 }
                 game->Level = level;
                 game->Stage = 1;
                 game->NewMission = 1;
-                Logger::info("ui: debug: mission {} ({}) from {}", level, missionName(level), fromFrontEnd ? "front end" : "mission");
-                close();
+                Logger::Info("ui: debug: mission {} ({}) from {}", level, MissionName(level), fromFrontEnd ? "front end" : "mission");
+                Close();
                 // Before the game changes state under it.
-                playSound(black::FrontEnd::Sound::Proceed);
+                PlaySound(black::FrontEnd::Sound::Proceed);
                 if (fromFrontEnd)
                 {
-                    black::Mission::startNew(GPointer<const char>());
+                    black::Mission::StartNew(GPointer<const char>());
                 }
                 else
                 {
-                    black::Mission::restart(GPointer<const char>());
+                    black::Mission::Restart(GPointer<const char>());
                 }
                 return Outcome::Sounded;
             }
 
             // Gives the input back to the game, the overlay left shown, as a click outside it
             // does: so that the camera flies, or looks around with what it carries.
-            void leave()
+            void Leave()
             {
-                setInteractive(false);
-                setModal(false);
+                SetInteractive(false);
+                SetModal(false);
             }
 
-            void fillPlayer()
+            void FillPlayer()
             {
-                foundry::debug::FreeCamera& camera = m_Tools.camera();
-                foundry::debug::PlayerDirector& player = m_Tools.player();
-                row(m_List, "FREE CAMERA", [this, &camera]
+                foundry::debug::FreeCamera& camera = tools.GetCamera();
+                foundry::debug::PlayerDirector& player = tools.GetPlayer();
+                AddRow(list, "FREE CAMERA", [this, &camera]
                 {
-                    if (camera.flying())
+                    if (camera.IsFlying())
                     {
-                        camera.setFlying(false);
+                        camera.SetFlying(false);
                         return Outcome::Acted;
                     }
-                    if (!camera.setFlying(true))
+                    if (!camera.SetFlying(true))
                     {
-                        m_NoticeText = "not now: no mission camera";
+                        noticeText = "not now: no mission camera";
                         return Outcome::Refused;
                     }
-                    m_NoticeText = "flying: mouse, WASD, SPACE / CTRL, SHIFT faster; F7 for the overlay";
-                    leave();
+                    noticeText = "flying: mouse, WASD, SPACE / CTRL, SHIFT faster; F7 for the overlay";
+                    Leave();
                     return Outcome::Acted;
                 }, [&camera]
                 {
-                    return camera.available() || camera.flying() ? onOff(camera.flying()) : std::string("-");
+                    return camera.IsAvailable() || camera.IsFlying() ? OnOff(camera.IsFlying()) : std::string("-");
                 });
-                row(m_List, "CAMERA SPEED", [&camera]
+                AddRow(list, "CAMERA SPEED", [&camera]
                 {
-                    const auto next = std::ranges::upper_bound(CameraSpeeds, camera.speed());
-                    camera.setSpeed(next != CameraSpeeds.end() ? *next : CameraSpeeds.front());
+                    const auto next = std::ranges::upper_bound(CameraSpeeds, camera.GetSpeed());
+                    camera.SetSpeed(next != CameraSpeeds.end() ? *next : CameraSpeeds.front());
                     return Outcome::Acted;
                 }, [&camera]
                 {
-                    return std::format("{:g} M/S", camera.speed());
+                    return std::format("{:g} M/S", camera.GetSpeed());
                 });
-                row(m_List, "MOVE TO CAMERA", [this, &player]
+                AddRow(list, "MOVE TO CAMERA", [this, &player]
                 {
-                    if (!player.moveToCamera())
+                    if (!player.MoveToCamera())
                     {
-                        m_NoticeText = "not now: no player or camera";
+                        noticeText = "not now: no player or camera";
                         return Outcome::Refused;
                     }
                     return Outcome::Acted;
                 });
-                row(m_List, "INVULNERABLE", [&player]
+                AddRow(list, "INVULNERABLE", [&player]
                 {
-                    player.setInvulnerable(!player.invulnerable());
+                    player.SetInvulnerable(!player.IsInvulnerable());
                     return Outcome::Acted;
                 }, [&player]
                 {
-                    return onOff(player.invulnerable());
+                    return OnOff(player.IsInvulnerable());
                 });
-                row(m_List, "ENDLESS AMMO", [&player]
+                AddRow(list, "ENDLESS AMMO", [&player]
                 {
-                    player.setEndlessAmmo(!player.endlessAmmo());
+                    player.SetEndlessAmmo(!player.HasEndlessAmmo());
                     return Outcome::Acted;
                 }, [&player]
                 {
-                    return onOff(player.endlessAmmo());
+                    return OnOff(player.HasEndlessAmmo());
                 });
-                row(m_List, "HEAL", [&player]
+                AddRow(list, "HEAL", [&player]
                 {
-                    return player.heal() ? Outcome::Acted : Outcome::Refused;
+                    return player.Heal() ? Outcome::Acted : Outcome::Refused;
                 }, [&player]
                 {
-                    const black::Character* const character = foundry::debug::PlayerDirector::player();
-                    return character ? std::format("{:.0f} / {:.0f}", character->Health, player.mostHealth()) : std::string("-");
+                    const black::Character* const character = foundry::debug::PlayerDirector::GetPlayer();
+                    return character ? std::format("{:.0f} / {:.0f}", character->Health, player.GetMostHealth()) : std::string("-");
                 });
             }
 
-            void fillEnemies()
+            void FillEnemies()
             {
-                foundry::debug::EnemyDirector& enemies = m_Tools.enemies();
-                if (m_Chosen && !foundry::debug::EnemyDirector::brain(*m_Chosen))
+                foundry::debug::EnemyDirector& enemies = tools.GetEnemies();
+                if (chosen && !foundry::debug::EnemyDirector::Brain(*chosen))
                 {
-                    m_Chosen.reset();
+                    chosen.reset();
                 }
-                if (m_Chosen)
+                if (chosen)
                 {
-                    fillCharacter(*m_Chosen);
+                    FillCharacter(*chosen);
                     return;
                 }
-                row(m_List, "FREEZE ALL", [&enemies]
+                AddRow(list, "FREEZE ALL", [&enemies]
                 {
-                    enemies.setFrozenAll(!enemies.frozenAll());
+                    enemies.SetFrozenAll(!enemies.IsAllFrozen());
                     return Outcome::Acted;
                 }, [&enemies]
                 {
-                    return onOff(enemies.frozenAll());
+                    return OnOff(enemies.IsAllFrozen());
                 });
-                row(m_List, "AI IGNORES ME", [&enemies]
+                AddRow(list, "AI IGNORES ME", [&enemies]
                 {
-                    enemies.setIgnoringPlayer(!enemies.ignoringPlayer());
+                    enemies.SetIgnoringPlayer(!enemies.IsIgnoringPlayer());
                     return Outcome::Acted;
                 }, [&enemies]
                 {
-                    return onOff(enemies.ignoringPlayer());
+                    return OnOff(enemies.IsIgnoringPlayer());
                 });
-                row(m_List, "REMOVE ALL ENEMIES", [this, &enemies]
+                AddRow(list, "REMOVE ALL ENEMIES", [this, &enemies]
                 {
-                    const std::uint32_t removed = enemies.removeEnemies();
-                    m_NoticeText = std::format("removed {}", removed);
+                    const std::uint32_t removed = enemies.RemoveEnemies();
+                    noticeText = std::format("removed {}", removed);
                     return removed != 0 ? Outcome::Acted : Outcome::Refused;
                 });
-                for (const auto& [index, body] : m_ListedBrains)
+                for (const auto& [index, body] : listedBrains)
                 {
-                    const black::AIBrain* const brain = foundry::debug::EnemyDirector::brain(index);
+                    const black::AIBrain* const brain = foundry::debug::EnemyDirector::Brain(index);
                     if (!brain)
                     {
                         continue;
                     }
-                    row(m_List, describe(index, *brain), [this, index]
+                    AddRow(list, Describe(index, *brain), [this, index]
                     {
-                        if (!foundry::debug::EnemyDirector::brain(index))
+                        if (!foundry::debug::EnemyDirector::Brain(index))
                         {
                             return Outcome::Refused;
                         }
-                        m_Chosen = index;
-                        m_Refill = true;
+                        chosen = index;
+                        refill = true;
                         return Outcome::Acted;
                     }, [this, index]
                     {
-                        return characterStatus(index);
+                        return CharacterStatus(index);
                     });
                 }
             }
 
             // A character's health, how it fires and what was set for it.
-            std::string characterStatus(std::uint32_t index) const
+            std::string CharacterStatus(std::uint32_t index) const
             {
-                const black::AIBrain* const brain = foundry::debug::EnemyDirector::brain(index);
+                const black::AIBrain* const brain = foundry::debug::EnemyDirector::Brain(index);
                 if (!brain)
                 {
                     return "GONE";
                 }
-                const foundry::debug::EnemyDirector& enemies = m_Tools.enemies();
-                std::string status = brain->Body->LifeState == black::Character::Alive ? std::format("{:.0f} HP  {}", brain->Body->Health, foundry::debug::EnemyDirector::firing(*brain)) : std::string("DOWN");
-                if (enemies.frozen(index))
+                const foundry::debug::EnemyDirector& enemies = tools.GetEnemies();
+                std::string status = brain->Body->LifeState == black::Character::Alive ? std::format("{:.0f} HP  {}", brain->Body->Health, foundry::debug::EnemyDirector::Firing(*brain)) : std::string("DOWN");
+                if (enemies.IsFrozen(index))
                 {
                     status += "  FROZEN";
                 }
-                if (enemies.carried() == index)
+                if (enemies.GetCarried() == index)
                 {
                     status += "  CARRIED";
                 }
                 return status;
             }
 
-            std::string targetName(std::int32_t target) const
+            std::string TargetName(std::int32_t target) const
             {
                 using foundry::debug::EnemyDirector;
                 if (target == EnemyDirector::PlayerTarget)
@@ -828,130 +828,130 @@ namespace foundry::ui::debug
                 {
                     return "A POINT";
                 }
-                const black::AIBrain* const brain = target >= 0 ? EnemyDirector::brain(static_cast<std::uint32_t>(target)) : nullptr;
-                return brain ? describe(static_cast<std::uint32_t>(target), *brain) : std::string("NOBODY");
+                const black::AIBrain* const brain = target >= 0 ? EnemyDirector::Brain(static_cast<std::uint32_t>(target)) : nullptr;
+                return brain ? Describe(static_cast<std::uint32_t>(target), *brain) : std::string("NOBODY");
             }
 
             // The rows for one character the AI runs, by its brain's index.
-            void fillCharacter(std::uint32_t index)
+            void FillCharacter(std::uint32_t index)
             {
                 using foundry::debug::EnemyDirector;
-                EnemyDirector& enemies = m_Tools.enemies();
-                const black::AIBrain* const chosen = EnemyDirector::brain(index);
-                row(m_List, std::format("< {}", describe(index, *chosen)), [this]
+                EnemyDirector& enemies = tools.GetEnemies();
+                const black::AIBrain* const selectedBrain = EnemyDirector::Brain(index);
+                AddRow(list, std::format("< {}", Describe(index, *selectedBrain)), [this]
                 {
-                    m_Chosen.reset();
-                    m_Refill = true;
+                    chosen.reset();
+                    refill = true;
                     return Outcome::Acted;
                 }, [this, index]
                 {
-                    return characterStatus(index);
+                    return CharacterStatus(index);
                 });
-                row(m_List, "TARGETS", []
+                AddRow(list, "TARGETS", []
                 {
                     return Outcome::Refused;
                 }, [this, index]
                 {
-                    const black::AIBrain* const brain = EnemyDirector::brain(index);
-                    return brain ? targetName(EnemyDirector::target(*brain)) : std::string();
+                    const black::AIBrain* const brain = EnemyDirector::Brain(index);
+                    return brain ? TargetName(EnemyDirector::Target(*brain)) : std::string();
                 });
-                row(m_List, "FREEZE", [&enemies, index]
+                AddRow(list, "FREEZE", [&enemies, index]
                 {
-                    return enemies.setFrozen(index, !enemies.frozen(index)) ? Outcome::Acted : Outcome::Refused;
+                    return enemies.SetFrozen(index, !enemies.IsFrozen(index)) ? Outcome::Acted : Outcome::Refused;
                 }, [&enemies, index]
                 {
-                    return onOff(enemies.frozen(index));
+                    return OnOff(enemies.IsFrozen(index));
                 });
-                row(m_List, "CARRY", [this, &enemies, index]
+                AddRow(list, "CARRY", [this, &enemies, index]
                 {
-                    if (enemies.carried() == index)
+                    if (enemies.GetCarried() == index)
                     {
-                        enemies.setCarried(std::nullopt);
+                        enemies.SetCarried(std::nullopt);
                         return Outcome::Acted;
                     }
-                    if (!enemies.setCarried(index))
+                    if (!enemies.SetCarried(index))
                     {
                         return Outcome::Refused;
                     }
-                    m_NoticeText = "carrying: look around to move it; F7 for the overlay";
-                    leave();
+                    noticeText = "carrying: look around to move it; F7 for the overlay";
+                    Leave();
                     return Outcome::Acted;
                 }, [&enemies, index]
                 {
-                    return onOff(enemies.carried() == index);
+                    return OnOff(enemies.GetCarried() == index);
                 });
-                row(m_List, "BRING HERE", [&enemies, index]
+                AddRow(list, "BRING HERE", [&enemies, index]
                 {
-                    return enemies.bring(index) ? Outcome::Acted : Outcome::Refused;
+                    return enemies.Bring(index) ? Outcome::Acted : Outcome::Refused;
                 });
-                row(m_List, "GO TO", [&enemies, index]
+                AddRow(list, "GO TO", [&enemies, index]
                 {
-                    return enemies.visit(index) ? Outcome::Acted : Outcome::Refused;
+                    return enemies.Visit(index) ? Outcome::Acted : Outcome::Refused;
                 });
-                row(m_List, "HEAL", [&enemies, index]
+                AddRow(list, "HEAL", [&enemies, index]
                 {
-                    return enemies.heal(index) ? Outcome::Acted : Outcome::Refused;
+                    return enemies.Heal(index) ? Outcome::Acted : Outcome::Refused;
                 });
                 // Its own choice, the player, then each other character, in turn.
-                row(m_List, "SET TARGET", [this, &enemies, index]
+                AddRow(list, "SET TARGET", [this, &enemies, index]
                 {
                     std::vector<std::int32_t> choices = { EnemyDirector::NoTarget, EnemyDirector::PlayerTarget };
-                    for (const auto& [other, body] : runningBrains())
+                    for (const auto& [other, body] : GetRunningBrains())
                     {
                         if (other != index)
                         {
                             choices.push_back(static_cast<std::int32_t>(other));
                         }
                     }
-                    const auto current = std::ranges::find(choices, enemies.forcedTarget(index));
+                    const auto current = std::ranges::find(choices, enemies.ForcedTarget(index));
                     const std::int32_t next = current != choices.end() && current + 1 != choices.end() ? *(current + 1) : choices.front();
-                    if (!enemies.setTarget(index, next))
+                    if (!enemies.SetTarget(index, next))
                     {
-                        m_NoticeText = "target not taken yet";
+                        noticeText = "target not taken yet";
                         return Outcome::Refused;
                     }
                     return Outcome::Acted;
                 }, [this, &enemies, index]
                 {
-                    const std::int32_t forced = enemies.forcedTarget(index);
-                    return forced == EnemyDirector::NoTarget ? std::string("ITS OWN CHOICE") : targetName(forced);
+                    const std::int32_t forced = enemies.ForcedTarget(index);
+                    return forced == EnemyDirector::NoTarget ? std::string("ITS OWN CHOICE") : TargetName(forced);
                 });
-                row(m_List, "REMOVE", [this, &enemies, index]
+                AddRow(list, "REMOVE", [this, &enemies, index]
                 {
-                    if (!enemies.remove(index))
+                    if (!enemies.Remove(index))
                     {
                         return Outcome::Refused;
                     }
-                    m_Chosen.reset();
-                    m_Refill = true;
+                    chosen.reset();
+                    refill = true;
                     return Outcome::Acted;
                 });
-                const black::WeaponDatabase* const database = black::WeaponDatabase::current ? black::WeaponDatabase::get() : nullptr;
+                const black::WeaponDatabase* const database = black::WeaponDatabase::Current ? black::WeaponDatabase::Get() : nullptr;
                 const std::uint32_t weapons = database && database->Table ? database->Table->Count : 0;
                 for (std::uint32_t weapon = 0; weapon < weapons; weapon++)
                 {
-                    row(m_List, std::format("WEAPON  {}", weaponName(weapon)), [this, &enemies, index, weapon]
+                    AddRow(list, std::format("WEAPON  {}", WeaponName(weapon)), [this, &enemies, index, weapon]
                     {
-                        if (!enemies.arm(index, weapon))
+                        if (!enemies.Arm(index, weapon))
                         {
-                            m_NoticeText = std::format("{} is not loaded in this level", weaponName(weapon));
+                            noticeText = std::format("{} is not loaded in this level", WeaponName(weapon));
                             return Outcome::Refused;
                         }
                         return Outcome::Acted;
                     }, [index, weapon]
                     {
-                        const black::AIBrain* const brain = EnemyDirector::brain(index);
-                        const black::WeaponInstance* const held = brain ? brain->Body->Weapon.get() : nullptr;
+                        const black::AIBrain* const brain = EnemyDirector::Brain(index);
+                        const black::WeaponInstance* const held = brain ? brain->Body->Weapon.Get() : nullptr;
                         return std::string(held && held->ID == weapon ? "HELD" : "");
                     });
                 }
             }
 
-            void fillFilms()
+            void FillFilms()
             {
-                row(m_List, "STOP", [this]
+                AddRow(list, "STOP", [this]
                 {
-                    black::FrontEndState* const state = filmState();
+                    black::FrontEndState* const state = GetFilmState();
                     if (!state)
                     {
                         return Outcome::Refused;
@@ -959,29 +959,29 @@ namespace foundry::ui::debug
                     state->Film = 0;
                     return Outcome::Acted;
                 });
-                row(m_List, "SKIP", [this]
+                AddRow(list, "SKIP", [this]
                 {
-                    black::FrontEndState* const state = filmState();
-                    if (!state || !playing(state->Films))
+                    black::FrontEndState* const state = GetFilmState();
+                    if (!state || !IsPlaying(state->Films))
                     {
                         return Outcome::Refused;
                     }
                     state->Films.Skip = 1;
                     return Outcome::Acted;
                 });
-                row(m_List, "RESTART", [this]
+                AddRow(list, "RESTART", [this]
                 {
-                    black::FrontEndState* const state = filmState();
+                    black::FrontEndState* const state = GetFilmState();
                     if (!state || state->StartedFilm == 0)
                     {
                         return Outcome::Refused;
                     }
-                    play(*state, state->StartedFilm);
+                    Play(*state, state->StartedFilm);
                     return Outcome::Acted;
                 });
-                row(m_List, "LOOP", [this]
+                AddRow(list, "LOOP", [this]
                 {
-                    black::FrontEndState* const state = filmState();
+                    black::FrontEndState* const state = GetFilmState();
                     if (!state)
                     {
                         return Outcome::Refused;
@@ -990,76 +990,76 @@ namespace foundry::ui::debug
                     return Outcome::Acted;
                 }, []
                 {
-                    const black::FrontEndState* const state = black::FrontEndState::get();
+                    const black::FrontEndState* const state = black::FrontEndState::Get();
                     return state ? std::string(state->LoopFilm ? "ON" : "OFF") : std::string();
                 });
                 for (std::uint32_t film = 1; film < black::FrontEnd::FilmCount; film++)
                 {
-                    row(m_List, std::format("{:02}  {}", film, filmName(film)), [this, film]
+                    AddRow(list, std::format("{:02}  {}", film, FilmName(film)), [this, film]
                     {
-                        black::FrontEndState* const state = filmState();
+                        black::FrontEndState* const state = GetFilmState();
                         if (!state)
                         {
                             return Outcome::Refused;
                         }
-                        play(*state, film);
+                        Play(*state, film);
                         return Outcome::Acted;
                     }, [film]
                     {
-                        const black::FrontEndState* const state = black::FrontEndState::get();
-                        if (state && state->StartedFilm == film && playing(state->Films))
+                        const black::FrontEndState* const state = black::FrontEndState::Get();
+                        if (state && state->StartedFilm == film && IsPlaying(state->Films))
                         {
                             return std::string("PLAYING");
                         }
-                        const black::FilmEntry* const films = black::FrontEnd::films.get();
+                        const black::FilmEntry* const films = black::FrontEnd::Films.Get();
                         return std::string(films && films[film].Background ? "BACKGROUND" : "");
                     });
                 }
             }
 
-            void fillPages()
+            void FillPages()
             {
-                row(m_List, "NATIVE PAGES", [this]
+                AddRow(list, "NATIVE PAGES", [this]
                 {
-                    m_Pages.setBypassed(!m_Pages.bypassed());
+                    pages.SetBypassed(!pages.IsBypassed());
                     return Outcome::Acted;
                 }, [this]
                 {
-                    return std::string(m_Pages.bypassed() ? "OFF" : "ON");
+                    return std::string(pages.IsBypassed() ? "OFF" : "ON");
                 });
-                for (const std::string& page : m_ListedPages)
+                for (const std::string& page : listedPages)
                 {
-                    row(m_List, page, [page]
+                    AddRow(list, page, [page]
                     {
-                        black::FrontEnd* const frontEnd = black::FrontEnd::get();
-                        return frontEnd && frontEnd->Ready && frontEnd->open(page) ? Outcome::Acted : Outcome::Refused;
+                        black::FrontEnd* const frontEnd = black::FrontEnd::Get();
+                        return frontEnd && frontEnd->Ready && frontEnd->Open(page) ? Outcome::Acted : Outcome::Refused;
                     }, [this, page]
                     {
-                        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
-                        if (frontEnd && sameName(frontEnd->page(), page))
+                        const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
+                        if (frontEnd && SameName(frontEnd->GetPage(), page))
                         {
                             return std::string("SHOWN");
                         }
-                        return std::string(m_Pages.replaced(page) ? "NATIVE" : "");
+                        return std::string(pages.IsReplaced(page) ? "NATIVE" : "");
                     });
                 }
             }
 
             // The front end's state while the front end runs, which plays the films; none in
             // a mission.
-            static black::FrontEndState* filmState() noexcept
+            static black::FrontEndState* GetFilmState() noexcept
             {
-                return black::FrontEnd::get() ? black::FrontEndState::get() : nullptr;
+                return black::FrontEnd::Get() ? black::FrontEndState::Get() : nullptr;
             }
 
             // Starts film; where it is the one started, stops it first, for a frame, so that
             // the update starts it again.
-            void play(black::FrontEndState& state, std::uint32_t film)
+            void Play(black::FrontEndState& state, std::uint32_t film)
             {
                 if (state.StartedFilm == film)
                 {
                     state.Film = 0;
-                    m_PendingFilm = film;
+                    pendingFilm = film;
                 }
                 else
                 {
@@ -1068,50 +1068,50 @@ namespace foundry::ui::debug
             }
 
             // The status lines and the rows' tags as they are now.
-            void refresh()
+            void Refresh()
             {
-                const black::Game* const game = black::Game::get();
+                const black::Game* const game = black::Game::Get();
                 if (!game)
                 {
-                    setText(m_GameStatus, "GAME  -");
+                    SetText(gameStatus, "GAME  -");
                 }
-                else if (game->inMission())
+                else if (game->IsInMission())
                 {
-                    setText(m_GameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", missionName(game->Level), game->Level, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
+                    SetText(gameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", MissionName(game->Level), game->Level, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
                 }
                 else
                 {
-                    setText(m_GameStatus, game->inFrontEnd() ? "GAME  FRONT END" : "GAME  LOADING");
+                    SetText(gameStatus, game->IsInFrontEnd() ? "GAME  FRONT END" : "GAME  LOADING");
                 }
-                setText(m_Notice, m_NoticeText);
-                const black::FrontEnd* const frontEnd = black::FrontEnd::get();
+                SetText(notice, noticeText);
+                const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
                 if (!frontEnd)
                 {
-                    setText(m_PageStatus, "PAGE  (front end not running)");
+                    SetText(pageStatus, "PAGE  (front end not running)");
                 }
                 else
                 {
-                    const std::string_view page = frontEnd->page();
-                    const std::string_view requested = frontEnd->requested();
-                    std::string line = std::format("PAGE  {}  {}", page.empty() ? "-" : page, m_Pages.replaced(page) && !m_Pages.bypassed() ? "NATIVE" : "MOVIE");
+                    const std::string_view page = frontEnd->GetPage();
+                    const std::string_view requested = frontEnd->GetRequested();
+                    std::string line = std::format("PAGE  {}  {}", page.empty() ? "-" : page, pages.IsReplaced(page) && !pages.IsBypassed() ? "NATIVE" : "MOVIE");
                     if (!requested.empty())
                     {
                         line += std::format("  > {}", requested);
                     }
-                    setText(m_PageStatus, line);
+                    SetText(pageStatus, line);
                 }
-                const black::FrontEndState* const state = frontEnd ? black::FrontEndState::get() : nullptr;
+                const black::FrontEndState* const state = frontEnd ? black::FrontEndState::Get() : nullptr;
                 if (!state)
                 {
-                    setText(m_FilmStatus, "FILM  -");
+                    SetText(filmStatus, "FILM  -");
                 }
                 else
                 {
                     const black::FilmPlayer& player = state->Films;
                     const std::string_view name(player.Name, strnlen(player.Name, sizeof(player.Name)));
-                    setText(m_FilmStatus, playing(player) ? std::format("FILM  {:02} {}  STATE {:#04x}", state->StartedFilm, name, player.State) : std::string("FILM  stopped"));
+                    SetText(filmStatus, IsPlaying(player) ? std::format("FILM  {:02} {}  STATE {:#04x}", state->StartedFilm, name, player.State) : std::string("FILM  stopped"));
                 }
-                for (Row& shown : m_Rows)
+                for (Row& shown : rows)
                 {
                     if (!shown.Status)
                     {
@@ -1119,157 +1119,157 @@ namespace foundry::ui::debug
                     }
                     if (std::string status = shown.Status(); status != shown.Shown)
                     {
-                        setText(shown.Tag, status);
+                        SetText(shown.Tag, status);
                         shown.Shown = std::move(status);
                     }
                 }
             }
 
             // Whether point, in canvas units, falls on the panel as it is drawn.
-            bool onPanel(Point point) const
+            bool OnPanel(Point point) const
             {
-                const NodeTree& tree = nodes();
+                const NodeTree& tree = GetNodes();
                 Affine inverse;
-                if (!tree.world(m_Panel).invert(inverse))
+                if (!tree.World(panel).Invert(inverse))
                 {
                     return false;
                 }
-                const Point local = inverse.apply(point);
-                const Point size = tree.slot(m_Panel).size();
+                const Point local = inverse.Apply(point);
+                const Point size = tree.Slot(panel).GetSize();
                 return local.X >= 0.f && local.Y >= 0.f && local.X <= size.X && local.Y <= size.Y;
             }
 
             // The wheel scrolls the list; the keys scroll it to the focus.
-            void scroll(const SceneInput& input)
+            void Scroll(const SceneInput& input)
             {
-                NodeTree& tree = nodes();
-                const Rect& view = tree.slot(m_View);
-                const float most = std::max(tree.slot(m_List).Height - view.Height, 0.f);
-                if (input.wheel() != 0 && input.pointer())
+                NodeTree& tree = GetNodes();
+                const Rect& viewport = tree.Slot(view);
+                const float most = std::max(tree.Slot(list).Height - viewport.Height, 0.f);
+                if (input.GetWheel() != 0 && input.GetPointer())
                 {
-                    m_Scroll -= static_cast<float>(input.wheel()) * WheelRows * RowHeight;
+                    scroll -= static_cast<float>(input.GetWheel()) * WheelRows * RowHeight;
                 }
-                const NodeID focused = this->focused();
-                if (focused != m_Focused && !m_PointerMoved && focused && tree.parent(focused) == m_List)
+                const NodeID focusedNode = this->GetFocused();
+                if (focusedNode != focused && !pointerMoved && focusedNode && tree.Parent(focusedNode) == list)
                 {
-                    const Rect& at = tree.slot(focused);
-                    if (at.Y < m_Scroll)
+                    const Rect& at = tree.Slot(focusedNode);
+                    if (at.Y < scroll)
                     {
-                        m_Scroll = at.Y;
+                        scroll = at.Y;
                     }
-                    else if (at.Y + at.Height > m_Scroll + view.Height)
+                    else if (at.Y + at.Height > scroll + viewport.Height)
                     {
-                        m_Scroll = at.Y + at.Height - view.Height;
+                        scroll = at.Y + at.Height - viewport.Height;
                     }
                 }
-                m_Focused = focused;
-                m_Scroll = std::clamp(m_Scroll, 0.f, most);
-                const Point scrolled = { 0.f, -m_Scroll };
-                if (tree.transform(m_List).Translation != scrolled)
+                focused = focusedNode;
+                scroll = std::clamp(scroll, 0.f, most);
+                const Point scrolled = { 0.f, -scroll };
+                if (tree.GetTransform(list).Translation != scrolled)
                 {
-                    tree.editTransform(m_List).Translation = scrolled;
+                    tree.EditTransform(list).Translation = scrolled;
                 }
-                const std::optional<Rect> clip = Rect{ 0.f, 0.f, view.Width, view.Height };
-                if (tree.transform(m_View).Clip != clip)
+                const std::optional<Rect> clip = Rect{ 0.f, 0.f, viewport.Width, viewport.Height };
+                if (tree.GetTransform(view).Clip != clip)
                 {
-                    tree.editTransform(m_View).Clip = clip;
+                    tree.EditTransform(view).Clip = clip;
                 }
             }
 
-            FrontEndPageRegistry& m_Pages;
-            foundry::debug::MissionTools& m_Tools;
-            TextFont m_Font;
-            Tab m_Tab = Tab::Missions;
-            std::vector<TabButton> m_Tabs;
-            std::vector<Row> m_Rows;
-            NodeID m_Panel;
-            NodeID m_Ticks;
-            float m_TickPhase = 0.f;
-            NodeID m_GameStatus;
-            NodeID m_PageStatus;
-            NodeID m_FilmStatus;
-            NodeID m_Notice;
-            std::string m_NoticeText;
-            NodeID m_View;
-            NodeID m_List;
-            float m_Scroll = 0.f;
-            NodeID m_Focused;
-            bool m_PointerMoved = false;
-            std::vector<std::string> m_ListedPages;
-            std::vector<std::pair<std::uint32_t, const black::Character*>> m_ListedBrains;
+            FrontEndPageRegistry& pages;
+            foundry::debug::MissionTools& tools;
+            TextFont font;
+            Tab tab = Tab::Missions;
+            std::vector<TabButton> tabs;
+            std::vector<Row> rows;
+            NodeID panel;
+            NodeID ticks;
+            float tickPhase = 0.f;
+            NodeID gameStatus;
+            NodeID pageStatus;
+            NodeID filmStatus;
+            NodeID notice;
+            std::string noticeText;
+            NodeID view;
+            NodeID list;
+            float scroll = 0.f;
+            NodeID focused;
+            bool pointerMoved = false;
+            std::vector<std::string> listedPages;
+            std::vector<std::pair<std::uint32_t, const black::Character*>> listedBrains;
             // The character the ENEMIES tab shows, by its brain's index.
-            std::optional<std::uint32_t> m_Chosen;
+            std::optional<std::uint32_t> chosen;
             // The rows are to be made again at the next update.
-            bool m_Refill = false;
-            float m_SincePages = 0.f;
-            std::optional<std::uint32_t> m_PendingFilm;
+            bool refill = false;
+            float sincePages = 0.f;
+            std::optional<std::uint32_t> pendingFilm;
             // While the overlay moves the focus itself, which sounds nothing.
-            bool m_Quiet = false;
+            bool quiet = false;
         };
     }
 
-    DebugOverlay::DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& scenes, FrontEndPageRegistry& pages, foundry::debug::MissionTools& tools, runner::Input* input, text::NativeFont* font) :
-        m_Scenes(scenes),
-        m_Pages(pages),
-        m_Tools(tools),
-        m_Input(input),
-        m_Font(font)
+    DebugOverlay::DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& sceneManager, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, runner::Input* hostInput, text::NativeFont* nativeFont) :
+        scenes(sceneManager),
+        pages(registry),
+        tools(missionTools),
+        input(hostInput),
+        font(nativeFont)
     {
-        frameEnd.add("the debug overlay", [this]
+        frameEnd.Add("the debug overlay", [this]
         {
-            frame();
+            Frame();
         });
     }
 
     DebugOverlay::~DebugOverlay()
     {
-        if (open())
+        if (IsOpen())
         {
-            m_Scenes.remove(*m_Shown);
+            scenes.Remove(*shown);
         }
     }
 
-    bool DebugOverlay::open() const noexcept
+    bool DebugOverlay::IsOpen() const noexcept
     {
-        return m_Shown && m_Scenes.contains(m_Shown);
+        return shown && scenes.Contains(shown);
     }
 
-    void DebugOverlay::frame()
+    void DebugOverlay::Frame()
     {
         // Closed by Back: forgotten at once, before another scene can be made where it was.
-        if (m_Shown && !m_Scenes.contains(m_Shown))
+        if (shown && !scenes.Contains(shown))
         {
-            m_Shown = nullptr;
+            shown = nullptr;
         }
-        if (!m_Input)
+        if (!input)
         {
             return;
         }
-        const bool held = m_Input->keyHeld(input::keys::F7);
-        const bool pressed = held && !m_Held;
-        m_Held = held;
+        const bool toggleHeld = input->IsKeyHeld(input::keys::F7);
+        const bool pressed = toggleHeld && !held;
+        held = toggleHeld;
         if (!pressed)
         {
             return;
         }
-        if (open() && !m_Shown->interactive())
+        if (IsOpen() && !shown->IsInteractive())
         {
             // Shown but left: focused again.
-            playSound(black::FrontEnd::Sound::Expand);
-            m_Shown->setInteractive(true);
-            m_Shown->setModal(true);
+            PlaySound(black::FrontEnd::Sound::Expand);
+            shown->SetInteractive(true);
+            shown->SetModal(true);
             return;
         }
-        if (open())
+        if (IsOpen())
         {
-            playSound(black::FrontEnd::Sound::Collapse);
-            m_Scenes.remove(*m_Shown);
-            m_Shown = nullptr;
-            Logger::info("ui: debug overlay closed");
+            PlaySound(black::FrontEnd::Sound::Collapse);
+            scenes.Remove(*shown);
+            shown = nullptr;
+            Logger::Info("ui: debug overlay closed");
             return;
         }
-        m_Shown = &m_Scenes.push<DebugScene>(m_Pages, m_Tools, m_Font);
-        playSound(black::FrontEnd::Sound::Expand);
-        Logger::info("ui: debug overlay open");
+        shown = &scenes.Push<DebugScene>(pages, tools, font);
+        PlaySound(black::FrontEnd::Sound::Expand);
+        Logger::Info("ui: debug overlay open");
     }
 }

@@ -61,7 +61,7 @@ namespace foundry::interface
         constexpr std::int32_t PadUp = 8;
     }
 
-    ButtonPrompt ControllerArtwork::resolve(runner::ControllerFamily family, std::int32_t button) noexcept
+    ButtonPrompt ControllerArtwork::Resolve(runner::ControllerFamily family, std::int32_t button) noexcept
     {
         using enum runner::ControllerFamily;
         if (button < 0 || static_cast<std::size_t>(button) >= XboxButtons.size())
@@ -107,27 +107,27 @@ namespace foundry::interface
         return XboxButtons[index];
     }
 
-    runner::ControllerFamily ControllerArtwork::family() const noexcept
+    runner::ControllerFamily ControllerArtwork::GetFamily() const noexcept
     {
-        return m_Ports.activeController().Family;
+        return ports.GetActiveController().Family;
     }
 
-    ButtonPrompt ControllerArtwork::physical(std::int32_t button) const noexcept
+    ButtonPrompt ControllerArtwork::Physical(std::int32_t button) const noexcept
     {
-        return resolve(family(), button);
+        return Resolve(GetFamily(), button);
     }
 
-    ButtonPrompt ControllerArtwork::action(std::int32_t action) const
+    ButtonPrompt ControllerArtwork::Action(std::int32_t action) const
     {
-        return physical(m_Bindings.layout().physical(action));
+        return Physical(bindings.GetLayout().Physical(action));
     }
 
-    std::string_view ControllerArtwork::legend(std::int32_t button, std::string_view key, bool keyboard) const noexcept
+    std::string_view ControllerArtwork::Legend(std::int32_t button, std::string_view key, bool keyboard) const noexcept
     {
         if (keyboard)
         {
             return key;
         }
-        return button == PadUp ? "xbox-dpad-ud" : physical(button).Icon;
+        return button == PadUp ? "xbox-dpad-ud" : Physical(button).Icon;
     }
 }

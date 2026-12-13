@@ -6,6 +6,7 @@
 #include <foundry/interface/GameCanvas.hpp>
 #include <foundry/interface/HUDPlacement.hpp>
 #include <foundry/ui/FrameEnd.hpp>
+#include <foundry/ui/screens/MovieStage.hpp>
 
 #include <algorithm>
 
@@ -39,48 +40,51 @@ namespace foundry::interface
         constexpr std::int32_t LeftTrigger = 6;
         constexpr std::int32_t RightTrigger = 7;
 
-        constexpr GameCanvas::Colour rgba(int red, int green, int blue, int alpha)
+        constexpr GameCanvas::Colour RGBA(int red, int green, int blue, int alpha)
         {
             return { static_cast<float>(red) / 255.f, static_cast<float>(green) / 255.f, static_cast<float>(blue) / 255.f, static_cast<float>(alpha) / 255.f };
         }
 
-        constexpr GameCanvas::Colour Brass = rgba(222, 191, 112, 245);
-        constexpr GameCanvas::Colour White = rgba(241, 239, 226, 245);
-        constexpr GameCanvas::Colour Backing = rgba(10, 12, 10, 185);
-        constexpr GameCanvas::Colour Kickback = rgba(225, 96, 83, 220);
-        constexpr GameCanvas::Colour Resistance = rgba(188, 158, 90, 190);
-        constexpr GameCanvas::Colour Rail = rgba(125, 125, 112, 215);
+        constexpr GameCanvas::Colour Brass = RGBA(222, 191, 112, 245);
+        constexpr GameCanvas::Colour White = RGBA(241, 239, 226, 245);
+        constexpr GameCanvas::Colour Backing = RGBA(10, 12, 10, 185);
+        constexpr GameCanvas::Colour Kickback = RGBA(225, 96, 83, 220);
+        constexpr GameCanvas::Colour Resistance = RGBA(188, 158, 90, 190);
+        constexpr GameCanvas::Colour Rail = RGBA(125, 125, 112, 215);
+        // The labels are the menus' text: white, at Apt's half intensity, as the game's gamma
+        // ramp brings it back up.
+        constexpr GameCanvas::Colour LabelTint = ui::screens::Shaded;
         // The overlay's layout is for a 720 line display.
         constexpr float LayoutLines = 720.f;
     }
 
-    bool ControlSurface::install(ui::FrameEnd& frameEnd)
+    bool ControlSurface::Install(ui::FrameEnd& frameEnd)
     {
-        if (!m_Canvas.available())
+        if (!canvas.IsAvailable())
         {
             return false;
         }
-        return frameEnd.add("the controls beside the HUD", [this]
+        return frameEnd.Add("the controls beside the HUD", [this]
         {
-            const black::FrontEnd* const frontEnd = black::FrontEnd::get();
-            if (m_Controls && m_HUD.playerHUDShown() && !(frontEnd && !frontEnd->page().empty()) && m_Canvas.begin())
+            const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
+            if (controls && hud.IsPlayerHUDShown() && !(frontEnd && !frontEnd->GetPage().empty()) && canvas.Begin())
             {
-                draw();
-                m_Canvas.end();
+                Draw();
+                canvas.End();
             }
         });
     }
 
-    std::string ControlSurface::label(std::int32_t action) const
+    std::string ControlSurface::Label(std::int32_t action) const
     {
         const std::string_view text = Labels[static_cast<std::size_t>(action)];
-        return m_Captions ? m_Captions->render(text, true) : std::string(text);
+        return captions ? captions->Render(text, true) : std::string(text);
     }
 
-    void ControlSurface::track(const input::TriggerGauge& gauge, float x, float y, float scale)
+    void ControlSurface::Track(const input::TriggerGauge& gauge, float x, float y, float scale)
     {
         const float width = 86.f * scale;
-        m_Canvas.rectangle(x - scale, y - 8.f * scale, width + 2.f * scale, 12.f * scale, Backing);
+        canvas.Rectangle(x - scale, y - 8.f * scale, width + 2.f * scale, 12.f * scale, Backing);
         const GameCanvas::Colour force = gauge.Kickback ? Kickback : Resistance;
         for (std::size_t step = 0; step < gauge.Resistance.size(); ++step)
         {
@@ -91,75 +95,82 @@ namespace foundry::interface
             }
             const float left = x + width * static_cast<float>(step) / 10.f;
             const float top = y - (2.f + 5.f * amount) * scale;
-            m_Canvas.rectangle(left, top, width / 10.f, y - top, force);
+            canvas.Rectangle(left, top, width / 10.f, y - top, force);
         }
-        m_Canvas.rectangle(x, y, width, 3.f * scale, Rail);
+        canvas.Rectangle(x, y, width, 3.f * scale, Rail);
         const GameCanvas::Colour state = gauge.Pressed ? Brass : White;
         if (gauge.Travel > 0.f)
         {
-            m_Canvas.rectangle(x, y, width * gauge.Travel, 3.f * scale, state);
+            canvas.Rectangle(x, y, width * gauge.Travel, 3.f * scale, state);
         }
         if (gauge.Actuation >= 0.f)
         {
             const float at = x + width * gauge.Actuation;
-            m_Canvas.triangle(at - 3.f * scale, y - 10.f * scale, at + 3.f * scale, y - 10.f * scale, at, y - 6.f * scale, state);
-            m_Canvas.line(at, y - 6.f * scale, at, y + 3.f * scale, state, std::max(1.f, scale));
+            canvas.Triangle(at - 3.f * scale, y - 10.f * scale, at + 3.f * scale, y - 10.f * scale, at, y - 6.f * scale, state);
+            canvas.Line(at, y - 6.f * scale, at, y + 3.f * scale, state, std::max(1.f, scale));
         }
     }
 
-    void ControlSurface::hint(std::int32_t action, float x, float y, float scale, bool keyboard)
+    void ControlSurface::Hint(std::int32_t action, float x, float y, float scale, bool keyboard)
     {
-        const std::string key = keyboard ? m_Controls->mapping().buttonKey(action) : std::string();
+        const std::string key = keyboard ? controls->GetMapping().ButtonKey(action) : std::string();
         if (keyboard && key.empty())
         {
             return;
         }
-        const std::uint32_t image = keyboard ? m_Atlas.find("K:" + key) : m_Atlas.find(m_Controls->artwork().action(action).Icon);
+        const std::uint32_t image = keyboard ? atlas.Find("K:" + key) : atlas.Find(controls->GetArtwork().Action(action).Icon);
         const float size = 19.f * scale;
+        // Text whose capitals are centred on the icon's middle.
+        const float middle = y + .5f * size;
+        const auto centred = [&](std::string_view text, float textX, float textSize, GameCanvas::Colour colour)
+        {
+            const ui::scene::CapitalBand capitals = canvas.Capitals(textSize);
+            canvas.Text(text, textX, middle - capitals.Top - .5f * capitals.Height, textSize, colour, true);
+        };
         float labelX = x + 24.f * scale;
         if (image != 0)
         {
-            m_Canvas.sprite(image, x, y, size, size, 1.f);
+            canvas.Sprite(image, x, y, size, size, 1.f);
         }
         else
         {
-            m_Canvas.text(key, x, y + 3.f * scale, 12.f * scale, Brass, true);
+            centred(key, x, 12.f * scale, Brass);
             labelX = x + std::max(24.f, static_cast<float>(key.size()) * 8.f + 4.f) * scale;
         }
-        m_Canvas.text(label(action), labelX, y + 2.f * scale, 15.f * scale, White, true);
+        centred(Label(action), labelX, 15.f * scale, LabelTint);
     }
 
-    void ControlSurface::draw()
+    void ControlSurface::Draw()
     {
         const float height = 480.f;
         const float scale = height / LayoutLines;
-        const bool keyboard = m_Controls->device().keyboardActive();
-        const input::GamepadLayout layout = m_Controls->bindings().layout();
-        const std::int32_t left = layout.action(LeftTrigger);
-        const std::int32_t right = layout.action(RightTrigger);
-        const float x = m_Canvas.width() * .055f;
+        const bool keyboard = controls->GetDevice().IsKeyboardActive();
+        const input::GamepadLayout layout = controls->GetBindings().GetLayout();
+        const std::int32_t left = layout.Action(LeftTrigger);
+        const std::int32_t right = layout.Action(RightTrigger);
+        const float x = canvas.GetWidth() * .055f;
         const float bottom = height * .775f;
         float y = bottom - (keyboard ? 0.f : 54.f * scale);
         for (const std::int32_t action : Shown)
         {
-            if (keyboard ? m_Controls->mapping().buttonKey(action).empty() : action == left || action == right)
+            if (keyboard ? controls->GetMapping().ButtonKey(action).empty() : action == left || action == right)
             {
                 continue;
             }
             y -= 21.f * scale;
-            hint(action, x, y, scale, keyboard);
+            Hint(action, x, y, scale, keyboard);
         }
         if (keyboard || left < 0 || right < 0)
         {
             return;
         }
-        const input::TriggerGauges gauges = m_Controls->triggers().gauges();
-        const float separation = std::max(105.f * scale, 32.f * scale + m_Canvas.measure(label(left), 15.f * scale));
+        const input::TriggerGauges gauges = controls->GetTriggers().GetGauges();
+        const float separation = std::max(105.f * scale, 32.f * scale + canvas.Measure(Label(left), 15.f * scale));
         for (std::size_t side = 0; side < gauges.size(); ++side)
         {
             const float at = x + static_cast<float>(side) * separation;
-            hint(side != 0 ? right : left, at, bottom - 45.f * scale, scale, false);
-            track(gauges[side], at, bottom - 12.f * scale, scale);
+            Hint(side != 0 ? right : left, at, bottom - 45.f * scale, scale, false);
+            Track(gauges[side], at, bottom - 12.f * scale, scale);
         }
     }
 }

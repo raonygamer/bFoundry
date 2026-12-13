@@ -9,42 +9,42 @@ namespace foundry::ui
         constexpr std::string_view MenuPath = "_level4.MyMenu";
     }
 
-    GPointer<apt::CIH> MenuScript::root() noexcept
+    GPointer<apt::CIH> MenuScript::GetRoot() noexcept
     {
-        const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current();
-        return pool && apt::AnimationPool::ready() ? pool->level(apt::AnimationPool::MenuLevel) : nullptr;
+        const GPointer<apt::AnimationPool> pool = apt::AnimationPool::GetCurrent();
+        return pool && apt::AnimationPool::IsReady() ? pool->Level(apt::AnimationPool::MenuLevel) : nullptr;
     }
 
-    GPointer<apt::Value> MenuScript::member(GPointer<apt::Value> object, std::string_view name)
+    GPointer<apt::Value> MenuScript::Member(GPointer<apt::Value> object, std::string_view name)
     {
-        const GPointer<apt::Value> found = apt::Script::member(object, name);
-        return found && found->type() != apt::ValueType::Undefined ? found : nullptr;
+        const GPointer<apt::Value> found = apt::Script::Member(object, name);
+        return found && found->GetType() != apt::ValueType::Undefined ? found : nullptr;
     }
 
-    GPointer<apt::CIH> MenuScript::clip(GPointer<apt::Value> object, std::string_view name)
+    GPointer<apt::CIH> MenuScript::Clip(GPointer<apt::Value> object, std::string_view name)
     {
-        const GPointer<apt::Value> found = member(object, name);
-        return found && found->isCharacter() ? found.as<apt::CIH>() : nullptr;
+        const GPointer<apt::Value> found = Member(object, name);
+        return found && found->IsCharacter() ? found.As<apt::CIH>() : nullptr;
     }
 
-    GPointer<apt::Value> MenuScript::menu() noexcept
+    GPointer<apt::Value> MenuScript::GetMenu() noexcept
     {
-        return member(root(), "MyMenu");
+        return Member(GetRoot(), "MyMenu");
     }
 
-    GPointer<apt::Value> MenuScript::focus() noexcept
+    GPointer<apt::Value> MenuScript::Focus() noexcept
     {
-        return member(menu(), "mFocusButton");
+        return Member(GetMenu(), "mFocusButton");
     }
 
-    GPointer<apt::CIH> MenuScript::copyClip(GPointer<apt::CIH> parent, std::string_view source, std::string_view name, std::int32_t depth)
+    GPointer<apt::CIH> MenuScript::CopyClip(GPointer<apt::CIH> parent, std::string_view source, std::string_view name, std::int32_t depth)
     {
-        GPointer<apt::CIH> copy = clip(parent.as<apt::Value>(), name);
+        GPointer<apt::CIH> copy = Clip(parent.As<apt::Value>(), name);
         if (!copy)
         {
-            copy = m_Script.duplicateClip(parent, source, name, depth);
+            copy = script.DuplicateClip(parent, source, name, depth);
         }
-        const GPointer<apt::SpriteInst> sprite = copy ? copy->sprite() : nullptr;
+        const GPointer<apt::SpriteInst> sprite = copy ? copy->GetSprite() : nullptr;
         if (!sprite)
         {
             return nullptr;
@@ -53,28 +53,28 @@ namespace foundry::ui
         return copy;
     }
 
-    bool MenuScript::makeButton(GPointer<apt::CIH> clip, GPointer<apt::Value> model)
+    bool MenuScript::MakeButton(GPointer<apt::CIH> clip, GPointer<apt::Value> model)
     {
-        const GPointer<apt::Value> frame = member(model, "HighlightFrame");
-        const GPointer<apt::Value> highlight = member(model, "HighLight");
-        const GPointer<apt::Value> unhighlight = member(model, "UnHighLight");
-        const GPointer<apt::Value> button = clip.as<apt::Value>();
-        return frame && highlight && unhighlight && m_Script.setMember(button, "movieClip", button) && m_Script.setMember(button, "HighlightFrame", frame) && m_Script.setMember(button, "HighLight", highlight) && m_Script.setMember(button, "UnHighLight", unhighlight);
+        const GPointer<apt::Value> frame = Member(model, "HighlightFrame");
+        const GPointer<apt::Value> highlight = Member(model, "HighLight");
+        const GPointer<apt::Value> unhighlight = Member(model, "UnHighLight");
+        const GPointer<apt::Value> button = clip.As<apt::Value>();
+        return frame && highlight && unhighlight && script.SetMember(button, "movieClip", button) && script.SetMember(button, "HighlightFrame", frame) && script.SetMember(button, "HighLight", highlight) && script.SetMember(button, "UnHighLight", unhighlight);
     }
 
-    void MenuScript::link(GPointer<apt::Value> above, GPointer<apt::Value> below)
+    void MenuScript::Link(GPointer<apt::Value> above, GPointer<apt::Value> below)
     {
         if (above && below)
         {
-            m_Script.setMember(above, "buttonDown", below);
-            m_Script.setMember(below, "buttonUp", above);
+            script.SetMember(above, "buttonDown", below);
+            script.SetMember(below, "buttonUp", above);
         }
     }
 
-    bool MenuScript::setFocus(GPointer<apt::Value> button)
+    bool MenuScript::SetFocus(GPointer<apt::Value> button)
     {
-        const GPointer<const char> path = apt::NameTable::text(m_Texts.intern(MenuPath));
-        const GPointer<const char> method = apt::NameTable::text(m_Texts.intern("SetFocusButton"));
+        const GPointer<const char> path = apt::NameTable::Text(texts.Intern(MenuPath));
+        const GPointer<const char> method = apt::NameTable::Text(texts.Intern("SetFocusButton"));
         if (!black::AptCallFunctionWithValues || !button || !path || !method)
         {
             return false;
@@ -84,26 +84,26 @@ namespace foundry::ui
         return true;
     }
 
-    void MenuScript::playChange()
+    void MenuScript::PlayChange()
     {
-        m_Script.call(MenuPath, "PlayChangeSound");
+        script.Call(MenuPath, "PlayChangeSound");
     }
 
-    void MenuScript::playBack()
+    void MenuScript::PlayBack()
     {
-        m_Script.call(MenuPath, "PlayBackSound");
+        script.Call(MenuPath, "PlayBackSound");
     }
 
-    void MenuScript::playError()
+    void MenuScript::PlayError()
     {
-        m_Script.call(MenuPath, "PlayErrorSound");
+        script.Call(MenuPath, "PlayErrorSound");
     }
 
-    void MenuScript::runActions()
+    void MenuScript::RunActions()
     {
-        if (const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current(); pool && apt::AnimationPool::runActions)
+        if (const GPointer<apt::AnimationPool> pool = apt::AnimationPool::GetCurrent(); pool && apt::AnimationPool::RunActions)
         {
-            apt::AnimationPool::runActions(pool);
+            apt::AnimationPool::RunActions(pool);
         }
     }
 }

@@ -35,18 +35,18 @@ namespace foundry::ui::screens
 
         // Publishes TitleMenuBuilding with the set's buttons, then makes the menu of what
         // the handlers leave. QUIT asks confirmations, whose YES calls exit.
-        static std::unique_ptr<PageScene> make(events::EventBus& events, TitleMenuSet set, std::shared_ptr<Confirmations> confirmations, std::function<void()> exit);
+        static std::unique_ptr<PageScene> Make(events::EventBus& events, TitleMenuSet set, std::shared_ptr<Confirmations> confirmations, std::function<void()> exit);
 
-        TitleMenuScene(std::vector<MenuButton> buttons, std::size_t focus, MenuCallback quit);
+        TitleMenuScene(std::vector<MenuButton> menuButtons, std::size_t initialFocus, MenuCallback quitHandler);
 
-        void prepare(black::FrontEnd& frontEnd) override;
+        void Prepare(black::FrontEnd& frontEnd) override;
 
     protected:
-        bool confirm(black::FrontEnd& frontEnd, std::size_t row) override;
-        bool goBack(black::FrontEnd& frontEnd) override;
+        bool Confirm(black::FrontEnd& frontEnd, std::size_t row) override;
+        bool GoBack(black::FrontEnd& frontEnd) override;
 
     private:
-        std::vector<MenuButton> m_Buttons;
-        MenuCallback m_Quit;
+        std::vector<MenuButton> buttons;
+        MenuCallback quit;
     };
 }

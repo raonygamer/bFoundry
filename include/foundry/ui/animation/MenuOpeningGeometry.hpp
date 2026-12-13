@@ -26,9 +26,9 @@ namespace foundry::ui::animation
         // Places the markers in holder, the clip of the page's rows, around rows: rows width
         // times the selector's row wide, and, in stageSpace, placed in the stage's units, the
         // markers shown, rather than fitted to the selector laid out.
-        void update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, float width = 1.f, bool stageSpace = false);
-        // Places the flash clip over row.
-        void alignFlash(const MenuFrame& frame, GPointer<apt::CIH> clip, GPointer<apt::CIH> row) const;
+        void Update(const MenuFrame& frame, const SelectorLayout& selector, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, float width = 1.f, bool stageSpace = false);
+        // Places the flash clip over rowClip.
+        void AlignFlash(const MenuFrame& frame, GPointer<apt::CIH> clip, GPointer<apt::CIH> rowClip) const;
 
     private:
         struct Point
@@ -45,17 +45,17 @@ namespace foundry::ui::animation
             std::vector<Point> Positions;
             MenuSweepAxis Horizontal, Vertical;
 
-            void fitEdges(float strokeWeight);
+            void FitEdges(float strokeWeight);
         };
 
-        apt::Bounds rowBounds(GPointer<apt::CIH> row) const;
+        apt::Bounds RowBounds(GPointer<apt::CIH> rowClip) const;
 
-        std::uint32_t m_LastSearchFrame = UINT32_MAX;
+        std::uint32_t lastSearchFrame = UINT32_MAX;
         // The holder's axes, from the selector's space.
-        std::array<float, 4> m_Axes = { 1.f, 0.f, 0.f, 1.f };
+        std::array<float, 4> axes = { 1.f, 0.f, 0.f, 1.f };
         // A row's extent as the selector's box covers it, and as placed in the holder.
-        apt::Bounds m_Row = {};
-        apt::Bounds m_Target = {};
-        std::array<Track, 2> m_Tracks = {};
+        apt::Bounds row = {};
+        apt::Bounds target = {};
+        std::array<Track, 2> tracks = {};
     };
 }

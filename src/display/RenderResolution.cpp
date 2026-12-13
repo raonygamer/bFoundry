@@ -7,28 +7,28 @@
 
 namespace foundry::display
 {
-    void RenderResolution::setPercent(std::int32_t percent) noexcept
+    void RenderResolution::SetPercent(std::int32_t requested) noexcept
     {
-        m_Percent = std::clamp(percent, LeastPercent, MostPercent);
-        m_Presentation.setRenderResolution(static_cast<std::uint32_t>(m_Percent));
+        percent = std::clamp(requested, LeastPercent, MostPercent);
+        presentation.SetRenderResolution(static_cast<std::uint32_t>(percent));
     }
 
-    void RenderResolution::step(int steps) noexcept
+    void RenderResolution::Step(int steps) noexcept
     {
-        constexpr std::int32_t Count = (MostPercent - LeastPercent) / Step + 1;
-        const std::int32_t index = (m_Percent - LeastPercent) / Step;
-        setPercent(LeastPercent + Step * (((index + steps) % Count + Count) % Count));
+        constexpr std::int32_t Count = (MostPercent - LeastPercent) / PercentStep + 1;
+        const std::int32_t index = (percent - LeastPercent) / PercentStep;
+        SetPercent(LeastPercent + PercentStep * (((index + steps) % Count + Count) % Count));
     }
 
-    std::string RenderResolution::label() const
+    std::string RenderResolution::GetLabel() const
     {
         // The height rendered at, short enough to read beside the label in the preview's
         // narrowed window.
-        const std::uint32_t height = m_Presentation.outputSize()[1];
+        const std::uint32_t height = presentation.GetOutputSize()[1];
         if (height == 0)
         {
-            return std::format("{}%", m_Percent);
+            return std::format("{}%", percent);
         }
-        return std::format("{}% ({}p)", m_Percent, static_cast<std::uint64_t>(height) * static_cast<std::uint64_t>(m_Percent) / 100);
+        return std::format("{}% ({}p)", percent, static_cast<std::uint64_t>(height) * static_cast<std::uint64_t>(percent) / 100);
     }
 }

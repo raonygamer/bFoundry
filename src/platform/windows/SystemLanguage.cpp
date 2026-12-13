@@ -5,7 +5,7 @@
 
 namespace foundry::platform
 {
-    std::string systemLanguage()
+    std::string GetSystemLanguage()
     {
         wchar_t locale[LOCALE_NAME_MAX_LENGTH] = {};
         if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), locale, LOCALE_NAME_MAX_LENGTH, 0) == 0)

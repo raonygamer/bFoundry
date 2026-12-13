@@ -46,20 +46,20 @@ namespace foundry::text
         FontFace& operator=(const FontFace&) = delete;
 
         // The face in bytes, or none where FreeType cannot read it.
-        static std::unique_ptr<FontFace> load(std::vector<std::uint8_t> bytes);
+        static std::unique_ptr<FontFace> Load(std::vector<std::uint8_t> bytes);
 
         // The glyph of a character with ink; false for none.
-        bool glyph(char32_t character, GlyphInk& ink) const;
+        bool Glyph(char32_t character, GlyphInk& ink) const;
         // A glyph's outline as quadratic segments, each contour closed; false where it has
         // none.
-        bool curves(std::uint16_t index, std::vector<Quadratic>& segments) const;
+        bool Curves(std::uint16_t index, std::vector<Quadratic>& segments) const;
 
     private:
         struct Handles;
 
-        explicit FontFace(std::vector<std::uint8_t> bytes);
+        explicit FontFace(std::vector<std::uint8_t> contents);
 
-        std::vector<std::uint8_t> m_Bytes;
-        std::unique_ptr<Handles> m_Handles;
+        std::vector<std::uint8_t> bytes;
+        std::unique_ptr<Handles> handles;
     };
 }

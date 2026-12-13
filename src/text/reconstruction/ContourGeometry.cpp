@@ -5,12 +5,12 @@ namespace foundry::text
 {
     namespace
     {
-        PolygonVertex asPoint(OutlinePoint p)
+        PolygonVertex AsPoint(OutlinePoint p)
         {
             return { p.X, p.Y };
         }
 
-        bool contains(const Ring& ring, PolygonVertex p)
+        bool Contains(const Ring& ring, PolygonVertex p)
         {
             bool inside = false;
             for (std::size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++)
@@ -22,46 +22,46 @@ namespace foundry::text
             return inside;
         }
 
-        bool intersects(PolygonVertex a, PolygonVertex b, PolygonVertex c, PolygonVertex d)
+        bool Intersects(PolygonVertex a, PolygonVertex b, PolygonVertex c, PolygonVertex d)
         {
             if (std::max(a.X, b.X) < std::min(c.X, d.X) || std::max(c.X, d.X) < std::min(a.X, b.X) || std::max(a.Y, b.Y) < std::min(c.Y, d.Y) || std::max(c.Y, d.Y) < std::min(a.Y, b.Y))
                 return false;
             auto s = b - a, t = d - c;
-            return s.cross(c - a) * s.cross(d - a) <= 0 && t.cross(a - c) * t.cross(b - c) <= 0;
+            return s.Cross(c - a) * s.Cross(d - a) <= 0 && t.Cross(a - c) * t.Cross(b - c) <= 0;
         }
 
     }
 
-    void ContourGeometry::appendSpan(Ring& points, PolygonVertex a, PolygonVertex b, PolygonVertex c, bool curve, double spacing)
+    void ContourGeometry::AppendSpan(Ring& points, PolygonVertex a, PolygonVertex b, PolygonVertex c, bool curve, double spacing)
     {
-        double arc = (b - a).length() + (c - b).length();
+        double arc = (b - a).GetLength() + (c - b).GetLength();
         int count = std::max(1, int(std::ceil(arc / spacing)));
         for (int j = 0; j < count; ++j)
         {
             double t = double(j) / count, s = 1. - t;
             auto p = curve ? a * (s * s) + b * (2 * s * t) + c * (t * t) : a * s + c * t;
-            if (points.empty() || (p - points.back()).length() > .015)
+            if (points.empty() || (p - points.back()).GetLength() > .015)
                 points.push_back(p);
         }
     }
 
-    Ring ContourGeometry::flatten(const Contour& contour, double spacing)
+    Ring ContourGeometry::Flatten(const Contour& contour, double spacing)
     {
         Ring points;
-        auto a = asPoint(contour.front());
+        auto a = AsPoint(contour.front());
         for (size_t i = 1; i <= contour.size(); ++i)
         {
             const auto& command = contour[i % contour.size()];
-            auto b = asPoint(command);
+            auto b = AsPoint(command);
             const bool curve = !command.OnCurve;
-            auto c = curve ? asPoint(contour[++i % contour.size()]) : b;
-            appendSpan(points, a, b, c, curve, spacing);
+            auto c = curve ? AsPoint(contour[++i % contour.size()]) : b;
+            AppendSpan(points, a, b, c, curve, spacing);
             a = c;
         }
         return points;
     }
 
-    bool ContourGeometry::preservesTopology(const Polygons& paths, const Outline& original)
+    bool ContourGeometry::PreservesTopology(const Polygons& paths, const Outline& original)
     {
         for (std::size_t i = 0; i < paths.size(); ++i)
         {
@@ -74,11 +74,11 @@ namespace foundry::text
                     {
                         if (i == j && (v == u + 1 || (u == 0 && v + 1 == a.size())))
                             continue;
-                        if (intersects(a[u], a[(u + 1) % a.size()], b[v], b[(v + 1) % b.size()]))
+                        if (Intersects(a[u], a[(u + 1) % a.size()], b[v], b[(v + 1) % b.size()]))
                             return false;
                     }
-                if (i != j && (contains(a, b.front()) != contains(flatten(original[i]), asPoint(original[j].front())) ||
-                               contains(b, a.front()) != contains(flatten(original[j]), asPoint(original[i].front()))))
+                if (i != j && (Contains(a, b.front()) != Contains(Flatten(original[i]), AsPoint(original[j].front())) ||
+                               Contains(b, a.front()) != Contains(Flatten(original[j]), AsPoint(original[i].front()))))
                     return false;
             }
         }

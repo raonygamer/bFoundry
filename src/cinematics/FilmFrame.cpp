@@ -39,35 +39,35 @@ namespace foundry::cinematics
         constexpr float Narrow = 4.f / 3.f;
         constexpr float Wide = 16.f / 9.f;
 
-        std::atomic<FilmScale> s_Scale = FilmScale::Fill;
+        std::atomic<FilmScale> Scale = FilmScale::Fill;
 
         // Scales the span from first to last about its middle.
-        void scale(float& first, float& last, float factor)
+        void ScaleSpan(float& first, float& last, float factor)
         {
             const float middle = std::midpoint(first, last);
             first = middle + (first - middle) * factor;
             last = middle + (last - middle) * factor;
         }
 
-        void submitFilm(bjit::hook::InstructionContext& context)
+        void OnSubmitFilm(bjit::hook::InstructionContext& context)
         {
-            const black::Display* const display = black::Display::get();
+            const black::Display* const display = black::Display::Get();
             const float aspect = display && display->Aspect > 0.f ? display->Aspect : Narrow;
             // Past 4:3, with some slack for rounding.
             if (aspect <= 1.34f)
             {
                 return;
             }
-            const black::FrontEndState* const state = black::FrontEndState::get();
+            const black::FrontEndState* const state = black::FrontEndState::Get();
             const std::uint32_t film = state ? state->Film : black::FrontEnd::FilmCount;
-            const black::FilmEntry* const films = black::FrontEnd::films.get();
+            const black::FilmEntry* const films = black::FrontEnd::Films.Get();
             float x = Narrow / aspect;
             float y = 1.f;
             if (film < black::FrontEnd::FilmCount && films[film].Background)
             {
                 x = std::min(1.f, Wide / aspect);
             }
-            else if (film != LogoFilm && s_Scale.load(std::memory_order_relaxed) == FilmScale::Fill)
+            else if (film != LogoFilm && Scale.load(std::memory_order_relaxed) == FilmScale::Fill)
             {
                 // The frame's width, the film's height growing alike.
                 y = 1.f / x;
@@ -76,33 +76,33 @@ namespace foundry::cinematics
             auto* batch = bjit::guest::ToPointer<FilmBatch>(context.GetRegister(bjit::guest::Register::ESP));
             if (x != 1.f)
             {
-                scale(batch->Left, batch->Right, x);
+                ScaleSpan(batch->Left, batch->Right, x);
             }
             if (y != 1.f)
             {
-                scale(batch->Top, batch->Bottom, y);
+                ScaleSpan(batch->Top, batch->Bottom, y);
             }
         }
     }
 
-    bool fitFilms(HookGroup& hooks)
+    bool FitFilms(HookGroup& hooks)
     {
         constexpr std::array Sites = { SubmitFilm };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "fitting the films to the frame", Sites))
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "fitting the films to the frame", Sites))
         {
             return false;
         }
-        hooks.hookInstruction(SubmitFilm.Address, &submitFilm);
+        hooks.HookInstruction(SubmitFilm.Address, &OnSubmitFilm);
         return true;
     }
 
-    void setFilmScale(FilmScale scale) noexcept
+    void SetFilmScale(FilmScale scale) noexcept
     {
-        s_Scale = scale;
+        Scale = scale;
     }
 
-    FilmScale filmScale() noexcept
+    FilmScale GetFilmScale() noexcept
     {
-        return s_Scale;
+        return Scale;
     }
 }

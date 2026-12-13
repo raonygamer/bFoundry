@@ -35,7 +35,7 @@ namespace foundry::ui::options::pages
     // Filled by mods, such as ray tracing; it shows once one adds a row.
     inline constexpr SharedPage Graphics = { "graphics", "GRAPHICS", 2 };
 
-    // A tab for each mod that has settings, as OptionCatalog::modTab adds them; listed
+    // A tab for each mod that has settings, as OptionCatalog::ModTab adds them; listed
     // without any, below the game's own entries.
     inline constexpr SharedPage ModSettings = { "mod-settings", "MOD SETTINGS", 900 };
     // The installed mods, a full-screen scene in place of rows.

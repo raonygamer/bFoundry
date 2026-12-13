@@ -53,7 +53,7 @@ namespace foundry::ui
     {
     public:
         // Takes the movie's name as the front end loads it, in title memory, for the game's
-        // lookups (black::FrontEnd::findMovie): its "_wide" one on a widescreen TV where the
+        // lookups (black::FrontEnd::FindMovie): its "_wide" one on a widescreen TV where the
         // movie has one. May make none, as where what its scene draws from is not loaded:
         // the movie then loads as before.
         using Factory = std::function<std::unique_ptr<PageScene>(GPointer<const char> movie)>;
@@ -63,7 +63,7 @@ namespace foundry::ui
         static constexpr std::uint32_t LevelCount = 8;
 
         // All outlive it.
-        FrontEndPageRegistry(bjit::guest::Machine& recompiler, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& scenes, events::EventBus& events);
+        FrontEndPageRegistry(bjit::guest::Machine& machine, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& sceneManager, events::EventBus& eventBus);
         FrontEndPageRegistry(const FrontEndPageRegistry&) = delete;
         FrontEndPageRegistry& operator=(const FrontEndPageRegistry&) = delete;
         ~FrontEndPageRegistry();
@@ -71,29 +71,29 @@ namespace foundry::ui
         // Shows what factory makes in place of movie, by its name as the front end loads it,
         // as "PressStart" or "loading_screen", case ignored, from the next time the front end
         // loads it; replaces the factory movie had. The movie is not loaded, wide or not.
-        void replace(std::string movie, Factory factory);
+        void Replace(std::string movie, Factory factory);
         // Gives movie back from the next time it loads, taking its scene off where it shows:
         // false where it had no factory. A mod that is reloadable removes its scenes in its
         // Stop.
-        bool remove(std::string_view movie);
+        bool Remove(std::string_view movie);
 
         // Whether movie has a scene in place of it.
-        bool replaced(std::string_view movie) const noexcept;
+        bool IsReplaced(std::string_view movie) const noexcept;
 
         // While set, every movie loads as the game has it, its scene made in its place no
         // longer: for comparing them. From the next movie loaded.
-        void setBypassed(bool bypassed) noexcept
+        void SetBypassed(bool bypassing) noexcept
         {
-            m_Bypassed = bypassed;
+            bypassed = bypassing;
         }
 
-        bool bypassed() const noexcept
+        bool IsBypassed() const noexcept
         {
-            return m_Bypassed;
+            return bypassed;
         }
 
         // The scene shown at level, or null.
-        PageScene* shown(std::uint32_t level = PageLevel) const noexcept;
+        PageScene* Shown(std::uint32_t level = PageLevel) const noexcept;
 
     private:
         struct Entry
@@ -111,30 +111,30 @@ namespace foundry::ui
             bool Prepared = false;
         };
 
-        const Entry* find(std::string_view movie) const noexcept;
+        const Entry* Find(std::string_view movie) const noexcept;
         // As movie, loaded, the name at loaded, loads into level: whether a scene shows in its
         // place.
-        bool load(std::uint32_t level, std::string_view movie, GPointer<const char> loaded);
-        void update(black::FrontEnd& frontEnd);
+        bool Load(std::uint32_t level, std::string_view movie, GPointer<const char> loaded);
+        void Update(black::FrontEnd& frontEnd);
         // As the front end lets the page go: its scene plays out, and the front end waits.
-        void leave(black::FrontEnd& frontEnd);
-        void frameEnded();
+        void Leave(black::FrontEnd& frontEnd);
+        void FrameEnded();
         // Takes the level's scene off; let go, it plays out first, where it does.
-        void takeOff(Level& level, bool letGo = false);
-        void takeOff(PageScene* shown);
-        bool alive(const PageScene* shown) const noexcept;
+        void TakeOff(Level& level, bool letGo = false);
+        void TakeOff(PageScene* shown);
+        bool IsAlive(const PageScene* shown) const noexcept;
 
-        scene::SceneManager& m_Scenes;
-        events::EventBus& m_Events;
-        std::vector<Entry> m_Entries;
-        std::array<Level, LevelCount> m_Levels;
+        scene::SceneManager& scenes;
+        events::EventBus& events;
+        std::vector<Entry> entries;
+        std::array<Level, LevelCount> levels;
         // Scenes let go that play out, taken off once they have.
-        std::vector<PageScene*> m_Leaving;
+        std::vector<PageScene*> leaving;
         // Whether the front end waits for them: Leaving held at PlayingOut.
-        bool m_HoldingLeave = false;
-        bool m_Bypassed = false;
+        bool holdingLeave = false;
+        bool bypassed = false;
         // Last, so that its hooks go first.
-        hooks::OwnedHookGroup m_Hooks;
+        hooks::OwnedHookGroup hooks;
     };
 
     // Published on the title's thread as the registry has made a scene in place of a movie,

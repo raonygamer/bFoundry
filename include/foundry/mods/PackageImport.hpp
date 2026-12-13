@@ -27,7 +27,7 @@ namespace foundry::mods
     public:
         // Reads file into a folder in mods, checked against the mods installed beside
         // runtime and the choices in preferences. Any thread.
-        static std::unique_ptr<PackageImport> prepare(const std::filesystem::path& file, const std::filesystem::path& mods, const Manifest& runtime, const ModPreferences& preferences);
+        static std::unique_ptr<PackageImport> Prepare(const std::filesystem::path& file, const std::filesystem::path& mods, const Manifest& runtime, const ModPreferences& preferences);
 
         ~PackageImport();
         PackageImport(const PackageImport&) = delete;
@@ -35,20 +35,20 @@ namespace foundry::mods
 
         // Whether it replaces mods installed, or is a .bpack, which the player confirms
         // after reading summary first.
-        bool needsConfirmation() const noexcept
+        bool NeedsConfirmation() const noexcept
         {
-            return m_Confirm;
+            return confirm;
         }
 
         // What it does, a line each.
-        const std::vector<std::string>& summary() const noexcept
+        const std::vector<std::string>& GetSummary() const noexcept
         {
-            return m_Summary;
+            return summary;
         }
 
         // Installs the mods, and keeps the choices in preferences, where neither the mods
         // installed nor the choices changed since it was read: how many it installed.
-        std::uint32_t commit(ModPreferences& preferences);
+        std::uint32_t Commit(ModPreferences& preferences);
 
     private:
         struct Item
@@ -59,22 +59,22 @@ namespace foundry::mods
             std::filesystem::path Target;
         };
 
-        PackageImport(const std::filesystem::path& mods, const Manifest& runtime);
-        void stage(const std::filesystem::path& archive);
-        void compare(const ModPreferences& preferences);
+        PackageImport(const std::filesystem::path& modsFolder, const Manifest& ownManifest);
+        void Stage(const std::filesystem::path& archive);
+        void Compare(const ModPreferences& preferences);
 
-        std::filesystem::path m_Mods;
-        std::filesystem::path m_Stage;
-        Manifest m_Runtime;
-        std::vector<Item> m_Items;
-        std::vector<std::string> m_Summary;
-        std::map<std::string, InstalledMod> m_Current;
-        ModPreferences m_Chosen;
-        std::set<std::string> m_UUIDs;
-        std::set<std::string> m_IDs;
+        std::filesystem::path mods;
+        std::filesystem::path stage;
+        Manifest runtime;
+        std::vector<Item> items;
+        std::vector<std::string> summary;
+        std::map<std::string, InstalledMod> current;
+        ModPreferences chosen;
+        std::set<std::string> uuids;
+        std::set<std::string> ids;
         // What its files may take, in all.
-        std::uint64_t m_Remaining = 16ull << 30;
-        bool m_Confirm = false;
-        bool m_Committed = false;
+        std::uint64_t remaining = 16ull << 30;
+        bool confirm = false;
+        bool committed = false;
     };
 }

@@ -19,30 +19,30 @@ namespace foundry::display
     public:
         static constexpr std::int32_t LeastPercent = 20;
         static constexpr std::int32_t MostPercent = 200;
-        static constexpr std::int32_t Step = 5;
+        static constexpr std::int32_t PercentStep = 5;
         static constexpr std::int32_t DefaultPercent = 100;
 
-        explicit RenderResolution(runner::Presentation& presentation) noexcept :
-            m_Presentation(presentation)
+        explicit RenderResolution(runner::Presentation& presenter) noexcept :
+            presentation(presenter)
         {
         }
 
-        std::int32_t percent() const noexcept
+        std::int32_t GetPercent() const noexcept
         {
-            return m_Percent;
+            return percent;
         }
 
         // Sets the percent, clamped, and has bRunner render at it from the next frame on.
-        void setPercent(std::int32_t percent) noexcept;
+        void SetPercent(std::int32_t requested) noexcept;
 
-        // Moves the percent by steps of Step, wrapping around past either end.
-        void step(int steps) noexcept;
+        // Moves the percent by steps of PercentStep, wrapping around past either end.
+        void Step(int steps) noexcept;
 
         // The percent and the size it renders at now, as "100% (2560x1440)".
-        std::string label() const;
+        std::string GetLabel() const;
 
     private:
-        runner::Presentation& m_Presentation;
-        std::int32_t m_Percent = DefaultPercent;
+        runner::Presentation& presentation;
+        std::int32_t percent = DefaultPercent;
     };
 }

@@ -2,53 +2,53 @@
 
 #include <algorithm>
 #include <format>
-#include <foundry/text/Utf8.hpp>
+#include <foundry/text/UTF8.hpp>
 #include <vector>
 
 namespace foundry::i18n
 {
     namespace
     {
-        bool alpha(char c) noexcept
+        bool IsAlpha(char c) noexcept
         {
             return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
         }
 
-        bool digit(char c) noexcept
+        bool IsDigit(char c) noexcept
         {
             return c >= '0' && c <= '9';
         }
 
-        char lower(char c) noexcept
+        char Lower(char c) noexcept
         {
             return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;
         }
 
-        char upperASCII(char c) noexcept
+        char UpperASCII(char c) noexcept
         {
             return c >= 'a' && c <= 'z' ? static_cast<char>(c - 32) : c;
         }
 
-        bool all(std::string_view text, bool (*test)(char) noexcept)
+        bool All(std::string_view text, bool (*test)(char) noexcept)
         {
             return std::ranges::all_of(text, test);
         }
 
-        bool alphanumeric(char c) noexcept
+        bool IsAlphanumeric(char c) noexcept
         {
-            return alpha(c) || digit(c);
+            return IsAlpha(c) || IsDigit(c);
         }
 
         // One code point of text at position, which it moves past.
-        char32_t decode(std::string_view text, std::size_t& position) noexcept
+        char32_t Decode(std::string_view text, std::size_t& position) noexcept
         {
             std::string_view rest = text.substr(position);
-            const char32_t code = text::nextCodePoint(rest);
+            const char32_t code = text::NextCodePoint(rest);
             position = text.size() - rest.size();
             return code;
         }
 
-        void encode(std::string& text, char32_t value)
+        void Encode(std::string& text, char32_t value)
         {
             if (value < 0x80)
             {
@@ -74,7 +74,7 @@ namespace foundry::i18n
             }
         }
 
-        char32_t upperLetter(char32_t c) noexcept
+        char32_t UpperLetter(char32_t c) noexcept
         {
             if (c >= U'a' && c <= U'z')
             {
@@ -104,7 +104,7 @@ namespace foundry::i18n
         }
     }
 
-    std::string Message::canonical(std::string_view tag)
+    std::string Message::Canonical(std::string_view tag)
     {
         std::vector<std::string> parts;
         std::size_t start = 0;
@@ -114,7 +114,7 @@ namespace foundry::i18n
             parts.emplace_back(tag.substr(start, end - start));
             start = end + 1;
         }
-        if (parts.empty() || parts.front().size() < 2 || parts.front().size() > 8 || !all(parts.front(), alpha))
+        if (parts.empty() || parts.front().size() < 2 || parts.front().size() > 8 || !All(parts.front(), IsAlpha))
         {
             return {};
         }
@@ -122,20 +122,20 @@ namespace foundry::i18n
         for (std::size_t index = 0; index < parts.size(); ++index)
         {
             std::string& part = parts[index];
-            if (part.empty() || part.size() > 8 || !all(part, alphanumeric))
+            if (part.empty() || part.size() > 8 || !All(part, IsAlphanumeric))
             {
                 return {};
             }
-            std::ranges::transform(part, part.begin(), lower);
+            std::ranges::transform(part, part.begin(), Lower);
             if (index > 0)
             {
-                if (part.size() == 4 && all(part, alpha) && index == 1)
+                if (part.size() == 4 && All(part, IsAlpha) && index == 1)
                 {
-                    part[0] = upperASCII(part[0]);
+                    part[0] = UpperASCII(part[0]);
                 }
-                else if ((part.size() == 2 && all(part, alpha)) || (part.size() == 3 && all(part, digit)))
+                else if ((part.size() == 2 && All(part, IsAlpha)) || (part.size() == 3 && All(part, IsDigit)))
                 {
-                    std::ranges::transform(part, part.begin(), upperASCII);
+                    std::ranges::transform(part, part.begin(), UpperASCII);
                 }
                 result += '-';
             }
@@ -144,7 +144,7 @@ namespace foundry::i18n
         return result == "und" ? std::string() : result;
     }
 
-    std::optional<std::string> Message::format(std::string_view pattern, std::span<const MessageArgument> arguments)
+    std::optional<std::string> Message::Format(std::string_view pattern, std::span<const MessageArgument> arguments)
     {
         for (std::size_t i = 0; i < arguments.size(); ++i)
         {
@@ -202,19 +202,19 @@ namespace foundry::i18n
         return result;
     }
 
-    std::string Message::upper(std::string_view text)
+    std::string Message::Upper(std::string_view text)
     {
         std::string result;
         result.reserve(text.size());
         for (std::size_t position = 0; position < text.size();)
         {
-            const char32_t c = decode(text, position);
+            const char32_t c = Decode(text, position);
             if (c == 0xDF)
             {
                 result += "SS";
                 continue;
             }
-            encode(result, upperLetter(c));
+            Encode(result, UpperLetter(c));
         }
         return result;
     }

@@ -17,57 +17,57 @@ namespace foundry::ui::screens
 {
     using namespace scene;
 
-    NodeID box(NodeTree& tree, NodeID parent, std::string_view name, Point size)
+    NodeID Box(NodeTree& tree, NodeID parent, std::string_view name, Point size)
     {
-        const NodeID made = tree.create(parent, name);
-        Layout& layout = tree.editLayout(made);
-        layout.Width = Length::fixed(size.X);
-        layout.Height = Length::fixed(size.Y);
+        const NodeID made = tree.Create(parent, name);
+        Layout& layout = tree.EditLayout(made);
+        layout.Width = Length::Fixed(size.X);
+        layout.Height = Length::Fixed(size.Y);
         return made;
     }
 
-    NodeID placed(NodeTree& tree, NodeID parent, std::string_view name, Point corner, Point size, Point parentSize)
+    NodeID Placed(NodeTree& tree, NodeID parent, std::string_view name, Point corner, Point size, Point parentSize)
     {
-        const NodeID made = box(tree, parent, name, size);
-        tree.editLayout(made).Align = alignment(corner, size, parentSize);
+        const NodeID made = Box(tree, parent, name, size);
+        tree.EditLayout(made).Align = Alignment(corner, size, parentSize);
         return made;
     }
 
-    GameStringText::GameStringText(NodeID node, std::string_view name) noexcept :
-        m_Node(node),
-        m_ID(game::nameHash(name))
+    GameStringText::GameStringText(NodeID textNode, std::string_view name) noexcept :
+        node(textNode),
+        id(game::NameHash(name))
     {
     }
 
-    GameStringText::GameStringText(NodeID node, std::uint32_t id) noexcept :
-        m_Node(node),
-        m_ID(id)
+    GameStringText::GameStringText(NodeID textNode, std::uint32_t stringID) noexcept :
+        node(textNode),
+        id(stringID)
     {
     }
 
-    void GameStringText::refresh(NodeTree& tree)
+    void GameStringText::Refresh(NodeTree& tree)
     {
-        if (!black::StringTable::lookup || !black::StringTable::current)
+        if (!black::StringTable::Lookup || !black::StringTable::Current)
         {
             return;
         }
-        const bjit::guest::Address table = *black::StringTable::current;
-        const GPointer<const char> text = table != 0 ? black::StringTable::lookup(table, m_ID) : GPointer<const char>();
-        if (m_Read && text.address() == m_Shown)
+        const bjit::guest::Address table = *black::StringTable::Current;
+        const GPointer<const char> text = table != 0 ? black::StringTable::Lookup(table, id) : GPointer<const char>();
+        if (read && text.GetAddress() == shown)
         {
             return;
         }
-        Text* const shown = tree.edit<Text>(m_Node);
-        if (!shown)
+        Text* const shownText = tree.Edit<Text>(node);
+        if (!shownText)
         {
             return;
         }
-        m_Read = true;
-        m_Shown = text.address();
-        shown->Value = text ? std::string(text.get(), strnlen(text.get(), 256)) : std::string();
+        read = true;
+        shown = text.GetAddress();
+        shownText->Value = text ? std::string(text.Get(), strnlen(text.Get(), 256)) : std::string();
     }
 
-    GPointer<const char> nativeParameters(black::FrontEnd& frontEnd)
+    GPointer<const char> NativeParameters(black::FrontEnd& frontEnd)
     {
         if (frontEnd.CallPending != 0)
         {
@@ -78,44 +78,44 @@ namespace foundry::ui::screens
             parameter[0] = '0';
             parameter[1] = '\0';
         }
-        return GPointer<const char>::of(frontEnd.Parameters[0].data());
+        return GPointer<const char>::Of(frontEnd.Parameters[0].data());
     }
 
-    scene::RulerBlueprint ruler(scene::RulerType type)
+    scene::RulerBlueprint Ruler(scene::RulerType type)
     {
         scene::RulerBlueprint made;
         made.Type = type;
-        made.Tint = shaded(0xFFB7C2B0);
+        made.Tint = ShadedFromARGB(0xFFB7C2B0);
         return made;
     }
 
-    bjit::guest::Address texturePage(GPointer<const char> movie, std::uint32_t page)
+    bjit::guest::Address TexturePage(GPointer<const char> movie, std::uint32_t page)
     {
-        black::FrontEnd* const frontEnd = black::FrontEnd::get();
-        if (!frontEnd || !movie || !black::FrontEnd::findMovie)
+        black::FrontEnd* const frontEnd = black::FrontEnd::Get();
+        if (!frontEnd || !movie || !black::FrontEnd::FindMovie)
         {
             return 0;
         }
-        const GPointer<const black::ContainerEntry> entry = black::FrontEnd::findMovie(movie, GPointer<black::FrontEnd>::of(frontEnd));
-        return entry && entry->Movie && page < entry->Movie->PageCount ? entry->Movie->Pages[page].address() : 0;
+        const GPointer<const black::ContainerEntry> entry = black::FrontEnd::FindMovie(movie, GPointer<black::FrontEnd>::Of(frontEnd));
+        return entry && entry->Movie && page < entry->Movie->PageCount ? entry->Movie->Pages[page].GetAddress() : 0;
     }
 
-    bjit::guest::Address texturePage(std::string_view movie, std::uint32_t page)
+    bjit::guest::Address TexturePage(std::string_view movie, std::uint32_t page)
     {
         // On the title's thread.
-        static std::map<std::string, GPointer<char>, std::less<>> s_Names;
-        auto found = s_Names.find(movie);
-        if (found == s_Names.end())
+        static std::map<std::string, GPointer<char>, std::less<>> Names;
+        auto found = Names.find(movie);
+        if (found == Names.end())
         {
-            const GPointer<char> copy = GAllocator::allocate<char>(static_cast<std::uint32_t>(movie.size() + 1));
+            const GPointer<char> copy = GAllocator::Allocate<char>(static_cast<std::uint32_t>(movie.size() + 1));
             if (!copy)
             {
                 return 0;
             }
-            std::ranges::copy(movie, copy.get());
+            std::ranges::copy(movie, copy.Get());
             copy[static_cast<std::ptrdiff_t>(movie.size())] = '\0';
-            found = s_Names.emplace(std::string(movie), copy).first;
+            found = Names.emplace(std::string(movie), copy).first;
         }
-        return texturePage(GPointer<const char>(found->second), page);
+        return TexturePage(GPointer<const char>(found->second), page);
     }
 }

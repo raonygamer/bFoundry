@@ -1,7 +1,7 @@
 #include <foundry/text/NativeFont.hpp>
 
 #include <foundry/Logger.hpp>
-#include <foundry/text/Utf8.hpp>
+#include <foundry/text/UTF8.hpp>
 
 #include <runner/Presentation.hpp>
 
@@ -44,99 +44,99 @@ namespace foundry::text
         // Between glyphs on the image, so that filtering one does not reach the next.
         constexpr std::uint32_t Padding = 1;
 
-        std::uint64_t rasterKey(char32_t character, std::uint32_t ppem) noexcept
+        std::uint64_t RasterKey(char32_t character, std::uint32_t ppem) noexcept
         {
             return std::uint64_t{ ppem } << 32 | character;
         }
     }
 
-    std::unique_ptr<NativeFont> NativeFont::load(const std::filesystem::path& file)
+    std::unique_ptr<NativeFont> NativeFont::Load(const std::filesystem::path& file)
     {
         auto handles = std::make_unique<Handles>();
         std::ifstream stream(file, std::ios::binary);
         handles->Bytes.assign(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
         if (handles->Bytes.empty() || FT_Init_FreeType(&handles->Library) != 0 || FT_New_Memory_Face(handles->Library, handles->Bytes.data(), static_cast<FT_Long>(handles->Bytes.size()), 0, &handles->Face) != 0 || !FT_IS_SCALABLE(handles->Face))
         {
-            Logger::warn("text: native font {} not loaded", file.filename().string());
+            Logger::Warn("text: native font {} not loaded", file.filename().string());
             return nullptr;
         }
         return std::unique_ptr<NativeFont>(new NativeFont(std::move(handles)));
     }
 
-    NativeFont::NativeFont(std::unique_ptr<Handles> handles) :
-        m_Handles(std::move(handles))
+    NativeFont::NativeFont(std::unique_ptr<Handles> loaded) :
+        handles(std::move(loaded))
     {
-        const FT_Face face = m_Handles->Face;
-        m_UnitsPerEm = static_cast<float>(face->units_per_EM);
-        const float ascent = static_cast<float>(face->ascender);
+        const FT_Face face = handles->Face;
+        unitsPerEm = static_cast<float>(face->units_per_EM);
+        const float ascender = static_cast<float>(face->ascender);
         const float descent = static_cast<float>(-face->descender);
-        m_Line = std::max(ascent + descent, 1.f) / m_UnitsPerEm;
-        m_Ascent = ascent / m_UnitsPerEm;
+        line = std::max(ascender + descent, 1.f) / unitsPerEm;
+        ascent = ascender / unitsPerEm;
         const auto* os2 = static_cast<const TT_OS2*>(FT_Get_Sfnt_Table(face, FT_SFNT_OS2));
-        m_CapitalHeight = (os2 && os2->sCapHeight > 0 ? static_cast<float>(os2->sCapHeight) : ascent * 0.7f) / m_UnitsPerEm;
-        clearImage(FirstImage);
-        Logger::info("text: native font {} {}", face->family_name ? face->family_name : "?", face->style_name ? face->style_name : "");
+        capitalHeight = (os2 && os2->sCapHeight > 0 ? static_cast<float>(os2->sCapHeight) : ascender * 0.7f) / unitsPerEm;
+        ClearImage(FirstImage);
+        Logger::Info("text: native font {} {}", face->family_name ? face->family_name : "?", face->style_name ? face->style_name : "");
     }
 
     NativeFont::~NativeFont()
     {
-        if (m_Image != 0)
+        if (image != 0)
         {
-            m_Presentation->destroyNativeImage(m_Image);
+            presentation->DestroyNativeImage(image);
         }
     }
 
-    float NativeFont::advance(char32_t character) const
+    float NativeFont::Advance(char32_t character) const
     {
-        if (const auto found = m_Advances.find(character); found != m_Advances.end())
+        if (const auto found = advances.find(character); found != advances.end())
         {
             return found->second;
         }
         FT_Fixed units = 0;
-        const FT_UInt index = FT_Get_Char_Index(m_Handles->Face, character);
-        FT_Get_Advance(m_Handles->Face, index, FT_LOAD_NO_SCALE, &units);
-        const float advance = static_cast<float>(units) / m_UnitsPerEm;
-        m_Advances.emplace(character, advance);
+        const FT_UInt index = FT_Get_Char_Index(handles->Face, character);
+        FT_Get_Advance(handles->Face, index, FT_LOAD_NO_SCALE, &units);
+        const float advance = static_cast<float>(units) / unitsPerEm;
+        advances.emplace(character, advance);
         return advance;
     }
 
-    float NativeFont::measure(std::string_view text, float size) const
+    float NativeFont::Measure(std::string_view text, float size) const
     {
-        // A line of size holds m_Line ems.
-        const float em = size / m_Line;
+        // A line of size holds line ems.
+        const float em = size / line;
         float width = 0.f;
         while (!text.empty())
         {
-            width += advance(nextCodePoint(text)) * em;
+            width += Advance(NextCodePoint(text)) * em;
         }
         return width;
     }
 
-    NativeFont::Capitals NativeFont::capitals(float size) const
+    NativeFont::Capitals NativeFont::GetCapitals(float size) const
     {
-        const float em = size / m_Line;
-        return { (m_Ascent - m_CapitalHeight) * em, m_CapitalHeight * em };
+        const float em = size / line;
+        return { (ascent - capitalHeight) * em, capitalHeight * em };
     }
 
-    void NativeFont::layout(std::string_view text, float size, float pixels, std::vector<NativeGlyph>& glyphs)
+    void NativeFont::Layout(std::string_view text, float size, float pixels, std::vector<NativeGlyph>& glyphs)
     {
         if (pixels <= 0.f)
         {
             return;
         }
-        const float em = size / m_Line;
+        const float em = size / line;
         const auto ppem = static_cast<std::uint32_t>(std::lround(em * pixels * 64.f));
         if (ppem < 64)
         {
             return;
         }
         // The baseline on a whole pixel.
-        const float baseline = std::round(m_Ascent * em * pixels);
+        const float baseline = std::round(ascent * em * pixels);
         float pen = 0.f;
         while (!text.empty())
         {
-            const char32_t character = nextCodePoint(text);
-            if (const Raster* const glyph = raster(character, ppem); glyph && glyph->Width != 0)
+            const char32_t character = NextCodePoint(text);
+            if (const Raster* const glyph = GetRaster(character, ppem); glyph && glyph->Width != 0)
             {
                 const float left = std::round(pen) + static_cast<float>(glyph->Left);
                 const float top = baseline - static_cast<float>(glyph->Top);
@@ -151,25 +151,25 @@ namespace foundry::text
                     .V1 = static_cast<float>(glyph->Y + glyph->Height),
                 });
             }
-            pen += advance(character) * em * pixels;
+            pen += Advance(character) * em * pixels;
         }
     }
 
-    const NativeFont::Raster* NativeFont::raster(char32_t character, std::uint32_t ppem)
+    const NativeFont::Raster* NativeFont::GetRaster(char32_t character, std::uint32_t ppem)
     {
-        const std::uint64_t key = rasterKey(character, ppem);
-        if (const auto found = m_Rasters.find(key); found != m_Rasters.end())
+        const std::uint64_t key = RasterKey(character, ppem);
+        if (const auto found = rasters.find(key); found != rasters.end())
         {
             return &found->second;
         }
-        const FT_Face face = m_Handles->Face;
-        if (m_Handles->Ppem != ppem)
+        const FT_Face face = handles->Face;
+        if (handles->Ppem != ppem)
         {
             if (FT_Set_Char_Size(face, 0, static_cast<FT_F26Dot6>(ppem), 72, 72) != 0)
             {
                 return nullptr;
             }
-            m_Handles->Ppem = ppem;
+            handles->Ppem = ppem;
         }
         if (FT_Load_Char(face, character, FT_LOAD_RENDER | FT_LOAD_TARGET_LIGHT) != 0)
         {
@@ -181,7 +181,7 @@ namespace foundry::text
         {
             std::uint16_t x = 0;
             std::uint16_t y = 0;
-            if (!place(bitmap.width, bitmap.rows, x, y))
+            if (!Place(bitmap.width, bitmap.rows, x, y))
             {
                 return nullptr;
             }
@@ -192,18 +192,18 @@ namespace foundry::text
             for (std::uint32_t row = 0; row < bitmap.rows; row++)
             {
                 const unsigned char* coverage = bitmap.buffer + static_cast<std::ptrdiff_t>(row) * bitmap.pitch;
-                std::uint8_t* texel = m_Texels.data() + (std::size_t{ y + row } * m_Extent + x) * 4;
+                std::uint8_t* texel = texels.data() + (std::size_t{ y + row } * extent + x) * 4;
                 for (std::uint32_t column = 0; column < bitmap.width; column++, texel += 4)
                 {
                     texel[3] = coverage[column];
                 }
             }
-            m_Changed = true;
+            changed = true;
         }
-        return &m_Rasters.emplace(key, made).first->second;
+        return &rasters.emplace(key, made).first->second;
     }
 
-    bool NativeFont::place(std::uint32_t width, std::uint32_t height, std::uint16_t& x, std::uint16_t& y)
+    bool NativeFont::Place(std::uint32_t width, std::uint32_t height, std::uint16_t& x, std::uint16_t& y)
     {
         const std::uint32_t wide = width + Padding;
         const std::uint32_t high = height + Padding;
@@ -213,85 +213,85 @@ namespace foundry::text
         }
         for (;;)
         {
-            if (m_PenX + wide > m_Extent)
+            if (penX + wide > extent)
             {
-                m_ShelfTop += m_ShelfHeight;
-                m_PenX = Padding;
-                m_ShelfHeight = 0;
+                shelfTop += shelfHeight;
+                penX = Padding;
+                shelfHeight = 0;
             }
-            if (m_ShelfTop + high <= m_Extent)
+            if (shelfTop + high <= extent)
             {
-                x = static_cast<std::uint16_t>(m_PenX);
-                y = static_cast<std::uint16_t>(m_ShelfTop);
-                m_PenX += wide;
-                m_ShelfHeight = std::max(m_ShelfHeight, high);
+                x = static_cast<std::uint16_t>(penX);
+                y = static_cast<std::uint16_t>(shelfTop);
+                penX += wide;
+                shelfHeight = std::max(shelfHeight, high);
                 return true;
             }
             // Full: twice as large, its glyphs where they were; once as large as it gets,
             // empty, the glyphs rasterized again as they are next laid out.
-            if (m_Extent < MostImage)
+            if (extent < MostImage)
             {
-                const std::uint32_t was = m_Extent;
-                const std::vector<std::uint8_t> kept = std::move(m_Texels);
-                const std::uint32_t pen = m_PenX;
-                const std::uint32_t shelf = m_ShelfTop;
-                const std::uint32_t shelfHeight = m_ShelfHeight;
-                clearImage(was * 2);
+                const std::uint32_t was = extent;
+                const std::vector<std::uint8_t> kept = std::move(texels);
+                const std::uint32_t pen = penX;
+                const std::uint32_t shelf = shelfTop;
+                const std::uint32_t savedShelfHeight = shelfHeight;
+                ClearImage(was * 2);
                 for (std::uint32_t row = 0; row < was; row++)
                 {
-                    std::memcpy(m_Texels.data() + std::size_t{ row } * m_Extent * 4, kept.data() + std::size_t{ row } * was * 4, std::size_t{ was } * 4);
+                    std::memcpy(texels.data() + std::size_t{ row } * extent * 4, kept.data() + std::size_t{ row } * was * 4, std::size_t{ was } * 4);
                 }
                 // The shelf goes on across the wider image.
-                m_PenX = pen;
-                m_ShelfTop = shelf;
-                m_ShelfHeight = shelfHeight;
+                penX = pen;
+                shelfTop = shelf;
+                shelfHeight = savedShelfHeight;
                 continue;
             }
-            Logger::info("text: native font image full; glyphs rasterized again");
-            m_Rasters.clear();
-            clearImage(m_Extent);
-            m_Generation++;
+            Logger::Info("text: native font image full; glyphs rasterized again");
+            rasters.clear();
+            ClearImage(extent);
+            generation++;
         }
     }
 
-    void NativeFont::clearImage(std::uint32_t extent)
+    void NativeFont::ClearImage(std::uint32_t side)
     {
-        m_Extent = extent;
+        extent = side;
         // White, its coverage in alpha.
-        m_Texels.assign(std::size_t{ extent } * extent * 4, 0xFF);
-        for (std::size_t alpha = 3; alpha < m_Texels.size(); alpha += 4)
+        texels.assign(std::size_t{ side } * side * 4, 0xFF);
+        for (std::size_t alpha = 3; alpha < texels.size(); alpha += 4)
         {
-            m_Texels[alpha] = 0;
+            texels[alpha] = 0;
         }
-        m_PenX = Padding;
-        m_ShelfTop = Padding;
-        m_ShelfHeight = 0;
-        m_Changed = true;
+        penX = Padding;
+        shelfTop = Padding;
+        shelfHeight = 0;
+        changed = true;
     }
 
-    std::uint32_t NativeFont::image(runner::Presentation& presentation)
+    std::uint32_t NativeFont::Image(runner::Presentation& display)
     {
-        if (m_Image != 0 && m_ImageExtent != m_Extent)
+        if (image != 0 && imageExtent != extent)
         {
-            presentation.destroyNativeImage(m_Image);
-            m_Image = 0;
+            display.DestroyNativeImage(image);
+            image = 0;
         }
-        if (m_Image == 0)
+        if (image == 0)
         {
-            m_Image = presentation.createNativeImage(m_Extent, m_Extent);
-            if (m_Image == 0)
+            image = display.CreateNativeImage(extent, extent);
+            if (image == 0)
             {
                 return 0;
             }
-            m_Presentation = &presentation;
-            m_ImageExtent = m_Extent;
-            m_Changed = true;
+            presentation = &display;
+            imageExtent = extent;
+            changed = true;
         }
-        if (m_Changed)
+        if (changed)
         {
-            presentation.updateNativeImage(m_Image, std::as_bytes(std::span(m_Texels)), m_Extent * 4);
-            m_Changed = false;
+            display.UpdateNativeImage(image, std::as_bytes(std::span(texels)), extent * 4);
+            changed = false;
         }
-        return m_Image;
+        return image;
     }
 }

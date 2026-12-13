@@ -25,22 +25,20 @@ CheckOptions:
   readability-identifier-naming.TypeTemplateParameterCase: CamelCase
   readability-identifier-naming.ValueTemplateParameterCase: CamelCase
   readability-identifier-naming.TemplateTemplateParameterCase: CamelCase
-  readability-identifier-naming.FunctionCase: camelBack
-  readability-identifier-naming.GlobalFunctionCase: camelBack
-  # The entry point bRunner looks the runtime up by.
-  readability-identifier-naming.GlobalFunctionIgnoredRegexp: '^RunnerQueryRuntime$'
-  readability-identifier-naming.MethodCase: camelBack
+  readability-identifier-naming.FunctionCase: CamelCase
+  readability-identifier-naming.MethodCase: CamelCase
+  # The standard library's and nlohmann::json's spellings, which their protocols look for.
+  readability-identifier-naming.FunctionIgnoredRegexp: '^(main|to_json|from_json|begin|end|cbegin|cend|rbegin|rend|size|empty|data|swap|hash|get)$'
+  readability-identifier-naming.MethodIgnoredRegexp: '^(begin|end|cbegin|cend|rbegin|rend|size|empty|data|swap|get)$'
   readability-identifier-naming.PublicMemberCase: CamelCase
-  readability-identifier-naming.ProtectedMemberCase: CamelCase
-  readability-identifier-naming.ProtectedMemberPrefix: m_
-  readability-identifier-naming.PrivateMemberCase: CamelCase
-  readability-identifier-naming.PrivateMemberPrefix: m_
+  readability-identifier-naming.ProtectedMemberCase: camelBack
+  readability-identifier-naming.PrivateMemberCase: camelBack
   readability-identifier-naming.ConstexprVariableCase: CamelCase
+  # A static local is static storage, PascalCase as custom-static-storage-name names it.
+  readability-identifier-naming.StaticVariableCase: CamelCase
+  readability-identifier-naming.StaticConstantCase: CamelCase
   readability-identifier-naming.LocalVariableCase: camelBack
-  # A static local is static storage: custom-static-storage-name names it.
-  readability-identifier-naming.LocalVariableIgnoredRegexp: '^s_[A-Z][A-Za-z0-9]*$'
   readability-identifier-naming.LocalConstantCase: camelBack
-  readability-identifier-naming.LocalConstantIgnoredRegexp: '^s_[A-Z][A-Za-z0-9]*$'
   readability-identifier-naming.ParameterCase: camelBack
   readability-identifier-naming.ParameterPackCase: camelBack
   readability-identifier-naming.ConstantParameterCase: camelBack
@@ -57,7 +55,7 @@ CustomChecks:
       - BindName: chain
         Message: chained conditional operator; use if/else, a switch or a function
         Level: Warning
-  # Naming: internal variables with static storage are s_ followed by PascalCase.
+  # Naming: a variable with static storage, public or not, is PascalCase without a prefix.
   - Name: static-storage-name
     Query: |
       match varDecl(
@@ -65,36 +63,21 @@ CustomChecks:
         unless(isConstexpr()),
         unless(parmVarDecl()),
         unless(isImplicit()),
-        unless(allOf(hasDeclContext(cxxRecordDecl()), isPublic())),
-        unless(hasType(qualType(hasDeclaration(cxxRecordDecl(hasName("Resolved")))))),
-        unless(matchesName("::s_[A-Z][A-Za-z0-9]*$"))).bind("variable")
+        unless(hasType(qualType(hasCanonicalType(qualType(hasDeclaration(cxxRecordDecl(hasName("Resolved")))))))),
+        unless(matchesName("::[A-Z][A-Za-z0-9]*$"))).bind("variable")
     Diagnostic:
       - BindName: variable
-        Message: variable with static storage is named s_ followed by PascalCase
-        Level: Warning
-  # Naming: a public static data member is PascalCase.
-  - Name: public-static-member-name
-    Query: |
-      match varDecl(
-        hasDeclContext(cxxRecordDecl()),
-        isPublic(),
-        hasStaticStorageDuration(),
-        unless(isConstexpr()),
-        unless(hasType(qualType(hasDeclaration(cxxRecordDecl(hasName("Resolved")))))),
-        unless(matchesName("::[A-Z][A-Za-z0-9]*$"))).bind("member")
-    Diagnostic:
-      - BindName: member
-        Message: public static data member is PascalCase
+        Message: variable with static storage is PascalCase, without a prefix
         Level: Warning
   # Naming: acronyms are uppercase wherever they appear, but where a camelCase name starts
-  # with one, as hdrAvailable.
+  # with one, as hudHidden.
   - Name: acronym-case
     Query: |
       match namedDecl(
         unless(isImplicit()),
         unless(namespaceDecl()),
         unless(isExpansionInSystemHeader()),
-        unless(varDecl(hasType(qualType(hasDeclaration(cxxRecordDecl(hasName("Resolved"))))))),
+        unless(varDecl(hasType(qualType(hasCanonicalType(qualType(hasDeclaration(cxxRecordDecl(hasName("Resolved"))))))))),
         anyOf(
           matchesName("::[^:]*[a-z0-9_](Abi|Api|Dpi|Dxr|Fov|Fps|Fsr|Gpu|Hdr|Hud|Id|Json|Rgb|Rgba|Sdl|Sha|Ui|Url|Utf|Uuid|Xml)([A-Z0-9_][^:]*)?$"),
           matchesName("::(Abi|Api|Dpi|Dxr|Fov|Fps|Fsr|Gpu|Hdr|Hud|Json|Rgb|Rgba|Sdl|Sha|Ui|Url|Utf|Uuid|Xml)([A-Z0-9_][^:]*)?$"))).bind("name")

@@ -39,12 +39,12 @@ namespace foundry::ui::scene
         std::uint32_t ID = 0;
         Rect UV = { 0.f, 0.f, 1.f, 1.f };
         // Its size, in its node's units, and its shape where it is not stretched.
-        Point Natural;
+        Point Natural = {};
         Scaling Fit = Scaling::Stretch;
         Point Align = { 0.5f, 0.5f };
         Colour Tint = { 1.f, 1.f, 1.f, 1.f };
 
-        Point contentSize(const NodeTree& tree) const;
-        void draw(Painter& painter, Point size) const;
+        Point ContentSize(const NodeTree& tree) const;
+        void Draw(Painter& painter, Point size) const;
     };
 }

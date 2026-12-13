@@ -31,226 +31,226 @@ namespace foundry
         constexpr std::string_view IconSection = "icons";
 
         // A percent stepped by ScalableFonts::PercentStep, wrapping around past either end.
-        std::int32_t stepPercent(std::int32_t percent, int steps, std::int32_t most)
+        std::int32_t StepPercent(std::int32_t percent, int steps, std::int32_t most)
         {
             const std::int32_t count = most / text::ScalableFonts::PercentStep + 1;
             return ((percent / text::ScalableFonts::PercentStep + steps % count + count) % count) * text::ScalableFonts::PercentStep;
         }
     }
 
-    Features::Features(bjit::guest::Machine& recompiler, runner::Presentation* presentation, runner::Sound* sound, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& texts, const std::filesystem::path& settings, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
-        m_Settings(settings),
-        m_Texts(texts),
-        m_Language(texts.catalog(), m_Settings, &texts.gameLanguage()),
-        m_Presentation(presentation),
-        m_Sound(sound),
-        m_ColourVision(presentation),
-        m_FrameCounter(presentation),
-        m_Atlas(assets),
-        m_DeveloperFont(text::NativeFont::load(assets / "fonts" / "JetBrainsMono-Regular.ttf")),
-        m_Interface(recompiler, m_Atlas, frameEnd),
-        m_Hooks(recompiler)
+    Features::Features(bjit::guest::Machine& machine, runner::Presentation* presenter, runner::Sound* soundOutput, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
+        settings(settingsPath),
+        texts(localization),
+        language(localization.GetCatalog(), settings, &localization.GetGameLanguage()),
+        presentation(presenter),
+        sound(soundOutput),
+        colourVision(presenter),
+        frameCounter(presenter),
+        atlas(assets),
+        developerFont(text::NativeFont::Load(assets / "fonts" / "JetBrainsMono-Regular.ttf")),
+        interface(machine, atlas, frameEnd),
+        hooks(machine)
     {
         using interface::ColourVision;
         using interface::FrameCounter;
         using interface::MenuTiming;
         using ui::options::OptionCommand;
         using ui::options::OptionRow;
-        cinematics::setSkipIntros(m_Settings.flag("cinematics", "skip_intros", false));
-        cinematics::setFilmScale(static_cast<cinematics::FilmScale>(m_Settings.integer("cinematics", "fmv_scale", 0, 0, 1)));
-        display::setFieldOfView(static_cast<int>(m_Settings.integer("display", "fov", display::ConsoleFieldOfView, display::LeastFieldOfView, display::MostFieldOfView)));
-        if (presentation)
+        cinematics::SetSkipIntros(settings.Flag("cinematics", "skip_intros", false));
+        cinematics::SetFilmScale(static_cast<cinematics::FilmScale>(settings.Integer("cinematics", "fmv_scale", 0, 0, 1)));
+        display::SetFieldOfView(static_cast<int>(settings.Integer("display", "fov", display::ConsoleFieldOfView, display::LeastFieldOfView, display::MostFieldOfView)));
+        if (presenter)
         {
-            m_Display.emplace(*presentation, m_Settings);
-            m_Sampling.emplace(*presentation);
-            m_Fonts.emplace(recompiler, *presentation, settings.parent_path() / "fonts");
-            m_Fonts->setEnabled(m_Settings.flag(TextSection, "scalable_fonts", true));
-            m_Fonts->setAAStrength(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));
-            m_Fonts->setSharpness(static_cast<std::int32_t>(m_Settings.integer(TextSection, "font_sharpness_strength", text::ScalableFonts::DefaultSharpness, 0, text::ScalableFonts::MostSharpness)));
-            m_Fonts->setGlyphSpacing(m_Settings.flag(TextSection, "font_glyph_spacing", true));
+            display.emplace(*presenter, settings);
+            sampling.emplace(*presenter);
+            fonts.emplace(machine, *presenter, settingsPath.parent_path() / "fonts");
+            fonts->SetEnabled(settings.Flag(TextSection, "scalable_fonts", true));
+            fonts->SetAAStrength(static_cast<std::int32_t>(settings.Integer(TextSection, "font_aa_strength", text::ScalableFonts::DefaultAAStrength, 0, text::ScalableFonts::MostAAStrength)));
+            fonts->SetSharpness(static_cast<std::int32_t>(settings.Integer(TextSection, "font_sharpness_strength", text::ScalableFonts::DefaultSharpness, 0, text::ScalableFonts::MostSharpness)));
+            fonts->SetGlyphSpacing(settings.Flag(TextSection, "font_glyph_spacing", true));
             using interface::IconFiltering;
-            m_Icons.emplace(m_Atlas, *presentation);
-            m_Icons->setAAStrength(static_cast<std::int32_t>(m_Settings.integer(IconSection, "icon_aa_strength", IconFiltering::DefaultAAStrength, 0, IconFiltering::MostAAStrength)));
-            m_Icons->setSharpness(static_cast<std::int32_t>(m_Settings.integer(IconSection, "icon_sharpness_strength", IconFiltering::DefaultSharpness, 0, IconFiltering::MostSharpness)));
-            m_Icons->setEnabled(m_Settings.flag(IconSection, "smooth_icons", true));
+            icons.emplace(atlas, *presenter);
+            icons->SetAAStrength(static_cast<std::int32_t>(settings.Integer(IconSection, "icon_aa_strength", IconFiltering::DefaultAAStrength, 0, IconFiltering::MostAAStrength)));
+            icons->SetSharpness(static_cast<std::int32_t>(settings.Integer(IconSection, "icon_sharpness_strength", IconFiltering::DefaultSharpness, 0, IconFiltering::MostSharpness)));
+            icons->SetEnabled(settings.Flag(IconSection, "smooth_icons", true));
         }
-        MenuTiming::setAnimations(m_Settings.flag("interface", "menu_animations", true));
-        MenuTiming::setSpeed(static_cast<std::int32_t>(m_Settings.integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
-        setPauseUnfocused(m_Settings.flag("interface", "pause_unfocused", true));
-        setSpeakerMode(static_cast<runner::SpeakerMode>(m_Settings.integer("audio", "audio_output", 0, 0, static_cast<std::int64_t>(runner::SpeakerMode::Mono))));
-        m_ColourVision.setMode(static_cast<std::int32_t>(m_Settings.integer("interface", "colour_blind", ColourVision::Off, ColourVision::Off, ColourVision::ModeCount - 1)));
-        FrameCounter::setShown(m_Settings.flag("interface", "fps_counter", false));
+        MenuTiming::SetAnimations(settings.Flag("interface", "menu_animations", true));
+        MenuTiming::SetSpeed(static_cast<std::int32_t>(settings.Integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
+        SetPauseUnfocused(settings.Flag("interface", "pause_unfocused", true));
+        SetSpeakerMode(static_cast<runner::SpeakerMode>(settings.Integer("audio", "audio_output", 0, 0, static_cast<std::int64_t>(runner::SpeakerMode::Mono))));
+        colourVision.SetMode(static_cast<std::int32_t>(settings.Integer("interface", "colour_blind", ColourVision::Off, ColourVision::Off, ColourVision::ModeCount - 1)));
+        FrameCounter::SetShown(settings.Flag("interface", "fps_counter", false));
         if (input)
         {
-            m_Controls.emplace(*input, m_Settings);
+            controls.emplace(*input, settings);
         }
-        m_Settings.save();
+        settings.Save();
         const auto save = [this]
         {
-            m_Settings.save();
+            settings.Save();
         };
-        m_Texts.setLanguageSetting(&m_Language);
+        texts.SetLanguageSetting(&language);
         namespace pages = ui::options::pages;
-        const auto shared = [&options, &save](const pages::SharedPage& shared)
+        const auto shared = [&options, &save](const pages::SharedPage& sharedPage)
         {
-            auto page = options.page(shared.ID, std::string(shared.Title), shared.Order);
+            auto page = options.Page(sharedPage.ID, std::string(sharedPage.Title), sharedPage.Order);
             page->Closed = save;
             return page;
         };
         for (const pages::SharedPage* under : { &pages::Monitor, &pages::Camera, &pages::Graphics })
         {
-            options.branch(pages::Display.ID, under->ID, std::string(under->Title), under->Order);
+            options.Branch(pages::Display.ID, under->ID, std::string(under->Title), under->Order);
         }
         // Listed whether or not a mod has added a tab.
-        options.page(pages::ModSettings.ID, std::string(pages::ModSettings.Title), pages::ModSettings.Order)->Persistent = true;
+        options.Page(pages::ModSettings.ID, std::string(pages::ModSettings.Title), pages::ModSettings.Order)->Persistent = true;
         // Each row at the order Blackout Legacy gave it among the rows the features share.
         const auto general = shared(pages::General);
-        general->add(OptionRow::custom("foundry-i18n/language", [this]
+        general->Add(OptionRow::Custom("foundry-i18n/language", [this]
         {
-            return m_Language.describe();
+            return language.Describe();
         }, [this](int direction)
         {
-            m_Language.step(direction);
+            language.Step(direction);
             return true;
         }, [this]
         {
-            m_Language.step(1);
+            language.Step(1);
             return true;
         }),
                      71);
-        if (cinematics::skipIntros(films))
+        if (cinematics::SkipIntros(films))
         {
-            general->add(OptionRow::toggle("foundry-cinematics/skip_intros", &cinematics::skipsIntros, [this](bool skipping)
+            general->Add(OptionRow::Toggle("foundry-cinematics/skip_intros", &cinematics::SkipsIntros, [this](bool skipping)
             {
-                cinematics::setSkipIntros(skipping);
-                m_Settings.setFlag("cinematics", "skip_intros", skipping);
+                cinematics::SetSkipIntros(skipping);
+                settings.SetFlag("cinematics", "skip_intros", skipping);
             }),
                          68);
         }
-        if (m_Presentation)
+        if (presentation)
         {
             const auto pausing = [this]
             {
-                return m_PauseUnfocused;
+                return pauseUnfocused;
             };
-            general->add(OptionRow::toggle("foundry-interface/pause_on_focus_loss", pausing, [this](bool pausing)
+            general->Add(OptionRow::Toggle("foundry-interface/pause_on_focus_loss", pausing, [this](bool pause)
             {
-                setPauseUnfocused(pausing);
-                m_Settings.setFlag("interface", "pause_unfocused", pausing);
+                SetPauseUnfocused(pause);
+                settings.SetFlag("interface", "pause_unfocused", pause);
             }),
                          70);
         }
-        if (m_Interface.timed())
+        if (interface.IsTimed())
         {
             const auto interfacePage = shared(pages::Interface);
-            interfacePage->add(OptionRow::toggle("foundry-interface/menu_animations", &MenuTiming::animations, [this](bool playing)
+            interfacePage->Add(OptionRow::Toggle("foundry-interface/menu_animations", &MenuTiming::HasAnimations, [this](bool playing)
             {
-                MenuTiming::setAnimations(playing);
-                m_Settings.setFlag("interface", "menu_animations", playing);
+                MenuTiming::SetAnimations(playing);
+                settings.SetFlag("interface", "menu_animations", playing);
             }),
                                1);
-            interfacePage->add(OptionRow::range("foundry-interface/animation_speed", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::speed, [this](std::int32_t speed)
+            interfacePage->Add(OptionRow::Range("foundry-interface/animation_speed", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::GetSpeed, [this](std::int32_t speed)
             {
-                MenuTiming::setSpeed(speed);
-                m_Settings.setInteger("interface", "animation_speed", MenuTiming::speed());
+                MenuTiming::SetSpeed(speed);
+                settings.SetInteger("interface", "animation_speed", MenuTiming::GetSpeed());
             }),
                                2);
         }
-        if (m_Fonts)
+        if (fonts)
         {
-            addTextRows(options, shared(pages::Text));
+            AddTextRows(options, shared(pages::Text));
         }
-        if (m_Icons)
+        if (icons)
         {
-            addIconRows(options, shared(pages::Icons));
+            AddIconRows(options, shared(pages::Icons));
         }
         const auto displayPage = shared(pages::Display);
-        texts.gameText().bind(PictureSetupText, "foundry-display/picture_setup");
-        if (m_FrameCounter.install(frameEnd, m_Interface.canvas()))
+        localization.GetGameText().Bind(PictureSetupText, "foundry-display/picture_setup");
+        if (frameCounter.Install(frameEnd, interface.GetCanvas()))
         {
-            displayPage->add(OptionRow::toggle("foundry-interface/fps_counter", &FrameCounter::shown, [this](bool shown)
+            displayPage->Add(OptionRow::Toggle("foundry-interface/fps_counter", &FrameCounter::IsShown, [this](bool shown)
             {
-                FrameCounter::setShown(shown);
-                m_Settings.setFlag("interface", "fps_counter", shown);
+                FrameCounter::SetShown(shown);
+                settings.SetFlag("interface", "fps_counter", shown);
             }),
                              14);
         }
-        if (cinematics::fitFilms(m_Hooks))
+        if (cinematics::FitFilms(hooks))
         {
-            displayPage->add(OptionRow::choice("foundry-cinematics/fmv_scale", { "foundry-cinematics/fill", "4:3" }, []
+            displayPage->Add(OptionRow::Choice("foundry-cinematics/fmv_scale", { "foundry-cinematics/fill", "4:3" }, []
             {
-                return static_cast<std::int32_t>(cinematics::filmScale());
+                return static_cast<std::int32_t>(cinematics::GetFilmScale());
             }, [this](std::int32_t scale)
             {
-                cinematics::setFilmScale(static_cast<cinematics::FilmScale>(scale));
-                m_Settings.setInteger("cinematics", "fmv_scale", scale);
+                cinematics::SetFilmScale(static_cast<cinematics::FilmScale>(scale));
+                settings.SetInteger("cinematics", "fmv_scale", scale);
             }),
                              15);
         }
-        if (m_Sound)
+        if (sound)
         {
-            const auto sound = shared(pages::Sound);
-            texts.gameText().bind(SoundSetupText, "foundry-audio/sound_setup");
-            sound->add(OptionRow::choice("foundry-audio/audio_output", { "foundry-i18n/automatic", "foundry-audio/mono", "foundry-audio/2_0_stereo", "foundry-audio/5_1_surround" }, [this]
+            const auto soundPage = shared(pages::Sound);
+            localization.GetGameText().Bind(SoundSetupText, "foundry-audio/sound_setup");
+            soundPage->Add(OptionRow::Choice("foundry-audio/audio_output", { "foundry-i18n/automatic", "foundry-audio/mono", "foundry-audio/2_0_stereo", "foundry-audio/5_1_surround" }, [this]
             {
-                return static_cast<std::int32_t>(std::ranges::find(SpeakerChoices, m_SpeakerMode) - SpeakerChoices.begin());
+                return static_cast<std::int32_t>(std::ranges::find(SpeakerChoices, speakerMode) - SpeakerChoices.begin());
             }, [this](std::int32_t choice)
             {
-                setSpeakerMode(SpeakerChoices[static_cast<std::size_t>(choice) % SpeakerChoices.size()]);
-                m_Settings.setInteger("audio", "audio_output", static_cast<std::int64_t>(m_SpeakerMode));
+                SetSpeakerMode(SpeakerChoices[static_cast<std::size_t>(choice) % SpeakerChoices.size()]);
+                settings.SetInteger("audio", "audio_output", static_cast<std::int64_t>(speakerMode));
             }),
-                       72);
+                           72);
         }
-        if (m_Presentation)
+        if (presentation)
         {
             const auto mode = [this]
             {
-                return static_cast<std::int32_t>(m_ColourVision.mode());
+                return static_cast<std::int32_t>(colourVision.GetMode());
             };
-            displayPage->add(OptionRow::choice("foundry-interface/colour_blind_mode", ColourVision::names(), mode, [this](std::int32_t mode)
+            displayPage->Add(OptionRow::Choice("foundry-interface/colour_blind_mode", ColourVision::GetNames(), mode, [this](std::int32_t chosen)
             {
-                m_ColourVision.setMode(mode);
-                m_Settings.setInteger("interface", "colour_blind", m_ColourVision.mode());
+                colourVision.SetMode(chosen);
+                settings.SetInteger("interface", "colour_blind", colourVision.GetMode());
             }),
                              16);
         }
-        if (m_Display)
+        if (display)
         {
-            m_Display->add(*shared(pages::Monitor));
+            display->Add(*shared(pages::Monitor));
         }
-        if (display::widenView(m_Hooks))
+        if (display::WidenView(hooks))
         {
-            shared(pages::Camera)->add(OptionRow::range("foundry-display/field_of_view", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::fieldOfView, [this](std::int32_t degrees)
+            shared(pages::Camera)->Add(OptionRow::Range("foundry-display/field_of_view", display::LeastFieldOfView, display::MostFieldOfView, 5, "", &display::GetFieldOfView, [this](std::int32_t degrees)
             {
-                display::setFieldOfView(degrees);
-                m_Settings.setInteger("display", "fov", display::fieldOfView());
+                display::SetFieldOfView(degrees);
+                settings.SetInteger("display", "fov", display::GetFieldOfView());
             }),
                                        9);
             shared(pages::Camera)->Actions[static_cast<std::size_t>(OptionCommand::Defaults)] = { "foundry-display/defaults", {}, [this]
             {
-                display::setFieldOfView(display::ConsoleFieldOfView);
-                m_Settings.setInteger("display", "fov", display::fieldOfView());
+                display::SetFieldOfView(display::ConsoleFieldOfView);
+                settings.SetInteger("display", "fov", display::GetFieldOfView());
                 return true;
             } };
         }
-        if (m_Controls)
+        if (controls)
         {
-            m_Controls->install(m_Hooks, frontEnd);
-            m_InputMenus.emplace(*m_Controls, m_Settings);
-            m_InputMenus->add(options, texts.gameText());
-            interface::PromptWording::bind(texts.gameText(), m_Controls->device(), m_Controls->artwork());
-            m_Interface.setHUDHidden([this]
+            controls->Install(hooks, frontEnd);
+            inputMenus.emplace(*controls, settings);
+            inputMenus->Add(options, localization.GetGameText());
+            interface::PromptWording::Bind(localization.GetGameText(), controls->GetDevice(), controls->GetArtwork());
+            interface.SetHUDHidden([this]
             {
-                return m_Controls->ports().hudHidden();
+                return controls->GetPorts().IsHUDHidden();
             });
-            m_Interface.setInput(*m_Controls, texts.captions());
-            m_OptionPrompts.emplace(*m_Controls, m_Interface.legends(), m_Settings);
-            m_Prompts.emplace(m_Atlas, *m_Controls, texts.catalog());
-            if (m_Prompts->bind(texts.gameText()))
+            interface.SetInput(*controls, localization.GetCaptions());
+            optionPrompts.emplace(*controls, interface.GetLegends(), settings);
+            prompts.emplace(atlas, *controls, localization.GetCatalog());
+            if (prompts->Bind(localization.GetGameText()))
             {
-                frontEnd.add("the pickups' prompts", [this](black::FrontEnd&)
+                frontEnd.Add("the pickups' prompts", [this](black::FrontEnd&)
                 {
-                    m_Prompts->update();
+                    prompts->Update();
                 });
             }
         }
@@ -258,122 +258,122 @@ namespace foundry
 
     Features::~Features()
     {
-        m_Texts.setLanguageSetting(nullptr);
+        texts.SetLanguageSetting(nullptr);
     }
 
-    void Features::setSpeakerMode(runner::SpeakerMode mode)
+    void Features::SetSpeakerMode(runner::SpeakerMode mode)
     {
-        m_SpeakerMode = mode;
-        if (m_Sound)
+        speakerMode = mode;
+        if (sound)
         {
-            m_Sound->setSpeakerMode(mode);
+            sound->SetSpeakerMode(mode);
         }
     }
 
-    void Features::setPauseUnfocused(bool pausing)
+    void Features::SetPauseUnfocused(bool pausing)
     {
-        m_PauseUnfocused = pausing;
-        if (m_Presentation)
+        pauseUnfocused = pausing;
+        if (presentation)
         {
-            m_Presentation->setPauseUnfocused(pausing);
+            presentation->SetPauseUnfocused(pausing);
         }
     }
 
-    void Features::addTextRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page)
+    void Features::AddTextRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page)
     {
         using ui::options::OptionRow;
         namespace pages = ui::options::pages;
-        options.branch(pages::Interface.ID, pages::Text.ID, std::string(pages::Text.Title), pages::Text.Order);
-        text::ScalableFonts& fonts = *m_Fonts;
-        const auto toggleScalable = [this, &fonts]
+        options.Branch(pages::Interface.ID, pages::Text.ID, std::string(pages::Text.Title), pages::Text.Order);
+        text::ScalableFonts& scalableFonts = *fonts;
+        const auto toggleScalable = [this, &scalableFonts]
         {
-            if (!fonts.available())
+            if (!scalableFonts.IsAvailable())
             {
                 return false;
             }
-            fonts.setEnabled(!fonts.enabled());
-            m_Settings.setFlag(TextSection, "scalable_fonts", fonts.enabled());
+            scalableFonts.SetEnabled(!scalableFonts.IsEnabled());
+            settings.SetFlag(TextSection, "scalable_fonts", scalableFonts.IsEnabled());
             return true;
         };
-        page->add(OptionRow::custom("foundry-truetype/scalable_fonts", [&fonts]
+        page->Add(OptionRow::Custom("foundry-truetype/scalable_fonts", [&scalableFonts]
         {
-            if (!fonts.available())
+            if (!scalableFonts.IsAvailable())
             {
                 return std::string("foundry-i18n/not_supported");
             }
-            return std::string(fonts.enabled() ? "ON" : "OFF");
+            return std::string(scalableFonts.IsEnabled() ? "ON" : "OFF");
         }, [toggleScalable](int)
         {
             return toggleScalable();
         }, toggleScalable),
                   0);
-        const auto outlined = [&fonts]
+        const auto outlined = [&scalableFonts]
         {
-            return fonts.available() && fonts.enabled();
+            return scalableFonts.IsAvailable() && scalableFonts.IsEnabled();
         };
         const auto percentRow = [&](std::string label, std::int32_t (text::ScalableFonts::*read)() const noexcept, void (text::ScalableFonts::*write)(std::int32_t) noexcept, std::int32_t most, std::string_view key)
         {
-            OptionRow row = OptionRow::custom(std::move(label), [&fonts, read]
+            OptionRow row = OptionRow::Custom(std::move(label), [&scalableFonts, read]
             {
-                return std::to_string((fonts.*read)()) + "%";
-            }, [this, &fonts, read, write, most, key](int steps)
+                return std::to_string((scalableFonts.*read)()) + "%";
+            }, [this, &scalableFonts, read, write, most, key](int steps)
             {
-                (fonts.*write)(stepPercent((fonts.*read)(), steps, most));
-                m_Settings.setInteger(TextSection, key, (fonts.*read)());
+                (scalableFonts.*write)(StepPercent((scalableFonts.*read)(), steps, most));
+                settings.SetInteger(TextSection, key, (scalableFonts.*read)());
                 return true;
             }, nullptr);
-            row.setAvailable(outlined);
+            row.SetAvailable(outlined);
             return row;
         };
-        page->add(percentRow("foundry-truetype/aa_strength", &text::ScalableFonts::aaStrength, &text::ScalableFonts::setAAStrength, text::ScalableFonts::MostAAStrength, "font_aa_strength"), 1);
-        page->add(percentRow("foundry-truetype/sharpness_strength", &text::ScalableFonts::sharpness, &text::ScalableFonts::setSharpness, text::ScalableFonts::MostSharpness, "font_sharpness_strength"), 2);
-        OptionRow spacing = OptionRow::toggle("foundry-truetype/glyph_spacing", [&fonts]
+        page->Add(percentRow("foundry-truetype/aa_strength", &text::ScalableFonts::GetAAStrength, &text::ScalableFonts::SetAAStrength, text::ScalableFonts::MostAAStrength, "font_aa_strength"), 1);
+        page->Add(percentRow("foundry-truetype/sharpness_strength", &text::ScalableFonts::GetSharpness, &text::ScalableFonts::SetSharpness, text::ScalableFonts::MostSharpness, "font_sharpness_strength"), 2);
+        OptionRow spacing = OptionRow::Toggle("foundry-truetype/glyph_spacing", [&scalableFonts]
         {
-            return fonts.glyphSpacing();
-        }, [this, &fonts](bool on)
+            return scalableFonts.HasGlyphSpacing();
+        }, [this, &scalableFonts](bool on)
         {
-            fonts.setGlyphSpacing(on);
-            m_Settings.setFlag(TextSection, "font_glyph_spacing", on);
+            scalableFonts.SetGlyphSpacing(on);
+            settings.SetFlag(TextSection, "font_glyph_spacing", on);
         });
-        spacing.setAvailable(outlined);
-        page->add(std::move(spacing), 3);
+        spacing.SetAvailable(outlined);
+        page->Add(std::move(spacing), 3);
     }
 
-    void Features::addIconRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page)
+    void Features::AddIconRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page)
     {
         using interface::IconFiltering;
         using ui::options::OptionRow;
         namespace pages = ui::options::pages;
-        options.branch(pages::Interface.ID, pages::Icons.ID, std::string(pages::Icons.Title), pages::Icons.Order);
-        IconFiltering& icons = *m_Icons;
-        page->add(OptionRow::toggle("foundry-interface/smooth_icons", [&icons]
+        options.Branch(pages::Interface.ID, pages::Icons.ID, std::string(pages::Icons.Title), pages::Icons.Order);
+        IconFiltering& iconFiltering = *icons;
+        page->Add(OptionRow::Toggle("foundry-interface/smooth_icons", [&iconFiltering]
         {
-            return icons.enabled();
-        }, [this, &icons](bool on)
+            return iconFiltering.IsEnabled();
+        }, [this, &iconFiltering](bool on)
         {
-            icons.setEnabled(on);
-            m_Settings.setFlag(IconSection, "smooth_icons", on);
+            iconFiltering.SetEnabled(on);
+            settings.SetFlag(IconSection, "smooth_icons", on);
         }),
                   0);
-        const auto filtered = [&icons]
+        const auto filtered = [&iconFiltering]
         {
-            return icons.enabled();
+            return iconFiltering.IsEnabled();
         };
         const auto percentRow = [&](std::string label, std::int32_t (IconFiltering::*read)() const noexcept, void (IconFiltering::*write)(std::int32_t), std::int32_t most, std::string_view key)
         {
-            OptionRow row = OptionRow::custom(std::move(label), [&icons, read]
+            OptionRow row = OptionRow::Custom(std::move(label), [&iconFiltering, read]
             {
-                return std::to_string((icons.*read)()) + "%";
-            }, [this, &icons, read, write, most, key](int steps)
+                return std::to_string((iconFiltering.*read)()) + "%";
+            }, [this, &iconFiltering, read, write, most, key](int steps)
             {
-                (icons.*write)(stepPercent((icons.*read)(), steps, most));
-                m_Settings.setInteger(IconSection, key, (icons.*read)());
+                (iconFiltering.*write)(StepPercent((iconFiltering.*read)(), steps, most));
+                settings.SetInteger(IconSection, key, (iconFiltering.*read)());
                 return true;
             }, nullptr);
-            row.setAvailable(filtered);
+            row.SetAvailable(filtered);
             return row;
         };
-        page->add(percentRow("foundry-truetype/aa_strength", &IconFiltering::aaStrength, &IconFiltering::setAAStrength, IconFiltering::MostAAStrength, "icon_aa_strength"), 1);
-        page->add(percentRow("foundry-truetype/sharpness_strength", &IconFiltering::sharpness, &IconFiltering::setSharpness, IconFiltering::MostSharpness, "icon_sharpness_strength"), 2);
+        page->Add(percentRow("foundry-truetype/aa_strength", &IconFiltering::GetAAStrength, &IconFiltering::SetAAStrength, IconFiltering::MostAAStrength, "icon_aa_strength"), 1);
+        page->Add(percentRow("foundry-truetype/sharpness_strength", &IconFiltering::GetSharpness, &IconFiltering::SetSharpness, IconFiltering::MostSharpness, "icon_sharpness_strength"), 2);
     }
 }

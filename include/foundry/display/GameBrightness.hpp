@@ -13,7 +13,7 @@ namespace foundry::display::brightness
     inline constexpr std::int32_t Step = 5;
 
     // From 0 to 100, or -1 before the game has its options.
-    FOUNDRY_API std::int32_t percent() noexcept;
+    FOUNDRY_API std::int32_t GetPercent() noexcept;
     // Sets it, clamped, where the game has its options.
-    FOUNDRY_API void setPercent(std::int32_t percent) noexcept;
+    FOUNDRY_API void SetPercent(std::int32_t percent) noexcept;
 }

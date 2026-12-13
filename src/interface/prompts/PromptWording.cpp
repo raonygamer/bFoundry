@@ -46,7 +46,7 @@ namespace foundry::interface
             { "Xbox", "PC" },
         } };
 
-        void replace(std::string& text, std::string_view from, std::string_view to)
+        void Replace(std::string& text, std::string_view from, std::string_view to)
         {
             for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos; at += to.size())
             {
@@ -54,52 +54,52 @@ namespace foundry::interface
             }
         }
 
-        std::string storage(std::string_view source, std::string_view)
+        std::string Storage(std::string_view source, std::string_view)
         {
             std::string result(source);
             for (const auto& [from, to] : ConsoleWords)
             {
-                replace(result, from, to);
+                Replace(result, from, to);
             }
             return result;
         }
 
-        std::string startButton(std::string_view source, std::string_view button)
+        std::string ReplaceStartButton(std::string_view source, std::string_view button)
         {
             std::string result(source);
-            replace(result, "start", button);
-            replace(result, "START", button);
+            Replace(result, "start", button);
+            Replace(result, "START", button);
             return result;
         }
 
         // The game's font draws the controller's A as ² and its B as ¹.
-        std::string keyboardButton(std::string_view source, std::string_view key)
+        std::string KeyboardButton(std::string_view source, std::string_view key)
         {
             std::string result(source);
-            replace(result, key == EnterKey ? "\xC2\xB2" : "\xC2\xB9", key);
+            Replace(result, key == EnterKey ? "\xC2\xB2" : "\xC2\xB9", key);
             return result;
         }
     }
 
-    bool PromptWording::bind(i18n::GameText& text, const input::ActiveDevice& device, const ControllerArtwork& artwork)
+    bool PromptWording::Bind(i18n::GameText& text, const input::ActiveDevice& device, const ControllerArtwork& artwork)
     {
         using Rule = i18n::GameText::Substitution;
-        const bool stored = text.bindSubstitution(StorageText, Rule{ .Argument = {}, .Format = storage });
-        const bool started = text.bindSubstitution(StartText, Rule{ .Argument = [&device, &artwork](std::uint32_t)
+        const bool stored = text.BindSubstitution(StorageText, Rule{ .Argument = {}, .Format = Storage });
+        const bool started = text.BindSubstitution(StartText, Rule{ .Argument = [&device, &artwork](std::uint32_t)
         {
-            return device.keyboardActive() ? EnterKey : artwork.physical(StartButton).Label;
+            return device.IsKeyboardActive() ? EnterKey : artwork.Physical(StartButton).Label;
         },
-                                                                    .Format = startButton });
-        const bool confirmed = text.bindSubstitution(ConfirmText, Rule{ .Argument = [&device](std::uint32_t)
+                                                                    .Format = ReplaceStartButton });
+        const bool confirmed = text.BindSubstitution(ConfirmText, Rule{ .Argument = [&device](std::uint32_t)
         {
-            return device.keyboardActive() ? EnterKey : std::string_view();
+            return device.IsKeyboardActive() ? EnterKey : std::string_view();
         },
-                                                                        .Format = keyboardButton });
-        const bool backed = text.bindSubstitution(BackText, Rule{ .Argument = [&device](std::uint32_t)
+                                                                        .Format = KeyboardButton });
+        const bool backed = text.BindSubstitution(BackText, Rule{ .Argument = [&device](std::uint32_t)
         {
-            return device.keyboardActive() ? EscapeKey : std::string_view();
+            return device.IsKeyboardActive() ? EscapeKey : std::string_view();
         },
-                                                                  .Format = keyboardButton });
+                                                                  .Format = KeyboardButton });
         return stored && started && confirmed && backed;
     }
 }

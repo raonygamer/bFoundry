@@ -59,7 +59,7 @@ namespace foundry::input
 
         static constexpr std::size_t ActionCount = std::size(Actions);
 
-        static consteval std::size_t indexOf(std::string_view id)
+        static consteval std::size_t IndexOf(std::string_view id)
         {
             for (std::size_t i = 0; i < ActionCount; i++)
             {

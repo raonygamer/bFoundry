@@ -21,19 +21,19 @@ namespace foundry::game
     class FOUNDRY_API CodeSearch
     {
     public:
-        explicit CodeSearch(const bjit::guest::Machine& recompiler) :
-            m_Recompiler(recompiler)
+        explicit CodeSearch(const bjit::guest::Machine& guestMachine) :
+            machine(guestMachine)
         {
         }
 
         // The address offset bytes into the one match of signature in the image's section;
         // empty, and logged, when there is no match or more than one.
-        std::optional<bjit::guest::Address> find(std::string_view section, std::string_view signature, std::int32_t offset = 0) const;
+        std::optional<bjit::guest::Address> Find(std::string_view section, std::string_view signature, std::int32_t offset = 0) const;
 
         // Whether the image's loaded code at address is signature.
-        bool matches(bjit::guest::Address address, std::string_view signature) const;
+        bool Matches(bjit::guest::Address address, std::string_view signature) const;
 
     private:
-        const bjit::guest::Machine& m_Recompiler;
+        const bjit::guest::Machine& machine;
     };
 }

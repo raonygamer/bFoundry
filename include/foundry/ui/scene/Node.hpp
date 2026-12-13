@@ -46,29 +46,29 @@ namespace foundry::ui::scene
         Mode Type = Mode::Fill;
         float Value = 0.f;
 
-        static constexpr Length fixed(float units) noexcept
+        static constexpr Length Fixed(float units) noexcept
         {
             return { Mode::Fixed, units };
         }
 
-        static constexpr Length fill() noexcept
+        static constexpr Length Fill() noexcept
         {
             return { Mode::Fill, 0.f };
         }
 
-        static constexpr Length fit() noexcept
+        static constexpr Length Fit() noexcept
         {
             return { Mode::Fit, 0.f };
         }
 
-        static constexpr Length fraction(float share) noexcept
+        static constexpr Length Fraction(float share) noexcept
         {
             return { Mode::Fraction, share };
         }
 
         // What it takes along its axis: of available, what its parent has for it there inside
         // its margin, where it fills; of whole, all its parent has, where it is a fraction.
-        constexpr float resolve(float measured, float available, float whole) const noexcept
+        constexpr float Resolve(float measured, float available, float whole) const noexcept
         {
             switch (Type)
             {
@@ -94,12 +94,12 @@ namespace foundry::ui::scene
         float Right = 0.f;
         float Bottom = 0.f;
 
-        static constexpr Edges all(float units) noexcept
+        static constexpr Edges All(float units) noexcept
         {
             return { units, units, units, units };
         }
 
-        constexpr Point total() const noexcept
+        constexpr Point GetTotal() const noexcept
         {
             return { Left + Right, Top + Bottom };
         }
@@ -179,8 +179,8 @@ namespace foundry::ui::scene
     public:
         virtual ~TextMeasure() = default;
 
-        virtual float width(std::string_view text, float size, TextFont font) const = 0;
-        virtual CapitalBand capitals(float size, TextFont font) const = 0;
+        virtual float Width(std::string_view text, float size, TextFont font) const = 0;
+        virtual CapitalBand Capitals(float size, TextFont font) const = 0;
 
     protected:
         TextMeasure() = default;

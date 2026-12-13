@@ -4,10 +4,10 @@
 // include/foundry/, as the runtime's public headers' do.
 namespace foundry::lint
 {
-    void unexported(); // expect: custom-missing-export
+    void Unexported(); // expect: custom-missing-export
 
     struct Unexported // expect: custom-missing-export
     {
-        void defined();
+        void Defined();
     };
 }

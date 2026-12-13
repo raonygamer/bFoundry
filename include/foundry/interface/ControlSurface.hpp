@@ -36,36 +36,36 @@ namespace foundry::interface
     class FOUNDRY_API ControlSurface
     {
     public:
-        ControlSurface(GameCanvas& canvas, const PromptAtlas& atlas, const HUDPlacement& hud) noexcept :
-            m_Canvas(canvas),
-            m_Atlas(atlas),
-            m_HUD(hud)
+        ControlSurface(GameCanvas& target, const PromptAtlas& promptAtlas, const HUDPlacement& placement) noexcept :
+            canvas(target),
+            atlas(promptAtlas),
+            hud(placement)
         {
         }
 
         // Draws at each frame's end: false where it cannot.
-        bool install(ui::FrameEnd& frameEnd);
+        bool Install(ui::FrameEnd& frameEnd);
 
         // The input shown and the captions its labels show in; none while there is no input.
         // Before the title runs, outliving the surface.
-        void setInput(input::Controls* controls, const i18n::Captions* captions) noexcept
+        void SetInput(input::Controls* shownControls, const i18n::Captions* labelCaptions) noexcept
         {
-            m_Controls = controls;
-            m_Captions = captions;
+            controls = shownControls;
+            captions = labelCaptions;
         }
 
     private:
         using Colour = std::array<float, 4>;
 
-        void draw();
-        void track(const input::TriggerGauge& gauge, float x, float y, float scale);
-        void hint(std::int32_t action, float x, float y, float scale, bool keyboard);
-        std::string label(std::int32_t action) const;
+        void Draw();
+        void Track(const input::TriggerGauge& gauge, float x, float y, float scale);
+        void Hint(std::int32_t action, float x, float y, float scale, bool keyboard);
+        std::string Label(std::int32_t action) const;
 
-        GameCanvas& m_Canvas;
-        const PromptAtlas& m_Atlas;
-        const HUDPlacement& m_HUD;
-        input::Controls* m_Controls = nullptr;
-        const i18n::Captions* m_Captions = nullptr;
+        GameCanvas& canvas;
+        const PromptAtlas& atlas;
+        const HUDPlacement& hud;
+        input::Controls* controls = nullptr;
+        const i18n::Captions* captions = nullptr;
     };
 }

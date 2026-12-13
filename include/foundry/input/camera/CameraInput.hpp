@@ -33,12 +33,12 @@ namespace foundry::input
             const ControllerSettings& Controller;
         };
 
-        explicit CameraInput(const Parts& parts) noexcept;
+        explicit CameraInput(const Parts& components) noexcept;
 
         // Places the hooks where the game's code is as it expects; false where it is not.
-        bool install(HookGroup& hooks);
+        bool Install(HookGroup& hooks);
 
     private:
-        Parts m_Parts;
+        Parts parts;
     };
 }

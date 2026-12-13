@@ -51,37 +51,37 @@ namespace foundry::text
         };
 
         // The font in file; none where FreeType cannot read it.
-        static std::unique_ptr<NativeFont> load(const std::filesystem::path& file);
+        static std::unique_ptr<NativeFont> Load(const std::filesystem::path& file);
 
         ~NativeFont();
         NativeFont(const NativeFont&) = delete;
         NativeFont& operator=(const NativeFont&) = delete;
 
         // How wide text, UTF-8, is at size, in units.
-        float measure(std::string_view text, float size) const;
-        Capitals capitals(float size) const;
+        float Measure(std::string_view text, float size) const;
+        Capitals GetCapitals(float size) const;
 
         // Appends text's glyphs, UTF-8, at size, shown at pixels a unit: each on whole
         // pixels from the line's top left, which the caller puts on a whole pixel.
-        void layout(std::string_view text, float size, float pixels, std::vector<NativeGlyph>& glyphs);
+        void Layout(std::string_view text, float size, float pixels, std::vector<NativeGlyph>& glyphs);
 
         // The image's width and height, in texels.
-        std::uint32_t extent() const noexcept
+        std::uint32_t GetExtent() const noexcept
         {
-            return m_Extent;
+            return extent;
         }
 
         // How many times the image has been emptied, its glyphs laid out before then no longer
         // on it.
-        std::uint32_t generation() const noexcept
+        std::uint32_t GetGeneration() const noexcept
         {
-            return m_Generation;
+            return generation;
         }
 
-        // The image the glyphs read, made and brought up to date through presentation, on
+        // The image the glyphs read, made and brought up to date through display, on
         // the thread that draws, before the glyphs laid out since are drawn: its number, or
         // 0 where there is none.
-        std::uint32_t image(runner::Presentation& presentation);
+        std::uint32_t Image(runner::Presentation& display);
 
     private:
         struct Handles;
@@ -98,39 +98,39 @@ namespace foundry::text
             std::int16_t Top = 0;
         };
 
-        explicit NativeFont(std::unique_ptr<Handles> handles);
+        explicit NativeFont(std::unique_ptr<Handles> loaded);
 
         // A character's advance, in units of the em.
-        float advance(char32_t character) const;
+        float Advance(char32_t character) const;
         // The character's glyph at ppem, in 1/64 pixels, rasterized onto the image where it is
         // not yet; none where it does not fit.
-        const Raster* raster(char32_t character, std::uint32_t ppem);
+        const Raster* GetRaster(char32_t character, std::uint32_t ppem);
         // Room for a glyph of width by height on the image, growing it, or emptying it once it
         // is as large as it gets: false where the glyph is larger than the image.
-        bool place(std::uint32_t width, std::uint32_t height, std::uint16_t& x, std::uint16_t& y);
-        void clearImage(std::uint32_t extent);
+        bool Place(std::uint32_t width, std::uint32_t height, std::uint16_t& x, std::uint16_t& y);
+        void ClearImage(std::uint32_t side);
 
-        std::unique_ptr<Handles> m_Handles;
+        std::unique_ptr<Handles> handles;
         // The em in font units, and the line's ascent and height in ems.
-        float m_UnitsPerEm = 1.f;
-        float m_Ascent = 0.f;
-        float m_Line = 1.f;
-        float m_CapitalHeight = 0.f;
-        mutable std::unordered_map<char32_t, float> m_Advances;
+        float unitsPerEm = 1.f;
+        float ascent = 0.f;
+        float line = 1.f;
+        float capitalHeight = 0.f;
+        mutable std::unordered_map<char32_t, float> advances;
         // Keyed by the character and its size.
-        std::unordered_map<std::uint64_t, Raster> m_Rasters;
+        std::unordered_map<std::uint64_t, Raster> rasters;
         // The image's texels, BGRA8, white with the glyphs' coverage as alpha, and where the
-        // next glyph goes: along the shelf at m_ShelfTop, m_ShelfHeight high.
-        std::uint32_t m_Extent = 0;
-        std::vector<std::uint8_t> m_Texels;
-        std::uint32_t m_PenX = 0;
-        std::uint32_t m_ShelfTop = 0;
-        std::uint32_t m_ShelfHeight = 0;
-        bool m_Changed = false;
-        std::uint32_t m_Generation = 0;
+        // next glyph goes: along the shelf at shelfTop, shelfHeight high.
+        std::uint32_t extent = 0;
+        std::vector<std::uint8_t> texels;
+        std::uint32_t penX = 0;
+        std::uint32_t shelfTop = 0;
+        std::uint32_t shelfHeight = 0;
+        bool changed = false;
+        std::uint32_t generation = 0;
         // bRunner's image, what it was made through, and the extent it was made at.
-        std::uint32_t m_Image = 0;
-        runner::Presentation* m_Presentation = nullptr;
-        std::uint32_t m_ImageExtent = 0;
+        std::uint32_t image = 0;
+        runner::Presentation* presentation = nullptr;
+        std::uint32_t imageExtent = 0;
     };
 }

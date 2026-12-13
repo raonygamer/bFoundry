@@ -23,16 +23,16 @@ namespace foundry::ui
         // How far right of its own place a clip is drawn, in stage units.
         using DrawnOffset = std::function<float(GPointer<const apt::CIH>)>;
 
-        void reset() noexcept;
+        void Reset() noexcept;
 
         // Where the menu is drawn away from its own place; before the title runs.
-        void setDrawnOffset(DrawnOffset offset)
+        void SetDrawnOffset(DrawnOffset offset)
         {
-            m_DrawnOffset = std::move(offset);
+            drawnOffset = std::move(offset);
         }
 
         // The press to give the menu this frame. padActive, the pad pressed something.
-        black::MenuInput update(ClipGeometry& geometry, float x, float y, bool down, bool click, std::int32_t wheel, bool padActive);
+        black::MenuInput Update(ClipGeometry& geometry, float x, float y, bool down, bool click, std::int32_t wheel, bool padActive);
 
     private:
         struct Target
@@ -43,13 +43,13 @@ namespace foundry::ui
             black::MenuInput Action = black::MenuInput::None;
         };
 
-        static Target hit(ClipGeometry& geometry, const DrawnOffset& drawn, const FocusGraph& buttons, float x, float y, bool click);
-        black::MenuInput advance(const FocusGraph& buttons);
+        static Target Hit(ClipGeometry& geometry, const DrawnOffset& drawn, const FocusGraph& buttons, float x, float y, bool click);
+        black::MenuInput Advance(const FocusGraph& buttons);
 
-        GPointer<apt::Value> m_List;
-        float m_PreviousX = 0.f;
-        float m_PreviousY = 0.f;
-        Target m_Target;
-        DrawnOffset m_DrawnOffset;
+        GPointer<apt::Value> list;
+        float previousX = 0.f;
+        float previousY = 0.f;
+        Target target;
+        DrawnOffset drawnOffset;
     };
 }

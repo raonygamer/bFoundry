@@ -13,14 +13,14 @@ namespace foundry::input
     {
     public:
         // feedback is the controller's trigger feedback bits, 0 without effects.
-        AimPressure filter(const GamepadSample& sample, std::int32_t weapon, const TriggerProfile& profile, std::uint32_t feedback, std::uint8_t& left, std::uint8_t& right, TriggerGauges& gauges);
+        AimPressure Filter(const GamepadSample& sample, std::int32_t weaponID, const TriggerProfile& profile, std::uint32_t feedback, std::uint8_t& left, std::uint8_t& right, TriggerGauges& gauges);
 
     private:
-        float zoom(std::int32_t raw, std::int32_t weapon) const;
+        float Zoom(std::int32_t raw, std::int32_t weaponID) const;
 
-        std::int32_t m_Weapon = -1;
-        std::int32_t m_AimOrigin = 0;
-        std::array<char, 2> m_Sources = {};
-        std::array<bool, 2> m_Pressed = {};
+        std::int32_t weapon = -1;
+        std::int32_t aimOrigin = 0;
+        std::array<char, 2> sources = {};
+        std::array<bool, 2> pressed = {};
     };
 }

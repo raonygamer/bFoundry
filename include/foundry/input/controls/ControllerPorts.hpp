@@ -37,24 +37,24 @@ namespace foundry::input
             GyroSettings& Gyro;
         };
 
-        ControllerPorts(runner::Input& input, const Parts& parts) noexcept;
+        ControllerPorts(runner::Input& hostInput, const Parts& components) noexcept;
 
-        bool connected(std::uint32_t port, bool controller) noexcept override;
-        void filter(std::uint32_t port, runner::ControllerPad& pad) noexcept override;
-        void rumble(std::uint32_t port, std::uint16_t& low, std::uint16_t& high) noexcept override;
+        bool IsConnected(std::uint32_t port, bool controller) noexcept override;
+        void Filter(std::uint32_t port, runner::ControllerPad& pad) noexcept override;
+        void Rumble(std::uint32_t port, std::uint16_t& low, std::uint16_t& high) noexcept override;
 
         // Takes in the controllers' events, and turns their sensors on while the gyro aims.
-        void pollEvents();
+        void PollEvents();
 
         // The button held on the controller in use, by GamepadLayout's order, or -1.
-        std::int32_t pressed() const;
+        std::int32_t GetPressed() const;
         // Whether the button, by GamepadLayout's order, is held on the controller in use.
-        bool held(std::int32_t button) const;
+        bool Held(std::int32_t button) const;
 
         // The host's controller in use, or the first port's.
-        runner::ControllerInfo activeController() const;
+        runner::ControllerInfo GetActiveController() const;
         // The controller in use's buttons and sticks, as it reported them.
-        runner::ControllerPad activePad() const;
+        runner::ControllerPad GetActivePad() const;
 
         // What captures the ports: a scene that takes the input, or the debug overlay's free
         // camera, which flies by the keyboard and mouse.
@@ -66,23 +66,23 @@ namespace foundry::input
 
         // While any captures them, the title reads nothing on any port, the keyboard's
         // included; what the controllers report is still taken in.
-        void setCaptured(Capturer by, bool captured) noexcept
+        void SetCaptured(Capturer by, bool capture) noexcept
         {
             const auto bit = static_cast<std::uint8_t>(by);
-            if (captured)
+            if (capture)
             {
-                m_Captured.fetch_or(bit, std::memory_order_relaxed);
+                captured.fetch_or(bit, std::memory_order_relaxed);
             }
             else
             {
-                m_Captured.fetch_and(static_cast<std::uint8_t>(~bit), std::memory_order_relaxed);
+                captured.fetch_and(static_cast<std::uint8_t>(~bit), std::memory_order_relaxed);
             }
         }
 
         // Whether the player hid the HUD, with the key bound to it, which shows it again.
-        bool hudHidden() const noexcept
+        bool IsHUDHidden() const noexcept
         {
-            return m_HUDHidden.load(std::memory_order_relaxed);
+            return hudHidden.load(std::memory_order_relaxed);
         }
 
     private:
@@ -90,25 +90,25 @@ namespace foundry::input
 
         // Zeroes a trigger reported pulled before it has been let go since its controller
         // connected, as a new controller can.
-        void map(std::uint32_t port, runner::ControllerPad& pad) noexcept;
-        void prepareTriggers(std::uint32_t port, bool connected, std::uint8_t& left, std::uint8_t& right);
-        static bool held(const runner::ControllerPad& pad, std::int32_t button) noexcept;
+        void Map(std::uint32_t port, runner::ControllerPad& pad) noexcept;
+        void PrepareTriggers(std::uint32_t port, bool connected, std::uint8_t& left, std::uint8_t& right);
+        static bool Held(const runner::ControllerPad& pad, std::int32_t button) noexcept;
 
-        runner::Input& m_Input;
-        Parts m_Parts;
+        runner::Input& input;
+        Parts parts;
         // The triggers let go on each port, bit 0 the left.
-        std::array<std::atomic<std::uint8_t>, PortCount> m_Rested = {};
-        std::atomic<bool> m_Reported = false;
+        std::array<std::atomic<std::uint8_t>, PortCount> rested = {};
+        std::atomic<bool> reported = false;
         // Whether a host's controller is on each port, as last asked.
-        std::array<std::atomic<bool>, PortCount> m_Host = {};
-        mutable std::mutex m_PhysicalMutex;
-        std::array<runner::ControllerPad, PortCount> m_Physical = {};
-        std::mutex m_EventMutex;
-        bool m_Sensors = false;
-        std::atomic<bool> m_HUDHidden = false;
+        std::array<std::atomic<bool>, PortCount> host = {};
+        mutable std::mutex physicalMutex;
+        std::array<runner::ControllerPad, PortCount> physical = {};
+        std::mutex eventMutex;
+        bool sensors = false;
+        std::atomic<bool> hudHidden = false;
         // Capturer bits.
-        std::atomic<std::uint8_t> m_Captured = 0;
+        std::atomic<std::uint8_t> captured = 0;
         // Whether the key that hides the HUD was held, as the first port was last read.
-        bool m_HideHeld = false;
+        bool hideHeld = false;
     };
 }

@@ -24,7 +24,7 @@ namespace foundry::text
             {
             }
 
-            double area(double t) const
+            double Area(double t) const
             {
                 const double a = std::abs(t);
                 if (a >= Extent)
@@ -35,7 +35,7 @@ namespace foundry::text
                 return t < 0 ? tail : 1 - tail;
             }
 
-            double quantile(double p) const
+            double Quantile(double p) const
             {
                 if (p <= 0)
                     return -Extent;
@@ -47,7 +47,7 @@ namespace foundry::text
         };
     }
 
-    double EdgeFit::distance(double x, double y) const
+    double EdgeFit::Distance(double x, double y) const
     {
         if (Corner)
             return Polarity * std::min(x * NormalX - Lower, y * NormalY - Upper);
@@ -55,7 +55,7 @@ namespace foundry::text
         return Polarity * std::min(v - Lower, Upper - v);
     }
 
-    EdgeFit EdgeFit::fit(const std::array<double, 9>& coverage)
+    EdgeFit EdgeFit::Fit(const std::array<double, 9>& coverage)
     {
         EdgeFit best;
         for (int k = 0; k < 20; ++k)
@@ -71,7 +71,7 @@ namespace foundry::text
                     double error = complexity;
                     for (int i = 0; i < 9; ++i)
                     {
-                        double m = axis.area(upper - delta[i]) - axis.area(lower - delta[i]);
+                        double m = axis.Area(upper - delta[i]) - axis.Area(lower - delta[i]);
                         double d = std::abs((sign == 1 ? m : 1 - m) - coverage[i]);
                         // Each alpha step bounds source coverage to an interval.
                         d = std::max(0., d - .5 * AlphaStep);
@@ -81,7 +81,7 @@ namespace foundry::text
                     }
                     best = { axis.X, axis.Y, lower, upper, error, sign };
                 };
-                const double lowerEdge = axis.quantile(1 - a), upperEdge = axis.quantile(a);
+                const double lowerEdge = axis.Quantile(1 - a), upperEdge = axis.Quantile(a);
                 const double unbounded = std::numeric_limits<double>::infinity();
                 // Include the half-plane as the limiting case of each interval.
                 considerStrip(-unbounded, upperEdge, 0);
@@ -94,7 +94,7 @@ namespace foundry::text
                 for (int j = 0; j <= 8; ++j)
                 {
                     double p = (1 - a) * j / 8;
-                    const double first = axis.quantile(p), last = axis.quantile(p + a);
+                    const double first = axis.Quantile(p), last = axis.Quantile(p + a);
                     considerStrip(first, last, .006 + .014 * (first + last) * (first + last));
                 }
             }

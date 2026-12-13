@@ -21,36 +21,36 @@ namespace foundry::interface
         constexpr float Fitted = .025f;
     }
 
-    void MenuRails::place(const ui::animation::MenuFrame& frame)
+    void MenuRails::Place(const ui::animation::MenuFrame& frame)
     {
-        const GPointer<apt::CIH> bar = frame.Main->child("ButtonSelector");
-        const GPointer<apt::SpriteInst> barData = bar ? bar->sprite() : nullptr;
-        if (!barData || !bar->character() || barData->Frame != OpenFrame)
+        const GPointer<apt::CIH> bar = frame.Main->Child("ButtonSelector");
+        const GPointer<apt::SpriteInst> barData = bar ? bar->GetSprite() : nullptr;
+        if (!barData || !bar->GetCharacter() || barData->Frame != OpenFrame)
         {
             return;
         }
         for (const bool left : { true, false })
         {
-            const GPointer<apt::CIH> arm = bar->childAtDepth(left ? LeftArmDepth : RightArmDepth);
-            const GPointer<apt::CIH> tick = bar->childAtDepth(left ? LeftTickDepth : RightTickDepth);
-            const std::optional<apt::Bounds> line = arm && tick ? frame.Geometry.stageBounds(arm) : std::nullopt;
+            const GPointer<apt::CIH> arm = bar->ChildAtDepth(left ? LeftArmDepth : RightArmDepth);
+            const GPointer<apt::CIH> tick = bar->ChildAtDepth(left ? LeftTickDepth : RightTickDepth);
+            const std::optional<apt::Bounds> line = arm && tick ? frame.Geometry.StageBounds(arm) : std::nullopt;
             if (!line || line->Right - line->Left < LeastArmWidth)
             {
                 continue;
             }
             const float outer = left ? line->Left : line->Right;
             const float inner = left ? line->Right : line->Left;
-            for (GPointer<apt::CIH> panel = frame.Main->firstChild(); panel; panel = panel->Next)
+            for (GPointer<apt::CIH> panel = frame.Main->GetFirstChild(); panel; panel = panel->Next)
             {
-                if (panel->Value.type() != apt::ValueType::CharacterSpriteInst || !panel->name().empty())
+                if (panel->Value.GetType() != apt::ValueType::CharacterSpriteInst || !panel->GetName().empty())
                 {
                     continue;
                 }
-                const GPointer<apt::CIH> mirrored = panel->childAtDepth(MirroredPanelDepth);
+                const GPointer<apt::CIH> mirrored = panel->ChildAtDepth(MirroredPanelDepth);
                 bool placed = false;
-                for (const GPointer<apt::CIH> stroke : std::array{ panel->childAtDepth(RailDepth), mirrored ? mirrored->childAtDepth(MirroredRailDepth) : nullptr })
+                for (const GPointer<apt::CIH> stroke : std::array{ panel->ChildAtDepth(RailDepth), mirrored ? mirrored->ChildAtDepth(MirroredRailDepth) : nullptr })
                 {
-                    const std::optional<apt::Bounds> rail = stroke ? frame.Geometry.stageBounds(stroke) : std::nullopt;
+                    const std::optional<apt::Bounds> rail = stroke ? frame.Geometry.StageBounds(stroke) : std::nullopt;
                     if (!rail)
                     {
                         continue;

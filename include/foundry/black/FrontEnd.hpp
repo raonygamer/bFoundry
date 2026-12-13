@@ -17,7 +17,7 @@
 // BLACK's front end, its films and its sounds (USA default.xbe).
 namespace black
 {
-    // The game's sound player, on which FrontEnd::playSound plays a sound by its name, one
+    // The game's sound player, on which FrontEnd::PlaySound plays a sound by its name, one
     // of two ways as its byte at +0x254 says (0x11A636).
     struct SoundPlayer;
 
@@ -30,7 +30,7 @@ namespace black
 
     static_assert(offsetof(SoundOutput, Player) == 0x38);
 
-    // The sound system, which FrontEnd::playSound finds the sound player through without
+    // The sound system, which FrontEnd::PlaySound finds the sound player through without
     // checking that it is there (0x11A610 to 0x11A623).
     struct SoundSystem
     {
@@ -38,15 +38,15 @@ namespace black
         GPointer<SoundOutput> Output;
 
         // Null until the game makes it.
-        FOUNDRY_API static GPointer<GPointer<SoundSystem>>::Resolved current;
+        FOUNDRY_API static GPointer<GPointer<SoundSystem>>::Resolved Current;
 
-        static SoundSystem* get() noexcept
+        static SoundSystem* Get() noexcept
         {
-            return current->get();
+            return Current->Get();
         }
 
-        // Whether the sound player is there for playSound to play on.
-        bool playable() const noexcept
+        // Whether the sound player is there for PlaySound to play on.
+        bool IsPlayable() const noexcept
         {
             return Output && Output->Player;
         }
@@ -134,14 +134,14 @@ namespace black
         // Whether the film loops, FELoopFmv, which the state's enter binds (0x20F3E6).
         std::uint32_t LoopFilm;
 
-        FOUNDRY_API static GPointer<void>::Resolved enter;
-        FOUNDRY_API static GPointer<void>::Resolved update;
-        FOUNDRY_API static GPointer<void>::Resolved leave;
+        FOUNDRY_API static GPointer<void>::Resolved Enter;
+        FOUNDRY_API static GPointer<void>::Resolved Update;
+        FOUNDRY_API static GPointer<void>::Resolved Leave;
 
         // The game's, which it keeps whether or not it is in the front end.
-        static FrontEndState* get() noexcept
+        static FrontEndState* Get() noexcept
         {
-            Game* const game = Game::get();
+            Game* const game = Game::Get();
             return game ? bjit::guest::ToPointer<FrontEndState>(bjit::guest::ToAddress(&game->FrontEndState)) : nullptr;
         }
     };
@@ -150,7 +150,7 @@ namespace black
     static_assert(offsetof(FrontEndState, Films) + offsetof(FilmPlayer, State) == 0x1F4);
     static_assert(offsetof(FrontEndState, StartedFilm) == 0x208 && offsetof(FrontEndState, Film) == 0x20C && offsetof(FrontEndState, LoopFilm) == 0x210);
 
-    // A native a page's script can call: the hash of its name, as nameHash makes it, and
+    // A native a page's script can call: the hash of its name, as NameHash makes it, and
     // the function, which takes the call's parameters (0x112F85). Empty where Hash is 0.
     struct NativeEntry
     {
@@ -162,7 +162,7 @@ namespace black
 
     // A value a page's script reads and writes by name, through Apt's extern variable
     // callbacks (GetExternVariable 0x11EC50, SetExternVariable 0x114050), bound by a page
-    // group (FrontEnd::bindVariable and its kin, 0x1146A0 and 0x114560).
+    // group (FrontEnd::BindVariable and its kin, 0x1146A0 and 0x114560).
     struct ExternVariable
     {
         enum class Kind : std::uint32_t
@@ -227,7 +227,7 @@ namespace black
         };
 
         // The front end's sounds, f_start.wav to f_scroll.wav of FEAudio.awd, by their
-        // numbers in it, which playSound takes.
+        // numbers in it, which PlaySound takes.
         enum class Sound : std::uint32_t
         {
             Start = 1,
@@ -243,7 +243,7 @@ namespace black
         };
 
         Padding<4> Unknown0;
-        // Filled by registerNative (0x112FC0), each page group's enter.
+        // Filled by RegisterNative (0x112FC0), each page group's enter.
         std::array<NativeEntry, NativeCount> Natives;
         // FEFunctionTrigger: 1 while a call a page's script made waits for the front end's
         // update (0x12465C), which runs the native named FunctionName with the parameters
@@ -265,7 +265,7 @@ namespace black
         // By VariableTable (0x17F00: FrontEnd + 0x13A8 + table * 0x8C4). The front end's stop
         // (0x122212) clears four; the variable callbacks pick only the first three.
         std::array<ExternTable, 4> Variables;
-        // The containers of movies loaded, as Loading.bin, which findMovie (0x114280)
+        // The containers of movies loaded, as Loading.bin, which FindMovie (0x114280)
         // searches, the front end in its argument.
         std::array<GPointer<const Container>, ContainerCount> Containers;
         Padding<0x3710 - 0x36B8 - 4 * ContainerCount> Unknown36EC;
@@ -294,37 +294,37 @@ namespace black
 
         // Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to
         // 0x20BC0A). Null in a mission.
-        FOUNDRY_API static GPointer<GPointer<FrontEnd>>::Resolved current;
+        FOUNDRY_API static GPointer<GPointer<FrontEnd>>::Resolved Current;
         // The films it plays, FilmCount of them.
-        FOUNDRY_API static GPointer<FilmEntry>::Resolved films;
+        FOUNDRY_API static GPointer<FilmEntry>::Resolved Films;
         // Draws the front end over the frame: its films' surface, then Apt's movies through
         // AptDisplay, within Draw2D's begin and end. The front end in EDI.
-        FOUNDRY_API static GFunction<void()>::Resolved draw;
+        FOUNDRY_API static GFunction<void()>::Resolved Draw;
         // Makes the front end's text again, on its player.
-        FOUNDRY_API static GFunction<void()>::Resolved rebuildText;
+        FOUNDRY_API static GFunction<void()>::Resolved RebuildText;
         // Plays a front end sound by its number: sprintf("%d"), then the sound of that name
         // on the game's sound player (0x1489D0, 0x148BF0); Apt's StartSound callback, which
         // the game installs at gAptFuncs + 0x5C (cdecl). Finds the player through
         // SoundSystem::current without checking that it is there.
-        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved playSound;
-        // The names loadSound keeps the numbers of, the game's own strings: "p_scroll",
+        FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved PlaySound;
+        // The names LoadSound keeps the numbers of, the game's own strings: "p_scroll",
         // "f_scroll" and "f_map" (0x113DE0).
-        FOUNDRY_API static GPointer<GPointer<const char>>::Resolved soundNames;
+        FOUNDRY_API static GPointer<GPointer<const char>>::Resolved SoundNames;
         // Apt's LoadSound callback, which the game installs at gAptFuncs + 0x54: Apt hands it
         // each sound of a movie it loads, by the name a movie exports it by ("f_map.wav"),
         // and its number. It keeps the numbers of f_scroll, f_map and p_scroll, which the
         // front end's natives play, and returns the number (cdecl; the first argument is
         // unused). FreeSound does nothing, so the numbers stay.
-        FOUNDRY_API static GFunction<std::uint32_t(std::uint32_t, std::uint32_t, GPointer<const char>)>::Resolved loadSound;
+        FOUNDRY_API static GFunction<std::uint32_t(std::uint32_t, std::uint32_t, GPointer<const char>)>::Resolved LoadSound;
         // Sets the front end up and starts Apt: calls installAptFuncs, starts Apt's allocator
         // and calls AptInitialize. The front end in EDI.
-        FOUNDRY_API static GPointer<void>::Resolved startApt;
+        FOUNDRY_API static GPointer<void>::Resolved StartApt;
         // Frees the movie slots, then AptShutdown and Apt's allocator. The front end in EBX.
-        FOUNDRY_API static GPointer<void>::Resolved stopApt;
+        FOUNDRY_API static GPointer<void>::Resolved StopApt;
         // Registers a native ActionScript calls by name: the name in ECX, the function
         // pushed.
-        FOUNDRY_API static GPointer<void>::Resolved registerNative;
-        // Natives the page groups register by these names (registerNative), which the front
+        FOUNDRY_API static GPointer<void>::Resolved RegisterNative;
+        // Natives the page groups register by these names (RegisterNative), which the front
         // end's update runs as a page's script asks (0x112F85): each takes the call's three
         // parameters, Parameters (cdecl).
         //
@@ -340,40 +340,40 @@ namespace black
         FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved ListenForPlayer;
         // Binds a value to an extern variable's name hash in the front end's table: the front
         // end in EDI, the hash in ESI, the value pushed.
-        FOUNDRY_API static GPointer<void>::Resolved bindVariable;
+        FOUNDRY_API static GPointer<void>::Resolved BindVariable;
         // The movie named as the name in EAX says, its path and its PS2 names as the Xbox's
         // taken, in the containers the front end has loaded, or null (stdcall: the name in
         // EAX, in title memory).
-        FOUNDRY_API static GFunction<GPointer<const ContainerEntry>(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, GPointer<FrontEnd>)>::Resolved findMovie;
+        FOUNDRY_API static GFunction<GPointer<const ContainerEntry>(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, GPointer<FrontEnd>)>::Resolved FindMovie;
         // Copies the page to the previous page.
-        FOUNDRY_API static GPointer<void>::Resolved rememberPage;
+        FOUNDRY_API static GPointer<void>::Resolved RememberPage;
         // "Empty", the movie with nothing in it that the front end loads between pages: the
         // text the front end's update compares the page with (0x12438A) and loads between
         // pages (0x1244A2).
-        FOUNDRY_API static GPointer<const char>::Resolved emptyMovie;
+        FOUNDRY_API static GPointer<const char>::Resolved EmptyMovie;
 
-        static FrontEnd* get() noexcept
+        static FrontEnd* Get() noexcept
         {
-            return current->get();
+            return Current->Get();
         }
 
-        std::string_view page() const noexcept
+        std::string_view GetPage() const noexcept
         {
             return std::string_view(Page, strnlen(Page, sizeof(Page)));
         }
 
-        std::string_view requested() const noexcept
+        std::string_view GetRequested() const noexcept
         {
             return Requested == 1 ? std::string_view(TargetPage, strnlen(TargetPage, sizeof(TargetPage))) : std::string_view();
         }
 
-        bool takesInput() const noexcept
+        bool TakesInput() const noexcept
         {
             return Ready && InputEnabled && !InputHeldOff;
         }
 
         // Asks for a transition to page, as the page's own scripts do.
-        bool open(std::string_view page) noexcept
+        bool Open(std::string_view page) noexcept
         {
             if (page.empty() || page.size() >= sizeof(TargetPage))
             {

@@ -10,41 +10,41 @@
 
 namespace
 {
-    std::unique_ptr<foundry::Runtime> s_Runtime;
+    std::unique_ptr<foundry::Runtime> Runtime;
 
-    bool start(runner::Context& runner, const std::filesystem::path& mods, const std::filesystem::path& own)
+    bool Start(runner::Context& runner, const std::filesystem::path& mods, const std::filesystem::path& own)
     {
-        if (runner.Version != runner::Context::CurrentVersion || !runner.Recompiler || !runner.Log)
+        if (runner.Version != runner::Context::CurrentVersion || !runner.Machine || !runner.Log)
         {
             return false;
         }
-        foundry::setRunner(runner);
-        foundry::detail::initializeLog("runtime", runner.Log);
-        std::expected<foundry::mods::Manifest, std::string> manifest = foundry::mods::Manifest::read(own / "mod.json");
+        foundry::SetRunner(runner);
+        foundry::detail::InitializeLog("runtime", runner.Log);
+        std::expected<foundry::mods::Manifest, std::string> manifest = foundry::mods::Manifest::Read(own / "mod.json");
         if (!manifest)
         {
-            foundry::Logger::error("mod.json: {}", manifest.error());
+            foundry::Logger::Error("mod.json: {}", manifest.error());
             return false;
         }
         try
         {
-            s_Runtime = std::make_unique<foundry::Runtime>(runner, mods, own, std::move(*manifest));
+            Runtime = std::make_unique<foundry::Runtime>(runner, mods, own, std::move(*manifest));
         }
         catch (const std::exception& error)
         {
-            foundry::Logger::error("runtime: start failed: {}", error.what());
+            foundry::Logger::Error("runtime: start failed: {}", error.what());
             return false;
         }
-        runner.FrameTime = s_Runtime->frameTime();
+        runner.FrameTime = Runtime->UsesFrameTime();
         return true;
     }
 
-    void stop()
+    void Stop()
     {
-        s_Runtime.reset();
+        Runtime.reset();
     }
 
-    constexpr runner::RuntimeModule Module = { runner::RuntimeABIVersion, sizeof(runner::RuntimeModule), &start, &stop };
+    constexpr runner::RuntimeModule Module = { runner::RuntimeABIVersion, sizeof(runner::RuntimeModule), &Start, &Stop };
 }
 
 FOUNDRY_EXPORT const runner::RuntimeModule* RunnerQueryRuntime(std::uint32_t version)

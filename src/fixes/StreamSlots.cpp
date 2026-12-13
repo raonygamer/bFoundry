@@ -35,57 +35,57 @@ namespace foundry::fixes
         };
         constexpr game::CodeSite CloseDone = { CloseCallback.Address + 0x25, "5E" };
 
-        std::mutex s_Streams;
-        // Whether this thread holds s_Streams from a callback's step to its end.
-        thread_local bool s_Holding = false;
+        std::mutex Streams;
+        // Whether this thread holds Streams from a callback's step to its end.
+        thread_local bool Holding = false;
 
         // Only the streams' callbacks are held to the servicer's turn: the other jobs'
         // run as the game runs them.
-        void enter(bjit::hook::InstructionContext& context, bjit::guest::Register job)
+        void Enter(bjit::hook::InstructionContext& context, bjit::guest::Register job)
         {
-            s_Streams.lock();
-            const bjit::guest::Address callback = bjit::guest::ToPointer<black::DiscJob>(context.GetRegister(job))->Callback.address();
-            if (callback == black::SoundStreams::closed.address() || callback == black::SoundStreams::readFinished.address())
+            Streams.lock();
+            const bjit::guest::Address callback = bjit::guest::ToPointer<black::DiscJob>(context.GetRegister(job))->Callback.GetAddress();
+            if (callback == black::SoundStreams::Closed.GetAddress() || callback == black::SoundStreams::ReadFinished.GetAddress())
             {
-                s_Holding = true;
+                Holding = true;
                 return;
             }
-            s_Streams.unlock();
+            Streams.unlock();
         }
 
-        void leave(bjit::hook::InstructionContext&)
+        void Leave(bjit::hook::InstructionContext&)
         {
-            if (s_Holding)
+            if (Holding)
             {
-                s_Holding = false;
-                s_Streams.unlock();
+                Holding = false;
+                Streams.unlock();
             }
         }
     }
 
-    void serviceStreamsInTurn(HookGroup& hooks)
+    void ServiceStreamsInTurn(HookGroup& hooks)
     {
         constexpr std::array Sites = { ReadCallback, ReadDone, CloseCallback, CloseDone };
-        if (!black::SoundStreams::service || !black::SoundStreams::closed || !black::SoundStreams::readFinished || !game::present(game::CodeSearch(*runner().Recompiler), "the sound streams' turns", Sites))
+        if (!black::SoundStreams::Service || !black::SoundStreams::Closed || !black::SoundStreams::ReadFinished || !game::Present(game::CodeSearch(*GetRunner().Machine), "the sound streams' turns", Sites))
         {
             return;
         }
         // Neither side waits inside its turn: the servicer only reads names and posts jobs,
         // and the callbacks only clear the slot's states.
-        hooks.hookFunction(black::SoundStreams::service, [](GOriginal<void(std::uint32_t)>& original, std::uint32_t streams)
+        hooks.HookFunction(black::SoundStreams::Service, [](GOriginal<void(std::uint32_t)>& original, std::uint32_t streams)
         {
-            const std::lock_guard turn(s_Streams);
+            const std::lock_guard turn(Streams);
             original(streams);
         });
-        hooks.hookInstruction(ReadCallback.Address, [](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(ReadCallback.Address, [](bjit::hook::InstructionContext& context)
         {
-            enter(context, bjit::guest::Register::EDI);
+            Enter(context, bjit::guest::Register::EDI);
         });
-        hooks.hookInstruction(ReadDone.Address, &leave);
-        hooks.hookInstruction(CloseCallback.Address, [](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(ReadDone.Address, &Leave);
+        hooks.HookInstruction(CloseCallback.Address, [](bjit::hook::InstructionContext& context)
         {
-            enter(context, bjit::guest::Register::ESI);
+            Enter(context, bjit::guest::Register::ESI);
         });
-        hooks.hookInstruction(CloseDone.Address, &leave);
+        hooks.HookInstruction(CloseDone.Address, &Leave);
     }
 }

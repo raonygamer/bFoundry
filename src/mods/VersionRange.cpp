@@ -5,7 +5,7 @@
 
 namespace foundry::mods
 {
-    bool VersionRange::Bound::holds(const ModVersion& version) const
+    bool VersionRange::Bound::Holds(const ModVersion& version) const
     {
         switch (Test)
         {
@@ -23,13 +23,13 @@ namespace foundry::mods
         return false;
     }
 
-    std::optional<VersionRange> VersionRange::parse(std::string_view text)
+    std::optional<VersionRange> VersionRange::Parse(std::string_view text)
     {
         VersionRange range;
-        range.m_Text = text;
+        range.text = text;
         for (const auto alternative : std::views::split(text, std::string_view("||")))
         {
-            std::vector<Bound>& bounds = range.m_Alternatives.emplace_back();
+            std::vector<Bound>& bounds = range.alternatives.emplace_back();
             bool any = false;
             for (const auto part : std::views::split(std::string_view(alternative), ' '))
             {
@@ -49,7 +49,7 @@ namespace foundry::mods
                     return std::nullopt;
                 }
                 const std::string_view test = word.substr(0, split);
-                const std::optional<ModVersion> version = ModVersion::parse(word.substr(split));
+                const std::optional<ModVersion> version = ModVersion::Parse(word.substr(split));
                 if (!version)
                 {
                     return std::nullopt;
@@ -92,9 +92,9 @@ namespace foundry::mods
         return range;
     }
 
-    bool VersionRange::matches(const ModVersion& version) const
+    bool VersionRange::Matches(const ModVersion& version) const
     {
-        return std::ranges::any_of(m_Alternatives, [&version](const std::vector<Bound>& bounds)
+        return std::ranges::any_of(alternatives, [&version](const std::vector<Bound>& bounds)
         {
             const bool preReleaseAllowed = version.PreRelease.empty() || std::ranges::any_of(bounds, [&version](const Bound& bound)
             {
@@ -102,7 +102,7 @@ namespace foundry::mods
             });
             return preReleaseAllowed && std::ranges::all_of(bounds, [&version](const Bound& bound)
             {
-                return bound.holds(version);
+                return bound.Holds(version);
             });
         });
     }

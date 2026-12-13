@@ -38,8 +38,8 @@ namespace foundry::display
 
         // The tangent's scale from the console's view to the setting's, which the options
         // menu changes while the game runs.
-        std::atomic<float> s_Widening = 1.f;
-        std::atomic<int> s_Degrees = ConsoleFieldOfView;
+        std::atomic<float> Widening = 1.f;
+        std::atomic<int> Degrees = ConsoleFieldOfView;
 
         // The view the zoom's update last stored, on the thread that updates the camera,
         // and how much wider than the game's it is.
@@ -49,9 +49,9 @@ namespace foundry::display
             float Widening = 1.f;
         };
 
-        thread_local View s_View;
+        thread_local View CurrentView;
 
-        void storeView(bjit::hook::InstructionContext& context)
+        void OnStoreView(bjit::hook::InstructionContext& context)
         {
             float& degrees = context.GetXMM(1).F32[0];
             const float zoom = context.GetXMM(0).F32[0];
@@ -59,59 +59,59 @@ namespace foundry::display
             const float sight = weapon && weapon->Optics ? weapon->Optics->Zoom : 1.f;
             // Wide at the hip, the sight's own view once aimed down.
             const float hip = sight > 1.f ? std::clamp((sight - zoom) / (sight - 1.f), 0.f, 1.f) : 1.f;
-            const float widening = std::lerp(1.f, s_Widening.load(std::memory_order_relaxed), hip);
+            const float widening = std::lerp(1.f, Widening.load(std::memory_order_relaxed), hip);
             if (widening != 1.f)
             {
                 degrees = std::atan(std::tan(degrees * HalfRadians) * widening) / HalfRadians;
             }
-            s_View = { degrees, widening };
+            CurrentView = { degrees, widening };
         }
 
-        void widenCulling(bjit::hook::InstructionContext& context)
+        void WidenCulling(bjit::hook::InstructionContext& context)
         {
             auto* camera = bjit::guest::ToPointer<Camera>(context.GetRegister(bjit::guest::Register::EBX));
-            if (camera->FieldOfView == s_View.FieldOfView)
+            if (camera->FieldOfView == CurrentView.FieldOfView)
             {
-                camera->CullingTangent *= s_View.Widening;
+                camera->CullingTangent *= CurrentView.Widening;
             }
         }
 
-        void sizeParticles(bjit::hook::InstructionContext& context)
+        void SizeParticles(bjit::hook::InstructionContext& context)
         {
             const auto* view = bjit::guest::ToPointer<const ParticleView>(context.GetRegister(bjit::guest::Register::EAX));
-            if (view->FieldOfView == s_View.FieldOfView)
+            if (view->FieldOfView == CurrentView.FieldOfView)
             {
-                context.GetXMM(1).F32[0] /= s_View.Widening;
+                context.GetXMM(1).F32[0] /= CurrentView.Widening;
             }
         }
     }
 
-    bool widenView(HookGroup& hooks)
+    bool WidenView(HookGroup& hooks)
     {
         constexpr std::array Sites = { StoreView, CullingPlanes, ParticleSize };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the field of view", Sites))
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "the field of view", Sites))
         {
             return false;
         }
-        hooks.hookInstruction(StoreView.Address, &storeView);
-        hooks.hookInstruction(CullingPlanes.Address, &widenCulling);
-        hooks.hookInstruction(ParticleSize.Address, &sizeParticles);
+        hooks.HookInstruction(StoreView.Address, &OnStoreView);
+        hooks.HookInstruction(CullingPlanes.Address, &WidenCulling);
+        hooks.HookInstruction(ParticleSize.Address, &SizeParticles);
         return true;
     }
 
-    void setFieldOfView(int degrees)
+    void SetFieldOfView(int degrees)
     {
         degrees = std::clamp(degrees, LeastFieldOfView, MostFieldOfView);
-        if (s_Degrees.exchange(degrees) == degrees)
+        if (Degrees.exchange(degrees) == degrees)
         {
             return;
         }
-        s_Widening = std::tan(static_cast<float>(degrees) * HalfRadians) / std::tan(static_cast<float>(ConsoleFieldOfView) * HalfRadians);
-        Logger::info("display: field of view {} degrees", degrees);
+        Widening = std::tan(static_cast<float>(degrees) * HalfRadians) / std::tan(static_cast<float>(ConsoleFieldOfView) * HalfRadians);
+        Logger::Info("display: field of view {} degrees", degrees);
     }
 
-    int fieldOfView() noexcept
+    int GetFieldOfView() noexcept
     {
-        return s_Degrees.load(std::memory_order_relaxed);
+        return Degrees.load(std::memory_order_relaxed);
     }
 }

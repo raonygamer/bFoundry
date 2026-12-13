@@ -8,9 +8,9 @@ namespace foundry::text
     class FOUNDRY_API GlyphRegions
     {
     public:
-        static void refine(Outline& outline, const BitmapFace& face, GlyphCell cell);
+        static void Refine(Outline& outline, const BitmapFace& face, GlyphCell cell);
 
     private:
-        static std::vector<GlyphCell> separate(const BitmapFace& face, GlyphCell cell);
+        static std::vector<GlyphCell> Separate(const BitmapFace& face, GlyphCell cell);
     };
 }

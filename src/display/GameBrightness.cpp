@@ -11,15 +11,15 @@ namespace foundry::display::brightness
 {
     namespace
     {
-        black::Game* options() noexcept
+        black::Game* GetOptions() noexcept
         {
-            return black::Game::get();
+            return black::Game::Get();
         }
     }
 
-    std::int32_t percent() noexcept
+    std::int32_t GetPercent() noexcept
     {
-        const black::Game* const game = options();
+        const black::Game* const game = GetOptions();
         if (!game)
         {
             return -1;
@@ -28,17 +28,17 @@ namespace foundry::display::brightness
         return std::isfinite(level) ? std::clamp(static_cast<std::int32_t>(std::lround(level)), 0, 100) : Default;
     }
 
-    void setPercent(std::int32_t percent) noexcept
+    void SetPercent(std::int32_t percent) noexcept
     {
-        black::Game* const game = options();
+        black::Game* const game = GetOptions();
         if (!game)
         {
             return;
         }
         percent = std::clamp(percent, 0, 100);
         game->Brightness = static_cast<float>(percent) * .01f;
-        *black::PictureSetup::brightness = percent;
-        if (black::Display* const display = black::Display::get())
+        *black::PictureSetup::Brightness = percent;
+        if (black::Display* const display = black::Display::Get())
         {
             display->Brightness = game->Brightness;
         }

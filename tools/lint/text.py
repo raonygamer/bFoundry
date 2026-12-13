@@ -11,7 +11,7 @@ Braced = re.compile(
     r"(?!(?:return|struct|class|enum|namespace|union|using|case|else|do|try)\b)"
     r"[A-Za-z_][\w:]*(?:<[^;{}]*>)?(?:::\w+)*[&*]*\s+([A-Za-z_]\w*)\{(?!\s*$)")
 # A log's message, its first literal.
-Log = re.compile(r"Logger::(?:info|warn|error|debug|trace)\(\s*\"((?:[^\"\\]|\\.)*)\"", re.S)
+Log = re.compile(r"Logger::(?:Info|Warn|Error|Debug|Trace)\(\s*\"((?:[^\"\\]|\\.)*)\"", re.S)
 # Its subsystem's tag: a lowercase tag and a colon, or a bracketed one.
 Tag = re.compile(r"^(?:[a-z0-9][a-z0-9 _./-]*: |\[[^\]]+\] )")
 # Words that carry nothing in a log.

@@ -22,47 +22,47 @@ namespace foundry
         GSymbol(const GSymbol&) = delete;
         GSymbol& operator=(const GSymbol&) = delete;
 
-        const std::string& name() const noexcept
+        const std::string& GetName() const noexcept
         {
-            return m_Name;
+            return name;
         }
 
-        bjit::guest::Address address() const noexcept
+        bjit::guest::Address GetAddress() const noexcept
         {
-            return m_Address;
+            return address;
         }
 
-        SymbolKind kind() const noexcept
+        SymbolKind GetKind() const noexcept
         {
-            return m_Kind;
+            return kind;
         }
 
         // The function it is, or null where it is data.
         template <typename Signature>
-        GFunction<Signature> function() const noexcept
+        GFunction<Signature> GetFunction() const noexcept
         {
-            return GFunction<Signature>(m_Kind == SymbolKind::Function ? m_Address : 0);
+            return GFunction<Signature>(kind == SymbolKind::Function ? address : 0);
         }
 
         // Where it is, as a pointer to T.
         template <typename T>
-        GPointer<T> pointer() const noexcept
+        GPointer<T> GetPointer() const noexcept
         {
-            return GPointer<T>(m_Address);
+            return GPointer<T>(address);
         }
 
     private:
         friend class GSymbolTable;
 
-        GSymbol(std::string name, bjit::guest::Address address, SymbolKind kind) :
-            m_Name(std::move(name)),
-            m_Address(address),
-            m_Kind(kind)
+        GSymbol(std::string symbolName, bjit::guest::Address location, SymbolKind symbolKind) :
+            name(std::move(symbolName)),
+            address(location),
+            kind(symbolKind)
         {
         }
 
-        const std::string m_Name;
-        const bjit::guest::Address m_Address;
-        const SymbolKind m_Kind;
+        const std::string name;
+        const bjit::guest::Address address;
+        const SymbolKind kind;
     };
 }

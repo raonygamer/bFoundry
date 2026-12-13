@@ -7,44 +7,44 @@ namespace foundry::ui::animation
         constexpr float Tolerance = .001f;
     }
 
-    ClipViewport* ClipViewport::s_Active = nullptr;
+    ClipViewport* ClipViewport::Active = nullptr;
 
-    bool ClipViewport::Range::contains(float y) const noexcept
+    bool ClipViewport::Range::Contains(float y) const noexcept
     {
         return y >= First - Tolerance && y <= Last + Tolerance;
     }
 
     ClipViewport::~ClipViewport()
     {
-        if (s_Active == this)
+        if (Active == this)
         {
-            s_Active = nullptr;
+            Active = nullptr;
         }
     }
 
-    void ClipViewport::bind(GPointer<apt::CIH> holder)
+    void ClipViewport::Bind(GPointer<apt::CIH> container)
     {
-        if (m_Holder != holder)
+        if (holder != container)
         {
-            m_Holder = holder;
-            m_Parts.clear();
+            holder = container;
+            parts.clear();
         }
-        s_Active = this;
+        Active = this;
     }
 
-    bool ClipViewport::place(GPointer<apt::CIH> clip, Range range, float contentX)
+    bool ClipViewport::Place(GPointer<apt::CIH> clip, Range range, float contentX)
     {
-        m_Parts.insert_or_assign(clip.address(), Part{ clip->Data, range, contentX });
-        return range.contains(clip->Matrix.Y);
+        parts.insert_or_assign(clip.GetAddress(), Part{ clip->Data, range, contentX });
+        return range.Contains(clip->Matrix.Y);
     }
 
-    const ClipViewport::Part* ClipViewport::find(GPointer<const apt::CIH> clip) noexcept
+    const ClipViewport::Part* ClipViewport::Find(GPointer<const apt::CIH> clip) noexcept
     {
-        if (!s_Active || clip->Parent != s_Active->m_Holder)
+        if (!Active || clip->Parent != Active->holder)
         {
             return nullptr;
         }
-        const auto part = s_Active->m_Parts.find(clip.address());
-        return part != s_Active->m_Parts.end() && part->second.Data == clip->Data ? &part->second : nullptr;
+        const auto part = Active->parts.find(clip.GetAddress());
+        return part != Active->parts.end() && part->second.Data == clip->Data ? &part->second : nullptr;
     }
 }

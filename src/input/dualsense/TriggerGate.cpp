@@ -4,29 +4,29 @@
 
 namespace foundry::input
 {
-    float TriggerGate::zoom(std::int32_t raw, std::int32_t weapon) const
+    float TriggerGate::Zoom(std::int32_t raw, std::int32_t weaponID) const
     {
         if (raw == 255)
         {
             return 1.f;
         }
-        if (raw <= m_AimOrigin)
+        if (raw <= aimOrigin)
         {
             return 0.f;
         }
-        if (weapon == WA2000 && m_AimOrigin < 128)
+        if (weaponID == WA2000 && aimOrigin < 128)
         {
-            return raw < 128 ? .5f * static_cast<float>(raw - m_AimOrigin) / static_cast<float>(128 - m_AimOrigin) : .5f + .5f * static_cast<float>(raw - 128) / 127.f;
+            return raw < 128 ? .5f * static_cast<float>(raw - aimOrigin) / static_cast<float>(128 - aimOrigin) : .5f + .5f * static_cast<float>(raw - 128) / 127.f;
         }
-        return static_cast<float>(raw - m_AimOrigin) / static_cast<float>(255 - m_AimOrigin);
+        return static_cast<float>(raw - aimOrigin) / static_cast<float>(255 - aimOrigin);
     }
 
-    AimPressure TriggerGate::filter(const GamepadSample& sample, std::int32_t weapon, const TriggerProfile& profile, std::uint32_t feedback, std::uint8_t& left, std::uint8_t& right, TriggerGauges& gauges)
+    AimPressure TriggerGate::Filter(const GamepadSample& sample, std::int32_t weaponID, const TriggerProfile& profile, std::uint32_t feedback, std::uint8_t& left, std::uint8_t& right, TriggerGauges& gauges)
     {
-        if (weapon != m_Weapon || !sample.Connected || !sample.Gameplay)
+        if (weaponID != weapon || !sample.Connected || !sample.Gameplay)
         {
             *this = {};
-            m_Weapon = weapon;
+            weapon = weaponID;
         }
         gauges = {};
         gauges[0].Travel = left / 255.f;
@@ -37,11 +37,11 @@ namespace foundry::input
             // The game aims with the right stick's click and fires with the right trigger: a
             // trigger bound to either acts as set.
             const char source = sample.Bindings.size() == 16 ? sample.Bindings[action ? 7 : 15] : 0;
-            if (source != m_Sources[action])
+            if (source != sources[action])
             {
-                m_Pressed[action] = false;
+                pressed[action] = false;
             }
-            m_Sources[action] = source;
+            sources[action] = source;
             if (!sample.Connected || (source != '6' && source != '7'))
             {
                 continue;
@@ -51,28 +51,28 @@ namespace foundry::input
             const std::int32_t raw = value;
             bool down = raw != 0;
             float pressure = raw / 255.f;
-            if (weapon >= 0 && static_cast<std::size_t>(weapon) < WeaponCount)
+            if (weaponID >= 0 && static_cast<std::size_t>(weaponID) < WeaponCount)
             {
                 const std::int32_t point = action != 0 ? profile.FirePoint : profile.AimPoint;
                 const std::int32_t threshold = std::max(1, (point * 255 + 99) / 100);
                 const std::uint32_t bit = 1u << axis;
                 const bool load = profile.FollowResistance && (feedback & bit) != 0 &&
                                   (action != 0 ? profile.Fire != 0 && profile.FireShape != FireMode::Off : profile.Aim != 0 && profile.AimShape != AimMode::Off);
-                down = m_Pressed[action] ? raw >= std::max(1, threshold - 5) : raw >= threshold && (!load || (feedback & (bit << 2)) != 0);
+                down = pressed[action] ? raw >= std::max(1, threshold - 5) : raw >= threshold && (!load || (feedback & (bit << 2)) != 0);
                 if (action == 0 && down)
                 {
                     // A load reported late zooms from where the wall actually broke.
-                    if (!m_Pressed[action])
+                    if (!pressed[action])
                     {
-                        m_AimOrigin = load ? raw : threshold;
+                        aimOrigin = load ? raw : threshold;
                     }
-                    pressure = zoom(raw, weapon);
+                    pressure = Zoom(raw, weaponID);
                 }
-                gauges[axis].Actuation = (action == 0 && down ? m_AimOrigin : threshold) / 255.f;
+                gauges[axis].Actuation = (action == 0 && down ? aimOrigin : threshold) / 255.f;
                 gauges[axis].Pressed = down;
                 value = down ? 255 : 0;
             }
-            m_Pressed[action] = down;
+            pressed[action] = down;
             if (action == 0)
             {
                 aim = { down ? pressure : 0.f, down };

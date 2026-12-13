@@ -31,12 +31,12 @@ namespace foundry::ui::scene
         float Gap = 4.f;
 
         // The pad's up and down, or the keyboard's.
-        static ButtonPromptBlueprint select(std::string label);
+        static ButtonPromptBlueprint Select(std::string label);
         // Confirm's button, or ENTER.
-        static ButtonPromptBlueprint confirm(std::string label);
+        static ButtonPromptBlueprint Confirm(std::string label);
         // Back's button, or ESCAPE.
-        static ButtonPromptBlueprint back(std::string label);
+        static ButtonPromptBlueprint Back(std::string label);
 
-        NodeID construct(NodeTree& tree, NodeID parent) const override;
+        NodeID Construct(NodeTree& tree, NodeID parent) const override;
     };
 }

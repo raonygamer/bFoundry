@@ -24,20 +24,20 @@ namespace foundry::ui::screens
 
         // For the movie, as the front end loads it; null where its texture is not loaded: the
         // movie then shows as before.
-        static std::unique_ptr<PageScene> make(GPointer<const char> movie);
+        static std::unique_ptr<PageScene> Make(GPointer<const char> movie);
 
         // texture is the Direct3D header of the movie's texture page, of the bullet and its
         // glint.
         explicit LoadingScene(bjit::guest::Address texture);
 
-        void update(const scene::FrameTime& time, scene::SceneInput& input) override;
+        void Update(const scene::FrameTime& time, scene::SceneInput& input) override;
 
     private:
         // The game's font for LOADING, set as soon as the game has it.
-        bool setFont();
+        bool SetFont();
 
-        scene::NodeID m_Label;
-        GameStringText m_LabelText;
-        bool m_HasFont = false;
+        scene::NodeID label;
+        GameStringText labelText;
+        bool hasFont = false;
     };
 }

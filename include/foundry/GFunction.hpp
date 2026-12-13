@@ -91,11 +91,11 @@ namespace foundry
         inline constexpr std::uint32_t StackWordCount = (std::uint32_t{ 0 } + ... + StackWords<Parameters>);
 
         template <TitleArgument T>
-        constexpr std::uint64_t packArgument(T value) noexcept
+        constexpr std::uint64_t PackArgument(T value) noexcept
         {
             if constexpr (IsTitleAddress<T>)
             {
-                return value.address();
+                return value.GetAddress();
             }
             else if constexpr (std::same_as<T, float>)
             {
@@ -113,7 +113,7 @@ namespace foundry
 
         // An argument from its packed words.
         template <TitleArgument T>
-        T unpackArgument(std::uint64_t value) noexcept
+        T UnpackArgument(std::uint64_t value) noexcept
         {
             if constexpr (IsTitleAddress<T>)
             {
@@ -138,7 +138,7 @@ namespace foundry
         }
 
         template <TitleResult T>
-        T unpackResult(const bjit::guest::CallResult& result) noexcept
+        T UnpackResult(const bjit::guest::CallResult& result) noexcept
         {
             if constexpr (IsTitleAddress<T>)
             {
@@ -160,7 +160,7 @@ namespace foundry
 
         // Calls the title function at address with arguments, as the parameters place them.
         template <TitleResult R, TitleParameter... Parameters>
-        R callTitle(bjit::guest::Address address, ParameterOf<Parameters>... arguments)
+        R CallTitle(bjit::guest::Address address, ParameterOf<Parameters>... arguments)
         {
             std::array<std::uint32_t, StackWordCount<Parameters...>> stack = {};
             std::array<bjit::guest::RegisterValue, RegisterCount<Parameters...>> registers = {};
@@ -168,7 +168,7 @@ namespace foundry
             [[maybe_unused]] std::size_t held = 0;
             [[maybe_unused]] const auto place = [&]<typename Parameter>(ParameterOf<Parameter> argument)
             {
-                const std::uint64_t value = packArgument(argument);
+                const std::uint64_t value = PackArgument(argument);
                 if constexpr (IsInRegister<Parameter>)
                 {
                     registers[held++] = { Parameter::Register, static_cast<std::uint32_t>(value) };
@@ -183,19 +183,19 @@ namespace foundry
                 }
             };
             (place.template operator()<Parameters>(arguments), ...);
-            bjit::guest::Machine* const recompiler = s_TitleRecompiler;
-            if (!recompiler || !address)
+            bjit::guest::Machine* const machine = TitleMachine;
+            if (!machine || !address)
             {
                 throw TitleCallEnded();
             }
-            const bjit::guest::CallResult result = recompiler->Call(address, stack, registers);
+            const bjit::guest::CallResult result = machine->Call(address, stack, registers);
             if (result.Status != bjit::guest::CallStatus::Returned)
             {
                 throw TitleCallEnded();
             }
             if constexpr (!std::is_void_v<R>)
             {
-                return unpackResult<R>(result);
+                return UnpackResult<R>(result);
             }
         }
     }
@@ -220,30 +220,30 @@ namespace foundry
         {
         }
 
-        explicit constexpr GFunction(bjit::guest::Address address) noexcept :
-            m_Address(address)
+        explicit constexpr GFunction(bjit::guest::Address entry) noexcept :
+            address(entry)
         {
         }
 
-        constexpr bjit::guest::Address address() const noexcept
+        constexpr bjit::guest::Address GetAddress() const noexcept
         {
-            return m_Address;
+            return address;
         }
 
         explicit constexpr operator bool() const noexcept
         {
-            return m_Address != 0;
+            return address != 0;
         }
 
         friend constexpr bool operator==(GFunction, GFunction) noexcept = default;
 
         R operator()(detail::ParameterOf<Parameters>... arguments) const
         {
-            return detail::callTitle<R, Parameters...>(m_Address, arguments...);
+            return detail::CallTitle<R, Parameters...>(address, arguments...);
         }
 
     private:
-        bjit::guest::Address m_Address = 0;
+        bjit::guest::Address address = 0;
     };
 
     // One of the game's functions the runtime has inventoried, in namespace black, resolved
@@ -256,30 +256,30 @@ namespace foundry
     public:
         using Signature = R(Parameters...);
 
-        constexpr Resolved(std::string_view name, bjit::guest::CallingConvention convention, game::CodeSite site) noexcept :
-            ResolvedAddress(name, site, SymbolKind::Function),
-            m_Convention(convention)
+        constexpr Resolved(std::string_view symbolName, bjit::guest::CallingConvention callingConvention, game::CodeSite usaSite) noexcept :
+            ResolvedAddress(symbolName, usaSite, SymbolKind::Function),
+            convention(callingConvention)
         {
         }
 
-        constexpr bjit::guest::CallingConvention convention() const noexcept
+        constexpr bjit::guest::CallingConvention GetConvention() const noexcept
         {
-            return m_Convention;
+            return convention;
         }
 
         // Null where it is not located.
-        GFunction function() const noexcept
+        GFunction GetFunction() const noexcept
         {
-            return GFunction(address());
+            return GFunction(GetAddress());
         }
 
         R operator()(detail::ParameterOf<Parameters>... arguments) const
         {
-            return function()(arguments...);
+            return GetFunction()(arguments...);
         }
 
     private:
-        bjit::guest::CallingConvention m_Convention;
+        bjit::guest::CallingConvention convention;
     };
 
     // A variadic title function, as the C library's: cdecl, its fixed parameters as
@@ -297,19 +297,19 @@ namespace foundry
         {
         }
 
-        explicit constexpr GFunction(bjit::guest::Address address) noexcept :
-            m_Address(address)
+        explicit constexpr GFunction(bjit::guest::Address entry) noexcept :
+            address(entry)
         {
         }
 
-        constexpr bjit::guest::Address address() const noexcept
+        constexpr bjit::guest::Address GetAddress() const noexcept
         {
-            return m_Address;
+            return address;
         }
 
         explicit constexpr operator bool() const noexcept
         {
-            return m_Address != 0;
+            return address != 0;
         }
 
         friend constexpr bool operator==(GFunction, GFunction) noexcept = default;
@@ -317,11 +317,11 @@ namespace foundry
         template <detail::TitleArgument... Extra>
         R operator()(detail::ParameterOf<Parameters>... arguments, Extra... extra) const
         {
-            return detail::callTitle<R, Parameters..., Extra...>(m_Address, arguments..., extra...);
+            return detail::CallTitle<R, Parameters..., Extra...>(address, arguments..., extra...);
         }
 
     private:
-        bjit::guest::Address m_Address = 0;
+        bjit::guest::Address address = 0;
     };
 
     // One of the game's variadic functions, as GFunction<R(Parameters...)>::Resolved is one
@@ -332,26 +332,26 @@ namespace foundry
     public:
         using Signature = R(Parameters..., ...);
 
-        constexpr Resolved(std::string_view name, game::CodeSite site) noexcept :
-            ResolvedAddress(name, site, SymbolKind::Function)
+        constexpr Resolved(std::string_view symbolName, game::CodeSite usaSite) noexcept :
+            ResolvedAddress(symbolName, usaSite, SymbolKind::Function)
         {
         }
 
-        static constexpr bjit::guest::CallingConvention convention() noexcept
+        static constexpr bjit::guest::CallingConvention GetConvention() noexcept
         {
             return bjit::guest::CallingConvention::Cdecl;
         }
 
         // Null where it is not located.
-        GFunction function() const noexcept
+        GFunction GetFunction() const noexcept
         {
-            return GFunction(address());
+            return GFunction(GetAddress());
         }
 
         template <detail::TitleArgument... Extra>
         R operator()(detail::ParameterOf<Parameters>... arguments, Extra... extra) const
         {
-            return function()(arguments..., extra...);
+            return GetFunction()(arguments..., extra...);
         }
     };
 

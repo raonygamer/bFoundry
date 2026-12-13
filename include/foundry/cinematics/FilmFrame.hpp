@@ -23,9 +23,9 @@ namespace foundry::cinematics
     // On a widescreen TV, fits the films to the frame: the publishers' logos at 4:3, the
     // menus' backgrounds up to 16:9, and the rest as the scale set. Places its hook where
     // the game's code is as it expects; false where it is not.
-    FOUNDRY_API bool fitFilms(HookGroup& hooks);
+    FOUNDRY_API bool FitFilms(HookGroup& hooks);
 
     // The scale from the next film frame on. Thread-safe.
-    FOUNDRY_API void setFilmScale(FilmScale scale) noexcept;
-    FOUNDRY_API FilmScale filmScale() noexcept;
+    FOUNDRY_API void SetFilmScale(FilmScale scale) noexcept;
+    FOUNDRY_API FilmScale GetFilmScale() noexcept;
 }

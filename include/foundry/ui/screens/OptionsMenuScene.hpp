@@ -24,14 +24,14 @@ namespace foundry::ui::screens
         // The pages the rows open, top to bottom, as the movie's PagePrepare sets them.
         static constexpr std::array<std::string_view, 4> Pages = { "ControllerSetup", "SoundSetupXbox", "PictureSetupXbox", "ProfileOptions" };
 
-        static std::unique_ptr<PageScene> make();
+        static std::unique_ptr<PageScene> Make();
 
         OptionsMenuScene();
 
-        void prepare(black::FrontEnd& frontEnd) override;
+        void Prepare(black::FrontEnd& frontEnd) override;
 
     protected:
-        bool confirm(black::FrontEnd& frontEnd, std::size_t row) override;
-        bool goBack(black::FrontEnd& frontEnd) override;
+        bool Confirm(black::FrontEnd& frontEnd, std::size_t row) override;
+        bool GoBack(black::FrontEnd& frontEnd) override;
     };
 }

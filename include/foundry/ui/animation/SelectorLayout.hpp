@@ -21,28 +21,28 @@ namespace foundry::ui::animation
     {
     public:
         // Fits the selector of frame's Main, if it shows.
-        void place(const MenuFrame& frame);
+        void Place(const MenuFrame& frame);
 
         // The selector's ticks once fitted, in its own space, or unchanged.
-        void measure(GPointer<apt::CIH> selector, float& left, float& right) const noexcept;
-        // Where selector's right tick stands open on a row, fitted or as authored, in the
+        void Measure(GPointer<apt::CIH> selectorClip, float& leftTick, float& rightTick) const noexcept;
+        // Where selectorClip's right tick stands open on a row, fitted or as authored, in the
         // rows' units; 0 where it is not the selector laid out.
-        float rightEdge(GPointer<apt::CIH> selector) const noexcept;
+        float RightEdge(GPointer<apt::CIH> selectorClip) const noexcept;
 
     private:
         using Pose = std::array<apt::Matrix, 6>;
 
-        void bind(GPointer<apt::CIH> selector, GPointer<apt::CIH> anchor);
-        void fit(const MenuFrame& frame);
+        void Bind(GPointer<apt::CIH> selectorClip, GPointer<apt::CIH> anchor);
+        void Fit(const MenuFrame& frame);
 
-        GPointer<apt::CIH> m_Selector;
-        GPointer<const apt::Character> m_Character;
+        GPointer<apt::CIH> selector;
+        GPointer<const apt::Character> character;
         // Each frame's pose of the selector's parts, as authored.
-        std::vector<Pose> m_Poses;
-        std::array<apt::Bounds, 2> m_ArmBounds = {};
+        std::vector<Pose> poses;
+        std::array<apt::Bounds, 2> armBounds = {};
         // Where the pause menu's row sits once it has slid in.
-        std::optional<float> m_RowOrigin;
-        float m_Left = 0.f, m_Right = 0.f;
-        bool m_Fitted = false;
+        std::optional<float> rowOrigin;
+        float left = 0.f, right = 0.f;
+        bool fitted = false;
     };
 }

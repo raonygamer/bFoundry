@@ -11,7 +11,7 @@ namespace foundry::ui::scene
     namespace
     {
         // Writes value into transform's property: true where it changed it.
-        bool apply(const Transform& current, AnimatedProperty property, float value, Transform& changed) noexcept
+        bool Apply(const Transform& current, AnimatedProperty property, float value, Transform& changed) noexcept
         {
             changed = current;
             switch (property)
@@ -60,20 +60,20 @@ namespace foundry::ui::scene
             return changed != current;
         }
 
-        void bind(const NodeTree& tree, NodeID owner, Animation& animation)
+        void Bind(const NodeTree& tree, NodeID owner, Animation& animation)
         {
             const AnimationClip& clip = *animation.Clip;
             animation.Targets.clear();
             animation.Targets.reserve(clip.Tracks.size());
             for (const AnimationTrack& track : clip.Tracks)
             {
-                animation.Targets.push_back(track.Target.empty() ? owner : tree.find(owner, track.Target));
+                animation.Targets.push_back(track.Target.empty() ? owner : tree.Find(owner, track.Target));
             }
             animation.Bound = &clip;
         }
     }
 
-    float eased(Curve curve, float u) noexcept
+    float Eased(Curve curve, float u) noexcept
     {
         u = std::clamp(u, 0.f, 1.f);
         switch (curve)
@@ -92,7 +92,7 @@ namespace foundry::ui::scene
         return u;
     }
 
-    float AnimationTrack::valueAt(float time) const noexcept
+    float AnimationTrack::ValueAt(float time) const noexcept
     {
         if (Keys.empty())
         {
@@ -110,10 +110,10 @@ namespace foundry::ui::scene
         const Keyframe& before = *(next - 1);
         const float span = next->Time - before.Time;
         const float u = span > 0.f ? (time - before.Time) / span : 1.f;
-        return before.Value + (next->Value - before.Value) * eased(next->Ease, u);
+        return before.Value + (next->Value - before.Value) * Eased(next->Ease, u);
     }
 
-    float AnimationClip::length() const noexcept
+    float AnimationClip::GetLength() const noexcept
     {
         if (Length > 0.f)
         {
@@ -130,10 +130,10 @@ namespace foundry::ui::scene
         return last;
     }
 
-    void animate(NodeTree& tree, float seconds)
+    void Animate(NodeTree& tree, float seconds)
     {
-        ComponentArray<Animation>& animations = tree.components<Animation>();
-        const std::span<Animation> all = animations.all();
+        ComponentArray<Animation>& animations = tree.GetComponents<Animation>();
+        const std::span<Animation> all = animations.All();
         for (std::size_t index = 0; index < all.size(); index++)
         {
             Animation& animation = all[index];
@@ -142,7 +142,7 @@ namespace foundry::ui::scene
                 continue;
             }
             const AnimationClip& clip = *animation.Clip;
-            const float length = clip.length();
+            const float length = clip.GetLength();
             animation.Time += seconds * animation.Speed;
             if (animation.Time < 0.f)
             {
@@ -159,20 +159,20 @@ namespace foundry::ui::scene
                 at = length;
                 animation.Playing = false;
             }
-            const NodeID owner = tree.nodeAt(animations.ownerAt(static_cast<std::uint32_t>(index)));
+            const NodeID owner = tree.NodeAt(animations.OwnerAt(static_cast<std::uint32_t>(index)));
             if (animation.Bound != &clip || animation.Targets.size() != clip.Tracks.size())
             {
-                bind(tree, owner, animation);
+                Bind(tree, owner, animation);
             }
             for (std::size_t track = 0; track < clip.Tracks.size(); track++)
             {
                 const NodeID target = animation.Targets[track];
-                if (!tree.alive(target))
+                if (!tree.IsAlive(target))
                 {
                     continue;
                 }
                 const AnimationTrack& keys = clip.Tracks[track];
-                float value = keys.valueAt(at);
+                float value = keys.ValueAt(at);
                 if (keys.Property == AnimatedProperty::TranslationX)
                 {
                     value *= animation.Stretch.X;
@@ -182,9 +182,9 @@ namespace foundry::ui::scene
                     value *= animation.Stretch.Y;
                 }
                 Transform changed;
-                if (apply(tree.transform(target), keys.Property, value, changed))
+                if (Apply(tree.GetTransform(target), keys.Property, value, changed))
                 {
-                    tree.editTransform(target) = changed;
+                    tree.EditTransform(target) = changed;
                 }
             }
         }

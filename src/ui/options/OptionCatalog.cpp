@@ -16,106 +16,106 @@ namespace foundry::ui::options
         constexpr std::string_view ModTabPrefix = "mod-tab.";
     }
 
-    OptionRow::OptionRow(std::string label, Kind kind) :
-        m_Label(std::move(label)),
-        m_Kind(std::move(kind))
+    OptionRow::OptionRow(std::string caption, Kind content) :
+        label(std::move(caption)),
+        kind(std::move(content))
     {
     }
 
-    OptionRow OptionRow::toggle(std::string label, std::function<bool()> read, std::function<void(bool)> write)
+    OptionRow OptionRow::Toggle(std::string label, std::function<bool()> read, std::function<void(bool)> write)
     {
-        return OptionRow(std::move(label), Toggle{ std::move(read), std::move(write) });
+        return OptionRow(std::move(label), ToggleRow{ std::move(read), std::move(write) });
     }
 
-    OptionRow OptionRow::range(std::string label, std::int32_t least, std::int32_t most, std::int32_t step, std::string unit, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write)
+    OptionRow OptionRow::Range(std::string label, std::int32_t least, std::int32_t most, std::int32_t step, std::string unit, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write)
     {
-        return OptionRow(std::move(label), Range{ least, std::max(least, most), std::max(step, 1), std::move(unit), std::move(read), std::move(write) });
+        return OptionRow(std::move(label), RangeRow{ least, std::max(least, most), std::max(step, 1), std::move(unit), std::move(read), std::move(write) });
     }
 
-    OptionRow OptionRow::choice(std::string label, std::vector<std::string> names, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write)
+    OptionRow OptionRow::Choice(std::string label, std::vector<std::string> names, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write)
     {
-        return OptionRow(std::move(label), Choice{ std::move(names), std::move(read), std::move(write) });
+        return OptionRow(std::move(label), ChoiceRow{ std::move(names), std::move(read), std::move(write) });
     }
 
-    OptionRow OptionRow::custom(std::string label, std::function<std::string()> value, std::function<bool(int)> step, std::function<bool()> press)
+    OptionRow OptionRow::Custom(std::string label, std::function<std::string()> value, std::function<bool(int)> step, std::function<bool()> press)
     {
-        return OptionRow(std::move(label), Custom{ std::move(value), std::move(step), std::move(press) });
+        return OptionRow(std::move(label), CustomRow{ std::move(value), std::move(step), std::move(press) });
     }
 
-    OptionRow OptionRow::link(std::string label, std::shared_ptr<OptionPage> page)
+    OptionRow OptionRow::Link(std::string label, std::shared_ptr<OptionPage> page)
     {
-        return OptionRow(std::move(label), Link{ std::move(page) });
+        return OptionRow(std::move(label), LinkRow{ std::move(page) });
     }
 
-    OptionRow OptionRow::action(std::string label, std::function<void()> run)
+    OptionRow OptionRow::Action(std::string label, std::function<void()> run)
     {
-        return OptionRow(std::move(label), Action{ std::move(run) });
+        return OptionRow(std::move(label), ActionRow{ std::move(run) });
     }
 
-    OptionPage* OptionRow::linked() const noexcept
+    OptionPage* OptionRow::GetLinked() const noexcept
     {
-        const auto* link = std::get_if<Link>(&m_Kind);
+        const auto* link = std::get_if<LinkRow>(&kind);
         return link ? link->Page.get() : nullptr;
     }
 
-    void OptionRow::setAvailable(std::function<bool()> available)
+    void OptionRow::SetAvailable(std::function<bool()> availability)
     {
-        m_Available = std::move(available);
+        available = std::move(availability);
     }
 
-    bool OptionRow::available() const
+    bool OptionRow::IsAvailable() const
     {
-        return !m_Available || m_Available();
+        return !available || available();
     }
 
-    void OptionRow::setDetails(std::shared_ptr<OptionPage> page)
+    void OptionRow::SetDetails(std::shared_ptr<OptionPage> page)
     {
-        m_Details = std::move(page);
+        details = std::move(page);
     }
 
-    OptionPage* OptionRow::details() const
+    OptionPage* OptionRow::GetDetails() const
     {
-        return m_Details && !m_Details->Rows.empty() && available() ? m_Details.get() : nullptr;
+        return details && !details->Rows.empty() && IsAvailable() ? details.get() : nullptr;
     }
 
-    std::string OptionRow::value() const
+    std::string OptionRow::GetValue() const
     {
-        if (std::holds_alternative<Link>(m_Kind) || std::holds_alternative<Action>(m_Kind))
+        if (std::holds_alternative<LinkRow>(kind) || std::holds_alternative<ActionRow>(kind))
         {
             return {};
         }
-        if (const auto* custom = std::get_if<Custom>(&m_Kind))
+        if (const auto* custom = std::get_if<CustomRow>(&kind))
         {
             return custom->Value ? custom->Value() : std::string();
         }
-        if (const auto* toggle = std::get_if<Toggle>(&m_Kind))
+        if (const auto* toggle = std::get_if<ToggleRow>(&kind))
         {
             return toggle->Read() ? "foundry-i18n/on" : "foundry-i18n/off";
         }
-        if (const auto* choice = std::get_if<Choice>(&m_Kind))
+        if (const auto* choice = std::get_if<ChoiceRow>(&kind))
         {
             const std::int32_t index = choice->Read();
             return index >= 0 && static_cast<std::size_t>(index) < choice->Names.size() ? choice->Names[static_cast<std::size_t>(index)] : std::string();
         }
-        const auto& range = std::get<Range>(m_Kind);
+        const auto& range = std::get<RangeRow>(kind);
         return std::to_string(range.Read()) + range.Unit;
     }
 
-    bool OptionRow::step(int direction)
+    bool OptionRow::Step(int direction)
     {
-        if (std::holds_alternative<Link>(m_Kind) || std::holds_alternative<Action>(m_Kind))
+        if (std::holds_alternative<LinkRow>(kind) || std::holds_alternative<ActionRow>(kind))
         {
             return false;
         }
-        if (auto* custom = std::get_if<Custom>(&m_Kind))
+        if (auto* custom = std::get_if<CustomRow>(&kind))
         {
             return custom->Step && custom->Step(direction > 0 ? 1 : -1);
         }
-        if (std::holds_alternative<Toggle>(m_Kind))
+        if (std::holds_alternative<ToggleRow>(kind))
         {
-            return press();
+            return Press();
         }
-        if (auto* choice = std::get_if<Choice>(&m_Kind))
+        if (auto* choice = std::get_if<ChoiceRow>(&kind))
         {
             const auto count = static_cast<std::int32_t>(choice->Names.size());
             if (count < 2)
@@ -125,7 +125,7 @@ namespace foundry::ui::options
             choice->Write(((choice->Read() + (direction > 0 ? 1 : -1)) % count + count) % count);
             return true;
         }
-        auto& range = std::get<Range>(m_Kind);
+        auto& range = std::get<RangeRow>(kind);
         const std::int32_t current = range.Read();
         // To the next step's multiple from least, so that a value set outside the steps
         // joins them.
@@ -140,9 +140,9 @@ namespace foundry::ui::options
         return true;
     }
 
-    bool OptionRow::press()
+    bool OptionRow::Press()
     {
-        if (auto* action = std::get_if<Action>(&m_Kind))
+        if (auto* action = std::get_if<ActionRow>(&kind))
         {
             if (action->Run)
             {
@@ -150,43 +150,43 @@ namespace foundry::ui::options
             }
             return true;
         }
-        if (std::holds_alternative<Link>(m_Kind))
+        if (std::holds_alternative<LinkRow>(kind))
         {
             return false;
         }
-        if (auto* custom = std::get_if<Custom>(&m_Kind))
+        if (auto* custom = std::get_if<CustomRow>(&kind))
         {
             return custom->Press && custom->Press();
         }
-        if (auto* toggle = std::get_if<Toggle>(&m_Kind))
+        if (auto* toggle = std::get_if<ToggleRow>(&kind))
         {
             toggle->Write(!toggle->Read());
             return true;
         }
-        if (std::holds_alternative<Choice>(m_Kind))
+        if (std::holds_alternative<ChoiceRow>(kind))
         {
-            return step(1);
+            return Step(1);
         }
         return false;
     }
 
-    void OptionPage::add(OptionRow row, std::int32_t order)
+    void OptionPage::Add(OptionRow row, std::int32_t order)
     {
-        row.m_Order = order;
-        const auto after = std::ranges::upper_bound(Rows, order, {}, &OptionRow::order);
+        row.order = order;
+        const auto after = std::ranges::upper_bound(Rows, order, {}, &OptionRow::GetOrder);
         Rows.insert(after, std::move(row));
     }
 
-    OptionCatalog::NamedPage* OptionCatalog::named(std::string_view id) noexcept
+    OptionCatalog::NamedPage* OptionCatalog::Named(std::string_view id) noexcept
     {
-        const auto found = std::ranges::find(m_Pages, id, &NamedPage::ID);
-        return found == m_Pages.end() ? nullptr : &*found;
+        const auto found = std::ranges::find(pages, id, &NamedPage::ID);
+        return found == pages.end() ? nullptr : &*found;
     }
 
-    std::shared_ptr<OptionPage> OptionCatalog::page(std::string_view id, std::string title, std::int32_t order)
+    std::shared_ptr<OptionPage> OptionCatalog::Page(std::string_view id, std::string title, std::int32_t order)
     {
-        m_Linked = false;
-        if (NamedPage* const existing = named(id))
+        linked = false;
+        if (NamedPage* const existing = Named(id))
         {
             existing->Page->Order = std::min(existing->Page->Order, order);
             return existing->Page;
@@ -194,31 +194,31 @@ namespace foundry::ui::options
         auto made = std::make_shared<OptionPage>();
         made->Title = std::move(title);
         made->Order = order;
-        m_Pages.push_back({ std::string(id), made });
+        pages.push_back({ std::string(id), made });
         return made;
     }
 
-    void OptionCatalog::branch(std::string_view parent, std::string_view child, std::string label, std::int32_t order)
+    void OptionCatalog::Branch(std::string_view parent, std::string_view child, std::string label, std::int32_t order)
     {
-        m_Linked = false;
-        m_Branches.push_back({ std::string(parent), std::string(child), std::move(label), order });
+        linked = false;
+        branches.push_back({ std::string(parent), std::string(child), std::move(label), order });
     }
 
-    std::shared_ptr<OptionPage> OptionCatalog::modTab(std::string_view mod, std::string_view tab, std::string title, std::int32_t order)
+    std::shared_ptr<OptionPage> OptionCatalog::ModTab(std::string_view mod, std::string_view tab, std::string title, std::int32_t order)
     {
-        page(pages::ModSettings.ID, std::string(pages::ModSettings.Title), pages::ModSettings.Order)->Persistent = true;
+        Page(pages::ModSettings.ID, std::string(pages::ModSettings.Title), pages::ModSettings.Order)->Persistent = true;
         const std::string id = std::format("{}{}.{}", ModTabPrefix, mod, tab);
-        const bool made = named(id) == nullptr;
-        std::shared_ptr<OptionPage> shown = page(id, title, order);
+        const bool made = Named(id) == nullptr;
+        std::shared_ptr<OptionPage> shown = Page(id, title, order);
         if (made)
         {
             shown->Persistent = true;
-            branch(pages::ModSettings.ID, id, std::move(title), order);
+            Branch(pages::ModSettings.ID, id, std::move(title), order);
         }
         return shown;
     }
 
-    void OptionCatalog::removeModTabs(std::string_view mod)
+    void OptionCatalog::RemoveModTabs(std::string_view mod)
     {
         const std::string prefix = std::format("{}{}.", ModTabPrefix, mod);
         const auto ofMod = [&prefix](std::string_view id)
@@ -226,7 +226,7 @@ namespace foundry::ui::options
             return id.starts_with(prefix);
         };
         std::vector<const OptionPage*> removed;
-        for (const NamedPage& named : m_Pages)
+        for (const NamedPage& named : pages)
         {
             if (ofMod(named.ID))
             {
@@ -237,96 +237,96 @@ namespace foundry::ui::options
         {
             return;
         }
-        for (NamedPage& named : m_Pages)
+        for (NamedPage& named : pages)
         {
             std::erase_if(named.Page->Rows, [&](const OptionRow& row)
             {
-                return row.linked() && std::ranges::contains(removed, row.linked());
+                return row.GetLinked() && std::ranges::contains(removed, row.GetLinked());
             });
         }
-        std::erase_if(m_Pages, [&](const NamedPage& named)
+        std::erase_if(pages, [&](const NamedPage& named)
         {
             return ofMod(named.ID);
         });
-        std::erase_if(m_Branches, [&](const Branch& branch)
+        std::erase_if(branches, [&](const PageBranch& branch)
         {
             return ofMod(branch.Child);
         });
-        m_Linked = false;
+        linked = false;
     }
 
-    void OptionCatalog::link()
+    void OptionCatalog::Link()
     {
         const auto isBranch = [this](const OptionPage* page)
         {
-            return std::ranges::any_of(m_Branches, [&](const Branch& branch)
+            return std::ranges::any_of(branches, [&](const PageBranch& branch)
             {
-                const NamedPage* const child = named(branch.Child);
+                const NamedPage* const child = Named(branch.Child);
                 return child && child->Page.get() == page;
             });
         };
         // Links made before are made again, as their pages may have filled since.
-        for (NamedPage& named : m_Pages)
+        for (NamedPage& named : pages)
         {
             std::erase_if(named.Page->Rows, [&](const OptionRow& row)
             {
-                return row.linked() && isBranch(row.linked());
+                return row.GetLinked() && isBranch(row.GetLinked());
             });
         }
         // A page of links only shows once a page it links to has rows, which may itself be
         // one of links: as many passes as pages can nest.
-        std::vector<bool> added(m_Branches.size(), false);
+        std::vector<bool> added(branches.size(), false);
         // Links of one order by their pages' ids, as mods' tabs are listed by the mods'.
-        std::vector<std::size_t> sorted(m_Branches.size());
+        std::vector<std::size_t> sorted(branches.size());
         std::iota(sorted.begin(), sorted.end(), std::size_t(0));
         std::ranges::stable_sort(sorted, {}, [this](std::size_t index)
         {
-            return std::tie(m_Branches[index].Order, m_Branches[index].Child);
+            return std::tie(branches[index].Order, branches[index].Child);
         });
         for (bool changed = true; changed;)
         {
             changed = false;
             for (const std::size_t index : sorted)
             {
-                const Branch& branch = m_Branches[index];
-                NamedPage* const parent = named(branch.Parent);
-                NamedPage* const child = named(branch.Child);
+                const PageBranch& branch = branches[index];
+                NamedPage* const parent = Named(branch.Parent);
+                NamedPage* const child = Named(branch.Child);
                 if (added[index] || !parent || !child || parent == child || (child->Page->Rows.empty() && !child->Page->Persistent))
                 {
                     continue;
                 }
-                parent->Page->add(OptionRow::link(branch.Label, child->Page), branch.Order);
+                parent->Page->Add(OptionRow::Link(branch.Label, child->Page), branch.Order);
                 added[index] = changed = true;
             }
         }
-        m_Entries.clear();
-        for (NamedPage& named : m_Pages)
+        entries.clear();
+        for (NamedPage& named : pages)
         {
             if ((!named.Page->Rows.empty() || named.Page->Persistent) && !isBranch(named.Page.get()))
             {
-                m_Entries.push_back(named.Page.get());
+                entries.push_back(named.Page.get());
             }
         }
-        std::ranges::stable_sort(m_Entries, {}, &OptionPage::Order);
-        m_Linked = true;
+        std::ranges::stable_sort(entries, {}, &OptionPage::Order);
+        linked = true;
     }
 
-    OptionPage* OptionCatalog::find(std::string_view id)
+    OptionPage* OptionCatalog::Find(std::string_view id)
     {
-        if (!m_Linked)
+        if (!linked)
         {
-            link();
+            Link();
         }
-        NamedPage* const found = named(id);
+        NamedPage* const found = Named(id);
         return found ? found->Page.get() : nullptr;
     }
 
-    std::span<OptionPage* const> OptionCatalog::entries()
+    std::span<OptionPage* const> OptionCatalog::GetEntries()
     {
-        if (!m_Linked)
+        if (!linked)
         {
-            link();
+            Link();
         }
-        return m_Entries;
+        return entries;
     }
 }

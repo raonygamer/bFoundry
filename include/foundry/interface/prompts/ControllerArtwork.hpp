@@ -27,29 +27,29 @@ namespace foundry::interface
     class FOUNDRY_API ControllerArtwork
     {
     public:
-        ControllerArtwork(const input::ControllerPorts& ports, const input::Bindings& bindings) noexcept :
-            m_Ports(ports),
-            m_Bindings(bindings)
+        ControllerArtwork(const input::ControllerPorts& connectedPorts, const input::Bindings& activeBindings) noexcept :
+            ports(connectedPorts),
+            bindings(activeBindings)
         {
         }
 
         // The button, by the console's controller's order, as family labels it.
-        static ButtonPrompt resolve(runner::ControllerFamily family, std::int32_t button) noexcept;
+        static ButtonPrompt Resolve(runner::ControllerFamily family, std::int32_t button) noexcept;
 
         // The family of the host's controller in use, or of the first port's.
-        runner::ControllerFamily family() const noexcept;
+        runner::ControllerFamily GetFamily() const noexcept;
 
         // The button, as the controller used labels it.
-        ButtonPrompt physical(std::int32_t button) const noexcept;
+        ButtonPrompt Physical(std::int32_t button) const noexcept;
 
         // The button an action of the game's reads, as bound, as the controller used labels it.
-        ButtonPrompt action(std::int32_t action) const;
+        ButtonPrompt Action(std::int32_t action) const;
 
         // A footer's glyph for the button, or key while the keyboard is used.
-        std::string_view legend(std::int32_t button, std::string_view key, bool keyboard) const noexcept;
+        std::string_view Legend(std::int32_t button, std::string_view key, bool keyboard) const noexcept;
 
     private:
-        const input::ControllerPorts& m_Ports;
-        const input::Bindings& m_Bindings;
+        const input::ControllerPorts& ports;
+        const input::Bindings& bindings;
     };
 }

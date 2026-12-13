@@ -12,31 +12,31 @@ namespace foundry::input
         constexpr std::string_view Key = "controller_layout";
     }
 
-    Bindings::Bindings(Settings& settings, std::function<std::int32_t()> pressed, std::function<bool()> cancelled) :
-        m_Settings(settings),
-        m_Pressed(std::move(pressed)),
-        m_Cancelled(std::move(cancelled))
+    Bindings::Bindings(Settings& store, std::function<std::int32_t()> pressedButton, std::function<bool()> captureCancelled) :
+        settings(store),
+        pressed(std::move(pressedButton)),
+        cancelled(std::move(captureCancelled))
     {
-        const std::string saved = m_Settings.text(Section, Key, GamepadLayout::Buttons);
+        const std::string saved = settings.Text(Section, Key, GamepadLayout::Buttons);
         if (saved.size() == GamepadLayout::Count && std::ranges::is_permutation(saved, GamepadLayout::Buttons))
         {
-            std::ranges::copy(saved, m_Layout.Keys.begin());
+            std::ranges::copy(saved, layout.Keys.begin());
         }
         else
         {
-            reset();
+            Reset();
         }
     }
 
-    GamepadLayout Bindings::layout() const
+    GamepadLayout Bindings::GetLayout() const
     {
-        std::scoped_lock lock(m_Mutex);
-        return m_Layout;
+        std::scoped_lock lock(mutex);
+        return layout;
     }
 
-    void Bindings::remap(const GamepadLayout& layout, std::array<std::uint8_t, 8>& analog, std::uint16_t& buttons) noexcept
+    void Bindings::Remap(const GamepadLayout& layout, std::array<std::uint8_t, 8>& analog, std::uint16_t& buttons) noexcept
     {
-        if (layout.original())
+        if (layout.IsOriginal())
         {
             return;
         }
@@ -44,7 +44,7 @@ namespace foundry::input
         std::uint16_t digital = 0;
         for (std::int32_t i = 0; i < static_cast<std::int32_t>(GamepadLayout::Count); i++)
         {
-            const std::int32_t source = layout.physical(i);
+            const std::int32_t source = layout.Physical(i);
             const std::uint8_t pressure = source < 8 ? analog[source] : static_cast<std::uint8_t>((buttons >> (source - 8) & 1) * 255);
             if (i < 8)
             {
@@ -59,7 +59,7 @@ namespace foundry::input
         buttons = digital;
     }
 
-    void Bindings::capture(GamepadCapture& state, std::int32_t action)
+    void Bindings::Capture(GamepadCapture& state, std::int32_t action)
     {
         if (action < 0 || static_cast<std::size_t>(action) >= GamepadLayout::Count)
         {
@@ -69,8 +69,8 @@ namespace foundry::input
         {
             return;
         }
-        const std::int32_t button = m_Pressed();
-        if (m_Cancelled())
+        const std::int32_t button = pressed();
+        if (cancelled())
         {
             state.Finishing = true;
         }
@@ -86,22 +86,22 @@ namespace foundry::input
         }
         state.Finishing = true;
         {
-            std::scoped_lock lock(m_Mutex);
-            const std::int32_t other = m_Layout.action(button);
+            std::scoped_lock lock(mutex);
+            const std::int32_t other = layout.Action(button);
             if (other == action || other < 0)
             {
                 return;
             }
-            std::swap(m_Layout.Keys[action], m_Layout.Keys[other]);
-            m_Settings.setText(Section, Key, m_Layout.text());
+            std::swap(layout.Keys[action], layout.Keys[other]);
+            settings.SetText(Section, Key, layout.GetText());
         }
-        m_Settings.save();
+        settings.Save();
     }
 
-    void Bindings::reset()
+    void Bindings::Reset()
     {
-        std::scoped_lock lock(m_Mutex);
-        m_Layout = {};
-        m_Settings.setText(Section, Key, m_Layout.text());
+        std::scoped_lock lock(mutex);
+        layout = {};
+        settings.SetText(Section, Key, layout.GetText());
     }
 }

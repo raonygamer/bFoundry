@@ -22,11 +22,11 @@ namespace foundry::cinematics
 
         constexpr std::array<std::string_view, 2> Intros = { "LO_", "02_" };
 
-        std::atomic<bool> s_Skipping = false;
+        std::atomic<bool> Skipping = false;
 
-        void skipIntro(black::FrontEndState& state)
+        void SkipIntro(black::FrontEndState& state)
         {
-            if (!s_Skipping.load(std::memory_order_relaxed))
+            if (!Skipping.load(std::memory_order_relaxed))
             {
                 return;
             }
@@ -35,7 +35,7 @@ namespace foundry::cinematics
             {
                 return;
             }
-            const black::FilmEntry* const films = black::FrontEnd::films.get();
+            const black::FilmEntry* const films = black::FrontEnd::Films.Get();
             if (films[state.Film].Background)
             {
                 return;
@@ -47,7 +47,7 @@ namespace foundry::cinematics
                 {
                     if (!player.Skip)
                     {
-                        Logger::info("cinematics: skipped {}", name);
+                        Logger::Info("cinematics: skipped {}", name);
                     }
                     player.Skip = 1;
                     return;
@@ -56,18 +56,18 @@ namespace foundry::cinematics
         }
     }
 
-    bool skipIntros(fixes::FilmUpdate& films)
+    bool SkipIntros(fixes::FilmUpdate& films)
     {
-        return films.add("skipping the intros", &skipIntro);
+        return films.Add("skipping the intros", &SkipIntro);
     }
 
-    void setSkipIntros(bool skipping) noexcept
+    void SetSkipIntros(bool skipping) noexcept
     {
-        s_Skipping = skipping;
+        Skipping = skipping;
     }
 
-    bool skipsIntros() noexcept
+    bool SkipsIntros() noexcept
     {
-        return s_Skipping.load(std::memory_order_relaxed);
+        return Skipping.load(std::memory_order_relaxed);
     }
 }

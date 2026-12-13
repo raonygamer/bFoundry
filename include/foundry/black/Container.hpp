@@ -10,7 +10,7 @@
 // The game's resource containers, as the front end loads them whole from the disc
 // (Loading.bin, FEMain.bin and the rest) into FrontEnd::Containers: per movie, its texture
 // pages, already the game's Direct3D textures, its images and geometry, and the data Apt
-// plays it from. FrontEnd::findMovie finds a movie in them by name. The layouts are BLACK's
+// plays it from. FrontEnd::FindMovie finds a movie in them by name. The layouts are BLACK's
 // (USA default.xbe).
 namespace black
 {
@@ -30,7 +30,7 @@ namespace black
         std::uint32_t Count;
         GPointer<const Entry> Entries;
 
-        GPointer<const void> find(std::uint64_t key) const noexcept
+        GPointer<const void> Find(std::uint64_t key) const noexcept
         {
             for (std::uint32_t index = 0; Entries && index < Count; ++index)
             {
@@ -60,7 +60,7 @@ namespace black
             GPointer<const foundry::apt::ConstantFile> Constants;
             // By the image's index.
             GPointer<const ResourceTable> Images;
-            // By the base-40 code of the shape's index in decimal (geometryKey).
+            // By the base-40 code of the shape's index in decimal (GeometryKey).
             GPointer<const ResourceTable> Geometries;
         };
 

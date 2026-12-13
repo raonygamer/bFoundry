@@ -41,57 +41,57 @@ namespace foundry::input
     class FOUNDRY_API KeyboardMapping
     {
     public:
-        KeyboardMapping(const DesktopKeys& keys, const KeyboardSettings& settings, Settings& file);
+        KeyboardMapping(const DesktopKeys& desktopKeys, const KeyboardSettings& keyboardSettings, Settings& settingsFile);
 
         // Whether a key bound to anything is held.
-        bool anyHeld() const;
+        bool IsAnyHeld() const;
 
         // What the keys press: playing, the view turns with the mouse; in a menu, Delete
         // does nothing and the mouse's wheel works the menu; while text is typed, only pause
         // does.
-        KeyboardSample sample(bool playing, bool menu, bool typing) const;
+        KeyboardSample Sample(bool playing, bool menu, bool typing) const;
 
         // Whether key is bound to the action with id.
-        bool bound(std::string_view id, KeyCode key) const;
+        bool IsBound(std::string_view id, KeyCode key) const;
 
         // The keys bound to Actions[action], as the user's keyboard labels them,
         // comma-separated.
-        std::string labels(std::size_t action) const;
+        std::string Labels(std::size_t action) const;
 
         // The first key bound to the controller's button, as its prompts show it.
-        std::string buttonKey(std::int32_t button) const;
+        std::string ButtonKey(std::int32_t button) const;
 
         // Binds key to the action's slot, 0 or 1, moving it off the other; 0 clears the slot.
-        void change(std::size_t action, KeyCode key, std::int32_t slot);
+        void Change(std::size_t action, KeyCode key, std::int32_t slot);
         // Unbinds the action.
-        void clear(std::size_t action);
-        void reset();
+        void Clear(std::size_t action);
+        void Reset();
 
         // Grows as the bindings change.
-        std::uint64_t revision() const noexcept
+        std::uint64_t GetRevision() const noexcept
         {
-            return m_Revision.load(std::memory_order_relaxed);
+            return revision.load(std::memory_order_relaxed);
         }
 
     private:
         using Keys = std::vector<KeyCode>;
         using Layout = std::array<Keys, KeyboardLayout::ActionCount>;
 
-        static Keys parse(std::string_view list);
-        static Layout defaults();
-        std::string join(const Keys& keys, bool labelled) const;
-        void store(std::size_t action, Keys keys);
-        std::shared_ptr<const Layout> snapshot() const;
-        void publish(std::shared_ptr<const Layout> layout);
+        static Keys Parse(std::string_view list);
+        static Layout GetDefaults();
+        std::string Join(const Keys& actionKeys, bool labelled) const;
+        void Store(std::size_t action, Keys actionKeys);
+        std::shared_ptr<const Layout> GetSnapshot() const;
+        void Publish(std::shared_ptr<const Layout> replacement);
 
-        const DesktopKeys& m_Keys;
-        const KeyboardSettings& m_Settings;
-        Settings& m_File;
+        const DesktopKeys& keys;
+        const KeyboardSettings& settings;
+        Settings& file;
         // Readers take the layout under a lock of their own, not as an atomic shared_ptr, which
         // not every standard library has (Android's libc++ lacks it).
-        mutable std::mutex m_LayoutMutex;
-        std::shared_ptr<const Layout> m_Layout;
-        std::mutex m_Edit;
-        std::atomic<std::uint64_t> m_Revision = 0;
+        mutable std::mutex layoutMutex;
+        std::shared_ptr<const Layout> layout;
+        std::mutex edit;
+        std::atomic<std::uint64_t> revision = 0;
     };
 }

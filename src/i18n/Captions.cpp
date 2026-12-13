@@ -7,28 +7,28 @@ namespace foundry::i18n
 {
     namespace
     {
-        bool word(char c)
+        bool IsWord(char c)
         {
             return std::isalnum(static_cast<unsigned char>(c)) != 0 || static_cast<unsigned char>(c) >= 128;
         }
     }
 
-    void Captions::refresh(Index& index) const
+    void Captions::Refresh(Index& index) const
     {
-        index.Owner = &m_Catalog;
-        index.Revision = m_Catalog.revision();
+        index.Owner = &catalog;
+        index.Revision = catalog.GetRevision();
         index.Phrases.clear();
         index.Keys.clear();
-        const std::string language = m_Catalog.active();
-        for (const auto& [key, english] : m_Catalog.defaults())
+        const std::string language = catalog.GetActive();
+        for (const auto& [key, english] : catalog.GetDefaults())
         {
             bool found = false;
-            std::string text = m_Catalog.text(language, key, {}, found);
+            std::string text = catalog.GetText(language, key, {}, found);
             if (!found)
             {
                 continue;
             }
-            std::string upper = Message::upper(text);
+            std::string upper = Message::Upper(text);
             const auto [kept, inserted] = index.Keys.emplace(key, Phrase{ english, std::move(text), std::move(upper) });
             if (english != kept->second.Text)
             {
@@ -41,35 +41,35 @@ namespace foundry::i18n
         });
     }
 
-    std::string Captions::render(std::string_view text, bool caps) const
+    std::string Captions::Render(std::string_view text, bool caps) const
     {
-        thread_local Index s_Index;
-        if (s_Index.Owner != &m_Catalog || s_Index.Revision != m_Catalog.revision())
+        thread_local Index ThreadIndex;
+        if (ThreadIndex.Owner != &catalog || ThreadIndex.Revision != catalog.GetRevision())
         {
-            refresh(s_Index);
+            Refresh(ThreadIndex);
         }
-        if (const auto key = s_Index.Keys.find(text); key != s_Index.Keys.end())
+        if (const auto key = ThreadIndex.Keys.find(text); key != ThreadIndex.Keys.end())
         {
             return caps ? key->second.Upper : key->second.Text;
         }
-        if (s_Index.Phrases.empty())
+        if (ThreadIndex.Phrases.empty())
         {
             return std::string(text);
         }
         std::string result;
         for (std::size_t position = 0; position < text.size();)
         {
-            if (position == 0 || !word(text[position - 1]))
+            if (position == 0 || !IsWord(text[position - 1]))
             {
-                const auto phrase = std::ranges::find_if(s_Index.Phrases, [&](const Phrase& candidate)
+                const auto phrase = std::ranges::find_if(ThreadIndex.Phrases, [&](const Phrase& candidate)
                 {
                     const std::size_t end = position + candidate.English.size();
-                    return end <= text.size() && (end == text.size() || !word(text[end])) && std::ranges::equal(text.substr(position, candidate.English.size()), candidate.English, [](unsigned char a, unsigned char b)
+                    return end <= text.size() && (end == text.size() || !IsWord(text[end])) && std::ranges::equal(text.substr(position, candidate.English.size()), candidate.English, [](unsigned char a, unsigned char b)
                     {
                         return std::toupper(a) == std::toupper(b);
                     });
                 });
-                if (phrase != s_Index.Phrases.end())
+                if (phrase != ThreadIndex.Phrases.end())
                 {
                     result += caps ? phrase->Upper : phrase->Text;
                     position += phrase->English.size();

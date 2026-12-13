@@ -20,9 +20,9 @@ namespace foundry::debug
     public:
         // Puts character's feet at feet, facing heading, in radians about the vertical:
         // false where the game's heap or its placement is not found.
-        bool move(black::Character& character, const std::array<float, 3>& feet, float heading);
+        bool Move(black::Character& character, const std::array<float, 3>& feet, float heading);
 
     private:
-        GPointer<std::array<float, 4>> m_Target;
+        GPointer<std::array<float, 4>> target;
     };
 }

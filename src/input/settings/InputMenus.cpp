@@ -85,9 +85,9 @@ namespace foundry::input
 
         // A row of one of the settings, which describe(control, step) steps and shows.
         template <class Control, class Describe>
-        OptionRow valueRow(std::string_view label, Control control, Describe describe)
+        OptionRow MakeValueRow(std::string_view label, Control control, Describe describe)
         {
-            return OptionRow::custom(std::string(label), [describe, control]
+            return OptionRow::Custom(std::string(label), [describe, control]
             {
                 return describe(control, 0);
             }, [describe, control](int direction)
@@ -101,27 +101,27 @@ namespace foundry::input
             });
         }
 
-        // valueRow's describe for InputPreferences.
+        // ValueRow's describe for InputPreferences.
         template <class Values>
-        auto stepper(Values& values)
+        auto Stepper(Values& values)
         {
             return [&values](auto control, std::int32_t step)
             {
-                return values.step(control, step);
+                return values.Step(control, step);
             };
         }
 
-        // valueRow's describe for the gyro's and the triggers' settings.
+        // ValueRow's describe for the gyro's and the triggers' settings.
         template <class Values>
-        auto describer(Values& values)
+        auto Describer(Values& values)
         {
             return [&values](auto control, std::int32_t step)
             {
-                return values.value(control, step);
+                return values.Value(control, step);
             };
         }
 
-        std::shared_ptr<OptionPage> page(std::string title, std::function<void()> closed)
+        std::shared_ptr<OptionPage> Page(std::string title, std::function<void()> closed)
         {
             auto made = std::make_shared<OptionPage>();
             made->Title = std::move(title);
@@ -130,36 +130,36 @@ namespace foundry::input
         }
     }
 
-    void InputMenus::add(OptionCatalog& options, i18n::GameText& text)
+    void InputMenus::Add(OptionCatalog& options, i18n::GameText& text)
     {
         const auto save = [this]
         {
-            m_Settings.save();
+            settings.Save();
         };
-        auto desktop = page("foundry-input/mouse_and_keyboard", save);
-        desktop->Rows.push_back(OptionRow::link("foundry-input/mouse", mousePage()));
-        desktop->Rows.push_back(OptionRow::link("foundry-input/keyboard", keyboardPage()));
-        desktop->Rows.push_back(OptionRow::action("foundry-input/restore_defaults", [this]
+        auto desktop = Page("foundry-input/mouse_and_keyboard", save);
+        desktop->Rows.push_back(OptionRow::Link("foundry-input/mouse", MousePage()));
+        desktop->Rows.push_back(OptionRow::Link("foundry-input/keyboard", KeyboardPage()));
+        desktop->Rows.push_back(OptionRow::Action("foundry-input/restore_defaults", [this]
         {
-            resetKeyboard();
+            ResetKeyboard();
         }));
-        auto controller = page("foundry-input/controller", save);
-        controller->Rows.push_back(OptionRow::link("GENERAL", generalPage()));
-        controller->Rows.push_back(OptionRow::link("foundry-input/adaptive_triggers", triggerPage()));
-        controller->Rows.push_back(OptionRow::link("foundry-input/button_bindings", bindingPage()));
-        controller->Rows.push_back(OptionRow::link("foundry-input/gyro", gyroPage()));
-        controller->Rows.push_back(OptionRow::action("foundry-input/restore_defaults", [this]
+        auto controller = Page("foundry-input/controller", save);
+        controller->Rows.push_back(OptionRow::Link("GENERAL", GeneralPage()));
+        controller->Rows.push_back(OptionRow::Link("foundry-input/adaptive_triggers", TriggerPage()));
+        controller->Rows.push_back(OptionRow::Link("foundry-input/button_bindings", BindingPage()));
+        controller->Rows.push_back(OptionRow::Link("foundry-input/gyro", GyroPage()));
+        controller->Rows.push_back(OptionRow::Action("foundry-input/restore_defaults", [this]
         {
-            resetController();
+            ResetController();
         }));
-        auto input = options.page(ControlSetupPage, "foundry-input/control_setup", ControlSetupOrder);
-        input->Rows.push_back(OptionRow::link("foundry-input/mouse_and_keyboard", desktop));
-        input->Rows.push_back(OptionRow::link("foundry-input/controller", controller));
+        auto input = options.Page(ControlSetupPage, "foundry-input/control_setup", ControlSetupOrder);
+        input->Rows.push_back(OptionRow::Link("foundry-input/mouse_and_keyboard", desktop));
+        input->Rows.push_back(OptionRow::Link("foundry-input/controller", controller));
         input->Closed = save;
-        text.bind(ControlSetupText, "foundry-input/control_setup");
+        text.Bind(ControlSetupText, "foundry-input/control_setup");
     }
 
-    std::shared_ptr<OptionPage> InputMenus::mousePage()
+    std::shared_ptr<OptionPage> InputMenus::MousePage()
     {
         using enum KeyboardSettings::Control;
         constexpr ValueRow<KeyboardSettings::Control> Rows[] = {
@@ -171,21 +171,21 @@ namespace foundry::input
             { "foundry-input/invert_y_axis", InvertY },
             { "foundry-input/hold_to_aim", HoldAim },
         };
-        auto made = page("foundry-input/mouse", [this]
+        auto made = Page("foundry-input/mouse", [this]
         {
-            m_Settings.save();
+            settings.Save();
         });
-        auto& values = m_Controls.keyboardSettings().values();
+        auto& values = controls.GetKeyboardSettings().GetValues();
         for (const auto& row : Rows)
         {
-            made->Rows.push_back(valueRow(row.Label, row.Value, stepper(values)));
+            made->Rows.push_back(MakeValueRow(row.Label, row.Value, Stepper(values)));
         }
         return made;
     }
 
-    std::string InputMenus::keyLabel(std::size_t action) const
+    std::string InputMenus::KeyLabel(std::size_t action) const
     {
-        std::string label = m_Controls.mapping().labels(action);
+        std::string label = controls.GetMapping().Labels(action);
         for (char& character : label)
         {
             character = character == ',' ? '/' : static_cast<char>(character >= 'a' && character <= 'z' ? character - 'a' + 'A' : character);
@@ -193,90 +193,90 @@ namespace foundry::input
         return label;
     }
 
-    std::shared_ptr<OptionPage> InputMenus::keyboardPage()
+    std::shared_ptr<OptionPage> InputMenus::KeyboardPage()
     {
-        auto made = page("foundry-input/keyboard", [this]
+        auto made = Page("foundry-input/keyboard", [this]
         {
-            release();
-            m_Settings.save();
+            Release();
+            settings.Save();
         });
         made->Opened = [this]
         {
-            release();
-            m_DeleteHeld = m_Controls.keys().held(keys::Delete);
+            Release();
+            deleteHeld = controls.GetKeys().Held(keys::Delete);
         };
         made->Command = [this](std::size_t row, MenuInput input)
         {
-            return keyboardCommand(row, input);
+            return KeyboardCommand(row, input);
         };
         for (std::size_t action = 0; action < KeyboardLayout::ActionCount; action++)
         {
-            made->Rows.push_back(OptionRow::custom(std::string(KeyLabels[action]), [this, action]() -> std::string
+            made->Rows.push_back(OptionRow::Custom(std::string(KeyLabels[action]), [this, action]() -> std::string
             {
-                if (m_Key == action && (m_Capture == Capture::Release || m_Capture == Capture::Listen))
+                if (key == action && (capture == Capture::Release || capture == Capture::Listen))
                 {
                     return "foundry-input/press_a_key";
                 }
-                std::string label = keyLabel(action);
+                std::string label = KeyLabel(action);
                 return label.empty() ? "foundry-i18n/unbound" : label;
             }, [](int)
             {
                 return false;
             }, [this, action]
             {
-                m_Key = action;
-                m_Capture = Capture::Release;
+                key = action;
+                capture = Capture::Release;
                 return true;
             }));
         }
-        auto& values = m_Controls.keyboardSettings().values();
-        made->Rows.push_back(valueRow("foundry-input/walk_speed", KeyboardSettings::Control::WalkSpeed, stepper(values)));
+        auto& values = controls.GetKeyboardSettings().GetValues();
+        made->Rows.push_back(MakeValueRow("foundry-input/walk_speed", KeyboardSettings::Control::WalkSpeed, Stepper(values)));
         return made;
     }
 
-    bool InputMenus::keyboardCommand(std::size_t row, MenuInput input)
+    bool InputMenus::KeyboardCommand(std::size_t row, MenuInput input)
     {
-        const DesktopKeys& keys = m_Controls.keys();
-        const bool deleted = keys.held(keys::Delete);
-        const bool clear = deleted && !m_DeleteHeld;
-        m_DeleteHeld = deleted;
-        if (m_Capture == Capture::Idle)
+        const DesktopKeys& keys = controls.GetKeys();
+        const bool deleted = keys.Held(keys::Delete);
+        const bool clear = deleted && !deleteHeld;
+        deleteHeld = deleted;
+        if (capture == Capture::Idle)
         {
-            m_Controls.window().setInputReserved(false);
+            controls.GetWindow().SetInputReserved(false);
             if (!clear || row >= KeyboardLayout::ActionCount)
             {
                 return false;
             }
-            m_Controls.mapping().clear(row);
+            controls.GetMapping().Clear(row);
             return true;
         }
-        const KeyCode key = keys.pressed();
-        if (m_Capture == Capture::Listen && key != 0)
+        const KeyCode pressedKey = keys.GetPressed();
+        if (capture == Capture::Listen && pressedKey != 0)
         {
             // Escape cancels.
-            if (key != keys::Escape)
+            if (pressedKey != keys::Escape)
             {
-                m_Controls.mapping().change(m_Key, key, 0);
+                controls.GetMapping().Change(key, pressedKey, 0);
             }
-            m_Capture = Capture::Finish;
+            capture = Capture::Finish;
         }
         else if (input == MenuInput::Back)
         {
-            m_Capture = key != 0 ? Capture::Finish : Capture::Idle;
+            capture = pressedKey != 0 ? Capture::Finish : Capture::Idle;
         }
-        else if (key == 0 && m_Capture == Capture::Release)
+        else if (pressedKey == 0 && capture == Capture::Release)
         {
-            m_Capture = Capture::Listen;
+            capture = Capture::Listen;
         }
-        else if (key == 0 && m_Capture == Capture::Finish)
+        else if (pressedKey == 0 && capture == Capture::Finish)
         {
-            m_Capture = Capture::Idle;
+            capture = Capture::Idle;
         }
-        m_Controls.window().setInputReserved(m_Capture != Capture::Idle);
+        controls.GetWindow().SetInputReserved(capture != Capture::Idle);
         return true;
     }
 
-    std::shared_ptr<OptionPage> InputMenus::generalPage()
+    std::shared_ptr<OptionPage> InputMenus::GeneralPage()
     {
         using enum ControllerSettings::Control;
         constexpr ValueRow<ControllerSettings::Control> Rows[] = {
@@ -290,19 +290,19 @@ namespace foundry::input
             { "foundry-input/deadzone", DeadZone },
             { "foundry-input/rumble_intensity", Rumble },
         };
-        auto made = page("GENERAL", [this]
+        auto made = Page("GENERAL", [this]
         {
-            m_Settings.save();
+            settings.Save();
         });
-        auto& values = m_Controls.controllerSettings().values();
+        auto& values = controls.GetControllerSettings().GetValues();
         for (const auto& row : Rows)
         {
-            made->Rows.push_back(valueRow(row.Label, row.Value, stepper(values)));
+            made->Rows.push_back(MakeValueRow(row.Label, row.Value, Stepper(values)));
         }
         return made;
     }
 
-    std::shared_ptr<OptionPage> InputMenus::triggerPage()
+    std::shared_ptr<OptionPage> InputMenus::TriggerPage()
     {
         using enum TriggerSettings::Control;
         constexpr ValueRow<TriggerSettings::Control> Rows[] = {
@@ -319,19 +319,19 @@ namespace foundry::input
             { "foundry-input/pulse_of_shot_interval", Duration },
             { "foundry-input/kick_across_fire_point", CrossBreak },
         };
-        auto made = page("foundry-input/adaptive_triggers", [this]
+        auto made = Page("foundry-input/adaptive_triggers", [this]
         {
-            m_Settings.save();
+            settings.Save();
         });
-        TriggerSettings& values = m_Controls.triggerSettings();
+        TriggerSettings& values = controls.GetTriggerSettings();
         for (const auto& row : Rows)
         {
-            made->Rows.push_back(valueRow(row.Label, row.Value, describer(values)));
+            made->Rows.push_back(MakeValueRow(row.Label, row.Value, Describer(values)));
         }
         return made;
     }
 
-    std::shared_ptr<OptionPage> InputMenus::gyroPage()
+    std::shared_ptr<OptionPage> InputMenus::GyroPage()
     {
         using enum GyroSettings::Control;
         constexpr ValueRow<GyroSettings::Control> Rows[] = {
@@ -349,88 +349,88 @@ namespace foundry::input
             { "foundry-input/gyro_invert_roll", InvertRoll },
             { "foundry-input/gyro_dead_zone", DeadZone },
         };
-        auto made = page("foundry-input/gyro", [this]
+        auto made = Page("foundry-input/gyro", [this]
         {
-            m_Settings.save();
+            settings.Save();
         });
-        GyroSettings& values = m_Controls.gyro();
+        GyroSettings& values = controls.GetGyro();
         for (const auto& row : Rows)
         {
-            made->Rows.push_back(valueRow(row.Label, row.Value, describer(values)));
+            made->Rows.push_back(MakeValueRow(row.Label, row.Value, Describer(values)));
         }
         return made;
     }
 
-    std::shared_ptr<OptionPage> InputMenus::bindingPage()
+    std::shared_ptr<OptionPage> InputMenus::BindingPage()
     {
-        auto made = page("foundry-input/button_bindings", [this]
+        auto made = Page("foundry-input/button_bindings", [this]
         {
-            release();
-            m_Settings.save();
+            Release();
+            settings.Save();
         });
         made->Opened = [this]
         {
-            release();
+            Release();
         };
         made->Command = [this](std::size_t, MenuInput)
         {
-            return bindingCommand();
+            return BindingCommand();
         };
         for (std::size_t index = 0; index < ButtonLabels.size(); index++)
         {
             const auto action = static_cast<std::int32_t>(index);
-            made->Rows.push_back(OptionRow::custom(std::string(ButtonLabels[index]), [this, action]
+            made->Rows.push_back(OptionRow::Custom(std::string(ButtonLabels[index]), [this, action]
             {
-                return m_Button == action ? std::string("foundry-input/press_a_button") : std::string(m_Controls.artwork().action(action).Label);
+                return button == action ? std::string("foundry-input/press_a_button") : std::string(controls.GetArtwork().Action(action).Label);
             }, [](int)
             {
                 return false;
             }, [this, action]
             {
-                m_Button = action;
-                m_ButtonCapture = {};
+                button = action;
+                buttonCapture = {};
                 return true;
             }));
         }
         return made;
     }
 
-    bool InputMenus::bindingCommand()
+    bool InputMenus::BindingCommand()
     {
-        if (m_Button < 0)
+        if (button < 0)
         {
-            m_Controls.window().setInputReserved(false);
+            controls.GetWindow().SetInputReserved(false);
             return false;
         }
-        m_Controls.bindings().capture(m_ButtonCapture, m_Button);
-        if (m_ButtonCapture.Done)
+        controls.GetBindings().Capture(buttonCapture, button);
+        if (buttonCapture.Done)
         {
-            m_Button = -1;
+            button = -1;
         }
-        m_Controls.window().setInputReserved(m_Button >= 0);
+        controls.GetWindow().SetInputReserved(button >= 0);
         return true;
     }
 
-    void InputMenus::release()
+    void InputMenus::Release()
     {
-        m_Capture = Capture::Idle;
-        m_Button = -1;
-        m_Controls.window().setInputReserved(false);
+        capture = Capture::Idle;
+        button = -1;
+        controls.GetWindow().SetInputReserved(false);
     }
 
-    void InputMenus::resetKeyboard()
+    void InputMenus::ResetKeyboard()
     {
-        m_Controls.keyboardSettings().values().reset();
-        m_Controls.mapping().reset();
-        m_Settings.save();
+        controls.GetKeyboardSettings().GetValues().Reset();
+        controls.GetMapping().Reset();
+        settings.Save();
     }
 
-    void InputMenus::resetController()
+    void InputMenus::ResetController()
     {
-        m_Controls.controllerSettings().values().reset();
-        m_Controls.gyro().reset();
-        m_Controls.triggerSettings().reset();
-        m_Controls.bindings().reset();
-        m_Settings.save();
+        controls.GetControllerSettings().GetValues().Reset();
+        controls.GetGyro().Reset();
+        controls.GetTriggerSettings().Reset();
+        controls.GetBindings().Reset();
+        settings.Save();
     }
 }

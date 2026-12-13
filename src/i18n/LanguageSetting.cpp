@@ -14,16 +14,16 @@ namespace foundry::i18n
     {
         constexpr std::string_view Automatic = "auto";
 
-        std::string system()
+        std::string GetSystem()
         {
-            const std::string tag = Message::canonical(platform::systemLanguage());
+            const std::string tag = Message::Canonical(platform::GetSystemLanguage());
             return tag.empty() ? std::string("en-US") : tag;
         }
 
         // The languages a choice may be: those with anything to show.
-        std::vector<LanguageInfo> choices(const Catalog& catalog)
+        std::vector<LanguageInfo> Choices(const Catalog& catalog)
         {
-            std::vector<LanguageInfo> languages = catalog.languages();
+            std::vector<LanguageInfo> languages = catalog.GetLanguages();
             std::erase_if(languages, [](const LanguageInfo& language)
             {
                 return language.Domains == 0;
@@ -32,12 +32,12 @@ namespace foundry::i18n
         }
     }
 
-    LanguageSetting::LanguageSetting(Catalog& catalog, Settings& settings, const GameLanguage* game) :
-        m_Catalog(catalog),
-        m_Settings(settings),
-        m_Game(game)
+    LanguageSetting::LanguageSetting(Catalog& target, Settings& store, const GameLanguage* gameLanguage) :
+        catalog(target),
+        settings(store),
+        game(gameLanguage)
     {
-        std::string chosen = m_Settings.text("i18n", "language", Automatic);
+        std::string chosen = settings.Text("i18n", "language", Automatic);
         // The console's names, as earlier versions kept them.
         constexpr std::pair<std::string_view, std::string_view> Renamed[] = { { "fra", "fr" }, { "int", "en-US" }, { "deu", "de" }, { "esp", "es" }, { "ita", "it" } };
         for (const auto& [before, now] : Renamed)
@@ -49,23 +49,23 @@ namespace foundry::i18n
         }
         if (chosen != Automatic)
         {
-            chosen = Message::canonical(chosen);
+            chosen = Message::Canonical(chosen);
         }
-        m_Choice = chosen.empty() ? std::string(Automatic) : chosen;
-        m_Catalog.prefer(m_Choice == Automatic ? system() : m_Choice);
+        choice = chosen.empty() ? std::string(Automatic) : chosen;
+        catalog.Prefer(choice == Automatic ? GetSystem() : choice);
     }
 
-    std::string LanguageSetting::choice() const
+    std::string LanguageSetting::GetChoice() const
     {
-        std::scoped_lock lock(m_Mutex);
-        return m_Choice;
+        std::scoped_lock lock(mutex);
+        return choice;
     }
 
-    bool LanguageSetting::select(const std::string& language)
+    bool LanguageSetting::Select(const std::string& language)
     {
         const bool automatic = language == Automatic;
-        const std::string tag = automatic ? system() : Message::canonical(language);
-        if (!automatic && std::ranges::none_of(choices(m_Catalog), [&tag](const LanguageInfo& info)
+        const std::string tag = automatic ? GetSystem() : Message::Canonical(language);
+        if (!automatic && std::ranges::none_of(Choices(catalog), [&tag](const LanguageInfo& info)
         {
             return info.ID == tag;
         }))
@@ -73,36 +73,36 @@ namespace foundry::i18n
             return false;
         }
         {
-            std::scoped_lock lock(m_Mutex);
-            m_Choice = automatic ? std::string(Automatic) : tag;
-            m_Settings.setText("i18n", "language", m_Choice);
+            std::scoped_lock lock(mutex);
+            choice = automatic ? std::string(Automatic) : tag;
+            settings.SetText("i18n", "language", choice);
         }
-        m_Catalog.prefer(tag);
-        m_Settings.save();
+        catalog.Prefer(tag);
+        settings.Save();
         return true;
     }
 
-    std::string LanguageSetting::describe() const
+    std::string LanguageSetting::Describe() const
     {
-        const std::vector<LanguageInfo> languages = choices(m_Catalog);
-        const std::string chosen = choice();
+        const std::vector<LanguageInfo> languages = Choices(catalog);
+        const std::string chosen = GetChoice();
         const auto found = std::ranges::find(languages, chosen, &LanguageInfo::ID);
         std::string text = found == languages.end() ? "SYSTEM DEFAULT" : found->Name;
-        if (m_Game && m_Game->pending())
+        if (game && game->IsPending())
         {
             text += " (RESTART)";
         }
         return text;
     }
 
-    void LanguageSetting::step(int direction)
+    void LanguageSetting::Step(int direction)
     {
-        const std::vector<LanguageInfo> languages = choices(m_Catalog);
-        const std::string chosen = choice();
+        const std::vector<LanguageInfo> languages = Choices(catalog);
+        const std::string chosen = GetChoice();
         const auto found = std::ranges::find(languages, chosen, &LanguageInfo::ID);
         const int count = 1 + static_cast<int>(languages.size());
         int index = found == languages.end() ? 0 : 1 + static_cast<int>(found - languages.begin());
         index = (index + count + direction % count) % count;
-        select(index == 0 ? std::string(Automatic) : languages[static_cast<std::size_t>(index - 1)].ID);
+        Select(index == 0 ? std::string(Automatic) : languages[static_cast<std::size_t>(index - 1)].ID);
     }
 }

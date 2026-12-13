@@ -23,37 +23,37 @@ namespace foundry::ui::scene
         // way, in canvas units.
         constexpr float LeastAlong = 0.01f;
 
-        const Selectable* selectable(const NodeTree& tree, NodeID node) noexcept
+        const Selectable* FindSelectable(const NodeTree& tree, NodeID node) noexcept
         {
-            return node && tree.alive(node) ? tree.get<Selectable>(node) : nullptr;
+            return node && tree.IsAlive(node) ? tree.GetComponent<Selectable>(node) : nullptr;
         }
 
         // Whether the focus can be on node.
-        bool takes(const NodeTree& tree, NodeID node) noexcept
+        bool Takes(const NodeTree& tree, NodeID node) noexcept
         {
-            const Selectable* found = selectable(tree, node);
-            return found && found->Enabled && tree.shown(node);
+            const Selectable* found = FindSelectable(tree, node);
+            return found && found->Enabled && tree.IsShown(node);
         }
 
         // Each node in tree order, the order it is drawn in, until visit returns true: the
         // one it stopped on.
         template <typename Visit>
-        NodeID inTreeOrder(const NodeTree& tree, Visit&& visit)
+        NodeID InTreeOrder(const NodeTree& tree, Visit&& visit)
         {
-            NodeID node = tree.root();
+            NodeID node = tree.GetRoot();
             while (node)
             {
                 if (visit(node))
                 {
                     return node;
                 }
-                NodeID next = tree.firstChild(node);
+                NodeID next = tree.FirstChild(node);
                 while (!next && node)
                 {
-                    next = tree.nextSibling(node);
+                    next = tree.NextSibling(node);
                     if (!next)
                     {
-                        node = tree.parent(node);
+                        node = tree.Parent(node);
                     }
                 }
                 node = next;
@@ -61,39 +61,39 @@ namespace foundry::ui::scene
             return {};
         }
 
-        Point centre(const NodeTree& tree, NodeID node) noexcept
+        Point Centre(const NodeTree& tree, NodeID node) noexcept
         {
-            return tree.world(node).apply(tree.slot(node).size().scaled({ 0.5f, 0.5f }));
+            return tree.World(node).Apply(tree.Slot(node).GetSize().Scaled({ 0.5f, 0.5f }));
         }
 
         // Whether point, in canvas units, falls in node's slot as it was last drawn, within
         // its own clip and those above it, as they cut what it draws.
-        bool hits(const NodeTree& tree, NodeID node, Point point) noexcept
+        bool Hits(const NodeTree& tree, NodeID node, Point point) noexcept
         {
             Affine inverse;
-            if (!tree.world(node).invert(inverse))
+            if (!tree.World(node).Invert(inverse))
             {
                 return false;
             }
-            const Point local = inverse.apply(point);
-            const Point size = tree.slot(node).size();
+            const Point local = inverse.Apply(point);
+            const Point size = tree.Slot(node).GetSize();
             if (local.X < 0.f || local.Y < 0.f || local.X > size.X || local.Y > size.Y)
             {
                 return false;
             }
-            for (NodeID clipped = node; clipped; clipped = tree.parent(clipped))
+            for (NodeID clipped = node; clipped; clipped = tree.Parent(clipped))
             {
-                const std::optional<Rect>& clip = tree.transform(clipped).Clip;
+                const std::optional<Rect>& clip = tree.GetTransform(clipped).Clip;
                 if (!clip)
                 {
                     continue;
                 }
                 Affine into;
-                if (!tree.world(clipped).invert(into))
+                if (!tree.World(clipped).Invert(into))
                 {
                     return false;
                 }
-                const Point at = into.apply(point);
+                const Point at = into.Apply(point);
                 if (at.X < clip->X || at.Y < clip->Y || at.X > clip->X + clip->Width || at.Y > clip->Y + clip->Height)
                 {
                     return false;
@@ -103,21 +103,21 @@ namespace foundry::ui::scene
         }
 
         // The first node in tree order the focus can be on.
-        NodeID first(const NodeTree& tree)
+        NodeID First(const NodeTree& tree)
         {
-            return inTreeOrder(tree, [&](NodeID node)
+            return InTreeOrder(tree, [&](NodeID node)
             {
-                return takes(tree, node);
+                return Takes(tree, node);
             });
         }
 
         // The top-most node the focus can be on under point: the last drawn.
-        NodeID under(const NodeTree& tree, Point point)
+        NodeID Under(const NodeTree& tree, Point point)
         {
             NodeID top;
-            inTreeOrder(tree, [&](NodeID node)
+            InTreeOrder(tree, [&](NodeID node)
             {
-                if (takes(tree, node) && hits(tree, node, point))
+                if (Takes(tree, node) && Hits(tree, node, point))
                 {
                     top = node;
                 }
@@ -128,28 +128,28 @@ namespace foundry::ui::scene
 
         // The node the focus moves to from from, the way of direction: the one from names
         // that way, or the nearest whose centre lies that way.
-        NodeID neighbour(const NodeTree& tree, NodeID from, NodeID named, Point direction)
+        NodeID Neighbour(const NodeTree& tree, NodeID from, NodeID named, Point direction)
         {
             if (named)
             {
-                return takes(tree, named) ? named : NodeID{};
+                return Takes(tree, named) ? named : NodeID{};
             }
-            const ComponentArray<Selectable>* all = tree.components<Selectable>();
+            const ComponentArray<Selectable>* all = tree.GetComponents<Selectable>();
             if (!all)
             {
                 return {};
             }
-            const Point origin = centre(tree, from);
+            const Point origin = Centre(tree, from);
             NodeID best;
             float bestScore = std::numeric_limits<float>::infinity();
-            for (std::size_t index = 0; index < all->size(); index++)
+            for (std::size_t index = 0; index < all->GetSize(); index++)
             {
-                const NodeID node = tree.nodeAt(all->ownerAt(static_cast<std::uint32_t>(index)));
-                if (node == from || !takes(tree, node))
+                const NodeID node = tree.NodeAt(all->OwnerAt(static_cast<std::uint32_t>(index)));
+                if (node == from || !Takes(tree, node))
                 {
                     continue;
                 }
-                const Point centred = centre(tree, node);
+                const Point centred = Centre(tree, node);
                 const Point offset = { centred.X - origin.X, centred.Y - origin.Y };
                 const float along = offset.X * direction.X + offset.Y * direction.Y;
                 if (along < LeastAlong)
@@ -167,9 +167,9 @@ namespace foundry::ui::scene
             return best;
         }
 
-        void select(Scene& scene, NodeID node)
+        void Select(Scene& scene, NodeID node)
         {
-            const Selectable* found = selectable(scene.nodes(), node);
+            const Selectable* found = FindSelectable(scene.GetNodes(), node);
             if (found && found->OnSelect)
             {
                 // A copy: the function may destroy its node.
@@ -193,70 +193,70 @@ namespace foundry::ui::scene
         } };
     }
 
-    void navigate(Scene& scene, SceneInput& input)
+    void Navigate(Scene& scene, SceneInput& input)
     {
-        if (input.pressed(MenuAction::Back) && scene.back())
+        if (input.Pressed(MenuAction::Back) && scene.Back())
         {
-            input.consume(MenuAction::Back);
+            input.Consume(MenuAction::Back);
         }
-        const NodeTree& tree = scene.nodes();
-        const ComponentArray<Selectable>* all = tree.components<Selectable>();
-        if (!all || all->size() == 0)
+        const NodeTree& tree = scene.GetNodes();
+        const ComponentArray<Selectable>* all = tree.GetComponents<Selectable>();
+        if (!all || all->GetSize() == 0)
         {
-            if (scene.focused())
+            if (scene.GetFocused())
             {
-                scene.focus({});
+                scene.Focus({});
             }
             return;
         }
         // Wherever nothing has it, or the node it was on went: the first that takes it.
-        if (!takes(tree, scene.focused()))
+        if (!Takes(tree, scene.GetFocused()))
         {
-            scene.focus(first(tree));
+            scene.Focus(First(tree));
         }
 
-        if (const std::optional<Point> pointer = input.pointer(); pointer && (input.pointerMoved() || input.clicked()))
+        if (const std::optional<Point> pointer = input.GetPointer(); pointer && (input.IsPointerMoved() || input.IsClicked()))
         {
-            const NodeID hit = under(tree, *pointer);
+            const NodeID hit = Under(tree, *pointer);
             if (hit)
             {
-                const bool clicked = input.clicked();
-                input.consumePointer();
-                scene.focus(hit);
-                if (clicked && scene.focused() == hit)
+                const bool clicked = input.IsClicked();
+                input.ConsumePointer();
+                scene.Focus(hit);
+                if (clicked && scene.GetFocused() == hit)
                 {
-                    select(scene, hit);
+                    Select(scene, hit);
                     return;
                 }
             }
         }
 
-        if (!scene.focused())
+        if (!scene.GetFocused())
         {
             return;
         }
         for (const Way& way : Ways)
         {
-            if (!input.pressed(way.Action))
+            if (!input.Pressed(way.Action))
             {
                 continue;
             }
-            input.consume(way.Action);
-            const NodeID from = scene.focused();
-            const Selectable* focused = selectable(tree, from);
+            input.Consume(way.Action);
+            const NodeID from = scene.GetFocused();
+            const Selectable* focused = FindSelectable(tree, from);
             if (!focused)
             {
                 return;
             }
-            if (const NodeID to = neighbour(tree, from, focused->*way.Named, way.Direction))
+            if (const NodeID to = Neighbour(tree, from, focused->*way.Named, way.Direction))
             {
-                scene.focus(to);
+                scene.Focus(to);
             }
         }
-        if (input.pressed(MenuAction::Confirm) && scene.focused())
+        if (input.Pressed(MenuAction::Confirm) && scene.GetFocused())
         {
-            input.consume(MenuAction::Confirm);
-            select(scene, scene.focused());
+            input.Consume(MenuAction::Confirm);
+            Select(scene, scene.GetFocused());
         }
     }
 }

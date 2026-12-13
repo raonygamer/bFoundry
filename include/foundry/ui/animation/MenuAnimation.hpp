@@ -21,25 +21,25 @@ namespace foundry::ui::animation
     public:
         // animated as the menus' animations are set. The selector is fitted to the display
         // where fitSelector, as it is but while a full-screen scene shows.
-        void layout(const MenuFrame& frame, bool animated, bool fitSelector = true);
+        void Layout(const MenuFrame& frame, bool animated, bool fitSelector = true);
 
-        // Plays the page's opening over rows, in holder, top to bottom, as style has it, in
+        // Plays the page's opening over pageRows, in holder, top to bottom, as style has it, in
         // place of layout's rows, as a full-screen scene has it.
-        void reveal(const MenuFrame& frame, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> rows, bool animated, const RowRevealStyle& style);
+        void Reveal(const MenuFrame& frame, GPointer<apt::CIH> holder, std::span<const GPointer<apt::CIH>> pageRows, bool animated, const RowRevealStyle& style);
 
-        const SelectorLayout& selector() const noexcept
+        const SelectorLayout& GetSelector() const noexcept
         {
-            return m_Selector;
+            return selector;
         }
 
     private:
         // The page's rows: the clips its buttons highlight in holder, from the focused one
         // round the ring, top to bottom.
-        void collectRows(GPointer<apt::CIH> holder);
+        void CollectRows(GPointer<apt::CIH> holder);
 
-        SelectorLayout m_Selector;
-        RowReveal m_Reveal;
-        std::vector<GPointer<apt::Value>> m_Buttons;
-        std::vector<GPointer<apt::CIH>> m_Rows;
+        SelectorLayout selector;
+        RowReveal reveal;
+        std::vector<GPointer<apt::Value>> buttons;
+        std::vector<GPointer<apt::CIH>> rows;
     };
 }

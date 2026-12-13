@@ -17,177 +17,177 @@ namespace foundry::input
         constexpr std::chrono::milliseconds RelativeTimeout(250);
     }
 
-    DesktopWindow::DesktopWindow(runner::Input& input, ActiveDevice& device, DesktopKeys& keys, KeyboardPad& pad) noexcept :
-        m_Input(input),
-        m_Device(device),
-        m_Keys(keys),
-        m_Pad(pad)
+    DesktopWindow::DesktopWindow(runner::Input& hostInput, ActiveDevice& activeDevice, DesktopKeys& desktopKeys, KeyboardPad& keyboardPad) noexcept :
+        input(hostInput),
+        device(activeDevice),
+        keys(desktopKeys),
+        pad(keyboardPad)
     {
     }
 
     DesktopWindow::~DesktopWindow()
     {
-        m_Input.setMouseCaptured(false);
-        m_Input.setCursorShown(true);
-        m_Input.setTextInput(false);
+        input.SetMouseCaptured(false);
+        input.SetCursorShown(true);
+        input.SetTextInput(false);
     }
 
-    bool DesktopWindow::relativeMode() const noexcept
+    bool DesktopWindow::IsRelativeMode() const noexcept
     {
-        const Clock::rep previous = m_LastRelative.load(std::memory_order_relaxed);
+        const Clock::rep previous = lastRelative.load(std::memory_order_relaxed);
         return previous != 0 && Clock::now().time_since_epoch().count() - previous < std::chrono::duration_cast<Clock::duration>(RelativeTimeout).count();
     }
 
-    bool DesktopWindow::menu() const noexcept
+    bool DesktopWindow::IsMenu() const noexcept
     {
-        const Clock::rep previous = m_LastMenu.load(std::memory_order_relaxed);
-        return m_Menu.load(std::memory_order_relaxed) && previous != 0 && Clock::now().time_since_epoch().count() - previous < std::chrono::duration_cast<Clock::duration>(RelativeTimeout).count();
+        const Clock::rep previous = lastMenu.load(std::memory_order_relaxed);
+        return menu.load(std::memory_order_relaxed) && previous != 0 && Clock::now().time_since_epoch().count() - previous < std::chrono::duration_cast<Clock::duration>(RelativeTimeout).count();
     }
 
-    bool DesktopWindow::active() const noexcept
+    bool DesktopWindow::IsActive() const noexcept
     {
-        return m_Input.focused();
+        return input.IsFocused();
     }
 
-    void DesktopWindow::poll()
+    void DesktopWindow::Poll()
     {
-        std::scoped_lock lock(m_Mutex);
-        if (!m_Input.focused())
+        std::scoped_lock lock(mutex);
+        if (!input.IsFocused())
         {
-            if (m_Focused)
+            if (focused)
             {
-                release();
+                Release();
             }
-            m_Focused = false;
-            static_cast<void>(m_Input.takeMouseMotion());
-            applyCursor();
+            focused = false;
+            static_cast<void>(input.TakeMouseMotion());
+            ApplyCursor();
             return;
         }
-        m_Focused = true;
-        const std::uint32_t buttons = m_Input.mouseButtons();
-        const runner::MouseMotion motion = m_Input.takeMouseMotion();
-        const PointerPacket packet = { .Down = buttons & ~m_Buttons, .Up = m_Buttons & ~buttons, .MotionOrWheel = motion.X != 0.f || motion.Y != 0.f || motion.Wheel != 0 };
-        m_Buttons = buttons;
-        if ((packet.Down != 0 || packet.Up != 0 || packet.MotionOrWheel) && m_Device.pointer(packet))
+        focused = true;
+        const std::uint32_t pressedButtons = input.GetMouseButtons();
+        const runner::MouseMotion motion = input.TakeMouseMotion();
+        const PointerPacket packet = { .Down = pressedButtons & ~buttons, .Up = buttons & ~pressedButtons, .MotionOrWheel = motion.X != 0.f || motion.Y != 0.f || motion.Wheel != 0 };
+        buttons = pressedButtons;
+        if ((packet.Down != 0 || packet.Up != 0 || packet.MotionOrWheel) && device.Pointer(packet))
         {
-            m_Keys.turnWheel(motion.Wheel);
-            m_Device.desktop();
-            if (!relativeMode())
+            keys.TurnWheel(motion.Wheel);
+            device.Desktop();
+            if (!IsRelativeMode())
             {
-                if (motion.Wheel != 0 && !inputReserved())
+                if (motion.Wheel != 0 && !IsInputReserved())
                 {
-                    m_Wheel.fetch_add(motion.Wheel, std::memory_order_relaxed);
+                    wheel.fetch_add(motion.Wheel, std::memory_order_relaxed);
                 }
             }
             else
             {
-                m_MotionX += motion.X;
-                m_MotionY += motion.Y;
+                motionX += motion.X;
+                motionY += motion.Y;
             }
         }
-        applyCursor();
+        ApplyCursor();
     }
 
-    void DesktopWindow::release()
+    void DesktopWindow::Release()
     {
-        m_MotionX = 0.f;
-        m_MotionY = 0.f;
-        m_Buttons = 0;
-        m_Pad.suspend();
-        while (m_Input.takeText())
+        motionX = 0.f;
+        motionY = 0.f;
+        buttons = 0;
+        pad.Suspend();
+        while (input.TakeText())
         {
         }
     }
 
-    void DesktopWindow::applyCursor()
+    void DesktopWindow::ApplyCursor()
     {
-        m_Input.setMouseCaptured(active() && relativeMode());
-        m_Input.setCursorShown(menu() && m_Device.keyboardActive());
+        input.SetMouseCaptured(IsActive() && IsRelativeMode());
+        input.SetCursorShown(IsMenu() && device.IsKeyboardActive());
     }
 
-    PortContext DesktopWindow::context(std::uint32_t port) const
+    PortContext DesktopWindow::Context(std::uint32_t port) const
     {
-        return { .Port = port, .Menu = menu(), .RelativePointer = relativeMode(), .TextEntry = textEntry(), .DesktopAvailable = port == 0 && active() };
+        return { .Port = port, .Menu = IsMenu(), .RelativePointer = IsRelativeMode(), .TextEntry = IsTextEntry(), .DesktopAvailable = port == 0 && IsActive() };
     }
 
-    void DesktopWindow::setMenu(bool menu)
+    void DesktopWindow::SetMenu(bool inMenu)
     {
-        m_LastMenu.store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed);
-        if (m_Menu.exchange(menu, std::memory_order_relaxed) == menu)
+        lastMenu.store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed);
+        if (menu.exchange(inMenu, std::memory_order_relaxed) == inMenu)
         {
             return;
         }
-        if (menu)
+        if (inMenu)
         {
-            std::scoped_lock lock(m_Mutex);
-            m_LastRelative.store(0, std::memory_order_relaxed);
-            m_MotionX = 0.f;
-            m_MotionY = 0.f;
+            std::scoped_lock lock(mutex);
+            lastRelative.store(0, std::memory_order_relaxed);
+            motionX = 0.f;
+            motionY = 0.f;
         }
     }
 
-    std::optional<std::pair<float, float>> DesktopWindow::take()
+    std::optional<std::pair<float, float>> DesktopWindow::Take()
     {
-        std::scoped_lock lock(m_Mutex);
+        std::scoped_lock lock(mutex);
         const Clock::rep now = Clock::now().time_since_epoch().count();
-        const Clock::rep previous = m_LastRelative.exchange(now, std::memory_order_relaxed);
-        const float x = std::exchange(m_MotionX, 0.f);
-        const float y = std::exchange(m_MotionY, 0.f);
+        const Clock::rep previous = lastRelative.exchange(now, std::memory_order_relaxed);
+        const float x = std::exchange(motionX, 0.f);
+        const float y = std::exchange(motionY, 0.f);
         const bool recent = previous != 0 && now - previous < std::chrono::duration_cast<Clock::duration>(RelativeTimeout).count();
-        if (!recent || (x == 0.f && y == 0.f) || !active())
+        if (!recent || (x == 0.f && y == 0.f) || !IsActive())
         {
             return std::nullopt;
         }
-        if (m_Diverted.load(std::memory_order_relaxed))
+        if (diverted.load(std::memory_order_relaxed))
         {
-            m_DivertedX += x;
-            m_DivertedY += y;
+            divertedX += x;
+            divertedY += y;
             return std::nullopt;
         }
         return std::pair{ x, y };
     }
 
-    void DesktopWindow::setDiverted(bool diverted)
+    void DesktopWindow::SetDiverted(bool divert)
     {
-        std::scoped_lock lock(m_Mutex);
-        if (m_Diverted.exchange(diverted, std::memory_order_relaxed) != diverted)
+        std::scoped_lock lock(mutex);
+        if (diverted.exchange(divert, std::memory_order_relaxed) != divert)
         {
-            m_DivertedX = 0.f;
-            m_DivertedY = 0.f;
+            divertedX = 0.f;
+            divertedY = 0.f;
         }
     }
 
-    std::pair<float, float> DesktopWindow::takeDiverted()
+    std::pair<float, float> DesktopWindow::TakeDiverted()
     {
-        std::scoped_lock lock(m_Mutex);
-        return { std::exchange(m_DivertedX, 0.f), std::exchange(m_DivertedY, 0.f) };
+        std::scoped_lock lock(mutex);
+        return { std::exchange(divertedX, 0.f), std::exchange(divertedY, 0.f) };
     }
 
-    std::optional<std::array<float, 2>> DesktopWindow::visible(bool& down) const
+    std::optional<std::array<float, 2>> DesktopWindow::Visible(bool& down) const
     {
-        if (!menu() || !m_Device.keyboardActive() || inputReserved() || !active())
+        if (!IsMenu() || !device.IsKeyboardActive() || IsInputReserved() || !IsActive())
         {
             return std::nullopt;
         }
-        down = m_Keys.held(keys::LeftButton);
-        return m_Input.pointer();
+        down = keys.Held(keys::LeftButton);
+        return input.GetPointer();
     }
 
-    bool DesktopWindow::leftMouse() const
+    bool DesktopWindow::IsLeftMouseHeld() const
     {
-        return active() && m_Keys.held(keys::LeftButton) && m_Pad.ready();
+        return IsActive() && keys.Held(keys::LeftButton) && pad.IsReady();
     }
 
-    void DesktopWindow::setTextEntry(bool on)
+    void DesktopWindow::SetTextEntry(bool on)
     {
-        if (m_Text.exchange(on, std::memory_order_relaxed) != on)
+        if (text.exchange(on, std::memory_order_relaxed) != on)
         {
-            m_Input.setTextInput(on);
+            input.SetTextInput(on);
         }
     }
 
-    std::optional<char32_t> DesktopWindow::takeText()
+    std::optional<char32_t> DesktopWindow::TakeText()
     {
-        return textEntry() && active() ? m_Input.takeText() : std::nullopt;
+        return IsTextEntry() && IsActive() ? input.TakeText() : std::nullopt;
     }
 }

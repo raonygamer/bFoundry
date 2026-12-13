@@ -42,23 +42,23 @@ namespace foundry::input
             bool Effects = false;
         };
 
-        explicit TriggerSettings(Settings& settings);
+        explicit TriggerSettings(Settings& store);
 
         // The profile of the weapon, by the game's number, or none.
-        Selection selection(std::int32_t weapon) const;
+        Selection GetSelection(std::int32_t weapon) const;
 
         // Steps the control step times and returns it as the menu shows it.
-        std::string value(Control control, std::int32_t step);
-        void reset();
+        std::string Value(Control control, std::int32_t step);
+        void Reset();
 
     private:
-        void save(std::size_t weapon);
+        void Save(std::size_t weapon);
 
-        Settings& m_Settings;
-        mutable std::mutex m_Mutex;
-        std::array<TriggerProfile, WeaponCount> m_Profiles = {};
-        std::size_t m_Selected = 0;
-        bool m_Enabled = true;
-        bool m_CrossBreak = true;
+        Settings& settings;
+        mutable std::mutex mutex;
+        std::array<TriggerProfile, WeaponCount> profiles = {};
+        std::size_t selected = 0;
+        bool enabled = true;
+        bool crossBreak = true;
     };
 }

@@ -45,12 +45,12 @@ namespace foundry::fixes
             "C6 80 38 01 00 00 00 89 88 28 01 00 00 89 90 2C 01 00 00 C2 0C 00",
         };
 
-        DiscJob& job(bjit::hook::InstructionContext& context, bjit::guest::Register reg)
+        DiscJob& Job(bjit::hook::InstructionContext& context, bjit::guest::Register reg)
         {
             return *bjit::guest::ToPointer<DiscJob>(context.GetRegister(reg));
         }
 
-        std::uint32_t argument(bjit::hook::InstructionContext& context, std::uint32_t index)
+        std::uint32_t Argument(bjit::hook::InstructionContext& context, std::uint32_t index)
         {
             return bjit::guest::Load<std::uint32_t>(context.GetRegister(bjit::guest::Register::ESP) + 4 * (index + 1));
         }
@@ -58,28 +58,28 @@ namespace foundry::fixes
         // Each runs before the flag's store, and writes what the game writes after it, with
         // the same values. The host keeps a thread's stores in order, and the runner reads
         // the flag before the job, so it sees these with the flag.
-        void postStreamClose(bjit::hook::InstructionContext& context)
+        void PostStreamClose(bjit::hook::InstructionContext& context)
         {
-            DiscJob& posted = job(context, bjit::guest::Register::EDX);
-            posted.Callback = GPointer<void>(black::SoundStreams::closed.address());
+            DiscJob& posted = Job(context, bjit::guest::Register::EDX);
+            posted.Callback = GPointer<void>(black::SoundStreams::Closed.GetAddress());
             posted.Argument = GPointer<void>(context.GetRegister(bjit::guest::Register::EDI));
         }
 
-        void postUpdateClose(bjit::hook::InstructionContext& context)
+        void PostUpdateClose(bjit::hook::InstructionContext& context)
         {
-            job(context, bjit::guest::Register::EAX).Callback = GPointer<void>(black::SoundStreams::closed.address());
+            Job(context, bjit::guest::Register::EAX).Callback = GPointer<void>(black::SoundStreams::Closed.GetAddress());
         }
 
-        void postGeneralClose(bjit::hook::InstructionContext& context)
+        void PostGeneralClose(bjit::hook::InstructionContext& context)
         {
-            DiscJob& posted = job(context, bjit::guest::Register::EAX);
+            DiscJob& posted = Job(context, bjit::guest::Register::EAX);
             posted.Callback = GPointer<void>(context.GetRegister(bjit::guest::Register::ECX));
             posted.Argument = GPointer<void>(context.GetRegister(bjit::guest::Register::EDX));
         }
 
-        void postUpdateRead(bjit::hook::InstructionContext& context)
+        void PostUpdateRead(bjit::hook::InstructionContext& context)
         {
-            DiscJob& posted = job(context, bjit::guest::Register::EAX);
+            DiscJob& posted = Job(context, bjit::guest::Register::EAX);
             posted.ReadState = 0;
             posted.ReadStarting = 1;
             posted.ReadBuffer = GPointer<std::byte>(context.GetRegister(bjit::guest::Register::EDI));
@@ -87,29 +87,29 @@ namespace foundry::fixes
             posted.ReadLength = context.GetRegister(bjit::guest::Register::EDX);
         }
 
-        void postGeneralRead(bjit::hook::InstructionContext& context)
+        void PostGeneralRead(bjit::hook::InstructionContext& context)
         {
-            DiscJob& posted = job(context, bjit::guest::Register::EAX);
+            DiscJob& posted = Job(context, bjit::guest::Register::EAX);
             posted.ReadStarting = 1;
-            posted.ReadBuffer = GPointer<std::byte>(argument(context, 0));
+            posted.ReadBuffer = GPointer<std::byte>(Argument(context, 0));
             posted.ReadSize = context.GetRegister(bjit::guest::Register::EDX);
             posted.ReadState = 0;
-            posted.ReadOffset = argument(context, 1);
-            posted.ReadLength = argument(context, 2);
+            posted.ReadOffset = Argument(context, 1);
+            posted.ReadLength = Argument(context, 2);
         }
     }
 
-    void postDiscJobsInOrder(HookGroup& hooks)
+    void PostDiscJobsInOrder(HookGroup& hooks)
     {
         constexpr std::array Sites = { StreamClose, UpdateClose, GeneralClose, UpdateRead, GeneralRead };
-        if (!black::SoundStreams::closed || !game::present(game::CodeSearch(*runner().Recompiler), "the disc jobs' order", Sites))
+        if (!black::SoundStreams::Closed || !game::Present(game::CodeSearch(*GetRunner().Machine), "the disc jobs' order", Sites))
         {
             return;
         }
-        hooks.hookInstruction(StreamClose.Address, &postStreamClose);
-        hooks.hookInstruction(UpdateClose.Address, &postUpdateClose);
-        hooks.hookInstruction(GeneralClose.Address, &postGeneralClose);
-        hooks.hookInstruction(UpdateRead.Address, &postUpdateRead);
-        hooks.hookInstruction(GeneralRead.Address, &postGeneralRead);
+        hooks.HookInstruction(StreamClose.Address, &PostStreamClose);
+        hooks.HookInstruction(UpdateClose.Address, &PostUpdateClose);
+        hooks.HookInstruction(GeneralClose.Address, &PostGeneralClose);
+        hooks.HookInstruction(UpdateRead.Address, &PostUpdateRead);
+        hooks.HookInstruction(GeneralRead.Address, &PostGeneralRead);
     }
 }

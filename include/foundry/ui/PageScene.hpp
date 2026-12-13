@@ -20,24 +20,24 @@ namespace foundry::ui
     public:
         // Once the front end has loaded it as its page, where the movie's PagePrepare ran.
         // Not for an overlay, as the loading screen.
-        virtual void prepare(black::FrontEnd&)
+        virtual void Prepare(black::FrontEnd&)
         {
         }
 
         // Each update of the front end while it is shown and not let go, after the front end
-        // has read the frame's press into frontEnd.Input and before the page runs.
-        virtual void frontEndUpdate(black::FrontEnd&)
+        // has read the frame's press into FrontEnd::Input and before the page runs.
+        virtual void FrontEndUpdate(black::FrontEnd&)
         {
         }
 
         // The front end has let it go, as it loads another movie into its level: true where
-        // it plays out, and stays shown until playedOut(), under what comes next.
-        virtual bool release()
+        // it plays out, and stays shown until IsPlayedOut(), under what comes next.
+        virtual bool Release()
         {
             return false;
         }
 
-        virtual bool playedOut() const
+        virtual bool IsPlayedOut() const
         {
             return true;
         }
@@ -46,11 +46,11 @@ namespace foundry::ui
         PageScene();
 
         // Plays one of the front end's sounds.
-        static void play(black::FrontEnd::Sound sound);
+        static void Play(black::FrontEnd::Sound sound);
 
         // The milliseconds a page's movie advances by in delta seconds, at the menus' speed;
         // boosted as the title screen's opening is (interface::MenuTiming). Whether pages'
-        // movies play at all is interface::MenuTiming::animations().
-        static float movieMilliseconds(float delta, bool boosted = false);
+        // movies play at all is interface::MenuTiming::HasAnimations().
+        static float MovieMilliseconds(float delta, bool boosted = false);
     };
 }

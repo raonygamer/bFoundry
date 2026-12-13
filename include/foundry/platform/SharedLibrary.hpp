@@ -15,7 +15,7 @@ namespace foundry::platform
     {
     public:
         // Loads the library at path, or says why it cannot.
-        static std::expected<SharedLibrary, std::string> open(const std::filesystem::path& path);
+        static std::expected<SharedLibrary, std::string> Open(const std::filesystem::path& path);
 
         SharedLibrary(SharedLibrary&& other) noexcept;
         SharedLibrary& operator=(SharedLibrary&& other) noexcept;
@@ -25,36 +25,36 @@ namespace foundry::platform
         ~SharedLibrary();
 
         // The function the library exports as name, or null.
-        template <typename Function>
-        Function function(std::string_view name) const
+        template <typename FunctionPointer>
+        FunctionPointer FindFunction(std::string_view name) const
         {
-            return reinterpret_cast<Function>(address(name));
+            return reinterpret_cast<FunctionPointer>(FindAddress(name));
         }
 
         // Keeps the library loaded until the process exits, for code of it that stays in use:
         // hooks. Its functions are no longer looked up after.
-        void keep() noexcept;
+        void Keep() noexcept;
 
         // Closes the library now, as the destructor would, and says whether it left the
         // process: not where something else holds it open, or the system keeps it, as for
         // a library with unique symbols or thread-local destructors on Linux.
-        bool unload() noexcept;
+        bool Unload() noexcept;
 
         // This system as mods' manifests name it in their "executables": "linux" or "windows".
-        static std::string_view systemName() noexcept;
+        static std::string_view GetSystemName() noexcept;
 
     private:
-        SharedLibrary(void* handle, std::filesystem::path path) noexcept :
-            m_Handle(handle),
-            m_Path(std::move(path))
+        SharedLibrary(void* opened, std::filesystem::path libraryPath) noexcept :
+            handle(opened),
+            path(std::move(libraryPath))
         {
         }
 
         using Address = void (*)();
-        Address address(std::string_view name) const;
-        void close() noexcept;
+        Address FindAddress(std::string_view name) const;
+        void Close() noexcept;
 
-        void* m_Handle = nullptr;
-        std::filesystem::path m_Path;
+        void* handle = nullptr;
+        std::filesystem::path path;
     };
 }

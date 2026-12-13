@@ -3,7 +3,7 @@
 
 namespace foundry::text
 {
-    float BitmapFace::baseline() const
+    float BitmapFace::GetBaseline() const
     {
         std::vector<float> bottoms;
         for (auto& [code, glyph] : Glyphs)

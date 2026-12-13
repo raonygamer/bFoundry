@@ -48,44 +48,44 @@ namespace foundry::text
         static constexpr std::int32_t DefaultAAStrength = 150;
         static constexpr std::int32_t DefaultSharpness = 100;
 
-        // folder keeps the rebuilt faces; presentation outlives it.
-        ScalableFonts(bjit::guest::Machine& recompiler, runner::Presentation& presentation, std::filesystem::path folder);
+        // fontFolder keeps the rebuilt faces; display outlives it.
+        ScalableFonts(bjit::guest::Machine& machine, runner::Presentation& display, std::filesystem::path fontFolder);
         ~ScalableFonts();
         ScalableFonts(const ScalableFonts&) = delete;
         ScalableFonts& operator=(const ScalableFonts&) = delete;
 
         // Whether the game's code is as the fonts' hook expects.
-        bool available() const noexcept
+        bool IsAvailable() const noexcept
         {
-            return m_Available;
+            return available;
         }
 
-        bool enabled() const noexcept
+        bool IsEnabled() const noexcept
         {
-            return m_Enabled;
+            return enabled;
         }
 
-        std::int32_t aaStrength() const noexcept
+        std::int32_t GetAAStrength() const noexcept
         {
-            return m_AAStrength;
+            return aaStrength;
         }
 
-        std::int32_t sharpness() const noexcept
+        std::int32_t GetSharpness() const noexcept
         {
-            return m_Sharpness;
+            return sharpness;
         }
 
-        bool glyphSpacing() const noexcept
+        bool HasGlyphSpacing() const noexcept
         {
-            return m_GlyphSpacing;
+            return glyphSpacing;
         }
 
         // Each from the next batch the game draws on.
-        void setEnabled(bool enabled) noexcept;
+        void SetEnabled(bool on) noexcept;
         // In percent, in steps of PercentStep up to MostAAStrength or MostSharpness.
-        void setAAStrength(std::int32_t percent) noexcept;
-        void setSharpness(std::int32_t percent) noexcept;
-        void setGlyphSpacing(bool spacing) noexcept;
+        void SetAAStrength(std::int32_t percent) noexcept;
+        void SetSharpness(std::int32_t percent) noexcept;
+        void SetGlyphSpacing(bool spacing) noexcept;
 
     private:
         // What the game's font objects and bitmaps are, to tell when they change.
@@ -121,36 +121,34 @@ namespace foundry::text
         };
 
         // The 2D batch's flush: ticks, then widens the glyph quads of an outlined font.
-        void flush(const std::function<void()>& original);
+        void Flush(const std::function<void()>& original);
         // Takes in font changes, the worker's results and the settings.
-        void tick();
-        void prepare();
-        void detach(std::size_t index);
-        void applyParameters(const Active& active);
-        void applySpacing(Active& active, bool spacing);
+        void Tick();
+        void Prepare();
+        void Detach(std::size_t index);
+        void ApplyParameters(const Active& slot);
+        void ApplySpacing(Active& slot, bool spacing);
 
-        runner::Presentation& m_Presentation;
-        std::filesystem::path m_Folder;
-        bool m_Available = false;
-        bool m_Enabled = true;
-        std::int32_t m_AAStrength = DefaultAAStrength;
-        std::int32_t m_Sharpness = DefaultSharpness;
-        bool m_GlyphSpacing = true;
-        bool m_ParametersChanged = false;
-        // The texture bound to the device's first stage.
-        bjit::guest::Address m_Bound = 0;
-        std::array<SourceID, 2> m_Observed = {};
-        std::array<std::shared_ptr<FontSource>, 2> m_Sources;
-        std::array<std::shared_ptr<FontSource>, 2> m_Requested;
+        runner::Presentation& presentation;
+        std::filesystem::path folder;
+        bool available = false;
+        bool enabled = true;
+        std::int32_t aaStrength = DefaultAAStrength;
+        std::int32_t sharpness = DefaultSharpness;
+        bool glyphSpacing = true;
+        bool parametersChanged = false;
+        std::array<SourceID, 2> observed = {};
+        std::array<std::shared_ptr<FontSource>, 2> sources;
+        std::array<std::shared_ptr<FontSource>, 2> requested;
         // The coverage scale the interface's size asks for, and the one last prepared.
-        std::uint32_t m_Scale = 2;
-        std::uint32_t m_RequestedScale = 0;
-        std::array<Active, 2> m_Active;
+        std::uint32_t scale = 2;
+        std::uint32_t requestedScale = 0;
+        std::array<Active, 2> active;
         // The faces built so far, by the worker only while it runs.
-        std::array<std::shared_ptr<FontSource>, 2> m_FaceSources;
-        std::array<std::shared_ptr<FontFace>, 2> m_Faces;
-        std::future<PreparedFonts> m_Work;
+        std::array<std::shared_ptr<FontSource>, 2> faceSources;
+        std::array<std::shared_ptr<FontFace>, 2> faces;
+        std::future<PreparedFonts> work;
         // Last, so that its hook goes first.
-        hooks::OwnedHookGroup m_Hooks;
+        hooks::OwnedHookGroup hooks;
     };
 }

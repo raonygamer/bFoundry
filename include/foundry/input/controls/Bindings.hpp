@@ -20,26 +20,26 @@ namespace foundry::input
     class FOUNDRY_API Bindings
     {
     public:
-        // pressed gives the button held on the controller in use, by GamepadLayout's
-        // order, or -1; cancelled whether a capture is cancelled.
-        Bindings(Settings& settings, std::function<std::int32_t()> pressed, std::function<bool()> cancelled);
+        // pressedButton gives the button held on the controller in use, by GamepadLayout's
+        // order, or -1; captureCancelled whether a capture is cancelled.
+        Bindings(Settings& store, std::function<std::int32_t()> pressedButton, std::function<bool()> captureCancelled);
 
-        GamepadLayout layout() const;
+        GamepadLayout GetLayout() const;
 
         // Moves the buttons the title reads to the actions bound to them.
-        static void remap(const GamepadLayout& layout, std::array<std::uint8_t, 8>& analog, std::uint16_t& buttons) noexcept;
+        static void Remap(const GamepadLayout& layout, std::array<std::uint8_t, 8>& analog, std::uint16_t& buttons) noexcept;
 
         // Captures the button for action: swaps the action's button with that of the action
         // the pressed one was bound to.
-        void capture(GamepadCapture& state, std::int32_t action);
+        void Capture(GamepadCapture& state, std::int32_t action);
 
-        void reset();
+        void Reset();
 
     private:
-        Settings& m_Settings;
-        std::function<std::int32_t()> m_Pressed;
-        std::function<bool()> m_Cancelled;
-        mutable std::mutex m_Mutex;
-        GamepadLayout m_Layout;
+        Settings& settings;
+        std::function<std::int32_t()> pressed;
+        std::function<bool()> cancelled;
+        mutable std::mutex mutex;
+        GamepadLayout layout;
     };
 }

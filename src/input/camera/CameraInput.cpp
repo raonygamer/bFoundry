@@ -54,32 +54,32 @@ namespace foundry::input
         constexpr game::CodeSite ControllerAssist = { 0x001ECE64, "8B 54 24 18 8B B3" };
         constexpr game::CodeSite AfterControllerAssist = { 0x001ECF48, "8A 83 01 01 00 00 84 C0 8B" };
 
-        std::uint64_t nanoseconds()
+        std::uint64_t GetNanoseconds()
         {
             return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
         }
     }
 
-    CameraInput::CameraInput(const Parts& parts) noexcept :
-        m_Parts(parts)
+    CameraInput::CameraInput(const Parts& components) noexcept :
+        parts(components)
     {
     }
 
-    bool CameraInput::install(HookGroup& hooks)
+    bool CameraInput::Install(HookGroup& hooks)
     {
         constexpr std::array Sites = { Stick, Turn, Latch, TargetAssist, AfterTargetAssist, ControllerAssist, AfterControllerAssist };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the camera's input", Sites))
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "the camera's input", Sites))
         {
             return false;
         }
-        hooks.hookInstruction(Turn.Address, [this](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(Turn.Address, [this](bjit::hook::InstructionContext& context)
         {
-            m_Parts.Window.poll();
-            const auto moved = m_Parts.Window.take();
+            parts.Window.Poll();
+            const auto moved = parts.Window.Take();
             auto& look = *bjit::guest::ToPointer<black::LookController>(context.GetRegister(bjit::guest::Register::ESI));
-            const CameraTurn turn = m_Parts.Gyro.take(nanoseconds(), look.AimWanted != 0 || look.AimHeld != 0);
+            const CameraTurn turn = parts.Gyro.Take(GetNanoseconds(), look.AimWanted != 0 || look.AimHeld != 0);
             // The free camera flies by the mouse: the view holds still.
-            if (m_Parts.Window.diverted())
+            if (parts.Window.IsDiverted())
             {
                 return;
             }
@@ -94,40 +94,40 @@ namespace foundry::input
             {
                 x = moved->first;
                 y = moved->second;
-                m_Parts.Keyboard.mouseMotion(x, y, look.zoomed(scale));
+                parts.Keyboard.MouseMotion(x, y, look.IsZoomed(scale));
             }
             const auto& timer = *bjit::guest::ToPointer<const black::GameTimer>(context.GetRegister(bjit::guest::Register::EDI));
-            input::turn(look, x, y, turn, scale * timer.Delta);
+            input::ApplyTurn(look, x, y, turn, scale * timer.Delta);
         });
-        hooks.hookInstruction(Stick.Address, [this](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(Stick.Address, [this](bjit::hook::InstructionContext& context)
         {
-            if (m_Parts.Device.keyboardActive())
+            if (parts.Device.IsKeyboardActive())
             {
                 return;
             }
             const auto& look = *bjit::guest::ToPointer<const black::LookController>(context.GetRegister(bjit::guest::Register::ESI));
-            m_Parts.Controller.look(context.GetXMM(3).F32[0], context.GetXMM(0).F32[0], look.zoomed(context.GetXMM(2).F32[0]));
+            parts.Controller.Look(context.GetXMM(3).F32[0], context.GetXMM(0).F32[0], look.IsZoomed(context.GetXMM(2).F32[0]));
         });
-        hooks.hookInstruction(Latch.Address, [this](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(Latch.Address, [this](bjit::hook::InstructionContext& context)
         {
             auto& look = *bjit::guest::ToPointer<black::LookController>(context.GetRegister(bjit::guest::Register::EBX));
             const GPointer<const black::WeaponInstance> weapon = bjit::guest::ToPointer<const LatchFrame>(context.GetRegister(bjit::guest::Register::ESP))->Weapon;
             const bool supportsZoom = weapon && weapon->Optics && weapon->Optics->Zoom != 1.f;
-            const bool keyboard = m_Parts.Device.keyboardActive();
-            aim(look, keyboard, keyboard ? m_Parts.Keyboard.holdAim() : m_Parts.Controller.holdAim(), supportsZoom, m_Parts.Triggers.aim());
+            const bool keyboard = parts.Device.IsKeyboardActive();
+            Aim(look, keyboard, keyboard ? parts.Keyboard.UsesHoldAim() : parts.Controller.UsesHoldAim(), supportsZoom, parts.Triggers.GetAim());
         });
         const auto assisted = [this]
         {
-            return !m_Parts.Device.keyboardActive() && m_Parts.Controller.aimAssist();
+            return !parts.Device.IsKeyboardActive() && parts.Controller.HasAimAssist();
         };
-        hooks.hookInstruction(TargetAssist.Address, [assisted](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(TargetAssist.Address, [assisted](bjit::hook::InstructionContext& context)
         {
             if (!assisted())
             {
                 context.ContinueAt(AfterTargetAssist.Address);
             }
         });
-        hooks.hookInstruction(ControllerAssist.Address, [assisted](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(ControllerAssist.Address, [assisted](bjit::hook::InstructionContext& context)
         {
             if (!assisted())
             {

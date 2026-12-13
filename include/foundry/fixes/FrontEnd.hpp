@@ -16,11 +16,11 @@ namespace foundry::fixes
     // the console's frame rate the menus slowed down, at hundreds of frames a second to
     // a stop. They now advance by the real time since the last update, at most a
     // thirtieth, with the fraction carried over. Needs the frame clock.
-    FOUNDRY_API void timeMenusInFrameTime(HookGroup& hooks);
+    FOUNDRY_API void TimeMenusInFrameTime(HookGroup& hooks);
 
     // A film keeps the frame length and clock step the game had when it started, which
     // with the frame clock is that one frame's: films played too fast or too slow. They
     // now keep the console's frame length and step their clock by the game's, frame by
     // frame. Needs the frame clock.
-    FOUNDRY_API void timeFilmsInFrameTime(FilmUpdate& films);
+    FOUNDRY_API void TimeFilmsInFrameTime(FilmUpdate& films);
 }

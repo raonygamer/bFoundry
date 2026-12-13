@@ -31,53 +31,53 @@ namespace foundry::interface
         static constexpr std::int32_t DefaultAAStrength = 150;
         static constexpr std::int32_t DefaultSharpness = 0;
 
-        // atlas and presentation outlive it.
-        IconFiltering(PromptAtlas& atlas, runner::Presentation& presentation);
+        // promptAtlas and display outlive it.
+        IconFiltering(PromptAtlas& promptAtlas, runner::Presentation& display);
         ~IconFiltering();
         IconFiltering(const IconFiltering&) = delete;
         IconFiltering& operator=(const IconFiltering&) = delete;
 
-        bool enabled() const noexcept
+        bool IsEnabled() const noexcept
         {
-            const std::lock_guard lock(m_Mutex);
-            return m_Enabled;
+            const std::lock_guard lock(mutex);
+            return enabled;
         }
 
-        std::int32_t aaStrength() const noexcept
+        std::int32_t GetAAStrength() const noexcept
         {
-            const std::lock_guard lock(m_Mutex);
-            return m_AAStrength;
+            const std::lock_guard lock(mutex);
+            return aaStrength;
         }
 
-        std::int32_t sharpness() const noexcept
+        std::int32_t GetSharpness() const noexcept
         {
-            const std::lock_guard lock(m_Mutex);
-            return m_Sharpness;
+            const std::lock_guard lock(mutex);
+            return sharpness;
         }
 
         // Each from the next frame the material is drawn in.
-        void setEnabled(bool enabled);
+        void SetEnabled(bool on);
         // In percent, in steps of PercentStep up to MostAAStrength or MostSharpness.
-        void setAAStrength(std::int32_t percent);
-        void setSharpness(std::int32_t percent);
+        void SetAAStrength(std::int32_t percent);
+        void SetSharpness(std::int32_t percent);
 
     private:
-        // With m_Mutex held: builds and attaches the material where it is wanted and not
+        // With mutex held: builds and attaches the material where it is wanted and not
         // attached or building, or detaches it where it is not wanted.
-        void update();
-        void applyParameters();
+        void Update();
+        void ApplyParameters();
 
-        PromptAtlas& m_Atlas;
-        runner::Presentation& m_Presentation;
-        mutable std::mutex m_Mutex;
-        bool m_Enabled = true;
-        std::int32_t m_AAStrength = DefaultAAStrength;
-        std::int32_t m_Sharpness = DefaultSharpness;
+        PromptAtlas& atlas;
+        runner::Presentation& presentation;
+        mutable std::mutex mutex;
+        bool enabled = true;
+        std::int32_t aaStrength = DefaultAAStrength;
+        std::int32_t sharpness = DefaultSharpness;
         // The atlas's texels' physical address once made, and the material's number.
-        std::uint32_t m_Texture = 0;
-        std::uint32_t m_Material = 0;
+        std::uint32_t texture = 0;
+        std::uint32_t material = 0;
         // The worker building the levels and attaching them.
-        std::future<void> m_Work;
-        bool m_Building = false;
+        std::future<void> work;
+        bool building = false;
     };
 }

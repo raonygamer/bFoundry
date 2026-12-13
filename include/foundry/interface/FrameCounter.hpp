@@ -25,28 +25,28 @@ namespace foundry::interface
     class FOUNDRY_API FrameCounter
     {
     public:
-        // presentation may be null, where bRunner shows no frames: the counter is then
+        // display may be null, where bRunner shows no frames: the counter is then
         // never placed.
-        explicit FrameCounter(runner::Presentation* presentation) noexcept :
-            m_Presentation(presentation)
+        explicit FrameCounter(runner::Presentation* display) noexcept :
+            presentation(display)
         {
         }
 
-        // Whether the counter was placed: where the frame's end is hooked. canvas outlives
+        // Whether the counter was placed: where the frame's end is hooked. target outlives
         // it.
-        bool install(ui::FrameEnd& frameEnd, GameCanvas& canvas);
+        bool Install(ui::FrameEnd& frameEnd, GameCanvas& target);
 
-        static void setShown(bool shown) noexcept;
-        static bool shown() noexcept;
+        static void SetShown(bool shown) noexcept;
+        static bool IsShown() noexcept;
 
     private:
-        void draw();
+        void Draw();
 
-        runner::Presentation* m_Presentation;
-        GameCanvas* m_Canvas = nullptr;
+        runner::Presentation* presentation;
+        GameCanvas* canvas = nullptr;
         // The rate the text shows, in tenths, so that it is written again only as it
         // changes.
-        std::int32_t m_Shown = -1;
-        std::string m_Text;
+        std::int32_t shown = -1;
+        std::string text;
     };
 }

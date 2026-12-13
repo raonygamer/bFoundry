@@ -4,7 +4,7 @@
 
 namespace black
 {
-    void PhysicsBody::rescale(float ratio, const Vector4& gravity)
+    void PhysicsBody::Rescale(float ratio, const Vector4& gravity)
     {
         const float squared = ratio * ratio;
         for (std::size_t axis = 0; axis < Linear.size(); axis++)
@@ -18,7 +18,7 @@ namespace black
         ImpulseSquared *= squared;
     }
 
-    void PhysicsWorld::rescale(float dt)
+    void PhysicsWorld::Rescale(float dt)
     {
         if (Step > 0.f && Step != dt)
         {
@@ -27,7 +27,7 @@ namespace black
             GPointer<PhysicsBody> body = FirstBody;
             for (int i = 0; body && body != end && i < 4096; i++, body = body->Next)
             {
-                body->rescale(ratio, GravityStep);
+                body->Rescale(ratio, GravityStep);
             }
         }
         Step = dt;

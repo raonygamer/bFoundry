@@ -64,47 +64,47 @@ namespace foundry::i18n
         constexpr std::uint32_t SpeechCheckLength = 6;
         constexpr std::uint32_t EnglishIndex = 1;
 
-        std::string bankPath(std::uint32_t mission, const GameLanguageFiles& language)
+        std::string GetBankPath(std::uint32_t mission, const GameLanguageFiles& language)
         {
             return std::format("levels/level_{:02}/spch_{}", mission, language.SpeechSuffix);
         }
 
-        std::string bankKey(std::uint32_t mission)
+        std::string BankKey(std::uint32_t mission)
         {
             return std::format("foundry-i18n/retail.speech.{}", mission);
         }
     }
 
-    bool GameLanguage::install(HookGroup& hooks)
+    bool GameLanguage::Install(HookGroup& hooks)
     {
         constexpr std::array Sites = { SetLanguage, SetLanguageAgain, BankPath, StreamPath, SpeechCheck };
-        if (!m_Disc || !game::present(game::CodeSearch(*runner().Recompiler), "the game's language", Sites))
+        if (!disc || !game::Present(game::CodeSearch(*GetRunner().Machine), "the game's language", Sites))
         {
             return false;
         }
         for (const game::CodeSite& site : { SetLanguage, SetLanguageAgain })
         {
-            hooks.hookInstruction(site.Address + SetLanguageLength, [this](bjit::hook::InstructionContext&)
+            hooks.HookInstruction(site.Address + SetLanguageLength, [this](bjit::hook::InstructionContext&)
             {
-                start();
+                Start();
             });
         }
         const auto suffix = [this](std::uint32_t mission)
         {
-            return black::Language::speechSuffixes[speechIndex(mission)];
+            return black::Language::SpeechSuffixes[SpeechIndex(mission)];
         };
-        hooks.hookInstruction(BankPath.Address + LevelLength, [suffix](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(BankPath.Address + LevelLength, [suffix](bjit::hook::InstructionContext& context)
         {
             context.GetRegister(bjit::guest::Register::ECX) = suffix(context.GetRegister(bjit::guest::Register::EDX));
         });
-        hooks.hookInstruction(StreamPath.Address + LevelLength, [suffix](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(StreamPath.Address + LevelLength, [suffix](bjit::hook::InstructionContext& context)
         {
             context.GetRegister(bjit::guest::Register::ECX) = suffix(context.GetRegister(bjit::guest::Register::EAX));
         });
-        hooks.hookInstruction(SpeechCheck.Address + SpeechCheckLength, [this](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(SpeechCheck.Address + SpeechCheckLength, [this](bjit::hook::InstructionContext& context)
         {
             // Speech in any language the strings are shown in.
-            if (m_StartIndex.load(std::memory_order_relaxed) > static_cast<std::int32_t>(EnglishIndex))
+            if (startIndex.load(std::memory_order_relaxed) > static_cast<std::int32_t>(EnglishIndex))
             {
                 context.GetRegister(bjit::guest::Register::ECX) = EnglishIndex;
             }
@@ -112,14 +112,14 @@ namespace foundry::i18n
         return true;
     }
 
-    void GameLanguage::discover()
+    void GameLanguage::Discover()
     {
         const GameLanguageFiles& american = Languages[0];
         const GameLanguageFiles& british = Languages[1];
-        const bool britishText = !m_Disc->contains(american.Strings) && m_Disc->contains(british.Strings);
+        const bool britishText = !disc->Contains(american.Strings) && disc->Contains(british.Strings);
         for (const GameLanguageFiles& language : Languages)
         {
-            const bool hasText = m_Disc->contains(language.Strings);
+            const bool hasText = disc->Contains(language.Strings);
             // British English is only for discs without American strings.
             if (language.Index == british.Index && !hasText)
             {
@@ -134,10 +134,10 @@ namespace foundry::i18n
             }
             for (const std::uint32_t mission : Missions)
             {
-                const std::string path = bankPath(mission, language);
-                if (m_Disc->contains(path + ".bks") && m_Disc->contains(path + ".ssh"))
+                const std::string path = GetBankPath(mission, language);
+                if (disc->Contains(path + ".bks") && disc->Contains(path + ".ssh"))
                 {
-                    keys.push_back(bankKey(mission));
+                    keys.push_back(BankKey(mission));
                     paths.push_back(path);
                 }
             }
@@ -151,26 +151,26 @@ namespace foundry::i18n
                 resources.push_back({ keys[index], paths[index], index == 0 && hasText ? Domain::GameText : Domain::Speech });
             }
             const std::string_view fallback = britishText && language.Index == american.Index ? british.Tag : std::string_view();
-            m_Catalog.language(m_Owner, { std::string(language.Tag), std::string(language.Name), std::string(fallback), 0 });
-            m_Catalog.resources(m_Owner, language.Tag, resources, 0);
+            catalog.AddLanguage(owner, { std::string(language.Tag), std::string(language.Name), std::string(fallback), 0 });
+            catalog.Resources(owner, language.Tag, resources, 0);
         }
-        m_DefaultIndex.store(britishText ? british.Index : american.Index, std::memory_order_relaxed);
+        defaultIndex.store(britishText ? british.Index : american.Index, std::memory_order_relaxed);
     }
 
-    void GameLanguage::start()
+    void GameLanguage::Start()
     {
-        std::call_once(m_Discovered, [this]
+        std::call_once(discovered, [this]
         {
-            discover();
+            Discover();
         });
-        const std::uint32_t index = desiredIndex();
-        *black::Language::current = index;
-        m_StartIndex.store(static_cast<std::int32_t>(index), std::memory_order_relaxed);
+        const std::uint32_t index = GetDesiredIndex();
+        *black::Language::Current = index;
+        startIndex.store(static_cast<std::int32_t>(index), std::memory_order_relaxed);
     }
 
-    std::uint32_t GameLanguage::desiredIndex() const
+    std::uint32_t GameLanguage::GetDesiredIndex() const
     {
-        const std::string file = m_Catalog.resource({}, MainText, Domain::GameText);
+        const std::string file = catalog.GetResourcePath({}, MainText, Domain::GameText);
         for (const GameLanguageFiles& language : Languages)
         {
             if (file == language.Strings)
@@ -178,10 +178,10 @@ namespace foundry::i18n
                 return language.Index;
             }
         }
-        return m_DefaultIndex.load(std::memory_order_relaxed);
+        return defaultIndex.load(std::memory_order_relaxed);
     }
 
-    std::uint32_t GameLanguage::speechIndex(std::uint32_t mission) const
+    std::uint32_t GameLanguage::SpeechIndex(std::uint32_t mission) const
     {
         if (mission >= LevelSlots)
         {
@@ -195,16 +195,16 @@ namespace foundry::i18n
         };
 
         // The game asks for a bank as each mission loads, on its loading thread.
-        thread_local std::array<Cached, LevelSlots> s_Cache;
-        Cached& entry = s_Cache[mission];
-        const std::uint64_t revision = m_Catalog.revision();
+        thread_local std::array<Cached, LevelSlots> Cache;
+        Cached& entry = Cache[mission];
+        const std::uint64_t revision = catalog.GetRevision();
         if (revision != entry.Revision)
         {
-            const std::string bank = m_Catalog.resource({}, bankKey(mission), Domain::Speech);
+            const std::string bank = catalog.GetResourcePath({}, BankKey(mission), Domain::Speech);
             entry = { revision, EnglishIndex };
             for (const GameLanguageFiles& language : Languages)
             {
-                if (bank == bankPath(mission, language))
+                if (bank == GetBankPath(mission, language))
                 {
                     entry.Index = language.Index;
                     break;
@@ -214,9 +214,9 @@ namespace foundry::i18n
         return entry.Index;
     }
 
-    bool GameLanguage::pending() const
+    bool GameLanguage::IsPending() const
     {
-        const std::int32_t started = m_StartIndex.load(std::memory_order_relaxed);
-        return started >= 0 && static_cast<std::uint32_t>(started) != desiredIndex();
+        const std::int32_t started = startIndex.load(std::memory_order_relaxed);
+        return started >= 0 && static_cast<std::uint32_t>(started) != GetDesiredIndex();
     }
 }

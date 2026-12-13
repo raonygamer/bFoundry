@@ -31,7 +31,7 @@ namespace black
         Vector3 Motion;
 
         // Moves the body's motion from steps of one length to steps ratio times as long.
-        void rescale(float ratio, const Vector4& gravity);
+        void Rescale(float ratio, const Vector4& gravity);
     };
 
     static_assert(offsetof(PhysicsBody, Linear) == 0x20 && offsetof(PhysicsBody, Next) == 0x2C);
@@ -55,7 +55,7 @@ namespace black
         float RestLimit;
 
         // Sets the world's step to dt and its bodies' motion to steps of dt.
-        void rescale(float dt);
+        void Rescale(float dt);
     };
 
     static_assert(offsetof(PhysicsWorld, BodyListEnd) == 0x270 && offsetof(PhysicsWorld, FirstBody) == 0x29C);
@@ -74,11 +74,11 @@ namespace black
     {
         GPointer<PhysicsSolver> Active;
 
-        FOUNDRY_API static GPointer<GPointer<PhysicsSystem>>::Resolved current;
+        FOUNDRY_API static GPointer<GPointer<PhysicsSystem>>::Resolved Current;
 
-        static PhysicsSystem* get() noexcept
+        static PhysicsSystem* Get() noexcept
         {
-            return current->get();
+            return Current->Get();
         }
     };
 }

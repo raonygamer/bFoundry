@@ -15,7 +15,7 @@ namespace foundry::mods
 
     namespace
     {
-        std::string extension(const fs::path& path)
+        std::string Extension(const fs::path& path)
         {
             std::string text = path.extension().string();
             std::ranges::transform(text, text.begin(), [](unsigned char c)
@@ -26,17 +26,17 @@ namespace foundry::mods
         }
 
         // The mods that would load with installed and preferences, by UUID.
-        std::set<std::string> loading(const std::map<std::string, InstalledMod>& installed, const Manifest& runtime, const ModPreferences& preferences)
+        std::set<std::string> Loading(const std::map<std::string, InstalledMod>& installed, const Manifest& runtime, const ModPreferences& preferences)
         {
             std::set<std::string> uuids;
-            for (const InstalledMod* mod : LoadOrder::plan(installed, runtime, preferences).Order)
+            for (const InstalledMod* mod : LoadOrder::Plan(installed, runtime, preferences).Order)
             {
                 uuids.insert(mod->Info.UUID);
             }
             return uuids;
         }
 
-        bool sameInstall(const std::map<std::string, InstalledMod>& left, const std::map<std::string, InstalledMod>& right)
+        bool SameInstall(const std::map<std::string, InstalledMod>& left, const std::map<std::string, InstalledMod>& right)
         {
             return std::ranges::equal(left, right, [](const auto& a, const auto& b)
             {
@@ -45,50 +45,50 @@ namespace foundry::mods
         }
     }
 
-    PackageImport::PackageImport(const fs::path& mods, const Manifest& runtime) :
-        m_Mods(mods),
-        m_Runtime(runtime)
+    PackageImport::PackageImport(const std::filesystem::path& modsFolder, const Manifest& ownManifest) :
+        mods(modsFolder),
+        runtime(ownManifest)
     {
-        fs::create_directories(mods);
+        fs::create_directories(modsFolder);
         std::random_device random;
         do
         {
-            m_Stage = mods / (".import-" + std::to_string(random()));
+            stage = modsFolder / (".import-" + std::to_string(random()));
         }
-        while (!fs::create_directory(m_Stage));
+        while (!fs::create_directory(stage));
     }
 
     PackageImport::~PackageImport()
     {
         std::error_code error;
-        fs::remove_all(m_Stage, error);
+        fs::remove_all(stage, error);
     }
 
-    std::unique_ptr<PackageImport> PackageImport::prepare(const fs::path& file, const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences)
+    std::unique_ptr<PackageImport> PackageImport::Prepare(const fs::path& file, const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences)
     {
         std::unique_ptr<PackageImport> session(new PackageImport(mods, runtime));
-        session->m_Current = ModDiscovery::find(mods, runtime, preferences);
-        const std::string kind = extension(file);
+        session->current = ModDiscovery::Find(mods, runtime, preferences);
+        const std::string kind = Extension(file);
         if (kind == ".bmod")
         {
-            session->stage(file);
+            session->Stage(file);
         }
         else if (kind == ".bpack")
         {
             ZIPReader pack(file);
-            for (std::uint32_t index = 0; index < pack.count(); ++index)
+            for (std::uint32_t index = 0; index < pack.GetCount(); ++index)
             {
-                if (pack.directory(index))
+                if (pack.IsDirectory(index))
                 {
                     continue;
                 }
-                if (extension(pack.path(index)) != ".bmod")
+                if (Extension(pack.Path(index)) != ".bmod")
                 {
                     throw std::runtime_error("Expected .bmod in pack");
                 }
-                const fs::path nested = session->m_Stage / "entry.bmod";
-                pack.extract(index, nested, session->m_Remaining);
-                session->stage(nested);
+                const fs::path nested = session->stage / "entry.bmod";
+                pack.Extract(index, nested, session->remaining);
+                session->Stage(nested);
                 fs::remove(nested);
             }
         }
@@ -96,51 +96,51 @@ namespace foundry::mods
         {
             throw std::runtime_error("Choose a .bmod or .bpack file");
         }
-        if (session->m_UUIDs.empty())
+        if (session->uuids.empty())
         {
             throw std::runtime_error("Package contains no mods");
         }
-        session->compare(preferences);
-        if (kind == ".bpack" && !session->m_Items.empty())
+        session->Compare(preferences);
+        if (kind == ".bpack" && !session->items.empty())
         {
-            session->m_Confirm = true;
+            session->confirm = true;
         }
         return session;
     }
 
-    void PackageImport::stage(const fs::path& archive)
+    void PackageImport::Stage(const fs::path& archive)
     {
-        const fs::path folder = m_Stage / std::to_string(m_UUIDs.size());
+        const fs::path folder = stage / std::to_string(uuids.size());
         fs::create_directory(folder);
         ZIPReader zip(archive);
-        if (zip.count() > 100000)
+        if (zip.GetCount() > 100000)
         {
             throw std::runtime_error("Too many archive entries");
         }
-        std::uint32_t manifest = zip.count();
-        for (std::uint32_t index = 0; index < zip.count(); ++index)
+        std::uint32_t manifest = zip.GetCount();
+        for (std::uint32_t index = 0; index < zip.GetCount(); ++index)
         {
-            if (!zip.directory(index) && zip.path(index) == "mod.json")
+            if (!zip.IsDirectory(index) && zip.Path(index) == "mod.json")
             {
-                if (manifest != zip.count())
+                if (manifest != zip.GetCount())
                 {
                     throw std::runtime_error("Duplicate mod.json");
                 }
                 manifest = index;
             }
         }
-        if (manifest == zip.count())
+        if (manifest == zip.GetCount())
         {
             throw std::runtime_error("A .bmod needs mod.json");
         }
-        zip.extract(manifest, folder / "mod.json", m_Remaining);
-        std::expected<Manifest, std::string> read = Manifest::read(folder / "mod.json");
+        zip.Extract(manifest, folder / "mod.json", remaining);
+        std::expected<Manifest, std::string> read = Manifest::Read(folder / "mod.json");
         if (!read)
         {
             throw std::runtime_error("Invalid mod.json: " + read.error());
         }
         Manifest info = std::move(*read);
-        const std::optional<std::string> executable = info.executable();
+        const std::optional<std::string> executable = info.GetExecutable();
         if (!executable)
         {
             throw std::runtime_error(info.Name + " is not built for this system");
@@ -149,97 +149,97 @@ namespace foundry::mods
         {
             throw std::runtime_error("The runtime is not imported as a mod");
         }
-        if (!m_UUIDs.insert(info.UUID).second || (!info.ID.empty() && !m_IDs.insert(info.ID).second))
+        if (!uuids.insert(info.UUID).second || (!info.ID.empty() && !ids.insert(info.ID).second))
         {
             throw std::runtime_error("Duplicate mod in package");
         }
-        for (const auto& [uuid, installed] : m_Current)
+        for (const auto& [uuid, installed] : current)
         {
             if ((uuid == info.UUID && installed.Info.ID != info.ID) || (uuid != info.UUID && !info.ID.empty() && installed.Info.ID == info.ID))
             {
                 throw std::runtime_error("Conflicting mod identity: " + info.Name);
             }
         }
-        if (const auto current = m_Current.find(info.UUID); current != m_Current.end() && current->second.Info.VersionText == info.VersionText)
+        if (const auto existing = current.find(info.UUID); existing != current.end() && existing->second.Info.VersionText == info.VersionText)
         {
             return;
         }
         // A version already installed, a bundled copy too, is chosen again rather than
         // installed twice.
-        for (const fs::path& root : { m_Mods / "bundled", m_Mods })
+        for (const fs::path& root : { mods / "bundled", mods })
         {
             std::error_code error;
             for (fs::directory_iterator entry(root, error), end; !error && entry != end; entry.increment(error))
             {
-                const std::expected<Manifest, std::string> old = Manifest::read(entry->path() / "mod.json");
+                const std::expected<Manifest, std::string> old = Manifest::Read(entry->path() / "mod.json");
                 if (old && old->UUID == info.UUID && old->ID == info.ID && old->VersionText == info.VersionText && fs::is_regular_file(entry->path() / *executable))
                 {
-                    m_Items.push_back({ *old, {}, entry->path() });
+                    items.push_back({ *old, {}, entry->path() });
                     return;
                 }
             }
         }
         bool library = false;
-        for (std::uint32_t index = 0; index < zip.count(); ++index)
+        for (std::uint32_t index = 0; index < zip.GetCount(); ++index)
         {
             if (index == manifest)
             {
                 continue;
             }
-            const fs::path relative = zip.path(index);
-            if (zip.directory(index))
+            const fs::path relative = zip.Path(index);
+            if (zip.IsDirectory(index))
             {
                 fs::create_directories(folder / relative);
                 continue;
             }
             library |= relative == fs::path(*executable);
-            zip.extract(index, folder / relative, m_Remaining);
+            zip.Extract(index, folder / relative, remaining);
         }
         if (!library)
         {
             throw std::runtime_error("A .bmod needs the library its mod.json names");
         }
-        const fs::path target = m_Mods / (info.UUID + "@" + info.VersionText);
-        m_Items.push_back({ std::move(info), folder, target });
+        const fs::path target = mods / (info.UUID + "@" + info.VersionText);
+        items.push_back({ std::move(info), folder, target });
     }
 
-    void PackageImport::compare(const ModPreferences& preferences)
+    void PackageImport::Compare(const ModPreferences& preferences)
     {
-        m_Chosen = preferences;
-        std::map<std::string, InstalledMod> next = m_Current;
-        for (const Item& item : m_Items)
+        chosen = preferences;
+        std::map<std::string, InstalledMod> next = current;
+        for (const Item& item : items)
         {
             const Manifest& info = item.Info;
-            const auto current = m_Current.find(info.UUID);
-            if (current != m_Current.end())
+            const auto existing = current.find(info.UUID);
+            if (existing != current.end())
             {
-                m_Confirm = true;
-                const Manifest& old = current->second.Info;
+                confirm = true;
+                const Manifest& old = existing->second.Info;
                 const bool downgrade = info.Version < old.Version;
-                m_Summary.push_back((downgrade ? "Downgrade " : "Update ") + info.Name);
-                m_Summary.push_back(old.VersionText + " > " + info.VersionText);
-                if (downgrade || preferences.pinnedVersion(info.UUID))
+                summary.push_back((downgrade ? "Downgrade " : "Update ") + info.Name);
+                summary.push_back(old.VersionText + " > " + info.VersionText);
+                if (downgrade || preferences.PinnedVersion(info.UUID))
                 {
-                    m_Chosen.pin(info.UUID, info.VersionText);
+                    chosen.Pin(info.UUID, info.VersionText);
                 }
             }
             else
             {
-                m_Summary.push_back("Install " + info.Name + " " + info.VersionText);
+                summary.push_back("Install " + info.Name + " " + info.VersionText);
             }
-            InstalledMod installed = { info, item.Target, item.Target / *info.executable(), false };
-            if (current != m_Current.end())
+            InstalledMod installed = { info, item.Target, item.Target / *info.GetExecutable(), false };
+            if (existing != current.end())
             {
-                installed.Info.AlwaysActive |= current->second.Info.AlwaysActive;
+                installed.Info.AlwaysActive |= existing->second.Info.AlwaysActive;
             }
             next[info.UUID] = std::move(installed);
         }
-        if (m_Items.empty())
+        if (items.empty())
         {
             return;
         }
-        const std::set<std::string> before = loading(m_Current, m_Runtime, preferences);
-        const std::set<std::string> after = loading(next, m_Runtime, m_Chosen);
+        const std::set<std::string> before = Loading(current, runtime, preferences);
+        const std::set<std::string> after = Loading(next, runtime, chosen);
         std::vector<std::string> warnings;
         for (const std::string& uuid : before)
         {
@@ -252,11 +252,11 @@ namespace foundry::mods
             {
                 throw std::runtime_error("Incompatible with always-active mod: " + mod.Name);
             }
-            m_Chosen.setEnabled(uuid, false);
+            chosen.SetEnabled(uuid, false);
             warnings.push_back("Will disable " + mod.Name);
         }
-        m_Summary.insert(m_Summary.begin(), warnings.begin(), warnings.end());
-        for (const Item& item : m_Items)
+        summary.insert(summary.begin(), warnings.begin(), warnings.end());
+        for (const Item& item : items)
         {
             if (item.Info.AlwaysActive && !after.contains(item.Info.UUID))
             {
@@ -265,29 +265,29 @@ namespace foundry::mods
         }
     }
 
-    std::uint32_t PackageImport::commit(ModPreferences& preferences)
+    std::uint32_t PackageImport::Commit(ModPreferences& preferences)
     {
-        if (m_Committed || m_Items.empty())
+        if (committed || items.empty())
         {
             return 0;
         }
         // Read again where another import or a choice changed what it was read against.
-        std::map<std::string, InstalledMod> live = ModDiscovery::find(m_Mods, m_Runtime, preferences);
-        if (!sameInstall(live, m_Current))
+        std::map<std::string, InstalledMod> live = ModDiscovery::Find(mods, runtime, preferences);
+        if (!SameInstall(live, current))
         {
             throw std::runtime_error("Installed mods changed. Import again.");
         }
-        const std::vector<std::string> summary = std::move(m_Summary);
-        m_Summary.clear();
-        compare(preferences);
-        if (summary != m_Summary)
+        const std::vector<std::string> previousSummary = std::move(summary);
+        summary.clear();
+        Compare(preferences);
+        if (previousSummary != summary)
         {
             throw std::runtime_error("Mod choices changed. Import again.");
         }
         std::vector<const Item*> moved;
         try
         {
-            for (const Item& item : m_Items)
+            for (const Item& item : items)
             {
                 if (item.Staged.empty())
                 {
@@ -300,7 +300,7 @@ namespace foundry::mods
                 fs::rename(item.Staged, item.Target);
                 moved.push_back(&item);
             }
-            if (!(m_Chosen == preferences) && !m_Chosen.save(m_Mods))
+            if (!(chosen == preferences) && !chosen.Save(mods))
             {
                 throw std::runtime_error("Could not save mod choices");
             }
@@ -314,8 +314,8 @@ namespace foundry::mods
             }
             throw;
         }
-        preferences = m_Chosen;
-        m_Committed = true;
-        return static_cast<std::uint32_t>(m_Items.size());
+        preferences = chosen;
+        committed = true;
+        return static_cast<std::uint32_t>(items.size());
     }
 }

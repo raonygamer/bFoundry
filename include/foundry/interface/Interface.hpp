@@ -35,77 +35,77 @@ namespace foundry::interface
     public:
         // atlas is the prompts' artwork, which text shows; it and frameEnd must outlive the
         // interface.
-        Interface(bjit::guest::Machine& recompiler, PromptAtlas& atlas, ui::FrameEnd& frameEnd);
+        Interface(bjit::guest::Machine& machine, PromptAtlas& atlas, ui::FrameEnd& frameEnd);
 
         // Whether the menus' timing was placed, which its settings change.
-        bool timed() const noexcept
+        bool IsTimed() const noexcept
         {
-            return m_Timed;
+            return timed;
         }
 
         // Whether the player hid the HUD; before the title runs, and outliving the interface.
-        void setHUDHidden(std::function<bool()> hidden)
+        void SetHUDHidden(std::function<bool()> hidden)
         {
-            m_HUD.setHidden(std::move(hidden));
+            hud.SetHidden(std::move(hidden));
         }
 
         // The player's input, which the menus' footers and the controls beside the HUD show,
         // and the captions their labels show in; before the title runs, and outliving the
         // interface.
-        void setInput(input::Controls& controls, const i18n::Captions& captions) noexcept;
+        void SetInput(input::Controls& controls, const i18n::Captions& captions) noexcept;
 
         // Whether the menus' movies are left undrawn, as while a scene hides them; before the
         // title runs, and outliving the interface.
-        void setMenusHidden(std::function<bool()> hidden)
+        void SetMenusHidden(std::function<bool()> hidden)
         {
-            m_MenusHidden = std::move(hidden);
+            menusHidden = std::move(hidden);
         }
 
         // The canvas the runtime's overlays draw on.
-        GameCanvas& canvas() noexcept
+        GameCanvas& GetCanvas() noexcept
         {
-            return m_Canvas;
+            return canvas;
         }
 
         // The menus' footers' glyphs.
-        MenuLegends& legends() noexcept
+        MenuLegends& GetLegends() noexcept
         {
-            return m_Legends;
+            return legends;
         }
 
         // The menus' selector, as laid out for the display.
-        const ui::animation::SelectorLayout& selector() const noexcept
+        const ui::animation::SelectorLayout& GetSelector() const noexcept
         {
-            return m_Animation.selector();
+            return animation.GetSelector();
         }
 
     private:
-        void installMenus();
-        void installDrawing();
+        void InstallMenus();
+        void InstallDrawing();
         // Keeps the frame shown before while a menu is between two pages, as menu shows and
         // page draws or not.
-        void bridge(bool menu, bool page);
+        void Bridge(bool menu, bool page);
         // After Apt advances the menus.
-        void layOut();
+        void LayOut();
         // Around Apt's drawing of the front end's movies.
-        void draw(bjit::guest::CallFrame& frame);
+        void Draw(bjit::guest::CallFrame& frame);
 
-        apt::Script m_Script;
-        ui::ClipGeometry m_Geometry;
-        MenuTiming m_Timing;
-        ui::animation::MenuAnimation m_Animation;
-        ui::animation::MovieInterpolation m_Interpolation;
-        HUDPlacement m_HUD;
-        InlineRenderer m_Inline;
-        GameCanvas m_Canvas;
-        MenuArtwork m_MenuArtwork;
-        MenuLegends m_Legends;
-        ControlSurface m_Surface;
-        bool m_Timed = false;
+        apt::Script script;
+        ui::ClipGeometry geometry;
+        MenuTiming timing;
+        ui::animation::MenuAnimation animation;
+        ui::animation::MovieInterpolation interpolation;
+        HUDPlacement hud;
+        InlineRenderer inlineRenderer;
+        GameCanvas canvas;
+        MenuArtwork menuArtwork;
+        MenuLegends legends;
+        ControlSurface surface;
+        bool timed = false;
         // When a menu page last drew, for the frames between two pages.
-        std::chrono::steady_clock::time_point m_PageShown;
-        std::function<bool()> m_MenusHidden;
+        std::chrono::steady_clock::time_point pageShown;
+        std::function<bool()> menusHidden;
         // Last, so that its hooks go first.
-        hooks::OwnedHookGroup m_Hooks;
+        hooks::OwnedHookGroup hooks;
     };
 }

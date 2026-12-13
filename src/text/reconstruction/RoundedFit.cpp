@@ -6,7 +6,7 @@ namespace foundry::text
 {
     namespace
     {
-        bool fitCoordinate(double& coordinate, double step, bool radius, const RoundedContour& model, Contour& contour, Ring& ring, const Polygons& boundaries, PolygonCoverage& metric, PolygonCoverage::Error& best)
+        bool FitCoordinate(double& coordinate, double step, bool radius, const RoundedContour& model, Contour& contour, Ring& ring, const Polygons& boundaries, PolygonCoverage& metric, PolygonCoverage::Error& best)
         {
             const double start = coordinate;
             double selected = start;
@@ -15,9 +15,9 @@ namespace foundry::text
                 if (radius && start + delta < 0)
                     continue;
                 coordinate = start + delta;
-                if (model.render(contour, ring))
+                if (model.Render(contour, ring))
                 {
-                    const auto error = metric.measure(boundaries);
+                    const auto error = metric.Measure(boundaries);
                     if (error.Cost + 1.e-8 < best.Cost)
                     {
                         best = error;
@@ -26,12 +26,12 @@ namespace foundry::text
                 }
             }
             coordinate = selected;
-            model.render(contour, ring);
+            model.Render(contour, ring);
             return selected != start;
         }
     }
 
-    bool RoundedFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
+    bool RoundedFit::Refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
     {
         if (cell.W > 32 || cell.H > 32 || outline.size() > 5)
             return false;
@@ -41,7 +41,7 @@ namespace foundry::text
         {
             if (std::ranges::all_of(outline[i], &OutlinePoint::OnCurve))
                 continue;
-            models[i] = RoundedContour::detect(outline[i]);
+            models[i] = RoundedContour::Detect(outline[i]);
             if (!models[i])
                 return false;
             hasModel = true;
@@ -52,13 +52,13 @@ namespace foundry::text
         auto candidate = outline;
         Polygons boundaries;
         for (const auto& contour : outline)
-            boundaries.push_back(ContourGeometry::flatten(contour, .16));
+            boundaries.push_back(ContourGeometry::Flatten(contour, .16));
         PolygonCoverage metric(face, cell);
-        const auto original = metric.measure(boundaries);
+        const auto original = metric.Measure(boundaries);
         for (std::size_t i = 0; i < models.size(); ++i)
-            if (models[i] && !models[i]->render(candidate[i], boundaries[i]))
+            if (models[i] && !models[i]->Render(candidate[i], boundaries[i]))
                 return false;
-        auto best = metric.measure(boundaries);
+        auto best = metric.Measure(boundaries);
         if (best.Cost > .10 * cell.W * cell.H)
             return false;
 
@@ -71,11 +71,11 @@ namespace foundry::text
                     if (!models[i])
                         continue;
                     auto& model = *models[i];
-                    for (auto& side : model.sides())
+                    for (auto& side : model.GetSides())
                     {
                         const auto fit = [&](double& value, bool radius)
                         {
-                            return fitCoordinate(value, radius ? 2 * step : step, radius, model, candidate[i], boundaries[i], boundaries, metric, best);
+                            return FitCoordinate(value, radius ? 2 * step : step, radius, model, candidate[i], boundaries[i], boundaries, metric, best);
                         };
                         improved |= fit(side.Offset, false);
                         improved |= fit(side.IncomingRadius, true);
@@ -87,7 +87,7 @@ namespace foundry::text
             }
 
         if (best.Cost < original.Cost && best.Peak <= std::min(.19, original.Peak) && best.OpaqueErrors <= original.OpaqueErrors &&
-            best.Cost < .0015 * cell.W * cell.H && ContourGeometry::preservesTopology(boundaries, outline))
+            best.Cost < .0015 * cell.W * cell.H && ContourGeometry::PreservesTopology(boundaries, outline))
         {
             outline = std::move(candidate);
             return true;

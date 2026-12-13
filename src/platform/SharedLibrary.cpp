@@ -7,8 +7,8 @@
 namespace foundry::platform
 {
     SharedLibrary::SharedLibrary(SharedLibrary&& other) noexcept :
-        m_Handle(std::exchange(other.m_Handle, nullptr)),
-        m_Path(std::move(other.m_Path))
+        handle(std::exchange(other.handle, nullptr)),
+        path(std::move(other.path))
     {
     }
 
@@ -16,20 +16,20 @@ namespace foundry::platform
     {
         if (this != &other)
         {
-            close();
-            m_Handle = std::exchange(other.m_Handle, nullptr);
-            m_Path = std::move(other.m_Path);
+            Close();
+            handle = std::exchange(other.handle, nullptr);
+            path = std::move(other.path);
         }
         return *this;
     }
 
     SharedLibrary::~SharedLibrary()
     {
-        close();
+        Close();
     }
 
-    void SharedLibrary::keep() noexcept
+    void SharedLibrary::Keep() noexcept
     {
-        m_Handle = nullptr;
+        handle = nullptr;
     }
 }

@@ -2,7 +2,7 @@
 
 namespace black
 {
-    GPointer<const FontGlyph> Font::glyph(std::uint16_t code) const noexcept
+    GPointer<const FontGlyph> Font::Glyph(std::uint16_t code) const noexcept
     {
         constexpr std::uint32_t MostInBucket = 1024;
         GPointer<const FontGlyph> entry = Buckets[code & 0x7F];

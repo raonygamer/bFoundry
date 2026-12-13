@@ -5,7 +5,7 @@
 #include <foundry/black/Draw2D.hpp>
 #include <foundry/interface/Draw2D.hpp>
 #include <foundry/interface/HUDPlacement.hpp>
-#include <foundry/text/Utf8.hpp>
+#include <foundry/text/UTF8.hpp>
 
 #include <foundry/GAllocator.hpp>
 #include <foundry/Runner.hpp>
@@ -20,286 +20,298 @@ namespace foundry::interface
 {
     namespace
     {
-        constexpr float Lines = 480.f;
-        constexpr float Wide = 16.f / 9.f;
-        constexpr float Narrow = 4.f / 3.f;
+        constexpr float Lines = 480.f;      ///< The canvas's height, in units: the game's lines.
+        constexpr float Wide = 16.f / 9.f;  ///< A widescreen TV's shape.
+        constexpr float Narrow = 4.f / 3.f; ///< Any other TV's shape.
 
-        // The Xbox's D3DTSS_ADDRESSU and D3DTSS_ADDRESSV, and its D3DTADDRESS_CLAMP: a
-        // texture's edge texels drawn up to its edges, as Apt draws its bitmaps (0xC676D), so
-        // that filtering takes nothing from the opposite edge of a page.
+        /// The Xbox's D3DTSS_ADDRESSU and D3DTSS_ADDRESSV.
+        ///
+        /// @note With Clamp, a texture's edge texels drawn up to its edges, as Apt draws its
+        ///       bitmaps (0xC676D), so that filtering takes nothing from the opposite edge of a
+        ///       page.
         constexpr std::array<std::uint32_t, 2> AddressStates = { 0, 1 };
-        constexpr std::uint32_t Clamp = 3;
+        constexpr std::uint32_t Clamp = 3; ///< The Xbox's D3DTADDRESS_CLAMP.
+        /// How many of the game's stage state entries a texture stage's take.
         constexpr std::uint32_t StageStride = 4;
 
-        // The Xbox's D3DRS_ZFUNC, D3DRS_ZWRITEENABLE and D3DRS_COLORWRITEENABLE, and its
-        // D3DCMP_LESSEQUAL and D3DCMP_ALWAYS, as Apt's masks set them (0xD4D50, 0xD4DE0).
+        /// The Xbox's D3DRS_ZFUNC.
+        ///
+        /// @note This, DepthWrite, ColourWrite, LessEqual and Always are as Apt's masks set them
+        ///       (0xD4D50, 0xD4DE0).
         constexpr std::uint32_t DepthFunction = 0x39;
-        constexpr std::uint32_t DepthWrite = 0x40;
-        constexpr std::uint32_t ColourWrite = 0x43;
-        constexpr std::uint32_t LessEqual = 0x203;
-        constexpr std::uint32_t Always = 0x207;
-        // Apt's depths: what it clears the 2D drawing's depth to (0x29610C) and its first
-        // mask's, (1 + 1.2 - 0.1) * 0.01001 of the 24-bit range (0xDA3B8).
+        constexpr std::uint32_t DepthWrite = 0x40;  ///< The Xbox's D3DRS_ZWRITEENABLE.
+        constexpr std::uint32_t ColourWrite = 0x43; ///< The Xbox's D3DRS_COLORWRITEENABLE.
+        constexpr std::uint32_t LessEqual = 0x203;  ///< The Xbox's D3DCMP_LESSEQUAL.
+        constexpr std::uint32_t Always = 0x207;     ///< The Xbox's D3DCMP_ALWAYS.
+        /// Apt's unit of depth, 0.01001 of the 24-bit range.
+        ///
+        /// @note As Apt's masks reckon their depths (0xDA3B8).
         constexpr float DepthUnit = 0.0100100096f * 16777215.f;
+        /// What Apt clears the 2D drawing's depth to.
+        ///
+        /// @note As at 0x29610C.
         constexpr float ClearedDepth = 0.9f * DepthUnit;
+        /// Apt's first mask's depth, (1 + 1.2 - 0.1) units.
+        ///
+        /// @note As at 0xDA3B8.
         constexpr float MaskDepth = 2.1f * DepthUnit;
-        constexpr GameCanvas::Colour Opaque = { 1.f, 1.f, 1.f, 1.f };
+        constexpr GameCanvas::Colour Opaque = { 1.f, 1.f, 1.f, 1.f }; ///< White, which leaves what is drawn as it is.
     }
 
-    GameCanvas::GameCanvas(PromptAtlas& atlas, HUDPlacement& hud) :
-        m_Atlas(atlas),
-        m_HUD(hud),
-        m_Available(black::Draw2D::begin && black::Draw2D::end && black::Draw2D::text && black::Draw2D::applyMaterial && black::Draw2D::solidRectangle && black::Batch2D::flush && black::Batch2D::texturedRectangles && black::Batch2D::texturedStrip && black::Draw2D::stageStates && black::Draw2D::stageStateChanged && black::Draw2D::stageStateChanges && black::Draw2D::stageStateChangeCount && black::Draw2D::renderStates && black::Draw2D::renderStateChanged && black::Draw2D::renderStateChanges && black::Draw2D::renderStateChangeCount && black::Batch2D::depth)
+    GameCanvas::GameCanvas(PromptAtlas& promptAtlas, HUDPlacement& placement) :
+        atlas(promptAtlas),
+        hud(placement),
+        available(black::Draw2D::Begin && black::Draw2D::End && black::Draw2D::Text && black::Draw2D::ApplyMaterial && black::Draw2D::SolidRectangle && black::Batch2D::Flush && black::Batch2D::TexturedRectangles && black::Batch2D::TexturedStrip && black::Draw2D::StageStates && black::Draw2D::StageStateChanged && black::Draw2D::StageStateChanges && black::Draw2D::StageStateChangeCount && black::Draw2D::RenderStates && black::Draw2D::RenderStateChanged && black::Draw2D::RenderStateChanges && black::Draw2D::RenderStateChangeCount && black::Batch2D::Depth)
     {
     }
 
-    std::array<std::uint32_t, 2> GameCanvas::viewport() noexcept
+    std::array<std::uint32_t, 2> GameCanvas::GetViewport() noexcept
     {
-        const black::Viewport& view = (*black::Display::viewport);
+        const black::Viewport& view = (*black::Display::ActiveViewport);
         return { view.Width, view.Height };
     }
 
-    float GameCanvas::aspect() noexcept
+    float GameCanvas::GetAspect() noexcept
     {
-        const black::Display* const display = black::Display::get();
+        const black::Display* const display = black::Display::Get();
         return display && display->Wide ? Wide : Narrow;
     }
 
-    bool GameCanvas::prepare()
+    bool GameCanvas::Prepare()
     {
-        const auto [width, height] = viewport();
-        if (!m_Available || width == 0 || height == 0)
+        const auto [width, height] = GetViewport();
+        if (!available || width == 0 || height == 0)
         {
             return false;
         }
-        if (!m_Scratch)
+        if (!scratch)
         {
-            m_Scratch = GAllocator::allocate<Scratch>();
+            scratch = GAllocator::Allocate<Scratch>();
         }
-        if (!m_Scratch)
+        if (!scratch)
         {
             return false;
         }
-        m_Scratch->Origin = {};
-        m_Unit = static_cast<float>(height) / Lines;
-        m_Narrow = static_cast<float>(width) / static_cast<float>(height) / aspect();
+        scratch->Origin = {};
+        unit = static_cast<float>(height) / Lines;
+        narrow = static_cast<float>(width) / static_cast<float>(height) / GetAspect();
         return true;
     }
 
-    void GameCanvas::bind(bjit::guest::Address material)
+    void GameCanvas::Bind(bjit::guest::Address material)
     {
-        const GPointer<bjit::guest::Address> current = black::Draw2D::material.pointer();
+        const GPointer<bjit::guest::Address> current = black::Draw2D::Material.GetPointer();
         if (*current == material)
         {
             return;
         }
-        if (*black::Batch2D::vertexCount != 0)
+        if (*black::Batch2D::VertexCount != 0)
         {
-            black::Batch2D::flush();
+            black::Batch2D::Flush();
         }
         *current = material;
-        *black::Draw2D::appliedMaterial = material;
-        black::Draw2D::applyMaterial();
+        *black::Draw2D::AppliedMaterial = material;
+        black::Draw2D::ApplyMaterial();
     }
 
-    std::array<std::uint32_t, 2> GameCanvas::address(std::array<std::uint32_t, 2> modes)
+    std::array<std::uint32_t, 2> GameCanvas::Address(std::array<std::uint32_t, 2> modes)
     {
-        if (*black::Batch2D::vertexCount != 0)
+        if (*black::Batch2D::VertexCount != 0)
         {
-            black::Batch2D::flush();
+            black::Batch2D::Flush();
         }
         std::array<std::uint32_t, 2> previous = {};
         for (std::size_t axis = 0; axis < AddressStates.size(); axis++)
         {
             // The first stage's.
             const std::uint32_t index = AddressStates[axis] * StageStride;
-            std::uint32_t& value = black::Draw2D::stageStates[index];
+            std::uint32_t& value = black::Draw2D::StageStates[index];
             previous[axis] = value;
             if (value == modes[axis])
             {
                 continue;
             }
-            std::uint32_t& changed = black::Draw2D::stageStateChanged[index];
+            std::uint32_t& changed = black::Draw2D::StageStateChanged[index];
             if (changed == 0)
             {
-                std::uint32_t& count = black::Draw2D::stageStateChangeCount[0];
-                black::Draw2D::stageStateChanges[count * StageStride] = AddressStates[axis];
+                std::uint32_t& count = black::Draw2D::StageStateChangeCount[0];
+                black::Draw2D::StageStateChanges[count * StageStride] = AddressStates[axis];
                 count++;
                 changed = 1;
             }
             value = modes[axis];
         }
-        black::Draw2D::applyMaterial();
+        black::Draw2D::ApplyMaterial();
         return previous;
     }
 
-    void GameCanvas::setRenderState(std::uint32_t state, std::uint32_t value)
+    void GameCanvas::SetRenderState(std::uint32_t state, std::uint32_t value)
     {
-        std::uint32_t& current = black::Draw2D::renderStates[state];
+        std::uint32_t& current = black::Draw2D::RenderStates[state];
         if (current == value)
         {
             return;
         }
-        std::uint32_t& changed = black::Draw2D::renderStateChanged[state];
+        std::uint32_t& changed = black::Draw2D::RenderStateChanged[state];
         if (changed == 0)
         {
-            std::uint32_t& count = *black::Draw2D::renderStateChangeCount;
-            black::Draw2D::renderStateChanges[count] = state;
+            std::uint32_t& count = *black::Draw2D::RenderStateChangeCount;
+            black::Draw2D::RenderStateChanges[count] = state;
             count++;
             changed = 1;
         }
         current = value;
     }
 
-    void GameCanvas::quad(const ClipBox& box)
+    void GameCanvas::Quad(const ClipBox& box)
     {
-        triangle(box.Left, box.Top, box.Right, box.Top, box.Left, box.Bottom, Opaque);
-        triangle(box.Right, box.Top, box.Right, box.Bottom, box.Left, box.Bottom, Opaque);
-        if (*black::Batch2D::vertexCount != 0)
+        Triangle(box.Left, box.Top, box.Right, box.Top, box.Left, box.Bottom, Opaque);
+        Triangle(box.Right, box.Top, box.Right, box.Bottom, box.Left, box.Bottom, Opaque);
+        if (*black::Batch2D::VertexCount != 0)
         {
-            black::Batch2D::flush();
+            black::Batch2D::Flush();
         }
     }
 
-    void GameCanvas::pushClip(float x, float y, float width, float height)
+    void GameCanvas::PushClip(float x, float y, float width, float height)
     {
-        if (!m_InPass)
+        if (!inPass)
         {
             return;
         }
-        flushNative();
-        m_Clips.push_back({ x, y, x + width, y + height });
-        mask();
+        FlushNative();
+        clips.push_back({ x, y, x + width, y + height });
+        Mask();
     }
 
-    void GameCanvas::popClip()
+    void GameCanvas::PopClip()
     {
-        if (!m_InPass || m_Clips.empty())
+        if (!inPass || clips.empty())
         {
             return;
         }
-        flushNative();
-        m_Clips.pop_back();
-        mask();
+        FlushNative();
+        clips.pop_back();
+        Mask();
     }
 
-    void GameCanvas::mask()
+    void GameCanvas::Mask()
     {
-        if (*black::Batch2D::vertexCount != 0)
+        if (*black::Batch2D::VertexCount != 0)
         {
-            black::Batch2D::flush();
+            black::Batch2D::Flush();
         }
-        if (!m_Unclipped)
+        if (!unclipped)
         {
-            m_Unclipped = UnclippedState{ black::Draw2D::renderStates[DepthFunction], black::Draw2D::renderStates[DepthWrite], black::Draw2D::renderStates[ColourWrite], *black::Batch2D::depth };
+            unclipped = UnclippedState{ black::Draw2D::RenderStates[DepthFunction], black::Draw2D::RenderStates[DepthWrite], black::Draw2D::RenderStates[ColourWrite], *black::Batch2D::Depth };
         }
-        const UnclippedState& unclipped = *m_Unclipped;
-        if (m_Clips.empty())
+        const UnclippedState& saved = *unclipped;
+        if (clips.empty())
         {
-            setRenderState(DepthFunction, unclipped.DepthTest);
-            setRenderState(DepthWrite, unclipped.DepthWrite);
-            setRenderState(ColourWrite, unclipped.ColourWrite);
-            *black::Batch2D::depth = unclipped.Depth;
-            black::Draw2D::applyMaterial();
-            m_Unclipped.reset();
+            SetRenderState(DepthFunction, saved.DepthTest);
+            SetRenderState(DepthWrite, saved.DepthWrite);
+            SetRenderState(ColourWrite, saved.ColourWrite);
+            *black::Batch2D::Depth = saved.Depth;
+            black::Draw2D::ApplyMaterial();
+            unclipped.reset();
             return;
         }
         // Depth back to Apt's cleared depth under the whole viewport, then the clips' part in
         // common at the mask's, which what follows passes only where it equals or exceeds.
-        setRenderState(DepthFunction, Always);
-        setRenderState(DepthWrite, 1);
-        setRenderState(ColourWrite, 0);
-        black::Draw2D::applyMaterial();
-        *black::Batch2D::depth = ClearedDepth;
-        quad({ 0.f, 0.f, width(), 480.f });
-        ClipBox common = m_Clips.front();
-        for (const ClipBox& clip : m_Clips)
+        SetRenderState(DepthFunction, Always);
+        SetRenderState(DepthWrite, 1);
+        SetRenderState(ColourWrite, 0);
+        black::Draw2D::ApplyMaterial();
+        *black::Batch2D::Depth = ClearedDepth;
+        Quad({ 0.f, 0.f, GetWidth(), 480.f });
+        ClipBox common = clips.front();
+        for (const ClipBox& clip : clips)
         {
             common = { std::max(common.Left, clip.Left), std::max(common.Top, clip.Top), std::min(common.Right, clip.Right), std::min(common.Bottom, clip.Bottom) };
         }
-        *black::Batch2D::depth = MaskDepth;
+        *black::Batch2D::Depth = MaskDepth;
         if (common.Left < common.Right && common.Top < common.Bottom)
         {
-            quad(common);
+            Quad(common);
         }
-        setRenderState(DepthWrite, 0);
-        setRenderState(ColourWrite, unclipped.ColourWrite);
-        setRenderState(DepthFunction, LessEqual);
-        black::Draw2D::applyMaterial();
+        SetRenderState(DepthWrite, 0);
+        SetRenderState(ColourWrite, saved.ColourWrite);
+        SetRenderState(DepthFunction, LessEqual);
+        black::Draw2D::ApplyMaterial();
     }
 
-    void GameCanvas::endClips()
+    void GameCanvas::EndClips()
     {
-        if (!m_Clips.empty())
+        if (!clips.empty())
         {
-            m_Clips.clear();
-            mask();
+            clips.clear();
+            Mask();
         }
     }
 
-    bool GameCanvas::begin()
+    bool GameCanvas::Begin()
     {
-        m_Font = *black::Draw2D::textFont;
-        if (!m_Font || !prepare())
+        font = *black::Draw2D::TextFont;
+        if (!font || !Prepare())
         {
             return false;
         }
-        m_HUD.setRuntimePass(true);
-        black::Draw2D::begin();
-        m_Addressing = address({ Clamp, Clamp });
-        m_FontScale = m_Font->ScaleX;
-        m_Font->ScaleX *= m_Narrow;
-        m_InPass = true;
+        hud.SetRuntimePass(true);
+        black::Draw2D::Begin();
+        addressing = Address({ Clamp, Clamp });
+        fontScale = font->ScaleX;
+        font->ScaleX *= narrow;
+        inPass = true;
         return true;
     }
 
-    void GameCanvas::end()
+    void GameCanvas::End()
     {
-        flushNative();
-        m_Font->ScaleX = m_FontScale;
-        m_InPass = false;
-        if (*black::Batch2D::vertexCount != 0)
+        FlushNative();
+        font->ScaleX = fontScale;
+        inPass = false;
+        if (*black::Batch2D::VertexCount != 0)
         {
-            black::Batch2D::flush();
+            black::Batch2D::Flush();
         }
-        endClips();
-        address(m_Addressing);
-        black::Draw2D::end();
-        m_HUD.setRuntimePass(false);
-        *black::Draw2D::material = 0;
-        black::Draw2D::applyMaterial();
+        EndClips();
+        Address(addressing);
+        black::Draw2D::End();
+        hud.SetRuntimePass(false);
+        *black::Draw2D::Material = 0;
+        black::Draw2D::ApplyMaterial();
     }
 
-    void GameCanvas::drawInMovie(const std::function<void()>& draw)
+    void GameCanvas::DrawInMovie(const std::function<void()>& draw)
     {
-        m_Font = *black::Draw2D::textFont;
-        if (!m_Font || !prepare())
+        font = *black::Draw2D::TextFont;
+        if (!font || !Prepare())
         {
             return;
         }
-        const bjit::guest::Address material = *black::Draw2D::material;
-        const float scale = m_Font->ScaleX;
-        m_FontScale = scale;
-        m_Font->ScaleX *= m_Narrow;
-        m_InPass = true;
-        bind(0);
-        const std::array<std::uint32_t, 2> addressing = address({ Clamp, Clamp });
+        const bjit::guest::Address material = *black::Draw2D::Material;
+        const float scale = font->ScaleX;
+        fontScale = scale;
+        font->ScaleX *= narrow;
+        inPass = true;
+        Bind(0);
+        const std::array<std::uint32_t, 2> priorAddressing = Address({ Clamp, Clamp });
         draw();
-        flushNative();
-        m_InPass = false;
-        m_Font->ScaleX = scale;
-        endClips();
-        address(addressing);
-        bind(material);
+        FlushNative();
+        inPass = false;
+        font->ScaleX = scale;
+        EndClips();
+        Address(priorAddressing);
+        Bind(material);
     }
 
-    std::size_t GameCanvas::convert(std::string_view text)
+    std::size_t GameCanvas::Convert(std::string_view text)
     {
-        std::array<char16_t, 512>& buffer = m_Scratch->Text;
+        std::array<char16_t, 512>& buffer = scratch->Text;
         std::size_t count = 0;
         while (!text.empty() && count + 2 < buffer.size())
         {
-            const char32_t code = text::nextCodePoint(text);
+            const char32_t code = text::NextCodePoint(text);
             if (code >= 0x10000)
             {
                 buffer[count++] = static_cast<char16_t>(0xD800 + ((code - 0x10000) >> 10));
@@ -314,112 +326,112 @@ namespace foundry::interface
         return count;
     }
 
-    GPointer<black::Font> GameCanvas::font(std::uint32_t address) const noexcept
+    GPointer<black::Font> GameCanvas::Font(std::uint32_t address) const noexcept
     {
         if (address != 0)
         {
             return GPointer<black::Font>(address);
         }
-        return m_InPass ? m_Font : *black::Draw2D::textFont;
+        return inPass ? font : *black::Draw2D::TextFont;
     }
 
-    float GameCanvas::ownScale(GPointer<black::Font> font) const noexcept
+    float GameCanvas::OwnScale(GPointer<black::Font> gameFont) const noexcept
     {
         // Within a pass the pass's font is narrowed for drawing; its own scale is the one in
         // units.
-        return m_InPass && font == m_Font ? m_FontScale : font->ScaleX;
+        return inPass && gameFont == font ? fontScale : gameFont->ScaleX;
     }
 
-    ui::scene::CapitalBand GameCanvas::capitals(float size, ui::scene::TextFont from) const
+    ui::scene::CapitalBand GameCanvas::Capitals(float size, ui::scene::TextFont from) const
     {
         if (from.Native)
         {
-            const text::NativeFont::Capitals capitals = from.Native->capitals(size);
+            const text::NativeFont::Capitals capitals = from.Native->GetCapitals(size);
             return { capitals.Top, capitals.Height };
         }
         constexpr std::uint16_t Capital = u'H';
-        const GPointer<black::Font> font = this->font(from.Game);
-        const GPointer<const black::FontGlyph> glyph = font ? font->glyph(Capital) : nullptr;
+        const GPointer<black::Font> gameFont = this->Font(from.Game);
+        const GPointer<const black::FontGlyph> glyph = gameFont ? gameFont->Glyph(Capital) : nullptr;
         if (!glyph || glyph->Code != Capital)
         {
             return { 0.f, size };
         }
-        const float scale = font->ScaleY * size;
+        const float scale = gameFont->ScaleY * size;
         return { glyph->Top * scale, glyph->Height * scale };
     }
 
-    float GameCanvas::measure(std::string_view text, float size, ui::scene::TextFont from)
+    float GameCanvas::Measure(std::string_view text, float size, ui::scene::TextFont from)
     {
         if (from.Native)
         {
-            return from.Native->measure(text, size);
+            return from.Native->Measure(text, size);
         }
-        const GPointer<black::Font> font = this->font(from.Game);
-        if (!font)
+        const GPointer<black::Font> gameFont = this->Font(from.Game);
+        if (!gameFont)
         {
             return 0.f;
         }
-        if (!m_Scratch)
+        if (!scratch)
         {
-            m_Scratch = GAllocator::allocate<Scratch>();
-            if (!m_Scratch)
+            scratch = GAllocator::Allocate<Scratch>();
+            if (!scratch)
             {
                 return 0.f;
             }
         }
-        const std::size_t count = convert(text);
+        const std::size_t count = Convert(text);
         float advance = 0.f;
         for (std::size_t index = 0; index < count; ++index)
         {
-            if (const GPointer<const black::FontGlyph> glyph = font->glyph(m_Scratch->Text[index]))
+            if (const GPointer<const black::FontGlyph> glyph = gameFont->Glyph(scratch->Text[index]))
             {
                 advance += glyph->Advance;
             }
         }
-        return advance * ownScale(font) * size;
+        return advance * OwnScale(gameFont) * size;
     }
 
-    void GameCanvas::text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, ui::scene::TextFont from)
+    void GameCanvas::Text(std::string_view text, float x, float y, float size, Colour colour, bool shadow, ui::scene::TextFont from)
     {
         if (from.Native)
         {
-            nativeText(text, x, y, size, colour, shadow, *from.Native);
+            NativeText(text, x, y, size, colour, shadow, *from.Native);
             return;
         }
-        const GPointer<black::Font> font = this->font(from.Game);
-        if (!font || convert(text) == 0)
+        const GPointer<black::Font> gameFont = this->Font(from.Game);
+        if (!gameFont || Convert(text) == 0)
         {
             return;
         }
-        flushNative();
+        FlushNative();
         // The pass's font is narrowed already; another is narrowed while it draws.
-        const float scale = font->ScaleX;
-        if (font != m_Font)
+        const float scale = gameFont->ScaleX;
+        if (gameFont != font)
         {
-            font->ScaleX = scale * m_Narrow;
+            gameFont->ScaleX = scale * narrow;
         }
-        const GPointer<const char16_t> characters(m_Scratch.address() + offsetof(Scratch, Text));
-        const GPointer<const Colour> tint(m_Scratch.address() + offsetof(Scratch, Tint));
+        const GPointer<const char16_t> characters(scratch.GetAddress() + offsetof(Scratch, Text));
+        const GPointer<const Colour> tint(scratch.GetAddress() + offsetof(Scratch, Tint));
         for (int pass = shadow ? 1 : 0; pass >= 0; --pass)
         {
             const auto offset = static_cast<float>(pass);
-            m_Scratch->Tint = pass != 0 ? Colour{ 0.f, 0.f, 0.f, colour[3] } : colour;
-            black::Draw2D::text(font, characters, (x + offset) * m_Unit * m_Narrow, (y + offset) * m_Unit, size * m_Unit, tint);
+            scratch->Tint = pass != 0 ? Colour{ 0.f, 0.f, 0.f, colour[3] } : colour;
+            black::Draw2D::Text(gameFont, characters, (x + offset) * unit * narrow, (y + offset) * unit, size * unit, tint);
         }
-        font->ScaleX = scale;
+        gameFont->ScaleX = scale;
     }
 
-    void GameCanvas::rectangle(float x, float y, float width, float height, Colour colour)
+    void GameCanvas::Rectangle(float x, float y, float width, float height, Colour colour)
     {
-        flushNative();
-        m_Scratch->Position = { x * m_Unit * m_Narrow, y * m_Unit, width * m_Unit * m_Narrow, height * m_Unit };
-        m_Scratch->Tint = colour;
-        black::Draw2D::solidRectangle(m_Scratch.as<const float>());
+        FlushNative();
+        scratch->Position = { x * unit * narrow, y * unit, width * unit * narrow, height * unit };
+        scratch->Tint = colour;
+        black::Draw2D::SolidRectangle(scratch.As<const float>());
     }
 
-    std::optional<GameCanvas::AtlasImage> GameCanvas::atlasImage(std::uint32_t image)
+    std::optional<GameCanvas::AtlasImage> GameCanvas::GetAtlasImage(std::uint32_t image)
     {
-        const GPointer<TextureHeader> texture = image != 0 && image <= PromptAtlas::Count ? m_Atlas.texture() : nullptr;
+        const GPointer<TextureHeader> texture = image != 0 && image <= PromptAtlas::Count ? atlas.Texture() : nullptr;
         if (!texture)
         {
             return std::nullopt;
@@ -428,30 +440,30 @@ namespace foundry::interface
         constexpr float Tile = 1.f / PromptAtlas::Grid;
         const float u = static_cast<float>(index % PromptAtlas::Grid) * Tile;
         const float v = static_cast<float>(index / PromptAtlas::Grid) * Tile;
-        const SpriteRect& ink = m_Atlas.ink(index);
-        return AtlasImage{ texture.address(), { u, v, u + Tile, v + Tile }, .5f - (.5f * (ink.Left + ink.Right) - u) / Tile, .5f - (.5f * (ink.Top + ink.Bottom) - v) / Tile };
+        const SpriteRect& ink = atlas.Ink(index);
+        return AtlasImage{ texture.GetAddress(), { u, v, u + Tile, v + Tile }, .5f - (.5f * (ink.Left + ink.Right) - u) / Tile, .5f - (.5f * (ink.Top + ink.Bottom) - v) / Tile };
     }
 
-    void GameCanvas::sprite(std::uint32_t image, float x, float y, float width, float height, float opacity)
+    void GameCanvas::Sprite(std::uint32_t image, float x, float y, float width, float height, float opacity)
     {
-        const std::optional<AtlasImage> found = atlasImage(image);
+        const std::optional<AtlasImage> found = GetAtlasImage(image);
         if (!found)
         {
             return;
         }
-        flushNative();
+        FlushNative();
         x += width * found->ShiftX;
         y += height * found->ShiftY;
-        const float across = m_Unit * m_Narrow;
-        m_Scratch->Position = { x * across, y * m_Unit, (x + width) * across, (y + height) * m_Unit };
-        m_Scratch->UV = { found->Cell.Left, found->Cell.Top, found->Cell.Right, found->Cell.Bottom };
-        m_Scratch->Tint = { 1.f, 1.f, 1.f, opacity };
-        bind(found->Texture);
-        const bjit::guest::Address scratch = m_Scratch.address();
-        black::Batch2D::texturedRectangles(GPointer<const float>(scratch + offsetof(Scratch, Position)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 1, GPointer<const float>(scratch + offsetof(Scratch, UV)));
+        const float across = unit * narrow;
+        scratch->Position = { x * across, y * unit, (x + width) * across, (y + height) * unit };
+        scratch->UV = { found->Cell.Left, found->Cell.Top, found->Cell.Right, found->Cell.Bottom };
+        scratch->Tint = { 1.f, 1.f, 1.f, opacity };
+        Bind(found->Texture);
+        const bjit::guest::Address scratchAddress = scratch.GetAddress();
+        black::Batch2D::TexturedRectangles(GPointer<const float>(scratchAddress + offsetof(Scratch, Position)), GPointer<const float>(scratchAddress + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratchAddress + offsetof(Scratch, Origin)), 1, GPointer<const float>(scratchAddress + offsetof(Scratch, UV)));
     }
 
-    void GameCanvas::line(float x, float y, float toX, float toY, Colour colour, float width)
+    void GameCanvas::Line(float x, float y, float toX, float toY, Colour colour, float width)
     {
         const float dx = toX - x;
         const float dy = toY - y;
@@ -462,48 +474,48 @@ namespace foundry::interface
         }
         if (dx == 0.f)
         {
-            rectangle(x - width * .5f, std::min(y, toY), width, length, colour);
+            Rectangle(x - width * .5f, std::min(y, toY), width, length, colour);
             return;
         }
         const float nx = -dy * width * .5f / length;
         const float ny = dx * width * .5f / length;
-        triangle(x + nx, y + ny, x - nx, y - ny, toX + nx, toY + ny, colour);
-        triangle(x - nx, y - ny, toX - nx, toY - ny, toX + nx, toY + ny, colour);
+        Triangle(x + nx, y + ny, x - nx, y - ny, toX + nx, toY + ny, colour);
+        Triangle(x - nx, y - ny, toX - nx, toY - ny, toX + nx, toY + ny, colour);
     }
 
-    void GameCanvas::texturedTriangle(std::uint32_t texture, const std::array<float, 6>& corners, const std::array<float, 6>& uv, Colour colour)
+    void GameCanvas::TexturedTriangle(std::uint32_t texture, const std::array<float, 6>& corners, const std::array<float, 6>& uv, Colour colour)
     {
-        flushNative();
-        const float across = m_Unit * m_Narrow;
-        m_Scratch->Triangle = { corners[0] * across, corners[1] * m_Unit, corners[2] * across, corners[3] * m_Unit, corners[4] * across, corners[5] * m_Unit };
-        m_Scratch->TriangleUV = uv;
-        m_Scratch->Tint = colour;
-        bind(texture);
-        const bjit::guest::Address scratch = m_Scratch.address();
-        black::Batch2D::texturedStrip(GPointer<const float>(scratch + offsetof(Scratch, Triangle)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
+        FlushNative();
+        const float across = unit * narrow;
+        scratch->Triangle = { corners[0] * across, corners[1] * unit, corners[2] * across, corners[3] * unit, corners[4] * across, corners[5] * unit };
+        scratch->TriangleUV = uv;
+        scratch->Tint = colour;
+        Bind(texture);
+        const bjit::guest::Address scratchAddress = scratch.GetAddress();
+        black::Batch2D::TexturedStrip(GPointer<const float>(scratchAddress + offsetof(Scratch, Triangle)), GPointer<const float>(scratchAddress + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratchAddress + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratchAddress + offsetof(Scratch, TriangleUV)));
     }
 
-    void GameCanvas::triangle(float x, float y, float bx, float by, float cx, float cy, Colour colour)
+    void GameCanvas::Triangle(float x, float y, float bx, float by, float cx, float cy, Colour colour)
     {
-        flushNative();
-        const float across = m_Unit * m_Narrow;
-        m_Scratch->Triangle = { x * across, y * m_Unit, bx * across, by * m_Unit, cx * across, cy * m_Unit };
-        m_Scratch->TriangleUV = {};
-        m_Scratch->Tint = colour;
-        bind(0);
-        const bjit::guest::Address scratch = m_Scratch.address();
-        black::Batch2D::texturedStrip(GPointer<const float>(scratch + offsetof(Scratch, Triangle)), GPointer<const float>(scratch + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratch + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratch + offsetof(Scratch, TriangleUV)));
+        FlushNative();
+        const float across = unit * narrow;
+        scratch->Triangle = { x * across, y * unit, bx * across, by * unit, cx * across, cy * unit };
+        scratch->TriangleUV = {};
+        scratch->Tint = colour;
+        Bind(0);
+        const bjit::guest::Address scratchAddress = scratch.GetAddress();
+        black::Batch2D::TexturedStrip(GPointer<const float>(scratchAddress + offsetof(Scratch, Triangle)), GPointer<const float>(scratchAddress + offsetof(Scratch, Tint)), GPointer<const std::array<float, 2>>(scratchAddress + offsetof(Scratch, Origin)), 3, GPointer<const float>(scratchAddress + offsetof(Scratch, TriangleUV)));
     }
 
-    void GameCanvas::nativeText(std::string_view text, float x, float y, float size, Colour colour, bool shadow, text::NativeFont& font)
+    void GameCanvas::NativeText(std::string_view text, float x, float y, float size, Colour colour, bool shadow, text::NativeFont& runtimeFont)
     {
-        runner::Presentation* const presentation = foundry::runner().Presentation;
-        if (!m_InPass || !presentation || text.empty() || colour[3] <= 0.f)
+        runner::Presentation* const presentation = foundry::GetRunner().Presentation;
+        if (!inPass || !presentation || text.empty() || colour[3] <= 0.f)
         {
             return;
         }
-        const auto [width, height] = viewport();
-        const auto [targetWidth, targetHeight] = presentation->interfaceSize();
+        const auto [width, height] = GetViewport();
+        const auto [targetWidth, targetHeight] = presentation->GetInterfaceSize();
         if (width == 0 || height == 0 || targetWidth == 0 || targetHeight == 0)
         {
             return;
@@ -512,31 +524,31 @@ namespace foundry::interface
         // the glyphs are rasterized at.
         const float targetAcross = static_cast<float>(targetWidth) / static_cast<float>(width);
         const float targetDown = static_cast<float>(targetHeight) / static_cast<float>(height);
-        const float pixels = m_Unit * targetDown;
-        if (m_NativeFont != &font || m_NativeGeneration != font.generation())
+        const float pixels = unit * targetDown;
+        if (nativeFont != &runtimeFont || nativeGeneration != runtimeFont.GetGeneration())
         {
-            flushNative();
+            FlushNative();
         }
-        if (m_NativeBatch.empty())
+        if (nativeBatch.empty())
         {
             // What the game has batched goes first.
-            if (*black::Batch2D::vertexCount != 0)
+            if (*black::Batch2D::VertexCount != 0)
             {
-                black::Batch2D::flush();
+                black::Batch2D::Flush();
             }
-            m_NativeFont = &font;
-            m_NativeGeneration = font.generation();
+            nativeFont = &runtimeFont;
+            nativeGeneration = runtimeFont.GetGeneration();
         }
-        m_Glyphs.clear();
-        font.layout(text, size, pixels, m_Glyphs);
-        if (m_NativeGeneration != font.generation())
+        glyphs.clear();
+        runtimeFont.Layout(text, size, pixels, glyphs);
+        if (nativeGeneration != runtimeFont.GetGeneration())
         {
             // The image was emptied as the text was laid out: what was batched before is no
             // longer on it.
-            m_NativeBatch.clear();
-            m_NativeGeneration = font.generation();
+            nativeBatch.clear();
+            nativeGeneration = runtimeFont.GetGeneration();
         }
-        const float across = m_Unit * m_Narrow;
+        const float across = unit * narrow;
         const auto channel = [](float value)
         {
             return static_cast<std::uint32_t>(std::lround(std::clamp(value, 0.f, 1.f) * 255.f));
@@ -549,53 +561,53 @@ namespace foundry::interface
             // The line's top left on a whole pixel of the interface, its glyphs on whole
             // pixels from it.
             const float left = std::round((x + offset) * across * targetAcross) / targetAcross;
-            const float top = std::round((y + offset) * m_Unit * targetDown) / targetDown;
-            for (const text::NativeGlyph& glyph : m_Glyphs)
+            const float top = std::round((y + offset) * unit * targetDown) / targetDown;
+            for (const text::NativeGlyph& glyph : glyphs)
             {
-                const runner::nv2a::NativeVertex topLeft = { left + glyph.Left * across, top + glyph.Top * m_Unit, glyph.U0, glyph.V0, packed };
-                const runner::nv2a::NativeVertex topRight = { left + glyph.Right * across, top + glyph.Top * m_Unit, glyph.U1, glyph.V0, packed };
-                const runner::nv2a::NativeVertex bottomLeft = { left + glyph.Left * across, top + glyph.Bottom * m_Unit, glyph.U0, glyph.V1, packed };
-                const runner::nv2a::NativeVertex bottomRight = { left + glyph.Right * across, top + glyph.Bottom * m_Unit, glyph.U1, glyph.V1, packed };
-                m_NativeBatch.insert(m_NativeBatch.end(), { topLeft, topRight, bottomLeft, topRight, bottomRight, bottomLeft });
+                const runner::nv2a::NativeVertex topLeft = { left + glyph.Left * across, top + glyph.Top * unit, glyph.U0, glyph.V0, packed };
+                const runner::nv2a::NativeVertex topRight = { left + glyph.Right * across, top + glyph.Top * unit, glyph.U1, glyph.V0, packed };
+                const runner::nv2a::NativeVertex bottomLeft = { left + glyph.Left * across, top + glyph.Bottom * unit, glyph.U0, glyph.V1, packed };
+                const runner::nv2a::NativeVertex bottomRight = { left + glyph.Right * across, top + glyph.Bottom * unit, glyph.U1, glyph.V1, packed };
+                nativeBatch.insert(nativeBatch.end(), { topLeft, topRight, bottomLeft, topRight, bottomRight, bottomLeft });
             }
         }
     }
 
-    runner::nv2a::NativeClip GameCanvas::nativeClip() const
+    runner::nv2a::NativeClip GameCanvas::GetNativeClip() const
     {
-        const auto [width, height] = viewport();
+        const auto [width, height] = GetViewport();
         runner::nv2a::NativeClip clip = { 0.f, 0.f, static_cast<float>(width), static_cast<float>(height) };
-        const float across = m_Unit * m_Narrow;
-        for (const ClipBox& box : m_Clips)
+        const float across = unit * narrow;
+        for (const ClipBox& box : clips)
         {
-            clip = { std::max(clip.Left, box.Left * across), std::max(clip.Top, box.Top * m_Unit), std::min(clip.Right, box.Right * across), std::min(clip.Bottom, box.Bottom * m_Unit) };
+            clip = { std::max(clip.Left, box.Left * across), std::max(clip.Top, box.Top * unit), std::min(clip.Right, box.Right * across), std::min(clip.Bottom, box.Bottom * unit) };
         }
         return clip;
     }
 
-    void GameCanvas::flushNative()
+    void GameCanvas::FlushNative()
     {
-        if (m_NativeBatch.empty())
+        if (nativeBatch.empty())
         {
             return;
         }
-        runner::Presentation* const presentation = foundry::runner().Presentation;
-        const std::uint32_t image = presentation ? m_NativeFont->image(*presentation) : 0;
+        runner::Presentation* const presentation = foundry::GetRunner().Presentation;
+        const std::uint32_t image = presentation ? nativeFont->Image(*presentation) : 0;
         if (image != 0)
         {
             // The glyphs' places on the image as large as it is now.
-            const float scale = 1.f / static_cast<float>(m_NativeFont->extent());
-            for (runner::nv2a::NativeVertex& vertex : m_NativeBatch)
+            const float scale = 1.f / static_cast<float>(nativeFont->GetExtent());
+            for (runner::nv2a::NativeVertex& vertex : nativeBatch)
             {
                 vertex.U *= scale;
                 vertex.V *= scale;
             }
-            const runner::nv2a::NativeClip clip = nativeClip();
+            const runner::nv2a::NativeClip clip = GetNativeClip();
             if (clip.Left < clip.Right && clip.Top < clip.Bottom)
             {
-                presentation->drawNative(image, m_NativeBatch, clip);
+                presentation->DrawNative(image, nativeBatch, clip);
             }
         }
-        m_NativeBatch.clear();
+        nativeBatch.clear();
     }
 }

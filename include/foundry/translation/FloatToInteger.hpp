@@ -17,9 +17,9 @@ namespace foundry::translation
     class FOUNDRY_API FloatToInteger final : public bjit::translate::Rule
     {
     public:
-        // entry: the function's address in the release being run, checked to hold its code.
-        explicit FloatToInteger(bjit::guest::Address entry) noexcept :
-            m_Entry(entry)
+        // functionAddress: the function's address in the release being run, checked to hold its code.
+        explicit FloatToInteger(bjit::guest::Address functionAddress) noexcept :
+            entry(functionAddress)
         {
         }
 
@@ -36,6 +36,6 @@ namespace foundry::translation
         static constexpr std::uint32_t Instructions = 12;
 
     private:
-        bjit::guest::Address m_Entry;
+        bjit::guest::Address entry;
     };
 }

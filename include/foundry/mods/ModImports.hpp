@@ -27,25 +27,25 @@ namespace foundry::mods
     class FOUNDRY_API ModImports
     {
     public:
-        // window shows the dialog; none where there is no window. manager must outlive the
+        // dialogWindow shows the dialog; none where there is no window. modManager must outlive the
         // imports.
-        ModImports(ModManager& manager, runner::platform::Window* window);
+        ModImports(ModManager& modManager, runner::platform::Window* dialogWindow);
         ~ModImports();
         ModImports(const ModImports&) = delete;
         ModImports& operator=(const ModImports&) = delete;
 
         // Shows the file dialog, unless a package is being read or waits for the player.
-        void choose();
+        void Choose();
 
         // A line for the player where the import moved on since: that the package is being
         // read, how many mods were installed, or why it failed.
-        std::optional<std::string> poll();
+        std::optional<std::string> Poll();
 
         // What the package waiting for the player does, a line each; empty where none waits.
-        std::vector<std::string> preview() const;
+        std::vector<std::string> GetPreview() const;
 
         // Installs the package waiting, where accept, or drops it: a line for the player.
-        std::string finish(bool accept);
+        std::string Finish(bool accept);
 
     private:
         // What the dialog's callback, on any thread, shares with the imports, which may be
@@ -61,11 +61,11 @@ namespace foundry::mods
 
         // Installs package, or keeps it for the player where it needs confirming: how many
         // mods were installed.
-        std::uint32_t offer(std::unique_ptr<PackageImport> package);
-        std::uint32_t commit(PackageImport& package);
+        std::uint32_t Offer(std::unique_ptr<PackageImport> package);
+        std::uint32_t Commit(PackageImport& package);
 
-        ModManager& m_Manager;
-        runner::platform::Window* m_Window;
-        std::shared_ptr<Shared> m_Shared = std::make_shared<Shared>();
+        ModManager& manager;
+        runner::platform::Window* window;
+        std::shared_ptr<Shared> shared = std::make_shared<Shared>();
     };
 }

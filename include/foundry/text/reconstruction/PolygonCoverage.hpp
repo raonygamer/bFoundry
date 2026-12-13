@@ -25,17 +25,17 @@ namespace foundry::text
             return { X * s, Y * s };
         }
 
-        double dot(PolygonVertex b) const
+        double Dot(PolygonVertex b) const
         {
             return X * b.X + Y * b.Y;
         }
 
-        double cross(PolygonVertex b) const
+        double Cross(PolygonVertex b) const
         {
             return X * b.Y - Y * b.X;
         }
 
-        double length() const
+        double GetLength() const
         {
             return std::hypot(X, Y);
         }
@@ -54,11 +54,11 @@ namespace foundry::text
         };
 
         PolygonCoverage(const BitmapFace& face, GlyphCell cell);
-        Error measure(const Polygons& paths);
-        Error setReference(const Polygons& paths);
+        Error Measure(const Polygons& paths);
+        Error SetReference(const Polygons& paths);
         // Evaluate the signed area between the proposed span and the reference span.
         // Peak conservatively includes the unchanged reference maximum.
-        Error measureChange(const Ring& change);
+        Error MeasureChange(const Ring& change);
 
     private:
         struct Region
@@ -66,9 +66,9 @@ namespace foundry::text
             int Left, Top, Right, Bottom;
         };
 
-        void accumulate(const Ring& ring, Region region);
-        int m_Width, m_Height;
-        std::vector<double> m_Target, m_Work, m_Reference;
-        Error m_ReferenceError;
+        void Accumulate(const Ring& ring, Region region);
+        int width, height;
+        std::vector<double> target, work, reference;
+        Error referenceError;
     };
 }

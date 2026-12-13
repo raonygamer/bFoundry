@@ -70,39 +70,39 @@ namespace foundry::input
     class FOUNDRY_API DesktopKeys
     {
     public:
-        DesktopKeys(runner::Input& input, const ActiveDevice& device) noexcept;
+        DesktopKeys(runner::Input& hostInput, const ActiveDevice& activeDevice) noexcept;
 
         // The key named name, case ignored, or 0.
-        static KeyCode code(std::string_view name) noexcept;
+        static KeyCode Code(std::string_view name) noexcept;
         // The key's name, as bindings write it, or empty for none.
-        static std::string_view name(KeyCode key) noexcept;
-        static bool mouse(KeyCode key) noexcept;
+        static std::string_view Name(KeyCode key) noexcept;
+        static bool IsMouse(KeyCode key) noexcept;
 
-        static bool wheel(KeyCode key) noexcept
+        static bool IsWheel(KeyCode key) noexcept
         {
             return key == keys::WheelUp || key == keys::WheelDown;
         }
 
         // The key as the user's keyboard labels it: what it types there where that differs
         // from a US keyboard's, otherwise its name.
-        std::string label(KeyCode key) const;
+        std::string Label(KeyCode key) const;
 
         // Whether the key is held. A notch of the wheel holds its key for a tap; the mouse's
         // buttons a touchpad pressed are not held.
-        bool held(KeyCode key) const noexcept;
+        bool Held(KeyCode key) const noexcept;
 
         // The first named key held, or 0.
-        KeyCode pressed() const noexcept;
+        KeyCode GetPressed() const noexcept;
 
         // The wheel turned notch notches, away from the user positive.
-        void turnWheel(std::int32_t notch) noexcept;
+        void TurnWheel(std::int32_t notch) noexcept;
 
     private:
         using Clock = std::chrono::steady_clock;
 
-        runner::Input& m_Input;
-        const ActiveDevice& m_Device;
+        runner::Input& input;
+        const ActiveDevice& device;
         // When the wheel last turned up and down.
-        std::array<std::atomic<Clock::rep>, 2> m_Notches = {};
+        std::array<std::atomic<Clock::rep>, 2> notches = {};
     };
 }

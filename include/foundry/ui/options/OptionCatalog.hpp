@@ -26,65 +26,65 @@ namespace foundry::ui::options
     {
     public:
         // On or off; a press, left or right turns it.
-        static OptionRow toggle(std::string label, std::function<bool()> read, std::function<void(bool)> write);
+        static OptionRow Toggle(std::string label, std::function<bool()> read, std::function<void(bool)> write);
 
         // A whole number from least to most, in steps of step, shown with unit after it.
-        static OptionRow range(std::string label, std::int32_t least, std::int32_t most, std::int32_t step, std::string unit, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
+        static OptionRow Range(std::string label, std::int32_t least, std::int32_t most, std::int32_t step, std::string unit, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
 
         // One of names, by its index; left and right go round them, as a press goes on.
-        static OptionRow choice(std::string label, std::vector<std::string> names, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
+        static OptionRow Choice(std::string label, std::vector<std::string> names, std::function<std::int32_t()> read, std::function<void(std::int32_t)> write);
 
         // A value of the feature's own: value shows it, step(-1 or 1) changes it with left
         // and right, and press with a press; each returns whether it changed.
-        static OptionRow custom(std::string label, std::function<std::string()> value, std::function<bool(int)> step, std::function<bool()> press);
+        static OptionRow Custom(std::string label, std::function<std::string()> value, std::function<bool(int)> step, std::function<bool()> press);
 
         // Opens page, over the same game page, as a press does; Back returns.
-        static OptionRow link(std::string label, std::shared_ptr<OptionPage> page);
+        static OptionRow Link(std::string label, std::shared_ptr<OptionPage> page);
 
         // Does what run does, as a press does.
-        static OptionRow action(std::string label, std::function<void()> run);
+        static OptionRow Action(std::string label, std::function<void()> run);
 
         // The page a link opens, or null.
-        OptionPage* linked() const noexcept;
+        OptionPage* GetLinked() const noexcept;
 
         // Whether the row can change now: greyed out, and deaf to presses, where not.
-        // Always where available is null.
-        void setAvailable(std::function<bool()> available);
-        bool available() const;
+        // Always where availability is null.
+        void SetAvailable(std::function<bool()> availability);
+        bool IsAvailable() const;
 
         // A page of the row's own settings, which the footer's SETTINGS opens while the row
         // has the focus, in place of APPLY: while it has rows and the row is available.
-        void setDetails(std::shared_ptr<OptionPage> page);
-        OptionPage* details() const;
+        void SetDetails(std::shared_ptr<OptionPage> page);
+        OptionPage* GetDetails() const;
 
         // Where the row is among its page's, the least first.
-        std::int32_t order() const noexcept
+        std::int32_t GetOrder() const noexcept
         {
-            return m_Order;
+            return order;
         }
 
-        const std::string& label() const noexcept
+        const std::string& GetLabel() const noexcept
         {
-            return m_Label;
+            return label;
         }
 
         // The value as the row shows it.
-        std::string value() const;
+        std::string GetValue() const;
 
         // Left (direction -1) or right (1); whether the value changed.
-        bool step(int direction);
+        bool Step(int direction);
 
         // A press; whether the value changed.
-        bool press();
+        bool Press();
 
     private:
-        struct Toggle
+        struct ToggleRow
         {
             std::function<bool()> Read;
             std::function<void(bool)> Write;
         };
 
-        struct Range
+        struct RangeRow
         {
             std::int32_t Least, Most, Step;
             std::string Unit;
@@ -92,41 +92,41 @@ namespace foundry::ui::options
             std::function<void(std::int32_t)> Write;
         };
 
-        struct Choice
+        struct ChoiceRow
         {
             std::vector<std::string> Names;
             std::function<std::int32_t()> Read;
             std::function<void(std::int32_t)> Write;
         };
 
-        struct Custom
+        struct CustomRow
         {
             std::function<std::string()> Value;
             std::function<bool(int)> Step;
             std::function<bool()> Press;
         };
 
-        struct Link
+        struct LinkRow
         {
             std::shared_ptr<OptionPage> Page;
         };
 
-        struct Action
+        struct ActionRow
         {
             std::function<void()> Run;
         };
 
-        using Kind = std::variant<Toggle, Range, Choice, Custom, Link, Action>;
+        using Kind = std::variant<ToggleRow, RangeRow, ChoiceRow, CustomRow, LinkRow, ActionRow>;
 
-        OptionRow(std::string label, Kind kind);
+        OptionRow(std::string caption, Kind content);
 
         friend struct OptionPage;
 
-        std::string m_Label;
-        Kind m_Kind;
-        std::int32_t m_Order = 0;
-        std::function<bool()> m_Available;
-        std::shared_ptr<OptionPage> m_Details;
+        std::string label;
+        Kind kind;
+        std::int32_t order = 0;
+        std::function<bool()> available;
+        std::shared_ptr<OptionPage> details;
     };
 
     // Which of the game's options pages a page's entry is on.
@@ -181,7 +181,7 @@ namespace foundry::ui::options
         std::int32_t Order = 0;
 
         // Adds row at order among the rows.
-        void add(OptionRow row, std::int32_t order);
+        void Add(OptionRow row, std::int32_t order);
     };
 
     // The pages the options menu adds. Features and mods share a page by its id, each adding
@@ -192,31 +192,31 @@ namespace foundry::ui::options
     public:
         // The page id names, made with title and order where it is new. Its entry is at the
         // least order any caller gave.
-        std::shared_ptr<OptionPage> page(std::string_view id, std::string title, std::int32_t order = 0);
+        std::shared_ptr<OptionPage> Page(std::string_view id, std::string title, std::int32_t order = 0);
 
         // Shows the page child names under the page parent names, as a link labelled label at
         // order among its rows, rather than as an entry of the menu.
-        void branch(std::string_view parent, std::string_view child, std::string label, std::int32_t order);
+        void Branch(std::string_view parent, std::string_view child, std::string label, std::int32_t order);
 
         // A mod's tab under MOD SETTINGS, titled title, by the mod's ID and the tab's own:
         // listed though it has no rows yet, at order among the tabs.
-        std::shared_ptr<OptionPage> modTab(std::string_view mod, std::string_view tab, std::string title, std::int32_t order = 0);
+        std::shared_ptr<OptionPage> ModTab(std::string_view mod, std::string_view tab, std::string title, std::int32_t order = 0);
 
         // Removes the mod's tabs and the links to them, as the mod stops: on the title's
         // thread, while the menus do not show them.
-        void removeModTabs(std::string_view mod);
+        void RemoveModTabs(std::string_view mod);
 
         // The pages with entries, in their order, the empty ones left out; links to empty
         // pages are left out of their pages' rows.
-        std::span<OptionPage* const> entries();
+        std::span<OptionPage* const> GetEntries();
 
-        // The page id names, its links as entries() leaves them; null where there is none.
-        OptionPage* find(std::string_view id);
+        // The page id names, its links as GetEntries() leaves them; null where there is none.
+        OptionPage* Find(std::string_view id);
 
         // Whether any page has been made.
-        bool empty() const noexcept
+        bool IsEmpty() const noexcept
         {
-            return m_Pages.empty();
+            return pages.empty();
         }
 
     private:
@@ -226,7 +226,7 @@ namespace foundry::ui::options
             std::shared_ptr<OptionPage> Page;
         };
 
-        struct Branch
+        struct PageBranch
         {
             std::string Parent;
             std::string Child;
@@ -234,12 +234,12 @@ namespace foundry::ui::options
             std::int32_t Order;
         };
 
-        NamedPage* named(std::string_view id) noexcept;
-        void link();
+        NamedPage* Named(std::string_view id) noexcept;
+        void Link();
 
-        std::vector<NamedPage> m_Pages;
-        std::vector<Branch> m_Branches;
-        std::vector<OptionPage*> m_Entries;
-        bool m_Linked = false;
+        std::vector<NamedPage> pages;
+        std::vector<PageBranch> branches;
+        std::vector<OptionPage*> entries;
+        bool linked = false;
     };
 }

@@ -22,18 +22,18 @@ namespace foundry::text
         {
             double X, Y;
 
-            Point middle(Point b) const
+            Point Middle(Point b) const
             {
                 return { (X + b.X) * .5, (Y + b.Y) * .5 };
             }
         };
 
-        Point point(potrace_dpoint_t p)
+        Point ToPoint(potrace_dpoint_t p)
         {
             return { p.x / Density - Margin, p.y / Density - Margin };
         }
 
-        void quadratic(Contour& contour, Point a, Point b, Point c, Point d, int depth)
+        void Quadratic(Contour& contour, Point a, Point b, Point c, Point d, int depth)
         {
             // Degree reduction with a subpixel error bound in source texels.
             const Point q = { (3 * (b.X + c.X) - a.X - d.X) * .25, (3 * (b.Y + c.Y) - a.Y - d.Y) * .25 };
@@ -44,14 +44,14 @@ namespace foundry::text
                 contour.push_back({ d.X, d.Y, true });
                 return;
             }
-            auto ab = a.middle(b), bc = b.middle(c), cd = c.middle(d);
-            auto lo = ab.middle(bc), hi = bc.middle(cd), mid = lo.middle(hi);
-            quadratic(contour, a, ab, lo, mid, depth + 1);
-            quadratic(contour, mid, hi, cd, d, depth + 1);
+            auto ab = a.Middle(b), bc = b.Middle(c), cd = c.Middle(d);
+            auto lo = ab.Middle(bc), hi = bc.Middle(cd), mid = lo.Middle(hi);
+            Quadratic(contour, a, ab, lo, mid, depth + 1);
+            Quadratic(contour, mid, hi, cd, d, depth + 1);
         }
     }
 
-    std::optional<Outline> OutlineTracer::trace(const BitmapFace& face, GlyphCell cell)
+    std::optional<Outline> OutlineTracer::Trace(const BitmapFace& face, GlyphCell cell)
     {
         if (cell.X < 0 || cell.Y < 0 || cell.W <= 0 || cell.H <= 0 ||
             cell.W > 256 || cell.H > 256 || cell.X > face.Width - cell.W || cell.Y > face.Height - cell.H ||
@@ -64,7 +64,7 @@ namespace foundry::text
         std::vector<potrace_word> words(stride * height);
         for (int y = 0; y < height; ++y)
             for (int x = 0; x < width; ++x)
-                if (geometry.contains((x + .5) / Density - Margin - .5, (y + .5) / Density - Margin - .5))
+                if (geometry.Contains((x + .5) / Density - Margin - .5, (y + .5) / Density - Margin - .5))
                     words[y * stride + x / Bits] |= static_cast<potrace_word>(1) << (Bits - 1 - x % Bits);
         potrace_bitmap_t bitmap = { width, height, stride, words.data() };
         std::unique_ptr<potrace_param_t, decltype(&potrace_param_free)> params(potrace_param_default(), potrace_param_free);
@@ -84,37 +84,37 @@ namespace foundry::text
             if (curve.n <= 0)
                 return {};
             auto& contour = outline.emplace_back();
-            auto last = point(curve.c[curve.n - 1][2]);
+            auto last = ToPoint(curve.c[curve.n - 1][2]);
             contour.push_back({ last.X, last.Y, true });
             for (int i = 0; i < curve.n; ++i)
             {
-                auto end = point(curve.c[i][2]);
+                auto end = ToPoint(curve.c[i][2]);
                 if (curve.tag[i] == POTRACE_CORNER)
                 {
-                    auto corner = point(curve.c[i][1]);
+                    auto corner = ToPoint(curve.c[i][1]);
                     contour.push_back({ corner.X, corner.Y, true });
                     contour.push_back({ end.X, end.Y, true });
                 }
                 else
-                    quadratic(contour, last, point(curve.c[i][0]), point(curve.c[i][1]), end, 0);
+                    Quadratic(contour, last, ToPoint(curve.c[i][0]), ToPoint(curve.c[i][1]), end, 0);
                 last = end;
             }
             contour.pop_back();
         }
         auto polygon = outline;
         PolygonCoverage::Error polygonError = {};
-        const bool hasPolygon = PolygonFit::refine(polygon, face, cell, &polygonError);
+        const bool hasPolygon = PolygonFit::Refine(polygon, face, cell, &polygonError);
         constexpr double AlphaStep = 1. / 15.;
         if (hasPolygon && polygonError.Peak <= AlphaStep)
             return polygon;
-        GlyphRegions::refine(outline, face, cell);
-        const bool fittedSides = RoundedFit::refine(outline, face, cell);
-        BorderFit::refine(outline, face, cell, fittedSides);
+        GlyphRegions::Refine(outline, face, cell);
+        const bool fittedSides = RoundedFit::Refine(outline, face, cell);
+        BorderFit::Refine(outline, face, cell, fittedSides);
         if (hasPolygon)
         {
             Polygons paths;
-            for (const auto& contour : outline) paths.push_back(ContourGeometry::flatten(contour, .12));
-            const auto curveError = PolygonCoverage(face, cell).measure(paths);
+            for (const auto& contour : outline) paths.push_back(ContourGeometry::Flatten(contour, .12));
+            const auto curveError = PolygonCoverage(face, cell).Measure(paths);
             if (curveError.Cost + AlphaStep * AlphaStep >= polygonError.Cost || curveError.Peak >= polygonError.Peak)
                 return polygon;
         }

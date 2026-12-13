@@ -11,84 +11,84 @@ namespace foundry::input
     {
         constexpr std::string_view Section = "adaptive_triggers";
 
-        std::string section(const Weapon& weapon)
+        std::string GetWeaponSection(const Weapon& weapon)
         {
             return std::format("weapon_triggers.{}", weapon.Key);
         }
 
-        std::int32_t cycle(std::int32_t value, std::int32_t step, std::int32_t count)
+        std::int32_t Cycle(std::int32_t value, std::int32_t step, std::int32_t count)
         {
             return (value + count + step % count) % count;
         }
     }
 
-    TriggerSettings::TriggerSettings(Settings& settings) :
-        m_Settings(settings)
+    TriggerSettings::TriggerSettings(Settings& store) :
+        settings(store)
     {
-        m_Enabled = m_Settings.flag(Section, "enabled", true);
-        m_CrossBreak = m_Settings.flag(Section, "kick_across_fire_point", true);
+        enabled = settings.Flag(Section, "enabled", true);
+        crossBreak = settings.Flag(Section, "kick_across_fire_point", true);
         for (std::size_t i = 0; i < WeaponCount; i++)
         {
             const TriggerProfile& defaults = Weapons[i].Defaults;
-            const std::string name = section(Weapons[i]);
+            const std::string name = GetWeaponSection(Weapons[i]);
             const auto percent = [&](std::string_view key, std::int32_t fallback)
             {
-                return static_cast<std::int32_t>(m_Settings.integer(name, key, fallback, 0, 100));
+                return static_cast<std::int32_t>(settings.Integer(name, key, fallback, 0, 100));
             };
-            TriggerProfile& profile = m_Profiles[i];
+            TriggerProfile& profile = profiles[i];
             profile.Aim = percent("aim", defaults.Aim);
             profile.Fire = percent("fire", defaults.Fire);
             profile.Recoil = percent("recoil", defaults.Recoil);
             profile.Duration = percent("duration", defaults.Duration);
             profile.AimPoint = percent("aim_point", defaults.AimPoint);
             profile.FirePoint = percent("fire_point", defaults.FirePoint);
-            profile.AimShape = static_cast<AimMode>(m_Settings.integer(name, "aim_mode", static_cast<std::int64_t>(defaults.AimShape), 0, 3));
-            profile.FireShape = static_cast<FireMode>(m_Settings.integer(name, "fire_mode", static_cast<std::int64_t>(defaults.FireShape), 0, 3));
-            profile.FollowResistance = m_Settings.flag(name, "follow_resistance", defaults.FollowResistance);
+            profile.AimShape = static_cast<AimMode>(settings.Integer(name, "aim_mode", static_cast<std::int64_t>(defaults.AimShape), 0, 3));
+            profile.FireShape = static_cast<FireMode>(settings.Integer(name, "fire_mode", static_cast<std::int64_t>(defaults.FireShape), 0, 3));
+            profile.FollowResistance = settings.Flag(name, "follow_resistance", defaults.FollowResistance);
         }
     }
 
-    void TriggerSettings::save(std::size_t weapon)
+    void TriggerSettings::Save(std::size_t weapon)
     {
-        const TriggerProfile& profile = m_Profiles[weapon];
-        const std::string name = section(Weapons[weapon]);
-        m_Settings.setInteger(name, "aim", profile.Aim);
-        m_Settings.setInteger(name, "fire", profile.Fire);
-        m_Settings.setInteger(name, "recoil", profile.Recoil);
-        m_Settings.setInteger(name, "duration", profile.Duration);
-        m_Settings.setInteger(name, "aim_point", profile.AimPoint);
-        m_Settings.setInteger(name, "fire_point", profile.FirePoint);
-        m_Settings.setInteger(name, "aim_mode", static_cast<std::int64_t>(profile.AimShape));
-        m_Settings.setInteger(name, "fire_mode", static_cast<std::int64_t>(profile.FireShape));
-        m_Settings.setFlag(name, "follow_resistance", profile.FollowResistance);
+        const TriggerProfile& profile = profiles[weapon];
+        const std::string name = GetWeaponSection(Weapons[weapon]);
+        settings.SetInteger(name, "aim", profile.Aim);
+        settings.SetInteger(name, "fire", profile.Fire);
+        settings.SetInteger(name, "recoil", profile.Recoil);
+        settings.SetInteger(name, "duration", profile.Duration);
+        settings.SetInteger(name, "aim_point", profile.AimPoint);
+        settings.SetInteger(name, "fire_point", profile.FirePoint);
+        settings.SetInteger(name, "aim_mode", static_cast<std::int64_t>(profile.AimShape));
+        settings.SetInteger(name, "fire_mode", static_cast<std::int64_t>(profile.FireShape));
+        settings.SetFlag(name, "follow_resistance", profile.FollowResistance);
     }
 
-    void TriggerSettings::reset()
+    void TriggerSettings::Reset()
     {
-        std::scoped_lock lock(m_Mutex);
-        m_CrossBreak = true;
-        m_Settings.setFlag(Section, "kick_across_fire_point", true);
-        m_Enabled = true;
-        m_Settings.setFlag(Section, "enabled", true);
+        std::scoped_lock lock(mutex);
+        crossBreak = true;
+        settings.SetFlag(Section, "kick_across_fire_point", true);
+        enabled = true;
+        settings.SetFlag(Section, "enabled", true);
         for (std::size_t i = 0; i < WeaponCount; i++)
         {
-            m_Profiles[i] = Weapons[i].Defaults;
-            save(i);
+            profiles[i] = Weapons[i].Defaults;
+            Save(i);
         }
     }
 
-    TriggerSettings::Selection TriggerSettings::selection(std::int32_t weapon) const
+    TriggerSettings::Selection TriggerSettings::GetSelection(std::int32_t weapon) const
     {
-        std::scoped_lock lock(m_Mutex);
-        TriggerProfile profile = weapon >= 0 && static_cast<std::size_t>(weapon) < WeaponCount ? m_Profiles[weapon] : TriggerProfile{};
-        profile.CrossBreak = m_CrossBreak;
-        return { profile, m_Enabled };
+        std::scoped_lock lock(mutex);
+        TriggerProfile profile = weapon >= 0 && static_cast<std::size_t>(weapon) < WeaponCount ? profiles[weapon] : TriggerProfile{};
+        profile.CrossBreak = crossBreak;
+        return { profile, enabled };
     }
 
-    std::string TriggerSettings::value(Control control, std::int32_t step)
+    std::string TriggerSettings::Value(Control control, std::int32_t step)
     {
-        std::scoped_lock lock(m_Mutex);
-        TriggerProfile& profile = m_Profiles[m_Selected];
+        std::scoped_lock lock(mutex);
+        TriggerProfile& profile = profiles[selected];
         const auto toggle = [&](bool& flag)
         {
             if (step != 0)
@@ -106,27 +106,27 @@ namespace foundry::input
         switch (control)
         {
         case Control::CrossBreak:
-            text = toggle(m_CrossBreak);
-            m_Settings.setFlag(Section, "kick_across_fire_point", m_CrossBreak);
+            text = toggle(crossBreak);
+            settings.SetFlag(Section, "kick_across_fire_point", crossBreak);
             break;
         case Control::Enabled:
-            text = toggle(m_Enabled);
-            m_Settings.setFlag(Section, "enabled", m_Enabled);
+            text = toggle(enabled);
+            settings.SetFlag(Section, "enabled", enabled);
             break;
         case Control::Weapon:
-            m_Selected = static_cast<std::size_t>(cycle(static_cast<std::int32_t>(m_Selected), step, WeaponCount));
-            text = Weapons[m_Selected].Label;
+            selected = static_cast<std::size_t>(Cycle(static_cast<std::int32_t>(selected), step, WeaponCount));
+            text = Weapons[selected].Label;
             break;
         case Control::AimMode: {
             constexpr std::string_view Names[] = { "LINEAR", "MIDPOINT DETENT", "CONSTANT", "OFF" };
-            const std::int32_t mode = cycle(static_cast<std::int32_t>(profile.AimShape), step, 4);
+            const std::int32_t mode = Cycle(static_cast<std::int32_t>(profile.AimShape), step, 4);
             profile.AimShape = static_cast<AimMode>(mode);
             text = Names[mode];
             break;
         }
         case Control::FireMode: {
             constexpr std::string_view Names[] = { "KICKBACK", "VIBRATION", "RESISTANCE", "OFF" };
-            const std::int32_t mode = cycle(static_cast<std::int32_t>(profile.FireShape), step, 4);
+            const std::int32_t mode = Cycle(static_cast<std::int32_t>(profile.FireShape), step, 4);
             profile.FireShape = static_cast<FireMode>(mode);
             text = Names[mode];
             break;
@@ -155,7 +155,7 @@ namespace foundry::input
         }
         if (step != 0 && control != Control::Weapon && control != Control::Enabled && control != Control::CrossBreak)
         {
-            save(m_Selected);
+            Save(selected);
         }
         return text;
     }

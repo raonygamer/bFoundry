@@ -25,6 +25,6 @@ namespace foundry::interface
     public:
         // Binds the strings through text, which must not use them past the device and
         // artwork: false where any was bound already.
-        static bool bind(i18n::GameText& text, const input::ActiveDevice& device, const ControllerArtwork& artwork);
+        static bool Bind(i18n::GameText& text, const input::ActiveDevice& device, const ControllerArtwork& artwork);
     };
 }

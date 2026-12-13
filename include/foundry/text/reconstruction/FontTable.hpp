@@ -11,11 +11,11 @@ namespace foundry::text
     {
     public:
         std::vector<std::uint8_t> Bytes;
-        void word(int value);
-        void wide(std::uint32_t value);
-        void tag(std::string_view name);
-        void pad();
-        void patch(std::size_t at, std::uint32_t value);
-        std::uint32_t checksum() const;
+        void Word(int value);
+        void Wide(std::uint32_t value);
+        void Tag(std::string_view name);
+        void Pad();
+        void Patch(std::size_t at, std::uint32_t value);
+        std::uint32_t GetChecksum() const;
     };
 }

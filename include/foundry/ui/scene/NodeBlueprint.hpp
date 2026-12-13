@@ -17,7 +17,7 @@ namespace foundry::ui::scene
         virtual ~NodeBlueprint() = default;
 
         // Builds it as parent's last child, and gives its node.
-        virtual NodeID construct(NodeTree& tree, NodeID parent) const = 0;
+        virtual NodeID Construct(NodeTree& tree, NodeID parent) const = 0;
 
     protected:
         NodeBlueprint() = default;

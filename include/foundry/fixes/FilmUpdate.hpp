@@ -25,19 +25,19 @@ namespace foundry::fixes
     public:
         using Handler = std::function<void(black::FrontEndState&)>;
 
-        explicit FilmUpdate(bjit::guest::Machine& recompiler);
+        explicit FilmUpdate(bjit::guest::Machine& machine);
         FilmUpdate(const FilmUpdate&) = delete;
         FilmUpdate& operator=(const FilmUpdate&) = delete;
 
         // Runs handler each update, after those added before it; false, and never runs it,
         // where the game's code is not as the hook expects, which needs names. Added before
         // the title runs, and outlived by what it runs.
-        bool add(std::string_view needs, Handler handler);
+        bool Add(std::string_view needs, Handler handler);
 
     private:
-        std::vector<Handler> m_Handlers;
-        bool m_Present = false;
+        std::vector<Handler> handlers;
+        bool present = false;
         // Last, so that its hook goes first.
-        hooks::OwnedHookGroup m_Hooks;
+        hooks::OwnedHookGroup hooks;
     };
 }

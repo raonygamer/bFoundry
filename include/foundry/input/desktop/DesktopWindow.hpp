@@ -43,103 +43,103 @@ namespace foundry::input
     class FOUNDRY_API DesktopWindow
     {
     public:
-        DesktopWindow(runner::Input& input, ActiveDevice& device, DesktopKeys& keys, KeyboardPad& pad) noexcept;
+        DesktopWindow(runner::Input& hostInput, ActiveDevice& activeDevice, DesktopKeys& desktopKeys, KeyboardPad& keyboardPad) noexcept;
         ~DesktopWindow();
         DesktopWindow(const DesktopWindow&) = delete;
         DesktopWindow& operator=(const DesktopWindow&) = delete;
 
         // Takes in what the mouse did, and lets go of everything as the window loses the
         // focus.
-        void poll();
+        void Poll();
 
-        PortContext context(std::uint32_t port) const;
+        PortContext Context(std::uint32_t port) const;
 
         // Whether a menu takes the input, as the menus set it each frame they run; it lapses
         // where they stop.
-        void setMenu(bool menu);
-        bool menu() const noexcept;
+        void SetMenu(bool inMenu);
+        bool IsMenu() const noexcept;
 
         // Whether an options screen captures a key or button, which the pointer and the
         // wheel then leave alone.
-        void setInputReserved(bool reserved) noexcept
+        void SetInputReserved(bool reserve) noexcept
         {
-            m_Reserved.store(reserved, std::memory_order_relaxed);
+            reserved.store(reserve, std::memory_order_relaxed);
         }
 
-        bool inputReserved() const noexcept
+        bool IsInputReserved() const noexcept
         {
-            return m_Reserved.load(std::memory_order_relaxed);
+            return reserved.load(std::memory_order_relaxed);
         }
 
         // The mouse's motion since the camera last took it, in counts; none where the camera
         // had not taken it lately, which drops what came before, or the mouse did not move.
         // Taking it keeps the view turning with the mouse.
-        std::optional<std::pair<float, float>> take();
+        std::optional<std::pair<float, float>> Take();
 
         // While diverted, the motion the camera takes turns nothing: it is kept for
-        // takeDiverted instead, as the debug overlay's free camera flies by it.
-        void setDiverted(bool diverted);
+        // TakeDiverted instead, as the debug overlay's free camera flies by it.
+        void SetDiverted(bool divert);
 
-        bool diverted() const noexcept
+        bool IsDiverted() const noexcept
         {
-            return m_Diverted.load(std::memory_order_relaxed);
+            return diverted.load(std::memory_order_relaxed);
         }
 
         // The motion diverted since this was last called, in counts.
-        std::pair<float, float> takeDiverted();
+        std::pair<float, float> TakeDiverted();
 
         // The wheel's notches over the menus since this was last called.
-        std::int32_t takeWheel() noexcept
+        std::int32_t TakeWheel() noexcept
         {
-            return m_Wheel.exchange(0, std::memory_order_relaxed);
+            return wheel.exchange(0, std::memory_order_relaxed);
         }
 
         // Where the pointer is over the picture, from 0 to 1, while it shows over a menu, and
         // whether the left button is held.
-        std::optional<std::array<float, 2>> visible(bool& down) const;
+        std::optional<std::array<float, 2>> Visible(bool& down) const;
 
         // Whether the left button is held and played, as a click to skip a film.
-        bool leftMouse() const;
+        bool IsLeftMouseHeld() const;
 
         // While on, what the keys type is gathered and the bindings let go.
-        void setTextEntry(bool on);
+        void SetTextEntry(bool on);
 
-        bool textEntry() const noexcept
+        bool IsTextEntry() const noexcept
         {
-            return m_Text.load(std::memory_order_relaxed);
+            return text.load(std::memory_order_relaxed);
         }
 
-        std::optional<char32_t> takeText();
+        std::optional<char32_t> TakeText();
 
     private:
         using Clock = std::chrono::steady_clock;
 
         // Whether the camera took the mouse's motion lately.
-        bool relativeMode() const noexcept;
-        bool active() const noexcept;
+        bool IsRelativeMode() const noexcept;
+        bool IsActive() const noexcept;
         // Lets go of what is held and gathered.
-        void release();
+        void Release();
         // Captures the pointer in play and shows it over the menus.
-        void applyCursor();
+        void ApplyCursor();
 
-        runner::Input& m_Input;
-        ActiveDevice& m_Device;
-        DesktopKeys& m_Keys;
-        KeyboardPad& m_Pad;
-        std::atomic<bool> m_Menu = false;
-        std::atomic<bool> m_Reserved = false;
-        std::atomic<bool> m_Text = false;
-        std::atomic<bool> m_Diverted = false;
-        float m_DivertedX = 0.f;
-        float m_DivertedY = 0.f;
-        std::atomic<std::int32_t> m_Wheel = 0;
-        std::atomic<Clock::rep> m_LastRelative = 0;
-        std::atomic<Clock::rep> m_LastMenu = 0;
+        runner::Input& input;
+        ActiveDevice& device;
+        DesktopKeys& keys;
+        KeyboardPad& pad;
+        std::atomic<bool> menu = false;
+        std::atomic<bool> reserved = false;
+        std::atomic<bool> text = false;
+        std::atomic<bool> diverted = false;
+        float divertedX = 0.f;
+        float divertedY = 0.f;
+        std::atomic<std::int32_t> wheel = 0;
+        std::atomic<Clock::rep> lastRelative = 0;
+        std::atomic<Clock::rep> lastMenu = 0;
 
-        std::mutex m_Mutex;
-        float m_MotionX = 0.f;
-        float m_MotionY = 0.f;
-        std::uint32_t m_Buttons = 0;
-        bool m_Focused = false;
+        std::mutex mutex;
+        float motionX = 0.f;
+        float motionY = 0.f;
+        std::uint32_t buttons = 0;
+        bool focused = false;
     };
 }

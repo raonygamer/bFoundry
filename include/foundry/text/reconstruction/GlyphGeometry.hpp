@@ -10,7 +10,7 @@ namespace foundry::text
     {
     public:
         GlyphGeometry(const BitmapFace& face, GlyphCell cell);
-        bool contains(double x, double y) const;
+        bool Contains(double x, double y) const;
 
     private:
         struct Texel
@@ -19,14 +19,14 @@ namespace foundry::text
             double Confidence = {};
             EdgeFit Edge;
 
-            bool mixed() const
+            bool IsMixed() const
             {
                 return Coverage > 0. && Coverage < 1.;
             }
         };
 
-        CoverageField m_Coverage;
-        int m_Stride;
-        std::vector<Texel> m_Texels;
+        CoverageField coverage;
+        int stride;
+        std::vector<Texel> texels;
     };
 }

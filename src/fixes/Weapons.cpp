@@ -27,7 +27,7 @@ namespace foundry::fixes
 {
     namespace
     {
-        // WeaponInstance::updateFire, the weapon its first argument; the other seven are not
+        // WeaponInstance::UpdateFire, the weapon its first argument; the other seven are not
         // known yet. Its returns, ret 0x20, which show it is the function the hook expects.
         using UpdateFire = void(GPointer<black::WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
         constexpr std::array<game::CodeSite, 5> FireReturns = { {
@@ -71,16 +71,16 @@ namespace foundry::fixes
             std::uint32_t Reserve = 0;
 
             explicit Discharge(const black::WeaponInstance& weapon) :
-                Primary(weapon.Primary.get()),
-                Secondary(weapon.Secondary.get()),
+                Primary(weapon.Primary.Get()),
+                Secondary(weapon.Secondary.Get()),
                 Rounds(weapon.Primary ? weapon.Primary->Rounds : 0),
                 Reserve(weapon.Secondary ? weapon.Secondary->Reserve : 0)
             {
             }
 
-            bool occurred(const black::WeaponInstance& weapon) const
+            bool HasOccurred(const black::WeaponInstance& weapon) const
             {
-                return (Primary && Primary == weapon.Primary.get() && Primary->Rounds + 1 == Rounds) || (Secondary && Secondary == weapon.Secondary.get() && Reserve != 0 && Secondary->Reserve == Reserve - 1);
+                return (Primary && Primary == weapon.Primary.Get() && Primary->Rounds + 1 == Rounds) || (Secondary && Secondary == weapon.Secondary.Get() && Reserve != 0 && Secondary->Reserve == Reserve - 1);
             }
         };
 
@@ -93,8 +93,8 @@ namespace foundry::fixes
             std::optional<Discharge> Shot;
         };
 
-        std::mutex s_EventsMutex;
-        WeaponEvents* s_Events = nullptr;
+        std::mutex EventsMutex;
+        WeaponEvents* Events = nullptr;
 
         struct Animation
         {
@@ -110,61 +110,61 @@ namespace foundry::fixes
             std::array<float, 2> Gains = {};
         };
 
-        thread_local Sway s_Sway;
+        thread_local Sway HeldSway;
         // Whether the local player's weapon went back to idle within a console step of a
         // shot, which then may not fire again before its wait is over.
-        std::atomic<bool> s_IdleEarly = false;
+        std::atomic<bool> IdleEarly = false;
 
-        bool local(const black::Character* player)
+        bool IsLocal(const black::Character* player)
         {
-            const black::World* world = black::World::get();
+            const black::World* world = black::World::Get();
             return world && player && player == &world->Local;
         }
 
         // Whether weapon is the local player's, in hand.
-        bool inHand(const black::WeaponInstance& weapon)
+        bool InHand(const black::WeaponInstance& weapon)
         {
-            const black::Character* owner = weapon.Owner ? weapon.Owner.get() : nullptr;
-            return local(owner) && owner->Weapon.get() == &weapon;
+            const black::Character* owner = weapon.Owner ? weapon.Owner.Get() : nullptr;
+            return IsLocal(owner) && owner->Weapon.Get() == &weapon;
         }
 
-        Fire startFire(GPointer<black::WeaponInstance> weapon)
+        Fire StartFire(GPointer<black::WeaponInstance> weapon)
         {
-            const black::World* world = black::World::get();
+            const black::World* world = black::World::Get();
             if (!weapon || !world)
             {
                 return {};
             }
-            Fire fire = { weapon.get(), weapon->Wait, world->Timer.Delta, std::nullopt };
-            if (inHand(*weapon))
+            Fire fire = { weapon.Get(), weapon->Wait, world->Timer.Delta, std::nullopt };
+            if (InHand(*weapon))
             {
                 fire.Shot.emplace(*weapon);
             }
             return fire;
         }
 
-        void finishFire(const Fire& fire)
+        void FinishFire(const Fire& fire)
         {
             black::WeaponInstance* weapon = fire.Weapon;
             if (!weapon)
             {
                 return;
             }
-            if (fire.Shot && fire.Shot->occurred(*weapon))
+            if (fire.Shot && fire.Shot->HasOccurred(*weapon))
             {
-                std::scoped_lock lock(s_EventsMutex);
-                if (s_Events)
+                std::scoped_lock lock(EventsMutex);
+                if (Events)
                 {
-                    s_Events->shot(*weapon, weapon->Wait);
+                    Events->Shot(*weapon, weapon->Wait);
                 }
             }
-            if (black::Character* owner = weapon->Owner.get(); weapon->Owner && local(owner))
+            if (black::Character* owner = weapon->Owner.Get(); weapon->Owner && IsLocal(owner))
             {
                 if (weapon->State != 1 || weapon->Wait != fire.Wait)
                 {
-                    s_IdleEarly.store(false, std::memory_order_relaxed);
+                    IdleEarly.store(false, std::memory_order_relaxed);
                 }
-                else if (s_IdleEarly.load(std::memory_order_relaxed))
+                else if (IdleEarly.load(std::memory_order_relaxed))
                 {
                     owner->FireRequest = 0;
                 }
@@ -172,11 +172,11 @@ namespace foundry::fixes
             if (weapon->Wait != fire.Wait)
             {
                 const float rest = fire.Wait <= 0.f && fire.Wait > -fire.Delta ? fire.Wait : -fire.Delta;
-                weapon->Wait = FrameClock::wholeFrames(weapon->Wait, rest);
+                weapon->Wait = FrameClock::WholeFrames(weapon->Wait, rest);
             }
         }
 
-        bool isShot(const char (&name)[13])
+        bool IsShot(const char (&name)[13])
         {
             const std::string_view clip(name, std::find(name, name + sizeof(name), '\0'));
             return std::ranges::any_of(ShotAnimations, [clip](std::string_view suffix)
@@ -185,27 +185,27 @@ namespace foundry::fixes
             });
         }
 
-        Animation startAnimation(GPointer<black::AnimationController> controller)
+        Animation StartAnimation(GPointer<black::AnimationController> controller)
         {
-            if (controller && controller->Owner && local(controller->Owner.get()) && controller->Clip)
+            if (controller && controller->Owner && IsLocal(controller->Owner.Get()) && controller->Clip)
             {
-                return { controller.get(), controller->Clip.get(), controller->Previous ? controller->Previous.get() : nullptr, controller->Clip->FadeSlot };
+                return { controller.Get(), controller->Clip.Get(), controller->Previous ? controller->Previous.Get() : nullptr, controller->Clip->FadeSlot };
             }
             return {};
         }
 
         // A new animation started within a console step: an idle one holds the trigger
         // until the weapon may fire again, and the firing loop it replaces fades out.
-        void finishAnimation(const Animation& animation)
+        void FinishAnimation(const Animation& animation)
         {
-            if (!animation.Controller || animation.Clip->FadeSlot == animation.Slot || FrameClock::share() >= 1.f)
+            if (!animation.Controller || animation.Clip->FadeSlot == animation.Slot || FrameClock::GetShare() >= 1.f)
             {
                 return;
             }
-            const black::WeaponInstance* weapon = animation.Controller->Owner->Weapon ? animation.Controller->Owner->Weapon.get() : nullptr;
-            if (weapon && weapon->State == 1 && !isShot(animation.Controller->Name))
+            const black::WeaponInstance* weapon = animation.Controller->Owner->Weapon ? animation.Controller->Owner->Weapon.Get() : nullptr;
+            if (weapon && weapon->State == 1 && !IsShot(animation.Controller->Name))
             {
-                s_IdleEarly.store(true, std::memory_order_relaxed);
+                IdleEarly.store(true, std::memory_order_relaxed);
             }
             const black::AnimationClip* previous = animation.Previous;
             if (previous && previous->Type == LoopAnimation && previous->Hash == black::AnimationClip::FireLoop && animation.Slot >= 0 &&
@@ -224,62 +224,62 @@ namespace foundry::fixes
 
         static_assert(offsetof(HoldSoundFrame, Seconds) == 8);
 
-        void holdSound(bjit::hook::InstructionContext& context)
+        void OnHoldSound(bjit::hook::InstructionContext& context)
         {
-            const black::World* world = black::World::get();
+            const black::World* world = black::World::Get();
             if (!world)
             {
                 return;
             }
             float& seconds = bjit::guest::ToPointer<HoldSoundFrame>(context.GetRegister(bjit::guest::Register::ESP))->Seconds;
-            seconds = FrameClock::wholeFrames(seconds, world->Timer.Delta);
+            seconds = FrameClock::WholeFrames(seconds, world->Timer.Delta);
         }
 
-        void zoom(bjit::hook::InstructionContext& context)
+        void OnZoom(bjit::hook::InstructionContext& context)
         {
             auto* weapon = bjit::guest::ToPointer<black::WeaponInstance>(context.GetRegister(bjit::guest::Register::ECX));
-            const black::Character* owner = weapon->Owner ? weapon->Owner.get() : nullptr;
+            const black::Character* owner = weapon->Owner ? weapon->Owner.Get() : nullptr;
             const float old = owner ? owner->Zoom : 0.f;
             float& next = context.GetXMM(0).F32[0];
             if (!(old > 0.f))
             {
                 return;
             }
-            const float share = FrameClock::share();
+            const float share = FrameClock::GetShare();
             if (next != old)
             {
                 next = !weapon->Aiming && old > 1.f ? 1.f + (old - 1.f) * std::pow((next - 1.f) / (old - 1.f), share) : old * std::pow(next / old, share);
             }
-            if (inHand(*weapon))
+            if (InHand(*weapon))
             {
-                std::scoped_lock lock(s_EventsMutex);
-                if (s_Events)
+                std::scoped_lock lock(EventsMutex);
+                if (Events)
                 {
-                    s_Events->zoom(*weapon, old, next, share);
+                    Events->Zoom(*weapon, old, next, share);
                 }
             }
         }
 
-        void recoil(bjit::hook::InstructionContext& context)
+        void OnRecoil(bjit::hook::InstructionContext& context)
         {
             float& kept = context.GetXMM(0).F32[0];
-            kept = std::pow(kept, FrameClock::share());
+            kept = std::pow(kept, FrameClock::GetShare());
         }
 
-        void beginSway(bjit::hook::InstructionContext& context)
+        void OnBeginSway(bjit::hook::InstructionContext& context)
         {
             auto* motion = bjit::guest::ToPointer<black::WeaponMotion>(context.GetRegister(bjit::guest::Register::EAX));
-            s_Sway = { motion, motion->Sway };
-            const float share = FrameClock::share();
+            HeldSway = { motion, motion->Sway };
+            const float share = FrameClock::GetShare();
             for (float& gain : motion->Sway)
             {
                 gain = 1.f - std::pow(1.f - gain, share);
             }
         }
 
-        void endSway(bjit::hook::InstructionContext&)
+        void OnEndSway(bjit::hook::InstructionContext&)
         {
-            if (const Sway sway = std::exchange(s_Sway, {}); sway.Motion)
+            if (const Sway sway = std::exchange(HeldSway, {}); sway.Motion)
             {
                 sway.Motion->Sway = sway.Gains;
             }
@@ -290,44 +290,44 @@ namespace foundry::fixes
         constexpr game::CodeSite ReloadBlur = { 0x0017B31C, "F3 0F 10 0D ? ? ? ? 0F 57 D2 F3 0F 59 C1" };
 
         // The blur holds for the clip's frames at the console's frame rate, not this frame's.
-        void holdReloadBlur(bjit::hook::InstructionContext& context)
+        void HoldReloadBlur(bjit::hook::InstructionContext& context)
         {
             const auto* clip = bjit::guest::ToPointer<const black::AnimationClip>(context.GetRegister(bjit::guest::Register::ECX));
-            context.GetXMM(0).F32[0] = clip->Frames * FrameClock::retailSeconds();
+            context.GetXMM(0).F32[0] = clip->Frames * FrameClock::GetRetailSeconds();
         }
     }
 
-    void timeWeaponsInFrameTime(HookGroup& hooks)
+    void TimeWeaponsInFrameTime(HookGroup& hooks)
     {
-        if (!black::WeaponInstance::updateFire || !black::AnimationController::update)
+        if (!black::WeaponInstance::UpdateFire || !black::AnimationController::Update)
         {
-            Logger::warn("fixes: weapon timing disabled: updates not found");
+            Logger::Warn("fixes: weapon timing disabled: updates not found");
             return;
         }
         constexpr std::array Sites = { FireReturns[0], FireReturns[1], FireReturns[2], FireReturns[3], FireReturns[4], AnimateReturns[0], AnimateReturns[1], AnimateReturns[2], HoldSound, Zoom, Recoil, BeginSway, EndSway, ReloadBlur };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "weapons' timing", Sites))
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "weapons' timing", Sites))
         {
             return;
         }
         // Where the update does not return, the hook ends with it, and nothing is finished.
-        hooks.hookFunction(black::WeaponInstance::updateFire, [](GOriginal<UpdateFire>& original, GPointer<black::WeaponInstance> weapon, auto... rest)
+        hooks.HookFunction(black::WeaponInstance::UpdateFire, [](GOriginal<UpdateFire>& original, GPointer<black::WeaponInstance> weapon, auto... rest)
         {
-            const Fire fire = startFire(weapon);
+            const Fire fire = StartFire(weapon);
             original(weapon, rest...);
-            finishFire(fire);
+            FinishFire(fire);
         });
-        hooks.hookFunction(black::AnimationController::update, [](GOriginal<UpdateAnimation>& original, GPointer<black::AnimationController> controller)
+        hooks.HookFunction(black::AnimationController::Update, [](GOriginal<UpdateAnimation>& original, GPointer<black::AnimationController> controller)
         {
-            const Animation animation = startAnimation(controller);
+            const Animation animation = StartAnimation(controller);
             original(controller);
-            finishAnimation(animation);
+            FinishAnimation(animation);
         });
-        hooks.hookInstruction(HoldSound.Address, &holdSound);
-        hooks.hookInstruction(Zoom.Address, &zoom);
-        hooks.hookInstruction(Recoil.Address, &recoil);
-        hooks.hookInstruction(BeginSway.Address, &beginSway);
-        hooks.hookInstruction(EndSway.Address, &endSway);
-        hooks.hookInstruction(ReloadBlur.Address, &holdReloadBlur);
+        hooks.HookInstruction(HoldSound.Address, &OnHoldSound);
+        hooks.HookInstruction(Zoom.Address, &OnZoom);
+        hooks.HookInstruction(Recoil.Address, &OnRecoil);
+        hooks.HookInstruction(BeginSway.Address, &OnBeginSway);
+        hooks.HookInstruction(EndSway.Address, &OnEndSway);
+        hooks.HookInstruction(ReloadBlur.Address, &HoldReloadBlur);
     }
 
     namespace
@@ -335,24 +335,24 @@ namespace foundry::fixes
         // The player's movement, its speed per step in XMM1: comiss xmm1, xmm0.
         constexpr game::CodeSite Movement = { 0x001CC672, "0F 2F C8 0F 57 D2 76 10 8D 4C 24 1C" };
 
-        void move(bjit::hook::InstructionContext& context)
+        void Move(bjit::hook::InstructionContext& context)
         {
-            context.GetXMM(1).F32[0] *= FrameClock::share();
+            context.GetXMM(1).F32[0] *= FrameClock::GetShare();
         }
     }
 
-    void movePlayerInFrameTime(HookGroup& hooks)
+    void MovePlayerInFrameTime(HookGroup& hooks)
     {
         constexpr std::array Sites = { Movement };
-        if (game::present(game::CodeSearch(*runner().Recompiler), "the player's movement", Sites))
+        if (game::Present(game::CodeSearch(*GetRunner().Machine), "the player's movement", Sites))
         {
-            hooks.hookInstruction(Movement.Address, &move);
+            hooks.HookInstruction(Movement.Address, &Move);
         }
     }
 
-    void setWeaponEvents(WeaponEvents* events)
+    void SetWeaponEvents(WeaponEvents* events)
     {
-        std::scoped_lock lock(s_EventsMutex);
-        s_Events = events;
+        std::scoped_lock lock(EventsMutex);
+        Events = events;
     }
 }

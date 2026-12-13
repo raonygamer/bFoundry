@@ -33,101 +33,101 @@ namespace foundry::interface
         // The longest a menu is kept shown between two of its pages.
         constexpr std::chrono::milliseconds LongestBridge(500);
 
-        GPointer<apt::CIH> firstMovie()
+        GPointer<apt::CIH> GetFirstMovie()
         {
-            const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current();
+            const GPointer<apt::AnimationPool> pool = apt::AnimationPool::GetCurrent();
             const GPointer<apt::CIH> head = pool && pool->Levels ? *pool->Levels : nullptr;
             const GPointer<apt::CIH> first = head ? GPointer<apt::CIH>(head->Next) : nullptr;
-            return first && first->Value.type() == apt::ValueType::CharacterAnimationInst ? first : nullptr;
+            return first && first->Value.GetType() == apt::ValueType::CharacterAnimationInst ? first : nullptr;
         }
     }
 
-    Interface::Interface(bjit::guest::Machine& recompiler, PromptAtlas& atlas, ui::FrameEnd& frameEnd) :
-        m_Inline(atlas),
-        m_Canvas(atlas, m_HUD),
-        m_MenuArtwork(atlas, m_Geometry),
-        m_Legends(m_MenuArtwork),
-        m_Surface(m_Canvas, atlas, m_HUD),
-        m_Hooks(recompiler)
+    Interface::Interface(bjit::guest::Machine& machine, PromptAtlas& atlas, ui::FrameEnd& frameEnd) :
+        inlineRenderer(atlas),
+        canvas(atlas, hud),
+        menuArtwork(atlas, geometry),
+        legends(menuArtwork),
+        surface(canvas, atlas, hud),
+        hooks(machine)
     {
-        installMenus();
-        installDrawing();
-        const bool placed = m_HUD.install(m_Hooks);
+        InstallMenus();
+        InstallDrawing();
+        const bool placed = hud.Install(hooks);
         if (!placed)
         {
-            Logger::warn("interface: HUD placement disabled");
+            Logger::Warn("interface: HUD placement disabled");
         }
         // Its artwork is drawn through the HUD's batches.
-        if (!placed || !m_Inline.install(m_Hooks, m_HUD))
+        if (!placed || !inlineRenderer.Install(hooks, hud))
         {
-            Logger::warn("interface: inline prompt artwork disabled");
+            Logger::Warn("interface: inline prompt artwork disabled");
         }
         // It follows the player's HUD as placed.
-        if (!placed || !m_Surface.install(frameEnd))
+        if (!placed || !surface.Install(frameEnd))
         {
-            Logger::warn("interface: control surface disabled");
+            Logger::Warn("interface: control surface disabled");
         }
     }
 
-    void Interface::installMenus()
+    void Interface::InstallMenus()
     {
         constexpr std::array Sites = { Advance };
-        if (!black::AptAdvance || !apt::CIH::measureBounds || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' timing and layout", Sites))
+        if (!black::AptAdvance || !apt::CIH::MeasureBounds || !game::Present(game::CodeSearch(*GetRunner().Machine), "the menus' timing and layout", Sites))
         {
-            Logger::warn("interface: menu timing and layout disabled");
+            Logger::Warn("interface: menu timing and layout disabled");
             return;
         }
-        m_Hooks.hookInstruction(Advance.Address, [this](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(Advance.Address, [this](bjit::hook::InstructionContext& context)
         {
             const auto* frontEnd = bjit::guest::ToPointer<const black::FrontEnd>(context.GetRegister(bjit::guest::Register::EBP));
             std::uint32_t& elapsed = context.GetRegister(bjit::guest::Register::ECX);
-            elapsed = m_Timing.advance(*frontEnd, elapsed, black::AptAdvance.function());
+            elapsed = timing.Advance(*frontEnd, elapsed, black::AptAdvance.GetFunction());
         });
         // After each of Apt's steps, wherever the front end takes it, as a page plays in and
         // out as well as while it runs.
         // Keeps everything: its code converts into XMM0 before anything else writes it, which
         // reads as taking it.
-        m_Hooks.hookFunction(black::AptAdvance, [this](bjit::guest::CallFrame& frame)
+        hooks.HookFunction(black::AptAdvance, [this](bjit::guest::CallFrame& frame)
         {
             frame.CallOriginal();
-            layOut();
+            LayOut();
         }, bjit::guest::BindingTraits{});
-        m_Timed = true;
+        timed = true;
     }
 
-    void Interface::installDrawing()
+    void Interface::InstallDrawing()
     {
         constexpr std::array Sites = { Display };
-        if (!black::AptDisplay || !game::present(game::CodeSearch(*runner().Recompiler), "the menus' motion", Sites))
+        if (!black::AptDisplay || !game::Present(game::CodeSearch(*GetRunner().Machine), "the menus' motion", Sites))
         {
             return;
         }
-        m_Hooks.hookFunction(black::AptDisplay, [this](bjit::guest::CallFrame& frame)
+        hooks.HookFunction(black::AptDisplay, [this](bjit::guest::CallFrame& frame)
         {
-            draw(frame);
+            Draw(frame);
         });
     }
 
-    void Interface::setInput(input::Controls& controls, const i18n::Captions& captions) noexcept
+    void Interface::SetInput(input::Controls& controls, const i18n::Captions& captions) noexcept
     {
-        m_Legends.setInput(&controls.artwork(), &controls.device());
-        m_Surface.setInput(&controls, &captions);
+        legends.SetInput(&controls.GetArtwork(), &controls.GetDevice());
+        surface.SetInput(&controls, &captions);
     }
 
-    void Interface::layOut()
+    void Interface::LayOut()
     {
-        const GPointer<apt::CIH> root = ui::MenuScript::root();
-        const GPointer<apt::CIH> main = root ? root->child("Main") : nullptr;
-        if (!main || !main->character())
+        const GPointer<apt::CIH> root = ui::MenuScript::GetRoot();
+        const GPointer<apt::CIH> main = root ? root->Child("Main") : nullptr;
+        if (!main || !main->GetCharacter())
         {
             return;
         }
-        const ui::animation::MenuFrame frame = { root, main, m_Script, m_Geometry };
-        MenuRails::place(frame);
-        m_Animation.layout(frame, MenuTiming::animations(), true);
+        const ui::animation::MenuFrame frame = { root, main, script, geometry };
+        MenuRails::Place(frame);
+        animation.Layout(frame, MenuTiming::HasAnimations(), true);
     }
 
-    void Interface::bridge(bool menu, bool page)
+    void Interface::Bridge(bool menu, bool page)
     {
         // Between one page's movie and the next, the menu has nothing to draw while the next
         // loads, which would flash what is behind it: the page before stays shown until the
@@ -135,38 +135,38 @@ namespace foundry::interface
         using Clock = std::chrono::steady_clock;
         if (!menu)
         {
-            m_PageShown = {};
+            pageShown = {};
         }
         else if (page)
         {
-            m_PageShown = Clock::now();
+            pageShown = Clock::now();
         }
-        else if (m_PageShown != Clock::time_point{} && Clock::now() - m_PageShown < LongestBridge)
+        else if (pageShown != Clock::time_point{} && Clock::now() - pageShown < LongestBridge)
         {
-            if (runner::Presentation* const presentation = runner().Presentation)
+            if (runner::Presentation* const presentation = GetRunner().Presentation)
             {
-                presentation->repeatFrame();
+                presentation->RepeatFrame();
             }
         }
     }
 
-    void Interface::draw(bjit::guest::CallFrame& frame)
+    void Interface::Draw(bjit::guest::CallFrame& frame)
     {
         if (frame.GetReturnAddress() != bjit::guest::Address{ DisplayReturn })
         {
             frame.CallOriginal();
             return;
         }
-        if (m_MenusHidden && m_MenusHidden())
+        if (menusHidden && menusHidden())
         {
             return;
         }
-        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
-        const bool menu = frontEnd && !frontEnd->page().empty();
-        const GPointer<apt::AnimationPool> pool = apt::AnimationPool::current();
-        const GPointer<apt::CIH> first = firstMovie();
-        const GPointer<apt::CIH> loading = pool && !menu ? pool->level(apt::AnimationPool::LoadingLevel) : nullptr;
-        const GPointer<apt::CIH> page = pool ? pool->level(apt::AnimationPool::MenuLevel) : nullptr;
+        const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
+        const bool menu = frontEnd && !frontEnd->GetPage().empty();
+        const GPointer<apt::AnimationPool> pool = apt::AnimationPool::GetCurrent();
+        const GPointer<apt::CIH> first = GetFirstMovie();
+        const GPointer<apt::CIH> loading = pool && !menu ? pool->Level(apt::AnimationPool::LoadingLevel) : nullptr;
+        const GPointer<apt::CIH> page = pool ? pool->Level(apt::AnimationPool::MenuLevel) : nullptr;
         ui::animation::MovieInterpolation::Draw draw;
         if (loading)
         {
@@ -186,26 +186,26 @@ namespace foundry::interface
         }
         draw.FirstMovie = menu ? first : nullptr;
         draw.Tick = *black::aptTick;
-        if (const GPointer<const apt::Character> character = first ? first->character() : nullptr)
+        if (const GPointer<const apt::Character> character = first ? first->GetCharacter() : nullptr)
         {
             draw.Interval = character->FrameMilliseconds;
             draw.Remainder = bjit::guest::Load<std::uint32_t>(first->Data + MovieRemainder);
         }
-        m_Interpolation.begin(draw);
-        bridge(menu, page != nullptr);
+        interpolation.Begin(draw);
+        Bridge(menu, page != nullptr);
         // The footers' glyphs, laid out as the page shows now, drawn within the movies' pass;
         // only while a page is current, as the movie's clips are no menu's otherwise.
-        const bool footers = menu && page && m_Canvas.available();
+        const bool footers = menu && page && canvas.IsAvailable();
         if (footers)
         {
-            m_Legends.decorate(page);
-            m_MenuArtwork.capture(page, 1.f);
+            legends.Decorate(page);
+            menuArtwork.Capture(page, 1.f);
         }
         frame.CallOriginal();
         if (footers)
         {
-            m_MenuArtwork.draw(m_Canvas);
+            menuArtwork.Draw(canvas);
         }
-        m_Interpolation.end();
+        interpolation.End();
     }
 }

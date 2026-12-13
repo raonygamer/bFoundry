@@ -4,7 +4,7 @@
 
 namespace foundry::text
 {
-    std::vector<GlyphCell> GlyphRegions::separate(const BitmapFace& face, GlyphCell cell)
+    std::vector<GlyphCell> GlyphRegions::Separate(const BitmapFace& face, GlyphCell cell)
     {
         // Retain even the faintest edge samples when finding connected ink.
         std::vector<std::uint8_t> ink(cell.W * cell.H);
@@ -58,11 +58,11 @@ namespace foundry::text
         return regions;
     }
 
-    void GlyphRegions::refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
+    void GlyphRegions::Refine(Outline& outline, const BitmapFace& face, GlyphCell cell)
     {
         if (outline.size() < 2 || outline.size() > 16 || cell.W > 64 || cell.H > 64)
             return;
-        const auto regions = separate(face, cell);
+        const auto regions = Separate(face, cell);
         if (regions.size() < 2 || regions.size() > outline.size())
             return;
 
@@ -102,7 +102,7 @@ namespace foundry::text
                     point.Y -= top;
                 }
             }
-            if (!PolygonFit::refine(part, face, region))
+            if (!PolygonFit::Refine(part, face, region))
                 continue;
             for (std::size_t j = 0; j < part.size(); ++j)
             {

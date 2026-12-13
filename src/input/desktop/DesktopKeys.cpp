@@ -152,7 +152,7 @@ namespace foundry::input
             { 0x38, '/' },
         };
 
-        bool sameName(std::string_view a, std::string_view b) noexcept
+        bool SameName(std::string_view a, std::string_view b) noexcept
         {
             return std::ranges::equal(a, b, [](unsigned char x, unsigned char y)
             {
@@ -160,52 +160,52 @@ namespace foundry::input
             });
         }
 
-        bool letterOrDigit(KeyCode key) noexcept
+        bool IsLetterOrDigit(KeyCode key) noexcept
         {
             return key >= 0x04 && key <= 0x27;
         }
     }
 
-    DesktopKeys::DesktopKeys(runner::Input& input, const ActiveDevice& device) noexcept :
-        m_Input(input),
-        m_Device(device)
+    DesktopKeys::DesktopKeys(runner::Input& hostInput, const ActiveDevice& activeDevice) noexcept :
+        input(hostInput),
+        device(activeDevice)
     {
     }
 
-    KeyCode DesktopKeys::code(std::string_view name) noexcept
+    KeyCode DesktopKeys::Code(std::string_view name) noexcept
     {
         const auto found = std::ranges::find_if(Names, [&](const KeyName& key)
         {
-            return sameName(key.Name, name);
+            return SameName(key.Name, name);
         });
         return found != std::end(Names) ? found->Key : 0;
     }
 
-    std::string_view DesktopKeys::name(KeyCode key) noexcept
+    std::string_view DesktopKeys::Name(KeyCode key) noexcept
     {
         const auto found = std::ranges::find(Names, key, &KeyName::Key);
         return found != std::end(Names) ? found->Name : std::string_view();
     }
 
-    bool DesktopKeys::mouse(KeyCode key) noexcept
+    bool DesktopKeys::IsMouse(KeyCode key) noexcept
     {
-        return (key >= keys::LeftButton && key <= keys::ForwardButton) || wheel(key);
+        return (key >= keys::LeftButton && key <= keys::ForwardButton) || IsWheel(key);
     }
 
-    std::string DesktopKeys::label(KeyCode key) const
+    std::string DesktopKeys::Label(KeyCode key) const
     {
-        const std::string_view named = name(key);
+        const std::string_view named = Name(key);
         if (named.empty())
         {
             return {};
         }
-        const char32_t typed = key < keys::MouseKeys ? m_Input.keyCharacter(static_cast<runner::KeyPosition>(key)) : 0;
+        const char32_t typed = key < keys::MouseKeys ? input.KeyCharacter(static_cast<runner::KeyPosition>(key)) : 0;
         if (typed <= U' ' || typed >= 0x7F)
         {
             return std::string(named);
         }
         const char character = static_cast<char>(typed);
-        if (letterOrDigit(key))
+        if (IsLetterOrDigit(key))
         {
             return std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(character))));
         }
@@ -215,39 +215,39 @@ namespace foundry::input
             return std::string(named);
         }
         // A comma would split the list of keys.
-        return character == ',' ? std::string(name(0x36)) : std::string(1, character);
+        return character == ',' ? std::string(Name(0x36)) : std::string(1, character);
     }
 
-    bool DesktopKeys::held(KeyCode key) const noexcept
+    bool DesktopKeys::Held(KeyCode key) const noexcept
     {
-        if (wheel(key))
+        if (IsWheel(key))
         {
-            const Clock::rep notch = m_Notches[key == keys::WheelDown].load(std::memory_order_relaxed);
+            const Clock::rep notch = notches[key == keys::WheelDown].load(std::memory_order_relaxed);
             return notch != 0 && Clock::now().time_since_epoch().count() - notch < std::chrono::duration_cast<Clock::duration>(Tap).count();
         }
         if (key >= keys::LeftButton && key <= keys::ForwardButton)
         {
             const std::uint32_t bit = 1u << (key - keys::LeftButton);
-            return (m_Input.mouseButtons() & bit) != 0 && (m_Device.suppressedButtons() & bit) == 0;
+            return (input.GetMouseButtons() & bit) != 0 && (device.GetSuppressedButtons() & bit) == 0;
         }
         switch (key)
         {
         case keys::Shift:
-            return m_Input.keyHeld(keys::LeftShift) || m_Input.keyHeld(keys::RightShift);
+            return input.IsKeyHeld(keys::LeftShift) || input.IsKeyHeld(keys::RightShift);
         case keys::Control:
-            return m_Input.keyHeld(keys::LeftControl) || m_Input.keyHeld(keys::RightControl);
+            return input.IsKeyHeld(keys::LeftControl) || input.IsKeyHeld(keys::RightControl);
         case keys::Alt:
-            return m_Input.keyHeld(keys::LeftAlt) || m_Input.keyHeld(keys::RightAlt);
+            return input.IsKeyHeld(keys::LeftAlt) || input.IsKeyHeld(keys::RightAlt);
         default:
-            return key != 0 && key < keys::MouseKeys && m_Input.keyHeld(static_cast<runner::KeyPosition>(key));
+            return key != 0 && key < keys::MouseKeys && input.IsKeyHeld(static_cast<runner::KeyPosition>(key));
         }
     }
 
-    KeyCode DesktopKeys::pressed() const noexcept
+    KeyCode DesktopKeys::GetPressed() const noexcept
     {
         for (const KeyName& key : Names)
         {
-            if (held(key.Key))
+            if (Held(key.Key))
             {
                 return key.Key;
             }
@@ -255,11 +255,11 @@ namespace foundry::input
         return 0;
     }
 
-    void DesktopKeys::turnWheel(std::int32_t notch) noexcept
+    void DesktopKeys::TurnWheel(std::int32_t notch) noexcept
     {
         if (notch != 0)
         {
-            m_Notches[notch < 0].store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed);
+            notches[notch < 0].store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed);
         }
     }
 }

@@ -18,6 +18,6 @@ namespace foundry::text
     class FOUNDRY_API OutlineTracer
     {
     public:
-        static std::optional<Outline> trace(const BitmapFace& face, GlyphCell cell);
+        static std::optional<Outline> Trace(const BitmapFace& face, GlyphCell cell);
     };
 }

@@ -10,7 +10,7 @@ namespace foundry::text
         // Adds to a row what a segment crossing it from x = from to x = to adds: area, the
         // segment's signed height in the row, to the texels right of it, and to the texels
         // it crosses the part of each right of it, each as a change from the texel before.
-        void accumulate(float* cells, float limit, float from, float to, float area)
+        void Accumulate(float* cells, float limit, float from, float to, float area)
         {
             const float x0 = std::clamp(std::min(from, to), 0.0f, limit);
             const float x1 = std::clamp(std::max(from, to), 0.0f, limit);
@@ -53,15 +53,15 @@ namespace foundry::text
         }
     }
 
-    void CoverageRaster::reset(std::uint32_t width, std::uint32_t height)
+    void CoverageRaster::Reset(std::uint32_t columns, std::uint32_t rows)
     {
-        m_Width = width;
-        m_Height = height;
-        m_Stride = width + 2;
-        m_Cells.assign(static_cast<std::size_t>(m_Stride) * height, 0.0f);
+        width = columns;
+        height = rows;
+        stride = columns + 2;
+        cells.assign(static_cast<std::size_t>(stride) * rows, 0.0f);
     }
 
-    void CoverageRaster::line(CurvePoint from, CurvePoint to)
+    void CoverageRaster::Line(CurvePoint from, CurvePoint to)
     {
         if (from.Y == to.Y)
         {
@@ -74,7 +74,7 @@ namespace foundry::text
         }
         const float slope = (to.X - from.X) / (to.Y - from.Y);
         const float top = std::max(from.Y, 0.0f);
-        const float bottom = std::min(to.Y, static_cast<float>(m_Height));
+        const float bottom = std::min(to.Y, static_cast<float>(height));
         if (top >= bottom)
         {
             return;
@@ -83,14 +83,14 @@ namespace foundry::text
         const auto end = static_cast<std::uint32_t>(std::ceil(bottom));
         for (auto row = static_cast<std::uint32_t>(top); row < end; ++row)
         {
-            const float height = std::min(static_cast<float>(row + 1), bottom) - std::max(static_cast<float>(row), top);
-            const float next = x + slope * height;
-            accumulate(m_Cells.data() + static_cast<std::size_t>(row) * m_Stride, static_cast<float>(m_Width), x, next, height * direction);
+            const float covered = std::min(static_cast<float>(row + 1), bottom) - std::max(static_cast<float>(row), top);
+            const float next = x + slope * covered;
+            Accumulate(cells.data() + static_cast<std::size_t>(row) * stride, static_cast<float>(width), x, next, covered * direction);
             x = next;
         }
     }
 
-    void CoverageRaster::quadratic(CurvePoint from, CurvePoint control, CurvePoint to)
+    void CoverageRaster::Quadratic(CurvePoint from, CurvePoint control, CurvePoint to)
     {
         // Lines enough that none strays from the curve by more than a small part of a texel.
         const float bendX = from.X - 2.0f * control.X + to.X;
@@ -98,7 +98,7 @@ namespace foundry::text
         const float bend = bendX * bendX + bendY * bendY;
         if (bend < 1.0f / 3.0f)
         {
-            line(from, to);
+            Line(from, to);
             return;
         }
         const auto pieces = 1 + static_cast<std::uint32_t>(std::floor(std::sqrt(std::sqrt(3.0f * bend))));
@@ -108,18 +108,18 @@ namespace foundry::text
             const float t = static_cast<float>(i) / static_cast<float>(pieces);
             const float s = 1.0f - t;
             const CurvePoint next = { s * s * from.X + 2.0f * s * t * control.X + t * t * to.X, s * s * from.Y + 2.0f * s * t * control.Y + t * t * to.Y };
-            line(previous, next);
+            Line(previous, next);
             previous = next;
         }
     }
 
-    void CoverageRaster::resolve()
+    void CoverageRaster::Resolve()
     {
-        for (std::uint32_t y = 0; y < m_Height; ++y)
+        for (std::uint32_t y = 0; y < height; ++y)
         {
-            float* row = m_Cells.data() + static_cast<std::size_t>(y) * m_Stride;
+            float* row = cells.data() + static_cast<std::size_t>(y) * stride;
             float sum = 0.0f;
-            for (std::uint32_t x = 0; x < m_Width; ++x)
+            for (std::uint32_t x = 0; x < width; ++x)
             {
                 sum += row[x];
                 row[x] = std::min(std::abs(sum), 1.0f);

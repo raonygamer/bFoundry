@@ -9,47 +9,47 @@
 namespace foundry::ui::scene
 {
     Scene::Scene() :
-        m_Drawn(std::make_unique<DrawList>())
+        drawn(std::make_unique<DrawList>())
     {
-        m_Nodes.add<CanvasScaler>(m_Nodes.root());
+        nodes.Add<CanvasScaler>(nodes.GetRoot());
     }
 
     Scene::~Scene() = default;
 
-    void Scene::focus(NodeID node)
+    void Scene::Focus(NodeID node)
     {
-        if (node && (!m_Nodes.alive(node) || !m_Nodes.get<Selectable>(node)))
+        if (node && (!nodes.IsAlive(node) || !nodes.GetComponent<Selectable>(node)))
         {
             return;
         }
-        const NodeID left = m_Focused;
+        const NodeID left = focused;
         if (left == node)
         {
             return;
         }
-        m_Focused = node;
+        focused = node;
         // Each looked up again, as the one before may have changed the tree.
-        if (const Selectable* blurred = m_Nodes.alive(left) ? m_Nodes.get<Selectable>(left) : nullptr; blurred && blurred->OnBlur)
+        if (const Selectable* blurred = nodes.IsAlive(left) ? nodes.GetComponent<Selectable>(left) : nullptr; blurred && blurred->OnBlur)
         {
             const std::function<void()> run = blurred->OnBlur;
             run();
         }
-        if (m_Focused != node)
+        if (focused != node)
         {
             return;
         }
-        if (const Selectable* taken = m_Nodes.alive(node) ? m_Nodes.get<Selectable>(node) : nullptr; taken && taken->OnFocus)
+        if (const Selectable* taken = nodes.IsAlive(node) ? nodes.GetComponent<Selectable>(node) : nullptr; taken && taken->OnFocus)
         {
             const std::function<void()> run = taken->OnFocus;
             run();
         }
     }
 
-    void Scene::close()
+    void Scene::Close()
     {
-        if (m_Manager)
+        if (manager)
         {
-            m_Manager->remove(*this);
+            manager->Remove(*this);
         }
     }
 }

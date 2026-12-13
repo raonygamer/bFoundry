@@ -54,73 +54,73 @@ namespace foundry::ui::scene
             std::uint32_t TextLength = 0;
         };
 
-        void clear() noexcept
+        void Clear() noexcept
         {
-            m_Commands.clear();
-            m_Characters.clear();
+            commands.clear();
+            characters.clear();
         }
 
-        bool empty() const noexcept
+        bool IsEmpty() const noexcept
         {
-            return m_Commands.empty();
+            return commands.empty();
         }
 
-        void rectangle(float x, float y, float width, float height, Colour colour)
+        void Rectangle(float x, float y, float width, float height, Colour colour)
         {
-            m_Commands.push_back({ .Type = Command::Kind::Rectangle, .Tint = colour, .Values = { x, y, width, height } });
+            commands.push_back({ .Type = Command::Kind::Rectangle, .Tint = colour, .Values = { x, y, width, height } });
         }
 
-        void triangle(Point a, Point b, Point c, Colour colour)
+        void Triangle(Point a, Point b, Point c, Colour colour)
         {
-            m_Commands.push_back({ .Type = Command::Kind::Triangle, .Tint = colour, .Values = { a.X, a.Y, b.X, b.Y, c.X, c.Y } });
+            commands.push_back({ .Type = Command::Kind::Triangle, .Tint = colour, .Values = { a.X, a.Y, b.X, b.Y, c.X, c.Y } });
         }
 
-        void line(Point from, Point to, Colour colour, float width)
+        void Line(Point from, Point to, Colour colour, float width)
         {
-            m_Commands.push_back({ .Type = Command::Kind::Line, .Tint = colour, .Values = { from.X, from.Y, to.X, to.Y, width } });
+            commands.push_back({ .Type = Command::Kind::Line, .Tint = colour, .Values = { from.X, from.Y, to.X, to.Y, width } });
         }
 
-        void text(std::string_view text, Point at, float size, Colour colour, bool shadow, TextFont font)
+        void Text(std::string_view text, Point at, float size, Colour colour, bool shadow, TextFont font)
         {
-            const auto start = static_cast<std::uint32_t>(m_Characters.size());
-            m_Characters.append(text);
-            m_Commands.push_back({ .Type = Command::Kind::Text, .Shadow = shadow, .Font = font, .Tint = colour, .Values = { at.X, at.Y, size }, .TextStart = start, .TextLength = static_cast<std::uint32_t>(text.size()) });
+            const auto start = static_cast<std::uint32_t>(characters.size());
+            characters.append(text);
+            commands.push_back({ .Type = Command::Kind::Text, .Shadow = shadow, .Font = font, .Tint = colour, .Values = { at.X, at.Y, size }, .TextStart = start, .TextLength = static_cast<std::uint32_t>(text.size()) });
         }
 
-        void texturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour)
+        void TexturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour)
         {
-            m_Commands.push_back({ .Type = Command::Kind::TexturedTriangle, .Tint = colour, .Values = { corners[0].X, corners[0].Y, corners[1].X, corners[1].Y, corners[2].X, corners[2].Y }, .UV = { uv[0].X, uv[0].Y, uv[1].X, uv[1].Y, uv[2].X, uv[2].Y }, .Texture = texture });
+            commands.push_back({ .Type = Command::Kind::TexturedTriangle, .Tint = colour, .Values = { corners[0].X, corners[0].Y, corners[1].X, corners[1].Y, corners[2].X, corners[2].Y }, .UV = { uv[0].X, uv[0].Y, uv[1].X, uv[1].Y, uv[2].X, uv[2].Y }, .Texture = texture });
         }
 
-        void clip(const Rect& box)
+        void Clip(const Rect& box)
         {
-            m_Commands.push_back({ .Type = Command::Kind::Clip, .Values = { box.X, box.Y, box.Width, box.Height } });
+            commands.push_back({ .Type = Command::Kind::Clip, .Values = { box.X, box.Y, box.Width, box.Height } });
         }
 
-        void endClip()
+        void EndClip()
         {
-            m_Commands.push_back({ .Type = Command::Kind::ClipEnd });
+            commands.push_back({ .Type = Command::Kind::ClipEnd });
         }
 
         // other's commands after its own.
-        void append(const DrawList& other)
+        void Append(const DrawList& other)
         {
-            const auto offset = static_cast<std::uint32_t>(m_Characters.size());
-            m_Characters.append(other.m_Characters);
-            const std::size_t first = m_Commands.size();
-            m_Commands.insert(m_Commands.end(), other.m_Commands.begin(), other.m_Commands.end());
-            for (std::size_t index = first; index < m_Commands.size(); index++)
+            const auto offset = static_cast<std::uint32_t>(characters.size());
+            characters.append(other.characters);
+            const std::size_t first = commands.size();
+            commands.insert(commands.end(), other.commands.begin(), other.commands.end());
+            for (std::size_t index = first; index < commands.size(); index++)
             {
-                m_Commands[index].TextStart += offset;
+                commands[index].TextStart += offset;
             }
         }
 
         // Draws the list through the game's 2D drawing, and its text in the runtime's fonts
         // natively, within the canvas's pass.
-        void replay(interface::GameCanvas& canvas) const;
+        void Replay(interface::GameCanvas& canvas) const;
 
     private:
-        std::vector<Command> m_Commands;
-        std::string m_Characters;
+        std::vector<Command> commands;
+        std::string characters;
     };
 }

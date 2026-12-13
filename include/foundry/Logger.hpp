@@ -20,15 +20,15 @@ namespace foundry
     {
         // This library's log: bRunner's, and the name its lines go under. Each module has
         // its own, which it binds as it starts.
-        inline void (*s_LogSink)(std::string_view line) = nullptr;
-        inline std::string s_LogSource = "foundry";
+        inline void (*LogSink)(std::string_view line) = nullptr;
+        inline std::string LogSource = "foundry";
 
         // Binds this library's log to sink, its lines under source: a mod's through
         // Mod::initialize, the runtime's for itself.
-        inline void initializeLog(std::string_view source, void (*sink)(std::string_view line))
+        inline void InitializeLog(std::string_view source, void (*sink)(std::string_view line))
         {
-            s_LogSource = source;
-            s_LogSink = sink;
+            LogSource = source;
+            LogSink = sink;
         }
     }
 
@@ -42,30 +42,30 @@ namespace foundry
     {
     public:
         template <typename... Arguments>
-        static void info(std::format_string<Arguments...> format, Arguments&&... arguments)
+        static void Info(std::format_string<Arguments...> format, Arguments&&... arguments)
         {
-            write(LogLevel::Info, std::format(format, std::forward<Arguments>(arguments)...));
+            Write(LogLevel::Info, std::format(format, std::forward<Arguments>(arguments)...));
         }
 
         template <typename... Arguments>
-        static void warn(std::format_string<Arguments...> format, Arguments&&... arguments)
+        static void Warn(std::format_string<Arguments...> format, Arguments&&... arguments)
         {
-            write(LogLevel::Warning, std::format(format, std::forward<Arguments>(arguments)...));
+            Write(LogLevel::Warning, std::format(format, std::forward<Arguments>(arguments)...));
         }
 
         template <typename... Arguments>
-        static void error(std::format_string<Arguments...> format, Arguments&&... arguments)
+        static void Error(std::format_string<Arguments...> format, Arguments&&... arguments)
         {
-            write(LogLevel::Error, std::format(format, std::forward<Arguments>(arguments)...));
+            Write(LogLevel::Error, std::format(format, std::forward<Arguments>(arguments)...));
         }
 
-        static void write(LogLevel level, std::string_view message)
+        static void Write(LogLevel level, std::string_view message)
         {
             constexpr std::string_view Labels[] = { "", "warning: ", "error: " };
-            const std::string line = std::format("{}: {}{}", detail::s_LogSource, Labels[static_cast<std::size_t>(level)], message);
-            if (detail::s_LogSink)
+            const std::string line = std::format("{}: {}{}", detail::LogSource, Labels[static_cast<std::size_t>(level)], message);
+            if (detail::LogSink)
             {
-                detail::s_LogSink(line);
+                detail::LogSink(line);
             }
             else
             {

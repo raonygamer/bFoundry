@@ -13,5 +13,5 @@ namespace foundry::fixes
     // save took on the console's hard disk; here saves take none, and the game waited on
     // the message. Messages now hold a second, and a message does not end while the save it
     // reports is still being written.
-    FOUNDRY_API void shortenProfileMessages(HookGroup& hooks);
+    FOUNDRY_API void ShortenProfileMessages(HookGroup& hooks);
 }

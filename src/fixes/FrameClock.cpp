@@ -25,7 +25,7 @@ namespace foundry::fixes
         // The clock's update, with the clock in ECX: mov eax, [ecx]; push esi; mov esi,
         // [black::GameTimer::frame]; cmp eax, esi.
         constexpr game::CodeSite UpdateTimer = { 0x000BE3F0, "8B 01 56 8B 35 ? ? ? ? 3B C6 74" };
-        // Where it sets the steps' seconds from black::GameTimer::retailStep: movss xmm0, [0x2F3A38];
+        // Where it sets the steps' seconds from black::GameTimer::RetailStep: movss xmm0, [0x2F3A38];
         // cvtsi2ss xmm1, [ecx+0x18].
         constexpr game::CodeSite RetailStep = { 0x000BE45B, "F3 0F 10 05 ? ? ? ? F3 0F 2A 49 18" };
         // Its end, with Time set: pop esi; ret.
@@ -46,84 +46,84 @@ namespace foundry::fixes
             float Time = 0.f;
         };
 
-        std::atomic<Sample> s_Sample = {};
-        std::mutex s_Measuring;
-        Clock::time_point s_LastFrame = {};
-        thread_local Update s_Update;
+        std::atomic<Sample> LastSample = {};
+        std::mutex Measuring;
+        Clock::time_point LastFrame = {};
+        thread_local Update PendingUpdate;
 
-        void startUpdate(bjit::hook::InstructionContext& context)
+        void StartUpdate(bjit::hook::InstructionContext& context)
         {
             auto* timer = bjit::guest::ToPointer<black::GameTimer>(context.GetRegister(bjit::guest::Register::ECX));
-            s_Update = { timer, timer->steps(), timer->Time };
+            PendingUpdate = { timer, timer->GetSteps(), timer->Time };
         }
 
         // The steps the update added take this frame's time rather than the console's.
-        void finishUpdate(bjit::hook::InstructionContext&)
+        void FinishUpdate(bjit::hook::InstructionContext&)
         {
-            black::GameTimer* timer = std::exchange(s_Update.Timer, nullptr);
+            black::GameTimer* timer = std::exchange(PendingUpdate.Timer, nullptr);
             if (!timer)
             {
                 return;
             }
-            const float step = FrameClock::seconds();
+            const float step = FrameClock::GetSeconds();
             timer->Delta = step / std::max(timer->Divisor, 1u);
-            timer->Time = s_Update.Time + static_cast<float>((timer->steps() - s_Update.Steps) * step);
+            timer->Time = PendingUpdate.Time + static_cast<float>((timer->GetSteps() - PendingUpdate.Steps) * step);
         }
     }
 
-    bool FrameClock::install(HookGroup& hooks)
+    bool FrameClock::Install(HookGroup& hooks)
     {
         constexpr std::array Sites = { UpdateTimer, RetailStep, TimerUpdated };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "the frame clock", Sites))
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "the frame clock", Sites))
         {
             return false;
         }
-        hooks.hookInstruction(UpdateTimer.Address, &startUpdate);
-        hooks.hookInstruction(TimerUpdated.Address, &finishUpdate);
+        hooks.HookInstruction(UpdateTimer.Address, &StartUpdate);
+        hooks.HookInstruction(TimerUpdated.Address, &FinishUpdate);
         return true;
     }
 
-    float FrameClock::retailSeconds()
+    float FrameClock::GetRetailSeconds()
     {
-        return *black::GameTimer::retailStep;
+        return *black::GameTimer::RetailStep;
     }
 
-    float FrameClock::seconds()
+    float FrameClock::GetSeconds()
     {
-        const std::uint32_t frame = *black::GameTimer::frame;
-        Sample sample = s_Sample.load(std::memory_order_acquire);
+        const std::uint32_t frame = *black::GameTimer::Frame;
+        Sample sample = LastSample.load(std::memory_order_acquire);
         if (sample.Frame == frame && sample.Seconds > 0.f)
         {
             return sample.Seconds;
         }
-        std::scoped_lock lock(s_Measuring);
-        sample = s_Sample.load(std::memory_order_relaxed);
+        std::scoped_lock lock(Measuring);
+        sample = LastSample.load(std::memory_order_relaxed);
         if (sample.Frame != frame || sample.Seconds <= 0.f)
         {
             const Clock::time_point now = Clock::now();
-            const float limit = retailSeconds();
-            const float elapsed = s_LastFrame == Clock::time_point{} ? limit : std::chrono::duration<float>(now - s_LastFrame).count();
+            const float limit = GetRetailSeconds();
+            const float elapsed = LastFrame == Clock::time_point{} ? limit : std::chrono::duration<float>(now - LastFrame).count();
             sample = { frame, std::min(elapsed, limit) };
-            s_LastFrame = now;
-            s_Sample.store(sample, std::memory_order_release);
+            LastFrame = now;
+            LastSample.store(sample, std::memory_order_release);
         }
         return sample.Seconds;
     }
 
-    float FrameClock::share()
+    float FrameClock::GetShare()
     {
-        const float reference = retailSeconds();
-        return reference > 0.f ? seconds() / reference : 1.f;
+        const float reference = GetRetailSeconds();
+        return reference > 0.f ? GetSeconds() / reference : 1.f;
     }
 
-    float FrameClock::wholeFrames(float wait, float rest)
+    float FrameClock::WholeFrames(float wait, float rest)
     {
-        const black::World* world = black::World::get();
+        const black::World* world = black::World::Get();
         if (!world)
         {
             return wait;
         }
-        const float step = retailSeconds() / std::max(world->Timer.Divisor, 1u);
+        const float step = GetRetailSeconds() / std::max(world->Timer.Divisor, 1u);
         if (!(world->Timer.Delta < step) || step <= 0.f)
         {
             return wait;

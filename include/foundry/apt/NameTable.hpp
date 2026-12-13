@@ -28,12 +28,12 @@ namespace foundry::apt
 
         // The EAStringC holding name, or null where the game's heap has no room or name is
         // longer than an EAStringC holds.
-        GPointer<const EAString> intern(std::string_view name);
+        GPointer<const EAString> Intern(std::string_view name);
 
         // Its text, as a C string in title memory.
-        static GPointer<const char> text(GPointer<const EAString> name) noexcept;
+        static GPointer<const char> Text(GPointer<const EAString> name) noexcept;
 
     private:
-        std::map<std::string, GPointer<const EAString>, std::less<>> m_Names;
+        std::map<std::string, GPointer<const EAString>, std::less<>> names;
     };
 }

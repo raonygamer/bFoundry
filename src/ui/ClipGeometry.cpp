@@ -13,40 +13,40 @@ namespace foundry::ui
 {
     namespace
     {
-        // Bounds the walks up a clip's parents in case the game's are broken.
+        /// Bounds the walks up a clip's parents, in case the game's are broken.
         constexpr std::uint32_t MostParents = 32;
     }
 
     ClipGeometry::~ClipGeometry()
     {
-        GAllocator::free(m_Result);
+        GAllocator::Free(result);
     }
 
-    float ClipGeometry::stageInset() noexcept
+    float ClipGeometry::GetStageInset() noexcept
     {
-        return *black::Display::stageInset;
+        return *black::Display::StageInset;
     }
 
-    apt::Bounds ClipGeometry::parentBounds(GPointer<apt::CIH> clip)
+    apt::Bounds ClipGeometry::ParentBounds(GPointer<apt::CIH> clip)
     {
-        if (!clip || !apt::CIH::measureBounds)
+        if (!clip || !apt::CIH::MeasureBounds)
         {
             return {};
         }
-        if (!m_Result)
+        if (!result)
         {
-            m_Result = GAllocator::allocate<apt::Bounds>();
-            if (!m_Result)
+            result = GAllocator::Allocate<apt::Bounds>();
+            if (!result)
             {
                 return {};
             }
         }
-        *m_Result = {};
-        apt::CIH::measureBounds(m_Result, clip);
-        return *m_Result;
+        *result = {};
+        apt::CIH::MeasureBounds(result, clip);
+        return *result;
     }
 
-    apt::Bounds ClipGeometry::localBounds(GPointer<apt::CIH> clip)
+    apt::Bounds ClipGeometry::LocalBounds(GPointer<apt::CIH> clip)
     {
         if (!clip)
         {
@@ -54,18 +54,18 @@ namespace foundry::ui
         }
         const apt::Matrix placed = clip->Matrix;
         clip->Matrix = { 1.f, 0.f, 0.f, 1.f, 0.f, 0.f };
-        const apt::Bounds bounds = parentBounds(clip);
+        const apt::Bounds bounds = ParentBounds(clip);
         clip->Matrix = placed;
         return bounds;
     }
 
-    std::optional<apt::Bounds> ClipGeometry::stageBounds(GPointer<apt::CIH> clip, bool ignoreSelf)
+    std::optional<apt::Bounds> ClipGeometry::StageBounds(GPointer<apt::CIH> clip, bool ignoreSelf)
     {
         if (!clip)
         {
             return std::nullopt;
         }
-        const apt::Bounds local = parentBounds(clip);
+        const apt::Bounds local = ParentBounds(clip);
         if (local.Right < local.Left || local.Bottom < local.Top)
         {
             return std::nullopt;
@@ -73,7 +73,7 @@ namespace foundry::ui
         GPointer<apt::CIH> node = ignoreSelf ? clip->Parent : clip;
         for (std::uint32_t count = 0; node && count < MostParents; ++count, node = node->Parent)
         {
-            if (!node->visible())
+            if (!node->IsVisible())
             {
                 return std::nullopt;
             }
@@ -82,8 +82,8 @@ namespace foundry::ui
         {
             return std::nullopt;
         }
-        const apt::Matrix matrix = parentTransform(clip);
-        apt::Bounds bounds = transform(local, matrix);
+        const apt::Matrix matrix = ParentTransform(clip);
+        apt::Bounds bounds = Transform(local, matrix);
         bounds.Left += matrix.X;
         bounds.Right += matrix.X;
         bounds.Top += matrix.Y;
@@ -91,7 +91,7 @@ namespace foundry::ui
         return bounds;
     }
 
-    apt::Matrix ClipGeometry::parentTransform(GPointer<const apt::CIH> clip) noexcept
+    apt::Matrix ClipGeometry::ParentTransform(GPointer<const apt::CIH> clip) noexcept
     {
         apt::Matrix result = { 1.f, 0.f, 0.f, 1.f, 0.f, 0.f };
         GPointer<const apt::CIH> parent = clip ? GPointer<const apt::CIH>(clip->Parent) : nullptr;
@@ -110,7 +110,7 @@ namespace foundry::ui
         return result;
     }
 
-    apt::Bounds ClipGeometry::transform(const apt::Bounds& bounds, const apt::Matrix& m) noexcept
+    apt::Bounds ClipGeometry::Transform(const apt::Bounds& bounds, const apt::Matrix& m) noexcept
     {
         const float x0 = bounds.Left * m.A, x1 = bounds.Right * m.A;
         const float x2 = bounds.Top * m.C, x3 = bounds.Bottom * m.C;

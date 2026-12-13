@@ -30,7 +30,7 @@ namespace foundry::ui::scene
         float Spacing = 0.f;
         float Justify = 0.f;
 
-        Point measure(const NodeTree& tree, NodeID node) const;
-        void arrange(NodeTree& tree, NodeID node, Rect content) const;
+        Point Measure(const NodeTree& tree, NodeID node) const;
+        void Arrange(NodeTree& tree, NodeID node, Rect content) const;
     };
 }

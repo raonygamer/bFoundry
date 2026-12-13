@@ -67,9 +67,9 @@ namespace foundry::mods
         ModActivation Activation = ModActivation::Always;
 
         // Reads the manifest at path, or says what is wrong with it.
-        static std::expected<Manifest, std::string> read(const std::filesystem::path& path);
+        static std::expected<Manifest, std::string> Read(const std::filesystem::path& path);
 
         // The package's library for this system, or none where it is not built for it.
-        std::optional<std::string> executable() const;
+        std::optional<std::string> GetExecutable() const;
     };
 }

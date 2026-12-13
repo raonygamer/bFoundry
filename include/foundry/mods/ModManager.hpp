@@ -62,59 +62,59 @@ namespace foundry::mods
     class FOUNDRY_API ModManager
     {
     public:
-        // runtime is the runtime's own manifest, which mods depend on by its ID; symbols
+        // ownManifest is the runtime's own manifest, which mods depend on by its ID; symbolTable
         // is the game's symbol table, which mods name symbols in.
-        ModManager(runner::Context& runner, std::filesystem::path mods, Manifest runtime, GSymbolTable& symbols);
+        ModManager(runner::Context& runnerContext, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable);
         ~ModManager();
         ModManager(const ModManager&) = delete;
         ModManager& operator=(const ModManager&) = delete;
 
         // Loads and starts the mods. Those that fail are logged and left out, with the mods
         // that need them.
-        void start();
+        void Start();
 
         // The installed mods, by name, as they are and will be at the next run. On the
         // title's thread, as the rest that follows.
-        std::vector<ModEntry> entries() const;
+        std::vector<ModEntry> GetEntries() const;
 
         // Turns the mod with uuid on, with what it needs, or off, for the next run, and
         // keeps the choice: false where it cannot be, as for a mod always active, one
         // another needs, or one whose library is still closing. Mods with "reloadable"
         // start or stop now.
-        bool setEnabled(const std::string& uuid, bool on);
+        bool SetEnabled(const std::string& uuid, bool on);
 
         // Whether the next run loads other mods than this one: after a choice or an import.
-        bool restartPending() const;
+        bool IsRestartPending() const;
 
         // Finds the mods again, once an import has installed some.
-        void installed();
+        void Installed();
 
         // Each frame: whether the game is in a level's gameplay, rather than the front end.
         // Starts and stops the mods whose activation waits for it as it changes, and starts
         // those that waited for their last library to close once it has. Before the title
         // runs, the game is in the front end.
-        void update(bool gameplay);
+        void Update(bool inGameplay);
 
-        // Changes as entries() does: after a choice, an import, or as a mod's library has
+        // Changes as GetEntries() does: after a choice, an import, or as a mod's library has
         // closed. Any thread.
-        std::uint64_t revision() const noexcept
+        std::uint64_t GetRevision() const noexcept
         {
-            return m_Revision.load(std::memory_order_acquire);
+            return revision.load(std::memory_order_acquire);
         }
 
-        const std::filesystem::path& folder() const noexcept
+        const std::filesystem::path& GetFolder() const noexcept
         {
-            return m_Mods;
+            return mods;
         }
 
-        const Manifest& runtimeManifest() const noexcept
+        const Manifest& GetRuntimeManifest() const noexcept
         {
-            return m_Runtime;
+            return runtime;
         }
 
-        const ModPreferences& preferences() const noexcept
+        const ModPreferences& GetPreferences() const noexcept
         {
-            return m_Preferences;
+            return preferences;
         }
 
     private:
@@ -145,42 +145,42 @@ namespace foundry::mods
         };
 
         // Loads and starts mod; false, logged, where it does not start.
-        bool startMod(const InstalledMod& mod);
+        bool StartMod(const InstalledMod& mod);
         // Starts the reloadable mods the preferences load and stops those they do not, where they
-        // can, as setEnabled has changed them.
-        void applyLive();
+        // can, as SetEnabled has changed them.
+        void ApplyLive();
         // Stops the started mod at index while the title runs and closes its library after.
-        void stopLive(std::size_t index);
+        void StopLive(std::size_t index);
         // Withdraws a reloadable mod's symbols, its hooks removed, and closes its
         // library on a thread of its own once nothing runs its code.
-        void closeLater(std::unique_ptr<LoadedMod> mod);
+        void CloseLater(std::unique_ptr<LoadedMod> mod);
         // Whether mod's activation lets it run now: always, where it is always active.
-        bool active(const InstalledMod& mod) const;
+        bool IsActive(const InstalledMod& mod) const;
         // Whether mod is always active or needed by one that is.
-        bool alwaysActive(const InstalledMod& mod) const;
+        bool AlwaysActive(const InstalledMod& mod) const;
         // Whether a library of uuid's mod is closing, or stays though it stopped.
-        bool closing(const std::string& uuid) const;
+        bool IsClosing(const std::string& uuid) const;
         // Whether the mod or the runtime reference names has started.
-        bool started(const std::string& reference) const;
+        bool IsStarted(const std::string& reference) const;
         // The name of a mod to load at the next run that needs uuid's mod, or empty.
-        std::string blocker(const std::string& uuid, const LoadPlan& plan) const;
+        std::string Blocker(const std::string& uuid, const LoadPlan& plan) const;
 
-        runner::Context& m_Runner;
-        std::filesystem::path m_Mods;
-        Manifest m_Runtime;
-        GSymbolTable& m_Symbols;
+        runner::Context& runner;
+        std::filesystem::path mods;
+        Manifest runtime;
+        GSymbolTable& symbols;
         // In the order they started.
-        std::vector<std::unique_ptr<LoadedMod>> m_Started;
-        ModPreferences m_Preferences;
-        std::map<std::string, InstalledMod> m_Installed;
-        std::set<std::string> m_Loaded;
-        std::set<std::string> m_Failed;
-        bool m_Imported = false;
-        bool m_Gameplay = false;
+        std::vector<std::unique_ptr<LoadedMod>> started;
+        ModPreferences preferences;
+        std::map<std::string, InstalledMod> installed;
+        std::set<std::string> loaded;
+        std::set<std::string> failed;
+        bool imported = false;
+        bool gameplay = false;
         // Whether a mod to start waits for its last library to close.
-        bool m_Retry = false;
-        std::atomic<std::uint64_t> m_Revision = 0;
+        bool retry = false;
+        std::atomic<std::uint64_t> revision = 0;
         // Last, so that their workers stop before what they use goes.
-        std::vector<std::unique_ptr<Unload>> m_Unloads;
+        std::vector<std::unique_ptr<Unload>> unloads;
     };
 }

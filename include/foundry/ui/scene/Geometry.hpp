@@ -35,7 +35,7 @@ namespace foundry::ui::scene
         }
 
         // Each axis by the other's.
-        constexpr Point scaled(Point factor) const noexcept
+        constexpr Point Scaled(Point factor) const noexcept
         {
             return { X * factor.X, Y * factor.Y };
         }
@@ -50,22 +50,22 @@ namespace foundry::ui::scene
         float Width = 0.f;
         float Height = 0.f;
 
-        constexpr Point origin() const noexcept
+        constexpr Point GetOrigin() const noexcept
         {
             return { X, Y };
         }
 
-        constexpr Point size() const noexcept
+        constexpr Point GetSize() const noexcept
         {
             return { Width, Height };
         }
 
-        constexpr Point centre() const noexcept
+        constexpr Point GetCentre() const noexcept
         {
             return { X + Width * 0.5f, Y + Height * 0.5f };
         }
 
-        constexpr bool contains(Point point) const noexcept
+        constexpr bool Contains(Point point) const noexcept
         {
             return point.X >= X && point.Y >= Y && point.X < X + Width && point.Y < Y + Height;
         }
@@ -83,17 +83,17 @@ namespace foundry::ui::scene
         float X = 0.f;
         float Y = 0.f;
 
-        static constexpr Affine translation(Point offset) noexcept
+        static constexpr Affine Translation(Point offset) noexcept
         {
             return { 1.f, 0.f, 0.f, 1.f, offset.X, offset.Y };
         }
 
-        static constexpr Affine scaling(Point factor) noexcept
+        static constexpr Affine Scaling(Point factor) noexcept
         {
             return { factor.X, 0.f, 0.f, factor.Y, 0.f, 0.f };
         }
 
-        static Affine rotation(float radians) noexcept
+        static Affine Rotation(float radians) noexcept
         {
             const float cosine = std::cos(radians);
             const float sine = std::sin(radians);
@@ -106,25 +106,25 @@ namespace foundry::ui::scene
             return { A * other.A + C * other.B, B * other.A + D * other.B, A * other.C + C * other.D, B * other.C + D * other.D, A * other.X + C * other.Y + X, B * other.X + D * other.Y + Y };
         }
 
-        constexpr Point apply(Point point) const noexcept
+        constexpr Point Apply(Point point) const noexcept
         {
             return { A * point.X + C * point.Y + X, B * point.X + D * point.Y + Y };
         }
 
         // Whether it keeps axis-aligned rectangles axis-aligned, with no rotation or shear.
-        constexpr bool axisAligned() const noexcept
+        constexpr bool IsAxisAligned() const noexcept
         {
             return B == 0.f && C == 0.f;
         }
 
         // How much it scales lengths, as the square root of its area's scale.
-        float uniformScale() const noexcept
+        float GetUniformScale() const noexcept
         {
             return std::sqrt(std::fabs(A * D - B * C));
         }
 
         // Its inverse, or none where it collapses the plane.
-        bool invert(Affine& inverse) const noexcept
+        bool Invert(Affine& inverse) const noexcept
         {
             const float determinant = A * D - B * C;
             if (determinant == 0.f)
@@ -140,19 +140,19 @@ namespace foundry::ui::scene
     // Red, green, blue and alpha, from 0 to 1, as the game canvas takes them.
     using Colour = std::array<float, 4>;
 
-    constexpr Colour rgba(std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t alpha = 255) noexcept
+    constexpr Colour RGBA(std::uint8_t red, std::uint8_t green, std::uint8_t blue, std::uint8_t alpha = 255) noexcept
     {
         return { static_cast<float>(red) / 255.f, static_cast<float>(green) / 255.f, static_cast<float>(blue) / 255.f, static_cast<float>(alpha) / 255.f };
     }
 
     // colour with its alpha by opacity.
-    constexpr Colour faded(Colour colour, float opacity) noexcept
+    constexpr Colour Faded(Colour colour, float opacity) noexcept
     {
         return { colour[0], colour[1], colour[2], colour[3] * opacity };
     }
 
     // Each channel by the other's.
-    constexpr Colour tinted(Colour colour, Colour tint) noexcept
+    constexpr Colour Tinted(Colour colour, Colour tint) noexcept
     {
         return { colour[0] * tint[0], colour[1] * tint[1], colour[2] * tint[2], colour[3] * tint[3] };
     }
@@ -164,13 +164,13 @@ namespace foundry::ui::scene
         std::array<float, 3> Multiply = { 1.f, 1.f, 1.f };
         std::array<float, 3> Add = { 0.f, 0.f, 0.f };
 
-        constexpr Colour apply(Colour colour) const noexcept
+        constexpr Colour Apply(Colour colour) const noexcept
         {
             return { colour[0] * Multiply[0] + Add[0], colour[1] * Multiply[1] + Add[1], colour[2] * Multiply[2] + Add[2], colour[3] };
         }
 
         // This one, then outer, as a node's under its parent's.
-        constexpr ColourTransform then(const ColourTransform& outer) const noexcept
+        constexpr ColourTransform Then(const ColourTransform& outer) const noexcept
         {
             ColourTransform both;
             for (std::size_t channel = 0; channel < Multiply.size(); channel++)

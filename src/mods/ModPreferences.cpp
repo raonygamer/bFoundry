@@ -12,7 +12,7 @@ namespace foundry::mods
 {
     namespace
     {
-        std::string lowercase(std::string text)
+        std::string Lowercase(std::string text)
         {
             std::ranges::transform(text, text.begin(), [](unsigned char c)
             {
@@ -22,7 +22,7 @@ namespace foundry::mods
         }
     }
 
-    ModPreferences ModPreferences::load(const std::filesystem::path& mods)
+    ModPreferences ModPreferences::Load(const std::filesystem::path& mods)
     {
         ModPreferences preferences;
         const std::filesystem::path path = mods / "enabled.json";
@@ -38,7 +38,7 @@ namespace foundry::mods
         };
         if (document.is_discarded() || !document.is_object())
         {
-            Logger::warn("mods: {}: not JSON object, defaults used", path.string());
+            Logger::Warn("mods: {}: not JSON object, defaults used", path.string());
             return preferences;
         }
         if (const nlohmann::json* enabled = section("enabled"))
@@ -47,7 +47,7 @@ namespace foundry::mods
             {
                 if (on.is_boolean())
                 {
-                    preferences.m_Enabled.emplace(lowercase(uuid), on.get<bool>());
+                    preferences.enabled.emplace(Lowercase(uuid), on.get<bool>());
                 }
             }
         }
@@ -57,46 +57,46 @@ namespace foundry::mods
             {
                 if (version.is_string())
                 {
-                    preferences.m_Versions.emplace(lowercase(uuid), version.get<std::string>());
+                    preferences.versions.emplace(Lowercase(uuid), version.get<std::string>());
                 }
             }
         }
         return preferences;
     }
 
-    bool ModPreferences::enabled(const std::string& uuid, bool byDefault) const
+    bool ModPreferences::IsEnabled(const std::string& uuid, bool byDefault) const
     {
-        const auto found = m_Enabled.find(uuid);
-        return found == m_Enabled.end() ? byDefault : found->second;
+        const auto found = enabled.find(uuid);
+        return found == enabled.end() ? byDefault : found->second;
     }
 
-    const std::string* ModPreferences::pinnedVersion(const std::string& uuid) const
+    const std::string* ModPreferences::PinnedVersion(const std::string& uuid) const
     {
-        const auto found = m_Versions.find(uuid);
-        return found == m_Versions.end() ? nullptr : &found->second;
+        const auto found = versions.find(uuid);
+        return found == versions.end() ? nullptr : &found->second;
     }
 
-    void ModPreferences::setEnabled(const std::string& uuid, bool on)
+    void ModPreferences::SetEnabled(const std::string& uuid, bool on)
     {
-        m_Enabled[lowercase(uuid)] = on;
+        enabled[Lowercase(uuid)] = on;
     }
 
-    void ModPreferences::pin(const std::string& uuid, std::string version)
+    void ModPreferences::Pin(const std::string& uuid, std::string version)
     {
-        m_Versions[lowercase(uuid)] = std::move(version);
+        versions[Lowercase(uuid)] = std::move(version);
     }
 
-    bool ModPreferences::save(const std::filesystem::path& mods) const
+    bool ModPreferences::Save(const std::filesystem::path& mods) const
     {
         const std::filesystem::path path = mods / "enabled.json";
         const std::filesystem::path temporary = mods / "enabled.json.tmp";
-        const nlohmann::json document = { { "enabled", m_Enabled }, { "versions", m_Versions } };
+        const nlohmann::json document = { { "enabled", enabled }, { "versions", versions } };
         {
             std::ofstream output(temporary, std::ios::trunc);
             output << document.dump(2) << '\n';
             if (!output.flush())
             {
-                Logger::error("mods: write failed: {}", temporary.string());
+                Logger::Error("mods: write failed: {}", temporary.string());
                 return false;
             }
         }
@@ -104,7 +104,7 @@ namespace foundry::mods
         std::filesystem::rename(temporary, path, error);
         if (error)
         {
-            Logger::error("mods: replace failed: {}: {}", path.string(), error.message());
+            Logger::Error("mods: replace failed: {}: {}", path.string(), error.message());
             return false;
         }
         return true;

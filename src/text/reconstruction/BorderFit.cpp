@@ -16,7 +16,7 @@ namespace foundry::text
             bool Curved;
         };
 
-        std::vector<Span> segments(const Contour& contour)
+        std::vector<Span> Segments(const Contour& contour)
         {
             std::vector<Span> result;
             for (std::size_t i = 0; i < contour.size(); ++i)
@@ -30,7 +30,7 @@ namespace foundry::text
             return result;
         }
 
-        Contour makeContour(const std::vector<Span>& spans)
+        Contour MakeContour(const std::vector<Span>& spans)
         {
             Contour contour;
             for (auto& span : spans)
@@ -60,17 +60,17 @@ namespace foundry::text
                 {
                     const auto& s = spans[(first + i) % spans.size()];
                     auto a = s.Start, b = s.Control, c = spans[(first + i + 1) % spans.size()].Start;
-                    ContourGeometry::appendSpan(Samples, a, s.Curved ? b : c, c, s.Curved, Spacing);
+                    ContourGeometry::AppendSpan(Samples, a, s.Curved ? b : c, c, s.Curved, Spacing);
                 }
                 Samples.push_back(spans[(first + count) % spans.size()].Start);
                 Distance.push_back(0);
-                for (std::size_t i = 1; i < Samples.size(); ++i) Distance.push_back(Distance.back() + (Samples[i] - Samples[i - 1]).length());
+                for (std::size_t i = 1; i < Samples.size(); ++i) Distance.push_back(Distance.back() + (Samples[i] - Samples[i - 1]).GetLength());
             }
 
-            std::optional<Span> fit(bool curved) const
+            std::optional<Span> Fit(bool curved) const
             {
                 const auto a = Samples.front(), b = Samples.back(), chord = b - a;
-                const auto squared = chord.dot(chord), length = Distance.back();
+                const auto squared = chord.Dot(chord), length = Distance.back();
                 if (squared < .04 || std::sqrt(squared) < .45 * length)
                     return {};
                 Point ctrl = {};
@@ -86,38 +86,38 @@ namespace foundry::text
                     if (sum < .001)
                         return {};
                     ctrl = ctrl * (1 / sum);
-                    if ((ctrl - a).dot(chord) < 0 || (ctrl - b).dot(chord) > 0)
+                    if ((ctrl - a).Dot(chord) < 0 || (ctrl - b).Dot(chord) > 0)
                         return {};
                 }
                 for (std::size_t i = 1; i + 1 < Samples.size(); ++i)
                 {
-                    const double t = curved ? Distance[i] / length : std::clamp((Samples[i] - a).dot(chord) / squared, 0., 1.);
+                    const double t = curved ? Distance[i] / length : std::clamp((Samples[i] - a).Dot(chord) / squared, 0., 1.);
                     const double s = 1. - t;
                     auto predicted = curved ? a * (s * s) + ctrl * (2 * s * t) + b * (t * t) : a + chord * t;
-                    if ((Samples[i] - predicted).length() > .62)
+                    if ((Samples[i] - predicted).GetLength() > .62)
                         return {};
                 }
                 return Span{ a, ctrl, curved };
             }
         };
 
-        void merge(std::vector<Span>& spans, std::size_t first, std::size_t count, Span replacement)
+        void Merge(std::vector<Span>& spans, std::size_t first, std::size_t count, Span replacement)
         {
             std::rotate(spans.begin(), spans.begin() + first, spans.end());
             spans.erase(spans.begin() + 1, spans.begin() + count);
             spans.front() = replacement;
         }
 
-        void fitRuns(Contour& contour, Polygons& paths, std::size_t index, PolygonCoverage& metric, const Outline& original)
+        void FitRuns(Contour& contour, Polygons& paths, std::size_t index, PolygonCoverage& metric, const Outline& original)
         {
-            auto spans = segments(contour);
+            auto spans = Segments(contour);
             // All distances and error bounds are measured in original atlas texels.
             if (spans.size() > 96 || spans.size() < 4)
                 return;
-            const auto initial = metric.measure(paths);
+            const auto initial = metric.Measure(paths);
             for (std::size_t pass = 0; pass < 24; ++pass)
             {
-                const auto current = metric.setReference(paths);
+                const auto current = metric.SetReference(paths);
                 Fit best;
                 for (std::size_t i = 0; i < spans.size(); ++i)
                     for (std::size_t n = 1; n <= std::min<std::size_t>(9, spans.size() - 2); ++n)
@@ -130,16 +130,16 @@ namespace foundry::text
                         {
                             if (n == 1 && curve)
                                 continue;
-                            auto candidate = run.fit(curve);
+                            auto candidate = run.Fit(curve);
                             if (!candidate)
                                 continue;
                             Ring change(run.Samples.rbegin(), run.Samples.rend());
                             if (curve)
                             {
                                 auto a = run.Samples.front(), b = candidate->Control, c = run.Samples.back();
-                                ContourGeometry::appendSpan(change, a, b, c, true, Spacing);
+                                ContourGeometry::AppendSpan(change, a, b, c, true, Spacing);
                             }
-                            const auto e = metric.measureChange(change);
+                            const auto e = metric.MeasureChange(change);
                             if (e.Peak > std::max(.09, initial.Peak + .002) || e.OpaqueErrors > initial.OpaqueErrors || e.Cost > initial.Cost + .002 || e.Cost > current.Cost + .0015)
                                 continue;
                             const double gain = current.Cost - e.Cost + .0015 * (n - 1) + (curve ? 0 : .0015);
@@ -149,13 +149,13 @@ namespace foundry::text
                     }
                 if (!best.Count)
                     break;
-                merge(spans, best.First, best.Count, best.NewSpan);
-                auto candidate = makeContour(spans);
+                Merge(spans, best.First, best.Count, best.NewSpan);
+                auto candidate = MakeContour(spans);
                 auto saved = std::move(paths[index]);
-                paths[index] = ContourGeometry::flatten(candidate, Spacing);
-                const auto verified = metric.measure(paths);
+                paths[index] = ContourGeometry::Flatten(candidate, Spacing);
+                const auto verified = metric.Measure(paths);
                 if (verified.Cost > initial.Cost + .002 || verified.Peak > std::max(.09, initial.Peak + .002) ||
-                    verified.OpaqueErrors > initial.OpaqueErrors || !ContourGeometry::preservesTopology(paths, original))
+                    verified.OpaqueErrors > initial.OpaqueErrors || !ContourGeometry::PreservesTopology(paths, original))
                 {
                     paths[index] = std::move(saved);
                     break;
@@ -165,21 +165,21 @@ namespace foundry::text
         }
     }
 
-    void BorderFit::refine(Outline& outline, const BitmapFace& face, GlyphCell cell, bool fittedSides)
+    void BorderFit::Refine(Outline& outline, const BitmapFace& face, GlyphCell cell, bool fittedSides)
     {
         if (cell.W > 32 || cell.H > 32 || outline.size() > 6)
             return;
         auto candidate = outline;
         Polygons paths;
-        for (const auto& contour : outline) paths.push_back(ContourGeometry::flatten(contour, Spacing));
+        for (const auto& contour : outline) paths.push_back(ContourGeometry::Flatten(contour, Spacing));
         PolygonCoverage metric(face, cell);
         for (std::size_t i = 0; i < candidate.size(); ++i)
         {
             auto& contour = candidate[i];
             if (std::ranges::all_of(contour, &OutlinePoint::OnCurve))
                 continue;
-            if (!BowlFit::refine(contour, paths, i, metric, outline) && !fittedSides)
-                fitRuns(contour, paths, i, metric, outline);
+            if (!BowlFit::Refine(contour, paths, i, metric, outline) && !fittedSides)
+                FitRuns(contour, paths, i, metric, outline);
         }
         outline = std::move(candidate);
     }

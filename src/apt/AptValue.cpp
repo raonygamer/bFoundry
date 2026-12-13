@@ -12,7 +12,7 @@ namespace foundry::apt
         constexpr std::uint32_t MostItems = 1u << 16;
     }
 
-    bool sameName(std::string_view left, std::string_view right) noexcept
+    bool SameName(std::string_view left, std::string_view right) noexcept
     {
         return std::ranges::equal(left, right, [](char a, char b)
         {
@@ -20,7 +20,7 @@ namespace foundry::apt
         });
     }
 
-    GPointer<Value> NativeHash::find(std::string_view name) const noexcept
+    GPointer<Value> NativeHash::Find(std::string_view name) const noexcept
     {
         if (!Items || TotalSize > MostItems)
         {
@@ -29,7 +29,7 @@ namespace foundry::apt
         for (std::uint32_t index = 0; index < TotalSize; ++index)
         {
             const HashItem& item = Items[index];
-            if (!item.Key.empty() && sameName(item.Key.view(), name))
+            if (!item.Key.IsEmpty() && SameName(item.Key.GetView(), name))
             {
                 return item.Value;
             }
@@ -37,25 +37,25 @@ namespace foundry::apt
         return nullptr;
     }
 
-    std::string_view text(GPointer<const Value> value) noexcept
+    std::string_view Text(GPointer<const Value> value) noexcept
     {
-        return value && value->type() == ValueType::String ? value.as<const String>()->Text.view() : std::string_view();
+        return value && value->GetType() == ValueType::String ? value.As<const String>()->Text.GetView() : std::string_view();
     }
 
-    std::optional<double> number(GPointer<const Value> value) noexcept
+    std::optional<double> Number(GPointer<const Value> value) noexcept
     {
         if (!value)
         {
             return std::nullopt;
         }
-        switch (value->type())
+        switch (value->GetType())
         {
         case ValueType::Float:
-            return value.as<const Float>()->Number;
+            return value.As<const Float>()->Number;
         case ValueType::Integer:
-            return value.as<const Integer>()->Number;
+            return value.As<const Integer>()->Number;
         case ValueType::String: {
-            const std::string_view digits = text(value);
+            const std::string_view digits = Text(value);
             std::int64_t result = 0;
             const auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), result);
             if (digits.empty() || error != std::errc() || end != digits.data() + digits.size())

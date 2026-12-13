@@ -15,7 +15,7 @@ namespace foundry::mods
     {
         namespace fs = std::filesystem;
 
-        void scan(const fs::path& root, bool bundled, const Manifest& runtime, std::map<std::string, std::vector<InstalledMod>>& versions)
+        void Scan(const fs::path& root, bool bundled, const Manifest& runtime, std::map<std::string, std::vector<InstalledMod>>& versions)
         {
             std::error_code error;
             for (fs::directory_iterator entry(root, error), end; !error && entry != end; entry.increment(error))
@@ -25,10 +25,10 @@ namespace foundry::mods
                 {
                     continue;
                 }
-                std::expected<Manifest, std::string> manifest = Manifest::read(folder / "mod.json");
+                std::expected<Manifest, std::string> manifest = Manifest::Read(folder / "mod.json");
                 if (!manifest)
                 {
-                    Logger::warn("mods: {}: mod.json: {}", folder.string(), manifest.error());
+                    Logger::Warn("mods: {}: mod.json: {}", folder.string(), manifest.error());
                     continue;
                 }
                 if (manifest->IsRuntime || manifest->UUID == runtime.UUID || manifest->ID == runtime.ID)
@@ -37,19 +37,19 @@ namespace foundry::mods
                 }
                 if (std::ranges::contains(runtime.Supersedes, manifest->UUID))
                 {
-                    Logger::info("mods: {} skipped: superseded by runtime", manifest->ID.empty() ? manifest->UUID : manifest->ID);
+                    Logger::Info("mods: {} skipped: superseded by runtime", manifest->ID.empty() ? manifest->UUID : manifest->ID);
                     continue;
                 }
-                const std::optional<std::string> executable = manifest->executable();
+                const std::optional<std::string> executable = manifest->GetExecutable();
                 if (!executable)
                 {
-                    Logger::warn("mods: {} {} skipped: no {} build", manifest->Name, manifest->VersionText, platform::SharedLibrary::systemName());
+                    Logger::Warn("mods: {} {} skipped: no {} build", manifest->Name, manifest->VersionText, platform::SharedLibrary::GetSystemName());
                     continue;
                 }
                 InstalledMod mod = { std::move(*manifest), folder, folder / *executable, bundled };
                 if (!fs::is_regular_file(mod.Library))
                 {
-                    Logger::warn("mods: {}: {} missing", folder.string(), mod.Library.filename().string());
+                    Logger::Warn("mods: {}: {} missing", folder.string(), mod.Library.filename().string());
                     continue;
                 }
                 versions[mod.Info.UUID].push_back(std::move(mod));
@@ -57,16 +57,16 @@ namespace foundry::mods
         }
     }
 
-    std::map<std::string, InstalledMod> ModDiscovery::find(const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences)
+    std::map<std::string, InstalledMod> ModDiscovery::Find(const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences)
     {
         std::map<std::string, std::vector<InstalledMod>> versions;
-        scan(mods / "bundled", true, runtime, versions);
-        scan(mods, false, runtime, versions);
+        Scan(mods / "bundled", true, runtime, versions);
+        Scan(mods, false, runtime, versions);
         std::map<std::string, InstalledMod> selected;
         std::map<std::string, std::string> byID;
         for (auto& [uuid, copies] : versions)
         {
-            const std::string* pin = preferences.pinnedVersion(uuid);
+            const std::string* pin = preferences.PinnedVersion(uuid);
             std::ranges::sort(copies, [pin](const InstalledMod& a, const InstalledMod& b)
             {
                 const bool aPinned = pin && a.Info.VersionText == *pin;
@@ -91,14 +91,14 @@ namespace foundry::mods
                 return copy.Info.ID != chosen.Info.ID;
             }))
             {
-                Logger::warn("mods: {} skipped: copies disagree on ID", uuid);
+                Logger::Warn("mods: {} skipped: copies disagree on ID", uuid);
                 continue;
             }
             if (!chosen.Info.ID.empty())
             {
                 if (const auto [owner, added] = byID.try_emplace(chosen.Info.ID, uuid); !added)
                 {
-                    Logger::warn("mods: {} and {} share ID {}; {} skipped", owner->second, uuid, chosen.Info.ID, uuid);
+                    Logger::Warn("mods: {} and {} share ID {}; {} skipped", owner->second, uuid, chosen.Info.ID, uuid);
                     continue;
                 }
             }

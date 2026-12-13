@@ -12,39 +12,42 @@ namespace foundry::ui
 {
     namespace
     {
-        // The front end's update (0x124330), with the front end in EBP, right after it has
-        // read the frame's press (call 0x118B70) and before it runs the page: cmp dword
-        // [ebp+0x3884], 1; push ebx; jne.
+        /// The front end's update, right after it has read the frame's press and before it
+        /// runs the page.
+        ///
+        /// @note BLACK: in the front end's update (0x124330), with the front end in EBP, after
+        ///     its call to 0x118B70 that reads the press: cmp dword [ebp+0x3884], 1; push ebx;
+        ///     jne.
         constexpr game::CodeSite PageInput = { 0x00124374, "83 BD 84 38 00 00 01 53 0F 85" };
     }
 
-    FrontEndUpdate::FrontEndUpdate(bjit::guest::Machine& recompiler) :
-        m_Hooks(recompiler)
+    FrontEndUpdate::FrontEndUpdate(bjit::guest::Machine& machine) :
+        hooks(machine)
     {
         constexpr std::array Sites = { PageInput };
-        m_Present = game::present(game::CodeSearch(recompiler), "the front end's update", Sites);
-        if (!m_Present)
+        present = game::Present(game::CodeSearch(machine), "the front end's update", Sites);
+        if (!present)
         {
             return;
         }
-        m_Hooks.hookInstruction(PageInput.Address, [this](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(PageInput.Address, [this](bjit::hook::InstructionContext& context)
         {
             auto& frontEnd = *bjit::guest::ToPointer<black::FrontEnd>(context.GetRegister(bjit::guest::Register::EBP));
-            for (const Handler& handler : m_Handlers)
+            for (const Handler& handler : handlers)
             {
                 handler(frontEnd);
             }
         });
     }
 
-    bool FrontEndUpdate::add(std::string_view needs, Handler handler)
+    bool FrontEndUpdate::Add(std::string_view needs, Handler handler)
     {
-        if (!m_Present)
+        if (!present)
         {
-            Logger::warn("ui: {} disabled: front end update not hooked", needs);
+            Logger::Warn("ui: {} disabled: front end update not hooked", needs);
             return false;
         }
-        m_Handlers.push_back(std::move(handler));
+        handlers.push_back(std::move(handler));
         return true;
     }
 }

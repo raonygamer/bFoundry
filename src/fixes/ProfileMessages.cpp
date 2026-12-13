@@ -34,17 +34,17 @@ namespace foundry::fixes
         constexpr float HoldSeconds = 1.f;
 
         // The manager whose work runs, until it shows its next message.
-        std::atomic<bjit::guest::Address> s_Working = 0;
+        std::atomic<bjit::guest::Address> Working = 0;
         // Whether the hold must not end yet, from its start to its answer.
-        thread_local bool s_KeepHolding = false;
+        thread_local bool KeepHolding = false;
 
-        void showMessage(bjit::hook::InstructionContext& context)
+        void OnShowMessage(bjit::hook::InstructionContext& context)
         {
             bjit::guest::Address manager = context.GetRegister(bjit::guest::Register::ESI);
-            s_Working.compare_exchange_strong(manager, 0);
+            Working.compare_exchange_strong(manager, 0);
         }
 
-        void messageShown(bjit::hook::InstructionContext& context)
+        void OnMessageShown(bjit::hook::InstructionContext& context)
         {
             auto* manager = bjit::guest::ToPointer<ProfileManager>(context.GetRegister(bjit::guest::Register::ESI));
             if (manager->SecondsLeft > 0.f)
@@ -53,39 +53,39 @@ namespace foundry::fixes
             }
         }
 
-        void startWork(bjit::hook::InstructionContext& context)
+        void OnStartWork(bjit::hook::InstructionContext& context)
         {
-            s_Working.store(context.GetRegister(bjit::guest::Register::EDI));
+            Working.store(context.GetRegister(bjit::guest::Register::EDI));
         }
 
-        void checkHold(bjit::hook::InstructionContext& context)
+        void CheckHold(bjit::hook::InstructionContext& context)
         {
             const bjit::guest::Address address = context.GetRegister(bjit::guest::Register::EAX);
             const auto* manager = bjit::guest::ToPointer<const ProfileManager>(address);
-            s_KeepHolding = address && address == s_Working.load() && manager->SecondsLeft <= 0.f && manager->State != ProfileManager::Work::Done &&
-                            manager->State != ProfileManager::Work::Failed;
+            KeepHolding = address && address == Working.load() && manager->SecondsLeft <= 0.f && manager->State != ProfileManager::Work::Done &&
+                          manager->State != ProfileManager::Work::Failed;
         }
 
-        void answerHold(bjit::hook::InstructionContext& context)
+        void AnswerHold(bjit::hook::InstructionContext& context)
         {
-            if (std::exchange(s_KeepHolding, false))
+            if (std::exchange(KeepHolding, false))
             {
                 context.GetRegister(bjit::guest::Register::EAX) &= ~std::uint32_t{ 0xFF };
             }
         }
     }
 
-    void shortenProfileMessages(HookGroup& hooks)
+    void ShortenProfileMessages(HookGroup& hooks)
     {
         constexpr std::array Sites = { ShowMessage, MessageShown, StartWork, HoldExpired, HoldAnswered };
-        if (!game::present(game::CodeSearch(*runner().Recompiler), "profile messages' hold", Sites))
+        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "profile messages' hold", Sites))
         {
             return;
         }
-        hooks.hookInstruction(ShowMessage.Address, &showMessage);
-        hooks.hookInstruction(MessageShown.Address, &messageShown);
-        hooks.hookInstruction(StartWork.Address, &startWork);
-        hooks.hookInstruction(HoldExpired.Address, &checkHold);
-        hooks.hookInstruction(HoldAnswered.Address, &answerHold);
+        hooks.HookInstruction(ShowMessage.Address, &OnShowMessage);
+        hooks.HookInstruction(MessageShown.Address, &OnMessageShown);
+        hooks.HookInstruction(StartWork.Address, &OnStartWork);
+        hooks.HookInstruction(HoldExpired.Address, &CheckHold);
+        hooks.HookInstruction(HoldAnswered.Address, &AnswerHold);
     }
 }

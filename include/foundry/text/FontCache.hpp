@@ -19,6 +19,6 @@ namespace foundry::text
         // The face of source, from the folder where it holds a valid one, otherwise rebuilt
         // and stored there; none where it cannot be built. An empty folder keeps nothing.
         // The small face takes its ©, ® and ™ from bigSource, where given.
-        static std::unique_ptr<FontFace> load(const std::filesystem::path& folder, const BitmapFace& source, bool big, const BitmapFace* bigSource = nullptr);
+        static std::unique_ptr<FontFace> Load(const std::filesystem::path& folder, const BitmapFace& source, bool big, const BitmapFace* bigSource = nullptr);
     };
 }

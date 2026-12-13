@@ -9,46 +9,46 @@ namespace foundry::input
     {
         using Sample = MotionTracker::Sample;
 
-        Sample add(Sample a, Sample b)
+        Sample Add(Sample a, Sample b)
         {
             return { a[0] + b[0], a[1] + b[1], a[2] + b[2] };
         }
 
-        Sample subtract(Sample a, Sample b)
+        Sample Subtract(Sample a, Sample b)
         {
             return { a[0] - b[0], a[1] - b[1], a[2] - b[2] };
         }
 
-        Sample scale(Sample a, float factor)
+        Sample Scale(Sample a, float factor)
         {
             return { a[0] * factor, a[1] * factor, a[2] * factor };
         }
 
-        float dot(Sample a, Sample b)
+        float Dot(Sample a, Sample b)
         {
             return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
         }
 
-        float largest(Sample a)
+        float Largest(Sample a)
         {
             return std::max({ std::abs(a[0]), std::abs(a[1]), std::abs(a[2]) });
         }
 
         // The seconds since previous, which becomes current; none after a gap of 50 ms.
-        float interval(std::uint64_t& previous, std::uint64_t current)
+        float Interval(std::uint64_t& previous, std::uint64_t current)
         {
             const std::uint64_t delta = previous != 0 && current > previous ? current - previous : 0;
             previous = current;
             return delta <= 50'000'000 ? static_cast<float>(delta) * 1e-9f : 0.f;
         }
 
-        std::uint32_t buttonBit(std::int32_t extra)
+        std::uint32_t ButtonBit(std::int32_t extra)
         {
             return extra >= 0 && extra < 32 ? 1u << extra : 0;
         }
     }
 
-    void MotionTracker::Spread::include(Sample value)
+    void MotionTracker::Spread::Include(Sample value)
     {
         if (Empty)
         {
@@ -64,145 +64,145 @@ namespace foundry::input
         }
     }
 
-    float MotionTracker::Spread::width() const
+    float MotionTracker::Spread::GetWidth() const
     {
-        return Empty ? 0.f : largest(subtract(High, Low));
+        return Empty ? 0.f : Largest(Subtract(High, Low));
     }
 
-    void MotionTracker::updateDrift(Sample rate, float seconds)
+    void MotionTracker::UpdateDrift(Sample rate, float seconds)
     {
-        m_Rest.Angular.include(rate);
-        m_Rest.Sum = add(m_Rest.Sum, rate);
-        m_Rest.Count++;
-        m_Rest.Seconds += seconds;
-        if (m_Rest.Seconds < 2.f)
+        rest.Angular.Include(rate);
+        rest.Sum = Add(rest.Sum, rate);
+        rest.Count++;
+        rest.Seconds += seconds;
+        if (rest.Seconds < 2.f)
         {
             return;
         }
-        const Sample mean = scale(m_Rest.Sum, 1.f / static_cast<float>(m_Rest.Count));
+        const Sample mean = Scale(rest.Sum, 1.f / static_cast<float>(rest.Count));
         // Two still seconds tell the gyroscope's drift from a turn.
-        if (m_Rest.Angular.width() < 1.f && m_Rest.Acceleration.width() < .1f)
+        if (rest.Angular.GetWidth() < 1.f && rest.Acceleration.GetWidth() < .1f)
         {
-            if (m_Calibrating)
+            if (calibrating)
             {
-                m_Drift = mean;
-                m_Calibrated = true;
-                m_Calibrating = false;
+                drift = mean;
+                calibrated = true;
+                calibrating = false;
             }
-            else if (!m_Calibrated && largest(mean) < 1.5f)
+            else if (!calibrated && Largest(mean) < 1.5f)
             {
-                m_Drift = mean;
+                drift = mean;
             }
         }
-        m_Rest = {};
+        rest = {};
     }
 
-    void MotionTracker::integrate(Sample radians, float seconds, float deadZone)
+    void MotionTracker::Integrate(Sample radians, float seconds, float deadZone)
     {
         constexpr float DegreesPerRadian = 57.2957795f;
-        Sample rate = scale(radians, DegreesPerRadian);
-        updateDrift(rate, seconds);
-        if (m_Calibrating)
+        Sample rate = Scale(radians, DegreesPerRadian);
+        UpdateDrift(rate, seconds);
+        if (calibrating)
         {
             return;
         }
-        rate = subtract(rate, m_Drift);
+        rate = Subtract(rate, drift);
         if (deadZone > 0.f)
         {
-            const float speed = std::sqrt(dot(rate, rate));
-            rate = speed > deadZone ? scale(rate, 1.f - deadZone / speed) : Sample{};
+            const float speed = std::sqrt(Dot(rate, rate));
+            rate = speed > deadZone ? Scale(rate, 1.f - deadZone / speed) : Sample{};
         }
         // The hand's tremor smoothed over 100 ms; fast turns pass as they are.
-        const float fast = std::clamp(std::sqrt(dot(rate, rate)) / 5.f - 1.f, 0.f, 1.f);
-        m_Smoothed = add(m_Smoothed, scale(subtract(scale(rate, 1.f - fast), m_Smoothed), seconds / (.1f + seconds)));
-        rate = add(scale(rate, fast), m_Smoothed);
-        const float length = std::sqrt(dot(m_Gravity, m_Gravity));
-        const Sample up = length < 1.f ? Sample{ 0.f, 1.f, 0.f } : scale(m_Gravity, 1.f / length);
-        m_Yaw += rate[1] * seconds;
-        m_Roll += rate[2] * seconds;
-        m_World = add(m_World, { rate[0] * up[0] * seconds, rate[1] * up[1] * seconds, rate[2] * up[2] * seconds });
-        m_Pitch -= rate[0] * seconds;
+        const float fast = std::clamp(std::sqrt(Dot(rate, rate)) / 5.f - 1.f, 0.f, 1.f);
+        smoothed = Add(smoothed, Scale(Subtract(Scale(rate, 1.f - fast), smoothed), seconds / (.1f + seconds)));
+        rate = Add(Scale(rate, fast), smoothed);
+        const float length = std::sqrt(Dot(gravity, gravity));
+        const Sample up = length < 1.f ? Sample{ 0.f, 1.f, 0.f } : Scale(gravity, 1.f / length);
+        yaw += rate[1] * seconds;
+        roll += rate[2] * seconds;
+        world = Add(world, { rate[0] * up[0] * seconds, rate[1] * up[1] * seconds, rate[2] * up[2] * seconds });
+        pitch -= rate[0] * seconds;
     }
 
-    void MotionTracker::receive(std::uint32_t device, bool gyroscope, Sample value, std::uint64_t nanoseconds, float deadZone)
+    void MotionTracker::Receive(std::uint32_t controller, bool gyroscope, Sample value, std::uint64_t nanoseconds, float deadZone)
     {
-        if (m_Device == 0 && gyroscope)
+        if (device == 0 && gyroscope)
         {
-            m_Device = device;
+            device = controller;
         }
-        if (m_Device == 0 || device != m_Device)
+        if (device == 0 || controller != device)
         {
             return;
         }
         if (gyroscope)
         {
-            integrate(value, interval(m_LastGyro, nanoseconds), deadZone);
+            Integrate(value, Interval(lastGyro, nanoseconds), deadZone);
             return;
         }
-        const bool first = m_LastAccel == 0;
-        const float seconds = interval(m_LastAccel, nanoseconds);
-        m_Gravity = add(m_Gravity, scale(subtract(value, m_Gravity), first ? 1.f : seconds / (.25f + seconds)));
-        m_Rest.Acceleration.include(value);
+        const bool first = lastAccel == 0;
+        const float seconds = Interval(lastAccel, nanoseconds);
+        gravity = Add(gravity, Scale(Subtract(value, gravity), first ? 1.f : seconds / (.25f + seconds)));
+        rest.Acceleration.Include(value);
     }
 
-    void MotionTracker::button(std::uint32_t device, std::int32_t extra, bool down)
+    void MotionTracker::Button(std::uint32_t controller, std::int32_t extra, bool down)
     {
-        if (device != m_Device)
+        if (controller != device)
         {
             return;
         }
-        const std::uint32_t bit = buttonBit(extra);
-        if (down && (m_Held & bit) == 0)
+        const std::uint32_t bit = ButtonBit(extra);
+        if (down && (held & bit) == 0)
         {
-            m_Pressed |= bit;
+            pressed |= bit;
         }
-        m_Held = down ? m_Held | bit : m_Held & ~bit;
+        held = down ? held | bit : held & ~bit;
     }
 
-    void MotionTracker::disconnect(std::uint32_t device)
+    void MotionTracker::Disconnect(std::uint32_t controller)
     {
-        if (device == m_Device)
+        if (controller == device)
         {
             *this = {};
         }
     }
 
-    void MotionTracker::calibrate()
+    void MotionTracker::Calibrate()
     {
-        if (m_Device != 0)
+        if (device != 0)
         {
-            m_Calibrating = true;
-            m_Rest = {};
+            calibrating = true;
+            rest = {};
         }
     }
 
-    CameraTurn MotionTracker::take(const GyroOptions& options, std::uint64_t nanoseconds, bool aiming)
+    CameraTurn MotionTracker::Take(const GyroOptions& options, std::uint64_t nanoseconds, bool aiming)
     {
-        const bool stale = m_LastTake == 0 || nanoseconds - m_LastTake > 100'000'000;
-        m_LastTake = nanoseconds;
+        const bool stale = lastTake == 0 || nanoseconds - lastTake > 100'000'000;
+        lastTake = nanoseconds;
         if (stale)
         {
-            m_Pressed = 0;
+            pressed = 0;
         }
-        const std::uint32_t bit = buttonBit(options.Button);
+        const std::uint32_t bit = ButtonBit(options.Button);
         bool on = true;
         if (bit != 0)
         {
-            const bool held = (m_Held & bit) != 0;
+            const bool buttonHeld = (held & bit) != 0;
             switch (options.ButtonMode)
             {
             case GyroOptions::Mode::OnWhileHeld:
-                on = held;
+                on = buttonHeld;
                 break;
             case GyroOptions::Mode::OffWhileHeld:
-                on = !held;
+                on = !buttonHeld;
                 break;
             case GyroOptions::Mode::Toggle:
-                if ((m_Pressed & bit) != 0)
+                if ((pressed & bit) != 0)
                 {
-                    m_ToggledOff = !m_ToggledOff;
+                    toggledOff = !toggledOff;
                 }
-                on = !m_ToggledOff;
+                on = !toggledOff;
                 break;
             }
         }
@@ -210,25 +210,25 @@ namespace foundry::input
         if (!stale && on && options.Enabled && (options.Activation == GyroOptions::Use::Always || aiming))
         {
             const Sample sign = { options.InvertPitch ? -1.f : 1.f, options.InvertYaw ? -1.f : 1.f, options.InvertRoll ? -1.f : 1.f };
-            float yaw = m_Yaw * sign[1];
+            float yawAngle = yaw * sign[1];
             if (options.Rotation == GyroOptions::Axis::Roll)
             {
-                yaw = m_Roll * sign[2];
+                yawAngle = roll * sign[2];
             }
             if (options.Rotation == GyroOptions::Axis::World)
             {
-                yaw = dot(m_World, sign);
+                yawAngle = Dot(world, sign);
             }
             const float gain = options.Sensitivity * (aiming ? static_cast<float>(options.Precision) * .01f : 1.f);
-            result.Yaw = yaw * gain;
-            result.Pitch = m_Pitch * sign[0] * gain;
+            result.Yaw = yawAngle * gain;
+            result.Pitch = pitch * sign[0] * gain;
         }
-        result.Recenter = options.Enabled && !stale && (m_Pressed & buttonBit(options.Recenter)) != 0;
-        m_World = {};
-        m_Yaw = 0.f;
-        m_Roll = 0.f;
-        m_Pitch = 0.f;
-        m_Pressed = 0;
+        result.Recenter = options.Enabled && !stale && (pressed & ButtonBit(options.Recenter)) != 0;
+        world = {};
+        yaw = 0.f;
+        roll = 0.f;
+        pitch = 0.f;
+        pressed = 0;
         return result;
     }
 }

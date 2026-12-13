@@ -28,34 +28,34 @@ namespace foundry::i18n
     class FOUNDRY_API GameLanguage
     {
     public:
-        GameLanguage(Catalog& catalog, Catalog::Owner owner, const runner::Disc* disc) noexcept :
-            m_Catalog(catalog),
-            m_Owner(owner),
-            m_Disc(disc)
+        GameLanguage(Catalog& target, Catalog::Owner giver, const runner::Disc* gameDisc) noexcept :
+            catalog(target),
+            owner(giver),
+            disc(gameDisc)
         {
         }
 
         // Places the hooks where the game's code is as they expect; false where it is not.
-        bool install(HookGroup& hooks);
+        bool Install(HookGroup& hooks);
 
         // Whether the language shown differs from the strings the game started in, which it
         // changes only as it starts again.
-        bool pending() const;
+        bool IsPending() const;
 
     private:
         // As the game sets its language.
-        void start();
-        void discover();
+        void Start();
+        void Discover();
         // The game's index of the language whose strings are shown.
-        std::uint32_t desiredIndex() const;
+        std::uint32_t GetDesiredIndex() const;
         // The game's index of the language whose speech mission plays.
-        std::uint32_t speechIndex(std::uint32_t mission) const;
+        std::uint32_t SpeechIndex(std::uint32_t mission) const;
 
-        Catalog& m_Catalog;
-        Catalog::Owner m_Owner;
-        const runner::Disc* m_Disc;
-        std::once_flag m_Discovered;
-        std::atomic<std::uint32_t> m_DefaultIndex = 1;
-        std::atomic<std::int32_t> m_StartIndex = -1;
+        Catalog& catalog;
+        Catalog::Owner owner;
+        const runner::Disc* disc;
+        std::once_flag discovered;
+        std::atomic<std::uint32_t> defaultIndex = 1;
+        std::atomic<std::int32_t> startIndex = -1;
     };
 }

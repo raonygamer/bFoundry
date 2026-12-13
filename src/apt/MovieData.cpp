@@ -16,13 +16,13 @@ namespace foundry::apt
         constexpr std::uint64_t CodeBase = 40;
         constexpr std::uint64_t FirstDigit = 3;
 
-        std::string_view view(const char* text) noexcept
+        std::string_view View(const char* text) noexcept
         {
             return text ? std::string_view(text, strnlen(text, 256)) : std::string_view();
         }
 
         // "../FEAudio/FEAudio": the movie is the last part.
-        std::string_view movieOf(std::string_view file) noexcept
+        std::string_view MovieOf(std::string_view file) noexcept
         {
             if (const std::size_t slash = file.rfind('/'); slash != std::string_view::npos)
             {
@@ -32,7 +32,7 @@ namespace foundry::apt
         }
     }
 
-    std::uint64_t geometryKey(std::uint32_t index) noexcept
+    std::uint64_t GeometryKey(std::uint32_t index) noexcept
     {
         char digits[10];
         std::uint32_t count = 0;
@@ -54,22 +54,22 @@ namespace foundry::apt
         return key;
     }
 
-    std::optional<MovieData> MovieData::find(std::string_view name) noexcept
+    std::optional<MovieData> MovieData::Find(std::string_view name) noexcept
     {
         if (const std::size_t slash = name.find_last_of("/\\"); slash != std::string_view::npos)
         {
             name.remove_prefix(slash + 1);
         }
         // The front end's table of the PS2's movies and the Xbox's in their place (0x2AC274).
-        if (sameName(name, "CorePS2"))
+        if (SameName(name, "CorePS2"))
         {
             name = "CoreXbox";
         }
-        else if (sameName(name, "CommonPS2"))
+        else if (SameName(name, "CommonPS2"))
         {
             name = "CommonXbox";
         }
-        const black::FrontEnd* const frontEnd = black::FrontEnd::get();
+        const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
         if (!frontEnd)
         {
             return std::nullopt;
@@ -83,7 +83,7 @@ namespace foundry::apt
             for (std::uint32_t index = 0; index < container->Count; ++index)
             {
                 const GPointer<const black::ContainerEntry> entry = container->Entries[index];
-                if (!entry || !entry->Movie || !sameName(view(entry->Name.get()), name))
+                if (!entry || !entry->Movie || !SameName(View(entry->Name.Get()), name))
                 {
                     continue;
                 }
@@ -92,7 +92,7 @@ namespace foundry::apt
                 {
                     return std::nullopt;
                 }
-                const GPointer<const MovieCharacter> movie = (data.AptData + data.Constants->Movie).as<const MovieCharacter>();
+                const GPointer<const MovieCharacter> movie = (data.AptData + data.Constants->Movie).As<const MovieCharacter>();
                 if (movie->Header.Type != CharacterType::Movie)
                 {
                     return std::nullopt;
@@ -103,17 +103,17 @@ namespace foundry::apt
         return std::nullopt;
     }
 
-    GPointer<const CharacterHeader> MovieData::character(std::uint32_t index) const noexcept
+    GPointer<const CharacterHeader> MovieData::Character(std::uint32_t index) const noexcept
     {
-        const bjit::guest::Address characters = resolve(m_Movie->Characters.address());
-        if (characters == 0 || index >= m_Movie->CharacterCount)
+        const bjit::guest::Address characters = Resolve(movie->Characters.GetAddress());
+        if (characters == 0 || index >= movie->CharacterCount)
         {
             return nullptr;
         }
-        return GPointer<const CharacterHeader>(resolve(GPointer<const bjit::guest::Address>(characters)[index]));
+        return GPointer<const CharacterHeader>(Resolve(GPointer<const bjit::guest::Address>(characters)[index]));
     }
 
-    MovieData::Timeline MovieData::timeline(GPointer<const CharacterHeader> character) const noexcept
+    MovieData::Timeline MovieData::GetTimeline(GPointer<const CharacterHeader> character) const noexcept
     {
         if (!character)
         {
@@ -121,102 +121,102 @@ namespace foundry::apt
         }
         if (character->Type == CharacterType::Sprite)
         {
-            const SpriteCharacter& sprite = *GPointer<const SpriteCharacter>(character.address());
-            return { sprite.FrameCount, resolve(sprite.Frames.address()) };
+            const SpriteCharacter& sprite = *GPointer<const SpriteCharacter>(character.GetAddress());
+            return { sprite.FrameCount, Resolve(sprite.Frames.GetAddress()) };
         }
         if (character->Type == CharacterType::Movie)
         {
-            const MovieCharacter& movie = *GPointer<const MovieCharacter>(character.address());
-            return { movie.FrameCount, resolve(movie.Frames.address()) };
+            const MovieCharacter& clip = *GPointer<const MovieCharacter>(character.GetAddress());
+            return { clip.FrameCount, Resolve(clip.Frames.GetAddress()) };
         }
         return {};
     }
 
-    GPointer<const Geometry> MovieData::geometry(std::uint32_t index, const ShapeCharacter& shape) const noexcept
+    GPointer<const Geometry> MovieData::GetGeometry(std::uint32_t index, const ShapeCharacter& shape) const noexcept
     {
-        if (shape.Shape >= m_Entry->AptData.address())
+        if (shape.Shape >= entry->AptData.GetAddress())
         {
             return GPointer<const Geometry>(shape.Shape);
         }
-        return m_Entry->Geometries ? m_Entry->Geometries->find(geometryKey(index)).as<const Geometry>() : nullptr;
+        return entry->Geometries ? entry->Geometries->Find(GeometryKey(index)).As<const Geometry>() : nullptr;
     }
 
-    MovieData::Texturing MovieData::texturing(const TexturedTriangles& mesh) const noexcept
+    MovieData::Texturing MovieData::GetTexturing(const TexturedTriangles& mesh) const noexcept
     {
         if (mesh.Texture != 0)
         {
             return { mesh.Texture, mesh.Mapping };
         }
         // Not loaded by Apt: from the image's space to its rectangle of its page.
-        const GPointer<const Image> image = m_Entry->Images ? m_Entry->Images->find(mesh.Image).as<const Image>() : nullptr;
-        if (!image || image->Page >= m_Entry->PageCount || !m_Entry->Pages)
+        const GPointer<const Image> image = entry->Images ? entry->Images->Find(mesh.Image).As<const Image>() : nullptr;
+        if (!image || image->Page >= entry->PageCount || !entry->Pages)
         {
             return {};
         }
         const Matrix& own = mesh.Mapping;
-        return { m_Entry->Pages[image->Page].address(), { image->Width * own.A, image->Height * own.B, image->Width * own.C, image->Height * own.D, image->U + image->Width * own.X, image->V + image->Height * own.Y } };
+        return { entry->Pages[image->Page].GetAddress(), { image->Width * own.A, image->Height * own.B, image->Width * own.C, image->Height * own.D, image->U + image->Width * own.X, image->V + image->Height * own.Y } };
     }
 
-    std::optional<MovieData::Imported> MovieData::imported(std::uint32_t character) const noexcept
+    std::optional<MovieData::Imported> MovieData::GetImported(std::uint32_t character) const noexcept
     {
-        const bjit::guest::Address imports = resolve(m_Movie->Imports.address());
-        for (std::uint32_t index = 0; imports != 0 && index < m_Movie->ImportCount; ++index)
+        const bjit::guest::Address imports = Resolve(movie->Imports.GetAddress());
+        for (std::uint32_t index = 0; imports != 0 && index < movie->ImportCount; ++index)
         {
             const GPointer<const Import> entries(imports);
-            const Import& entry = entries[index];
-            if (entry.Character != character)
+            const Import& imported = entries[index];
+            if (imported.Character != character)
             {
                 continue;
             }
-            return Imported{ .Movie = movieOf(text(entry.File)), .Name = text(entry.Name) };
+            return Imported{ .Movie = MovieOf(Text(imported.File)), .Name = Text(imported.Name) };
         }
         return std::nullopt;
     }
 
-    std::vector<std::string_view> MovieData::importedMovies() const
+    std::vector<std::string_view> MovieData::GetImportedMovies() const
     {
         std::vector<std::string_view> movies;
-        const bjit::guest::Address imports = resolve(m_Movie->Imports.address());
-        for (std::uint32_t index = 0; imports != 0 && index < m_Movie->ImportCount; ++index)
+        const bjit::guest::Address imports = Resolve(movie->Imports.GetAddress());
+        for (std::uint32_t index = 0; imports != 0 && index < movie->ImportCount; ++index)
         {
-            const std::string_view movie = movieOf(text(GPointer<const Import>(imports)[index].File));
-            if (!movie.empty() && std::ranges::find(movies, movie) == movies.end())
+            const std::string_view movieName = MovieOf(Text(GPointer<const Import>(imports)[index].File));
+            if (!movieName.empty() && std::ranges::find(movies, movieName) == movies.end())
             {
-                movies.push_back(movie);
+                movies.push_back(movieName);
             }
         }
         return movies;
     }
 
-    std::optional<std::uint32_t> MovieData::exported(std::string_view name) const noexcept
+    std::optional<std::uint32_t> MovieData::Exported(std::string_view name) const noexcept
     {
-        const bjit::guest::Address exports = resolve(m_Movie->Exports.address());
-        for (std::uint32_t index = 0; exports != 0 && index < m_Movie->ExportCount; ++index)
+        const bjit::guest::Address exports = Resolve(movie->Exports.GetAddress());
+        for (std::uint32_t index = 0; exports != 0 && index < movie->ExportCount; ++index)
         {
             const GPointer<const Export> entries(exports);
-            const Export& entry = entries[index];
-            if (sameName(text(entry.Name), name))
+            const Export& record = entries[index];
+            if (SameName(Text(record.Name), name))
             {
-                return entry.Character;
+                return record.Character;
             }
         }
         return std::nullopt;
     }
 
-    std::vector<Export> MovieData::exports() const
+    std::vector<Export> MovieData::GetExports() const
     {
         std::vector<Export> made;
-        const bjit::guest::Address exports = resolve(m_Movie->Exports.address());
-        for (std::uint32_t index = 0; exports != 0 && index < m_Movie->ExportCount; ++index)
+        const bjit::guest::Address exports = Resolve(movie->Exports.GetAddress());
+        for (std::uint32_t index = 0; exports != 0 && index < movie->ExportCount; ++index)
         {
             const GPointer<const Export> entries(exports);
-            const Export& entry = entries[index];
-            made.push_back({ .Name = pointer(entry.Name), .Character = entry.Character });
+            const Export& record = entries[index];
+            made.push_back({ .Name = Pointer(record.Name), .Character = record.Character });
         }
         return made;
     }
 
-    std::optional<std::vector<MovieData::ClipCall>> MovieData::clipScript(const FrameAction& action) const
+    std::optional<std::vector<MovieData::ClipCall>> MovieData::ClipScript(const FrameAction& action) const
     {
         // ActionScript's operations, Apt's encoding (EA's own from 0x56): those from 0x80 have
         // their operands at the next 4-byte boundary, but for EA's that take a byte.
@@ -279,7 +279,7 @@ namespace foundry::apt
         constexpr std::uint32_t MostArguments = 4;
 
         // A clip's path, a name or a number, as the script pushes them.
-        struct Value
+        struct ScriptValue
         {
             enum class Kind : std::uint8_t
             {
@@ -293,17 +293,17 @@ namespace foundry::apt
             double Number = 0.0;
             std::string Text;
 
-            static Value number(double number)
+            static ScriptValue MakeNumber(double number)
             {
-                Value made;
+                ScriptValue made;
                 made.Type = Kind::Number;
                 made.Number = number;
                 return made;
             }
 
-            static Value text(Kind type, std::string text)
+            static ScriptValue MakeText(Kind type, std::string text)
             {
-                Value made;
+                ScriptValue made;
                 made.Type = type;
                 made.Text = std::move(text);
                 return made;
@@ -317,14 +317,14 @@ namespace foundry::apt
             return made;
         };
 
-        const GPointer<const ConstantFile> constants = m_Entry->Constants;
+        const GPointer<const ConstantFile> constants = entry->Constants;
         // A word of the constant file that points into it, as resolve does for Apt's data.
-        const auto inConstants = [base = constants.address()](bjit::guest::Address word)
+        const auto inConstants = [base = constants.GetAddress()](bjit::guest::Address word)
         {
             return word != 0 && word < base ? base + word : word;
         };
         std::vector<std::uint32_t> pool;
-        const auto constant = [&](std::uint32_t index, const auto& self) -> std::optional<Value>
+        const auto constant = [&](std::uint32_t index, const auto& self) -> std::optional<ScriptValue>
         {
             if (index >= constants->Count)
             {
@@ -335,16 +335,16 @@ namespace foundry::apt
             switch (item.Type)
             {
             case StringConstant:
-                return Value::text(Value::Kind::Text, std::string(view(GPointer<const char>(inConstants(value)).get())));
+                return ScriptValue::MakeText(ScriptValue::Kind::Text, std::string(View(GPointer<const char>(inConstants(value)).Get())));
             case IntegerConstant:
-                return Value::number(static_cast<double>(static_cast<std::int32_t>(value)));
+                return ScriptValue::MakeNumber(static_cast<double>(static_cast<std::int32_t>(value)));
             case FloatConstant:
-                return Value::number(static_cast<double>(std::bit_cast<float>(value)));
+                return ScriptValue::MakeNumber(static_cast<double>(std::bit_cast<float>(value)));
             case BooleanConstant:
-                return Value::number(value != 0 ? 1.0 : 0.0);
+                return ScriptValue::MakeNumber(value != 0 ? 1.0 : 0.0);
             case UndefinedConstant:
             case NullConstant:
-                return Value{};
+                return ScriptValue{};
             case PooledConstant:
                 return value < pool.size() && pool[value] != index ? self(pool[value], self) : std::nullopt;
             default:
@@ -352,16 +352,16 @@ namespace foundry::apt
             }
         };
 
-        bjit::guest::Address at = resolve(action.Actions);
+        bjit::guest::Address at = Resolve(action.Actions);
         if (at == 0)
         {
             return std::nullopt;
         }
-        std::vector<Value> stack;
+        std::vector<ScriptValue> stack;
         std::vector<ClipCall> calls;
         const auto pop = [&stack]
         {
-            Value top;
+            ScriptValue top;
             if (!stack.empty())
             {
                 top = std::move(stack.back());
@@ -371,16 +371,16 @@ namespace foundry::apt
         };
         const auto pushPooled = [&](std::uint32_t index)
         {
-            std::optional<Value> value = index < pool.size() ? constant(pool[index], constant) : std::nullopt;
+            std::optional<ScriptValue> value = index < pool.size() ? constant(pool[index], constant) : std::nullopt;
             if (value)
             {
                 stack.push_back(std::move(*value));
             }
             return value.has_value();
         };
-        const auto member = [](Value owner, std::string_view name) -> std::optional<Value>
+        const auto member = [](ScriptValue owner, std::string_view name) -> std::optional<ScriptValue>
         {
-            if (owner.Type != Value::Kind::Clip)
+            if (owner.Type != ScriptValue::Kind::Clip)
             {
                 return std::nullopt;
             }
@@ -388,33 +388,33 @@ namespace foundry::apt
             return owner;
         };
         // A method of a clip: what the script does to it, where it is one of the timeline's.
-        const auto call = [&](const Value& target, std::string_view method)
+        const auto call = [&](const ScriptValue& target, std::string_view method)
         {
-            const Value count = pop();
-            if (target.Type != Value::Kind::Clip || count.Type != Value::Kind::Number || count.Number < 0.0 || count.Number > MostArguments)
+            const ScriptValue count = pop();
+            if (target.Type != ScriptValue::Kind::Clip || count.Type != ScriptValue::Kind::Number || count.Number < 0.0 || count.Number > MostArguments)
             {
                 return false;
             }
-            std::vector<Value> arguments;
+            std::vector<ScriptValue> arguments;
             for (int index = 0; index < static_cast<int>(count.Number); ++index)
             {
                 arguments.push_back(pop());
             }
             ClipCall made;
             made.Target = target.Text;
-            if (sameName(method, "play") || sameName(method, "stop"))
+            if (SameName(method, "play") || SameName(method, "stop"))
             {
-                made.Kind = sameName(method, "play") ? ClipCall::Method::Play : ClipCall::Method::Stop;
+                made.Kind = SameName(method, "play") ? ClipCall::Method::Play : ClipCall::Method::Stop;
             }
-            else if ((sameName(method, "gotoAndPlay") || sameName(method, "gotoAndStop")) && arguments.size() == 1)
+            else if ((SameName(method, "gotoAndPlay") || SameName(method, "gotoAndStop")) && arguments.size() == 1)
             {
                 made.Kind = ClipCall::Method::GoTo;
-                made.Plays = sameName(method, "gotoAndPlay");
-                if (arguments[0].Type == Value::Kind::Number && arguments[0].Number >= 1.0)
+                made.Plays = SameName(method, "gotoAndPlay");
+                if (arguments[0].Type == ScriptValue::Kind::Number && arguments[0].Number >= 1.0)
                 {
                     made.Frame = static_cast<std::uint32_t>(arguments[0].Number) - 1;
                 }
-                else if (arguments[0].Type == Value::Kind::Text)
+                else if (arguments[0].Type == ScriptValue::Kind::Text)
                 {
                     made.Label = arguments[0].Text;
                 }
@@ -448,17 +448,17 @@ namespace foundry::apt
                 pop();
                 break;
             case GetVariable: {
-                Value name = pop();
-                if (name.Type != Value::Kind::Text)
+                ScriptValue name = pop();
+                if (name.Type != ScriptValue::Kind::Text)
                 {
                     return std::nullopt;
                 }
-                stack.push_back(Value::text(Value::Kind::Clip, std::move(name.Text)));
+                stack.push_back(ScriptValue::MakeText(ScriptValue::Kind::Clip, std::move(name.Text)));
                 break;
             }
             case GetMember: {
-                const Value name = pop();
-                std::optional<Value> found = name.Type == Value::Kind::Text ? member(pop(), name.Text) : std::nullopt;
+                const ScriptValue name = pop();
+                std::optional<ScriptValue> found = name.Type == ScriptValue::Kind::Text ? member(pop(), name.Text) : std::nullopt;
                 if (!found)
                 {
                     return std::nullopt;
@@ -468,9 +468,9 @@ namespace foundry::apt
             }
             case CallMethod:
             case CallMethodPop: {
-                const Value method = pop();
-                const Value target = pop();
-                if (method.Type != Value::Kind::Text || !call(target, method.Text))
+                const ScriptValue method = pop();
+                const ScriptValue target = pop();
+                if (method.Type != ScriptValue::Kind::Text || !call(target, method.Text))
                 {
                     return std::nullopt;
                 }
@@ -482,11 +482,11 @@ namespace foundry::apt
             }
             case PushTrue:
             case PushOne:
-                stack.push_back(Value::number(1.0));
+                stack.push_back(ScriptValue::MakeNumber(1.0));
                 break;
             case PushFalse:
             case PushZero:
-                stack.push_back(Value::number(0.0));
+                stack.push_back(ScriptValue::MakeNumber(0.0));
                 break;
             case PushNull:
             case PushUndefined:
@@ -499,22 +499,22 @@ namespace foundry::apt
                 break;
             case GotoLabel:
                 calls.push_back(own(ClipCall::Method::GoTo));
-                calls.back().Label = text(*GPointer<const GPointer<const char>>(operand));
+                calls.back().Label = Text(*GPointer<const GPointer<const char>>(operand));
                 at = operand + 4;
                 break;
             case ConstantPool: {
                 const WordList& list = *GPointer<const WordList>(operand);
-                const GPointer<const std::uint32_t> items(resolve(list.Items));
-                pool.assign(items.get(), items.get() + (items ? list.Count : 0));
+                const GPointer<const std::uint32_t> items(Resolve(list.Items));
+                pool.assign(items.Get(), items.Get() + (items ? list.Count : 0));
                 at = operand + sizeof(WordList);
                 break;
             }
             case PushData: {
                 const WordList& list = *GPointer<const WordList>(operand);
-                const GPointer<const std::uint32_t> items(resolve(list.Items));
+                const GPointer<const std::uint32_t> items(Resolve(list.Items));
                 for (std::uint32_t index = 0; items && index < list.Count; ++index)
                 {
-                    std::optional<Value> value = constant(items[index], constant);
+                    std::optional<ScriptValue> value = constant(items[index], constant);
                     if (!value)
                     {
                         return std::nullopt;
@@ -525,7 +525,7 @@ namespace foundry::apt
                 break;
             }
             case PushString:
-                stack.push_back(Value::text(Value::Kind::Text, std::string(text(*GPointer<const GPointer<const char>>(operand)))));
+                stack.push_back(ScriptValue::MakeText(ScriptValue::Kind::Text, std::string(Text(*GPointer<const GPointer<const char>>(operand)))));
                 at = operand + 4;
                 break;
             case PushConstantByte:
@@ -541,18 +541,18 @@ namespace foundry::apt
             case CallNamedMethodPop: {
                 const std::uint8_t index = *GPointer<const std::uint8_t>(operand);
                 at = operand + 1;
-                if (!pushPooled(index) || stack.back().Type != Value::Kind::Text)
+                if (!pushPooled(index) || stack.back().Type != ScriptValue::Kind::Text)
                 {
                     return std::nullopt;
                 }
-                const Value name = pop();
+                const ScriptValue name = pop();
                 if (operation == PushValueOfVariable)
                 {
-                    stack.push_back(Value::text(Value::Kind::Clip, name.Text));
+                    stack.push_back(ScriptValue::MakeText(ScriptValue::Kind::Clip, name.Text));
                 }
                 else if (operation == GetNamedMember)
                 {
-                    std::optional<Value> found = member(pop(), name.Text);
+                    std::optional<ScriptValue> found = member(pop(), name.Text);
                     if (!found)
                     {
                         return std::nullopt;
@@ -566,19 +566,19 @@ namespace foundry::apt
                 break;
             }
             case PushFloat:
-                stack.push_back(Value::number(*GPointer<const float>(operand)));
+                stack.push_back(ScriptValue::MakeNumber(*GPointer<const float>(operand)));
                 at = operand + 4;
                 break;
             case PushByte:
-                stack.push_back(Value::number(static_cast<double>(*GPointer<const std::int8_t>(operand))));
+                stack.push_back(ScriptValue::MakeNumber(static_cast<double>(*GPointer<const std::int8_t>(operand))));
                 at = operand + 1;
                 break;
             case PushShort:
-                stack.push_back(Value::number(static_cast<double>(*GPointer<const std::int16_t>(operand))));
+                stack.push_back(ScriptValue::MakeNumber(static_cast<double>(*GPointer<const std::int16_t>(operand))));
                 at = operand + 4;
                 break;
             case PushLong:
-                stack.push_back(Value::number(static_cast<double>(*GPointer<const std::int32_t>(operand))));
+                stack.push_back(ScriptValue::MakeNumber(static_cast<double>(*GPointer<const std::int32_t>(operand))));
                 at = operand + 4;
                 break;
             default:
@@ -588,9 +588,9 @@ namespace foundry::apt
         return std::nullopt;
     }
 
-    std::string_view MovieData::text(GPointer<const char> text) const noexcept
+    std::string_view MovieData::Text(GPointer<const char> text) const noexcept
     {
-        const bjit::guest::Address address = resolve(text.address());
-        return address != 0 ? view(GPointer<const char>(address).get()) : std::string_view();
+        const bjit::guest::Address address = Resolve(text.GetAddress());
+        return address != 0 ? View(GPointer<const char>(address).Get()) : std::string_view();
     }
 }

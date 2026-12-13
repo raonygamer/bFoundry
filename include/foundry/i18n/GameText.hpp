@@ -42,8 +42,8 @@ namespace foundry::i18n
             std::function<std::string(std::string_view original, std::string_view argument)> Format;
         };
 
-        explicit GameText(const Catalog& catalog) noexcept :
-            m_Catalog(catalog)
+        explicit GameText(const Catalog& source) noexcept :
+            catalog(source)
         {
         }
 
@@ -53,24 +53,24 @@ namespace foundry::i18n
 
         // Hooks the table's lookup, black::StringTable::lookup; until it has,
         // nothing is shown in place of the game's strings.
-        bool hook(HookGroup& hooks);
+        bool Hook(HookGroup& hooks);
 
-        bool hooked() const noexcept
+        bool IsHooked() const noexcept
         {
-            return m_Hooked;
+            return hooked;
         }
 
         // Shows key's text, in the language shown, in place of the game's string id, where
         // the game has one: false where id is bound already.
-        bool bind(std::uint32_t id, std::string key);
+        bool Bind(std::uint32_t id, std::string key);
         // Shows text in place of string id, whether the game has one or not.
-        bool bindLiteral(std::uint32_t id, std::string text);
-        bool bindSubstitution(std::span<const std::uint32_t> ids, Substitution substitution);
+        bool BindLiteral(std::uint32_t id, std::string text);
+        bool BindSubstitution(std::span<const std::uint32_t> ids, Substitution substitution);
 
         // A buffer of capacity bytes, empty at first, shown in place of string id: the same
         // one each time id is asked for, which outlives the title; null where id is bound
         // otherwise, or the memory is out.
-        GPointer<char> buffer(std::uint32_t id, std::uint32_t capacity);
+        GPointer<char> GetBuffer(std::uint32_t id, std::uint32_t capacity);
 
     private:
         struct Buffer
@@ -100,19 +100,19 @@ namespace foundry::i18n
         };
 
         // What is shown for id in place of original, the game's string; original where none.
-        GPointer<const char> lookup(std::uint32_t id, GPointer<const char> original);
-        GPointer<const char> text(Row& row);
-        GPointer<const char> substitute(std::uint32_t id, BoundSubstitution& row, GPointer<const char> original);
+        GPointer<const char> Lookup(std::uint32_t id, GPointer<const char> original);
+        GPointer<const char> Text(Row& row);
+        GPointer<const char> Substitute(std::uint32_t id, BoundSubstitution& row, GPointer<const char> original);
         // value, in title memory, kept for as long as the strings are.
-        GPointer<const char> store(const std::string& value);
+        GPointer<const char> Store(const std::string& value);
 
-        const Catalog& m_Catalog;
-        bool m_Hooked = false;
-        std::map<std::uint32_t, Row> m_Rows;
-        std::mutex m_Mutex;
-        std::map<std::string, GPointer<char>, std::less<>> m_Strings;
+        const Catalog& catalog;
+        bool hooked = false;
+        std::map<std::uint32_t, Row> rows;
+        std::mutex mutex;
+        std::map<std::string, GPointer<char>, std::less<>> strings;
         // The buffers, by ID modulo the buckets: lists the lookup reads without a lock.
-        std::forward_list<Buffer> m_Buffers;
-        std::array<std::atomic<const Buffer*>, 256> m_Buckets = {};
+        std::forward_list<Buffer> buffers;
+        std::array<std::atomic<const Buffer*>, 256> buckets = {};
     };
 }

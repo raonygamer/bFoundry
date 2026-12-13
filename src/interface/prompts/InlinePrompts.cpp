@@ -17,7 +17,7 @@ namespace foundry::interface
     {
         // The front end's hints, "PRESS ¹ :", one for each of the game's actions, by
         // GamepadLayout's order; the same IDs in each of the game's languages.
-        constexpr std::array<std::uint32_t, input::GamepadLayout::Count> HintText = {
+        constexpr std::array<std::uint32_t, input::GamepadLayout::Count> HintTextIDs = {
             0x53773143,
             0xCA7E60F9,
             0x371C9983,
@@ -55,127 +55,127 @@ namespace foundry::interface
         return Keyboard ? KeyboardRevision == other.KeyboardRevision : Family == other.Family && Pad.Keys == other.Pad.Keys;
     }
 
-    InlinePrompts::Bindings InlinePrompts::bindings(bool keyboard) const
+    InlinePrompts::Bindings InlinePrompts::GetBindings(bool keyboard) const
     {
         Bindings result;
         result.Keyboard = keyboard;
         if (keyboard)
         {
-            result.KeyboardRevision = m_Controls.mapping().revision();
+            result.KeyboardRevision = controls.GetMapping().GetRevision();
         }
         else
         {
-            result.Family = m_Controls.artwork().family();
-            result.Pad = m_Controls.bindings().layout();
+            result.Family = controls.GetArtwork().GetFamily();
+            result.Pad = controls.GetBindings().GetLayout();
         }
         return result;
     }
 
-    InlinePrompts::ButtonText InlinePrompts::button(std::int32_t action, const Bindings& bindings) const
+    InlinePrompts::ButtonText InlinePrompts::Button(std::int32_t action, const Bindings& bindings) const
     {
         if (bindings.Keyboard)
         {
-            const std::string key = m_Controls.mapping().buttonKey(action);
+            const std::string key = controls.GetMapping().ButtonKey(action);
             if (key.empty())
             {
                 return {};
             }
-            std::string_view glyph = m_Atlas.character("K:" + key);
+            std::string_view glyph = atlas.Character("K:" + key);
             if (glyph.empty())
             {
-                glyph = m_Atlas.character(AnyKey);
+                glyph = atlas.Character(AnyKey);
             }
             return glyph.empty() ? ButtonText{ key, false } : ButtonText{ std::string(glyph), true };
         }
-        const ButtonPrompt prompt = ControllerArtwork::resolve(bindings.Family, bindings.Pad.physical(action));
-        const std::string_view glyph = m_Atlas.character(prompt.Icon);
+        const ButtonPrompt prompt = ControllerArtwork::Resolve(bindings.Family, bindings.Pad.Physical(action));
+        const std::string_view glyph = atlas.Character(prompt.Icon);
         return glyph.empty() ? ButtonText{ std::string(prompt.Label), false } : ButtonText{ std::string(glyph), true };
     }
 
-    std::string_view InlinePrompts::hintButton(std::uint32_t id) const
+    std::string_view InlinePrompts::HintButton(std::uint32_t id) const
     {
-        const auto row = std::ranges::find(HintText, id);
-        if (row == HintText.end())
+        const auto row = std::ranges::find(HintTextIDs, id);
+        if (row == HintTextIDs.end())
         {
             return {};
         }
-        const auto action = static_cast<std::size_t>(row - HintText.begin());
+        const auto action = static_cast<std::size_t>(row - HintTextIDs.begin());
         // Each thread's, until it asks for the same hint again, once the game's text has
         // taken it.
-        thread_local std::array<std::string, HintText.size()> s_Buttons;
-        s_Buttons[action] = button(static_cast<std::int32_t>(action), bindings(m_Controls.device().keyboardActive())).Label;
-        return s_Buttons[action];
+        thread_local std::array<std::string, HintTextIDs.size()> Buttons;
+        Buttons[action] = Button(static_cast<std::int32_t>(action), GetBindings(controls.GetDevice().IsKeyboardActive())).Label;
+        return Buttons[action];
     }
 
-    std::string InlinePrompts::hintText(std::string_view original, std::string_view button) const
+    std::string InlinePrompts::HintText(std::string_view gameHint, std::string_view button) const
     {
         bool found = false;
-        const std::string press = m_Catalog.text({}, "foundry-i18n/press", {}, found);
-        std::string result = found ? i18n::Message::upper(press) : std::string("PRESS");
+        const std::string press = catalog.GetText({}, "foundry-i18n/press", {}, found);
+        std::string result = found ? i18n::Message::Upper(press) : std::string("PRESS");
         result += ' ';
         result += button;
         result += " :";
-        return result.size() < HintCapacity ? result : std::string(original);
+        return result.size() < HintCapacity ? result : std::string(gameHint);
     }
 
-    bool InlinePrompts::bind(i18n::GameText& text)
+    bool InlinePrompts::Bind(i18n::GameText& text)
     {
-        if (!black::FrontEnd::rebuildText)
+        if (!black::FrontEnd::RebuildText)
         {
             return false;
         }
-        return text.bindSubstitution(HintText, i18n::GameText::Substitution{ .Argument = [this](std::uint32_t id)
+        return text.BindSubstitution(HintTextIDs, i18n::GameText::Substitution{ .Argument = [this](std::uint32_t id)
         {
-            return hintButton(id);
+            return HintButton(id);
         },
-                                                                             .Format = [this](std::string_view original, std::string_view button)
+                                                                                .Format = [this](std::string_view gameHint, std::string_view button)
         {
-            return hintText(original, button);
+            return HintText(gameHint, button);
         } });
     }
 
-    void InlinePrompts::update()
+    void InlinePrompts::Update()
     {
-        const Bindings next = bindings(m_Controls.device().keyboardActive());
-        if (m_Last == next)
+        const Bindings next = GetBindings(controls.GetDevice().IsKeyboardActive());
+        if (last == next)
         {
             return;
         }
-        auto& slots = *black::Pickups::prompts;
-        if (!m_Storage)
+        auto& slots = *black::Pickups::Prompts;
+        if (!storage)
         {
-            m_Storage = GAllocator::allocate<char>(static_cast<std::uint32_t>(SlotSize * slots.size()));
-            if (!m_Storage)
+            storage = GAllocator::Allocate<char>(static_cast<std::uint32_t>(SlotSize * slots.size()));
+            if (!storage)
             {
                 return;
             }
-            m_Original = slots;
+            original = slots;
         }
         for (std::size_t index = 0; index < slots.size(); ++index)
         {
-            const GPointer<char> target = m_Storage + static_cast<std::ptrdiff_t>(index * SlotSize);
+            const GPointer<char> target = storage + static_cast<std::ptrdiff_t>(index * SlotSize);
             // A slot the game has changed since is its own.
-            if (slots[index] != m_Original[index] && slots[index] != GPointer<const char>(target))
+            if (slots[index] != original[index] && slots[index] != GPointer<const char>(target))
             {
                 continue;
             }
-            const ButtonText text = button(PickupActions[index], next);
+            const ButtonText text = Button(PickupActions[index], next);
             if (text.Label.empty() || text.Label.size() + (text.Glyph ? 2 : 0) >= SlotSize)
             {
-                slots[index] = m_Original[index];
+                slots[index] = original[index];
                 continue;
             }
             // A glyph has a space either side, as the game's own have.
             std::string written = text.Glyph ? " " + text.Label + " " : text.Label;
-            std::ranges::copy(written, target.get());
+            std::ranges::copy(written, target.Get());
             target[static_cast<std::ptrdiff_t>(written.size())] = '\0';
             slots[index] = target;
         }
-        const bool refresh = m_Last.has_value();
-        m_Last = next;
-        if (refresh && apt::AnimationPool::ready() && apt::AnimationPool::current())
+        const bool refresh = last.has_value();
+        last = next;
+        if (refresh && apt::AnimationPool::IsReady() && apt::AnimationPool::GetCurrent())
         {
-            black::FrontEnd::rebuildText();
+            black::FrontEnd::RebuildText();
         }
     }
 }
