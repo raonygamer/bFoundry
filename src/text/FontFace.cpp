@@ -38,8 +38,8 @@ namespace foundry::text
         {
             std::vector<Quadratic>& Segments; ///< Caller-owned destination for every contour.
             float Scale = 1.0f;               ///< Multiplier from design coordinates to FontFace::Em units.
-            CurvePoint Start;                 ///< Point to reconnect when closing this contour.
-            CurvePoint Current;               ///< Endpoint from which the next segment starts.
+            CurvePoint Start = {};            ///< Point to reconnect when closing this contour.
+            CurvePoint Current = {};          ///< Endpoint from which the next segment starts.
             bool Open = false;                ///< Whether a contour still needs closing.
 
             /// Converts a FreeType point into the shared outline coordinate space.
