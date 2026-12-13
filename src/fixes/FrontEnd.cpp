@@ -16,23 +16,33 @@
 
 namespace foundry::fixes
 {
+    /// Monotonic menu timing and the active decoder state range.
     namespace
     {
+        /// Source of elapsed time independent of the game's integer millisecond count.
         using Clock = std::chrono::steady_clock;
 
-        // The front end's update (0x124330), with the milliseconds of its step in EAX, as
-        // _ftol truncated them from its clock's Delta: mov [esp+0xC], eax; mov al,
-        // [ebp+0x390F]. They go on to the Flash player's tick at 0x124625.
+        /// Store of the whole milliseconds passed to Apt.
+        ///
+        /// @note The front end's update (0x124330), with the milliseconds of its step in EAX, as _ftol truncated
+        ///       them from its clock's Delta: mov [esp+0xC], eax; mov al, [ebp+0x390F]. They go on to the Flash
+        ///       player's tick at 0x124625.
         constexpr game::CodeSite MenuStep = { 0x00124351, "89 44 24 0C 8A 85 0F 39 00 00 84 C0" };
 
-        // The film player's states in which its decoder runs.
+        /// Earliest FilmPlayer::State with a running decoder.
         constexpr std::uint32_t FirstDecodingState = 4;
-        constexpr std::uint32_t LastPlayingState = 0x1C;
+        constexpr std::uint32_t LastPlayingState = 0x1C; ///< Final state in which the decoder can be stepped.
 
-        // The front end updates on the title's main thread only.
+        /// Timestamp of the preceding update.
+        ///
+        /// @note The front end updates on the title's main thread only.
         Clock::time_point LastMenuStep = {};
-        float MenuCarry = 0.f;
+        float MenuCarry = 0.f; ///< Sub-millisecond part preserved between updates.
 
+        /// Supplies whole elapsed milliseconds, carrying the fraction and capping each sample at one console
+        /// frame.
+        ///
+        /// @param context MenuStep state with the pending integer delta in EAX.
         void StepMenus(bjit::hook::InstructionContext& context)
         {
             const Clock::time_point now = Clock::now();
@@ -44,6 +54,9 @@ namespace foundry::fixes
             context.GetRegister(bjit::guest::Register::EAX) = milliseconds;
         }
 
+        /// Uses the console's display interval and the game's current step while decoding.
+        ///
+        /// @param state Front-end state borrowed for the current film update.
         void TimeFilm(black::FrontEndState& state)
         {
             const black::FilmPlayer& player = state.Films;

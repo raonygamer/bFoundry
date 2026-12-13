@@ -12,9 +12,10 @@
 
 namespace foundry::interface
 {
+    /// Action order and styling of the trigger and binding overlay.
     namespace
     {
-        // What the game's actions do, by GamepadLayout's order.
+        /// What the game's actions do, by GamepadLayout's order.
         constexpr std::array<std::string_view, input::GamepadLayout::Count> Labels = {
             "RELOAD",
             "MELEE",
@@ -33,28 +34,39 @@ namespace foundry::interface
             "CROUCH",
             "AIM",
         };
-        // The actions shown, from the bottom up: crouch, switch weapon, grenade, interact,
-        // reload, fire and aim; a controller's triggers' are shown with their gauges.
+        /// The actions shown, from the bottom up: crouch, switch weapon, grenade, interact, reload, fire and aim;
+        /// a controller's triggers' are shown with their gauges.
         constexpr std::array<std::int32_t, 7> Shown = { 14, 11, 6, 2, 0, 7, 15 };
-        // The actions the triggers stand for.
+        /// Gamepad slot mapped to the left gauge.
         constexpr std::int32_t LeftTrigger = 6;
-        constexpr std::int32_t RightTrigger = 7;
+        constexpr std::int32_t RightTrigger = 7; ///< Gamepad slot mapped to the right gauge.
 
+        /// Converts byte channels to the canvas colour range.
+        ///
+        /// @param red Red intensity.
+        /// @param green Green intensity.
+        /// @param blue Blue intensity.
+        /// @param alpha Opacity.
+        /// @return Components divided by 255 in RGBA order.
         constexpr GameCanvas::Colour RGBA(int red, int green, int blue, int alpha)
         {
             return { static_cast<float>(red) / 255.f, static_cast<float>(green) / 255.f, static_cast<float>(blue) / 255.f, static_cast<float>(alpha) / 255.f };
         }
 
+        /// Highlight for a pressed trigger or fallback key label.
         constexpr GameCanvas::Colour Brass = RGBA(222, 191, 112, 245);
+        /// Travel and actuation colour for an unpressed trigger.
         constexpr GameCanvas::Colour White = RGBA(241, 239, 226, 245);
+        /// Translucent background beneath the trigger track.
         constexpr GameCanvas::Colour Backing = RGBA(10, 12, 10, 185);
+        /// Resistance profile colour when a kickback effect is active.
         constexpr GameCanvas::Colour Kickback = RGBA(225, 96, 83, 220);
-        constexpr GameCanvas::Colour Resistance = RGBA(188, 158, 90, 190);
-        constexpr GameCanvas::Colour Rail = RGBA(125, 125, 112, 215);
-        // The labels are the menus' text: white, at Apt's half intensity, as the game's gamma
-        // ramp brings it back up.
+        constexpr GameCanvas::Colour Resistance = RGBA(188, 158, 90, 190); ///< Colour for steady resistance.
+        constexpr GameCanvas::Colour Rail = RGBA(125, 125, 112, 215);      ///< Colour of the unfilled travel bar.
+        /// The labels are the menus' text: white, at Apt's half intensity, as the game's gamma ramp brings it
+        /// back up.
         constexpr GameCanvas::Colour LabelTint = ui::screens::Shaded;
-        // The overlay's layout is for a 720 line display.
+        /// The overlay's layout is for a 720 line display.
         constexpr float LayoutLines = 720.f;
     }
 

@@ -24,24 +24,35 @@
 
 namespace foundry::interface
 {
+    /// Drawing sites, guest batch layouts and HUD sampling adjustments.
     namespace
     {
-        // The items' draw (0x21260) calling an item's own draw, the item in EBX: call
-        // [ebx+0x44]; mov ebx, [ebx]; add esp, 8; test ebx, ebx.
+        /// Dispatch of one HUD item.
+        ///
+        /// @note The items' draw (0x21260) calling an item's own draw, the item in EBX: call [ebx+0x44]; mov ebx,
+        ///       [ebx]; add esp, 8; test ebx, ebx.
         constexpr game::CodeSite ItemDraw = { 0x0002139D, "FF 53 44 8B 1B 83 C4 08 85 DB 0F 85" };
-        // The front end's Flash beginning its 2D drawing: call Draw2D::begin; xor esi, esi.
+        /// Beginning of the front end's movie pass.
+        ///
+        /// @note The front end's Flash beginning its 2D drawing: call Draw2D::begin; xor esi, esi.
         constexpr game::CodeSite FlashBegin = { 0x00121E7D, "E8 ? ? ? ? 33 F6 E8" };
-        constexpr GAddress FlashBeginReturn = { 0x00121E82 };
-        // The front end's Flash ending it: call Draw2D::end; mov [0x56EF30], 0.
+        constexpr GAddress FlashBeginReturn = { 0x00121E82 }; ///< Address after FlashBegin identifying the movie pass.
+        /// End of the movie pass.
+        ///
+        /// @note The front end's Flash ending it: call Draw2D::end; mov [0x56EF30], 0.
         constexpr game::CodeSite FlashEnd = { 0x00121EDB, "E8 ? ? ? ? C7 05" };
+        /// Address after FlashEnd identifying return to scene drawing.
         constexpr GAddress FlashEndReturn = { 0x00121EE0 };
-        // The player's HUD drawing its list: call HUDList::draw; pop esi; mov esp, ebp.
+        /// Submission of the player's HUD.
+        ///
+        /// @note The player's HUD drawing its list: call HUDList::draw; pop esi; mov esp, ebp.
         constexpr game::CodeSite PlayerList = { 0x0013C02A, "E8 ? ? ? ? 5E 8B E5 5D C3" };
+        /// Address after PlayerList distinguishing the player from other HUDs.
         constexpr GAddress PlayerListReturn = { 0x0013C02F };
 
         /// The game's 4:3 HUD width as a fraction of the widescreen viewport.
         constexpr float WideNarrowing = (4.f / 3.f) / (16.f / 9.f);
-        constexpr float Centre = .5f;
+        constexpr float Centre = .5f; ///< Normalized anchor keeping the middle of the viewport fixed.
 
         /// A pair of screen or texture coordinates in a 2D batch.
         using Point = std::array<float, 2>;
@@ -121,17 +132,22 @@ namespace foundry::interface
             edge(across, opposite, 1);
         }
 
-        // The title's fade's rectangle: where it is, and its colour.
+        /// The title's fade's rectangle: where it is, and its colour.
         struct FadeRectangle
         {
-            float X, Y, Width, Height;
-            std::array<float, 4> Colour;
+            float X,                     ///< Horizontal origin in pixels.
+                Y,                       ///< Vertical origin in pixels.
+                Width,                   ///< Horizontal extent compared with viewport width.
+                Height;                  ///< Vertical extent compared with viewport height.
+            std::array<float, 4> Colour; ///< Red, green, blue and opacity used to detect covering fades.
         };
 
-        // How long what stands over the player's HUD stays after the HUD last drew.
-        constexpr std::chrono::milliseconds ShownFor(200);
+        /// Grace period for overlays after the player HUD last drew.
+        constexpr std::chrono::milliseconds ShownFor = std::chrono::milliseconds(200);
 
-        // Marks what the title draws from here on as its interface, or the scene again.
+        /// Selects the presentation resolution for subsequent drawing when a presentation exists.
+        ///
+        /// @param drawing True for interface content and false when returning to the scene.
         void DrawInterface(bool drawing)
         {
             if (runner::Presentation* const presentation = GetRunner().Presentation)

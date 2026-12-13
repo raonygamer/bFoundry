@@ -14,17 +14,23 @@
 
 namespace foundry::interface
 {
+    /// Caption measurement, search bounds and spacing for footer icons.
     namespace
     {
-        // How deep in a clip a caption is looked for.
+        /// How deep in a clip a caption is looked for.
         constexpr unsigned CaptionDepth = 4;
-        constexpr float LeastSize = 12.f;
-        constexpr float MostSize = 20.f;
-        // The gap between an image and its caption's text, or its clip.
+        constexpr float LeastSize = 12.f; ///< Smallest icon edge in canvas units.
+        constexpr float MostSize = 20.f;  ///< Largest icon edge in canvas units.
+        /// The gap between an image and its caption's text, or its clip.
         constexpr float CaptionGap = 4.f;
-        constexpr float ClipGap = 2.f;
-        constexpr std::string_view AnyKey = "K:KEY";
+        constexpr float ClipGap = 2.f;               ///< Gap from the clip bounds when no caption can be measured.
+        constexpr std::string_view AnyKey = "K:KEY"; ///< Generic image for missing keyboard artwork.
 
+        /// Searches depth first for a text field, checking at most 256 siblings per list.
+        ///
+        /// @param clip Live parent to search.
+        /// @param depth Further descents permitted after inspecting immediate children.
+        /// @return First text clip, or null if none is found within the limits.
         GPointer<apt::CIH> FirstField(GPointer<apt::CIH> clip, unsigned depth)
         {
             unsigned remaining = 256;
@@ -45,8 +51,11 @@ namespace foundry::interface
             return nullptr;
         }
 
-        // Where the middle of line's capitals is, down from its top, in the field's space:
-        // the middle of its box where its font is not one the game loaded.
+        /// Estimates the vertical centre of capitals using the font's H glyph.
+        ///
+        /// @param line Line in the text field's space.
+        /// @return Distance below the line top, falling back to half the layout height for an unknown font or
+        ///         invalid metrics.
         float CapitalsMiddle(const apt::TextLine& line)
         {
             constexpr std::uint16_t Capital = u'H';
@@ -60,7 +69,12 @@ namespace foundry::interface
             return glyph->Code == Capital && std::isfinite(middle) && middle > 0.f ? middle : .5f * line.Height;
         }
 
-        // Where the caption's first line starts, on the stage, across, and its capitals' middle.
+        /// Transforms the first line's start and capital centre to stage coordinates.
+        ///
+        /// @param field Possible caption field.
+        /// @param x Receives the left edge.
+        /// @param y Receives the capital centre.
+        /// @return False for absent layout, invalid height or nonfinite coordinates, leaving outputs untouched.
         bool CaptionOrigin(GPointer<apt::CIH> field, float& x, float& y)
         {
             const GPointer<apt::TextInst> text = field ? field->GetText() : nullptr;

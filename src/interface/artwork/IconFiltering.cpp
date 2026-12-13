@@ -12,25 +12,38 @@
 
 namespace foundry::interface
 {
+    /// Icon material sampling and percentage quantization.
     namespace
     {
         using runner::shader::ScalarKind;
         using runner::shader::ShaderValue;
         using runner::shader::ShaderWriter;
 
-        // Taps along each axis of the footprint.
+        /// Taps along each axis of the footprint.
         constexpr std::uint32_t Taps = 2;
 
+        /// Bounds a setting and snaps it to the nearest filter increment.
+        ///
+        /// @param percent Requested value.
+        /// @param most Nonnegative upper limit divisible by PercentStep.
+        /// @return The quantized percentage.
         std::int32_t Stepped(std::int32_t percent, std::int32_t most)
         {
             const std::int32_t bounded = std::clamp(percent, 0, most);
             return (bounded + IconFiltering::PercentStep / 2) / IconFiltering::PercentStep * IconFiltering::PercentStep;
         }
 
-        // The icons' material: Taps by Taps taps spread over the pixel's footprint, its edges
-        // the coordinates' derivatives times the AA strength (x + 1), each at the level whose
-        // texels are as far apart as the taps; then the alpha steepened toward a smooth step
-        // by y.
+        /// Emits the icon sampling shader, choosing a level from tap spacing and sharpening the mean alpha.
+        ///
+        /// The icons' material: Taps by Taps taps spread over the pixel's footprint, its edges the coordinates'
+        /// derivatives times the AA strength (x + 1), each at the level whose texels are as far apart as the
+        /// taps; then the alpha steepened toward a smooth step by y.
+        ///
+        /// @param w Writer for the current material.
+        /// @param sampler Sampled 2D texture with the atlas levels.
+        /// @param coordinates Normalized atlas UV at the pixel centre.
+        /// @param parameters Footprint multiplier minus one in X and edge sharpening fraction in Y.
+        /// @return The filtered RGBA value for this pixel.
         ShaderValue WriteIconFootprint(ShaderWriter& w, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue parameters)
         {
             const ShaderValue uv = coordinates;

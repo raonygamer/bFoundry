@@ -7,9 +7,10 @@
 
 namespace foundry::interface
 {
+    /// Family-specific labels and console button indices.
     namespace
     {
-        // The console's controller's buttons, by its order, as an Xbox controller labels them.
+        /// The console's controller's buttons, by its order, as an Xbox controller labels them.
         constexpr std::array<ButtonPrompt, 16> XboxButtons = { {
             { "A", "button-a" },
             { "B", "button-b" },
@@ -29,7 +30,7 @@ namespace foundry::interface
             { "RS", "analog-r-cl" },
         } };
 
-        // The analog buttons, as a PlayStation controller labels them.
+        /// The analog buttons, as a PlayStation controller labels them.
         constexpr std::array<ButtonPrompt, 8> SonyButtons = { {
             { "CROSS", "button-cross" },
             { "CIRCLE", "button-circle" },
@@ -41,7 +42,7 @@ namespace foundry::interface
             { "R2", "R2" },
         } };
 
-        // The analog buttons, as a Nintendo controller labels them, its faces swapped.
+        /// The analog buttons, as a Nintendo controller labels them, its faces swapped.
         constexpr std::array<ButtonPrompt, 8> NintendoButtons = { {
             { "B", "button-b" },
             { "A", "button-a" },
@@ -53,11 +54,11 @@ namespace foundry::interface
             { "ZR", "ZR" },
         } };
 
-        constexpr std::int32_t StartButton = 12;
-        constexpr std::int32_t BackButton = 13;
-        constexpr std::int32_t LeftThumb = 14;
-        constexpr std::int32_t RightThumb = 15;
-        // The pad's up, which a footer shows as the pad's up and down.
+        constexpr std::int32_t StartButton = 12; ///< Console index shared by Start, Options and plus.
+        constexpr std::int32_t BackButton = 13;  ///< Console index shared by Back, Share, Create and minus.
+        constexpr std::int32_t LeftThumb = 14;   ///< Left stick press, labelled L3 on PlayStation.
+        constexpr std::int32_t RightThumb = 15;  ///< Right stick press, labelled R3 on PlayStation.
+        /// The pad's up, which a footer shows as the pad's up and down.
         constexpr std::int32_t PadUp = 8;
     }
 

@@ -12,25 +12,35 @@
 
 namespace foundry::interface
 {
+    /// Packed prompt decoding and console texture layout.
     namespace
     {
-        // The masks are 32, 64 and 128 pixels square; the atlas takes the 64.
+        /// The masks are 32, 64 and 128 pixels square; the atlas takes the 64.
         constexpr std::size_t CellMask = 1;
+        /// Authored mask dimensions in ArtworkEntry::Offsets order.
         constexpr std::array<std::uint32_t, 3> MaskSides = { 32, 64, 128 };
+        /// Upper bound on packed bytes read before validating mask offsets.
         constexpr std::uintmax_t MostBytes = 16 * 1024 * 1024;
 
-        // Where the physical window of Kernel::MmAllocateContiguousMemory's memory starts.
+        /// Where the physical window of Kernel::MmAllocateContiguousMemory's memory starts.
         constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
 
-        // A swizzled 1024 by 1024 A8R8G8B8 2D texture of one level, in DMA context A.
+        /// A swizzled 1024 by 1024 A8R8G8B8 2D texture of one level, in DMA context A.
         constexpr std::uint32_t TextureFormat = 0x0AA10621;
-        // A texture, with one reference, the atlas's, which the GPU never drops.
+        /// A texture, with one reference, the atlas's, which the GPU never drops.
         constexpr std::uint32_t TextureCommon = 0x00040001;
-        // Room for the header before the pixels, which the GPU reads aligned.
+        /// Room for the header before the pixels, which the GPU reads aligned.
         constexpr std::uint32_t HeaderRoom = 128;
 
-        // A mask from its run-length coding: a byte with its top bit set repeats the next
-        // 1 plus its low bits times; one without copies that many bytes after it.
+        /// Expands one run-length coded alpha mask.
+        ///
+        /// A mask from its run-length coding: a byte with its top bit set repeats the next 1 plus its low bits
+        /// times; one without copies that many bytes after it.
+        ///
+        /// @param source Bytes starting at the first run, possibly followed by other masks.
+        /// @param mask Output pixels for the expected dimensions.
+        /// @return True if the mask is filled. A truncated or oversized run leaves partial output and returns
+        ///         false.
         bool Unpack(std::span<const std::uint8_t> source, std::span<std::uint8_t> mask)
         {
             while (!mask.empty() && !source.empty())
@@ -57,7 +67,9 @@ namespace foundry::interface
             return mask.empty();
         }
 
-        // Each coordinate's bits, spread to every other bit, for a swizzled texture's order.
+        /// Precomputes one axis of a swizzled texel address.
+        ///
+        /// @return Coordinate bits in even positions for interleaving with the other axis.
         constexpr std::array<std::uint32_t, PromptAtlas::Side> GetSpread()
         {
             std::array<std::uint32_t, PromptAtlas::Side> offsets = {};
@@ -71,6 +83,9 @@ namespace foundry::interface
             return offsets;
         }
 
+        /// Encodes private-use characters in atlas order.
+        ///
+        /// @return One terminated three-byte UTF-8 encoding per image.
         constexpr std::array<std::array<char, 4>, PromptAtlas::Count> GetCharacters()
         {
             std::array<std::array<char, 4>, PromptAtlas::Count> codes = {};
@@ -82,8 +97,8 @@ namespace foundry::interface
             return codes;
         }
 
-        constexpr auto Spread = GetSpread();
-        constexpr auto Characters = GetCharacters();
+        constexpr auto Spread = GetSpread();         ///< Coordinate offsets used to interleave columns and rows.
+        constexpr auto Characters = GetCharacters(); ///< Static UTF-8 storage borrowed by PromptAtlas::Character.
     }
 
     bool PromptAtlas::Load(const std::filesystem::path& assets)

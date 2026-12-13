@@ -6,22 +6,33 @@
 
 namespace foundry::translation
 {
-    // The sine and cosine of one float, which BLACK's compiler inlines as two x87 runs:
-    // fld x; fsin; fstp s; fld x; fcos; fstp c, all on 32-bit floats (as at 0x15BFED and
-    // 0x15C71D). FSIN and FCOS are microcoded and slow, run one after the other on the same
-    // value; they took 4.4% of the title's code in a level. Here both come from one
-    // reduction of x by π/2 and fdlibm's kernels, in doubles, then stored as floats, as
-    // FSTP rounds them: the same floats but in rare halfway cases. Where |x| is 10⁶ or more,
-    // infinite or not a number, the x87 instructions run as they were.
+    /// Computes both trigonometric results with one reduction by π/2 and fdlibm's double-precision kernels,
+    /// rounding each to a float like FSTP. Results can differ in rare halfway cases.
+    ///
+    /// @note BLACK inlines `fld x, fsin, fstp s, fld x, fcos, fstp c` on 32-bit floats at 0x15BFED and 0x15C71D.
+    ///       Sequential microcoded FSIN and FCOS accounted for 4.4% of title code in a level. Nonfinite inputs
+    ///       and magnitudes of at least 10⁶ still use x87.
     class FOUNDRY_API SineCosine final : public bjit::translate::Rule
     {
     public:
+        /// Identifies the optimization in translation diagnostics.
+        ///
+        /// @return The rule label.
         std::string_view GetName() const noexcept override
         {
             return "sincos";
         }
 
+        /// Checks both loads use the same float and the first store leaves it intact.
+        ///
+        /// @param context Candidate instruction and its decoded block.
+        /// @return Six for the verified pair, zero for unsupported operands or possible input overlap.
         std::uint32_t Match(const bjit::translate::RuleContext& context) const override;
+        /// Emits the shared reduction, polynomial evaluation and x87 fallback.
+        ///
+        /// @param emitter Generator positioned at the matched sequence.
+        /// @param count Number of instructions claimed by Match.
+        /// @return True after emitting both paths and preserving any live flags.
         bool Translate(bjit::translate::RuleEmitter& emitter, std::uint32_t count) const override;
     };
 }

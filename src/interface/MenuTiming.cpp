@@ -10,22 +10,30 @@
 
 namespace foundry::interface
 {
+    /// Playback settings and access to the active Apt timelines.
     namespace
     {
-        // The title screen's page, whose opening plays at up to six times its speed.
+        /// The title screen's page, whose opening plays at up to six times its speed.
         constexpr std::string_view TitlePage = "PressStart";
+        /// Maximum scaled milliseconds per update eligible for the title opening bonus.
         constexpr std::uint32_t MostBoosted = 50;
 
-        std::atomic<bool> Animations = { true };
+        std::atomic<bool> Animations = { true }; ///< Shared selection of animated or fast-forwarded transitions.
+        /// Shared playback multiplier before any title opening bonus.
         std::atomic<std::int32_t> Speed = { MenuTiming::LeastSpeed };
 
+        /// Looks up Main under the current menu root.
+        ///
+        /// @return Borrowed clip, null without the menu or its Main child.
         GPointer<apt::CIH> GetMainClip()
         {
             const GPointer<apt::CIH> root = ui::MenuScript::GetRoot();
             return root ? root->Child("Main") : nullptr;
         }
 
-        // The length of a frame of the levels' movies, or 0.
+        /// Reads the first movie's authored frame interval.
+        ///
+        /// @return Milliseconds per frame, or zero when that movie has no character.
         std::uint32_t GetFrameMilliseconds()
         {
             const GPointer<apt::AnimationPool> pool = apt::AnimationPool::GetCurrent();

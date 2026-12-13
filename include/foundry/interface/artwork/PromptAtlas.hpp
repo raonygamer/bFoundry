@@ -16,93 +16,122 @@
 
 namespace foundry::interface
 {
-    // A rectangle of a texture, from 0 to 1 across and down it.
+    /// A rectangle of a texture, from 0 to 1 across and down it.
     struct SpriteRect
     {
-        float Left, Top, Right, Bottom;
+        float Left, ///< Minimum horizontal texture coordinate.
+            Top,    ///< Minimum vertical texture coordinate.
+            Right,  ///< Maximum horizontal texture coordinate.
+            Bottom; ///< Maximum vertical texture coordinate.
     };
 
-    // A texture's header, as the XDK's Direct3D lays a D3DTexture out.
+    /// A texture's header, as the XDK's Direct3D lays a D3DTexture out.
     struct TextureHeader
     {
-        std::uint32_t Common;
-        // The physical address of the pixels.
+        std::uint32_t Common; ///< Resource type and reference count for the title.
+        /// The physical address of the pixels.
         std::uint32_t Data;
-        std::uint32_t Lock;
-        std::uint32_t Format;
-        std::uint32_t Size;
+        std::uint32_t Lock;   ///< XDK lock word initialized to zero.
+        std::uint32_t Format; ///< Encoded format, size exponents, mip count and DMA context.
+        std::uint32_t Size;   ///< Explicit size word unused by this swizzled texture.
     };
 
-    // The prompts' artwork, the keyboard's keys and the controllers' buttons, as one texture
-    // the game draws: a grid of cells, each image white, its mask as its alpha. Text shows an
-    // image as a character of Unicode's private use area, First and on, in the image's order.
-    // Read before the title runs; its texture made in the console's memory as the title first
-    // asks for it, on the title's thread.
+    /// The prompts' artwork, the keyboard's keys and the controllers' buttons, as one texture the game draws: a
+    /// grid of cells, each image white, its mask as its alpha. Text shows an image as a character of Unicode's
+    /// private use area, First and on, in the image's order. Read before the title runs; its texture made in the
+    /// console's memory as the title first asks for it, on the title's thread.
     class FOUNDRY_API PromptAtlas
     {
     public:
-        static constexpr std::uint32_t Grid = 16;
-        static constexpr std::uint32_t Cell = 64;
-        static constexpr std::uint32_t Side = Grid * Cell;
-        static constexpr char16_t First = 0xE000;
+        static constexpr std::uint32_t Grid = 16;          ///< Number of icon cells across or down the grid.
+        static constexpr std::uint32_t Cell = 64;          ///< Edge length of a cell in the guest texture, in texels.
+        static constexpr std::uint32_t Side = Grid * Cell; ///< Edge length of the square guest texture, in texels.
+        static constexpr char16_t First = 0xE000;          ///< First private-use code unit reserved for an inline prompt.
+        /// Number of assigned grid cells.
         static constexpr std::uint32_t Count = static_cast<std::uint32_t>(ArtworkEntries.size());
         static_assert(Count <= Grid * Grid);
 
-        // Reads the images from prompts/icons.bin in assets; where it is missing or damaged,
-        // there is no artwork.
+        /// Reads the artwork before the title runs, leaving an unloaded atlas on missing or damaged data.
+        ///
+        /// @param assets Assets directory containing prompts/icons.bin.
         explicit PromptAtlas(const std::filesystem::path& assets)
         {
             Load(assets);
         }
 
+        /// Keeps the texture, source masks and creation callback under one owner.
         PromptAtlas(const PromptAtlas&) = delete;
+        /// Keeps the texture, source masks and creation callback under one owner.
         PromptAtlas& operator=(const PromptAtlas&) = delete;
 
+        /// Checks for decoded pixels or an existing guest texture.
+        ///
+        /// @return True if the source masks loaded, even if guest texture allocation later failed.
         bool IsLoaded() const noexcept
         {
             return !pixels.empty() || texture;
         }
 
-        // The image named name, as 1 plus its index, or 0.
+        /// Looks up an exact artwork key.
+        ///
+        /// @param name Case-sensitive entry name.
+        /// @return One plus the image index, or zero for an unloaded atlas or unknown name.
         std::uint32_t Find(std::string_view name) const noexcept;
 
-        // The character that shows the image named name in text, as UTF-8, or empty.
+        /// Encodes an image as the private-use character recognized by InlineFont.
+        ///
+        /// @param name Exact artwork key.
+        /// @return A static three-byte UTF-8 view, empty for an unknown name or unloaded atlas.
         std::string_view Character(std::string_view name) const noexcept;
 
-        // The texture, made on the first call: null where the artwork is not loaded or the
-        // console's memory has no room. On the title's thread.
+        /// Creates the guest texture once and releases its CPU staging pixels.
+        ///
+        /// @note Call on the title thread. A failed allocation prevents further attempts.
+        /// @return The cached header, or null when the atlas is unloaded or guest allocation failed.
         GPointer<TextureHeader> Texture();
 
-        // Has listener called with the texture's data, its texels' physical address, as the
-        // texture is made, on the title's thread; at once where it is made already. Before
-        // the title runs, or on the title's thread; listener outlives the atlas's use.
+        /// Replaces the callback for guest texture creation and immediately reports an existing texture.
+        ///
+        /// @note Register before title startup or on the title thread. Keep callback state alive while
+        ///       registered.
+        /// @param listener Receives the physical address of the texels outside the atlas lock, or empty to
+        ///        unsubscribe.
         void WhenMade(std::function<void(std::uint32_t data)> listener);
 
-        // The images over the same grid, laid out row by row, white with their masks as
-        // alpha: FilteredSide texels square, then each smaller level down to 1 by 1, the first
-        // three from the artwork's own masks of 128, 64 and 32 pixels, the rest averaged from
-        // the one before. Empty where the artwork is not loaded.
+        /// Width and height of the largest filtered level in texels.
         static constexpr std::uint32_t FilteredSide = Grid * 128;
-        static constexpr std::uint32_t FilteredLevels = 12;
+        static constexpr std::uint32_t FilteredLevels = 12; ///< Number of levels from FilteredSide down to one texel.
+        /// Builds the white atlas with mask alpha from the 128, 64 and 32 pixel artwork, averaging each further
+        /// level from its predecessor.
+        ///
+        /// @return Row-major levels concatenated largest first down to one texel, empty if data is absent or
+        ///         damaged.
         std::vector<std::uint32_t> GetFilteredLevels() const;
 
-        // Where the opaque part of the image at index is in the texture.
+        /// Reads the bounds of nontransparent pixels in one cell.
+        ///
+        /// @param index Zero-based index below Count.
+        /// @return A normalized rectangle owned by the atlas.
         const SpriteRect& Ink(std::uint32_t index) const noexcept
         {
             return ink[index];
         }
 
     private:
+        /// Decodes the base masks and retains the packed artwork for other resolutions.
+        ///
+        /// @param assets Root of the runtime's assets.
+        /// @return False on an empty, unreadable, oversized or malformed artwork file.
         bool Load(const std::filesystem::path& assets);
 
-        std::mutex mutex;
-        // The texture's pixels until it is made, swizzled as the console's textures are.
+        std::mutex mutex; ///< Serializes texture creation and listener changes.
+        /// The texture's pixels until it is made, swizzled as the console's textures are.
         std::vector<std::uint32_t> pixels;
-        // The artwork's file, for its other sizes.
+        /// The artwork's file, for its other sizes.
         std::vector<std::uint8_t> data;
-        std::function<void(std::uint32_t)> made;
-        GPointer<TextureHeader> texture;
-        bool failed = false;
-        std::array<SpriteRect, Count> ink = {};
+        std::function<void(std::uint32_t)> made; ///< Callback receiving the physical texel address after publication.
+        GPointer<TextureHeader> texture;         ///< Header at the start of the contiguous guest allocation.
+        bool failed = false;                     ///< Records allocation failure to avoid retries on each draw.
+        std::array<SpriteRect, Count> ink = {};  ///< Nontransparent cell bounds in normalized atlas coordinates.
     };
 }

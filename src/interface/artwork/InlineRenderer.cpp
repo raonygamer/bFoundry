@@ -20,46 +20,60 @@
 
 namespace foundry::interface
 {
+    /// Call layouts and temporary state for recognizing and splitting prompt batches.
     namespace
     {
-        // Draw2D::text drawing its rectangles: call Batch2D::TexturedRectangles; movss.
+        /// Call submitting glyphs as rectangles.
+        ///
+        /// @note Draw2D::text drawing its rectangles: call Batch2D::TexturedRectangles; movss.
         constexpr game::CodeSite TextRectangles = { 0x000D987B, "E8 ? ? ? ? F3 0F 10 45 F8 F3 0F 10 4D A0" };
+        /// Identifies glyph batches by the instruction following TextRectangles.
         constexpr GAddress TextRectanglesReturn = { 0x000D9880 };
 
-        // Each thread's own, as the game draws text on more than one: while a text with the
-        // artwork draws, and since a pickup's line with the artwork was laid out, until the
-        // next is.
+        /// Whether this thread is drawing text through a substituted font.
+        ///
+        /// @note Each thread's own, as the game draws text on more than one: while a text with the artwork draws,
+        ///       and since a pickup's line with the artwork was laid out, until the next is.
         thread_local bool Inline = false;
+        /// Whether this thread's latest pickup layout succeeded with a substituted font.
         thread_local bool Pickup = false;
 
-        // An image's size against the line's height, to match the keycaps' look.
+        /// An image's size against the line's height, to match the keycaps' look.
         constexpr float ImageScale = 1.65f;
 
-        // Draw2D::text's stack: void (font, text, x, y, size, colour), stdcall.
+        /// Stack prefix used to substitute a font.
+        ///
+        /// @note Draw2D::text's stack: void (font, text, x, y, size, colour), stdcall.
         struct TextCall
         {
-            bjit::guest::Address Return;
-            GPointer<const black::Font> Face;
-            GPointer<const char16_t> Text;
+            bjit::guest::Address Return;      ///< Return to the caller of Draw2D::Text.
+            GPointer<const black::Font> Face; ///< Font argument replaced for one draw.
+            GPointer<const char16_t> Text;    ///< Terminated UTF-16 string to inspect.
         };
 
+        /// Stack prefix of the two-argument pickup layout routine.
         struct LayoutCall
         {
-            bjit::guest::Address Return;
-            std::uint32_t Placement;
-            GPointer<InlineFont::Run> Run;
+            bjit::guest::Address Return;   ///< Return to the caller of Pickups::LayOutLine.
+            std::uint32_t Placement;       ///< First layout argument preserved across the call.
+            GPointer<InlineFont::Run> Run; ///< Pointer substituted with a temporary copy for layout.
         };
 
-        // Batch2D::TexturedRectangles' stack: (offset, count, uv), cdecl, the corners in EAX.
+        /// Arguments used when splitting a glyph batch.
+        ///
+        /// @note Batch2D::TexturedRectangles' stack: (offset, count, uv), cdecl, the corners in EAX.
         struct RectanglesCall
         {
-            bjit::guest::Address Return;
-            std::uint32_t Offset;
-            std::uint32_t Count;
-            GPointer<SpriteRect> UV;
+            bjit::guest::Address Return; ///< Caller address checked against TextRectanglesReturn.
+            std::uint32_t Offset;        ///< Translation argument shared by all subranges.
+            std::uint32_t Count;         ///< Number of rectangles in the current subrange.
+            GPointer<SpriteRect> UV;     ///< Texture rectangles paired with the points in EAX.
         };
 
-        // Fits box around the image's ink, centred, as large as the line is high.
+        /// Centres the image in the glyph box and scales its larger extent relative to line height.
+        ///
+        /// @param box Screen rectangle replaced with the fitted bounds.
+        /// @param ink Normalized opaque region of the atlas cell.
         void Fit(SpriteRect& box, const SpriteRect& ink)
         {
             const float width = ink.Right - ink.Left;
@@ -70,7 +84,9 @@ namespace foundry::interface
             box = { x - .5f * width * scale, y - .5f * height * scale, x + .5f * width * scale, y + .5f * height * scale };
         }
 
-        // Binds material to the 2D drawing, drawing what it holds first.
+        /// Flushes pending vertices before applying another texture to the game's 2D drawing.
+        ///
+        /// @param material Guest texture header address to bind to the first stage.
         void Bind(bjit::guest::Address material)
         {
             if (*black::Batch2D::VertexCount != 0)

@@ -10,17 +10,19 @@
 
 namespace foundry::interface
 {
+    /// Default input settings and action numbers for the options page.
     namespace
     {
+        /// Keyboard setting and controller action for one options command.
         struct CommandInput
         {
-            std::string_view Setting;
-            std::string_view Key;
-            // The game's action whose button it is on: X's and Y's.
+            std::string_view Setting; ///< Interface configuration key to read.
+            std::string_view Key;     ///< Fallback desktop key name.
+            /// The game's action whose button it is on: X's and Y's.
             std::int32_t Action;
         };
 
-        // By OptionCommand's order.
+        /// By OptionCommand's order.
         constexpr std::array<CommandInput, 2> Inputs = { { { "menu_apply_key", "F", 2 }, { "menu_defaults_key", "R", 3 } } };
     }
 

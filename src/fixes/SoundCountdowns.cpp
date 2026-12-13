@@ -12,14 +12,21 @@
 
 namespace foundry::fixes
 {
+    /// Sound update sites sharing one console-frame counter.
     namespace
     {
-        // The sound update (0x14B4F0), once it has serviced the mixer: xor eax, eax, to
-        // count down the delays at 0x2AB27C.
+        /// Start of the delay sweep after mixer service.
+        ///
+        /// @note The sound update (0x14B4F0), once it has serviced the mixer: xor eax, eax, to count down the
+        ///       delays at 0x2AB27C.
         constexpr game::CodeSite CountDown = { 0x0014B4F5, "33 C0 EB 07 8D A4 24 00 00 00 00 8B" };
-        // Each delay's step, the next delay in EAX: dec ecx; mov [eax+0x2AB27C], ecx.
+        /// Word-sized countdown for the current delay.
+        ///
+        /// @note Each delay's step, the next delay in EAX: dec ecx; mov [eax+0x2AB27C], ecx.
         constexpr game::CodeSite StepDelay = { 0x0014B50A, "49 89 88 ? ? ? ? 83 C0 04 83 F8" };
-        // The four byte delays after them: dec al; mov [delay], al.
+        /// Decrements of the four additional byte counters.
+        ///
+        /// @note The four byte delays after them: dec al; mov [delay], al.
         constexpr std::array<game::CodeSite, 4> StepByteDelays = { {
             { 0x0014B522, "FE C8 A2 ? ? ? ? A0 ? ? ? ? 84 C0" },
             { 0x0014B532, "FE C8 A2 ? ? ? ? A0 ? ? ? ? 84 C0" },
@@ -27,16 +34,20 @@ namespace foundry::fixes
             { 0x0014B552, "FE C8 A2 ? ? ? ? C3 CC" },
         } };
 
-        FrameCounter Frames;
-        std::atomic<bool> Counting = true;
+        FrameCounter Frames;               ///< Accumulated portion of a console update.
+        std::atomic<bool> Counting = true; ///< Shared decision for all decrements in this sweep.
 
+        /// Decides once per sound update whether a console step elapsed.
         void StartCount(bjit::hook::InstructionContext&)
         {
             Counting.store(Frames.Advance(), std::memory_order_relaxed);
         }
 
-        // Between console frames, the delays stay as they were. The flags the decrement
-        // leaves are set again before they are read.
+        /// Skips only the decrement between console steps.
+        ///
+        /// @note Between console frames, the delays stay as they were. The flags the decrement leaves are set
+        ///       again before they are read.
+        /// @param context State at a word or byte decrement.
         void HoldDelay(bjit::hook::InstructionContext& context)
         {
             if (!Counting.load(std::memory_order_relaxed))

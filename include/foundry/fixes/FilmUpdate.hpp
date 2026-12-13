@@ -16,28 +16,37 @@ namespace bjit::guest
 
 namespace foundry::fixes
 {
-    // The front end state's update of its film player (0x20F0DE), each frame the front end runs,
-    // before the player steps its film. One hook for all who change the film there, placed
-    // as the first is added, which runs their handlers in the order they were added, on the
-    // title's thread.
+    /// Shares a single instruction hook among features that adjust front-end films.
+    ///
+    /// @note The front end enters the player update at 0x20F0DE. Handlers run in registration order on the title
+    ///       thread before the player steps the film.
     class FOUNDRY_API FilmUpdate
     {
     public:
+        /// Receives the live front-end state for this update only.
         using Handler = std::function<void(black::FrontEndState&)>;
 
+        /// Verifies the update site and defers hooking until the first registration.
+        ///
+        /// @param machine Machine running the title, borrowed for the hook's lifetime.
         explicit FilmUpdate(bjit::guest::Machine& machine);
+        /// Keeps the captured dispatcher and its hook at one address.
         FilmUpdate(const FilmUpdate&) = delete;
+        /// Keeps the captured dispatcher and its hook at one address.
         FilmUpdate& operator=(const FilmUpdate&) = delete;
 
-        // Runs handler each update, after those added before it; false, and never runs it,
-        // where the game's code is not as the hook expects, which needs names. Added before
-        // the title runs, and outlived by what it runs.
+        /// Appends a callback, installing the shared hook for the first one.
+        ///
+        /// @note Register before the title starts and keep any borrowed callback state alive until it stops.
+        /// @param needs Name of the dependent feature for diagnostics.
+        /// @param handler Callback to retain for every update.
+        /// @return False if the instruction check failed, in which case the handler is discarded.
         bool Add(std::string_view needs, Handler handler);
 
     private:
-        std::vector<Handler> handlers;
-        bool present = false;
-        // Last, so that its hook goes first.
+        std::vector<Handler> handlers; ///< Owned callbacks in dispatch order.
+        bool present = false;          ///< Whether the running executable matched the required site.
+        /// Last, so that its hook goes first.
         hooks::OwnedHookGroup hooks;
     };
 }

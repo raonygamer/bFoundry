@@ -7,34 +7,40 @@
 
 namespace foundry::fixes
 {
-    // What BLACK assumed of the console that does not hold here, fixed in its code: placed
-    // as it is made, before the title runs, and removed as it is destroyed, once the title
-    // has stopped. Each fix checks the game's code where it changes it, and is left out
-    // where the code differs.
+    /// Owns the runtime's corrections for assumptions BLACK made about the console.
+    ///
+    /// @note Construct before the title runs and destroy after it stops. A fix is skipped if its required code
+    ///       differs.
     class FOUNDRY_API GameFixes
     {
     public:
-        // symbols names the game's functions the fixes hook. With consoleTiming, the game
-        // keeps the console's 30 frames a second and its steps of a thirtieth, and only the
-        // fixes that do not depend on the frame rate apply.
+        /// Installs independent fixes first and enables time-dependent fixes only if the frame clock can run.
+        ///
+        /// @param machine Machine with the title loaded and its symbols resolved, borrowed for the lifetime of
+        ///        the hooks.
+        /// @param consoleTiming Keep the console's 30 Hz steps and skip all fixes requiring the variable frame
+        ///        clock.
         GameFixes(bjit::guest::Machine& machine, bool consoleTiming);
 
-        // Whether the game's clock follows the time frames take, so that the game may run
-        // at the display's rate rather than the console's.
+        /// Checks whether simulation steps follow measured time.
+        ///
+        /// @return True if variable timing was requested and the frame clock was installed.
         bool UsesFrameTime() const noexcept
         {
             return frameTime;
         }
 
-        // The front end's film update, which features that change the films add to.
+        /// Provides access to the shared player update hook.
+        ///
+        /// @return The dispatcher owned by this group until destruction.
         FilmUpdate& GetFilms() noexcept
         {
             return films;
         }
 
     private:
-        FilmUpdate films;
-        hooks::OwnedHookGroup hooks;
-        bool frameTime = false;
+        FilmUpdate films;            ///< Shared dispatch for features adjusting the front-end films.
+        hooks::OwnedHookGroup hooks; ///< Registrations removed when this owner is destroyed.
+        bool frameTime = false;      ///< Whether hooks depending on measured frame intervals can be used.
     };
 }

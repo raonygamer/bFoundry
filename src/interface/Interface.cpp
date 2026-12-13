@@ -20,19 +20,28 @@
 
 namespace foundry::interface
 {
+    /// Apt update and display boundaries used by the interface hooks.
     namespace
     {
-        // The front end's update (0x124330) handing Apt the milliseconds of its step, the
-        // front end in EBP: push ecx; call AptAdvance; mov eax, [ebp+0x381C]; add esp, 0x14.
+        /// Call setup for the front end's Apt step.
+        ///
+        /// @note The front end's update (0x124330) handing Apt the milliseconds of its step, the front end in
+        ///       EBP: push ecx; call AptAdvance; mov eax, [ebp+0x381C]; add esp, 0x14.
         constexpr game::CodeSite Advance = { 0x00124624, "51 E8 ? ? ? ? 8B 85 1C 38 00 00 83 C4 14" };
-        // The front end drawing Apt's movies: call AptDisplay; dec word [0x2F427C].
+        /// Front end's call to draw its movie levels.
+        ///
+        /// @note The front end drawing Apt's movies: call AptDisplay; dec word [0x2F427C].
         constexpr game::CodeSite Display = { 0x00121EC1, "E8 ? ? ? ? 66 FF 0D" };
+        /// Return address distinguishing the call at Display from other AptDisplay callers.
         constexpr GAddress DisplayReturn = { 0x00121EC6 };
-        // In a movie's instance data: the milliseconds since its last frame.
+        /// In a movie's instance data: the milliseconds since its last frame.
         constexpr bjit::guest::Address MovieRemainder = 0x30;
-        // The longest a menu is kept shown between two of its pages.
-        constexpr std::chrono::milliseconds LongestBridge(500);
+        /// Maximum delay for which the previous menu page may stay on screen.
+        constexpr std::chrono::milliseconds LongestBridge = std::chrono::milliseconds(500);
 
+        /// Reads the first movie following the level list head.
+        ///
+        /// @return The borrowed animation clip, or null if absent or of a different type.
         GPointer<apt::CIH> GetFirstMovie()
         {
             const GPointer<apt::AnimationPool> pool = apt::AnimationPool::GetCurrent();

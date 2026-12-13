@@ -7,17 +7,26 @@
 
 namespace foundry::interface
 {
+    /// Selector depths and geometry used to distinguish authored rails.
     namespace
     {
-        // The selector open on a row, its arms and ticks.
+        /// Timeline position at which the selector is fully extended.
+        ///
+        /// @note ButtonSelector shows both arms and ticks on frame 9.
         constexpr std::uint32_t OpenFrame = 9;
-        constexpr std::int32_t LeftArmDepth = 3, RightArmDepth = 5;
-        constexpr std::int32_t LeftTickDepth = 9, RightTickDepth = 7;
-        // A panel's rail stroke: at depth 9, or inside depth 7 on the mirrored panel.
-        constexpr std::int32_t RailDepth = 9, MirroredPanelDepth = 7, MirroredRailDepth = 1;
-        constexpr float LeastArmWidth = 5.f;
-        constexpr float LeastRailWidth = 3.f, MostRailWidth = 8.f, LeastRailHeight = 400.f;
-        // Closer than this, the arm already ends on the rail.
+        constexpr std::int32_t LeftArmDepth = 3,  ///< Left arm in ButtonSelector.
+            RightArmDepth = 5;                    ///< Right arm in ButtonSelector.
+        constexpr std::int32_t LeftTickDepth = 9, ///< Pivot marker of the left arm.
+            RightTickDepth = 7;                   ///< Pivot marker of the right arm.
+        /// @note A panel's rail stroke is at depth 9, or inside depth 7 on the mirrored panel.
+        constexpr std::int32_t RailDepth = 9, ///< Rail stroke directly under a panel.
+            MirroredPanelDepth = 7,           ///< Container for the mirrored stroke.
+            MirroredRailDepth = 1;            ///< Rail within the mirrored container.
+        constexpr float LeastArmWidth = 5.f;  ///< Minimum span of an arm that can be rescaled.
+        constexpr float LeastRailWidth = 3.f, ///< Minimum horizontal extent of a rail.
+            MostRailWidth = 8.f,              ///< Maximum horizontal extent of a rail.
+            LeastRailHeight = 400.f;          ///< Minimum vertical extent of a rail.
+        /// Closer than this, the arm already ends on the rail.
         constexpr float Fitted = .025f;
     }
 

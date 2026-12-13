@@ -15,41 +15,63 @@ namespace foundry::input
 
 namespace foundry::interface
 {
-    // A controller's button as prompts show it: its name, and its glyph's in the menus' font.
+    /// A controller's button as prompts show it: its name, and its glyph's in the menus' font.
     struct ButtonPrompt
     {
-        std::string_view Label;
-        std::string_view Icon;
+        std::string_view Label; ///< Text to show when artwork is unavailable.
+        std::string_view Icon;  ///< Atlas key for the button's graphic.
     };
 
-    // The names and glyphs of the buttons of the controller the player uses, as its family
-    // labels them. Thread-safe.
+    /// The names and glyphs of the buttons of the controller the player uses, as its family labels them.
+    /// Thread-safe.
     class FOUNDRY_API ControllerArtwork
     {
     public:
+        /// Binds prompt resolution to the active controller and mappings.
+        ///
+        /// @param connectedPorts Port table borrowed for this object's lifetime.
+        /// @param activeBindings Bindings borrowed for this object's lifetime.
         ControllerArtwork(const input::ControllerPorts& connectedPorts, const input::Bindings& activeBindings) noexcept :
             ports(connectedPorts),
             bindings(activeBindings)
         {
         }
 
-        // The button, by the console's controller's order, as family labels it.
+        /// Looks up a physical button, using Xbox labels for unspecified buttons.
+        ///
+        /// @param family Host controller family.
+        /// @param button Button in console order.
+        /// @return The label and icon key in static storage, both empty for indices outside 0 to 15.
         static ButtonPrompt Resolve(runner::ControllerFamily family, std::int32_t button) noexcept;
 
-        // The family of the host's controller in use, or of the first port's.
+        /// Queries the active controller through the port table.
+        ///
+        /// @return Family of the controller in use, falling back to the first port.
         runner::ControllerFamily GetFamily() const noexcept;
 
-        // The button, as the controller used labels it.
+        /// Resolves a button for the current controller.
+        ///
+        /// @param button Button in console order.
+        /// @return Static label and artwork name, empty for an invalid button.
         ButtonPrompt Physical(std::int32_t button) const noexcept;
 
-        // The button an action of the game's reads, as bound, as the controller used labels it.
+        /// Maps an action through the active bindings before resolving its prompt.
+        ///
+        /// @param action Gamepad layout action index.
+        /// @return Current controller label and icon key, empty for an invalid mapping.
         ButtonPrompt Action(std::int32_t action) const;
 
-        // A footer's glyph for the button, or key while the keyboard is used.
+        /// Chooses the keyboard or controller artwork for a menu footer.
+        ///
+        /// @param button Button in console order.
+        /// @param key Keyboard atlas name.
+        /// @param keyboard True while the keyboard supplies prompts.
+        /// @return The borrowed key for keyboard input or a static button icon, using a combined vertical arrow
+        ///         for pad up.
         std::string_view Legend(std::int32_t button, std::string_view key, bool keyboard) const noexcept;
 
     private:
-        const input::ControllerPorts& ports;
-        const input::Bindings& bindings;
+        const input::ControllerPorts& ports; ///< Borrowed source of the active controller family.
+        const input::Bindings& bindings;     ///< Borrowed action-to-button mapping.
     };
 }

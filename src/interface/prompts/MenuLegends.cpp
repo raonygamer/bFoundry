@@ -12,17 +12,23 @@
 
 namespace foundry::interface
 {
+    /// Footer button assignments and bounded inspection of Apt display lists.
     namespace
     {
-        constexpr std::int32_t ConfirmButton = 0;
-        constexpr std::int32_t BackButton = 1;
-        constexpr std::int32_t StartButton = 12;
-        // The pad's up, which a footer shows as up and down.
+        constexpr std::int32_t ConfirmButton = 0; ///< Console A index used by confirm and accept footers.
+        constexpr std::int32_t BackButton = 1;    ///< Console B index used by back and cancel footers.
+        constexpr std::int32_t StartButton = 12;  ///< Console Start index used by start footers.
+        /// The pad's up, which a footer shows as up and down.
         constexpr std::int32_t PadButton = 8;
-        // How deep in the movie footers are looked for, and how many clips at most.
+        /// How deep in the movie footers are looked for, and how many clips at most.
         constexpr unsigned FooterDepth = 8;
-        constexpr unsigned MostClips = 4096;
+        constexpr unsigned MostClips = 4096; ///< Traversal budget for a single search level.
 
+        /// Compares footer part names without regard to letter case.
+        ///
+        /// @param name Name in the clip.
+        /// @param other Expected part name.
+        /// @return True if the case-folded bytes match.
         bool SameName(std::string_view name, std::string_view other) noexcept
         {
             return std::ranges::equal(name, other, [](char a, char b)
@@ -31,14 +37,21 @@ namespace foundry::interface
             });
         }
 
-        // Whether a clip is a character's instance, as a footer's parts are.
+        /// Tests whether a footer part has an eligible instance type.
+        ///
+        /// @param clip Live clip under inspection.
+        /// @return True for a shape through an animation, excluding level containers.
         bool Character(GPointer<const apt::CIH> clip) noexcept
         {
             const auto type = static_cast<std::uint32_t>(clip->Value.GetType());
             return type >= static_cast<std::uint32_t>(apt::ValueType::CharacterShapeInst) && type <= static_cast<std::uint32_t>(apt::ValueType::CharacterAnimationInst);
         }
 
-        // The variable the first text field within clip shows.
+        /// Searches depth first for a field with a nonempty variable, inspecting up to 256 siblings per list.
+        ///
+        /// @param clip Parent of the fields to inspect.
+        /// @param depth Remaining descents beyond direct children.
+        /// @return The first variable name borrowed from Apt, empty if absent.
         std::string_view TextVariable(GPointer<apt::CIH> clip, unsigned depth)
         {
             unsigned remaining = 256;

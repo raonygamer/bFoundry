@@ -11,15 +11,16 @@
 
 namespace foundry::interface
 {
+    /// Counter placement, tint and shared visibility.
     namespace
     {
-        // Where the counter stands, and how high its text is, in the canvas's units.
+        /// Where the counter stands, and how high its text is, in the canvas's units.
         constexpr float Left = 8.f;
-        constexpr float Top = 8.f;
-        constexpr float Size = 11.f;
-        constexpr float Ink = 186.f / 255.f;
+        constexpr float Top = 8.f;           ///< Inset from the upper edge in canvas units.
+        constexpr float Size = 11.f;         ///< Height of the rate text in canvas units.
+        constexpr float Ink = 186.f / 255.f; ///< Intensity shared by the three colour channels.
 
-        std::atomic<bool> Shown = { false };
+        std::atomic<bool> Shown = { false }; ///< Visibility setting read by the overlay callback.
     }
 
     void FrameCounter::SetShown(bool shown) noexcept

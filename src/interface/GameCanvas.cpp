@@ -18,6 +18,7 @@
 
 namespace foundry::interface
 {
+    /// Canvas proportions and title drawing states used for texture addressing and clipping.
     namespace
     {
         constexpr float Lines = 480.f;      ///< The canvas's height, in units: the game's lines.

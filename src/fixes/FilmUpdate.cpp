@@ -10,10 +10,13 @@
 
 namespace foundry::fixes
 {
+    /// Instruction identifying the shared film update.
     namespace
     {
-        // The front end state's update of its film player, with the state in EBP: lea eax,
-        // [ebp+0x4C]; call 0x209DC0; cmp dword [ebp+0x1F4], 0x37.
+        /// Point before the front end steps its embedded film player.
+        ///
+        /// @note The front end state's update of its film player, with the state in EBP: lea eax, [ebp+0x4C];
+        ///       call 0x209DC0; cmp dword [ebp+0x1F4], 0x37.
         constexpr game::CodeSite Update = { 0x0020F0DE, "8D 45 4C E8 ? ? ? ? 83 BD F4 01 00 00 37" };
     }
 

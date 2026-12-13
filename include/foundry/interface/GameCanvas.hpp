@@ -44,7 +44,9 @@ namespace foundry::interface
         /// @param placement Places the game's HUD, which leaves the canvas's own passes as they
         ///        are.
         GameCanvas(PromptAtlas& promptAtlas, HUDPlacement& placement);
+        /// Keeps the active drawing pass and guest scratch storage bound to one canvas.
         GameCanvas(const GameCanvas&) = delete;
+        /// Keeps the active drawing pass and guest scratch storage bound to one canvas.
         GameCanvas& operator=(const GameCanvas&) = delete;
 
         /// Whether the game's drawing is as the canvas expects.
@@ -138,9 +140,8 @@ namespace foundry::interface
         {
             std::uint32_t Texture; ///< The title-memory address of its texture's Direct3D header.
             SpriteRect Cell;       ///< Its cell on the texture, from 0 to 1.
-            /// How far to move a box it fills, across and down, by the box's size, for its ink
-            /// to be centred in it.
-            float ShiftX, ShiftY;
+            float ShiftX,          ///< Fraction of the box width to shift the image to centre its ink.
+                ShiftY;            ///< Fraction of the box height to shift the image to centre its ink.
         };
 
         /// One of the atlas's images, its texture made as the title first asks for it.
@@ -217,14 +218,19 @@ namespace foundry::interface
         /// A clip's rectangle, in units.
         struct ClipBox
         {
-            float Left, Top, Right, Bottom; ///< Its edges.
+            float Left, ///< Minimum horizontal position.
+                Top,    ///< Minimum vertical position.
+                Right,  ///< Maximum horizontal position.
+                Bottom; ///< Maximum vertical position.
         };
 
         /// The render states and depth the pass had before its clips, given back as they end.
         struct UnclippedState
         {
-            std::uint32_t DepthTest, DepthWrite, ColourWrite; ///< The depth function, depth writes and colour writes.
-            float Depth;                                      ///< The depth the game's batch draws at.
+            std::uint32_t DepthTest, ///< Depth comparison function before clipping.
+                DepthWrite,          ///< Depth write enable before clipping.
+                ColourWrite;         ///< Colour write mask before clipping.
+            float Depth;             ///< The depth the game's batch draws at.
         };
 
         /// Readies the scratch and the units for a pass.

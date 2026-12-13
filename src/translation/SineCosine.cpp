@@ -10,42 +10,45 @@ namespace foundry::translation
 {
     namespace
     {
+        /// Assembler operands and labels for the generated amd64 sequence.
         using namespace asmjit;
 
-        // The doubles the code reads, by their index in Constants.
+        /// The doubles the code reads, by their index in Constants.
         enum Constant : std::uint32_t
         {
-            // |x|: the sign bit cleared, in the low lane.
+            /// Clears the sign of the input in the low lane.
             AbsoluteMask,
-            AbsoluteMaskHigh,
-            // Past it, the x87 instructions run.
+            AbsoluteMaskHigh, ///< Zeros the high lane of the absolute-value mask.
+            /// Past it, the x87 instructions run.
             Limit,
-            TwoOverPi,
-            // 1.5 × 2⁵²: added, it rounds to an integer, which its low bits then are.
+            TwoOverPi, ///< Converts radians to quarter turns.
+            /// 1.5 × 2⁵²: added, it rounds to an integer, which its low bits then are.
             RoundingMagic,
-            // π/2 in three parts, fdlibm's, so that k × each is exact for k below 2²⁰.
+            /// Π/2 in three parts, fdlibm's, so that k × each is exact for k below 2²⁰.
             HalfPi1,
-            HalfPi2,
-            HalfPi3,
-            // fdlibm's __kernel_sin, on |r| ≤ π/4: r + r³(S1 + r²(S2 + … + r²S6)).
+            HalfPi2, ///< Middle term of the compensated π/2 reduction.
+            HalfPi3, ///< Residual applied after the two larger terms.
+            /// Cubic coefficient of fdlibm's __kernel_sin for a remainder r within π/4 of zero, evaluated as r +
+            /// r³(S1 + r²(S2 + … + r²S6)).
             S1,
-            S2,
-            S3,
-            S4,
-            S5,
-            S6,
-            // fdlibm's __kernel_cos: 1 - r²/2 + r⁴(C1 + r²(C2 + … + r²C6)).
+            S2, ///< Coefficient of degree 5 in the reduced sine polynomial.
+            S3, ///< Coefficient of degree 7 in the reduced sine polynomial.
+            S4, ///< Coefficient of degree 9 in the reduced sine polynomial.
+            S5, ///< Coefficient of degree 11 in the reduced sine polynomial.
+            S6, ///< Coefficient of degree 13 in the reduced sine polynomial.
+            /// Quartic coefficient of fdlibm's __kernel_cos in 1 - r²/2 + r⁴(C1 + r²(C2 + … + r²C6)).
             C1,
-            C2,
-            C3,
-            C4,
-            C5,
-            C6,
-            Half,
-            One,
-            ConstantCount
+            C2,           ///< Coefficient of degree 6 in the reduced cosine polynomial.
+            C3,           ///< Coefficient of degree 8 in the reduced cosine polynomial.
+            C4,           ///< Coefficient of degree 10 in the reduced cosine polynomial.
+            C5,           ///< Coefficient of degree 12 in the reduced cosine polynomial.
+            C6,           ///< Coefficient of degree 14 in the reduced cosine polynomial.
+            Half,         ///< Magnitude of the quadratic coefficient of cosine.
+            One,          ///< Cosine at the origin.
+            ConstantCount ///< Number of doubles copied into the pool.
         };
 
+        /// Aligned pool copied into generated code for the reduction and kernels.
         constexpr std::array<double, ConstantCount> Constants = {
             std::bit_cast<double>(std::uint64_t{ 0x7FFFFFFFFFFFFFFF }),
             std::bit_cast<double>(std::uint64_t{ 0 }),
@@ -71,25 +74,40 @@ namespace foundry::translation
             1.0,
         };
 
+        /// Tests a candidate address component.
+        ///
+        /// @param reg Decoded base or index.
+        /// @return True for an absent register or a 32-bit general register.
         bool IsGeneralOrNone(ZydisRegister reg) noexcept
         {
             return reg == ZYDIS_REGISTER_NONE || (reg >= ZYDIS_REGISTER_EAX && reg <= ZYDIS_REGISTER_EDI);
         }
 
-        // A 32-bit float in memory, through the flat segments, as the emitter reaches it.
+        /// Checks for a flat 32-bit memory operand.
+        ///
+        /// @param operand Candidate load or store operand.
+        /// @return True for a supported DS or SS reference.
         bool IsFloat(const ZydisDecodedOperand& operand) noexcept
         {
             const ZydisRegister segment = operand.mem.segment;
             return operand.type == ZYDIS_OPERAND_TYPE_MEMORY && operand.mem.type == ZYDIS_MEMOP_TYPE_MEM && operand.size == 32 && (segment == ZYDIS_REGISTER_DS || segment == ZYDIS_REGISTER_SS) && IsGeneralOrNone(operand.mem.base) && IsGeneralOrNone(operand.mem.index);
         }
 
+        /// Compares the full addressing expressions of two loads.
+        ///
+        /// @param a Input to the sine.
+        /// @param b Input to the cosine.
+        /// @return True if both loads use the same segment, registers, scale and displacement.
         bool SameAddress(const ZydisDecodedOperand& a, const ZydisDecodedOperand& b) noexcept
         {
             return a.mem.segment == b.mem.segment && a.mem.base == b.mem.base && a.mem.index == b.mem.index && a.mem.scale == b.mem.scale && a.mem.disp.value == b.mem.disp.value;
         }
 
-        // Whether a 4-byte store to a cannot reach the 4 bytes at b: both off the same
-        // registers, apart.
+        /// Checks separation of two four-byte accesses.
+        ///
+        /// @param a Sine destination.
+        /// @param b Input needed again for the cosine.
+        /// @return True only with identical addressing terms and displacements at least four bytes apart.
         bool Apart(const ZydisDecodedOperand& a, const ZydisDecodedOperand& b) noexcept
         {
             if (a.mem.segment != b.mem.segment || a.mem.base != b.mem.base || a.mem.index != b.mem.index || a.mem.scale != b.mem.scale)
@@ -100,8 +118,14 @@ namespace foundry::translation
             return distance >= 4 || distance <= -4;
         }
 
-        // The instruction offset on from the context's, if it is mnemonic with operands of
-        // its own (an explicit memory one, or none).
+        /// Checks one instruction of the candidate sequence.
+        ///
+        /// @param context Block and starting instruction.
+        /// @param offset Instruction index relative to the start.
+        /// @param mnemonic Required operation.
+        /// @param memory Whether one explicit float operand is required instead of none.
+        /// @return Borrowed instruction or null for a missing instruction, wrong mnemonic or unsupported
+        ///         operands.
         const bjit::translate::DecodedInstruction* Step(const bjit::translate::RuleContext& context, std::uint32_t offset, ZydisMnemonic mnemonic, bool memory)
         {
             const bjit::translate::DecodedInstruction* const decoded = context.GetAt(offset);
@@ -116,6 +140,11 @@ namespace foundry::translation
             return decoded;
         }
 
+        /// Addresses one double in the generated constant pool.
+        ///
+        /// @param constants Operand addressing the first entry.
+        /// @param index Coefficient or reduction constant to select.
+        /// @return Memory operand adjusted to the selected entry.
         x86::Mem At(const x86::Mem& constants, Constant index)
         {
             x86::Mem field = constants;

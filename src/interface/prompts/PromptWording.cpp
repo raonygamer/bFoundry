@@ -10,23 +10,25 @@
 
 namespace foundry::interface
 {
+    /// Localized console phrases and input symbols replaced in game text.
     namespace
     {
-        // The strings about saving to the console's storage.
+        /// The strings about saving to the console's storage.
         constexpr std::array<std::uint32_t, 6> StorageText = { 0x19B4BC38, 0x2A936AE5, 0x8F04CF0E, 0x9A38BEB8, 0xCE4ACBAA, 0xFF23111D };
-        // The strings that ask for START.
+        /// The strings that ask for START.
         constexpr std::array<std::uint32_t, 3> StartText = { 0x2FCCE936, 0x905E4EE0, 0x661A3A37 };
-        // The strings with the confirm button's glyph, ².
+        /// The strings with the confirm button's glyph, ².
         constexpr std::array<std::uint32_t, 5> ConfirmText = { 0x01BBE675, 0x44C20325, 0x51363FD2, 0x7F5886E4, 0xD3242A98 };
-        // The string with the back button's glyph, ¹.
+        /// The string with the back button's glyph, ¹.
         constexpr std::array<std::uint32_t, 1> BackText = { 0x27F09FC9 };
 
+        /// Physical index used to request the current controller's Start label.
         constexpr std::int32_t StartButton = 12;
-        constexpr std::string_view EnterKey = "ENTER";
-        constexpr std::string_view EscapeKey = "ESC";
+        constexpr std::string_view EnterKey = "ENTER"; ///< Keyboard replacement for Start and confirm.
+        constexpr std::string_view EscapeKey = "ESC";  ///< Keyboard replacement for back.
 
-        // Whole phrases before the console's bare name, which keeps their articles and
-        // agreement, in English, French, German, Italian and Spanish.
+        /// Whole phrases before the console's bare name, which keeps their articles and agreement, in English,
+        /// French, German, Italian and Spanish.
         constexpr std::array<std::array<std::string_view, 2>, 16> ConsoleWords = { {
             { "XBOX CONSOLE", "PC" },
             { "XBOX HARD DISK", "HARD DISK" },
@@ -46,6 +48,11 @@ namespace foundry::interface
             { "Xbox", "PC" },
         } };
 
+        /// Rewrites nonoverlapping occurrences without searching newly inserted text.
+        ///
+        /// @param text String to update in place.
+        /// @param from Nonempty spelling to find.
+        /// @param to Replacement spelling.
         void Replace(std::string& text, std::string_view from, std::string_view to)
         {
             for (std::size_t at = 0; (at = text.find(from, at)) != std::string::npos; at += to.size())
@@ -54,6 +61,10 @@ namespace foundry::interface
             }
         }
 
+        /// Rewrites storage references in phrase order to preserve language-specific agreement.
+        ///
+        /// @param source Original localized storage message.
+        /// @return The revised message.
         std::string Storage(std::string_view source, std::string_view)
         {
             std::string result(source);
@@ -64,6 +75,11 @@ namespace foundry::interface
             return result;
         }
 
+        /// Replaces lowercase and uppercase Start prompts.
+        ///
+        /// @param source Original localized instruction.
+        /// @param button Controller label or keyboard key.
+        /// @return The message with the active device's label.
         std::string ReplaceStartButton(std::string_view source, std::string_view button)
         {
             std::string result(source);
@@ -72,7 +88,12 @@ namespace foundry::interface
             return result;
         }
 
-        // The game's font draws the controller's A as ² and its B as ¹.
+        /// Replaces the game's confirm or back symbol with its keyboard label.
+        ///
+        /// @note The game's font draws the controller's A as ² and its B as ¹.
+        /// @param source Original localized instruction.
+        /// @param key EnterKey for confirm or EscapeKey for back.
+        /// @return Rewritten message.
         std::string KeyboardButton(std::string_view source, std::string_view key)
         {
             std::string result(source);

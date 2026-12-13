@@ -4,21 +4,22 @@
 #include <cstdint>
 #include <string_view>
 
+/// Screen placement, presentation effects, menu animation and input prompts for BLACK.
 namespace foundry::interface
 {
-    // An image of assets/prompts/icons.bin: its name, and where its masks start, at 32, 64
-    // and 128 pixels square, each a run-length coded alpha mask: a byte whose top bit is set
-    // repeats the byte after it 1 plus its low seven bits times, one without copies that
-    // many bytes after it.
+    /// An image of assets/prompts/icons.bin: its name, and where its masks start, at 32, 64 and 128 pixels
+    /// square, each a run-length coded alpha mask: a byte whose top bit is set repeats the byte after it 1 plus
+    /// its low seven bits times, one without copies that many bytes after it.
     struct ArtworkEntry
     {
-        std::string_view Name;
+        std::string_view Name; ///< Exact lookup key shared by prompts using this image.
+        /// Byte positions in icons.bin for the 32, 64 and 128 pixel masks, in order.
         std::array<std::uint32_t, 3> Offsets;
     };
 
-    // Sorted by name. Keyboard keycaps from Kenney Input Prompts (CC0), see
-    // assets/prompts/KenneyInputPrompts.txt; the controllers' buttons from PromptFont, by
-    // Yukari Hafner and Severin Meyer, see assets/prompts/PromptFont.txt.
+    /// Sorted by name. Keyboard keycaps from Kenney Input Prompts (CC0), see
+    /// assets/prompts/KenneyInputPrompts.txt; the controllers' buttons from PromptFont, by Yukari Hafner and
+    /// Severin Meyer, see assets/prompts/PromptFont.txt.
     inline constexpr std::array<ArtworkEntry, 188> ArtworkEntries = { {
         { "K:0", { 0, 386, 1325 } },
         { "K:1", { 3641, 3980, 4705 } },

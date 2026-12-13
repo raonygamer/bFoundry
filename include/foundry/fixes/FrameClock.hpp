@@ -9,37 +9,50 @@ namespace foundry
 
 namespace foundry::fixes
 {
-    // BLACK advances its world a thirtieth of a second each frame, whatever the time the
-    // frame took: above the console's 30 frames a second, the game ran fast. The clock now
-    // gives each step the time its frame took, at most the thirtieth, so that the game
-    // keeps its speed at any frame rate and slows down below 30 as it did on the console.
-    // The game's code that counts in steps rather than seconds is fixed beside it, scaled
-    // by GetShare().
+    /// Measures simulation time once per game frame, capping the step at the console's duration.
+    ///
+    /// @note BLACK advances its world a thirtieth of a second each frame, whatever the time the frame took: above
+    ///       the console's 30 frames a second, the game ran fast. The clock now gives each step the time its
+    ///       frame took, at most the thirtieth, so that the game keeps its speed at any frame rate and slows down
+    ///       below 30 as it did on the console. The game's code that counts in steps rather than seconds is fixed
+    ///       beside it, scaled by GetShare().
     class FOUNDRY_API FrameClock
     {
     public:
-        // Whether the clock was fixed.
+        /// Verifies the update, retail step and return sites before hooking either end of a timer update.
+        ///
+        /// @param hooks Group retaining the paired instruction hooks.
+        /// @return False on any mismatch, leaving all timer instructions untouched.
         static bool Install(HookGroup& hooks);
 
-        // The seconds of this frame's step: the real time since the last frame's, at most
-        // GetRetailSeconds().
+        /// Shares the measured duration across timer updates for the same frame.
+        ///
+        /// @return Seconds since the last sample, capped at the retail step and initially equal to that step.
         static float GetSeconds();
-        // The seconds of a step at the console's frame rate.
+        /// Reads the title's configured step duration.
+        ///
+        /// @return Seconds per console frame, normally one thirtieth.
         static float GetRetailSeconds();
-        // This frame's step as a share of the console's, from 0 to 1.
+        /// Measures this step relative to one console frame.
+        ///
+        /// @return A fraction from zero through one, or one for a nonpositive reference duration.
         static float GetShare();
-        // wait, which the game counts down by the step, rounded up to whole steps of the
-        // console's, plus rest: so that what waits keeps the console's cadence. Unchanged
-        // at or below the console's frame rate.
+        /// Rounds a countdown up to whole retail steps at higher frame rates.
+        ///
+        /// @param wait Countdown in seconds.
+        /// @param rest Residual seconds applied after rounding.
+        /// @return The duration of one to 4096 retail steps plus @p rest, or the unchanged wait without a world,
+        ///         a positive reference or a faster update rate.
         static float WholeFrames(float wait, float rest);
     };
 
-    // Counts what the game does once a step at the console's rate, at a share of it each
-    // step.
+    /// Counts what the game does once a step at the console's rate, at a share of it each step.
     class FrameCounter
     {
     public:
-        // Whether the count reached a console step.
+        /// Adds the current frame's fraction and retains any excess.
+        ///
+        /// @return True once for each whole console step reached.
         bool Advance()
         {
             phase += FrameClock::GetShare();
@@ -52,6 +65,6 @@ namespace foundry::fixes
         }
 
     private:
-        float phase = 0.f;
+        float phase = 0.f; ///< Accumulated fraction toward the next console step.
     };
 }

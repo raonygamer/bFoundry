@@ -13,10 +13,13 @@
 
 namespace foundry::interface
 {
+    /// Game identifiers, slot capacities and fallback artwork for prompt substitutions.
     namespace
     {
-        // The front end's hints, "PRESS ¹ :", one for each of the game's actions, by
-        // GamepadLayout's order; the same IDs in each of the game's languages.
+        /// String IDs used to identify action prompts.
+        ///
+        /// @note The front end's hints, "PRESS ¹ :", one for each of the game's actions, by GamepadLayout's
+        ///       order; the same IDs in each of the game's languages.
         constexpr std::array<std::uint32_t, input::GamepadLayout::Count> HintTextIDs = {
             0x53773143,
             0xCA7E60F9,
@@ -35,14 +38,14 @@ namespace foundry::interface
             0x8D194B52,
             0xB900C989,
         };
-        // The longest a hint the game lays out may be.
+        /// The longest a hint the game lays out may be.
         constexpr std::size_t HintCapacity = 32;
 
-        // The pickups' prompts: the text the HUD shows for each of these actions' buttons.
+        /// The pickups' prompts: the text the HUD shows for each of these actions' buttons.
         constexpr std::array<std::int32_t, 4> PickupActions = { 3, 0, 1, 2 };
-        constexpr std::size_t SlotSize = 16;
+        constexpr std::size_t SlotSize = 16; ///< Bytes reserved for each pickup prompt including its terminator.
 
-        // The atlas's glyph for keys it has no keycap of.
+        /// The atlas's glyph for keys it has no keycap of.
         constexpr std::string_view AnyKey = "K:KEY";
     }
 

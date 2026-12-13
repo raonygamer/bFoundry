@@ -7,9 +7,10 @@
 
 namespace foundry::interface
 {
+    /// Allocation policy for transient copies of game fonts.
     namespace
     {
-        // The least a font's copy takes, to grow it rarely.
+        /// The least a font's copy takes, to grow it rarely.
         constexpr std::size_t LeastBytes = 2048;
     }
 
