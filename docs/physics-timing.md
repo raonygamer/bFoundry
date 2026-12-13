@@ -231,6 +231,52 @@ The following checks each used a separate uncapped run. They isolate effects and
 
 For the separation test subtract the positive penetration term at +0x6C from +0x60, retain +0x6C, and omit the addition of direct correction into relative motion at `0x77020`. In the last run the centre of mass reached +4.12 m/s by 50 ms as the floor continued to supply upward impulses. With separation alone, also suppressing the joint anchor error at `0x78B17` and zeroing the six prepared angular targets reduced the rise to 2.08 cm. That control sacrifices joint behaviour. It shows why a test must follow the coupled joints and floor contacts for the full rebound. Neither a smaller first movement nor the finite rotation change establishes a fix.
 
+### Swapping poses at the handoff
+
+**Two contacts can launch the ragdoll without any joint response.** The animation supplies a pose that intersects the floor and itself. At small steps the contact solve turns some of that overlap into motion. The joints then press bodies against the floor again. This test isolates the rebound in Checkerboard. The angular reversal at 30 FPS and the character sweep are separate cases.
+
+Repeat the offscreen setup above with bRunner `b6deff5` and bFoundry `b3e5292`. At `0xDEF60` read the fixture index in EBX and the animation slot in EAX. At `0xDEF86` EAX holds the bone index. At `0xDEF90` it points to that bone's matrix. For the first template the 13 indices were `8 5 20 19 15 20 19 4 3 22 21 7 6`. The repeated indices come from the game's slot selection at `0xDEF43`–`0xDEF60`.
+
+Read the actor transform via the second argument at `0xDF02E`. With row vectors, compute `fixture = bone × actor` and `centre = inverse(offset) × fixture`. Use identity for a missing offset at fixture +0x50. Check the fixture at `0x7C538` and the centre via EAX at `0x7BA53`. The independently computed position components agreed within 0.001 mm in both original runs. The centre translations reached the first solve bit for bit.
+
+At `0x7860E` transform the two local anchors at EDI +0x20 and +0x40 by their respective centre matrices. This predicts the 22.47 cm separation of joint 1 in the console pose and 22.39 cm in the uncapped pose before the first iteration. The other large gaps were at joints 2 and 3. Agreement through the transfer leaves open whether the source animation and the physics skeleton fit each other correctly.
+
+In a separate run, replace only the XYZ lanes of all four rows of each fixture matrix at `0x7C538`, before body registration. Keep the receiving run's clock, incoming motion, gravity and contact generation. Check all 13 initial positions and quaternions and the 12 pairs of prepared anchor offsets against the source capture byte for byte. Measure the rise of the mass centre over at least 480 ms.
+
+| Source pose | Console 30 | Frame clock 120 | Uncapped |
+| --- | ---: | ---: | ---: |
+| Console 30 | 3.44 cm | 9.54 cm | 54.32 and 63.34 cm |
+| Uncapped | 2.78 cm | — | 34.97 cm |
+
+The timing effect survives both swaps. The two uncapped repeats also show why the peak from one run is an unreliable measure of a fix. With the console pose, 34 of the 38 contacts involving the chain matched across rates in body order, contact points and normals. Only the three motion targets at +0x60 through +0x68 differed in these prepared contact rows. Four extra rows at 30 FPS had positive gaps of 50–65 mm. One of those rows produced a response.
+
+#### Reproducing the initial kick with two rows
+
+Use the first update of the 54.32 cm run. Its step lasted 0.202 ms. Keep one contact between bodies 33 and 32 (46.23 mm overlap, normal Y = −0.914), then the contact between 33 and floor 11 (5.54 mm overlap, normal Y = +1). These were rows 20 and 22 counting from zero. Row 21 duplicated row 20. The example needs only one copy.
+
+Replay the original contact-only routine `0x76890` with zero accumulators and no joints. To isolate penetration, copy +0x6C into +0x60 and zero +0x64 and +0x68 in each prepared row. This removes incoming motion from the targets. Compare the two vertical terms of the 13-body mass centre before integration or speed limits. Restore the inputs for each solve.
+
+| Contact inputs | Motion after 10 passes | Motion after 500 passes | Direct correction after 10 passes |
+| --- | ---: | ---: | ---: |
+| Both, original friction | +2.257 mm | +1.794 mm | +2.615 mm |
+| Both, zero +0x3C and +0x4C on both rows | +0.037 mm | <0.001 mm | +2.615 mm |
+| Both, all four targets zero | 0 | 0 | 0 |
+
+Either row alone gave less than 0.001 mm of vertical motion at ten passes. The contact solve adds the direct correction to relative motion at `0x76980` (`0x77020` in the combined solve) before projecting onto the normal and tangents. Friction acts on that combined motion. The resulting linear term survives separately from the direct translation. Increasing iterations leaves a residual even in this two-row example. Removing friction globally would also change ordinary sliding and resting contacts.
+
+#### Following the second push
+
+Run the game again with the console pose and uncapped timing. Each control below changes one part of the solve in the test process. Starting the same pose 1.5 m higher left the chain clear of fixed contacts for the first 50 ms and it fell immediately.
+
+| Control | Upward speed after update 1 | Speed near 20 ms | Rise to peak |
+| --- | ---: | ---: | ---: |
+| Combined solve | 2.01 m/s | 4.37 m/s | 54.32 cm |
+| Select contacts only at `0x7566D` | 2.19 m/s | 1.79 m/s | 17.42 cm |
+| Zero all six angular response terms per joint | 2.06 m/s | 2.23 m/s | 21.41 cm |
+| Use 50 passes at `0x76F44` instead of 10 | 1.75 m/s | 6.00 m/s | 67.01 cm |
+
+To separate joint effects from changes in frame time, replay each recorded update from its own inputs. On updates 10–82 of the first run, the summed upward speed contribution from the solver before limits was 2.90 m/s. Zeroing the angular response terms of **joint 1** (30–28) alone reduced it by 1.08 m/s. For **joint 6** (35–29) alone the reduction was 0.83 m/s. Axis 1 was the largest contributor in both. The repeat gave reductions of 1.12 and 0.84 m/s over the corresponding interval. These sensitivities overlap. They cannot be added or treated as a prediction of the next pose.
+
 ### Veblensk comparison with xemu
 
 **The original game can reverse a limb well into a fall.** In xemu 0.8.140, one ragdoll kept the same 13 body IDs for 46 samples. At the end of the chain 84 → 152 → 97 → 110, body 110 turned 69.4° on transition 40. Its next three vertical displacements in world space were **+3.77, −4.86 and +5.43 cm**. Relative to body 84 they were +3.49, −4.21 and +5.52 cm. A viewer who missed the lowest pose would see only a 0.57 cm rise across the last two steps.
@@ -248,8 +294,8 @@ For the closest pair, subtract the first body's position and fit one yaw rotatio
 
 ## Next checks
 
-- Follow the animation into the initial body transforms. In the console reference the two anchors of joint 1 were already 22.5 cm apart at handoff. Compare the same animation on a known earlier build before attributing this to a regression. A native replay beginning at the solver cannot establish how the pose was produced.
+- Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.
 - Check the finite rotation calculation on other animations, joint types, simultaneous limits, sleeping bodies and near-zero derivatives. Compare the same inputs over a full fall. Keep the early self-contact and later angular snaps as separate measurements.
-- For the rebound, compare how the animation and physics skeletons place the two anchors of each joint. Test how to restore joint alignment without repeatedly accelerating bodies against the floor. Measure centre-of-mass velocity through the peak, anchor separation, floor penetration and the settled pose together.
+- For the rebound, test whether friction can respond to physical slip independently of overlap correction. Use the two-row case first, then keep all joints active and follow the contacts downstream of joints 1 and 6. Check the full arc, anchor separation, penetration, sliding and rest together.
 - For the slide, follow the movement vector from `0x1CC6AB` into the character sweep. Capture the requested displacement, contact normal, remaining distance and tangent after each hit, starting with the uninterrupted wall. Repeat at the ±3° seam and on the upper stair edge. A change to collision resolution must preserve free walking and avoid opening the blocked corner.
 - For settling, compare the per-body counter at ESI + 0xAC with the sequence of over-limit resets and previous-motion comparisons. Verify that any proposed change preserves the cube's rest height and releases the body when it should.
