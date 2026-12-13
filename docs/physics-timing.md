@@ -143,8 +143,55 @@ The linear path saves XMM0 at ESP + 0xB0 before adding it to position. It reload
 
 This narrows the initial lift to a contact contribution plus a mixed motion term. The first uncapped step was followed by a longer frame of about 3–4 ms. Incoming poses and contact counts also varied slightly at handoff. The traces do not identify the individual contact or explain the entire later arc. Joints can still change the shared motion and the next contact geometry.
 
+### Arm snaps at 30 FPS
+
+**An angular limit can ask for a very large correction in one update.** It happens with console timing too. The arm can turn through most of a half turn and reverse on the next update. In the 60 Hz recording of the 30 FPS run, successive pairs of frames show the same pose. Compare distinct game updates around 21:19.18–21:19.22, a few seconds after the cube at 21:15. There is also a reversal near 18:09.10 with console timing.
+
+The following tests repeated the Checkerboard handoff offscreen at 960 × 540 and 50% render resolution with bRunner `6684f0e` and bFoundry `2b81ca4`. Update 1 is the first solve with twelve joints. Joint indices start at zero. Follow the links in each capture since allocations can change the body IDs. In these runs the affected chain was 29 → 31 → 34 → 38, connected by joints 1, 4 and 8.
+
+1. At `0x7DAEF` record the bodies, linked joints, both local frames, material parameters and unprepared contacts. At `0x7565C` record the two row arrays, body accumulators and iteration count. Retain the original inputs to each update separately.
+2. During joint preparation at `0x785F0`, identify the output row from the pointer at ESP + 0x48. In the type 2 path, `0x7918F` divides XMM0 by XMM4 to find a swing bound. The type 1 twist path at `0x792AE` divides XMM6 by XMM0. Capture the low lanes immediately before each division. At `0x7932E`, read the three lower and upper bounds at ESP + 0x60 and ESP + 0x80. This includes any scaling by the frame clock at `0x79327`.
+3. Sample both active bodies after each row at `0x77230` and `0x77520`. Subtract the last snapshot of **that body**, including changes from other rows. Sum over all ten iterations. Check the result against the integrator at `0x779D9` and the pose at `0x756CA`.
+
+On update 12 at console timing, joint 4 requested a lower bound of **20.087**. The last link passed the correction on to body 38. Its centre started 8.00 cm above ground. The motion term moved it down 12.65 cm and the direct floor correction raised it 0.39 cm. It finished 4.26 cm below ground. The following update lifted it back above ground. The distance between the two ends of joint 8 increased from 1.6 cm to 18.0 cm. Limiting the velocity saved for the next update comes too late to prevent this reversal.
+
+#### Replaying the same update
+
+Run the original USA image's arithmetic routines as 32-bit x86 code on the captured inputs. With the observed x87 control word `0x007F`, contact preparation (`0x775C0`), joint preparation (`0x77560`), the combined solve (`0x76F20`) and integration (`0x76860`) matched bJIT bit for bit over all 50 active console-timing updates. This includes all 1,950 ragdoll position components and the final rotations. Each update starts from its own capture. This checks the solver independently of translation, while leaving the earlier animation and handoff outside the comparison. A second game run with `--magnum=off --translation-rules=off` also reproduced the same row history and movement.
+
+For a single-variable test, restore the prepared rows before each replay. Set only the indicated axis's two angular response terms to zero in the copy of that row. For axis index i, these are the floats at offsets `0x8C + 16i` and `0xA0 + 4i`. Leave the other axes and all other joints in place. For a separate control, restore the unmodified joints and run the joint-only solve without contacts. The last three columns give the total distance body 38 moved in that one step.
+
+| Timing and update | Joint and axis | Division before rate scaling | Original | Axis neutralized | Contacts removed |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Console 30, 6 | 1, swing | 1.7809 / −0.081771 | 13.61 cm | 7.62 cm | 24.28 cm |
+| Console 30, 12 | 4, twist | 0.5344 / 0.026606 | 17.96 cm | 1.61 cm | 18.73 cm |
+| Frame clock 30, 8 | 1, swing | 0.3061 / 0.002669 | 71.53 cm | 1.83 cm | 107.50 cm |
+| Frame clock 120, 207 | 1, swing | 0.0286 / 0.000720 | 6.94 cm | 0.03 cm | 10.89 cm |
+
+Small changes in pose change the divisor. A near-zero divisor with a finite numerator produces a large bound even with correct arithmetic. At 120 FPS the frame clock reduced the quotient from 39.72 to 9.94, still enough to produce a snap. The initiating joint varies. Looking only at the final link or the subsequent ground contact misses the cause.
+
+#### Finite rotation experiment
+
+A separate test mod changed the two calculations only when a limit was already violated. For the active angular axis let x be the current projection, y its derivative and t the target. For swing, x is the first diagonal element of the relative rotation matrix at ESP + 0x2C0. For twist it is the sum of the other two diagonal elements at ESP + 0x2D4 and ESP + 0x2E8. At the divisions above, the numerator is t − x and the divisor is y.
+
+The test solved `x cos(θ) + y sin(θ) = t` along the direction of increasing projection. The trial correction had the sign of y and magnitude `atan2(|y|, x) − acos(clamp(t / hypot(x, y), −1, 1))`. If the target exceeded the reachable projection this stopped at the maximum on that axis. The original branch for zero derivative, subsequent frame scaling, contacts, iterations and integration stayed in place. No joint was disabled.
+
+| Timing | Largest step of body 38, original → trial | Largest orientation change across all 13 bodies, original → trial |
+| --- | ---: | ---: |
+| Console 30 | 17.96 → 3.58 cm | 157.6° → 64.6° |
+| Frame clock 30 | 71.53 → 3.57 cm | 176.7° → 64.6° |
+| Frame clock 120 | 6.94 → 1.68 cm | 140.7° → 13.9° |
+
+The console pair had identical body data at handoff. The frame-clock runs had slightly different steps and poses. Each cell compares one run per condition, over the active updates recorded in the first 2.5 seconds. Orientation changes use the shorter angle between consecutive normalized quaternions. The console trial still had a 10.6 cm first-step movement of body 29. The trial is diagnostic and has no effect on normal playback.
+
+#### First-step lift
+
+The initial lift survives the angular experiment. In an uncapped 0.242 ms first step, bodies 34 and 33 started with a signed separation of −51.86 mm along the contact normal (0.292, −0.950, −0.108). Summing changes to body 33's direct Y translation over ten iterations gave +38.154 mm from row 20 and +0.006 mm from row 21. Both rows pair those same bodies. Together they account for XMM3's +38.160 mm. With the trial calculation the first step took 0.223 ms and those rows still produced +38.159 mm. The first lift here comes from self-contact. This explains one term on one step, with the subsequent rebound still to trace.
+
 ## Next checks
 
-- For the rebound, record each contributing contact's body IDs, normal, prepared fourth lane and change in response at `0x770E9`. Sum contributions over iterations for the same body and compare with XMM3 at `0x779D9`. Track the separate linear stores for the late jumps. Compare identical initial poses and contact sets before changing either path.
+- Follow the animation into the initial body transforms. In the console reference the two anchors of joint 1 were already 22.5 cm apart at handoff. Compare the same animation on a known earlier build before attributing this to a regression. A native replay beginning at the solver cannot establish how the pose was produced.
+- Check the finite rotation calculation on other animations, joint types, simultaneous limits, sleeping bodies and near-zero derivatives. Compare the same inputs over a full fall. Keep the early self-contact and later angular snaps as separate measurements.
+- For the rebound, trace the 34–33 contact through the next steps. Compare changes to the direct correction with the carried velocity when step length changes. Check whether the separation closes again and which rows supply the later lift.
 - For the slide, follow the movement vector from `0x1CC6AB` into the character sweep. Capture the requested displacement, contact normal, remaining distance and tangent after each hit, starting with the uninterrupted wall. Repeat at the ±3° seam and on the upper stair edge. A change to collision resolution must preserve free walking and avoid opening the blocked corner.
 - For settling, compare the per-body counter at ESI + 0xAC with the sequence of over-limit resets and previous-motion comparisons. Verify that any proposed change preserves the cube's rest height and releases the body when it should.
