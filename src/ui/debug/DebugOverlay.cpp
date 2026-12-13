@@ -83,22 +83,6 @@ namespace foundry::ui::debug
         /// Half-intensity ink used for the selector.
         constexpr Colour Shaded = { 0.5f, 0.5f, 0.5f, 1.f };
 
-        /// The film that is a random menu background, which has no name of its own.
-        constexpr std::uint32_t RandomBackground = 2;
-
-        /// Display name associated with a game level.
-        ///
-        /// @note Names follow Blackout Legacy's debug panel. BLACK's mission selector determines campaign order
-        ///       through black::Mission.
-        struct MissionEntry
-        {
-            std::uint8_t Level;    ///< Level ID, independent of its position in the campaign.
-            std::string_view Name; ///< Mission caption for the debug panel.
-        };
-
-        /// Known campaign captions indexed by lookup of the level ID.
-        constexpr std::array<MissionEntry, 8> MissionNames = { { { 0, "Veblensk City Streets" }, { 1, "Treneska Border Crossing" }, { 3, "Naszran Foundry" }, { 4, "Tivliz Asylum" }, { 5, "Naszran Town" }, { 6, "Vratska Dockyard" }, { 7, "Graznei Bridge" }, { 8, "Spetriniv Gulag" } } };
-
         /// Display names in game difficulty order.
         constexpr std::array<std::string_view, 4> Difficulties = { "EASY", "NORMAL", "HARD", "BLACK OPS" };
 
@@ -144,41 +128,6 @@ namespace foundry::ui::debug
                 }
             }
             return running;
-        }
-
-        /// Looks up a campaign caption.
-        ///
-        /// @param level Game level identifier.
-        /// @return Static name or a question mark for an unknown level.
-        std::string_view MissionName(std::uint8_t level) noexcept
-        {
-            const auto found = std::ranges::find(MissionNames, level, &MissionEntry::Level);
-            return found != MissionNames.end() ? found->Name : std::string_view("?");
-        }
-
-        /// Formats a title from the film table without region and language placeholders.
-        ///
-        /// @param film Valid film table index or the random background entry.
-        /// @return Short name such as LO for LO_%s_%s, a menu background label for the random entry or a question
-        ///         mark without a format.
-        std::string FilmName(std::uint32_t film)
-        {
-            if (film == RandomBackground)
-            {
-                return "(menu background)";
-            }
-            const black::FilmEntry* const entries = black::FrontEnd::Films.Get();
-            const char* const format = entries ? entries[film].NameFormat.Get() : nullptr;
-            if (!format)
-            {
-                return "?";
-            }
-            std::string name(format, strnlen(format, 32));
-            for (std::size_t part; (part = name.find("_%s")) != std::string::npos;)
-            {
-                name.erase(part, 3);
-            }
-            return name;
         }
 
         /// Requests a menu sound when the sound system is playable.
@@ -1074,11 +1023,10 @@ namespace foundry::ui::debug
                     return game && game->Difficulty < Difficulties.size() ? std::string(Difficulties[game->Difficulty]) : std::string();
                 });
                 // In the campaign's order, as the game's mission selector lists them.
-                const std::uint8_t* const order = black::Mission::Levels.Get();
                 for (std::size_t index = 0; index < black::Mission::Count; index++)
                 {
-                    const std::uint8_t level = order ? order[index] : MissionNames[index].Level;
-                    AddRow(list, std::format("{}  {}", index + 1, MissionName(level)), [this, level]
+                    const std::uint8_t level = foundry::debug::MissionTools::GetLevel(index);
+                    AddRow(list, std::format("{}  {}", index + 1, foundry::debug::MissionTools::GetLevelName(level)), [this, level]
                     {
                         return StartMission(level);
                     }, [level]
@@ -1486,7 +1434,7 @@ namespace foundry::ui::debug
                 });
                 for (std::uint32_t film = 1; film < black::FrontEnd::FilmCount; film++)
                 {
-                    AddRow(list, std::format("{:02}  {}", film, FilmName(film)), [&films, film]
+                    AddRow(list, std::format("{:02}  {}", film, foundry::debug::FilmControl::GetName(film)), [&films, film]
                     {
                         return films.Play(film) ? Outcome::Acted : Outcome::Refused;
                     }, [film]
@@ -1543,7 +1491,7 @@ namespace foundry::ui::debug
                     }
                     else if (game->IsInMission())
                     {
-                        SetText(gameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", MissionName(game->Level), game->Level, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
+                        SetText(gameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", foundry::debug::MissionTools::GetLevelName(game->Level), game->Level, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
                     }
                     else
                     {

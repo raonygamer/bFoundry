@@ -12,6 +12,7 @@
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
 #include <functional>
+#include <string_view>
 
 /// Translation and execution services supplied by the host machine.
 namespace bjit::guest
@@ -43,6 +44,13 @@ namespace foundry::debug
     class FOUNDRY_API MissionTools
     {
     public:
+        /// @param index Zero-based position in the campaign.
+        /// @return Title level ID, or UINT8_MAX past the last mission.
+        static std::uint8_t GetLevel(std::size_t index) noexcept;
+        /// @param level Title level ID.
+        /// @return Static campaign name, or a question mark for unknown levels.
+        static std::string_view GetLevelName(std::uint8_t level) noexcept;
+
         /// Installs camera and AI hooks and schedules all frame updates.
         ///
         /// @note The machine, dispatcher and any input services must outlive the tools.

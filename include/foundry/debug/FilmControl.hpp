@@ -4,6 +4,7 @@
 #include <foundry/GPointer.hpp>
 
 #include <cstdint>
+#include <string>
 
 namespace black
 {
@@ -17,6 +18,10 @@ namespace foundry::debug
     class FOUNDRY_API FilmControl
     {
     public:
+        /// @param film Index in the title's film table.
+        /// @return Film caption without locale placeholders or a question mark for unknown films.
+        static std::string GetName(std::uint32_t film);
+
         /// Requests a front end film by table index.
         ///
         /// @param film Nonzero index in the title's film table.

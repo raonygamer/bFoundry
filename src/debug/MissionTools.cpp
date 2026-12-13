@@ -5,12 +5,47 @@
 #include <foundry/ui/FrameEnd.hpp>
 
 #include <algorithm>
+#include <array>
 #include <span>
 
 #include <utility>
 
 namespace foundry::debug
 {
+    namespace
+    {
+        /// Display name associated with a game level.
+        ///
+        /// @note Names follow Blackout Legacy's debug panel. BLACK's mission selector determines campaign order
+        ///       through black::Mission.
+        struct MissionEntry
+        {
+            std::uint8_t Level;    ///< Level ID, independent of its position in the campaign.
+            std::string_view Name; ///< Mission caption for the debug panel.
+        };
+
+        /// Known campaign captions indexed by lookup of the level ID.
+        constexpr std::array<MissionEntry, 8> MissionNames = { { { 0, "Veblensk City Streets" }, { 1, "Treneska Border Crossing" }, { 3, "Naszran Foundry" }, { 4, "Tivliz Asylum" }, { 5, "Naszran Town" }, { 6, "Vratska Dockyard" }, { 7, "Graznei Bridge" }, { 8, "Spetriniv Gulag" } } };
+
+        static_assert(MissionNames.size() == black::Mission::Count);
+    }
+
+    std::uint8_t MissionTools::GetLevel(std::size_t index) noexcept
+    {
+        if (index >= MissionNames.size())
+        {
+            return UINT8_MAX;
+        }
+        const auto* order = black::Mission::Levels.Get();
+        return order ? order[index] : MissionNames[index].Level;
+    }
+
+    std::string_view MissionTools::GetLevelName(std::uint8_t level) noexcept
+    {
+        const auto found = std::ranges::find(MissionNames, level, &MissionEntry::Level);
+        return found != MissionNames.end() ? found->Name : std::string_view("?");
+    }
+
     MissionTools::MissionTools(bjit::guest::Machine& machine, ui::FrameEnd& frameEnd, runner::Input* input, input::Controls* controls, std::function<bool()> held) :
         scene(placement),
         camera(input, controls, std::move(held)),

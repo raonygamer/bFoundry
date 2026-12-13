@@ -2,6 +2,8 @@
 
 #include <foundry/black/FrontEnd.hpp>
 
+#include <cstring>
+
 namespace foundry::debug
 {
     namespace
@@ -11,6 +13,31 @@ namespace foundry::debug
         {
             return black::FrontEnd::Get() ? black::FrontEndState::Get() : nullptr;
         }
+    }
+
+    std::string FilmControl::GetName(std::uint32_t film)
+    {
+        constexpr std::uint32_t RandomBackground = 2;
+        if (!film || film >= black::FrontEnd::FilmCount)
+        {
+            return "?";
+        }
+        if (film == RandomBackground)
+        {
+            return "(menu background)";
+        }
+        const black::FilmEntry* const entries = black::FrontEnd::Films.Get();
+        const char* const format = entries ? entries[film].NameFormat.Get() : nullptr;
+        if (!format)
+        {
+            return "?";
+        }
+        std::string name(format, strnlen(format, 32));
+        for (std::size_t part; (part = name.find("_%s")) != std::string::npos;)
+        {
+            name.erase(part, 3);
+        }
+        return name;
     }
 
     bool FilmControl::IsPlaying(const black::FilmPlayer& player) noexcept
