@@ -3,6 +3,7 @@
 #include <runner/platform/ThreadName.hpp>
 
 #include <algorithm>
+#include <array>
 #include <unordered_map>
 
 namespace foundry::debug
@@ -13,6 +14,18 @@ namespace foundry::debug
 
         /// Shortest interval between OS queries.
         constexpr auto Interval = 250ms;
+
+        /// @param thread Current process reading.
+        /// @return Stable ordering for the frame path, named support roles and other workers.
+        unsigned Rank(const ThreadUsage& thread)
+        {
+            if (!thread.Runner)
+            {
+                return 5;
+            }
+            constexpr std::array<std::string_view, 4> Order = { "Title Thread", "Main Thread", "Render Thread", "NV2A Thread" };
+            return static_cast<unsigned>(std::ranges::find(Order, thread.Name) - Order.begin());
+        }
 
         /// @param current Latest cumulative OS readings.
         /// @param previous Prior readings from the same host process.
@@ -35,6 +48,7 @@ namespace foundry::debug
 
             std::unordered_map<std::uint32_t, const platform::ThreadTime*> prior;
             for (const auto& thread : previous.Threads) prior.emplace(thread.ID, &thread);
+            const auto roles = runner::platform::GetThreadLabels();
             sample.Threads.reserve(current.Threads.size());
             for (const auto& thread : current.Threads)
             {
@@ -44,10 +58,21 @@ namespace foundry::debug
                 {
                     share = percent(thread.CPU, found->second->CPU);
                 }
-                sample.Threads.push_back({ thread.ID, thread.Name, share });
+                const auto role = roles.find(thread.ID);
+                const bool named = role != roles.end();
+                sample.Threads.push_back({ thread.ID, named, false, named ? role->second : thread.Name, share });
+                sample.Threads.back().Pinned = Rank(sample.Threads.back()) < 4;
             }
             std::ranges::sort(sample.Threads, [](const ThreadUsage& left, const ThreadUsage& right)
             {
+                if (Rank(left) != Rank(right))
+                {
+                    return Rank(left) < Rank(right);
+                }
+                if (left.Runner && left.Name != right.Name)
+                {
+                    return left.Name < right.Name;
+                }
                 if (left.Percent != right.Percent)
                     return left.Percent > right.Percent;
                 return left.ID < right.ID;

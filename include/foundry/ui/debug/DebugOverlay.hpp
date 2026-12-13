@@ -33,10 +33,12 @@ namespace foundry::ui
 /// Interactive debug panel and passive log overlays drawn above the game.
 namespace foundry::ui::debug
 {
+    class DebugWorkspace;
+
     /// Controls the F7 panel for missions, characters, films and front end pages.
     ///
-    /// The focused overlay is modal, shows the pointer and captures input. Back or F7 closes it. Clicking outside
-    /// leaves it visible but dimmed, returning input to the game until F7 restores focus.
+    /// The focused overlay is modal, shows the pointer and captures input. F7 or a click on the game returns
+    /// control to the title, leaving pinned tools visible.
     ///
     /// @note Use on the title's thread. See docs/debug-overlay.md.
     class FOUNDRY_API DebugOverlay
@@ -64,7 +66,7 @@ namespace foundry::ui::debug
         void Frame();
         /// Checks whether the stack still owns the panel.
         ///
-        /// @return True for either a focused or dimmed panel.
+        /// @return True for either a focused or passive workspace.
         bool IsOpen() const noexcept;
 
         scene::SceneManager& scenes;         ///< Borrowed stack displaying the debug panel.
@@ -73,7 +75,7 @@ namespace foundry::ui::debug
         runner::Input* input;                ///< Optional keyboard source for F7.
         text::NativeFont* font;              ///< Optional runtime font for the panel.
         /// Borrowed identity checked against the stack because Back can close the scene.
-        scene::Scene* shown = nullptr;
+        DebugWorkspace* shown = nullptr;
         bool held = false; ///< F7 state at the previous sample.
     };
 }

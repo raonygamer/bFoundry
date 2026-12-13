@@ -3,6 +3,7 @@
 #include <bjit/guest/Machine.hpp>
 #include <foundry/Export.hpp>
 #include <foundry/ui/debug/PerformanceView.hpp>
+#include <foundry/ui/debug/WindowPlacement.hpp>
 #include <foundry/ui/scene/DirectCanvas.hpp>
 #include <foundry/ui/scene/Painter.hpp>
 #include <runner/platform/Window.hpp>
@@ -103,37 +104,65 @@ namespace foundry::ui::debug
         /// @param direction Positive to scroll towards lower addresses, negative to scroll forwards.
         void ScrollBlocks(float direction);
 
-        bool systemView = false;                            ///< Display process counters in place of the code view.
-        PerformanceView counters;                           ///< Same graph component as the title's F7 scene.
-        float scroll = 0.f;                                 ///< Wheel movement since the last system frame.
-        Detail detail = Detail::Vectors;                    ///< Selected tool.
-        bool enteringWatch = false;                         ///< Hex entry targets the watch list instead of disassembly.
-        std::vector<Watch> watches;                         ///< Pinned addresses, independent of the selected thread.
-        std::vector<bjit::guest::Translation> blocks;       ///< Snapshot taken only on request.
-        std::size_t firstBlock = 0;                         ///< First visible translation.
-        std::optional<std::size_t> selectedBlock;           ///< Entry chosen from the snapshot.
-        bjit::guest::Machine& machine;                      ///< Instruction decoder and code metadata.
-        bjit::guest::Debugger& debugger;                    ///< Machine-owned execution controller.
-        runner::platform::Window& window;                   ///< Main-thread event source.
-        runner::render::Renderer& renderer;                 ///< Independent presentation stream.
-        std::unique_ptr<text::NativeFont> font;             ///< Host-only typeface.
-        scene::DirectCanvas canvas;                         ///< Atlas and tessellation storage.
-        scene::DrawList list;                               ///< Reused commands in logical units.
-        std::vector<Button> buttons;                        ///< Controls for the last displayed frame.
-        std::atomic<bool> requested = false;                ///< F7 tab request from the title.
-        bool visible = false;                               ///< Input and presentation ownership.
-        scene::Point pointer = {};                          ///< Cursor in logical coordinates.
-        scene::Point size = {};                             ///< Logical panel extent.
-        std::vector<bjit::guest::DebugThread> threads;      ///< Recent copy of live dispatchers.
-        bjit::guest::ThreadID selectedThread = 0;           ///< Thread under inspection.
-        std::uint64_t sequence = 0;                         ///< Latest stop already handled.
-        std::optional<bjit::guest::DebugSnapshot> snapshot; ///< Current paused register file.
-        std::optional<bjit::guest::DebugSnapshot> previous; ///< Previous stop on the same thread.
-        std::set<bjit::guest::Address> points;              ///< Global breakpoints installed by this view.
-        std::size_t firstThread = 0;                        ///< First visible thread.
-        std::size_t rate = 0;                               ///< Index of the selected instruction rate.
-        std::optional<bjit::guest::Address> location;       ///< Explicit disassembly location, otherwise follow EIP.
-        std::optional<std::string> editing;                 ///< Hexadecimal entry when navigating to code.
-        std::string message;                                ///< Result of the last command.
+        /// Each inspection tool has an independent, host-owned window.
+        enum class Pane
+        {
+            State,   ///< Thread selection and registers.
+            Code,    ///< Disassembly and breakpoints.
+            Data,    ///< Memory, blocks and extended registers.
+            Counters ///< Process and heap counters.
+        };
+
+        /// @return Desktop below the execution controls.
+        scene::Rect Desktop() const;
+        /// @param pane Window to toggle in the inspector.
+        void TogglePane(Pane pane);
+        /// @param pane Active inspector tool.
+        /// @param painter Host-only command recorder.
+        void DrawPane(Pane pane, scene::Painter& painter);
+        /// @param painter Host-only thread list and CPU state.
+        void Threads(scene::Painter& painter);
+        /// @param release True at pointer release.
+        void Drag(bool release);
+
+        std::array<WindowPlacement, 4> panes = {};             ///< Bounds retained even for closed tools.
+        std::vector<Pane> order = { Pane::State, Pane::Code }; ///< Visible tools from bottom to top.
+        std::optional<Pane> dragging;                          ///< Window with pointer capture.
+        scene::Point grab;                                     ///< Position within the captured handle.
+        bool resizing = false;                                 ///< Drag mode at press.
+        bool unobstructed = false;                             ///< Hide all controls without changing the stop.
+        std::optional<Pane> hovered;                           ///< Topmost window under the pointer.
+        bool hot = true;                                       ///< Whether controls in the current window take pointer input.
+        PerformanceView counters;                              ///< Same graph component as the title's F7 scene.
+        float scroll = 0.f;                                    ///< Wheel movement since the last system frame.
+        Detail detail = Detail::Vectors;                       ///< Selected tool.
+        bool enteringWatch = false;                            ///< Hex entry targets the watch list instead of disassembly.
+        std::vector<Watch> watches;                            ///< Pinned addresses, independent of the selected thread.
+        std::vector<bjit::guest::Translation> blocks;          ///< Snapshot taken only on request.
+        std::size_t firstBlock = 0;                            ///< First visible translation.
+        std::optional<std::size_t> selectedBlock;              ///< Entry chosen from the snapshot.
+        bjit::guest::Machine& machine;                         ///< Instruction decoder and code metadata.
+        bjit::guest::Debugger& debugger;                       ///< Machine-owned execution controller.
+        runner::platform::Window& window;                      ///< Main-thread event source.
+        runner::render::Renderer& renderer;                    ///< Independent presentation stream.
+        std::unique_ptr<text::NativeFont> font;                ///< Host-only typeface.
+        scene::DirectCanvas canvas;                            ///< Atlas and tessellation storage.
+        scene::DrawList list;                                  ///< Reused commands in logical units.
+        std::vector<Button> buttons;                           ///< Controls for the last displayed frame.
+        std::atomic<bool> requested = false;                   ///< F7 tab request from the title.
+        bool visible = false;                                  ///< Input and presentation ownership.
+        scene::Point pointer = {};                             ///< Cursor in logical coordinates.
+        scene::Point size = {};                                ///< Logical panel extent.
+        std::vector<bjit::guest::DebugThread> threads;         ///< Recent copy of live dispatchers.
+        bjit::guest::ThreadID selectedThread = 0;              ///< Thread under inspection.
+        std::uint64_t sequence = 0;                            ///< Latest stop already handled.
+        std::optional<bjit::guest::DebugSnapshot> snapshot;    ///< Current paused register file.
+        std::optional<bjit::guest::DebugSnapshot> previous;    ///< Previous stop on the same thread.
+        std::set<bjit::guest::Address> points;                 ///< Global breakpoints installed by this view.
+        std::size_t firstThread = 0;                           ///< First visible thread.
+        std::size_t rate = 0;                                  ///< Index of the selected instruction rate.
+        std::optional<bjit::guest::Address> location;          ///< Explicit disassembly location, otherwise follow EIP.
+        std::optional<std::string> editing;                    ///< Hexadecimal entry when navigating to code.
+        std::string message;                                   ///< Result of the last command.
     };
 }

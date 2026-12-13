@@ -1,16 +1,13 @@
 # Debug overlay
 
-F7 toggles the full-screen debug overlay. Back (Escape) returns through settings pages and closes the overlay at the root. It is a scene of the runtime's own (`src/ui/debug/DebugOverlay.cpp`), on the overlay layer (`SceneLayer::Overlay`), so the pages the front end pushes while it is open stay under it. It is modal while focused: the game reads no input, the mouse shows, and its rows are focused by the pointer, selected by a click and scrolled by the wheel, or moved through with the keys or a controller. A click in the thin outer margin leaves a compact panel dimmed on the left and gives the input back to the game (`Scene::SetInteractive(false)`, not modal): the mouse turns the view again, and Escape pauses the game. F7 then focuses it again, and F7 while it is focused closes it.
+F7 switches between gameplay and an interactive workspace. Use the launcher to open a tool or bring one forward. You can leave as many tools open as you need. The game continues running unless you stop it with the instruction debugger.
 
-It sounds as the front end's menus do, with the game's own sounds (`FrontEnd::PlaySound`): f_expand as it opens and f_colapse as it closes, f_scroll for focus changes and tab clicks, and f_proceed where a row acts or f_cancel where it cannot. They play where the game's sound player is there (`SoundSystem::Current`, which `playSound` reads unchecked).
+- Drag a title bar to move a window. Drop it on an edge or corner to dock. Drag the title away to undock. Drag the lower right grip to resize. MAX fills the desktop and FREE restores the floating size.
+- PIN keeps a tool visible while you play. F7 or a click on the game releases the cursor to the game and hides unpinned tools. F7 restores the arrangement for this session.
+- X closes a tool. Escape backs out of the focused tool, closes it at the root and returns to play when no windows remain.
+- Click a FILTER field and type part of a name, value or thread ID. Delete clears it. Enter or Escape ends text entry. Use the wheel over a list or navigate its rows with the keyboard or controller.
 
-The panel is drawn in the curtains' dark teal, a rail of ruler ticks along its edge, rows in the menus' green, the focused one white under the menus' selector. Its text is the developer font, JetBrains Mono, drawn natively (see [ui-scenes.md](ui-scenes.md)), or the game's font where that is missing.
-
-At its top, what the game is in: the front end, a mission (its name, level, stage and difficulty) or a load between them; the page the front end shows, NATIVE where a runtime scene stands in for its movie, MOVIE where the game's movie shows, and the page asked for while a transition runs; and the film playing, by its number in the film table and its file name, with the player's state.
-
-Under them, a notice says why the last row could not act, or how to fly or carry.
-
-The tabs are MISSIONS, PLAYER, ENEMIES, FILMS, PAGES, SETTINGS, CPU, SYSTEM and PHYSICS. PLAYER and ENEMIES act in a mission.
+Opening the workspace plays the front end's expand cue. Selecting a tool uses the short navigation click. The title-thread tools share bFoundry's scene tree and native developer font.
 
 ## CPU
 
@@ -18,13 +15,13 @@ In an ordinary run, select Magnum T1, Magnum T2 and each translation rule indepe
 
 HOOKS lists registrations by owner and guest address. Managed hooks from started mods appear first. Toggling one preserves its place in the registration order. The callback remains owned by the mod even while disabled. Internal and unmanaged hooks are read-only here. Mods can use `GetRuntime().GetMods().GetHookOwner(id)` and `SetHookEnabled(id, enabled)` on the title thread.
 
-For instruction stops, start with `--debugger --gpu-threads=2`. Open INSTRUCTION DEBUGGER for a running view or press F6 to request a stop on all threads from anywhere. The inspector also opens on a breakpoint. The window loop redraws the same ruler and selector components with its own font atlas, without entering the game. F5, F7 or Escape resumes all threads and returns to the previous view.
+For instruction stops, start with `--debugger --gpu-threads=2`. Open INSTRUCTION DEBUGGER for a running view or press F6 to request a stop on all threads from anywhere. The inspector also opens on a breakpoint. The window loop draws the inspector over the last completed game frame while the title is stopped. STATE, CODE, DETAILS and SYSTEM open independently. Move, dock, resize and close these windows as needed. Space hides all tools for an unobstructed view. The stepping keys still work. Press Space again or click to restore the tools. F5, F7 or Escape resumes all threads and returns to the previous view.
 
 Use Up and Down or click a thread. PENDING beside H and an address means the thread is in a host call. It can stop when it returns to the guest. RUN ONE can release a thread another is waiting for. F11 steps into a call, F10 steps over, and Shift+F11 steps out. Select the instruction rate and press PACE to run the selected thread slowly.
 
 GO TO ADDRESS accepts a hexadecimal guest address. Press Enter to show the code there or Escape to cancel entry. Click an instruction to toggle a breakpoint for all threads. FOLLOW restores the view at EIP. The amber register values changed since the preceding stop on that thread.
 
-The right column has three views.
+DETAILS has three views.
 
 - SIMD shows XMM in hexadecimal, highest lane first. ST rows show the x87 values and their physical MMX aliases.
 - MEMORY reads seven words starting at the paused ESP. Select a stack slot or enter a guest address to watch a word independently of the stack. Click a watch to remove it. The values show the same four bytes as hexadecimal and as a float. A mark highlights recent changes. Other threads can still write these addresses.
@@ -32,7 +29,7 @@ The right column has three views.
 
 ## SYSTEM
 
-The System tab and the independent CPU inspector share one sampler and graph. Scroll to see more host threads. CPU is measured in logical cores, so 200% means two full cores. Short intervals can be noisy because thread CPU counters advance in OS ticks. RAM is the process resident set. BLACK's CRT heap shows segment and large-block storage separately from the process. Occupied bytes include allocator overhead. The figure excludes memory allocated directly by the engine outside that heap.
+SYSTEM, THREADS and the independent CPU inspector share one sampler. THREADS lists every thread in the process, including driver and overlay workers. Magenta names identify threads that registered their role with bRunner. The title, main, render and NV2A threads stay at the top when scrolling as space permits. CPU is measured in logical cores, so 200% means two full cores. Short intervals can be noisy because thread CPU counters advance in OS ticks. RAM is the process resident set. BLACK's CRT heap shows segment and large-block storage separately from the process. Occupied bytes include allocator overhead. The figure excludes memory allocated directly by the engine outside that heap.
 
 Mods can include `<foundry/debug/Performance.hpp>` and call `GetRuntime().GetPerformance().GetLatest()` on any thread during the runtime's lifetime. This returns the last immutable sample immediately and requests fresh counters when due. It returns null on first use. History spans up to 30 seconds with at most four readings per second. Unavailable readings leave gaps. No OS enumeration runs when nobody requests samples.
 

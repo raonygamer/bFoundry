@@ -16,6 +16,8 @@ namespace foundry::debug
     struct ThreadUsage
     {
         std::uint32_t ID;             ///< Host thread ID.
+        bool Runner;                  ///< Registered by this host thread, independent of inherited OS names.
+        bool Pinned;                  ///< Main frame path, fixed above the scrolling rows.
         std::string Name;             ///< May be empty.
         std::optional<float> Percent; ///< Empty until the thread has two readings.
     };
@@ -33,7 +35,7 @@ namespace foundry::debug
     struct PerformanceSample
     {
         std::vector<PerformancePoint> History; ///< Up to thirty seconds, newest last.
-        std::vector<ThreadUsage> Threads;      ///< Descending CPU share, then ascending ID.
+        std::vector<ThreadUsage> Threads;      ///< Named roles first, followed by workers in load order.
     };
 
     /// Samples on demand on an independent host thread, even while the guest is parked.

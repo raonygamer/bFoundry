@@ -258,7 +258,10 @@ add_library(bFoundry SHARED
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
     src/ui/debug/DebugOverlay.cpp
+    src/ui/debug/DebugWorkspace.cpp
+    src/ui/debug/WindowPlacement.cpp
     src/ui/debug/InstructionPanel.cpp
+    src/ui/debug/InstructionWorkspace.cpp
     src/ui/debug/InstructionDetails.cpp
     src/ui/debug/LogOverlays.cpp
     src/ui/debug/LogStyle.cpp

@@ -4,7 +4,7 @@
 #include <foundry/Runtime.hpp>
 #include <foundry/input/desktop/DesktopKeys.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
-#include <foundry/ui/scene/components/RulerTicks.hpp>
+#include <utility>
 
 #include <algorithm>
 #include <array>
@@ -19,8 +19,6 @@ namespace foundry::ui::debug
 
     namespace
     {
-        /// Instructions per second available to the host controls.
-        constexpr std::array<std::uint32_t, 6> Rates = { 1, 10, 100, 1000, 10000, 100000 };
         constexpr std::size_t Page = 5; ///< Visible threads at once.
 
         /// @param status Current execution mode.
@@ -84,7 +82,8 @@ namespace foundry::ui::debug
     {
         debugger.Resume();
         requested = false;
-        systemView = false;
+        dragging.reset();
+        unobstructed = false;
         visible = false;
         editing.reset();
         renderer.SubmitDirect({});
@@ -173,6 +172,11 @@ namespace foundry::ui::debug
         {
             Continue();
         }
+        else if (key == Space)
+        {
+            unobstructed = !unobstructed;
+            dragging.reset();
+        }
         else if (key == F10 || key == F11)
         {
             const auto forward = shift ? StepKind::Out : StepKind::Into;
@@ -204,24 +208,62 @@ namespace foundry::ui::debug
         {
             Refresh();
         }
+        else if (visible && event.Type == Kind::Release)
+        {
+            Drag(true);
+        }
         else if (visible && event.Type == Kind::Click)
         {
-            for (const auto& button : buttons)
+            if (unobstructed)
+            {
+                unobstructed = false;
+                return true;
+            }
+            for (auto it = order.rbegin(); it != order.rend(); ++it)
+            {
+                const Pane pane = *it;
+                WindowPlacement& place = panes[std::to_underlying(pane)];
+                const Rect bounds = place.Bounds;
+                if (!bounds.Contains(pointer))
+                {
+                    continue;
+                }
+                std::erase(order, pane);
+                order.push_back(pane);
+                const Point local = pointer - bounds.GetOrigin();
+                if (local.Y < 26.f && local.X > bounds.Width - 34.f)
+                {
+                    TogglePane(pane);
+                    return true;
+                }
+                resizing = local.X >= bounds.Width - 20.f && local.Y >= bounds.Height - 20.f;
+                if (local.Y < 26.f || resizing)
+                {
+                    dragging = pane;
+                    grab = place.Grab(pointer, resizing);
+                    return true;
+                }
+                break;
+            }
+            for (const auto& button : buttons | std::views::reverse)
             {
                 if (button.Bounds.Contains(pointer))
                 {
-                    button.Select();
+                    if (button.Select)
+                    {
+                        button.Select();
+                    }
                     break;
                 }
             }
         }
         else if (visible && event.Type == Kind::Wheel)
         {
-            if (systemView)
+            if (hovered == Pane::Counters)
             {
                 scroll += event.Scroll;
             }
-            else if (detail == Detail::Blocks && pointer.X >= 832.f)
+            else if (detail == Detail::Blocks && hovered == Pane::Data)
             {
                 ScrollBlocks(event.Scroll);
             }
@@ -280,6 +322,7 @@ namespace foundry::ui::debug
         }
         const float scale = std::min(static_cast<float>(pixels.Width) / 1280.f, static_cast<float>(pixels.Height) / 720.f);
         size = { static_cast<float>(pixels.Width) / scale, static_cast<float>(pixels.Height) / scale };
+        Drag(false);
         buttons.clear();
         list.Clear();
         Painter painter(list, size, *font);
@@ -288,23 +331,28 @@ namespace foundry::ui::debug
         {
             Logger::Warn("debugger: direct presentation unavailable, F5 to resume");
             window.SetPanelActive(false);
-            systemView = false;
+            dragging.reset();
+            unobstructed = false;
             visible = false;
         }
     }
 
     void InstructionPanel::Control(Painter& painter, Rect bounds, std::string_view name, std::function<void()> action, bool selected)
     {
-        const bool hover = action && bounds.Contains(pointer);
+        const Affine transform = painter.GetTransform();
+        const Point origin = transform.Apply(bounds.GetOrigin());
+        const Point extent = transform.Apply(bounds.GetSize()) - transform.Apply({});
+        const Rect screen = { origin.X, origin.Y, extent.X, extent.Y };
+        const bool hover = hot && action && screen.Contains(pointer);
         if (hover || selected)
         {
             ButtonSelector selector;
             selector.Movie = ButtonSelector::Clip::Menu;
             selector.Lines = hover ? White : Ink;
             selector.BarWidth = 2.f;
-            painter.SetTransform(Affine::Translation(bounds.GetOrigin()));
+            painter.SetTransform(transform * Affine::Translation(bounds.GetOrigin()));
             selector.Draw(painter, bounds.GetSize());
-            painter.SetTransform({});
+            painter.SetTransform(transform);
         }
         painter.PushClip(bounds);
         const auto foreground = hover || selected ? White : Ink;
@@ -312,79 +360,12 @@ namespace foundry::ui::debug
         painter.PopClip();
         if (action)
         {
-            buttons.push_back({ bounds, std::move(action) });
+            buttons.push_back({ screen, std::move(action) });
         }
     }
 
-    void InstructionPanel::Draw(Painter& painter)
+    void InstructionPanel::Threads(Painter& painter)
     {
-        painter.Rectangle({ 0.f, 0.f, size.X, size.Y }, RGBA(4, 9, 9));
-        painter.Rectangle({ 10.f, 10.f, size.X - 20.f, size.Y - 20.f }, RGBA(12, 23, 21));
-        painter.Rectangle({ 24.f, 25.f, 2.f, size.Y - 50.f }, Ink);
-        painter.SetTransform(Affine::Translation({ 24.f, 25.f }));
-        const float clock = std::chrono::duration<float>(std::chrono::steady_clock::now().time_since_epoch() % std::chrono::seconds(1)).count();
-        RulerTicks{ .Tint = Faint, .Offset = 20.f * clock }.Draw(painter, { 10.f, size.Y - 50.f });
-        painter.SetTransform({});
-        painter.Text("bFoundry  /  CPU", { 48.f, 24.f }, 28.f, White);
-        Control(painter, { 365, 23, 145, Row }, systemView ? "INSTRUCTIONS" : "SYSTEM", [this]
-        {
-            systemView = !systemView;
-            editing.reset();
-        }, systemView);
-        painter.Text("GUEST  i386     /     F7  RETURN TO GAME", { size.X - 42.f, 28.f }, 18.f, Ink, TextAlign::Right);
-        painter.Rectangle({ 48.f, 63.f, size.X - 88.f, 1.f }, Faint);
-        Control(painter, { 48, 75, 145, Row }, "F5  RESUME", [this]
-        {
-            Continue();
-        });
-        Control(painter, { 200, 75, 154, Row }, "F6  PAUSE ALL", [this]
-        {
-            debugger.Pause();
-        });
-        const auto step = [&](float x, std::string_view label, StepKind kind)
-        {
-            std::function<void()> action;
-            if (snapshot)
-            {
-                action = [this, kind]
-                {
-                    debugger.Step(selectedThread, kind);
-                };
-            }
-            Control(painter, { x, 75, 143, Row }, label, std::move(action));
-        };
-        step(365, "F11  INTO", StepKind::Into);
-        step(515, "F10  OVER", StepKind::Over);
-        step(665, "SHIFT F11 OUT", StepKind::Out);
-        Control(painter, { 820, 75, 175, Row }, std::format("{:>6}  INS/S  >", Rates[rate]), [this]
-        {
-            rate = (rate + 1) % Rates.size();
-        });
-        Control(painter, { 1004, 75, 94, Row }, "PACE", [this]
-        {
-            debugger.Pace(selectedThread, Rates[rate]);
-        });
-        Control(painter, { 1106, 75, 126, Row }, snapshot ? "RUN ONE" : "PAUSE ONE", [this]
-        {
-            if (snapshot)
-            {
-                debugger.Resume(selectedThread);
-            }
-            else
-            {
-                debugger.Pause(selectedThread);
-            }
-        });
-
-        if (systemView)
-        {
-            painter.SetTransform(Affine::Translation({ 48.f, 128.f }));
-            const Point extent = { size.X - 96.f, size.Y - 172.f };
-            counters.Update(std::exchange(scroll, 0.f), extent);
-            counters.Draw(painter, extent);
-            painter.SetTransform({});
-            return;
-        }
         painter.Text("GUEST THREADS", { 48.f, 127.f }, 19.f, White);
         painter.Text("UP / DOWN", { 340.f, 127.f }, 17.f, Faint, TextAlign::Right);
         if (firstThread >= threads.size())
@@ -402,13 +383,7 @@ namespace foundry::ui::debug
         }
         painter.Text("H  HOST BINDING", { 49.f, 314.f }, 16.f, Faint);
         painter.Text(std::format("{} THREADS", threads.size()), { 338.f, 314.f }, 16.f, Faint, TextAlign::Right);
-        painter.Rectangle({ 363.f, 126.f, 1.f, 522.f }, Faint);
-        painter.Rectangle({ 832.f, 126.f, 1.f, 522.f }, Faint);
-        Code(painter);
         Registers(painter);
-        Details(painter);
-        painter.Rectangle({ 48.f, size.Y - 65.f, size.X - 88.f, 1.f }, Faint);
-        painter.Text(message.empty() ? "Select an instruction to toggle a breakpoint. Pending threads stop when they return to guest code." : message, { 48.f, size.Y - 51.f }, 18.f, Ink);
     }
 
     void InstructionPanel::Code(Painter& painter)

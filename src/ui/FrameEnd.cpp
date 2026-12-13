@@ -5,6 +5,8 @@
 
 #include <foundry/Logger.hpp>
 
+#include <runner/platform/ThreadName.hpp>
+
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -33,6 +35,12 @@ namespace foundry::ui
         }
         hooks.HookInstruction(SceneFinished.Address + AfterFinish, [this](bjit::hook::InstructionContext&)
         {
+            thread_local bool Identified = false;
+            if (!Identified)
+            {
+                runner::platform::IdentifyThisThread("Title Thread");
+                Identified = true;
+            }
             for (const Entry& handler : handlers)
             {
                 handler.Run();

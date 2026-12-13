@@ -14,8 +14,8 @@
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndPageRegistry.hpp>
+#include <foundry/ui/debug/DebugWorkspace.hpp>
 #include <foundry/ui/options/OptionNavigator.hpp>
-#include <foundry/ui/scene/CanvasScaler.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
 #include <foundry/ui/scene/components/Fill.hpp>
@@ -53,22 +53,15 @@ namespace foundry::ui::debug
     {
         using namespace scene;
 
-        /// Size of the focused panel's design canvas.
-        constexpr Point FullCanvas = { 1280.f, 720.f };
-        /// Canvas for the non-interactive overlay beside gameplay.
-        constexpr Point CompactCanvas = { 1920.f, 1080.f };
-        /// Width of the compact menu panel on a 1080-line canvas.
-        constexpr float PanelWidth = 560.f;
-        constexpr float PanelMargin = 10.f; ///< Distance from the outer edges of the canvas.
-        constexpr float RailInset = 10.f;   ///< Offset from the panel edge to the ruler.
+        constexpr float RailInset = 6.f; ///< Offset from the panel edge to the ruler.
         /// Insets around the panel contents.
-        constexpr Edges FramePadding = { 34.f, 18.f, 18.f, 18.f };
-        constexpr float RowHeight = 30.f;   ///< Height of a selectable entry in canvas units.
-        constexpr float HeadingSize = 22.f; ///< Font size for the panel title.
-        constexpr float TextSize = 16.f;    ///< Font size for labels and status values.
-        constexpr float LabelInset = 10.f;  ///< Horizontal inset of a row's label and tag.
-        constexpr float SelectorBar = 2.f;  ///< Width of the focus selector's end bars.
-        constexpr float Underline = 2.f;    ///< Thickness of the active tab indicator.
+        constexpr Edges FramePadding = { 22.f, 6.f, 12.f, 10.f };
+        constexpr float RowHeight = 25.f; ///< Height of a selectable entry in canvas units.
+
+        constexpr float TextSize = 15.f;   ///< Font size for labels and status values.
+        constexpr float LabelInset = 10.f; ///< Horizontal inset of a row's label and tag.
+        constexpr float SelectorBar = 2.f; ///< Width of the focus selector's end bars.
+
         /// Rows a notch of the wheel scrolls.
         constexpr float WheelRows = 3.f;
         /// How often the pages loaded and the characters the AI runs are listed again, in seconds.
@@ -81,11 +74,6 @@ namespace foundry::ui::debug
         ///
         /// @note The menus' Rolling number& bar moves down one spacing every 20 frames at 30 Hz.
         constexpr float TickCycle = 20.f / 30.f;
-        /// The panel's opacity while the game has the input.
-        constexpr float LeftOpacity = 0.55f;
-
-        /// Background based on the front end's dark curtains.
-        constexpr Colour Curtain = RGBA(9, 16, 16, 0xEA);
         /// Unfocused text matching the front end's rows.
         constexpr Colour Ink = RGBA(0xA0, 0xC5, 0xAF, 0xFF);
         /// Muted colour for secondary information.
@@ -228,7 +216,7 @@ namespace foundry::ui::debug
             return made;
         }
 
-        /// Builds the callbacks for a row or tab.
+        /// Builds the callbacks for a row or tool.
         ///
         /// @param select Action on activation.
         /// @param focus Action when focused.
@@ -243,90 +231,78 @@ namespace foundry::ui::debug
             return made;
         }
 
-        /// A modal debug panel that continues refreshing when the game regains input.
-        class DebugScene final : public Scene
+        /// The live rows, focus and scroll position of a single tool.
+        class ToolWindow final : public ToolContent
         {
         public:
-            /// Creates the tabs and initial mission list above the game.
-            ///
-            /// @param registry Page replacement service to inspect and bypass.
-            /// @param missionTools Runtime services used by the mission tabs.
-            /// @param nativeFont Optional borrowed face, null for the game's font.
-            DebugScene(FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, text::NativeFont* nativeFont) :
+            /// @param host Parent workspace.
+            /// @param kind Tool to construct.
+            /// @param body Content node below the header.
+            /// @param registry Front end page service.
+            /// @param missionTools Title-thread mission services.
+            /// @param face Shared panel face.
+            ToolWindow(DebugWorkspace& host, Tool kind, NodeID body, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, TextFont face) :
+                desktop(host),
                 pages(registry),
                 tools(missionTools),
                 settings(GetRuntime().GetOptions()),
-                font(nativeFont ? TextFont(*nativeFont) : TextFont())
+                font(face),
+                tool(kind)
             {
-                SetLayer(SceneLayer::Overlay);
-                Build();
+                Build(body);
             }
 
-            /// Closes the panel with the collapse sound.
-            ///
-            /// @return True to consume Back.
             bool Back() override
             {
-                if (tab == Tab::CPU && showingHooks)
+                if (tool == Tool::Enemies && (chosen || spawning))
                 {
-                    showingHooks = false;
+                    chosen.reset();
+                    spawning = false;
+                    refill = true;
+                    return true;
+                }
+                if (tool == Tool::Settings && settings.Back())
+                {
                     refill = true;
                     PlaySound(black::FrontEnd::Sound::Collapse);
                     return true;
                 }
-                if (tab == Tab::Settings && settings.Back())
-                {
-                    refill = true;
-                    PlaySound(black::FrontEnd::Sound::Collapse);
-                    return true;
-                }
-                PlaySound(black::FrontEnd::Sound::Collapse);
-                Close();
-                return true;
+                return false;
             }
 
-        protected:
-            /// Refreshes state, handles scrolling and releases focus on an outside click.
-            ///
-            /// @param time Elapsed time for the ruler and periodic list refresh.
-            /// @param input Pointer and navigation state remaining for this panel.
-            void Update(const FrameTime& time, SceneInput& input) override
+            void Suspend() override
             {
-                if (tab == Tab::Settings)
+                if (tool == Tool::Settings)
                 {
-                    UpdateSettings(input);
+                    settings.Close();
+                    refill = true;
                 }
-                // A click outside the panel gives the input back to the game.
-                if (const std::optional<Point> pointer = input.GetPointer(); IsInteractive() && input.IsClicked() && pointer && !OnPanel(*pointer))
+            }
+
+            void Update(const FrameTime& time, SceneInput& input, std::string_view filter, bool active) override
+            {
+                if (tool == Tool::Settings)
                 {
-                    PlaySound(black::FrontEnd::Sound::Collapse);
-                    Leave();
-                    input.ConsumeAll();
-                }
-                if (const float opacity = IsInteractive() ? 1.f : LeftOpacity; GetNodes().GetTransform(panel).Opacity != opacity)
-                {
-                    GetNodes().EditTransform(panel).Opacity = opacity;
-                    GetNodes().Edit<CanvasScaler>(GetNodes().GetRoot())->Reference = IsInteractive() ? FullCanvas : CompactCanvas;
-                    GetNodes().EditLayout(panel).Width = IsInteractive() ? Length::Fill() : Length::Fixed(PanelWidth);
+                    UpdateSettings(input, active);
                 }
                 tickPhase = std::fmod(tickPhase + time.Delta * TickSpacing / TickCycle, TickSpacing);
-                GetNodes().Edit<RulerTicks>(ticks)->Offset = tickPhase;
+                desktop.GetNodes().Edit<RulerTicks>(ticks)->Offset = tickPhase;
                 // Not from a row's selection, which the rows would go under.
-                if (tab == Tab::CPU && modRevision != GetRuntime().GetMods().GetRevision())
+                if ((tool == Tool::CPU || tool == Tool::Hooks) && modRevision != GetRuntime().GetMods().GetRevision())
                 {
                     refill = true;
                 }
                 if (std::exchange(refill, false))
                 {
                     FillList();
-                    if ((tab == Tab::Settings || tab == Tab::CPU) && !rows.empty())
+                    if (active && !rows.empty() && filter.empty())
                     {
                         quiet = true;
-                        Focus(GetNodes().Parent(rows.front().Label));
+                        desktop.Focus(desktop.GetNodes().Parent(rows.front().Label));
                         quiet = false;
                     }
                 }
-                if (tab == Tab::Enemies)
+                if (tool == Tool::Enemies)
                 {
                     sincePages += time.Delta;
                     if (sincePages >= PagesEvery)
@@ -339,7 +315,7 @@ namespace foundry::ui::debug
                         }
                     }
                 }
-                if (tab == Tab::Pages)
+                if (tool == Tool::Pages)
                 {
                     sincePages += time.Delta;
                     if (sincePages >= PagesEvery)
@@ -353,30 +329,35 @@ namespace foundry::ui::debug
                         }
                     }
                 }
+                if (const float wrap = desktop.GetNodes().Slot(view).Width; wrap > 0.f && desktop.GetNodes().GetComponent<Text>(notice)->WrapWidth != wrap)
+                {
+                    desktop.GetNodes().Edit<Text>(notice)->WrapWidth = wrap;
+                }
                 Refresh();
+                if (query != filter || enabled != active || recheck)
+                {
+                    if (query != filter)
+                    {
+                        scroll = 0.f;
+                    }
+                    query = filter;
+                    enabled = active;
+                    recheck = false;
+                    NodeTree& tree = desktop.GetNodes();
+                    for (const Row& row : rows)
+                    {
+                        const NodeID root = tree.Parent(row.Label);
+                        const bool match = MatchesFilter(tree.GetComponent<Text>(row.Label)->Value, query) || MatchesFilter(row.Shown, query);
+                        SetVisible(root, match);
+                        tree.EditLayout(root).Height = Length::Fixed(match ? RowHeight : 0.f);
+                        tree.Edit<Selectable>(root)->Enabled = active && match;
+                    }
+                }
                 Scroll(input);
                 pointerMoved = input.IsPointerMoved() || input.IsClicked();
             }
 
         private:
-            /// Active source of rows in the debug panel.
-            enum class Tab : std::uint8_t
-            {
-                /// Campaign and difficulty controls.
-                Missions,
-                /// Player state and camera settings.
-                Player,
-                /// Running AI characters and their details.
-                Enemies,
-                /// Playback controls for front end media.
-                Films,
-                Physics,  ///< Body motion, contacts and ragdolls.
-                System,   ///< Process, thread and heap counters.
-                CPU,      ///< Independent instruction controls.
-                Settings, ///< Runtime and mod options.
-                Pages     ///< Loaded movies and native replacement settings.
-            };
-
             /// Live handles and cached status of one selectable list entry.
             struct Row
             {
@@ -386,16 +367,6 @@ namespace foundry::ui::debug
                 /// What the tag says now, asked again each frame.
                 std::function<std::string()> Status;
                 std::string Shown; ///< Last status written to the tag.
-            };
-
-            /// Nodes representing one category in the tab strip.
-            struct TabButton
-            {
-                Tab Of;           ///< Category selected on activation.
-                NodeID Node;      ///< Focusable root of this tab.
-                NodeID Selector;  ///< Highlight behind the tab caption.
-                NodeID Label;     ///< Category caption.
-                NodeID Underline; ///< Indicator for the current category.
             };
 
             /// Adds a fitted label using the panel font.
@@ -409,7 +380,7 @@ namespace foundry::ui::debug
             /// @return New text node.
             NodeID AddText(NodeID parent, std::string_view name, std::string value, float size, Colour tint, Point align)
             {
-                NodeTree& tree = GetNodes();
+                NodeTree& tree = desktop.GetNodes();
                 const NodeID node = tree.Create(parent, name);
                 Layout& layout = tree.EditLayout(node);
                 layout.Width = Length::Fit();
@@ -425,10 +396,10 @@ namespace foundry::ui::debug
             /// @param value Replacement UTF-8 caption.
             void SetText(NodeID node, std::string_view value)
             {
-                const Text* const shown = GetNodes().IsAlive(node) ? GetNodes().GetComponent<Text>(node) : nullptr;
+                const Text* const shown = desktop.GetNodes().IsAlive(node) ? desktop.GetNodes().GetComponent<Text>(node) : nullptr;
                 if (shown && shown->Value != value)
                 {
-                    GetNodes().Edit<Text>(node)->Value = value;
+                    desktop.GetNodes().Edit<Text>(node)->Value = value;
                 }
             }
 
@@ -438,10 +409,10 @@ namespace foundry::ui::debug
             /// @param tint Replacement colour.
             void SetTint(NodeID node, Colour tint)
             {
-                const Text* const shown = GetNodes().IsAlive(node) ? GetNodes().GetComponent<Text>(node) : nullptr;
+                const Text* const shown = desktop.GetNodes().IsAlive(node) ? desktop.GetNodes().GetComponent<Text>(node) : nullptr;
                 if (shown && shown->Tint != tint)
                 {
-                    GetNodes().Edit<Text>(node)->Tint = tint;
+                    desktop.GetNodes().Edit<Text>(node)->Tint = tint;
                 }
             }
 
@@ -451,9 +422,9 @@ namespace foundry::ui::debug
             /// @param visible Whether to show its subtree.
             void SetVisible(NodeID node, bool visible)
             {
-                if (GetNodes().IsAlive(node) && GetNodes().GetTransform(node).Visible != visible)
+                if (desktop.GetNodes().IsAlive(node) && desktop.GetNodes().GetTransform(node).Visible != visible)
                 {
-                    GetNodes().EditTransform(node).Visible = visible;
+                    desktop.GetNodes().EditTransform(node).Visible = visible;
                 }
             }
 
@@ -466,7 +437,7 @@ namespace foundry::ui::debug
             /// @return New row handle.
             NodeID AddRow(NodeID parent, std::string label, std::function<Outcome()> select, std::function<std::string()> status = {})
             {
-                NodeTree& tree = GetNodes();
+                NodeTree& tree = desktop.GetNodes();
                 const NodeID node = tree.Create(parent, "row");
                 Layout& layout = tree.EditLayout(node);
                 layout.Height = Length::Fixed(RowHeight);
@@ -498,19 +469,10 @@ namespace foundry::ui::debug
                 return node;
             }
 
-            /// Creates the panel, ruler, status fields, tabs and scrolling view.
-            void Build()
+            /// @param panelNode Window body for the rail, status and scrollable list.
+            void Build(NodeID panelNode)
             {
-                NodeTree& tree = GetNodes();
-                tree.Edit<CanvasScaler>(tree.GetRoot())->Reference = FullCanvas;
-                // The panel: the curtain, the rail and what it frames, overlaid.
-                const NodeID panelNode = tree.Create(tree.GetRoot(), "panel");
-                panel = panelNode;
-                Layout& panelLayout = tree.EditLayout(panelNode);
-                panelLayout.Width = Length::Fill();
-                panelLayout.Margin = Edges::All(PanelMargin);
-                tree.Add<Fill>(tree.Create(panelNode, "curtain"), Fill{ .Tint = Curtain });
-
+                NodeTree& tree = desktop.GetNodes();
                 const NodeID rail = tree.Create(panelNode, "rail");
                 Layout& railLayout = tree.EditLayout(rail);
                 railLayout.Width = Length::Fixed(FramePadding.Left - 2.f * RailInset);
@@ -523,89 +485,28 @@ namespace foundry::ui::debug
 
                 const NodeID frame = tree.Create(panelNode, "frame");
                 tree.EditLayout(frame).Padding = FramePadding;
-                tree.Add<Stack>(frame, Stack{ .Spacing = 8.f });
+                tree.Add<Stack>(frame, Stack{ .Spacing = 3.f });
 
-                const NodeID heading = tree.Create(frame, "heading");
-                tree.EditLayout(heading).Height = Length::Fit();
-                AddText(heading, "title", "bFoundry  /  DEBUG", HeadingSize, White, { 0.f, 0.5f });
-                AddText(heading, "keys", "F7  Close     ESC  Back", TextSize, Faint, { 1.f, 0.5f });
-
-                const NodeID status = tree.Create(frame, "status");
-                tree.EditLayout(status).Height = Length::Fit();
-                tree.Add<Stack>(status, Stack{ .Spacing = 2.f });
-                gameStatus = AddText(status, "game", {}, TextSize, Ink, {});
-                pageStatus = AddText(status, "page", {}, TextSize, Ink, {});
-                filmStatus = AddText(status, "film", {}, TextSize, Ink, {});
-                notice = AddText(status, "notice", {}, TextSize, White, {});
-
-                const NodeID tabRow = tree.Create(frame, "tabs");
-                Layout& tabsLayout = tree.EditLayout(tabRow);
-                tabsLayout.Height = Length::Fixed(RowHeight);
-                tree.Add<Stack>(tabRow, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
-                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" }, std::pair{ Tab::Settings, "SETTINGS" }, std::pair{ Tab::CPU, "CPU" }, std::pair{ Tab::System, "SYSTEM" }, std::pair{ Tab::Physics, "PHYSICS" } })
+                if (tool == Tool::Missions)
                 {
-                    const NodeID node = tree.Create(tabRow, label);
-                    const NodeID selector = tree.Create(node, "selector");
-                    tree.Add<ButtonSelector>(selector, debug::GetSelector());
-                    tree.EditTransform(selector).Visible = false;
-                    const NodeID name = AddText(node, "label", label, TextSize, Ink, { 0.5f, 0.5f });
-                    const NodeID underline = tree.Create(node, "underline");
-                    Layout& underlineLayout = tree.EditLayout(underline);
-                    underlineLayout.Height = Length::Fixed(Underline);
-                    underlineLayout.Align = { 0.f, 1.f };
-                    tree.Add<Fill>(underline, Fill{ .Tint = Shaded });
-                    tree.Add<Selectable>(node, MakeSelectable([this, of]
-                    {
-                        Scrolled();
-                        Show(of);
-                    }, [this, selector]
-                    {
-                        SetVisible(selector, true);
-                        Scrolled();
-                    }, [this, selector]
-                    {
-                        SetVisible(selector, false);
-                    }));
-                    tabs.push_back({ of, node, selector, name, underline });
+                    gameStatus = AddText(frame, "game", {}, TextSize, Ink, {});
                 }
-
-                const NodeID rule = tree.Create(frame, "rule");
-                tree.EditLayout(rule).Height = Length::Fixed(1.f);
-                tree.Add<Fill>(rule, Fill{ .Tint = Faint });
-
+                if (tool == Tool::Pages)
+                {
+                    pageStatus = AddText(frame, "page", {}, TextSize, Ink, {});
+                }
+                if (tool == Tool::Films)
+                {
+                    filmStatus = AddText(frame, "film", {}, TextSize, Ink, {});
+                }
+                notice = AddText(frame, "notice", {}, TextSize - 1.f, Ink, {});
                 // What shows of the list, and the list, which scrolls up in it.
                 view = tree.Create(frame, "view");
                 list = tree.Create(view, "list");
                 tree.EditLayout(list).Height = Length::Fit();
                 tree.Add<Stack>(list, Stack{});
-                Show(Tab::Missions);
-            }
-
-            /// Activates a category, rebuilds its list and quietly focuses its tab.
-            ///
-            /// @param opened Category to display.
-            void Show(Tab opened)
-            {
-                settings.Close();
-                refill = false;
-                noticeText.clear();
-                showingHooks = false;
-                confirmRetire = false;
-                tab = opened;
-                sincePages = PagesEvery;
-                for (const TabButton& button : tabs)
-                {
-                    const bool shown = button.Of == opened;
-                    SetTint(button.Label, shown ? White : Ink);
-                    SetVisible(button.Underline, shown);
-                }
                 quiet = true;
                 FillList();
-                const auto selected = std::ranges::find(tabs, opened, &TabButton::Of);
-                if (selected != tabs.end())
-                {
-                    Focus(selected->Node);
-                }
                 quiet = false;
             }
 
@@ -618,72 +519,57 @@ namespace foundry::ui::debug
                 }
             }
 
-            /// Moves focus away from outgoing rows, resets scrolling and repopulates the selected tab.
+            /// Moves focus away from outgoing rows, resets scrolling and repopulates the selected tool.
             void FillList()
             {
-                NodeTree& tree = GetNodes();
-                // The focus off the rows that go, onto the tab, quietly.
-                if (const NodeID focusedNode = this->GetFocused(); focusedNode && tree.Parent(focusedNode) == list)
+                NodeTree& tree = desktop.GetNodes();
+                if (const NodeID focusedNode = desktop.GetFocused(); focusedNode && tree.Parent(focusedNode) == list)
                 {
-                    const bool wasQuiet = quiet;
-                    quiet = true;
-                    const auto selected = std::ranges::find(tabs, tab, &TabButton::Of);
-                    Focus(selected != tabs.end() ? selected->Node : NodeID{});
-                    quiet = wasQuiet;
+                    desktop.Focus({});
                 }
                 while (const NodeID child = tree.FirstChild(list))
                 {
                     tree.Destroy(child);
                 }
                 rows.clear();
-                for (const auto& button : tabs)
-                {
-                    tree.Edit<Selectable>(button.Node)->Down = {};
-                }
+                recheck = true;
                 scroll = 0.f;
-                switch (tab)
+                switch (tool)
                 {
-                case Tab::Physics:
+                case Tool::Physics:
                     FillPhysics();
                     break;
-                case Tab::System:
+                case Tool::System:
+                case Tool::Threads:
+                    tree.EditLayout(list).Height = Length::Fill();
                     counters = tree.Create(list, "counters");
-                    tree.EditLayout(counters).Height = Length::Fixed(460.f);
-                    tree.Add<PerformanceView>(counters, PerformanceView{ .Font = font, .Sample = {} });
+                    tree.Add<PerformanceView>(counters, PerformanceView{ .Font = font, .Sample = {}, .Mode = tool == Tool::Threads ? PerformanceView::Display::Threads : PerformanceView::Display::Charts });
                     break;
-                case Tab::CPU:
+                case Tool::Hooks:
+                    modRevision = GetRuntime().GetMods().GetRevision();
+                    FillHooks();
+                    break;
+                case Tool::CPU:
                     FillCPU();
                     break;
-                case Tab::Missions:
+                case Tool::Missions:
                     FillMissions();
                     break;
-                case Tab::Player:
+                case Tool::Player:
                     FillPlayer();
                     break;
-                case Tab::Enemies:
+                case Tool::Enemies:
                     FillEnemies();
                     break;
-                case Tab::Films:
+                case Tool::Films:
                     FillFilms();
                     break;
-                case Tab::Settings:
+                case Tool::Settings:
                     FillSettings();
                     break;
-                case Tab::Pages:
+                case Tool::Pages:
                     FillPages();
                     break;
-                }
-                if (!rows.empty())
-                {
-                    const NodeID first = tree.Parent(rows.front().Label);
-                    for (const TabButton& button : tabs)
-                    {
-                        tree.Edit<Selectable>(button.Node)->Down = first;
-                        if (button.Of == tab)
-                        {
-                            tree.Edit<Selectable>(first)->Up = button.Node;
-                        }
-                    }
                 }
             }
 
@@ -745,7 +631,7 @@ namespace foundry::ui::debug
                         table = PhysicsView::Table::Bodies;
                         break;
                     }
-                    GetNodes().Edit<PhysicsView>(physics)->First = 0;
+                    desktop.GetNodes().Edit<PhysicsView>(physics)->First = 0;
                     return Outcome::Acted;
                 }, [this]
                 {
@@ -768,7 +654,7 @@ namespace foundry::ui::debug
                 {
                     return side ? "Z / Y" : "X / Y";
                 });
-                NodeTree& tree = GetNodes();
+                NodeTree& tree = desktop.GetNodes();
                 physics = tree.Create(list, "solver");
                 tree.EditLayout(physics).Height = Length::Fixed(336.f);
                 tree.Add<PhysicsView>(physics, PhysicsView{ .Font = font, .Step = {} });
@@ -808,11 +694,6 @@ namespace foundry::ui::debug
             void FillCPU()
             {
                 modRevision = GetRuntime().GetMods().GetRevision();
-                if (showingHooks)
-                {
-                    FillHooks();
-                    return;
-                }
                 auto& machine = *GetRunner().Machine;
                 noticeText = "Translation changes affect new blocks. Rebuilding also retires cached code.";
                 if (GetRuntime().HasInstructionPanel())
@@ -837,13 +718,6 @@ namespace foundry::ui::debug
                         return "REQUIRES --debugger";
                     });
                 }
-                AddRow(list, "HOOKS", [this]
-                {
-                    showingHooks = true;
-                    confirmRetire = false;
-                    refill = true;
-                    return Outcome::Acted;
-                });
                 if (machine.GetDebugger())
                 {
                     noticeText = "Instruction debugging preserves guest boundaries. Magnum and translation rules are off.";
@@ -893,12 +767,6 @@ namespace foundry::ui::debug
             void FillHooks()
             {
                 noticeText = "Changing hooks can disrupt a mod. Internal and unmanaged hooks are read-only.";
-                AddRow(list, "BACK TO CPU", [this]
-                {
-                    showingHooks = false;
-                    refill = true;
-                    return Outcome::Acted;
-                });
                 listedHooks = GetRunner().Machine->GetHookManager().GetHooks();
                 auto& mods = GetRuntime().GetMods();
                 std::stable_partition(listedHooks.begin(), listedHooks.end(), [&mods](const auto& hook)
@@ -961,7 +829,7 @@ namespace foundry::ui::debug
                     AddRow(list, texts.Caption(shownPage->Rows[index].GetLabel(), true), [this, index]
                     {
                         int direction = 0;
-                        const NodeTree& tree = GetNodes();
+                        const NodeTree& tree = desktop.GetNodes();
                         const NodeID tag = rows[index].Tag;
                         Affine inverse;
                         if (click && tree.World(tag).Invert(inverse))
@@ -1016,19 +884,20 @@ namespace foundry::ui::debug
             /// Offers input to binding capture first, then to the selected value before scene navigation.
             ///
             /// @param input Current unconsumed actions and pointer position.
-            void UpdateSettings(SceneInput& input)
+            /// @param active Whether this tool receives input.
+            void UpdateSettings(SceneInput& input, bool active)
             {
                 click = input.IsClicked() ? input.GetPointer() : std::nullopt;
                 if (settings.GetPage() != shownPage || languageRevision != GetRuntime().GetTexts().GetRevision())
                 {
                     refill = true;
                 }
-                if (refill || !shownPage || !IsInteractive())
+                if (refill || !shownPage || !active)
                 {
                     return;
                 }
                 std::size_t index = 0;
-                while (index < shownPage->Rows.size() && GetNodes().Parent(rows[index].Label) != GetFocused())
+                while (index < shownPage->Rows.size() && desktop.GetNodes().Parent(rows[index].Label) != desktop.GetFocused())
                 {
                     ++index;
                 }
@@ -1114,7 +983,7 @@ namespace foundry::ui::debug
                     noticeText = "mission unavailable";
                     break;
                 case MissionStatus::Ready:
-                    Close();
+                    Leave();
                     PlaySound(black::FrontEnd::Sound::Proceed);
                     tools.StartMission(level);
                     return Outcome::Sounded;
@@ -1122,17 +991,10 @@ namespace foundry::ui::debug
                 return Outcome::Refused;
             }
 
-            /// Keeps the overlay visible and returns input to the game for camera movement, matching an outside
-            /// click.
+            /// Releases the pointer for gameplay or free camera movement.
             void Leave()
             {
-                if (tab == Tab::Settings)
-                {
-                    settings.Close();
-                    refill = true;
-                }
-                SetInteractive(false);
-                SetModal(false);
+                desktop.SetEditing(false);
             }
 
             /// Adds player state and free camera controls with live status tags.
@@ -1540,46 +1402,57 @@ namespace foundry::ui::debug
             /// Updates game, page and film summaries and the visible rows' status tags.
             void Refresh()
             {
-                const black::Game* const game = black::Game::Get();
-                if (!game)
+                if (gameStatus)
                 {
-                    SetText(gameStatus, "GAME  -");
-                }
-                else if (game->IsInMission())
-                {
-                    SetText(gameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", MissionName(game->Level), game->Level, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
-                }
-                else
-                {
-                    SetText(gameStatus, game->IsInFrontEnd() ? "GAME  FRONT END" : "GAME  LOADING");
+                    const black::Game* const game = black::Game::Get();
+                    if (!game)
+                    {
+                        SetText(gameStatus, "GAME  -");
+                    }
+                    else if (game->IsInMission())
+                    {
+                        SetText(gameStatus, std::format("GAME  MISSION  {} (level {}, stage {})  {}", MissionName(game->Level), game->Level, game->Stage, game->Difficulty < Difficulties.size() ? Difficulties[game->Difficulty] : "?"));
+                    }
+                    else
+                    {
+                        SetText(gameStatus, game->IsInFrontEnd() ? "GAME  FRONT END" : "GAME  LOADING");
+                    }
                 }
                 SetText(notice, noticeText);
-                const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
-                if (!frontEnd)
+                if (desktop.GetNodes().GetTransform(notice).Visible != !noticeText.empty())
                 {
-                    SetText(pageStatus, "PAGE  (front end not running)");
+                    SetVisible(notice, !noticeText.empty());
+                    desktop.GetNodes().EditLayout(notice).Height = noticeText.empty() ? Length::Fixed(0.f) : Length::Fit();
                 }
-                else
+                if (pageStatus || filmStatus)
                 {
-                    const std::string_view page = frontEnd->GetPage();
-                    const std::string_view requested = frontEnd->GetRequested();
-                    std::string line = std::format("PAGE  {}  {}", page.empty() ? "-" : page, pages.IsReplaced(page) && !pages.IsBypassed() ? "NATIVE" : "MOVIE");
-                    if (!requested.empty())
+                    const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
+                    if (!frontEnd)
                     {
-                        line += std::format("  > {}", requested);
+                        SetText(pageStatus, "PAGE  (front end not running)");
                     }
-                    SetText(pageStatus, line);
-                }
-                const black::FrontEndState* const state = frontEnd ? black::FrontEndState::Get() : nullptr;
-                if (!state)
-                {
-                    SetText(filmStatus, "FILM  -");
-                }
-                else
-                {
-                    const black::FilmPlayer& player = state->Films;
-                    const std::string_view name(player.Name, strnlen(player.Name, sizeof(player.Name)));
-                    SetText(filmStatus, foundry::debug::FilmControl::IsPlaying(player) ? std::format("FILM  {:02} {}  STATE {:#04x}", state->StartedFilm, name, player.State) : std::string("FILM  stopped"));
+                    else
+                    {
+                        const std::string_view page = frontEnd->GetPage();
+                        const std::string_view requested = frontEnd->GetRequested();
+                        std::string line = std::format("PAGE  {}  {}", page.empty() ? "-" : page, pages.IsReplaced(page) && !pages.IsBypassed() ? "NATIVE" : "MOVIE");
+                        if (!requested.empty())
+                        {
+                            line += std::format("  > {}", requested);
+                        }
+                        SetText(pageStatus, line);
+                    }
+                    const black::FrontEndState* const state = frontEnd ? black::FrontEndState::Get() : nullptr;
+                    if (!state)
+                    {
+                        SetText(filmStatus, "FILM  -");
+                    }
+                    else
+                    {
+                        const black::FilmPlayer& player = state->Films;
+                        const std::string_view name(player.Name, strnlen(player.Name, sizeof(player.Name)));
+                        SetText(filmStatus, foundry::debug::FilmControl::IsPlaying(player) ? std::format("FILM  {:02} {}  STATE {:#04x}", state->StartedFilm, name, player.State) : std::string("FILM  stopped"));
+                    }
                 }
                 for (Row& shown : rows)
                 {
@@ -1591,25 +1464,9 @@ namespace foundry::ui::debug
                     {
                         SetText(shown.Tag, status);
                         shown.Shown = std::move(status);
+                        recheck |= !query.empty();
                     }
                 }
-            }
-
-            /// Tests the laid-out panel through its inverse transform.
-            ///
-            /// @param point Pointer in canvas coordinates.
-            /// @return True inside its bounds, false for a singular transform.
-            bool OnPanel(Point point) const
-            {
-                const NodeTree& tree = GetNodes();
-                Affine inverse;
-                if (!tree.World(panel).Invert(inverse))
-                {
-                    return false;
-                }
-                const Point local = inverse.Apply(point);
-                const Point size = tree.Slot(panel).GetSize();
-                return local.X >= 0.f && local.Y >= 0.f && local.X <= size.X && local.Y <= size.Y;
             }
 
             /// Scrolls the clipped list by wheel or keeps keyboard focus in view.
@@ -1617,26 +1474,33 @@ namespace foundry::ui::debug
             /// @param input Input remaining for this panel.
             void Scroll(const SceneInput& input)
             {
-                NodeTree& tree = GetNodes();
+                NodeTree& tree = desktop.GetNodes();
                 const Rect& viewport = tree.Slot(view);
                 const float most = std::max(tree.Slot(list).Height - viewport.Height, 0.f);
-                if (tab == Tab::Physics)
+                if (tool == Tool::Physics)
                 {
                     auto* graph = tree.Edit<PhysicsView>(physics);
                     graph->Showing = table;
                     graph->Side = side;
                     graph->Step = tools.GetPhysics().GetStep(ago);
-                    graph->Scroll(static_cast<float>(input.GetWheel()), tree.Slot(physics).GetSize());
+                    if (most > 0.f)
+                    {
+                        scroll -= static_cast<float>(input.GetWheel()) * WheelRows * RowHeight;
+                    }
+                    else
+                    {
+                        graph->Scroll(static_cast<float>(input.GetWheel()), tree.Slot(physics).GetSize());
+                    }
                 }
-                else if (tab == Tab::System)
+                else if (tool == Tool::System || tool == Tool::Threads)
                 {
-                    tree.Edit<PerformanceView>(counters)->Update(static_cast<float>(input.GetWheel()), tree.Slot(counters).GetSize());
+                    tree.Edit<PerformanceView>(counters)->Update(static_cast<float>(input.GetWheel()), tree.Slot(counters).GetSize(), query);
                 }
                 else if (input.GetWheel() != 0 && input.GetPointer())
                 {
                     scroll -= static_cast<float>(input.GetWheel()) * WheelRows * RowHeight;
                 }
-                const NodeID focusedNode = this->GetFocused();
+                const NodeID focusedNode = desktop.GetFocused();
                 if (focusedNode != focused && !pointerMoved && focusedNode && tree.Parent(focusedNode) == list)
                 {
                     const Rect& at = tree.Slot(focusedNode);
@@ -1663,43 +1527,47 @@ namespace foundry::ui::debug
                 }
             }
 
+            DebugWorkspace& desktop;                               ///< Shared scene and input focus.
+            std::string query;                                     ///< Most recently applied filter.
+            bool recheck = true;                                   ///< List or searchable text changed.
+            bool enabled = false;                                  ///< Owned navigation on the last update.
             FrontEndPageRegistry& pages;                           ///< Borrowed registry used by the native page toggle.
             foundry::debug::MissionTools& tools;                   ///< Borrowed runtime controls for the current mission.
             options::OptionNavigator settings;                     ///< Saves and releases the current page on exit.
-            options::OptionPage* shownPage = nullptr;              ///< Page identity for detecting a removed mod tab.
+            options::OptionPage* shownPage = nullptr;              ///< Page identity for detecting a removed mod tool.
             std::uint64_t languageRevision = 0;                    ///< Captions shown by the current list.
             std::optional<Point> click;                            ///< Pointer position during activation of a value.
             NodeID physics;                                        ///< Active solver diagram.
             std::size_t ago = 0;                                   ///< Steps back from newest in the trace.
             PhysicsView::Table table = PhysicsView::Table::Bodies; ///< Selected physics table.
             bool side = false;                                     ///< Side projection of the solver axes.
-            NodeID counters;                                       ///< Valid only on the system tab.
+            NodeID counters;                                       ///< Valid only on the system tool.
             TextFont font;                                         ///< Selected native or game face for labels.
-            Tab tab = Tab::Missions;                               ///< Category currently displayed.
-            bool showingHooks = false;                             ///< CPU subpage for active hook registrations.
+            Tool tool;                                             ///< Identity of this window.
+
             bool confirmRetire = false;                            ///< Whether the next rebuild request should retire all blocks.
             std::uint64_t modRevision = 0;                         ///< Mod catalog revision of the current CPU page.
             std::vector<bjit::hook::Info> listedHooks;             ///< Installation snapshots, never borrowed callbacks.
             std::vector<bjit::guest::TranslationRule> listedRules; ///< Rule snapshot in matching order.
-            std::vector<TabButton> tabs;                           ///< Focusable controls in tab order.
-            std::vector<Row> rows;                                 ///< Current list controls in display order.
-            NodeID panel;                                          ///< Parent of the complete overlay and hit area for leaving focus.
-            NodeID ticks;                                          ///< Scrolling graduations beside the controls.
-            float tickPhase = 0.f;                                 ///< Vertical offset within a single tick spacing.
-            NodeID gameStatus;                                     ///< Text summarizing the current game state.
-            NodeID pageStatus;                                     ///< Text identifying the active page.
-            NodeID filmStatus;                                     ///< Text identifying current playback.
-            NodeID notice;                                         ///< Label for feedback on an unavailable action.
-            std::string noticeText;                                ///< Feedback retained until the next refresh or replacement.
-            NodeID view;                                           ///< Clip restricting drawing to the visible list.
-            NodeID list;                                           ///< Stack translated within the viewport.
-            float scroll = 0.f;                                    ///< Current vertical scroll distance in canvas units.
-            NodeID focused;                                        ///< Previous focus used to detect a move requiring scrolling.
-            bool pointerMoved = false;                             ///< Whether the pointer moved or clicked on the previous update.
-            std::vector<std::string> listedPages;                  ///< Snapshot of the last page enumeration.
+
+            std::vector<Row> rows; ///< Current list controls in display order.
+
+            NodeID ticks;                         ///< Scrolling graduations beside the controls.
+            float tickPhase = 0.f;                ///< Vertical offset within a single tick spacing.
+            NodeID gameStatus;                    ///< Text summarizing the current game state.
+            NodeID pageStatus;                    ///< Text identifying the active page.
+            NodeID filmStatus;                    ///< Text identifying current playback.
+            NodeID notice;                        ///< Label for feedback on an unavailable action.
+            std::string noticeText;               ///< Feedback retained until the next refresh or replacement.
+            NodeID view;                          ///< Clip restricting drawing to the visible list.
+            NodeID list;                          ///< Stack translated within the viewport.
+            float scroll = 0.f;                   ///< Current vertical scroll distance in canvas units.
+            NodeID focused;                       ///< Previous focus used to detect a move requiring scrolling.
+            bool pointerMoved = false;            ///< Whether the pointer moved or clicked on the previous update.
+            std::vector<std::string> listedPages; ///< Snapshot of the last page enumeration.
             /// Last observed AI slots and their body identities.
             std::vector<std::pair<std::uint32_t, const black::Character*>> listedBrains;
-            /// The character the ENEMIES tab shows, by its brain's index.
+            /// The character the ENEMIES tool shows, by its brain's index.
             std::optional<std::uint32_t> chosen;
             bool spawning = false; ///< Show the current mission's available enemy types.
             /// The rows are to be made again at the next update.
@@ -1754,23 +1622,21 @@ namespace foundry::ui::debug
         {
             return;
         }
-        if (IsOpen() && !shown->IsInteractive())
-        {
-            // Shown but left: focused again.
-            PlaySound(black::FrontEnd::Sound::Expand);
-            shown->SetInteractive(true);
-            shown->SetModal(true);
-            return;
-        }
         if (IsOpen())
         {
-            PlaySound(black::FrontEnd::Sound::Collapse);
-            scenes.Remove(*shown);
-            shown = nullptr;
-            Logger::Info("ui: debug overlay closed");
+            const bool editing = !shown->IsInteractive();
+            shown->SetEditing(editing);
+            PlaySound(editing ? black::FrontEnd::Sound::Expand : black::FrontEnd::Sound::Collapse);
             return;
         }
-        shown = &scenes.Push<DebugScene>(pages, tools, font);
+        const scene::TextFont face = font ? scene::TextFont(*font) : scene::TextFont();
+        shown = &scenes.Push<DebugWorkspace>(face, [this, face](DebugWorkspace& desktop, Tool tool, scene::NodeID body)
+        {
+            return std::make_unique<ToolWindow>(desktop, tool, body, pages, tools, face);
+        }, []
+        {
+            PlaySound(black::FrontEnd::Sound::Scroll);
+        });
         PlaySound(black::FrontEnd::Sound::Expand);
         Logger::Info("ui: debug overlay open");
     }
