@@ -8,19 +8,22 @@
 
 namespace foundry::apt
 {
+    /// Layout and reference count of strings retained for the life of Apt.
     namespace
     {
-        // An EAStringC and its buffer in one block.
+        /// An EAStringC and its buffer in one block.
         struct InternedName
         {
-            EAString Name;
-            StringData Data;
+            EAString Name;   ///< Wrapper pointing to the adjacent buffer.
+            StringData Data; ///< Pinned header followed by the spelling and its terminator.
         };
 
         static_assert(offsetof(InternedName, Data) == 4);
 
-        // Far above any count Apt reaches, and as far from overflowing: Apt frees a buffer
-        // only once its count drops to zero.
+        /// Initial count with room for Apt to take and drop references.
+        ///
+        /// @note Apt frees the buffer at zero. The pinned count stays well above normal use and away from
+        ///       overflow.
         constexpr std::uint16_t PinnedReferences = 0x4000;
     }
 

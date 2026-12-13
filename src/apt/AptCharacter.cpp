@@ -6,9 +6,10 @@
 
 namespace foundry::apt
 {
+    /// Traversal limit for linked clips and movie levels.
     namespace
     {
-        // Bounds the walks over a list in case the game's is broken.
+        /// Bounds the walks over a list in case the game's is broken.
         constexpr std::uint32_t MostChildren = 4096;
     }
 

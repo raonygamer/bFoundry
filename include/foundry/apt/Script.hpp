@@ -19,40 +19,76 @@
 
 namespace foundry::apt
 {
-    // ActionScript, through Apt's own functions: sets and reads variables and members, makes
-    // strings, and calls methods, as the game's code does. Each call runs the game's
-    // function on the calling thread, which must be the one that runs Apt, the title's main
-    // thread, from a hook; Apt is not thread-safe. Each fails where the runtime has not found
-    // the functions it needs, and throws TitleCallEnded where the game's does not return,
-    // for the hook to end on.
+    /// Reads and changes ActionScript state through Apt's own functions.
+    ///
+    /// @note Call from a hook on the title's main thread. Apt runs on the calling thread and is not thread-safe.
+    ///       A missing routine fails its operation. If title code does not return, let TitleCallEnded end the
+    ///       hook.
     class FOUNDRY_API Script
     {
     public:
+        /// Starts with an empty name table and no argument storage.
         Script() = default;
+        /// Keeps the guest argument buffer and interned names under one owner.
         Script(const Script&) = delete;
+        /// Keeps the guest argument buffer and interned names under one owner.
         Script& operator=(const Script&) = delete;
+        /// Releases the argument buffer and interned names after the title stops.
         ~Script();
 
-        // ActionScript's `path = text`, from level 0, as AptSetVariable does it.
+        /// Assigns text through AptSetVariable from level zero.
+        ///
+        /// @param path ActionScript path from level zero.
+        /// @param text Text copied into guest memory.
+        /// @return True if the call ran, false if the function or staging space is unavailable.
         bool SetVariable(std::string_view path, std::string_view text);
 
-        // The value at path, from level 0, or null. Apt holds no reference to it for the
-        // caller: valid until Apt next collects its garbage, in its next update.
+        /// Reads a variable in global and function scope from level zero.
+        ///
+        /// @note As at 0x101740, Apt keeps no reference for the caller. Use the result before the next update can
+        ///       collect it.
+        /// @param path ActionScript path from level zero.
+        /// @return The borrowed value or null if lookup, name allocation or root resolution fails.
         GPointer<Value> Variable(std::string_view path);
 
-        // object.name = value.
+        /// Sets a member to an existing Apt value.
+        ///
+        /// @param object Script object whose properties are accessed.
+        /// @param name Member name.
+        /// @param value Non-null value assigned to the property.
+        /// @return True if the interpreter accepts the assignment, false for missing inputs, unavailable
+        ///         functions or key allocation failure.
         bool SetMember(GPointer<Value> object, std::string_view name, GPointer<Value> value);
-        // object.name = null, which SetVariable stores as undefined (it tests the value
-        // for null at 0x100EE9). Not for _global, whose path reads the value unchecked.
+        /// Sets an object's member to undefined.
+        ///
+        /// @note SetVariable tests null at 0x100EE9. Never pass _global, whose path reads the value unchecked.
+        /// @param object Script object whose properties are accessed.
+        /// @param name Member name.
+        /// @return True if accepted, false if the object, key or setter is unavailable or the interpreter rejects
+        ///         the assignment.
         bool ClearMember(GPointer<Value> object, std::string_view name);
-        // object.name = text, as a new string.
+        /// Sets a member to a newly created Apt string.
+        ///
+        /// @param object Script object whose properties are accessed.
+        /// @param name Member name.
+        /// @param text Text copied into guest memory.
+        /// @return True if both string creation and assignment succeed.
         bool SetMember(GPointer<Value> object, std::string_view name, std::string_view text);
 
-        // A new string holding text, which Apt frees once nothing refers to it, or null.
+        /// Creates a string through Apt's allocator.
+        ///
+        /// @param text Text copied into guest memory.
+        /// @return The guest string Apt can collect once unreferenced, or null if staging, resolution or
+        ///         allocation fails.
         GPointer<String> NewString(std::string_view text);
 
-        // target.method(arguments...), the arguments strings, as AptCallFunction does it;
-        // target is a path from level 0. Its result is dropped.
+        /// Calls a method with text arguments and discards the script result.
+        ///
+        /// @tparam Arguments Types convertible to string views.
+        /// @param target Clip path relative to level zero.
+        /// @param method ActionScript method name.
+        /// @param arguments Text arguments copied to guest storage for this call.
+        /// @return True if the call ran, false if the routine is missing or argument staging fails.
         template <std::convertible_to<std::string_view>... Arguments>
         bool Call(std::string_view target, std::string_view method, const Arguments&... arguments)
         {
@@ -65,24 +101,47 @@ namespace foundry::apt
             return CallFunction(staged, std::make_index_sequence<sizeof...(Arguments)>());
         }
 
-        // Duplicates the clip at target, a path from level 0, as name at depth in its parent,
-        // which is parent; the copy, or null. depth is ActionScript's, which Flash keeps
-        // 16384 higher: the copy's own GetDepth() is depth + 16384.
+        /// Invokes duplicateMovieClip and looks up the new sprite in its parent.
+        ///
+        /// @note Flash stores ActionScript depth @p depth as @p depth plus 16384.
+        /// @param parent Object expected to contain the copy.
+        /// @param target Source clip path from level zero.
+        /// @param name New instance name.
+        /// @param depth ActionScript depth of the copy.
+        /// @return The borrowed sprite, or null if the parent is absent, the call fails or no sprite is found.
         GPointer<CIH> DuplicateClip(GPointer<CIH> parent, std::string_view target, std::string_view name, std::int32_t depth);
 
-        // The member named name of object, its own or inherited, or null.
+        /// Looks for a property on an object and its prototypes.
+        ///
+        /// @param object Script object whose properties are accessed.
+        /// @param name Member name.
+        /// @return The first borrowed value, or null after 16 tables or a missing object, table or member.
         static GPointer<Value> Member(GPointer<Value> object, std::string_view name);
 
-        // object's members, or null.
+        /// Invokes GetNativeHashVirtual for an ActionScript object.
+        ///
+        /// @param object Script object whose properties are accessed.
+        /// @return The borrowed property table, or null for a null or undefined value or missing method or table.
         static GPointer<NativeHash> Members(GPointer<Value> object);
 
     private:
+        /// Terminated string in guest memory used as a script argument.
         using Text = GPointer<const char>;
 
-        // Copies texts into title memory, each a C string, for staged to point at: valid
-        // until the next call stages others.
+        /// Copies text arguments to a reusable guest buffer.
+        ///
+        /// @note The pointers remain valid until the next staging operation or destruction.
+        /// @param texts Strings in call order.
+        /// @param staged Output span with one slot per input.
+        /// @return False if the strings and terminators exceed 65535 bytes together or the guest allocation
+        ///         fails.
         bool Stage(std::span<const std::string_view> texts, std::span<Text> staged);
 
+        /// Expands the staged arguments into AptCallFunction without requesting an unbounded result copy.
+        ///
+        /// @tparam Indices Zero-based positions in the argument pack.
+        /// @param staged Target path, method and one string per index.
+        /// @return True if title code returns normally.
         template <std::size_t... Indices>
         bool CallFunction(std::span<const Text> staged, std::index_sequence<Indices...>)
         {
@@ -91,8 +150,8 @@ namespace foundry::apt
             return true;
         }
 
-        NameTable names;
-        GPointer<char> stage;
-        std::uint32_t stageCapacity = 0;
+        NameTable names;                 ///< Persistent guest spellings used in property and variable access.
+        GPointer<char> stage;            ///< Reusable guest allocation for arguments to the current call.
+        std::uint32_t stageCapacity = 0; ///< Bytes available in the guest argument buffer.
     };
 }

@@ -12,38 +12,52 @@
 #include <cstddef>
 #include <cstdint>
 
-// The game's bitmap fonts (USA default.xbe), which Game::Fonts holds.
+/// @file
+/// The game's bitmap fonts (USA default.xbe), which Game::Fonts holds.
+
 namespace black
 {
     using foundry::Padding;
 
-    // A character of a font.
+    /// A character of a font.
     struct FontGlyph
     {
-        float U, V, Width, Height, Left, Top, Advance;
-        std::uint16_t Code;
-        Padding<2> Unknown1E;
-        // Whether the font's Spacing widens it.
+        float U,              ///< Horizontal texture origin.
+            V,                ///< Vertical texture origin.
+            Width,            ///< Width of the glyph bitmap.
+            Height,           ///< Height of the glyph bitmap.
+            Left,             ///< Horizontal placement offset.
+            Top,              ///< Vertical placement offset.
+            Advance;          ///< Pen movement for the next character.
+        std::uint16_t Code;   ///< UTF-16 code unit used to select this glyph.
+        Padding<2> Unknown1E; ///< Unmapped bytes before Spaced.
+        /// Whether the font's Spacing widens it.
         std::uint32_t Spaced;
-        Padding<4> Unknown24;
+        Padding<4> Unknown24; ///< Unmapped bytes to the end of FontGlyph.
     };
 
     static_assert(sizeof(FontGlyph) == 40 && offsetof(FontGlyph, Code) == 28 && offsetof(FontGlyph, Spaced) == 32);
 
+    /// Bitmap texture, layout metrics and lookup buckets for one of the game's fonts.
     struct FOUNDRY_API Font
     {
-        Padding<0x4> Unknown0;
-        // The texture of the glyphs' bitmaps, DXT3 (the 2D batch's material while it draws
-        // the font's text).
+        Padding<0x4> Unknown0; ///< Unmapped bytes before Material.
+        /// The texture of the glyphs' bitmaps, DXT3 (the 2D batch's material while it draws the font's text).
         GPointer<const runner::d3d::layout::Texture> Material;
-        float ScaleX, ScaleY, Spacing, LineSpacing;
-        Padding<4> Unknown18;
-        // The last glyph, which a lookup that finds none returns.
+        float ScaleX,         ///< Horizontal glyph scale.
+            ScaleY,           ///< Vertical glyph scale.
+            Spacing,          ///< Width multiplier for spaced glyphs.
+            LineSpacing;      ///< Vertical spacing between lines.
+        Padding<4> Unknown18; ///< Unmapped bytes before Last.
+        /// The last glyph, which a lookup that finds none returns.
         GPointer<const FontGlyph> Last;
-        // The glyphs, sorted, by their codes' low 7 bits: each bucket's first.
+        /// The glyphs, sorted, by their codes' low 7 bits: each bucket's first.
         std::array<GPointer<const FontGlyph>, 128> Buckets;
 
-        // The glyph of code, or Last.
+        /// Searches up to 1024 entries in one bucket.
+        ///
+        /// @param code UTF-16 code unit to look up.
+        /// @return The matching glyph, or Last when the search ends without a match.
         GPointer<const FontGlyph> Glyph(std::uint16_t code) const noexcept;
     };
 

@@ -7,9 +7,12 @@
 
 namespace foundry::game
 {
-    // The game's hash of a name (0xBF2A0), by which it finds string IDs, natives and extern
-    // variables: a CRC over black::StringTable::HashTable, from all bits set, each character
-    // sign-extended and the shift arithmetic, as the game's. Names are ASCII; a character
-    // past 0x7F gives what the game would not, as its index leaves the table there.
+    /// Computes the game identifier used for strings, native calls and external variables.
+    ///
+    /// @param name ASCII spelling, hashed as supplied.
+    /// @return The 32-bit hash, all bits set for an empty name.
+    /// @note Requires the resolved black::StringTable::HashTable. The routine at 0xBF2A0 uses a CRC seeded with
+    ///       all bits set, sign-extended characters and arithmetic shifts. For bytes above 0x7F its index leaves
+    ///       the table, while this implementation masks it to eight bits.
     FOUNDRY_API std::uint32_t NameHash(std::string_view name) noexcept;
 }

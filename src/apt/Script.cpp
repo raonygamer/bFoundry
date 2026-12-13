@@ -13,11 +13,12 @@
 
 namespace foundry::apt
 {
+    /// Limits on guest argument allocation and prototype lookup.
     namespace
     {
-        // Bounds the walk up an object's prototypes, in case the game's chain is broken.
+        /// Bounds the walk up an object's prototypes, in case the game's chain is broken.
         constexpr std::uint32_t MostPrototypes = 16;
-        constexpr std::uint32_t LeastStage = 256;
+        constexpr std::uint32_t LeastStage = 256; ///< Minimum guest argument buffer size in bytes.
     }
 
     Script::~Script()

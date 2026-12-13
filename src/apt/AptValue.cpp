@@ -6,9 +6,10 @@
 
 namespace foundry::apt
 {
+    /// Traversal limit for native member tables.
     namespace
     {
-        // Bounds the walks over a table in case the game's is broken.
+        /// Bounds the walks over a table in case the game's is broken.
         constexpr std::uint32_t MostItems = 1u << 16;
     }
 

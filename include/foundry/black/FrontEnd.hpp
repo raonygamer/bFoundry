@@ -14,38 +14,51 @@
 #include <cstring>
 #include <string_view>
 
-// BLACK's front end, its films and its sounds (USA default.xbe).
+/// @file
+/// BLACK's front end, its films and its sounds (USA default.xbe).
+
 namespace black
 {
-    // The game's sound player, on which FrontEnd::PlaySound plays a sound by its name, one
-    // of two ways as its byte at +0x254 says (0x11A636).
+    /// Player used for named menu sounds.
+    ///
+    /// @note The game's sound player, on which FrontEnd::PlaySound plays a sound by its name, one of two ways as
+    ///       its byte at +0x254 says (0x11A636).
     struct SoundPlayer;
 
-    // What the game's sound player is reached through from the sound system (0x11A623).
+    /// Link from the sound system to the player.
+    ///
+    /// @note What the game's sound player is reached through from the sound system (0x11A623).
     struct SoundOutput
     {
-        Padding<0x38> Unknown0;
-        GPointer<SoundPlayer> Player;
+        Padding<0x38> Unknown0;       ///< Unmapped bytes before Player.
+        GPointer<SoundPlayer> Player; ///< Target for the front end's sound requests.
     };
 
     static_assert(offsetof(SoundOutput, Player) == 0x38);
 
-    // The sound system, which FrontEnd::PlaySound finds the sound player through without
-    // checking that it is there (0x11A610 to 0x11A623).
+    /// Root of the game's sound output chain.
+    ///
+    /// @note The sound system, which FrontEnd::PlaySound finds the sound player through without checking that it
+    ///       is there (0x11A610 to 0x11A623).
     struct SoundSystem
     {
-        Padding<0xD3C8> Unknown0;
-        GPointer<SoundOutput> Output;
+        Padding<0xD3C8> Unknown0;     ///< Unmapped bytes before Output.
+        GPointer<SoundOutput> Output; ///< Link to the current player, empty before sound startup.
 
-        // Null until the game makes it.
+        /// Null until the game makes it.
         FOUNDRY_API static GPointer<GPointer<SoundSystem>>::Resolved Current;
 
+        /// Reads the resolved sound system cell.
+        ///
+        /// @return The game's sound system, or null before startup.
         static SoundSystem* Get() noexcept
         {
             return Current->Get();
         }
 
-        // Whether the sound player is there for PlaySound to play on.
+        /// Checks the links which PlaySound assumes are present.
+        ///
+        /// @return True if there is both an output and a sound player.
         bool IsPlayable() const noexcept
         {
             return Output && Output->Player;
@@ -54,34 +67,41 @@ namespace black
 
     static_assert(offsetof(SoundSystem, Output) == 0xD3C8);
 
-    // A playing film's decoder, which shows a frame each FrameLength of its clock and steps
-    // the clock by ClockStep each update (0x206180). Both are the game's when the film
-    // starts.
+    /// Decoder clock of a playing film.
+    ///
+    /// @note A playing film's decoder, which shows a frame each FrameLength of its clock and steps the clock by
+    ///       ClockStep each update (0x206180). Both are the game's when the film starts.
     struct FilmMovie
     {
-        Padding<0x54> Unknown0;
-        float FrameLength;
-        float FrameTimestamp;
-        float ClockStep;
+        Padding<0x54> Unknown0; ///< Unmapped bytes before FrameLength.
+        float FrameLength;      ///< Seconds between displayed film frames.
+        float FrameTimestamp;   ///< Time of a frame on the decoder clock.
+        float ClockStep;        ///< Seconds added to the decoder clock per update.
     };
 
     static_assert(offsetof(FilmMovie, FrameLength) == 0x54 && offsetof(FilmMovie, ClockStep) == 0x5C);
 
-    // The player of the front end's films: the logos, the attract loop, the menus'
-    // backgrounds and the cinematics between missions.
+    /// The player of the front end's films: the logos, the attract loop, the menus' backgrounds and the
+    /// cinematics between missions.
     struct FilmPlayer
     {
-        // The playing film's decoder, if any.
+        /// The playing film's decoder, if any.
         GPointer<FilmMovie> Movie;
-        Padding<0x84 - 0x4> Unknown4;
-        // The film's file name, which 0x1F3640 copies in.
+        Padding<0x84 - 0x4> Unknown4; ///< Unmapped bytes before Name.
+        /// File name stored in the player.
+        ///
+        /// @note The film's file name, which 0x1F3640 copies in.
         char Name[8];
-        Padding<0x1A8 - 0x8C> Unknown8C;
-        // From 2 to 0x1C while a film plays (0x209D40, 0x1F3600); 0x37 once it is done.
-        // From 4 on, its decoder runs.
+        Padding<0x1A8 - 0x8C> Unknown8C; ///< Unmapped bytes before State.
+        /// Progress through film playback and shutdown.
+        ///
+        /// @note From 2 to 0x1C while a film plays (0x209D40, 0x1F3600); 0x37 once it is done. From 4 on, its
+        ///       decoder runs.
         std::uint32_t State;
-        Padding<0x1B9 - 0x1AC> Unknown1AC;
-        // Ends the playing film, as a press does (0x1F3688).
+        Padding<0x1B9 - 0x1AC> Unknown1AC; ///< Unmapped bytes before Skip.
+        /// Requests the end of the current film.
+        ///
+        /// @note Ends the playing film, as a press does (0x1F3688).
         std::uint8_t Skip;
     };
 
@@ -89,56 +109,71 @@ namespace black
     static_assert(offsetof(FilmPlayer, State) == 0x1A8);
     static_assert(offsetof(FilmPlayer, Skip) == 0x1B9);
 
-    // An entry of the film table (FrontEnd::films, read by the state's update from
-    // 0x20EE3F): the format of its file name, as "LO_%s_%s" for the logos, filled with the
-    // region's letter and the language's (0x20EE72), what the update starts it with
-    // (0x20EE91), and whether the film is a menu's looping background (0x20EF19).
+    /// Region and language naming pattern and playback settings for a film.
+    ///
+    /// @note An entry of the film table (FrontEnd::films, read by the state's update from 0x20EE3F): the format
+    ///       of its file name, as "LO_%s_%s" for the logos, filled with the region's letter and the language's
+    ///       (0x20EE72), what the update starts it with (0x20EE91), and whether the film is a menu's looping
+    ///       background (0x20EF19).
     struct FilmEntry
     {
-        GPointer<const char> NameFormat;
-        std::uint32_t Index;
-        std::uint8_t Background;
-        Padding<3> Unknown9;
+        GPointer<const char> NameFormat; ///< File name pattern filled with region and language.
+        std::uint32_t Index;             ///< Number passed when starting the film.
+        std::uint8_t Background;         ///< Whether to loop the film behind a menu.
+        Padding<3> Unknown9;             ///< Unmapped bytes to the end of FilmEntry.
     };
 
     static_assert(sizeof(FilmEntry) == 12);
 
-    // What the player pressed, as the front end's input read at 0x118B70 leaves it for its
-    // pages.
+    /// Press delivered to the current page.
+    ///
+    /// @note What the player pressed, as the front end's input read at 0x118B70 leaves it for its pages.
     enum class MenuInput : std::uint32_t
     {
-        None = 0,
-        Up = 1,
-        Down = 2,
-        Left = 3,
-        Right = 4,
-        Confirm = 5,
-        Back = 6,
+        None = 0,    ///< No unconsumed press.
+        Up = 1,      ///< Move to the preceding item vertically.
+        Down = 2,    ///< Move to the following item vertically.
+        Left = 3,    ///< Move or adjust toward the left.
+        Right = 4,   ///< Move or adjust toward the right.
+        Confirm = 5, ///< Accept the current choice.
+        Back = 6,    ///< Return to the previous page.
     };
 
-    // The front end's state, the game state its menus run in, at Game + 0x20220 (vtable
-    // 0x295314): it plays the front end's films. Its enter registers the natives that start
-    // the game and enters each of its page groups; see docs/apt.md.
+    /// Game state that runs menus, page groups and background films.
+    ///
+    /// @note The front end's state, the game state its menus run in, at Game + 0x20220 (vtable 0x295314): it
+    ///       plays the front end's films. Its enter registers the natives that start the game and enters each of
+    ///       its page groups; see docs/apt.md.
     struct FrontEndState
     {
-        Padding<0x4C> Unknown0;
-        // Updated by the state's update at 0x20F0DE, as this + 0x4C, which then reads its
-        // state (0x20F0E6); StartVideo (0x1F8C34) passes it as Game + 0x2026C.
+        Padding<0x4C> Unknown0; ///< Unmapped bytes before Films.
+        /// Player embedded in the front-end state.
+        ///
+        /// @note Updated by the state's update at 0x20F0DE, as this + 0x4C, which then reads its state
+        ///       (0x20F0E6); StartVideo (0x1F8C34) passes it as Game + 0x2026C.
         FilmPlayer Films;
-        // The film the update last started, which it starts Film in place of where they
-        // differ (0x20ED20): 0 stops the one playing.
+        /// Last film started, compared against Film to detect changes.
+        ///
+        /// @note The film the update last started, which it starts Film in place of where they differ (0x20ED20):
+        ///       0 stops the one playing.
         std::uint32_t StartedFilm;
-        // The film playing: an index into FrontEnd::films, which StartVideoPage writes as
-        // Game + 0x2042C (0x1F8DE8) and the state's update reads (0x20ED1A).
+        /// Requested index into FrontEnd::Films.
+        ///
+        /// @note The film playing: an index into FrontEnd::films, which StartVideoPage writes as Game + 0x2042C
+        ///       (0x1F8DE8) and the state's update reads (0x20ED1A).
         std::uint32_t Film;
-        // Whether the film loops, FELoopFmv, which the state's enter binds (0x20F3E6).
+        /// Enables looping through the FELoopFmv binding.
+        ///
+        /// @note Whether the film loops, FELoopFmv, which the state's enter binds (0x20F3E6).
         std::uint32_t LoopFilm;
 
-        FOUNDRY_API static GPointer<void>::Resolved Enter;
-        FOUNDRY_API static GPointer<void>::Resolved Update;
-        FOUNDRY_API static GPointer<void>::Resolved Leave;
+        FOUNDRY_API static GPointer<void>::Resolved Enter;  ///< Registers the native calls and enters each page group.
+        FOUNDRY_API static GPointer<void>::Resolved Update; ///< Advances the player and the active page groups.
+        FOUNDRY_API static GPointer<void>::Resolved Leave;  ///< Exits the front-end game state.
 
-        // The game's, which it keeps whether or not it is in the front end.
+        /// Locates the embedded state even when another state is active.
+        ///
+        /// @return The state borrowed from Game, or null before the game exists.
         static FrontEndState* Get() noexcept
         {
             Game* const game = Game::Get();
@@ -150,229 +185,282 @@ namespace black
     static_assert(offsetof(FrontEndState, Films) + offsetof(FilmPlayer, State) == 0x1F4);
     static_assert(offsetof(FrontEndState, StartedFilm) == 0x208 && offsetof(FrontEndState, Film) == 0x20C && offsetof(FrontEndState, LoopFilm) == 0x210);
 
-    // A native a page's script can call: the hash of its name, as NameHash makes it, and
-    // the function, which takes the call's parameters (0x112F85). Empty where Hash is 0.
+    /// One registered script call.
+    ///
+    /// @note A native a page's script can call: the hash of its name, as NameHash makes it, and the function,
+    ///       which takes the call's parameters (0x112F85). Empty where Hash is 0.
     struct NativeEntry
     {
-        std::uint32_t Hash;
-        GPointer<void> Function;
+        std::uint32_t Hash;      ///< NameHash of the native name, zero when unused.
+        GPointer<void> Function; ///< Guest entry point taking the page's parameters.
     };
 
     static_assert(sizeof(NativeEntry) == 8);
 
-    // A value a page's script reads and writes by name, through Apt's extern variable
-    // callbacks (GetExternVariable 0x11EC50, SetExternVariable 0x114050), bound by a page
-    // group (FrontEnd::BindVariable and its kin, 0x1146A0 and 0x114560).
+    /// Value shared by game code and a script.
+    ///
+    /// @note A value a page's script reads and writes by name, through Apt's extern variable callbacks
+    ///       (GetExternVariable 0x11EC50, SetExternVariable 0x114050), bound by a page group
+    ///       (FrontEnd::BindVariable and its kin, 0x1146A0 and 0x114560).
     struct ExternVariable
     {
+        /// Interpretation of the storage at Value.
         enum class Kind : std::uint32_t
         {
-            None = 0,
-            Integer = 1,
-            Float = 2,
-            // A pointer to a UTF-16 string the game sets, in the Strings table, which text
-            // fields named '&' and the name show (0x1145B0, 0x1185B6).
+            None = 0,    ///< No value type assigned.
+            Integer = 1, ///< Integer storage in the binding owner.
+            Float = 2,   ///< Floating-point storage in the binding owner.
+            /// Wide string supplied by the game.
+            ///
+            /// @note A text field prefixed by `&` reads a UTF-16 pointer from Strings (0x1145B0, 0x1185B6).
             WideText = 4,
-            // A buffer of 32 characters, of which the setter writes at most 31 (0x1141AE).
+            /// Narrow text in a 32-character buffer.
+            ///
+            /// @note The setter writes at most 31 characters (0x1141AE).
             Text = 5,
         };
 
-        Kind Type;
-        // The bound value, in the group that bound it.
+        Kind Type; ///< Kind of storage supplied by the page group.
+        /// The bound value, in the group that bound it.
         GPointer<void> Value;
-        // The name's hash; 0xFFFFFFFF where the entry is free.
+        /// The name's hash; 0xFFFFFFFF where the entry is free.
         std::uint32_t Hash;
-        // How many bindings share it.
+        /// How many bindings share it.
         std::uint32_t Bindings;
-        // Counted up by each read and write (0x17F2C, 0x11411E).
+        /// Running total of reads and writes.
+        ///
+        /// @note Counted up by each read and write (0x17F2C, 0x11411E).
         std::uint32_t Accesses;
     };
 
     static_assert(sizeof(ExternVariable) == 0x14);
 
-    // One of the front end's three variable tables (0x17F00).
+    /// Fixed set of name bindings for one namespace.
+    ///
+    /// @note Three tables serve extern callbacks at 0x17F00 and a fourth holds Strings.
     struct ExternTable
     {
-        static constexpr std::size_t Capacity = 0x70;
-        Padding<4> Unknown0;
-        std::array<ExternVariable, Capacity> Entries;
+        static constexpr std::size_t Capacity = 0x70; ///< Maximum simultaneous entries in one table.
+        Padding<4> Unknown0;                          ///< Unmapped bytes before Entries.
+        std::array<ExternVariable, Capacity> Entries; ///< Occupied and free bindings, identified by Hash.
     };
 
     static_assert(sizeof(ExternTable) == 0x8C4);
 
-    // The front end: the Flash page its menus show, the natives and variables the page's
-    // scripts reach, and the press it hands the page.
+    /// The front end: the Flash page its menus show, the natives and variables the page's scripts reach, and the
+    /// press it hands the page.
     struct FrontEnd
     {
-        // PageState of a page that runs: loaded, and not in a transition.
+        /// PageState of a page that runs: loaded, and not in a transition.
         static constexpr std::uint32_t RunningPage = 2;
-        // Leaving while the page's movie plays out to its last frame.
+        /// Leaving while the page's movie plays out to its last frame.
         static constexpr std::uint32_t PlayingOut = 2;
-        static constexpr std::size_t NativeCount = 0x6E;
-        static constexpr std::size_t ParameterCount = 3;
-        static constexpr std::size_t ContainerCount = 13;
-        // The entries of films.
+        static constexpr std::size_t NativeCount = 0x6E;  ///< Slots available to the page groups for native calls.
+        static constexpr std::size_t ParameterCount = 3;  ///< Text arguments in a pending call.
+        static constexpr std::size_t ContainerCount = 13; ///< Slots for movie containers searched by FindMovie.
+        /// The entries of films.
         static constexpr std::uint32_t FilmCount = 26;
 
-        // The tables the variable callbacks pick by the name's prefix: "HUD" names, hashed
-        // without it, "FE" names, and the others (0x11EC50); and the strings text fields
-        // show by '&' and the name, hashed without it, which a page's text looks up as it
-        // is made (0x118574).
+        /// Selects a table by the prefix of a script name.
+        ///
+        /// @note The tables the variable callbacks pick by the name's prefix: "HUD" names, hashed without it,
+        ///       "FE" names, and the others (0x11EC50); and the strings text fields show by '&' and the name,
+        ///       hashed without it, which a page's text looks up as it is made (0x118574).
         enum class VariableTable : std::uint32_t
         {
-            Other = 0,
-            HUD = 1,
-            FrontEnd = 2,
-            Strings = 3,
+            Other = 0,    ///< Names without a recognized prefix.
+            HUD = 1,      ///< HUD bindings, hashed after stripping the prefix.
+            FrontEnd = 2, ///< Names beginning with FE.
+            Strings = 3,  ///< Text fields with a leading ampersand, hashed without it.
         };
 
-        // The front end's sounds, f_start.wav to f_scroll.wav of FEAudio.awd, by their
-        // numbers in it, which PlaySound takes.
+        /// The front end's sounds, f_start.wav to f_scroll.wav of FEAudio.awd, by their numbers in it, which
+        /// PlaySound takes.
         enum class Sound : std::uint32_t
         {
-            Start = 1,
-            ScBack = 2,
-            Confirm = 3,
-            Back = 4,
-            Collapse = 5,
-            Expand = 6,
-            Cancel = 7,
-            Proceed = 8,
-            Map = 9,
-            Scroll = 10,
+            Start = 1,    ///< Start prompt sound.
+            ScBack = 2,   ///< Alternate back cue in FEAudio.awd.
+            Confirm = 3,  ///< Confirmation cue.
+            Back = 4,     ///< Cue for returning to the previous page.
+            Collapse = 5, ///< Sound of closing a panel.
+            Expand = 6,   ///< Sound of opening a panel.
+            Cancel = 7,   ///< Cue for cancelling or refusing a selection.
+            Proceed = 8,  ///< Cue for accepting an action.
+            Map = 9,      ///< Map navigation cue.
+            Scroll = 10,  ///< Cue for moving between choices.
         };
 
-        Padding<4> Unknown0;
-        // Filled by RegisterNative (0x112FC0), each page group's enter.
+        Padding<4> Unknown0; ///< Unmapped bytes before Natives.
+        /// Functions registered by the active page groups.
+        ///
+        /// @note Filled by RegisterNative (0x112FC0), each page group's enter.
         std::array<NativeEntry, NativeCount> Natives;
-        // FEFunctionTrigger: 1 while a call a page's script made waits for the front end's
-        // update (0x12465C), which runs the native named FunctionName with the parameters
-        // and clears it (0x112F30). The virtual keyboard's UpdateString is one.
+        /// Requests dispatch of FunctionName on the next update.
+        ///
+        /// @note FEFunctionTrigger: 1 while a call a page's script made waits for the front end's update
+        ///       (0x12465C), which runs the native named FunctionName with the parameters and clears it
+        ///       (0x112F30). The virtual keyboard's UpdateString is one.
         std::uint32_t CallPending;
-        // FEFunctionName.
+        /// FEFunctionName.
         char FunctionName[32];
-        // FEFunctionParam1 to 3, each 60 characters, of which the setter writes at most 31.
+        /// FEFunctionParam1 to 3, each 60 characters, of which the setter writes at most 31.
         std::array<std::array<char, 60>, ParameterCount> Parameters;
-        // This frame's press, which the update at 0x124330 reads into the page after the
-        // input read; None once taken.
+        /// Press waiting to be delivered to the page.
+        ///
+        /// @note This frame's press, which the update at 0x124330 reads into the page after the input read; None
+        ///       once taken.
         MenuInput Input;
-        // Nonzero while a page waits for a press to start, as the title screen does.
+        /// Nonzero while a page waits for a press to start, as the title screen does.
         std::uint32_t WaitingForStart;
-        std::uint8_t InputEnabled;
-        // Set while a press is held off, as between pages.
+        std::uint8_t InputEnabled; ///< Whether the front end permits input.
+        /// Set while a press is held off, as between pages.
         std::uint8_t InputHeldOff;
-        Padding<0x13A8 - 0x456> Unknown456;
-        // By VariableTable (0x17F00: FrontEnd + 0x13A8 + table * 0x8C4). The front end's stop
-        // (0x122212) clears four; the variable callbacks pick only the first three.
+        Padding<0x13A8 - 0x456> Unknown456; ///< Unmapped bytes before Variables.
+        /// Bindings grouped by VariableTable.
+        ///
+        /// @note By VariableTable (0x17F00: FrontEnd + 0x13A8 + table * 0x8C4). The front end's stop (0x122212)
+        ///       clears four; the variable callbacks pick only the first three.
         std::array<ExternTable, 4> Variables;
-        // The containers of movies loaded, as Loading.bin, which FindMovie (0x114280)
-        // searches, the front end in its argument.
+        /// Movie containers available to Apt.
+        ///
+        /// @note The containers of movies loaded, as Loading.bin, which FindMovie (0x114280) searches, the front
+        ///       end in its argument.
         std::array<GPointer<const Container>, ContainerCount> Containers;
-        Padding<0x3710 - 0x36B8 - 4 * ContainerCount> Unknown36EC;
-        // The page's stage in the frame's pixels per stage unit.
+        Padding<0x3710 - 0x36B8 - 4 * ContainerCount> Unknown36EC; ///< Unmapped bytes before StageScaleX.
+        /// The page's stage in the frame's pixels per stage unit.
         float StageScaleX;
-        float StageScaleY;
-        Padding<0x381C - 0x3718> Unknown3718;
-        std::uint32_t PageState;
-        // The page asked for, once Requested is 1.
+        float StageScaleY;                    ///< Frame pixels per vertical stage unit.
+        Padding<0x381C - 0x3718> Unknown3718; ///< Unmapped bytes before PageState.
+        std::uint32_t PageState;              ///< Current transition phase, RunningPage while the page is active.
+        /// The page asked for, once Requested is 1.
         char TargetPage[32];
-        // The page shown: its movie's name, as "OptionsMenuXbox".
+        /// The page shown: its movie's name, as "OptionsMenuXbox".
         char Page[32];
-        Padding<0x3884 - 0x3860> Unknown3860;
-        // 1 while a transition to TargetPage is asked for (read at 0x124374).
+        Padding<0x3884 - 0x3860> Unknown3860; ///< Unmapped bytes before Requested.
+        /// Pending transition flag.
+        ///
+        /// @note 1 while a transition to TargetPage is asked for (read at 0x124374).
         std::uint32_t Requested;
-        Padding<4> Unknown3888;
-        // Nonzero while the page shown goes out.
+        Padding<4> Unknown3888; ///< Unmapped bytes before Leaving.
+        /// Nonzero while the page shown goes out.
         std::uint32_t Leaving;
-        Padding<4> Unknown3890;
-        // FEAllowAttractMode: whether the attract film plays once the page is left idle,
-        // which the front end's enter binds (0x1227A9).
+        Padding<4> Unknown3890; ///< Unmapped bytes before AllowAttractMode.
+        /// Enables film playback on idle pages.
+        ///
+        /// @note FEAllowAttractMode: whether the attract film plays once the page is left idle, which the front
+        ///       end's enter binds (0x1227A9).
         std::uint32_t AllowAttractMode;
-        Padding<0x390F - 0x3898> Unknown3898;
-        // Nonzero once the front end has started (read at 0x124358).
+        Padding<0x390F - 0x3898> Unknown3898; ///< Unmapped bytes before Ready.
+        /// Indicates that the front end has started.
+        ///
+        /// @note Nonzero once the front end has started (read at 0x124358).
         std::uint8_t Ready;
 
-        // Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to
-        // 0x20BC0A). Null in a mission.
+        /// Guest cell pointing to the current menu system.
+        ///
+        /// @note Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to 0x20BC0A). Null in a
+        ///       mission.
         FOUNDRY_API static GPointer<GPointer<FrontEnd>>::Resolved Current;
-        // The films it plays, FilmCount of them.
+        /// The films it plays, FilmCount of them.
         FOUNDRY_API static GPointer<FilmEntry>::Resolved Films;
-        // Draws the front end over the frame: its films' surface, then Apt's movies through
-        // AptDisplay, within Draw2D's begin and end. The front end in EDI.
+        /// Draws the front end over the frame: its films' surface, then Apt's movies through AptDisplay, within
+        /// Draw2D's begin and end. The front end in EDI.
         FOUNDRY_API static GFunction<void()>::Resolved Draw;
-        // Makes the front end's text again, on its player.
+        /// Makes the front end's text again, on its player.
         FOUNDRY_API static GFunction<void()>::Resolved RebuildText;
-        // Plays a front end sound by its number: sprintf("%d"), then the sound of that name
-        // on the game's sound player (0x1489D0, 0x148BF0); Apt's StartSound callback, which
-        // the game installs at gAptFuncs + 0x5C (cdecl). Finds the player through
-        // SoundSystem::current without checking that it is there.
+        /// Plays a numbered front-end effect through the game's sound player.
+        ///
+        /// @note Plays a front end sound by its number: sprintf("%d"), then the sound of that name on the game's
+        ///       sound player (0x1489D0, 0x148BF0); Apt's StartSound callback, which the game installs at
+        ///       gAptFuncs + 0x5C (cdecl). Finds the player through SoundSystem::current without checking that it
+        ///       is there.
         FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved PlaySound;
-        // The names LoadSound keeps the numbers of, the game's own strings: "p_scroll",
-        // "f_scroll" and "f_map" (0x113DE0).
+        /// Sound identifiers recognized by LoadSound.
+        ///
+        /// @note The names LoadSound keeps the numbers of, the game's own strings: "p_scroll", "f_scroll" and
+        ///       "f_map" (0x113DE0).
         FOUNDRY_API static GPointer<GPointer<const char>>::Resolved SoundNames;
-        // Apt's LoadSound callback, which the game installs at gAptFuncs + 0x54: Apt hands it
-        // each sound of a movie it loads, by the name a movie exports it by ("f_map.wav"),
-        // and its number. It keeps the numbers of f_scroll, f_map and p_scroll, which the
-        // front end's natives play, and returns the number (cdecl; the first argument is
-        // unused). FreeSound does nothing, so the numbers stay.
+        /// Associates a movie sound export with a playback number.
+        ///
+        /// @note Apt's LoadSound callback, which the game installs at gAptFuncs + 0x54: Apt hands it each sound
+        ///       of a movie it loads, by the name a movie exports it by ("f_map.wav"), and its number. It keeps
+        ///       the numbers of f_scroll, f_map and p_scroll, which the front end's natives play, and returns the
+        ///       number (cdecl; the first argument is unused). FreeSound does nothing, so the numbers stay.
         FOUNDRY_API static GFunction<std::uint32_t(std::uint32_t, std::uint32_t, GPointer<const char>)>::Resolved LoadSound;
-        // Sets the front end up and starts Apt: calls installAptFuncs, starts Apt's allocator
-        // and calls AptInitialize. The front end in EDI.
+        /// Sets the front end up and starts Apt: calls installAptFuncs, starts Apt's allocator and calls
+        /// AptInitialize. The front end in EDI.
         FOUNDRY_API static GPointer<void>::Resolved StartApt;
-        // Frees the movie slots, then AptShutdown and Apt's allocator. The front end in EBX.
+        /// Frees the movie slots, then AptShutdown and Apt's allocator. The front end in EBX.
         FOUNDRY_API static GPointer<void>::Resolved StopApt;
-        // Registers a native ActionScript calls by name: the name in ECX, the function
-        // pushed.
+        /// Registers a native ActionScript calls by name: the name in ECX, the function pushed.
         FOUNDRY_API static GPointer<void>::Resolved RegisterNative;
-        // Natives the page groups register by these names (RegisterNative), which the front
-        // end's update runs as a page's script asks (0x112F85): each takes the call's three
-        // parameters, Parameters (cdecl).
-        //
-        // Has the boot's profile check run, PRESS START's action on Xbox (registered at
-        // 0x121117).
+        /// Starts the profile check requested at PRESS START.
+        ///
+        /// @note Natives the page groups register by these names (RegisterNative), which the front end's update
+        ///       runs as a page's script asks (0x112F85): each takes the call's three parameters, Parameters
+        ///       (cdecl).
+        ///
+        /// Has the boot's profile check run, PRESS START's action on Xbox (registered at 0x121117).
         FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved StartBootCheckProfile;
-        // The options' Back (optionsmenuxbox's SelectBack): where the settings changed,
-        // starts saving them to the profile; otherwise has the front end go back at once
-        // (registered beside StartBootCheckProfile).
+        /// The options' Back (optionsmenuxbox's SelectBack): where the settings changed, starts saving them to
+        /// the profile; otherwise has the front end go back at once (registered beside StartBootCheckProfile).
         FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved StartAutosaveSettings;
-        // With "0", has the front end take the next start press of any controller as the
-        // player's (WaitingForStart, 0x11A807); registered at 0x11A858.
+        /// Arms the listener for the player's controller.
+        ///
+        /// @note With "0", has the front end take the next start press of any controller as the player's
+        ///       (WaitingForStart, 0x11A807); registered at 0x11A858.
         FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved ListenForPlayer;
-        // Binds a value to an extern variable's name hash in the front end's table: the front
-        // end in EDI, the hash in ESI, the value pushed.
+        /// Binds a value to an extern variable's name hash in the front end's table: the front end in EDI, the
+        /// hash in ESI, the value pushed.
         FOUNDRY_API static GPointer<void>::Resolved BindVariable;
-        // The movie named as the name in EAX says, its path and its PS2 names as the Xbox's
-        // taken, in the containers the front end has loaded, or null (stdcall: the name in
-        // EAX, in title memory).
+        /// The movie named as the name in EAX says, its path and its PS2 names as the Xbox's taken, in the
+        /// containers the front end has loaded, or null (stdcall: the name in EAX, in title memory).
         FOUNDRY_API static GFunction<GPointer<const ContainerEntry>(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, GPointer<FrontEnd>)>::Resolved FindMovie;
-        // Copies the page to the previous page.
+        /// Copies the page to the previous page.
         FOUNDRY_API static GPointer<void>::Resolved RememberPage;
-        // "Empty", the movie with nothing in it that the front end loads between pages: the
-        // text the front end's update compares the page with (0x12438A) and loads between
-        // pages (0x1244A2).
+        /// Name of the placeholder loaded during a transition.
+        ///
+        /// @note "Empty", the movie with nothing in it that the front end loads between pages: the text the front
+        ///       end's update compares the page with (0x12438A) and loads between pages (0x1244A2).
         FOUNDRY_API static GPointer<const char>::Resolved EmptyMovie;
 
+        /// Reads the resolved menu cell.
+        ///
+        /// @return The front end borrowed from the game, or null in a mission.
         static FrontEnd* Get() noexcept
         {
             return Current->Get();
         }
 
+        /// Reads the movie name bounded by its field size.
+        ///
+        /// @return A view into Page, valid until the game changes or destroys this front end.
         std::string_view GetPage() const noexcept
         {
             return std::string_view(Page, strnlen(Page, sizeof(Page)));
         }
 
+        /// Checks for a pending transition.
+        ///
+        /// @return A view into TargetPage until the next change, empty unless Requested is one.
         std::string_view GetRequested() const noexcept
         {
             return Requested == 1 ? std::string_view(TargetPage, strnlen(TargetPage, sizeof(TargetPage))) : std::string_view();
         }
 
+        /// Checks whether the running front end accepts a press.
+        ///
+        /// @return True when input is enabled and no transition is holding it off.
         bool TakesInput() const noexcept
         {
             return Ready && InputEnabled && !InputHeldOff;
         }
 
-        // Asks for a transition to page, as the page's own scripts do.
+        /// Requests a transition by copying @p page into TargetPage.
+        ///
+        /// @param page Name of the destination movie.
+        /// @return True on queuing the request. Empty names and names of 32 bytes or more leave the pending
+        ///         request unchanged and return false.
         bool Open(std::string_view page) noexcept
         {
             if (page.empty() || page.size() >= sizeof(TargetPage))

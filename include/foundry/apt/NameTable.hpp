@@ -13,27 +13,36 @@
 
 namespace foundry::apt
 {
-    // Names for Apt, as EAStringC objects in the game's heap, each made once and kept: Apt
-    // takes and drops references to them as to its own, while their counts start so high
-    // that it never frees them. Freed when the table goes, once the title has stopped, so
-    // that what Apt keeps of them stays valid while it runs. Used from the thread that runs
-    // Apt, the title's main thread.
+    /// Interns EAStringC names in title memory so Apt can retain them.
+    ///
+    /// @note Use on the title's main thread and destroy only after the title stops. Apt adjusts their reference
+    ///       counts, pinned high enough to prevent reclamation before then.
     class FOUNDRY_API NameTable
     {
     public:
+        /// Starts with no guest allocations.
         NameTable() = default;
+        /// Keeps ownership of interned buffers with one table.
         NameTable(const NameTable&) = delete;
+        /// Keeps ownership of interned buffers with one table.
         NameTable& operator=(const NameTable&) = delete;
+        /// Releases the guest allocations after Apt has stopped.
         ~NameTable();
 
-        // The EAStringC holding name, or null where the game's heap has no room or name is
-        // longer than an EAStringC holds.
+        /// Returns the existing name or creates it once in the guest heap.
+        ///
+        /// @param name Bytes to intern, copied on first use.
+        /// @return The name until table destruction, or null on allocation failure or a length above 65535 bytes.
         GPointer<const EAString> Intern(std::string_view name);
 
-        // Its text, as a C string in title memory.
+        /// Locates the C string inside a guest name.
+        ///
+        /// @param name Name returned by Intern.
+        /// @return A guest pointer sharing the buffer's lifetime, or null if the name or buffer is missing.
         static GPointer<const char> Text(GPointer<const EAString> name) noexcept;
 
     private:
+        /// Exact spellings mapped to the single allocation owned for each.
         std::map<std::string, GPointer<const EAString>, std::less<>> names;
     };
 }

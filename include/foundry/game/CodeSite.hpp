@@ -11,17 +11,19 @@ namespace foundry::game
 {
     class CodeSearch;
 
-    // An instruction a fix hooks, at its address in the USA release, and the code that shows
-    // it is there, in libhat's notation, with the addresses in it left out: they differ
-    // between the releases.
+    /// An instruction a fix hooks, at its address in the USA release, and the code that shows it is there, in
+    /// libhat's notation, with the addresses in it left out: they differ between the releases.
     struct CodeSite
     {
-        foundry::GAddress Address;
-        std::string_view Code;
+        foundry::GAddress Address; ///< USA instruction address translated for the running release on use.
+        std::string_view Code;     ///< Borrowed signature with wildcards for release-dependent operands.
     };
 
-    // Whether every site holds its code. A fix hooks all of its sites or none, so that a
-    // game whose code differs runs unfixed rather than with hooks in the wrong places; the
-    // first site that differs is logged.
+    /// Verifies all instruction sites before a fix installs any hooks.
+    ///
+    /// @param code Search bound to the running executable.
+    /// @param fix Feature name for the first mismatch diagnostic.
+    /// @param sites Required instructions in checking order.
+    /// @return True if every site matches, including an empty set. A mismatch logs the site and disables the fix.
     FOUNDRY_API bool Present(const CodeSearch& code, std::string_view fix, std::span<const CodeSite> sites);
 }

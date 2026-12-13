@@ -9,116 +9,137 @@
 #include <cstddef>
 #include <cstdint>
 
-// BLACK's weapons and their animations (USA default.xbe).
+/// @file
+/// BLACK's weapons and their animations (USA default.xbe).
+
 namespace black
 {
+    /// Per-instance state used to observe the primary ammunition count.
     struct PrimaryFireMode
     {
-        Padding<0x18> Unknown0;
-        std::uint16_t Rounds;
+        Padding<0x18> Unknown0; ///< Unmapped bytes before Rounds.
+        std::uint16_t Rounds;   ///< Remaining count sampled across the game's fire update.
     };
 
+    /// Per-instance state used to observe the secondary ammunition count.
     struct SecondaryFireMode
     {
-        Padding<0x14> Unknown0;
-        std::uint32_t Reserve;
+        Padding<0x14> Unknown0; ///< Unmapped bytes before Reserve.
+        std::uint32_t Reserve;  ///< Remaining reserve sampled across the game's fire update.
     };
 
+    /// Magnification and interpolation settings shared with the camera update.
     struct WeaponOptics
     {
-        Padding<0xB4> Unknown0;
-        // The magnification the sight aims at, a scope's second step's, and the share it
-        // closes on its zoom in a step.
+        Padding<0xB4> Unknown0; ///< Unmapped bytes before Zoom.
+        /// The magnification the sight aims at, a scope's second step's, and the share it closes on its zoom in a
+        /// step.
         float Zoom;
-        float HighZoom;
-        float Rate;
-        // Whether the sight is a scope, which zooms in steps.
+        float HighZoom; ///< Magnification at the second scope step.
+        float Rate;     ///< Fraction of the remaining zoom change applied per step.
+        /// Whether the sight is a scope, which zooms in steps.
         std::uint8_t Scoped;
     };
 
     static_assert(offsetof(WeaponOptics, Zoom) == 0xB4 && offsetof(WeaponOptics, HighZoom) == 0xB8);
     static_assert(offsetof(WeaponOptics, Rate) == 0xBC && offsetof(WeaponOptics, Scoped) == 0xC0);
 
-    // A weapon the game knows, by the order it numbers them in (WeaponInstance::ID).
+    /// A weapon the game knows, by the order it numbers them in (WeaponInstance::ID).
     struct WeaponDefinition
     {
-        // The hash of its name, as the levels and the spawns name it.
+        /// The hash of its name, as the levels and the spawns name it.
         std::uint64_t Name;
-        GPointer<const WeaponOptics> Optics;
-        Padding<0x20 - 0x0C> UnknownC;
+        GPointer<const WeaponOptics> Optics; ///< Sight settings supplied to instances of this definition.
+        Padding<0x20 - 0x0C> UnknownC;       ///< Unmapped bytes to the end of WeaponDefinition.
     };
 
     static_assert(sizeof(WeaponDefinition) == 0x20 && offsetof(WeaponDefinition, Optics) == 0x08);
 
+    /// Contiguous definitions indexed by the game's weapon number.
     struct WeaponTable
     {
-        Padding<0x01> Unknown0;
-        std::uint8_t Count;
-        Padding<0x04 - 0x02> Unknown2;
-        GPointer<const WeaponDefinition> Definitions;
+        Padding<0x01> Unknown0;                       ///< Unmapped bytes before Count.
+        std::uint8_t Count;                           ///< Number of definitions available for lookup.
+        Padding<0x04 - 0x02> Unknown2;                ///< Unmapped bytes before Definitions.
+        GPointer<const WeaponDefinition> Definitions; ///< First definition, indexed by WeaponInstance::ID.
     };
 
     static_assert(offsetof(WeaponTable, Count) == 0x01 && offsetof(WeaponTable, Definitions) == 0x04);
 
-    // The weapons the game knows, and the pools their instances and fire modes come from.
+    /// The weapons the game knows, and the pools their instances and fire modes come from.
     struct WeaponDatabase
     {
-        GPointer<const WeaponTable> Table;
+        GPointer<const WeaponTable> Table; ///< Definition table owned by the game.
 
-        // Read by the weapons' construction (0x1C9FBD) and their lookup's callers
-        // (0x1DA5AB, 0x1E88D0).
+        /// Guest cell holding the database.
+        ///
+        /// @note Read by the weapons' construction (0x1C9FBD) and their lookup's callers (0x1DA5AB, 0x1E88D0).
         FOUNDRY_API static GPointer<GPointer<WeaponDatabase>>::Resolved Current;
-        // The number of the weapon whose name hashes to the one given, or -1; thiscall, the
-        // database in ECX, ret 8.
+        /// The number of the weapon whose name hashes to the one given, or -1; thiscall, the database in ECX, ret
+        /// 8.
         FOUNDRY_API static GFunction<std::int8_t(InRegister<bjit::guest::Register::ECX, GPointer<WeaponDatabase>>, std::uint64_t)>::Resolved Find;
 
+        /// Reads the resolved database cell.
+        ///
+        /// @return The borrowed database, or null before creation.
         static WeaponDatabase* Get() noexcept
         {
             return Current->Get();
         }
 
-        // The weapon numbered id, or null.
+        /// Looks up a definition by number.
+        ///
+        /// @param id Zero-based definition index.
+        /// @return The game's definition, or null if the table or its storage is absent or @p id is out of range.
         const WeaponDefinition* Definition(std::uint32_t id) const noexcept
         {
             return Table && Table->Definitions && id < Table->Count ? &Table->Definitions[id] : nullptr;
         }
     };
 
+    /// Live game object reused when its owner changes equipment.
     struct WeaponInstance
     {
-        // The weapon's number, as the trigger profiles list them.
+        /// The weapon's number, as the trigger profiles list them.
         std::uint8_t ID;
-        Padding<0xD8 - 0x1> Unknown1;
-        // 1 while the weapon is ready to fire.
+        Padding<0xD8 - 0x1> Unknown1; ///< Unmapped bytes before State.
+        /// 1 while the weapon is ready to fire.
         std::uint32_t State;
-        // The seconds before the weapon may fire again, which the fire update at 0x1EEFD0
-        // counts down by the clock's step.
+        /// Remaining game time before another fire update can succeed.
+        ///
+        /// @note The seconds before the weapon may fire again, which the fire update at 0x1EEFD0 counts down by
+        ///       the clock's step.
         float Wait;
-        Padding<0xE8 - 0xE0> UnknownE0;
-        GPointer<const WeaponDefinition> Definition;
-        // The weapon's sight, if it has one to aim down.
+        Padding<0xE8 - 0xE0> UnknownE0;              ///< Unmapped bytes before Definition.
+        GPointer<const WeaponDefinition> Definition; ///< Database entry for the current instance.
+        /// The weapon's sight, if it has one to aim down.
         GPointer<WeaponOptics> Optics;
-        GPointer<Character> Owner;
-        GPointer<PrimaryFireMode> Primary;
-        GPointer<SecondaryFireMode> Secondary;
-        Padding<0x102 - 0xFC> UnknownFC;
-        // A scope's zoom step, 1 or 2.
+        GPointer<Character> Owner;             ///< Character holding the instance.
+        GPointer<PrimaryFireMode> Primary;     ///< Primary state borrowed from the game's pool.
+        GPointer<SecondaryFireMode> Secondary; ///< Secondary state borrowed from the game's pool.
+        Padding<0x102 - 0xFC> UnknownFC;       ///< Unmapped bytes before Stage.
+        /// A scope's zoom step, 1 or 2.
         std::uint8_t Stage;
-        Padding<0x105 - 0x103> Unknown103;
-        std::uint8_t Aiming;
-        Padding<1> Unknown106;
-        // Whether the scope is up, ready to zoom.
+        Padding<0x105 - 0x103> Unknown103; ///< Unmapped bytes before Aiming.
+        std::uint8_t Aiming;               ///< Whether the instance is in its aiming state.
+        Padding<1> Unknown106;             ///< Unmapped bytes before ScopeReady.
+        /// Whether the scope is up, ready to zoom.
         std::uint8_t ScopeReady;
 
+        /// Advances the game object's firing state.
+        ///
+        /// @note At 0x1EEFD0 the game reads the instance from the stack and returns with ret 0x20.
         FOUNDRY_API static GFunction<void(GPointer<WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved UpdateFire;
-        // Gives the instance in EBX's fire modes back to their pool and clears its owner,
-        // as the game's swap does before it makes the instance another weapon (0x1E88F3).
-        // Plain ret.
+        /// Returns the fire modes to the game and detaches the instance.
+        ///
+        /// @note Gives the instance in EBX's fire modes back to their pool and clears its owner, as the game's
+        ///       swap does before it makes the instance another weapon (0x1E88F3). Plain ret.
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EBX, GPointer<WeaponInstance>>)>::Resolved Release;
-        // (weapon number in AL, owner in ECX, instance in EDX, 0): makes the instance that
-        // weapon, the owner's, its fire modes from the pool, loaded as the weapon is
-        // given, as the weapons' pool does (0x1CEE49) and the game's swap (0x1E8907).
-        // Ret 4.
+        /// Assigns a pooled instance and its modes to a character.
+        ///
+        /// @note (weapon number in AL, owner in ECX, instance in EDX, 0): makes the instance that weapon, the
+        ///       owner's, its fire modes from the pool, loaded as the weapon is given, as the weapons' pool does
+        ///       (0x1CEE49) and the game's swap (0x1E8907). Ret 4.
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, GPointer<Character>>, InRegister<bjit::guest::Register::EDX, GPointer<WeaponInstance>>, std::uint32_t)>::Resolved Initialize;
     };
 
@@ -127,59 +148,68 @@ namespace black
     static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Stage) == 0x102);
     static_assert(offsetof(WeaponInstance, Aiming) == 0x105 && offsetof(WeaponInstance, ScopeReady) == 0x107);
 
-    // The weapon's motion in the view; the sway's update at 0x1E6392 has it in EAX.
+    /// First-person animation response to view movement.
+    ///
+    /// @note The weapon's motion in the view; the sway's update at 0x1E6392 has it in EAX.
     struct WeaponMotion
     {
-        Padding<0x104> Unknown0;
-        // How far the sway closes on the view's motion in a step.
+        Padding<0x104> Unknown0; ///< Unmapped bytes before Sway.
+        /// How far the sway closes on the view's motion in a step.
         std::array<float, 2> Sway;
     };
 
     static_assert(offsetof(WeaponMotion, Sway) == 0x104);
 
+    /// One transition stored in a clip's fade table.
     struct AnimationFade
     {
-        Padding<0x18> Unknown0;
-        // 2 fades the animation out.
+        Padding<0x18> Unknown0; ///< Unmapped bytes before Mode.
+        /// 2 fades the animation out.
         std::uint32_t Mode;
-        Padding<0x24 - 0x1C> Unknown1C;
-        std::uint16_t Active;
-        Padding<2> Unknown26;
+        Padding<0x24 - 0x1C> Unknown1C; ///< Unmapped bytes before Active.
+        std::uint16_t Active;           ///< Nonzero while this slot participates in a transition.
+        Padding<2> Unknown26;           ///< Unmapped bytes to the end of AnimationFade.
     };
 
     static_assert(sizeof(AnimationFade) == 0x28 && offsetof(AnimationFade, Mode) == 0x18 && offsetof(AnimationFade, Active) == 0x24);
 
+    /// Playback and transition data for one first-person animation.
     struct AnimationClip
     {
-        // The hash of the weapon's firing loop.
+        /// The hash of the weapon's firing loop.
         static constexpr std::uint32_t FireLoop = 0x6D9D2AC0;
 
-        Padding<0x10> Unknown0;
-        std::uint32_t Type;
-        Padding<4> Unknown14;
-        std::uint32_t Hash;
-        // The clip's length in frames, which a reload's blur holds for (0x17B30F).
+        Padding<0x10> Unknown0; ///< Unmapped bytes before Type.
+        std::uint32_t Type;     ///< Playback category used to recognize loops.
+        Padding<4> Unknown14;   ///< Unmapped bytes before Hash.
+        std::uint32_t Hash;     ///< Name hash compared against FireLoop.
+        /// Length of the animation in frames.
+        ///
+        /// @note The clip's length in frames, which a reload's blur holds for (0x17B30F).
         float Frames;
-        Padding<0x88 - 0x20> Unknown20;
-        std::array<AnimationFade, 8> Fades;
-        // The fade the clip started last.
+        Padding<0x88 - 0x20> Unknown20;     ///< Unmapped bytes before Fades.
+        std::array<AnimationFade, 8> Fades; ///< Transition slots indexed by FadeSlot.
+        /// The fade the clip started last.
         std::int16_t FadeSlot;
     };
 
     static_assert(offsetof(AnimationClip, Type) == 0x10 && offsetof(AnimationClip, Hash) == 0x18 && offsetof(AnimationClip, Frames) == 0x1C);
     static_assert(offsetof(AnimationClip, Fades) == 0x88 && offsetof(AnimationClip, FadeSlot) == 0x1C8);
 
-    // A player's animation, which the update at 0x17B130 takes as its one argument.
+    /// Player animation state passed to Update.
+    ///
+    /// @note A player's animation, which the update at 0x17B130 takes as its one argument.
     struct AnimationController
     {
-        GPointer<Character> Owner;
-        Padding<0x54 - 0x4> Unknown4;
-        GPointer<AnimationClip> Clip;
-        Padding<0x5C - 0x58> Unknown58;
-        char Name[13];
-        Padding<0x90 - 0x69> Unknown69;
-        GPointer<AnimationClip> Previous;
+        GPointer<Character> Owner;        ///< Character whose animation is playing.
+        Padding<0x54 - 0x4> Unknown4;     ///< Unmapped bytes before Clip.
+        GPointer<AnimationClip> Clip;     ///< Animation currently being advanced.
+        Padding<0x5C - 0x58> Unknown58;   ///< Unmapped bytes before Name.
+        char Name[13];                    ///< Fixed-size clip name checked for animation suffixes.
+        Padding<0x90 - 0x69> Unknown69;   ///< Unmapped bytes before Previous.
+        GPointer<AnimationClip> Previous; ///< Clip being replaced by the current one.
 
+        /// Advances the player's animation and its transitions.
         FOUNDRY_API static GFunction<void(GPointer<AnimationController>)>::Resolved Update;
     };
 

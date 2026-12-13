@@ -7,36 +7,44 @@
 #include <cstddef>
 #include <cstdint>
 
-// BLACK's disc jobs (USA default.xbe).
+/// @file
+/// BLACK's disc jobs (USA default.xbe).
+
 namespace black
 {
     using foundry::Padding;
 
-    // A job in the disc thread's table, at [0x2D45D8] + 0x13C for each job. The disc
-    // thread's runner (0x1FBBB0) finds a pending flag set, then reads the job.
+    /// A job in the disc thread's table, at [0x2D45D8] + 0x13C for each job. The disc thread's runner (0x1FBBB0)
+    /// finds a pending flag set, then reads the job.
     struct DiscJob
     {
-        Padding<0x8> Unknown0;
-        // Set to 1 as a read is asked for.
+        Padding<0x8> Unknown0; ///< Unmapped bytes before ReadStarting.
+        /// Set to 1 as a read is asked for.
         std::uint32_t ReadStarting;
-        Padding<0x110 - 0xC> UnknownC;
-        // Called with the job and Argument as a read (0x1F7FAD) or a close (0x1FBC7F)
-        // finishes; its signature is not known yet.
+        Padding<0x110 - 0xC> UnknownC; ///< Unmapped bytes before Callback.
+        /// Completion routine for the pending operation.
+        ///
+        /// @note Called with the job and Argument as a read (0x1F7FAD) or a close (0x1FBC7F) finishes; its
+        ///       signature is not known yet.
         GPointer<void> Callback;
-        GPointer<void> Argument;
-        // A read's destination, then its sizes and offset in bytes, as the sound streams
-        // give them (0x147D4F).
+        GPointer<void> Argument; ///< Caller state passed alongside the job on completion.
+        /// Destination in guest memory.
+        ///
+        /// @note A read's destination, then its sizes and offset in bytes, as the sound streams give them
+        ///       (0x147D4F).
         GPointer<std::byte> ReadBuffer;
-        Padding<0x124 - 0x11C> Unknown11C;
-        std::uint32_t ReadSize;
-        std::uint32_t ReadOffset;
-        std::uint32_t ReadLength;
-        Padding<0x135 - 0x130> Unknown130;
-        std::uint8_t ReadPending;
-        // Set while the job's file is the sound streams' (0x147CEE).
+        Padding<0x124 - 0x11C> Unknown11C; ///< Unmapped bytes before ReadSize.
+        std::uint32_t ReadSize;            ///< Size in bytes supplied in EDX by the general read.
+        std::uint32_t ReadOffset;          ///< File position in bytes.
+        std::uint32_t ReadLength;          ///< Length in bytes supplied with the file offset.
+        Padding<0x135 - 0x130> Unknown130; ///< Unmapped bytes before ReadPending.
+        std::uint8_t ReadPending;          ///< Signals that the disc thread may consume the read parameters.
+        /// Marks a file owned by the sound streams.
+        ///
+        /// @note Set while the job's file is the sound streams' (0x147CEE).
         std::uint8_t Open;
-        std::uint8_t ClosePending;
-        // Cleared as a read is asked for.
+        std::uint8_t ClosePending; ///< Signals that the disc thread may consume the close callback and argument.
+        /// Cleared as a read is asked for.
         std::uint8_t ReadState;
     };
 

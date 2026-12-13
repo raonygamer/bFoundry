@@ -8,20 +8,30 @@
 
 namespace foundry::apt
 {
+    /// Resource naming rules and bounded reads of container strings.
     namespace
     {
-        // The game's resource names are coded 12 characters in base 40, each by its digit
-        // (0xC0C00): "_" 39, letters 13 on, digits 3 on, "/" 2, "-" 1.
+        /// Number of digit positions in an encoded resource name.
+        ///
+        /// @note The game's resource names are coded 12 characters in base 40, each by its digit (0xC0C00): "_"
+        ///       39, letters 13 on, digits 3 on, "/" 2, "-" 1.
         constexpr std::uint32_t CodeLength = 12;
-        constexpr std::uint64_t CodeBase = 40;
-        constexpr std::uint64_t FirstDigit = 3;
+        constexpr std::uint64_t CodeBase = 40;  ///< Radix of the game's resource keys.
+        constexpr std::uint64_t FirstDigit = 3; ///< Base-40 digit assigned to the character zero.
 
+        /// Reads a bounded name from guest storage.
+        ///
+        /// @param text Start of the name in the mapped container.
+        /// @return A borrowed view of up to 256 bytes, empty for null.
         std::string_view View(const char* text) noexcept
         {
             return text ? std::string_view(text, strnlen(text, 256)) : std::string_view();
         }
 
-        // "../FEAudio/FEAudio": the movie is the last part.
+        /// Extracts the movie name from an import such as "../FEAudio/FEAudio".
+        ///
+        /// @param file Path stored in the import record.
+        /// @return The suffix after the last slash, borrowing @p file.
         std::string_view MovieOf(std::string_view file) noexcept
         {
             if (const std::size_t slash = file.rfind('/'); slash != std::string_view::npos)
