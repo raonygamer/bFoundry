@@ -1203,6 +1203,41 @@ namespace foundry::ui::debug
                 });
             }
 
+            /// Offers one independent point per character type in the active level.
+            void FillSpawns()
+            {
+                using foundry::debug::EnemyDirector;
+                AddRow(list, "< ENEMIES", [this]
+                {
+                    spawning = false;
+                    refill = true;
+                    return Outcome::Acted;
+                });
+                std::vector<std::uint32_t> types;
+                for (const foundry::debug::EnemySpawn& spawn : EnemyDirector::GetSpawns())
+                {
+                    if (std::ranges::find(types, spawn.Type) != types.end())
+                    {
+                        continue;
+                    }
+                    types.push_back(spawn.Type);
+                    AddRow(list, std::format("SPAWN {}", EnemyDirector::CharacterName(spawn.Type)), [this, source = spawn.Source]
+                    {
+                        chosen = tools.GetEnemies().Spawn(source);
+                        if (!chosen)
+                        {
+                            noticeText = "Spawn unavailable. Check the level and free character slots.";
+                            return Outcome::Refused;
+                        }
+                        spawning = false;
+                        refill = true;
+                        noticeText = std::format("Spawned character #{} ahead of the camera.", *chosen + 1);
+                        return Outcome::Acted;
+                    });
+                }
+                noticeText = types.empty() ? "No independent enemy definitions in this level." : "Choose a character to place six metres ahead.";
+            }
+
             /// Populates the AI overview or the selected character's detail rows.
             void FillEnemies()
             {
@@ -1216,6 +1251,17 @@ namespace foundry::ui::debug
                     FillCharacter(*chosen);
                     return;
                 }
+                if (spawning)
+                {
+                    FillSpawns();
+                    return;
+                }
+                AddRow(list, "SPAWN ENEMY", [this]
+                {
+                    spawning = true;
+                    refill = true;
+                    return Outcome::Acted;
+                });
                 AddRow(list, "FREEZE ALL", [&enemies]
                 {
                     enemies.SetFrozenAll(!enemies.IsAllFrozen());
@@ -1655,6 +1701,7 @@ namespace foundry::ui::debug
             std::vector<std::pair<std::uint32_t, const black::Character*>> listedBrains;
             /// The character the ENEMIES tab shows, by its brain's index.
             std::optional<std::uint32_t> chosen;
+            bool spawning = false; ///< Show the current mission's available enemy types.
             /// The rows are to be made again at the next update.
             bool refill = false;
             float sincePages = 0.f; ///< Seconds since the last page or character enumeration.

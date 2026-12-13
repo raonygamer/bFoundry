@@ -123,8 +123,14 @@ namespace black
     /// The AI, with a brain for each character it can run at once, the squad's included.
     struct AIManager
     {
-        Padding<0x2B00> Unknown0;       ///< Unmapped bytes before Brains.
-        std::array<AIBrain, 16> Brains; ///< Slots shared by squad members and enemies.
+        Padding<0xFA4> Unknown0; ///< Unmapped prefix.
+        /// Context passed by address to character creation at 0x1B3054.
+        std::uint32_t SpawnContext;
+        Padding<0x2B00 - 0xFA8> UnknownFA8; ///< Unmapped bytes before Brains.
+        std::array<AIBrain, 16> Brains;     ///< Slots shared by squad members and enemies.
+
+        Padding<0x22CDC - 0x22900> Unknown22900; ///< Unmapped bytes before Free.
+        GPointer<AIBrain> Free;                  ///< Head of the free list consumed at 0x1AF893.
 
         /// Guest cell holding the active AI manager.
         FOUNDRY_API static GPointer<GPointer<AIManager>>::Resolved Current;
@@ -138,5 +144,5 @@ namespace black
         }
     };
 
-    static_assert(offsetof(AIManager, Brains) == 0x2B00);
+    static_assert(offsetof(AIManager, SpawnContext) == 0xFA4 && offsetof(AIManager, Brains) == 0x2B00 && offsetof(AIManager, Free) == 0x22CDC);
 }

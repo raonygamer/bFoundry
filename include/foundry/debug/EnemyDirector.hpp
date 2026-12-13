@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace black
 {
@@ -23,6 +24,13 @@ namespace foundry::debug
 {
     class CharacterPlacement;
     class FreeCamera;
+
+    /// A standalone enemy definition from the current mission.
+    struct EnemySpawn
+    {
+        std::uint32_t Source; ///< Mission slot, valid only for this level.
+        std::uint32_t Type;   ///< Character type for EnemyDirector::CharacterName.
+    };
 
     /// Controls mission characters by AI brain index for the debug overlay. Each slot forgets its commands when
     /// its character changes.
@@ -53,6 +61,33 @@ namespace foundry::debug
 
         /// Forgets commands for departed characters, refreshes forced targets and moves the carried character.
         void Frame();
+
+        /// Lists independent enemy creation points in mission order.
+        ///
+        /// @return Empty outside play or without the required title symbols.
+        static std::vector<EnemySpawn> GetSpawns();
+
+        /// Creates an enemy facing the camera, six metres ahead of the player or free camera.
+        ///
+        /// @param source Mission slot returned by GetSpawns.
+        /// @return Assigned brain slot or no value if unavailable, full or placement failed.
+        std::optional<std::uint32_t> Spawn(std::uint32_t source);
+
+        /// Creates a character from a mission record without activating its script.
+        ///
+        /// @param source Mission slot returned by GetSpawns.
+        /// @param feet World-space position.
+        /// @param heading Facing in radians.
+        /// @return Assigned brain slot or no value on rejection. A failed placement schedules removal.
+        std::optional<std::uint32_t> SpawnAt(std::uint32_t source, const std::array<float, 3>& feet, float heading);
+
+        /// Places an active AI through the title's character positioning routine.
+        ///
+        /// @param index Brain slot.
+        /// @param feet World-space position.
+        /// @param heading Facing in radians.
+        /// @return False on an invalid slot, non-finite transform or placement failure.
+        bool Move(std::uint32_t index, const std::array<float, 3>& feet, float heading);
 
         /// Looks up a character's active AI state.
         ///

@@ -2,6 +2,7 @@
 
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/FreeCamera.hpp>
@@ -34,6 +35,43 @@ namespace foundry::debug
         constexpr std::array<std::string_view, 3> Squad = { "Matt", "Tom", "Cae" };
         /// Role labels in character type order starting at AIBrain::FirstEnemy.
         constexpr std::array<std::string_view, 7> Enemies = { "Regular", "Soldier", "Shock", "Large", "Shield", "Commando", "Elite" };
+
+        /// Resolves a stand-alone enemy point without taking ownership of a script link.
+        ///
+        /// @param source Index into this mission's spawn table.
+        /// @return A borrowed spawn point, or null on a missing record, squad or linked encounter.
+        const black::CharacterSpawn* FindSpawn(std::uint32_t source) noexcept
+        {
+            if (!PlayerDirector::GetPlayer() || !black::CharacterSpawn::Create || !black::Character::Place)
+            {
+                return nullptr;
+            }
+            const black::MissionObjects* const objects = black::MissionObjects::Get();
+            if (!objects || !objects->Spawns || source >= objects->SpawnCount)
+            {
+                return nullptr;
+            }
+            const black::CharacterSpawn* const point = objects->Spawns[source].Get();
+            if (!point || point->Route || !point->Data || !point->Definition || !point->Definition->Profile)
+            {
+                return nullptr;
+            }
+            const std::uint32_t kind = point->Definition->Kind;
+            return kind >= black::CharacterDefinition::FirstEnemy && kind <= black::CharacterDefinition::LastEnemy ? point : nullptr;
+        }
+
+        /// Tests the coordinates before calling guest code with them.
+        ///
+        /// @param feet World coordinates.
+        /// @param heading Yaw in radians.
+        /// @return True when all four components are finite.
+        bool ValidPose(const std::array<float, 3>& feet, float heading) noexcept
+        {
+            return std::isfinite(heading) && std::ranges::all_of(feet, [](float value)
+            {
+                return std::isfinite(value);
+            });
+        }
 
         /// Selects the corresponding freeze flag.
         ///
@@ -348,6 +386,71 @@ namespace foundry::debug
         forcedID[index].store(prey->TargetID, std::memory_order_relaxed);
         forced[index] = other;
         return Remember(*found, *prey);
+    }
+
+    std::vector<EnemySpawn> EnemyDirector::GetSpawns()
+    {
+        std::vector<EnemySpawn> result;
+        const black::MissionObjects* const objects = PlayerDirector::GetPlayer() ? black::MissionObjects::Get() : nullptr;
+        if (objects)
+        {
+            for (std::uint32_t index = 0; index < objects->SpawnCount; ++index)
+            {
+                if (const black::CharacterSpawn* const point = FindSpawn(index))
+                {
+                    result.push_back({ index, black::AIBrain::FirstEnemy + point->Definition->Kind - black::CharacterDefinition::FirstEnemy });
+                }
+            }
+        }
+        return result;
+    }
+
+    std::optional<std::uint32_t> EnemyDirector::Spawn(std::uint32_t source)
+    {
+        const black::Character* const player = PlayerDirector::GetPlayer();
+        const std::optional<CameraView> view = FreeCamera::GetView();
+        if (!player || !view)
+        {
+            return std::nullopt;
+        }
+        const float height = camera.IsFlying() ? view->Position[1] - EyeHeight : player->Position[1];
+        return SpawnAt(source, view->Ahead(BringDistance, height), view->GetHeading() + std::numbers::pi_v<float>);
+    }
+
+    std::optional<std::uint32_t> EnemyDirector::SpawnAt(std::uint32_t source, const std::array<float, 3>& feet, float heading)
+    {
+        const black::CharacterSpawn* const point = FindSpawn(source);
+        if (!point || !ValidPose(feet, heading))
+        {
+            return std::nullopt;
+        }
+        black::AIManager* const manager = black::AIManager::Current ? black::AIManager::Get() : nullptr;
+        const black::CharacterPool* const pool = black::CharacterPool::Get();
+        if (!manager || !manager->Free || !pool || pool->Count >= pool->Capacity)
+        {
+            return std::nullopt;
+        }
+        const GPointer<black::Character> actor = black::CharacterSpawn::Create(point->Route, point->Index, point->Group, point->Tag, GPointer<std::uint32_t>::Of(&manager->SpawnContext), point->Definition, point->Data, point->Model[0], point->Model[1]);
+        black::AIBrain* const brain = actor ? actor->Brain.Get() : nullptr;
+        if (!brain || brain->Body != actor || Brain(brain->Index) != brain)
+        {
+            return std::nullopt;
+        }
+        const std::uint32_t index = brain->Index;
+        Forget(index);
+        bodies[index] = actor.Get();
+        if (!placement.Move(*actor, feet, heading))
+        {
+            brain->Remove = 1;
+            return std::nullopt;
+        }
+        return index;
+    }
+
+    bool EnemyDirector::Move(std::uint32_t index, const std::array<float, 3>& feet, float heading)
+    {
+        black::AIBrain* const found = Brain(index);
+        return found && !found->Remove && ValidPose(feet, heading) && placement.Move(*found->Body, feet, heading);
     }
 
     bool EnemyDirector::Bring(std::uint32_t index)

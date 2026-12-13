@@ -88,6 +88,9 @@ What the debug overlay does to the player in a mission (`foundry::debug::Mission
 
 The characters the AI runs in the mission, the squad's and the enemies' (`debug::EnemyDirector`): its 16 brains (`AIManager::Current`, 0x2D1988), each named by its index and the character it runs.
 
+- **SPAWN ENEMY** offers one independent spawn point per enemy type in the loaded mission. Choose a type to place it six metres ahead, facing the camera. The new actor opens in the existing character controls. The game continues running during selection.
+- On the title thread, `EnemyDirector::GetSpawns()` returns all standalone sources. Pass a source to `Spawn` for camera placement or `SpawnAt` for world coordinates and yaw in radians. Both return an optional zero-based brain slot. `Move` repositions it and `Remove` requests cleanup at the next game update. Slots can be reused. Discard sources and slots when leaving the mission.
+- Creation uses the game's character factory and leaves the script's actor pointer and remaining count alone. Full pools, unavailable symbols, squad records and linked encounters cannot be used for debug spawns.
 - **FREEZE ALL** stops every character the AI runs thinking, aiming and firing: their brains' thinking (`AIBrain::Think`, 0x1E5F70) is skipped and their trigger let go, but for a character dying or leaving, which still needs it.
 - **AI IGNORES ME** scores the player below any target (`TargetRecord::Score`, 0x193CF0), so that the enemies leave the player alone, but where a target set says otherwise.
 - **REMOVE ALL ENEMIES** takes every enemy out of the level, as the level's scripts do (`AIBrain::Remove`); the squad stays.

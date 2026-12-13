@@ -11,6 +11,7 @@
 #include <foundry/black/Draw2D.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/Physics.hpp>
 #include <foundry/black/ProcessHeap.hpp>
 #include <foundry/black/Weapon.hpp>
@@ -225,6 +226,12 @@ namespace black
     ///       character's construction does for one the AI runs (0x1DA8B2).
     constinit GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<Character>>, std::uint64_t)>::Resolved Character::SetWeaponModel = { "Character::setWeaponModel", Stdcall, { 0x001C5CD0, "8B 44 24 04 8B 4C 24 08 8B D0 81" } };
 
+    /// @note The mission update at 0x1F1298 reads the table before calling 0x1E7FF0.
+    constinit decltype(MissionObjects::Current) MissionObjects::Current = { "MissionObjects::current", 0x002D45D0 };
+    /// @note Passed in EDX to the pool check at 0x1B264B.
+    constinit decltype(CharacterPool::Current) CharacterPool::Current = { "CharacterPool::current", 0x002D1980 };
+    /// @note Dispatches by definition kind, ret 0x14.
+    constinit decltype(CharacterSpawn::Create) CharacterSpawn::Create = { "CharacterSpawn::create", Stdcall, { 0x001B2BC0, "8B 44 24 08 55 8B 28 83 FD 09 56 8B 74 24 0C" } };
     /// @note Read by the brains' updates; their brains from +0x2B00, 0x1FE0 apart.
     constinit decltype(AIManager::Current) AIManager::Current = { "AIManager::current", 0x002D1988 };
     /// @note mov esi, ecx; sets Remove at +0x1FD0.
@@ -353,6 +360,7 @@ namespace black
             &WeaponDatabase::Find,
             &Character::Place,
             &Character::SetWeaponModel,
+            &CharacterSpawn::Create,
             &AIBrain::Think,
             &AIBrain::Remember,
             &TargetRecord::ScoreTargets,
@@ -387,6 +395,8 @@ namespace black
             &ProcessHeap::Current,
             &PhysicsSystem::Current,
             &WeaponDatabase::Current,
+            &MissionObjects::Current,
+            &CharacterPool::Current,
             &AIManager::Current,
             &Camera::Current,
             &Display::Current,
