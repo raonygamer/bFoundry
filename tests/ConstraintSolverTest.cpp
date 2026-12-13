@@ -1,3 +1,4 @@
+#include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/ConstraintSolver.hpp>
 
 #include <cstdio>
@@ -79,6 +80,74 @@ namespace
         Check(row.LinearImpulse[3] == 4.f && row.AngularImpulse[3] == 5.f, "bounds survive impulse writes");
     }
 
+    /// Verifies that pose corrections affect the basis and tensor without carrying to the next step.
+    void CheckRotation()
+    {
+        black::PhysicsWorld world = {};
+        black::PhysicsBody body = {};
+        black::BodyProperties properties = {};
+        black::BodyResponse response = {};
+        body.Orientation[3] = 1.f;
+        response.Rotation[2] = 2.f;
+        properties.InverseInertia = { 2.f, 4.f, 8.f };
+        properties.InverseMass = 0.25f;
+        foundry::fixes::BodyIntegrator{ world, 1.f, true }.Integrate(body, response, properties);
+        Check(body.AxisX == black::Vector3{ 0.f, 1.f, 0.f } && body.AxisY == black::Vector3{ -1.f, 0.f, 0.f }, "quarter turn");
+        Check(body.Orientation[2] == body.Orientation[3] && body.Orientation[2] == 0.70710677f, "normalized orientation");
+        Check(body.InverseInertiaX == black::Vector3{ 4.f, 0.f, 0.f } && body.InverseInertiaTail == black::Vector3{ 8.f, 2.f, 0.f }, "world tensor");
+        Check(body.InverseMass == 0.25f && body.Angular == black::Vector3{} && response.Rotation == black::Vector4{}, "direct turn consumed");
+    }
+
+    /// Distinguishes pose motion from retained motion over a fractional step.
+    void CheckIntegration()
+    {
+        black::PhysicsWorld world = {};
+        black::PhysicsBody body = {};
+        black::BodyProperties properties = {};
+        black::BodyResponse response = {};
+        world.GravityStep[1] = -0.25f;
+        body.Orientation[3] = 1.f;
+        body.Impulse[0] = body.Linear[0] = response.Linear[0] = 1.f;
+        response.Position[0] = 0.5f;
+        body.Motion[1] = response.Angular[1] = 1.f;
+        properties.LinearDamping = properties.AngularDamping = 0.75f;
+        properties.LinearLimit = 2.f;
+        properties.AngularLimit = 3.f;
+        properties.AngularWeight = 4.f;
+        properties.InverseMass = 0.5f;
+        foundry::fixes::BodyIntegrator{ world, 0.5f, false }.Integrate(body, response, properties);
+        Check(body.Position[0] == 3.5f && body.Linear[0] == 1.f && body.Angular[1] == 1.f, "pose before damping and speed limit");
+        Check(body.ImpulseSquared == 3.f, "weighted motion after limits");
+        Check(body.Impulse == black::Vector3{ 0.f, -0.25f, 0.f } && body.Motion == black::Vector3{}, "next step gravity");
+        Check(response.Linear == black::Vector4{} && response.Position == black::Vector4{} && response.Angular == black::Vector4{}, "responses consumed");
+    }
+
+    /// The sleep count advances on console boundaries only and resets at the exact threshold.
+    void CheckSleep()
+    {
+        black::PhysicsWorld world = {};
+        black::PhysicsBody body = {};
+        black::BodyProperties properties = {};
+        black::BodyResponse response = {};
+        world.RestSteps = 2;
+        world.RestLimit = 1.f;
+        properties.LinearLimit = 4.f;
+        body.Orientation[3] = 1.f;
+        body.RestCount = 1;
+        const foundry::fixes::BodyIntegrator step = { world, 0.5f, true };
+        foundry::fixes::BodyIntegrator{ world, 0.5f, false }.Integrate(body, response, properties);
+        Check(body.RestCount == 1, "hold fractional rest");
+        body.Linear[0] = 0.5f;
+        step.Integrate(body, response, properties);
+        Check(body.RestCount == 1, "increasing motion below threshold");
+        step.Integrate(body, response, properties);
+        step.Integrate(body, response, properties);
+        Check(body.RestCount == 2, "advance and saturate rest");
+        body.Linear[0] = 1.f;
+        step.Integrate(body, response, properties);
+        Check(body.RestCount == 0, "reset at threshold");
+    }
+
     /// Exercises contact feedback and joint cancellation on each of two consecutive passes.
     void CheckOrder()
     {
@@ -104,4 +173,7 @@ int main()
     CheckPair();
     CheckJoint();
     CheckOrder();
+    CheckRotation();
+    CheckIntegration();
+    CheckSleep();
 }

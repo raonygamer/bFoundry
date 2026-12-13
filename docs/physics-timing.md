@@ -310,6 +310,45 @@ For timing, measure from the dispatch at `0x7565C` to `0x75696`, restoring ident
 
 The combined solve took about 13% less time. One contact was within the variation between runs. These timings exclude detection, preparation, integration and gameplay callbacks. The original rebound remains reproducible because this port preserves the response to penetration and friction.
 
+## Native body integration
+
+In normal frame timing, the [world pass](../src/fixes/Physics.cpp) at `0x76860` follows the active list once. The [integrator](../src/fixes/BodyIntegrator.cpp) advances each pose, rotates the inverse inertia tensor, damps and caps the retained motion, updates sleep and resets the accumulators. It preserves the separate direct corrections, the summation order and the console-rate sleep decision. The previous implementation hooked damping, both speed limits and the conditional increment inside each body update. A single function hook now handles the whole list. With `--console-timing` the original guest code still runs without those rate adjustments.
+
+For a parity check, capture every linked body at `0x75696` and `0x7569D` with the original guest integrator and existing frame-rate corrections. Save its response, material coefficients, step share, scaled rest limit, rest decision, maximum count and gravity. Replay the new integrator once per input. All 176 body bytes and 64 response bytes matched for every sample, including 17,872 with a nonzero final rest count.
+
+| Frame cap | Original samples replayed | Live native samples |
+| --- | ---: | ---: |
+| 30 | 966 | 979 |
+| 120 | 3,840 | 3,867 |
+| Uncapped | 80,007 | 80,014 |
+
+The live native runs used the same 13-body starting pose on Checkerboard. The guest body probe at `0x77920` received no hits. The combined solver replay still matched on all 2,832 captured ragdoll steps. The centre of mass rose 4.3 cm at 30 FPS, 9.5 cm at 120 FPS and 58.0 cm uncapped over the first half second. These are individual variable-step runs. Preserving the math also preserves the rate-dependent rebound.
+
+### Cost of integration
+
+In Linux release builds, time `0x75696` through `0x7569D`. Restore each run's original bodies and responses outside the timed region. Cycle through prefixes of one, four and all 18 bodies, ending each list at the original sentinel. Use 2,048 samples per size and discard the first 128. The two 120 FPS comparisons ran in opposite orders. Each entry shows median microseconds including dispatch and timing probes. The final column is a separate 30 FPS control with the original time step and all rate fixes off.
+
+| Bodies | Guest with rate hooks | Native with rate adjustments | Console timing |
+| ---: | ---: | ---: | ---: |
+| 1 | 0.281 / 0.351 | 0.080 / 0.070 | 0.170 |
+| 4 | 1.002 / 0.791 | 0.151 / 0.140 | 0.300 |
+| 18 | 2.535 / 2.605 | 0.521 / 0.511 | 0.892 |
+
+### How much of the frame could a fixed step save?
+
+Measure live updates separately from the repeated-input benchmarks. Time from `0x7DAB0` through the tail call to `0x75640` ending at `0x756CA`. Count `0x1F11D3` independently. The call at `0x1F11D8` returns before this work takes place. Use the interval between consecutive pass starts as the frame duration only after checking that each interval spans one frame. For the two new runs there were 3,194 and 3,119 passes in half a second each, exactly one per observed frame. All had 18 bodies and 12 joints. Contact counts varied with the trajectory.
+
+The following are Linux release, headless, uncapped Checkerboard runs. Use the same initial pose, run the builds in opposite orders, discard the first 10 ms and exclude the final incomplete interval. Times are medians in microseconds. Shares are summed durations divided by summed frame intervals.
+
+| Path | Frame interval | Dynamics | Solve and integrate | Dynamics share | Solve and integrate share |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Previous frame-rate hooks | 153.06 / 150.00 | 29.75 / 29.26 | 6.35 / 6.49 | 18.77% / 18.86% | 3.97% / 4.17% |
+| Native passes | 145.29 / 146.46 | 26.78 / 26.99 | 3.50 / 3.47 | 17.63% / 17.76% | 2.39% / 2.38% |
+
+The interval before row preparation alone accounts for 11.2–11.9% of frame time after the port. In a separate run with probes around each call, contact generation at `0xA1AA0` took a median 11.64 µs, the largest individual stage. Advancing just the solve and integration less often would still pay for those contacts every frame. Row preparation and gameplay callbacks also need a consistent time base.
+
+Even eliminating the entire measured dynamics interval would give about 21–22% more throughput at unchanged cost elsewhere, using `1 / (1 - share)`. This is an optimistic bound for this fixture. A real schedule must still pay for simulation ticks, synchronization and presentation. These measurements do not predict rendered mission FPS or cover the separate character movement sweep.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.

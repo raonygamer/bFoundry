@@ -2,6 +2,7 @@
 
 #include <foundry/Runner.hpp>
 #include <foundry/black/Physics.hpp>
+#include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
@@ -10,10 +11,8 @@
 #include <foundry/Padding.hpp>
 
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <initializer_list>
 
 namespace foundry::fixes
 {
@@ -120,32 +119,19 @@ namespace foundry::fixes
             Rest.Counts = Rest.Steps.Advance();
         }
 
-        /// Keeps the body's count unchanged between console steps.
+        /// Consumes the prepared response pool in list order with one host entry per world step.
         ///
-        /// @note Between console steps, the count stays where it was. The flags the increment leaves are set
-        ///       again before they are read.
-        /// @param context State before the rest counter increment.
-        void OnCountRest(bjit::hook::InstructionContext& context)
+        /// @param world Owner of the active body list passed in ECX at 0x75696.
+        /// @note The loop at 0x76870 follows Next to the inline sentinel. Each ID indexes
+        ///       one 64-byte response, independently of the body's place in the list.
+        void IntegrateBodies(GOriginal<black::PhysicsWorld::Solve>&, GPointer<black::PhysicsWorld> world)
         {
-            if (!Rest.Counts)
+            const BodyIntegrator step = { *world, FrameClock::GetShare(), Rest.Counts };
+            const GPointer<black::PhysicsBody> end(bjit::guest::ToAddress(world->BodyListEnd.data()));
+            auto* const responses = world->Responses.Get();
+            for (auto body = world->FirstBody; body && body != end; body = body->Next)
             {
-                context.Skip();
-            }
-        }
-
-        /// Converts positive linear and angular retention factors to the current step length.
-        ///
-        /// @param context BodyDamping state with gains in XMM0 and XMM1.
-        void Damp(bjit::hook::InstructionContext& context)
-        {
-            const float share = FrameClock::GetShare();
-            for (std::uint32_t xmm : { 0u, 1u })
-            {
-                float& gain = context.GetXMM(xmm).F32[0];
-                if (gain > 0.f)
-                {
-                    gain = std::pow(gain, share);
-                }
+                step.Integrate(*body, responses[body->ID], *body->Properties);
             }
         }
 
@@ -232,15 +218,12 @@ namespace foundry::fixes
     void StepPhysicsInFrameTime(HookGroup& hooks)
     {
         constexpr std::array Sites = { UpdateWorld, BodyDamping, AngularLimit, LinearLimit, CountRest, JointGap, JointReturn, FirstLow, FirstHigh, NextLow, NextHigh, ContactReach, FirstLookAhead, NextLookAhead };
-        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "the dynamics' step", Sites))
+        if (!black::PhysicsWorld::Integrate || !game::Present(game::CodeSearch(*GetRunner().Machine), "the dynamics' step", Sites))
         {
             return;
         }
         hooks.HookInstruction(UpdateWorld.Address, &StepWorld);
-        hooks.HookInstruction(BodyDamping.Address, &Damp);
-        hooks.HookInstruction(AngularLimit.Address, &Scale<1>);
-        hooks.HookInstruction(LinearLimit.Address, &Scale<1>);
-        hooks.HookInstruction(CountRest.Address, &OnCountRest);
+        hooks.HookFunction(black::PhysicsWorld::Integrate, &IntegrateBodies);
         hooks.HookInstruction(JointGap.Address, &CloseGap);
         hooks.HookInstruction(JointReturn.Address, &ReturnWithinLimits);
         hooks.HookInstruction(FirstLow.Address, &Scale<0>);

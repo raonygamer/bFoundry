@@ -22,6 +22,27 @@ namespace black
     /// Three spatial components and the fourth word kept with the world's gravity.
     using Vector4 = std::array<float, 4>;
 
+    /// Local properties read through the body at +0x5C by the integration pass.
+    ///
+    /// @note 0x77A68–0x77D82 rotate the principal moments into world space.
+    ///       0x77D85–0x77ED7 apply the two damping coefficients and speed limits.
+    struct BodyProperties
+    {
+        Vector3 InverseInertia; ///< Reciprocal principal moments in the body frame.
+        Padding<4> UnknownC;    ///< Fourth word of the principal axes.
+        float InverseMass;      ///< Copied to the world tensor at 0x77D8E.
+        float AngularWeight;    ///< Scales rotation in the test for rest.
+        float LinearLimit;      ///< Translation limit per console step.
+        float AngularLimit;     ///< Rotation limit per console step.
+        float LinearDamping;    ///< Fraction of translation lost per console step.
+        float AngularDamping;   ///< Fraction of rotation lost per console step.
+    };
+
+    static_assert(sizeof(BodyProperties) == 0x28 && offsetof(BodyProperties, InverseMass) == 0x10);
+
+    /// World that supplies gravity and owns each active body.
+    struct PhysicsWorld;
+
     /// One linked body with movement expressed per solver step.
     struct FOUNDRY_API PhysicsBody
     {
@@ -30,13 +51,23 @@ namespace black
         std::uint32_t ID;    ///< Body identifier in the current world.
         /// Per step, as is Angular: the world's integration does not divide by the step.
         Vector3 Linear;
-        GPointer<PhysicsBody> Next;     ///< Next body or the world's BodyListEnd sentinel.
-        Vector3 Angular;                ///< Rotation per solver step.
-        Padding<0x8C - 0x3C> Unknown3C; ///< Inertia and material data.
-        std::uint32_t Flags;            ///< Bit 2 includes the body in joint solving at 0x77593.
-        Vector3 Impulse;                ///< Change of motion including one step of gravity.
-        float ImpulseSquared;           ///< Squared magnitude scaled by the square of the step ratio.
-        Vector3 Motion;                 ///< Per-step movement carried over by the integrator.
+        GPointer<PhysicsBody> Next;          ///< Next body or the world's BodyListEnd sentinel.
+        Vector3 Angular;                     ///< Rotation per solver step.
+        Padding<4> Unknown3C;                ///< Fourth word preserved by the angular store at 0x77F31.
+        Vector3 AxisX;                       ///< Rotated first local axis.
+        GPointer<PhysicsWorld> World;        ///< Owner of the response pool at 0x77920.
+        Vector3 AxisY;                       ///< Rotated second local axis.
+        GPointer<BodyProperties> Properties; ///< Mass and motion coefficients.
+        Vector3 AxisZ;                       ///< Rotated third local axis.
+        Padding<4> Unknown6C;                ///< Word following the third axis.
+        Vector3 InverseInertiaX;             ///< XX, XY and XZ entries of the symmetric world tensor.
+        float InverseMass;                   ///< Reciprocal mass carried beside the tensor.
+        Vector3 InverseInertiaTail;          ///< Remaining entries in title order, ZZ, YY and YZ.
+        std::uint32_t Flags;                 ///< Bit 2 includes the body in joint solving at 0x77593.
+        Vector3 Impulse;                     ///< Change of motion including one step of gravity.
+        float ImpulseSquared;                ///< Previous weighted squared motion compared at 0x77EE4.
+        Vector3 Motion;                      ///< Angular increment consumed by integration.
+        std::uint32_t RestCount;             ///< Eligible steps accumulated below the motion threshold.
 
         /// Adapts movement to a different step length, scaling gravity with its square.
         ///
@@ -46,6 +77,9 @@ namespace black
     };
 
     static_assert(offsetof(PhysicsBody, Linear) == 0x20 && offsetof(PhysicsBody, Next) == 0x2C);
+    static_assert(offsetof(PhysicsBody, World) == 0x4C && offsetof(PhysicsBody, Properties) == 0x5C);
+    static_assert(offsetof(PhysicsBody, InverseInertiaX) == 0x70 && offsetof(PhysicsBody, InverseInertiaTail) == 0x80);
+    static_assert(sizeof(PhysicsBody) == 0xB0 && offsetof(PhysicsBody, RestCount) == 0xAC);
     static_assert(offsetof(PhysicsBody, Impulse) == 0x90 && offsetof(PhysicsBody, Motion) == 0xA0);
 
     /// One contact before the solver converts its points to body-relative coordinates at 0x7AFE0.
@@ -111,8 +145,9 @@ namespace black
         Vector4 GravityStep;
         /// The seconds of a step, and its inverse.
         float Step;
-        float Rate;                        ///< Number of solver steps per second.
-        Padding<0x390 - 0x388> Unknown388; ///< Unmapped bytes before RestLimit.
+        float Rate;              ///< Number of solver steps per second.
+        Padding<4> Unknown388;   ///< Word following the step frequency.
+        std::uint32_t RestSteps; ///< Maximum steps toward rest at 0x77EEF.
         /// Threshold for counting a body toward rest.
         ///
         /// @note The rest test compares motion against it at 0x77ED7, then loads the previous value at 0x77EDC.
@@ -120,8 +155,9 @@ namespace black
         Padding<4> Unknown394;    ///< Storage before solver parameters.
         std::uint32_t Iterations; ///< Number of passes loaded at 0x76F3E.
 
-        /// Each solve takes the world in ECX and returns to the common integration path.
+        /// The constraint and integration passes all take the world in ECX.
         using Solve = void(InRegister<bjit::guest::Register::ECX, GPointer<PhysicsWorld>>);
+        static GFunction<Solve>::Resolved Integrate;     ///< Advances the entire active body list.
         static GFunction<Solve>::Resolved SolveContacts; ///< Contact rows only.
         static GFunction<Solve>::Resolved SolveJoints;   ///< Joint rows only.
         static GFunction<Solve>::Resolved SolveCombined; ///< Contacts then joints on every pass.

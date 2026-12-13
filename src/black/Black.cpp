@@ -78,10 +78,12 @@ namespace black
     constinit GPointer<float>::Resolved GameTimer::RetailStep = { "GameTimer::retailStep", 0x002F3A38 };
     constinit decltype(PhysicsAssembly::Construct) PhysicsAssembly::Construct = { "PhysicsAssembly::construct", Cdecl, { 0x0007BC40, "83 EC 08 8B 4C 24 10 8B 44 24 0C 51 8D 54" } };
     constinit decltype(PhysicsAssembly::Wake) PhysicsAssembly::Wake = { "PhysicsAssembly::wake", Cdecl, { 0x0007BF20, "55 57 8B F9 8B 47 08 33 ED 85 C0 76 3E 53" } };
+    /// @note 0x75698 passes the world in ECX. Its list walker calls 0x77910 once per body until +0x270.
+    constinit decltype(PhysicsWorld::Integrate) PhysicsWorld::Integrate = { "PhysicsWorld::integrate", Cdecl, { { 0x00076860 }, "56 8B B1 9C 02 00 00 57 8D B9 70 02 00 00 8B FF 8B CE E8 99 10 00 00 8B 76 2C 3B F7 75 F2 5F 5E C3" } };
     /// @note The dispatcher at 0x7565C passes the world in ECX to one of three loops, all returning at 0x75696.
-    constinit decltype(PhysicsWorld::SolveContacts) PhysicsWorld::SolveContacts = { "PhysicsWorld::solveContacts", Cdecl, { 0x00076890, "55 8B EC 83 EC 14 8B 41 0C 8B 51 08 89 45 EC 8B 41 30 8B 89 98 03 00 00" } };
-    constinit decltype(PhysicsWorld::SolveJoints) PhysicsWorld::SolveJoints = { "PhysicsWorld::solveJoints", Cdecl, { 0x00076BD0, "55 8B EC 83 EC 14 8B 41 10 8B 51 08 89 45 EC 8B 41 38 8B 89 98 03 00 00" } };
-    constinit decltype(PhysicsWorld::SolveCombined) PhysicsWorld::SolveCombined = { "PhysicsWorld::solveCombined", Cdecl, { 0x00076F20, "55 8B EC 83 EC 1C 8B 41 0C 8B 51 10 89 45 E4 8B 41 08 89 55 F0 8B 51 30 89 45 EC 8B 41 38 8B 89 98 03 00 00" } };
+    constinit decltype(PhysicsWorld::SolveContacts) PhysicsWorld::SolveContacts = { "PhysicsWorld::solveContacts", Cdecl, { { 0x00076890 }, "55 8B EC 83 EC 14 8B 41 0C 8B 51 08 89 45 EC 8B 41 30 8B 89 98 03 00 00" } };
+    constinit decltype(PhysicsWorld::SolveJoints) PhysicsWorld::SolveJoints = { "PhysicsWorld::solveJoints", Cdecl, { { 0x00076BD0 }, "55 8B EC 83 EC 14 8B 41 10 8B 51 08 89 45 EC 8B 41 38 8B 89 98 03 00 00" } };
+    constinit decltype(PhysicsWorld::SolveCombined) PhysicsWorld::SolveCombined = { "PhysicsWorld::solveCombined", Cdecl, { { 0x00076F20 }, "55 8B EC 83 EC 1C 8B 41 0C 8B 51 10 89 45 E4 8B 41 08 89 55 F0 8B 51 30 89 45 EC 8B 41 38 8B 89 98 03 00 00" } };
     constinit decltype(PhysicsSolver::Attach) PhysicsSolver::Attach = { "PhysicsSolver::attach", Stdcall, { 0x0007C530, "83 EC 1C 53 8B 5C 24 24 8B 43 08 55 56 8B" } };
     constinit decltype(PhysicsSolver::Detach) PhysicsSolver::Detach = { "PhysicsSolver::detach", Stdcall, { 0x0007D580, "83 EC 08 8B 44 24 0C 53 55 56 57 8B 38 8B" } };
     constinit decltype(ShapeMethods::Box) ShapeMethods::Box = { "ShapeMethods::box", 0x0029811C };
@@ -434,6 +436,7 @@ namespace black
             &ProcessHeap::Current,
             &PhysicsAssembly::Construct,
             &PhysicsAssembly::Wake,
+            &PhysicsWorld::Integrate,
             &PhysicsWorld::SolveContacts,
             &PhysicsWorld::SolveJoints,
             &PhysicsWorld::SolveCombined,
