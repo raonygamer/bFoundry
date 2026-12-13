@@ -20,6 +20,12 @@ Use Up and Down or click a thread. PENDING beside H and an address means the thr
 
 GO TO ADDRESS accepts a hexadecimal guest address. Press Enter to show the code there or Escape to cancel entry. Click an instruction to toggle a breakpoint for all threads. FOLLOW restores the view at EIP. The amber register values changed since the preceding stop on that thread.
 
+The right column has three views.
+
+- SIMD shows XMM in hexadecimal, highest lane first. ST rows show the x87 values and their physical MMX aliases.
+- MEMORY reads seven words starting at the paused ESP. Select a stack slot or enter a guest address to watch a word independently of the stack. Click a watch to remove it. The values show the same four bytes as hexadecimal and as a float. A mark highlights recent changes. Other threads can still write these addresses.
+- BLOCKS captures the current dispatch entries in address order. ORIG marks guest code reached through `CallOriginal`. It focuses the translation containing the stopped host instruction when available. Scroll over the list or use the arrows. Select a block to disassemble it. INVALIDATE ENTRY retires translations covering that address, so future calls translate it again. Code already executing can finish. Use REFRESH to see later translations.
+
 ## SETTINGS
 
 Open a category with Enter, controller Confirm or a click. Left and right adjust the selected value. You can also click the left or right half of a value between arrows. Monitor changes await Apply. Defaults and rebinding use their page's own handlers. Leaving a page calls its save and release callback, including when closing F7. The list comes from the runtime option catalog and includes registered mod pages.

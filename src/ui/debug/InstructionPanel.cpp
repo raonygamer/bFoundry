@@ -1,6 +1,7 @@
 #include "InstructionPanel.hpp"
 
 #include <foundry/Logger.hpp>
+#include <foundry/Runtime.hpp>
 #include <foundry/input/desktop/DesktopKeys.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
 #include <foundry/ui/scene/components/RulerTicks.hpp>
@@ -20,12 +21,7 @@ namespace foundry::ui::debug
     {
         /// Instructions per second available to the host controls.
         constexpr std::array<std::uint32_t, 6> Rates = { 1, 10, 100, 1000, 10000, 100000 };
-        constexpr Colour Ink = RGBA(164, 202, 180);   ///< Default front end text.
-        constexpr Colour White = RGBA(243, 244, 240); ///< Current selection.
-        constexpr Colour Faint = RGBA(101, 136, 120); ///< Secondary details.
-        constexpr Colour Amber = RGBA(239, 197, 120); ///< Changed values and active stops.
-        constexpr float Row = 29.f;                   ///< Distance between controls in logical units.
-        constexpr std::size_t Page = 5;               ///< Visible threads at once.
+        constexpr std::size_t Page = 5; ///< Visible threads at once.
 
         /// @param status Current execution mode.
         /// @return Compact label for a thread row.
@@ -141,7 +137,18 @@ namespace foundry::ui::debug
             {
                 Address target = 0;
                 std::from_chars(editing->data(), editing->data() + editing->size(), target, 16);
-                location = target;
+                if (enteringWatch)
+                {
+                    Pin(target);
+                }
+                else
+                {
+                    location = target;
+                    if (detail == Detail::Blocks)
+                    {
+                        CaptureBlocks(target);
+                    }
+                }
                 editing.reset();
             }
             else if (key == Backspace && !editing->empty())
@@ -209,7 +216,11 @@ namespace foundry::ui::debug
         }
         else if (visible && event.Type == Kind::Wheel)
         {
-            if (event.Scroll < 0 && firstThread + Page < threads.size())
+            if (detail == Detail::Blocks && pointer.X >= 832.f)
+            {
+                ScrollBlocks(event.Scroll);
+            }
+            else if (event.Scroll < 0 && firstThread + Page < threads.size())
             {
                 firstThread++;
             }
@@ -375,6 +386,7 @@ namespace foundry::ui::debug
         painter.Rectangle({ 832.f, 126.f, 1.f, 522.f }, Faint);
         Code(painter);
         Registers(painter);
+        Details(painter);
         painter.Rectangle({ 48.f, size.Y - 65.f, size.X - 88.f, 1.f }, Faint);
         painter.Text(message.empty() ? "Select an instruction to toggle a breakpoint. Pending threads stop when they return to guest code." : message, { 48.f, size.Y - 51.f }, 18.f, Ink);
     }
@@ -387,17 +399,24 @@ namespace foundry::ui::debug
             location.reset();
             editing.reset();
         });
-        Control(painter, { 648, 122, 170, Row }, editing ? "0x" + *editing + "_" : "GO TO ADDRESS", [this]
+        Control(painter, { 648, 122, 170, Row }, editing && !enteringWatch ? "0x" + *editing + "_" : "GO TO ADDRESS", [this]
         {
+            enteringWatch = false;
             editing.emplace();
-        }, editing.has_value());
+        }, editing.has_value() && !enteringWatch);
         Address address = location.value_or(snapshot ? snapshot->Registers.EIP : 0);
         if (!address)
         {
             painter.Text("Pause a thread or enter a code address.", { 384, 163 }, 18.f, Faint);
             return;
         }
-        for (int index = 0; index < 16; ++index)
+        if (const auto symbol = GetRuntime().GetSymbols().At(address))
+        {
+            painter.PushClip({ 380.f, 594.f, 438.f, Row });
+            painter.Text(symbol->GetName(), { 382.f, 597.f }, 18.f, Amber);
+            painter.PopClip();
+        }
+        for (int index = 0; index < 15; ++index)
         {
             const float y = 159.f + static_cast<float>(index) * Row;
             const auto instruction = machine.Disassemble(address);
@@ -426,8 +445,6 @@ namespace foundry::ui::debug
     void InstructionPanel::Registers(Painter& painter)
     {
         painter.Text("REGISTERS", { 48.f, 354.f }, 19.f, White);
-        painter.Text("SSE   /   XMM  3..0", { 852.f, 127.f }, 19.f, White);
-        painter.Text("X87   /   MMX", { 852.f, 392.f }, 19.f, White);
         if (!snapshot)
         {
             painter.Text("Awaiting a stop", { 48, 389 }, 18.f, Ink);
@@ -444,11 +461,46 @@ namespace foundry::ui::debug
             painter.Text(std::format("{:08X}", value), { 330.f, y }, 19.f, previous && previous->Registers.*member != value ? Amber : White, TextAlign::Right);
             y += 26.f;
         }
+    }
+
+    void InstructionPanel::Details(Painter& painter)
+    {
+        const auto tab = [&](float left, std::string_view label, Detail tool)
+        {
+            Control(painter, { left, 122, 117, Row }, label, [this, tool]
+            {
+                detail = tool;
+                editing.reset();
+                if (detail == Detail::Blocks)
+                {
+                    CaptureBlocks(location.value_or(snapshot ? snapshot->Registers.EIP : 0));
+                }
+            }, detail == tool);
+        };
+        tab(851, "SIMD", Detail::Vectors);
+        tab(980, "MEMORY", Detail::Memory);
+        tab(1109, "BLOCKS", Detail::Blocks);
+        if (detail == Detail::Memory)
+        {
+            Memory(painter);
+            return;
+        }
+        if (detail == Detail::Blocks)
+        {
+            Blocks(painter);
+            return;
+        }
+        if (!snapshot)
+        {
+            return;
+        }
+        const auto& state = *snapshot;
+        painter.Text("X87   /   MMX", { 852.f, 392.f }, 19.f, White);
         for (std::size_t index = 0; index < 8; index++)
         {
             const auto& word = state.XMM[index].U32;
             const bool changed = previous && !std::ranges::equal(state.XMM[index].U8, previous->XMM[index].U8);
-            painter.Text(std::format("{}  {:08X} {:08X} {:08X} {:08X}", index, word[3], word[2], word[1], word[0]), { 852.f, 160.f + 25.f * static_cast<float>(index) }, 18.f, changed ? Amber : Ink);
+            painter.Text(std::format("X{} {:08X} {:08X} {:08X} {:08X}", index, word[3], word[2], word[1], word[0]), { 852.f, 160.f + 25.f * static_cast<float>(index) }, 18.f, changed ? Amber : Ink);
             const auto physical = ((state.FPUStatus >> 11) + index) % 8;
             std::string line = std::format("ST{} / MM{}   ", index, physical);
             if (state.FPUTags & (1u << physical))

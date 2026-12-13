@@ -256,6 +256,7 @@ add_library(bFoundry SHARED
     src/ui/animation/SelectorLayout.cpp
     src/ui/debug/DebugOverlay.cpp
     src/ui/debug/InstructionPanel.cpp
+    src/ui/debug/InstructionDetails.cpp
     src/ui/debug/LogOverlays.cpp
     src/ui/debug/LogStyle.cpp
     src/ui/mods/ModCatalog.cpp

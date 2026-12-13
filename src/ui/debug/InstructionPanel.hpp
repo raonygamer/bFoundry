@@ -31,6 +31,28 @@ namespace foundry::ui::debug
         void Open();
 
     private:
+        static constexpr scene::Colour Ink = scene::RGBA(164, 202, 180);   ///< Default front end text.
+        static constexpr scene::Colour White = scene::RGBA(243, 244, 240); ///< Current selection.
+        static constexpr scene::Colour Faint = scene::RGBA(101, 136, 120); ///< Secondary details.
+        static constexpr scene::Colour Amber = scene::RGBA(239, 197, 120); ///< Changed values and active stops.
+        static constexpr float Row = 29.f;                                 ///< Distance between controls in logical units.
+
+        /// Detail column alongside the selected thread and its code.
+        enum class Detail
+        {
+            Vectors, ///< XMM and floating-point registers.
+            Memory,  ///< Stack slots and pinned addresses.
+            Blocks   ///< Dispatchable translations.
+        };
+
+        /// Live word pinned by the user.
+        struct Watch
+        {
+            bjit::guest::Address Address;                  ///< Start of four bytes in guest memory.
+            std::optional<std::uint32_t> Value;            ///< Last successful read, absent when unmapped.
+            std::chrono::steady_clock::time_point Changed; ///< Time of the most recent change.
+        };
+
         /// Hit area of a visible control, retained until the next layout.
         struct Button
         {
@@ -66,6 +88,25 @@ namespace foundry::ui::debug
         /// @param painter Host-only drawing commands.
         void Registers(scene::Painter& painter);
 
+        /// @param painter Host-only drawing commands.
+        void Details(scene::Painter& painter);
+        /// @param painter Host-only drawing commands.
+        void Memory(scene::Painter& painter);
+        /// @param painter Host-only drawing commands.
+        void Blocks(scene::Painter& painter);
+        /// @param address Guest word to pin.
+        void Pin(bjit::guest::Address address);
+        /// @param address First entry to seek in a newly captured list.
+        void CaptureBlocks(bjit::guest::Address address);
+        /// @param direction Positive to scroll towards lower addresses, negative to scroll forwards.
+        void ScrollBlocks(float direction);
+
+        Detail detail = Detail::Vectors;                    ///< Selected tool.
+        bool enteringWatch = false;                         ///< Hex entry targets the watch list instead of disassembly.
+        std::vector<Watch> watches;                         ///< Pinned addresses, independent of the selected thread.
+        std::vector<bjit::guest::Translation> blocks;       ///< Snapshot taken only on request.
+        std::size_t firstBlock = 0;                         ///< First visible translation.
+        std::optional<std::size_t> selectedBlock;           ///< Entry chosen from the snapshot.
         bjit::guest::Machine& machine;                      ///< Instruction decoder and code metadata.
         bjit::guest::Debugger& debugger;                    ///< Machine-owned execution controller.
         runner::platform::Window& window;                   ///< Main-thread event source.
