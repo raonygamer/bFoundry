@@ -15,6 +15,12 @@ namespace foundry::mods
     {
         namespace fs = std::filesystem;
 
+        /// Adds eligible host packages from one level of a directory tree.
+        ///
+        /// @param root Directory containing package folders.
+        /// @param bundled Whether the scanned copies ship with bRunner.
+        /// @param runtime Runtime whose identity and superseded packages are excluded.
+        /// @param versions Destination grouping all acceptable copies by UUID.
         void Scan(const fs::path& root, bool bundled, const Manifest& runtime, std::map<std::string, std::vector<InstalledMod>>& versions)
         {
             std::error_code error;

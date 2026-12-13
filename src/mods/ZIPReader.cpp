@@ -11,8 +11,10 @@ namespace foundry::mods
 {
     namespace
     {
-        // Names Windows keeps for devices, which no package may hold, whatever system it is
-        // extracted on, as mods are shared between them.
+        /// Checks a path component against Windows device names on every host.
+        ///
+        /// @param name Single filename component from a portable package.
+        /// @return True for reserved names even with an extension.
         bool IsReserved(std::string name)
         {
             name.resize(std::min(name.find('.'), name.size()));
@@ -36,6 +38,12 @@ namespace foundry::mods
             return (suffix.size() == 1 && std::isdigit(static_cast<unsigned char>(suffix[0]))) || suffix == "\xc2\xb9" || suffix == "\xc2\xb2" || suffix == "\xc2\xb3";
         }
 
+        /// Appends a sequential decompressed chunk, ignoring the callback offset.
+        ///
+        /// @param file Output file stream supplied to the extractor.
+        /// @param buffer Borrowed bytes for this callback.
+        /// @param size Chunk size in bytes.
+        /// @return Bytes written or zero on stream failure.
         std::size_t Write(void* file, std::uint64_t, const void* buffer, std::size_t size)
         {
             auto& output = *static_cast<std::ofstream*>(file);
@@ -44,9 +52,10 @@ namespace foundry::mods
         }
     }
 
+    /// Native ZIP state hidden from mod headers.
     struct ZIPReader::Archive
     {
-        mz_zip_archive ZIP = {};
+        mz_zip_archive ZIP = {}; ///< Decoder bound to the owning reader through its read callback.
     };
 
     ZIPReader::ZIPReader(const std::filesystem::path& archivePath) :

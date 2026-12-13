@@ -26,7 +26,7 @@ namespace foundry
 {
     namespace
     {
-        Runtime* Current = nullptr;
+        Runtime* Current = nullptr; ///< Runtime published before mods start, valid through their Stop callbacks.
     }
 
     Runtime& GetRuntime() noexcept

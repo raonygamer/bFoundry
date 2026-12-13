@@ -9,8 +9,12 @@ namespace foundry::hooks
 {
     namespace
     {
-        // Runs a hook, which returns at once where a call it makes into the title does not
-        // return: the thread goes on where the title went.
+        /// Invokes a hook, leaving execution where the title resumed if a nested title call never returned.
+        ///
+        /// @tparam Context Instruction context or title call frame.
+        /// @tparam Hook Callback accepting a reference to the context.
+        /// @param context Live state for this invocation.
+        /// @param hook Installed handler, whose TitleCallEnded is consumed here.
         template <typename Context, typename Hook>
         void RunHook(Context& context, const Hook& hook)
         {

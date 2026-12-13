@@ -15,61 +15,65 @@
 
 namespace foundry::mods
 {
-    // Another mod a mod needs, by its "id" or "uuid", in the versions it accepts. An optional
-    // one need not be installed, but must be in those versions where it is.
+    /// Another mod a mod needs, by its "id" or "uuid", in the versions it accepts. An optional one need not be
+    /// installed, but must be in those versions where it is.
     struct Dependency
     {
-        std::string Reference;
-        VersionRange Versions;
-        bool Optional = false;
+        std::string Reference; ///< Named ID or normalized UUID of the required package.
+        VersionRange Versions; ///< Releases satisfying this dependency.
+        bool Optional = false; ///< Permits absence while retaining the version constraint if present.
     };
 
-    // When a mod runs: always, or only in a level's gameplay or only in the front end, where
-    // it starts as the game enters it and stops as it leaves.
+    /// Game phase in which an enabled mod should run.
     enum class ModActivation : std::uint8_t
     {
-        Always,
-        Gameplay,
-        FrontEnd
+        Always,   ///< Run independently of the game's phase.
+        Gameplay, ///< Start on entering gameplay and stop on leaving it.
+        FrontEnd  ///< Start outside gameplay and stop on entering a mission.
     };
 
-    // A mod's mod.json, which its build makes from its mod.json.in. Its properties are
-    // snake_case; "executables" names the package's library for each system it is built for,
-    // by the system's name: "linux" or "windows".
+    /// A mod's mod.json, which its build makes from its mod.json.in. Its properties are snake_case; "executables"
+    /// names the package's library for each system it is built for, by the system's name: "linux" or "windows".
     struct FOUNDRY_API Manifest
     {
-        // A lowercase name of letters, digits and single hyphens.
+        /// Lowercase letters, digits and single hyphens starting with a letter, empty for legacy UUID-only
+        /// manifests.
         std::string ID;
-        // Lowercase.
+        /// Normalized lowercase identity shared by all package versions.
         std::string UUID;
-        std::string Name;
-        std::string Author;
-        std::string Description;
-        std::string VersionText;
-        ModVersion Version;
-        // The mod ABI it is built for: ModABIVersion for the mods the runtime loads.
+        std::string Name;        ///< Display label in the MODS list.
+        std::string Author;      ///< Creator credit from the package.
+        std::string Description; ///< Summary shown to the player.
+        std::string VersionText; ///< Exact version spelling used when pinning an installation.
+        ModVersion Version;      ///< Parsed version for ordering and dependency checks.
+        /// The mod ABI it is built for: ModABIVersion for the mods the runtime loads.
         std::uint32_t APIVersion = 0;
-        // The library's file in the package, by system.
+        /// The library's file in the package, by system.
         std::map<std::string, std::string> Executables;
-        std::vector<Dependency> Dependencies;
-        // A runtime's: the UUIDs of mods it took the place of, which are not loaded.
+        std::vector<Dependency> Dependencies; ///< Version constraints on the runtime and other mods.
+        /// A runtime's: the UUIDs of mods it took the place of, which are not loaded.
         std::vector<std::string> Supersedes;
-        bool IsRuntime = false;
-        // Loaded whatever the user chose, as what other mods need.
+        bool IsRuntime = false; ///< Marks the runtime loaded by bRunner itself.
+        /// Loaded whatever the user chose, as what other mods need.
         bool AlwaysActive = false;
-        // Loaded unless the user turned it off.
+        /// Loaded unless the user turned it off.
         bool DefaultEnabled = false;
-        // Started and stopped as the user turns it on and off while the game runs, its
-        // library closed once stopped: see ModModule::Stop.
+        /// Started and stopped as the user turns it on and off while the game runs, its library closed once
+        /// stopped: see ModModule::Stop.
         bool Reloadable = false;
-        // "activation": "always", "gameplay" or "frontend"; other than always only for a
-        // reloadable mod, which can start and stop as the game changes.
+        /// "activation": "always", "gameplay" or "frontend"; other than always only for a reloadable mod, which
+        /// can start and stop as the game changes.
         ModActivation Activation = ModActivation::Always;
 
-        // Reads the manifest at path, or says what is wrong with it.
+        /// Checks a schema version 1 manifest, including identities, versions and package filenames.
+        ///
+        /// @param path Path to the package's mod.json.
+        /// @return Validated metadata or the reason reading or validation failed.
         static std::expected<Manifest, std::string> Read(const std::filesystem::path& path);
 
-        // The package's library for this system, or none where it is not built for it.
+        /// Looks up the current host in the executable map.
+        ///
+        /// @return Package-local filename or no value without a build for this system.
         std::optional<std::string> GetExecutable() const;
     };
 }

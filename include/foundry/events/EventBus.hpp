@@ -36,6 +36,7 @@ namespace foundry::events
         class FOUNDRY_API Subscription
         {
         public:
+            /// Creates an empty subscription that can receive a handler by move assignment.
             Subscription() = default;
             /// Takes over @p other's subscription, leaving @p other empty.
             ///
@@ -79,6 +80,9 @@ namespace foundry::events
             std::uint64_t id = 0;    ///< The handler's number on the bus, or 0 once empty.
         };
 
+        /// Starts with no handlers.
+        ///
+        /// @note Keep the bus alive until all subscriptions have been reset or destroyed.
         EventBus() = default;
         /// Not copyable: subscriptions point at their bus.
         EventBus(const EventBus&) = delete;

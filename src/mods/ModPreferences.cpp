@@ -12,6 +12,10 @@ namespace foundry::mods
 {
     namespace
     {
+        /// Normalizes a key for storage.
+        ///
+        /// @param text UUID as read or supplied by the caller.
+        /// @return The lowercase spelling.
         std::string Lowercase(std::string text)
         {
             std::ranges::transform(text, text.begin(), [](unsigned char c)

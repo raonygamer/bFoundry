@@ -9,35 +9,58 @@
 #include <mutex>
 #include <vector>
 
+/// Registration and teardown of title hooks owned by individual modules.
 namespace foundry::hooks
 {
-    // One owner's hooks, the runtime's or a mod's, placed through the runner's bJIT and
-    // removed as it is destroyed: so that what a fix or a mod changes in the title's code
-    // goes when it stops. Destroyed once the title has stopped, or before it runs.
+    /// Keeps the runtime's or one mod's hooks together so they leave the title when their owner stops.
+    ///
+    /// @note The machine must outlive this group. After removal, wait for active hooks before unloading their code.
     class FOUNDRY_API OwnedHookGroup final : public HookGroup
     {
     public:
+        /// Starts a group without installing any hooks.
+        ///
+        /// @param guestMachine Machine whose hook manager owns the registrations.
         explicit OwnedHookGroup(bjit::guest::Machine& guestMachine) noexcept :
             machine(guestMachine)
         {
         }
 
-        // Removes the group's hooks.
+        /// Removes hooks in reverse order of registration.
         ~OwnedHookGroup() override;
+        /// Keeps responsibility for removal with a single group.
         OwnedHookGroup(const OwnedHookGroup&) = delete;
+        /// Keeps responsibility for removal with a single group.
         OwnedHookGroup& operator=(const OwnedHookGroup&) = delete;
 
         using HookGroup::HookFunction;
         using HookGroup::HookInstruction;
         using HookGroup::HookReturn;
 
+        /// Intercepts execution at an instruction until the owner stops.
+        ///
+        /// @param address Guest instruction or function entry in the running release.
+        /// @param hook Callback invoked with the live instruction context.
         void HookInstruction(bjit::guest::Address address, bjit::hook::InstructionHook hook) override;
+        /// Replaces a title function and retains the registration for teardown.
+        ///
+        /// @param address Guest instruction or function entry in the running release.
+        /// @param function Replacement that reads arguments and sets the title's result.
+        /// @param convention Title calling convention used to build the call frame.
+        /// @param argumentCount Number of argument words in the binding.
+        /// @param traits Machine state and title memory access required by the replacement.
         void HookFunction(bjit::guest::Address address, bjit::guest::HostFunction function, bjit::guest::CallingConvention convention, std::uint32_t argumentCount, bjit::guest::BindingTraits traits) override;
+        /// Observes a title function's return until the owner stops.
+        ///
+        /// @param address Guest instruction or function entry in the running release.
+        /// @param after Callback observing the call frame after the original function returns.
+        /// @param convention Title calling convention used to build the call frame.
+        /// @param argumentCount Number of argument words in the binding.
         void HookReturn(bjit::guest::Address address, bjit::guest::HostFunction after, bjit::guest::CallingConvention convention, std::uint32_t argumentCount) override;
 
     private:
-        bjit::guest::Machine& machine;
-        std::mutex mutex;
-        std::vector<bjit::hook::ID> hooks;
+        bjit::guest::Machine& machine;     ///< Supplies the hook manager through the group's destruction.
+        std::mutex mutex;                  ///< Serializes recording registrations made by different threads.
+        std::vector<bjit::hook::ID> hooks; ///< Registration IDs in installation order.
     };
 }

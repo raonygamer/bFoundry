@@ -18,32 +18,48 @@ namespace bjit::guest
 
 namespace foundry
 {
-    // The game's symbols, each found at once by its name or its address while anyone holds
-    // it. The runtime makes it first, and it finds the game's functions in namespace black,
-    // each where the game's code shows it is there, and names and holds those it finds as
-    // they are named there; mods look them up, and name what they find themselves for each
-    // other, holding what they name for as long as they offer it. A name and an address are
-    // each one symbol's at a time. Thread-safe; symbols may outlive it.
+    /// Thread-safe registry of title symbols by unique name and address.
+    ///
+    /// At startup the runtime names and holds entries from namespace black whose code checks pass. Mods may look
+    /// up those entries and define others for as long as they want to share them. Each name and address belongs
+    /// to one symbol at a time. Shared symbols may outlive the table.
     class FOUNDRY_API GSymbolTable
     {
     public:
-        // Binds the runtime's guest types to machine, then finds and names the game.
+        /// Binds the runtime guest types to the machine and registers the known title symbols.
+        ///
+        /// @param machine Machine running the title that remains alive for the runtime's calls.
         explicit GSymbolTable(bjit::guest::Machine& machine);
+        /// Keeps a single registry for this runtime.
         GSymbolTable(const GSymbolTable&) = delete;
+        /// Prevents replacement of a live registry.
         GSymbolTable& operator=(const GSymbolTable&) = delete;
 
-        // Names what is at address: the symbol so named, or the one held there already
-        // where it has that name, address and kind; otherwise null, where name is empty,
-        // address is 0, or either is another symbol's.
+        /// Shares an existing exact match or registers a new symbol until its last holder releases it.
+        ///
+        /// @param name Unique name to copy.
+        /// @param address Address in the running release.
+        /// @param kind Function or data classification.
+        /// @return Shared symbol or null for an empty name, zero address or conflicting definition.
         std::shared_ptr<GSymbol> Define(std::string_view name, bjit::guest::Address address, SymbolKind kind);
 
-        // The symbol named name, or null.
+        /// Acquires a symbol by name.
+        ///
+        /// @param name Exact lookup key.
+        /// @return Shared symbol, or null for an unknown name.
         std::shared_ptr<GSymbol> Find(std::string_view name) const;
 
-        // The symbol at address, or null.
+        /// Acquires a symbol by location.
+        ///
+        /// @param address Address in the active release.
+        /// @return Shared symbol, or null for an unknown address.
         std::shared_ptr<GSymbol> At(bjit::guest::Address address) const;
 
-        // The function named name, or null.
+        /// Looks up a callable entry by name.
+        ///
+        /// @tparam Signature Signature matching the title calling convention.
+        /// @param name Exact symbol name.
+        /// @return Typed address or null if absent or a data symbol.
         template <typename Signature>
         GFunction<Signature> Function(std::string_view name) const
         {
@@ -55,9 +71,9 @@ namespace foundry
         struct Index;
         class Release;
 
-        // Shared with each symbol, whose last holder takes it out.
+        /// Lookup state shared with symbols so the last holder can withdraw an entry.
         std::shared_ptr<Index> index;
-        // The game's, which the runtime names.
+        /// Runtime's strong references to the symbols it found at startup.
         std::vector<std::shared_ptr<GSymbol>> game;
     };
 }

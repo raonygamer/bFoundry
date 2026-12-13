@@ -18,6 +18,7 @@ namespace foundry::events
     class FOUNDRY_API Event
     {
     public:
+        /// Destroys the concrete payload through an event pointer.
         virtual ~Event() = default;
 
         /// The name its handlers subscribed to.
@@ -26,6 +27,7 @@ namespace foundry::events
         virtual std::string_view GetName() const noexcept = 0;
 
     protected:
+        /// Leaves the event name and payload to the derived type.
         Event() = default;
         /// Copies the event, for its derived type's own copy.
         Event(const Event&) = default;

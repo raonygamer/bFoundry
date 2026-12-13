@@ -16,80 +16,133 @@
 
 namespace foundry
 {
+    /// Typed address of a callable title function.
+    ///
+    /// @tparam Signature Function type describing the result and argument locations.
     template <typename Signature>
     class GFunction;
 
-    // A parameter of a title function's signature that it takes in register Where rather
-    // than on the stack, as T: GFunction<R(InRegister<bjit::guest::Register::EAX, GPointer<const
-    // char>>, int)> is called as f(name, 1), the name in EAX and 1 pushed. Of 32 bits at
-    // most.
+    /// Marks a title parameter passed in a specified register.
+    ///
+    /// For example, call `GFunction<R(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, int)>` as
+    /// `f(name, 1)` to put the name in EAX and push 1.
+    ///
+    /// @tparam Where Title register carrying the argument.
+    /// @tparam T Argument type of at most 32 bits.
     template <bjit::guest::Register Where, typename T>
     struct InRegister
     {
+        /// Argument type seen by host callers.
         using Type = T;
-        static constexpr bjit::guest::Register Register = Where;
+        static constexpr bjit::guest::Register Register = Where; ///< Register used by the title for this argument.
     };
 
     namespace detail
     {
+        /// Identifies wrappers that carry a title address.
+        ///
+        /// @tparam T Candidate argument or result type.
         template <typename T>
         inline constexpr bool IsTitleAddress = false;
+        /// Recognizes a title data pointer.
+        ///
+        /// @tparam T Pointed-to type.
         template <typename T>
         inline constexpr bool IsTitleAddress<GPointer<T>> = true;
+        /// Recognizes a title code pointer.
+        ///
+        /// @tparam T Function signature.
         template <typename T>
         inline constexpr bool IsTitleAddress<GFunction<T>> = true;
 
-        // What a title function takes on its stack.
+        /// Type passed as one or two title stack words.
+        ///
+        /// @tparam T Candidate argument type.
         template <typename T>
         concept TitleArgument = IsTitleAddress<T> || ((std::is_integral_v<T> || std::is_enum_v<T>) && sizeof(T) <= 8) || std::same_as<T, float> || std::same_as<T, double>;
 
-        // What a title function returns in EAX, or EDX:EAX. Results in x87's ST(0) are not
-        // returned by bJIT's calls.
+        /// Type returned through EAX or the EDX and EAX pair, or void.
+        ///
+        /// bJIT calls do not return x87 ST(0) results.
+        ///
+        /// @tparam T Candidate result type.
         template <typename T>
         concept TitleResult = std::is_void_v<T> || IsTitleAddress<T> || ((std::is_integral_v<T> || std::is_enum_v<T>) && sizeof(T) <= 8);
 
-        // The 32-bit stack slots an argument takes.
+        /// Number of 32-bit stack slots occupied by one argument.
+        ///
+        /// @tparam T Unwrapped argument type.
         template <TitleArgument T>
         inline constexpr std::uint32_t ArgumentWords = (sizeof(T) + 3) / 4;
 
+        /// Tests whether a parameter explicitly designates a register.
+        ///
+        /// @tparam T Parameter as written in the title signature.
         template <typename T>
         inline constexpr bool IsInRegister = false;
+        /// Recognizes a register annotation.
+        ///
+        /// @tparam Where Register assigned by the signature.
+        /// @tparam T Argument value type.
         template <bjit::guest::Register Where, typename T>
         inline constexpr bool IsInRegister<InRegister<Where, T>> = true;
 
-        // A parameter of a title function's signature: an argument on the stack, or one in a
-        // register.
+        /// Stack argument or explicitly assigned register argument of at most one word.
+        ///
+        /// @tparam T Candidate signature parameter.
         template <typename T>
         concept TitleParameter = TitleArgument<T> || (IsInRegister<T> && TitleArgument<typename T::Type> && sizeof(typename T::Type) <= 4);
 
-        // What a parameter is passed as.
+        /// Selects the host argument type for a title parameter.
+        ///
+        /// @tparam T Parameter with any placement annotation.
         template <typename T>
         struct ParameterType
         {
+            /// Value type of a stack argument.
             using Type = T;
         };
 
+        /// Removes register placement from the host argument type.
+        ///
+        /// @tparam Where Register used for the title call.
+        /// @tparam T Underlying value type.
         template <bjit::guest::Register Where, typename T>
         struct ParameterType<InRegister<Where, T>>
         {
+            /// Value passed to host code without the register annotation.
             using Type = T;
         };
 
+        /// Host value type corresponding to a title parameter.
+        ///
+        /// @tparam T Parameter as written in the title signature.
         template <typename T>
         using ParameterOf = typename ParameterType<T>::Type;
 
-        // The 32-bit stack slots a parameter takes: none in a register.
+        /// Stack slots required by a parameter, zero for explicit registers.
+        ///
+        /// @tparam T Parameter with its placement annotation.
         template <TitleParameter T>
         inline constexpr std::uint32_t StackWords = IsInRegister<T> ? 0 : ArgumentWords<ParameterOf<T>>;
 
-        // Of the parameters, those in registers.
+        /// Number of explicit register assignments needed for a title call.
+        ///
+        /// @tparam Parameters Parameters of the title signature.
         template <TitleParameter... Parameters>
         inline constexpr std::size_t RegisterCount = (std::size_t{ 0 } + ... + (IsInRegister<Parameters> ? 1 : 0));
 
-        // The stack slots the parameters take.
+        /// Total argument words to put on the title stack.
+        ///
+        /// @tparam Parameters Parameters of the title signature.
         template <TitleParameter... Parameters>
         inline constexpr std::uint32_t StackWordCount = (std::uint32_t{ 0 } + ... + StackWords<Parameters>);
 
+        /// Encodes an argument as title words, preserving floating-point bits and 32-bit addresses.
+        ///
+        /// @tparam T Unwrapped argument type.
+        /// @param value Value to pass to the title.
+        /// @return Packed bits with the first word in the low half.
         template <TitleArgument T>
         constexpr std::uint64_t PackArgument(T value) noexcept
         {
@@ -111,7 +164,11 @@ namespace foundry
             }
         }
 
-        // An argument from its packed words.
+        /// Reconstructs a host value from packed title words.
+        ///
+        /// @tparam T Unwrapped argument type.
+        /// @param value Packed words with the first argument word in the low half.
+        /// @return Decoded argument, using only the low byte for a boolean.
         template <TitleArgument T>
         T UnpackArgument(std::uint64_t value) noexcept
         {
@@ -137,6 +194,11 @@ namespace foundry
             }
         }
 
+        /// Decodes a title result from EAX or the EDX and EAX pair.
+        ///
+        /// @tparam T Non-void result type.
+        /// @param result Register state after a normal return.
+        /// @return Return value with booleans read from the low byte of EAX.
         template <TitleResult T>
         T UnpackResult(const bjit::guest::CallResult& result) noexcept
         {
@@ -158,7 +220,14 @@ namespace foundry
             }
         }
 
-        // Calls the title function at address with arguments, as the parameters place them.
+        /// Places arguments on the stack or in named registers and calls the title through bJIT.
+        ///
+        /// @throws TitleCallEnded if the module lacks a machine, the address is null or the call does not return.
+        /// @tparam R Title result type.
+        /// @tparam Parameters Parameter types with any register assignments.
+        /// @param address Function entry in the running release.
+        /// @param arguments Values in signature order.
+        /// @return Decoded result for a non-void function.
         template <TitleResult R, TitleParameter... Parameters>
         R CallTitle(bjit::guest::Address address, ParameterOf<Parameters>... arguments)
         {
@@ -200,120 +269,186 @@ namespace foundry
         }
     }
 
-    // A title function, called from any host thread as a host function is: on a title
-    // thread from a hook, it runs on that thread, which goes on as it was; on any other,
-    // through bJIT's attached threads. The arguments go on the stack as stdcall and cdecl
-    // expect, but for those its signature takes InRegister, which go in their registers.
-    // Throws TitleCallEnded where the call does not return. Needs Mod::initialize.
+    /// Callable 32-bit entry point for a fixed-signature title function.
+    ///
+    /// After Mod::Initialize, a call from a title hook runs on that title thread and resumes the hook on return.
+    /// Other host threads use bJIT's attached threads. Arguments use the stdcall or cdecl stack layout except for
+    /// parameters marked InRegister.
+    ///
+    /// @tparam R Title result type.
+    /// @tparam Parameters Title parameters including explicit register locations.
     template <detail::TitleResult R, detail::TitleParameter... Parameters>
     class GFunction<R(Parameters...)>
     {
     public:
         class Resolved;
 
-        // The 32-bit stack slots its arguments take.
+        /// Number of 32-bit stack slots used by the function's arguments.
         static constexpr std::uint32_t ArgumentWords = detail::StackWordCount<Parameters...>;
 
+        /// Creates an empty function pointer.
         constexpr GFunction() noexcept = default;
 
+        /// Converts nullptr to an empty title function pointer.
         constexpr GFunction(std::nullptr_t) noexcept
         {
         }
 
+        /// Wraps a title entry address without inspecting the code.
+        ///
+        /// @param entry Entry in the running release.
         explicit constexpr GFunction(bjit::guest::Address entry) noexcept :
             address(entry)
         {
         }
 
+        /// Reads the stored entry point.
+        ///
+        /// @return Title address or zero for null.
         constexpr bjit::guest::Address GetAddress() const noexcept
         {
             return address;
         }
 
+        /// Tests whether an entry address is present.
+        ///
+        /// @return True for a nonzero address.
         explicit constexpr operator bool() const noexcept
         {
             return address != 0;
         }
 
+        /// Compares two title function pointers.
+        ///
+        /// @return True when the entry addresses agree.
         friend constexpr bool operator==(GFunction, GFunction) noexcept = default;
 
+        /// Calls the title function with the signature's argument layout.
+        ///
+        /// @throws TitleCallEnded for an unavailable function or machine, or if the call does not return.
+        /// @param arguments Values in declaration order.
+        /// @return Decoded title result for a non-void signature.
         R operator()(detail::ParameterOf<Parameters>... arguments) const
         {
             return detail::CallTitle<R, Parameters...>(address, arguments...);
         }
 
     private:
-        bjit::guest::Address address = 0;
+        bjit::guest::Address address = 0; ///< Entry address in title space, zero for null.
     };
 
-    // One of the game's functions the runtime has inventoried, in namespace black, resolved
-    // as the runtime starts to its address in the release being run, with its calling
-    // convention: called as the GFunction is, and hooked through HookGroup without
-    // repeating it. Its signature names the arguments it takes in registers (InRegister).
+    /// Function inventoried in namespace black with its signature and calling convention.
+    ///
+    /// Startup locates its address in the active release. The recorded ABI allows HookGroup to install a
+    /// replacement without repeating the convention or explicit register assignments.
+    ///
+    /// @tparam R Title result type.
+    /// @tparam Parameters Parameters including register locations.
     template <detail::TitleResult R, detail::TitleParameter... Parameters>
     class GFunction<R(Parameters...)>::Resolved : public detail::ResolvedAddress
     {
     public:
+        /// Fixed signature used for type checking hooks and calls.
         using Signature = R(Parameters...);
 
+        /// Records a function to resolve when the runtime starts.
+        ///
+        /// @param symbolName Symbol name backed by storage that outlives this entry.
+        /// @param callingConvention Convention used by the title function.
+        /// @param usaSite USA location and any identifying code bytes.
         constexpr Resolved(std::string_view symbolName, bjit::guest::CallingConvention callingConvention, game::CodeSite usaSite) noexcept :
             ResolvedAddress(symbolName, usaSite, SymbolKind::Function),
             convention(callingConvention)
         {
         }
 
+        /// Reads the convention used for hooking.
+        ///
+        /// @return Calling convention supplied with the symbol.
         constexpr bjit::guest::CallingConvention GetConvention() const noexcept
         {
             return convention;
         }
 
-        // Null where it is not located.
+        /// Obtains the function at the resolved address.
+        ///
+        /// @return Typed entry point, null if the function has no resolved location.
         GFunction GetFunction() const noexcept
         {
             return GFunction(GetAddress());
         }
 
+        /// Calls the title function with the signature's argument layout.
+        ///
+        /// @throws TitleCallEnded for an unavailable function or machine, or if the call does not return.
+        /// @param arguments Values in declaration order.
+        /// @return Decoded title result for a non-void signature.
         R operator()(detail::ParameterOf<Parameters>... arguments) const
         {
             return GetFunction()(arguments...);
         }
 
     private:
-        bjit::guest::CallingConvention convention;
+        bjit::guest::CallingConvention convention; ///< Convention recorded for hook registration.
     };
 
-    // A variadic title function, as the C library's: cdecl, its fixed parameters as
-    // GFunction's, then the arguments a call passes after them, placed on the stack by their
-    // types: GFunction<void(GPointer<const char>, ...)> is called as f(format, 1, 2.0).
+    /// Variadic cdecl entry point with extra arguments packed according to the supplied types.
+    ///
+    /// Pass promoted argument types explicitly, as in `f(format, 1, 2.0)` for `GFunction<void(GPointer<const
+    /// char>, ...)>`.
+    ///
+    /// @tparam R Title result type.
+    /// @tparam Parameters Fixed parameters, including any explicit registers.
     template <detail::TitleResult R, detail::TitleParameter... Parameters>
     class GFunction<R(Parameters..., ...)>
     {
     public:
         class Resolved;
 
+        /// Creates an empty function pointer.
         constexpr GFunction() noexcept = default;
 
+        /// Converts nullptr to an empty title function pointer.
         constexpr GFunction(std::nullptr_t) noexcept
         {
         }
 
+        /// Wraps a title entry address without inspecting the code.
+        ///
+        /// @param entry Entry in the running release.
         explicit constexpr GFunction(bjit::guest::Address entry) noexcept :
             address(entry)
         {
         }
 
+        /// Reads the stored entry point.
+        ///
+        /// @return Title address or zero for null.
         constexpr bjit::guest::Address GetAddress() const noexcept
         {
             return address;
         }
 
+        /// Tests whether an entry address is present.
+        ///
+        /// @return True for a nonzero address.
         explicit constexpr operator bool() const noexcept
         {
             return address != 0;
         }
 
+        /// Compares two title function pointers.
+        ///
+        /// @return True when the entry addresses agree.
         friend constexpr bool operator==(GFunction, GFunction) noexcept = default;
 
+        /// Calls a variadic title function with additional stack arguments.
+        ///
+        /// @throws TitleCallEnded for an unavailable function or machine, or if the call does not return.
+        /// @tparam Extra Types used to pack trailing arguments.
+        /// @param arguments Fixed arguments in declaration order.
+        /// @param extra Trailing arguments in the types expected by the title.
+        /// @return Decoded title result for a non-void signature.
         template <detail::TitleArgument... Extra>
         R operator()(detail::ParameterOf<Parameters>... arguments, Extra... extra) const
         {
@@ -321,33 +456,52 @@ namespace foundry
         }
 
     private:
-        bjit::guest::Address address = 0;
+        bjit::guest::Address address = 0; ///< Entry address in title space, zero for null.
     };
 
-    // One of the game's variadic functions, as GFunction<R(Parameters...)>::Resolved is one
-    // of its others. Always cdecl, so that the caller takes its arguments off.
+    /// Variadic function located at startup for the running release.
+    ///
+    /// @tparam R Title result type.
+    /// @tparam Parameters Fixed parameters preceding the variable argument list.
     template <detail::TitleResult R, detail::TitleParameter... Parameters>
     class GFunction<R(Parameters..., ...)>::Resolved : public detail::ResolvedAddress
     {
     public:
+        /// Cdecl signature including the ellipsis.
         using Signature = R(Parameters..., ...);
 
+        /// Records a variadic function for runtime resolution.
+        ///
+        /// @param symbolName Symbol name backed by storage that outlives this entry.
+        /// @param usaSite USA location and any identifying code bytes.
         constexpr Resolved(std::string_view symbolName, game::CodeSite usaSite) noexcept :
             ResolvedAddress(symbolName, usaSite, SymbolKind::Function)
         {
         }
 
+        /// Selects the convention in which the caller removes the variable arguments.
+        ///
+        /// @return Cdecl calling convention.
         static constexpr bjit::guest::CallingConvention GetConvention() noexcept
         {
             return bjit::guest::CallingConvention::Cdecl;
         }
 
-        // Null where it is not located.
+        /// Obtains the function at the resolved address.
+        ///
+        /// @return Typed entry point, null if the function has no resolved location.
         GFunction GetFunction() const noexcept
         {
             return GFunction(GetAddress());
         }
 
+        /// Calls a variadic title function with additional stack arguments.
+        ///
+        /// @throws TitleCallEnded for an unavailable function or machine, or if the call does not return.
+        /// @tparam Extra Types used to pack trailing arguments.
+        /// @param arguments Fixed arguments in declaration order.
+        /// @param extra Trailing arguments in the types expected by the title.
+        /// @return Decoded title result for a non-void signature.
         template <detail::TitleArgument... Extra>
         R operator()(detail::ParameterOf<Parameters>... arguments, Extra... extra) const
         {
@@ -359,6 +513,9 @@ namespace foundry
 
     namespace detail
     {
+        /// Recognizes a resolved title function carrying its own signature.
+        ///
+        /// @tparam T Candidate function descriptor.
         template <typename T>
         concept ResolvedFunction = std::same_as<T, typename GFunction<typename T::Signature>::Resolved>;
     }

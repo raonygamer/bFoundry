@@ -20,17 +20,21 @@ namespace foundry
 {
     namespace
     {
-        // The game's text of its PICTURE SETUP.
+        /// Text identifier used by the game's PICTURE SETUP page.
         constexpr std::uint32_t PictureSetupText = 0xD1F0D39A;
-        constexpr std::uint32_t SoundSetupText = 0xBA89DE5C;
-        // AUDIO OUTPUT's choices, in their order, and the modes they stand for, which the
-        // settings keep by runner::SpeakerMode's values.
+        constexpr std::uint32_t SoundSetupText = 0xBA89DE5C; ///< Text identifier used by the game's SOUND SETUP page.
+        /// AUDIO OUTPUT options in menu order, stored by their runner::SpeakerMode values.
         constexpr std::array<runner::SpeakerMode, 4> SpeakerChoices = { runner::SpeakerMode::Automatic, runner::SpeakerMode::Mono, runner::SpeakerMode::Stereo, runner::SpeakerMode::Surround };
-        // The settings' sections of TEXT and ICONS.
+        /// Settings section for TEXT controls.
         constexpr std::string_view TextSection = "text";
-        constexpr std::string_view IconSection = "icons";
+        constexpr std::string_view IconSection = "icons"; ///< Settings section for ICONS controls.
 
-        // A percent stepped by ScalableFonts::PercentStep, wrapping around past either end.
+        /// Steps a scalable font percentage with wraparound at both ends.
+        ///
+        /// @param percent Current percentage.
+        /// @param steps Signed number of increments.
+        /// @param most Inclusive maximum percentage.
+        /// @return New percentage on the ScalableFonts::PercentStep grid.
         std::int32_t StepPercent(std::int32_t percent, int steps, std::int32_t most)
         {
             const std::int32_t count = most / text::ScalableFonts::PercentStep + 1;

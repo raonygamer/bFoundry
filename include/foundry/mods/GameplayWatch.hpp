@@ -9,6 +9,7 @@ namespace bjit::guest
     class Machine;
 }
 
+/// Package discovery, dependency resolution and mod lifetimes.
 namespace foundry::mods
 {
     class ModManager;
@@ -29,7 +30,9 @@ namespace foundry::mods
         /// @param machine The guest machine whose code is hooked.
         /// @param modManager The manager told each frame; it outlives the watch.
         GameplayWatch(bjit::guest::Machine& machine, ModManager& modManager);
+        /// Keeps one frame observer per registration.
         GameplayWatch(const GameplayWatch&) = delete;
+        /// Keeps one frame observer per registration.
         GameplayWatch& operator=(const GameplayWatch&) = delete;
 
         /// Whether the game is in a level's gameplay now.

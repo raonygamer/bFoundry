@@ -29,7 +29,11 @@ namespace foundry::mods
 
     namespace
     {
-        // Whether reference names mod, by its UUID or its ID.
+        /// Checks both supported dependency identities.
+        ///
+        /// @param reference Dependency key.
+        /// @param mod Installation to compare.
+        /// @return True for the package UUID or its nonempty named ID.
         bool Names(const std::string& reference, const InstalledMod& mod)
         {
             return reference == mod.Info.UUID || (!mod.Info.ID.empty() && reference == mod.Info.ID);

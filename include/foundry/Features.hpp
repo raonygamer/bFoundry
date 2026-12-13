@@ -48,6 +48,7 @@ namespace foundry::ui::options
     struct OptionPage;
 }
 
+/// Language selection, translated messages and localized title resources.
 namespace foundry::i18n
 {
     class Internationalization;
@@ -55,102 +56,142 @@ namespace foundry::i18n
 
 namespace foundry
 {
-    // What the runtime adds to the game beyond fixing it, each as its settings ask: placed
-    // as it is made, before the title runs, and removed as it is destroyed. Like the fixes,
-    // each checks the game's code where it changes it, and is left out where it differs.
-    // Each that is placed adds its settings to the options menu, which changes them while
-    // the game runs; they are saved as its page closes.
+    /// Optional features installed before the title runs and removed at shutdown.
+    ///
+    /// The runtime checks the game code at each hook site and skips incompatible changes. Players can adjust
+    /// available features through the options menu, which saves settings when a page closes.
     class FOUNDRY_API Features
     {
     public:
-        // settingsPath is the runtime's settings file, which gains the settings it lacks. The
-        // pages added to options refer to the features, which must outlive the menu.
-        // presenter, soundOutput and input are bRunner's, or null where it shows no frames,
-        // plays no sound or reads no input.
-        // localization takes the language chosen, which it must not use past the features. assets
-        // is the runtime's package's assets folder.
+        /// Loads settings, supplies missing defaults and connects the features to the options pages.
+        ///
+        /// The menu callbacks refer to this object, which must outlive the active menu.
+        ///
+        /// @param machine Title machine that outlives the installed hooks.
+        /// @param presenter Optional bRunner service for frame presentation.
+        /// @param soundOutput Optional bRunner service for audio output.
+        /// @param input Optional bRunner input service.
+        /// @param frontEnd Dispatcher for title menu input and prompt updates.
+        /// @param frameEnd Dispatcher for drawing over completed frames.
+        /// @param films Movie playback hooks used to enable intro skipping.
+        /// @param localization Text service borrowing the language preference until feature shutdown.
+        /// @param settingsPath Runtime settings file to load and update.
+        /// @param assets Assets directory of the runtime package.
+        /// @param options Catalog receiving pages and callbacks for the available features.
         Features(bjit::guest::Machine& machine, runner::Presentation* presenter, runner::Sound* soundOutput, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
+        /// Detaches the language selection before dismantling hooks and feature state.
         ~Features();
 
+        /// Accesses the runtime's drawing and interface services.
+        ///
+        /// @return Interface owned by this feature set.
         interface::Interface& GetInterface() noexcept
         {
             return interface;
         }
 
+        /// Inspects the runtime's drawing and interface services.
+        ///
+        /// @return Read-only view of the owned interface.
         const interface::Interface& GetInterface() const noexcept
         {
             return interface;
         }
 
-        // The keyboard, mouse and controllers as the game reads them; none where the game's
-        // controllers could not be taken over.
+        /// Retrieves the keyboard, mouse and controller mappings used by the game.
+        ///
+        /// @return Borrowed controls, or null without an input service.
         input::Controls* GetControls() noexcept
         {
             return controls ? &*controls : nullptr;
         }
 
-        // How the options pages' commands are pressed and shown; none without controls.
+        /// Retrieves the controls and labels for commands on options pages.
+        ///
+        /// @return Borrowed prompt handler, or null without controls.
         interface::OptionPrompts* GetOptionPrompts() noexcept
         {
             return optionPrompts ? &*optionPrompts : nullptr;
         }
 
-        // How bRunner shows the game; none without its presentation.
+        /// Accesses presentation and display configuration.
+        ///
+        /// @return Borrowed settings, or null without a presenter.
         display::DisplaySettings* GetDisplay() noexcept
         {
             return display ? &*display : nullptr;
         }
 
+        /// Shares the glyphs used in input prompts.
+        ///
+        /// @return Atlas owned by this feature set.
         interface::PromptAtlas& GetAtlas() noexcept
         {
             return atlas;
         }
 
-        // The runtime's developer font (JetBrains Mono), for its own tools' text; none where it
-        // could not be read.
+        /// Retrieves JetBrains Mono for the runtime's developer tools.
+        ///
+        /// @return Borrowed font, or null if the asset could not be read.
         text::NativeFont* GetDeveloperFont() noexcept
         {
             return developerFont.get();
         }
 
-        // The runtime's own settings.
+        /// Accesses the runtime's persistent options.
+        ///
+        /// @return Settings owned by this feature set.
         Settings& GetSettings() noexcept
         {
             return settings;
         }
 
     private:
+        /// Records the focus-loss policy and applies it to the presenter when available.
+        ///
+        /// @param pausing True to pause when the window loses focus.
         void SetPauseUnfocused(bool pausing);
-        // TEXT, under INTERFACE, onto page.
+        /// Adds the TEXT branch and its scalable font controls under INTERFACE.
+        ///
+        /// @param options Catalog containing the shared options branches.
+        /// @param page Page receiving the text controls.
         void AddTextRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page);
-        // ICONS, under INTERFACE, onto page.
+        /// Adds the ICONS branch and its filtering controls under INTERFACE.
+        ///
+        /// @param options Catalog containing the shared options branches.
+        /// @param page Page receiving the icon controls.
         void AddIconRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page);
+        /// Stores the speaker configuration and passes it to the audio service when present.
+        ///
+        /// @param mode Requested output layout or automatic selection.
         void SetSpeakerMode(runner::SpeakerMode mode);
 
-        Settings settings;
-        i18n::Internationalization& texts;
-        i18n::LanguageSetting language;
-        runner::Presentation* presentation;
-        runner::Sound* sound;
+        Settings settings;                  ///< Runtime settings persisted when an options page closes.
+        i18n::Internationalization& texts;  ///< Localization service borrowing the selected language until destruction.
+        i18n::LanguageSetting language;     ///< Language preference shared by the options page and the text catalog.
+        runner::Presentation* presentation; ///< Borrowed presentation service, null without display output.
+        runner::Sound* sound;               ///< Borrowed audio service, null without sound output.
+        /// Requested speaker layout retained even without audio output.
         runner::SpeakerMode speakerMode = runner::SpeakerMode::Automatic;
-        // Where and how bRunner shows the game.
+        /// Monitor, window and rendering settings for the active presenter.
         std::optional<display::DisplaySettings> display;
+        /// Sampling adjustments for the title's post-processing passes.
         std::optional<display::PostProcessSampling> sampling;
-        std::optional<text::ScalableFonts> fonts;
-        bool pauseUnfocused = true;
-        interface::ColourVision colourVision;
-        interface::FrameCounter frameCounter;
-        interface::PromptAtlas atlas;
-        // Before the interface, whose scenes draw in it.
+        std::optional<text::ScalableFonts> fonts; ///< Scalable replacement fonts and their rendering controls.
+        bool pauseUnfocused = true;               ///< Whether the game pauses while its window lacks focus.
+        interface::ColourVision colourVision;     ///< Color vision adjustment applied to the presented image.
+        interface::FrameCounter frameCounter;     ///< Optional frame rate readout drawn at the end of a frame.
+        interface::PromptAtlas atlas;             ///< Artwork shared by interface legends, prompts and icon filtering.
+        /// Developer font kept alive until the interface scenes are gone.
         std::unique_ptr<text::NativeFont> developerFont;
-        // After the atlas, so that it goes first.
+        /// Icon filter destroyed before the atlas it uses.
         std::optional<interface::IconFiltering> icons;
-        interface::Interface interface;
-        std::optional<input::Controls> controls;
-        std::optional<input::InputMenus> inputMenus;
-        std::optional<interface::InlinePrompts> prompts;
-        std::optional<interface::OptionPrompts> optionPrompts;
-        // Last, so that its hooks go first.
+        interface::Interface interface;                        ///< Interface canvas and title menu integration.
+        std::optional<input::Controls> controls;               ///< Input mapping and active device state.
+        std::optional<input::InputMenus> inputMenus;           ///< Options pages that update the installed controls.
+        std::optional<interface::InlinePrompts> prompts;       ///< Prompts inserted into the game's localized text.
+        std::optional<interface::OptionPrompts> optionPrompts; ///< Navigation commands and legends for options pages.
+        /// Hooks removed before any of the feature objects they reference.
         hooks::OwnedHookGroup hooks;
     };
 }

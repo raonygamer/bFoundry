@@ -15,14 +15,21 @@ namespace foundry::mods
 {
     namespace
     {
+        /// Parsed package document and its nested values.
         using JSON = nlohmann::json;
 
-        // Thrown while reading, for read to report.
+        /// Thrown while reading, for read to report.
         struct ManifestError : std::runtime_error
         {
+            /// Accepts the diagnostic returned by Manifest::Read.
             using std::runtime_error::runtime_error;
         };
 
+        /// Reads a required, nonblank string without embedded nulls.
+        ///
+        /// @param object Object containing the property.
+        /// @param key Required property name.
+        /// @return The original text, throwing ManifestError on missing or invalid input.
         std::string Text(const JSON& object, const char* key)
         {
             if (!object.contains(key) || !object.at(key).is_string())
@@ -37,11 +44,19 @@ namespace foundry::mods
             return value;
         }
 
+        /// Tests length and dash positions before choosing a validator.
+        ///
+        /// @param id Candidate identity.
+        /// @return True for a UUID-shaped string, even if its digits are invalid.
         bool LooksLikeUUID(std::string_view id)
         {
             return id.size() == 36 && id[8] == '-' && id[13] == '-' && id[18] == '-' && id[23] == '-';
         }
 
+        /// Validates the canonical hyphenated hex layout.
+        ///
+        /// @param id Package identity.
+        /// @return Lowercase spelling, throwing ManifestError for a malformed or nil UUID.
         std::string UUID(std::string id)
         {
             if (!LooksLikeUUID(id))
@@ -64,6 +79,10 @@ namespace foundry::mods
             return id;
         }
 
+        /// Validates a letter-led name of up to 64 lowercase letters, digits and single internal hyphens.
+        ///
+        /// @param id Proposed mod name.
+        /// @return Unchanged name, throwing ManifestError for an invalid or UUID-shaped ID.
         std::string NamedID(std::string id)
         {
             const bool shaped = !id.empty() && id.size() <= 64 && id.front() >= 'a' && id.front() <= 'z' && id.back() != '-' && id.find("--") == std::string::npos &&
@@ -78,6 +97,10 @@ namespace foundry::mods
             return id;
         }
 
+        /// Parses the manifest's release number.
+        ///
+        /// @param text Original version string.
+        /// @return Comparable version, throwing ManifestError on invalid input.
         ModVersion Version(const std::string& text)
         {
             const std::optional<ModVersion> parsed = ModVersion::Parse(text);
@@ -88,6 +111,10 @@ namespace foundry::mods
             return *parsed;
         }
 
+        /// Resolves a manifest's activation policy.
+        ///
+        /// @param text One of `always`, `gameplay` or `frontend`.
+        /// @return Selected phase, throwing ManifestError for an unknown spelling.
         ModActivation Activation(const std::string& text)
         {
             if (text == "always")
@@ -105,6 +132,10 @@ namespace foundry::mods
             throw ManifestError(std::format("\"activation\" {} is none of always, gameplay and frontend", text));
         }
 
+        /// Checks the schema, package identity, activation constraints and dependency records.
+        ///
+        /// @param document Root value of mod.json.
+        /// @return Owned metadata, throwing ManifestError or a JSON exception for an invalid field.
         Manifest Parse(const JSON& document)
         {
             if (!document.is_object())

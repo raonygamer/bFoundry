@@ -37,121 +37,159 @@ namespace foundry::ui::debug
 
 namespace foundry
 {
-    // The runtime, as bRunner starts it: it names what it knows of the game, fixes what
-    // BLACK assumed of the console, adds its features and their options, then loads the
-    // mods. Made before the
-    // title runs and destroyed once it has stopped, when the mods stop first and the
-    // features' and fixes' hooks go after.
+    /// Owns the runtime services shared with mods for one execution of BLACK.
+    ///
+    /// Before title execution, the runtime resolves symbols, fixes assumptions the game made about the console,
+    /// installs features and options, then starts mods. All service references it returns are borrowed and expire
+    /// at shutdown.
     class FOUNDRY_API Runtime
     {
     public:
-        // manifest is the runtime's own; modsFolder is the mods folder.
-        // own is the runtime's package.
+        /// Creates the runtime and starts the enabled mods in dependency order.
+        ///
+        /// @param runner Context kept alive by bRunner through shutdown.
+        /// @param modsFolder Directory containing the installed mod packages.
+        /// @param own Root of the runtime package.
+        /// @param manifest Runtime package manifest used to resolve dependencies and data paths.
         Runtime(runner::Context& runner, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest);
+        /// Stops the mods after title execution, before removing feature and fix hooks.
         ~Runtime();
+        /// Keeps a single owner of the running title's services.
         Runtime(const Runtime&) = delete;
+        /// Prevents replacement of active runtime services.
         Runtime& operator=(const Runtime&) = delete;
 
-        // Whether the game's clock follows the time frames take.
+        /// Checks the timing policy selected by the game fixes.
+        ///
+        /// @return True if the game clock follows the elapsed time between frames.
         bool UsesFrameTime() const noexcept
         {
             return fixes.UsesFrameTime();
         }
 
-        // The runtime's parts, for mods to work with.
+        /// Accesses the shared title registry.
+        ///
+        /// @return Table of symbols registered by the runtime and mods.
         GSymbolTable& GetSymbols() noexcept
         {
             return symbols;
         }
 
+        /// Accesses the title compatibility hooks.
+        ///
+        /// @return Game fixes installed at startup.
         fixes::GameFixes& GetFixes() noexcept
         {
             return fixes;
         }
 
+        /// Accesses the front end's per-frame callbacks.
+        ///
+        /// @return Dispatcher running between input polling and page updates.
         ui::FrontEndUpdate& GetFrontEnd() noexcept
         {
             return frontEnd;
         }
 
+        /// Accesses the final drawing stage.
+        ///
+        /// @return Dispatcher for handlers run before presentation.
         ui::FrameEnd& GetFrameEnd() noexcept
         {
             return frameEnd;
         }
 
-        // The events the runtime and the mods publish.
+        /// Connects mods to events published by the runtime and other mods.
+        ///
+        /// @return Shared event bus.
         events::EventBus& GetEvents() noexcept
         {
             return events;
         }
 
-        // The scene stack, which the runtime's and the mods' native screens go on.
+        /// Accesses the native screen stack.
+        ///
+        /// @return Scene manager for the runtime and mods.
         ui::scene::SceneManager& GetScenes() noexcept
         {
             return scenes;
         }
 
-        // The scenes in place of the front end's movies, the runtime's own pages among them.
+        /// Accesses the mapping from title movies to native scenes.
+        ///
+        /// @return Registry containing built-in pages and mod replacements.
         ui::FrontEndPageRegistry& GetPages() noexcept
         {
             return pages;
         }
 
+        /// Accesses language and localization services.
+        ///
+        /// @return Catalog and game resource integration for this runtime.
         i18n::Internationalization& GetTexts() noexcept
         {
             return texts;
         }
 
+        /// Accesses the options menu definitions.
+        ///
+        /// @return Page and row catalog shared with mods.
         ui::options::OptionCatalog& GetOptions() noexcept
         {
             return options;
         }
 
+        /// Accesses optional game enhancements.
+        ///
+        /// @return Installed runtime features and their settings.
         Features& GetFeatures() noexcept
         {
             return features;
         }
 
+        /// Retrieves the manager responsible for mod lifetimes.
+        ///
+        /// @return Manager of installed packages and active modules.
         mods::ModManager& GetMods() noexcept
         {
             return mods;
         }
 
     private:
-        // Before anything that calls or hooks the game.
+        /// Symbol registry initialized before any service calls or hooks title code.
         GSymbolTable symbols;
-        fixes::GameFixes fixes;
-        // Unless the runner was asked to leave them out, for comparing.
+        fixes::GameFixes fixes; ///< Compatibility adjustments for running the console title on the host.
+        /// Translation rules omitted when disabled for comparison in the runner.
         std::optional<translation::TranslationRules> translation;
-        // Before what it runs, which it outlives.
+        /// Front-end update dispatcher kept alive until its clients are gone.
         ui::FrontEndUpdate frontEnd;
-        ui::FrameEnd frameEnd;
-        // Before what publishes on it, and the mods, whose subscriptions it outlives.
+        ui::FrameEnd frameEnd; ///< End-of-frame drawing dispatcher used by scenes and overlays.
+        /// Event bus that outlives publishers and mod subscriptions.
         events::EventBus events;
-        // Before what shows text, which it outlives.
+        /// Localization service that outlives text consumers.
         i18n::Internationalization texts;
-        // The pages the features add to the options menu, which outlive it.
+        /// Shared page definitions that outlive the active options menu.
         ui::options::OptionCatalog options;
-        Features features;
-        // After the features, whose canvas and input it uses, and before the mods, whose
-        // scenes it may hold until it is destroyed after them.
+        Features features; ///< User-configurable services supporting the scene stack.
+        /// Stack using the feature canvas and controls, kept alive while mods may have scenes on it.
         ui::scene::SceneManager scenes;
-        // The scenes in place of the front end's movies, which it takes off before the stack
-        // goes, and before the mods, which may replace movies.
+        /// Replacement pages removed before the scene stack is destroyed, available for mods to extend.
         ui::FrontEndPageRegistry pages;
-        // What F7's does in a mission, with its hooks.
+        /// Mission commands and hooks used by the F7 overlay.
         std::unique_ptr<debug::MissionTools> missionTools;
-        // F7's, over the pages, whose scene it takes off first.
+        /// F7 panel removed from the stack before the underlying pages.
         std::unique_ptr<ui::debug::DebugOverlay> debug;
-        // F8's and F9's, over the others, whose scenes they take off first.
+        /// F8 and F9 overlays removed before the other screens.
         std::unique_ptr<ui::debug::LogOverlays> logs;
-        mods::ModManager mods;
-        // After the mods, which it starts and stops as the game enters and leaves gameplay.
+        mods::ModManager mods; ///< Mod lifetimes ending before the services their callbacks use.
+        /// Starts and stops affected mods on gameplay transitions, detached before mod shutdown.
         mods::GameplayWatch gameplay;
-        mods::ModImports imports;
+        mods::ModImports imports; ///< Package picker and staging work completed before the manager is destroyed.
     };
 
-    // The runtime, from before the mods start until it stops: what mods reach its parts
-    // through.
+    /// Provides access to runtime services from mod startup through shutdown.
+    ///
+    /// @return Borrowed reference to the active runtime.
+    /// @note Call only while the runtime is active, including from mod Start and Stop callbacks.
     FOUNDRY_API Runtime& GetRuntime() noexcept;
 }

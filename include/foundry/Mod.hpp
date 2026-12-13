@@ -12,86 +12,89 @@
 #include <memory>
 #include <string_view>
 
+/// Exports the module query function with C linkage for the platform loader.
 #if defined(_WIN32)
 #define FOUNDRY_EXPORT extern "C" __declspec(dllexport)
 #else
 #define FOUNDRY_EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 
-// A mod: a package in bRunner's mods folder that the runtime loads. Its mod.json names it
-// ("id", a lowercase name, and "uuid"), gives its "version", its library for each system it
-// is built for in "executables" ("linux", "windows"), the mod ABI it is built for in
-// "api_version", and what it needs in "dependencies"; its build makes it from a mod.json.in
-// through foundry_add_mod (cmake/FoundryMod.cmake), which also hands the mod's code its id,
-// version and the rest as FOUNDRY_MOD_ definitions. Its library is named after its id in
-// PascalCase, libMyMod.so on Linux and MyMod.dll on Windows for my-mod, and exports
-// FoundryQueryMod, which the runtime calls with ModABIVersion.
-//
-// A mod may link against the libraries of the mods it depends on, and does link the
-// runtime's, bfoundry, and bRunner's: they are loaded before it, in the order of
-// its dependencies, so that the system's loader finds each already loaded by its name.
-//
-// A mod works on the game through what it is handed: it hooks the title's code through
-// its HookGroup, finds what it works on by name in the symbol table, and calls and reads
-// the title through GFunction, GPointer and GAllocator, and writes to bRunner's log through
-// Logger, once its Start has called Mod::Initialize(context). It reaches the runtime's parts
-// through foundry::GetRuntime(), and bRunner's through the context's. It builds against the
-// runtime's, bRunner's and bJIT's headers and links their libraries through bFoundry::SDK.
+/// Runtime services shared with mods loaded from bRunner's mods folder.
+///
+/// Each package supplies a mod.json naming its lowercase `id`, `uuid`, `version`, per-system `executables` for
+/// `linux` or `windows`, `api_version` and `dependencies`. The foundry_add_mod function in cmake/FoundryMod.cmake
+/// generates the manifest from mod.json.in and exposes the metadata as `FOUNDRY_MOD_` definitions.
+///
+/// The library name uses the ID in PascalCase. For `my-mod` the names are `libMyMod.so` and `MyMod.dll`. Export
+/// FoundryQueryMod so the runtime can request the interface for ModABIVersion.
+///
+/// The bFoundry::SDK target supplies headers and libraries from the runtime, bRunner and bJIT. Mods may also link
+/// the libraries of their dependencies. The runtime loads dependencies first so the platform loader can find them
+/// by name.
+///
+/// Start calls Mod::Initialize before using Logger or calling the game through GFunction, GPointer and
+/// GAllocator. Use the context for bRunner, symbol lookup and the mod's HookGroup, and GetRuntime for the runtime
+/// services.
 namespace foundry
 {
-    // The manifest's "api_version" for this ABI.
+    /// Mod ABI revision declared as `api_version` in the manifest.
     inline constexpr std::uint32_t ModABIVersion = 49;
 
-    // What a mod is started with. Valid until the mod stops.
+    /// Runtime services and package paths available to the mod until it stops.
     struct ModContext
     {
-        runner::Context& Runner;
-        // The mod's manifest's "id".
+        runner::Context& Runner; ///< bRunner context shared with the runtime and other mods.
+        /// Mod ID from the manifest, backed by the loaded package.
         std::string_view ID;
-        // The mod's package.
+        /// Root directory of the installed package.
         std::filesystem::path Directory;
-        // A folder for what the mod keeps between runs, made if missing.
+        /// Writable directory for data kept between runs, created if missing.
         std::filesystem::path DataDirectory;
-        // The game's symbols, which the runtime and the mods name. What the mod names stays
-        // named while it or any other holds it, as the mod lets go of its own as it stops.
+        /// Shared title registry. Release the mod's symbol references at shutdown. Other holders keep their names
+        /// registered.
         GSymbolTable& Symbols;
-        // The mod's hooks, removed after its Stop.
+        /// Registrations owned by this mod and removed after Stop returns.
         HookGroup& Hooks;
     };
 
+    /// Lifecycle callbacks returned by a mod's FoundryQueryMod entry point.
     struct ModModule
     {
-        std::uint32_t Version;
-        std::uint32_t Size;
-        // Called once, before the title runs and after the mods it depends on have started;
-        // for a mod whose manifest has "reloadable", also as the user turns it on while the
-        // title runs, on the title's thread. Returns whether the mod started; one that did
-        // not is not stopped.
+        std::uint32_t Version; ///< ABI version supported by this callback table.
+        std::uint32_t Size;    ///< Size in bytes of the table provided by the mod.
+        /// Starts the mod once its dependencies are running, before title execution or on the title thread when a
+        /// reloadable mod is activated.
+        ///
+        /// Receives the mod context and returns true on success. The runtime does not call Stop for a failed
+        /// start.
         bool (*Start)(ModContext& context);
-        // Called once the title has stopped, in the reverse of the order mods started in.
-        // Its hooks are removed after it returns; its library stays loaded until the
-        // process exits.
-        //
-        // A "reloadable" mod is also stopped as the user turns it off while the title runs,
-        // on the title's thread, and its library is closed after, once no title thread runs
-        // its hooks: its Stop leaves nothing that runs its code. It destroys its
-        // ModSettingsPage, joins its own threads, and takes back whatever of it the runtime,
-        // bRunner or another mod would call, other than its hooks and symbols,
-        // which go by themselves. Its library may then be loaded again, its state anew.
+        /// Stops the mod after title execution in reverse startup order. The runtime removes its hooks afterwards
+        /// and keeps the library loaded until process exit.
+        ///
+        /// For a reloadable mod the title thread also calls Stop when disabling the mod during play. Destroy its
+        /// ModSettingsPage, join worker threads and withdraw callbacks from bRunner, the runtime and other mods.
+        /// Release symbol handles. The runtime removes hooks and waits for title threads to leave them before
+        /// closing the library. A subsequent load starts with fresh state.
         void (*Stop)();
 
+        /// Checks whether the runtime can use this callback table.
+        ///
+        /// @return True for the current ABI, a sufficiently large table and both callbacks.
         bool IsCompatible() const noexcept
         {
             return Version == ModABIVersion && Size >= sizeof(ModModule) && Start && Stop;
         }
     };
 
-    // What a mod does with the runtime itself.
+    /// Initializes the calling mod's library-local services.
     struct Mod
     {
-        // Sets up the mod's calls into the game, through GFunction, namespace black and
-        // GAllocator, and its Logger, whose lines go under the mod's ID, which each library
-        // has its own of. Called first in a mod's Start.
+        /// Binds GFunction, namespace black and GAllocator to the title machine and labels Logger lines with the
+        /// mod ID.
+        ///
+        /// Call first in the mod's Start callback.
+        ///
+        /// @param context Services supplied to this mod by the runtime.
         static void Initialize(const ModContext& context)
         {
             detail::Initialize(*context.Runner.Machine);
@@ -99,8 +102,9 @@ namespace foundry
         }
     };
 
-    // FoundryQueryMod: the mod for version, or none where it supports no such version.
+    /// Signature of FoundryQueryMod, which accepts the requested ABI version and returns a borrowed callback
+    /// table or null for an unsupported version.
     using QueryMod = const ModModule* (*)(std::uint32_t version);
 
-    inline constexpr const char* QueryModSymbol = "FoundryQueryMod";
+    inline constexpr const char* QueryModSymbol = "FoundryQueryMod"; ///< Export name used to query a mod library.
 }

@@ -2,8 +2,8 @@
 
 #include <utility>
 
-// What every system shares; opening, looking up and closing are each system's, in posix/
-// and windows/.
+/// Transfers library ownership across platforms. Opening, lookup and closing use the host implementations in
+/// posix/ and windows/.
 namespace foundry::platform
 {
     SharedLibrary::SharedLibrary(SharedLibrary&& other) noexcept :

@@ -15,66 +15,91 @@
 
 namespace foundry::mods
 {
-    // Mods imported from a package: a .bmod, a ZIP archive of one mod's package, mod.json
-    // and its library for this system among its files, or a .bpack, a ZIP archive of
-    // .bmods. Read into a folder of its own in the mods folder, then, once accepted,
-    // installed beside the mods as uuid@version, the user's choices kept: an update or a
-    // downgrade pins the version where the user had pinned one, or where it is older, and
-    // mods that could no longer load are turned off. Throws std::runtime_error, with a line
-    // for the player, where it cannot. Its folder goes as it is destroyed.
+    /// Stages a .bmod ZIP containing mod.json and the host library, or a .bpack ZIP of .bmods. Accepted packages
+    /// are installed under `uuid@version`. Updates retain pins, downgrades pin the older version and mods that
+    /// would stop loading are disabled.
+    ///
+    /// @note Reports package errors with a player-facing std::runtime_error. Destruction removes the temporary
+    ///       folder.
     class FOUNDRY_API PackageImport
     {
     public:
-        // Reads file into a folder in mods, checked against the mods installed beside
-        // runtime and the choices in preferences. Any thread.
+        /// Reads and validates a package and computes its effects before installation.
+        ///
+        /// @note May run on a worker with a stable snapshot of the catalog inputs.
+        /// @param file Selected .bmod or .bpack file.
+        /// @param mods Installation root used for temporary and final directories.
+        /// @param runtime Runtime identity for discovery and dependency checks.
+        /// @param preferences Snapshot of the user's current choices.
+        /// @return A staging session, throwing for unsupported, empty, invalid or incompatible packages.
         static std::unique_ptr<PackageImport> Prepare(const std::filesystem::path& file, const std::filesystem::path& mods, const Manifest& runtime, const ModPreferences& preferences);
 
+        /// Removes all remaining staged files.
         ~PackageImport();
+        /// Keeps the temporary directory and commit decision with one session.
         PackageImport(const PackageImport&) = delete;
+        /// Keeps the temporary directory and commit decision with one session.
         PackageImport& operator=(const PackageImport&) = delete;
 
-        // Whether it replaces mods installed, or is a .bpack, which the player confirms
-        // after reading summary first.
+        /// Checks whether the player must approve the changes.
+        ///
+        /// @return True for replacements or a pack with changes.
         bool NeedsConfirmation() const noexcept
         {
             return confirm;
         }
 
-        // What it does, a line each.
+        /// Lists installations, version changes and resulting disablements.
+        ///
+        /// @return Lines owned by the session, recomputed on commit.
         const std::vector<std::string>& GetSummary() const noexcept
         {
             return summary;
         }
 
-        // Installs the mods, and keeps the choices in preferences, where neither the mods
-        // installed nor the choices changed since it was read: how many it installed.
+        /// Rechecks installed versions and the preview, then installs and saves choices. Throws on conflicts or
+        /// write failures and attempts to move installed files back on failure.
+        ///
+        /// @param preferences Current preferences, replaced by accepted choices on success.
+        /// @return Number of selected versions, zero for no changes or a repeated successful commit.
         std::uint32_t Commit(ModPreferences& preferences);
 
     private:
+        /// Proposed installation or reuse of one package version.
         struct Item
         {
-            Manifest Info;
-            // Where it was read to; empty for a version already installed.
+            Manifest Info; ///< Validated metadata for the proposed version.
+            /// Where it was read to; empty for a version already installed.
             std::filesystem::path Staged;
-            std::filesystem::path Target;
+            std::filesystem::path Target; ///< Final directory, possibly an existing installation.
         };
 
+        /// Creates a private staging directory under the installation root.
+        ///
+        /// @param modsFolder Destination containing user mods.
+        /// @param ownManifest Runtime manifest copied for later comparisons.
         PackageImport(const std::filesystem::path& modsFolder, const Manifest& ownManifest);
+        /// Validates one mod's identity and library, reusing matching installed versions.
+        ///
+        /// @param archive Individual .bmod archive, possibly extracted from a pack.
         void Stage(const std::filesystem::path& archive);
+        /// Rebuilds the preview and proposed choices, rejecting conflicts with always-active packages.
+        ///
+        /// @param preferences Preferences against which to plan changes.
         void Compare(const ModPreferences& preferences);
 
-        std::filesystem::path mods;
-        std::filesystem::path stage;
-        Manifest runtime;
-        std::vector<Item> items;
-        std::vector<std::string> summary;
-        std::map<std::string, InstalledMod> current;
-        ModPreferences chosen;
-        std::set<std::string> uuids;
-        std::set<std::string> ids;
-        // What its files may take, in all.
+        std::filesystem::path mods;                  ///< Destination root shared by staging and installation.
+        std::filesystem::path stage;                 ///< Session directory removed on destruction.
+        Manifest runtime;                            ///< Copy of the dependency provider's manifest.
+        std::vector<Item> items;                     ///< Changes proposed for this import, excluding already selected versions.
+        std::vector<std::string> summary;            ///< Player-facing lines describing the proposed changes.
+        std::map<std::string, InstalledMod> current; ///< Installations selected when preparation began.
+        ModPreferences chosen;                       ///< Preferences to write if the player accepts the preview.
+        std::set<std::string> uuids;                 ///< Identities already encountered in the package.
+        std::set<std::string> ids;                   ///< Nonempty mod names used to detect duplicate identities.
+        /// Uncompressed byte budget shared by all files including nested archives.
         std::uint64_t remaining = 16ull << 30;
-        bool confirm = false;
-        bool committed = false;
+        bool confirm = false;   ///< Whether the changes require explicit acceptance.
+        bool committed = false; ///< Prevents installing the same staged changes twice.
     };
 }

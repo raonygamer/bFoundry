@@ -25,162 +25,207 @@
 
 namespace foundry::mods
 {
-    // An installed mod, as the MODS page lists it.
+    /// An installed mod, as the MODS page lists it.
     struct ModEntry
     {
-        InstalledMod Package;
-        // What becomes of it: Enabled, Disabled, Restart to enable or to disable,
-        // Unloading, Requires and the mod it waits for, Waiting for gameplay or for frontend,
-        // Load failed, or why it cannot load.
+        InstalledMod Package; ///< Copy of the installation selected for the current catalog.
+        /// What becomes of it: Enabled, Disabled, Restart to enable or to disable, Unloading, Requires and the
+        /// mod it waits for, Waiting for gameplay or for frontend, Load failed, or why it cannot load.
         std::string Status;
-        // The name of a mod that needs it, which keeps it on; empty where none does.
+        /// Finds the first mod in the plan that requires this package>Dependent's display name or an empty
+        /// string.
         std::string Blocker;
-        // What it needs, by name, with the versions it accepts.
+        /// What it needs, by name, with the versions it accepts.
         std::vector<std::string> Dependencies;
-        // Whether the user has it on, or it is always active.
+        /// Whether the user has it on, or it is always active.
         bool Enabled = false;
-        // Whether it started in this run.
+        /// Whether it started in this run.
         bool Loaded = false;
-        // Whether it starts at the next run and not in this one, or the other way.
+        /// Whether it starts at the next run and not in this one, or the other way.
         bool PendingRestart = false;
-        // Whether it starts and stops as it is turned on and off.
+        /// Whether it starts and stops as it is turned on and off.
         bool Reloadable = false;
     };
 
-    // The mods the runtime loads from the mods folder: it finds them, orders them by what
-    // they need, loads each library and starts it with its ModContext, before the title
-    // runs. They stop as it is destroyed, once the title has stopped, in the reverse order.
-    // Their libraries stay loaded until the process exits.
-    //
-    // A mod whose manifest has "reloadable" starts as the user turns it on while the title
-    // runs, where what it needs is loaded or starts too, and stops as the user turns it off,
-    // where no loaded mod names it: its library is closed on a thread of its own once no
-    // title thread runs its hooks and the system lets it go.
-    // Where any of that fails, the library stays, and the mod waits for the next run. One
-    // whose "activation" is gameplay or frontend starts and stops that way as the game
-    // enters and leaves a level's gameplay.
+    /// Discovers and starts mods in dependency order, giving each library its own ModContext. At shutdown the
+    /// manager stops them in reverse order and keeps their libraries resident.
+    ///
+    /// Reloadable mods can start when enabled and their dependencies are ready. They stop when disabled if no
+    /// loaded mod names them, even optionally. Gameplay and front-end activation follow the same rules as the
+    /// game changes phase.
+    ///
+    /// @note Perform startup before the title runs, live management on the title thread and destruction after the
+    ///       title stops. Closing a live module waits on a worker for hooks to drain. A timeout or a loader
+    ///       refusing to unload postpones reuse until restart.
     class FOUNDRY_API ModManager
     {
     public:
-        // ownManifest is the runtime's own manifest, which mods depend on by its ID; symbolTable
-        // is the game's symbol table, which mods name symbols in.
+        /// Prepares discovery and the shared services for mod contexts.
+        ///
+        /// @param runnerContext Host context kept alive through shutdown.
+        /// @param modsFolder Folder containing installed packages and preferences.
+        /// @param ownManifest Runtime identity and version used by dependencies.
+        /// @param symbolTable Game symbol registry borrowed by mods through shutdown.
         ModManager(runner::Context& runnerContext, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable);
+        /// Joins pending unloads, then stops mods and removes their hooks in reverse startup order.
         ~ModManager();
+        /// Keeps running modules and unload workers with one manager.
         ModManager(const ModManager&) = delete;
+        /// Keeps running modules and unload workers with one manager.
         ModManager& operator=(const ModManager&) = delete;
 
-        // Loads and starts the mods. Those that fail are logged and left out, with the mods
-        // that need them.
+        /// Loads and starts the mods. Those that fail are logged and left out, with the mods that need them.
         void Start();
 
-        // The installed mods, by name, as they are and will be at the next run. On the
-        // title's thread, as the rest that follows.
+        /// Builds a name-sorted snapshot of current and planned mod states.
+        ///
+        /// @return One entry per selected installation with dependencies and load problems.
         std::vector<ModEntry> GetEntries() const;
 
-        // Turns the mod with uuid on, with what it needs, or off, for the next run, and
-        // keeps the choice: false where it cannot be, as for a mod always active, one
-        // another needs, or one whose library is still closing. Mods with "reloadable"
-        // start or stop now.
+        /// Saves a choice, enabling required dependencies too, then applies available live changes.
+        ///
+        /// @param uuid Selected installation's UUID.
+        /// @param on True to enable with dependencies, false to disable.
+        /// @return False for an unknown mod, a pending close on enable, a required or always-active mod on
+        ///         disable, or a failed save.
         bool SetEnabled(const std::string& uuid, bool on);
 
-        // Whether the next run loads other mods than this one: after a choice or an import.
+        /// Checks whether the next run must pick up changes.
+        ///
+        /// @return True after an import or while any entry needs a restart.
         bool IsRestartPending() const;
 
-        // Finds the mods again, once an import has installed some.
+        /// Finds the mods again, once an import has installed some.
         void Installed();
 
-        // Each frame: whether the game is in a level's gameplay, rather than the front end.
-        // Starts and stops the mods whose activation waits for it as it changes, and starts
-        // those that waited for their last library to close once it has. Before the title
-        // runs, the game is in the front end.
+        /// Applies phase-specific changes and retries starts after a library closes.
+        ///
+        /// @note Run once per title frame. The initial phase is the front end.
+        /// @param inGameplay Whether BLACK is now in a level's gameplay.
         void Update(bool inGameplay);
 
-        // Changes as GetEntries() does: after a choice, an import, or as a mod's library has
-        // closed. Any thread.
+        /// Detects catalog changes after choices, imports, phase updates or unloads.
+        ///
+        /// @note May be read from any thread.
+        /// @return Revision to compare with a previous snapshot.
         std::uint64_t GetRevision() const noexcept
         {
             return revision.load(std::memory_order_acquire);
         }
 
+        /// Locates the installation root.
+        ///
+        /// @return Path owned by the manager.
         const std::filesystem::path& GetFolder() const noexcept
         {
             return mods;
         }
 
+        /// Exposes the dependency provider loaded by bRunner.
+        ///
+        /// @return Runtime metadata owned by the manager.
         const Manifest& GetRuntimeManifest() const noexcept
         {
             return runtime;
         }
 
+        /// Reads the choices used for discovery.
+        ///
+        /// @return Live manager state. Copy before starting background work.
         const ModPreferences& GetPreferences() const noexcept
         {
             return preferences;
         }
 
     private:
+        /// State retained while a mod runs and until its last hook has returned.
         struct LoadedMod
         {
-            InstalledMod Package;
-            // A reloadable mod's, for it to be closed as it stops.
+            InstalledMod Package; ///< Installation whose code is running, even after a new version is imported.
+            /// A reloadable mod's, for it to be closed as it stops.
             std::optional<platform::SharedLibrary> Library;
-            std::unique_ptr<hooks::OwnedHookGroup> Hooks;
-            std::unique_ptr<ModContext> Context;
-            const ModModule* Module = nullptr;
+            std::unique_ptr<hooks::OwnedHookGroup> Hooks; ///< Registrations withdrawn after Stop.
+            std::unique_ptr<ModContext> Context;          ///< Services passed by reference to the module at startup.
+            const ModModule* Module = nullptr;            ///< Borrowed entry points valid while the library stays loaded.
         };
 
-        // A reloadable mod's library closing after it stopped.
+        /// A reloadable mod's library closing after it stopped.
         struct Unload
         {
+            /// Progress of an asynchronous library close.
             enum class State : std::uint8_t
             {
-                Pending,
-                Closed,
-                // Kept loaded until the process exits.
+                Pending, ///< Worker still owns the library and context.
+                Closed,  ///< Previous library left the process and may be loaded again.
+                /// Kept loaded until the process exits.
                 Kept
             };
 
-            std::string UUID;
-            std::atomic<State> Result = State::Pending;
-            std::jthread Worker;
+            std::string UUID;                           ///< Identity barred from a new live start until close completes.
+            std::atomic<State> Result = State::Pending; ///< Worker outcome polled by the title thread.
+            std::jthread Worker;                        ///< Waits for callbacks to drain before releasing the context and library.
         };
 
-        // Loads and starts mod; false, logged, where it does not start.
+        /// Opens the package, checks its ABI and starts it with its context.
+        ///
+        /// @param mod Selected installation from the manager's catalog.
+        /// @return False on loader, query, ABI or startup failure, with details logged.
         bool StartMod(const InstalledMod& mod);
-        // Starts the reloadable mods the preferences load and stops those they do not, where they
-        // can, as SetEnabled has changed them.
+        /// Starts the reloadable mods the preferences load and stops those they do not, where they can, as
+        /// SetEnabled has changed them.
         void ApplyLive();
-        // Stops the started mod at index while the title runs and closes its library after.
+        /// Stops one reloadable mod, removes its hooks and schedules closure.
+        ///
+        /// @param index Valid position in the startup list.
         void StopLive(std::size_t index);
-        // Withdraws a reloadable mod's symbols, its hooks removed, and closes its
-        // library on a thread of its own once nothing runs its code.
+        /// Transfers module cleanup to a worker.
+        ///
+        /// @note Retains the context and code if title threads are still in hooks after five seconds.
+        /// @param mod Stopped reloadable module with hooks already withdrawn.
         void CloseLater(std::unique_ptr<LoadedMod> mod);
-        // Whether mod's activation lets it run now: always, where it is always active.
+        /// Resolves the package's current phase.
+        ///
+        /// @param mod Selected installation from the manager's catalog.
+        /// @return True for matching or unrestricted activation or a package required at all times.
         bool IsActive(const InstalledMod& mod) const;
-        // Whether mod is always active or needed by one that is.
+        /// Traverses required dependencies of always-active packages.
+        ///
+        /// @param mod Selected installation from the manager's catalog.
+        /// @return True if this installation is always active or needed by one at any depth.
         bool AlwaysActive(const InstalledMod& mod) const;
-        // Whether a library of uuid's mod is closing, or stays though it stopped.
+        /// Tests whether a previous instance blocks a fresh load.
+        ///
+        /// @param uuid Selected installation's UUID.
+        /// @return True while closure is pending or the library had to stay loaded.
         bool IsClosing(const std::string& uuid) const;
-        // Whether the mod or the runtime reference names has started.
+        /// Checks a dependency against the runtime and current modules.
+        ///
+        /// @param reference Named ID or UUID of a dependency.
+        /// @return True for a running provider.
         bool IsStarted(const std::string& reference) const;
-        // The name of a mod to load at the next run that needs uuid's mod, or empty.
+        /// Finds the first mod in the plan that requires this package.
+        ///
+        /// @param uuid Selected installation's UUID.
+        /// @param plan Next startup order, including enabled dependencies.
+        /// @return Dependent's display name or an empty string.
         std::string Blocker(const std::string& uuid, const LoadPlan& plan) const;
 
-        runner::Context& runner;
-        std::filesystem::path mods;
-        Manifest runtime;
-        GSymbolTable& symbols;
-        // In the order they started.
+        runner::Context& runner;    ///< Host services shared with running mods.
+        std::filesystem::path mods; ///< Installation and preferences root.
+        Manifest runtime;           ///< Metadata of the runtime itself.
+        GSymbolTable& symbols;      ///< Game symbol registry shared by mod contexts.
+        /// In the order they started.
         std::vector<std::unique_ptr<LoadedMod>> started;
-        ModPreferences preferences;
-        std::map<std::string, InstalledMod> installed;
-        std::set<std::string> loaded;
-        std::set<std::string> failed;
-        bool imported = false;
-        bool gameplay = false;
-        // Whether a mod to start waits for its last library to close.
+        ModPreferences preferences;                    ///< Most recently loaded or successfully saved choices.
+        std::map<std::string, InstalledMod> installed; ///< Selected package per UUID after the last discovery pass.
+        std::set<std::string> loaded;                  ///< UUIDs of modules currently started.
+        std::set<std::string> failed;                  ///< UUIDs whose startup failed, cleared for reloadable mods when disabled.
+        bool imported = false;                         ///< Whether a package import requires rediscovery on restart.
+        bool gameplay = false;                         ///< Last observed phase, initially the front end.
+        /// Whether a mod to start waits for its last library to close.
         bool retry = false;
-        std::atomic<std::uint64_t> revision = 0;
-        // Last, so that their workers stop before what they use goes.
+        std::atomic<std::uint64_t> revision = 0; ///< Change counter published by title and unload threads.
+        /// Last, so that their workers stop before what they use goes.
         std::vector<std::unique_ptr<Unload>> unloads;
     };
 }

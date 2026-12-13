@@ -7,7 +7,11 @@ namespace foundry::mods
 {
     namespace
     {
-        // Reads a number up to the next dot or the end; empty where there is none.
+        /// Consumes one decimal component and its requested separator.
+        ///
+        /// @param text Remaining input, advanced past recognized digits and separator.
+        /// @param dotAfter Whether a dot must follow the digits.
+        /// @return Number or no value on overflow, missing digits or missing required dot.
         std::optional<std::uint32_t> Number(std::string_view& text, bool dotAfter)
         {
             std::uint32_t value = 0;

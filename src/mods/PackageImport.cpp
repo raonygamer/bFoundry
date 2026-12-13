@@ -15,6 +15,10 @@ namespace foundry::mods
 
     namespace
     {
+        /// Normalizes a package suffix.
+        ///
+        /// @param path Archive filename.
+        /// @return Lowercase extension including its dot, empty without one.
         std::string Extension(const fs::path& path)
         {
             std::string text = path.extension().string();
@@ -25,7 +29,12 @@ namespace foundry::mods
             return text;
         }
 
-        // The mods that would load with installed and preferences, by UUID.
+        /// Computes the startup selection without starting mods.
+        ///
+        /// @param installed Selected installations by identity.
+        /// @param runtime Runtime provider for dependencies.
+        /// @param preferences Activation choices to apply.
+        /// @return UUIDs appearing in the load plan.
         std::set<std::string> Loading(const std::map<std::string, InstalledMod>& installed, const Manifest& runtime, const ModPreferences& preferences)
         {
             std::set<std::string> uuids;
@@ -36,6 +45,11 @@ namespace foundry::mods
             return uuids;
         }
 
+        /// Detects changes to package selection between preview and commit.
+        ///
+        /// @param left Fresh discovery results.
+        /// @param right Snapshot used for the preview.
+        /// @return True for matching UUIDs, directories and exact version strings.
         bool SameInstall(const std::map<std::string, InstalledMod>& left, const std::map<std::string, InstalledMod>& right)
         {
             return std::ranges::equal(left, right, [](const auto& a, const auto& b)

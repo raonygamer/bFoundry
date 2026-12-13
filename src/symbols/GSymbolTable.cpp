@@ -14,26 +14,40 @@
 
 namespace foundry
 {
+    /// Shared lookup state retained by each symbol's deleter so symbols may outlive the table.
     struct GSymbolTable::Index
     {
+        /// Weak reference and identity of one definition in either lookup map.
         struct Entry
         {
-            // To tell a dying symbol's entry from a newer one's.
+            /// To tell a dying symbol's entry from a newer one's.
             const GSymbol* Symbol;
-            std::weak_ptr<GSymbol> Held;
+            std::weak_ptr<GSymbol> Held; ///< Lets lookups acquire ownership only while the symbol is live.
         };
 
+        /// Allows lookups by borrowed name without constructing an owning string.
         struct NameHash
         {
+            /// Enables heterogeneous lookup for string keys.
             using is_transparent = void;
 
+            /// Hashes owned and borrowed names identically.
+            ///
+            /// @param name Symbol name to probe.
+            /// @return Hash of the name's bytes.
             std::size_t operator()(std::string_view name) const noexcept
             {
                 return std::hash<std::string_view>{}(name);
             }
         };
 
-        // The symbol an entry holds, where it is still held.
+        /// Pins a symbol under the index lock.
+        ///
+        /// @tparam Map Name or address map.
+        /// @tparam Key Lookup type accepted by the map.
+        /// @param map Locked index to search.
+        /// @param key Symbol name or guest address.
+        /// @return Shared ownership or null if absent or already being destroyed.
         template <typename Map, typename Key>
         static std::shared_ptr<GSymbol> Held(const Map& map, const Key& key)
         {
@@ -41,21 +55,28 @@ namespace foundry
             return found != map.end() ? found->second.Held.lock() : nullptr;
         }
 
-        mutable std::shared_mutex Mutex;
+        mutable std::shared_mutex Mutex; ///< Protects both maps as one index.
+        /// Definitions keyed by the full symbol spelling.
         std::unordered_map<std::string, Entry, NameHash, std::equal_to<>> ByName;
-        std::unordered_map<bjit::guest::Address, Entry> ByAddress;
+        std::unordered_map<bjit::guest::Address, Entry> ByAddress; ///< Definitions keyed by nonzero title address.
     };
 
-    // A symbol's deleter: takes it out of the index as its last holder lets it go. Each
-    // symbol keeps the index, so that it may outlive the table.
+    /// A symbol's deleter: takes it out of the index as its last holder lets it go. Each symbol keeps the index,
+    /// so that it may outlive the table.
     class GSymbolTable::Release
     {
     public:
+        /// Retains the maps until the last holder releases its symbol.
+        ///
+        /// @param sharedIndex Index in which this symbol was registered.
         explicit Release(std::shared_ptr<Index> sharedIndex) noexcept :
             index(std::move(sharedIndex))
         {
         }
 
+        /// Removes entries still referring to the dying symbol before deleting it.
+        ///
+        /// @param symbol Last holder's object, possibly superseded in one or both maps.
         void operator()(GSymbol* symbol) const
         {
             {
@@ -74,7 +95,7 @@ namespace foundry
         }
 
     private:
-        std::shared_ptr<Index> index;
+        std::shared_ptr<Index> index; ///< Keeps the maps alive even if the table was destroyed first.
     };
 
     GSymbolTable::GSymbolTable(bjit::guest::Machine& machine) :
