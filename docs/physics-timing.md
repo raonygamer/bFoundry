@@ -188,6 +188,21 @@ The console pair had identical body data at handoff. The frame-clock runs had sl
 
 The initial lift survives the angular experiment. In an uncapped 0.242 ms first step, bodies 34 and 33 started with a signed separation of −51.86 mm along the contact normal (0.292, −0.950, −0.108). Summing changes to body 33's direct Y translation over ten iterations gave +38.154 mm from row 20 and +0.006 mm from row 21. Both rows pair those same bodies. Together they account for XMM3's +38.160 mm. With the trial calculation the first step took 0.223 ms and those rows still produced +38.159 mm. The first lift here comes from self-contact. This explains one term on one step, with the subsequent rebound still to trace.
 
+### Veblensk comparison with xemu
+
+**The original game can reverse a limb well into a fall.** In xemu 0.8.140, one ragdoll kept the same 13 body IDs for 46 samples. At the end of the chain 84 → 152 → 97 → 110, body 110 turned 69.4° on transition 40. Its next three vertical displacements in world space were **+3.77, −4.86 and +5.43 cm**. Relative to body 84 they were +3.49, −4.21 and +5.52 cm. A viewer who missed the lowest pose would see only a 0.57 cm rise across the last two steps.
+
+Use the same USA disc image in xemu and bRunner with `--console-timing`. Start Veblensk City Streets on Easy and observe the opening encounters without attacking. Read the prepared joints and incoming bodies before the solve at `0x7567D` or `0x75686` in xemu and `0x7565C` in bRunner. Both reported 33.33 ms physics steps. Track the 12 joint links across consecutive samples. Require at least six samples and initial anchor separations below 1 mm on joints 0, 4, 5, 8, 9, 10 and 11 to exclude partial starts. Count the first transition between recorded poses as 1.
+
+| Capture | Tracks | Largest initial anchor gap | Largest rotation in one step | Largest rotation after step 4 |
+| --- | ---: | ---: | ---: | ---: |
+| Unmodified game in xemu, three starts | 13 | 21.4 cm | 120.8° | 69.4° |
+| bRunner, one start | 8 | 24.8 cm | 77.0° | 77.0° |
+
+Each column gives a maximum across the recorded tracks. The shorter bRunner run repeated the first five tracks and is excluded. These samples cover different impacts and durations. Debugger stops affect presentation, so the traces cannot tell how often a player sees the reversal or whether either runner shows it more often. Neither campaign sample reached the 157.6° Checkerboard turn.
+
+For the closest pair, subtract the first body's position and fit one yaw rotation to all 13 starting centres. Keep that rotation fixed. The root-relative RMS difference grew from 0.02 mm initially to 53.09 mm after one step and 82.63 mm after five. The roots started 54.5 cm apart in the world. The first solve had 30 contacts in xemu and 28 in bRunner across the whole world. A matching pose alone does not isolate a solver difference. Compare the contacts involving the chain and their order before attributing that divergence to translation or timing.
+
 ## Next checks
 
 - Follow the animation into the initial body transforms. In the console reference the two anchors of joint 1 were already 22.5 cm apart at handoff. Compare the same animation on a known earlier build before attributing this to a regression. A native replay beginning at the solver cannot establish how the pose was produced.
