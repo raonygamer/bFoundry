@@ -7,34 +7,63 @@ namespace foundry::input
 {
     namespace
     {
+        /// Three components in controller coordinates.
         using Sample = MotionTracker::Sample;
 
+        /// Combines two sensor vectors.
+        ///
+        /// @param a First vector.
+        /// @param b Contribution to add.
+        /// @return Componentwise sum.
         Sample Add(Sample a, Sample b)
         {
             return { a[0] + b[0], a[1] + b[1], a[2] + b[2] };
         }
 
+        /// Removes a vector contribution.
+        ///
+        /// @param a Input sample.
+        /// @param b Correction to subtract.
+        /// @return Componentwise difference.
         Sample Subtract(Sample a, Sample b)
         {
             return { a[0] - b[0], a[1] - b[1], a[2] - b[2] };
         }
 
+        /// Applies one gain to all axes.
+        ///
+        /// @param a Input sample.
+        /// @param factor Common multiplier.
+        /// @return Scaled vector.
         Sample Scale(Sample a, float factor)
         {
             return { a[0] * factor, a[1] * factor, a[2] * factor };
         }
 
+        /// Projects two readings onto one another.
+        ///
+        /// @param a First three-axis sample.
+        /// @param b Second three-axis sample.
+        /// @return Scalar product.
         float Dot(Sample a, Sample b)
         {
             return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
         }
 
+        /// Measures the strongest component.
+        ///
+        /// @param a Input sample.
+        /// @return Largest absolute value across axes.
         float Largest(Sample a)
         {
             return std::max({ std::abs(a[0]), std::abs(a[1]), std::abs(a[2]) });
         }
 
-        // The seconds since previous, which becomes current; none after a gap of 50 ms.
+        /// Computes elapsed sensor time without integrating stale motion.
+        ///
+        /// @param previous Previous nanoseconds replaced with @p current.
+        /// @param current Current timestamp in nanoseconds.
+        /// @return Seconds since the previous sample, zero on first use, nonincreasing time or gaps over 50 ms.
         float Interval(std::uint64_t& previous, std::uint64_t current)
         {
             const std::uint64_t delta = previous != 0 && current > previous ? current - previous : 0;
@@ -42,6 +71,10 @@ namespace foundry::input
             return delta <= 50'000'000 ? static_cast<float>(delta) * 1e-9f : 0.f;
         }
 
+        /// Selects one extra controller button.
+        ///
+        /// @param extra Extra button index.
+        /// @return Single-bit mask or zero for a negative or out-of-range index.
         std::uint32_t ButtonBit(std::int32_t extra)
         {
             return extra >= 0 && extra < 32 ? 1u << extra : 0;

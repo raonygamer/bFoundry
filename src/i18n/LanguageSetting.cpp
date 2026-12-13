@@ -12,15 +12,21 @@ namespace foundry::i18n
 {
     namespace
     {
-        constexpr std::string_view Automatic = "auto";
+        constexpr std::string_view Automatic = "auto"; ///< Persisted marker for following system language.
 
+        /// Normalizes the platform's message language.
+        ///
+        /// @return Canonical tag or en-US when unavailable.
         std::string GetSystem()
         {
             const std::string tag = Message::Canonical(platform::GetSystemLanguage());
             return tag.empty() ? std::string("en-US") : tag;
         }
 
-        // The languages a choice may be: those with anything to show.
+        /// Omits catalog records without content.
+        ///
+        /// @param catalog Registry to query.
+        /// @return Selectable languages in catalog order.
         std::vector<LanguageInfo> Choices(const Catalog& catalog)
         {
             std::vector<LanguageInfo> languages = catalog.GetLanguages();

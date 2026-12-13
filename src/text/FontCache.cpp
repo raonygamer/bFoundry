@@ -15,14 +15,19 @@ namespace foundry::text
 {
     namespace
     {
-        // Raised whenever the outlines' format or the reconstruction changes, so that faces
-        // an earlier one built are built again.
+        /// Raised whenever the outlines' format or the reconstruction changes, so that faces an earlier one built
+        /// are built again.
         constexpr std::uint32_t Revision = 2;
-        // What a face's table checksums add up to, as the head table's adjustment makes them.
+        /// What a face's table checksums add up to, as the head table's adjustment makes them.
         constexpr std::uint32_t Checksum = 0xB1B0AFBA;
-        // The table that holds the fingerprint a face was built from.
+        /// The table that holds the fingerprint a face was built from.
         constexpr std::uint32_t FingerprintTag = 0x424B4944;
 
+        /// Hashes the reconstruction revision, face selection, metrics, glyph cells and bitmap.
+        ///
+        /// @param source Decoded bitmap and glyph data.
+        /// @param big Whether this is the large face.
+        /// @return 64-bit key embedded in the face.
         std::uint64_t Fingerprint(const BitmapFace& source, bool big)
         {
             std::uint64_t hash = 14695981039346656037ull;
@@ -56,12 +61,21 @@ namespace foundry::text
             return hash;
         }
 
+        /// Reads one TrueType word.
+        ///
+        /// @param bytes File buffer containing four accessible bytes at the offset.
+        /// @param at Byte offset of the first byte.
+        /// @return Unsigned value in host byte order.
         std::uint32_t BigEndian(const std::vector<std::uint8_t>& bytes, std::size_t at)
         {
             return std::uint32_t{ bytes[at] } << 24 | std::uint32_t{ bytes[at + 1] } << 16 | std::uint32_t{ bytes[at + 2] } << 8 | bytes[at + 3];
         }
 
-        // The face stored at path, where it was built from key and is whole.
+        /// Checks the TrueType directory, fingerprint and whole-file checksum.
+        ///
+        /// @param path Cached font filename.
+        /// @param key Expected reconstruction fingerprint.
+        /// @return Loaded face or null on a cache miss, bad data or loader failure.
         std::unique_ptr<FontFace> Read(const std::filesystem::path& path, std::uint64_t key)
         {
             std::ifstream file(path, std::ios::binary);
@@ -97,8 +111,11 @@ namespace foundry::text
             return nullptr;
         }
 
-        // Writes bytes to path through a file of its own beside it, so that a face is never
-        // seen half written.
+        /// Publishes a cache entry by renaming a neighboring temporary file. A failed write leaves the in-memory
+        /// face usable.
+        ///
+        /// @param path Destination font path.
+        /// @param bytes Complete TrueType file.
         void Store(const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes)
         {
             std::error_code error;

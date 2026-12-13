@@ -9,8 +9,12 @@ namespace foundry::i18n
 {
     namespace
     {
-        constexpr std::string_view English = "en-US";
+        constexpr std::string_view English = "en-US"; ///< Last-resort language tag and initial selection.
 
+        /// Checks the owner separator and allowed lowercase spelling.
+        ///
+        /// @param key Qualified catalog key.
+        /// @return True for a qualified key with a nonempty owner and suffix.
         bool IsValidKey(std::string_view key)
         {
             const std::size_t slash = key.find('/');
@@ -20,12 +24,21 @@ namespace foundry::i18n
             });
         }
 
+        /// Tests both validity and the complete owner prefix.
+        ///
+        /// @param id Unique source namespace, usually a mod ID.
+        /// @param key Qualified catalog key.
+        /// @return True if the key belongs to this source.
         bool Owns(std::string_view id, std::string_view key)
         {
             return IsValidKey(key) && key.starts_with(id) && key.size() > id.size() && key[id.size()] == '/';
         }
 
-        // The file at relative in root, where it is one and stays in root.
+        /// Resolves a package file while checking directory containment.
+        ///
+        /// @param root Package directory.
+        /// @param relative Untrusted relative asset path.
+        /// @return Canonical regular file or an empty path for an invalid, missing or external file.
         std::filesystem::path AssetPath(const std::filesystem::path& root, const std::filesystem::path& relative)
         {
             if (relative.empty() || relative.is_absolute() || relative.has_root_name())

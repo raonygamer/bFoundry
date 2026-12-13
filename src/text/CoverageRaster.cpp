@@ -7,9 +7,13 @@ namespace foundry::text
 {
     namespace
     {
-        // Adds to a row what a segment crossing it from x = from to x = to adds: area, the
-        // segment's signed height in the row, to the texels right of it, and to the texels
-        // it crosses the part of each right of it, each as a change from the texel before.
+        /// Adds signed segment coverage to a scanline as differences between neighboring texels.
+        ///
+        /// @param cells Row accumulator with two guard entries beyond its width.
+        /// @param limit Right clipping boundary in texels.
+        /// @param from Segment start X within this row.
+        /// @param to Segment end X within this row.
+        /// @param area Signed height contributing to all texels to the right and part of each crossed texel.
         void Accumulate(float* cells, float limit, float from, float to, float area)
         {
             const float x0 = std::clamp(std::min(from, to), 0.0f, limit);

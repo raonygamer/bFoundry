@@ -32,7 +32,9 @@ namespace foundry::text
     namespace
     {
 
-        // The game's fonts, where it has loaded them.
+        /// Reads the current font slots from the game.
+        ///
+        /// @return Big and small guest font pointers, empty when the game is unavailable.
         std::array<GPointer<const black::Font>, 2> GetFontObjects()
         {
             const black::Game* const game = black::Game::Get();
@@ -43,9 +45,12 @@ namespace foundry::text
             return game->Fonts;
         }
 
-        // The coverage tiles' texels to each of a font bitmap's, for an interface height
-        // tall: twice the interface's pixels to each of the game's 480 lines, so that text
-        // drawn up to twice its size samples them.
+        /// Chooses a power-of-two density for glyph coverage.
+        ///
+        /// @note BLACK's interface uses 480 lines. Sampling at twice the corresponding output density allows for
+        ///       text enlarged to twice its size.
+        /// @param tall Interface height in pixels.
+        /// @return Coverage texels per bitmap texel, between two and eight.
         std::uint32_t CoverageScale(std::uint32_t tall)
         {
             constexpr std::uint32_t GameLines = 480;
@@ -54,6 +59,11 @@ namespace foundry::text
             return std::clamp(std::bit_ceil(std::max(wanted, 1u)), 2u, Finest);
         }
 
+        /// Clamps a material preference and rounds it to the nearest menu step.
+        ///
+        /// @param percent Requested percentage.
+        /// @param most Upper limit on the step grid.
+        /// @return Supported percentage.
         std::int32_t Stepped(std::int32_t percent, std::int32_t most)
         {
             const std::int32_t bounded = std::clamp(percent, 0, most);

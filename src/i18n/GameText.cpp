@@ -13,7 +13,9 @@ namespace foundry::i18n
 {
     namespace
     {
-        // The table's lookup, thiscall: the string with an ID, or null.
+        /// Title string lookup returning a guest string or null for an unknown ID.
+        ///
+        /// @note BLACK calls StringTable::Lookup as thiscall with the table in ECX and the ID on the stack.
         using LookupSignature = GPointer<const char>(InRegister<bjit::guest::Register::ECX, bjit::guest::Address>, std::uint32_t);
     }
 

@@ -8,63 +8,101 @@ namespace foundry::i18n
 {
     namespace
     {
-        // A giver's texts in the catalog, until it is destroyed.
+        /// A giver's texts in the catalog, until it is destroyed.
         class CatalogSource final : public I18n::Source
         {
         public:
+            /// Adopts an existing registration.
+            ///
+            /// @param target Catalog that must outlive this source.
+            /// @param giver Owner token to detach at destruction.
             CatalogSource(Catalog& target, Catalog::Owner giver) noexcept :
                 catalog(target),
                 owner(giver)
             {
             }
 
+            /// Removes this contributor's languages, messages and resources.
             ~CatalogSource() override
             {
                 catalog.Detach(owner);
             }
 
+            /// Registers or updates a language description.
+            ///
+            /// @param language Tag, display name, fallback and supported domains.
+            /// @return False for an invalid tag, missing name, invalid or self fallback, unknown domain bits or
+            ///         detached source.
             bool AddLanguage(const Language& language) override
             {
                 return catalog.AddLanguage(owner, language);
             }
 
+            /// Registers a batch of English defaults.
+            ///
+            /// @param keys Qualified keys owned by this source and their nonempty English text, copied on
+            ///        registration.
+            /// @return False without changing entries if detached, a key lies outside the source namespace or a
+            ///         value is empty.
             bool Keys(std::span<const TextEntry> keys) override
             {
                 return catalog.Keys(owner, keys);
             }
 
+            /// Supplies translations, including overrides of other sources' keys.
+            ///
+            /// @param language Language tag to register or query.
+            /// @param translations Key and message pairs copied during registration.
+            /// @param priority Higher values win across sources. Equal priorities favor the lexically first
+            ///        source ID.
+            /// @return False for a detached source, invalid language or key or empty text.
             bool Translations(std::string_view language, std::span<const TextEntry> translations, int priority) override
             {
                 return catalog.Translations(owner, language, translations, priority);
             }
 
+            /// Registers paths to localized assets.
+            ///
+            /// @param language Language tag to register or query.
+            /// @param resources Key, path and domain records copied during registration.
+            /// @param priority Higher values win across sources. Equal priorities favor the lexically first
+            ///        source ID.
+            /// @return False for a detached source, invalid language, key or domain or empty path.
             bool Resources(std::string_view language, std::span<const TextResource> resources, int priority) override
             {
                 return catalog.Resources(owner, language, resources, priority);
             }
 
+            /// Imports a JSON file atomically. It may declare languages with `id`, `display_name`, `fallback` and
+            /// `domains`, default keys, translations by language, resources with `language`, `key`, `domain` and
+            /// `path`, and a shared priority.
+            ///
+            /// @param relative JSON file within the contributor's directory.
+            /// @return False without partial additions if the owner, files, paths or data are invalid.
             bool Asset(const std::filesystem::path& relative) override
             {
                 return catalog.Asset(owner, relative);
             }
 
+            /// Removes the contributed data while retaining the registration.
             void Clear() override
             {
                 catalog.Clear(owner);
             }
 
         private:
-            Catalog& catalog;
-            Catalog::Owner owner;
+            Catalog& catalog;     ///< Borrowed destination for this package.
+            Catalog::Owner owner; ///< Contribution token released on destruction.
         };
 
-        // The runtime's translations, each with its keys' owner.
+        /// Built-in feature translation asset and its permitted key prefix.
         struct Translations
         {
-            std::string_view Namespace;
-            std::string_view Asset;
+            std::string_view Namespace; ///< Feature ID used for keys within the shared runtime source.
+            std::string_view Asset;     ///< JSON filename relative to the runtime package.
         };
 
+        /// Built-in translation assets loaded at runtime startup.
         constexpr Translations Files[] = {
             { "foundry-i18n", "assets/translations/i18n.json" },
             { "foundry-audio", "assets/translations/audio.json" },

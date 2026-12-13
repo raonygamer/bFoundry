@@ -11,6 +11,9 @@ namespace foundry::display::brightness
 {
     namespace
     {
+        /// Locates the current profile options.
+        ///
+        /// @return Borrowed game object or null during startup.
         black::Game* GetOptions() noexcept
         {
             return black::Game::Get();

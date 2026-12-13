@@ -20,16 +20,17 @@ namespace foundry::i18n
 {
     namespace
     {
-        // The game's languages, by the index it keeps of the one it plays in.
+        /// The game's languages, by the index it keeps of the one it plays in.
         struct GameLanguageFiles
         {
-            std::string_view Tag;
-            std::string_view Name;
-            std::string_view Strings;
-            std::string_view SpeechSuffix;
-            std::uint32_t Index;
+            std::string_view Tag;          ///< Catalog language tag.
+            std::string_view Name;         ///< Native display name for the options menu.
+            std::string_view Strings;      ///< Main text table relative to the disc root.
+            std::string_view SpeechSuffix; ///< Two-letter code in the mission speech filenames.
+            std::uint32_t Index;           ///< Value used in the game's language and suffix tables.
         };
 
+        /// Maps the retail string filenames and speech suffixes to BLACK's language indices.
         constexpr GameLanguageFiles Languages[] = {
             { "en-US", "English (US)", "Language/Strings/MainUS.bin", "EN", 1 },
             { "en-GB", "English (UK)", "Language/Strings/MainUK.bin", "EN", 0 },
@@ -39,36 +40,54 @@ namespace foundry::i18n
             { "es", "Español", "Language/Strings/MainSp.bin", "SP", 5 },
         };
 
-        // The missions whose levels have speech, by their level's number.
+        /// The missions whose levels have speech, by their level's number.
         constexpr std::array<std::uint32_t, 8> Missions = { 0, 1, 3, 4, 5, 6, 7, 8 };
+        /// Size of the per-thread speech cache including gaps in level numbering.
         constexpr std::uint32_t LevelSlots = Missions.back() + 1;
 
+        /// Shared resource key for the retail main string table.
         constexpr std::string_view MainText = "foundry-i18n/retail.main";
 
-        // As the game starts (0x1F8100, called at 0x20C27D), it sets English, mov dword
-        // [0x2D0D78], 1, then goes on (jmp 0x1F8060), on either of two paths: the hooks are
-        // on the jumps.
+        /// First startup path selecting English.
+        ///
+        /// @note At 0x1F8100, called from 0x20C27D, both paths execute `mov dword [0x2D0D78], 1` then jump to
+        ///       0x1F8060. The hooks intercept the jumps.
         constexpr game::CodeSite SetLanguage = { 0x001F8120, "C7 05 ? ? ? ? 01 00 00 00 E9" };
+        /// Second English store followed by the same startup jump as SetLanguage.
         constexpr game::CodeSite SetLanguageAgain = { 0x001F813B, "C7 05 ? ? ? ? 01 00 00 00 E9" };
-        constexpr std::uint32_t SetLanguageLength = 10;
-        // A mission's speech bank path, made from its suffix in ECX and its level in EDX:
-        // movzx edx, byte [eax+0x2020C]; push ecx; push edx.
+        constexpr std::uint32_t SetLanguageLength = 10; ///< Bytes from the language store to the intercepted jump.
+        /// Mission bank filename arguments.
+        ///
+        /// @note At 0x147B02 BLACK loads the level with `movzx edx, byte [eax+0x2020C]` and pushes ECX (suffix)
+        ///       then EDX.
         constexpr game::CodeSite BankPath = { 0x00147B02, "0F B6 90 0C 02 02 00 51 52" };
-        // Its speech streams' path, its level in EAX: movzx eax, byte [edx+0x2020C]; push
-        // ecx; push eax.
+        /// Mission speech stream filename arguments.
+        ///
+        /// @note At 0x15426A BLACK loads the level with `movzx eax, byte [edx+0x2020C]` and pushes ECX then EAX.
         constexpr game::CodeSite StreamPath = { 0x0015426A, "0F B6 82 0C 02 02 00 51 50" };
-        constexpr std::uint32_t LevelLength = 7;
-        // Whether the mission plays speech, which the game does only in English, the
-        // language in ECX: mov ecx, [0x2D0D78]; cmp ecx, ebx; je; cmp ecx, 1.
+        constexpr std::uint32_t LevelLength = 7; ///< Bytes to skip the level load before substituting the suffix.
+        /// English-only mission speech gate.
+        ///
+        /// @note At 0x1407BB BLACK executes `mov ecx, [0x2D0D78]`, compares ECX with EBX, jumps on equality and
+        ///       otherwise compares ECX with 1.
         constexpr game::CodeSite SpeechCheck = { 0x001407BB, "8B 0D ? ? ? ? 3B CB 74 09 83 F9 01" };
-        constexpr std::uint32_t SpeechCheckLength = 6;
-        constexpr std::uint32_t EnglishIndex = 1;
+        constexpr std::uint32_t SpeechCheckLength = 6; ///< Bytes to skip the language load before overriding ECX.
+        constexpr std::uint32_t EnglishIndex = 1;      ///< English selector accepted by the game's speech gate.
 
+        /// Builds the shared disc filename stem for mission speech.
+        ///
+        /// @param mission Level number.
+        /// @param language Language supplying the suffix.
+        /// @return Path before the .bks and .ssh extensions.
         std::string GetBankPath(std::uint32_t mission, const GameLanguageFiles& language)
         {
             return std::format("levels/level_{:02}/spch_{}", mission, language.SpeechSuffix);
         }
 
+        /// Identifies the catalog resource for one mission.
+        ///
+        /// @param mission Level number.
+        /// @return Qualified speech key shared by all languages.
         std::string BankKey(std::uint32_t mission)
         {
             return std::format("foundry-i18n/retail.speech.{}", mission);

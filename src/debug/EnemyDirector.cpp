@@ -18,28 +18,36 @@ namespace foundry::debug
 {
     namespace
     {
-        // Above any score the game gives, the points its scripts mark included.
+        /// Above any score the game gives, the points its scripts mark included.
         constexpr float ForcedScore = 1e7f;
-        // The score the game gives no target at all.
+        /// The score the game gives no target at all.
         constexpr float IgnoredScore = -1000.f;
-        // What the game gives a new character.
+        /// What the game gives a new character.
         constexpr float FullHealth = 100.f;
-        constexpr float BringDistance = 6.f;
-        constexpr float VisitDistance = 4.f;
-        constexpr float CarryDistance = 5.f;
-        // From a character's feet to the middle of its body, which the camera holds a carried
-        // one by.
+        constexpr float BringDistance = 6.f; ///< Horizontal placement distance in metres in front of the camera.
+        constexpr float VisitDistance = 4.f; ///< Separation in metres when moving the player to another character.
+        constexpr float CarryDistance = 5.f; ///< Distance in metres along the camera's forward axis.
+        /// From a character's feet to the middle of its body, which the camera holds a carried one by.
         constexpr float CarryHeight = 0.9f;
 
+        /// Names in character type order starting at AIBrain::FirstSquad.
         constexpr std::array<std::string_view, 3> Squad = { "Matt", "Tom", "Cae" };
+        /// Role labels in character type order starting at AIBrain::FirstEnemy.
         constexpr std::array<std::string_view, 7> Enemies = { "Regular", "Soldier", "Shock", "Large", "Shield", "Commando", "Elite" };
 
+        /// Selects the corresponding freeze flag.
+        ///
+        /// @param index Valid brain index.
+        /// @return Single-bit mask.
         std::uint32_t Bit(std::uint32_t index) noexcept
         {
             return 1u << index;
         }
 
-        // The brain whose targets these are.
+        /// Finds the brain that owns a scored target array.
+        ///
+        /// @param targets Address of the game's three records passed to scoring.
+        /// @return Borrowed brain or null if the manager or array is absent.
         black::AIBrain* Owner(const std::array<black::TargetRecord, 3>* targets) noexcept
         {
             black::AIManager* const manager = black::AIManager::Current ? black::AIManager::Get() : nullptr;

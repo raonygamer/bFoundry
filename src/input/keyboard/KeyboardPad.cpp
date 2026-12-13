@@ -6,6 +6,7 @@ namespace foundry::input
 {
     namespace
     {
+        /// Physical arrow keys in console D-pad bit order.
         constexpr std::array<KeyCode, 4> Arrows = { keys::Up, keys::Down, keys::Left, keys::Right };
     }
 

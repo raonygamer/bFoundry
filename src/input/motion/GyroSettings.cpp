@@ -12,15 +12,22 @@ namespace foundry::input
 {
     namespace
     {
-        constexpr std::string_view Section = "gyro";
+        constexpr std::string_view Section = "gyro"; ///< Persisted motion options.
 
+        /// Horizontal rotation choices in option order.
         constexpr std::array<std::string_view, 3> Axes = { "YAW", "ROLL", "WORLD" };
-        // None, then runner::ControllerEvent's extra buttons.
+        /// None, then runner::ControllerEvent's extra buttons.
         constexpr std::array<std::string_view, 7> Buttons = { "NONE", "TOUCHPAD", "MISC", "RIGHT PADDLE 1", "LEFT PADDLE 1", "RIGHT PADDLE 2", "LEFT PADDLE 2" };
+        /// Choices for restricting motion to aimed views.
         constexpr std::array<std::string_view, 2> Activations = { "ALWAYS", "WHILE AIMING" };
+        /// Labels for the chosen extra button's behavior.
         constexpr std::array<std::string_view, 3> Modes = { "OFF WHILE HELD", "ON WHILE HELD", "TOGGLE" };
 
-        // Hundredths up to a tenth, then tenths up to five.
+        /// Cycles in hundredths up to a tenth, then tenths up to five.
+        ///
+        /// @param value Current multiplier.
+        /// @param step Signed number of choices to advance.
+        /// @return Wrapped sensitivity multiplier.
         float StepSensitivity(float value, std::int32_t step)
         {
             const auto hundredths = static_cast<std::int32_t>(std::lround(value * 100.f));
@@ -29,6 +36,14 @@ namespace foundry::input
             return static_cast<float>(next < 9 ? next + 1 : (next - 8) * 10) * .01f;
         }
 
+        /// Cycles a menu value through its labels.
+        ///
+        /// @tparam T Integral or enum selection type.
+        /// @tparam N Positive number of choices.
+        /// @param current Selection updated in place.
+        /// @param step Signed step count.
+        /// @param choices Labels in selection order.
+        /// @return Borrowed label for the new selection.
         template <class T, std::size_t N>
         std::string_view CycleOption(T& current, std::int32_t step, const std::array<std::string_view, N>& choices)
         {
@@ -38,7 +53,11 @@ namespace foundry::input
             return choices[index];
         }
 
-        // A button setting, from 0 for none, as GyroOptions keeps it, from -1.
+        /// Converts the unassigned sentinel to the first menu choice and cycles.
+        ///
+        /// @param button Extra button index updated in place, with -1 denoting none.
+        /// @param step Signed step count.
+        /// @return Selected button label or NONE.
         std::string_view CycleButton(std::int32_t& button, std::int32_t step)
         {
             std::int32_t index = button + 1;

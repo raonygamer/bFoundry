@@ -15,24 +15,43 @@ namespace foundry::text
 {
     namespace
     {
-        constexpr int Density = 16;
-        constexpr int Margin = 1;
+        constexpr int Density = 16; ///< Binary samples per source texel along each axis.
+        constexpr int Margin = 1;   ///< Transparent border width in source texels around the trace.
 
+        /// Position on a cubic curve during degree reduction.
         struct Point
         {
-            double X, Y;
+            double X, ///< Distance from the left of the cell.
+                Y;    ///< Distance from the top of the cell.
 
+            /// Bisects a segment for de Casteljau subdivision.
+            ///
+            /// @param b Other endpoint.
+            /// @return Midpoint of the two positions.
             Point Middle(Point b) const
             {
                 return { (X + b.X) * .5, (Y + b.Y) * .5 };
             }
         };
 
+        /// Converts a point from the supersampled and padded trace.
+        ///
+        /// @param p Point returned by Potrace.
+        /// @return Position relative to the glyph origin in source texels.
         Point ToPoint(potrace_dpoint_t p)
         {
             return { p.x / Density - Margin, p.y / Density - Margin };
         }
 
+        /// Appends quadratic approximations of a cubic Bézier, subdividing until the error bound or depth limit
+        /// is reached.
+        ///
+        /// @param contour Contour already ending at the start point.
+        /// @param a Cubic start.
+        /// @param b Control adjacent to the start.
+        /// @param c Control adjacent to the end.
+        /// @param d Cubic end.
+        /// @param depth Current subdivision depth, initially zero.
         void Quadratic(Contour& contour, Point a, Point b, Point c, Point d, int depth)
         {
             // Degree reduction with a subpixel error bound in source texels.

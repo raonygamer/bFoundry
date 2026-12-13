@@ -5,9 +5,13 @@ namespace foundry::text
 {
     namespace
     {
-        constexpr double OpaqueThreshold = .95;
+        constexpr double OpaqueThreshold = .95; ///< Cutoff between the two highest source alpha levels.
 
-        // Exact integral of clamp(y, 0, 1) along a straight edge across a pixel column.
+        /// Integrates a height clamped to the unit interval for exact area along a straight edge across a pixel
+        /// column.
+        ///
+        /// @param y Height relative to the top of the pixel.
+        /// @return Antiderivative equal to zero at the top of the pixel.
         double Integral(double y)
         {
             if (y <= 0)

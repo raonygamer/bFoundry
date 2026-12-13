@@ -7,7 +7,9 @@ namespace foundry::debug
 {
     namespace
     {
-        // The placement loads the block with aligned moves.
+        /// Alignment in bytes for the position block.
+        ///
+        /// @note The placement routine reads all four floats with aligned moves.
         constexpr std::uint32_t Alignment = 16;
     }
 

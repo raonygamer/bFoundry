@@ -7,8 +7,13 @@ namespace foundry::text
 {
     namespace
     {
+        /// Unit tangents pointing right, down, left and up in glyph coordinates.
         constexpr std::array<PolygonVertex, 4> Axes = { { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } } };
 
+        /// Quantizes a tangent to its dominant signed axis.
+        ///
+        /// @param tangent Tangent in glyph coordinates.
+        /// @return Index into the four axis directions.
         unsigned Direction(PolygonVertex tangent)
         {
             if (std::abs(tangent.X) >= std::abs(tangent.Y))
@@ -16,6 +21,11 @@ namespace foundry::text
             return tangent.Y > 0 ? 1 : 3;
         }
 
+        /// Estimates the local direction from nearby points on both sides.
+        ///
+        /// @param points Nonempty sampled loop.
+        /// @param index Sample where the tangent is needed.
+        /// @return Index of the dominant tangent direction.
         unsigned TangentDirection(const Ring& points, std::size_t index)
         {
             const auto count = points.size();
@@ -27,16 +37,26 @@ namespace foundry::text
             return Direction(points[after] - points[before]);
         }
 
+        /// Selects the coordinate perpendicular to the direction of travel.
+        ///
+        /// @param point Boundary position.
+        /// @param dir Direction index.
+        /// @return Constant coordinate for an axis-aligned side through the point.
         double Offset(PolygonVertex point, unsigned dir)
         {
             return dir % 2 ? point.X : point.Y;
         }
 
+        /// Statistics of offsets along a potential ledge.
         struct Samples
         {
-            double Sum = {}, Squared = {};
-            unsigned Count = {};
+            double Sum = {},     ///< Sum of perpendicular offsets.
+                Squared = {};    ///< Sum of squared offsets.
+            unsigned Count = {}; ///< Number of samples accumulated.
 
+            /// Includes another perpendicular offset.
+            ///
+            /// @param value Offset in texels.
             void Add(double value)
             {
                 Sum += value;
@@ -44,26 +64,41 @@ namespace foundry::text
                 ++Count;
             }
 
+            /// Averages the accumulated offsets.
+            ///
+            /// @return Arithmetic mean for a nonempty sample set.
             double GetMean() const
             {
                 return Sum / Count;
             }
 
+            /// Measures variation around the mean.
+            ///
+            /// @return Population standard deviation for a nonempty sample set.
             double GetDeviation() const
             {
                 return std::sqrt(std::max(0., Squared / Count - GetMean() * GetMean()));
             }
         };
 
+        /// Short perpendicular step joining two approximately parallel flat runs.
         struct Shoulder
         {
-            std::size_t Index;
-            unsigned Direction;
-            double Before, After;
+            std::size_t Index;  ///< Split position in the sample range.
+            unsigned Direction; ///< Direction of the connecting step.
+            double Before,      ///< Mean offset before the step.
+                After;          ///< Mean offset after the step.
         };
 
-        // Two parallel ledges separated by a short return often identify a flat
-        // stroke ending. A monotone turn already has a tangent arc to represent it.
+        /// Looks for two parallel ledges separated by a short return.
+        ///
+        /// A step often marks a flat stroke ending. A monotone turn already has a tangent arc to represent it.
+        ///
+        /// @param points Nonempty run of samples along one axis.
+        /// @param dir Direction along the run.
+        /// @param previous Direction entering the run.
+        /// @param next Direction leaving the run.
+        /// @return Strongest supported step, or no value for a single run.
         std::optional<Shoulder> FindShoulder(std::span<const PolygonVertex> points, unsigned dir, unsigned previous, unsigned next)
         {
             const auto axis = Axes[dir];
@@ -105,6 +140,11 @@ namespace foundry::text
             return result;
         }
 
+        /// Selects a robust position for a straight side.
+        ///
+        /// @param points Nonempty sample range.
+        /// @param dir Side direction index.
+        /// @return Upper median of the perpendicular coordinates.
         double MedianOffset(std::span<const PolygonVertex> points, unsigned dir)
         {
             std::vector<double> values;
@@ -116,6 +156,10 @@ namespace foundry::text
             return *middle;
         }
 
+        /// Appends a vertex unless it nearly coincides with the previous one.
+        ///
+        /// @param ring Destination boundary.
+        /// @param point Next vertex in traversal order.
         void Append(Ring& ring, PolygonVertex point)
         {
             if (ring.empty() || (ring.back() - point).GetLength() > 1.e-7)

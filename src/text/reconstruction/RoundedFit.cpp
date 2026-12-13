@@ -6,6 +6,18 @@ namespace foundry::text
 {
     namespace
     {
+        /// Tries moving one side parameter in each direction and retains the best coverage.
+        ///
+        /// @param coordinate Offset or radius within the model.
+        /// @param step Positive trial displacement in texels.
+        /// @param radius True to exclude negative trial values.
+        /// @param model Model containing the parameter.
+        /// @param contour Rebuilt quadratic contour for the selected value.
+        /// @param ring Rebuilt ring within the boundary collection.
+        /// @param boundaries Complete set of rings including the one being adjusted.
+        /// @param metric Reusable evaluator for glyph coverage.
+        /// @param best Current error, updated on improvement.
+        /// @return True if the parameter changed.
         bool FitCoordinate(double& coordinate, double step, bool radius, const RoundedContour& model, Contour& contour, Ring& ring, const Polygons& boundaries, PolygonCoverage& metric, PolygonCoverage::Error& best)
         {
             const double start = coordinate;

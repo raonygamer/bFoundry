@@ -8,11 +8,13 @@
 
 namespace foundry::text
 {
+    /// Owns the native face and its FreeType library.
     struct FontFace::Handles
     {
-        FT_Library Library = nullptr;
-        FT_Face Face = nullptr;
+        FT_Library Library = nullptr; ///< FreeType context kept alive through face destruction.
+        FT_Face Face = nullptr;       ///< Memory face used for glyph queries.
 
+        /// Releases the face before the library, including after a partial load.
         ~Handles()
         {
             if (Face)
@@ -28,34 +30,46 @@ namespace foundry::text
 
     namespace
     {
+        /// Loads design-space outlines without hinting or embedded bitmaps.
         constexpr FT_Int32 Unscaled = FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP;
 
-        // Gathers an outline's segments as quadratics, in Em units, y down.
+        /// Gathers an outline's segments as quadratics, in Em units, y down.
         struct Decomposition
         {
-            std::vector<Quadratic>& Segments;
-            float Scale = 1.0f;
-            CurvePoint Start;
-            CurvePoint Current;
-            bool Open = false;
+            std::vector<Quadratic>& Segments; ///< Caller-owned destination for every contour.
+            float Scale = 1.0f;               ///< Multiplier from design coordinates to FontFace::Em units.
+            CurvePoint Start;                 ///< Point to reconnect when closing this contour.
+            CurvePoint Current;               ///< Endpoint from which the next segment starts.
+            bool Open = false;                ///< Whether a contour still needs closing.
 
+            /// Converts a FreeType point into the shared outline coordinate space.
+            ///
+            /// @param vector Design-space position.
+            /// @return Scaled position with Y increasing downward.
             CurvePoint Point(const FT_Vector* vector) const
             {
                 return { static_cast<float>(vector->x) * Scale, -static_cast<float>(vector->y) * Scale };
             }
 
+            /// Emits one segment and advances to its endpoint.
+            ///
+            /// @param control Off-curve control in outline units.
+            /// @param end Next point on the contour.
             void Append(CurvePoint control, CurvePoint end)
             {
                 Segments.push_back({ Current, control, end });
                 Current = end;
             }
 
+            /// Represents a straight edge with the midpoint as control.
+            ///
+            /// @param end Next endpoint in outline units.
             void Line(CurvePoint end)
             {
                 Append({ (Current.X + end.X) * 0.5f, (Current.Y + end.Y) * 0.5f }, end);
             }
 
-            // Closes the contour with a line where its last point is not its first.
+            /// Closes the contour with a line where its last point is not its first.
             void Close()
             {
                 if (Open && (Current.X != Start.X || Current.Y != Start.Y))
@@ -66,11 +80,20 @@ namespace foundry::text
             }
         };
 
+        /// Recovers the state supplied to the FreeType callbacks.
+        ///
+        /// @param user Non-null Decomposition passed to FreeType.
+        /// @return The caller's decomposition object.
         Decomposition& Of(void* user)
         {
             return *static_cast<Decomposition*>(user);
         }
 
+        /// Closes the preceding contour and starts a new one.
+        ///
+        /// @param to New design-space endpoint.
+        /// @param user Non-null Decomposition passed to FreeType.
+        /// @return Zero to continue decomposing.
         int MoveTo(const FT_Vector* to, void* user)
         {
             Decomposition& d = Of(user);
@@ -80,18 +103,36 @@ namespace foundry::text
             return 0;
         }
 
+        /// Adds a straight edge to the current contour.
+        ///
+        /// @param to New design-space endpoint.
+        /// @param user Non-null Decomposition passed to FreeType.
+        /// @return Zero to continue decomposing.
         int LineTo(const FT_Vector* to, void* user)
         {
             Of(user).Line(Of(user).Point(to));
             return 0;
         }
 
+        /// Appends the quadratic supplied by FreeType.
+        ///
+        /// @param control Design-space quadratic control point.
+        /// @param to New design-space endpoint.
+        /// @param user Non-null Decomposition passed to FreeType.
+        /// @return Zero to continue decomposing.
         int ConicTo(const FT_Vector* control, const FT_Vector* to, void* user)
         {
             Of(user).Append(Of(user).Point(control), Of(user).Point(to));
             return 0;
         }
 
+        /// Reduces a cubic to the quadratic that would elevate to it when possible.
+        ///
+        /// @param first Cubic control nearest the current point.
+        /// @param second Cubic control nearest the endpoint.
+        /// @param to New design-space endpoint.
+        /// @param user Non-null Decomposition passed to FreeType.
+        /// @return Zero to continue decomposing.
         int CubicTo(const FT_Vector* first, const FT_Vector* second, const FT_Vector* to, void* user)
         {
             // TrueType has no cubics; reduced to the quadratic a cubic elevated from one has.

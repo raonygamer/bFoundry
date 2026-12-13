@@ -6,12 +6,18 @@
 
 namespace foundry::input
 {
-    // The sight's zoom as the aim trigger's pull sets it, rather than all or nothing.
+    /// The sight's zoom as the aim trigger's pull sets it, rather than all or nothing.
     class FOUNDRY_API WeaponAim
     {
     public:
-        // Sets next, the zoom the weapon's update reached from previous in a step of
-        // frameShare of the console's, by pressure, the trigger's pull from 0 to 1.
+        /// Limits the game's zoom step to the pressure-selected target, leaving inactive or unready optics alone.
+        ///
+        /// @note The two-stage profile selects the upper stage at half travel.
+        /// @param weapon Game instance currently held by the local player.
+        /// @param pressure Normalized trigger travel beyond actuation.
+        /// @param previous Magnification before the update.
+        /// @param next Magnification proposed by the game, adjusted in place.
+        /// @param frameShare Elapsed fraction of a console frame.
         static void Apply(black::WeaponInstance& weapon, float pressure, float previous, float& next, float frameShare);
     };
 }

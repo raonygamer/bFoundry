@@ -14,10 +14,13 @@ namespace foundry::input
 {
     namespace
     {
-        // The DualSense driver's trigger feedback bits: 0 and 1 a left and right wall, 2 and
-        // 3 the trigger at it.
+        /// The DualSense driver's trigger feedback bits: 0 and 1 a left and right wall, 2 and 3 the trigger at
+        /// it.
         constexpr std::string_view TriggerFeedback = "black.dualsense.trigger_feedback";
 
+        /// Reads the time base for trigger effects.
+        ///
+        /// @return Monotonic milliseconds since the clock epoch.
         std::uint64_t GetMilliseconds()
         {
             using namespace std::chrono;

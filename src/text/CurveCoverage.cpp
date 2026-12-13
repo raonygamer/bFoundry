@@ -11,86 +11,167 @@ namespace foundry::text
         using runner::shader::ShaderWriter;
         using spv::Op;
 
-        // Writes the material's code: each function emits what the function of the same
-        // name computes, inline.
+        /// Writes the material's code: each function emits what the function of the same name computes, inline.
         class CurveWriter
         {
         public:
+            /// Starts writing inline coverage expressions.
+            ///
+            /// @param codeWriter Destination shader builder borrowed during generation.
+            /// @param curveSampler Sampler bound to the packed font atlas.
             CurveWriter(ShaderWriter& codeWriter, ShaderWriter::ID curveSampler) :
                 writer(codeWriter),
                 sampler(curveSampler)
             {
             }
 
+            /// Selects original bitmap, cached coverage or direct outline integration.
+            ///
+            /// @param uv Atlas position or widened cell encoding.
+            /// @param parameters Antialiasing footprint adjustment and sharpness.
+            /// @return Emitted RGBA sample with glyph coverage in alpha.
             ShaderValue SampleMaterial(ShaderValue uv, ShaderValue parameters);
 
         private:
-            // The glyph's coverage integrated from its record's curves.
+            /// Accumulates signed coverage from the record's quadratic curves.
+            ///
+            /// @param record First word of the glyph record.
+            /// @param p Sample position in bitmap texels.
+            /// @param dx Change in bitmap position per horizontal pixel.
+            /// @param dy Change in bitmap position per vertical pixel.
+            /// @param strength Scale of the integration footprint.
+            /// @param filtered Whether to integrate the pixel footprint instead of testing the center.
+            /// @param parameters Material footprint and sharpening controls.
+            /// @return White with shaped coverage in alpha or transparent black for a nearly singular mapping.
             ShaderValue Integrated(ShaderValue record, ShaderValue p, ShaderValue dx, ShaderValue dy, ShaderValue strength, ShaderValue filtered, ShaderValue parameters);
-            // White, its alpha coverage with the sharpness applied.
+            /// Blends partial coverage toward a smooth step while preserving its midpoint.
+            ///
+            /// @param coverage Normalized area or point coverage.
+            /// @param parameters Material footprint and sharpening controls.
+            /// @return White with the sharpened coverage as alpha.
             ShaderValue Shaped(ShaderValue coverage, ShaderValue parameters);
 
+            /// Emits a scalar floating-point literal.
+            ///
+            /// @param value Literal value.
+            /// @return Shader expression for the supplied constant.
             ShaderValue F(float value)
             {
                 return writer.Constant(value);
             }
 
+            /// Emits a scalar unsigned literal.
+            ///
+            /// @param value Literal value.
+            /// @return Shader expression for the supplied constant.
             ShaderValue U(std::uint32_t value)
             {
                 return writer.ConstantUInt(value);
             }
 
+            /// Extracts the horizontal coordinate.
+            ///
+            /// @param v Vector to read.
+            /// @return First component.
             ShaderValue X(ShaderValue v)
             {
                 return writer.Component(v, 0);
             }
 
+            /// Extracts the vertical coordinate.
+            ///
+            /// @param v Vector to read.
+            /// @return Second component.
             ShaderValue Y(ShaderValue v)
             {
                 return writer.Component(v, 1);
             }
 
+            /// Generates a linear interpolation.
+            ///
+            /// @param a Value at zero.
+            /// @param b Value at one.
+            /// @param t Interpolation parameter.
+            /// @return Weighted value between the endpoints.
             ShaderValue Lerp(ShaderValue a, ShaderValue b, ShaderValue t)
             {
                 return writer.Mix(a, b, t);
             }
 
+            /// Restricts a coverage or parameter value to the unit interval.
+            ///
+            /// @param v Floating-point expression.
+            /// @return Value clamped between zero and one.
             ShaderValue Saturate(ShaderValue v)
             {
                 return writer.Clamp(v, 0.0f, 1.0f);
             }
 
-            // HLSL's clamp, max(low, min(high, v)), which a low above high leaves at low.
+            /// Reproduces HLSL clamp ordering even when the bounds are reversed.
+            ///
+            /// @param v Input expression.
+            /// @param low Lower limit.
+            /// @param high Upper limit.
+            /// @return Clamped expression, choosing the lower bound if it exceeds the upper.
             ShaderValue ClampBetween(ShaderValue v, ShaderValue low, ShaderValue high)
             {
                 return writer.Maximum(low, writer.Minimum(high, v));
             }
 
+            /// Emits an ordered less-than test.
+            ///
+            /// @param a Left floating-point operand.
+            /// @param b Right floating-point operand.
+            /// @return Shader predicate, false for unordered operands.
             ShaderValue Less(ShaderValue a, ShaderValue b)
             {
                 return writer.Compare(Op::OpFOrdLessThan, a, b);
             }
 
+            /// Emits an ordered less-than-or-equal test.
+            ///
+            /// @param a Left floating-point operand.
+            /// @param b Right floating-point operand.
+            /// @return Shader predicate, false for unordered operands.
             ShaderValue LessEqual(ShaderValue a, ShaderValue b)
             {
                 return writer.Compare(Op::OpFOrdLessThanEqual, a, b);
             }
 
+            /// Emits an ordered greater-than test.
+            ///
+            /// @param a Left floating-point operand.
+            /// @param b Right floating-point operand.
+            /// @return Shader predicate, false for unordered operands.
             ShaderValue Greater(ShaderValue a, ShaderValue b)
             {
                 return writer.Compare(Op::OpFOrdGreaterThan, a, b);
             }
 
+            /// Emits an ordered greater-than-or-equal test.
+            ///
+            /// @param a Left floating-point operand.
+            /// @param b Right floating-point operand.
+            /// @return Shader predicate, false for unordered operands.
             ShaderValue GreaterEqual(ShaderValue a, ShaderValue b)
             {
                 return writer.Compare(Op::OpFOrdGreaterThanEqual, a, b);
             }
 
+            /// Emits an ordered equality test.
+            ///
+            /// @param a Left floating-point operand.
+            /// @param b Right floating-point operand.
+            /// @return Shader predicate, false for unordered operands.
             ShaderValue Equal(ShaderValue a, ShaderValue b)
             {
                 return writer.Compare(Op::OpFOrdEqual, a, b);
             }
 
+            /// Combines emitted predicates by logical OR.
+            ///
+            /// @param conditions Nonempty list of conditions.
+            /// @return True in the shader when any input is true.
             ShaderValue Any(std::initializer_list<ShaderValue> conditions)
             {
                 ShaderValue result = *conditions.begin();
@@ -101,8 +182,15 @@ namespace foundry::text
                 return result;
             }
 
-            // condition ? then() : otherwise(), of components floats, evaluating only the
-            // branch taken.
+            /// Emits control flow so the shader evaluates only the chosen arm.
+            ///
+            /// @tparam Then Builder of the true arm.
+            /// @tparam Otherwise Builder of the false arm.
+            /// @param condition Boolean shader predicate.
+            /// @param components Requested vector width.
+            /// @param then Emits the value for a true predicate.
+            /// @param otherwise Emits the alternative value.
+            /// @return Selected floating-point expression resized to the requested width.
             template <typename Then, typename Otherwise>
             ShaderValue Branch(ShaderValue condition, std::uint32_t components, Then&& then, Otherwise&& otherwise)
             {
@@ -117,7 +205,10 @@ namespace foundry::text
                 return writer.Load(result, ScalarKind::Float, components);
             }
 
-            // The atlas's 32-bit word at index, its texels read as BGRA8.
+            /// Reassembles BGRA8 channels into a packed atlas word.
+            ///
+            /// @param index Linear word index.
+            /// @return Unsigned 32-bit shader value.
             ShaderValue Word(ShaderValue index)
             {
                 const ShaderValue texel = writer.Compose({ writer.Integer(Op::OpUMod, index, width), writer.Integer(Op::OpUDiv, index, width) });
@@ -129,28 +220,57 @@ namespace foundry::text
                 return writer.Integer(Op::OpBitwiseOr, writer.Integer(Op::OpBitwiseOr, byte(2, 0), byte(1, 8)), writer.Integer(Op::OpBitwiseOr, byte(0, 16), byte(3, 24)));
             }
 
+            /// Decodes both 16-bit fields of a curve point.
+            ///
+            /// @param index Atlas word index of the point.
+            /// @return Coordinates in bitmap texels.
             ShaderValue PointAt(ShaderValue index)
             {
                 const ShaderValue v = Word(index);
                 return writer.Subtract(writer.Divide(writer.ConvertToFloat(writer.Compose({ writer.Bits(v, 0, 16), writer.Bits(v, 16, 16) })), F(128.0f)), F(1.0f));
             }
 
+            /// Emits the signed area of the parallelogram spanned by two vectors.
+            ///
+            /// @param a First vector.
+            /// @param b Second vector.
+            /// @return Two-dimensional determinant.
             ShaderValue Cross2(ShaderValue a, ShaderValue b)
             {
                 return writer.Subtract(writer.Multiply(X(a), Y(b)), writer.Multiply(Y(a), X(b)));
             }
 
+            /// Transforms a point relative to the sample center into pixel coordinates.
+            ///
+            /// @param p Point relative to the sample in atlas texels.
+            /// @param dx Atlas derivative along screen X.
+            /// @param dy Atlas derivative along screen Y.
+            /// @param inverse Reciprocal determinant including footprint scaling.
+            /// @return Displacement in units of the chosen footprint.
             ShaderValue DevicePoint(ShaderValue p, ShaderValue dx, ShaderValue dy, ShaderValue inverse)
             {
                 return writer.Multiply(writer.Compose({ Cross2(p, dy), Cross2(dx, p) }), inverse);
             }
 
+            /// Evaluates a quadratic by repeated interpolation.
+            ///
+            /// @param a Start of the quadratic.
+            /// @param b Control point.
+            /// @param c End of the quadratic.
+            /// @param t Curve parameter between zero and one.
+            /// @return Point on the segment.
             ShaderValue Bezier(ShaderValue a, ShaderValue b, ShaderValue c, ShaderValue t)
             {
                 return Lerp(Lerp(a, b, t), Lerp(b, c, t), t);
             }
 
-            // Parameter of a coordinate on a monotone Bézier span, clamped to its endpoints.
+            /// Solves a monotone quadratic coordinate for a requested crossing.
+            ///
+            /// @param a Starting coordinate.
+            /// @param b Control coordinate.
+            /// @param c Ending coordinate.
+            /// @param value Coordinate of the clipping boundary.
+            /// @return Parameter clamped to the endpoints or zero for a flat span.
             ShaderValue Crossing(ShaderValue a, ShaderValue b, ShaderValue c, ShaderValue value)
             {
                 const ShaderValue flat = Equal(a, c);
@@ -163,6 +283,13 @@ namespace foundry::text
                 return writer.Select(flat, F(0.0f), writer.Select(end, t, solved));
             }
 
+            /// Selects center testing or area integration for a monotone span.
+            ///
+            /// @param a Start of the quadratic.
+            /// @param b Control point.
+            /// @param c End of the quadratic.
+            /// @param filtered Whether to integrate the pixel footprint instead of testing the center.
+            /// @return Signed coverage contribution, zero for a horizontal span.
             ShaderValue SpanCoverage(ShaderValue a, ShaderValue b, ShaderValue c, ShaderValue filtered)
             {
                 return Branch(Equal(Y(a), Y(c)), 1, [&]
@@ -180,8 +307,13 @@ namespace foundry::text
                 });
             }
 
-            // Without a footprint: whether the span crosses the pixel's centre's row to its
-            // right; a shared vertex belongs only to the span that starts at its lower y.
+            /// Tests a rightward ray from the pixel center. Only the span including its lower Y endpoint owns a
+            /// shared vertex.
+            ///
+            /// @param a Start of the quadratic.
+            /// @param b Control point.
+            /// @param c End of the quadratic.
+            /// @return Signed crossing count.
             ShaderValue PointSpan(ShaderValue a, ShaderValue b, ShaderValue c)
             {
                 const ShaderValue outside = writer.LogicalOr(Greater(writer.Minimum(Y(a), Y(c)), F(0.0f)), LessEqual(writer.Maximum(Y(a), Y(c)), F(0.0f)));
@@ -195,6 +327,12 @@ namespace foundry::text
                 });
             }
 
+            /// Clips a monotone span against the unit pixel.
+            ///
+            /// @param a Start of the quadratic.
+            /// @param b Control point.
+            /// @param c End of the quadratic.
+            /// @return Signed area, including the full clipped height for spans wholly to the right.
             ShaderValue FilteredSpan(ShaderValue a, ShaderValue b, ShaderValue c)
             {
                 const ShaderValue y0 = writer.Clamp(Y(a), -0.5f, 0.5f);
@@ -222,6 +360,14 @@ namespace foundry::text
                 });
             }
 
+            /// Integrates the interior quadratic exactly and includes any fully covered portion.
+            ///
+            /// @param a Start of the quadratic.
+            /// @param b Control point.
+            /// @param c End of the quadratic.
+            /// @param y0 Clipped starting ordinate.
+            /// @param y1 Clipped ending ordinate.
+            /// @return Signed area within the pixel.
             ShaderValue ClippedSpan(ShaderValue a, ShaderValue b, ShaderValue c, ShaderValue y0, ShaderValue y1)
             {
                 const ShaderValue start = Crossing(Y(a), Y(b), Y(c), y0);
@@ -242,6 +388,12 @@ namespace foundry::text
                 return writer.Add(area, writer.Divide(integral, F(3.0f)));
             }
 
+            /// Locates a change of direction along one coordinate.
+            ///
+            /// @param a Starting coordinate.
+            /// @param b Control coordinate.
+            /// @param c Ending coordinate.
+            /// @return Internal parameter or one if no split is needed.
             ShaderValue Extremum(ShaderValue a, ShaderValue b, ShaderValue c)
             {
                 const ShaderValue ab = writer.Subtract(b, a);
@@ -251,6 +403,13 @@ namespace foundry::text
                 return writer.Select(turns, writer.Divide(ab, writer.Select(Equal(denominator, F(0.0f)), F(1.0f), denominator)), F(1.0f));
             }
 
+            /// Rejects or accepts simple cases from the curve bounds before subdivision.
+            ///
+            /// @param a Start of the quadratic.
+            /// @param b Control point.
+            /// @param c End of the quadratic.
+            /// @param filtered Whether to integrate the pixel footprint instead of testing the center.
+            /// @return Signed coverage from one quadratic.
             ShaderValue CurveCoverage(ShaderValue a, ShaderValue b, ShaderValue c, ShaderValue filtered)
             {
                 const ShaderValue halfWidth = writer.Select(filtered, F(0.5f), F(0.0f));
@@ -274,8 +433,13 @@ namespace foundry::text
                 });
             }
 
-            // Split at the span's extrema in x (with a footprint) and y, so that each piece is
-            // monotone.
+            /// Splits at vertical extrema and, for filtered coverage, horizontal extrema.
+            ///
+            /// @param a Start of the quadratic.
+            /// @param b Control point.
+            /// @param c End of the quadratic.
+            /// @param filtered Whether to integrate the pixel footprint instead of testing the center.
+            /// @return Sum of contributions from the monotone pieces.
             ShaderValue SplitCoverage(ShaderValue a, ShaderValue b, ShaderValue c, ShaderValue filtered)
             {
                 const ShaderValue tx = writer.Select(filtered, Extremum(X(a), X(b), X(c)), F(1.0f));
@@ -306,9 +470,9 @@ namespace foundry::text
                 });
             }
 
-            ShaderWriter& writer;
-            ShaderWriter::ID sampler;
-            ShaderValue width;
+            ShaderWriter& writer;     ///< Borrowed shader builder receiving all emitted operations.
+            ShaderWriter::ID sampler; ///< Material texture containing the packed atlas.
+            ShaderValue width;        ///< Base texture width used to convert word indices to texel coordinates.
         };
 
         ShaderValue CurveWriter::SampleMaterial(ShaderValue uv, ShaderValue parameters)
@@ -399,6 +563,13 @@ namespace foundry::text
         }
     }
 
+    /// Emits the atlas sampling and analytical glyph coverage code for the current material.
+    ///
+    /// @param writer Destination shader builder.
+    /// @param sampler Texture holding the packed atlas.
+    /// @param coordinates Fragment position in atlas texels.
+    /// @param parameters Footprint widening and edge sharpening controls.
+    /// @return Shader expression for white with glyph coverage as alpha, or the sampled bitmap color.
     ShaderValue WriteCurveCoverage(ShaderWriter& writer, ShaderWriter::ID sampler, ShaderValue coordinates, ShaderValue parameters)
     {
         return CurveWriter(writer, sampler).SampleMaterial(coordinates, parameters);

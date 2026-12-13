@@ -59,7 +59,9 @@ namespace foundry::input
         /// Takes the controllers' filter and the weapons' listener back, and turns the
         /// controllers' motion sensors off.
         ~Controls();
+        /// Keeps the port filter and title callbacks attached to a single owner.
         Controls(const Controls&) = delete;
+        /// Keeps the port filter and title callbacks attached to a single owner.
         Controls& operator=(const Controls&) = delete;
 
         /// Sets the controllers' filter and the weapons' listener, places the camera's hooks

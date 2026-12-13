@@ -14,51 +14,68 @@ namespace foundry
 
 namespace foundry::input
 {
-    // The adaptive triggers' settings, in the settings' "adaptive_triggers" section, and
-    // each weapon's profile in a "weapon_triggers.<weapon>" section. Read on any thread;
-    // changed by the options menu, one weapon at a time, the one selected.
+    /// Stores global preferences in the adaptive_triggers section and one profile per game item in sections named
+    /// weapon_triggers followed by a dot and the item key.
+    ///
+    /// @note Readable from any thread. The options menu edits one selected profile at a time.
     class FOUNDRY_API TriggerSettings
     {
     public:
+        /// Global switch or profile field exposed in the trigger menu.
         enum class Control
         {
-            Enabled,
-            Weapon,
-            AimMode,
-            FireMode,
-            AimPoint,
-            FirePoint,
-            FollowResistance,
-            Aim,
-            Fire,
-            Recoil,
-            Duration,
-            CrossBreak
+            Enabled,          ///< Allow adaptive controller effects.
+            Weapon,           ///< Choose the profile being edited.
+            AimMode,          ///< Select the resistance curve.
+            FireMode,         ///< Select the feedback effect.
+            AimPoint,         ///< Travel required to engage aim.
+            FirePoint,        ///< Travel required to engage fire.
+            FollowResistance, ///< Require reported wall contact when available.
+            Aim,              ///< Strength of the aim wall.
+            Fire,             ///< Strength of the fire wall.
+            Recoil,           ///< Strength of the feedback pulse.
+            Duration,         ///< Length of the pulse relative to the action interval.
+            CrossBreak        ///< Allow the controller pulse to cross the press threshold.
         };
 
+        /// Snapshot combining the current global preferences with a profile.
         struct Selection
         {
-            TriggerProfile Profile;
-            bool Effects = false;
+            TriggerProfile Profile; ///< Response settings including the shared kick option.
+            bool Effects = false;   ///< Whether controller motor effects are enabled.
         };
 
+        /// Loads the global switches and each profile from settings.
+        ///
+        /// @param store Runtime settings document retained for updates.
         explicit TriggerSettings(Settings& store);
 
-        // The profile of the weapon, by the game's number, or none.
+        /// Reads a profile independently of the menu selection.
+        ///
+        /// @param weapon Game profile index.
+        /// @return Profile and enablement, using zero strengths for an unknown ID.
         Selection GetSelection(std::int32_t weapon) const;
 
-        // Steps the control step times and returns it as the menu shows it.
+        /// Adjusts the selected field and records changes.
+        ///
+        /// @param control Setting to display or change.
+        /// @param step Signed number of positions to move, zero to read without stepping.
+        /// @return Menu text for the resulting selection.
         std::string Value(Control control, std::int32_t step);
+        /// Restores global switches and all built-in profiles.
         void Reset();
 
     private:
+        /// Copies a profile into the settings document while holding the lock.
+        ///
+        /// @param weapon Valid profile index.
         void Save(std::size_t weapon);
 
-        Settings& settings;
-        mutable std::mutex mutex;
-        std::array<TriggerProfile, WeaponCount> profiles = {};
-        std::size_t selected = 0;
-        bool enabled = true;
-        bool crossBreak = true;
+        Settings& settings;                                    ///< Borrowed document receiving menu changes.
+        mutable std::mutex mutex;                              ///< Guards selection, switches and profile snapshots.
+        std::array<TriggerProfile, WeaponCount> profiles = {}; ///< User settings in game ID order.
+        std::size_t selected = 0;                              ///< Index being edited in the menu.
+        bool enabled = true;                                   ///< Global permission to send effects.
+        bool crossBreak = true;                                ///< Whether kick feedback crosses the configured actuation point.
     };
 }

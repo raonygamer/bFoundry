@@ -14,20 +14,29 @@ namespace foundry::text
 {
     namespace
     {
-        constexpr int EM = 2048;
-        constexpr std::uint32_t Checksum = 0xb1b0afba;
+        constexpr int EM = 2048;                       ///< TrueType design units per em.
+        constexpr std::uint32_t Checksum = 0xb1b0afba; ///< Required checksum of the assembled TrueType font.
 
+        /// Quantizes a metric in ems with headroom for signed coordinate deltas.
+        ///
+        /// @param value Metric in ems.
+        /// @return Rounded design units limited to plus or minus 16000.
         int Units(double value)
         {
             return int(std::lround(std::clamp(value * EM, -16000., 16000.)));
         }
 
-        // The small font's ©, ® and ™, which it draws too small to trace, the C and R
-        // touching their rings: traced from the big font's instead.
+        /// Characters whose outlines may come from the larger face.
+        ///
+        /// @note The small font draws ©, ® and ™ too small to trace reliably. The C and R touch their rings.
         constexpr std::array<std::uint16_t, 3> Borrowed = { 0xA9, 0xAE, 0x2122 };
 
-        // The big font's glyph of code, where it is one borrowed, fitted into cell; none
-        // otherwise.
+        /// Traces a borrowed large glyph and scales it to fit the target cell.
+        ///
+        /// @param big Optional larger bitmap face.
+        /// @param code Character code to look up.
+        /// @param cell Destination rectangle controlling the horizontal and vertical scale.
+        /// @return Rescaled outline, or no value for other characters, an unavailable source or a failed trace.
         std::optional<Outline> Borrow(const BitmapFace* big, std::uint16_t code, GlyphCell cell)
         {
             if (!big || std::ranges::find(Borrowed, code) == Borrowed.end())
@@ -49,23 +58,40 @@ namespace foundry::text
             return outline;
         }
 
+        /// Glyph or font bounds in upward-positive design coordinates.
         struct Bounds
         {
-            int Left = {}, Bottom = {}, Right = {}, Top = {};
+            int Left = {},   ///< Minimum x.
+                Bottom = {}, ///< Minimum y.
+                Right = {},  ///< Maximum x.
+                Top = {};    ///< Maximum y.
 
+            /// Writes the bounds in TrueType coordinate order.
+            ///
+            /// @param table Destination for four signed words.
             void Write(FontTable& table) const
             {
                 for (int n : { Left, Bottom, Right, Top }) table.Word(n);
             }
         };
 
+        /// Encoded simple glyph with metrics for the font-wide tables.
         struct GlyphData
         {
-            FontTable Data;
-            Bounds Box;
-            int Advance = {}, Points = {}, Contours = {};
+            FontTable Data;    ///< Glyph record for the glyf table.
+            Bounds Box;        ///< Bounds including control points.
+            int Advance = {},  ///< Horizontal advance in design units.
+                Points = {},   ///< Encoded point count.
+                Contours = {}; ///< Encoded contour count.
         };
 
+        /// Converts cell coordinates to baseline-relative TrueType data.
+        ///
+        /// @param face Source atlas dimensions and scale.
+        /// @param glyph Bearings and pen advance for the character.
+        /// @param outline Contours relative to the glyph cell.
+        /// @param baseline Baseline measured down from the top in ems.
+        /// @return Simple glyph, advance alone for whitespace or an empty record for unsupported geometry.
         GlyphData Encode(const BitmapFace& face, const BitmapGlyph& glyph, const Outline& outline, float baseline)
         {
             GlyphData result;
@@ -109,6 +135,11 @@ namespace foundry::text
             return result;
         }
 
+        /// Appends search range, entry selector and range shift for a sorted record array.
+        ///
+        /// @param table Destination immediately after the count field.
+        /// @param count Positive record count.
+        /// @param stride Record size in bytes.
         void SearchHeader(FontTable& table, unsigned count, unsigned stride)
         {
             auto power = std::bit_floor(count);
@@ -117,6 +148,10 @@ namespace foundry::text
             table.Word((count - power) * stride);
         }
 
+        /// Builds the format 4 mapping for basic multilingual plane characters.
+        ///
+        /// @param codes Character codes in ascending order mapped to glyph indices.
+        /// @return Encoded cmap table.
         FontTable CharacterMap(const std::map<std::uint16_t, int>& codes)
         {
             struct Segment
@@ -153,6 +188,10 @@ namespace foundry::text
             return t;
         }
 
+        /// Encodes the regular face names and a space-free PostScript name.
+        ///
+        /// @param family Family name widened one byte at a time.
+        /// @return TrueType name table with US English records.
         FontTable Names(std::string_view family)
         {
             FontTable t, strings;
@@ -171,8 +210,13 @@ namespace foundry::text
             return t;
         }
 
+        /// Encoded font tables in directory tag order.
         using Tables = std::map<std::string, FontTable>;
 
+        /// Writes the table directory, appends aligned tables and adjusts the global checksum.
+        ///
+        /// @param tables Tables to pad in place, including a head table with a zero checksum adjustment.
+        /// @return Complete TrueType byte stream.
         std::vector<std::uint8_t> Assemble(Tables& tables)
         {
             FontTable sfnt;

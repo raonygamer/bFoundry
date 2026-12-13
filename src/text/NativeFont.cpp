@@ -18,14 +18,16 @@
 
 namespace foundry::text
 {
+    /// Owns the native face and its FreeType library.
     struct NativeFont::Handles
     {
-        FT_Library Library = nullptr;
-        FT_Face Face = nullptr;
-        std::vector<FT_Byte> Bytes;
-        // The size the face is set to, in 1/64 pixels.
+        FT_Library Library = nullptr; ///< FreeType context kept alive through face destruction.
+        FT_Face Face = nullptr;       ///< Memory face used for glyph queries.
+        std::vector<FT_Byte> Bytes;   ///< File storage referenced by the memory face.
+        /// The size the face is set to, in 1/64 pixels.
         std::uint32_t Ppem = 0;
 
+        /// Releases the face before the library, including after a partial load.
         ~Handles()
         {
             if (Face)
@@ -41,9 +43,14 @@ namespace foundry::text
 
     namespace
     {
-        // Between glyphs on the image, so that filtering one does not reach the next.
+        /// Between glyphs on the image, so that filtering one does not reach the next.
         constexpr std::uint32_t Padding = 1;
 
+        /// Combines character and pixel density without rounding either.
+        ///
+        /// @param character Unicode code point.
+        /// @param ppem Size of one em in 1/64 pixel units.
+        /// @return Packed key with the em size in the high word.
         std::uint64_t RasterKey(char32_t character, std::uint32_t ppem) noexcept
         {
             return std::uint64_t{ ppem } << 32 | character;

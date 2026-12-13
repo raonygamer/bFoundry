@@ -16,29 +16,36 @@ namespace foundry::input
     class GyroSettings;
     class KeyboardSettings;
 
-    // The player's view as the input turns and aims it: the mouse and the gyro turn it as
-    // the camera's update turns it by the right stick, the stick's turn scales by its
-    // sensitivities, the aim holds or follows the aim trigger as set, and the game's aim
-    // assist helps only a controller, as set. Its hooks run on the title's thread.
+    /// The player's view as the input turns and aims it: the mouse and the gyro turn it as the camera's update
+    /// turns it by the right stick, the stick's turn scales by its sensitivities, the aim holds or follows the
+    /// aim trigger as set, and the game's aim assist helps only a controller, as set. Its hooks run on the
+    /// title's thread.
     class FOUNDRY_API CameraInput
     {
     public:
+        /// Services sampled by the camera's instruction hooks.
         struct Parts
         {
-            ActiveDevice& Device;
-            DesktopWindow& Window;
-            GyroSettings& Gyro;
-            AdaptiveTriggers& Triggers;
-            const KeyboardSettings& Keyboard;
-            const ControllerSettings& Controller;
+            ActiveDevice& Device;                 ///< Selects desktop or controller behavior.
+            DesktopWindow& Window;                ///< Delivers relative mouse counts and tracks capture.
+            GyroSettings& Gyro;                   ///< Supplies accumulated rotation and recenter requests.
+            AdaptiveTriggers& Triggers;           ///< Supplies current aim pressure.
+            const KeyboardSettings& Keyboard;     ///< Mouse sensitivity, inversion and aim behavior.
+            const ControllerSettings& Controller; ///< Stick sensitivity, aim behavior and assist preference.
         };
 
+        /// Retains the dependencies used by camera hooks.
+        ///
+        /// @param components Borrowed services that must outlive the hooks.
         explicit CameraInput(const Parts& components) noexcept;
 
-        // Places the hooks where the game's code is as it expects; false where it is not.
+        /// Intercepts stick scaling, camera turn, aim latch and both assist paths.
+        ///
+        /// @param hooks Group to remove before this object is destroyed.
+        /// @return False with no hooks installed if any instruction site differs.
         bool Install(HookGroup& hooks);
 
     private:
-        Parts parts;
+        Parts parts; ///< Borrowed input and settings services.
     };
 }

@@ -7,6 +7,11 @@ namespace foundry::text
 {
     namespace
     {
+        /// Estimates optical spacing from the outer third of visible row edges.
+        ///
+        /// @param edges Distances from one cell side, reordered during selection.
+        /// @param inkEdge Distance to the outline bound on the same side.
+        /// @return Clamped bearing in texels or the flat bearing without visible rows.
         float SideBearing(std::vector<float>& edges, float inkEdge)
         {
             constexpr float FlatBearing = .75f;
@@ -19,6 +24,12 @@ namespace foundry::text
             return std::clamp(FlatBearing - (*edge - inkEdge), .0625f, FlatBearing);
         }
 
+        /// Interpolates the half-opacity crossing at a visible row boundary.
+        ///
+        /// @tparam Iterator Random-access pixel iterator in either scan direction.
+        /// @param first Beginning of the row in scan order.
+        /// @param edge First pixel with alpha at least 128.
+        /// @return Distance from the starting cell edge in texels.
         template <typename Iterator>
         float RowEdge(Iterator first, Iterator edge)
         {

@@ -9,11 +9,15 @@ namespace foundry::input
 {
     namespace
     {
-        // The degrees a count of the mouse turns the view at a sensitivity of 1.
+        /// The degrees a count of the mouse turns the view at a sensitivity of 1.
         constexpr float DegreesPerCount = .05f;
 
-        // A turn of degrees as the stick's deflection, from -1 to 1, that would make it in a
-        // frame whose full deflection turns fullTurn degrees, by the stick's curve.
+        /// Inverts the stick response curve for one frame's rotation.
+        ///
+        /// @param degrees Requested turn in degrees.
+        /// @param fullTurn Degrees covered at full deflection this frame.
+        /// @param curve Positive response exponent or a nonpositive value for linear response.
+        /// @return Signed deflection clamped to one in magnitude, zero without a positive full turn.
         float Deflection(float degrees, float fullTurn, float curve)
         {
             if (!(fullTurn > 0.f))

@@ -13,12 +13,21 @@
 
 namespace foundry::input
 {
-    // A group of input settings, kept in the settings' section featureName: read as made, read
-    // on any thread, and changed by the options menu, which saves them.
+    /// Validated preferences from one input settings section.
+    ///
+    /// @tparam Control Contiguous option indices including normal and aimed sensitivities.
+    /// @tparam Count Number of definitions and stored values.
+    /// @note Read from any thread after construction. The options menu serializes edits to the shared settings
+    ///       document.
     template <class Control, std::size_t Count>
     class InputPreferences
     {
     public:
+        /// Loads the section, defaulting an absent vertical sensitivity to the horizontal value.
+        ///
+        /// @param store Settings retained for edits.
+        /// @param featureName Section key copied into the group.
+        /// @param definitions Field definitions in control order, borrowed for the group's lifetime.
         InputPreferences(Settings& store, std::string_view featureName, const std::array<InputValue, Count>& definitions) :
             settings(store),
             feature(featureName),
@@ -36,25 +45,40 @@ namespace foundry::input
             }
         }
 
+        /// Reads a single setting independently of other fields.
+        ///
+        /// @param control Setting to display or change.
+        /// @return The last published numeric value.
         double Value(Control control) const noexcept
         {
             return values[static_cast<std::size_t>(control)].load(std::memory_order_relaxed);
         }
 
+        /// Interprets the selected value as a switch.
+        ///
+        /// @param control Setting to display or change.
+        /// @return True for any nonzero value.
         bool On(Control control) const noexcept
         {
             return Value(control) != 0.;
         }
 
-        // Scales the view's turn by the sensitivities, aimed or not.
+        /// Applies independent horizontal and vertical sensitivity multipliers.
+        ///
+        /// @param x Horizontal turn scaled in place.
+        /// @param y Vertical turn scaled in place.
+        /// @param aiming Whether to use the aimed sensitivities.
         void Look(float& x, float& y, bool aiming) const noexcept
         {
             x *= static_cast<float>(Value(aiming ? Control::AimHorizontal : Control::Horizontal));
             y *= static_cast<float>(Value(aiming ? Control::AimVertical : Control::Vertical));
         }
 
-        // Steps the setting step times, saving it where it changed, and returns it as the menu
-        // shows it.
+        /// Formats the selected control and records nonzero steps in the settings document.
+        ///
+        /// @param control Setting to display or change.
+        /// @param step Signed number of positions to move, zero to read without stepping.
+        /// @return Menu label after the requested step.
         std::string Step(Control control, std::int32_t step)
         {
             const auto i = static_cast<std::size_t>(control);
@@ -69,6 +93,7 @@ namespace foundry::input
             return text;
         }
 
+        /// Restores all declared defaults and queues them for the next save.
         void Reset()
         {
             std::scoped_lock lock(mutex);
@@ -80,10 +105,10 @@ namespace foundry::input
         }
 
     private:
-        Settings& settings;
-        std::string feature;
-        const std::array<InputValue, Count>& fields;
-        std::array<std::atomic<double>, Count> values = {};
-        std::mutex mutex;
+        Settings& settings;                                 ///< Runtime document receiving edits.
+        std::string feature;                                ///< Section key within the document.
+        const std::array<InputValue, Count>& fields;        ///< Borrowed defaults and stepping rules.
+        std::array<std::atomic<double>, Count> values = {}; ///< Per-control snapshots for concurrent polling.
+        std::mutex mutex;                                   ///< Serializes edits and resets in this group.
     };
 }

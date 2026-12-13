@@ -7,13 +7,21 @@ namespace foundry::text
 {
     namespace
     {
-        constexpr double AlphaStep = 1. / 15.;
+        constexpr double AlphaStep = 1. / 15.; ///< One normalized step of the source four-bit alpha channel.
 
-        // Projecting a square texel onto a line normal gives a trapezoidal area distribution.
+        /// Projection of a square texel onto an edge normal with a trapezoidal area distribution.
         struct Projection
         {
-            double X, Y, Extent, Flat, Major, Minor;
+            double X,   ///< Horizontal normal component.
+                Y,      ///< Vertical normal component.
+                Extent, ///< Half-width of the projection.
+                Flat,   ///< Half-width of its flat center.
+                Major,  ///< Larger absolute normal component.
+                Minor;  ///< Smaller absolute normal component.
 
+            /// Precomputes the limits of the rectangular center and triangular tails.
+            ///
+            /// @param angle Angle of the normal in radians.
             explicit Projection(double angle) :
                 X(std::cos(angle)),
                 Y(std::sin(angle)),
@@ -24,6 +32,10 @@ namespace foundry::text
             {
             }
 
+            /// Integrates the projected area up to a threshold.
+            ///
+            /// @param t Signed projection relative to the texel center.
+            /// @return Fraction of the texel at or below the threshold.
             double Area(double t) const
             {
                 const double a = std::abs(t);
@@ -35,6 +47,10 @@ namespace foundry::text
                 return t < 0 ? tail : 1 - tail;
             }
 
+            /// Inverts the projected area distribution.
+            ///
+            /// @param p Requested area fraction.
+            /// @return Projection threshold clipped to the texel extent.
             double Quantile(double p) const
             {
                 if (p <= 0)

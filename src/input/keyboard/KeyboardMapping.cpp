@@ -10,7 +10,7 @@ namespace foundry::input
 {
     namespace
     {
-        constexpr std::string_view Section = "keys";
+        constexpr std::string_view Section = "keys"; ///< Settings object containing comma-separated binding lists.
     }
 
     KeyboardMapping::KeyboardMapping(const DesktopKeys& desktopKeys, const KeyboardSettings& keyboardSettings, Settings& settingsFile) :

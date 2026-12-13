@@ -18,15 +18,15 @@ namespace foundry::debug
 {
     namespace
     {
-        constexpr float DefaultSpeed = 8.f;
-        constexpr float SlowestSpeed = 0.5f;
-        constexpr float FastestSpeed = 80.f;
-        constexpr float ShiftFactor = 4.f;
-        // Radians a count of the mouse turns.
+        constexpr float DefaultSpeed = 8.f;  ///< Starting flight speed in metres per second.
+        constexpr float SlowestSpeed = 0.5f; ///< Lower limit on base speed in metres per second.
+        constexpr float FastestSpeed = 80.f; ///< Upper limit on base speed in metres per second.
+        constexpr float ShiftFactor = 4.f;   ///< Speed multiplier while Shift is held.
+        /// Radians a count of the mouse turns.
         constexpr float MouseTurn = 0.0015f;
-        // Short of straight up and down, where the yaw would be lost.
+        /// Short of straight up and down, where the yaw would be lost.
         constexpr float MostPitch = 1.5533f;
-        // The longest step, so that a stall does not throw the camera.
+        /// The longest step, so that a stall does not throw the camera.
         constexpr float LongestStep = 0.05f;
     }
 

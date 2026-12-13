@@ -14,20 +14,27 @@ namespace foundry::input
 {
     namespace
     {
+        /// Commands delivered to the binding pages by BLACK.
         using black::MenuInput;
+        /// Registry receiving the input pages.
         using ui::options::OptionCatalog;
+        /// Menu navigation service used by input settings.
         using ui::options::OptionMenus;
+        /// Page model shared by device submenus.
         using ui::options::OptionPage;
+        /// Row model used for settings and bindings.
         using ui::options::OptionRow;
 
-        // The game's text of its CONTROLLER SETUP.
+        /// String table key renamed for the new input page.
+        ///
+        /// @note BLACK looks up 0x9EECB8E3 for CONTROLLER SETUP.
         constexpr std::uint32_t ControlSetupText = 0x9EECB8E3;
-        // The pause menu's CONTROL SETUP entry, first of the setup pages, as the title menu
-        // lists its CONTROLLER SETUP.
+        /// The pause menu's CONTROL SETUP entry, first of the setup pages, as the title menu lists its CONTROLLER
+        /// SETUP.
         constexpr std::string_view ControlSetupPage = "foundry-input.control_setup";
-        constexpr std::int32_t ControlSetupOrder = 0;
+        constexpr std::int32_t ControlSetupOrder = 0; ///< First setup page in both title and pause menus.
 
-        // The KEYBOARD page's rows, KeyboardLayout::Actions' labels in its order.
+        /// The KEYBOARD page's rows, KeyboardLayout::Actions' labels in its order.
         constexpr std::array<std::string_view, KeyboardLayout::ActionCount> KeyLabels = {
             "foundry-input/move_forward",
             "foundry-input/move_back",
@@ -56,7 +63,7 @@ namespace foundry::input
             "foundry-input/look_right",
         };
 
-        // The BUTTON BINDINGS page's rows, the game's actions in GamepadLayout's order.
+        /// The BUTTON BINDINGS page's rows, the game's actions in GamepadLayout's order.
         constexpr std::array<std::string_view, GamepadLayout::Count> ButtonLabels = {
             "foundry-input/reload",
             "foundry-input/melee",
@@ -76,14 +83,24 @@ namespace foundry::input
             "foundry-input/aim",
         };
 
+        /// Associates a translated label with a setting.
+        ///
+        /// @tparam Control Option identifier used by the backing settings.
         template <class Control>
         struct ValueRow
         {
-            std::string_view Label;
-            Control Value;
+            std::string_view Label; ///< Qualified catalog key shown beside the value.
+            Control Value;          ///< Setting selected by this row.
         };
 
-        // A row of one of the settings, which describe(control, step) steps and shows.
+        /// Builds a row that reads with step zero and advances on confirmation.
+        ///
+        /// @tparam Control Option identifier type.
+        /// @tparam Describe Callable accepting a control and signed step.
+        /// @param label Catalog key copied for display.
+        /// @param control Setting to edit.
+        /// @param describe Formatter and step handler copied into the callbacks.
+        /// @return Row retaining the control and callbacks.
         template <class Control, class Describe>
         OptionRow MakeValueRow(std::string_view label, Control control, Describe describe)
         {
@@ -101,7 +118,11 @@ namespace foundry::input
             });
         }
 
-        // ValueRow's describe for InputPreferences.
+        /// Adapts input preferences to the option row callback.
+        ///
+        /// @tparam Values Settings group providing Step.
+        /// @param values Group that outlives the row.
+        /// @return Callable retaining a reference to @p values.
         template <class Values>
         auto Stepper(Values& values)
         {
@@ -111,7 +132,11 @@ namespace foundry::input
             };
         }
 
-        // ValueRow's describe for the gyro's and the triggers' settings.
+        /// Adapts gyro or trigger settings to the option row callback.
+        ///
+        /// @tparam Values Settings group providing Value.
+        /// @param values Group that outlives the row.
+        /// @return Callable retaining a reference to @p values.
         template <class Values>
         auto Describer(Values& values)
         {
@@ -121,6 +146,11 @@ namespace foundry::input
             };
         }
 
+        /// Creates an empty input options page with a close action.
+        ///
+        /// @param title Title or catalog key.
+        /// @param closed Callback saved for page closure.
+        /// @return Shared page ready for rows.
         std::shared_ptr<OptionPage> Page(std::string title, std::function<void()> closed)
         {
             auto made = std::make_shared<OptionPage>();

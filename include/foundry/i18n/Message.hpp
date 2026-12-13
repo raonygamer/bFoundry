@@ -13,22 +13,30 @@
 
 namespace foundry::i18n
 {
+    /// Named text or numeric input to message formatting.
     using MessageArgument = TextArgument;
 
-    // Language tags and the texts of messages.
+    /// Language tags and the texts of messages.
     struct FOUNDRY_API Message
     {
-        // tag in its canonical form, as BCP 47 writes it: "fr", "en-US", "zh-Hant-TW", with
-        // '_' read as '-'; empty where it is no tag, or is "und".
+        /// Normalizes case and separators using BCP 47 conventions.
+        ///
+        /// @param tag Language tag accepting hyphen or underscore separators.
+        /// @return Tag such as fr, en-US or zh-Hant-TW, empty for an invalid tag or `und`.
         static std::string Canonical(std::string_view tag);
 
-        // pattern with each "{name}" replaced by its argument, and "''" as "'"; none where it
-        // names an argument not given, or one twice, or uses more of the message syntax than
-        // that, as plural forms.
+        /// Expands named placeholders and converts doubled apostrophes to single ones.
+        ///
+        /// @param pattern Message with placeholders such as `{name}`.
+        /// @param arguments Named values, each supplied at most once.
+        /// @return Text or no value for malformed braces, duplicate argument names, missing keys or unsupported
+        ///         syntax such as plurals.
         static std::optional<std::string> Format(std::string_view pattern, std::span<const MessageArgument> arguments);
 
-        // text in capitals, as the menus show it: the Latin letters of the runtime's languages,
-        // with "ß" as "SS"; UTF-8 in and out.
+        /// Capitalizes Latin menu text, expanding ß to SS.
+        ///
+        /// @param text UTF-8 caption.
+        /// @return Capitalized UTF-8 text.
         static std::string Upper(std::string_view text);
     };
 }

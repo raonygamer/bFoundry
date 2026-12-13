@@ -12,15 +12,17 @@ namespace foundry::input
 {
     namespace
     {
-        // How long a notch of the wheel holds its key.
-        constexpr std::chrono::milliseconds Tap(80);
+        /// Time a wheel notch holds its synthetic key.
+        constexpr std::chrono::milliseconds Tap = std::chrono::milliseconds(80);
 
+        /// Stable spelling of a bindable desktop control.
         struct KeyName
         {
-            KeyCode Key;
-            std::string_view Name;
+            KeyCode Key;           ///< Physical or synthetic input position.
+            std::string_view Name; ///< Name stored in settings.
         };
 
+        /// Binding vocabulary in capture search order.
         constexpr KeyName Names[] = {
             { keys::LeftButton, "LMB" },
             { keys::RightButton, "RMB" },
@@ -131,13 +133,14 @@ namespace foundry::input
             { 0x38, "Slash" },
         };
 
-        // What the keys that move with the layout type on a US keyboard.
+        /// What the keys that move with the layout type on a US keyboard.
         struct Typed
         {
-            KeyCode Key;
-            char Character;
+            KeyCode Key;    ///< Physical or synthetic input position.
+            char Character; ///< US printable character used for comparison.
         };
 
+        /// Punctuation positions whose label can change with keyboard layout.
         constexpr Typed USCharacters[] = {
             { 0x2D, '-' },
             { 0x2E, '=' },
@@ -152,6 +155,11 @@ namespace foundry::input
             { 0x38, '/' },
         };
 
+        /// Compares setting and table names without regard to case.
+        ///
+        /// @param a Stored key name.
+        /// @param b Name from the binding table.
+        /// @return True for matching spellings.
         bool SameName(std::string_view a, std::string_view b) noexcept
         {
             return std::ranges::equal(a, b, [](unsigned char x, unsigned char y)
@@ -160,6 +168,10 @@ namespace foundry::input
             });
         }
 
+        /// Tests a USB position against the main alphanumeric block.
+        ///
+        /// @param key Physical key code.
+        /// @return True for US letters or number-row digits.
         bool IsLetterOrDigit(KeyCode key) noexcept
         {
             return key >= 0x04 && key <= 0x27;

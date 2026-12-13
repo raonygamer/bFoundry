@@ -18,54 +18,82 @@ namespace foundry::input
     class GyroSettings;
     class KeyboardPad;
 
-    // The console's ports as the title reads them: a host's controller on each, its triggers
-    // let go once before they count and gated by the adaptive triggers, its buttons moved as
-    // bound outside the menus, its sticks' dead zone as set; and the keyboard and mouse
-    // joined with the first port, which always shows a controller. The controllers' events
-    // are taken in as the title reads them. bRunner calls it on the title's threads.
+    /// The console's ports as the title reads them: a host's controller on each, its triggers let go once before
+    /// they count and gated by the adaptive triggers, its buttons moved as bound outside the menus, its sticks'
+    /// dead zone as set; and the keyboard and mouse joined with the first port, which always shows a controller.
+    /// The controllers' events are taken in as the title reads them. bRunner calls it on the title's threads.
     class FOUNDRY_API ControllerPorts final : public runner::ControllerFilter
     {
     public:
+        /// Borrowed services for converting host events into title reports.
         struct Parts
         {
-            ActiveDevice& Device;
-            Bindings& Buttons;
-            AdaptiveTriggers& Triggers;
-            const ControllerSettings& Response;
-            KeyboardPad& Pad;
-            DesktopWindow& Window;
-            GyroSettings& Gyro;
+            ActiveDevice& Device;               ///< Tracks the controller or desktop used last.
+            Bindings& Buttons;                  ///< Maps physical controls onto title actions.
+            AdaptiveTriggers& Triggers;         ///< Gates pressure and sends controller effects.
+            const ControllerSettings& Response; ///< Stick, dead zone and vibration adjustments.
+            KeyboardPad& Pad;                   ///< Desktop input presented on port zero.
+            DesktopWindow& Window;              ///< Supplies focus, menu and pointer modes.
+            GyroSettings& Gyro;                 ///< Receives motion readings while sensors are enabled.
         };
 
+        /// Connects the report filter to the host and input services.
+        ///
+        /// @param hostInput Host event and controller access borrowed for this filter's lifetime.
+        /// @param components Services retained by reference until the filter is removed.
         ControllerPorts(runner::Input& hostInput, const Parts& components) noexcept;
 
+        /// Records the physical connection for later reports.
+        ///
+        /// @param port Zero-based console port.
+        /// @param controller Whether the host has a physical controller on the port.
+        /// @return True on port zero even when empty, otherwise the host connection state.
         bool IsConnected(std::uint32_t port, bool controller) noexcept override;
+        /// Maps the report, clearing it for the title during capture. Ignores out-of-range ports.
+        ///
+        /// @param port Zero-based console port.
+        /// @param pad Physical report replaced by the mapped title state.
         void Filter(std::uint32_t port, runner::ControllerPad& pad) noexcept override;
+        /// Applies configured vibration strength and mutes the first pad during desktop input.
+        ///
+        /// @param port Zero-based console port.
+        /// @param low Low-frequency motor request, scaled in place.
+        /// @param high High-frequency motor request, scaled in place.
         void Rumble(std::uint32_t port, std::uint16_t& low, std::uint16_t& high) noexcept override;
 
-        // Takes in the controllers' events, and turns their sensors on while the gyro aims.
+        /// Takes in the controllers' events, and turns their sensors on while the gyro aims.
         void PollEvents();
 
-        // The button held on the controller in use, by GamepadLayout's order, or -1.
+        /// Finds the first held physical button.
+        ///
+        /// @return Button index in GamepadLayout order or -1.
         std::int32_t GetPressed() const;
-        // Whether the button, by GamepadLayout's order, is held on the controller in use.
+        /// Queries a button on the selected controller.
+        ///
+        /// @param button Index in GamepadLayout order.
+        /// @return False for an invalid or released button.
         bool Held(std::int32_t button) const;
 
-        // The host's controller in use, or the first port's.
+        /// Resolves the most recently used controller.
+        ///
+        /// @return Selected connection or the first port's information when absent.
         runner::ControllerInfo GetActiveController() const;
-        // The controller in use's buttons and sticks, as it reported them.
+        /// Reads the selected controller before action remapping.
+        ///
+        /// @return A snapshot after initial trigger suppression, empty for an unconnected pad.
         runner::ControllerPad GetActivePad() const;
 
-        // What captures the ports: a scene that takes the input, or the debug overlay's free
-        // camera, which flies by the keyboard and mouse.
+        /// Independent reasons for suppressing all title input.
         enum class Capturer : std::uint8_t
         {
-            Scenes = 1u << 0,
-            FreeCamera = 1u << 1
+            Scenes = 1u << 0,    ///< An interactive runtime scene owns input.
+            FreeCamera = 1u << 1 ///< The debug camera is using desktop controls.
         };
 
-        // While any captures them, the title reads nothing on any port, the keyboard's
-        // included; what the controllers report is still taken in.
+        /// Adds or releases one capture request. Reports still update while the title receives neutral input.
+        ///
+        /// @param by Owner changing its capture request.
+        /// @param capture Whether this owner needs exclusive input.
         void SetCaptured(Capturer by, bool capture) noexcept
         {
             const auto bit = static_cast<std::uint8_t>(by);
@@ -79,36 +107,51 @@ namespace foundry::input
             }
         }
 
-        // Whether the player hid the HUD, with the key bound to it, which shows it again.
+        /// Reads the HUD toggle state.
+        ///
+        /// @return True between the hide and restore key presses.
         bool IsHUDHidden() const noexcept
         {
             return hudHidden.load(std::memory_order_relaxed);
         }
 
     private:
-        static constexpr std::uint32_t PortCount = 4;
+        static constexpr std::uint32_t PortCount = 4; ///< Number of controller slots exposed by the console.
 
-        // Zeroes a trigger reported pulled before it has been let go since its controller
-        // connected, as a new controller can.
+        /// Combines remapped physical state with desktop input on port zero.
+        ///
+        /// @param port Zero-based console port.
+        /// @param pad Physical report replaced by the mapped title state.
         void Map(std::uint32_t port, runner::ControllerPad& pad) noexcept;
+        /// Suppresses each trigger until it rests once after connection.
+        ///
+        /// @param port Zero-based console port.
+        /// @param connected Current host connection state.
+        /// @param left Left pressure filtered in place.
+        /// @param right Right pressure filtered in place.
         void PrepareTriggers(std::uint32_t port, bool connected, std::uint8_t& left, std::uint8_t& right);
+        /// Tests a valid physical button in a snapshot.
+        ///
+        /// @param pad Physical report.
+        /// @param button Valid GamepadLayout button index.
+        /// @return True for pressure of at least 64 or a set digital bit.
         static bool Held(const runner::ControllerPad& pad, std::int32_t button) noexcept;
 
-        runner::Input& input;
-        Parts parts;
-        // The triggers let go on each port, bit 0 the left.
+        runner::Input& input; ///< Borrowed host event queue and controller inventory.
+        Parts parts;          ///< Services used to translate each report.
+        /// The triggers let go on each port, bit 0 the left.
         std::array<std::atomic<std::uint8_t>, PortCount> rested = {};
-        std::atomic<bool> reported = false;
-        // Whether a host's controller is on each port, as last asked.
+        std::atomic<bool> reported = false; ///< Suppresses repeated diagnostics for triggers held at connection.
+        /// Whether a host's controller is on each port, as last asked.
         std::array<std::atomic<bool>, PortCount> host = {};
-        mutable std::mutex physicalMutex;
-        std::array<runner::ControllerPad, PortCount> physical = {};
-        std::mutex eventMutex;
-        bool sensors = false;
-        std::atomic<bool> hudHidden = false;
-        // Capturer bits.
+        mutable std::mutex physicalMutex;                           ///< Protects snapshots read from outside the filter.
+        std::array<runner::ControllerPad, PortCount> physical = {}; ///< Most recent physical reports before remapping.
+        std::mutex eventMutex;                                      ///< Serializes draining controller events and changing sensor state.
+        bool sensors = false;                                       ///< Last motion sensor enablement sent to the host.
+        std::atomic<bool> hudHidden = false;                        ///< Visibility override toggled by the keyboard.
+        /// Capturer bits.
         std::atomic<std::uint8_t> captured = 0;
-        // Whether the key that hides the HUD was held, as the first port was last read.
+        /// Whether the key that hides the HUD was held, as the first port was last read.
         bool hideHeld = false;
     };
 }

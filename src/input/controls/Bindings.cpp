@@ -8,8 +8,8 @@ namespace foundry::input
 {
     namespace
     {
-        constexpr std::string_view Section = "controller";
-        constexpr std::string_view Key = "controller_layout";
+        constexpr std::string_view Section = "controller";    ///< Settings section for the physical controller.
+        constexpr std::string_view Key = "controller_layout"; ///< Property storing the button permutation.
     }
 
     Bindings::Bindings(Settings& store, std::function<std::int32_t()> pressedButton, std::function<bool()> captureCancelled) :

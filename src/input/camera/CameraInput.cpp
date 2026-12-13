@@ -25,35 +25,49 @@ namespace foundry::input
 {
     namespace
     {
-        // The camera's update scales the right stick's turn, the look controller in ESI, the
-        // stick's turn across in XMM3 and up in XMM0, and the scale in XMM2: mulss xmm3,
-        // xmm2; mulss xmm3, [edi+0x1C].
+        /// Right-stick scaling in BLACK's camera update.
+        ///
+        /// @note At 0x1BD69F ESI holds the look controller, XMM3 and XMM0 the horizontal and vertical turn and
+        ///       XMM2 the scale. The code multiplies XMM3 by XMM2 then by [EDI+0x1C].
         constexpr game::CodeSite Stick = { 0x001BD69F, "F3 0F 59 DA F3 0F 59 5F" };
-        // It then adds the view's turn to the stick's, the game's timer in EDI: addss xmm3,
-        // [esi+0x18]; mulss xmm0, xmm1.
+        /// Combines stick and accumulated camera turns.
+        ///
+        /// @note At 0x1BD6A8 EDI holds the game timer at `addss xmm3, [esi+0x18]` followed by `mulss xmm0, xmm1`.
         constexpr game::CodeSite Turn = { 0x001BD6A8, "F3 0F 58 5E 18 F3 0F 59 C1" };
-        // The aim's update, once it has toggled AimWanted by the aim button, the look
-        // controller in EBX and the weapon in hand at [esp+0x18]: mov al, [esp+0x16];
-        // test al, al; jne.
+        /// Aim update after BLACK toggles AimWanted.
+        ///
+        /// @note At 0x1EC903 EBX holds the look controller and [ESP+0x18] the held item. The code loads AL from
+        ///       [ESP+0x16], tests it and branches on nonzero.
         constexpr game::CodeSite Latch = { 0x001EC903, "8A 44 24 16 84 C0 0F 85 EB" };
 
-        // The aim's update's stack there.
+        /// Stack contents at the aim latch instruction.
         struct LatchFrame
         {
-            Padding<0x18> Unknown0;
-            GPointer<const black::WeaponInstance> Weapon;
+            Padding<0x18> Unknown0;                       ///< Locals preceding the guest instance pointer.
+            GPointer<const black::WeaponInstance> Weapon; ///< Instance whose optics determine whether zoom is available.
         };
 
         static_assert(offsetof(LatchFrame, Weapon) == 0x18);
-        // The aim assist's pull towards a target, and the code past it, where it skips to
-        // without one: mov eax, [edi+0xEC].
+        /// Start of the game's target attraction.
+        ///
+        /// @note The sequence begins with `mov eax, [edi+0xEC]` at 0x1DCDAB.
         constexpr game::CodeSite TargetAssist = { 0x001DCDAB, "8B 87 EC 00 00 00 8B" };
+        /// Continuation used by BLACK when there is no target.
+        ///
+        /// @note The load at 0x1DCE3B resumes with EDX from [EDI+0xEC].
         constexpr game::CodeSite AfterTargetAssist = { 0x001DCE3B, "8B 97 EC 00 00 00 F3" };
-        // The aim assist's slowing of the turn near a target, and the code past it:
-        // mov edx, [esp+0x18]; mov esi, [ebx+0x8C]; and mov al, [ebx+0x101].
+        /// Start of the turn slowdown near a target.
+        ///
+        /// @note At 0x1ECE64 BLACK loads EDX from [ESP+0x18] then ESI from [EBX+0x8C].
         constexpr game::CodeSite ControllerAssist = { 0x001ECE64, "8B 54 24 18 8B B3" };
+        /// Continuation past the slowdown.
+        ///
+        /// @note The next test starts with `mov al, [ebx+0x101]` at 0x1ECF48.
         constexpr game::CodeSite AfterControllerAssist = { 0x001ECF48, "8A 83 01 01 00 00 84 C0 8B" };
 
+        /// Samples the gyro integration clock.
+        ///
+        /// @return Nanoseconds since the monotonic clock's epoch.
         std::uint64_t GetNanoseconds()
         {
             return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());

@@ -9,13 +9,23 @@ namespace foundry::input
 {
     namespace
     {
-        constexpr std::string_view Section = "adaptive_triggers";
+        constexpr std::string_view Section = "adaptive_triggers"; ///< Global adaptive trigger preferences.
 
+        /// Names the section storing one profile.
+        ///
+        /// @param weapon Built-in profile definition.
+        /// @return Settings prefix joined with the profile key.
         std::string GetWeaponSection(const Weapon& weapon)
         {
             return std::format("weapon_triggers.{}", weapon.Key);
         }
 
+        /// Wraps a trigger option in either direction.
+        ///
+        /// @param value Current zero-based index.
+        /// @param step Positions to move.
+        /// @param count Positive number of choices.
+        /// @return Index after the signed step.
         std::int32_t Cycle(std::int32_t value, std::int32_t step, std::int32_t count)
         {
             return (value + count + step % count) % count;

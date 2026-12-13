@@ -7,28 +7,29 @@
 
 namespace foundry::input
 {
-    // What a key does: its name in the settings, the keys bound to it unless they say
-    // otherwise, comma-separated, and the console's controller's input it stands for.
+    /// What a key does: its name in the settings, the keys bound to it unless they say otherwise,
+    /// comma-separated, and the console's controller's input it stands for.
     struct KeyboardAction
     {
-        std::string_view ID;
-        std::string_view Defaults;
-        std::int32_t Button;
+        std::string_view ID;       ///< Stable setting key in the keys section.
+        std::string_view Defaults; ///< Comma-separated names used without a saved binding.
+        std::int32_t Button;       ///< Console action or special runtime action to simulate.
     };
 
+    /// Static action vocabulary in keyboard menu order.
     struct KeyboardLayout
     {
-        // Handled by the runtime rather than the game, and never by the mouse.
+        /// Handled by the runtime rather than the game, and never by the mouse.
         static constexpr std::int32_t RuntimeKey = -2;
-        // The left stick held part way while held.
+        /// The left stick held part way while held.
         static constexpr std::int32_t Walk = -3;
-        static constexpr std::int32_t Pause = 12;
-        // 0 to 7 are the controller's analog buttons, 8 to 15 its digital ones by bit, 16 to
-        // 19 the left stick forward, back, left and right, and 20 to 23 the right stick up,
-        // down, left and right.
+        static constexpr std::int32_t Pause = 12; ///< Start button index handled specially when a menu opens.
+        /// 0 to 7 are the controller's analog buttons, 8 to 15 its digital ones by bit, 16 to 19 the left stick
+        /// forward, back, left and right, and 20 to 23 the right stick up, down, left and right.
         static constexpr std::int32_t Move = 16;
-        static constexpr std::int32_t Look = 20;
+        static constexpr std::int32_t Look = 20; ///< First right-stick direction, followed by down, left and right.
 
+        /// Default mappings shared by the settings reader and menu.
         static constexpr KeyboardAction Actions[] = {
             { "move_forward", "W", Move },
             { "move_back", "S", Move + 1 },
@@ -57,8 +58,12 @@ namespace foundry::input
             { "look_right", "Right", Look + 3 },
         };
 
-        static constexpr std::size_t ActionCount = std::size(Actions);
+        static constexpr std::size_t ActionCount = std::size(Actions); ///< Number of configurable desktop actions.
 
+        /// Resolves a known action during constant evaluation.
+        ///
+        /// @param id Exact setting key.
+        /// @return Zero-based action index. An unknown name fails constant evaluation.
         static consteval std::size_t IndexOf(std::string_view id)
         {
             for (std::size_t i = 0; i < ActionCount; i++)

@@ -8,6 +8,12 @@ namespace foundry::text
 {
     namespace
     {
+        /// Recursively splits a span at its largest deviation from the chord.
+        ///
+        /// @param ring Sampled polyline with explicit end vertices.
+        /// @param first Inclusive start index.
+        /// @param last End index used as the chord endpoint.
+        /// @param knots Receives start indices of accepted spans in order.
         void Simplify(const Ring& ring, size_t first, size_t last, std::vector<size_t>& knots)
         {
             const auto origin = ring[first], d = ring[last] - origin;
@@ -35,10 +41,18 @@ namespace foundry::text
                 knots.push_back(first);
         }
 
+        /// Infinite supporting line of a proposed polygon side.
         struct Line
         {
-            PolygonVertex Origin, Along;
+            PolygonVertex Origin, ///< Point on the supporting line.
+                Along;            ///< Unit direction, zero for a collapsed chord.
 
+            /// Fits a line to interior samples and snaps nearly axial directions.
+            ///
+            /// @param ring Boundary samples.
+            /// @param first First sample index.
+            /// @param last Last sample index, inclusive.
+            /// @return Supporting line, falling back to the endpoint chord for sparse samples.
             static Line Fit(const Ring& ring, size_t first, size_t last)
             {
                 PolygonVertex start = ring[first], end = ring[last], span = end - start;
@@ -73,6 +87,10 @@ namespace foundry::text
                 return { center, d };
             }
 
+            /// Intersects two supporting lines.
+            ///
+            /// @param other Adjacent supporting line.
+            /// @return Intersection, or no value if the directions are too close to parallel.
             std::optional<PolygonVertex> Intersection(const Line& other) const
             {
                 const double det = Along.Cross(other.Along);
@@ -82,6 +100,10 @@ namespace foundry::text
             }
         };
 
+        /// Simplifies a traced loop and reconstructs corners from fitted lines.
+        ///
+        /// @param contour Contour to flatten and simplify.
+        /// @return Candidate polygon, empty when no suitable boundary can be formed.
         Ring Polygon(const Contour& contour)
         {
             auto ring = ContourGeometry::Flatten(contour);

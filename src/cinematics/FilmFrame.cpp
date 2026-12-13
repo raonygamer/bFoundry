@@ -21,27 +21,37 @@ namespace foundry::cinematics
 {
     namespace
     {
-        // The film's draw, once it has made the frame's rectangle on its stack, before it
-        // submits it: lea ecx, [esp+0x60]; push ecx; lea edx, [esp+0x4C].
+        /// Interception point after the draw has prepared the film rectangle and before submission.
+        ///
+        /// @note At 0x00121A9B BLACK executes `lea ecx, [esp+0x60]`, `push ecx`, then `lea edx, [esp+0x4C]`.
         constexpr game::CodeSite SubmitFilm = { 0x00121A9B, "8D 4C 24 60 51 8D 54 24 4C" };
 
-        // The draw's stack there.
+        /// Draw stack at SubmitFilm.
+        ///
+        /// @note The rectangle occupies ESP+0x50 through ESP+0x5C at this instruction.
         struct FilmBatch
         {
-            Padding<0x50> Unknown0;
-            float Left, Top, Right, Bottom;
+            Padding<0x50> Unknown0; ///< Stack temporaries preceding the rectangle.
+            float Left,             ///< Destination's left edge before horizontal fitting.
+                Top,                ///< Destination's upper edge before cropping.
+                Right,              ///< Destination's right edge before horizontal fitting.
+                Bottom;             ///< Destination's lower edge before cropping.
         };
 
         static_assert(offsetof(FilmBatch, Left) == 0x50 && offsetof(FilmBatch, Bottom) == 0x5C);
 
-        // The publishers' logos, which stay 4:3.
+        /// Publisher logo index in the front end's film list, always framed at 4:3.
         constexpr std::uint32_t LogoFilm = 1;
-        constexpr float Narrow = 4.f / 3.f;
-        constexpr float Wide = 16.f / 9.f;
+        constexpr float Narrow = 4.f / 3.f; ///< Original picture aspect for logos and uncropped films.
+        constexpr float Wide = 16.f / 9.f;  ///< Widest aspect used for menu backgrounds.
 
-        std::atomic<FilmScale> Scale = FilmScale::Fill;
+        std::atomic<FilmScale> Scale = FilmScale::Fill; ///< Widescreen preference sampled on the drawing thread.
 
-        // Scales the span from first to last about its middle.
+        /// Resizes a span without moving its midpoint.
+        ///
+        /// @param first First edge, adjusted in place.
+        /// @param last Opposite edge, adjusted in place.
+        /// @param factor Multiplier of the distance between the edges.
         void ScaleSpan(float& first, float& last, float factor)
         {
             const float middle = std::midpoint(first, last);
@@ -49,6 +59,9 @@ namespace foundry::cinematics
             last = middle + (last - middle) * factor;
         }
 
+        /// Centers the selected film fit, leaving displays near 4:3 unchanged.
+        ///
+        /// @param context Live registers with ESP pointing at the draw's FilmBatch.
         void OnSubmitFilm(bjit::hook::InstructionContext& context)
         {
             const black::Display* const display = black::Display::Get();

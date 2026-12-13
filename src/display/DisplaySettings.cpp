@@ -16,12 +16,19 @@ namespace foundry::display
 {
     namespace
     {
-        constexpr std::string_view Section = "display";
+        constexpr std::string_view Section = "display"; ///< Settings object shared by presentation preferences.
 
-        // By runner::WindowMode's order: as the settings keep them, and as MONITOR shows them.
+        /// Persisted strings in runner::WindowMode order.
         constexpr std::array<std::string_view, 3> ModeKeys = { "fullscreen", "borderless", "windowed" };
+        /// MONITOR labels in runner::WindowMode order.
         constexpr std::array<std::string_view, 3> ModeNames = { "FULLSCREEN", "BORDERLESS", "WINDOWED" };
 
+        /// Wraps a signed step in a circular menu.
+        ///
+        /// @param index Current selection.
+        /// @param steps Signed number of positions.
+        /// @param count Positive number of choices.
+        /// @return Zero-based selection after the step.
         int Cycle(int index, int steps, int count)
         {
             return ((index + steps) % count + count) % count;

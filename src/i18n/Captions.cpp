@@ -7,6 +7,10 @@ namespace foundry::i18n
 {
     namespace
     {
+        /// Checks whether a byte can extend an English phrase match.
+        ///
+        /// @param c Neighboring byte at a potential word boundary.
+        /// @return True for an alphanumeric or non-ASCII byte.
         bool IsWord(char c)
         {
             return std::isalnum(static_cast<unsigned char>(c)) != 0 || static_cast<unsigned char>(c) >= 128;

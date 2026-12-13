@@ -10,14 +10,24 @@ namespace black
     struct LookController;
 }
 
-// What the player's input does to the game's look controller.
+/// Applies player input to the game's look controller.
 namespace foundry::input
 {
-    // Turns the view by the mouse's counts and the gyro's motion, in a frame the stick turns
-    // for scaledSeconds of; the weapon's sway follows as it does the stick's.
+    /// Combines mouse and gyro rotation and supplies equivalent stick deflection for sway when the stick is idle.
+    ///
+    /// @param look Controller whose yaw and pitch are updated.
+    /// @param mouseX Horizontal counts after sensitivity and inversion.
+    /// @param mouseY Vertical counts after sensitivity and inversion.
+    /// @param motion Gyro turn in degrees and optional pitch recenter request.
+    /// @param scaledSeconds Frame duration scaled by the camera for stick motion.
     FOUNDRY_API void ApplyTurn(black::LookController& look, float mouseX, float mouseY, const CameraTurn& motion, float scaledSeconds);
 
-    // Sets whether the view aims: by the aim trigger's pull where one aims, held where set or
-    // where the weapon has no sight to zoom, otherwise as the game toggles it.
+    /// Applies pressure-sensitive or held aim, preserving the game's toggle when appropriate.
+    ///
+    /// @param look Controller containing the held and requested states.
+    /// @param keyboard Whether the desktop is active.
+    /// @param hold Whether aiming should follow the held button.
+    /// @param supportsZoom Whether the current sight changes magnification.
+    /// @param trigger Controller pressure state, with negative zoom disabling pressure-based aim.
     FOUNDRY_API void Aim(black::LookController& look, bool keyboard, bool hold, bool supportsZoom, AimPressure trigger);
 }

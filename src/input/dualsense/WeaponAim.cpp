@@ -11,7 +11,9 @@ namespace foundry::input
 {
     namespace
     {
-        // The share the zoom falls back by in a step, as the sight is let go.
+        /// Guest address of the zoom release fraction.
+        ///
+        /// @note BLACK stores the per-step return toward unit magnification at 0x00295CB8.
         constexpr bjit::guest::Address ReleaseRate = 0x00295CB8;
     }
 

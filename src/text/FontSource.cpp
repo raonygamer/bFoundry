@@ -13,15 +13,17 @@ namespace foundry::text
 {
     namespace
     {
-        // The NV2A's DXT3 color format.
+        /// The NV2A's DXT3 color format.
         constexpr std::uint32_t DXT3Format = 0x0E;
-        // Where the kernel maps physical memory, which textures' data addresses are in.
+        /// Where the kernel maps physical memory, which textures' data addresses are in.
         constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
 
         static_assert(sizeof(BitmapPixel) == sizeof(std::uint32_t));
 
-        // Characters drawn as pictures, whose bitmaps stay as they are: degree and
-        // superscript digits, box corners, arrows and the heart.
+        /// Identifies bitmap symbols such as degree marks, superscripts, box corners, arrows and the heart.
+        ///
+        /// @param code Character identifier from the glyph table.
+        /// @return True to preserve the original pixels during outline reconstruction.
         bool Artwork(std::uint16_t code)
         {
             switch (code)
@@ -45,7 +47,10 @@ namespace foundry::text
             }
         }
 
-        // The letters of the scripts the game's fonts hold: Latin, Greek and Cyrillic.
+        /// Selects candidates for adjusted spacing.
+        ///
+        /// @param code Character identifier from the glyph table.
+        /// @return True for supported Latin, Greek or Cyrillic letters.
         bool IsLetter(std::uint16_t code)
         {
             return (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z') || code == 0xAA || code == 0xB5 || code == 0xBA ||
@@ -53,6 +58,10 @@ namespace foundry::text
                    (code >= 0x400 && code <= 0x481) || (code >= 0x48A && code <= 0x52F);
         }
 
+        /// Checks that a font metric is usable.
+        ///
+        /// @param value Metric read from guest memory.
+        /// @return False for a NaN or infinity.
         bool IsFinite(float value)
         {
             return std::isfinite(value);

@@ -7,11 +7,23 @@ namespace foundry::text
 {
     namespace
     {
+        /// Extents and corner radii of a candidate rounded bowl.
         struct Bounds
         {
-            double Left, Top, Right, Bottom;
-            double XRadius, YRadius;
+            double Left,    ///< Minimum x in texels.
+                Top,        ///< Minimum y in texels.
+                Right,      ///< Maximum x in texels.
+                Bottom;     ///< Maximum y in texels.
+            double XRadius, ///< Horizontal corner radius.
+                YRadius;    ///< Vertical corner radius.
 
+            /// Constructs and samples a rounded rectangle in the original winding order.
+            ///
+            /// @param box Reusable side model overwritten for valid parameters.
+            /// @param clockwise True for clockwise traversal in downward-positive coordinates.
+            /// @param contour Receives the quadratic segments on success.
+            /// @param path Receives the sampled boundary on success.
+            /// @return False for invalid bounds, excessive radii or a degenerate rendered boundary.
             bool Render(RoundedContour& box, bool clockwise, Contour& contour, Ring& path) const
             {
                 if (Left >= Right || Top >= Bottom || XRadius < 0 || YRadius < 0 || XRadius > (Right - Left) * .5 + .001 || YRadius > (Bottom - Top) * .5 + .001)

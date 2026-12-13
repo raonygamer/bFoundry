@@ -29,61 +29,101 @@ namespace foundry::input
 {
     class Controls;
 
-    // The input's options: INPUT, the pause menu's entry and the title menu's CONTROLLER
-    // SETUP rows, which the game's CONTROLLER SETUP is renamed to; under it MOUSE AND
-    // KEYBOARD and CONTROLLER, their settings, and the keys and buttons bound, which a press
-    // then the key or button wanted binds. Runs on the title's thread, from the options
-    // menu; must outlive it.
+    /// Builds INPUT in place of CONTROLLER SETUP in the title and pause menus, including device settings and
+    /// binding capture.
+    ///
+    /// @note Used on the title thread. Keep the controller alive until all page callbacks are gone.
     class FOUNDRY_API InputMenus
     {
     public:
+        /// Connects page actions to live controls and persistence.
+        ///
+        /// @param inputControls Borrowed input services.
+        /// @param store Settings saved on page close.
         InputMenus(Controls& inputControls, Settings& store) noexcept :
             controls(inputControls),
             settings(store)
         {
         }
 
+        /// Keeps page callbacks tied to the original capture state.
         InputMenus(const InputMenus&) = delete;
+        /// Keeps page callbacks tied to the original capture state.
         InputMenus& operator=(const InputMenus&) = delete;
 
-        // Adds the pages to options, and renames the game's CONTROLLER SETUP through text.
+        /// Registers the input pages and relabels the game's CONTROLLER SETUP entry.
+        ///
+        /// @param options Catalog retaining the pages.
+        /// @param text Game string replacements used for the title menu.
         void Add(ui::options::OptionCatalog& options, i18n::GameText& text);
 
     private:
-        // Where a key's capture is: waiting for the keys held as it began to be let go, for
-        // a key, or for the key bound to be let go.
+        /// Where a key's capture is: waiting for the keys held as it began to be let go, for a key, or for the
+        /// key bound to be let go.
         enum class Capture
         {
-            Idle,
-            Release,
-            Listen,
-            Finish
+            Idle,    ///< Normal page navigation.
+            Release, ///< Wait for controls held at entry to be released.
+            Listen,  ///< Accept the next named key or Escape to cancel.
+            Finish   ///< Wait for release before resuming navigation.
         };
 
+        /// Builds sensitivity, inversion and hold-to-aim rows.
+        ///
+        /// @return New mouse options page.
         std::shared_ptr<ui::options::OptionPage> MousePage();
+        /// Builds key assignments, capture handling and walking speed.
+        ///
+        /// @return New keyboard options page.
         std::shared_ptr<ui::options::OptionPage> KeyboardPage();
+        /// Builds controller sensitivity, dead zone and vibration controls.
+        ///
+        /// @return New general controller page.
         std::shared_ptr<ui::options::OptionPage> GeneralPage();
+        /// Builds adaptive controller effect controls.
+        ///
+        /// @return New page for global and per-profile settings.
         std::shared_ptr<ui::options::OptionPage> TriggerPage();
+        /// Builds physical controller assignments and capture handling.
+        ///
+        /// @return New button bindings page.
         std::shared_ptr<ui::options::OptionPage> BindingPage();
+        /// Builds motion control and calibration options.
+        ///
+        /// @return New gyroscope settings page.
         std::shared_ptr<ui::options::OptionPage> GyroPage();
 
-        // The keys bound to the keyboard's action, as the KEYBOARD page shows them.
+        /// Formats the user's layout labels for one action.
+        ///
+        /// @param action Index in KeyboardLayout::Actions.
+        /// @return Uppercase labels separated by slashes or empty when unbound.
         std::string KeyLabel(std::size_t action) const;
 
+        /// Handles Delete and advances or cancels key capture.
+        ///
+        /// @param row Highlighted row index.
+        /// @param input Menu command, including Back to cancel.
+        /// @return True if clearing a binding or consuming input during capture.
         bool KeyboardCommand(std::size_t row, black::MenuInput input);
+        /// Polls for a controller assignment and reserves input until release.
+        ///
+        /// @return False when no button capture is active.
         bool BindingCommand();
+        /// Cancels both captures and returns input to ordinary navigation.
         void Release();
+        /// Restores and saves desktop preferences and key assignments.
         void ResetKeyboard();
+        /// Restores and saves controller, motion, trigger and button defaults.
         void ResetController();
 
-        Controls& controls;
-        Settings& settings;
-        // The keyboard's action whose key is captured.
+        Controls& controls; ///< Services supplying page values and binding changes.
+        Settings& settings; ///< Document saved on reset or page close.
+        /// The keyboard's action whose key is captured.
         std::size_t key = 0;
-        Capture capture = Capture::Idle;
-        bool deleteHeld = false;
-        // The game's action whose button is captured, or -1.
+        Capture capture = Capture::Idle; ///< Current keyboard assignment phase.
+        bool deleteHeld = false;         ///< Previous Delete state used to recognize a fresh press.
+        /// The game's action whose button is captured, or -1.
         std::int32_t button = -1;
-        GamepadCapture buttonCapture;
+        GamepadCapture buttonCapture; ///< Release and press state shared across button polls.
     };
 }

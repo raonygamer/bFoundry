@@ -14,62 +14,88 @@ namespace foundry::debug
     class CharacterPlacement;
     class FreeCamera;
 
-    // The player in a mission, as the debug overlay changes them: invulnerable, with endless
-    // ammunition, healed, or moved to the camera. On the title's thread.
+    /// Applies the debug overlay's invulnerability, ammunition, healing and movement commands to the local
+    /// player.
+    ///
+    /// @note Use on the title thread.
     class FOUNDRY_API PlayerDirector
     {
     public:
+        /// Associates commands with the mission's placement and camera services.
+        ///
+        /// @param placer Placement service shared for the mission.
+        /// @param freeCamera Camera controller borrowed for view and landing commands.
         PlayerDirector(CharacterPlacement& placer, FreeCamera& freeCamera) noexcept;
 
-        // The player's character, in a mission.
+        /// Locates the local character in the active world.
+        ///
+        /// @return Borrowed character or null without a mission and a local player.
         static black::Character* GetPlayer() noexcept;
 
-        // Each frame: keeps what is set.
+        /// Maintains the selected overrides and resets observations when the player changes.
         void Frame();
 
+        /// Reads the debug override.
+        ///
+        /// @return Whether each frame requests immunity.
         bool IsInvulnerable() const noexcept
         {
             return invulnerable;
         }
 
+        /// Changes the immunity request for subsequent frames.
+        ///
+        /// @param immune True to protect the player, false to clear protection applied here.
         void SetInvulnerable(bool immune) noexcept
         {
             invulnerable = immune;
         }
 
-        // The weapon in hand's rounds held at the most it has had.
+        /// Reads the ammunition override.
+        ///
+        /// @return True to hold the current primary mode at its highest observed round count.
         bool HasEndlessAmmo() const noexcept
         {
             return endlessAmmo;
         }
 
+        /// Changes whether the current round count is replenished.
+        ///
+        /// @param endless True to retain the highest count while this mode is held.
         void SetEndlessAmmo(bool endless) noexcept
         {
             endlessAmmo = endless;
         }
 
-        // Back to the most health the player has had: false where there is no living player.
+        /// Restores the best observed health without reducing current health.
+        ///
+        /// @return False without a living local character.
         bool Heal();
-        // Where the camera is, its feet below it, which lands it: false where there is no
-        // player or camera.
+        /// Lands and places the player one eye height below the camera.
+        ///
+        /// @return False without a player or view or if placement fails.
         bool MoveToCamera();
 
+        /// Reads the health observed since the current player appeared.
+        ///
+        /// @return Highest sample or zero before a sample.
         float GetMostHealth() const noexcept
         {
             return mostHealth;
         }
 
     private:
-        CharacterPlacement& placement;
-        FreeCamera& camera;
-        bool invulnerable = false;
-        bool endlessAmmo = false;
-        // Whether it set the player's invulnerability, which it clears once off.
+        CharacterPlacement& placement; ///< Shared service for moving the player.
+        FreeCamera& camera;            ///< Flight controller to land before placement.
+        bool invulnerable = false;     ///< Whether the next update should set the game's immunity flag.
+        bool endlessAmmo = false;      ///< Whether to retain ammunition in the current primary mode.
+        /// Whether it set the player's invulnerability, which it clears once off.
         bool protecting = false;
+        /// Latest player identity, used to discard observations across levels.
         const black::Character* player = nullptr;
-        float mostHealth = 0.f;
-        // The weapon whose rounds it holds, and the most it has had.
+        float mostHealth = 0.f; ///< Largest health observed for this player.
+        /// Identity of the primary mode whose rounds are tracked.
         const void* weapon = nullptr;
-        std::uint16_t mostRounds = 0;
+        std::uint16_t mostRounds = 0; ///< Highest round count observed while tracking that mode.
     };
 }

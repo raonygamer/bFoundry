@@ -5,12 +5,16 @@
 
 namespace foundry::input
 {
+    /// Menu presentation and stepping rules for controller fields.
     using Format = InputValue::Format;
 
     namespace
     {
-        // The axis's value, from a dead zone of zone to the game's, which it then takes off:
-        // so that the stick starts to turn where set, and turns as far at the edge.
+        /// Maps the chosen dead zone to the fraction BLACK removes, preserving the stick extremes.
+        ///
+        /// @param value Raw signed stick position.
+        /// @param zone Ignored fraction of axis travel from zero through one.
+        /// @return Adjusted signed deflection or zero inside the chosen zone.
         std::int16_t MoveDeadZone(std::int16_t value, double zone)
         {
             constexpr double Full = 32767.;

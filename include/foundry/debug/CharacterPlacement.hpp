@@ -10,19 +10,25 @@ namespace black
     struct Character;
 }
 
+/// Mission controls exposed by the debug overlay.
 namespace foundry::debug
 {
-    // Moves characters as the game's scripts do (black::Character::place), through the
-    // aligned block the game reads the feet and heading from, which it allocates on the
-    // game's heap once and keeps as long as the game runs. On the title's thread.
+    /// Moves characters through the same placement routine as game scripts.
+    ///
+    /// @note On the title thread, black::Character::Place reads feet and heading with aligned moves. The block is
+    ///       allocated once on the game's heap and retained while the game runs.
     class FOUNDRY_API CharacterPlacement
     {
     public:
-        // Puts character's feet at feet, facing heading, in radians about the vertical:
-        // false where the game's heap or its placement is not found.
+        /// Changes a character's position and facing.
+        ///
+        /// @param character Live character in title memory.
+        /// @param feet World coordinates of the feet.
+        /// @param heading Heading in radians about the vertical.
+        /// @return False if the placement routine or its guest storage is unavailable.
         bool Move(black::Character& character, const std::array<float, 3>& feet, float heading);
 
     private:
-        GPointer<std::array<float, 4>> target;
+        GPointer<std::array<float, 4>> target; ///< Aligned guest block containing three coordinates and one angle.
     };
 }

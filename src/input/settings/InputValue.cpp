@@ -8,6 +8,14 @@ namespace foundry::input
 {
     namespace
     {
+        /// Moves through an inclusive stepped interval with wraparound.
+        ///
+        /// @param value Starting value clamped to the interval.
+        /// @param first First selectable value.
+        /// @param last Last selectable value.
+        /// @param increment Positive spacing.
+        /// @param step Signed positions to advance.
+        /// @return New value on the increment grid.
         std::int32_t StepRange(std::int32_t value, std::int32_t first, std::int32_t last, std::int32_t increment, std::int32_t step)
         {
             const std::int32_t count = (last - first) / increment + 1;

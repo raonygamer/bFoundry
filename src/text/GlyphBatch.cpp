@@ -7,6 +7,11 @@ namespace foundry::text
 {
     namespace
     {
+        /// Identifies repeated strip endpoints.
+        ///
+        /// @param a First vertex.
+        /// @param b Candidate repeated vertex.
+        /// @return True if position and texture coordinates match exactly.
         bool SameCorner(const GlyphBatch::Vertex& a, const GlyphBatch::Vertex& b)
         {
             return a.X == b.X && a.Y == b.Y && a.U == b.U && a.V == b.V;

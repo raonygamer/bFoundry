@@ -13,55 +13,74 @@ namespace foundry::text
 {
     namespace
     {
-        constexpr std::uint32_t MostSize = 4096;
-        // Texels of the bitmap around each glyph's cell that its tile keeps, as the widened
-        // quads reach.
+        constexpr std::uint32_t MostSize = 4096; ///< Maximum atlas dimension in texels.
+        /// Texels of the bitmap around each glyph's cell that its tile keeps, as the widened quads reach.
         constexpr std::uint32_t TileMargin = 2;
-        constexpr std::uint32_t Planes = 4;
+        constexpr std::uint32_t Planes = 4; ///< Coverage channels sharing one 32-bit texel.
 
-        // A point's coordinate in texels, as the record keeps it.
+        /// Quantizes a point after adding one texel of headroom.
+        ///
+        /// @param value Bitmap coordinate in texels.
+        /// @return Saturated 16-bit coordinate in 128ths of a texel.
         std::uint32_t Coordinate(float value)
         {
             return static_cast<std::uint32_t>(std::clamp(std::lround((value + 1.0f) * 128.0f), 0l, 65535l));
         }
 
+        /// Rounds a dimension up to an alignment boundary.
+        ///
+        /// @param value Dimension in texels.
+        /// @param alignment Positive alignment in texels.
+        /// @return Smallest aligned value at least as large as the input.
         std::uint32_t AlignUp(std::uint32_t value, std::uint32_t alignment)
         {
             return (value + alignment - 1) / alignment * alignment;
         }
 
-        // The byte of a word that the material's sample returns as component plane.
+        /// Maps a sampled component to its BGRA byte.
+        ///
+        /// @param plane RGBA component index from zero through three.
+        /// @return Bit shift for placing one coverage byte in the packed word.
         std::uint32_t PlaneShift(std::uint32_t plane)
         {
             return plane == 3 ? 24 : (2 - plane) * 8;
         }
 
-        // A glyph with an outline: its cell, its curves in the bitmap's texels and its
-        // record's place among the records.
+        /// A glyph with an outline: its cell, its curves in the bitmap's texels and its record's place among the
+        /// records.
         struct Outlined
         {
-            GlyphCell Cell;
-            std::vector<Quadratic> Curves;
-            std::uint32_t Record = 0;
+            GlyphCell Cell;                ///< Source rectangle whose texels point to this record.
+            std::vector<Quadratic> Curves; ///< Outline transformed to bitmap coordinates.
+            std::uint32_t Record = 0;      ///< Word offset from the start of the record block.
         };
 
+        /// Origin and channel chosen for an aligned coverage tile.
         struct Placement
         {
-            std::uint32_t X = 0;
-            std::uint32_t Y = 0;
-            std::uint32_t Plane = 0;
+            std::uint32_t X = 0;     ///< Column in the chosen plane.
+            std::uint32_t Y = 0;     ///< Row relative to the coverage region.
+            std::uint32_t Plane = 0; ///< Sample component receiving the tile's coverage.
         };
 
-        // Shelves of tiles, one set in each plane, each tile in the plane where it ends
-        // highest.
+        /// Shelves of tiles, one set in each plane, each tile in the plane where it ends highest.
         class TilePacker
         {
         public:
+            /// Starts empty shelves for all four channels.
+            ///
+            /// @param planeWidth Common width in texels.
             explicit TilePacker(std::uint32_t planeWidth) :
                 width(planeWidth)
             {
             }
 
+            /// Reserves space on the plane yielding the lowest total bottom edge.
+            ///
+            /// @param tileWidth Aligned tile width.
+            /// @param tileHeight Aligned tile height.
+            /// @param placement Receives the chosen channel and origin.
+            /// @return False if the tile is wider than a plane.
             bool Place(std::uint32_t tileWidth, std::uint32_t tileHeight, Placement& placement)
             {
                 if (tileWidth > width)
@@ -92,25 +111,34 @@ namespace foundry::text
                 return true;
             }
 
+            /// Measures occupied rows across the four planes.
+            ///
+            /// @return Largest bottom edge in texels.
             std::uint32_t GetHeight() const noexcept
             {
                 return height;
             }
 
         private:
+            /// Current packing row in a single coverage channel.
             struct Shelf
             {
-                std::uint32_t X = 0;
-                std::uint32_t Y = 0;
-                std::uint32_t Height = 0;
+                std::uint32_t X = 0;      ///< Next free column in this shelf.
+                std::uint32_t Y = 0;      ///< Row at which this shelf begins.
+                std::uint32_t Height = 0; ///< Tallest tile already on this shelf.
             };
 
-            std::uint32_t width;
-            std::uint32_t height = 0;
-            std::array<Shelf, Planes> shelves = {};
+            std::uint32_t width;                    ///< Common row capacity in texels.
+            std::uint32_t height = 0;               ///< Maximum occupied row count in any plane.
+            std::array<Shelf, Planes> shelves = {}; ///< Independent packing state per sampled component.
         };
 
-        // Each level after the first, the average of each 2x2 block of the last, byte by byte.
+        /// Appends successively halved levels by averaging 2 by 2 blocks separately in each byte.
+        ///
+        /// @param data Base-level words followed by the generated levels on return.
+        /// @param width Base level width.
+        /// @param height Base level height.
+        /// @param levels Total count including the base level.
         void AppendLevels(std::vector<std::uint32_t>& data, std::uint32_t width, std::uint32_t height, std::uint32_t levels)
         {
             std::size_t source = 0;

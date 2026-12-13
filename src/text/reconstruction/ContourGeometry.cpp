@@ -5,11 +5,20 @@ namespace foundry::text
 {
     namespace
     {
+        /// Drops the outline command flag.
+        ///
+        /// @param p Endpoint or control point.
+        /// @return Position in the glyph plane.
         PolygonVertex AsPoint(OutlinePoint p)
         {
             return { p.X, p.Y };
         }
 
+        /// Tests containment using horizontal ray crossings.
+        ///
+        /// @param ring Polygon boundary.
+        /// @param p Point to classify.
+        /// @return True for odd crossing parity.
         bool Contains(const Ring& ring, PolygonVertex p)
         {
             bool inside = false;
@@ -22,6 +31,13 @@ namespace foundry::text
             return inside;
         }
 
+        /// Tests two closed segments for intersection.
+        ///
+        /// @param a First segment start.
+        /// @param b First segment end.
+        /// @param c Second segment start.
+        /// @param d Second segment end.
+        /// @return True for crossings, overlap or contact at an endpoint.
         bool Intersects(PolygonVertex a, PolygonVertex b, PolygonVertex c, PolygonVertex d)
         {
             if (std::max(a.X, b.X) < std::min(c.X, d.X) || std::max(c.X, d.X) < std::min(a.X, b.X) || std::max(a.Y, b.Y) < std::min(c.Y, d.Y) || std::max(c.Y, d.Y) < std::min(a.Y, b.Y))

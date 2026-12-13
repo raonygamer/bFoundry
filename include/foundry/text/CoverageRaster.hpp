@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <vector>
 
+/// Font capture, outline reconstruction, glyph coverage and native text layout.
 namespace foundry::text
 {
     /// The area closed outlines cover in each texel of a grid.

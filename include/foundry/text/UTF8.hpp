@@ -5,10 +5,13 @@
 
 namespace foundry::text
 {
-    // What a character that is not UTF-8 reads as.
+    /// Character used for an unrecognized or incomplete UTF-8 sequence.
     inline constexpr char32_t Replacement = U'�';
 
-    // The bytes after a UTF-8 lead byte, or none where it cannot lead: 0 for ASCII too.
+    /// Checks the bit prefix of a possible lead byte.
+    ///
+    /// @param lead First byte of a sequence.
+    /// @return Number of following bytes expected, zero for ASCII or an unrecognized prefix.
     constexpr std::size_t TrailingBytes(unsigned char lead) noexcept
     {
         if ((lead & 0xE0) == 0xC0)
@@ -26,8 +29,12 @@ namespace foundry::text
         return 0;
     }
 
-    // The next code point of UTF-8 text, which it moves past: Replacement, past the lead
-    // byte alone, where the bytes are not UTF-8. text is not empty.
+    /// Consumes one character from a nonempty UTF-8 view. Checks continuation bytes without validating scalar
+    /// ranges.
+    ///
+    /// @param text Nonempty suffix, advanced to the next sequence.
+    /// @return Decoded value, or Replacement after consuming only the lead byte for malformed or incomplete
+    ///         input.
     constexpr char32_t NextCodePoint(std::string_view& text) noexcept
     {
         const auto lead = static_cast<unsigned char>(text.front());

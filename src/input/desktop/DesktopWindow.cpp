@@ -12,9 +12,10 @@ namespace foundry::input
 {
     namespace
     {
-        // The camera polls the mouse every frame it turns the view, and the menus set their
-        // mode every frame they run; older than this, either lapses.
-        constexpr std::chrono::milliseconds RelativeTimeout(250);
+        /// Timeout for relative mouse and menu modes.
+        /// @note The camera takes motion on each update and menus refresh their mode each frame, so either
+        ///       request lapses when its updates stop.
+        constexpr std::chrono::milliseconds RelativeTimeout = std::chrono::milliseconds(250);
     }
 
     DesktopWindow::DesktopWindow(runner::Input& hostInput, ActiveDevice& activeDevice, DesktopKeys& desktopKeys, KeyboardPad& keyboardPad) noexcept :

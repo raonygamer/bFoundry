@@ -19,15 +19,18 @@ namespace foundry
 
 namespace foundry::i18n
 {
-    // The game's own language: the strings file and the speech it plays in. The console's
-    // language would choose them; the game sets English as it starts, and BLACK's discs
-    // carry other languages' files besides. As the game starts, the languages whose files
-    // the disc has join the catalog, as resources, and the game is set to the language shown
-    // where the disc has its strings; the speech of each mission is the language shown's
-    // where the disc has it, and the game plays it whatever its strings' language.
+    /// Selects BLACK's string table at startup and speech independently for each mission.
+    ///
+    /// @note The console language would normally select both. BLACK sets English on both startup paths at
+    ///       0x1F8120 and 0x1F813B, even on discs containing other language files.
     class FOUNDRY_API GameLanguage
     {
     public:
+        /// Connects disc discovery to the catalog.
+        ///
+        /// @param target Catalog that outlives the hooks.
+        /// @param giver Registration receiving game language resources.
+        /// @param gameDisc Borrowed game disc, or null to disable discovery.
         GameLanguage(Catalog& target, Catalog::Owner giver, const runner::Disc* gameDisc) noexcept :
             catalog(target),
             owner(giver),
@@ -35,27 +38,38 @@ namespace foundry::i18n
         {
         }
 
-        // Places the hooks where the game's code is as they expect; false where it is not.
+        /// Hooks string selection and both speech paths.
+        ///
+        /// @param hooks Registrations removed before the language service is destroyed.
+        /// @return False without a disc or a match at every required instruction site.
         bool Install(HookGroup& hooks);
 
-        // Whether the language shown differs from the strings the game started in, which it
-        // changes only as it starts again.
+        /// Checks whether the game must restart to change its string table.
+        ///
+        /// @return True after startup when the desired strings differ from those selected.
         bool IsPending() const;
 
     private:
-        // As the game sets its language.
+        /// Discovers languages once and overrides the game's initial English selection.
         void Start();
+        /// Registers the string files and paired speech banks found on this disc.
         void Discover();
-        // The game's index of the language whose strings are shown.
+        /// Matches the active text resource to BLACK's table.
+        ///
+        /// @return The matching language index or this disc's English default.
         std::uint32_t GetDesiredIndex() const;
-        // The game's index of the language whose speech mission plays.
+        /// Resolves speech for a level using a per-thread cache keyed by catalog revision.
+        ///
+        /// @param mission Level number used in the speech paths.
+        /// @return Game language index, falling back to English for missing or out-of-range missions.
         std::uint32_t SpeechIndex(std::uint32_t mission) const;
 
-        Catalog& catalog;
-        Catalog::Owner owner;
-        const runner::Disc* disc;
-        std::once_flag discovered;
+        Catalog& catalog;          ///< Shared registry of available languages and resources.
+        Catalog::Owner owner;      ///< Registration to which disc resources belong.
+        const runner::Disc* disc;  ///< Optional borrowed source of the game's language files.
+        std::once_flag discovered; ///< Ensures that repeated startup paths scan the disc only once.
+        /// English text index, preferring UK when only its table is present.
         std::atomic<std::uint32_t> defaultIndex = 1;
-        std::atomic<std::int32_t> startIndex = -1;
+        std::atomic<std::int32_t> startIndex = -1; ///< Initial string table selection, negative before the game sets it.
     };
 }

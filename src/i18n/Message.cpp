@@ -9,37 +9,66 @@ namespace foundry::i18n
 {
     namespace
     {
+        /// Checks an ASCII language subtag byte.
+        ///
+        /// @param c Byte to test or convert.
+        /// @return True for a letter of either case.
         bool IsAlpha(char c) noexcept
         {
             return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
         }
 
+        /// Checks a region code byte.
+        ///
+        /// @param c Byte to test or convert.
+        /// @return True for an ASCII decimal digit.
         bool IsDigit(char c) noexcept
         {
             return c >= '0' && c <= '9';
         }
 
+        /// Normalizes the case of a tag byte.
+        ///
+        /// @param c Byte to test or convert.
+        /// @return Lowercase counterpart or the original byte.
         char Lower(char c) noexcept
         {
             return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;
         }
 
+        /// Capitalizes a tag byte.
+        ///
+        /// @param c Byte to test or convert.
+        /// @return Uppercase counterpart or the original byte.
         char UpperASCII(char c) noexcept
         {
             return c >= 'a' && c <= 'z' ? static_cast<char>(c - 32) : c;
         }
 
+        /// Validates a subtag against a character rule.
+        ///
+        /// @param text Bytes forming the subtag.
+        /// @param test Predicate applied to each byte.
+        /// @return True if no byte fails the test.
         bool All(std::string_view text, bool (*test)(char) noexcept)
         {
             return std::ranges::all_of(text, test);
         }
 
+        /// Checks a noninitial language subtag byte.
+        ///
+        /// @param c Byte to test or convert.
+        /// @return True for an ASCII letter or digit.
         bool IsAlphanumeric(char c) noexcept
         {
             return IsAlpha(c) || IsDigit(c);
         }
 
-        // One code point of text at position, which it moves past.
+        /// Advances by one UTF-8 code point.
+        ///
+        /// @param text UTF-8 message.
+        /// @param position Offset of an available byte, advanced to the next character.
+        /// @return Decoded character or replacement character for a malformed sequence.
         char32_t Decode(std::string_view text, std::size_t& position) noexcept
         {
             std::string_view rest = text.substr(position);
@@ -48,6 +77,10 @@ namespace foundry::i18n
             return code;
         }
 
+        /// Appends one code point as UTF-8.
+        ///
+        /// @param text Destination string.
+        /// @param value Code point to append.
         void Encode(std::string& text, char32_t value)
         {
             if (value < 0x80)
@@ -74,6 +107,10 @@ namespace foundry::i18n
             }
         }
 
+        /// Applies simple Latin case mappings for the supported languages.
+        ///
+        /// @param c Character requiring at most a one-to-one mapping.
+        /// @return Uppercase counterpart or the original code point.
         char32_t UpperLetter(char32_t c) noexcept
         {
             if (c >= U'a' && c <= U'z')
