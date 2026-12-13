@@ -69,6 +69,11 @@ namespace foundry::input
         ///
         /// @param inMenu Whether the current page takes menu input.
         void SetMenu(bool inMenu);
+        /// Assigns the pointer to the scene stack independently of front end updates and device prompts.
+        ///
+        /// @param captured Whether a modal scene owns the pointer.
+        /// @param show Whether the modal overlay needs a persistent pointer.
+        void SetSceneCapture(bool captured, bool show);
         /// Checks menu activity with its timeout.
         ///
         /// @return True when a recent update declared an active menu.
@@ -167,12 +172,15 @@ namespace foundry::input
         void Release();
         /// Captures the pointer in play and shows it over the menus.
         void ApplyCursor();
+        /// Drops motion accumulated for the previous pointer owner under the polling lock.
+        void ResetMotion();
 
         runner::Input& input;                     ///< Host service controlling pointer capture and text collection.
         ActiveDevice& device;                     ///< Determines whether the desktop owns the visible pointer.
         DesktopKeys& keys;                        ///< Routes wheel taps and filters touchpad clicks.
         KeyboardPad& pad;                         ///< Keyboard report suspended on focus loss.
-        std::atomic<bool> menu = false;           ///< Last menu mode requested by the front end.
+        std::atomic<bool> sceneCapture = false;   ///< Scene ownership persists until explicitly released.
+        bool sceneCursor = false;                 ///< Protected by the mouse polling lock.
         std::atomic<bool> reserved = false;       ///< Whether a binding capture owns pointer input.
         std::atomic<bool> text = false;           ///< Whether typed characters are being collected.
         std::atomic<bool> diverted = false;       ///< Whether camera turns go to the debug view.

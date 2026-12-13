@@ -34,13 +34,12 @@ namespace foundry::input
             return Select(true);
         }
 
-        /// Checks a connected pad for held buttons, stick motion past about half travel or active triggers.
+        /// Selects a pad on a new press or stick excursion so held controls cannot steal the mouse.
         ///
-        /// @param pad Controller report after trigger startup filtering.
-        /// @param connected Whether a physical controller occupies this port.
-        /// @param aimPressed Aim state from the adaptive trigger gate.
-        /// @return True only when activity switches control from desktop to gamepad.
-        bool Observe(const runner::ControllerPad& pad, bool connected, bool aimPressed) noexcept;
+        /// @param pad Current report after trigger startup filtering.
+        /// @param previous Last physical report on the same port.
+        /// @return True when activity switches control to the pad.
+        bool Observe(const runner::ControllerPad& pad, const runner::ControllerPad& previous) noexcept;
 
         /// Tracks the last controller, touch contacts and disconnections.
         ///

@@ -135,13 +135,14 @@ namespace foundry::ui::scene
 
         // The pointer.
         bool leftHeld = false;
-        if (input)
+        if (focused)
         {
             if (const std::optional<std::array<float, 2>> cursor = input->GetPointer())
             {
                 sampled.pointer = Point{ (*cursor)[0] * width, (*cursor)[1] * 480.f };
             }
-            leftHeld = focused && (input->GetMouseButtons() & static_cast<std::uint32_t>(runner::MouseButton::Left)) != 0;
+            const std::uint32_t suppressed = controls ? controls->GetDevice().GetSuppressedButtons() : 0;
+            leftHeld = (input->GetMouseButtons() & ~suppressed & static_cast<std::uint32_t>(runner::MouseButton::Left)) != 0;
         }
         sampled.pointerMoved = !fresh && sampled.pointer && sampled.pointer != pointer;
         sampled.clicked = leftHeld && !button && !fresh;

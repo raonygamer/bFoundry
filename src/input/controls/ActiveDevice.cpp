@@ -1,26 +1,29 @@
 #include <foundry/input/controls/ActiveDevice.hpp>
 
-#include <algorithm>
+#include <cstddef>
 
 namespace foundry::input
 {
-    bool ActiveDevice::Observe(const runner::ControllerPad& pad, bool connected, bool aimPressed) noexcept
+    bool ActiveDevice::Observe(const runner::ControllerPad& pad, const runner::ControllerPad& previous) noexcept
     {
-        if (!connected)
-        {
-            return false;
-        }
-        constexpr auto Pushed = [](std::int32_t value)
-        {
-            return value < -16000 || value > 16000;
-        };
-        const bool pressed = std::ranges::any_of(pad.Analog, [](std::uint8_t pressure)
-        {
-            return pressure > 0x20;
-        });
-        if (pad.Buttons != 0 || Pushed(pad.LeftX) || Pushed(pad.LeftY) || Pushed(pad.RightX) || Pushed(pad.RightY) || pressed || aimPressed)
+        if ((pad.Buttons & ~previous.Buttons) != 0)
         {
             return Select(false);
+        }
+        for (std::size_t i = 0; i < pad.Analog.size(); ++i)
+        {
+            if (pad.Analog[i] > 0x20 && previous.Analog[i] <= 0x20)
+            {
+                return Select(false);
+            }
+        }
+        for (const auto axis : { &runner::ControllerPad::LeftX, &runner::ControllerPad::LeftY, &runner::ControllerPad::RightX, &runner::ControllerPad::RightY })
+        {
+            constexpr int Threshold = 16000;
+            if ((pad.*axis > Threshold && previous.*axis <= Threshold) || (pad.*axis < -Threshold && previous.*axis >= -Threshold))
+            {
+                return Select(false);
+            }
         }
         return false;
     }

@@ -86,6 +86,7 @@ namespace foundry::ui::scene
         if (controls)
         {
             controls->GetPorts().SetCaptured(input::ControllerPorts::Capturer::Scenes, false);
+            controls->GetWindow().SetSceneCapture(false, false);
         }
         if (textInput)
         {
@@ -398,10 +399,11 @@ namespace foundry::ui::scene
         if (controls)
         {
             controls->GetPorts().SetCaptured(input::ControllerPorts::Capturer::Scenes, capturing);
-            if (capturing)
+            const bool overlay = std::ranges::any_of(stack, [](const std::unique_ptr<Scene>& scene)
             {
-                controls->GetWindow().SetMenu(true);
-            }
+                return scene->IsModal() && scene->GetLayer() == SceneLayer::Overlay;
+            });
+            controls->GetWindow().SetSceneCapture(modal, overlay);
         }
         const bool text = IsTextWanted();
         if (text != textInput)

@@ -167,9 +167,12 @@ namespace foundry::input
         PrepareTriggers(port, connected, pad.Analog[ControllerPad::LeftTrigger], pad.Analog[ControllerPad::RightTrigger]);
         {
             std::scoped_lock lock(physicalMutex);
+            if (connected)
+            {
+                parts.Device.Observe(pad, physical[port]);
+            }
             physical[port] = connected ? pad : ControllerPad{};
         }
-        parts.Device.Observe(pad, connected, parts.Triggers.GetAim().Pressed);
         const GamepadLayout layout = parts.Buttons.GetLayout();
         const bool active = pad.Buttons != 0 || std::ranges::any_of(pad.Analog, [](std::uint8_t value)
         {

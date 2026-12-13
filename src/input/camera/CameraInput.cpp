@@ -93,7 +93,7 @@ namespace foundry::input
             auto& look = *bjit::guest::ToPointer<black::LookController>(context.GetRegister(bjit::guest::Register::ESI));
             const CameraTurn turn = parts.Gyro.Take(GetNanoseconds(), look.AimWanted != 0 || look.AimHeld != 0);
             // The free camera flies by the mouse: the view holds still.
-            if (parts.Window.IsDiverted())
+            if (parts.Window.IsMenu() || parts.Window.IsDiverted())
             {
                 return;
             }

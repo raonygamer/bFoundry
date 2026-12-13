@@ -42,7 +42,7 @@ namespace foundry::input
     bool DesktopWindow::IsMenu() const noexcept
     {
         const Clock::rep previous = lastMenu.load(std::memory_order_relaxed);
-        return menu.load(std::memory_order_relaxed) && previous != 0 && Clock::now().time_since_epoch().count() - previous < std::chrono::duration_cast<Clock::duration>(RelativeTimeout).count();
+        return sceneCapture.load(std::memory_order_relaxed) || (previous != 0 && Clock::now().time_since_epoch().count() - previous < std::chrono::duration_cast<Clock::duration>(RelativeTimeout).count());
     }
 
     bool DesktopWindow::IsActive() const noexcept
@@ -91,8 +91,7 @@ namespace foundry::input
 
     void DesktopWindow::Release()
     {
-        motionX = 0.f;
-        motionY = 0.f;
+        ResetMotion();
         buttons = 0;
         pad.Suspend();
         while (input.TakeText())
@@ -102,8 +101,9 @@ namespace foundry::input
 
     void DesktopWindow::ApplyCursor()
     {
-        input.SetMouseCaptured(IsActive() && IsRelativeMode());
-        input.SetCursorShown(IsMenu() && device.IsKeyboardActive());
+        const bool absolute = IsMenu();
+        input.SetMouseCaptured(IsActive() && !absolute && IsRelativeMode());
+        input.SetCursorShown(absolute && (sceneCursor || device.IsKeyboardActive()));
     }
 
     PortContext DesktopWindow::Context(std::uint32_t port) const
@@ -113,29 +113,51 @@ namespace foundry::input
 
     void DesktopWindow::SetMenu(bool inMenu)
     {
-        lastMenu.store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed);
-        if (menu.exchange(inMenu, std::memory_order_relaxed) == inMenu)
+        std::scoped_lock lock(mutex);
+        const bool was = IsMenu();
+        lastMenu.store(inMenu ? Clock::now().time_since_epoch().count() : 0, std::memory_order_relaxed);
+        if (was != IsMenu())
         {
-            return;
+            ResetMotion();
+            ApplyCursor();
         }
-        if (inMenu)
+    }
+
+    void DesktopWindow::SetSceneCapture(bool captured, bool show)
+    {
+        std::scoped_lock lock(mutex);
+        if (sceneCapture.exchange(captured, std::memory_order_relaxed) != captured)
         {
-            std::scoped_lock lock(mutex);
-            lastRelative.store(0, std::memory_order_relaxed);
-            motionX = 0.f;
-            motionY = 0.f;
+            ResetMotion();
         }
+        sceneCursor = captured && show;
+        ApplyCursor();
+    }
+
+    void DesktopWindow::ResetMotion()
+    {
+        lastRelative.store(0, std::memory_order_relaxed);
+        motionX = 0.f;
+        motionY = 0.f;
+        divertedX = 0.f;
+        divertedY = 0.f;
+        wheel.store(0, std::memory_order_relaxed);
+        static_cast<void>(input.TakeMouseMotion());
     }
 
     std::optional<std::pair<float, float>> DesktopWindow::Take()
     {
         std::scoped_lock lock(mutex);
+        if (IsMenu() || !IsActive())
+        {
+            return std::nullopt;
+        }
         const Clock::rep now = Clock::now().time_since_epoch().count();
         const Clock::rep previous = lastRelative.exchange(now, std::memory_order_relaxed);
         const float x = std::exchange(motionX, 0.f);
         const float y = std::exchange(motionY, 0.f);
         const bool recent = previous != 0 && now - previous < std::chrono::duration_cast<Clock::duration>(RelativeTimeout).count();
-        if (!recent || (x == 0.f && y == 0.f) || !IsActive())
+        if (!recent || (x == 0.f && y == 0.f))
         {
             return std::nullopt;
         }
