@@ -389,6 +389,40 @@ For timing, alternate the empty world and its first twelve active ragdoll links,
 
 The 12-link pass took about 69% less time. These are isolated preparation times. No change to correction math or frame scheduling was evaluated here.
 
+## Where repeated contacts enter the solve
+
+**Duplicate contacts are present with console timing.** The repeats begin when a single assembly is compared with itself, before the game computes contact normals. They do change the result, but removing them alone increased the initial uncapped rebound in the test below.
+
+In the USA release the step at `0x7DAB0` updates broad-phase links, collects candidates at `0x7CA50`, updates body activity and calls `0xA1AA0` at `0x7DAEA`.
+
+1. The two fixture loops in `0x7D6F0` each start at zero. When the assemblies match, `0x7D78A` selects the assembly exclusion table. The loop rejects identical fixture indices at `0x7D805`, checks exclusions and activity, then tests bounds. Both orders of an eligible pair can reach `0x7D886`. Each call to `0x7C1C0` adds a node to **both** fixture lists.
+2. At `0x7CB45` the walk follows the paired node and skips partners already visited. Two links to the same unvisited partner still produce two entries. The two stores at `0x7CBB6` and `0x7CBB8` preserve the same order for both. At the first console update, fixture indices 21 and 22 reached the insertion call in both orders. The walk visited 22 with partner 21 twice, yielding body IDs 39 and 40 twice.
+3. For every eight-byte candidate, `0xA1AC4` calls `0xA1800` to build contact groups. The kind-five path calls `0x70C70`, while other shapes use `0xA11A0` after filtering. At `0xA1ACC`, `0xA0E40` consumes each 0x420-byte group. Its point count is at +0x410, normal at +0x2B0 and point arrays at +0x2F0 and +0x370. Each point becomes one row, with the second fixture as body A and the first as B. Exhausting the contact pool stops the walk.
+
+### Measuring duplicates
+
+Replay the same 13 starting fixture transforms on Checkerboard. In a separate headless Linux test profile, record every pair, group and point before the writer, check body IDs, point coordinates and normals against the raw rows at `0x75650`, then read the four impulse lanes after solving at `0x75696`. Count a repeat only within the same update. For repeated ordered fixture pairs, compare corresponding point indices within each group. Every repeated row matched the original two points, normal, both tangents and relative motion bit for bit. The same pair producing several distinct points on a face is legitimate.
+
+| Run | Updates | Candidates | Repeated pairs | Rows | Extra identical rows | Extras with nonzero impulse |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Console 30 | 35 | 2,002 | 506 | 1,264 | 292 | 81 |
+| Frame clock 120 | 136 | 5,863 | 1,169 | 4,003 | 798 | 337 |
+| Uncapped | 4,096 | 130,322 | 17,083 | 76,158 | 9,172 | 3,426 |
+
+The three captures covered 1.167, 1.133 and 0.684 seconds respectively. All repeated pairs were between the 13 ragdoll bodies. No pair had opposing normals after aligning body order (dot below −0.95). No point went missing between generation and preparation. Maximum occupancy was 48 of 2,048 rows. These findings apply to this scene.
+
+### Removing only duplicates
+
+For a second set of runs, solve each captured step twice in private copies of the pools. Keep all 12 joint rows and ten iterations. First keep all contact rows, then keep only the first occurrence of each byte-identical 96-byte contact input, retaining solver order. In the full controls all 13 body responses matched the live solve byte for byte over 50, 135 and 1,025 updates respectively. Measure mass-weighted vertical velocity after damping and caps, excluding the direct position change.
+
+| First step | Rows removed | Original (m/s) | Unique (m/s) |
+| --- | ---: | ---: | ---: |
+| Console 33.333 ms | 12 of 48 | +0.3149 | +0.3077 |
+| Frame clock 8.333 ms | 11 of 44 | +0.8169 | +0.8131 |
+| Uncapped 0.198 ms | 11 of 42 | +1.9970 | +2.1153 |
+
+Direct centre-of-mass lift remained 18.807 mm in all six first-step solves. The repeated rows can change the distribution of impulses across a finite number of solver passes. These are independent one-step comparisons, so they cannot establish the effect on a complete fall. Leave the live walk unchanged and retain both cases for replay.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.
