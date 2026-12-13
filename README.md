@@ -4,6 +4,7 @@ bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mo
 
 ## What it does
 
+- **Title-specific optimizations.** The runtime recognizes the game's mesh decoder, trigonometric and integer conversion routines, and display code. It reuses a completed gamma ramp only while the RGB gains, brightness, fade, guest x87 mode and output bytes still match. The game still compares the ramp with the active device state on every call. Use `--translation-rules=off` in bRunner to compare against the original routines.
 - **The game's fixes.** BLACK advances its world a thirtieth of a second each frame. The runtime gives its clock the time each frame took, capped at the console's, and scales what the game counts per frame, so that physics, debris, sounds, weapons, movement, the menus, the films and the reload blur keep the console's speed at any frame rate. It also skips a wait the loader adds for nothing, shortens the profile messages' hold, has the game write each disc job before flagging it, and has its sound streams' servicer and the disc thread's stream callbacks take turns. Its disc thread runs on a processor of its own here, and could otherwise run a job half-written or finish a stream's close while the servicer was checking it, which left a level's load, or its speech, waiting forever. Each fix checks the game's code where it changes it and is left out where the code differs, so both the USA and European releases are fixed. bRunner's `--console-timing` keeps the console's timing.
 - **Features, as settings ask.** A wider or narrower field of view, and skipping the intro films. Their settings are in `mods/data/bfoundry/settings.json`, which the runtime fills with the defaults it reads:
 
@@ -78,7 +79,7 @@ context.Hooks.HookFunction(applyDamage, [](GOriginal<int(GPointer<Actor>, float)
 }, bjit::guest::CallingConvention::Stdcall);
 ```
 
-Its hooks are removed once it stops.
+If you already hold a `GSymbol`, call `context.Hooks.HookFunction<Signature>(*symbol, hook, convention)` with the same signature as the hook's `GOriginal`. The overload returns `false` for a data symbol. The runtime removes a mod's hooks when it stops.
 
 Once its `Start` has called `foundry::Mod::Initialize(context)`, a mod works with the game's own code and memory through three types:
 
@@ -103,6 +104,8 @@ A mod whose manifest has `"reloadable": true` starts as soon as the user turns i
 A reloadable mod's `"activation"` says when it runs: `"always"`, the default, `"gameplay"`, only while a level is played, or `"frontend"`, only in the menus. It starts as the game gets there and stops as it leaves, and the MODS page shows it as "Waiting for gameplay" or "Waiting for frontend" meanwhile. A mod that is not reloadable can only be `"always"`.
 
 ## Building
+
+Run `doxygen Doxyfile` from this directory to check the API documentation. The reference opens at `out/docs/html/index.html`. Missing documentation and invalid references fail the check and appear in `out/docs/warnings.txt`.
 
 The runtime builds with bRunner, as its `packages/bFoundry` submodule, into `bundled/bfoundry` in the mods folder: `RUNNER_MODS_DIR`'s where it is set, as bRunner's builds set it to its `run/mods`, else `mods` beside bRunner's executable. Mods built with `foundry_add_mod` go to `<id>` in the same folder, and bRunner loads them from `RUNNER_MODS_DIR` too. A package carries a library for each system: a build leaves the other system's in place, so building for Linux and then for Windows into one folder, as bRunner's `tools/package-mods.sh` does, makes a whole package. On its own:
 
