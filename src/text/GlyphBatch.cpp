@@ -20,7 +20,7 @@ namespace foundry::text
         m_TileExtent = std::max(m_TileExtent, std::bit_ceil(extent));
     }
 
-    void GlyphBatch::expandTriangle(const Vertex* triangle, Vertex* output) const
+    void GlyphBatch::expandTriangle(const Vertex* triangle, Vertex* output, std::optional<GlyphCell>& previous) const
     {
         // Three UV corners identify the whole glyph, including a strip split at
         // a batch boundary. The two position vectors retain any stage transform.
@@ -37,9 +37,15 @@ namespace foundry::text
             const float width = std::abs(x->U - origin.U) * m_Width, height = std::abs(y->V - origin.V) * m_Height;
             if (!(left >= 0 && top >= 0 && left + width <= m_Width && top + height <= m_Height))
                 return;
-            GlyphCell cell = { int(std::round(left)), int(std::round(top)), int(std::round(width)), int(std::round(height)) };
-            if (left != cell.X || top != cell.Y || width != cell.W || height != cell.H || !m_Cells.contains(cell))
+            const GlyphCell cell = { int(left), int(top), int(width), int(height) };
+            if (left != cell.X || top != cell.Y || width != cell.W || height != cell.H)
                 return;
+            if (previous != cell)
+            {
+                if (!m_Cells.contains(cell))
+                    return;
+                previous = cell;
+            }
             constexpr float MarginTexels = Margin;
             const float u = MarginTexels / ((x->U - origin.U) * m_Width), v = MarginTexels / ((y->V - origin.V) * m_Height);
             if ((x->X - origin.X) * (y->Y - origin.Y) == (x->Y - origin.Y) * (y->X - origin.X))
@@ -62,10 +68,11 @@ namespace foundry::text
 
     void GlyphBatch::expand(std::uint32_t primitive, std::span<const Vertex> original, std::span<Vertex> output) const
     {
+        std::optional<GlyphCell> previous;
         const auto count = original.size();
         for (unsigned i = 0; i + 2 < count; ++i)
             if (primitive == black::Batch2D::Strip || i % 4 < 2)
-                expandTriangle(original.data() + i, output.data() + i);
+                expandTriangle(original.data() + i, output.data() + i, previous);
         // Strip connectors repeat endpoint vertices. Keep them degenerate.
         if (primitive == black::Batch2D::Strip)
             for (unsigned i = 0; i < count;)

@@ -8,6 +8,7 @@
 
 #include <foundry/interface/Draw2D.hpp>
 
+#include <optional>
 #include <set>
 #include <span>
 
@@ -42,7 +43,11 @@ namespace foundry::text
     private:
         static constexpr unsigned Margin = 2;
 
-        void expandTriangle(const Vertex* triangle, Vertex* output) const;
+        /// Widens one triangle whose texture coordinates identify an outlined glyph.
+        /// @param triangle Three original vertices.
+        /// @param output Corresponding vertices in the writable copy.
+        /// @param previous Last cell verified in this batch, shared by adjacent triangles.
+        void expandTriangle(const Vertex* triangle, Vertex* output, std::optional<GlyphCell>& previous) const;
 
         unsigned m_TileExtent = 0;
         int m_Width;
