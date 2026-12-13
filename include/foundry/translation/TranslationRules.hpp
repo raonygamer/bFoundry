@@ -17,12 +17,16 @@ namespace foundry::translation
     class FOUNDRY_API TranslationRules
     {
     public:
-        /// @param guestMachine The translator that runs this release.
+        /// Registers the mesh and trigonometric rules and the conversion rule where its code matches.
+        ///
+        /// @param guestMachine Translator for the running release, kept alive until the rules are removed.
         explicit TranslationRules(bjit::guest::Machine& guestMachine);
         /// Withdraws all rules from the machine.
         ~TranslationRules();
 
+        /// Keeps removal of the registrations with their original owner.
         TranslationRules(const TranslationRules&) = delete;
+        /// Keeps removal of the registrations with their original owner.
         TranslationRules& operator=(const TranslationRules&) = delete;
 
     private:

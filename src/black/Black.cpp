@@ -16,24 +16,26 @@
 
 #include <array>
 
-// Each symbol's place in the USA release, the code that shows a function is there in
-// libhat's notation, and the evidence for its name and signature.
+/// @file
+/// Each symbol's place in the USA release, the code that shows a function is there in libhat's notation, and the
+/// evidence for its name and signature.
+
 namespace foundry::apt
 {
     using black::Cdecl;
     using black::Stdcall;
 
     constinit GPointer<StringData>::Resolved EAString::s_EmptyInternalData = { "EAStringC::s_EmptyInternalData", 0x002AC7EC };
-    // Ret 0x14; holds an empty EAStringC (inc word [0x2AC7EC]) and reads the interpreter's
-    // mpCurrentFunction at +0x30.
+    /// @note Ret 0x14; holds an empty EAStringC (inc word [0x2AC7EC]) and reads the interpreter's
+    ///       mpCurrentFunction at +0x30.
     constinit GFunction<bool(InRegister<bjit::guest::Register::EAX, GPointer<Value>>, InRegister<bjit::guest::Register::EDX, GPointer<const EAString>>, GPointer<ActionInterpreter>, GPointer<Value>, std::int32_t, std::int32_t, std::int32_t)>::Resolved ActionInterpreter::SetVariable = { "AptActionInterpreter::setVariable", Stdcall, { 0x00100DB0, "51 66 FF 05 ? ? ? ? 53 55 8B 6C 24 14 8B D8" } };
-    // Thiscall, ret 0x18.
+    /// @note Thiscall, ret 0x18.
     constinit GFunction<GPointer<Value>(InRegister<bjit::guest::Register::ECX, GPointer<ActionInterpreter>>, GPointer<Value>, GPointer<Value>, GPointer<const EAString>, std::int32_t, std::int32_t, std::int32_t)>::Resolved ActionInterpreter::GetVariable = { "AptActionInterpreter::getVariable", Stdcall, { 0x000F8A90, "83 EC 0C 66 FF 05 ? ? ? ? 53 55 56 89 4C 24 10 8B 4C 24 24" } };
-    // Takes a string from the free list at 0x2F4310, or allocates 0x10 bytes.
+    /// @note Takes a string from the free list at 0x2F4310, or allocates 0x10 bytes.
     constinit GFunction<GPointer<String>(GPointer<const char>)>::Resolved String::Create = { "AptString::Create", Cdecl, { 0x000F5600, "55 8B 6C 24 08 56 57 8B 3D ? ? ? ? 85 FF 0F 84" } };
-    // Stdcall, ret 4: the pool's action queue at +0x80.
+    /// @note Stdcall, ret 4: the pool's action queue at +0x80.
     constinit GFunction<void(GPointer<AnimationPool>)>::Resolved AnimationPool::RunActions = { "AptAnimationPoolData::runActions", Stdcall, { 0x0010F180, "83 EC 08 8B 44 24 0C 53 56 8B B0 80 00 00 00 8B 5E 04 3B 5E 08" } };
-    // Starts the bounds from the empty ones at 0x295D10 and 0x296004.
+    /// @note Starts the bounds from the empty ones at 0x295D10 and 0x296004.
     constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Bounds>>, InRegister<bjit::guest::Register::ECX, GPointer<CIH>>)>::Resolved CIH::MeasureBounds = { "AptCIH::measureBounds", Cdecl, { 0x000E9310, "F3 0F 10 05 ? ? ? ? F3 0F 10 0D ? ? ? ? 50 F3 0F 11 00" } };
 }
 
@@ -41,217 +43,213 @@ namespace black
 {
     namespace apt = foundry::apt;
 
-    // Read as the game by its loop (0x20F6E5) and its clock's users (0x17B314, 0x206180).
+    /// @note Read as the game by its loop (0x20F6E5) and its clock's users (0x17B314, 0x206180).
     constinit decltype(Game::Current) Game::Current = { "Game::current", 0x002D45F0 };
     constinit GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved Game::FontNamed = { "Game::fontNamed", Stdcall, { 0x00013CD0, "53 55 8B 6C 24 0C 56 8D 9D 7C 10 02 00 57 33 F6" } };
-    // Read as the world by the loader's wait at 0x1F9130.
+    /// @note Read as the world by the loader's wait at 0x1F9130.
     constinit decltype(World::Current) World::Current = { "World::current", 0x002D45D4 };
-    // The clock's update at 0xBE3F0: cmp against [frame] at 0xBE3F3, movss xmm0, [RetailStep]
-    // at 0xBE45B.
+    /// @note The clock's update at 0xBE3F0: cmp against [frame] at 0xBE3F3, movss xmm0, [RetailStep] at 0xBE45B.
     constinit GPointer<std::uint32_t>::Resolved GameTimer::Frame = { "GameTimer::frame", 0x002F4368 };
     constinit GPointer<float>::Resolved GameTimer::RetailStep = { "GameTimer::retailStep", 0x002F3A38 };
     constinit decltype(PhysicsSystem::Current) PhysicsSystem::Current = { "PhysicsSystem::current", 0x002D45F4 };
 
     constinit decltype(Display::Current) Display::Current = { "Display::current", 0x002D67F4 };
     constinit GPointer<const GammaRamp>::Resolved Display::ActiveGammaRamp = { "Display::gammaRamp", 0x002D68D8 };
-    // 0xEE0 into the device's state at 0x279B50.
+    /// @note 0xEE0 into the device's state at 0x279B50.
     constinit GPointer<Viewport>::Resolved Display::ActiveViewport = { "Display::viewport", 0x0027AA30 };
     constinit GPointer<float>::Resolved Display::StageInset = { "Display::stageInset", 0x00295DA4 };
-    // SetGammaLevel, the picture setup's native, stores the level here, over 100 in the
-    // game's options and in the display.
+    /// @note SetGammaLevel, the picture setup's native, stores the level here, over 100 in the game's options and
+    ///       in the display.
     constinit GPointer<std::int32_t>::Resolved PictureSetup::Brightness = { "PictureSetup::brightness", 0x002F417C };
     constinit GPointer<std::uint32_t>::Resolved Language::Current = { "Language::current", 0x002D0D78 };
     constinit GPointer<const std::uint8_t>::Resolved Mission::Levels = { "Mission::levels", 0x00288648 };
-    // Sets the loader's state as the next (0x2D0D68), the level's film by the level
-    // (Game + 0x2042C, 0x20DE2E) and asks the front end for "FMVPlayer" (0x20DE7F).
+    /// @note Sets the loader's state as the next (0x2D0D68), the level's film by the level (Game + 0x2042C,
+    ///       0x20DE2E) and asks the front end for "FMVPlayer" (0x20DE7F).
     constinit GFunction<void(GPointer<const char>)>::Resolved Mission::StartNew = { "Mission::startNew", Cdecl, { 0x0020DE00, "8B 0D ? ? ? ? 8D 81 78 0F 02 00 A3 ? ? ? ? 0F B6 81 0C 02 02 00" } };
-    // Destructs the front end's movie (0x1241A3), loads Empty (0x1241F2), enters the
-    // mission's state (0x12421F) and sets stage 1 (0x12422B).
+    /// @note Destructs the front end's movie (0x1241A3), loads Empty (0x1241F2), enters the mission's state
+    ///       (0x12421F) and sets stage 1 (0x12422B).
     constinit GFunction<void(GPointer<const char>)>::Resolved Mission::Restart = { "Mission::restart", Cdecl, { 0x00124190, "53 56 8B 35 ? ? ? ? 57 33 DB 53 8D BE E7 38 00 00" } };
     constinit GPointer<std::uint32_t>::Resolved Input::Map = { "Input::map", 0x002F3BD4 };
     constinit GPointer<std::uint32_t>::Resolved Language::SpeechSuffixes = { "Language::speechSuffixes", 0x002AB3D4 };
 
-    // Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to 0x20BC0A).
+    /// @note Updated at 0x20F0DE; each state's render draws it from here (0x20B91B to 0x20BC0A).
     constinit decltype(FrontEnd::Current) FrontEnd::Current = { "FrontEnd::current", 0x002D199C };
     constinit GPointer<FilmEntry>::Resolved FrontEnd::Films = { "FrontEnd::films", 0x0029D9C0 };
-    // The text the front end's update compares the page with (0x12438A) and loads between
-    // pages (0x1244A2).
+    /// @note The text the front end's update compares the page with (0x12438A) and loads between pages
+    ///       (0x1244A2).
     constinit GPointer<const char>::Resolved FrontEnd::EmptyMovie = { "FrontEnd::emptyMovie", 0x002932E0 };
 
-    // ApplyMaterial: mov eax, [esi*4+material]; cmp [esi*4+AppliedTextures], eax (0x29FB0).
+    /// @note ApplyMaterial: mov eax, [esi*4+material]; cmp [esi*4+AppliedTextures], eax (0x29FB0).
     constinit GPointer<bjit::guest::Address>::Resolved Draw2D::Material = { "Draw2D::material", 0x0056EF30 };
     constinit GPointer<bjit::guest::Address>::Resolved Draw2D::AppliedTextures = { "Draw2D::appliedTextures", 0x002B29B8 };
     constinit GPointer<bjit::guest::Address>::Resolved Draw2D::AppliedMaterial = { "Draw2D::appliedMaterial", 0x002F36EC };
-    // ApplyMaterial: mov eax, [edi*4+StageStateChangeCount]; mov eax, [StageStateChanges
-    // + edi*4 + change*16]; mov ecx, [esi+StageStates]; mov [esi+StageStateChanged], 0
-    // (0x29F40).
-    // Clip: mov dword ptr [Clipping], 1 (0xD5002).
+    /// @note Clip: mov dword ptr [Clipping], 1 (0xD5002).
     constinit GPointer<std::uint32_t>::Resolved Draw2D::Clipping = { "Draw2D::clipping", 0x002F36D4 };
+    /// @note ApplyMaterial: mov eax, [edi*4+StageStateChangeCount]; mov eax, [StageStateChanges + edi*4 +
+    ///       change*16]; mov ecx, [esi+StageStates]; mov [esi+StageStateChanged], 0 (0x29F40).
     constinit GPointer<std::uint32_t>::Resolved Draw2D::StageStates = { "Draw2D::stageStates", 0x0056EB00 };
     constinit GPointer<std::uint32_t>::Resolved Draw2D::StageStateChanged = { "Draw2D::stageStateChanged", 0x0056ED20 };
     constinit GPointer<std::uint32_t>::Resolved Draw2D::StageStateChanges = { "Draw2D::stageStateChanges", 0x0056E660 };
     constinit GPointer<std::uint32_t>::Resolved Draw2D::StageStateChangeCount = { "Draw2D::stageStateChangeCount", 0x0056ED00 };
-    // ApplyMaterial: mov esi, [edi*4+RenderStateChanges]; mov eax, [esi*4+RenderStates];
-    // mov [esi*4+RenderStateChanged], 0 (0x29F02); the count at [RenderStateChangeCount].
+    /// @note ApplyMaterial: mov esi, [edi*4+RenderStateChanges]; mov eax, [esi*4+RenderStates]; mov
+    ///       [esi*4+RenderStateChanged], 0 (0x29F02); the count at [RenderStateChangeCount].
     constinit GPointer<std::uint32_t>::Resolved Draw2D::RenderStates = { "Draw2D::renderStates", 0x0056E860 };
     constinit GPointer<std::uint32_t>::Resolved Draw2D::RenderStateChanged = { "Draw2D::renderStateChanged", 0x0056EF40 };
     constinit GPointer<std::uint32_t>::Resolved Draw2D::RenderStateChanges = { "Draw2D::renderStateChanges", 0x0056F1E0 };
     constinit GPointer<std::uint32_t>::Resolved Draw2D::RenderStateChangeCount = { "Draw2D::renderStateChangeCount", 0x0056EF20 };
     constinit decltype(Draw2D::TextFont) Draw2D::TextFont = { "Draw2D::textFont", 0x002F433C };
-    // The front end's draw tests VertexCount before its flush: mov eax, [0x2F3710] (0x121ECD).
+    /// @note The front end's draw tests VertexCount before its flush: mov eax, [0x2F3710] (0x121ECD).
     constinit GPointer<std::uint32_t>::Resolved Batch2D::VertexCount = { "Batch2D::vertexCount", 0x002F3710 };
     constinit GPointer<Batch2D::Vertex>::Resolved Batch2D::Vertices = { "Batch2D::vertices", 0x00563120 };
-    // Apt's mask: movss [depth], xmm0 after it flushes (0xDA424).
+    /// @note Apt's mask: movss [depth], xmm0 after it flushes (0xDA424).
     constinit GPointer<float>::Resolved Batch2D::Depth = { "Batch2D::depth", 0x002F3668 };
     constinit GPointer<std::uint32_t>::Resolved Batch2D::Primitive = { "Batch2D::primitive", 0x002F3640 };
 
     constinit GPointer<HUDAnchor>::Resolved PlayerHUD::Anchors = { "PlayerHUD::anchors", 0x002AD968 };
     constinit GPointer<float>::Resolved PlayerHUD::MiddleHeight = { "PlayerHUD::middleHeight", 0x002AD9BC };
-    // Drawn through Batch2D::TexturedRectangles by Draw2D::text (0xD987B).
+    /// @note Drawn through Batch2D::TexturedRectangles by Draw2D::text (0xD987B).
     constinit decltype(Pickups::Positions) Pickups::Positions = { "Pickups::positions", 0x002EDB00 };
     constinit GPointer<float>::Resolved Pickups::Coordinates = { "Pickups::coordinates", 0x002EEAE0 };
     constinit decltype(Pickups::Prompts) Pickups::Prompts = { "Pickups::prompts", 0x002AB72C };
 
-    // Called through a disc job's callback: (job, stream).
+    /// @note Called through a disc job's callback: (job, stream).
     constinit GPointer<void>::Resolved SoundStreams::Closed = { "SoundStreams::closed", { 0x00141040, "8B 44 24 04 8B 50 0C 53" }, SymbolKind::Function };
     constinit GPointer<void>::Resolved SoundStreams::ReadFinished = { "SoundStreams::readFinished", { 0x00141090, "8B 44 24 04 8B 50 0C 56" }, SymbolKind::Function };
 
-    // StringTable::lookup is called on it (0x11A695).
-    // An import, which no code shows.
+    /// @note An import, which no code shows.
     constinit GFunction<GPointer<std::uint8_t>(std::uint32_t)>::Resolved Kernel::MmAllocateContiguousMemory = { "Kernel::MmAllocateContiguousMemory", Stdcall, { 0x80000000 | 165, {} } };
 
+    /// @note StringTable::Lookup is called on it (0x11A695).
     constinit GPointer<bjit::guest::Address>::Resolved StringTable::Current = { "StringTable::current", 0x002D45D8 };
     constinit GPointer<std::uint32_t>::Resolved StringTable::HashTable = { "StringTable::hashTable", 0x002AC908 };
 
     constinit GPointer<void>::Resolved ConfirmWarning::Title = { "ConfirmWarning::title", 0x002EC600 };
     constinit GPointer<void>::Resolved ConfirmWarning::Body = { "ConfirmWarning::body", 0x002EC8F8 };
-    // push esi; xor edx, edx; test ebx, ebx.
+    /// @note push esi; xor edx, edx; test ebx, ebx.
     constinit GFunction<void()>::Resolved ConfirmWarning::SetText = { "ConfirmWarning::setText", Cdecl, { 0x0011A4A0, "56 33 D2 85 DB 57 8B F8 8B CB 74" } };
 
     constinit decltype(gpPool) gpPool = { "gpPool", 0x002EC988 };
     constinit GPointer<apt::ActionInterpreter>::Resolved gAptActionInterpreter = { "gAptActionInterpreter", 0x00562C08 };
-    // FrontEnd::RebuildText runs while it is 1.
+    /// @note FrontEnd::RebuildText runs while it is 1.
     constinit GPointer<std::uint32_t>::Resolved aptReady = { "aptReady", 0x002ED408 };
     constinit GPointer<std::uint32_t>::Resolved aptTick = { "aptTick", 0x002EC9C8 };
-    // Castaway's AptUserFunctions; installAptFuncs stores each, AptInitialize keeps the pointer at
-    // 0x2F4304.
+    /// @note Castaway's AptUserFunctions; installAptFuncs stores each, AptInitialize keeps the pointer at
+    ///       0x2F4304.
     constinit GPointer<apt::UserFunctions>::Resolved gAptFuncs = { "gAptFuncs", 0x00562B58 };
-    // 42 stores into gAptFuncs, then ret; given by its address alone, as no short code
-    // tells those stores apart.
+    /// @note 42 stores into gAptFuncs, then ret; given by its address alone, as no short code tells those stores
+    ///       apart.
     constinit GFunction<void()>::Resolved installAptFuncs = { "installAptFuncs", Cdecl, { 0x00121CB0, {} } };
-    // The C runtime's heap: malloc(size), realloc(block, size), free(block).
+    /// @note The C runtime's heap: malloc(size), realloc(block, size), free(block).
     constinit GFunction<GPointer<void>(std::uint32_t)>::Resolved Allocator::Malloc = { "Allocator::malloc", Cdecl, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } };
     constinit GFunction<GPointer<void>(GPointer<void>, std::uint32_t)>::Resolved Allocator::Realloc = { "Allocator::realloc", Cdecl, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } };
     constinit GFunction<void(GPointer<void>)>::Resolved Allocator::Free = { "Allocator::free", Cdecl, { 0x000A3791, "6A 0C 68 ? ? ? ? E8 ? ? ? ? 33 F6 39 75 08" } };
 
-    // Returns at once unless the front end's flags at +0x390F and +0x3913 are set; then
-    // Draw2D::begin (0x121E7D), the films' surface (0x1217C0, the front end in EAX),
-    // AptDisplay (0x121EC1), Batch2D::flush, Draw2D::end (0x121EDB) and
-    // Draw2D::ApplyMaterial. Each state's render calls it, the front end from [0x2D199C]
-    // (0x20B91B to 0x20BC0A, 0x20F883).
+    /// @note Returns at once unless the front end's flags at +0x390F and +0x3913 are set; then Draw2D::begin
+    ///       (0x121E7D), the films' surface (0x1217C0, the front end in EAX), AptDisplay (0x121EC1),
+    ///       Batch2D::flush, Draw2D::end (0x121EDB) and Draw2D::ApplyMaterial. Each state's render calls it, the
+    ///       front end from [0x2D199C] (0x20B91B to 0x20BC0A, 0x20F883).
     constinit GFunction<void()>::Resolved FrontEnd::Draw = { "FrontEnd::draw", Cdecl, { 0x00121E60, "8A 87 0F 39 00 00 84 C0 56 0F 84 ? ? ? ? 8A 87 13 39 00 00 84 C0 0F 84" } };
-    // On the player at 0x2ED40C, while the byte at 0x2ED408 is 1.
+    /// @note On the player at 0x2ED40C, while the byte at 0x2ED408 is 1.
     constinit GFunction<void()>::Resolved FrontEnd::RebuildText = { "FrontEnd::rebuildText", Cdecl, { 0x000ECA90, "A1 ? ? ? ? 85 C0 74 1C 8B 40 18 8B 08 56 8B 71 50" } };
     constinit decltype(SoundSystem::Current) SoundSystem::Current = { "SoundSystem::current", 0x002D0D60 };
-    // sprintf("%d", number), then plays the sound named that (0x1489D0, 0x148BF0).
+    /// @note sprintf("%d", number), then plays the sound named that (0x1489D0, 0x148BF0).
     constinit GFunction<void(std::uint32_t)>::Resolved FrontEnd::PlaySound = { "FrontEnd::playSound", Cdecl, { 0x0011A610, "A1 ? ? ? ? 8B 54 24 04 8B 88 C8 D3 00 00" } };
-    // Looks for "f_scroll", "f_map" and "p_scroll" in the name (0x2AC288, 0x2AC28C,
-    // 0x2AC284) and keeps the number where it finds one: f_scroll's at 0x2F4160, 0x2F4148
-    // and 0x2F4174, f_map's at 0x2F4128, p_scroll's at 0x2F4144.
+    /// @note Looks for "f_scroll", "f_map" and "p_scroll" in the name (0x2AC288, 0x2AC28C, 0x2AC284) and keeps
+    ///       the number where it finds one: f_scroll's at 0x2F4160, 0x2F4148 and 0x2F4174, f_map's at 0x2F4128,
+    ///       p_scroll's at 0x2F4144.
     constinit decltype(FrontEnd::SoundNames) FrontEnd::SoundNames = { "FrontEnd::soundNames", 0x002AC284 };
     constinit GFunction<std::uint32_t(std::uint32_t, std::uint32_t, GPointer<const char>)>::Resolved FrontEnd::LoadSound = { "FrontEnd::loadSound", Cdecl, { 0x00113DE0, "A1 ? ? ? ? 56 57 8B 7C 24 14 50 57 E8" } };
-    // Calls installAptFuncs (0x122037), then
-    // AptAllocatorInitialize (0x12205C) and AptInitialize (0x1220F3).
+    /// @note Calls installAptFuncs (0x122037), then AptAllocatorInitialize (0x12205C) and AptInitialize
+    ///       (0x1220F3).
     constinit GPointer<void>::Resolved FrontEnd::StartApt = { "FrontEnd::startApt", { 0x00121FC0, "55 8B EC 83 E4 F0 83 EC 48 A1 ? ? ? ? 0F" }, SymbolKind::Function };
-    // The four movie slots at +0x13A8, 0x8C4 apart, then AptShutdown (0x122265) and a jump to
-    // AptAllocatorShutdown (0x12226F).
+    /// @note The four movie slots at +0x13A8, 0x8C4 apart, then AptShutdown (0x122265) and a jump to
+    ///       AptAllocatorShutdown (0x12226F).
     constinit GPointer<void>::Resolved FrontEnd::StopApt = { "FrontEnd::stopApt", { 0x00122210, "56 57 8D B3 A8 13 00 00 BF 04 00 00 00" }, SymbolKind::Function };
-    // 77 calls, each after mov ecx, name and push function.
+    /// @note 77 calls, each after mov ecx, name and push function.
     constinit GPointer<void>::Resolved FrontEnd::RegisterNative = { "FrontEnd::registerNative", { 0x00112FC0, "53 8B 5C 24 08 8B C1" }, SymbolKind::Function };
-    // Sets Game + 0x20264 and clears the profile state (0x113550).
+    /// @note Sets Game + 0x20264 and clears the profile state (0x113550).
     constinit GFunction<void(GPointer<const char>)>::Resolved FrontEnd::StartBootCheckProfile = { "FrontEnd::StartBootCheckProfile", Cdecl, { 0x00113550, "A1 ? ? ? ? B9 01 00 00 00 89 88 ? ? ? ? A1" } };
-    // Compares the settings at Game + 0x2014C with a copy of the profile's (0x2D1984 + 0x20);
-    // where they differ and the object at 0x2D19B4 allows it (+0x6A5 clear), sets
-    // Game + 0x20264 and starts the save (0x2AC348 = 6); else calls 0x1F8B50 on
-    // FrontEndState (Game + 0x20220), which goes back (0x114E00).
+    /// @note Compares the settings at Game + 0x2014C with a copy of the profile's (0x2D1984 + 0x20); where they
+    ///       differ and the object at 0x2D19B4 allows it (+0x6A5 clear), sets Game + 0x20264 and starts the save
+    ///       (0x2AC348 = 6); else calls 0x1F8B50 on FrontEndState (Game + 0x20220), which goes back (0x114E00).
     constinit GFunction<void(GPointer<const char>)>::Resolved FrontEnd::StartAutosaveSettings = { "FrontEnd::StartAutosaveSettings", Cdecl, { 0x00114E00, "55 8B EC 83 E4 F8 81 EC C0 00 00 00 A1 ? ? ? ? 8B 90 54 01 02 00" } };
-    // atoi of its first parameter; for 0, sets the front end's start listener (0x11A750).
+    /// @note atoi of its first parameter; for 0, sets the front end's start listener (0x11A750).
     constinit GFunction<void(GPointer<const char>)>::Resolved FrontEnd::ListenForPlayer = { "FrontEnd::ListenForPlayer", Cdecl, { 0x0011A7F0, "8B 44 24 04 50 E8 ? ? ? ? 83 C4 04 85" } };
-    // Searches the 0x70 entries of 0x14 bytes at +0xC for the hash or a free one.
+    /// @note Searches the 0x70 entries of 0x14 bytes at +0xC for the hash or a free one.
     constinit GPointer<void>::Resolved FrontEnd::BindVariable = { "FrontEnd::bindVariable", { 0x001146A0, "33 C0 8D 4F 0C 8B 11 3B D6 74 13 83 FA FF 74 0E 40 83 C1 14 83 F8 70 7C EC" }, SymbolKind::Function };
-    // pfnLoadAnimation calls it first; the widescreen "%s_wide" lookup at 0x122421.
+    /// @note pfnLoadAnimation calls it first; the widescreen "%s_wide" lookup at 0x122421.
     constinit GFunction<GPointer<const ContainerEntry>(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, GPointer<FrontEnd>)>::Resolved FrontEnd::FindMovie = { "FrontEnd::findMovie", Stdcall, { 0x00114280, "83 EC 08 53 55 56 57 8B F0" } };
-    // From +0x3840 to +0x3860.
+    /// @note From +0x3840 to +0x3860.
     constinit GPointer<void>::Resolved FrontEnd::RememberPage = { "FrontEnd::rememberPage", { 0x00112CA0, "8D ? ? ? ? 00 6A 20 51" }, SymbolKind::Function };
-    // Slot 0 of the state's vtable at 0x295314, which Game+0x20220 holds: registers
-    // StartGame and its kin, then slot 1 of the 14 groups (0x20F470 to 0x20F4EB).
+    /// @note Slot 0 of the state's vtable at 0x295314, which Game+0x20220 holds: registers StartGame and its kin,
+    ///       then slot 1 of the 14 groups (0x20F470 to 0x20F4EB).
     constinit GPointer<void>::Resolved FrontEndState::Enter = { "FrontEndState::enter", { 0x0020F280, "55 8B EC 83 E4 F0 51 53 8B D9 8B 43 04" }, SymbolKind::Function };
-    // Slot 1; calls slot 2 of the groups that update.
+    /// @note Slot 1; calls slot 2 of the groups that update.
     constinit GPointer<void>::Resolved FrontEndState::Update = { "FrontEndState::update", { 0x0020ECF0, "55 8B EC 83 E4 F8 83 EC 10 53" }, SymbolKind::Function };
-    // Slot 3.
+    /// @note Slot 3.
     constinit GPointer<void>::Resolved FrontEndState::Leave = { "FrontEndState::leave", { 0x0020CFC0, "55 8B EC 83 E4 F8 53 55 56 57 8B" }, SymbolKind::Function };
 
-    // Sets the 2D flags at 0x2F3694 and 0x2F3714; the front end's (0x121E7D) and the HUD's.
+    /// @note Sets the 2D flags at 0x2F3694 and 0x2F3714; the front end's (0x121E7D) and the HUD's.
     constinit GFunction<void()>::Resolved Draw2D::Begin = { "Draw2D::begin", Cdecl, { 0x000D99A0, "83 EC 20 B8 01 00 00 00 53 33 C9 56 A3 ? ? ? ? A2" } };
     constinit GFunction<void(GPointer<const Font>, GPointer<const char16_t>, float, float, float, GPointer<const std::array<float, 4>>)>::Resolved Draw2D::Text = { "Draw2D::text", Stdcall, { 0x000D9600, "55 8B EC 81 EC 9C 00 00 00 8B 45 0C 0F B7 00" } };
-    // The front end's from 0x121EDB.
+    /// @note The front end's from 0x121EDB.
     constinit GFunction<void()>::Resolved Draw2D::End = { "Draw2D::end", Cdecl, { 0x000D3740, "A1 ? ? ? ? 85 C0 8B 0D ? ? ? ? BA 01 00 00 00 75 18" } };
     constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const std::array<float, 2>>>, InRegister<bjit::guest::Register::ECX, GPointer<const std::array<float, 2>>>)>::Resolved Draw2D::Clip = { "Draw2D::clip", Cdecl, { 0x000D4F10, "83 EC 1C 53 55 56 8B F0 A1 ? ? ? ? 85 C0 57 8B F9 76 05" } };
-    // Binds each stage's texture from the material at 0x56EF30 where it differs from what it
-    // last bound (0x2B29B8).
+    /// @note Binds each stage's texture from the material at 0x56EF30 where it differs from what it last bound
+    ///       (0x2B29B8).
     constinit GFunction<void()>::Resolved Draw2D::ApplyMaterial = { "Draw2D::applyMaterial", Cdecl, { 0x00029EF0, "51 A1 ? ? ? ? 53 55 33 DB 3B C3 56 57" } };
-    // The title's fade draws one over the whole screen.
+    /// @note The title's fade draws one over the whole screen.
     constinit GFunction<void(GPointer<const float>)>::Resolved Draw2D::SolidRectangle = { "Draw2D::solidRectangle", Cdecl, { 0x000D71A0, "55 8B EC 83 EC 18 8B 45 08 8B 08 F3 0F 10 40 08 F3 0F 58 00" } };
 
-    // Where the material is about to change, and before Draw2D::end.
+    /// @note Where the material is about to change, and before Draw2D::end.
     constinit GFunction<void()>::Resolved Batch2D::Flush = { "Batch2D::flush", Cdecl, { 0x000D4C50, "F6 05 ? ? ? ? 10 75 15 56 57 B9 08 00 00 00 BE" } };
     constinit GFunction<void(GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::SolidRectangles = { "Batch2D::solidRectangles", Cdecl, { 0x000D6AA0, "55 8B EC 83 EC 24 53 56 57 8B F8 A1 ? ? ? ? BE 02 00 00 00" } };
     constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const float>>, InRegister<bjit::guest::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::TexturedStrip = { "Batch2D::texturedStrip", Cdecl, { 0x000D6850, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 03 00 00 00" } };
     constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const float>>, InRegister<bjit::guest::Register::ECX, GPointer<const float>>, GPointer<const std::array<float, 2>>, std::uint32_t, GPointer<const float>)>::Resolved Batch2D::TexturedRectangles = { "Batch2D::texturedRectangles", Cdecl, { 0x000D6C00, "55 8B EC 83 EC 20 53 8B 5D 10 56 57 8B F8 83 3D ? ? ? ? 02 0F 84 ? ? ? ? E8 ? ? ? ? BE 01 00 00 00" } };
 
-    // The world's camera: the camera's view at +0x740 is the display's camera's target
-    // while the player plays (0x15A960); the zoom's update reads Active (0x1BB2BF).
+    /// @note The world's camera: the camera's view at +0x740 is the display's camera's target while the player
+    ///       plays (0x15A960); the zoom's update reads Active (0x1BB2BF).
     constinit decltype(Camera::Current) Camera::Current = { "Camera::current", 0x002D12B8 };
-    // and esp, -16; sub esp, 0x98; the display's camera in EDI.
+    /// @note and esp, -16; sub esp, 0x98; the display's camera in EDI.
     constinit GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<GameCamera>>)>::Resolved GameCamera::Update = { "GameCamera::update", Cdecl, { 0x000D2F40, "55 8B EC 83 E4 F0 81 EC 98 00 00 00 53" } };
-    // mov eax, [esi+4]; test eax, eax: the list in ESI.
+    /// @note mov eax, [esi+4]; test eax, eax: the list in ESI.
     constinit GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<DrawList>>)>::Resolved DrawList::Draw = { "DrawList::draw", Cdecl, { 0x00176F60, "8B 46 04 85 C0 74 13 8B 4E" } };
 
-    // Reads the AI's brain at [esi+0x324] and its Kind at +0x90, then the aligned block in EBX.
+    /// @note Reads the AI's brain at [esi+0x324] and its Kind at +0x90, then the aligned block in EBX.
     constinit GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Character>>, InRegister<bjit::guest::Register::EBX, GPointer<const std::array<float, 4>>>)>::Resolved Character::Place = { "Character::place", Cdecl, { 0x001CCCA0, "55 8B EC 83 E4 F0 83 EC 5C 57" } };
-    // Combines the hash with the model's suffix (0xC09F0), looks the model up (0x1F83E0) and,
-    // where it is loaded, stores it at [[ebx+0x258]+0xC]; the game's swap calls it first
-    // (0x1E88E5), as the character's construction does for one the AI runs (0x1DA8B2).
+    /// @note Combines the hash with the model's suffix (0xC09F0), looks the model up (0x1F83E0) and, where it is
+    ///       loaded, stores it at [[ebx+0x258]+0xC]; the game's swap calls it first (0x1E88E5), as the
+    ///       character's construction does for one the AI runs (0x1DA8B2).
     constinit GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<Character>>, std::uint64_t)>::Resolved Character::SetWeaponModel = { "Character::setWeaponModel", Stdcall, { 0x001C5CD0, "8B 44 24 04 8B 4C 24 08 8B D0 81" } };
 
-    // Read by the brains' updates; their brains from +0x2B00, 0x1FE0 apart.
+    /// @note Read by the brains' updates; their brains from +0x2B00, 0x1FE0 apart.
     constinit decltype(AIManager::Current) AIManager::Current = { "AIManager::current", 0x002D1988 };
-    // mov esi, ecx; sets Remove at +0x1FD0.
+    /// @note mov esi, ecx; sets Remove at +0x1FD0.
     constinit GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<AIBrain>>)>::Resolved AIBrain::Think = { "AIBrain::think", Cdecl, { 0x001E5F70, "56 8B F1 8B C6 E8 ? ? ? ? 8B 86" } };
-    // Ret 0xC.
+    /// @note Ret 0xC.
     constinit GFunction<std::int32_t(GPointer<std::array<TargetRecord, 3>>, std::int32_t, std::uint32_t)>::Resolved AIBrain::Remember = { "AIBrain::remember", Stdcall, { 0x001A7930, "55 8B EC 83 E4 F0 83 EC 74 F3 0F 10 05 ? ? ? ? 53" } };
-    // Reads the targets' list at [ebp+8] and writes the score at [edi+0xC]; ret 4.
+    /// @note Reads the targets' list at [ebp+8] and writes the score at [edi+0xC]; ret 4.
     constinit GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<TargetRecord>>, GPointer<std::array<TargetRecord, 3>>)>::Resolved TargetRecord::ScoreTargets = { "TargetRecord::score", Stdcall, { 0x00193CF0, "55 8B EC 83 E4 F0 83 EC 48 8B 45 08 8B" } };
 
-    // The weapons' construction reads its table at [[0x2D12D0]] (0x1CA030).
+    /// @note The weapons' construction reads its table at [[0x2D12D0]] (0x1CA030).
     constinit decltype(WeaponDatabase::Current) WeaponDatabase::Current = { "WeaponDatabase::current", 0x002D12D0 };
-    // Compares the two words at +0 and +4 of each 0x20-byte definition; or al, 0xFF where none.
+    /// @note Compares the two words at +0 and +4 of each 0x20-byte definition; or al, 0xFF where none.
     constinit GFunction<std::int8_t(InRegister<bjit::guest::Register::ECX, GPointer<WeaponDatabase>>, std::uint64_t)>::Resolved WeaponDatabase::Find = { "WeaponDatabase::find", Stdcall, { 0x00014090, "8B 11 53 55 56 0F" } };
-    // Frees the fire modes at [ebx+0xF4] and [ebx+0xF8], then clears them and the owner at
-    // [ebx+0xF0] (0x1C2AD6).
+    /// @note Frees the fire modes at [ebx+0xF4] and [ebx+0xF8], then clears them and the owner at [ebx+0xF0]
+    ///       (0x1C2AD6).
     constinit GFunction<bool(InRegister<bjit::guest::Register::EBX, GPointer<WeaponInstance>>)>::Resolved WeaponInstance::Release = { "WeaponInstance::release", Cdecl, { 0x001C2A30, "8B 93 F4 00 00 00 55" } };
-    // Stores the owner at [esi+0xF0] and the number at [esi], the definition at +0xE8 and its
-    // optics at +0xEC (0x1C9FA9 to 0x1CA054).
+    /// @note Stores the owner at [esi+0xF0] and the number at [esi], the definition at +0xE8 and its optics at
+    ///       +0xEC (0x1C9FA9 to 0x1CA054).
     constinit GFunction<bool(InRegister<bjit::guest::Register::EAX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, GPointer<Character>>, InRegister<bjit::guest::Register::EDX, GPointer<WeaponInstance>>, std::uint32_t)>::Resolved WeaponInstance::Initialize = { "WeaponInstance::initialize", Stdcall, { 0x001C9FA0, "0F 57 C0 53 33 DB 56 8B" } };
 
-    // Ret 4; the player's from 0x13C02A; calls each item's draw at 0x2139D.
+    /// @note Ret 4; the player's from 0x13C02A; calls each item's draw at 0x2139D.
     constinit GFunction<void(std::uint32_t)>::Resolved HUDList::Draw = { "HUDList::draw", Stdcall, { 0x000DA4B0, "53 55 56 57 8B F9 8B F0 E8 ? ? ? ? BB 40 00 00 00 33 ED" } };
 
-    // (placement, run): into the positions at 0x2EDB00 and the coordinates at 0x2EEAE0,
-    // which the HUD keeps for the line's shadow and its face.
+    /// @note (placement, run): into the positions at 0x2EDB00 and the coordinates at 0x2EEAE0, which the HUD
+    ///       keeps for the line's shadow and its face.
     constinit GFunction<std::int32_t(std::uint32_t, std::uint32_t)>::Resolved Pickups::LayOutLine = { "Pickups::layOutLine", Cdecl, { 0x0012C6F0, "55 8B EC 81 EC B4 00 00 00 8B 4D 0C 8B 51 04 53 56 33 F6 66 8B 32" } };
 
-    // sub esp, 0x118; push ebp; mov ebp, [esp+0x120]; mov eax, [ebp+0x2C0].
+    /// @note sub esp, 0x118; push ebp; mov ebp, [esp+0x120]; mov eax, [ebp+0x2C0].
     constinit GFunction<void(std::uint32_t)>::Resolved SoundStreams::Service = { "SoundStreams::service", Stdcall, { 0x00147900, "81 EC 18 01 00 00 55 8B AC 24 20 01 00 00 8B 85 C0 02 00 00" } };
 
     constinit GPointer<void>::Resolved Movie::Load = { "Movie::load", { 0x000D3620, "83 EC 10 53 56 8B F0 8B 47 48 48" }, SymbolKind::Function };
@@ -260,48 +258,47 @@ namespace black
 
     constinit GFunction<void(std::uint32_t, bjit::guest::Address)>::Resolved D3DDevice::SetTexture = { "D3DDevice::SetTexture", Stdcall, { 0x0026B370, "83 EC 08 53 8B 5C 24 10 55 8B 2D ? ? ? ? 57" } };
 
-    // Reads the world at World::Current; while its loader works, Sleep(16) or Sleep(6)
-    // (0x1F9183, 0x1F9190), and otherwise Sleep(1) on every third call (0x1F9195 to the
-    // ret 4).
+    /// @note Reads the world at World::Current; while its loader works, Sleep(16) or Sleep(6) (0x1F9183,
+    ///       0x1F9190), and otherwise Sleep(1) on every third call (0x1F9195 to the ret 4).
     constinit GFunction<void(std::uint32_t)>::Resolved World::WaitForLoader = { "World::waitForLoader", Stdcall, { 0x001F9130, "8B 0D ? ? ? ? 85 C9 74 5B 83 B9" } };
 
-    // push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Returns with ret 0x20.
+    /// @note push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Returns with ret 0x20.
     constinit GFunction<void(GPointer<WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved WeaponInstance::UpdateFire = { "WeaponInstance::updateFire", Stdcall, { 0x001EEFD0, "51 53 55 8B 6C 24 10 8A D8 8B 85 F0" } };
-    // sub esp, 8; push ebp; mov ebp, [esp+0x10]. Returns with ret 4.
+    /// @note sub esp, 8; push ebp; mov ebp, [esp+0x10]. Returns with ret 4.
     constinit GFunction<void(GPointer<AnimationController>)>::Resolved AnimationController::Update = { "AnimationController::update", Stdcall, { 0x0017B130, "83 EC 08 55 8B 6C 24 10 33 C0 8B CD" } };
 
-    // Thiscall, ret 4: the string with the ID in the language tables at +0xCE8, of which
-    // there are 11; null while the table is not loaded (the byte at 0x2F3B0E).
+    /// @note Thiscall, ret 4: the string with the ID in the language tables at +0xCE8, of which there are 11;
+    ///       null while the table is not loaded (the byte at 0x2F3B0E).
     constinit GFunction<GPointer<const char>(InRegister<bjit::guest::Register::ECX, bjit::guest::Address>, std::uint32_t)>::Resolved StringTable::Lookup = { "StringTable::lookup", Stdcall, { 0x001F3A80, "A0 ? ? ? ? 84 C0 53 8B 5C 24 08 75 06 33 C0 5B C2 04 00 56 57 8B F1" } };
 
-    // Makes an AptString of each argument and pushes them on the interpreter's stack, then
-    // strcpy's the result.
+    /// @note Makes an AptString of each argument and pushes them on the interpreter's stack, then strcpy's the
+    ///       result.
     constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunction = { "AptCallFunction", { 0x00101420, "81 EC 94 00 00 00 85 C0 53 56 57 74" } };
-    // Which Castaway's Apt no longer has: pushes its arguments on the interpreter's stack as
-    // they are, each AddRef'd (0x10130A).
+    /// @note Which Castaway's Apt no longer has: pushes its arguments on the interpreter's stack as they are,
+    ///       each AddRef'd (0x10130A).
     constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const char>>, GPointer<const char>, GPointer<char>, std::int32_t, ...)>::Resolved AptCallFunctionWithValues = { "AptCallFunctionWithValues", { 0x00101260, "81 EC 88 00 00 00 85 C0 53 55 56 57 74 ? 50 8D 5C 24 14 E8" } };
-    // Which Castaway's Apt no longer has: through SetVariable (0x101881).
+    /// @note Which Castaway's Apt no longer has: through SetVariable (0x101881).
     constinit GFunction<void(GPointer<const char>, GPointer<const char>)>::Resolved AptSetVariable = { "AptSetVariable", Cdecl, { 0x00101790, "51 53 56 8B 35 ? ? ? ? 33 DB 3B F3 57 0F 84" } };
-    // Walks gpPool's levels.
+    /// @note Walks gpPool's levels.
     constinit GFunction<GPointer<foundry::apt::CIH>(InRegister<bjit::guest::Register::EAX, std::uint32_t>)>::Resolved AptGetAnimationAtLevel = { "AptGetAnimationAtLevel", Cdecl, { 0x000F3E20, "57 8B F8 A1 ? ? ? ? 85 C0 0F 84" } };
-    // The front end calls it each update at 0x124625.
+    /// @note The front end calls it each update at 0x124625.
     constinit GFunction<void(std::uint32_t)>::Resolved AptAdvance = { "AptAdvance", Cdecl, { 0x00112520, "55 8B EC 83 E4 F8 81 EC 84 01 00 00 53 56 57 33 C0 B9 60 00 00 00" } };
-    // Thiscall, ret 8; the front end calls it at 0x121EC1.
+    /// @note Thiscall, ret 8; the front end calls it at 0x121EC1.
     constinit GFunction<void(std::uint32_t, std::uint32_t)>::Resolved AptDisplay = { "AptDisplay", Stdcall, { 0x0010B400, "81 EC 84 00 00 00 8B 01 8B 08 A0 ? ? ? ? 55 56 33 F6" } };
 
-    // mov eax, the version text at 0x2942E4.
+    /// @note mov eax, the version text at 0x2942E4.
     constinit GFunction<GPointer<const char>()>::Resolved AptGetVersion = { "AptGetVersion", Cdecl, { 0x000E1EF0, "B8 ? ? ? ? C3 CC CC CC CC CC CC CC CC CC CC 56 C6" } };
-    // Copies the 0x3C bytes of AptInitParmsT to 0x2AEA3C and keeps &gAptFuncs at 0x2F4304.
+    /// @note Copies the 0x3C bytes of AptInitParmsT to 0x2AEA3C and keeps &gAptFuncs at 0x2F4304.
     constinit GPointer<void>::Resolved AptInitialize = { "AptInitialize", { 0x0010CA20, "83 EC 3C 53 55 8B 6C 24 48 8D" }, SymbolKind::Function };
     constinit GPointer<void>::Resolved AptShutdown = { "AptShutdown", { 0x0010D420, "A1 ? ? ? ? 55 33 ED 3B C5 56 C6" }, SymbolKind::Function };
-    // The front end passes 0x8000, 0x2000, 0x8000 and 0x2000 (0x12203C).
+    /// @note The front end passes 0x8000, 0x2000, 0x8000 and 0x2000 (0x12203C).
     constinit GPointer<void>::Resolved AptAllocatorInitialize = { "AptAllocatorInitialize", { 0x000E62A0, "56 E8 ? ? ? ? 6A 20" }, SymbolKind::Function };
     constinit GPointer<void>::Resolved AptAllocatorShutdown = { "AptAllocatorShutdown", { 0x000E6220, "53 8B 1D ? ? ? ? 8B 43" }, SymbolKind::Function };
-    // pfnLoadAnimation (0x121C30) calls it.
+    /// @note pfnLoadAnimation (0x121C30) calls it.
     constinit GPointer<void>::Resolved AptCompleteAnimationAsyncLoad = { "AptCompleteAnimationAsyncLoad", { 0x0010BB30, "85 FF 53 55 8B 6C" }, SymbolKind::Function };
-    // 21 callers; the level unload at 0x122280 loads "Empty".
+    /// @note 21 callers; the level unload at 0x122280 loads "Empty".
     constinit GPointer<void>::Resolved aptLoadMovie = { "aptLoadMovie", { 0x00110760, "51 53 56 50 8D 5C 24 0C E8 ? ? ? ? 8B 74 24 08 51" }, SymbolKind::Function };
-    // Its callers pass "Main._currentframe", "%s._visible" and "%s.%s".
+    /// @note Its callers pass "Main._currentframe", "%s._visible" and "%s.%s".
     constinit GPointer<void>::Resolved aptGetVariable = { "aptGetVariable", { 0x00101720, "51 53 56 50 8D 5C 24 0C E8 ? ? ? ? 6A" }, SymbolKind::Function };
 
     std::span<foundry::detail::ResolvedAddress* const> GetSymbols() noexcept

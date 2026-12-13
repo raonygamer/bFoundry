@@ -11,7 +11,9 @@
 #include <cstddef>
 #include <cstdint>
 
-// BLACK's display and its HUD (USA default.xbe).
+/// @file
+/// BLACK's display and its HUD (USA default.xbe).
+
 namespace black
 {
     using foundry::Padding;
@@ -19,58 +21,70 @@ namespace black
     struct GammaRamp;
     struct Viewport;
 
-    // A list of what the display draws in a frame.
+    /// A list of what the display draws in a frame.
     struct DrawList
     {
-        Padding<0x18> Unknown0;
+        Padding<0x18> Unknown0; ///< Unmapped bytes to the end of DrawList.
 
-        // Draws the list in ESI (0x176F60). Plain ret.
+        /// Submits the list for drawing.
+        ///
+        /// @note Draws the list in ESI (0x176F60). Plain ret.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<DrawList>>)>::Resolved Draw;
     };
 
     static_assert(sizeof(DrawList) == 0x18);
 
-    // The display: the TV's shape, and the views and the 2D stage set up for it.
+    /// The display: the TV's shape, and the views and the 2D stage set up for it.
     struct Display
     {
-        std::uint32_t ViewportWidth;
-        Padding<0x0C - 0x04> Unknown4;
-        // Nonzero for a widescreen TV: the view setup then draws at 16:9.
+        std::uint32_t ViewportWidth;   ///< Horizontal extent of the active viewport in pixels.
+        Padding<0x0C - 0x04> Unknown4; ///< Unmapped bytes before Wide.
+        /// Nonzero for a widescreen TV: the view setup then draws at 16:9.
         std::uint8_t Wide;
-        Padding<0xCA6C - 0x0D> UnknownD;
-        // The world's lists, then the weapon in the player's hand's.
+        Padding<0xCA6C - 0x0D> UnknownD; ///< Unmapped bytes before SceneLists.
+        /// The world's lists, then the weapon in the player's hand's.
         std::array<DrawList, 5> SceneLists;
-        DrawList Viewmodel;
-        Padding<0xD428 - 0xCAFC> UnknownCAFC;
-        // The frame's size in pixels.
+        DrawList Viewmodel;                   ///< Separate list drawn for the item in the player's hands.
+        Padding<0xD428 - 0xCAFC> UnknownCAFC; ///< Unmapped bytes before Width.
+        /// The frame's size in pixels.
         std::int32_t Width;
-        std::int32_t Height;
-        Padding<0xD450 - 0xD430> UnknownD430;
-        // The camera the world is drawn through.
+        std::int32_t Height;                  ///< Vertical extent of the frame in pixels.
+        Padding<0xD450 - 0xD430> UnknownD430; ///< Unmapped bytes before Camera.
+        /// The camera the world is drawn through.
         GameCamera Camera;
-        Padding<0xD4C4 - 0xD450 - sizeof(GameCamera)> UnknownD4BC;
-        // The width over the height the views are drawn at: 4:3, or 16:9 when Wide.
+        Padding<0xD4C4 - 0xD450 - sizeof(GameCamera)> UnknownD4BC; ///< Unmapped bytes before Aspect.
+        /// The width over the height the views are drawn at: 4:3, or 16:9 when Wide.
         float Aspect;
-        Padding<0xD5B0 - 0xD4C8> UnknownD4C8;
-        // The screen's fade, from 0 for black to 1 for shown, which the front end's
-        // transitions set (0x15A8A0) and the gamma ramp is built from with Brightness
-        // (0x176393).
+        Padding<0xD5B0 - 0xD4C8> UnknownD4C8; ///< Unmapped bytes before Fade.
+        /// Fraction of the picture visible, from black at zero to fully shown at one.
+        ///
+        /// @note The screen's fade, from 0 for black to 1 for shown, which the front end's transitions set
+        ///       (0x15A8A0) and the gamma ramp is built from with Brightness (0x176393).
         float Fade;
-        // The picture setup's brightness, from 0 to 1, which the gamma ramp is built from.
+        /// The picture setup's brightness, from 0 to 1, which the gamma ramp is built from.
         float Brightness;
 
-        // Read by the view setup at 0x15A960.
+        /// Address of the active display pointer.
+        ///
+        /// @note Read by the view setup at 0x15A960.
         FOUNDRY_API static GPointer<GPointer<Display>>::Resolved Current;
-        // The gamma ramp the game's picture is shown through, which 0x176360 builds from the
-        // display's brightness, colour gains and fade.
+        /// Colour correction applied to the game picture.
+        ///
+        /// @note The gamma ramp the game's picture is shown through, which 0x176360 builds from the display's
+        ///       brightness, colour gains and fade.
         FOUNDRY_API static GPointer<const GammaRamp>::Resolved ActiveGammaRamp;
-        // The viewport the game draws into, in pixels of its 640 by 480 frame: 0xEE0 into
-        // the device's state at 0x279B50.
+        /// Current drawing area within the 640 by 480 frame.
+        ///
+        /// @note The viewport the game draws into, in pixels of its 640 by 480 frame: 0xEE0 into the device's
+        ///       state at 0x279B50.
         FOUNDRY_API static GPointer<Viewport>::Resolved ActiveViewport;
-        // How far the Flash stage reaches past each side of 640 at the display's aspect:
-        // 106.67 = 320 × (16:9 ÷ 4:3 − 1) for a widescreen TV, which the view setup reads.
+        /// How far the Flash stage reaches past each side of 640 at the display's aspect: 106.67 = 320 × (16:9 ÷
+        /// 4:3 − 1) for a widescreen TV, which the view setup reads.
         FOUNDRY_API static GPointer<float>::Resolved StageInset;
 
+        /// Reads the resolved display cell.
+        ///
+        /// @return The borrowed display object, or null until created.
         static Display* Get() noexcept
         {
             return Current->Get();
@@ -79,87 +93,101 @@ namespace black
 
     static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4 && offsetof(Display, Brightness) == 0xD5B4);
 
-    // A D3DGAMMARAMP: what each level of red, green and blue is shown as.
+    /// A D3DGAMMARAMP: what each level of red, green and blue is shown as.
     struct GammaRamp
     {
-        std::array<std::uint8_t, 256> Red;
-        std::array<std::uint8_t, 256> Green;
-        std::array<std::uint8_t, 256> Blue;
+        std::array<std::uint8_t, 256> Red;   ///< Output intensity for each input red level.
+        std::array<std::uint8_t, 256> Green; ///< Output intensity for each input green level.
+        std::array<std::uint8_t, 256> Blue;  ///< Output intensity for each input blue level.
     };
 
-    // The viewport the game draws into, in pixels of its 640 by 480 frame.
+    /// The viewport the game draws into, in pixels of its 640 by 480 frame.
     struct Viewport
     {
-        std::uint32_t X, Y, Width, Height;
+        std::uint32_t X, ///< Left edge in frame pixels.
+            Y,           ///< Top edge in frame pixels.
+            Width,       ///< Horizontal extent in pixels.
+            Height;      ///< Vertical extent in pixels.
     };
 
-    // A HUD frame: the rectangle a HUD item draws in.
+    /// A HUD frame: the rectangle a HUD item draws in.
     struct HUDFrame
     {
-        Padding<0x0C> Unknown0;
-        float Height;
+        Padding<0x0C> Unknown0; ///< Unmapped bytes before Height.
+        float Height;           ///< Vertical extent of the item's drawing area.
     };
 
     static_assert(offsetof(HUDFrame, Height) == 0x0C);
 
-    // A HUD item, as the items' draw at 0x21260 calls it: its frame, and its own draw.
+    /// Drawing callback and frame of one HUD element.
+    ///
+    /// @note A HUD item, as the items' draw at 0x21260 calls it: its frame, and its own draw.
     struct HUDItem
     {
-        Padding<0x40> Unknown0;
-        GPointer<HUDFrame> Bounds;
-        // Its own draw; its signature is not known yet.
+        Padding<0x40> Unknown0;    ///< Unmapped bytes before Bounds.
+        GPointer<HUDFrame> Bounds; ///< Frame the draw callback uses.
+        /// Its own draw; its signature is not known yet.
         GPointer<void> Draw;
     };
 
     static_assert(offsetof(HUDItem, Bounds) == 0x40 && offsetof(HUDItem, Draw) == 0x44);
 
-    // Where one of the player HUD's anchors sits, X from 0 at the left to 1 at the right.
+    /// Where one of the player HUD's anchors sits, X from 0 at the left to 1 at the right.
     struct HUDAnchor
     {
-        float X, Y;
+        float X, ///< Horizontal position from the left edge, normalized to the viewport.
+            Y;   ///< Vertical position of the reference point.
     };
 
-    // One of the player HUD's components: the frame it places, and the anchor it places it
-    // by, an index into PlayerHUD::anchors.
+    /// One of the player HUD's components: the frame it places, and the anchor it places it by, an index into
+    /// PlayerHUD::Anchors.
     struct HUDComponent
     {
-        Padding<0x04> Unknown0;
-        GPointer<HUDFrame> Bounds;
-        GPointer<HUDComponent> Next;
-        Padding<0x10 - 0x0C> UnknownC;
-        std::uint32_t Anchor;
+        Padding<0x04> Unknown0;        ///< Unmapped bytes before Bounds.
+        GPointer<HUDFrame> Bounds;     ///< Frame positioned by this component.
+        GPointer<HUDComponent> Next;   ///< Following component in the player's list.
+        Padding<0x10 - 0x0C> UnknownC; ///< Unmapped bytes before Anchor.
+        std::uint32_t Anchor;          ///< Index into PlayerHUD::Anchors.
     };
 
     static_assert(offsetof(HUDComponent, Next) == 0x08 && offsetof(HUDComponent, Anchor) == 0x10);
 
-    // A HUD's list of items.
+    /// A HUD's list of items.
     struct HUDList
     {
-        Padding<0x60> Unknown0;
+        Padding<0x60> Unknown0; ///< Unmapped bytes to the end of HUDList.
 
-        // Draws a HUD's items, the list in ECX.
+        /// Draws a HUD's items, the list in ECX.
         FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved Draw;
     };
 
     static_assert(sizeof(HUDList) == 0x60);
 
-    // The player's HUD, whose list of items HUDList::draw draws.
+    /// The player's HUD, whose list of items HUDList::Draw draws.
     struct PlayerHUD
     {
-        Padding<0x40> Unknown0;
-        HUDList List;
-        GPointer<HUDComponent> Components;
+        Padding<0x40> Unknown0;            ///< Unmapped bytes before List.
+        HUDList List;                      ///< Items submitted to HUDList::Draw.
+        GPointer<HUDComponent> Components; ///< First component used to match a frame to its anchor.
 
-        // Where each anchor its components are placed by sits.
+        /// Where each anchor its components are placed by sits.
         FOUNDRY_API static GPointer<HUDAnchor>::Resolved Anchors;
-        // The height of a frame placed at the middle anchors.
+        /// The height of a frame placed at the middle anchors.
         FOUNDRY_API static GPointer<float>::Resolved MiddleHeight;
 
+        /// Recovers the player HUD containing a list.
+        ///
+        /// @param list Guest address of a live PlayerHUD::List.
+        /// @return The enclosing HUD in title memory.
         static PlayerHUD* FromList(bjit::guest::Address list) noexcept
         {
             return bjit::guest::ToPointer<PlayerHUD>(list - static_cast<bjit::guest::Address>(offsetof(PlayerHUD, List)));
         }
 
+        /// Reads the normalized reference point for one HUD position.
+        ///
+        /// @param index Valid index in the resolved Anchors table.
+        /// @return A copy of the selected coordinates.
         static HUDAnchor Anchor(std::uint32_t index) noexcept
         {
             return Anchors[index];
