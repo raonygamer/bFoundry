@@ -134,6 +134,8 @@ add_library(bFoundry SHARED
     src/platform/LocalHTTP.cpp
     src/debug/Performance.cpp
     src/debug/PhysicsTrace.cpp
+    src/debug/SolverCapture.cpp
+    src/debug/CaptureJSON.cpp
     src/debug/PlayerDirector.cpp
     src/display/DisplaySettings.cpp
     src/display/FieldOfView.cpp

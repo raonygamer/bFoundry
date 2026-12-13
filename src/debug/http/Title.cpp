@@ -298,7 +298,11 @@ namespace foundry::debug::http
         if (Name == "record")
         {
             if (Arguments.at("enabled").get<bool>())
+            {
+                if (Arguments.value("capture", false))
+                    return { { "ok", tools.GetPhysics().ArmCapture(Arguments.contains("min_joints") ? Number("min_joints") : 0) } };
                 return { { "ok", tools.GetPhysics().Start() } };
+            }
             tools.GetPhysics().Stop();
             return { { "ok", true } };
         }

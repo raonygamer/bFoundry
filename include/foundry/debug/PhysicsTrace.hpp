@@ -1,6 +1,6 @@
 #pragma once
 
-#include <foundry/black/Physics.hpp>
+#include <foundry/debug/SolverCapture.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
 #include <memory>
@@ -60,6 +60,13 @@ namespace foundry::debug
         std::vector<ContactState> Contacts; ///< Contact manifold points.
     };
 
+    /// Immutable result available to a debugger client independently of the history ring.
+    struct CaptureResult
+    {
+        std::shared_ptr<const SolverCapture> Data;  ///< Present after a complete integration.
+        const char* Error = "no capture requested"; ///< Static diagnostic, null when armed or ready.
+    };
+
     /// Optional solver observation with bounded history. No hook is present before Start or after Stop.
     class FOUNDRY_API PhysicsTrace
     {
@@ -69,6 +76,14 @@ namespace foundry::debug
         /// Installs the observation at a verified instruction on the title thread.
         /// @return True when recording, including if already enabled.
         bool Start();
+        /// Arms a single full capture on the title thread. Replaces a previous request.
+        ///
+        /// @param minimumJoints Wait for at least this many links, including sleeping links.
+        /// @return Whether both sides of the solver and the integration boundary could be observed.
+        bool ArmCapture(std::uint32_t minimumJoints);
+        /// @return Stable capture, error or pending state, safe from other threads.
+        CaptureResult GetCapture() const;
+
         /// Removes the observer on the title thread and retains the recorded steps.
         void Stop();
         /// @return Whether the title-thread observation is enabled.
@@ -83,6 +98,17 @@ namespace foundry::debug
         /// @param solver Title solver whose collision generation has just completed.
         void Record(const black::PhysicsSolver& solver);
 
+        /// Publishes one complete capture or a static diagnostic and disarms the request.
+        ///
+        /// @param error Null for a complete record.
+        void PublishCapture(const char* error);
+
+        std::shared_ptr<SolverCapture> recording;             ///< Private to the title thread until publication.
+        std::uint32_t requiredJoints = 0;                     ///< Lower bound for the requested update.
+        bjit::guest::Address recordingWorld = 0;              ///< Identifies the in-flight update.
+        bool solved = false;                                  ///< Whether responses were copied for this update.
+        CaptureResult capture;                                ///< Stable result under the history mutex.
+        std::optional<hooks::OwnedHookGroup> captureObserver; ///< Extra boundaries only for full capture sessions.
         bjit::guest::Machine& machine;                        ///< Owns the code being observed.
         mutable std::mutex mutex;                             ///< Guards history publication.
         std::array<PhysicsStep, 240> history = {};            ///< Circular history with lazy allocation.

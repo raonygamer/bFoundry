@@ -45,7 +45,7 @@ These operations run independently of title frames. The first system sample can 
 | `memory` | `address`, optional `bytes` from 1 to 4096. Returns guest bytes in address order. |
 | `blocks` | Optional zero-based `first`. Returns up to 128 active translations and total count. The set can change between requests. |
 | `rules` | Current T1 and T2 flags, debugger lock, rule IDs, names, owners and states |
-| `physics` | Optional `ago`, zero for newest. Returns one captured solver update with body, joint and contact arrays. |
+| `physics` | Optional `ago`, zero for newest. Set `capture=true` for the full solver record described below. |
 
 ### Execution changes
 
@@ -95,7 +95,7 @@ Use `--debug-write` for these commands. Positions and half extents take three nu
 | `enemy` | `action=spawn` with `source` and optional pair of `position` and `heading`. Returns the assigned slot. |
 | `enemy` | `slot` with `action=move` and both pose fields, `bring`, `visit`, `heal`, `remove`, `carry`, `freeze` with `enabled` or `target` with a target slot, -1 to clear or -2 for the player |
 | `enemy` | `action=release`, `ignore` or `freeze_all`. Last two take `enabled`. |
-| `record` | Boolean `enabled` for the 240-step physics recorder |
+| `record` | Boolean `enabled` for the 240-step physics recorder. Optional `capture=true` and `min_joints` arm one solver capture. |
 | `experiment` | `action=start`, `reset` or `clear`. Clear removes test fixtures and returns the player in a campaign mission. Checkerboard retains its ground. |
 | `experiment` | `action=prop` with `model` 0 for car or 1 for metal, and `position` at the contact point. `clear_props` releases the placed instances. Checkerboard only. |
 | `experiment` | `action=pickup` with `position`, zero-based `variant` and `kind` (0 health, 1 ammo, 2 equipment, 3 objective, 4 attachment). Availability depends on the catalog. |
@@ -118,3 +118,17 @@ Send pending adjustments and `command=apply` together. The navigator opens and c
 - HTTP 503 means the queued operation was cancelled before dispatch. Resume the guest or wait for loading to finish.
 - HTTP 202 means the title claimed the operation before the deadline. Check its effect before deciding whether to retry. A lost connection can also leave the outcome unknown.
 - The client returns 0 on success, 3 for an already dispatched operation, and a nonzero status for errors or a refused action. It never automatically retries a change.
+
+## Save a solver update
+
+With recording enabled, a full capture waits for one matching solver update. Use it when the handoff would otherwise leave the 240-step history before the client can read it. Arm it before the event, then fetch it after the event.
+
+```sh
+python3 tools/debug-client.py --port 8765 record enabled=true capture=true min_joints=12
+python3 tools/debug-client.py --port 8765 physics capture=true > handoff.json
+python3 tools/debug-client.py --port 8765 record enabled=false
+```
+
+The optional `min_joints` is a lower bound on the world's link count, including sleeping links. Omit it for the next populated update. The read returns `{"pending":true}` until integration finishes. Repeat the read if pending. Stopping recording cancels an outstanding request and retains a completed one. Arming again replaces either result. The normal `physics` history remains available. The two extra observation sites are installed only for capture sessions and removed when recording stops.
+
+Version 1 stores step length in seconds, frame scaling and rest decisions, gravity, body motion and material properties, ordered raw contact and joint inputs, the original accumulated responses and the post-integration states. Use each body's `id` to resolve an endpoint. The IDs are response slots and may be sparse. Only active bodies have integration data. The recorder holds one complete update independently of the history and serializes it on the debugger thread. It rejects incomplete lists or unsupported pool sizes rather than publishing partial solver inputs.

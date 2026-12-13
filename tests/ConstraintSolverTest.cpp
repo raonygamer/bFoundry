@@ -1,10 +1,15 @@
+#include <foundry/debug/SolverCapture.hpp>
 #include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/ConstraintSolver.hpp>
 #include <foundry/fixes/ContactPreparation.hpp>
 #include <foundry/fixes/JointPreparation.hpp>
 
+#include <nlohmann/json.hpp>
+
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <stdexcept>
 
 /// Exact binary fractions keep these tests independent of the title and its assets.
 namespace
@@ -219,6 +224,66 @@ namespace
         return body;
     }
 
+    /// @param input Intentionally inconsistent capture.
+    /// @return Whether input validation rejected the record.
+    bool RejectCapture(const nlohmann::json& input)
+    {
+        try
+        {
+            foundry::debug::SolverCapture::Decode(input);
+        }
+        catch (const std::invalid_argument&)
+        {
+            return true;
+        }
+        return false;
+    }
+
+    /// Checks sparse slots, fixed partners, repeated contacts and signed-zero round trips.
+    void CheckCapture()
+    {
+        using foundry::debug::SolverCapture;
+        SolverCapture sample = {};
+        sample.Seconds = 1.f / 120.f;
+        sample.FrameTime = true;
+        sample.Share = 0.25f;
+        sample.Iterations = 10;
+        auto& first = sample.Bodies.emplace_back();
+        first.State = JointBody(39);
+        first.Active = true;
+        first.Integrated = first.State;
+        first.Solved.Rotation[1] = -0.f;
+        first.Properties.LinearDamping = 0.0000001234567f;
+        sample.Bodies.emplace_back().State.ID = 11;
+        auto& link = sample.Joints.emplace_back();
+        link.A = 39;
+        link.B = 11;
+        link.Limits.Twist = 2;
+        black::PhysicsContact point = {};
+        point.Normal[1] = 1.f;
+        sample.Contacts.emplace_back(39, 11, point);
+        sample.Contacts.emplace_back(39, 11, point);
+        auto input = nlohmann::json::parse(sample.Encode().dump());
+        const auto copy = SolverCapture::Decode(input);
+        Check(input == copy.Encode() && copy.Contacts.size() == 2 && copy.Bodies.size() == 2, "lossless capture");
+        Check(std::signbit(copy.Bodies.front().Solved.Rotation[1]), "signed response");
+        Check(copy.Bodies.front().Properties.LinearDamping == sample.Bodies.front().Properties.LinearDamping, "damping precision");
+        input["joints"][0]["a"] = 1u;
+        Check(RejectCapture(input), "unknown joint body");
+        input["joints"][0]["a"] = 39u;
+        input["bodies"][1]["id"] = 39u;
+        Check(RejectCapture(input), "duplicate body id");
+        input["bodies"][1]["id"] = 11u;
+        input["contacts"][1]["normal"].push_back(0.f);
+        Check(RejectCapture(input), "extra vector lane");
+        input = sample.Encode();
+        input["contacts"][1]["a"] = -1;
+        Check(RejectCapture(input), "negative response slot");
+        input = sample.Encode();
+        input["seconds"] = 0.f;
+        Check(RejectCapture(input), "zero timestep");
+    }
+
     /// Verifies link order, scaled separation, mass contributions and fixed-body scratch lanes.
     void CheckJointPreparation()
     {
@@ -304,6 +369,7 @@ int main()
     CheckContactTargets();
     CheckFriction();
     CheckPair();
+    CheckCapture();
     CheckJointPreparation();
     CheckJointLimits();
     CheckJoint();

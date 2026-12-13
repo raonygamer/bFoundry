@@ -10,6 +10,10 @@ namespace foundry::debug
     {
         /// 0x7DAEA builds contacts. The tail call below rewrites them in place as solver constraints.
         constexpr game::CodeSite BeforeSolve = { 0x0007DAEF, "8B 4E 18 5E E9 ? ? ? ? CC CC CC" };
+        /// The constraint dispatch rejoins here, before integration consumes the accumulated responses.
+        constexpr game::CodeSite BeforeIntegration = { 0x00075696, "8B CE E8 C3 11 00 00 8B 46 14" };
+        /// The world remains in ESI on return from integration, before contact notifications.
+        constexpr game::CodeSite AfterIntegration = { 0x0007569D, "8B 46 14 85 C0 74 26 8B 4E 38" };
         constexpr std::uint32_t BodyLimit = 256;    ///< Upper bound per update.
         constexpr std::uint32_t JointLimit = 128;   ///< Maximum linked joints retained per update.
         constexpr std::uint32_t ContactLimit = 512; ///< Maximum contact points copied per update.
@@ -41,9 +45,62 @@ namespace foundry::debug
         return true;
     }
 
+    bool PhysicsTrace::ArmCapture(std::uint32_t minimumJoints)
+    {
+        if (minimumJoints > SolverCapture::RowLimit)
+            return false;
+        if (!captureObserver)
+        {
+            if (!game::Present(game::CodeSearch(machine), "physics capture", std::array{ BeforeIntegration, AfterIntegration }) || !Start())
+                return false;
+            auto& group = captureObserver.emplace(machine);
+            group.HookInstruction(BeforeIntegration.Address, [this](bjit::hook::InstructionContext& context)
+            {
+                if (recordingWorld && recordingWorld == context.GetRegister(bjit::guest::Register::ESI))
+                {
+                    recording->RecordResponses(*GPointer<black::PhysicsWorld>(recordingWorld));
+                    solved = true;
+                }
+            });
+            group.HookInstruction(AfterIntegration.Address, [this](bjit::hook::InstructionContext& context)
+            {
+                if (recordingWorld && recordingWorld == context.GetRegister(bjit::guest::Register::ESI))
+                {
+                    const bool complete = solved && recording->Finish(*GPointer<black::PhysicsWorld>(recordingWorld));
+                    PublishCapture(complete ? nullptr : "incomplete solver update");
+                }
+            });
+        }
+        recording = std::make_shared<SolverCapture>();
+        requiredJoints = minimumJoints;
+        recordingWorld = 0;
+        solved = false;
+        std::lock_guard lock(mutex);
+        capture = { nullptr, nullptr };
+        return true;
+    }
+
+    CaptureResult PhysicsTrace::GetCapture() const
+    {
+        std::lock_guard lock(mutex);
+        return capture;
+    }
+
+    void PhysicsTrace::PublishCapture(const char* error)
+    {
+        recordingWorld = 0;
+        std::lock_guard lock(mutex);
+        if (error)
+            recording.reset();
+        capture = { std::move(recording), error };
+    }
+
     void PhysicsTrace::Stop()
     {
+        captureObserver.reset();
         observer.reset();
+        if (recording)
+            PublishCapture("capture cancelled");
     }
 
     bool PhysicsTrace::IsRecording() const noexcept
@@ -75,6 +132,13 @@ namespace foundry::debug
     void PhysicsTrace::Record(const black::PhysicsSolver& solver)
     {
         const auto& world = *solver.World;
+        if (recording && world.BodyCount && world.JointCount >= requiredJoints)
+        {
+            if (recordingWorld || !recording->Begin(world))
+                PublishCapture("incomplete or unsupported physics world");
+            else
+                recordingWorld = solver.World.GetAddress();
+        }
         if (world.ContactCount > world.ContactCapacity || world.ContactStride != sizeof(black::PhysicsContact) || (world.ContactCount && !world.Contacts))
         {
             return;

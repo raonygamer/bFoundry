@@ -11,6 +11,16 @@ namespace foundry::fixes
         float Share;                      ///< Step length in console steps.
         bool CountRest;                   ///< Whether a console step has elapsed for sleeping.
 
+        /// Reads the current solver timing on the title thread.
+        ///
+        /// @param world World at the integration boundary.
+        /// @return The active timing and rest decision, or console timing for an unadjusted world.
+        static BodyIntegrator Current(const black::PhysicsWorld& world) noexcept;
+
+        /// @param world World at the solver boundary.
+        /// @return Whether its step has been adjusted by the frame clock.
+        static bool HasFrameTime(const black::PhysicsWorld& world) noexcept;
+
         /// Advances a body's pose, updates its inertia and stores motion for the next step.
         ///
         /// @param body Active body belonging to World.

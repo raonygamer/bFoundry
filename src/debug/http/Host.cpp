@@ -173,7 +173,19 @@ namespace foundry::debug::http
         if (Name == "system")
             return System(Owner.GetPerformance());
         if (Name == "physics")
-            return Physics(Owner.GetMissionTools().GetPhysics().GetStep(Arguments.contains("ago") ? Number("ago") : 0));
+        {
+            const auto& trace = Owner.GetMissionTools().GetPhysics();
+            if (Arguments.value("capture", false))
+            {
+                const auto result = trace.GetCapture();
+                if (result.Error)
+                    return { { "error", result.Error } };
+                if (!result.Data)
+                    return { { "pending", true } };
+                return result.Data->Encode();
+            }
+            return Physics(trace.GetStep(Arguments.contains("ago") ? Number("ago") : 0));
+        }
         if (Name == "code")
         {
             Address address = Number("address");

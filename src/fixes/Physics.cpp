@@ -126,7 +126,7 @@ namespace foundry::fixes
         ///       one 64-byte response, independently of the body's place in the list.
         void IntegrateBodies(GOriginal<black::PhysicsWorld::Solve>&, GPointer<black::PhysicsWorld> world)
         {
-            const BodyIntegrator step = { *world, FrameClock::GetShare(), Rest.Counts };
+            const auto step = BodyIntegrator::Current(*world);
             const GPointer<black::PhysicsBody> end(bjit::guest::ToAddress(world->BodyListEnd.data()));
             auto* const responses = world->Responses.Get();
             for (auto body = world->FirstBody; body && body != end; body = body->Next)
@@ -194,6 +194,18 @@ namespace foundry::fixes
                 context.GetXMM(0).F32[0] /= share;
             }
         }
+    }
+
+    bool BodyIntegrator::HasFrameTime(const black::PhysicsWorld& world) noexcept
+    {
+        return Rest.World == &world;
+    }
+
+    BodyIntegrator BodyIntegrator::Current(const black::PhysicsWorld& world) noexcept
+    {
+        if (HasFrameTime(world))
+            return { world, FrameClock::GetShare(), Rest.Counts };
+        return { world, 1.f, true };
     }
 
     void StepPhysicsInFrameTime(HookGroup& hooks)
