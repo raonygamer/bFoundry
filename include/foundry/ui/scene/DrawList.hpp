@@ -17,6 +17,8 @@ namespace foundry::interface
 
 namespace foundry::ui::scene
 {
+    class DirectCanvas;
+
     /// Stores transformed commands in canvas units for later replay.
     ///
     /// Scene painters reuse the host buffers across frames so the drawing backend can change independently.
@@ -167,6 +169,12 @@ namespace foundry::ui::scene
         ///
         /// @param canvas Canvas receiving commands in recording order.
         void Replay(interface::GameCanvas& canvas) const;
+
+        /// Builds host-owned geometry for independent presentation without touching guest memory.
+        ///
+        /// @param canvas Direct destination using the same font as the recording painter.
+        /// @return False for title-only content or an invalidated glyph atlas.
+        bool Replay(DirectCanvas& canvas) const;
 
     private:
         std::vector<Command> commands; ///< Ordered replay stream reused across frames.

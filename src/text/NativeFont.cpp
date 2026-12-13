@@ -205,6 +205,7 @@ namespace foundry::text
                     texel[3] = coverage[column];
                 }
             }
+            revision++;
             changed = true;
         }
         return &rasters.emplace(key, made).first->second;
@@ -273,6 +274,7 @@ namespace foundry::text
         penX = Padding;
         shelfTop = Padding;
         shelfHeight = 0;
+        revision++;
         changed = true;
     }
 

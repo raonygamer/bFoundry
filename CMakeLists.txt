@@ -255,6 +255,7 @@ add_library(bFoundry SHARED
     src/ui/animation/RowReveal.cpp
     src/ui/animation/SelectorLayout.cpp
     src/ui/debug/DebugOverlay.cpp
+    src/ui/debug/InstructionPanel.cpp
     src/ui/debug/LogOverlays.cpp
     src/ui/debug/LogStyle.cpp
     src/ui/mods/ModCatalog.cpp
@@ -272,6 +273,7 @@ add_library(bFoundry SHARED
     src/ui/scene/components/Image.cpp
     src/ui/scene/components/Stack.cpp
     src/ui/scene/components/Text.cpp
+    src/ui/scene/DirectCanvas.cpp
     src/ui/scene/DrawList.cpp
     src/ui/scene/InputSampler.cpp
     src/ui/scene/Navigation.cpp

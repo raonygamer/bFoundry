@@ -34,6 +34,10 @@ namespace foundry::input
         constexpr KeyCode Escape = 0x29;       ///< Cancels capture and backs out of menus.
         constexpr KeyCode Backspace = 0x2A;    ///< Menu back key outside text entry.
         constexpr KeyCode Space = 0x2C;        ///< Alternative menu confirm and free camera ascent.
+        constexpr KeyCode F5 = 0x3E;           ///< Continue all debugger-paused threads.
+        constexpr KeyCode F6 = 0x3F;           ///< Request an instruction stop.
+        constexpr KeyCode F10 = 0x43;          ///< Step over a guest call.
+        constexpr KeyCode F11 = 0x44;          ///< Step into, or with Shift out of, a guest call.
         constexpr KeyCode F7 = 0x40;           ///< Debug overlay toggle.
         constexpr KeyCode F8 = 0x41;           ///< Log console toggle.
         constexpr KeyCode F9 = 0x42;           ///< Log notification toggle.

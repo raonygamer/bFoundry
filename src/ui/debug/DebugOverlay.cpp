@@ -354,6 +354,7 @@ namespace foundry::ui::debug
                 Enemies,
                 /// Playback controls for front end media.
                 Films,
+                CPU,      ///< Independent instruction controls.
                 Settings, ///< Runtime and mod options.
                 Pages     ///< Loaded movies and native replacement settings.
             };
@@ -523,7 +524,7 @@ namespace foundry::ui::debug
                 Layout& tabsLayout = tree.EditLayout(tabRow);
                 tabsLayout.Height = Length::Fixed(RowHeight);
                 tree.Add<Stack>(tabRow, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
-                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" }, std::pair{ Tab::Settings, "SETTINGS" } })
+                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" }, std::pair{ Tab::Settings, "SETTINGS" }, std::pair{ Tab::CPU, "CPU" } })
                 {
                     const NodeID node = tree.Create(tabRow, label);
                     const NodeID selector = tree.Create(node, "selector");
@@ -618,6 +619,26 @@ namespace foundry::ui::debug
                 scroll = 0.f;
                 switch (tab)
                 {
+                case Tab::CPU:
+                    if (GetRuntime().HasInstructionPanel())
+                    {
+                        AddRow(list, "INSTRUCTION DEBUGGER", []
+                        {
+                            GetRuntime().OpenInstructionPanel();
+                            return Outcome::Sounded;
+                        }, []
+                        {
+                            return "F6  PAUSE ALL";
+                        });
+                    }
+                    else
+                    {
+                        AddRow(list, "START WITH --debugger --gpu-threads=2 FOR INSTRUCTION STOPS", []
+                        {
+                            return Outcome::Refused;
+                        });
+                    }
+                    break;
                 case Tab::Missions:
                     FillMissions();
                     break;

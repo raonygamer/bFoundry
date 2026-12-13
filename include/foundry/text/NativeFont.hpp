@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <span>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -99,6 +100,18 @@ namespace foundry::text
             return generation;
         }
 
+        /// @return Tightly packed BGRA8 atlas, valid until the next layout.
+        std::span<const std::byte> GetTexels() const noexcept
+        {
+            return std::as_bytes(std::span(texels));
+        }
+
+        /// @return Atlas revision including additions that preserve previously laid out quads.
+        std::uint64_t GetRevision() const noexcept
+        {
+            return revision;
+        }
+
         /// Creates or updates the native image before drawing newly laid-out glyphs.
         ///
         /// @note Call on the drawing thread using the same presentation service throughout the font's life.
@@ -167,6 +180,7 @@ namespace foundry::text
         std::uint32_t penX = 0;           ///< Next free horizontal position on this shelf.
         std::uint32_t shelfTop = 0;       ///< First row of the current packing shelf.
         std::uint32_t shelfHeight = 0;    ///< Tallest padded glyph on the shelf.
+        std::uint64_t revision = 0;       ///< Version of the CPU image.
         bool changed = false;             ///< Whether CPU pixel data needs uploading.
         std::uint32_t generation = 0;     ///< Counter invalidating quads after image recycling.
         /// Presentation image identifier, zero until created.

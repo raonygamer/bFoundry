@@ -1,3 +1,4 @@
+#include "ui/debug/InstructionPanel.hpp"
 #include <foundry/Runtime.hpp>
 
 #include <foundry/debug/MissionTools.hpp>
@@ -53,6 +54,13 @@ namespace foundry
         gameplay(*runner.Machine, mods),
         imports(mods, runner.Window)
     {
+        if (runner.Window && runner.Renderer && runner.Options.GPUThreads == 2 && runner.Machine->GetDebugger())
+        {
+            if (auto face = text::NativeFont::Load(own / "assets" / "fonts" / "JetBrainsMono-Regular.ttf"))
+            {
+                inspector = std::make_unique<ui::debug::InstructionPanel>(*runner.Machine, *runner.Window, *runner.Renderer, std::move(face));
+            }
+        }
         Current = this;
         if (runner.Options.TranslationRules)
         {
@@ -110,4 +118,12 @@ namespace foundry
     }
 
     Runtime::~Runtime() = default;
+
+    void Runtime::OpenInstructionPanel()
+    {
+        if (inspector)
+        {
+            inspector->Open();
+        }
+    }
 }

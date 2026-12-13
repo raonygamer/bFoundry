@@ -32,6 +32,7 @@ namespace foundry::debug
 namespace foundry::ui::debug
 {
     class DebugOverlay;
+    class InstructionPanel;
     class LogOverlays;
 }
 
@@ -163,6 +164,15 @@ namespace foundry
             return mods;
         }
 
+        /// @return Whether the window loop can display the instruction inspector.
+        bool HasInstructionPanel() const noexcept
+        {
+            return inspector != nullptr;
+        }
+
+        /// Asks the window thread to display CPU controls when available.
+        void OpenInstructionPanel();
+
     private:
         /// Symbol registry initialized before any service calls or hooks title code.
         GSymbolTable symbols;
@@ -185,6 +195,7 @@ namespace foundry
         ui::FrontEndPageRegistry pages;
         /// Mission commands and hooks used by the F7 overlay.
         std::unique_ptr<debug::MissionTools> missionTools;
+        std::unique_ptr<ui::debug::InstructionPanel> inspector; ///< Independent inspector owned by the window thread.
         /// F7 panel removed from the stack before the underlying pages.
         std::unique_ptr<ui::debug::DebugOverlay> debug;
         /// F8 and F9 overlays removed before the other screens.

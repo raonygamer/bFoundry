@@ -3,6 +3,7 @@
 #include <foundry/ui/scene/DrawList.hpp>
 
 #include <foundry/interface/GameCanvas.hpp>
+#include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/scene/ButtonGlyphs.hpp>
 
 #include <algorithm>
@@ -12,8 +13,16 @@ namespace foundry::ui::scene
 {
     Painter::Painter(DrawList& drawList, interface::GameCanvas& gameCanvas, const ButtonGlyphs* glyphDrawer) noexcept :
         list(drawList),
-        canvas(gameCanvas),
+        canvas(&gameCanvas),
         glyphs(glyphDrawer)
+    {
+    }
+
+    Painter::Painter(DrawList& drawList, Point size, text::NativeFont& nativeFont) noexcept :
+        list(drawList),
+        extent(size),
+        directFont(&nativeFont),
+        glyphs(nullptr)
     {
     }
 
@@ -42,7 +51,7 @@ namespace foundry::ui::scene
 
     float Painter::GetWidth() const noexcept
     {
-        return canvas.GetWidth();
+        return canvas ? canvas->GetWidth() : extent.X;
     }
 
     void Painter::Rectangle(const Rect& rect, Colour colour)
@@ -107,7 +116,7 @@ namespace foundry::ui::scene
 
     void Painter::TexturedTriangle(std::uint32_t texture, const std::array<Point, 3>& corners, const std::array<Point, 3>& uv, Colour colour)
     {
-        if (!IsVisible(colour) || texture == 0)
+        if (!canvas || !IsVisible(colour) || texture == 0)
         {
             return;
         }
@@ -120,7 +129,11 @@ namespace foundry::ui::scene
         {
             return;
         }
-        const std::optional<interface::GameCanvas::AtlasImage> found = canvas.GetAtlasImage(image);
+        if (!canvas)
+        {
+            return;
+        }
+        const std::optional<interface::GameCanvas::AtlasImage> found = canvas->GetAtlasImage(image);
         if (!found)
         {
             return;
@@ -144,12 +157,17 @@ namespace foundry::ui::scene
 
     CapitalBand Painter::Capitals(float size, TextFont font) const
     {
-        return canvas.Capitals(size, font);
+        if (directFont)
+        {
+            const auto capitals = directFont->GetCapitals(size);
+            return { capitals.Top, capitals.Height };
+        }
+        return canvas->Capitals(size, font);
     }
 
     float Painter::Measure(std::string_view text, float size, TextFont font) const
     {
-        return canvas.Measure(text, size, font);
+        return directFont ? directFont->Measure(text, size) : canvas->Measure(text, size, font);
     }
 
     void Painter::Text(std::string_view text, Point at, float size, Colour colour, TextAlign align, bool shadow, TextFont font)
@@ -161,10 +179,10 @@ namespace foundry::ui::scene
         Point left = at;
         if (align != TextAlign::Left)
         {
-            const float width = canvas.Measure(text, size, font);
+            const float width = Measure(text, size, font);
             left.X -= align == TextAlign::Centre ? width * 0.5f : width;
         }
         const Point placed = transform.Apply(left);
-        list.Text(text, placed, size * transform.GetUniformScale(), Shown(colour), shadow, font);
+        list.Text(text, placed, size * transform.GetUniformScale(), Shown(colour), shadow, directFont ? TextFont(*directFont) : font);
     }
 }

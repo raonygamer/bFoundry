@@ -10,7 +10,15 @@ At its top, what the game is in: the front end, a mission (its name, level, stag
 
 Under them, a notice says why the last row could not act, or how to fly or carry.
 
-The tabs are MISSIONS, PLAYER, ENEMIES, FILMS PAGES and SETTINGS. PLAYER and ENEMIES act in a mission.
+The tabs are MISSIONS, PLAYER, ENEMIES, FILMS, PAGES, SETTINGS and CPU. PLAYER and ENEMIES act in a mission.
+
+## CPU
+
+Start with `--debugger --gpu-threads=2`. Open INSTRUCTION DEBUGGER for a running view or press F6 to request a stop on all threads from anywhere. The inspector also opens on a breakpoint. The window loop redraws the same ruler and selector components with its own font atlas, without entering the game. F5, F7 or Escape resumes all threads and returns to the previous view.
+
+Use Up and Down or click a thread. PENDING beside H and an address means the thread is in a host call. It can stop when it returns to the guest. RUN ONE can release a thread another is waiting for. F11 steps into a call, F10 steps over, and Shift+F11 steps out. Select the instruction rate and press PACE to run the selected thread slowly.
+
+GO TO ADDRESS accepts a hexadecimal guest address. Press Enter to show the code there or Escape to cancel entry. Click an instruction to toggle a breakpoint for all threads. FOLLOW restores the view at EIP. The amber register values changed since the preceding stop on that thread.
 
 ## SETTINGS
 

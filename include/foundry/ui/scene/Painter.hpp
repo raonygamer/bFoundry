@@ -33,6 +33,12 @@ namespace foundry::ui::scene
         /// @param gameCanvas Canvas providing measurements, image lookup and width.
         /// @param glyphDrawer Optional artwork resolver, null to omit button glyphs.
         Painter(DrawList& drawList, interface::GameCanvas& gameCanvas, const ButtonGlyphs* glyphDrawer = nullptr) noexcept;
+        /// Records a direct host scene without touching title textures, fonts or render state.
+        ///
+        /// @param drawList Storage for geometry and native text.
+        /// @param size Logical drawing extent.
+        /// @param nativeFont Host face used for measurement and text.
+        Painter(DrawList& drawList, Point size, text::NativeFont& nativeFont) noexcept;
         /// Keeps recording state tied to one painter.
         Painter(const Painter&) = delete;
         /// Prevents redirecting an active recording.
@@ -43,12 +49,12 @@ namespace foundry::ui::scene
         /// @return Width in canvas units for the display aspect.
         float GetWidth() const noexcept;
 
-        /// Reads the fixed vertical canvas extent.
+        /// Reads the vertical canvas extent.
         ///
         /// @return Height in canvas units.
         float GetHeight() const noexcept
         {
-            return 480.f;
+            return extent.Y;
         }
 
         /// Reads the current mapping.
@@ -209,11 +215,13 @@ namespace foundry::ui::scene
         /// @return Final RGBA for the draw list.
         Colour Shown(Colour colour) const noexcept;
 
-        DrawList& list;                ///< Borrowed command buffer for this recording.
-        interface::GameCanvas& canvas; ///< Borrowed measurements and image lookup.
-        const ButtonGlyphs* glyphs;    ///< Optional borrowed prompt artwork provider.
-        Affine transform;              ///< Mapping applied to local drawing coordinates.
-        float opacity = 1.f;           ///< Final multiplier on tinted alpha.
+        DrawList& list;                          ///< Borrowed command buffer for this recording.
+        interface::GameCanvas* canvas = nullptr; ///< Title artwork and measurements, absent in direct mode.
+        Point extent = { 0.f, 480.f };           ///< Direct scene span or game reference height.
+        text::NativeFont* directFont = nullptr;  ///< Independent host face for direct mode.
+        const ButtonGlyphs* glyphs;              ///< Optional borrowed prompt artwork provider.
+        Affine transform;                        ///< Mapping applied to local drawing coordinates.
+        float opacity = 1.f;                     ///< Final multiplier on tinted alpha.
         /// Multipliers applied before colour adjustment.
         Colour tint = { 1.f, 1.f, 1.f, 1.f };
         ColourTransform colourTransform; ///< RGB adjustment applied after tinting.
