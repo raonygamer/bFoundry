@@ -3,7 +3,6 @@
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Character.hpp>
-#include <foundry/black/Container.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/Weapon.hpp>
@@ -13,6 +12,8 @@
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndPageRegistry.hpp>
+#include <foundry/ui/options/OptionNavigator.hpp>
+#include <foundry/ui/scene/CanvasScaler.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
 #include <foundry/ui/scene/components/Fill.hpp>
@@ -22,6 +23,7 @@
 #include <foundry/ui/scene/components/Text.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/Runtime.hpp>
 
 #include <runner/Input.hpp>
 
@@ -46,15 +48,18 @@ namespace foundry::ui::debug
     {
         using namespace scene;
 
+        /// Size of the focused panel's design canvas.
+        constexpr Point FullCanvas = { 1280.f, 720.f };
+        /// Canvas for the non-interactive overlay beside gameplay.
+        constexpr Point CompactCanvas = { 1920.f, 1080.f };
         /// Width of the compact menu panel on a 1080-line canvas.
         constexpr float PanelWidth = 560.f;
-        constexpr float PanelMargin = 28.f; ///< Distance from the outer edges of the canvas.
+        constexpr float PanelMargin = 10.f; ///< Distance from the outer edges of the canvas.
         constexpr float RailInset = 10.f;   ///< Offset from the panel edge to the ruler.
         /// Insets around the panel contents.
         constexpr Edges FramePadding = { 34.f, 18.f, 18.f, 18.f };
-        constexpr float RowHeight = 26.f;   ///< Height of a selectable entry in canvas units.
-        constexpr float TabWidth = 96.f;    ///< Width reserved for each tab button.
-        constexpr float HeadingSize = 20.f; ///< Font size for the panel title.
+        constexpr float RowHeight = 30.f;   ///< Height of a selectable entry in canvas units.
+        constexpr float HeadingSize = 22.f; ///< Font size for the panel title.
         constexpr float TextSize = 16.f;    ///< Font size for labels and status values.
         constexpr float LabelInset = 10.f;  ///< Horizontal inset of a row's label and tag.
         constexpr float SelectorBar = 2.f;  ///< Width of the focus selector's end bars.
@@ -75,24 +80,18 @@ namespace foundry::ui::debug
         constexpr float LeftOpacity = 0.55f;
 
         /// Background based on the front end's dark curtains.
-        constexpr Colour Curtain = RGBA(9, 16, 16, 0xD8);
+        constexpr Colour Curtain = RGBA(9, 16, 16, 0xEA);
         /// Unfocused text matching the front end's rows.
-        constexpr Colour Ink = RGBA(0x6F, 0x91, 0x7C, 0xFF);
+        constexpr Colour Ink = RGBA(0xA0, 0xC5, 0xAF, 0xFF);
         /// Muted colour for secondary information.
-        constexpr Colour Faint = RGBA(0x6F, 0x91, 0x7C, 0x80);
+        constexpr Colour Faint = RGBA(0x8C, 0xB5, 0x9B, 0xDA);
         /// Highlighted caption colour.
         constexpr Colour White = { 1.f, 1.f, 1.f, 1.f };
         /// Half-intensity ink used for the selector.
         constexpr Colour Shaded = { 0.5f, 0.5f, 0.5f, 1.f };
 
-        /// First film player state considered active.
-        constexpr std::uint32_t FirstPlaying = 2;
-        constexpr std::uint32_t LastPlaying = 0x1C; ///< Last film player state considered active.
         /// The film that is a random menu background, which has no name of its own.
         constexpr std::uint32_t RandomBackground = 2;
-
-        /// Shared assets, audio and overlays excluded from the list of movies the front end can open as pages.
-        constexpr std::array<std::string_view, 14> Parts = { "empty", "core", "corexbox", "common", "commonxbox", "feaudio", "paudio", "loading_screen", "loadoverlayblack", "loadoverlayhard", "loadoverlayeasy", "controllerdisconnected", "hitring", "sniperhud" };
 
         /// Display name associated with a game level.
         ///
@@ -164,32 +163,6 @@ namespace foundry::ui::debug
             return found != MissionNames.end() ? found->Name : std::string_view("?");
         }
 
-        /// Compares movie names with ASCII case folding.
-        ///
-        /// @param left First name.
-        /// @param right Second name.
-        /// @return True if their folded bytes match.
-        bool SameName(std::string_view left, std::string_view right) noexcept
-        {
-            return std::ranges::equal(left, right, [](char a, char b)
-            {
-                const auto lower = [](char c)
-                {
-                    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-                };
-                return lower(a) == lower(b);
-            });
-        }
-
-        /// Tests the range of active film states.
-        ///
-        /// @param player Live film player.
-        /// @return True between FirstPlaying and LastPlaying inclusive.
-        bool IsPlaying(const black::FilmPlayer& player) noexcept
-        {
-            return player.State >= FirstPlaying && player.State <= LastPlaying;
-        }
-
         /// Formats a title from the film table without region and language placeholders.
         ///
         /// @param film Valid film table index or the random background entry.
@@ -201,8 +174,8 @@ namespace foundry::ui::debug
             {
                 return "(menu background)";
             }
-            const black::FilmEntry* const films = black::FrontEnd::Films.Get();
-            const char* const format = films ? films[film].NameFormat.Get() : nullptr;
+            const black::FilmEntry* const entries = black::FrontEnd::Films.Get();
+            const char* const format = entries ? entries[film].NameFormat.Get() : nullptr;
             if (!format)
             {
                 return "?";
@@ -213,45 +186,6 @@ namespace foundry::ui::debug
                 name.erase(part, 3);
             }
             return name;
-        }
-
-        /// Enumerates possible pages in loaded front end containers.
-        ///
-        /// @param frontEnd Front end supplying container entries.
-        /// @return Distinct names in load order, excluding empty names, shared assets, audio and overlays.
-        std::vector<std::string> LoadedPages(const black::FrontEnd& frontEnd)
-        {
-            std::vector<std::string> pages;
-            for (const GPointer<const black::Container> container : frontEnd.Containers)
-            {
-                if (!container || container->Magic != black::Container::Signature || !container->Entries)
-                {
-                    continue;
-                }
-                for (std::uint32_t index = 0; index < container->Count; index++)
-                {
-                    const GPointer<const black::ContainerEntry> entry = container->Entries[index];
-                    const char* const name = entry ? entry->Name.Get() : nullptr;
-                    if (!name)
-                    {
-                        continue;
-                    }
-                    const std::string_view movie(name, strnlen(name, 64));
-                    const bool part = std::ranges::any_of(Parts, [movie](std::string_view known)
-                    {
-                        return SameName(known, movie);
-                    });
-                    const bool listed = std::ranges::any_of(pages, [movie](const std::string& page)
-                    {
-                        return SameName(page, movie);
-                    });
-                    if (!movie.empty() && !part && !listed)
-                    {
-                        pages.emplace_back(movie);
-                    }
-                }
-            }
-            return pages;
         }
 
         /// Requests a menu sound when the sound system is playable.
@@ -316,6 +250,7 @@ namespace foundry::ui::debug
             DebugScene(FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, text::NativeFont* nativeFont) :
                 pages(registry),
                 tools(missionTools),
+                settings(GetRuntime().GetOptions()),
                 font(nativeFont ? TextFont(*nativeFont) : TextFont())
             {
                 SetLayer(SceneLayer::Overlay);
@@ -327,6 +262,12 @@ namespace foundry::ui::debug
             /// @return True to consume Back.
             bool Back() override
             {
+                if (tab == Tab::Settings && settings.Back())
+                {
+                    refill = true;
+                    PlaySound(black::FrontEnd::Sound::Collapse);
+                    return true;
+                }
                 PlaySound(black::FrontEnd::Sound::Collapse);
                 Close();
                 return true;
@@ -339,31 +280,35 @@ namespace foundry::ui::debug
             /// @param input Pointer and navigation state remaining for this panel.
             void Update(const FrameTime& time, SceneInput& input) override
             {
+                if (tab == Tab::Settings)
+                {
+                    UpdateSettings(input);
+                }
                 // A click outside the panel gives the input back to the game.
                 if (const std::optional<Point> pointer = input.GetPointer(); IsInteractive() && input.IsClicked() && pointer && !OnPanel(*pointer))
                 {
                     PlaySound(black::FrontEnd::Sound::Collapse);
-                    SetInteractive(false);
-                    SetModal(false);
+                    Leave();
+                    input.ConsumeAll();
                 }
                 if (const float opacity = IsInteractive() ? 1.f : LeftOpacity; GetNodes().GetTransform(panel).Opacity != opacity)
                 {
                     GetNodes().EditTransform(panel).Opacity = opacity;
+                    GetNodes().Edit<CanvasScaler>(GetNodes().GetRoot())->Reference = IsInteractive() ? FullCanvas : CompactCanvas;
+                    GetNodes().EditLayout(panel).Width = IsInteractive() ? Length::Fill() : Length::Fixed(PanelWidth);
                 }
                 tickPhase = std::fmod(tickPhase + time.Delta * TickSpacing / TickCycle, TickSpacing);
                 GetNodes().Edit<RulerTicks>(ticks)->Offset = tickPhase;
-                if (pendingFilm)
-                {
-                    if (black::FrontEndState* const state = black::FrontEndState::Get())
-                    {
-                        state->Film = *pendingFilm;
-                    }
-                    pendingFilm.reset();
-                }
                 // Not from a row's selection, which the rows would go under.
                 if (std::exchange(refill, false))
                 {
                     FillList();
+                    if (tab == Tab::Settings && !rows.empty())
+                    {
+                        quiet = true;
+                        Focus(GetNodes().Parent(rows.front().Label));
+                        quiet = false;
+                    }
                 }
                 if (tab == Tab::Enemies)
                 {
@@ -385,7 +330,7 @@ namespace foundry::ui::debug
                     {
                         sincePages = 0.f;
                         const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
-                        if (std::vector<std::string> loaded = frontEnd ? LoadedPages(*frontEnd) : std::vector<std::string>(); loaded != listedPages)
+                        if (std::vector<std::string> loaded = frontEnd ? frontEnd->GetLoadedPages() : std::vector<std::string>(); loaded != listedPages)
                         {
                             listedPages = std::move(loaded);
                             FillList();
@@ -409,7 +354,8 @@ namespace foundry::ui::debug
                 Enemies,
                 /// Playback controls for front end media.
                 Films,
-                Pages ///< Loaded movies and native replacement settings.
+                Settings, ///< Runtime and mod options.
+                Pages     ///< Loaded movies and native replacement settings.
             };
 
             /// Live handles and cached status of one selectable list entry.
@@ -533,15 +479,16 @@ namespace foundry::ui::debug
                 return node;
             }
 
-            /// Creates the left-hand panel, ruler, status fields, tabs and scrolling view.
+            /// Creates the panel, ruler, status fields, tabs and scrolling view.
             void Build()
             {
                 NodeTree& tree = GetNodes();
-                // The panel, on the left: the curtain, the rail and what it frames, overlaid.
+                tree.Edit<CanvasScaler>(tree.GetRoot())->Reference = FullCanvas;
+                // The panel: the curtain, the rail and what it frames, overlaid.
                 const NodeID panelNode = tree.Create(tree.GetRoot(), "panel");
                 panel = panelNode;
                 Layout& panelLayout = tree.EditLayout(panelNode);
-                panelLayout.Width = Length::Fixed(PanelWidth);
+                panelLayout.Width = Length::Fill();
                 panelLayout.Margin = Edges::All(PanelMargin);
                 tree.Add<Fill>(tree.Create(panelNode, "curtain"), Fill{ .Tint = Curtain });
 
@@ -561,8 +508,8 @@ namespace foundry::ui::debug
 
                 const NodeID heading = tree.Create(frame, "heading");
                 tree.EditLayout(heading).Height = Length::Fit();
-                AddText(heading, "title", "DEBUG", HeadingSize, White, { 0.f, 0.5f });
-                AddText(heading, "keys", "F7 / ESC", TextSize, Faint, { 1.f, 0.5f });
+                AddText(heading, "title", "bFoundry  /  DEBUG", HeadingSize, White, { 0.f, 0.5f });
+                AddText(heading, "keys", "F7  Close     ESC  Back", TextSize, Faint, { 1.f, 0.5f });
 
                 const NodeID status = tree.Create(frame, "status");
                 tree.EditLayout(status).Height = Length::Fit();
@@ -576,10 +523,9 @@ namespace foundry::ui::debug
                 Layout& tabsLayout = tree.EditLayout(tabRow);
                 tabsLayout.Height = Length::Fixed(RowHeight);
                 tree.Add<Stack>(tabRow, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
-                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" } })
+                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" }, std::pair{ Tab::Settings, "SETTINGS" } })
                 {
                     const NodeID node = tree.Create(tabRow, label);
-                    tree.EditLayout(node).Width = Length::Fixed(TabWidth);
                     const NodeID selector = tree.Create(node, "selector");
                     tree.Add<ButtonSelector>(selector, debug::GetSelector());
                     tree.EditTransform(selector).Visible = false;
@@ -621,6 +567,9 @@ namespace foundry::ui::debug
             /// @param opened Category to display.
             void Show(Tab opened)
             {
+                settings.Close();
+                refill = false;
+                noticeText.clear();
                 tab = opened;
                 sincePages = PagesEvery;
                 for (const TabButton& button : tabs)
@@ -681,24 +630,167 @@ namespace foundry::ui::debug
                 case Tab::Films:
                     FillFilms();
                     break;
+                case Tab::Settings:
+                    FillSettings();
+                    break;
                 case Tab::Pages:
                     FillPages();
                     break;
+                }
+                if (!rows.empty())
+                {
+                    const NodeID first = tree.Parent(rows.front().Label);
+                    for (const TabButton& button : tabs)
+                    {
+                        tree.Edit<Selectable>(button.Node)->Down = first;
+                        if (button.Of == tab)
+                        {
+                            tree.Edit<Selectable>(first)->Up = button.Node;
+                        }
+                    }
+                }
+            }
+
+            /// Populates the shared settings catalog without duplicating any setting or default.
+            void FillSettings()
+            {
+                auto& texts = GetRuntime().GetTexts();
+                languageRevision = texts.GetRevision();
+                shownPage = settings.GetPage();
+                if (!shownPage)
+                {
+                    noticeText = "SETTINGS   /   Select a category";
+                    const auto* const game = black::Game::Get();
+                    const auto menu = game && game->IsInMission() ? options::OptionMenus::Pause : options::OptionMenus::Title;
+                    for (options::OptionPage* page : GetRuntime().GetOptions().GetEntries())
+                    {
+                        if (page->Rows.empty() || (page->Menus != options::OptionMenus::Both && page->Menus != menu))
+                        {
+                            continue;
+                        }
+                        AddRow(list, texts.Caption(page->Title, true), [this, page]
+                        {
+                            refill = settings.Open(page);
+                            return refill ? Outcome::Acted : Outcome::Refused;
+                        }, []
+                        {
+                            return ">";
+                        });
+                    }
+                    return;
+                }
+                noticeText = std::format("{}   /   Left and right adjust    Enter selects    Esc returns", texts.Caption(shownPage->Title, true));
+                for (std::size_t index = 0; index < shownPage->Rows.size(); ++index)
+                {
+                    AddRow(list, texts.Caption(shownPage->Rows[index].GetLabel(), true), [this, index]
+                    {
+                        int direction = 0;
+                        const NodeTree& tree = GetNodes();
+                        const NodeID tag = rows[index].Tag;
+                        Affine inverse;
+                        if (click && tree.World(tag).Invert(inverse))
+                        {
+                            const float x = inverse.Apply(*click).X;
+                            const float width = tree.Slot(tag).Width;
+                            if (x >= 0.f && x < width && shownPage->Rows[index].CanStep())
+                            {
+                                direction = x < width * 0.5f ? -1 : 1;
+                            }
+                        }
+                        const bool acted = settings.Change(index, direction);
+                        refill = shownPage != settings.GetPage();
+                        return acted ? Outcome::Acted : Outcome::Refused;
+                    }, [this, index]
+                    {
+                        const auto& row = shownPage->Rows[index];
+                        if (!row.IsAvailable())
+                        {
+                            return std::string("UNAVAILABLE");
+                        }
+                        if (row.GetLinked())
+                        {
+                            return std::string(">");
+                        }
+                        const std::string value = GetRuntime().GetTexts().Caption(row.GetValue(), true);
+                        return row.CanStep() && !value.empty() ? std::format("<  {}  >", value) : value;
+                    });
+                }
+                for (std::size_t index = 0; index < shownPage->Actions.size(); ++index)
+                {
+                    const auto& action = shownPage->Actions[index];
+                    if (action.Run && !action.Label.empty())
+                    {
+                        AddRow(list, texts.Caption(action.Label, true), [this, index]
+                        {
+                            return settings.Run(static_cast<options::OptionCommand>(index)) ? Outcome::Acted : Outcome::Refused;
+                        }, [this, index]
+                        {
+                            const auto& row = shownPage->Actions[index];
+                            return row.Enabled && !row.Enabled() ? "UNAVAILABLE" : "";
+                        });
+                    }
+                }
+                AddRow(list, "BACK", [this]
+                {
+                    Back();
+                    return Outcome::Sounded;
+                });
+            }
+
+            /// Offers input to binding capture first, then to the selected value before scene navigation.
+            ///
+            /// @param input Current unconsumed actions and pointer position.
+            void UpdateSettings(SceneInput& input)
+            {
+                click = input.IsClicked() ? input.GetPointer() : std::nullopt;
+                if (settings.GetPage() != shownPage || languageRevision != GetRuntime().GetTexts().GetRevision())
+                {
+                    refill = true;
+                }
+                if (refill || !shownPage || !IsInteractive())
+                {
+                    return;
+                }
+                std::size_t index = 0;
+                while (index < shownPage->Rows.size() && GetNodes().Parent(rows[index].Label) != GetFocused())
+                {
+                    ++index;
+                }
+                black::MenuInput command = black::MenuInput::None;
+                for (const auto& [action, code] : { std::pair{ MenuAction::Back, black::MenuInput::Back }, std::pair{ MenuAction::Confirm, black::MenuInput::Confirm }, std::pair{ MenuAction::Left, black::MenuInput::Left }, std::pair{ MenuAction::Right, black::MenuInput::Right }, std::pair{ MenuAction::Up, black::MenuInput::Up }, std::pair{ MenuAction::Down, black::MenuInput::Down } })
+                {
+                    if (input.Pressed(action))
+                    {
+                        command = code;
+                        break;
+                    }
+                }
+                if (settings.Command(index, command))
+                {
+                    input.ConsumeAll();
+                }
+                else if (index < shownPage->Rows.size() && (command == black::MenuInput::Left || command == black::MenuInput::Right))
+                {
+                    const bool left = command == black::MenuInput::Left;
+                    input.Consume(left ? MenuAction::Left : MenuAction::Right);
+                    if (settings.Change(index, left ? -1 : 1))
+                    {
+                        PlaySound(black::FrontEnd::Sound::Scroll);
+                    }
                 }
             }
 
             /// Adds the difficulty control and campaign rows in mission selector order.
             void FillMissions()
             {
-                AddRow(list, "DIFFICULTY", []
+                AddRow(list, "DIFFICULTY", [this]
                 {
                     black::Game* const game = black::Game::Get();
                     if (!game)
                     {
                         return Outcome::Refused;
                     }
-                    game->Difficulty = (game->Difficulty + 1) % Difficulties.size();
-                    return Outcome::Acted;
+                    return tools.SetDifficulty((game->Difficulty + 1) % Difficulties.size()) ? Outcome::Acted : Outcome::Refused;
                 }, []
                 {
                     const black::Game* const game = black::Game::Get();
@@ -729,51 +821,40 @@ namespace foundry::ui::debug
             ///         or before player selection.
             Outcome StartMission(std::uint8_t level)
             {
-                black::Game* const game = black::Game::Get();
-                const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
-                if (!game || !frontEnd || !frontEnd->Ready)
+                using foundry::debug::MissionStatus;
+                switch (tools.CheckMission(level))
                 {
-                    noticeText = "not now: the game is between states";
-                    return Outcome::Refused;
-                }
-                if (*black::Input::Map == 0)
-                {
+                case MissionStatus::NoPlayer:
                     noticeText = "press start first";
-                    return Outcome::Refused;
-                }
-                const bool fromFrontEnd = game->IsInFrontEnd();
-                if (fromFrontEnd && (frontEnd->PageState != black::FrontEnd::RunningPage || frontEnd->Requested == 1 || frontEnd->Leaving != 0))
-                {
+                    break;
+                case MissionStatus::ChangingPage:
                     noticeText = "not now: the front end is changing pages";
-                    return Outcome::Refused;
-                }
-                if (!fromFrontEnd && !game->IsInMission())
-                {
+                    break;
+                case MissionStatus::Loading:
                     noticeText = "not now: the game is loading";
-                    return Outcome::Refused;
+                    break;
+                case MissionStatus::Unavailable:
+                case MissionStatus::InvalidLevel:
+                    noticeText = "mission unavailable";
+                    break;
+                case MissionStatus::Ready:
+                    Close();
+                    PlaySound(black::FrontEnd::Sound::Proceed);
+                    tools.StartMission(level);
+                    return Outcome::Sounded;
                 }
-                game->Level = level;
-                game->Stage = 1;
-                game->NewMission = 1;
-                Logger::Info("ui: debug: mission {} ({}) from {}", level, MissionName(level), fromFrontEnd ? "front end" : "mission");
-                Close();
-                // Before the game changes state under it.
-                PlaySound(black::FrontEnd::Sound::Proceed);
-                if (fromFrontEnd)
-                {
-                    black::Mission::StartNew(GPointer<const char>());
-                }
-                else
-                {
-                    black::Mission::Restart(GPointer<const char>());
-                }
-                return Outcome::Sounded;
+                return Outcome::Refused;
             }
 
             /// Keeps the overlay visible and returns input to the game for camera movement, matching an outside
             /// click.
             void Leave()
             {
+                if (tab == Tab::Settings)
+                {
+                    settings.Close();
+                    refill = true;
+                }
                 SetInteractive(false);
                 SetModal(false);
             }
@@ -1067,70 +1148,40 @@ namespace foundry::ui::debug
             /// Adds playback controls and available front end films.
             void FillFilms()
             {
-                AddRow(list, "STOP", [this]
+                auto& films = tools.GetFilms();
+                AddRow(list, "STOP", [&films]
                 {
-                    black::FrontEndState* const state = GetFilmState();
-                    if (!state)
-                    {
-                        return Outcome::Refused;
-                    }
-                    state->Film = 0;
-                    return Outcome::Acted;
+                    return films.Stop() ? Outcome::Acted : Outcome::Refused;
                 });
-                AddRow(list, "SKIP", [this]
+                AddRow(list, "SKIP", [&films]
                 {
-                    black::FrontEndState* const state = GetFilmState();
-                    if (!state || !IsPlaying(state->Films))
-                    {
-                        return Outcome::Refused;
-                    }
-                    state->Films.Skip = 1;
-                    return Outcome::Acted;
+                    return films.Skip() ? Outcome::Acted : Outcome::Refused;
                 });
-                AddRow(list, "RESTART", [this]
+                AddRow(list, "RESTART", [&films]
                 {
-                    black::FrontEndState* const state = GetFilmState();
-                    if (!state || state->StartedFilm == 0)
-                    {
-                        return Outcome::Refused;
-                    }
-                    Play(*state, state->StartedFilm);
-                    return Outcome::Acted;
+                    return films.Restart() ? Outcome::Acted : Outcome::Refused;
                 });
-                AddRow(list, "LOOP", [this]
+                AddRow(list, "LOOP", [&films]
                 {
-                    black::FrontEndState* const state = GetFilmState();
-                    if (!state)
-                    {
-                        return Outcome::Refused;
-                    }
-                    state->LoopFilm = state->LoopFilm ? 0 : 1;
-                    return Outcome::Acted;
-                }, []
+                    return films.SetLooping(!films.IsLooping()) ? Outcome::Acted : Outcome::Refused;
+                }, [&films]
                 {
-                    const black::FrontEndState* const state = black::FrontEndState::Get();
-                    return state ? std::string(state->LoopFilm ? "ON" : "OFF") : std::string();
+                    return OnOff(films.IsLooping());
                 });
                 for (std::uint32_t film = 1; film < black::FrontEnd::FilmCount; film++)
                 {
-                    AddRow(list, std::format("{:02}  {}", film, FilmName(film)), [this, film]
+                    AddRow(list, std::format("{:02}  {}", film, FilmName(film)), [&films, film]
                     {
-                        black::FrontEndState* const state = GetFilmState();
-                        if (!state)
-                        {
-                            return Outcome::Refused;
-                        }
-                        Play(*state, film);
-                        return Outcome::Acted;
+                        return films.Play(film) ? Outcome::Acted : Outcome::Refused;
                     }, [film]
                     {
                         const black::FrontEndState* const state = black::FrontEndState::Get();
-                        if (state && state->StartedFilm == film && IsPlaying(state->Films))
+                        if (state && state->StartedFilm == film && foundry::debug::FilmControl::IsPlaying(state->Films))
                         {
                             return std::string("PLAYING");
                         }
-                        const black::FilmEntry* const films = black::FrontEnd::Films.Get();
-                        return std::string(films && films[film].Background ? "BACKGROUND" : "");
+                        const black::FilmEntry* const entries = black::FrontEnd::Films.Get();
+                        return std::string(entries && entries[film].Background ? "BACKGROUND" : "");
                     });
                 }
             }
@@ -1155,37 +1206,12 @@ namespace foundry::ui::debug
                     }, [this, page]
                     {
                         const black::FrontEnd* const frontEnd = black::FrontEnd::Get();
-                        if (frontEnd && SameName(frontEnd->GetPage(), page))
+                        if (frontEnd && black::FrontEnd::SamePage(frontEnd->GetPage(), page))
                         {
                             return std::string("SHOWN");
                         }
                         return std::string(pages.IsReplaced(page) ? "NATIVE" : "");
                     });
-                }
-            }
-
-            /// Finds the front end's playback state.
-            ///
-            /// @return Borrowed state or null when the front end or its state is absent.
-            static black::FrontEndState* GetFilmState() noexcept
-            {
-                return black::FrontEnd::Get() ? black::FrontEndState::Get() : nullptr;
-            }
-
-            /// Requests a film, inserting a stopped frame first if the same film is already selected.
-            ///
-            /// @param state Front end state accepting the request.
-            /// @param film Valid film table index or the random background entry.
-            void Play(black::FrontEndState& state, std::uint32_t film)
-            {
-                if (state.StartedFilm == film)
-                {
-                    state.Film = 0;
-                    pendingFilm = film;
-                }
-                else
-                {
-                    state.Film = film;
                 }
             }
 
@@ -1231,7 +1257,7 @@ namespace foundry::ui::debug
                 {
                     const black::FilmPlayer& player = state->Films;
                     const std::string_view name(player.Name, strnlen(player.Name, sizeof(player.Name)));
-                    SetText(filmStatus, IsPlaying(player) ? std::format("FILM  {:02} {}  STATE {:#04x}", state->StartedFilm, name, player.State) : std::string("FILM  stopped"));
+                    SetText(filmStatus, foundry::debug::FilmControl::IsPlaying(player) ? std::format("FILM  {:02} {}  STATE {:#04x}", state->StartedFilm, name, player.State) : std::string("FILM  stopped"));
                 }
                 for (Row& shown : rows)
                 {
@@ -1303,34 +1329,37 @@ namespace foundry::ui::debug
                 }
             }
 
-            FrontEndPageRegistry& pages;          ///< Borrowed registry used by the native page toggle.
-            foundry::debug::MissionTools& tools;  ///< Borrowed runtime controls for the current mission.
-            TextFont font;                        ///< Selected native or game face for labels.
-            Tab tab = Tab::Missions;              ///< Category currently displayed.
-            std::vector<TabButton> tabs;          ///< Focusable controls in tab order.
-            std::vector<Row> rows;                ///< Current list controls in display order.
-            NodeID panel;                         ///< Parent of the complete overlay and hit area for leaving focus.
-            NodeID ticks;                         ///< Scrolling graduations beside the controls.
-            float tickPhase = 0.f;                ///< Vertical offset within a single tick spacing.
-            NodeID gameStatus;                    ///< Text summarizing the current game state.
-            NodeID pageStatus;                    ///< Text identifying the active page.
-            NodeID filmStatus;                    ///< Text identifying current playback.
-            NodeID notice;                        ///< Label for feedback on an unavailable action.
-            std::string noticeText;               ///< Feedback retained until the next refresh or replacement.
-            NodeID view;                          ///< Clip restricting drawing to the visible list.
-            NodeID list;                          ///< Stack translated within the viewport.
-            float scroll = 0.f;                   ///< Current vertical scroll distance in canvas units.
-            NodeID focused;                       ///< Previous focus used to detect a move requiring scrolling.
-            bool pointerMoved = false;            ///< Whether the pointer moved or clicked on the previous update.
-            std::vector<std::string> listedPages; ///< Snapshot of the last page enumeration.
+            FrontEndPageRegistry& pages;              ///< Borrowed registry used by the native page toggle.
+            foundry::debug::MissionTools& tools;      ///< Borrowed runtime controls for the current mission.
+            options::OptionNavigator settings;        ///< Saves and releases the current page on exit.
+            options::OptionPage* shownPage = nullptr; ///< Page identity for detecting a removed mod tab.
+            std::uint64_t languageRevision = 0;       ///< Captions shown by the current list.
+            std::optional<Point> click;               ///< Pointer position during activation of a value.
+            TextFont font;                            ///< Selected native or game face for labels.
+            Tab tab = Tab::Missions;                  ///< Category currently displayed.
+            std::vector<TabButton> tabs;              ///< Focusable controls in tab order.
+            std::vector<Row> rows;                    ///< Current list controls in display order.
+            NodeID panel;                             ///< Parent of the complete overlay and hit area for leaving focus.
+            NodeID ticks;                             ///< Scrolling graduations beside the controls.
+            float tickPhase = 0.f;                    ///< Vertical offset within a single tick spacing.
+            NodeID gameStatus;                        ///< Text summarizing the current game state.
+            NodeID pageStatus;                        ///< Text identifying the active page.
+            NodeID filmStatus;                        ///< Text identifying current playback.
+            NodeID notice;                            ///< Label for feedback on an unavailable action.
+            std::string noticeText;                   ///< Feedback retained until the next refresh or replacement.
+            NodeID view;                              ///< Clip restricting drawing to the visible list.
+            NodeID list;                              ///< Stack translated within the viewport.
+            float scroll = 0.f;                       ///< Current vertical scroll distance in canvas units.
+            NodeID focused;                           ///< Previous focus used to detect a move requiring scrolling.
+            bool pointerMoved = false;                ///< Whether the pointer moved or clicked on the previous update.
+            std::vector<std::string> listedPages;     ///< Snapshot of the last page enumeration.
             /// Last observed AI slots and their body identities.
             std::vector<std::pair<std::uint32_t, const black::Character*>> listedBrains;
             /// The character the ENEMIES tab shows, by its brain's index.
             std::optional<std::uint32_t> chosen;
             /// The rows are to be made again at the next update.
             bool refill = false;
-            float sincePages = 0.f;                   ///< Seconds since the last page or character enumeration.
-            std::optional<std::uint32_t> pendingFilm; ///< Film to restart after a stopped frame.
+            float sincePages = 0.f; ///< Seconds since the last page or character enumeration.
             /// While the overlay moves the focus itself, which sounds nothing.
             bool quiet = false;
         };

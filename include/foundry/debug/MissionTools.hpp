@@ -4,6 +4,7 @@
 
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/EnemyDirector.hpp>
+#include <foundry/debug/FilmControl.hpp>
 #include <foundry/debug/FreeCamera.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
@@ -23,7 +24,18 @@ namespace foundry::ui
 
 namespace foundry::debug
 {
-    /// Owns the debug overlay's camera and mission commands, described in docs/debug-overlay.md.
+    /// Readiness of a request to start a campaign level.
+    enum class MissionStatus
+    {
+        Ready,        ///< Dispatch is permitted.
+        Unavailable,  ///< Required title services are absent.
+        InvalidLevel, ///< No such campaign mission.
+        NoPlayer,     ///< Awaiting player selection.
+        ChangingPage, ///< The front end is in transition.
+        Loading       ///< A game state is loading.
+    };
+
+    /// Owns the title's camera, playback and mission commands.
     ///
     /// @note Updates run at frame end on the title thread. Stop dispatch before destroying the tools.
     class FOUNDRY_API MissionTools
@@ -42,6 +54,32 @@ namespace foundry::debug
         MissionTools(const MissionTools&) = delete;
         /// Keeps the frame callback bound to a single instance.
         MissionTools& operator=(const MissionTools&) = delete;
+
+        /// Checks readiness without changing the game.
+        ///
+        /// @param level Level ID from black::Mission::Levels.
+        /// @return Ready or the reason the request would be declined.
+        MissionStatus CheckMission(std::uint8_t level) const;
+
+        /// Starts a level at its first stage through the front end or a mission restart.
+        ///
+        /// @param level Campaign level ID. Starting it discards the current run.
+        /// @return Ready after dispatch, otherwise the reason it did not start.
+        MissionStatus StartMission(std::uint8_t level);
+
+        /// Selects the difficulty for the next launch.
+        ///
+        /// @param difficulty Index from easy (0) through Black Ops (3).
+        /// @return False if the setting is invalid or the game is unavailable.
+        bool SetDifficulty(std::uint32_t difficulty);
+
+        /// Gives access to playback commands on the title thread.
+        ///
+        /// @return The runtime's film controller.
+        FilmControl& GetFilms() noexcept
+        {
+            return films;
+        }
 
         /// Gives access to the mission view.
         ///
@@ -68,6 +106,7 @@ namespace foundry::debug
         }
 
     private:
+        FilmControl films;            ///< Keeps a pending film restart alive across scene changes.
         CharacterPlacement placement; ///< Shared placement block for player and AI commands.
         FreeCamera camera;            ///< Controls the world view independently of the player.
         PlayerDirector player;        ///< Applies player overrides at frame end.

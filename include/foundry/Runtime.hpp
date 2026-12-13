@@ -107,6 +107,14 @@ namespace foundry
             return events;
         }
 
+        /// Shares the title-thread debug commands with mods and automated runs.
+        ///
+        /// @return Runtime-owned tools, available even with no overlay open.
+        debug::MissionTools& GetMissionTools() noexcept
+        {
+            return *missionTools;
+        }
+
         /// Accesses the native screen stack.
         ///
         /// @return Scene manager for the runtime and mods.

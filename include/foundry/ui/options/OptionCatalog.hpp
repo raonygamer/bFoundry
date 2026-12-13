@@ -123,6 +123,9 @@ namespace foundry::ui::options
         /// @return Text or key, empty for a link, action, invalid index or missing custom formatter.
         std::string GetValue() const;
 
+        /// @return True for a value which accepts directional adjustments.
+        bool CanStep() const noexcept;
+
         /// Sends a left or right press to the control.
         ///
         /// @param direction Positive to advance, otherwise move back.

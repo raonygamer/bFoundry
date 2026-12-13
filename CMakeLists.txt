@@ -118,6 +118,7 @@ add_library(bFoundry SHARED
     src/cinematics/IntroSkip.cpp
     src/debug/CharacterPlacement.cpp
     src/debug/EnemyDirector.cpp
+    src/debug/FilmControl.cpp
     src/debug/FreeCamera.cpp
     src/debug/MissionTools.cpp
     src/debug/PlayerDirector.cpp
@@ -135,6 +136,7 @@ add_library(bFoundry SHARED
     src/fixes/LoaderWait.cpp
     src/fixes/Physics.cpp
     src/black/Font.cpp
+    src/black/FrontEnd.cpp
     src/black/Physics.cpp
     src/fixes/ProfileMessages.cpp
     src/fixes/SoundCountdowns.cpp
@@ -258,6 +260,7 @@ add_library(bFoundry SHARED
     src/ui/mods/ModCatalog.cpp
     src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp
+    src/ui/options/OptionNavigator.cpp
     src/ui/scene/Animation.cpp
     src/ui/scene/CanvasScaler.cpp
     src/ui/scene/components/ButtonGlyph.cpp

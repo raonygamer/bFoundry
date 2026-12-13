@@ -101,6 +101,15 @@ namespace foundry::ui::options
         return std::to_string(range.Read()) + range.Unit;
     }
 
+    bool OptionRow::CanStep() const noexcept
+    {
+        if (const auto* custom = std::get_if<CustomRow>(&kind))
+        {
+            return static_cast<bool>(custom->Step);
+        }
+        return !std::holds_alternative<LinkRow>(kind) && !std::holds_alternative<ActionRow>(kind);
+    }
+
     bool OptionRow::Step(int direction)
     {
         if (std::holds_alternative<LinkRow>(kind) || std::holds_alternative<ActionRow>(kind))

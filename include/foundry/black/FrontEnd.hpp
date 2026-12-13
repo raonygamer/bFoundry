@@ -12,7 +12,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <string_view>
+#include <vector>
 
 /// @file
 /// BLACK's front end, its films and its sounds (USA default.xbe).
@@ -439,6 +441,18 @@ namespace black
         {
             return std::string_view(Page, strnlen(Page, sizeof(Page)));
         }
+
+        /// Compares two movie names with the title's ASCII case folding.
+        ///
+        /// @param left First caption.
+        /// @param right Second caption.
+        /// @return Whether the names match.
+        FOUNDRY_API static bool SamePage(std::string_view left, std::string_view right) noexcept;
+
+        /// Lists page destinations in the currently loaded containers.
+        ///
+        /// @return Distinct movie names in load order without overlays, shared assets and audio.
+        FOUNDRY_API std::vector<std::string> GetLoadedPages() const;
 
         /// Checks for a pending transition.
         ///

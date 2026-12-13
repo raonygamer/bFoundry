@@ -249,10 +249,7 @@ namespace foundry::input
                 }
                 std::string label = KeyLabel(action);
                 return label.empty() ? "foundry-i18n/unbound" : label;
-            }, [](int)
-            {
-                return false;
-            }, [this, action]
+            }, {}, [this, action]
             {
                 key = action;
                 capture = Capture::Release;
@@ -412,10 +409,7 @@ namespace foundry::input
             made->Rows.push_back(OptionRow::Custom(std::string(ButtonLabels[index]), [this, action]
             {
                 return button == action ? std::string("foundry-input/press_a_button") : std::string(controls.GetArtwork().Action(action).Label);
-            }, [](int)
-            {
-                return false;
-            }, [this, action]
+            }, {}, [this, action]
             {
                 button = action;
                 buttonCapture = {};

@@ -1,16 +1,36 @@
 # Debug overlay
 
-F7 opens and closes the debug overlay, and Back (Escape) closes it too. It is a scene of the runtime's own (`src/ui/debug/DebugOverlay.cpp`), on the overlay layer (`SceneLayer::Overlay`), so the pages the front end pushes while it is open stay under it. It is modal while focused: the game reads no input, the mouse shows, and its rows are focused by the pointer, selected by a click and scrolled by the wheel, or moved through with the keys or a controller. A click outside its panel leaves it shown, dimmed, and gives the input back to the game (`Scene::SetInteractive(false)`, not modal): the mouse turns the view again, and Escape pauses the game. F7 then focuses it again, and F7 while it is focused closes it.
+F7 toggles the full-screen debug overlay. Back (Escape) returns through settings pages and closes the overlay at the root. It is a scene of the runtime's own (`src/ui/debug/DebugOverlay.cpp`), on the overlay layer (`SceneLayer::Overlay`), so the pages the front end pushes while it is open stay under it. It is modal while focused: the game reads no input, the mouse shows, and its rows are focused by the pointer, selected by a click and scrolled by the wheel, or moved through with the keys or a controller. A click in the thin outer margin leaves a compact panel dimmed on the left and gives the input back to the game (`Scene::SetInteractive(false)`, not modal): the mouse turns the view again, and Escape pauses the game. F7 then focuses it again, and F7 while it is focused closes it.
 
 It sounds as the front end's menus do, with the game's own sounds (`FrontEnd::PlaySound`): f_expand as it opens and f_colapse as it closes, f_scroll as the focus moves, f_map as a tab is chosen, and f_proceed where a row acts or f_cancel where it cannot. They play where the game's sound player is there (`SoundSystem::Current`, which `playSound` reads unchecked).
 
-It is drawn as the front end's menus are, smaller: a panel on the left in the curtains' dark teal, a rail of ruler ticks along its edge, rows in the menus' green, the focused one white under the menus' selector. Its text is the developer font, JetBrains Mono, drawn natively (see [ui-scenes.md](ui-scenes.md)), or the game's font where that is missing.
+The panel is drawn in the curtains' dark teal, a rail of ruler ticks along its edge, rows in the menus' green, the focused one white under the menus' selector. Its text is the developer font, JetBrains Mono, drawn natively (see [ui-scenes.md](ui-scenes.md)), or the game's font where that is missing.
 
 At its top, what the game is in: the front end, a mission (its name, level, stage and difficulty) or a load between them; the page the front end shows, NATIVE where a runtime scene stands in for its movie, MOVIE where the game's movie shows, and the page asked for while a transition runs; and the film playing, by its number in the film table and its file name, with the player's state.
 
 Under them, a notice says why the last row could not act, or how to fly or carry.
 
-The tabs are MISSIONS, PLAYER, ENEMIES, FILMS and PAGES. PLAYER and ENEMIES act in a mission.
+The tabs are MISSIONS, PLAYER, ENEMIES, FILMS PAGES and SETTINGS. PLAYER and ENEMIES act in a mission.
+
+## SETTINGS
+
+Open a category with Enter, controller Confirm or a click. Left and right adjust the selected value. You can also click the left or right half of a value between arrows. Monitor changes await Apply. Defaults and rebinding use their page's own handlers. Leaving a page calls its save and release callback, including when closing F7. The list comes from the runtime option catalog and includes registered mod pages.
+
+## Calling the tools
+
+Mods can call these operations on the title thread with F7 closed. For example, this function checks that a campaign mission can start before discarding the current run.
+
+```cpp
+#include <foundry/Runtime.hpp>
+#include <foundry/debug/MissionTools.hpp>
+
+foundry::debug::MissionStatus StartLevel(std::uint8_t level)
+{
+    return foundry::GetRuntime().GetMissionTools().StartMission(level);
+}
+```
+
+[MissionTools](../include/foundry/debug/MissionTools.hpp) also exposes the player, camera, enemies, difficulty and [film controller](../include/foundry/debug/FilmControl.hpp). A repeated film request waits for a stopped frame even if the initiating scene closes. Use [FrontEnd](../include/foundry/black/FrontEnd.hpp) to enumerate and open loaded pages. Construct an [OptionNavigator](../include/foundry/ui/options/OptionNavigator.hpp) over `GetRuntime().GetOptions()` to visit the same settings from a mod. Keep the visit on the title thread and close it before releasing the mod. Pass the current row and command each frame during rebinding, including frames with no new button press.
 
 ## MISSIONS
 
