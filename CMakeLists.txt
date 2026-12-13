@@ -123,6 +123,7 @@ add_library(bFoundry SHARED
     src/debug/HeapUsage.cpp
     src/debug/MissionTools.cpp
     src/debug/Performance.cpp
+    src/debug/PhysicsTrace.cpp
     src/debug/PlayerDirector.cpp
     src/display/DisplaySettings.cpp
     src/display/FieldOfView.cpp
@@ -262,6 +263,7 @@ add_library(bFoundry SHARED
     src/ui/debug/LogOverlays.cpp
     src/ui/debug/LogStyle.cpp
     src/ui/debug/PerformanceView.cpp
+    src/ui/debug/PhysicsView.cpp
     src/ui/mods/ModCatalog.cpp
     src/ui/options/ModSettingsPage.cpp
     src/ui/options/OptionCatalog.cpp

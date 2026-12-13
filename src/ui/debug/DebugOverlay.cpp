@@ -1,5 +1,6 @@
 #include <foundry/ui/debug/DebugOverlay.hpp>
 #include <foundry/ui/debug/PerformanceView.hpp>
+#include <foundry/ui/debug/PhysicsView.hpp>
 
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Black.hpp>
@@ -369,6 +370,7 @@ namespace foundry::ui::debug
                 Enemies,
                 /// Playback controls for front end media.
                 Films,
+                Physics,  ///< Body motion, contacts and ragdolls.
                 System,   ///< Process, thread and heap counters.
                 CPU,      ///< Independent instruction controls.
                 Settings, ///< Runtime and mod options.
@@ -540,7 +542,7 @@ namespace foundry::ui::debug
                 Layout& tabsLayout = tree.EditLayout(tabRow);
                 tabsLayout.Height = Length::Fixed(RowHeight);
                 tree.Add<Stack>(tabRow, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 6.f });
-                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" }, std::pair{ Tab::Settings, "SETTINGS" }, std::pair{ Tab::CPU, "CPU" }, std::pair{ Tab::System, "SYSTEM" } })
+                for (const auto& [of, label] : { std::pair{ Tab::Missions, "MISSIONS" }, std::pair{ Tab::Player, "PLAYER" }, std::pair{ Tab::Enemies, "ENEMIES" }, std::pair{ Tab::Films, "FILMS" }, std::pair{ Tab::Pages, "PAGES" }, std::pair{ Tab::Settings, "SETTINGS" }, std::pair{ Tab::CPU, "CPU" }, std::pair{ Tab::System, "SYSTEM" }, std::pair{ Tab::Physics, "PHYSICS" } })
                 {
                     const NodeID node = tree.Create(tabRow, label);
                     const NodeID selector = tree.Create(node, "selector");
@@ -641,6 +643,9 @@ namespace foundry::ui::debug
                 scroll = 0.f;
                 switch (tab)
                 {
+                case Tab::Physics:
+                    FillPhysics();
+                    break;
                 case Tab::System:
                     counters = tree.Create(list, "counters");
                     tree.EditLayout(counters).Height = Length::Fixed(460.f);
@@ -680,6 +685,93 @@ namespace foundry::ui::debug
                         }
                     }
                 }
+            }
+
+            /// Commands operate on captured history. Browsing pauses recording, leaving gameplay running.
+            void FillPhysics()
+            {
+                auto& trace = tools.GetPhysics();
+                AddRow(list, "RECORD SOLVER", [this, &trace]
+                {
+                    if (trace.IsRecording())
+                    {
+                        trace.Stop();
+                        return Outcome::Acted;
+                    }
+                    ago = 0;
+                    if (!trace.Start())
+                    {
+                        noticeText = "Solver unavailable for this release.";
+                        return Outcome::Refused;
+                    }
+                    return Outcome::Acted;
+                }, [&trace]
+                {
+                    return OnOff(trace.IsRecording());
+                });
+                AddRow(list, "PREVIOUS STEP", [this, &trace]
+                {
+                    if (ago + 1 >= trace.GetSize())
+                    {
+                        return Outcome::Refused;
+                    }
+                    trace.Stop();
+                    ++ago;
+                    return Outcome::Acted;
+                }, [this, &trace]
+                {
+                    return std::format("{} STEPS   /   -{}", trace.GetSize(), ago);
+                });
+                AddRow(list, "NEXT STEP", [this]
+                {
+                    if (!ago)
+                    {
+                        return Outcome::Refused;
+                    }
+                    --ago;
+                    return Outcome::Acted;
+                });
+                AddRow(list, "SOLVER TABLE", [this]
+                {
+                    switch (table)
+                    {
+                    case PhysicsView::Table::Bodies:
+                        table = PhysicsView::Table::Contacts;
+                        break;
+                    case PhysicsView::Table::Contacts:
+                        table = PhysicsView::Table::Joints;
+                        break;
+                    case PhysicsView::Table::Joints:
+                        table = PhysicsView::Table::Bodies;
+                        break;
+                    }
+                    GetNodes().Edit<PhysicsView>(physics)->First = 0;
+                    return Outcome::Acted;
+                }, [this]
+                {
+                    switch (table)
+                    {
+                    case PhysicsView::Table::Bodies:
+                        return "BODIES";
+                    case PhysicsView::Table::Contacts:
+                        return "CONTACTS";
+                    case PhysicsView::Table::Joints:
+                        return "JOINTS / RAGDOLLS";
+                    }
+                    return "";
+                });
+                AddRow(list, "PROJECTION", [this]
+                {
+                    side = !side;
+                    return Outcome::Acted;
+                }, [this]
+                {
+                    return side ? "Z / Y" : "X / Y";
+                });
+                NodeTree& tree = GetNodes();
+                physics = tree.Create(list, "solver");
+                tree.EditLayout(physics).Height = Length::Fixed(336.f);
+                tree.Add<PhysicsView>(physics, PhysicsView{ .Font = font, .Step = {} });
             }
 
             /// Presents a translation stage without changing translations in flight.
@@ -1482,7 +1574,15 @@ namespace foundry::ui::debug
                 NodeTree& tree = GetNodes();
                 const Rect& viewport = tree.Slot(view);
                 const float most = std::max(tree.Slot(list).Height - viewport.Height, 0.f);
-                if (tab == Tab::System)
+                if (tab == Tab::Physics)
+                {
+                    auto* graph = tree.Edit<PhysicsView>(physics);
+                    graph->Showing = table;
+                    graph->Side = side;
+                    graph->Step = tools.GetPhysics().GetStep(ago);
+                    graph->Scroll(static_cast<float>(input.GetWheel()), tree.Slot(physics).GetSize());
+                }
+                else if (tab == Tab::System)
                 {
                     tree.Edit<PerformanceView>(counters)->Update(static_cast<float>(input.GetWheel()), tree.Slot(counters).GetSize());
                 }
@@ -1523,6 +1623,10 @@ namespace foundry::ui::debug
             options::OptionPage* shownPage = nullptr;              ///< Page identity for detecting a removed mod tab.
             std::uint64_t languageRevision = 0;                    ///< Captions shown by the current list.
             std::optional<Point> click;                            ///< Pointer position during activation of a value.
+            NodeID physics;                                        ///< Active solver diagram.
+            std::size_t ago = 0;                                   ///< Steps back from newest in the trace.
+            PhysicsView::Table table = PhysicsView::Table::Bodies; ///< Selected physics table.
+            bool side = false;                                     ///< Side projection of the solver axes.
             NodeID counters;                                       ///< Valid only on the system tab.
             TextFont font;                                         ///< Selected native or game face for labels.
             Tab tab = Tab::Missions;                               ///< Category currently displayed.

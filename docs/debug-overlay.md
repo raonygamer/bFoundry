@@ -10,7 +10,7 @@ At its top, what the game is in: the front end, a mission (its name, level, stag
 
 Under them, a notice says why the last row could not act, or how to fly or carry.
 
-The tabs are MISSIONS, PLAYER, ENEMIES, FILMS, PAGES, SETTINGS and CPU. PLAYER and ENEMIES act in a mission.
+The tabs are MISSIONS, PLAYER, ENEMIES, FILMS, PAGES, SETTINGS, CPU, SYSTEM and PHYSICS. PLAYER and ENEMIES act in a mission.
 
 ## CPU
 
@@ -35,6 +35,16 @@ The right column has three views.
 The System tab and the independent CPU inspector share one sampler and graph. Scroll to see more host threads. CPU is measured in logical cores, so 200% means two full cores. Short intervals can be noisy because thread CPU counters advance in OS ticks. RAM is the process resident set. BLACK's CRT heap shows segment and large-block storage separately from the process. Occupied bytes include allocator overhead. The figure excludes memory allocated directly by the engine outside that heap.
 
 Mods can include `<foundry/debug/Performance.hpp>` and call `GetRuntime().GetPerformance().GetLatest()` on any thread during the runtime's lifetime. This returns the last immutable sample immediately and requests fresh counters when due. It returns null on first use. History spans up to 30 seconds with at most four readings per second. Unavailable readings leave gaps. No OS enumeration runs when nobody requests samples.
+
+## PHYSICS
+
+Turn on RECORD SOLVER to capture each dynamics update, including with normal release translations. Recording continues when F7 closes. Turn recording off to detach the hook. PREVIOUS STEP stops the recorder and browses back through the last 240 updates. NEXT STEP advances through the recording. Neither control changes the simulation. Restarting recording follows the newest step.
+
+Use SOLVER TABLE to cycle through active bodies, contacts and joints. Scroll to read more rows. PROJECTION switches between X/Y and Z/Y. The white dots are active bodies. Green links join constrained bodies, including sleeping ragdolls. Amber crosses mark the first point of each contact and the lines show its normal. The projection fits the recorded bodies, or just the joint endpoints in the joints view.
+
+The game tests candidate pairs before emitting zero or more contacts per pair. The recorder copies the world-space points at the end of collision detection before the solver overwrites them. MOVE and TURN are magnitudes per step. Compare them with the displayed duration when varying frame rate. Addresses identify objects within one sample and the game can reuse them.
+
+Mods can include `<foundry/debug/MissionTools.hpp>` and call `GetRuntime().GetMissionTools().GetPhysics()`. Call `Start()` and `Stop()` on the title thread. `GetStep(ago)` returns an independent immutable copy on any thread, empty outside the recorded range. Each sample retains up to 256 active bodies, 128 joints and 512 contacts, alongside the complete counts. The recorder does no work in the solver while disabled.
 
 ## SETTINGS
 

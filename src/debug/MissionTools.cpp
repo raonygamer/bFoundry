@@ -15,7 +15,8 @@ namespace foundry::debug
         camera(input, controls, std::move(held)),
         player(placement, camera),
         enemies(placement, camera),
-        hooks(machine)
+        hooks(machine),
+        physics(std::make_unique<PhysicsTrace>(machine))
     {
         camera.Install(hooks);
         enemies.Install(hooks);

@@ -6,6 +6,7 @@
 #include <foundry/debug/EnemyDirector.hpp>
 #include <foundry/debug/FilmControl.hpp>
 #include <foundry/debug/FreeCamera.hpp>
+#include <foundry/debug/PhysicsTrace.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
@@ -105,6 +106,12 @@ namespace foundry::debug
             return enemies;
         }
 
+        /// @return Recorder of actual contact and joint solver inputs.
+        PhysicsTrace& GetPhysics() noexcept
+        {
+            return *physics;
+        }
+
     private:
         FilmControl films;            ///< Keeps a pending film restart alive across scene changes.
         CharacterPlacement placement; ///< Shared placement block for player and AI commands.
@@ -113,5 +120,6 @@ namespace foundry::debug
         EnemyDirector enemies;        ///< Maintains overrides for active AI slots.
         /// Last, so that the hooks go before what they run.
         hooks::OwnedHookGroup hooks;
+        std::unique_ptr<PhysicsTrace> physics; ///< Optional dynamics observer.
     };
 }
