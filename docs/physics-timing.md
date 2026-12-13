@@ -292,6 +292,24 @@ Each column gives a maximum across the recorded tracks. The shorter bRunner run 
 
 For the closest pair, subtract the first body's position and fit one yaw rotation to all 13 starting centres. Keep that rotation fixed. The root-relative RMS difference grew from 0.02 mm initially to 53.09 mm after one step and 82.63 mm after five. The roots started 54.5 cm apart in the world. The first solve had 30 contacts in xemu and 28 in bRunner across the whole world. A matching pose alone does not isolate a solver difference. Compare the contacts involving the chain and their order before attributing that divergence to translation or timing.
 
+## Native constraint passes
+
+In normal frame timing, [bFoundry](../src/fixes/ConstraintSolver.cpp) replaces the contact-only, joint-only and combined loops. The [native solver](../src/fixes/amd64/ConstraintSolver.cpp) borrows the prepared rows and response pool for one call. The title retains its dispatch order, iteration count and row order. Console timing retains the original loops for comparison.
+
+The fidelity check uses the original USA loops as the reference. Capture the rows and response pool at `0x7565C`. Replay each input separately in all three modes, keeping the original number of iterations. Compare the complete pool and both row arrays after each solve, including the fourth lanes. All 8,268 comparisons matched exactly across 15 console steps, 58 steps at 120 FPS and 2,683 uncapped steps. In the integrated test, instruction counters inside the guest loops stayed at zero while contact and combined dispatches continued. See [the regression tests](../tests/ConstraintSolverTest.cpp) for asset-free examples.
+
+For timing, measure from the dispatch at `0x7565C` to `0x75696`, restoring identical inputs outside the timed region. These Linux release measurements include the call and probes. Run both orders, discarding the first 128 of 2,048 samples per case. Each table entry gives the two medians in microseconds for ten passes. The empty dispatch took 0.05–0.09 µs.
+
+| Contact rows | Joint rows | Original through bJIT | Native including hook |
+| ---: | ---: | ---: | ---: |
+| 1 | 0 | 0.200 / 0.220 | 0.220 / 0.180 |
+| 4 | 0 | 0.722 / 0.621 | 0.621 / 0.561 |
+| 44 | 0 | 5.401 / 5.270 | 4.589 / 4.589 |
+| 0 | 12 | 1.492 / 1.413 | 1.293 / 1.242 |
+| 44 | 12 | 6.743 / 6.713 | 5.852 / 5.821 |
+
+The combined solve took about 13% less time. One contact was within the variation between runs. These timings exclude detection, preparation, integration and gameplay callbacks. The original rebound remains reproducible because this port preserves the response to penetration and friction.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.

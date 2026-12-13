@@ -74,24 +74,32 @@ namespace black
 
     static_assert(offsetof(PhysicsJoint, A) == 8 && offsetof(PhysicsJoint, B) == 12);
 
+    /// Constraint storage declared in Constraints.hpp.
+    struct BodyResponse;
+    struct JointConstraint;
+
     /// Linked bodies, integration interval and sleep threshold of a solver.
     struct FOUNDRY_API PhysicsWorld
     {
-        GPointer<PhysicsBody> Fixed;       ///< Body shared by stationary surfaces.
-        Padding<8> Unknown4;               ///< Other solver storage.
-        GPointer<PhysicsContact> Contacts; ///< Constraint table stepped by 0x100 at 0x775DD.
-        Padding<8> Unknown10;              ///< Other world pools.
-        std::uint32_t FreeBodies;          ///< Remaining rigid bodies at 0x75A79.
-        Padding<8> Unknown1C;              ///< Pool configuration.
-        std::uint32_t BodyCount;           ///< Active body count checked by 0x75643.
-        std::uint32_t ContactStride;       ///< Allocation stride read by the contact writer at 0xA0F07.
-        std::uint32_t JointStride;         ///< Generated joint constraint size.
-        std::uint32_t ContactCount;        ///< Count emitted by narrow phase at 0xA0F16.
-        Padding<0x40 - 0x34> Unknown34;    ///< Constraint pass counters.
-        std::uint32_t ContactCapacity;     ///< Upper bound checked at 0xA0EFE.
-        Padding<0x50 - 0x44> Unknown44;    ///< Pool limits.
-        std::uint32_t JointCount;          ///< Linked joint count read by 0x77563.
-        Padding<0x270 - 0x54> Unknown54;   ///< Before the body list.
+        GPointer<PhysicsBody> Fixed;              ///< Body shared by stationary surfaces.
+        Padding<4> Unknown4;                      ///< Storage preceding the response pool.
+        GPointer<BodyResponse> Responses;         ///< Body-indexed accumulators used at 0x76F2F.
+        GPointer<PhysicsContact> Contacts;        ///< Constraint table stepped by 0x100 at 0x775DD.
+        GPointer<JointConstraint> PreparedJoints; ///< Dense active rows built at 0x77573.
+        std::uint32_t PostFlags;                  ///< Enables joint and contact processing at 0x7569D.
+        std::uint32_t FreeBodies;                 ///< Remaining rigid bodies at 0x75A79.
+        Padding<8> Unknown1C;                     ///< Pool configuration.
+        std::uint32_t BodyCount;                  ///< Active body count checked by 0x75643.
+        std::uint32_t ContactStride;              ///< Allocation stride read by the contact writer at 0xA0F07.
+        std::uint32_t JointStride;                ///< Generated joint constraint size.
+        std::uint32_t ContactCount;               ///< Count emitted by narrow phase at 0xA0F16.
+        std::uint32_t ContactResults;             ///< Collision records consumed at 0xE0C6A.
+        std::uint32_t ActiveJoints;               ///< Prepared rows dispatched at 0x7566A.
+        Padding<4> Unknown3C;                     ///< Counter reset by the joint builder.
+        std::uint32_t ContactCapacity;            ///< Upper bound checked at 0xA0EFE.
+        Padding<0x50 - 0x44> Unknown44;           ///< Pool limits.
+        std::uint32_t JointCount;                 ///< Linked joint count read by 0x77563.
+        Padding<0x270 - 0x54> Unknown54;          ///< Before the body list.
         /// Where the list of bodies ends: the last body's Next is the list's own address.
         std::array<std::byte, 0x2C> BodyListEnd;
         GPointer<PhysicsBody> FirstBody;   ///< Start of the chain ending at BodyListEnd.
@@ -109,6 +117,14 @@ namespace black
         ///
         /// @note The rest test compares motion against it at 0x77ED7, then loads the previous value at 0x77EDC.
         float RestLimit;
+        Padding<4> Unknown394;    ///< Storage before solver parameters.
+        std::uint32_t Iterations; ///< Number of passes loaded at 0x76F3E.
+
+        /// Each solve takes the world in ECX and returns to the common integration path.
+        using Solve = void(InRegister<bjit::guest::Register::ECX, GPointer<PhysicsWorld>>);
+        static GFunction<Solve>::Resolved SolveContacts; ///< Contact rows only.
+        static GFunction<Solve>::Resolved SolveJoints;   ///< Joint rows only.
+        static GFunction<Solve>::Resolved SolveCombined; ///< Contacts then joints on every pass.
 
         /// Updates step length, rate and gravity, rescaling up to 4096 bodies if the previous step was positive
         /// and changed.
@@ -117,6 +133,8 @@ namespace black
         void Rescale(float dt);
     };
 
+    static_assert(offsetof(PhysicsWorld, Responses) == 8 && offsetof(PhysicsWorld, PreparedJoints) == 0x10);
+    static_assert(offsetof(PhysicsWorld, ActiveJoints) == 0x38 && offsetof(PhysicsWorld, Iterations) == 0x398);
     static_assert(offsetof(PhysicsWorld, ContactCount) == 0x30 && offsetof(PhysicsWorld, Joints) == 0x340);
     static_assert(offsetof(PhysicsWorld, BodyListEnd) == 0x270 && offsetof(PhysicsWorld, FirstBody) == 0x29C);
     static_assert(offsetof(PhysicsWorld, Gravity) == 0x360 && offsetof(PhysicsWorld, Step) == 0x380);

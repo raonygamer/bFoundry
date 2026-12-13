@@ -147,6 +147,8 @@ add_library(bFoundry SHARED
     src/fixes/FrontEnd.cpp
     src/fixes/GameFixes.cpp
     src/fixes/LoaderWait.cpp
+    src/fixes/ConstraintSolver.cpp
+    src/fixes/amd64/ConstraintSolver.cpp
     src/fixes/Physics.cpp
     src/black/Font.cpp
     src/black/FrontEnd.cpp
@@ -331,6 +333,12 @@ add_library(bFoundrySDK INTERFACE)
 add_library(bFoundry::SDK ALIAS bFoundrySDK)
 target_link_libraries(bFoundrySDK INTERFACE bFoundry)
 target_compile_features(bFoundry PRIVATE cxx_std_23)
+# Each constraint iteration consumes the previous one at single precision. Preserve the title's rounding at every multiply.
+if(MSVC)
+    set_source_files_properties(src/fixes/amd64/ConstraintSolver.cpp PROPERTIES COMPILE_OPTIONS "/fp:precise")
+else()
+    set_source_files_properties(src/fixes/amd64/ConstraintSolver.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+endif()
 set_target_properties(bFoundry PROPERTIES
     CXX_EXTENSIONS OFF
     CXX_VISIBILITY_PRESET hidden
@@ -356,6 +364,15 @@ endif()
 if(UNIX AND NOT APPLE)
     # Everything it calls is in itself, bRunner's library, bJIT or the system.
     target_link_options(bFoundry PRIVATE "LINKER:--no-undefined" "LINKER:--exclude-libs,ALL")
+endif()
+
+if(BRUNNER_BUILD_TESTS)
+    add_executable(bFoundryPhysicsTests tests/ConstraintSolverTest.cpp)
+    target_link_libraries(bFoundryPhysicsTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-physics COMMAND bFoundryPhysicsTests)
+    if(WIN32)
+        set_tests_properties(foundry-physics PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
+    endif()
 endif()
 
 # Standalone file inspection and conversion share the runtime's serializer.
