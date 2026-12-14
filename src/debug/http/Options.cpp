@@ -114,7 +114,7 @@ namespace foundry::debug::http
                 { "step", row.CanStep() },
                 { "child", Child(row) != nullptr },
                 { "progress", row.Progress ? row.Progress() : -1.f },
-                { "value", available ? texts.Caption(row.GetValue(), true) : "" },
+                { "value", texts.Caption(row.GetValue(), true) },
             });
         }
         for (std::size_t i = 0; i < page->Actions.size(); ++i)

@@ -104,10 +104,10 @@ namespace foundry::ui::screens
         /// @note Main's LockSelectorPos puts common's Button_Selector_Animation on the focused row. Its 250 by 26
         ///       box has two-unit bars and lines reaching from the rail's back to the screen edge.
         constexpr Point SelectorBox = { 250.f, 26.f };
-        constexpr float ValueGap = 12.f;       ///< Minimum gap between a label and its value.
-        constexpr float DisabledAlpha = 0.42f; ///< Opacity of unavailable controls and prompts.
-        constexpr float ScrollSpeed = 46.f;    ///< Long captions roll by this many menu units per second.
-        constexpr float ScrollPause = 0.85f;   ///< Time to read the start and end of an overflowing field.
+        constexpr float ValueGap = 10.f;       ///< Minimum gap between a label and its value.
+        constexpr float DisabledAlpha = 0.45f; ///< Opacity of unavailable controls and prompts.
+        constexpr float ScrollSpeed = 25.f;    ///< Long captions roll by this many menu units per second.
+        constexpr float ScrollPause = 1.f;     ///< Time to read the start and end of an overflowing field.
 
         constexpr float SelectorBarWidth = 2.f; ///< Thickness of the vertical selector strokes.
         constexpr float SelectorInset = 5.f;    ///< How far the centred selector box extends left of the row.
@@ -1334,8 +1334,9 @@ namespace foundry::ui::screens
         const float valueWidth = row.Meter && tree.GetTransform(row.Meter).Visible ? tree.GetLayout(row.Meter).Width.Value : tree.Measured(row.Value).X;
         const float width = tree.GetLayout(row.Clip).Width.Value;
         const float usable = (width - (valueWidth > 0.f ? ValueGap : 0.f)) / highlight.Scale.X;
-        const float left = std::max(usable - valueWidth, std::min(labelWidth, usable * 0.5f));
-        const float right = usable - std::min(left, labelWidth);
+        constexpr float MinimumValueShare = 0.45f;
+        const float right = std::min(valueWidth, std::max(usable * MinimumValueShare, usable - labelWidth));
+        const float left = usable - right;
         const auto field = [&](NodeID box, NodeID text, float measured, float space, bool trailing)
         {
             Transform style = highlight;
@@ -1359,7 +1360,8 @@ namespace foundry::ui::screens
             {
                 tree.EditTransform(box) = style;
             }
-            const float offset = trailing ? shift : -shift;
+            // An overflowing right-aligned field starts with its first glyph, just like the label.
+            const float offset = trailing ? overflow - shift : -shift;
             if (tree.GetTransform(text).Translation.X != offset)
             {
                 tree.EditTransform(text).Translation.X = offset;
