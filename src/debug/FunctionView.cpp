@@ -65,6 +65,8 @@ namespace foundry::debug
                 return { "T2", std::format("Merge ESP {:08X}-{:08X}", change.First, change.Last) };
             case Stash:
                 return { "T2", "Keep store in XMM" };
+            case Reuse:
+                return { "T2", "Reuse unchanged XMM from stack store" };
             case Rebuild:
                 return { "T2", "Rebuild load from stored lanes" };
             case Convert:
