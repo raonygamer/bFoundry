@@ -17,6 +17,7 @@ namespace foundry::ui::screens
         using namespace scene;
         using black::MenuInput;
         using options::NativeOption;
+        /// Phase of a difficulty change reported to mods.
         using Step = DifficultySettingChanged::Stage;
 
         constexpr float PanelWidth = 384.f;             ///< Common.PopUp on the 640-unit stage.

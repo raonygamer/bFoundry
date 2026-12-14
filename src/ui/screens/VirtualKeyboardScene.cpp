@@ -23,7 +23,9 @@ namespace foundry::ui::screens
         using namespace scene;
         using black::MenuInput;
         using options::NativeOption;
+        /// One selectable profile keyboard cell.
         using Key = ProfileKeyboard::Key;
+        /// Active profile keyboard layout.
         using Mode = ProfileKeyboard::Mode;
 
         constexpr Colour Outline = ShadedFromARGB(0xFF65997F); ///< VirtualKeyboard.Keyboard key borders.

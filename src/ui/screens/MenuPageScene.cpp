@@ -455,8 +455,9 @@ namespace foundry::ui::screens
         constexpr auto RewardsRulerKeys = CampaignRulers(452.7f, 56.7f, { 613.6f, 569.05f }, { 40.f, 30.f });
         /// ChooseDifficulty opens a wider two-column page.
         constexpr auto ChangeRulerKeys = CampaignRulers(423.7f, 66.75f, { 603.6f, 560.5f }, { 30.f, 50.f });
-        /// MemCardSlots.Main character 27 and MemCardMessage.Main character 30, depths 1 and 5.
+        /// MemCardSlots.Main character 27, depths 1 and 5.
         constexpr auto SlotRulerKeys = CampaignRulers(377.95f, 112.15f, { 573.5f, 530.5f }, { 60.f, 70.f });
+        /// MemCardMessage.Main character 30, depths 1 and 5.
         constexpr auto MessageRulerKeys = CampaignRulers(407.f, 82.15f, { 603.5f, 560.5f }, { 30.f, 70.f });
 
         /// VirtualKeyboard.Main opens the centre over frames 15 to 23 and closes after the key fade at 34.
@@ -979,12 +980,12 @@ namespace foundry::ui::screens
         }
     }
 
-    bool MenuPageScene::Activate(FrontEnd& frontEnd, const MenuButton& button)
+    bool MenuPageScene::Activate(black::FrontEnd& frontEnd, const MenuButton& button)
     {
         return Activate(frontEnd, button.Action);
     }
 
-    bool MenuPageScene::Activate(FrontEnd& frontEnd, const MenuAction& action)
+    bool MenuPageScene::Activate(black::FrontEnd& frontEnd, const MenuAction& action)
     {
         if (const auto* opening = std::get_if<OpenPage>(&action))
         {

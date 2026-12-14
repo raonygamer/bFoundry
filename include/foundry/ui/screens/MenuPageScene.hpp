@@ -170,6 +170,7 @@ namespace foundry::ui::screens
         /// @param tint Colour before the display ramp.
         /// @param wrapWidth Maximum line width, or zero for one line.
         /// @param big Select the title face.
+        /// @return Text node whose literal value the page may update.
         scene::NodeID AddCaption(scene::NodeID parent, const MenuLabel& label, scene::Colour tint, float wrapWidth, bool big);
 
         /// Title-face text and the flash which crosses its field.
