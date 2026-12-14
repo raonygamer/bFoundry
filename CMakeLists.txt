@@ -315,6 +315,7 @@ add_library(bFoundry SHARED
     src/ui/scene/Scene.cpp
     src/ui/scene/SceneInput.cpp
     src/ui/scene/SceneManager.cpp
+    src/ui/screens/ChooseDifficultyScene.cpp
     src/ui/screens/ConfirmScene.cpp
     src/ui/screens/LoadingScene.cpp
     src/ui/screens/MenuPageScene.cpp

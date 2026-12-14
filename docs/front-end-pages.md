@@ -30,6 +30,10 @@ Use [the movie checklist](page-coverage.md) to find each page's name. Subscribe 
 
 Each nested page gets its own lifecycle within the parent movie slot. Identify a visit by its scene during dispatch. Movie names preserve case. `black::FrontEnd::SamePage` compares them as the game does. Custom scenes outside MenuPageScene use the page lifecycle and can publish their own actions.
 
+## Difficulty setting
+
+[ChooseDifficultyScene](../include/foundry/ui/screens/ChooseDifficultyScene.hpp) handles the independent Normal and Hard setting. The campaign still uses DifficultyScene. DifficultySettingBuilding supplies both captions, the warning and Hard availability. DifficultySettingChanged identifies a live preview, the warning, acceptance or restoration of the entry value. MenuFocusChanged identifies the Yes and No buttons while the warning is open.
+
 ## Mission information, results and rewards
 
 [MissionReportScene](../include/foundry/ui/screens/MissionReportScene.hpp) uses SetupResults for the selected mission and SetupResults with the current run for the two results movies. BLACK supplies the localized text, numbers and outcome. It also tells the page how to mark objectives through SetObjectiveAppearance. The registry forwards two-integer game calls to native scenes as [PageIntegerCall](../include/foundry/ui/PageEvents.hpp). Its arguments are copied, and the game retains the original call.

@@ -313,6 +313,18 @@ namespace foundry::ui::screens
             return false;
         }
 
+        /// Picks a visible row or dispatches a footer click.
+        ///
+        /// @param gesture Latest page gesture.
+        /// @param command Receives the equivalent menu command, if any.
+        /// @return Optional shortcut position after the standard prompts.
+        std::optional<std::size_t> PointAt(const Pointer& gesture, black::MenuInput& command);
+
+        /// Leaves a multi-choice row's individual colors and scale to its child controls.
+        /// @param index Displayed row.
+        /// @return Content slot between the selector bars.
+        scene::NodeID AddRowChoices(std::size_t index);
+
         /// Changes whether a row accepts focus, moving off a disabled selection.
         ///
         /// @param index Row in display order.
@@ -360,13 +372,14 @@ namespace foundry::ui::screens
             scene::NodeID Clip;
             /// Its flash, over it as it shows, where the selector's box would be on it.
             scene::NodeID Strip;
-            scene::NodeID Caption;   ///< Text inside the left clip.
-            scene::NodeID Right;     ///< Optional right-anchored value clip.
-            scene::NodeID Value;     ///< Dynamic value inside Right.
-            bool Adjustable = false; ///< Click the left or right half of the displayed value to step it.
-            bool Available = true;   ///< Draw unavailable controls dimmed at either focus state.
-            float Frame = 0.f;       ///< Fractional zero-based highlight frame.
-            bool Playing = false;    ///< Whether the highlight is advancing toward a stop.
+            scene::NodeID Caption;      ///< Text inside the left clip.
+            scene::NodeID Right;        ///< Optional right-anchored value clip.
+            scene::NodeID Value;        ///< Dynamic value inside Right.
+            bool Adjustable = false;    ///< Click the left or right half of the displayed value to step it.
+            bool Available = true;      ///< Draw unavailable controls dimmed at either focus state.
+            float Frame = 0.f;          ///< Fractional zero-based highlight frame.
+            bool WholeHighlight = true; ///< A choice group highlights its selected point independently.
+            bool Playing = false;       ///< Whether the highlight is advancing toward a stop.
         };
 
         /// Checks game strings every frame and refreshes runtime labels when translations change.
@@ -419,13 +432,6 @@ namespace foundry::ui::screens
         /// @note BkMenuList's InterpSelector uses the current frame divided by the tenth frame.
         /// @return Fraction toward the destination, one when the highlight has settled. Requires a focused row.
         float GetGlide() const noexcept;
-        /// Picks a visible row or dispatches a footer click.
-        ///
-        /// @param gesture Latest page gesture.
-        /// @param command Receives the equivalent menu command, if any.
-        /// @return Optional shortcut position after the standard prompts.
-        std::optional<std::size_t> PointAt(const Pointer& gesture, black::MenuInput& command);
-
         /// Moves directly to one enabled slot.
         ///
         /// @param index Target row.

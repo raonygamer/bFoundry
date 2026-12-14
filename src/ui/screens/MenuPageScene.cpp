@@ -846,6 +846,16 @@ namespace foundry::ui::screens
         return slot;
     }
 
+    NodeID MenuPageScene::AddRowChoices(std::size_t index)
+    {
+        const auto slot = AddRowPrefix(index, ValueWidth - ValueInset);
+        if (slot)
+        {
+            rows[index].WholeHighlight = false;
+        }
+        return slot;
+    }
+
     void MenuPageScene::AddStatistic(const MenuLabel& label, const MenuLabel& value, bool emphasized)
     {
         AddRow(label, &value, ValueBoxWidth);
@@ -1149,7 +1159,7 @@ namespace foundry::ui::screens
             const std::size_t visibleIndex = index - std::min(index, firstRow);
             const auto reveal = visibleIndex + (textAnim == MenuTextAnim::Statistics && visibleIndex > 0 ? 1u : 0u);
             const float since = text && textFrame < TextFrames(textAnim) ? textFrame - (text->RowsShownAt + RowsShownApart * static_cast<float>(reveal)) : static_cast<float>(StripOpacity.size());
-            const float highlighted = HighlightOf(row.Frame);
+            const float highlighted = row.WholeHighlight ? HighlightOf(row.Frame) : 0.f;
             Transform transform = tree.GetTransform(row.Clip);
             const float alpha = row.Available ? 1.f : DisabledAlpha;
             transform.Opacity = since >= 0.f ? alpha : 0.f;

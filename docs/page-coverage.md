@@ -11,7 +11,7 @@ The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). 
 | OperatorProfile | Name, rank and career totals | OperatorProfileScene |
 | MissionModeSelect | Mission selection with scrolling map | MissionSelectScene |
 | Difficulty | Difficulty, completion and rewards | DifficultyScene |
-| ChooseDifficulty | Difficulty change warning | Apt |
+| ChooseDifficulty | Difficulty change warning | ChooseDifficultyScene |
 | MissionModeSelect2 | Mission information and ratings | MissionReportScene |
 | OptionsMenuXbox, PauseMenuOptionXbox | Options at title and in a mission | OptionsMenuScene |
 | ControllerSetup, SoundSetupXbox, PictureSetupXbox, ProfileOptions | Setup groups and their nested settings | OptionPageScene |

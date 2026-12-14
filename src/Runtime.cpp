@@ -6,6 +6,7 @@
 #include <foundry/debug/http/Server.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
 #include <foundry/ui/debug/LogOverlays.hpp>
+#include <foundry/ui/screens/ChooseDifficultyScene.hpp>
 #include <foundry/ui/screens/ConfirmScene.hpp>
 #include <foundry/ui/screens/DifficultyScene.hpp>
 #include <foundry/ui/screens/LoadingScene.hpp>
@@ -131,6 +132,7 @@ namespace foundry
         {
             return ui::screens::ObjectiveStatusScene::Make();
         });
+        pages.Replace(std::string(ui::screens::ChooseDifficultyScene::Movie), &ui::screens::ChooseDifficultyScene::Make);
         pages.Replace(std::string(ui::screens::DifficultyScene::Movie), &ui::screens::DifficultyScene::Make);
         pages.Replace(std::string(ui::screens::MissionCompleteScene::Movie), &ui::screens::MissionCompleteScene::Make);
         pages.Replace(std::string(ui::screens::MissionFailedScene::Movie), [confirmations](GPointer<const char>)
