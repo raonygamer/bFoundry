@@ -14,6 +14,7 @@
 #include <foundry/ui/scene/components/Image.hpp>
 #include <foundry/ui/scene/components/Stack.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
+#include <foundry/ui/screens/MenuEvents.hpp>
 
 #include <algorithm>
 #include <array>
@@ -181,6 +182,11 @@ namespace foundry::ui::screens
         /// Timeline for the heading flash followed by the setup rows.
         constexpr TextAnimTimeline OptionsText = { 99.f, 46.f, 11.f, 4.f, { OptionsTopMarkerPath, OptionsRightMarkerPath }, true };
 
+        /// OperatorProfile TextAnim (61) reveals rank on frame 43 and the remaining lines from 49.
+        constexpr TextAnimTimeline StatisticsText = { 100.f, 43.f, 11.f, 4.f, { OptionsTopMarkerPath, OptionsRightMarkerPath }, true };
+        /// Difficulty TextAnim (31) starts the first row on frame 44 and the description on frame 56.
+        constexpr TextAnimTimeline DifficultyText = { 85.f, 44.f, 11.f, 0.f, { OptionsTopMarkerPath, OptionsRightMarkerPath }, true };
+
         const TextAnimTimeline* Timeline(MenuTextAnim anim) noexcept;
 
         /// Looks up the independent text duration.
@@ -205,6 +211,10 @@ namespace foundry::ui::screens
                 return &TitleMenuText;
             case MenuTextAnim::Options:
                 return &OptionsText;
+            case MenuTextAnim::Statistics:
+                return &StatisticsText;
+            case MenuTextAnim::Difficulty:
+                return &DifficultyText;
             default:
                 return nullptr;
             }
@@ -536,23 +546,7 @@ namespace foundry::ui::screens
             {
                 continue;
             }
-            title = text;
-            // Its flash, across the field, over the title's line: the box, and the squares
-            // that sweep along it.
-            titleFlash = tree.Create(fieldNode, "flash");
-            Layout& flashLayout = tree.EditLayout(titleFlash);
-            flashLayout.Height = Length::Fixed(TitleFlashHeight);
-            flashLayout.Margin.Top = FieldInset.Y - TitleFlashOver;
-            tree.EditTransform(titleFlash).Visible = false;
-            flashBox = tree.Create(titleFlash, "box");
-            tree.Add<Fill>(flashBox, Fill{ .Tint = Shaded });
-            for (NodeID& square : flashSquares)
-            {
-                square = tree.Create(titleFlash, "square");
-                tree.EditLayout(square).Width = Length::Fixed(FlashSquareWidth);
-                tree.Add<Fill>(square, Fill{ .Tint = Shaded });
-                tree.EditTransform(square).Pivot = { 0.5f, 0.5f };
-            }
+            title = MakeHeading(fieldNode, text);
         }
 
         // The rows' labels start where the prompts' do.
@@ -563,12 +557,15 @@ namespace foundry::ui::screens
         rowsNode = tree.Create(rowsView, "rows");
         // On the focused row, the selector: from the page's edge, the ruler's rail's back,
         // where its left line starts, to the screen's edge.
-        selector = tree.Create(rowsNode, "selector");
-        Layout& selectorLayout = tree.EditLayout(selector);
-        selectorLayout.Height = Length::Fixed(SelectorHeight(rowPitch));
-        const float rowsLeft = lineRuler.ContentInset + rowsIndent;
-        selectorLayout.Margin = { -rowsLeft, over, 0.f, 0.f };
-        tree.Add<ButtonSelector>(selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = boxWidth, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
+        if (!design.Rows.empty())
+        {
+            selector = tree.Create(rowsNode, "selector");
+            Layout& selectorLayout = tree.EditLayout(selector);
+            selectorLayout.Height = Length::Fixed(SelectorHeight(rowPitch));
+            const float rowsLeft = lineRuler.ContentInset + rowsIndent;
+            selectorLayout.Margin = { -rowsLeft, over, 0.f, 0.f };
+            tree.Add<ButtonSelector>(selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = boxWidth, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
+        }
         rowList = tree.Create(rowsNode, "row-list");
         Layout& listLayout = tree.EditLayout(rowList);
         listLayout.Height = Length::Fit();
@@ -577,47 +574,8 @@ namespace foundry::ui::screens
         // it, unscaled, its flash, where the selector's box would be on it.
         for (const MenuLabel& label : design.Rows)
         {
-            const NodeID row = tree.Create(rowList, "row");
-            tree.EditLayout(row).Height = Length::Fixed(rowPitch);
-            tree.EditLayout(row).Width = Length::Fixed(boxWidth - SelectorInset);
-            const NodeID clip = tree.Create(row, "clip");
-            tree.EditLayout(clip).Width = design.Values ? Length::Fixed(ValueWidth) : Length::Fit();
-            if (design.Values)
-            {
-                tree.EditLayout(clip).Margin.Left = ValueInset - SelectorInset;
-            }
-            tree.EditTransform(clip).Pivot = HighlightPivot;
-            const NodeID text = tree.Create(clip, "label");
-            Layout& textLayout = tree.EditLayout(text);
-            textLayout.Width = Length::Fit();
-            textLayout.Height = Length::Fit();
-            textLayout.Margin.Left = design.Values ? 0.f : FieldTextLeft;
-            textLayout.Align.Y = 0.5f;
-            // By its capitals, centred down the row, as the selector and flash are.
-            tree.Add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint, .Capitals = true });
-            AddLabel(text, label);
-            NodeID rightField = {};
-            NodeID value = {};
-            if (design.Values)
-            {
-                rightField = tree.Create(row, "right");
-                tree.EditLayout(rightField).Width = Length::Fixed(ValueWidth);
-                tree.EditLayout(rightField).Margin.Left = ValueInset - SelectorInset;
-                value = tree.Create(rightField, "value");
-                Layout& valueLayout = tree.EditLayout(value);
-                valueLayout.Width = Length::Fit();
-                valueLayout.Height = Length::Fit();
-                valueLayout.Align = { 1.f, 0.5f };
-                tree.Add<Text>(value, Text{ .Size = RowSize, .Tint = RowTint, .Capitals = true });
-                AddLabel(value, MenuLabel::Literal({}));
-            }
-            const NodeID strip = tree.Create(row, "flash");
-            Layout& stripLayout = tree.EditLayout(strip);
-            stripLayout.Width = Length::Fixed(boxWidth);
-            stripLayout.Margin = { -SelectorInset, over, 0.f, over };
-            tree.Add<Fill>(strip, Fill{ .Tint = Shaded });
-            tree.EditTransform(strip).Opacity = 0.f;
-            rows.push_back({ .Node = row, .Clip = clip, .Strip = strip, .Caption = text, .Right = rightField, .Value = value });
+            const auto initial = MenuLabel::Literal({});
+            AddRow(label, design.Values ? &initial : nullptr);
         }
         // The movie's PagePrepare focuses its first (SetFocusButton): highlighted, the
         // selector on it.
@@ -678,6 +636,91 @@ namespace foundry::ui::screens
         ShowTitle();
     }
 
+    MenuPageScene::Heading MenuPageScene::MakeHeading(NodeID fieldNode, NodeID text)
+    {
+        auto& tree = GetNodes();
+        Heading heading;
+        heading.Text = text;
+        // Its flash, across the field, over the title's line: the box, and the squares
+        // that sweep along it.
+        heading.Flash = tree.Create(fieldNode, "flash");
+        Layout& flashLayout = tree.EditLayout(heading.Flash);
+        flashLayout.Height = Length::Fixed(TitleFlashHeight);
+        flashLayout.Margin.Top = FieldInset.Y - TitleFlashOver;
+        tree.EditTransform(heading.Flash).Visible = false;
+        heading.Box = tree.Create(heading.Flash, "box");
+        tree.Add<Fill>(heading.Box, Fill{ .Tint = Shaded });
+        for (NodeID& square : heading.Squares)
+        {
+            square = tree.Create(heading.Flash, "square");
+            tree.EditLayout(square).Width = Length::Fixed(FlashSquareWidth);
+            tree.Add<Fill>(square, Fill{ .Tint = Shaded });
+            tree.EditTransform(square).Pivot = { 0.5f, 0.5f };
+        }
+        return heading;
+    }
+
+    void MenuPageScene::AddRow(const MenuLabel& label, const MenuLabel* initial)
+    {
+        auto& tree = GetNodes();
+        const float boxWidth = initial ? ValueBoxWidth : SelectorBox.X;
+        const float over = SelectorOver(rowPitch);
+        const NodeID row = tree.Create(rowList, "row");
+        tree.EditLayout(row).Height = Length::Fixed(rowPitch);
+        tree.EditLayout(row).Width = Length::Fixed(boxWidth - SelectorInset);
+        const NodeID clip = tree.Create(row, "clip");
+        tree.EditLayout(clip).Width = initial ? Length::Fixed(ValueWidth) : Length::Fit();
+        if (initial)
+        {
+            tree.EditLayout(clip).Margin.Left = ValueInset - SelectorInset;
+        }
+        tree.EditTransform(clip).Pivot = HighlightPivot;
+        const NodeID text = tree.Create(clip, "label");
+        Layout& textLayout = tree.EditLayout(text);
+        textLayout.Width = Length::Fit();
+        textLayout.Height = Length::Fit();
+        textLayout.Margin.Left = initial ? 0.f : FieldTextLeft;
+        textLayout.Align.Y = 0.5f;
+        // By its capitals, centred down the row, as the selector and flash are.
+        tree.Add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint, .Capitals = true });
+        AddLabel(text, label);
+        NodeID rightField = {};
+        NodeID value = {};
+        if (initial)
+        {
+            rightField = tree.Create(row, "right");
+            tree.EditLayout(rightField).Width = Length::Fixed(ValueWidth);
+            tree.EditLayout(rightField).Margin.Left = ValueInset - SelectorInset;
+            value = tree.Create(rightField, "value");
+            Layout& valueLayout = tree.EditLayout(value);
+            valueLayout.Width = Length::Fit();
+            valueLayout.Height = Length::Fit();
+            valueLayout.Align = { 1.f, 0.5f };
+            tree.Add<Text>(value, Text{ .Size = RowSize, .Tint = RowTint, .Capitals = true });
+            AddLabel(value, *initial);
+        }
+        const NodeID strip = tree.Create(row, "flash");
+        Layout& stripLayout = tree.EditLayout(strip);
+        stripLayout.Width = Length::Fixed(boxWidth);
+        stripLayout.Margin = { -SelectorInset, over, 0.f, over };
+        tree.Add<Fill>(strip, Fill{ .Tint = Shaded });
+        tree.EditTransform(strip).Opacity = 0.f;
+        rows.push_back({ .Node = row, .Clip = clip, .Strip = strip, .Caption = text, .Right = rightField, .Value = value });
+        hasFont = false;
+    }
+
+    void MenuPageScene::AddStatistic(const MenuLabel& label, const MenuLabel& value, bool emphasized)
+    {
+        AddRow(label, &value);
+        auto& tree = GetNodes();
+        auto& row = rows.back();
+        tree.Edit<Text>(row.Value)->Tint = Shaded;
+        if (emphasized)
+        {
+            tree.Edit<Text>(row.Caption)->Tint = Shaded;
+        }
+    }
+
     NodeID MenuPageScene::AddSection(Section location)
     {
         NodeTree& tree = GetNodes();
@@ -687,7 +730,11 @@ namespace foundry::ui::screens
         Layout& layout = tree.EditLayout(section);
         layout.Height = Length::Fit();
         layout.Margin.Left = tree.GetLayout(rowsView).Margin.Left + (values ? ValueInset - SelectorInset : FieldTextLeft);
-        if (location == Section::AboveRows)
+        if (location == Section::Heading)
+        {
+            layout.Margin.Left = FieldTextLeft;
+        }
+        if (location != Section::BelowRows)
         {
             tree.MoveBefore(section, rowsView);
         }
@@ -714,10 +761,27 @@ namespace foundry::ui::screens
         return node;
     }
 
+    MenuPageScene::Heading MenuPageScene::AddHeading(NodeID parent, const MenuLabel& label)
+    {
+        auto& tree = GetNodes();
+        const auto field = tree.Create(parent, "heading");
+        tree.EditLayout(field).Width = Length::Fixed(ValueWidth);
+        tree.EditLayout(field).Height = Length::Fixed(TitleFlashHeight);
+        const auto node = tree.Create(field, "text");
+        tree.EditLayout(node).Margin.Top = FieldInset.Y;
+        tree.Add<Text>(node, Text{ .Size = TitleSize, .Tint = Shaded });
+        AddLabel(node, label, true);
+        hasFont = false;
+        return MakeHeading(field, node);
+    }
+
     void MenuPageScene::ShowControls(bool visible)
     {
         NodeTree& tree = GetNodes();
-        tree.EditTransform(selector).Visible = visible;
+        if (selector)
+        {
+            tree.EditTransform(selector).Visible = visible;
+        }
         for (const auto prompt : prompts)
         {
             tree.EditTransform(prompt).Visible = visible;
@@ -900,7 +964,8 @@ namespace foundry::ui::screens
             // TextAnim shows it at once, at its frame, its flash over it.
             const TextAnimTimeline* const text = Timeline(textAnim);
             const std::size_t visibleIndex = index - std::min(index, firstRow);
-            const float since = text && textFrame < TextFrames(textAnim) ? textFrame - (text->RowsShownAt + RowsShownApart * static_cast<float>(visibleIndex)) : static_cast<float>(StripOpacity.size());
+            const auto reveal = visibleIndex + (textAnim == MenuTextAnim::Statistics && visibleIndex > 0 ? 1u : 0u);
+            const float since = text && textFrame < TextFrames(textAnim) ? textFrame - (text->RowsShownAt + RowsShownApart * static_cast<float>(reveal)) : static_cast<float>(StripOpacity.size());
             const float highlighted = HighlightOf(row.Frame);
             Transform transform = tree.GetTransform(row.Clip);
             const float alpha = row.Available ? 1.f : DisabledAlpha;
@@ -1046,10 +1111,10 @@ namespace foundry::ui::screens
         const Rect end = tree.Slot(rows[last].Strip);
         Point top = rowsOrigin + tree.Slot(rows[firstRow].Node).GetOrigin() + first.GetOrigin();
         Point bottom = rowsOrigin + tree.Slot(rows[last].Node).GetOrigin() + end.GetOrigin() + end.GetSize();
-        if (markersTraceTitle && titleFlash)
+        if (markersTraceTitle && title.Flash)
         {
-            const NodeID field = tree.Parent(titleFlash);
-            const Rect flash = tree.Slot(titleFlash);
+            const NodeID field = tree.Parent(title.Flash);
+            const Rect flash = tree.Slot(title.Flash);
             const Point flashTop = tree.Slot(field).GetOrigin() + flash.GetOrigin();
             top = { std::min(top.X, flashTop.X), flashTop.Y };
             bottom.X = std::max(bottom.X, flashTop.X + flash.Width);
@@ -1081,42 +1146,46 @@ namespace foundry::ui::screens
 
     void MenuPageScene::ShowTitle()
     {
-        if (!title)
+        const auto* text = Timeline(textAnim);
+        ShowHeading(title, text ? text->TitleShownAt : 0.f);
+    }
+
+    void MenuPageScene::ShowHeading(const Heading& heading, float at)
+    {
+        if (!heading.Text)
         {
             return;
         }
-        NodeTree& tree = GetNodes();
-        // TextAnim shows it at its frame, and plays its flash over it from there.
-        const TextAnimTimeline* const text = Timeline(textAnim);
-        const float since = text ? textFrame - text->TitleShownAt : TitleFlashFrames;
+        auto& tree = GetNodes();
+        const float since = Timeline(textAnim) ? textFrame - at : TitleFlashFrames;
         const float opacity = since >= 0.f ? 1.f : 0.f;
-        if (tree.GetTransform(title).Opacity != opacity)
+        if (tree.GetTransform(heading.Text).Opacity != opacity)
         {
-            tree.EditTransform(title).Opacity = opacity;
+            tree.EditTransform(heading.Text).Opacity = opacity;
         }
-        const bool flashing = since >= 0.f && since < TitleFlashFrames && tree.Slot(titleFlash).Width > 0.f;
-        if (tree.GetTransform(titleFlash).Visible != flashing)
+        const bool flashing = since >= 0.f && since < TitleFlashFrames && tree.Slot(heading.Flash).Width > 0.f;
+        if (tree.GetTransform(heading.Flash).Visible != flashing)
         {
-            tree.EditTransform(titleFlash).Visible = flashing;
+            tree.EditTransform(heading.Flash).Visible = flashing;
         }
         if (!flashing)
         {
             return;
         }
         const float box = HeldAt(FlashBoxOpacity, since);
-        if (tree.GetTransform(flashBox).Opacity != box)
+        if (tree.GetTransform(heading.Box).Opacity != box)
         {
-            tree.EditTransform(flashBox).Opacity = box;
+            tree.EditTransform(heading.Box).Opacity = box;
         }
         // The squares along the flash, as the clip has them along its box, gone past their
         // last key.
-        const float width = tree.Slot(titleFlash).Width;
+        const float width = tree.Slot(heading.Flash).Width;
         const float whole = std::floor(since);
         const auto index = static_cast<std::size_t>(whole);
         const float u = since - whole;
-        for (std::size_t square = 0; square < flashSquares.size(); square++)
+        for (std::size_t square = 0; square < heading.Squares.size(); square++)
         {
-            Transform transform = tree.GetTransform(flashSquares[square]);
+            Transform transform = tree.GetTransform(heading.Squares[square]);
             if (index >= FlashSquares.size())
             {
                 transform.Opacity = 0.f;
@@ -1133,15 +1202,19 @@ namespace foundry::ui::screens
                 transform.Scale = { scale, 1.f };
                 transform.Opacity = from.Opacity;
             }
-            if (tree.GetTransform(flashSquares[square]) != transform)
+            if (tree.GetTransform(heading.Squares[square]) != transform)
             {
-                tree.EditTransform(flashSquares[square]) = transform;
+                tree.EditTransform(heading.Squares[square]) = transform;
             }
         }
     }
 
     void MenuPageScene::ShowSelector()
     {
+        if (!selector)
+        {
+            return;
+        }
         NodeTree& tree = GetNodes();
         // Main's frame 29 plays it, from its next frame, until it stops open; Main's frame 30,
         // as the page is let go, sends it to its 11th, which shows nothing.
@@ -1299,6 +1372,10 @@ namespace foundry::ui::screens
                 return {};
             }
         }
+        if (!selector)
+        {
+            return {};
+        }
         const auto end = std::min(rows.size(), firstRow + GetRowsShown());
         for (auto index = firstRow; index < end; ++index)
         {
@@ -1339,7 +1416,15 @@ namespace foundry::ui::screens
         {
             shortcut = PointAt(*gesture, command);
         }
-        if (HandleInput(frontEnd, command, shortcut))
+        if (command == MenuInput::None && !shortcut)
+        {
+            HandleInput(frontEnd, command, shortcut);
+            return;
+        }
+        MenuCommand press(frontEnd, *this, command, !selector ? std::nullopt : std::optional(focus), shortcut);
+        auto& events = GetRuntime().GetEvents();
+        events.Publish(press);
+        if (press.Consumed || !frontEnd.GetRequested().empty() || HandleInput(frontEnd, command, shortcut))
         {
             return;
         }
@@ -1352,11 +1437,15 @@ namespace foundry::ui::screens
             Move(1);
             break;
         case MenuInput::Confirm:
-            Play(!rows.empty() && rows[focus].Available && Confirm(frontEnd, focus) ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
+        case MenuInput::Back: {
+            const bool back = command == MenuInput::Back;
+            const bool accepted = back ? GoBack(frontEnd) : (rows.empty() || rows[focus].Available) && Confirm(frontEnd, focus);
+            const auto sound = back ? FrontEnd::Sound::Back : FrontEnd::Sound::Proceed;
+            Play(accepted ? sound : FrontEnd::Sound::Cancel);
+            MenuActionFinished finished(press, accepted);
+            events.Publish(finished);
             break;
-        case MenuInput::Back:
-            Play(GoBack(frontEnd) ? black::FrontEnd::Sound::Back : black::FrontEnd::Sound::Cancel);
-            break;
+        }
         default:
             break;
         }
@@ -1382,6 +1471,22 @@ namespace foundry::ui::screens
 
     void MenuPageScene::Move(std::ptrdiff_t step, bool sound)
     {
+        if (!selector)
+        {
+            const auto visible = GetRowsShown();
+            if (visible && rows.size() > visible)
+            {
+                if (step > 0 && firstRow + visible < rows.size())
+                {
+                    focus = firstRow + visible;
+                }
+                else if (step < 0 && firstRow)
+                {
+                    focus = firstRow - 1;
+                }
+            }
+            return;
+        }
         auto index = focus;
         for (std::size_t tried = 1; tried < rows.size(); ++tried)
         {
@@ -1417,8 +1522,13 @@ namespace foundry::ui::screens
         {
             scrollFrom = scroll;
         }
-        focus = index;
+        const auto previous = std::exchange(focus, index);
         Highlight(rows[focus]);
+        if (sound)
+        {
+            MenuFocusChanged event(FrontEnd::Get()->GetPage(), *this, previous, focus);
+            GetRuntime().GetEvents().Publish(event);
+        }
     }
 
     void MenuPageScene::Highlight(Row& row) noexcept

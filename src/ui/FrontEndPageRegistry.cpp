@@ -9,6 +9,7 @@
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/PageEvents.hpp>
 #include <foundry/ui/PageScene.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 
@@ -255,6 +256,16 @@ namespace foundry::ui
         PageSceneMade event(level.Movie, *made);
         events.Publish(event);
         level.Shown = &static_cast<PageScene&>(scenes.Push(std::move(made)));
+        if (&level != &levels[PageLevel])
+        {
+            Opened(level);
+        }
+    }
+
+    void FrontEndPageRegistry::Opened(Level& level)
+    {
+        PageSceneOpened event(level.Movie, static_cast<std::uint32_t>(&level - levels.data()), *level.Shown);
+        events.Publish(event);
     }
 
     void FrontEndPageRegistry::Update(black::FrontEnd& frontEnd)
@@ -266,6 +277,7 @@ namespace foundry::ui
             TakeOff(page);
             Show(page, std::move(next));
             page.Shown->Prepare(frontEnd);
+            Opened(page);
         }
         // The empty movie has no PagePrepare to say the page runs.
         if (IsAlive(page.Shown) && !page.Prepared && frontEnd.PageState == PageLoaded && SameName(frontEnd.GetPage(), page.Movie))
@@ -273,6 +285,7 @@ namespace foundry::ui
             page.Prepared = true;
             page.Shown->Prepare(frontEnd);
             frontEnd.PageState = black::FrontEnd::RunningPage;
+            Opened(page);
         }
         for (const Level& level : levels)
         {
@@ -347,6 +360,8 @@ namespace foundry::ui
         {
             return;
         }
+        PageSceneLeaving event(level.Movie, static_cast<std::uint32_t>(&level - levels.data()), *shown);
+        events.Publish(event);
         if (letGo && (shown->nextScene ? shown->playingOut : shown->Release()))
         {
             leaving.push_back(shown);

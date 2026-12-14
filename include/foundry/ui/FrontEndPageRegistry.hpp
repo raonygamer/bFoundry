@@ -158,6 +158,11 @@ namespace foundry::ui
         /// @param made Initial or nested page replacing that movie.
         void Show(Level& level, std::unique_ptr<PageScene> made);
 
+        /// Announces a prepared page or a newly installed overlay.
+        ///
+        /// @param level Slot holding the scene for this visit.
+        void Opened(Level& level);
+
         /// Prepares a newly loaded page once and dispatches input to every live level.
         ///
         /// @note BLACK's empty movie lacks PagePrepare, so the registry advances PageState to RunningPage itself.

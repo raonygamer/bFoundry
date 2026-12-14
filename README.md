@@ -16,6 +16,7 @@ bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mo
   ```
 
   `display.fov` is the field of view in degrees, from 45 to 140; the console's is 70. Aiming down a sight blends back to the sight's view. The weapon in hand is drawn with the world's field of view for now.
+- **[Operator Profile](docs/front-end-pages.md#operator-profile).** View the active profile’s statistics. Mods can extend the report and listen to [page and menu events](docs/front-end-pages.md#page-and-menu-events). See [native coverage](docs/page-coverage.md) for the other screens.
 - **[Pause menu](docs/front-end-pages.md#pause-menu).** See the current mission objective, inspect progress and hints under Objectives Status, or open Options. Back and Continue resume the mission. Restart Mission and Quit ask before discarding checkpoint progress.
 - **Options from the title and pause menus.** The [native option pages](docs/front-end-pages.md#options) share a catalog with the debug tools. Left and Right adjust values. Confirm opens a child or activates an item. Back restores the previous selection. The title menu also has PROFILE for the game's storage and autosave controls.
   - GENERAL covers language, intro films and pausing when the window loses focus. INPUT covers the game's controls, mouse and keyboard, host controllers and the title's custom Xbox layout. AUDIO controls volumes, output mode and the title's soundtrack settings.

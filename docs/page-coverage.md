@@ -1,0 +1,43 @@
+# Native front end coverage
+
+The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). A movie may be present on disc even when the campaign skips it. Keep the game's routing, including the distinction between new and returning profiles. [Page registration and events](front-end-pages.md) describe how to extend a visit.
+
+## Menu pages
+
+| Movie | Screen | Native coverage |
+| --- | --- | --- |
+| PressStart | Start prompt and legal text | PressStartScene |
+| blacktitlemenu, blacktitlemenu2 | Main menus for both profile states | TitleMenuScene |
+| OperatorProfile | Name, rank and career totals | OperatorProfileScene |
+| MissionModeSelect | Mission selection with scrolling map | Apt |
+| Difficulty | Difficulty, completion and rewards | Apt |
+| ChooseDifficulty | Difficulty change warning | Apt |
+| MissionModeSelect2 | Mission information and ratings | Apt |
+| OptionsMenuXbox, PauseMenuOptionXbox | Options at title and in a mission | OptionsMenuScene |
+| ControllerSetup, SoundSetupXbox, PictureSetupXbox, ProfileOptions | Setup groups and their nested settings | OptionPageScene |
+| ControllerCustomXbox | Xbox layout editor | Native child of ControllerSetup |
+| MemCardMessage | Storage prompt and choices | Apt |
+| MemCardSlots | Profile slots | Apt |
+| CreateBlackProfile | Operator name and save | Apt |
+| VirtualKeyboard | Name entry, accents and symbols | Apt |
+| PauseMenu | Pause actions and current objective | PauseMenuScene |
+| PauseMenuObjectives | Objective status and hints | ObjectiveStatusScene |
+| ConfirmWarning | Yes and No | ConfirmScene for native requests, Apt for movie requests |
+| MissionFailed | Continue, restart and quit | Apt |
+| MissionComplete | Demo completion message | Apt |
+| ResultsEasy, ResultsScreen | Mission results | Apt |
+| Unlocks, UnlockWeapons | Rewards | Apt |
+
+## Sequences and overlays
+
+| Movie | Function | Native coverage |
+| --- | --- | --- |
+| LegalScreen, BootSequence | Initial screens | Apt |
+| IntroCredits, BlackIntroSequence | Intro films and transitions | Apt |
+| FMVPlayer, Credits | Front end film controls | Apt |
+| Loading_screen | Loading animation | LoadingScene |
+| LoadOverlayEasy, LoadOverlayHard, LoadOverlayBlack | Briefing, targets and hints | Apt |
+| ControllerDisconnected | Reconnection prompt | Apt |
+| HitRing, SniperHUD | In-level indicators | Apt |
+
+Map supplies artwork to MissionModeSelect. Common, CommonXbox, Core, CoreXbox, FEAudio, PAudio and Empty supply shared content or movie slots. They have no independent navigation.

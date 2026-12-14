@@ -43,7 +43,9 @@ namespace foundry::ui::screens
         None,
         /// Stagger the rows and trace their flashes.
         TitleMenu,
-        Options ///< Flash the heading before the rows and trace both together.
+        Options,    ///< Flash the heading before the rows and trace both together.
+        Statistics, ///< Reveal the operator heading, then its statistics.
+        Difficulty, ///< Reveal the four difficulty rows and finally the description.
     };
 
     /// Specifies the page column to the right of the ruler, from logo and text to selectable rows and footer
@@ -114,6 +116,7 @@ namespace foundry::ui::screens
         {
             AboveRows, ///< Between the heading and the first visible row.
             BelowRows, ///< Immediately after the last visible row.
+            Heading,   ///< Secondary heading aligned with the title, before other sections.
         };
 
         /// Inserts a fitted stack aligned with the row labels.
@@ -130,6 +133,43 @@ namespace foundry::ui::screens
         /// @param wrapWidth Positive wrapping width, or zero for one line.
         /// @return Text node whose literal value the page may update.
         scene::NodeID AddCaption(scene::NodeID parent, const MenuLabel& label, scene::Colour tint = Shaded, float wrapWidth = 0.f);
+
+        /// Title-face text and the flash which crosses its field.
+        struct Heading
+        {
+            scene::NodeID Text;                   ///< Caption beneath the flash.
+            scene::NodeID Flash;                  ///< Field-width overlay.
+            scene::NodeID Box;                    ///< Pulsing white rectangle.
+            std::array<scene::NodeID, 5> Squares; ///< Staggered moving strokes.
+        };
+
+        /// Adds a line in the movie's title face.
+        ///
+        /// @param parent Container positioned by the page.
+        /// @param label Localized heading or game-supplied text.
+        /// @return Heading handles for the page's own reveal timing.
+        Heading AddHeading(scene::NodeID parent, const MenuLabel& label);
+
+        /// Shows a heading on TextAnim's clock, with its moving square flash.
+        ///
+        /// @param heading Live heading belonging to this page.
+        /// @param at Frame at which the caption first appears.
+        void ShowHeading(const Heading& heading, float at);
+
+        /// Current fractional frame of the page's text animation.
+        ///
+        /// @return Final frame when animations have been skipped.
+        float GetTextFrame() const noexcept
+        {
+            return textFrame;
+        }
+
+        /// Appends a read-only pair to a page built without buttons.
+        ///
+        /// @param label Localized name.
+        /// @param value Formatted result.
+        /// @param emphasized Use white on both sides of the line.
+        void AddStatistic(const MenuLabel& label, const MenuLabel& value, bool emphasized = false);
 
         /// Shows or hides the selector and button prompts together while a page is busy.
         ///
@@ -162,7 +202,7 @@ namespace foundry::ui::screens
         /// Handles activation of a row.
         ///
         /// @param frontEnd Front end handling the action.
-        /// @param row Zero-based focused row.
+        /// @param row Zero-based focused row, or zero on an informational page without rows.
         /// @return True to play the selection sound, false for the error sound.
         virtual bool Confirm(black::FrontEnd& frontEnd, std::size_t row) = 0;
 
@@ -275,6 +315,19 @@ namespace foundry::ui::screens
         void ShowFields(const Row& row, bool selected, const scene::Transform& highlight);
         /// TextAnim's markers, around the rows shown, and the title where they trace it.
         void ShowMarkers();
+        /// Builds a field-width flash above a heading.
+        ///
+        /// @param parent Field holding the text.
+        /// @param text Heading caption.
+        /// @return Nodes used by ShowHeading.
+        Heading MakeHeading(scene::NodeID parent, scene::NodeID text);
+
+        /// Appends a row to the shared scrolling and animation layout.
+        ///
+        /// @param label Left caption.
+        /// @param value Optional initial value for a second field.
+        void AddRow(const MenuLabel& label, const MenuLabel* value);
+
         /// The title as TextAnim shows it, and its flash.
         void ShowTitle();
         /// Computes the number of rows that fit after layout.
@@ -360,11 +413,7 @@ namespace foundry::ui::screens
         float rowPitch;        ///< Vertical distance between consecutive row origins.
         MenuTextAnim textAnim; ///< Caption and row reveal sequence.
         /// Optional title text beneath the logo.
-        scene::NodeID title;
-        scene::NodeID titleFlash; ///< Overlay spanning the title field.
-        scene::NodeID flashBox;   ///< Pulsing white background in the title flash.
-        /// Five staggered strokes that cross the title field.
-        std::array<scene::NodeID, 5> flashSquares;
+        Heading title;
         MenuRulers rulerMotion; ///< Source timeline for the ruler movement.
         bool markersTraceTitle; ///< Whether marker bounds include the title flash.
         /// Milliseconds of the movie played since it opened, or since it was let go.

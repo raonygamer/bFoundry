@@ -15,6 +15,33 @@ The runtime replaces the front end's movies with native scenes, one page at a ti
 - **Take off.** A level's scene goes when another movie loads into that level. A page also goes once the front end stops (`Ready` 0). An overlay such as the loading screen stays while the game's state changes, until the empty movie is loaded into its level.
 - **Sounds.** The empty movie supplies no sound exports. `FrontEnd::RegisterMenuSounds` gives the game's `LoadSound` callback (`0x113DE0`) the active bank's scroll number and, on the title screen, the map number. It uses the game's own names from `FrontEnd::SoundNames` (`0x2AC284`).
 
+## Page and menu events
+
+Use [the movie checklist](page-coverage.md) to find each page's name. Subscribe through `GetRuntime().GetEvents()` and retain the returned subscription until the mod stops. The title thread dispatches these events synchronously. Copy values that must survive a callback. Use the page's navigation API to request a transition. Removing a live scene from a callback invalidates the current dispatch.
+
+| Event | Timing and use |
+| --- | --- |
+| [PageSceneMade](../include/foundry/ui/FrontEndPageRegistry.hpp) | Before the scene joins its level. Edit its initial nodes. |
+| [PageSceneOpened](../include/foundry/ui/PageEvents.hpp) | After page preparation or overlay installation. The scene now has the values supplied by the game. |
+| [MenuFocusChanged](../include/foundry/ui/screens/MenuEvents.hpp) | A player gesture moved to a different row. Read the previous and new display indices. |
+| [MenuCommand](../include/foundry/ui/screens/MenuEvents.hpp) | Before the standard menu handles a direction, Confirm, Back or a footer click. Set Consumed to handle it yourself. Row is empty on reports. |
+| [MenuActionFinished](../include/foundry/ui/screens/MenuEvents.hpp) | After the default Confirm or Back handler. Inspect Accepted and the destination before BLACK follows it. Custom handlers and consumed inputs skip this event. |
+| [PageSceneLeaving](../include/foundry/ui/PageEvents.hpp) | When the registry detaches a scene, including replacements and shutdown. Its closing animation can still be visible. |
+
+Each nested page gets its own lifecycle within the parent movie slot. Identify a visit by its scene during dispatch. Movie names preserve case. `black::FrontEnd::SamePage` compares them as the game does. Custom scenes outside MenuPageScene use the page lifecycle and can publish their own actions.
+
+## Operator Profile
+
+[OperatorProfileScene](../include/foundry/ui/screens/OperatorProfileScene.hpp) uses the game's formatted career statistics. Confirm and Back both return to the title. A mod can subscribe to `OperatorProfileBuilding` to edit the player heading and the ordered snapshot before the report lays out its rows. The stock IDs are `rank`, `completion`, `time`, `headshots`, `weapon`, `enemies` and `shots`. Use a mod-prefixed ID for additions.
+
+```cpp
+using namespace foundry::ui::screens;
+auto subscription = foundry::GetRuntime().GetEvents().Subscribe<OperatorProfileBuilding>([](OperatorProfileBuilding& profile)
+{
+    profile.Stats.push_back({ "example/visits", MenuLabel::Caption("example/visits"), MenuLabel::Literal("42") });
+});
+```
+
 ## Sounds
 
 Use `PageScene::Play` in a page or `black::FrontEnd::PlayCue` on the title thread. Both resolve the cue against the current sound player on each request. They skip missing players, unloaded banks and cues unavailable in Pause. The game's lower-level `FrontEnd::PlaySound` (`0x11A610`) expects the number in the loaded bank. The same number can mean different things in the two menus.
