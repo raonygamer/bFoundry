@@ -114,6 +114,15 @@ namespace foundry::ui::screens
         menu(source),
         buttons(std::move(entries))
     {
+        for (std::size_t index = 0; index < buttons.size(); ++index)
+        {
+            const auto& button = buttons[index];
+            if (button.ID == pages::ModSettings.ID && std::holds_alternative<std::monostate>(button.Action))
+            {
+                const auto* definition = GetRuntime().GetOptions().Find(button.ID);
+                SetAvailable(index, definition && definition->HasRows(menu));
+            }
+        }
     }
 
     void OptionsMenuScene::Prepare(FrontEnd& frontEnd)

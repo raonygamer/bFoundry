@@ -114,6 +114,8 @@ namespace
         OptionCatalog catalog;
         auto first = catalog.ModTab("first", "audio", "AUDIO");
         auto second = catalog.ModTab("second", "audio", "AUDIO");
+        auto* root = catalog.Find(pages::ModSettings.ID);
+        Check(root && root->IsVisible(OptionMenus::Title) && !root->HasRows(OptionMenus::Title), "empty tabs leave a visible inactive entry");
         first->Add(OptionRow::Action("TEST", []
         {
         }),
@@ -122,7 +124,10 @@ namespace
         {
         }),
                     0);
-        auto* root = catalog.Find(pages::ModSettings.ID);
+        catalog.Refresh();
+        first->Rows[0].Menus = OptionMenus::Title;
+        second->Menus = OptionMenus::Title;
+        Check(root->HasRows(OptionMenus::Title) && !root->HasRows(OptionMenus::Pause), "check both tab and row visibility");
         Check(root && root->Rows.size() == 2, "same tab name is scoped to each mod");
         OptionNavigator navigator(catalog);
         Check(navigator.Open(root) && navigator.Open(first.get()), "open the first mod");
@@ -131,7 +136,7 @@ namespace
         Check(!navigator.GetPage() && !navigator.Change(0, 0), "discard the path to a removed tab");
         Check(root->Rows.size() == 1 && root->Rows[0].GetLinked() == second.get(), "keep other contributions");
         catalog.RemoveModTabs("second");
-        Check(catalog.GetEntries().size() == 1 && !navigator.Open(root), "empty persistent entry has no destination");
+        Check(catalog.GetEntries().size() == 1 && !root->HasRows(OptionMenus::Title) && !navigator.Open(root), "empty persistent entry has no destination");
     }
 }
 

@@ -26,8 +26,10 @@ namespace foundry::ui::screens
         /// Dispatches page input capture, mapped commands and adjustment.
         ///
         /// @param frontEnd Live front end.
+        /// @param input Keyboard, pad or pointer command.
+        /// @param shortcut Clicked command after the standard prompts.
         /// @return Whether this page consumed the frame's input.
-        bool HandleInput(black::FrontEnd& frontEnd) override;
+        bool HandleInput(black::FrontEnd& frontEnd, black::MenuInput input, std::optional<std::size_t> shortcut) override;
 
         /// Selects a link, opens details or invokes a row.
         ///

@@ -82,46 +82,6 @@ namespace foundry::ui::scene
             return tree.World(node).Apply(tree.Slot(node).GetSize().Scaled({ 0.5f, 0.5f }));
         }
 
-        /// Tests the transformed slot and its own and ancestor clips.
-        ///
-        /// @param tree Current layout and component state.
-        /// @param node Node to test.
-        /// @param point Pointer position in canvas units.
-        /// @return False outside any bound or if a required transform cannot be inverted.
-        bool Hits(const NodeTree& tree, NodeID node, Point point) noexcept
-        {
-            Affine inverse;
-            if (!tree.World(node).Invert(inverse))
-            {
-                return false;
-            }
-            const Point local = inverse.Apply(point);
-            const Point size = tree.Slot(node).GetSize();
-            if (local.X < 0.f || local.Y < 0.f || local.X > size.X || local.Y > size.Y)
-            {
-                return false;
-            }
-            for (NodeID clipped = node; clipped; clipped = tree.Parent(clipped))
-            {
-                const std::optional<Rect>& clip = tree.GetTransform(clipped).Clip;
-                if (!clip)
-                {
-                    continue;
-                }
-                Affine into;
-                if (!tree.World(clipped).Invert(into))
-                {
-                    return false;
-                }
-                const Point at = into.Apply(point);
-                if (at.X < clip->X || at.Y < clip->Y || at.X > clip->X + clip->Width || at.Y > clip->Y + clip->Height)
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
         /// Chooses an initial focus in tree order.
         ///
         /// @param tree Current layout and component state.
@@ -144,7 +104,7 @@ namespace foundry::ui::scene
             NodeID top;
             InTreeOrder(tree, [&](NodeID node)
             {
-                if (Takes(tree, node) && Hits(tree, node, point))
+                if (Takes(tree, node) && HitTest(tree, node, point))
                 {
                     top = node;
                 }
@@ -229,6 +189,44 @@ namespace foundry::ui::scene
             { MenuAction::Left, { -1.f, 0.f }, &Selectable::Left },
             { MenuAction::Right, { 1.f, 0.f }, &Selectable::Right },
         } };
+    }
+
+    bool HitTest(const NodeTree& tree, NodeID node, Point point) noexcept
+    {
+        if (!node || !tree.IsAlive(node) || !tree.IsShown(node) || tree.Opacity(node) <= 0.f)
+        {
+            return false;
+        }
+        Affine inverse;
+        if (!tree.World(node).Invert(inverse))
+        {
+            return false;
+        }
+        const Point local = inverse.Apply(point);
+        const Point size = tree.Slot(node).GetSize();
+        if (local.X < 0.f || local.Y < 0.f || local.X >= size.X || local.Y >= size.Y)
+        {
+            return false;
+        }
+        for (NodeID clipped = node; clipped; clipped = tree.Parent(clipped))
+        {
+            const std::optional<Rect>& clip = tree.GetTransform(clipped).Clip;
+            if (!clip)
+            {
+                continue;
+            }
+            Affine into;
+            if (!tree.World(clipped).Invert(into))
+            {
+                return false;
+            }
+            const Point at = into.Apply(point);
+            if (at.X < clip->X || at.Y < clip->Y || at.X > clip->X + clip->Width || at.Y > clip->Y + clip->Height)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     void Navigate(Scene& scene, SceneInput& input)

@@ -88,14 +88,19 @@ namespace foundry::input
 
     void MenuPointer::Update(black::FrontEnd& frontEnd)
     {
-        const bool suspendedNow = suspended && suspended();
+        const bool suspendedNow = suspended && suspended(frontEnd);
         const bool menu = IsInteractive(frontEnd.GetPage());
-        window.SetMenu(menu);
+        window.SetMenu(menu, suspendedNow);
         const std::int32_t wheel = window.TakeWheel();
         bool buttonDown = false;
-        const std::optional<std::array<float, 2>> pointer = menu && !suspendedNow ? window.Visible(buttonDown) : std::nullopt;
+        const std::optional<std::array<float, 2>> pointer = menu ? window.Visible(buttonDown) : std::nullopt;
         const bool click = buttonDown && !down;
         down = buttonDown;
+        if (suspendedNow)
+        {
+            navigation.Reset();
+            return;
+        }
         if (pointer && frontEnd.WaitingForStart != 0 && click)
         {
             pad.TapConfirm();

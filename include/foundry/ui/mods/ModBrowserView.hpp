@@ -20,6 +20,22 @@ namespace foundry::ui::mods
         Restart  ///< Confirm a restart.
     };
 
+    /// Pointer targets of the browser, including controls replaced during confirmation.
+    enum class BrowserTarget
+    {
+        None,    ///< Outside the interactive controls.
+        List,    ///< One of the visible packages.
+        Details, ///< Description or package review.
+        Toggle,  ///< Activation shortcut or focused action.
+        Import,  ///< Package picker.
+        Restart, ///< Restart prompt.
+        Select,  ///< Advance through the list or description.
+        Confirm, ///< Activate the focused control.
+        Back,    ///< Leave the active pane.
+        Cancel,  ///< Reject a confirmation.
+        Accept   ///< Accept a confirmation.
+    };
+
     /// A keyboard and controller shortcut shared by the drawing and input paths.
     struct BrowserShortcut
     {
@@ -48,6 +64,13 @@ namespace foundry::ui::mods
         /// @param pending Whether to offer Restart.
         /// @param moved Reset the reading position for a new selection.
         void Show(const ModCatalog& catalog, std::size_t selected, bool pending, bool moved);
+        /// Resolves a canvas point against the visible controls.
+        ///
+        /// @param point Position in the scene.
+        /// @param index Receives the catalog index for a list hit.
+        /// @return The control under the pointer.
+        BrowserTarget TargetAt(scene::Point point, std::size_t& index) const;
+
         /// Tests whether the selected mod has an action or further lines to read.
         ///
         /// @return True if moving focus to the right would offer another control.
@@ -112,6 +135,8 @@ namespace foundry::ui::mods
         scene::NodeID toggle;                          ///< Immediate action shortcut.
         scene::NodeID action;                          ///< Focused action with the confirm glyph.
         scene::NodeID locked;                          ///< Reason no action is offered.
+        scene::NodeID confirm;                         ///< Confirmation prompt.
+        scene::NodeID back;                            ///< Return prompt.
         scene::NodeID select;                          ///< Directional prompt for changing the selection.
         scene::NodeID scroll;                          ///< Directional prompt for reading further.
         scene::NodeID cancel;                          ///< Safe initial action in a confirmation.

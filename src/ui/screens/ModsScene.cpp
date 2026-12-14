@@ -15,6 +15,7 @@ namespace foundry::ui::screens
         using black::FrontEnd;
         using black::MenuInput;
         using mods::BrowserFocus;
+        using mods::BrowserTarget;
         using mods::ModBrowserView;
 
         constexpr float FadeMilliseconds = 250.f; ///< Browser transition at normal menu speed.
@@ -80,8 +81,12 @@ namespace foundry::ui::screens
         Play(FrontEnd::Sound::Expand);
     }
 
-    void ModsScene::Update(const scene::FrameTime& time, scene::SceneInput&)
+    void ModsScene::Update(const scene::FrameTime& time, scene::SceneInput& input)
     {
+        if (!leaving && opacity > 0.f)
+        {
+            SamplePointer(input);
+        }
         const float step = interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) / FadeMilliseconds : 1.f;
         const float next = std::clamp(opacity + (leaving ? -step : step), 0.f, 1.f);
         if (opacity != next)
@@ -124,10 +129,17 @@ namespace foundry::ui::screens
             return;
         }
         auto& runtime = GetRuntime();
-        const auto [toggle, importPressed, restart] = Pressed();
+        auto shortcuts = Pressed();
+        const auto gesture = TakePointer();
+        MenuInput command = frontEnd.Input;
+        if (gesture && command == MenuInput::None && runtime.GetMods().GetRevision() == revision && std::ranges::none_of(shortcuts, std::identity{}))
+        {
+            command = PointAt(*gesture, shortcuts);
+        }
+        const auto [toggle, importPressed, restart] = shortcuts;
         if (focus == BrowserFocus::Restart || focus == BrowserFocus::Import)
         {
-            Confirm(frontEnd.Input);
+            Confirm(command);
             return;
         }
 
@@ -159,8 +171,84 @@ namespace foundry::ui::screens
         }
         else
         {
-            Navigate(frontEnd.Input);
+            Navigate(command);
         }
+    }
+
+    MenuInput ModsScene::PointAt(const Pointer& gesture, std::array<bool, 3>& pressed)
+    {
+        std::size_t index = 0;
+        const auto target = view.TargetAt(gesture.Position, index);
+        const bool dialog = focus == BrowserFocus::Restart || focus == BrowserFocus::Import;
+        if (gesture.Wheel)
+        {
+            if (dialog)
+            {
+                return gesture.Wheel > 0 ? MenuInput::Left : MenuInput::Right;
+            }
+            const bool details = target == BrowserTarget::Details && view.HasActions();
+            const auto next = details ? BrowserFocus::Actions : BrowserFocus::List;
+            if (focus != next)
+            {
+                focus = next;
+                view.Focus(focus);
+            }
+            return gesture.Wheel > 0 ? MenuInput::Up : MenuInput::Down;
+        }
+        if (target == BrowserTarget::List && index < catalog.GetEntries().size())
+        {
+            if (focus == BrowserFocus::Actions)
+            {
+                if (!gesture.Clicked)
+                {
+                    return MenuInput::None;
+                }
+                focus = BrowserFocus::List;
+                view.Focus(focus);
+            }
+            if (selected != index)
+            {
+                SelectMod(index);
+            }
+            return gesture.Clicked && view.HasActions() ? MenuInput::Confirm : MenuInput::None;
+        }
+        if (target == BrowserTarget::Cancel || target == BrowserTarget::Accept)
+        {
+            Confirm(target == BrowserTarget::Accept ? MenuInput::Down : MenuInput::Up);
+            return gesture.Clicked ? MenuInput::Confirm : MenuInput::None;
+        }
+        if (!gesture.Clicked)
+        {
+            return MenuInput::None;
+        }
+        switch (target)
+        {
+        case BrowserTarget::Select:
+            return MenuInput::Down;
+        case BrowserTarget::Confirm:
+            return MenuInput::Confirm;
+        case BrowserTarget::Back:
+            return MenuInput::Back;
+        case BrowserTarget::Toggle:
+            pressed[0] = true;
+            break;
+        case BrowserTarget::Import:
+            pressed[1] = true;
+            break;
+        case BrowserTarget::Restart:
+            pressed[2] = true;
+            break;
+        default:
+            break;
+        }
+        return MenuInput::None;
+    }
+
+    void ModsScene::SelectMod(std::size_t index)
+    {
+        selected = index;
+        view.Show(catalog, selected, pending, true);
+        Play(FrontEnd::Sound::Scroll);
     }
 
     void ModsScene::Navigate(MenuInput command)
@@ -182,9 +270,7 @@ namespace foundry::ui::screens
             const auto count = catalog.GetEntries().size();
             if (count > 1)
             {
-                selected = (selected + (forward ? 1 : count - 1)) % count;
-                view.Show(catalog, selected, pending, true);
-                Play(FrontEnd::Sound::Scroll);
+                SelectMod((selected + (forward ? 1 : count - 1)) % count);
             }
             break;
         }

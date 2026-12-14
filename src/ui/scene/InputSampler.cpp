@@ -153,6 +153,10 @@ namespace foundry::ui::scene
         {
             sampled.wheel = controls->GetWindow().TakeWheel(true);
             sampled.keyboard = controls->GetDevice().IsKeyboardActive();
+            if (controls->GetWindow().IsInputReserved())
+            {
+                sampled.ConsumePointer();
+            }
         }
 
         anythingHeld = heldKeys.any() || leftHeld || std::ranges::any_of(heldActions, [](bool value)

@@ -6,6 +6,7 @@
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
+#include <foundry/ui/scene/Navigation.hpp>
 #include <foundry/ui/scene/blueprints/ButtonPromptBlueprint.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
 #include <foundry/ui/scene/components/Fill.hpp>
@@ -99,7 +100,7 @@ namespace foundry::ui::screens
         constexpr float ValueBoxWidth = 372.f;
         constexpr float ValueInset = 10.f;     ///< Clear space inside each end of a two-column selector.
         constexpr float ValueGap = 12.f;       ///< Minimum gap between a label and its value.
-        constexpr float DisabledAlpha = 0.42f; ///< Unavailable controls stay legible when selected.
+        constexpr float DisabledAlpha = 0.42f; ///< Opacity of unavailable controls and prompts.
         constexpr float ScrollSpeed = 46.f;    ///< Long captions roll by this many menu units per second.
         constexpr float ScrollPause = 0.85f;   ///< Time to read the start and end of an overflowing field.
 
@@ -575,6 +576,7 @@ namespace foundry::ui::screens
         {
             const NodeID row = tree.Create(rowList, "row");
             tree.EditLayout(row).Height = Length::Fixed(rowPitch);
+            tree.EditLayout(row).Width = Length::Fixed(boxWidth - SelectorInset);
             const NodeID clip = tree.Create(row, "clip");
             tree.EditLayout(clip).Width = design.Values ? Length::Fixed(boxWidth - 2.f * ValueInset) : Length::Fit();
             if (design.Values)
@@ -835,8 +837,9 @@ namespace foundry::ui::screens
             transform.Opacity = since >= 0.f ? alpha : 0.f;
             transform.Scale = { 1.f + HighlightScale * highlighted, 1.f + HighlightScale * highlighted };
             // Apt adds to the colours it draws at half intensity.
-            const float add = HighlightAdd * highlighted * Shaded[0];
-            transform.Colour = { .Multiply = { 1.f - highlighted, 1.f - highlighted, 1.f - highlighted }, .Add = { add, add, add } };
+            const float ink = row.Available ? highlighted : 1.f;
+            const float add = HighlightAdd * ink * Shaded[0];
+            transform.Colour = { .Multiply = { 1.f - ink, 1.f - ink, 1.f - ink }, .Add = { add, add, add } };
             if (row.Right)
             {
                 ShowFields(row, focus == index, transform);
@@ -875,14 +878,28 @@ namespace foundry::ui::screens
         }
     }
 
-    void MenuPageScene::SetValue(std::size_t index, std::string value, bool available)
+    void MenuPageScene::SetAvailable(std::size_t index, bool available)
+    {
+        if (index >= rows.size() || rows[index].Available == available)
+        {
+            return;
+        }
+        rows[index].Available = available;
+        if (!rows[focus].Available)
+        {
+            Move(1, false);
+        }
+    }
+
+    void MenuPageScene::SetValue(std::size_t index, std::string value, bool available, bool adjustable)
     {
         if (index >= rows.size() || !rows[index].Value)
         {
             return;
         }
         Row& row = rows[index];
-        row.Available = available;
+        row.Adjustable = adjustable;
+        SetAvailable(index, available);
         NodeTree& tree = GetNodes();
         const Text* const current = std::as_const(tree).GetComponent<Text>(row.Value);
         if (current && current->Value != value)
@@ -1060,7 +1077,7 @@ namespace foundry::ui::screens
         // Main's frame 29 plays it, from its next frame, until it stops open; Main's frame 30,
         // as the page is let go, sends it to its 11th, which shows nothing.
         float frame = 0.f;
-        if (!released && !rows.empty())
+        if (!released && !rows.empty() && rows[focus].Available)
         {
             frame = std::clamp((played - OpenedAt) / FrameMilliseconds, 0.f, ButtonSelector::OpenFrame);
         }
@@ -1136,8 +1153,12 @@ namespace foundry::ui::screens
         return focus;
     }
 
-    void MenuPageScene::Update(const scene::FrameTime& time, scene::SceneInput&)
+    void MenuPageScene::Update(const scene::FrameTime& time, scene::SceneInput& input)
     {
+        if (!released)
+        {
+            SamplePointer(input);
+        }
         if (!hasFont)
         {
             SetFont();
@@ -1172,15 +1193,77 @@ namespace foundry::ui::screens
         }
     }
 
+    std::optional<std::size_t> MenuPageScene::PointAt(const Pointer& gesture, MenuInput& command)
+    {
+        if (gesture.Wheel)
+        {
+            command = gesture.Wheel > 0 ? MenuInput::Up : MenuInput::Down;
+            return {};
+        }
+        const auto& tree = GetNodes();
+        if (gesture.Clicked)
+        {
+            for (std::size_t index = 0; index < prompts.size(); ++index)
+            {
+                const auto button = prompts[index];
+                if (!HitTest(tree, button, gesture.Position) || tree.GetTransform(button).Opacity < 1.f)
+                {
+                    continue;
+                }
+                if (index >= 3)
+                {
+                    return index - 3;
+                }
+                constexpr std::array Commands = { MenuInput::Down, MenuInput::Confirm, MenuInput::Back };
+                command = Commands[index];
+                return {};
+            }
+        }
+        const auto end = std::min(rows.size(), firstRow + GetRowsShown());
+        for (auto index = firstRow; index < end; ++index)
+        {
+            const auto& row = rows[index];
+            if (row.Available && tree.Opacity(row.Clip) > 0.f && HitTest(tree, row.Node, gesture.Position))
+            {
+                SelectRow(index, true);
+                if (gesture.Clicked)
+                {
+                    command = MenuInput::Confirm;
+                    if (row.Adjustable && HitTest(tree, row.Value, gesture.Position))
+                    {
+                        const auto& clip = tree.GetTransform(row.Right).Clip;
+                        const auto& field = tree.Slot(row.Value);
+                        const float shown = clip ? std::min(clip->Width, field.Width) : field.Width;
+                        const float middle = tree.World(row.Right).Apply({ tree.Slot(row.Right).Width - shown * 0.5f, 0.f }).X;
+                        command = gesture.Position.X < middle ? MenuInput::Left : MenuInput::Right;
+                    }
+                }
+                break;
+            }
+        }
+        return {};
+    }
+
     void MenuPageScene::FrontEndUpdate(FrontEnd& frontEnd)
     {
         // The movie's Update takes input from its first frame until it is let go; once a
         // page is asked for, the front end moves on.
-        if (released || !frontEnd.GetRequested().empty() || HandleInput(frontEnd))
+        const auto gesture = TakePointer();
+        if (released || !frontEnd.GetRequested().empty())
         {
             return;
         }
-        switch (frontEnd.Input)
+        MenuInput command = frontEnd.Input;
+        std::optional<std::size_t> shortcut;
+        if (gesture && command == MenuInput::None && frontEnd.PageState == FrontEnd::RunningPage)
+        {
+            shortcut = PointAt(*gesture, command);
+        }
+        if (HandleInput(frontEnd, command, shortcut))
+        {
+            return;
+        }
+        switch (command)
         {
         case MenuInput::Up:
             Move(-1);
@@ -1189,7 +1272,7 @@ namespace foundry::ui::screens
             Move(1);
             break;
         case MenuInput::Confirm:
-            Play(!rows.empty() && Confirm(frontEnd, focus) ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
+            Play(!rows.empty() && rows[focus].Available && Confirm(frontEnd, focus) ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
             break;
         case MenuInput::Back:
             Play(GoBack(frontEnd) ? black::FrontEnd::Sound::Back : black::FrontEnd::Sound::Cancel);
@@ -1217,17 +1300,32 @@ namespace foundry::ui::screens
         return released && played >= ClosedAt;
     }
 
-    void MenuPageScene::Move(std::ptrdiff_t step)
+    void MenuPageScene::Move(std::ptrdiff_t step, bool sound)
     {
-        // A button with no neighbour does nothing (ChangeFocusButton).
-        if (rows.size() < 2)
+        auto index = focus;
+        for (std::size_t tried = 1; tried < rows.size(); ++tried)
+        {
+            index = (index + (step > 0 ? 1 : rows.size() - 1)) % rows.size();
+            if (rows[index].Available)
+            {
+                SelectRow(index, sound);
+                return;
+            }
+        }
+    }
+
+    void MenuPageScene::SelectRow(std::size_t index, bool sound)
+    {
+        if (index == focus)
         {
             return;
         }
-        const auto count = static_cast<std::ptrdiff_t>(rows.size());
         // ChangeFocusButton: the old button let go, the selector's Scan played, the selector
         // gliding from where it stands, the new button highlighted.
-        Play(black::FrontEnd::Sound::Scroll);
+        if (sound)
+        {
+            Play(black::FrontEnd::Sound::Scroll);
+        }
         focusedSeconds = 0.f;
         Unhighlight(rows[focus]);
         scanning = true;
@@ -1239,7 +1337,7 @@ namespace foundry::ui::screens
         {
             scrollFrom = scroll;
         }
-        focus = static_cast<std::size_t>((static_cast<std::ptrdiff_t>(focus) + step + count) % count);
+        focus = index;
         Highlight(rows[focus]);
     }
 

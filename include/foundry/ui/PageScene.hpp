@@ -6,6 +6,7 @@
 #include <foundry/ui/scene/Scene.hpp>
 
 #include <memory>
+#include <optional>
 
 namespace foundry::ui
 {
@@ -51,6 +52,24 @@ namespace foundry::ui
         /// Creates a nonmodal page that takes its commands through the front end.
         PageScene();
 
+        /// A pointer gesture delivered once to the next front-end update of this page.
+        struct Pointer
+        {
+            scene::Point Position; ///< Fitted canvas position.
+            std::int32_t Wheel;    ///< Signed wheel notches.
+            bool Clicked;          ///< Primary press edge.
+        };
+
+        /// Claims motion, clicks and wheel input remaining after overlays.
+        ///
+        /// @param input Current scene stack sample.
+        void SamplePointer(scene::SceneInput& input);
+
+        /// Retrieves the gesture awaiting dispatch on the title thread.
+        ///
+        /// @return Empty after consumption, on release or without new activity.
+        std::optional<Pointer> TakePointer();
+
         /// Queues a native child or parent on the same movie level after this page plays out.
         ///
         /// @param replacement Scene to prepare on the next visit to the level.
@@ -73,6 +92,7 @@ namespace foundry::ui
     private:
         friend class FrontEndPageRegistry;
 
+        std::optional<Pointer> pointer;       ///< Mouse input awaiting the next page tick.
         std::unique_ptr<PageScene> nextScene; ///< Discarded with this page if the game leaves the movie first.
         bool playingOut = false;              ///< Whether the next scene must wait for release.
     };

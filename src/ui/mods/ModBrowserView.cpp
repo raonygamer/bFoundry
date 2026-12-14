@@ -5,6 +5,7 @@
 #include <foundry/text/UTF8.hpp>
 #include <foundry/ui/MenuFont.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
+#include <foundry/ui/scene/Navigation.hpp>
 #include <foundry/ui/scene/blueprints/ButtonPromptBlueprint.hpp>
 #include <foundry/ui/scene/components/Fill.hpp>
 #include <foundry/ui/scene/components/Stack.hpp>
@@ -23,15 +24,17 @@ namespace foundry::ui::mods
         using screens::Shaded;
         using screens::ShadedFromARGB;
 
+        constexpr float ActionWidth = 180.f;                   ///< Clickable extent of a highlighted command.
         constexpr float HeadingHeight = 67.f;                  ///< Space above the first mod and its description.
-        constexpr float RowHeight = 27.f;                      ///< List and command pitch.
+        constexpr float RowHeight = 25.f;                      ///< List row pitch.
+        constexpr float PromptPitch = 22.f;                    ///< Footer spacing shared with the options pages.
         constexpr float LineHeight = 20.f;                     ///< Spacing in the details pane.
         constexpr float NameSize = 15.f;                       ///< Menu font for names and primary commands.
         constexpr float DetailSize = 12.5f;                    ///< Supporting text size.
         constexpr Colour Selection = RGBA(0, 0, 0, 127);       ///< Stable highlight behind the entire slot.
         constexpr Colour Muted = ShadedFromARGB(0xFF6F917C);   ///< Inactive menu text.
-        constexpr Colour Accent = ShadedFromARGB(0xFFCAE6D4);  ///< Heading and secondary prompts.
-        constexpr Colour Origin = ShadedFromARGB(0xFFB9DCEF);  ///< Install source.
+        constexpr Colour Accent = ShadedFromARGB(0xFFB2CBB9);  ///< Heading and secondary prompts.
+        constexpr Colour Origin = ShadedFromARGB(0xFF8CB199);  ///< Install source.
         constexpr Colour Warning = ShadedFromARGB(0xFFFFD560); ///< Restart and dependency notices.
 
         /// Creates a fixed-height slot spanning the containing column.
@@ -71,7 +74,7 @@ namespace foundry::ui::mods
         NodeID Prompt(NodeTree& tree, NodeID parent, ButtonPromptBlueprint blueprint)
         {
             blueprint.Tint = Shaded;
-            blueprint.Size = 13.5f;
+            blueprint.Size = NameSize;
             const NodeID node = blueprint.Construct(tree, parent);
             tree.EditLayout(node).Align.Y = 0.5f;
             tree.Edit<Text>(tree.Find(node, "label"))->Font = GetMenuFont().GetAddress();
@@ -100,7 +103,7 @@ namespace foundry::ui::mods
         NodeID Highlight(NodeTree& tree, NodeID parent)
         {
             const NodeID box = tree.Create(parent, "selection");
-            tree.EditLayout(box).Width = Length::Fixed(180.f);
+            tree.EditLayout(parent).Width = Length::Fixed(ActionWidth);
             tree.EditLayout(box).Margin.Left = -6.f;
             tree.Add<Fill>(box, Fill{ .Tint = Selection });
             return box;
@@ -148,18 +151,18 @@ namespace foundry::ui::mods
         tree.Add<Fill>(tree.Create(root, "backdrop"), Fill{ .Tint = screens::Ruler(RulerType::Line).Curtain });
 
         const NodeID content = tree.Create(root, "browser");
-        tree.EditLayout(content).Padding = { 36.f, 28.f, 36.f, 16.f };
-        constexpr float MinHeight = HeadingHeight + Lines * LineHeight + 5.f * RowHeight;
+        tree.EditLayout(content).Padding = { 44.f, 34.f, 44.f, 26.f };
+        constexpr float MinHeight = HeadingHeight + Lines * LineHeight + 5.f * PromptPitch + 16.f;
         tree.Add<CanvasScaler>(content, CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { 560.f, MinHeight } });
         const NodeID columns = tree.Create(content, "columns");
-        tree.Add<Stack>(columns, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 24.f });
+        tree.Add<Stack>(columns, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 26.f });
         const NodeID left = tree.Create(columns, "installed");
-        tree.EditLayout(left).Width = Length::Fraction(0.45f);
         tree.Add<Stack>(left, Stack{});
         const NodeID header = Slot(tree, left, "header", HeadingHeight);
-        const NodeID title = Label(tree, header, 28.f, Accent);
+        const NodeID title = Label(tree, header, 30.f, Shaded);
         auto& heading = *tree.Edit<Text>(title);
         heading.Value = Caption("MODS");
+        heading.Font = GetBigFont().GetAddress();
         heading.Align.Y = 0.2f;
         position = Label(tree, header, DetailSize, Muted);
         tree.Edit<Text>(position)->Align = { 1.f, 0.25f };
@@ -176,9 +179,14 @@ namespace foundry::ui::mods
             tree.EditLayout(row.State).Width = Length::Fit();
         }
         tree.Create(left, "space");
-        import = Prompt(tree, Slot(tree, left, "import", RowHeight), Shortcut(Import, Caption("IMPORT")));
-        message = Label(tree, Slot(tree, left, "result", RowHeight), 11.f, Accent);
-        notice = Label(tree, Slot(tree, left, "warning", RowHeight), 11.f, Warning);
+        import = Prompt(tree, Slot(tree, left, "import", PromptPitch), Shortcut(Import, Caption("IMPORT")));
+        message = Label(tree, Slot(tree, left, "result", PromptPitch), 11.f, Accent);
+        notice = Label(tree, Slot(tree, left, "warning", PromptPitch), 11.f, Warning);
+
+        const NodeID divider = tree.Create(columns, "divider");
+        tree.EditLayout(divider).Width = Length::Fixed(1.f);
+        tree.EditLayout(divider).Margin = { 0.f, HeadingHeight, 0.f, PromptPitch };
+        tree.Add<Fill>(divider, Fill{ .Tint = ShadedFromARGB(0x386F917C) });
 
         pane = tree.Create(columns, "details");
         tree.EditLayout(pane).Margin.Top = HeadingHeight;
@@ -188,14 +196,14 @@ namespace foundry::ui::mods
             line = Label(tree, Slot(tree, pane, "line", LineHeight), DetailSize, Shaded);
         }
         tree.Create(pane, "space");
-        const NodeID primary = Slot(tree, pane, "action", RowHeight);
+        const NodeID primary = Slot(tree, pane, "action", PromptPitch);
         toggle = Prompt(tree, primary, Shortcut(Toggle, {}));
         action = tree.Create(primary, "focused");
         Highlight(tree, action);
         Prompt(tree, action, ButtonPromptBlueprint::Confirm({}));
         locked = Label(tree, primary, 13.5f, Muted);
 
-        const NodeID navigation = Slot(tree, pane, "navigation", RowHeight);
+        const NodeID navigation = Slot(tree, pane, "navigation", PromptPitch);
         select = Prompt(tree, navigation, ButtonPromptBlueprint::Select({}));
         scroll = Prompt(tree, navigation, ButtonPromptBlueprint::Select(Caption("SCROLL")));
         const auto choice = [&](NodeID parent, std::string_view name)
@@ -207,9 +215,9 @@ namespace foundry::ui::mods
         };
         cancel = choice(primary, "cancel");
         accept = choice(navigation, "accept");
-        const NodeID confirm = Prompt(tree, Slot(tree, pane, "confirm", RowHeight), ButtonPromptBlueprint::Confirm({}));
-        const NodeID back = Prompt(tree, Slot(tree, pane, "back", RowHeight), ButtonPromptBlueprint::Back({}));
-        restart = Prompt(tree, Slot(tree, pane, "restart", RowHeight), Shortcut(Restart, Caption("RESTART GAME")));
+        confirm = Prompt(tree, Slot(tree, pane, "confirm", PromptPitch), ButtonPromptBlueprint::Confirm({}));
+        back = Prompt(tree, Slot(tree, pane, "back", PromptPitch), ButtonPromptBlueprint::Back({}));
+        restart = Prompt(tree, Slot(tree, pane, "restart", PromptPitch), Shortcut(Restart, Caption("RESTART GAME")));
         labels = { screens::GameStringText(tree.Find(select, "label"), "$FE_SELECT"), screens::GameStringText(tree.Find(confirm, "label"), "$FE_CONFIRM"), screens::GameStringText(tree.Find(back, "label"), "$FE_BACK") };
     }
 
@@ -234,6 +242,7 @@ namespace foundry::ui::mods
             Text& name = *tree.Edit<Text>(row.Name);
             Text& state = *tree.Edit<Text>(row.State);
             name.Tint = chosen ? Shaded : Muted;
+            state.Tint = name.Tint;
             name.Size = chosen ? NameSize * 1.1f : NameSize;
             if (slot < count)
             {
@@ -276,6 +285,59 @@ namespace foundry::ui::mods
         constexpr std::string_view Ellipsis = "...";
         name.Value = Prefix(row.FullName, *metrics, name, space - metrics->Width(Ellipsis, name.Size, name.Font));
         name.Value += Ellipsis;
+    }
+
+    BrowserTarget ModBrowserView::TargetAt(Point point, std::size_t& index) const
+    {
+        const auto hits = [&](NodeID node)
+        {
+            return HitTest(tree, node, point);
+        };
+        if (hits(confirm))
+        {
+            return BrowserTarget::Confirm;
+        }
+        if (hits(back))
+        {
+            return BrowserTarget::Back;
+        }
+        if (focus == BrowserFocus::Import || focus == BrowserFocus::Restart)
+        {
+            if (hits(cancel))
+            {
+                return BrowserTarget::Cancel;
+            }
+            if (hits(accept))
+            {
+                return BrowserTarget::Accept;
+            }
+            return hits(pane) ? BrowserTarget::Details : BrowserTarget::None;
+        }
+        if (hits(import))
+        {
+            return BrowserTarget::Import;
+        }
+        if (hits(restart))
+        {
+            return BrowserTarget::Restart;
+        }
+        if (hits(toggle) || hits(action))
+        {
+            return BrowserTarget::Toggle;
+        }
+        if (hits(select) || hits(scroll))
+        {
+            return BrowserTarget::Select;
+        }
+        for (std::size_t slot = 0; slot < Rows; ++slot)
+        {
+            if (hits(tree.Parent(rows[slot].Box)))
+            {
+                index = first + slot;
+                return BrowserTarget::List;
+            }
+        }
+        return hits(pane) ? BrowserTarget::Details : BrowserTarget::None;
     }
 
     bool ModBrowserView::HasActions() const noexcept
@@ -385,7 +447,7 @@ namespace foundry::ui::mods
             auto& field = *tree.Edit<Text>(details[index]);
             field.Value.clear();
             field.Size = DetailSize;
-            field.Tint = Shaded;
+            field.Tint = Accent;
             if (dialog && !index)
             {
                 field.Value = Caption(focus == BrowserFocus::Import ? "APPLY PACKAGE CHANGES?" : "RESTART THE GAME NOW?");
@@ -408,7 +470,7 @@ namespace foundry::ui::mods
                     {
                     case ModDetail::Kind::Heading:
                         field.Size = NameSize;
-                        field.Tint = Accent;
+                        field.Tint = Shaded;
                         break;
                     case ModDetail::Kind::Source:
                         field.Tint = Origin;

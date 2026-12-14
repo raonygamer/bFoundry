@@ -76,6 +76,10 @@ A nested page calls PageScene::Follow to play out the outgoing scene before pres
 
 Use Left and Right for adjustments and Confirm for a link, action or forward step. Apply and Defaults use the current bindings, initially F and R on a keyboard. If a mod supplies a detail page with OptionRow::SetDetails, the selected row offers Settings on the Apply binding. The Xbox layout editor uses the second command for Undo Changes. It uses the game's own checks for duplicate and missing assignments. A preset takes effect immediately. Apply writes a valid edited layout to the custom slot. Back discards unapplied button changes.
 
+On the native title, confirmation and options pages, moving the mouse focuses an available row. Click a caption to confirm, or click the left or right half of an adjustable value to step it down or up. The wheel moves the selection. Right-click goes back. Visible footer commands, including Apply and Defaults, accept clicks. A binding capture takes priority over menu navigation.
+
+MOD SETTINGS stays visible in both Options menus. It is gray and skipped by directional navigation, the wheel and pointer hits when no tab has content for that menu. A title-only contribution does not enable the entry during a mission.
+
 ### Mods browser
 
 [ModsScene](../include/foundry/ui/screens/ModsScene.hpp) is a standalone PageScene. Both Options roots open it in the current movie slot. Its [view](../include/foundry/ui/mods/ModBrowserView.hpp) uses one full-screen curtain, eight reusable list rows and a separately scrollable details pane. The list keeps the same selection box when focus moves to the right. Package updates preserve selection by UUID.
@@ -88,6 +92,8 @@ Use Left and Right for adjustments and Confirm for a link, action or forward ste
 | Toggle selected mod | T | Y | Triangle |
 | Import a .bmod or .bpack | I | X | Square |
 | Review a pending restart | R | RB | R1 |
+
+Hover a package to preview its details. Click the row to focus its actions, or click the toggle shortcut directly. While actions have focus, the selection stays put until you click a different row, scroll the list or go back. Wheel over the right pane to read a long description or page through an import review. Click Cancel or the affirmative choice in the review to finish it.
 
 The right pane shows the current status, package origin, version, author, description and dependency information. Protected entries omit the ON/OFF value and toggle. Restart and package changes open with Cancel selected. Use Left and Right to page through a long package review and Up and Down to choose an action. Back cancels the request.
 

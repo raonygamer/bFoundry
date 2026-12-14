@@ -123,8 +123,9 @@ namespace foundry::ui::screens
                 continue;
             }
             const auto& source = definition.Rows[indices[row]];
-            const bool enabled = source.IsAvailable();
-            SetValue(row, enabled ? texts.Caption(source.GetValue(), true) : std::string(), enabled);
+            const auto* linked = source.GetLinked();
+            const bool enabled = source.IsAvailable() && (!linked || linked->HasRows(visit->Menu));
+            SetValue(row, enabled ? texts.Caption(source.GetValue(), true) : std::string(), enabled, source.CanStep());
         }
         // Commands follow SELECT, CONFIRM and BACK.
         std::size_t prompt = 3;
@@ -145,7 +146,7 @@ namespace foundry::ui::screens
         }
     }
 
-    bool OptionPageScene::HandleInput(FrontEnd& frontEnd)
+    bool OptionPageScene::HandleInput(FrontEnd& frontEnd, MenuInput input, std::optional<std::size_t> shortcut)
     {
         if (!visit || frontEnd.PageState != FrontEnd::RunningPage)
         {
@@ -158,15 +159,22 @@ namespace foundry::ui::screens
             return GoBack(frontEnd);
         }
         const auto row = GetFocus();
-        const bool captured = row < indices.size() && indices[row] < definition->Rows.size() && navigator.Command(indices[row], frontEnd.Input);
+        const bool captured = row < indices.size() && indices[row] < definition->Rows.size() && navigator.Command(indices[row], input);
         bool consumed = captured;
+        std::size_t prompt = 0;
         if (auto* bindings = GetRuntime().GetFeatures().GetOptionPrompts())
         {
             for (std::size_t index = 0; index < held.size(); ++index)
             {
                 const auto command = static_cast<OptionCommand>(index);
                 const bool down = bindings->Held(command);
-                const bool pressed = down && !held[index];
+                const bool shown = definition->Actions[index].Run || (command == OptionCommand::Apply && visit->Details);
+                const bool clicked = shown && shortcut == prompt;
+                if (shown)
+                {
+                    ++prompt;
+                }
+                const bool pressed = clicked || (down && !held[index]);
                 held[index] = down;
                 if (consumed || !pressed)
                 {
@@ -184,9 +192,9 @@ namespace foundry::ui::screens
                 }
             }
         }
-        if (!consumed && (frontEnd.Input == MenuInput::Left || frontEnd.Input == MenuInput::Right))
+        if (!consumed && (input == MenuInput::Left || input == MenuInput::Right))
         {
-            Play(Change(frontEnd.Input == MenuInput::Left ? -1 : 1) ? FrontEnd::Sound::Scroll : FrontEnd::Sound::Cancel);
+            Play(Change(input == MenuInput::Left ? -1 : 1) ? FrontEnd::Sound::Scroll : FrontEnd::Sound::Cancel);
             consumed = true;
         }
         if (visit && visit->Navigator.GetPage() == definition)

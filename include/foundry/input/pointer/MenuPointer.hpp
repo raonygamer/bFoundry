@@ -40,8 +40,8 @@ namespace foundry::input
 
         /// Installs a navigation guard before the title runs.
         ///
-        /// @param shouldSuspend Predicate yielding pointer ownership to a full-screen scene while true.
-        void SetSuspended(std::function<bool()> shouldSuspend)
+        /// @param shouldSuspend Predicate yielding pointer ownership to a scene while true.
+        void SetSuspended(std::function<bool(const black::FrontEnd&)> shouldSuspend)
         {
             suspended = std::move(shouldSuspend);
         }
@@ -60,11 +60,11 @@ namespace foundry::input
         /// @param frontEnd Active page receiving generated commands.
         void Update(black::FrontEnd& frontEnd);
 
-        DesktopWindow& window;            ///< Borrowed source of pointer and wheel input.
-        KeyboardPad& pad;                 ///< Synthesizes confirmation on pages waiting for a press.
-        ui::ClipGeometry geometry;        ///< Resolves the visible bounds of the page's clips.
-        ui::PointerNavigation navigation; ///< Maintains hover and click state across updates.
-        std::function<bool()> suspended;  ///< Optional guard for full-screen scenes.
-        bool down = false;                ///< Previous primary button state for click detection.
+        DesktopWindow& window;                                 ///< Borrowed source of pointer and wheel input.
+        KeyboardPad& pad;                                      ///< Synthesizes confirmation on pages waiting for a press.
+        ui::ClipGeometry geometry;                             ///< Resolves the visible bounds of the page's clips.
+        ui::PointerNavigation navigation;                      ///< Maintains hover and click state across updates.
+        std::function<bool(const black::FrontEnd&)> suspended; ///< Optional guard for native pages and modal scenes.
+        bool down = false;                                     ///< Previous primary button state for click detection.
     };
 }

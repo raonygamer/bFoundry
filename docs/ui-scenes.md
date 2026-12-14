@@ -255,6 +255,8 @@ A canvas scaler's `FollowsUIScale` says whether UI SCALE grows or shrinks its un
 
 ## Focus and pointer
 
+[HitTest](../include/foundry/ui/scene/Navigation.hpp) checks a canvas point against a live node's arranged slot, its transforms and every enclosing clip. It skips hidden and fully transparent targets. Use it for custom controls that manage their own selection. A front-end [PageScene](../include/foundry/ui/PageScene.hpp) can call SamplePointer in Update and TakePointer in FrontEndUpdate to handle each gesture once alongside game commands. Overlays receive input first. The original movie pointer defers to the native page while it is shown, except when BLACK is listening for the initial Start press.
+
 The scene holds the focus, on at most one node with a `Selectable`: `GetFocused()`, and `Focus(node)`, which runs the one it leaves's `OnBlur` and the one it takes's `OnFocus`. After each scene's update, on what input it left for the scenes below (so that a scene's update can take a direction or Confirm for itself first), the stack lays the scene's tree out where it changed and moves the focus:
 
 - **Back** goes to the scene's `Back()`, and is taken where it returns true; a scene returns false unless it overrides it.

@@ -272,8 +272,7 @@ namespace foundry::ui::options
         std::array<OptionAction, 2> Actions;
         /// Where its entry is, as a page of the catalog's.
         OptionMenus Menus = OptionMenus::Both;
-        /// Keeps an empty entry or link visible, as for MOD SETTINGS and its tabs. Choosing it while empty plays
-        /// the game's error sound.
+        /// Keeps an empty entry visible, including MOD SETTINGS before the first contribution.
         bool Persistent = false;
         /// Entry priority, with lower values first and ties in registration order.
         std::int32_t Order = 0;
@@ -283,6 +282,12 @@ namespace foundry::ui::options
         /// @param menu Active front end.
         /// @return True for persistent pages or pages with at least one visible row.
         bool IsVisible(OptionMenus menu) const noexcept;
+
+        /// Checks whether the page contains a visible setting or a populated tab.
+        ///
+        /// @param menu Active front end.
+        /// @return True if the page offers content in this menu, independent of persistence.
+        bool HasRows(OptionMenus menu) const noexcept;
 
         /// Inserts a row after existing rows at the same priority.
         ///

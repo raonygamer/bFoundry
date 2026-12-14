@@ -112,7 +112,7 @@ namespace foundry::ui::screens
         /// Refreshes labels, applies the current movie poses and advances the page clocks.
         ///
         /// @param time Frame timing from the scene stack.
-        /// @param input Unused stack input. The front end supplies page commands.
+        /// @param input Remaining mouse gestures after overlays.
         void Update(const scene::FrameTime& time, scene::SceneInput& input) override;
         /// Handles activation of a row.
         ///
@@ -137,18 +137,27 @@ namespace foundry::ui::screens
         /// Offers input to capture and adjustment handlers before ordinary navigation.
         ///
         /// @param frontEnd Live front end including the current command.
+        /// @param input Command from the active keyboard, pad or pointer.
+        /// @param shortcut Clicked command index following Select, Confirm and Back.
         /// @return True to consume the update including a frame without a directional press.
-        virtual bool HandleInput(black::FrontEnd&)
+        virtual bool HandleInput(black::FrontEnd&, black::MenuInput, std::optional<std::size_t>)
         {
             return false;
         }
+
+        /// Changes whether a row accepts focus, moving off a disabled selection.
+        ///
+        /// @param index Row in display order.
+        /// @param available Whether the row is selectable.
+        void SetAvailable(std::size_t index, bool available);
 
         /// Updates a value field and the availability of its entire row.
         ///
         /// @param index Displayed row.
         /// @param value Translated value, empty for a link.
         /// @param available Whether the row accepts input.
-        void SetValue(std::size_t index, std::string value, bool available);
+        /// @param adjustable Whether a click on the value can step it in either direction.
+        void SetValue(std::size_t index, std::string value, bool available, bool adjustable = false);
 
         /// Sets the visual availability of a footer command.
         ///
@@ -183,12 +192,13 @@ namespace foundry::ui::screens
             scene::NodeID Clip;
             /// Its flash, over it as it shows, where the selector's box would be on it.
             scene::NodeID Strip;
-            scene::NodeID Caption; ///< Text inside the left clip.
-            scene::NodeID Right;   ///< Optional right-anchored value clip.
-            scene::NodeID Value;   ///< Dynamic value inside Right.
-            bool Available = true; ///< Draw unavailable controls dimmed at either focus state.
-            float Frame = 0.f;     ///< Fractional zero-based highlight frame.
-            bool Playing = false;  ///< Whether the highlight is advancing toward a stop.
+            scene::NodeID Caption;   ///< Text inside the left clip.
+            scene::NodeID Right;     ///< Optional right-anchored value clip.
+            scene::NodeID Value;     ///< Dynamic value inside Right.
+            bool Adjustable = false; ///< Click the left or right half of the displayed value to step it.
+            bool Available = true;   ///< Draw unavailable controls dimmed at either focus state.
+            float Frame = 0.f;       ///< Fractional zero-based highlight frame.
+            bool Playing = false;    ///< Whether the highlight is advancing toward a stop.
         };
 
         /// Installs a caption and tracks the source needed for later refreshes.
@@ -233,10 +243,24 @@ namespace foundry::ui::screens
         /// @note BkMenuList's InterpSelector uses the current frame divided by the tenth frame.
         /// @return Fraction toward the destination, one when the highlight has settled. Requires a focused row.
         float GetGlide() const noexcept;
+        /// Picks a visible row or dispatches a footer click.
+        ///
+        /// @param gesture Latest page gesture.
+        /// @param command Receives the equivalent menu command, if any.
+        /// @return Optional shortcut position after the standard prompts.
+        std::optional<std::size_t> PointAt(const Pointer& gesture, black::MenuInput& command);
+
+        /// Moves directly to one enabled slot.
+        ///
+        /// @param index Target row.
+        /// @param sound Whether this move resulted from user input.
+        void SelectRow(std::size_t index, bool sound);
+
         /// Wraps focus, plays the scan and starts gliding from the current position.
         ///
         /// @param step Signed row step, normally -1 or 1.
-        void Move(std::ptrdiff_t step);
+        /// @param sound Whether this move resulted from user input.
+        void Move(std::ptrdiff_t step, bool sound = true);
         /// Runs BkMenuButton's HighLight transition toward white.
         ///
         /// @param row Newly focused row.

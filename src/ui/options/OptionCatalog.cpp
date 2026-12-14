@@ -74,10 +74,20 @@ namespace foundry::ui::options
 
     bool OptionPage::IsVisible(OptionMenus menu) const noexcept
     {
-        return (Menus == OptionMenus::Both || Menus == menu) && (Persistent || std::ranges::any_of(Rows, [menu](const OptionRow& row)
+        return (Menus == OptionMenus::Both || Menus == menu) && (Persistent || HasRows(menu));
+    }
+
+    bool OptionPage::HasRows(OptionMenus menu) const noexcept
+    {
+        const auto visible = [menu](const OptionRow& row)
         {
             return row.IsVisible(menu);
-        }));
+        };
+        return std::ranges::any_of(Rows, [&](const OptionRow& row)
+        {
+            const OptionPage* const page = row.GetLinked();
+            return visible(row) && (!page || std::ranges::any_of(page->Rows, visible));
+        });
     }
 
     void OptionRow::SetAvailable(std::function<bool()> availability)

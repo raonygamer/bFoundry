@@ -68,7 +68,8 @@ namespace foundry::input
         /// Refreshes menu activity and drops relative motion when entering a menu.
         ///
         /// @param inMenu Whether the current page takes menu input.
-        void SetMenu(bool inMenu);
+        /// @param scene Whether the scene stack owns this page's pointer.
+        void SetMenu(bool inMenu, bool scene = false);
         /// Assigns the pointer to the scene stack independently of front end updates and device prompts.
         ///
         /// @param captured Whether a modal scene owns the pointer.
@@ -124,7 +125,7 @@ namespace foundry::input
         /// @return Signed notches accumulated since the last call.
         std::int32_t TakeWheel(bool scene = false) noexcept
         {
-            return sceneCapture.load(std::memory_order_relaxed) == scene ? wheel.exchange(0, std::memory_order_relaxed) : 0;
+            return (scenePage || sceneCapture.load(std::memory_order_relaxed)) == scene ? wheel.exchange(0, std::memory_order_relaxed) : 0;
         }
 
         /// Samples the pointer for desktop-driven menus.
@@ -180,6 +181,7 @@ namespace foundry::input
         ActiveDevice& device;                     ///< Determines whether the desktop owns the visible pointer.
         DesktopKeys& keys;                        ///< Routes wheel taps and filters touchpad clicks.
         KeyboardPad& pad;                         ///< Keyboard report suspended on focus loss.
+        bool scenePage = false;                   ///< Nonmodal native page on the title thread.
         std::atomic<bool> sceneCapture = false;   ///< Scene ownership persists until explicitly released.
         bool sceneCursor = false;                 ///< Protected by the mouse polling lock.
         std::atomic<bool> reserved = false;       ///< Whether a binding capture owns pointer input.

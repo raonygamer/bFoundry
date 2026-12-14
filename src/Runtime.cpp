@@ -77,9 +77,9 @@ namespace foundry
         });
         if (input::Controls* const controls = features.GetControls())
         {
-            controls->GetMenuPointer().SetSuspended([this]
+            controls->GetMenuPointer().SetSuspended([this](const black::FrontEnd& page)
             {
-                return scenes.CapturesInput();
+                return scenes.CapturesInput() || (!page.WaitingForStart && pages.Shown());
             });
         }
         if (display::DisplaySettings* const display = features.GetDisplay())

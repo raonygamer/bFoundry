@@ -39,7 +39,7 @@ namespace foundry::ui::screens
         /// Advances the transition and refreshes the native controls.
         ///
         /// @param time Frame duration supplied by the scene stack.
-        /// @param input Unused, since the front end supplies the commands.
+        /// @param input Remaining mouse gestures after overlays.
         void Update(const scene::FrameTime& time, scene::SceneInput& input) override;
 
     private:
@@ -56,6 +56,17 @@ namespace foundry::ui::screens
         std::array<bool, 3> Pressed();
         /// Requests an activation change and updates the list in place.
         void Toggle();
+        /// Routes hover, list and detail scrolling, and visible shortcut clicks.
+        ///
+        /// @param gesture Pointer activity on this page.
+        /// @param pressed Shortcut edges, including any clicked shortcuts.
+        /// @return Command for the active pane or confirmation.
+        black::MenuInput PointAt(const Pointer& gesture, std::array<bool, 3>& pressed);
+        /// Selects an entry and resets its reading position.
+        ///
+        /// @param index Valid index of the visible listing.
+        void SelectMod(std::size_t index);
+
         /// Dispatches commands in the browser's two columns.
         ///
         /// @param command Press from the front end.

@@ -111,10 +111,11 @@ namespace foundry::input
         return { .Port = port, .Menu = IsMenu(), .RelativePointer = IsRelativeMode(), .TextEntry = IsTextEntry(), .DesktopAvailable = port == 0 && IsActive() };
     }
 
-    void DesktopWindow::SetMenu(bool inMenu)
+    void DesktopWindow::SetMenu(bool inMenu, bool scene)
     {
         std::scoped_lock lock(mutex);
         const bool was = IsMenu();
+        scenePage = inMenu && scene;
         lastMenu.store(inMenu ? Clock::now().time_since_epoch().count() : 0, std::memory_order_relaxed);
         if (was != IsMenu())
         {

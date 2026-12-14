@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 namespace foundry::ui
 {
@@ -17,6 +18,26 @@ namespace foundry::ui
     {
         // The game's input reaches it through the front end; the stack's goes on below.
         SetModal(false);
+    }
+
+    void PageScene::SamplePointer(scene::SceneInput& input)
+    {
+        const auto position = input.GetPointer();
+        if (!position || !input.IsKeyboard() || nextScene)
+        {
+            pointer.reset();
+            return;
+        }
+        if (input.IsClicked() || input.GetWheel() || input.IsPointerMoved())
+        {
+            pointer = Pointer{ *position, input.GetWheel(), input.IsClicked() };
+        }
+        input.ConsumePointer();
+    }
+
+    std::optional<PageScene::Pointer> PageScene::TakePointer()
+    {
+        return std::exchange(pointer, std::nullopt);
     }
 
     bool PageScene::Follow(std::unique_ptr<PageScene> replacement)
