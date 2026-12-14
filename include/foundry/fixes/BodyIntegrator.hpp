@@ -12,9 +12,15 @@ namespace foundry::fixes
         bool CountRest;                   ///< Whether a console step has elapsed for sleeping.
         bool SampleRest = true;           ///< Compare motion at consecutive rest checks. False replays the original per-update sampling.
 
+        /// Reads the current solver timing on the title thread.
+        ///
+        /// @param world World at the integration boundary.
+        /// @return The active timing and rest decision, or console timing for an unadjusted world.
+        static BodyIntegrator Current(const black::PhysicsWorld& world) noexcept;
+
         /// @param world World at the solver boundary.
-        /// @return Whether this world is running a scheduled step on the title thread.
-        static bool IsScheduled(const black::PhysicsWorld& world) noexcept;
+        /// @return Whether its step has been adjusted by the frame clock.
+        static bool HasFrameTime(const black::PhysicsWorld& world) noexcept;
 
         /// Advances a body's pose, updates its inertia and stores motion for the next step.
         ///

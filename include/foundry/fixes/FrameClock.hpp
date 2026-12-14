@@ -55,35 +55,16 @@ namespace foundry::fixes
         /// @return True once for each whole console step reached.
         bool Advance()
         {
-            return Advance(FrameClock::GetShare());
-        }
-
-        /// Accumulates a subdivision of a title step.
-        ///
-        /// @param fraction Elapsed share of one interval, limited to one even after a stall.
-        /// @return True when this update crosses a step boundary.
-        bool Advance(double fraction) noexcept
-        {
-            if (!(fraction > 0.))
-                return false;
-            phase += fraction < 1. ? fraction : 1.;
-            if (phase < 1.)
+            phase += FrameClock::GetShare();
+            if (phase < 1.f)
             {
                 return false;
             }
-            phase -= 1.;
+            phase -= 1.f;
             return true;
         }
 
-        /// Fraction of the next simulation interval already consumed.
-        ///
-        /// @return Blend weight of the most recent completed pose.
-        float GetProgress() const noexcept
-        {
-            return static_cast<float>(phase);
-        }
-
     private:
-        double phase = 0.; ///< Accumulated fraction toward the next console step.
+        float phase = 0.f; ///< Accumulated fraction toward the next console step.
     };
 }

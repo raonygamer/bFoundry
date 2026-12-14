@@ -3,7 +3,6 @@
 #include <foundry/Export.hpp>
 
 #include <foundry/fixes/FilmUpdate.hpp>
-#include <foundry/fixes/RagdollPresentation.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
 namespace foundry::fixes
@@ -40,9 +39,8 @@ namespace foundry::fixes
         }
 
     private:
-        FilmUpdate films;                 ///< Shared dispatch for features adjusting the front-end films.
-        RagdollPresentation presentation; ///< Character transforms owned through the last draw.
-        hooks::OwnedHookGroup hooks;      ///< Registrations removed when this owner is destroyed.
-        bool frameTime = false;           ///< Whether hooks depending on measured frame intervals can be used.
+        FilmUpdate films;            ///< Shared dispatch for features adjusting the front-end films.
+        hooks::OwnedHookGroup hooks; ///< Registrations removed when this owner is destroyed.
+        bool frameTime = false;      ///< Whether hooks depending on measured frame intervals can be used.
     };
 }

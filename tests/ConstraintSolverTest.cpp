@@ -3,9 +3,7 @@
 #include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/ConstraintSolver.hpp>
 #include <foundry/fixes/ContactPreparation.hpp>
-#include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/JointPreparation.hpp>
-#include <foundry/fixes/RagdollPresentation.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -28,52 +26,6 @@ namespace
             std::fprintf(stderr, "constraints: %s\n", message);
             std::exit(EXIT_FAILURE);
         }
-    }
-
-    /// Checks variable rendering cadence, stalls and level reinitialization.
-    void CheckPhysicsClock()
-    {
-        foundry::fixes::FrameCounter clock;
-        Check(!clock.Advance(0.) && !clock.Advance(0.75), "wait for a complete interval");
-        Check(clock.GetProgress() == .75f && clock.Advance(0.5) && clock.GetProgress() == .25f, "carry presentation time across ticks");
-        Check(!clock.Advance(0.5) && clock.Advance(0.25) && clock.GetProgress() == 0.f, "retain the residual");
-        Check(clock.Advance(4.) && !clock.Advance(0.5), "no catch-up burst");
-        clock = {};
-        Check(!clock.Advance(0.5), "discard the previous level's time");
-        clock = {};
-        unsigned steps = 0;
-        for (unsigned frame = 0; frame < 300000; ++frame)
-            steps += clock.Advance(1. / 32.);
-        Check(steps == 9375, "long uncapped sequence");
-    }
-
-    /// Render-only transforms must remain rigid through half turns and retain their metadata.
-    void CheckPoseBlend()
-    {
-        using foundry::fixes::RagdollPresentation;
-        const black::CameraMatrix start = { { { 1, 0, 0 }, 3 }, { { 0, 1, 0 }, 4 }, { { 0, 0, 1 }, 5 }, { { 3, 2, 1 }, 6 } };
-        for (std::size_t i = 0; i < 3; ++i)
-        {
-            auto end = start;
-            end.Position = { { 5, 0, 3 }, 27 };
-            end.Right.Flags = 1;
-            const std::array axes = { &end.Right, &end.Up, &end.Forward };
-            for (std::size_t j = 0; j < 3; ++j)
-                axes[j]->Direction[j] = i == j ? 1.f : -1.f;
-
-            const auto mid = RagdollPresentation::Blend(start, end, .5f);
-            Check(mid.Position.Direction == black::Vector3{ 4, 1, 2 } && mid.Position.Flags == 27 && mid.Right.Flags == 1, "skin translation and flags");
-            const std::array basis = { mid.Right.Direction, mid.Up.Direction, mid.Forward.Direction };
-            Check(basis[i][i] == 1.f && basis[(i + 1) % 3][(i + 2) % 3] == 1.f && basis[(i + 2) % 3][(i + 1) % 3] == -1.f, "rigid half turn");
-        }
-        auto a = start;
-        a.Right.Direction = { -.6f, .8f, 0.f };
-        a.Up.Direction = { -.8f, -.6f, 0.f };
-        auto b = a;
-        b.Right.Direction[1] *= -1.f;
-        b.Up.Direction[0] *= -1.f;
-        const auto shortArc = RagdollPresentation::Blend(a, b, .5f);
-        Check(shortArc.Right.Direction[0] < -.99999f && shortArc.Up.Direction[1] < -.99999f, "take the short arc across a half turn");
     }
 
     /// @return A fixed plane with three orthogonal response columns and unit inverse mass.
@@ -721,8 +673,6 @@ namespace
 /// @return Success if every check passed.
 int main()
 {
-    CheckPhysicsClock();
-    CheckPoseBlend();
     CheckContactOrder();
     CheckContactTargets();
     CheckFriction();

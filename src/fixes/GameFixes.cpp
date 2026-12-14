@@ -27,9 +27,10 @@ namespace foundry::fixes
         }
         frameTime = true;
         CountSoundsInConsoleFrames(hooks);
-        SchedulePhysics(hooks, presentation);
+        StepPhysicsInFrameTime(hooks);
         StepDebrisInFrameTime(hooks);
         TimeWeaponsInFrameTime(hooks);
+        MovePlayerInFrameTime(hooks);
         TimeMenusInFrameTime(hooks);
         TimeFilmsInFrameTime(films);
     }

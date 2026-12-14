@@ -16,37 +16,7 @@ namespace black
     using foundry::Padding;
 
     struct AIBrain;
-    struct PhysicsRegistration;
     struct WeaponInstance;
-    struct Ragdoll;
-    struct CameraMatrix;
-
-    /// Skin referenced by the USA animation and character drawing paths.
-    struct CharacterSkin
-    {
-        Padding<0x50> Unknown0;         ///< Skin state preceding the bone transforms.
-        GPointer<CameraMatrix> Palette; ///< Joint transforms at 0x1F0952 and 0x1C61BA, with the root one matrix before them.
-    };
-
-    /// Character's animated model at 0x1F0942.
-    struct CharacterModel
-    {
-        Padding<0x54> Unknown0;       ///< Mesh and skeleton references.
-        GPointer<CharacterSkin> Skin; ///< Evaluated pose at 0x1F094E.
-    };
-
-    static_assert(offsetof(CharacterSkin, Palette) == 0x50 && offsetof(CharacterModel, Skin) == 0x54);
-
-    /// Player controller's input to the world-space movement projection.
-    ///
-    /// @note 0x1CC752 reads the forward component and 0x1CC780 reads the lateral component.
-    struct PlayerMovement
-    {
-        Padding<0xF0> Unknown0;         ///< Controller state before the limited local input.
-        std::array<float, 3> Direction; ///< Movement in the character's local axes.
-    };
-
-    static_assert(offsetof(PlayerMovement, Direction) == 0xF0);
 
     /// Models attached to a character.
     ///
@@ -73,18 +43,12 @@ namespace black
         /// LifeState's, while the character lives.
         static constexpr std::uint32_t Alive = 0;
 
-        Padding<0x70> Unknown0;         ///< Unmapped bytes before the world transform.
-        std::array<float, 4> Right;     ///< First row of the world transform submitted at 0x1C5B52.
-        Padding<0xA0 - 0x80> Unknown80; ///< Remaining orientation rows.
+        Padding<0xA0> Unknown0; ///< Unmapped bytes before Position.
         /// Where its feet are, and a fourth word the placement keeps.
         std::array<float, 4> Position;
-        Padding<4> UnknownB0;                       ///< Link to the next entity.
-        GPointer<PhysicsRegistration> Physics;      ///< Collision proxy read by 0x1F0AE0.
-        Padding<0xC4 - 0xB8> UnknownB8;             ///< Unmapped bytes before Type.
+        Padding<0xC4 - 0xB0> UnknownB0;             ///< Unmapped bytes before Type.
         std::uint32_t Type;                         ///< Character category compared with Player.
-        Padding<0x1B0 - 0xC8> UnknownC8;            ///< Transforms and preceding position.
-        std::array<float, 4> Velocity;              ///< Motion per second written at 0x1DFE07 and inherited at 0xE03E3.
-        Padding<0x258 - 0x1C0> Unknown1C0;          ///< Unmapped bytes before Attachments.
+        Padding<0x258 - 0xC8> UnknownC8;            ///< Unmapped bytes before Attachments.
         GPointer<CharacterAttachments> Attachments; ///< Models added to the base character.
         Padding<0x29C - 0x25C> Unknown25C;          ///< Unmapped bytes before Weapon.
         /// Equipped instance, reused on a swap.
@@ -103,12 +67,10 @@ namespace black
         Padding<0x324 - 0x2F4> Unknown2F4; ///< Unmapped bytes before Brain.
         /// The AI's, for a character it runs.
         GPointer<AIBrain> Brain;
-        GPointer<CharacterModel> Model; ///< Supplies the character skin at 0x1C61B1.
+        Padding<0x32C - 0x328> Unknown328; ///< Unmapped bytes before FireRequest.
         /// Set while the player asks to fire.
         std::uint32_t FireRequest;
-        Padding<0x348 - 0x330> Unknown330; ///< Unmapped bytes before Dynamics.
-        GPointer<Ragdoll> Dynamics;        ///< Assigned slot tested at 0x1F0938.
-        Padding<0x378 - 0x34C> Unknown34C; ///< Unmapped bytes before TargetID.
+        Padding<0x378 - 0x330> Unknown330; ///< Unmapped bytes before TargetID.
         /// Index used by the AI to target this character.
         ///
         /// @note Its index in the AI's table of what can be targeted, which a target record names; -1 for none
@@ -119,9 +81,7 @@ namespace black
         Padding<0x39C - 0x388> Unknown388; ///< Unmapped bytes before Group.
         /// Team used to reject friendly targets in AIBrain::Remember.
         std::uint32_t Group;
-        Padding<7> Unknown3A0;             ///< Character movement flags.
-        std::uint8_t DirectMotion;         ///< Bypasses proxy motion at 0x1F0AEF during the handoff at 0x200C1E.
-        Padding<0x8F2 - 0x3A8> Unknown3A8; ///< Unmapped bytes before Invulnerable.
+        Padding<0x8F2 - 0x3A0> Unknown3A0; ///< Unmapped bytes before Invulnerable.
         /// While set, the player takes no damage.
         std::uint8_t Invulnerable;
 
@@ -138,8 +98,6 @@ namespace black
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<Character>>, std::uint64_t)>::Resolved SetWeaponModel;
     };
 
-    static_assert(offsetof(Character, Right) == 0x70 && offsetof(Character, Model) == 0x328 && offsetof(Character, Dynamics) == 0x348);
-    static_assert(offsetof(Character, Physics) == 0xB4 && offsetof(Character, Velocity) == 0x1B0 && offsetof(Character, DirectMotion) == 0x3A7);
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Weapon) == 0x29C && offsetof(Character, Zoom) == 0x2A4 && offsetof(Character, Health) == 0x2F0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);

@@ -51,18 +51,16 @@ namespace black
     /// Fixture allocated inline after the assembly header.
     struct PhysicsFixture
     {
-        GPointer<CollisionBox> Shape;                  ///< Collision geometry.
-        Padding<0x10 - 4> Unknown4;                    ///< Shape data.
-        std::array<Vector4, 3> Basis;                  ///< World basis before registration.
-        Vector3 Position;                              ///< Initial world origin.
-        Padding<4> Unknown4C;                          ///< Homogeneous coordinate.
-        GPointer<const std::array<Vector4, 4>> Offset; ///< Optional local transform applied by 0x11749.
-        Padding<4> Unknown54;                          ///< Remaining fixture data.
-        GPointer<PhysicsBody> Body;                    ///< Solver-owned instance, valid only while registered.
-        Padding<0x70 - 0x5C> Unknown5C;                ///< Material and index.
+        GPointer<CollisionBox> Shape;   ///< Collision geometry.
+        Padding<0x10 - 4> Unknown4;     ///< Shape data.
+        std::array<Vector4, 3> Basis;   ///< World basis before registration.
+        Vector3 Position;               ///< Initial world origin.
+        Padding<0x58 - 0x4C> Unknown4C; ///< Homogeneous coordinate and mass references.
+        GPointer<PhysicsBody> Body;     ///< Solver-owned instance, valid only while registered.
+        Padding<0x70 - 0x5C> Unknown5C; ///< Material and index.
     };
 
-    static_assert(sizeof(PhysicsFixture) == 0x70 && offsetof(PhysicsFixture, Offset) == 0x50 && offsetof(PhysicsFixture, Body) == 0x58);
+    static_assert(sizeof(PhysicsFixture) == 0x70 && offsetof(PhysicsFixture, Body) == 0x58);
 
     /// One solver registration. Its inline fixtures follow the header on a 16-byte boundary.
     struct PhysicsAssembly

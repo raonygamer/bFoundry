@@ -5,7 +5,7 @@ bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mo
 ## What it does
 
 - **Title-specific optimizations.** The runtime recognizes the game's mesh decoder, trigonometric and integer conversion routines, and display code. It reuses a completed gamma ramp only while the RGB gains, brightness, fade, guest x87 mode and output bytes still match. The game still compares the ramp with the active device state on every call. Use `--translation-rules=off` in bRunner to compare against the original routines.
-- **The game's fixes.** BLACK advances its world a thirtieth of a second each frame. The runtime measures elapsed frame time and [advances collision and rigid bodies](docs/physics-timing.md) in whole simulation steps. The player camera and ragdoll skins interpolate between steps. Debris, sounds, animations, menus and films use the measured frame clock. It also skips a wait the loader adds for nothing, shortens the profile messages' hold, has the game write each disc job before flagging it, and has its sound streams' servicer and the disc thread's stream callbacks take turns. Its disc thread runs on a processor of its own here, and could otherwise run a job half-written or finish a stream's close while the servicer was checking it, which left a level's load, or its speech, waiting forever. Each fix checks the game's code where it changes it and is left out where the code differs, so both the USA and European releases are fixed. bRunner's `--console-timing` keeps the console's timing.
+- **The game's fixes.** BLACK advances its world a thirtieth of a second each frame. The runtime [advances physics](docs/physics-timing.md) once per game frame, using elapsed time capped at one thirtieth of a second. It also scales debris, sounds, movement, weapon timing, menus, films and reload blur with the frame clock. It also skips a wait the loader adds for nothing, shortens the profile messages' hold, has the game write each disc job before flagging it, and has its sound streams' servicer and the disc thread's stream callbacks take turns. Its disc thread runs on a processor of its own here, and could otherwise run a job half-written or finish a stream's close while the servicer was checking it, which left a level's load, or its speech, waiting forever. Each fix checks the game's code where it changes it and is left out where the code differs, so both the USA and European releases are fixed. bRunner's `--console-timing` keeps the console's timing.
 - **Features, as settings ask.** A wider or narrower field of view, and skipping the intro films. Their settings are in `mods/data/bfoundry/settings.json`, which the runtime fills with the defaults it reads:
 
   ```json
@@ -27,7 +27,7 @@ bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mo
 
 ## Mods
 
-The physics scheduler changes the layout of the runtime. Rebuild native mods against ABI 56 before loading them with this version. The CMake package reads the ABI from [Mod.hpp](include/foundry/Mod.hpp) when generating each manifest.
+The runtime uses ABI 55 again. Rebuild any native mods compiled for the experimental fixed-step ABI 56 against the current headers.
 
 A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id in PascalCase: `libExampleMod.so` on Linux and `ExampleMod.dll` on Windows for `example-mod`. A mod's build makes both through `foundry_add_mod`, from [cmake/FoundryMod.cmake](cmake/FoundryMod.cmake), which the runtime's build includes:
 

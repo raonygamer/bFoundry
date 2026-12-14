@@ -29,9 +29,9 @@ namespace foundry::fixes
         /// @return Step in retail intervals only when both row formats support a split solve.
         std::optional<float> SplitStep(const black::PhysicsWorld& world)
         {
-            if (!BodyIntegrator::IsScheduled(world) || (world.JointCount && world.JointStride != sizeof(black::JointConstraint)) || (world.ContactCount && (world.ContactStride != sizeof(black::ContactConstraint) || world.ContactCount > world.ContactCapacity)))
+            if (!BodyIntegrator::HasFrameTime(world) || (world.JointCount && world.JointStride != sizeof(black::JointConstraint)) || (world.ContactCount && (world.ContactStride != sizeof(black::ContactConstraint) || world.ContactCount > world.ContactCapacity)))
                 return std::nullopt;
-            return 1.f;
+            return BodyIntegrator::Current(world).Share;
         }
 
         /// Replaces the contact list walk so the title crosses the host boundary only once.
