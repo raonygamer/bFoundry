@@ -9,6 +9,7 @@
 #include <foundry/ui/screens/ConfirmScene.hpp>
 #include <foundry/ui/screens/DifficultyScene.hpp>
 #include <foundry/ui/screens/LoadingScene.hpp>
+#include <foundry/ui/screens/MissionSelectScene.hpp>
 #include <foundry/ui/screens/ObjectiveStatusScene.hpp>
 #include <foundry/ui/screens/OperatorProfileScene.hpp>
 #include <foundry/ui/screens/OptionsMenuScene.hpp>
@@ -126,6 +127,7 @@ namespace foundry
             return ui::screens::ObjectiveStatusScene::Make();
         });
         pages.Replace(std::string(ui::screens::DifficultyScene::Movie), &ui::screens::DifficultyScene::Make);
+        pages.Replace(std::string(ui::screens::MissionSelectScene::Movie), &ui::screens::MissionSelectScene::Make);
         pages.Replace(std::string(ui::screens::OperatorProfileScene::Movie), &ui::screens::OperatorProfileScene::Make);
         ui::screens::OptionsMenuScene::Install(pages);
         const std::shared_ptr<ui::options::OptionPage> modsPage = options.Page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);

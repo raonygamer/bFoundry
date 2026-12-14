@@ -42,6 +42,14 @@ auto subscription = foundry::GetRuntime().GetEvents().Subscribe<OperatorProfileB
 });
 ```
 
+## Mission Select
+
+[MissionSelectScene](../include/foundry/ui/screens/MissionSelectScene.hpp) uses [MissionMap](../include/foundry/ui/screens/MissionMap.hpp) inside the moving rails. The scene borrows the map and Common textures from the front end for this visit. The game owns the current level, mission progress, translated name and rating. Confirm follows the selected mission's action. Back returns to the title.
+
+- `MissionSelectBuilding` supplies the unlocked campaign choices in navigation order. Remove, reorder or change their actions before the map opens. `Level` is a zero-based campaign index. Values outside the eight known locations are excluded before calling BLACK.
+- `MissionPreview` runs after the game's `LevelSelect` updates progress. `Previous` is empty on entry. Edit `Caption` to change the name and rating for this selection.
+- Left and Right, Up and Down and the wheel advance one available mission at a time and stop at either end. A click inside the map confirms the current mission. Use `MenuCommand` to intercept these commands and `MenuActionFinished` to observe navigation out of the page.
+
 ## Difficulty
 
 [DifficultyScene](../include/foundry/ui/screens/DifficultyScene.hpp) reads the availability count, focus and completion bits independently. On a new game Easy is always available. The game selects the destination on Back and launches the mission on Confirm.

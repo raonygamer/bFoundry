@@ -33,8 +33,9 @@ namespace foundry::ui::screens
         FrontEnd,
         /// InGameOn motion, entering less far and resting further right.
         InGame,
-        Options,   ///< FEMain optionsmenuxbox motion, close to InGameOn.
-        Difficulty ///< Narrow window and wide list on the campaign difficulty page.
+        Options,    ///< FEMain optionsmenuxbox motion, close to InGameOn.
+        Difficulty, ///< Narrow window and wide list on the campaign difficulty page.
+        Mission     ///< Map window between the two rails.
     };
 
     /// Sequence used to reveal the title, rows and corner markers.
@@ -120,6 +121,16 @@ namespace foundry::ui::screens
             Heading,   ///< Secondary heading aligned with the title, before other sections.
         };
 
+        /// Places content behind both rulers in the aperture between the rails.
+        ///
+        /// @return Slot covering the open window. A click in this slot confirms the page.
+        scene::NodeID AddWindowContent();
+
+        /// Clips window artwork to the current opening as the rails separate and close.
+        ///
+        /// @param content Slot supplied by AddWindowContent.
+        void ClipWindowContent(scene::NodeID content);
+
         /// Inserts a fitted stack aligned with the row labels.
         ///
         /// @param location Place before or after the scrolling viewport.
@@ -196,6 +207,13 @@ namespace foundry::ui::screens
         /// @param button Selected entry.
         /// @return Whether the action was accepted, false for an empty action.
         static bool Activate(black::FrontEnd& frontEnd, const MenuButton& button);
+
+        /// Follows the current destination of a non-list control.
+        ///
+        /// @param frontEnd Owner of the active page.
+        /// @param action Destination or callback held by the control.
+        /// @return Whether the action was accepted.
+        static bool Activate(black::FrontEnd& frontEnd, const MenuAction& action);
 
         /// Builds the page and clamps the initial focus to its available rows.
         ///

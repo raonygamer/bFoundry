@@ -432,6 +432,9 @@ namespace foundry::ui::screens
         /// Difficulty.Main character 36, depths 1 and 5.
         constexpr auto DifficultyRulerKeys = CampaignRulers(484.f, 46.75f, { 583.6f, 550.5f }, { 30.f, 40.f });
 
+        /// MissionModeSelect.Main character 27, depths 979 and 1004.
+        constexpr auto MissionRulerKeys = CampaignRulers(336.f, 193.15f, { 583.f, 540.f }, { 99.f, 110.f });
+
         /// Index of the open pose at Main frame 29 in each sequence.
         constexpr std::size_t RestKey = 20;
         static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29 && OptionsRulerKeys[RestKey].Frame == 29);
@@ -444,6 +447,8 @@ namespace foundry::ui::screens
         {
             switch (rulers)
             {
+            case MenuRulers::Mission:
+                return MissionRulerKeys;
             case MenuRulers::Difficulty:
                 return DifficultyRulerKeys;
             case MenuRulers::InGame:
@@ -786,6 +791,32 @@ namespace foundry::ui::screens
         }
     }
 
+    NodeID MenuPageScene::AddWindowContent()
+    {
+        auto& tree = GetNodes();
+        const auto slot = tree.Create(tree.Parent(rulers.front().Holder), "window-content");
+        tree.MoveBefore(slot, rulers.front().Holder);
+        ClipWindowContent(slot);
+        return slot;
+    }
+
+    void MenuPageScene::ClipWindowContent(NodeID content)
+    {
+        auto& tree = GetNodes();
+        const auto offset = [&](const RulerHolder& ruler)
+        {
+            return tree.GetTransform(ruler.Holder).Translation.X - ruler.Across;
+        };
+        const auto bounds = tree.Slot(content);
+        const float left = std::max(0.f, offset(rulers.front()));
+        const float right = std::min(bounds.Width, bounds.Width + offset(rulers.back()));
+        const Rect clip = { left, 0.f, std::max(0.f, right - left), bounds.Height };
+        if (tree.GetTransform(content).Clip != clip)
+        {
+            tree.EditTransform(content).Clip = clip;
+        }
+    }
+
     NodeID MenuPageScene::AddSection(Section location)
     {
         NodeTree& tree = GetNodes();
@@ -863,11 +894,16 @@ namespace foundry::ui::screens
 
     bool MenuPageScene::Activate(FrontEnd& frontEnd, const MenuButton& button)
     {
-        if (const auto* opening = std::get_if<OpenPage>(&button.Action))
+        return Activate(frontEnd, button.Action);
+    }
+
+    bool MenuPageScene::Activate(FrontEnd& frontEnd, const MenuAction& action)
+    {
+        if (const auto* opening = std::get_if<OpenPage>(&action))
         {
             return frontEnd.Open(opening->Page);
         }
-        if (const auto* callback = std::get_if<MenuCallback>(&button.Action))
+        if (const auto* callback = std::get_if<MenuCallback>(&action))
         {
             return *callback && (*callback)(frontEnd);
         }
@@ -1450,6 +1486,14 @@ namespace foundry::ui::screens
         }
         if (!selector)
         {
+            if (gesture.Clicked)
+            {
+                const auto content = tree.Find(tree.Parent(rulers.front().Holder), "window-content");
+                if (content && HitTest(tree, content, gesture.Position))
+                {
+                    command = MenuInput::Confirm;
+                }
+            }
             return {};
         }
         const auto end = std::min(rows.size(), firstRow + GetRowsShown());
