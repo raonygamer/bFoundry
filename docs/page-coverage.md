@@ -12,7 +12,7 @@ The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). 
 | MissionModeSelect | Mission selection with scrolling map | MissionSelectScene |
 | Difficulty | Difficulty, completion and rewards | DifficultyScene |
 | ChooseDifficulty | Difficulty change warning | Apt |
-| MissionModeSelect2 | Mission information and ratings | Apt |
+| MissionModeSelect2 | Mission information and ratings | MissionReportScene |
 | OptionsMenuXbox, PauseMenuOptionXbox | Options at title and in a mission | OptionsMenuScene |
 | ControllerSetup, SoundSetupXbox, PictureSetupXbox, ProfileOptions | Setup groups and their nested settings | OptionPageScene |
 | ControllerCustomXbox | Xbox layout editor | Native child of ControllerSetup |
@@ -25,8 +25,8 @@ The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). 
 | ConfirmWarning | Yes and No | ConfirmScene for native requests, Apt for movie requests |
 | MissionFailed | Continue, restart and quit | MissionFailedScene |
 | MissionComplete | Demo completion message | MissionCompleteScene |
-| ResultsEasy, ResultsScreen | Mission results | Apt |
-| Unlocks, UnlockWeapons | Rewards | Apt |
+| ResultsEasy, ResultsScreen | Mission results | MissionReportScene |
+| Unlocks, UnlockWeapons | Rewards | MissionReportScene |
 
 ## Sequences and overlays
 

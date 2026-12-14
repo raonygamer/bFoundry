@@ -30,6 +30,14 @@ Use [the movie checklist](page-coverage.md) to find each page's name. Subscribe 
 
 Each nested page gets its own lifecycle within the parent movie slot. Identify a visit by its scene during dispatch. Movie names preserve case. `black::FrontEnd::SamePage` compares them as the game does. Custom scenes outside MenuPageScene use the page lifecycle and can publish their own actions.
 
+## Mission information, results and rewards
+
+[MissionReportScene](../include/foundry/ui/screens/MissionReportScene.hpp) uses SetupResults for the selected mission and SetupResults with the current run for the two results movies. BLACK supplies the localized text, numbers and outcome. It also tells the page how to mark objectives through SetObjectiveAppearance. The registry forwards two-integer game calls to native scenes as [PageIntegerCall](../include/foundry/ui/PageEvents.hpp). Its arguments are copied, and the game retains the original call.
+
+Use MissionReportBuilding to edit a heading, add or reorder ReportLine entries or change the frame at which a score appears. Times use the same animation clock as the menu. Keep lines within the space above the prompts. The two unlock pages receive the same event after FESetupRewardScreen advances the reward list.
+
+MissionReportLeaving exposes the pending reward and the action chosen at confirmation. Assign an OpenPage or MenuCallback to Action to change that route. The information page also publishes it on Back. An empty action rejects the transition. Without a handler, BLACK starts the mission, shows the next reward or saves the profile.
+
 ## Operator Profile
 
 [OperatorProfileScene](../include/foundry/ui/screens/OperatorProfileScene.hpp) uses the game's formatted career statistics. Confirm and Back both return to the title. A mod can subscribe to `OperatorProfileBuilding` to edit the player heading and the ordered snapshot before the report lays out its rows. The stock IDs are `rank`, `completion`, `time`, `headshots`, `weapon`, `enemies` and `shots`. Use a mod-prefixed ID for additions.

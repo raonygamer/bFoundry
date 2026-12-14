@@ -11,6 +11,7 @@
 #include <foundry/ui/screens/LoadingScene.hpp>
 #include <foundry/ui/screens/MissionCompleteScene.hpp>
 #include <foundry/ui/screens/MissionFailedScene.hpp>
+#include <foundry/ui/screens/MissionReportScene.hpp>
 #include <foundry/ui/screens/MissionSelectScene.hpp>
 #include <foundry/ui/screens/ObjectiveStatusScene.hpp>
 #include <foundry/ui/screens/OperatorProfileScene.hpp>
@@ -138,6 +139,7 @@ namespace foundry
         });
         pages.Replace(std::string(ui::screens::MissionSelectScene::Movie), &ui::screens::MissionSelectScene::Make);
         pages.Replace(std::string(ui::screens::OperatorProfileScene::Movie), &ui::screens::OperatorProfileScene::Make);
+        ui::screens::MissionReportScene::Install(pages);
         ui::screens::StorageScene::Install(pages);
         pages.Replace(std::string(ui::screens::VirtualKeyboardScene::Movie), &ui::screens::VirtualKeyboardScene::Make);
         ui::screens::OptionsMenuScene::Install(pages);

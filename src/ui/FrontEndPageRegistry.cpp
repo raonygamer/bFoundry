@@ -2,6 +2,7 @@
 
 #include <foundry/Logger.hpp>
 #include <foundry/Padding.hpp>
+#include <foundry/apt/AptValue.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/events/EventBus.hpp>
@@ -39,6 +40,20 @@ namespace foundry::ui
         };
 
         static_assert(offsetof(LoadMovieFrame, Movie) == 4);
+
+        /// Stack at AptCallFunctionWithValues for calls with two values.
+        ///
+        /// @note SetupResults pushes the appearance and row at 0x11F83D and passes the level in EAX.
+        struct PageCallFrame
+        {
+            Padding<4> Unknown0;                                 ///< Return address.
+            GPointer<const char> Method;                         ///< Method on the receiving clip.
+            GPointer<char> Result;                               ///< Optional output.
+            std::int32_t Count;                                  ///< Number of arguments that follow.
+            std::array<GPointer<const apt::Value>, 2> Arguments; ///< Borrowed arguments.
+        };
+
+        static_assert(offsetof(PageCallFrame, Arguments) == 16);
 
         /// Ending BLACK adds to a movie name for its widescreen variant.
         constexpr std::string_view WideSuffix = "_wide";
@@ -137,6 +152,33 @@ namespace foundry::ui
                 frame.Movie = GPointer<const char>(black::FrontEnd::EmptyMovie.GetAddress());
             }
         });
+        if (black::AptCallFunctionWithValues)
+        {
+            hooks.HookInstruction(black::AptCallFunctionWithValues.GetAddress(), [this](bjit::hook::InstructionContext& context)
+            {
+                using bjit::guest::Register;
+                const auto* call = bjit::guest::ToPointer<const PageCallFrame>(context.GetRegister(Register::ESP));
+                if (call->Count != 2)
+                {
+                    return;
+                }
+                const auto level = LevelOf(View(bjit::guest::ToPointer<const char>(context.GetRegister(Register::EAX))));
+                auto* scene = level ? Shown(*level) : nullptr;
+                if (!scene || !std::ranges::all_of(call->Arguments, [](auto value)
+                {
+                    return value && value->GetType() == apt::ValueType::Integer;
+                }))
+                {
+                    return;
+                }
+                PageIntegerCall event;
+                event.Scene = scene;
+                event.Method = View(call->Method.Get());
+                event.First = call->Arguments[0].As<const apt::Integer>()->Number;
+                event.Second = call->Arguments[1].As<const apt::Integer>()->Number;
+                events.Publish(event);
+            });
+        }
         constexpr std::array Sites = { LeavingCheck };
         if (game::Present(game::CodeSearch(machine), "front end pages playing out", Sites))
         {

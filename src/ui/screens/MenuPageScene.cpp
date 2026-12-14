@@ -196,6 +196,11 @@ namespace foundry::ui::screens
         float TextFrames(MenuTextAnim anim) noexcept
         {
             const TextAnimTimeline* const text = Timeline(anim);
+            if (anim == MenuTextAnim::Report)
+            {
+                // ResultsScreen reveals mission time at frame 375, then finishes its flash.
+                return 400.f;
+            }
             return text ? text->Frames : 0.f;
         }
 
@@ -444,6 +449,12 @@ namespace foundry::ui::screens
         /// MissionFailed.Main character 22. Its bar enters from the opposite side and exits with the line.
         constexpr auto FailureRulerKeys = CampaignRulers(373.f, 117.f, { -460.f, 620.f }, { 80.f, 60.f }, Point{ 653.4f, 472.5f });
 
+        /// ResultsScreen.Main character 94, ResultsEasy.Main 95 and MissionModeSelect2.Main 62.
+        constexpr auto ResultsRulerKeys = CampaignRulers(432.95f, 87.15f, { 614.f, 564.f }, { 50.f, 50.f });
+        /// Main, character 25 in both unlock movies.
+        constexpr auto RewardsRulerKeys = CampaignRulers(452.7f, 56.7f, { 613.6f, 569.05f }, { 40.f, 30.f });
+        /// ChooseDifficulty opens a wider two-column page.
+        constexpr auto ChangeRulerKeys = CampaignRulers(423.7f, 66.75f, { 603.6f, 560.5f }, { 30.f, 50.f });
         /// MemCardSlots.Main character 27 and MemCardMessage.Main character 30, depths 1 and 5.
         constexpr auto SlotRulerKeys = CampaignRulers(377.95f, 112.15f, { 573.5f, 530.5f }, { 60.f, 70.f });
         constexpr auto MessageRulerKeys = CampaignRulers(407.f, 82.15f, { 603.5f, 560.5f }, { 30.f, 70.f });
@@ -483,6 +494,12 @@ namespace foundry::ui::screens
         {
             switch (rulers)
             {
+            case MenuRulers::Results:
+                return ResultsRulerKeys;
+            case MenuRulers::Rewards:
+                return RewardsRulerKeys;
+            case MenuRulers::ChangeDifficulty:
+                return ChangeRulerKeys;
             case MenuRulers::Keyboard:
                 return KeyboardRulerKeys;
             case MenuRulers::ProfileSlots:
@@ -614,7 +631,7 @@ namespace foundry::ui::screens
         {
             const NodeID logoNode = Box(tree, menu, "logo", LogoSize * LogoScale);
             // A little in from the column; over a title, its letters where the title's start.
-            tree.EditLayout(logoNode).Margin.Left = design.Title ? FieldTextLeft - LogoLetters * LogoScale : LogoLeft;
+            tree.EditLayout(logoNode).Margin.Left = design.Title || design.TextAnim == MenuTextAnim::Report ? FieldTextLeft - LogoLetters * LogoScale : LogoLeft;
             if (const bjit::guest::Address logo = LogoTexture(); logo != 0)
             {
                 tree.Add<Image>(logoNode, Image{ .ID = logo, .UV = LogoUV, .Tint = Shaded });
@@ -1334,7 +1351,7 @@ namespace foundry::ui::screens
             return;
         }
         auto& tree = GetNodes();
-        const float since = Timeline(textAnim) ? textFrame - at : TitleFlashFrames;
+        const float since = Timeline(textAnim) || textAnim == MenuTextAnim::Report ? textFrame - at : TitleFlashFrames;
         const float opacity = since >= 0.f ? 1.f : 0.f;
         if (tree.GetTransform(heading.Text).Opacity != opacity)
         {

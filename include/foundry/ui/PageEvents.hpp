@@ -10,6 +10,19 @@ namespace foundry::ui
 {
     class PageScene;
 
+    /// A pair of integer arguments sent by BLACK to a native page, before the original call.
+    ///
+    /// @note Observers borrow the scene and method only during dispatch. The game retains its arguments.
+    struct PageIntegerCall final : events::EventOf<PageIntegerCall>
+    {
+        static constexpr std::string_view Name = "foundry.page-scene.integer-call"; ///< Event bus key.
+
+        PageScene* Scene = nullptr; ///< Intended recipient.
+        std::string_view Method;    ///< Game method name.
+        std::int32_t First = 0;     ///< First integer in call order.
+        std::int32_t Second = 0;    ///< Second integer in call order.
+    };
+
     /// Reports a scene ready for input or an overlay installed on its level.
     ///
     /// @note Delivered on the title thread after Prepare for pages. Overlays have no Prepare.

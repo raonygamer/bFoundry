@@ -33,13 +33,16 @@ namespace foundry::ui::screens
         FrontEnd,
         /// InGameOn motion, entering less far and resting further right.
         InGame,
-        Options,        ///< FEMain optionsmenuxbox motion, close to InGameOn.
-        Difficulty,     ///< Narrow window and wide list on the campaign difficulty page.
-        Mission,        ///< Map window between the two rails.
-        Failure,        ///< Mission Failed brings the opposite rail from the left.
-        Keyboard,       ///< VirtualKeyboard opens the full centre window.
-        ProfileSlots,   ///< Storage slot list with a wider gap between rulers.
-        StorageMessage, ///< Message box and save progress notices.
+        Options,          ///< FEMain optionsmenuxbox motion, close to InGameOn.
+        Difficulty,       ///< Narrow window and wide list on the campaign difficulty page.
+        Mission,          ///< Map window between the two rails.
+        Failure,          ///< Mission Failed brings the opposite rail from the left.
+        Keyboard,         ///< VirtualKeyboard opens the full centre window.
+        ProfileSlots,     ///< Storage slot list with a wider gap between rulers.
+        StorageMessage,   ///< Message box and save progress notices.
+        Rewards,          ///< Post-mission unlocks.
+        Results,          ///< Score report and mission information.
+        ChangeDifficulty, ///< Two-way difficulty selector.
     };
 
     /// Sequence used to reveal the title, rows and corner markers.
@@ -52,6 +55,7 @@ namespace foundry::ui::screens
         Options,    ///< Flash the heading before the rows and trace both together.
         Statistics, ///< Reveal the operator heading, then its statistics.
         Difficulty, ///< Reveal the four difficulty rows and finally the description.
+        Report,     ///< Scene supplies per-line timings on the menu clock.
     };
 
     /// Specifies the page column to the right of the ruler, from logo and text to selectable rows and footer
