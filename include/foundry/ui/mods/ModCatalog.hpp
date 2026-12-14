@@ -42,6 +42,22 @@ namespace foundry::ui::mods
         }
     };
 
+    /// One unwrapped paragraph of a listing, styled by its meaning even after line breaks.
+    struct ModDetail
+    {
+        /// Distinguishes the heading, origin and warnings from ordinary information.
+        enum class Kind
+        {
+            Body,    ///< Ordinary text or a blank line.
+            Heading, ///< Display name.
+            Source,  ///< Origin of the loaded package.
+            Notice   ///< Restart or dependency restriction.
+        };
+
+        std::string Text;       ///< Paragraph in display order.
+        Kind Role = Kind::Body; ///< Presentation role.
+    };
+
     /// The runtime, first, then the installed mods, as the MODS page lists them and details the one focused.
     class FOUNDRY_API ModCatalog
     {
@@ -59,11 +75,11 @@ namespace foundry::ui::mods
             return entries;
         }
 
-        /// Wraps the selected mod's details at word boundaries.
+        /// Describes the selected mod independently of the display width.
         ///
         /// @param index Zero-based position in the snapshot.
-        /// @return Display lines including restart or dependency notices, empty for an invalid index.
-        std::vector<std::string> Details(std::size_t index) const;
+        /// @return Paragraphs including restart or dependency notices, empty for an invalid index.
+        std::vector<ModDetail> Details(std::size_t index) const;
 
     private:
         std::vector<ModListing> entries; ///< Owned snapshot in display order.

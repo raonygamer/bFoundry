@@ -76,6 +76,21 @@ A nested page calls PageScene::Follow to play out the outgoing scene before pres
 
 Use Left and Right for adjustments and Confirm for a link, action or forward step. Apply and Defaults use the current bindings, initially F and R on a keyboard. If a mod supplies a detail page with OptionRow::SetDetails, the selected row offers Settings on the Apply binding. The Xbox layout editor uses the second command for Undo Changes. It uses the game's own checks for duplicate and missing assignments. A preset takes effect immediately. Apply writes a valid edited layout to the custom slot. Back discards unapplied button changes.
 
+### Mods browser
+
+[ModsScene](../include/foundry/ui/screens/ModsScene.hpp) is a standalone PageScene. Both Options roots open it in the current movie slot. Its [view](../include/foundry/ui/mods/ModBrowserView.hpp) uses one full-screen curtain, eight reusable list rows and a separately scrollable details pane. The list keeps the same selection box when focus moves to the right. Package updates preserve selection by UUID.
+
+| Action | Keyboard | Xbox | PlayStation |
+| --- | --- | --- | --- |
+| Select mod or scroll focused details | Up / Down | D-pad | D-pad |
+| Focus details or activate focused command | Enter | A | Cross |
+| Return to list or leave Mods | Esc | B | Circle |
+| Toggle selected mod | T | Y | Triangle |
+| Import a .bmod or .bpack | I | X | Square |
+| Review a pending restart | R | RB | R1 |
+
+The right pane shows the current status, package origin, version, author, description and dependency information. Protected entries omit the ON/OFF value and toggle. Restart and package changes open with Cancel selected. Use Left and Right to page through a long package review and Up and Down to choose an action. Back cancels the request.
+
 ### Adding settings
 
 For settings owned by a mod, create a [ModSettingsPage](../include/foundry/ui/options/ModSettingsPage.hpp) in Start and destroy it in Stop. Keep it alive for the lifetime of the settings. The following example adds a persistent switch and a nested page to MOD SETTINGS. A mod reads the current values with Value or supplies a change listener.

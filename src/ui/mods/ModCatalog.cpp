@@ -2,16 +2,10 @@
 
 #include <foundry/mods/ModManager.hpp>
 
-#include <sstream>
+#include <utility>
 
 namespace foundry::ui::mods
 {
-    namespace
-    {
-        /// Target line width in bytes, allowing a longer unbroken word.
-        constexpr std::size_t LineWidth = 36;
-    }
-
     void ModCatalog::Refresh(const foundry::mods::ModManager& manager)
     {
         entries.clear();
@@ -38,58 +32,44 @@ namespace foundry::ui::mods
         }
     }
 
-    std::vector<std::string> ModCatalog::Details(std::size_t index) const
+    std::vector<ModDetail> ModCatalog::Details(std::size_t index) const
     {
-        std::vector<std::string> lines;
         if (index >= entries.size())
         {
-            return lines;
+            return {};
         }
+        using enum ModDetail::Kind;
         const ModListing& entry = entries[index];
-        const auto append = [&lines](const std::string& text)
-        {
-            std::istringstream words(text);
-            std::string line;
-            for (std::string word; words >> word;)
-            {
-                if (!line.empty() && line.size() + 1 + word.size() > LineWidth)
-                {
-                    lines.push_back(std::move(line));
-                    line.clear();
-                }
-                if (!line.empty())
-                {
-                    line += ' ';
-                }
-                line += word;
-            }
-            if (!line.empty())
-            {
-                lines.push_back(std::move(line));
-            }
+        std::vector<ModDetail> lines = {
+            { entry.Name, Heading },
+            { entry.Status },
+            { entry.Source, Source },
+            { "Version " + entry.Version + "  /  " + entry.Author },
         };
-        append(entry.Name);
-        append(entry.Status);
-        append(entry.Source);
-        append("Version " + entry.Version + "  /  " + entry.Author);
         if (!entry.ID.empty())
         {
-            append(entry.ID);
+            lines.push_back({ entry.ID });
         }
-        lines.emplace_back();
-        append(entry.Description);
-        lines.emplace_back();
+        if (!entry.Description.empty())
+        {
+            lines.emplace_back();
+            lines.push_back({ entry.Description });
+        }
+        if ((entry.RequiresRestart && !entry.AlwaysActive) || !entry.Blocker.empty() || !entry.Dependencies.empty())
+        {
+            lines.emplace_back();
+        }
         if (entry.RequiresRestart && !entry.AlwaysActive)
         {
-            append("Changes require a restart");
+            lines.push_back({ "Changes require a restart", Notice });
         }
         if (!entry.Blocker.empty())
         {
-            append("In use by " + entry.Blocker);
+            lines.push_back({ "In use by " + entry.Blocker, Notice });
         }
         for (const std::string& dependency : entry.Dependencies)
         {
-            append(dependency);
+            lines.push_back({ dependency });
         }
         return lines;
     }

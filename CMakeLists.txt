@@ -287,6 +287,7 @@ add_library(bFoundry SHARED
     src/ui/debug/LogStyle.cpp
     src/ui/debug/PerformanceView.cpp
     src/ui/debug/PhysicsView.cpp
+    src/ui/mods/ModBrowserView.cpp
     src/ui/mods/ModCatalog.cpp
     src/ui/options/ControllerSetup.cpp
     src/ui/options/GameOptions.cpp

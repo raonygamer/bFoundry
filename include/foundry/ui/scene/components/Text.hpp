@@ -5,6 +5,8 @@
 #include <foundry/ui/scene/Geometry.hpp>
 
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace foundry::ui::scene
 {
@@ -35,6 +37,11 @@ namespace foundry::ui::scene
         /// Fit a single line to its capital band for alignment beside artwork. Wrapping disables this mode.
         bool Capitals = false;
 
+        /// Breaks the field into lines for paging or scrolling using the same metrics as drawing.
+        ///
+        /// @param tree Tree providing the text measurement service.
+        /// @return Views into Value before vertical clipping, empty if measurement is unavailable.
+        std::vector<std::string_view> GetLines(const NodeTree& tree) const;
         /// Measures the text against the current surface.
         ///
         /// @param tree Tree containing the component.

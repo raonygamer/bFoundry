@@ -1,83 +1,81 @@
 #pragma once
 
-#include <foundry/ui/mods/ModCatalog.hpp>
+#include <foundry/ui/PageScene.hpp>
+#include <foundry/ui/mods/ModBrowserView.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
-#include <foundry/ui/screens/MenuPageScene.hpp>
 
 namespace foundry::ui::screens
 {
-    /// Installed mods, details and package confirmations on the current options movie.
-    class FOUNDRY_API ModsScene final : public MenuPageScene
+    /// Fullscreen mod manager shared by title and pause, with independent list and action focus.
+    class FOUNDRY_API ModsScene final : public PageScene
     {
     public:
-        /// Takes a fresh snapshot of the selected packages.
+        /// Opens the browser with the runtime selected by default.
         ///
-        /// @param menu Parent front end.
+        /// @param menu Parent options menu.
         /// @param selection Preferred listing index.
         /// @param message Last package operation's result.
-        /// @return Native mod list, including the runtime.
+        /// @return Fresh browser in the current movie slot.
         static std::unique_ptr<PageScene> Make(options::OptionMenus menu, std::size_t selection = 0, std::string message = {});
 
+        /// Initializes the fade and ignores shortcuts already held on entry.
+        ///
+        /// @param frontEnd Front end entering the browser.
+        void Prepare(black::FrontEnd& frontEnd) override;
+        /// Samples shortcuts, package progress and the current pane's commands.
+        ///
+        /// @param frontEnd Active title or pause front end.
+        void FrontEndUpdate(black::FrontEnd& frontEnd) override;
+        /// Fades the entire browser including its backdrop.
+        ///
+        /// @return Whether the registry must wait for the fade.
+        bool Release() override;
+        /// Reports completion of the outgoing transition.
+        ///
+        /// @return True when fully hidden.
+        bool IsPlayedOut() const override;
+
     protected:
-        /// Polls asynchronous package changes and supports quick toggling.
+        /// Advances the transition and refreshes the native controls.
         ///
-        /// @param frontEnd Active menu input.
-        /// @return Whether to suppress ordinary navigation for this update.
-        bool HandleInput(black::FrontEnd& frontEnd) override;
-
-        /// Opens the selected entry or performs the displayed action.
-        ///
-        /// @param frontEnd Current front end.
-        /// @param row Selected row.
-        /// @return True when the selection took effect.
-        bool Confirm(black::FrontEnd& frontEnd, std::size_t row) override;
-
-        /// Cancels a confirmation or returns to the prior list.
-        ///
-        /// @param frontEnd Current front end.
-        /// @return True once a replacement is queued.
-        bool GoBack(black::FrontEnd& frontEnd) override;
+        /// @param time Frame duration supplied by the scene stack.
+        /// @param input Unused, since the front end supplies the commands.
+        void Update(const scene::FrameTime& time, scene::SceneInput& input) override;
 
     private:
-        /// Content of one page under MODS.
-        enum class View
-        {
-            List,    ///< Installed packages and management actions.
-            Details, ///< Metadata and dependency information.
-            Import,  ///< Review proposed file updates.
-            Restart  ///< Confirm restarting the game.
-        };
-
-        /// Shares one immutable listing across a visit to the details and confirmation pages.
-        struct Listing
-        {
-            options::OptionMenus Menu; ///< Options menu to return to.
-            mods::ModCatalog Catalog;  ///< Display snapshot without references to live mod code.
-            std::uint64_t Revision;    ///< Manager revision at refresh.
-            std::size_t Selected;      ///< Row to restore on return.
-        };
-
-        /// Constructs a native page for a view.
+        /// Starts a visit without retaining pointers to live mods.
         ///
-        /// @param design Resolved title, rows and prompts.
-        /// @param snapshot Current catalog.
-        /// @param mode How to interpret the rows.
-        ModsScene(const MenuPageDesign& design, std::shared_ptr<Listing> snapshot, View mode);
-
-        /// Shows mod information or a confirmation with NO initially selected.
+        /// @param parent Destination of Back from the mod list.
+        /// @param selection Initial position.
+        ModsScene(options::OptionMenus parent, std::size_t selection);
+        /// Refreshes the snapshot and tracks the selected package by UUID.
+        void Refresh();
+        /// Samples rising edges of the three shortcuts.
         ///
-        /// @param mode Child to show.
-        /// @param lines Additional package changes for import confirmation.
-        /// @return Whether navigation succeeded.
-        bool Open(View mode, const std::vector<std::string>& lines = {});
-
-        /// Applies a change through the manager, honoring dependency constraints.
+        /// @return Toggle, Import and Restart presses in that order.
+        std::array<bool, 3> Pressed();
+        /// Requests an activation change and updates the list in place.
+        void Toggle();
+        /// Dispatches commands in the browser's two columns.
         ///
-        /// @param index Selected mod in the current snapshot.
-        /// @return False for a protected or stale entry, or if saving failed.
-        bool Toggle(std::size_t index);
+        /// @param command Press from the front end.
+        void Navigate(black::MenuInput command);
+        /// Handles paging, cancellation and acceptance of the current confirmation.
+        ///
+        /// @param command Press from the front end.
+        void Confirm(black::MenuInput command);
 
-        std::shared_ptr<Listing> listing; ///< Kept through the outgoing animation.
-        View view;                        ///< Active page within MODS.
+        options::OptionMenus menu;                           ///< Return destination.
+        mods::ModBrowserView view;                           ///< Layout and reading position of the two panes.
+        mods::ModCatalog catalog;                            ///< Owned data surviving live reloads.
+        std::uint64_t revision = 0;                          ///< Mod manager revision of the snapshot.
+        std::uint64_t language = 0;                          ///< Caption revision of the active view.
+        std::size_t selected;                                ///< Selected index, clamped on refresh.
+        mods::BrowserFocus focus = mods::BrowserFocus::List; ///< Pane receiving input.
+        std::array<bool, 3> held = {};                       ///< Previous shortcut states.
+        bool accept = false;                                 ///< True when the affirmative action has focus.
+        bool pending = false;                                ///< Manager requests a restart.
+        bool leaving = false;                                ///< Closing while still drawn.
+        float opacity = 0.f;                                 ///< Progress of the fade, from hidden to fully open.
     };
 }

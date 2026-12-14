@@ -1,10 +1,11 @@
 #include <foundry/ui/screens/ModsScene.hpp>
 
 #include <foundry/Runtime.hpp>
-#include <foundry/i18n/Message.hpp>
+#include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 #include <foundry/ui/screens/OptionsMenuScene.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace foundry::ui::screens
@@ -12,176 +13,253 @@ namespace foundry::ui::screens
     namespace
     {
         using black::FrontEnd;
-        using i18n::Message;
+        using black::MenuInput;
+        using mods::BrowserFocus;
+        using mods::ModBrowserView;
 
-        /// Presents the stored choice without implying that a pending restart has taken effect.
-        ///
-        /// @param mod Listing from the modManager.
-        /// @return Toggle state or the fixed activation policy.
-        std::string Status(const mods::ModListing& mod)
-        {
-            if (mod.AlwaysActive || mod.Runtime)
-            {
-                return "ALWAYS ACTIVE";
-            }
-            return mod.Enabled ? "ON" : "OFF";
-        }
+        constexpr float FadeMilliseconds = 250.f; ///< Browser transition at normal menu speed.
     }
 
     std::unique_ptr<PageScene> ModsScene::Make(options::OptionMenus menu, std::size_t selection, std::string message)
     {
-        auto& modManager = GetRuntime().GetMods();
-        auto snapshot = std::make_shared<Listing>();
-        snapshot->Menu = menu;
-        snapshot->Selected = selection;
-        snapshot->Revision = modManager.GetRevision();
-        snapshot->Catalog.Refresh(modManager);
-        auto design = OptionsMenuScene::Design(menu, MenuLabel::Caption("MODS"));
-        design.Focus = selection;
-        design.Values = true;
-        const auto& entries = snapshot->Catalog.GetEntries();
-        for (const auto& mod : entries)
-        {
-            design.Rows.push_back(MenuLabel::Literal(Message::Upper(mod.Name)));
-        }
-        design.Rows.push_back(MenuLabel::Caption("IMPORT"));
-        design.Rows.push_back(MenuLabel::Caption("RESTART GAME"));
-        auto result = std::unique_ptr<ModsScene>(new ModsScene(design, snapshot, View::List));
-        for (std::size_t index = 0; index < entries.size(); ++index)
-        {
-            result->SetValue(index, Status(entries[index]), true);
-        }
-        result->SetValue(entries.size(), Message::Upper(message), true);
-        result->SetValue(entries.size() + 1, modManager.IsRestartPending() ? "RESTART REQUIRED" : "", true);
+        auto result = std::unique_ptr<ModsScene>(new ModsScene(menu, selection));
+        result->view.SetMessage(std::move(message));
         return result;
     }
 
-    ModsScene::ModsScene(const MenuPageDesign& design, std::shared_ptr<Listing> snapshot, View mode) :
-        MenuPageScene(design),
-        listing(std::move(snapshot)),
-        view(mode)
+    ModsScene::ModsScene(options::OptionMenus parent, std::size_t selection) :
+        menu(parent),
+        view(GetNodes()),
+        selected(selection)
     {
+        Refresh();
     }
 
-    bool ModsScene::Open(View mode, const std::vector<std::string>& lines)
+    void ModsScene::Refresh()
     {
-        listing->Selected = GetFocus();
-        auto design = OptionsMenuScene::Design(listing->Menu, MenuLabel::Caption("MODS"));
-        design.Values = true;
-        if (mode == View::Details)
+        auto& runtime = GetRuntime();
+        auto& modManager = runtime.GetMods();
+        const auto& entries = catalog.GetEntries();
+        const std::string id = selected < entries.size() ? entries[selected].UUID : std::string();
+        revision = modManager.GetRevision();
+        language = runtime.GetTexts().GetRevision();
+        catalog.Refresh(modManager);
+        pending = modManager.IsRestartPending();
+        // The runtime itself is always the first entry.
+        const auto found = std::ranges::find(entries, id, &mods::ModListing::UUID);
+        const bool removed = found == entries.end();
+        selected = removed ? std::min(selected, entries.size() - 1) : static_cast<std::size_t>(found - entries.begin());
+        if (removed && focus == BrowserFocus::Actions)
         {
-            const auto& mod = listing->Catalog.GetEntries()[listing->Selected];
-            design.Rows.push_back(MenuLabel::GameString("$FE_BACK"));
-            if (mod.CanToggle())
-            {
-                design.Rows.push_back(MenuLabel::Caption(mod.Enabled ? "DISABLE" : "ENABLE"));
-            }
-            for (const auto& line : listing->Catalog.Details(listing->Selected))
-            {
-                if (!line.empty())
-                {
-                    design.Rows.push_back(MenuLabel::Literal(Message::Upper(line)));
-                }
-            }
+            focus = BrowserFocus::List;
+            view.Focus(focus);
+        }
+        view.Show(catalog, selected, pending, removed);
+    }
+
+    std::array<bool, 3> ModsScene::Pressed()
+    {
+        constexpr std::array Bindings = { ModBrowserView::Toggle, ModBrowserView::Import, ModBrowserView::Restart };
+        const auto* controls = GetRuntime().GetFeatures().GetOptionPrompts();
+        std::array<bool, 3> pressed = {};
+        for (std::size_t index = 0; index < Bindings.size(); ++index)
+        {
+            const auto& binding = Bindings[index];
+            const bool down = controls && controls->Held(binding.Key, binding.Button);
+            pressed[index] = down && !held[index];
+            held[index] = down;
+        }
+        return pressed;
+    }
+
+    void ModsScene::Prepare(FrontEnd&)
+    {
+        Pressed();
+        opacity = interface::MenuTiming::HasAnimations() ? 0.f : 1.f;
+        GetNodes().EditTransform(GetNodes().GetRoot()).Opacity = opacity;
+        Play(FrontEnd::Sound::Expand);
+    }
+
+    void ModsScene::Update(const scene::FrameTime& time, scene::SceneInput&)
+    {
+        const float step = interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) / FadeMilliseconds : 1.f;
+        const float next = std::clamp(opacity + (leaving ? -step : step), 0.f, 1.f);
+        if (opacity != next)
+        {
+            opacity = next;
+            GetNodes().EditTransform(GetNodes().GetRoot()).Opacity = opacity;
+        }
+        view.Update();
+    }
+
+    bool ModsScene::Release()
+    {
+        leaving = true;
+        Play(FrontEnd::Sound::Collapse);
+        return interface::MenuTiming::HasAnimations() && opacity > 0.f;
+    }
+
+    bool ModsScene::IsPlayedOut() const
+    {
+        return leaving && opacity <= 0.f;
+    }
+
+    void ModsScene::Toggle()
+    {
+        const auto& mod = catalog.GetEntries()[selected];
+        auto& modManager = GetRuntime().GetMods();
+        if (!mod.CanToggle() || modManager.GetRevision() != revision || !modManager.SetEnabled(mod.UUID, !mod.Enabled))
+        {
+            Play(FrontEnd::Sound::Cancel);
+            return;
+        }
+        Refresh();
+        Play(FrontEnd::Sound::Scroll);
+    }
+
+    void ModsScene::FrontEndUpdate(FrontEnd& frontEnd)
+    {
+        if (leaving || !frontEnd.GetRequested().empty() || frontEnd.PageState != FrontEnd::RunningPage)
+        {
+            return;
+        }
+        auto& runtime = GetRuntime();
+        const auto [toggle, importPressed, restart] = Pressed();
+        if (focus == BrowserFocus::Restart || focus == BrowserFocus::Import)
+        {
+            Confirm(frontEnd.Input);
+            return;
+        }
+
+        auto& imports = runtime.GetImports();
+        if (auto message = imports.Poll())
+        {
+            view.SetMessage(std::move(*message));
+        }
+        if (runtime.GetMods().GetRevision() != revision || runtime.GetTexts().GetRevision() != language)
+        {
+            Refresh();
+        }
+        auto preview = imports.GetPreview();
+        if (!preview.empty() || (pending && restart))
+        {
+            focus = preview.empty() ? BrowserFocus::Restart : BrowserFocus::Import;
+            accept = false;
+            view.Focus(focus, std::move(preview));
+            Play(FrontEnd::Sound::Scroll);
+        }
+        else if (importPressed)
+        {
+            imports.Choose();
+            Play(FrontEnd::Sound::Proceed);
+        }
+        else if (toggle)
+        {
+            Toggle();
         }
         else
         {
-            design.Title = MenuLabel::Caption(mode == View::Import ? "APPLY CHANGES?" : "RESTART GAME?");
-            design.Rows = { MenuLabel::GameString("$FE_NO"), MenuLabel::GameString("$FE_YES") };
-            for (const auto& line : lines)
+            Navigate(frontEnd.Input);
+        }
+    }
+
+    void ModsScene::Navigate(MenuInput command)
+    {
+        const bool actions = focus == BrowserFocus::Actions;
+        switch (command)
+        {
+        case MenuInput::Up:
+        case MenuInput::Down: {
+            const bool forward = command == MenuInput::Down;
+            if (actions)
             {
-                design.Rows.push_back(MenuLabel::Literal(Message::Upper(line)));
+                if (view.Scroll(forward))
+                {
+                    Play(FrontEnd::Sound::Scroll);
+                }
+                return;
             }
-        }
-        return Follow(std::unique_ptr<PageScene>(new ModsScene(design, listing, mode)));
-    }
-
-    bool ModsScene::Toggle(std::size_t index)
-    {
-        const auto& mod = listing->Catalog.GetEntries()[index];
-        auto& modManager = GetRuntime().GetMods();
-        if (!mod.CanToggle() || modManager.GetRevision() != listing->Revision || !modManager.SetEnabled(mod.UUID, !mod.Enabled))
-        {
-            return false;
-        }
-        return Follow(Make(listing->Menu, index));
-    }
-
-    bool ModsScene::HandleInput(FrontEnd& frontEnd)
-    {
-        if (view != View::List || frontEnd.PageState != FrontEnd::RunningPage)
-        {
-            return false;
-        }
-        auto& runtime = GetRuntime();
-        auto& imports = runtime.GetImports();
-        const auto message = imports.Poll();
-        if (auto preview = imports.GetPreview(); !preview.empty())
-        {
-            return Open(View::Import, preview);
-        }
-        if (runtime.GetMods().GetRevision() != listing->Revision)
-        {
-            return Follow(Make(listing->Menu, GetFocus(), message.value_or("")));
-        }
-        const auto count = listing->Catalog.GetEntries().size();
-        if (message)
-        {
-            SetValue(count, Message::Upper(*message), true);
-        }
-        if (GetFocus() < count && (frontEnd.Input == black::MenuInput::Left || frontEnd.Input == black::MenuInput::Right))
-        {
-            Play(Toggle(GetFocus()) ? FrontEnd::Sound::Scroll : FrontEnd::Sound::Cancel);
-            return true;
-        }
-        return false;
-    }
-
-    bool ModsScene::Confirm(FrontEnd& frontEnd, std::size_t row)
-    {
-        const auto count = listing->Catalog.GetEntries().size();
-        if (view == View::List)
-        {
-            if (row < count)
+            const auto count = catalog.GetEntries().size();
+            if (count > 1)
             {
-                return Open(View::Details);
+                selected = (selected + (forward ? 1 : count - 1)) % count;
+                view.Show(catalog, selected, pending, true);
+                Play(FrontEnd::Sound::Scroll);
             }
-            if (row == count)
+            break;
+        }
+        case MenuInput::Confirm:
+            if (actions)
             {
-                GetRuntime().GetImports().Choose();
-                return true;
+                Toggle();
+                return;
             }
-            return Open(View::Restart);
+            if (!view.HasActions())
+            {
+                Play(FrontEnd::Sound::Cancel);
+                return;
+            }
+            focus = BrowserFocus::Actions;
+            view.Focus(focus);
+            Play(FrontEnd::Sound::Scroll);
+            break;
+        case MenuInput::Back:
+            if (actions)
+            {
+                focus = BrowserFocus::List;
+                view.Focus(focus);
+                Play(FrontEnd::Sound::Back);
+            }
+            else if (Follow(OptionsMenuScene::Make(menu, options::pages::Mods.ID)))
+            {
+                Play(FrontEnd::Sound::Back);
+            }
+            break;
+        default:
+            break;
         }
-        if (!row)
-        {
-            return GoBack(frontEnd);
-        }
-        if (row != 1)
-        {
-            return false;
-        }
-        if (view == View::Restart)
-        {
-            return GetRuntime().GetMods().RequestRestart();
-        }
-        if (view == View::Import)
-        {
-            return Follow(Make(listing->Menu, listing->Selected, GetRuntime().GetImports().Finish(true)));
-        }
-        return Toggle(listing->Selected);
     }
 
-    bool ModsScene::GoBack(FrontEnd&)
+    void ModsScene::Confirm(MenuInput command)
     {
-        if (view == View::List)
+        switch (command)
         {
-            return Follow(OptionsMenuScene::Make(listing->Menu, options::pages::Mods.ID));
+        case MenuInput::Up:
+        case MenuInput::Down:
+            if (accept != (command == MenuInput::Down))
+            {
+                accept = !accept;
+                view.SelectAction(accept);
+                Play(FrontEnd::Sound::Scroll);
+            }
+            break;
+        case MenuInput::Left:
+        case MenuInput::Right:
+            if (focus == BrowserFocus::Import && view.Scroll(command == MenuInput::Right))
+            {
+                Play(FrontEnd::Sound::Scroll);
+            }
+            break;
+        case MenuInput::Confirm:
+        case MenuInput::Back: {
+            const bool proceed = command == MenuInput::Confirm && accept;
+            auto& runtime = GetRuntime();
+            if (focus == BrowserFocus::Import)
+            {
+                view.SetMessage(runtime.GetImports().Finish(proceed));
+            }
+            else if (proceed && !runtime.GetMods().RequestRestart())
+            {
+                view.SetMessage("Could not restart the game");
+            }
+            focus = BrowserFocus::List;
+            view.Focus(focus);
+            Refresh();
+            Play(proceed ? FrontEnd::Sound::Proceed : FrontEnd::Sound::Back);
+            break;
         }
-        if (view == View::Import)
-        {
-            GetRuntime().GetImports().Finish(false);
+        default:
+            break;
         }
-        return Follow(Make(listing->Menu, listing->Selected));
     }
 }

@@ -104,6 +104,23 @@ namespace foundry::ui::scene
         }
     }
 
+    std::vector<std::string_view> Text::GetLines(const NodeTree& tree) const
+    {
+        const TextMeasure* const measure = tree.GetSurface().Text;
+        if (!measure || Value.empty())
+        {
+            return {};
+        }
+        if (WrapWidth <= 0.f)
+        {
+            return { Value };
+        }
+        return Wrap(Value, WrapWidth, [&](std::string_view line)
+        {
+            return measure->Width(line, Size, Font);
+        });
+    }
+
     Point Text::ContentSize(const NodeTree& tree) const
     {
         const TextMeasure* const measure = tree.GetSurface().Text;
@@ -112,14 +129,7 @@ namespace foundry::ui::scene
             const float width = measure && !Value.empty() ? measure->Width(Value, Size, Font) : 0.f;
             return { width, Capitals && measure ? measure->Capitals(Size, Font).Height : Size };
         }
-        if (!measure || Value.empty())
-        {
-            return { WrapWidth, 0.f };
-        }
-        const std::vector<std::string_view> lines = Wrap(Value, WrapWidth, [&](std::string_view line)
-        {
-            return measure->Width(line, Size, Font);
-        });
+        const auto lines = GetLines(tree);
         return { WrapWidth, static_cast<float>(Shown(lines.size(), Size, MaxHeight)) * Size };
     }
 
