@@ -1,6 +1,8 @@
 # Physics, character contacts and ragdoll timing
 
-**The largest discrepancy is the upward rebound when animation hands a character over to physics.** In all three uncapped runs the highest body centre rose above one metre. At 30 FPS with console timing it stayed below 33 cm. The movement tests also separate two effects. A character can stick on a small lip at either rate, while sustained diagonal input slides the character farther along a smooth wall at high rates.
+**Update.** The split impulse tests in “Separating pose recovery from motion” compare the frame-clock fix with the original calculation on the same handoff. The earlier measurements below describe the coupled solver.
+
+**The largest discrepancy was the upward rebound when animation hands a character over to physics.** In all three uncapped runs the highest body centre rose above one metre. At 30 FPS with console timing it stayed below 33 cm. The movement tests also separate two effects. A character can stick on a small lip at either rate, while sustained diagonal input slides the character farther along a smooth wall at high rates.
 
 ## Test conditions
 
@@ -471,7 +473,36 @@ With ordinary caps of 30, 60, 120 and 240 FPS, the observed rises were 3.44, 5.5
 
 Even with identical initial states and an exact 30 Hz clock, solving the scaled anchor separation as `motion + (gap - motion) * 1` rounded a value a second time. On update three, the largest difference in centre position was only 0.000015 mm. On update 20 it reached 580 mm. At one full step [joint preparation](../src/fixes/JointPreparation.cpp) now keeps the original predicted gap. Shorter intervals retain the existing scaling.
 
-The corrected native pass matched the console-timing trace for all 80 updates with twelve active links. The byte comparison covers the duration, contact count, largest overlap and anchor gap, all 13 incoming and integrated poses, linear and angular motion, impulse, inverse mass and all four response vectors. Both paths still turned fixture 2 by 158° on update six. The stored spin limit applies after the quaternion update. Matching the original calculation removes a source of divergence without curing that instability. This control compares the two paths under bRunner. The xemu measurements above use the original Veblensk level and different contacts.
+Before separating pose correction from motion, the corrected native pass matched the console-timing trace for all 80 updates with twelve active links. The byte comparison covers the duration, contact count, largest overlap and anchor gap, all 13 incoming and integrated poses, linear and angular motion, impulse, inverse mass and all four response vectors. Both paths still turned fixture 2 by 158° on update six. The stored spin limit applies after the quaternion update. Matching the original calculation removes a source of divergence without curing that instability. This control compares the two paths under bRunner. The xemu measurements above use the original Veblensk level and different contacts.
+
+## Separating pose recovery from motion
+
+At the first handoff, the largest overlap was 62.89 mm and the largest anchor gap was 224.74 mm. The two repeated bone choices are present before bFoundry sees the poses. In the USA title, the table at `0x28B280` marks slots 2 and 3 specially. The paths at `0xDDDE8`, `0xDE198` and `0xDE21D` map them to bones 3 and 5, also used by slots 5 and 6. Changing those indices based on the overlap alone would change the animation rig.
+
+Two placement trials help separate bad transfer from constraint response. Translating subtrees until the anchors agreed displaced one fixture by 17.23 cm and increased the worst overlap to 81.67 mm. Repeating collision detection and constraint projection forty times before the first visible update moved one fixture by 22.73 cm and turned it by 100.6°. Both trials introduced an immediate discontinuity. The live fix keeps the original handoff matrices.
+
+With the frame clock active, [contact preparation](../src/fixes/amd64/ContactPreparation.cpp) allows a separated pair to close its free distance. Positive overlap drives only the fourth impulse lane. A body at rest can therefore be displaced and rotated out of contact without the correction generating friction, restitution or kinetic energy. [Joint preparation](../src/fixes/JointPreparation.cpp) projects relative motion and existing anchor error separately. The orientation correction is limited in joint coordinates before mass scaling. The [iteration loop](../src/fixes/amd64/ConstraintSolver.cpp) uses the same axes, inverse inertia and link order for both sets of bounds. Velocity changes accumulate in `Linear` and `Angular`. Direct changes accumulate in `Position` and `Rotation`, which integration consumes once. Each link needs 96 extra host bytes. The title pools and number of bindings are unchanged.
+
+A full gap correction in the handoff trial moved one fixture by 12.16 cm on a single 30 Hz update. Recovering half the error per retail interval reduced this to 6.59 cm in the trial. The integrated solver applies that rate to both contacts and joints, scaled by the frame share. This is a linear fraction of the current gap, so dividing a step changes the net recovery. The guest path under `--console-timing` remains the reference. For an offline comparison use [the replay tool](debug-http.md) with `--solver=original` and `--solver=split` on the same capture.
+
+### Live comparison
+
+Repeat the matched handoff described above on Checkerboard with fresh contacts every update. The starting positions and orientations matched bit for bit and the maximum difference in input speed was below 0.000001 in world units per second. The table covers the first 250 ms. Rise is the peak height gain of the centre of mass. Turn and translation are the largest single-update changes among all 13 fixtures.
+
+| Clock | Coupled rise | Split rise | Split vertical speed after first step | Largest turn, coupled → split | Largest split translation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 30 Hz | 3.44 cm | 1.42 cm | −0.086 m/s | 158.0° → 16.0° | 6.42 cm |
+| 60 Hz | 5.54 cm | 1.18 cm | −0.090 m/s | 63.8° → 7.5° | 3.22 cm |
+| 120 Hz | 9.55 cm | 1.19 cm | −0.095 m/s | 36.1° → 3.6° | 1.59 cm |
+| 240 Hz | 16.03 cm | 1.38 cm | −0.142 m/s | 30.3° → 1.8° | 0.77 cm |
+| Repeating 120, 60, 240, 30 Hz | 6.64 cm | 1.21 cm | −0.095 m/s | 65.2° → 13.4° | 5.13 cm |
+| Uncapped, median 0.154 and 0.159 ms | 39.41 cm | 2.24 cm | −0.123 m/s | 45.9° → 0.9° | 0.40 cm |
+
+The uncapped centre still rose slowly to 4.23 cm at 2.92 s. At 250 ms, direct displacement had raised it by 3.69 cm while motion lowered it by 1.46 cm. The original uncapped peak included 37.45 cm from motion alone. At one second the largest split anchor gaps were 14.9 mm at 30 FPS and 13.4 mm uncapped. The change reduces the initial launch but does not make settling independent of the step duration.
+
+A separate 0.8 m cube dropped from 4 m reached 0.4580 m on its first bounce under console timing and 0.4584 m at 30 FPS with the split solver. It left the active list after 1.57 and 1.60 s respectively. At 120 FPS the cube settled within 0.003 mm of 0.4 m but was still active after 3.52 s.
+
+For timing, repeatedly prepare and solve the same captured world with 48 contacts, 12 joints and ten iterations. Alternate order over 60 batches of 400 updates per path, with the same initial response reset. Median times were 8.22 µs coupled and 8.98 µs split on the test host. These measurements exclude guest calls, new collision detection and integration. Old and new captures reproduced the live response and integration fields exactly. Two split replays of 10,000 updates at each of 30, 60, 120, 240, 5000 and mixed Hz produced identical output at every step. The limits on contact reuse still apply.
 
 ## Next checks
 

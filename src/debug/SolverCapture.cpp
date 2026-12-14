@@ -30,6 +30,7 @@ namespace foundry::debug
         Share = timing.Share;
         CountRest = timing.CountRest;
         FrameTime = fixes::BodyIntegrator::HasFrameTime(world);
+        Split = FrameTime;
         Gravity = world.Gravity;
         GravityStep = world.GravityStep;
         RestLimit = world.RestLimit;

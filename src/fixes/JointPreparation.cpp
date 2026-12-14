@@ -1,5 +1,7 @@
 #include <foundry/fixes/JointPreparation.hpp>
 
+#include <foundry/fixes/ConstraintSolver.hpp>
+
 #include <bit>
 #include <cmath>
 #include <limits>
@@ -225,6 +227,11 @@ namespace foundry::fixes
 
     JointCoordinates JointCoordinates::Compute(const black::PhysicsBody& a, const black::PhysicsBody& b, const black::JointFrames& frames, const black::JointLimits& limits, std::optional<float> share) noexcept
     {
+        return Compute(a, b, frames, limits, share, nullptr);
+    }
+
+    JointCoordinates JointCoordinates::Compute(const black::PhysicsBody& a, const black::PhysicsBody& b, const black::JointFrames& frames, const black::JointLimits& limits, std::optional<float> share, JointCorrection* correction) noexcept
+    {
         JointCoordinates result;
         result.OffsetA = Lever(a, frames.OffsetA);
         result.OffsetB = Lever(b, frames.OffsetB);
@@ -237,16 +244,25 @@ namespace foundry::fixes
         for (std::size_t i = 0; i < 3; ++i)
         {
             motion[i] = second[i] - first[i];
-            gap[i] = (b.Position[i] + result.OffsetB[i] + second[i]) - (a.Position[i] + result.OffsetA[i] + first[i]);
-            // At the retail duration the predicted gap is already final. Even subtracting and
-            // adding the same motion can change its low bits before the iterative solve.
-            if (share && *share != 1.f)
+            if (correction)
             {
-                gap[i] = motion[i] + (gap[i] - motion[i]) * *share;
+                gap[i] = (b.Position[i] + result.OffsetB[i]) - (a.Position[i] + result.OffsetA[i]);
+            }
+            else
+            {
+                gap[i] = (b.Position[i] + result.OffsetB[i] + second[i]) - (a.Position[i] + result.OffsetA[i] + first[i]);
+                // At the retail duration the predicted gap is already final. Even subtracting and
+                // adding the same motion can change its low bits before the iterative solve.
+                if (share && *share != 1.f)
+                {
+                    gap[i] = motion[i] + (gap[i] - motion[i]) * *share;
+                }
             }
             spin[i] = b.Angular[i] - a.Angular[i] + b.Motion[i] - a.Motion[i];
         }
 
+        if (correction)
+            *correction = {};
         BoundRotation(result, Compose(a.Orientation, frames.OrientationA), Compose(b.Orientation, frames.OrientationB), limits);
         for (std::size_t i = 0; i < 3; ++i)
         {
@@ -254,12 +270,35 @@ namespace foundry::fixes
             const float speed = Dot(result.Linear[i], motion);
             const float lower = error - limits.Motion[i];
             const float upper = error + limits.Motion[i];
-            result.LinearLow[i] = Maximum(lower, Minimum(speed - limits.Separation[i], upper));
-            result.LinearHigh[i] = Minimum(upper, Maximum(speed + limits.Separation[i], lower));
-
             float& low = result.AngularLow[i];
             float& high = result.AngularHigh[i];
             float cap = i == 0 ? limits.TwistStep : limits.SwingStep;
+            const float rotation = Dot(result.Angular[i], spin);
+            if (correction)
+            {
+                // A locked axis blocks relative velocity. A limit only blocks motion further
+                // out of range. Recover existing error directly, without a launch on release.
+                const float interval = share.value_or(1.f);
+                const float recovery = PoseRecovery(interval);
+                const float slack = limits.Separation[i];
+                correction->LinearLow[i] = Maximum(lower, Minimum(-slack, upper)) * recovery;
+                correction->LinearHigh[i] = Minimum(upper, Maximum(slack, lower)) * recovery;
+                result.LinearLow[i] = speed + Maximum(Minimum(lower, 0.f), -slack);
+                result.LinearHigh[i] = speed + Minimum(Maximum(upper, 0.f), slack);
+
+                // Near a singular swing or twist axis the linearised correction can exceed
+                // a full revolution. Bound the pose step before applying the inverse inertia.
+                correction->AngularLow[i] = Maximum(-cap, Minimum(low, cap)) * recovery;
+                correction->AngularHigh[i] = Maximum(-cap, Minimum(high, cap)) * recovery;
+                cap *= interval;
+                const bool locked = low == high;
+                low = locked ? rotation : rotation + Maximum(-cap, Minimum(low, 0.f));
+                high = locked ? rotation : rotation + Minimum(cap, Maximum(high, 0.f));
+                continue;
+            }
+            result.LinearLow[i] = Maximum(lower, Minimum(speed - limits.Separation[i], upper));
+            result.LinearHigh[i] = Minimum(upper, Maximum(speed + limits.Separation[i], lower));
+
             if (share)
             {
                 const bool locked = low == high;
@@ -273,7 +312,6 @@ namespace foundry::fixes
                 }
                 cap *= *share;
             }
-            const float rotation = Dot(result.Angular[i], spin);
             const float minimum = low + rotation;
             const float maximum = high + rotation;
             low = Maximum(minimum, Minimum(rotation - cap, maximum));
@@ -332,6 +370,11 @@ namespace foundry::fixes
 
     void JointCoordinates::Write(black::JointConstraint& row, const black::PhysicsBody& a, const black::PhysicsBody& b, black::GPointer<black::PhysicsJoint> source, std::uint32_t flags) const noexcept
     {
+        Write(row, a, b, source, flags, nullptr);
+    }
+
+    void JointCoordinates::Write(black::JointConstraint& row, const black::PhysicsBody& a, const black::PhysicsBody& b, black::GPointer<black::PhysicsJoint> source, std::uint32_t flags, JointCorrection* correction) const noexcept
+    {
         const bool reverse = (a.Flags & 4) == 0;
         const bool pair = (a.Flags & b.Flags & 4) != 0;
         const PhysicsBody& first = reverse ? b : a;
@@ -372,6 +415,17 @@ namespace foundry::fixes
             row.Projection[i].Angular[3] = (reverse ? -LinearLow[i] : LinearHigh[i]) * linear;
             row.AngularBounds[i] = (reverse ? -AngularHigh[i] : AngularLow[i]) * angular;
             high[i] = (reverse ? -AngularLow[i] : AngularHigh[i]) * angular;
+            if (correction)
+            {
+                const auto scale = [reverse, i](Vector4& lowBound, Vector4& highBound, float mass)
+                {
+                    const float lower = lowBound[i];
+                    lowBound[i] = (reverse ? -highBound[i] : lower) * mass;
+                    highBound[i] = (reverse ? -lower : highBound[i]) * mass;
+                };
+                scale(correction->LinearLow, correction->LinearHigh, linear);
+                scale(correction->AngularLow, correction->AngularHigh, angular);
+            }
         }
         row.LinearImpulse[3] = high[0];
         row.AngularImpulse[3] = high[1];

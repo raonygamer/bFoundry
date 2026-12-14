@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/debug/SolverCapture.hpp>
+#include <foundry/fixes/JointPreparation.hpp>
 
 #include <optional>
 #include <span>
@@ -14,6 +15,7 @@ namespace foundry::debug
         std::optional<std::vector<std::uint32_t>> Joints;   ///< Zero-based link indices. Empty selects none.
         std::optional<std::uint32_t> Iterations;            ///< Replacement pass count.
         std::optional<std::uint32_t> Island;                ///< Body whose connected active component should be simulated.
+        std::optional<bool> Split;                          ///< Override the recorded solver for the experiment only.
         float Friction = 1.f;                               ///< Multiplier for static and sliding friction.
         float Penetration = 1.f;                            ///< Fraction of positive separation correction retained.
         float Damping = 1.f;                                ///< Multiplier for the fractions lost per retail step.
@@ -70,7 +72,8 @@ namespace foundry::debug
         std::vector<bool> Island(std::uint32_t root) const;
         /// Rebuilds the selected contact rows from the captured manifold.
         /// @param metrics Receives maximum input penetration.
-        void PrepareContacts(ReplayMetrics& metrics);
+        /// @param share Duration in console steps for split impulses, absent for original rows.
+        void PrepareContacts(ReplayMetrics& metrics, std::optional<float> share);
         /// Rebuilds the link rows at the current poses.
         /// @param metrics Receives maximum anchor gap.
         /// @param share Fraction of a console step, or empty for original timing.
@@ -84,18 +87,20 @@ namespace foundry::debug
         /// @param count Whether to count this update toward rest.
         void Integrate(ReplayMetrics& metrics, float share, bool count);
 
-        SolverCapture recording;                        ///< Initial poses and filtered input rows.
-        black::PhysicsWorld world = {};                 ///< Timing, gravity and sleep data only.
-        std::vector<black::PhysicsBody> bodies;         ///< Mutable body states indexed by response ID.
-        std::vector<std::size_t> indices;               ///< Response ID to recorded body index.
-        std::vector<black::BodyResponse> responses;     ///< Cleared on integration.
-        std::vector<black::BodyResponse> previous;      ///< Baseline for the final pass.
-        std::vector<black::ContactConstraint> contacts; ///< Contact scratch reused every update.
-        std::vector<black::JointConstraint> joints;     ///< Link scratch reused every update.
-        float penetration;                              ///< Overlap correction retained.
-        bool angularLimits;                             ///< Whether angular constraint impulses are enabled.
-        float restPhase = 0.f;                          ///< Fractional steps since the replay started.
-        std::uint32_t index = 0;                        ///< Next step number.
-        double time = 0.;                               ///< Time advanced so far.
+        SolverCapture recording;                         ///< Initial poses and filtered input rows.
+        black::PhysicsWorld world = {};                  ///< Timing, gravity and sleep data only.
+        std::vector<black::PhysicsBody> bodies;          ///< Mutable body states indexed by response ID.
+        std::vector<std::size_t> indices;                ///< Response ID to recorded body index.
+        std::vector<black::BodyResponse> responses;      ///< Cleared on integration.
+        std::vector<black::BodyResponse> previous;       ///< Baseline for the final pass.
+        std::vector<black::ContactConstraint> contacts;  ///< Contact scratch reused every update.
+        std::vector<black::JointConstraint> joints;      ///< Link scratch reused every update.
+        std::vector<fixes::JointCorrection> corrections; ///< Independent pose constraints, one per active link.
+        bool split;                                      ///< Whether to use separate pose and velocity solves.
+        float penetration;                               ///< Overlap correction retained.
+        bool angularLimits;                              ///< Whether angular constraint impulses are enabled.
+        float restPhase = 0.f;                           ///< Fractional steps since the replay started.
+        std::uint32_t index = 0;                         ///< Next step number.
+        double time = 0.;                                ///< Time advanced so far.
     };
 }

@@ -3,8 +3,8 @@
 #include <foundry/Runner.hpp>
 #include <foundry/black/Physics.hpp>
 #include <foundry/fixes/BodyIntegrator.hpp>
+#include <foundry/fixes/ConstraintSolver.hpp>
 #include <foundry/fixes/FrameClock.hpp>
-#include <foundry/fixes/JointPreparation.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 
@@ -145,37 +145,6 @@ namespace foundry::fixes
             context.GetXMM(XMM).F32[0] *= FrameClock::GetShare();
         }
 
-        /// Builds the dense joint pool, applying all step-dependent limits at the same frame share.
-        ///
-        /// @param original Guest walker for an incompatible row stride.
-        /// @param world Solver state passed in ECX at 0x75657.
-        /// @note 0x77593 includes each link with at least one active body, in list order.
-        void PrepareJoints(GOriginal<black::PhysicsWorld::Solve>& original, GPointer<black::PhysicsWorld> world)
-        {
-            if (world->JointStride != sizeof(black::JointConstraint))
-            {
-                return original(world);
-            }
-            world->JointCounter = 0;
-            world->ActiveJoints = 0;
-            if (!world->JointCount)
-            {
-                return;
-            }
-            const float share = FrameClock::GetShare();
-            auto* const rows = world->PreparedJoints.Get();
-            for (auto link = world->Joints.Next; link && link.Get() != &world->Joints; link = link->Next)
-            {
-                const auto& a = *link->A;
-                const auto& b = *link->B;
-                if ((a.Flags | b.Flags) & 4)
-                {
-                    const auto joint = JointCoordinates::Compute(a, b, *link->Frames, *link->Limits, share);
-                    joint.Write(rows[world->ActiveJoints++], a, b, link, link->Flags);
-                }
-            }
-        }
-
         /// Preserves the console step frequency used for contact reach.
         ///
         /// @param context ContactReach state with the frequency in XMM1.
@@ -211,13 +180,12 @@ namespace foundry::fixes
     void StepPhysicsInFrameTime(HookGroup& hooks)
     {
         constexpr std::array Sites = { UpdateWorld, BodyDamping, AngularLimit, LinearLimit, CountRest, JointGap, JointReturn, FirstLow, FirstHigh, NextLow, NextHigh, ContactReach, FirstLookAhead, NextLookAhead };
-        if (!black::PhysicsWorld::Integrate || !black::PhysicsWorld::PrepareJoints || !game::Present(game::CodeSearch(*GetRunner().Machine), "the dynamics' step", Sites))
+        if (!black::PhysicsWorld::Integrate || !game::Present(game::CodeSearch(*GetRunner().Machine), "the dynamics' step", Sites) || !InstallConstraintSolver(hooks))
         {
             return;
         }
         hooks.HookInstruction(UpdateWorld.Address, &StepWorld);
         hooks.HookFunction(black::PhysicsWorld::Integrate, &IntegrateBodies);
-        hooks.HookFunction(black::PhysicsWorld::PrepareJoints, &PrepareJoints);
         hooks.HookInstruction(ContactReach.Address, &ReachInConsoleSteps);
         hooks.HookInstruction(FirstLookAhead.Address, &LookAhead);
         hooks.HookInstruction(NextLookAhead.Address, &LookAhead);

@@ -264,11 +264,19 @@ namespace
         point.Normal[1] = 1.f;
         sample.Contacts.emplace_back(39, 11, point);
         sample.Contacts.emplace_back(39, 11, point);
+        sample.Split = true;
         auto input = nlohmann::json::parse(sample.Encode().dump());
         const auto copy = SolverCapture::Decode(input);
         Check(input == copy.Encode() && copy.Contacts.size() == 2 && copy.Bodies.size() == 2, "lossless capture");
         Check(std::signbit(copy.Bodies.front().Solved.Rotation[1]), "signed response");
         Check(copy.Bodies.front().Properties.LinearDamping == sample.Bodies.front().Properties.LinearDamping, "damping precision");
+        Check(copy.Split, "split solver captured");
+        input["version"] = 1u;
+        input.erase("split_impulses");
+        Check(!SolverCapture::Decode(input).Split, "legacy frame timing keeps coupled constraints");
+        input["version"] = 3u;
+        Check(RejectCapture(input), "unknown solver version");
+        input = sample.Encode();
         input["joints"][0]["a"] = 1u;
         Check(RejectCapture(input), "unknown joint body");
         input["joints"][0]["a"] = 39u;
@@ -369,6 +377,74 @@ namespace
         options.Contacts.reset();
         options.UniqueContacts = false;
         Check(SolverReplay(sample, options).Step().Contacts == 2, "preserve duplicate rows by default");
+    }
+
+    /// An off-centre overlap may move and rotate a body but must not accelerate it.
+    void CheckSplitContact()
+    {
+        using namespace foundry::fixes;
+        auto a = JointBody(0);
+        auto b = JointBody(1);
+        b.Flags = 0;
+        black::PhysicsContact contact = {};
+        contact.Normal[1] = contact.Tangent[0] = contact.Bitangent[2] = 1.f;
+        contact.PointA[0] = contact.PointB[0] = 0.5f;
+        contact.PointB[1] = 0.25f;
+        contact.StaticFriction = 0.75f;
+        contact.SlidingFriction = 0.5f;
+        contact.Restitution = 0.5f;
+        for (const float share : { 1.f, 0.25f })
+        {
+            black::BodyResponse result = {};
+            auto row = PrepareContact(contact, a, b, share);
+            SolveSplitConstraints(&result, { &row, 1 }, {}, {}, 10);
+            Check(result.Linear == black::Vector4{} && result.Angular == black::Vector4{}, "overlap cannot launch or spin");
+            Check(result.Rotation[2] > 0.f && std::abs(result.Position[1] + 0.5f * result.Rotation[2] - 0.125f * share) < 0.000001f, "normal recovery at the contact");
+            Check(row.Impulse[0] == 0.f && row.Impulse[1] == 0.f && row.Impulse[2] == 0.f, "pose correction cannot drive friction");
+        }
+        contact.Relative[1] = 0.125f;
+        auto row = PrepareContact(contact, a, b, 1.f);
+        Check(row.Target[0] == row.Projection.Y[0] * 0.1875f, "retain physical rebound");
+        contact.PointB[1] = -0.25f;
+        row = PrepareContact(contact, a, b, 1.f);
+        black::BodyResponse result = {};
+        SolveSplitConstraints(&result, { &row, 1 }, {}, {}, 10);
+        Check(result.Position == black::Vector4{} && result.Linear == black::Vector4{}, "no impulse while closing free space");
+    }
+
+    /// Existing anchor and twist errors must use the pose accumulators in either body order.
+    void CheckSplitJoint()
+    {
+        using namespace foundry::fixes;
+        auto a = JointBody(0);
+        auto b = JointBody(1);
+        b.Position[0] = 0.25f;
+        black::JointFrames frames = {};
+        frames.OrientationA[3] = frames.Linear[3] = 1.f;
+        frames.OrientationB.fill(0.5f);
+        black::JointLimits limits = {};
+        limits.SwingStep = limits.TwistStep = 0.125f;
+        for (const bool pair : { true, false })
+        {
+            a.Flags = pair ? 4u : 0u;
+            black::JointConstraint row = {};
+            JointCorrection correction;
+            const auto coordinates = JointCoordinates::Compute(a, b, frames, limits, 1.f, &correction);
+            coordinates.Write(row, a, b, nullptr, 0, &correction);
+            black::BodyResponse result[2] = {};
+            SolveSplitConstraints(result, {}, { &row, 1 }, { &correction, 1 }, 10);
+            Check(result[0].Position[0] - result[1].Position[0] == 0.125f, "anchor gap closes directly");
+            Check(pair ? result[0].Position[0] == -result[1].Position[0] : result[0].Position[0] == 0.f, "respect mass and fixed endpoint");
+            for (const auto& axis : coordinates.Angular)
+            {
+                float recovered = 0.f;
+                for (std::size_t i = 0; i < 3; ++i)
+                    recovered += axis[i] * (result[0].Rotation[i] - result[1].Rotation[i]);
+                Check(recovered > 0.f && recovered <= 0.0625f, "bounded orientation recovery");
+            }
+            for (const auto& body : result)
+                Check(body.Linear == black::Vector4{} && body.Angular == black::Vector4{}, "joint gap cannot add momentum");
+        }
     }
 
     /// Checks that opening a joint removes its response to spin introduced by another constraint.
@@ -500,6 +576,8 @@ int main()
     CheckPair();
     CheckCapture();
     CheckReplay();
+    CheckSplitContact();
+    CheckSplitJoint();
     CheckFreeRotation();
     CheckIsolation();
     CheckJointPreparation();

@@ -45,6 +45,7 @@ namespace foundry::debug
         float Seconds;                                   ///< Duration of the recorded step.
         float Share;                                     ///< Fraction of a retail step used for motion limits.
         bool FrameTime;                                  ///< Whether to adapt the joint bounds.
+        bool Split = false;                              ///< Whether the solver corrected geometry independently of motion.
         bool CountRest;                                  ///< Whether integration counts this update toward rest.
         black::Vector4 Gravity;                          ///< Acceleration in world coordinates.
         black::Vector4 GravityStep;                      ///< Displacement already included in incoming impulses.

@@ -109,6 +109,7 @@ namespace foundry::debug
 
     SolverReplay::SolverReplay(SolverCapture capture, const ReplayOptions& options) :
         recording(std::move(capture)),
+        split(options.Split.value_or(recording.Split)),
         penetration(options.Penetration),
         angularLimits(options.AngularLimits)
     {
@@ -199,6 +200,8 @@ namespace foundry::debug
         }
         contacts.reserve(recording.Contacts.size());
         joints.reserve(recording.Joints.size());
+        if (split)
+            corrections.resize(recording.Joints.size());
     }
 
     std::vector<bool> SolverReplay::Island(std::uint32_t root) const
@@ -261,7 +264,7 @@ namespace foundry::debug
         return joints;
     }
 
-    void SolverReplay::PrepareContacts(ReplayMetrics& metrics)
+    void SolverReplay::PrepareContacts(ReplayMetrics& metrics, std::optional<float> share)
     {
         contacts.clear();
         for (const auto& sample : recording.Contacts)
@@ -286,11 +289,12 @@ namespace foundry::debug
             }
             const double overlap = Dot(Difference(point.PointB, point.PointA), point.Normal);
             metrics.Penetration = std::max(metrics.Penetration, overlap);
-            auto& row = contacts.emplace_back(fixes::PrepareContact(point, a, b));
+            auto& row = contacts.emplace_back(fixes::PrepareContact(point, a, b, share));
             if (penetration != 1.f && row.Target[3] > 0.f)
             {
                 const float reduced = row.Target[3] * penetration;
-                row.Target[0] -= row.Target[3] - reduced;
+                if (!split)
+                    row.Target[0] -= row.Target[3] - reduced;
                 row.Target[3] = reduced;
             }
         }
@@ -306,18 +310,21 @@ namespace foundry::debug
             const auto& b = bodies[link.B];
             if (!((a.Flags | b.Flags) & 4))
                 continue;
-            const auto coordinates = fixes::JointCoordinates::Compute(a, b, link.Frames, link.Limits, share);
+            auto* const correction = split ? &corrections[joints.size()] : nullptr;
+            const auto coordinates = fixes::JointCoordinates::Compute(a, b, link.Frames, link.Limits, share, correction);
             Vector3 distance;
             for (std::size_t i = 0; i < 3; ++i)
                 distance[i] = (b.Position[i] + coordinates.OffsetB[i]) - (a.Position[i] + coordinates.OffsetA[i]);
             metrics.AnchorGap = std::max(metrics.AnchorGap, std::sqrt(static_cast<double>(Dot(distance, distance))));
             auto& row = joints.emplace_back();
-            coordinates.Write(row, a, b, nullptr, link.Flags);
+            coordinates.Write(row, a, b, nullptr, link.Flags, correction);
             if (!angularLimits)
             {
                 // The fourth lanes still hold the upper bounds for translation.
                 for (auto& column : row.Projection)
                     std::fill_n(column.Angular.begin(), 3, 0.f);
+                if (correction)
+                    correction->AngularLow = correction->AngularHigh = {};
                 row.AngularBounds = {};
                 row.LinearImpulse[3] = row.AngularImpulse[3] = 0.f;
             }
@@ -327,11 +334,18 @@ namespace foundry::debug
 
     void SolverReplay::Solve(ReplayMetrics& metrics)
     {
+        const auto solve = [this](std::uint32_t passes)
+        {
+            if (split)
+                fixes::SolveSplitConstraints(responses.data(), contacts, joints, std::span(corrections).first(joints.size()), passes);
+            else
+                fixes::SolveConstraints(responses.data(), contacts, joints, passes);
+        };
         if (world.Iterations > 1)
-            fixes::SolveConstraints(responses.data(), contacts, joints, world.Iterations - 1);
+            solve(world.Iterations - 1);
         for (const auto& item : recording.Bodies)
             previous[item.State.ID] = responses[item.State.ID];
-        fixes::SolveConstraints(responses.data(), contacts, joints, 1);
+        solve(1);
         const double rate = 1. / world.Step;
         for (const auto& item : recording.Bodies)
         {
@@ -415,8 +429,8 @@ namespace foundry::debug
         metrics.Index = index;
         metrics.Seconds = duration;
         metrics.Time = time + duration;
-        PrepareContacts(metrics);
-        PrepareJoints(metrics, adjusted ? std::optional<float>(share) : std::nullopt);
+        PrepareContacts(metrics, split ? std::optional<float>(share) : std::nullopt);
+        PrepareJoints(metrics, (split || adjusted) ? std::optional<float>(share) : std::nullopt);
         Solve(metrics);
         restPhase += share;
         const bool count = restPhase >= 1.f;

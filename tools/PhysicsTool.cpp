@@ -107,6 +107,8 @@ namespace
                 options.Solve.Penetration = Number<float>(value);
             else if (key == "--damping")
                 options.Solve.Damping = Number<float>(value);
+            else if (key == "--solver" && (value == "original" || value == "split"))
+                options.Solve.Split = value == "split";
             else if (argument == "--unique")
                 options.Solve.UniqueContacts = true;
             else if (argument == "--no-angular-limits")

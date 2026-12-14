@@ -131,7 +131,7 @@ python3 tools/debug-client.py --port 8765 record enabled=false
 
 The optional `min_joints` is a lower bound on the world's link count, including sleeping links. Omit it for the next populated update. The read returns `{"pending":true}` until integration finishes. Repeat the read if pending. Stopping recording cancels an outstanding request and retains a completed one. Arming again replaces either result. The normal `physics` history remains available. The two extra observation sites are installed only for capture sessions and removed when recording stops.
 
-Version 1 stores step length in seconds, frame scaling and rest decisions, gravity, body motion and material properties, ordered raw contact and joint inputs, the original accumulated responses and the post-integration states. Use each body's `id` to resolve an endpoint. The IDs are response slots and may be sparse. Only active bodies have integration data. The recorder holds one complete update independently of the history and serializes it on the debugger thread. It rejects incomplete lists or unsupported pool sizes rather than publishing partial solver inputs.
+Version 2 records whether velocity and pose corrections were solved separately in `split_impulses`. The replay tool also reads version 1, which always used the coupled solve. Both versions store step length in seconds, frame scaling and rest decisions, gravity, body motion and material properties, ordered raw contact and joint inputs, the original accumulated responses and the post-integration states. Use each body's `id` to resolve an endpoint. The IDs are response slots and may be sparse. Only active bodies have integration data. The recorder holds one complete update independently of the history and serializes it on the debugger thread. It rejects incomplete lists or unsupported pool sizes rather than publishing partial solver inputs.
 
 ### Replay a capture offline
 
@@ -155,7 +155,8 @@ Replace 32 with an active body ID in the file. Each invocation replays the unmod
 | `--contacts=I,J`, `--joints=I,J` | Keep zero-based rows of the original arrays in original order. Use `none` for an empty selection. |
 | `--unique` | Keep only the first of each set of byte-identical ordered contact inputs. |
 | `--friction=F`, `--damping=F` | Multiply the friction coefficients or damping fractions by F, from 0 to 100. Damping saturates at a loss of 1. |
-| `--penetration=F` | Retain a fraction from 0 to 1 of positive overlap correction in both velocity and direct displacement. |
+| `--solver=original`, `--solver=split` | Use the coupled or split impulse calculation after validating the recorded solver. The default follows the capture. Frame timing remains independent of this choice. |
+| `--penetration=F` | Retain a fraction from 0 to 1 of positive overlap correction. The split solver applies this only to direct displacement. |
 | `--no-angular-limits` | Free the rotational axes of the links while retaining the anchor constraints. |
 
 The solver reports overlap and anchor gap before solving, the largest absolute change in a linear and angular velocity component on the final pass, and energy, mass-weighted height and vertical speed and peak spin after integration. See [physics timing](physics-timing.md) for the limits of repeated steps with the original contact set.

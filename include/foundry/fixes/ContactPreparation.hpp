@@ -2,6 +2,8 @@
 
 #include <foundry/black/Constraints.hpp>
 
+#include <optional>
+
 namespace foundry::fixes
 {
     /// Builds a solver row using the geometry and material supplied by collision detection.
@@ -14,4 +16,13 @@ namespace foundry::fixes
     ///       words so the same arithmetic can be used on captured contacts without a guest mapping.
     ///       With B active alone, 0x7B618–0x7B69D flip the normal and tangent, preserving the bitangent.
     FOUNDRY_API black::ContactConstraint PrepareContact(const black::PhysicsContact& contact, const black::PhysicsBody& a, const black::PhysicsBody& b) noexcept;
+
+    /// Prepares independent velocity and penetration targets for the same normal.
+    ///
+    /// @param contact Original collision geometry.
+    /// @param a Body at the first contact point.
+    /// @param b Body at the second contact point.
+    /// @param share Step in retail intervals for split impulses, or empty for the original solve.
+    /// @return Motion and correction constraints sharing the original contact layout.
+    FOUNDRY_API black::ContactConstraint PrepareContact(const black::PhysicsContact& contact, const black::PhysicsBody& a, const black::PhysicsBody& b, std::optional<float> share) noexcept;
 }

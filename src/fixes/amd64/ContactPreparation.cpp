@@ -1,5 +1,7 @@
 #include <foundry/fixes/ContactPreparation.hpp>
 
+#include <foundry/fixes/ConstraintSolver.hpp>
+
 #include <bit>
 #include <emmintrin.h>
 
@@ -92,21 +94,26 @@ namespace foundry::fixes
         /// Computes the normal, tangential and direct correction targets.
         ///
         /// @param projection Contact basis scaled by each effective mass.
-        /// @param difference Signed gap and relative displacement including the input impulses.
+        /// @param difference Relative displacement including impulses and, for the original solve, the gap.
         /// @param gap Signed distance vector between the original points.
         /// @param bounce Relative motion scaled by signed restitution.
+        /// @param share Step in retail intervals, absent for the original arithmetic.
         /// @return Motion in XYZ and a separate overlap correction in W.
         /// @note At 0x7B866 SHUFPS selects the second lane of the Y product still in XMM1,
         ///       so only vertical motion contributes to restitution. Separation sums X and Z before Y.
-        inline Vector4 Targets(const Columns& projection, __m128 difference, __m128 gap, __m128 bounce) noexcept
+        inline Vector4 Targets(const Columns& projection, __m128 difference, __m128 gap, __m128 bounce, std::optional<float> share) noexcept
         {
-            const auto motion = projection.Apply(difference);
+            auto motion = projection.Apply(difference);
             const auto x = _mm_mul_ss(projection.X, gap);
             const auto y = _mm_mul_ss(projection.Y, _mm_shuffle_ps(gap, gap, 0x55));
             const auto z = _mm_mul_ss(projection.Z, _mm_shuffle_ps(gap, gap, 0xAA));
             const auto separation = _mm_add_ss(_mm_add_ss(x, z), y);
             const auto rebound = _mm_mul_ss(projection.Y, _mm_shuffle_ps(bounce, bounce, 0x55));
             const auto zero = _mm_setzero_ps();
+            // A separated pair may still close the free distance. An existing overlap
+            // belongs only to the position solve and never supplies friction or rebound.
+            if (share)
+                motion = _mm_add_ss(motion, _mm_min_ss(separation, zero));
             const auto approaching = _mm_cmpnle_ss(motion, rebound);
             const auto negative = _mm_cmpnle_ss(zero, separation);
             const auto separated = _mm_and_ps(_mm_andnot_ps(negative, approaching), rebound);
@@ -115,11 +122,18 @@ namespace foundry::fixes
             Vector4 result;
             _mm_storeu_ps(result.data(), _mm_sub_ss(motion, _mm_add_ss(separated, closing)));
             result[3] = _mm_cvtss_f32(separation);
+            if (share)
+                result[3] *= PoseRecovery(*share);
             return result;
         }
     }
 
     black::ContactConstraint PrepareContact(const black::PhysicsContact& contact, const black::PhysicsBody& a, const black::PhysicsBody& b) noexcept
+    {
+        return PrepareContact(contact, a, b, std::nullopt);
+    }
+
+    black::ContactConstraint PrepareContact(const black::PhysicsContact& contact, const black::PhysicsBody& a, const black::PhysicsBody& b, std::optional<float> share) noexcept
     {
         const bool reverse = !(a.Flags & 4u);
         const bool pair = (a.Flags & b.Flags & 4u) != 0;
@@ -131,7 +145,8 @@ namespace foundry::fixes
         const auto opposite = _mm_sub_ps(other, Pack(second.Position));
         const auto gap = _mm_sub_ps(other, point);
         const auto relative = Pack(contact.Relative);
-        const auto travel = reverse ? _mm_sub_ps(gap, relative) : _mm_add_ps(gap, relative);
+        const auto origin = share ? _mm_setzero_ps() : gap;
+        const auto travel = reverse ? _mm_sub_ps(origin, relative) : _mm_add_ps(origin, relative);
         const auto bounce = _mm_mul_ps(relative, _mm_set1_ps(reverse ? contact.Restitution : -contact.Restitution));
         const auto sign = _mm_set1_ps(reverse ? -0.f : 0.f);
         Columns axes = {
@@ -185,7 +200,7 @@ namespace foundry::fixes
         _mm_storeu_ps(row.Projection.Z.data(), projection.Z);
         row.Projection.Y[3] = contact.StaticFriction;
         row.Projection.Z[3] = contact.SlidingFriction;
-        row.Target = Targets(projection, _mm_add_ps(change, travel), gap, bounce);
+        row.Target = Targets(projection, _mm_add_ps(change, travel), gap, bounce, share);
         return row;
     }
 }

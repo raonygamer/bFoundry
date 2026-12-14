@@ -1,6 +1,5 @@
 #include <foundry/fixes/GameFixes.hpp>
 
-#include <foundry/fixes/ConstraintSolver.hpp>
 #include <foundry/fixes/DiscJobs.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/FrontEnd.hpp>
@@ -28,7 +27,6 @@ namespace foundry::fixes
         }
         frameTime = true;
         CountSoundsInConsoleFrames(hooks);
-        InstallConstraintSolver(hooks);
         StepPhysicsInFrameTime(hooks);
         StepDebrisInFrameTime(hooks);
         TimeWeaponsInFrameTime(hooks);

@@ -1,5 +1,7 @@
 #include <foundry/fixes/ConstraintSolver.hpp>
 
+#include <foundry/fixes/JointPreparation.hpp>
+
 #include <cstring>
 #include <emmintrin.h>
 #include <limits>
@@ -135,16 +137,18 @@ namespace foundry::fixes
 
         /// Applies unilateral normal constraints and the static to sliding friction transition.
         ///
+        /// @tparam Split Whether to keep pose correction out of motion and friction.
         /// @param row Prepared material and accumulated impulse.
         /// @param motion Relative point motion.
         /// @param correction Relative direct displacement.
         /// @return New normal, tangent and separation impulses.
         /// @note At 0x77020 the point displacement includes correction. The friction limits at 0x77094
         ///       use the previous normal impulse. At equality the lower bound slides and the upper bound sticks.
+        template <bool Split>
         inline __m128 ContactImpulse(const black::ContactConstraint& row, __m128 motion, __m128 correction)
         {
             const auto& basis = row.Projection;
-            const auto total = _mm_add_ps(motion, correction);
+            const auto total = Split ? motion : _mm_add_ps(motion, correction);
             const auto x = _mm_mul_ps(Direction(basis.X), ContactCoordinate<0>(total, correction));
             const auto y = _mm_mul_ps(Direction(basis.Y), ContactCoordinate<1>(total, correction));
             const auto z = _mm_mul_ps(Direction(basis.Z), ContactCoordinate<2>(total, correction));
@@ -197,8 +201,10 @@ namespace foundry::fixes
 
         /// Resolves one contact against the current pass's responses.
         ///
+        /// @tparam Split Whether to keep pose correction out of motion and friction.
         /// @param pool Body responses indexed by anchor ID.
         /// @param row Prepared contact updated in place.
+        template <bool Split>
         inline void SolveContact(black::BodyResponse* pool, black::ContactConstraint& row)
         {
             auto& a = pool[row.A.BodyID];
@@ -213,7 +219,7 @@ namespace foundry::fixes
                 motion = second.Contact(motion, Load(b.Linear), Load(b.Angular));
                 correction = second.Contact(correction, Load(b.Position), Load(b.Rotation));
             }
-            const auto impulse = ContactImpulse(row, motion, correction);
+            const auto impulse = ContactImpulse<Split>(row, motion, correction);
             const auto delta = _mm_sub_ps(impulse, Load(row.Impulse));
             _mm_storeu_ps(row.Impulse.data(), impulse);
             const auto normal = Direction(row.Axes[0]);
@@ -259,15 +265,16 @@ namespace foundry::fixes
             return _mm_sub_ps(result, old);
         }
 
-        /// Applies joint motion without touching direct correction.
+        /// Applies the impulse to the matching pair of accumulators.
         ///
         /// @tparam First Whether to add or subtract this response.
+        /// @tparam Pose Whether the change is a direct correction.
         /// @param body Body response at this joint.
         /// @param response Packed angular columns and inverse mass.
         /// @param linear Linear impulse in world axes.
         /// @param delta Change along the three translational constraints.
         /// @param spin Change along the three rotational constraints.
-        template <bool First>
+        template <bool First, bool Pose>
         inline void ApplyJoint(black::BodyResponse& body, const black::JointResponse& response, __m128 linear, __m128 delta, __m128 spin)
         {
             const auto x = Load(response.Linear[0]);
@@ -279,28 +286,31 @@ namespace foundry::fixes
             rotation = _mm_add_ps(rotation, _mm_mul_ps(Splat<0>(spin), pitch));
             rotation = _mm_add_ps(rotation, _mm_mul_ps(Packed<1, 2>(spin), yaw));
             rotation = _mm_add_ps(rotation, _mm_mul_ps(Splat<2>(spin), roll));
-            Accumulate<First>(body.Linear, _mm_mul_ps(linear, Splat<3>(x)));
-            Accumulate<First>(body.Angular, rotation);
+            Accumulate<First>(Pose ? body.Position : body.Linear, _mm_mul_ps(linear, Splat<3>(x)));
+            Accumulate<First>(Pose ? body.Rotation : body.Angular, rotation);
         }
 
         /// Resolves the linear and angular limits of a joint against the latest body motion.
         ///
+        /// @tparam Pose Whether to use the independent pose bounds and responses.
         /// @param pool World response pool.
         /// @param row Joint updated in place.
         /// @note 0x772BB adds the second body's translation before subtracting its completed cross product.
-        inline void SolveJoint(black::BodyResponse* pool, black::JointConstraint& row)
+        /// @param correction Per-link pose bounds and accumulators, required for the pose pass.
+        template <bool Pose>
+        inline void SolveJoint(black::BodyResponse* pool, black::JointConstraint& row, JointCorrection* correction)
         {
             auto& a = pool[row.A.BodyID];
-            auto motion = Lever(row.A).First(Load(a.Linear), Load(a.Angular));
-            auto rotation = _mm_sub_ps(_mm_setzero_ps(), Load(a.Angular));
+            auto motion = Lever(row.A).First(Load(Pose ? a.Position : a.Linear), Load(Pose ? a.Rotation : a.Angular));
+            auto rotation = _mm_sub_ps(_mm_setzero_ps(), Load(Pose ? a.Rotation : a.Angular));
             const bool dynamic = (row.Axes.X.Flags & 1u) != 0;
             if (dynamic)
             {
                 const auto& b = pool[row.B.BodyID];
                 const Lever second(row.B);
-                const auto spin = Load(b.Angular);
+                const auto spin = Load(Pose ? b.Rotation : b.Angular);
                 const auto cross = _mm_sub_ps(second.Forward(spin), second.Reverse(spin));
-                motion = _mm_sub_ps(_mm_add_ps(motion, Load(b.Linear)), cross);
+                motion = _mm_sub_ps(_mm_add_ps(motion, Load(Pose ? b.Position : b.Linear)), cross);
                 rotation = _mm_add_ps(rotation, spin);
             }
             const auto x = Load(row.Projection[0].Linear);
@@ -309,15 +319,15 @@ namespace foundry::fixes
             const auto rx = Load(row.Projection[0].Angular);
             const auto ry = Load(row.Projection[1].Angular);
             const auto rz = Load(row.Projection[2].Angular);
-            const auto bounds = Load(row.AngularBounds);
-            const auto negative = FourthComponents(Load(row.LinearImpulse), Load(row.AngularImpulse), bounds);
-            const auto delta = LimitJoint(row.LinearImpulse, Transform(x, y, z, motion), FourthComponents(x, y, z), FourthComponents(rx, ry, rz));
-            const auto spin = LimitJoint(row.AngularImpulse, Transform(rx, ry, rz, rotation), bounds, negative);
+            const auto bounds = Pose ? Load(correction->AngularLow) : Load(row.AngularBounds);
+            const auto negative = Pose ? Load(correction->AngularHigh) : FourthComponents(Load(row.LinearImpulse), Load(row.AngularImpulse), bounds);
+            const auto delta = LimitJoint(Pose ? correction->LinearImpulse : row.LinearImpulse, Transform(x, y, z, motion), Pose ? Load(correction->LinearLow) : FourthComponents(x, y, z), Pose ? Load(correction->LinearHigh) : FourthComponents(rx, ry, rz));
+            const auto spin = LimitJoint(Pose ? correction->AngularImpulse : row.AngularImpulse, Transform(rx, ry, rz, rotation), bounds, negative);
             const auto linear = Transform<0, 2>(Direction(row.Axes.X), Direction(row.Axes.Y), Load(row.Axes.Z), delta);
-            ApplyJoint<true>(a, row.First, linear, delta, spin);
+            ApplyJoint<true, Pose>(a, row.First, linear, delta, spin);
             if (dynamic)
             {
-                ApplyJoint<false>(pool[row.B.BodyID], row.Second, linear, delta, spin);
+                ApplyJoint<false, Pose>(pool[row.B.BodyID], row.Second, linear, delta, spin);
             }
         }
     }
@@ -329,11 +339,29 @@ namespace foundry::fixes
         {
             for (auto& contact : contacts)
             {
-                SolveContact(responses, contact);
+                SolveContact<false>(responses, contact);
             }
             for (auto& joint : joints)
             {
-                SolveJoint(responses, joint);
+                SolveJoint<false>(responses, joint, nullptr);
+            }
+        }
+        while (++pass < iterations);
+    }
+
+    void SolveSplitConstraints(black::BodyResponse* responses, std::span<black::ContactConstraint> contacts, std::span<black::JointConstraint> joints, std::span<JointCorrection> corrections, std::uint32_t iterations) noexcept
+    {
+        if (corrections.size() != joints.size())
+            return;
+        std::uint32_t pass = 0;
+        do
+        {
+            for (auto& contact : contacts)
+                SolveContact<true>(responses, contact);
+            for (std::size_t i = 0; i < joints.size(); ++i)
+            {
+                SolveJoint<false>(responses, joints[i], nullptr);
+                SolveJoint<true>(responses, joints[i], &corrections[i]);
             }
         }
         while (++pass < iterations);
