@@ -33,14 +33,15 @@ namespace foundry::ui::screens
             { { 1485.f, 79.5f }, { 1639.5f, 324.15f } },
             { { 1530.f, 157.f }, { 1680.5f, 354.6f } },
         } };
-        constexpr float PanFrames = 15.f;    ///< Spacing between the map's stop frames.
-        constexpr float Side = 100.f;        ///< Width and height of the acquisition box.
-        constexpr float Stroke = 2.f;        ///< Thickness of the tracer and its ticks.
-        constexpr float Tick = 10.f;         ///< Length of the two leading strokes.
-        constexpr float Square = 16.f;       ///< Size of the blinking position marker.
-        constexpr float TraceFrames = 57.f;  ///< Frame exposing the finished grid.
-        constexpr float ScanFrames = 155.f;  ///< Local target highlight cycle.
-        constexpr float SweepFrames = 200.f; ///< Map.ScanAnim cycle.
+        constexpr float PanFrames = 15.f;       ///< Spacing between the map's stop frames.
+        constexpr float Side = 100.f;           ///< Width and height of the acquisition box.
+        constexpr float Stroke = 2.f;           ///< Thickness of the tracer and its ticks.
+        constexpr float Tick = 10.f;            ///< Length of the two leading strokes.
+        constexpr float TickGap = 2.f * Stroke; ///< Clearance beyond the completed outline.
+        constexpr float Square = 16.f;          ///< Size of the blinking position marker.
+        constexpr float TraceFrames = 57.f;     ///< Frame exposing the finished grid.
+        constexpr float ScanFrames = 155.f;     ///< Local target highlight cycle.
+        constexpr float SweepFrames = 200.f;    ///< Map.ScanAnim cycle.
 
         /// Evaluates a normalized interval on the menu clock.
         /// @param frame Current movie time.
@@ -70,8 +71,11 @@ namespace foundry::ui::screens
             {
                 return;
             }
-            float right = 0.f;
-            float up = 0.f;
+            // The square meets the inside edges of the two strokes at the lower left.
+            // Point's two leading ticks start one tick length from the corner, then
+            // finish two stroke widths beyond the far edges before they blink.
+            constexpr float Finish = Side + TickGap;
+            float lead = 0.f;
             float alpha = 1.f;
             if (frame < 34.f || frame >= TraceFrames)
             {
@@ -82,26 +86,22 @@ namespace foundry::ui::screens
                     return;
                 }
                 alpha = std::max(0.f, 1.f - 0.225f * phase);
-                right = finished ? Side : 0.f;
-                up = finished ? Side : Tick;
+                lead = finished ? Finish : Tick;
             }
             else if (frame < 38.f)
             {
-                right = 9.f * (1.f - Progress(frame, 34.f, 38.f));
-                up = 7.f * (1.f - Progress(frame, 34.f, 38.f));
+                lead = Tick * (1.f - Progress(frame, 34.f, 38.f));
             }
             else
             {
-                right = (Side + 4.f) * Eased(Curve::EaseOut, Progress(frame, 38.f, 45.f));
-                up = (Side + Tick) * Eased(Curve::EaseOut, Progress(frame, 38.f, 45.f));
+                lead = Finish * Eased(Curve::EaseOut, Progress(frame, 38.f, 45.f));
             }
 
-            const float across = Eased(Curve::EaseOut, Progress(frame, 47.f, 56.f));
-            const float x = corner.X + (Side - Stroke) * across;
-            const float y = corner.Y + Side - Stroke - (Side - Stroke) * across;
+            const float across = (Side - Stroke) * Eased(Curve::EaseOut, Progress(frame, 47.f, 56.f));
+            const Point start = { corner.X, corner.Y + Side };
             const Colour ink = Faded(Shaded, alpha);
-            painter.Rectangle({ x, corner.Y + Side - up - Tick, Stroke, Tick }, ink);
-            painter.Rectangle({ corner.X + right, y, Tick, Stroke }, ink);
+            painter.Rectangle({ start.X + across, start.Y - lead - Tick, Stroke, Tick }, ink);
+            painter.Rectangle({ start.X + lead, start.Y - across - Stroke, Tick, Stroke }, ink);
         }
 
         /// Paints a texture region in map space without changing the next drawing command's origin.
@@ -159,7 +159,7 @@ namespace foundry::ui::screens
         initialBrightness = brightness;
         pan = 0.f;
         duration = animate ? PanFrames : 0.f;
-        if (forward)
+        if (animate && forward)
         {
             duration -= 1.f;
         }
