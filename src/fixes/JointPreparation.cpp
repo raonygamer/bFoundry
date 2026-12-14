@@ -238,7 +238,9 @@ namespace foundry::fixes
         {
             motion[i] = second[i] - first[i];
             gap[i] = (b.Position[i] + result.OffsetB[i] + second[i]) - (a.Position[i] + result.OffsetA[i] + first[i]);
-            if (share)
+            // At the retail duration the predicted gap is already final. Even subtracting and
+            // adding the same motion can change its low bits before the iterative solve.
+            if (share && *share != 1.f)
             {
                 gap[i] = motion[i] + (gap[i] - motion[i]) * *share;
             }

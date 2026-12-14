@@ -447,6 +447,32 @@ Two runs of 10,000 updates produced identical JSON at every step for each freque
 
 A body can roll off a recorded point and end up below the original floor. Use later steps to stress the solver and test repeatability. Use live collision detection for trajectories, sliding and time to rest.
 
+## Matched motion with live contacts
+
+**The high-rate rise survives equal starting velocity.** It also survives a perfectly regular clock. In contrast, a large turn during the fall at 30 Hz occurs even with the original solver. Use separate tests for these two effects.
+
+Start the Checkerboard handoff offscreen as above, using the same 13 console fixture poses. Before pair generation at `0x7DAB3`, give each body the reference linear motion scaled by the ratio of step lengths. The three displacements at the console step were (0.00046887994, −0.027777780, 0.0069146156) m. Keep the separate impulse of one step of gravity and the original zero spin. Verify the incoming position and quaternion of every body byte for byte and velocity to within 0.000001 m/s. Leave the game's contact discovery, solving and rest decisions active. The largest starting overlap was 62.89 mm and the largest anchor gap was 224.74 mm in every run.
+
+For the constant and mixed rates, supply controlled samples to the frame clock in an isolated test build. In a separate series use the normal elapsed clock with frame caps and then without a cap. Track peak mass-weighted rise in the first 250 ms so later snaps do not count as the initial rebound. Sum the Y position response up to that peak to separate direct correction from displacement due to motion.
+
+| Clock | Initial ragdoll contacts | First vertical speed (m/s) | Rise (cm) | Time to peak (ms) | Direct part (cm) | Motion part (cm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Console timing, 30 Hz | 38 | 0.315 | 3.44 | 100 | 2.36 | 1.09 |
+| Native, 30 Hz | 38 | 0.315 | 3.44 | 100 | 2.36 | 1.09 |
+| Native, 60 Hz | 36 | 0.505 | 5.54 | 133 | 2.18 | 3.36 |
+| Native, 120 Hz | 34 | 0.873 | 9.55 | 158 | 2.08 | 7.47 |
+| Native, 240 Hz | 34 | 1.158 | 16.03 | 188 | 2.05 | 13.98 |
+| Native, repeating 120, 60, 240, 30 Hz | 34 | 0.873 | 6.64 | 133 | 2.11 | 4.53 |
+| Native, uncapped, median 0.154 ms | 34 | 1.900 | 39.41 | 192 | 1.96 | 37.45 |
+
+With ordinary caps of 30, 60, 120 and 240 FPS, the observed rises were 3.44, 5.54, 9.55 and 15.33 cm. The uncapped run began at 0.196 ms. These are individual runs. The direction of the change is consistent across both series. The direct correction decreased slightly while the motion contribution increased.
+
+### Matching the retail interval
+
+Even with identical initial states and an exact 30 Hz clock, solving the scaled anchor separation as `motion + (gap - motion) * 1` rounded a value a second time. On update three, the largest difference in centre position was only 0.000015 mm. On update 20 it reached 580 mm. At one full step [joint preparation](../src/fixes/JointPreparation.cpp) now keeps the original predicted gap. Shorter intervals retain the existing scaling.
+
+The corrected native pass matched the console-timing trace for all 80 updates with twelve active links. The byte comparison covers the duration, contact count, largest overlap and anchor gap, all 13 incoming and integrated poses, linear and angular motion, impulse, inverse mass and all four response vectors. Both paths still turned fixture 2 by 158° on update six. The stored spin limit applies after the quaternion update. Matching the original calculation removes a source of divergence without curing that instability. This control compares the two paths under bRunner. The xemu measurements above use the original Veblensk level and different contacts.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.

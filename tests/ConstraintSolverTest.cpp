@@ -430,6 +430,22 @@ namespace
         Check(row.First.Linear[0][2] == -1.f && row.Projection[0].Linear[0] == 0.5f, "lever contribution to joint response");
     }
 
+    /// Checks that the frame clock at one retail step keeps the title's original rounded separation.
+    void CheckRetailGap()
+    {
+        using foundry::fixes::JointCoordinates;
+        auto a = JointBody(1);
+        auto b = JointBody(2);
+        a.Position[0] = -0.2f;
+        b.Position[0] = -0.16f;
+        b.Linear[0] = -0.03f;
+        black::JointFrames frames = {};
+        frames.OrientationA[3] = frames.OrientationB[3] = frames.Linear[3] = 1.f;
+        const auto retail = JointCoordinates::Compute(a, b, frames, {}, std::nullopt);
+        const auto full = JointCoordinates::Compute(a, b, frames, {}, 1.f);
+        Check(full.LinearLow == retail.LinearLow && full.LinearHigh == retail.LinearHigh, "retail gap must not be rounded again");
+    }
+
     /// Verifies the fourth column at 0x78848 and the independent swing and twist dispatches.
     void CheckJointLimits()
     {
@@ -487,6 +503,7 @@ int main()
     CheckFreeRotation();
     CheckIsolation();
     CheckJointPreparation();
+    CheckRetailGap();
     CheckJointLimits();
     CheckJoint();
     CheckOrder();
