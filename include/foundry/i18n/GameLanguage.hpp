@@ -21,8 +21,7 @@ namespace foundry::i18n
 {
     /// Selects BLACK's string table at startup and speech independently for each mission.
     ///
-    /// @note The console language would normally select both. BLACK sets English on both startup paths at
-    ///       0x1F8120 and 0x1F813B, even on discs containing other language files.
+    /// @note Runs after the game's region-specific language selection and before it loads any strings.
     class FOUNDRY_API GameLanguage
     {
     public:

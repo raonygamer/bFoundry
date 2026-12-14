@@ -48,14 +48,12 @@ namespace foundry::i18n
         /// Shared resource key for the retail main string table.
         constexpr std::string_view MainText = "foundry-i18n/retail.main";
 
-        /// First startup path selecting English.
+        /// Startup call that initializes the language before the main string table loads.
         ///
-        /// @note At 0x1F8100, called from 0x20C27D, both paths execute `mov dword [0x2D0D78], 1` then jump to
-        ///       0x1F8060. The hooks intercept the jumps.
-        constexpr game::CodeSite SetLanguage = { 0x001F8120, "C7 05 ? ? ? ? 01 00 00 00 E9" };
-        /// Second English store followed by the same startup jump as SetLanguage.
-        constexpr game::CodeSite SetLanguageAgain = { 0x001F813B, "C7 05 ? ? ? ? 01 00 00 00 E9" };
-        constexpr std::uint32_t SetLanguageLength = 10; ///< Bytes from the language store to the intercepted jump.
+        /// @note The USA release stores US English on two paths. Europe checks the console language.
+        ///       Both return here to compare the display flag with BL.
+        constexpr game::CodeSite InitializeOptions = { 0x0020C27D, "E8 7E BE FE FF 38 1D ? ? ? ? 89 1D ? ? ? ? 74 14" };
+        constexpr std::uint32_t CallLength = 5; ///< Size of the near call to the game's options initializer.
         /// Mission bank filename arguments.
         ///
         /// @note At 0x147B02 BLACK loads the level with `movzx edx, byte [eax+0x2020C]` and pushes ECX (suffix)
@@ -96,18 +94,15 @@ namespace foundry::i18n
 
     bool GameLanguage::Install(HookGroup& hooks)
     {
-        constexpr std::array Sites = { SetLanguage, SetLanguageAgain, BankPath, StreamPath, SpeechCheck };
+        constexpr std::array Sites = { InitializeOptions, BankPath, StreamPath, SpeechCheck };
         if (!disc || !game::Present(game::CodeSearch(*GetRunner().Machine), "the game's language", Sites))
         {
             return false;
         }
-        for (const game::CodeSite& site : { SetLanguage, SetLanguageAgain })
+        hooks.HookInstruction(InitializeOptions.Address + CallLength, [this](bjit::hook::InstructionContext&)
         {
-            hooks.HookInstruction(site.Address + SetLanguageLength, [this](bjit::hook::InstructionContext&)
-            {
-                Start();
-            });
-        }
+            Start();
+        });
         const auto suffix = [this](std::uint32_t mission)
         {
             return black::Language::SpeechSuffixes[SpeechIndex(mission)];

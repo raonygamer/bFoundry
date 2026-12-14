@@ -17,6 +17,6 @@ namespace foundry::interface::draw2d
     ///
     /// @note black::Draw2D::ApplyMaterial binding each stage's texture where it differs from what it last bound:
     ///       mov eax, [esi*4+Material]; cmp [esi*4+AppliedTextures], eax.
-    inline constexpr game::CodeSite ApplyTextures = { 0x00029FB0, "8B 04 B5 30 EF 56 00 39 04 B5 B8 29 2B 00" };
+    inline constexpr game::CodeSite ApplyTextures = { 0x00029FB0, "8B 04 B5 ? ? ? ? 39 04 B5 ? ? ? ? 74 0E 50 56 89 04 B5" };
 
 }
