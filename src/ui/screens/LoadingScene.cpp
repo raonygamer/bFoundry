@@ -386,6 +386,24 @@ namespace foundry::ui::screens
         }
     }
 
+    NodeID LoadingScene::AddContent(NodeTree& tree)
+    {
+        const auto stage = tree.Create(tree.GetRoot(), "loading-stage");
+        tree.Add<CanvasScaler>(stage, CanvasScaler{ .Reference = Stage, .FollowsUIScale = false });
+        const auto content = tree.Create(stage, "interface");
+        constexpr float Margin = 12.f;
+        tree.Add<CanvasScaler>(content, CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { Bar.Width + 2.f * Margin, 390.f } });
+        return content;
+    }
+
+    NodeID LoadingScene::AddBar(NodeTree& tree, NodeID parent)
+    {
+        const Point size = { Bar.Width, Bar.Height };
+        const auto bar = Box(tree, parent, "bar", size);
+        tree.EditLayout(bar).Align = Alignment({ Bar.X, Bar.Y }, size, Stage);
+        return bar;
+    }
+
     std::unique_ptr<PageScene> LoadingScene::Make(GPointer<const char> movie)
     {
         const bjit::guest::Address texture = TexturePage(movie, 0);
@@ -440,11 +458,9 @@ namespace foundry::ui::screens
 
         // The movie's units again, which UI SCALE sizes, and the group placed in them as on
         // the stage: centred across, as far down.
-        const NodeID interface = tree.Create(tree.GetRoot(), "interface");
-        tree.Add<CanvasScaler>(interface, CanvasScaler{ .Reference = Stage });
+        const NodeID interface = AddContent(tree);
         const Point barSize = { Bar.Width, Bar.Height };
-        const NodeID bar = Box(tree, interface, "bar", barSize);
-        tree.EditLayout(bar).Align = Alignment({ Bar.X, Bar.Y }, barSize, Stage);
+        const NodeID bar = AddBar(tree, interface);
 
         label = tree.Create(bar, "label");
         Layout& labelLayout = tree.EditLayout(label);

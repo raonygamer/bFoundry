@@ -36,8 +36,8 @@ The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). 
 | IntroCredits, BlackIntroSequence | Intro films and transitions | FilmScene |
 | FMVPlayer, Credits | Front end film controls | FilmScene |
 | Loading_screen | Loading animation | LoadingScene |
-| LoadOverlayEasy, LoadOverlayHard, LoadOverlayBlack | Briefing, targets and hints | Apt |
-| ControllerDisconnected | Reconnection prompt | Apt |
+| LoadOverlayEasy, LoadOverlayHard, LoadOverlayBlack | Briefing, targets and hints | BriefingScene |
+| ControllerDisconnected | Reconnection prompt | ControllerNoticeScene |
 | HitRing, SniperHUD | In-level indicators | Apt |
 
 Map supplies artwork to MissionModeSelect. Common, CommonXbox, Core, CoreXbox, FEAudio, PAudio and Empty supply shared content or movie slots. They have no independent navigation.

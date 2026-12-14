@@ -55,6 +55,16 @@ namespace foundry::ui
 
         static_assert(offsetof(PageCallFrame, Arguments) == 16);
 
+        /// Arguments to AptSetVariable at entry (0x101790).
+        struct SetVariableFrame
+        {
+            Padding<4> Unknown0;        ///< Return address.
+            GPointer<const char> Path;  ///< Qualified level and property.
+            GPointer<const char> Value; ///< Text representation of the value.
+        };
+
+        static_assert(offsetof(SetVariableFrame, Value) == 8);
+
         /// Ending BLACK adds to a movie name for its widescreen variant.
         constexpr std::string_view WideSuffix = "_wide";
         /// Prefix before a decimal level number.
@@ -152,6 +162,25 @@ namespace foundry::ui
                 frame.Movie = GPointer<const char>(black::FrontEnd::EmptyMovie.GetAddress());
             }
         });
+        if (black::AptSetVariable)
+        {
+            hooks.HookInstruction(black::AptSetVariable.GetAddress(), [this](bjit::hook::InstructionContext& context)
+            {
+                constexpr std::string_view Property = "._visible";
+                const auto* call = bjit::guest::ToPointer<const SetVariableFrame>(context.GetRegister(bjit::guest::Register::ESP));
+                auto path = View(call->Path.Get());
+                if (!path.ends_with(Property))
+                {
+                    return;
+                }
+                path.remove_suffix(Property.size());
+                const auto level = LevelOf(path);
+                if (level && *level < LevelCount && levels[*level].Deferred)
+                {
+                    SetVisible(*level, View(call->Value.Get()) == "1");
+                }
+            });
+        }
         if (black::AptCallFunction)
         {
             // The normal player (0x20F102) and its alternate completion path (0x20F132)
@@ -238,16 +267,26 @@ namespace foundry::ui
 
     void FrontEndPageRegistry::Replace(std::string movie, Factory factory)
     {
+        Register({ .Movie = std::move(movie), .Make = std::move(factory), .OnShow = {} });
+    }
+
+    void FrontEndPageRegistry::ReplaceOnShow(std::string movie, std::function<std::unique_ptr<PageScene>()> factory)
+    {
+        Register({ .Movie = std::move(movie), .Make = {}, .OnShow = std::move(factory) });
+    }
+
+    void FrontEndPageRegistry::Register(Entry replacement)
+    {
         const auto found = std::ranges::find_if(entries, [&](const Entry& entry)
         {
-            return SameName(entry.Movie, movie);
+            return SameName(entry.Movie, replacement.Movie);
         });
         if (found != entries.end())
         {
-            found->Make = std::move(factory);
+            *found = std::move(replacement);
             return;
         }
-        entries.push_back({ .Movie = std::move(movie), .Make = std::move(factory) });
+        entries.push_back(std::move(replacement));
     }
 
     bool FrontEndPageRegistry::Remove(std::string_view movie)
@@ -265,6 +304,7 @@ namespace foundry::ui
         {
             if (SameName(level.Movie, movie))
             {
+                level.Deferred = false;
                 TakeOff(level);
             }
         }
@@ -292,7 +332,7 @@ namespace foundry::ui
         {
             return SameName(entry.Movie, movie);
         });
-        return found != entries.end() && found->Make ? &*found : nullptr;
+        return found != entries.end() && (found->Make || found->OnShow) ? &*found : nullptr;
     }
 
     bool FrontEndPageRegistry::Load(std::uint32_t index, std::string_view movie, GPointer<const char> loaded)
@@ -303,10 +343,16 @@ namespace foundry::ui
         TakeOff(level);
         level.Movie = movie;
         level.Prepared = false;
+        level.Deferred = false;
         const Entry* const entry = Find(movie);
         if (!entry || bypassed)
         {
             return false;
+        }
+        if (entry->OnShow)
+        {
+            level.Deferred = black::AptSetVariable && index != PageLevel;
+            return level.Deferred;
         }
         std::unique_ptr<PageScene> made = entry->Make(loaded);
         if (!made)
@@ -318,6 +364,29 @@ namespace foundry::ui
         black::FrontEnd::RegisterMenuSounds();
         Logger::Info("ui: page {} level {}", movie, index);
         return true;
+    }
+
+    void FrontEndPageRegistry::SetVisible(std::uint32_t index, bool visible)
+    {
+        Level& level = levels[index];
+        if (!visible)
+        {
+            TakeOff(level);
+            return;
+        }
+        if (IsAlive(level.Shown))
+        {
+            return;
+        }
+        const auto* entry = Find(level.Movie);
+        if (entry && entry->OnShow)
+        {
+            const auto make = entry->OnShow;
+            if (auto made = make())
+            {
+                Show(level, std::move(made));
+            }
+        }
     }
 
     void FrontEndPageRegistry::Show(Level& level, std::unique_ptr<PageScene> made)

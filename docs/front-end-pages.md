@@ -30,6 +30,12 @@ Use [the movie checklist](page-coverage.md) to find each page's name. Subscribe 
 
 Each nested page gets its own lifecycle within the parent movie slot. Identify a visit by its scene during dispatch. Movie names preserve case. `black::FrontEnd::SamePage` compares them as the game does. Custom scenes outside MenuPageScene use the page lifecycle and can publish their own actions.
 
+## Mission loading and controller notices
+
+[BriefingScene](../include/foundry/ui/screens/BriefingScene.hpp) replaces the three mission overlays on level 6. The game sets the level, target and hint as it starts loading. BriefingBuilding provides the localized text before layout. The Easy variant has no secondary target. The hint uses the same anchor as the progress line in LoadingScene.
+
+[ControllerNoticeScene](../include/foundry/ui/screens/ControllerNoticeScene.hpp) uses [ReplaceOnShow](../include/foundry/ui/FrontEndPageRegistry.hpp) because the game loads the movie before it has a message. This registration accepts hidden overlays. The level's first visibility change to 1 creates the scene, and 0 takes it off. Each visible interval has its own PageSceneMade, PageSceneOpened and PageSceneLeaving notifications. ControllerNoticeBuilding supplies the message after the game formats the controller number. The game manages disconnection and input.
+
 ## Film controls and legal text
 
 [LegalScene](../include/foundry/ui/screens/LegalScene.hpp) displays the localized legal notice for the original 90 frame intervals. LegalNoticeFinished exposes its next page. [FilmScene](../include/foundry/ui/screens/FilmScene.hpp) takes the five control movies. The game owns playback. FilmPagePreparing exposes the requested film index, empty for the mission film already selected by the game.

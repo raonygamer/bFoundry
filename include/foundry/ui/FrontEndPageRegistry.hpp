@@ -87,6 +87,14 @@ namespace foundry::ui
         /// @param movie Base name such as PressStart or loading_screen, ignoring ASCII case.
         /// @param factory Stored callback that may decline a load.
         void Replace(std::string movie, Factory factory);
+        /// Replaces a hidden overlay when the game shows it. Hiding it retires the scene.
+        ///
+        /// @note Use for overlays whose content becomes available after the initial load.
+        ///       The factory cannot retain guest load arguments. It runs once per visible interval.
+        /// @param movie Base movie name.
+        /// @param factory Creates an overlay when its level becomes visible.
+        void ReplaceOnShow(std::string movie, std::function<std::unique_ptr<PageScene>()> factory);
+
         /// Drops the registration and takes its scene off any matching level.
         ///
         /// @note Reloadable mods remove their registrations in Stop.
@@ -127,8 +135,9 @@ namespace foundry::ui
         /// Registration shared by the standard and widescreen movie.
         struct Entry
         {
-            std::string Movie; ///< Base name used for case-insensitive lookup.
-            Factory Make;      ///< Optional producer invoked on each matching load.
+            std::string Movie;                                  ///< Base name used for case-insensitive lookup.
+            Factory Make;                                       ///< Optional producer invoked on each matching load.
+            std::function<std::unique_ptr<PageScene>()> OnShow; ///< Deferred producer for initially hidden movies.
         };
 
         /// Last load on one Apt level, retained even if the scene closes itself.
@@ -136,8 +145,13 @@ namespace foundry::ui
         {
             std::string Movie;          ///< Loaded name without the widescreen suffix.
             PageScene* Shown = nullptr; ///< Non-owning scene identity to check against the stack before use.
+            bool Deferred = false;      ///< This particular load accepted an on-show producer.
             bool Prepared = false;      ///< Whether the registry has already called Prepare for this load.
         };
+
+        /// Stores a replacement using the same lookup for immediate and deferred factories.
+        /// @param replacement New registration, effective on the next matching load.
+        void Register(Entry replacement);
 
         /// Searches registrations by base name.
         ///
@@ -152,6 +166,11 @@ namespace foundry::ui
         /// @return True to pass the empty movie to Apt, false to keep the original on bypass, missing factory or
         ///         declined load.
         bool Load(std::uint32_t level, std::string_view movie, GPointer<const char> loaded);
+        /// Applies an explicit change to a level's visibility.
+        /// @param index Movie level receiving the write.
+        /// @param visible Whether to show the overlay.
+        void SetVisible(std::uint32_t index, bool visible);
+
         /// Publishes the completed scene and transfers its ownership to the scene stack.
         ///
         /// @param level Current movie association.

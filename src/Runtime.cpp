@@ -6,8 +6,10 @@
 #include <foundry/debug/http/Server.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
 #include <foundry/ui/debug/LogOverlays.hpp>
+#include <foundry/ui/screens/BriefingScene.hpp>
 #include <foundry/ui/screens/ChooseDifficultyScene.hpp>
 #include <foundry/ui/screens/ConfirmScene.hpp>
+#include <foundry/ui/screens/ControllerNoticeScene.hpp>
 #include <foundry/ui/screens/DifficultyScene.hpp>
 #include <foundry/ui/screens/FilmScene.hpp>
 #include <foundry/ui/screens/LegalScene.hpp>
@@ -103,6 +105,8 @@ namespace foundry
             });
         }
         scenes.SetGlyphs(&features.GetInterface().GetLegends());
+        ui::screens::BriefingScene::Install(pages);
+        pages.ReplaceOnShow(std::string(ui::screens::ControllerNoticeScene::Movie), &ui::screens::ControllerNoticeScene::Make);
         ui::screens::FilmScene::Install(pages);
         pages.Replace(std::string(ui::screens::LegalScene::Movie), &ui::screens::LegalScene::Make);
         pages.Replace(std::string(ui::screens::LoadingScene::Movie), &ui::screens::LoadingScene::Make);

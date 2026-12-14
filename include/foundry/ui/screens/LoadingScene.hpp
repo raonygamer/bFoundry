@@ -21,6 +21,17 @@ namespace foundry::ui::screens
         /// The front end's name for the movie, in Loading.bin.
         static constexpr std::string_view Movie = "loading_screen";
 
+        /// Creates a UI-scaled canvas that keeps the loading text inside the display.
+        /// @param tree Loading or briefing scene.
+        /// @return Parent of the text and progress line.
+        static scene::NodeID AddContent(scene::NodeTree& tree);
+
+        /// Adds the shared anchor for the progress line and briefing hint.
+        /// @param tree Destination layout.
+        /// @param parent Scaled loading canvas.
+        /// @return Progress strip on the stage.
+        static scene::NodeID AddBar(scene::NodeTree& tree, scene::NodeID parent);
+
         /// Looks up the first texture page before replacing the loading movie.
         ///
         /// @param movie Movie name as loaded in title memory.
