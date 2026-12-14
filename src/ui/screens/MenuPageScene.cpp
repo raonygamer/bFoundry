@@ -444,6 +444,10 @@ namespace foundry::ui::screens
         /// MissionFailed.Main character 22. Its bar enters from the opposite side and exits with the line.
         constexpr auto FailureRulerKeys = CampaignRulers(373.f, 117.f, { -460.f, 620.f }, { 80.f, 60.f }, Point{ 653.4f, 472.5f });
 
+        /// MemCardSlots.Main character 27 and MemCardMessage.Main character 30, depths 1 and 5.
+        constexpr auto SlotRulerKeys = CampaignRulers(377.95f, 112.15f, { 573.5f, 530.5f }, { 60.f, 70.f });
+        constexpr auto MessageRulerKeys = CampaignRulers(407.f, 82.15f, { 603.5f, 560.5f }, { 30.f, 70.f });
+
         /// Index of the open pose at Main frame 29 in each sequence.
         constexpr std::size_t RestKey = 20;
         static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29 && OptionsRulerKeys[RestKey].Frame == 29);
@@ -456,6 +460,10 @@ namespace foundry::ui::screens
         {
             switch (rulers)
             {
+            case MenuRulers::ProfileSlots:
+                return SlotRulerKeys;
+            case MenuRulers::StorageMessage:
+                return MessageRulerKeys;
             case MenuRulers::Failure:
                 return FailureRulerKeys;
             case MenuRulers::Mission:
@@ -862,13 +870,18 @@ namespace foundry::ui::screens
 
     NodeID MenuPageScene::AddCaption(NodeID parent, const MenuLabel& label, Colour tint, float wrapWidth)
     {
+        return AddCaption(parent, label, tint, wrapWidth, false);
+    }
+
+    NodeID MenuPageScene::AddCaption(NodeID parent, const MenuLabel& label, Colour tint, float wrapWidth, bool big)
+    {
         NodeTree& tree = GetNodes();
         const NodeID node = tree.Create(parent, "caption");
         Layout& layout = tree.EditLayout(node);
         layout.Width = Length::Fit();
         layout.Height = Length::Fit();
         tree.Add<Text>(node, Text{ .Size = BodySize, .Tint = tint, .WrapWidth = wrapWidth, .Capitals = wrapWidth == 0.f });
-        AddLabel(node, label);
+        AddLabel(node, label, big);
         hasFont = false;
         return node;
     }

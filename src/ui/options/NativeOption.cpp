@@ -138,6 +138,17 @@ namespace foundry::ui::options
         return match->Function;
     }
 
+    bool NativeOption::QueueSelection(std::string_view name, std::uint32_t key, std::int32_t value)
+    {
+        const auto selection = Variable(key, FrontEnd::VariableTable::FrontEnd, black::ExternVariable::Kind::Integer).As<std::int32_t>();
+        if (!selection || !Queue(name))
+        {
+            return false;
+        }
+        *selection = value;
+        return true;
+    }
+
     GPointer<const std::int32_t> NativeOption::Integer(std::uint32_t key)
     {
         return Variable(key, FrontEnd::VariableTable::FrontEnd, black::ExternVariable::Kind::Integer).As<const std::int32_t>();

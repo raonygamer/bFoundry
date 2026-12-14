@@ -51,6 +51,14 @@ namespace foundry::ui::options
         /// @return False if the name, action or parameter buffer is unavailable.
         static bool Queue(std::string_view name, int value);
 
+        /// Schedules an action whose choice is carried in a bound integer instead of a parameter.
+        ///
+        /// @param name Group callback receiving the choice after the page update.
+        /// @param key Full name hash of the integer in the current front end group.
+        /// @param value Index to store only if the callback could be queued.
+        /// @return Whether both the request and selection were accepted.
+        static bool QueueSelection(std::string_view name, std::uint32_t key, std::int32_t value);
+
         /// Reads a named integer in the current script group.
         ///
         /// @param key Name hash including the FE prefix.

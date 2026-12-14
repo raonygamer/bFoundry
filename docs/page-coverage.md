@@ -16,9 +16,9 @@ The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). 
 | OptionsMenuXbox, PauseMenuOptionXbox | Options at title and in a mission | OptionsMenuScene |
 | ControllerSetup, SoundSetupXbox, PictureSetupXbox, ProfileOptions | Setup groups and their nested settings | OptionPageScene |
 | ControllerCustomXbox | Xbox layout editor | Native child of ControllerSetup |
-| MemCardMessage | Storage prompt and choices | Apt |
-| MemCardSlots | Profile slots | Apt |
-| CreateBlackProfile | Operator name and save | Apt |
+| MemCardMessage | Storage prompt and choices | StorageScene |
+| MemCardSlots | Profile slots | StorageScene |
+| CreateBlackProfile | Operator name and save | StorageScene |
 | VirtualKeyboard | Name entry, accents and symbols | Apt |
 | PauseMenu | Pause actions and current objective | PauseMenuScene |
 | PauseMenuObjectives | Objective status and hints | ObjectiveStatusScene |

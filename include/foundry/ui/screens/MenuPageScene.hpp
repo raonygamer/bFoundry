@@ -33,10 +33,12 @@ namespace foundry::ui::screens
         FrontEnd,
         /// InGameOn motion, entering less far and resting further right.
         InGame,
-        Options,    ///< FEMain optionsmenuxbox motion, close to InGameOn.
-        Difficulty, ///< Narrow window and wide list on the campaign difficulty page.
-        Mission,    ///< Map window between the two rails.
-        Failure     ///< Mission Failed brings the opposite rail from the left.
+        Options,        ///< FEMain optionsmenuxbox motion, close to InGameOn.
+        Difficulty,     ///< Narrow window and wide list on the campaign difficulty page.
+        Mission,        ///< Map window between the two rails.
+        Failure,        ///< Mission Failed brings the opposite rail from the left.
+        ProfileSlots,   ///< Storage slot list with a wider gap between rulers.
+        StorageMessage, ///< Message box and save progress notices.
     };
 
     /// Sequence used to reveal the title, rows and corner markers.
@@ -148,6 +150,15 @@ namespace foundry::ui::screens
         /// @param wrapWidth Positive wrapping width, or zero for one line.
         /// @return Text node whose literal value the page may update.
         scene::NodeID AddCaption(scene::NodeID parent, const MenuLabel& label, scene::Colour tint = Shaded, float wrapWidth = 0.f);
+
+        /// Adds a caption using the title face for small headings or the menu face for prose.
+        ///
+        /// @param parent Section or field receiving the text.
+        /// @param label Text source.
+        /// @param tint Colour before the display ramp.
+        /// @param wrapWidth Maximum line width, or zero for one line.
+        /// @param big Select the title face.
+        scene::NodeID AddCaption(scene::NodeID parent, const MenuLabel& label, scene::Colour tint, float wrapWidth, bool big);
 
         /// Title-face text and the flash which crosses its field.
         struct Heading

@@ -133,6 +133,12 @@ Restart Mission and Quit call `SetupConfirmWarning` with `RestartConfirm` or `Qu
 
 [MissionFailedBuilding](../include/foundry/ui/screens/MissionFailedScene.hpp) provides the buttons, preferred focus ID and checkpoint availability. Without a checkpoint the page skips Continue in both directions and initially selects Restart Mission. The mission group supplies `ContinueMission`, `RestartMission` and `QuitFromMissionFailed`. The pause group uses different actions for the same warning text. The game remains responsible for changing missions and restoring checkpoints.
 
+## Storage and profile prompts
+
+[StorageScene](../include/foundry/ui/screens/StorageScene.hpp) serves MemCardMessage, MemCardSlots and CreateBlackProfile. The game provides localized messages, slot names, prompt types and an initial choice. A passive disk notice has no buttons. The three profile slots are independent of the message choice count. The name review is separate from the VirtualKeyboard page.
+
+`StorageMenuBuilding` exposes the page, text, buttons, initial focus ID and Back action. Keep the original button and callback together when reordering. IDs are `option-1` through `option-3`, `slot-1` through `slot-3` or `save`. The callback queues `MemcardSelectOption` and stores its original zero-based choice. `StorageSelectionQueued` reports that index, including a slot cancellation (3) or profile creation cancellation (1). It says nothing about the outcome of the disk operation. The game owns validation, saving and transitions.
+
 ## Options
 
 [OptionsMenuScene](../include/foundry/ui/screens/OptionsMenuScene.hpp) builds the title and pause roots from the runtime's [OptionCatalog](../include/foundry/ui/options/OptionCatalog.hpp). Each entry has a stable ID. A shared page keeps its first title and lowest requested order. Rows at equal priority stay in insertion order. A branch appears when its destination has rows or is marked persistent. Registering the same parent and child again keeps a single link. The same catalog backs F7 and the local debug commands. The commands return the catalog's indices even if some rows are hidden during a mission.

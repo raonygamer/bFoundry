@@ -332,6 +332,7 @@ add_library(bFoundry SHARED
     src/ui/screens/OptionsMenuScene.cpp
     src/ui/screens/PauseMenuScene.cpp
     src/ui/screens/PressStartScene.cpp
+    src/ui/screens/StorageScene.cpp
     src/ui/screens/TitleMenuScene.cpp
 )
 # What differs between systems, in a folder for each.
