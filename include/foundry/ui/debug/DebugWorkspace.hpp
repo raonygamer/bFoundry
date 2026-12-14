@@ -11,18 +11,19 @@ namespace foundry::ui::debug
     /// Independently open tools in launcher order.
     enum class Tool
     {
-        Missions, ///< Level selection.
-        Player,   ///< Player and free camera.
-        Enemies,  ///< AI and placement.
-        Films,    ///< Film selection.
-        Pages,    ///< Loaded menus.
-        Settings, ///< Mod and runtime options.
-        CPU,      ///< Translation controls.
-        Hooks,    ///< Hook registrations.
-        System,   ///< Process and heap history.
-        Threads,  ///< Host thread counters.
-        Scene,    ///< Experimental collision assemblies.
-        Physics   ///< Solver history.
+        Missions,  ///< Level selection.
+        Player,    ///< Player and free camera.
+        Enemies,   ///< AI and placement.
+        Films,     ///< Film selection.
+        Pages,     ///< Loaded menus.
+        Settings,  ///< Mod and runtime options.
+        CPU,       ///< Translation controls.
+        Functions, ///< Linked guest and translated code.
+        Hooks,     ///< Hook registrations.
+        System,    ///< Process and heap history.
+        Threads,   ///< Host thread counters.
+        Scene,     ///< Experimental collision assemblies.
+        Physics    ///< Solver history.
     };
 
     /// @param text Searchable caption or value.

@@ -37,7 +37,7 @@ namespace foundry::ui::debug
         };
 
         /// Matches Tool order.
-        constexpr std::array<Spec, 12> Tools = { { { "MISSIONS", { 450, 328 } }, { "PLAYER", { 438, 328 } }, { "ENEMIES", { 494, 540 }, true }, { "FILMS", { 456, 484 }, true }, { "PAGES", { 484, 458 }, true }, { "SETTINGS", { 560, 524 }, true }, { "CPU", { 574, 292 } }, { "HOOKS", { 616, 532 }, true }, { "SYSTEM", { 472, 508 } }, { "THREADS", { 534, 444 }, true }, { "SCENE", { 454, 484 } }, { "PHYSICS", { 1108, 632 } } } };
+        constexpr std::array<Spec, 13> Tools = { { { "MISSIONS", { 450, 328 } }, { "PLAYER", { 438, 328 } }, { "ENEMIES", { 494, 540 }, true }, { "FILMS", { 456, 484 }, true }, { "PAGES", { 484, 458 }, true }, { "SETTINGS", { 560, 524 }, true }, { "CPU", { 574, 292 } }, { "FUNCTIONS", { 1300, 694 }, true }, { "HOOKS", { 616, 532 }, true }, { "SYSTEM", { 472, 508 } }, { "THREADS", { 534, 444 }, true }, { "SCENE", { 454, 484 } }, { "PHYSICS", { 1108, 632 } } } };
 
         /// @param tree Scene node storage.
         /// @param node Box to arrange.
@@ -436,7 +436,7 @@ namespace foundry::ui::debug
             }
             for (const char32_t character : sample.GetText())
             {
-                if (character >= 32 && character < 127 && query.size() < 36)
+                if (character >= 32 && character < 127 && query.size() < (windows.back()->Kind == Tool::Functions ? 192u : 36u))
                 {
                     query.push_back(static_cast<char>(character));
                 }
@@ -483,7 +483,8 @@ namespace foundry::ui::debug
                 const bool typing = active && WantsText();
                 const auto* field = tree.GetComponent<Text>(window->Filter);
                 const auto tint = typing ? Gold : Ink;
-                const std::string value = window->Query.empty() && !typing ? "/  FILTER" : "/  " + window->Query + (typing ? "_" : "");
+                const auto hint = window->Kind == Tool::Functions ? "/  Name, 0x address or sig 55 8B EC ?" : "/  FILTER";
+                const std::string value = window->Query.empty() && !typing ? hint : "/  " + window->Query + (typing ? "_" : "");
                 if (field->Value != value || field->Tint != tint)
                 {
                     auto* label = tree.Edit<Text>(window->Filter);

@@ -123,6 +123,7 @@ add_library(bFoundry SHARED
     src/debug/FreeCamera.cpp
     src/debug/FunctionIndex.cpp
     src/debug/FunctionView.cpp
+    src/debug/InstructionDiff.cpp
     src/debug/HeapUsage.cpp
     src/debug/FlatUnit.cpp
     src/debug/LevelRegistry.cpp
@@ -283,6 +284,7 @@ add_library(bFoundry SHARED
     src/ui/debug/WindowPlacement.cpp
     src/ui/debug/WorldRay.cpp
     src/ui/debug/WorldView.cpp
+    src/ui/debug/FunctionBrowser.cpp
     src/ui/debug/InstructionPanel.cpp
     src/ui/debug/InstructionWorkspace.cpp
     src/ui/debug/InstructionDetails.cpp

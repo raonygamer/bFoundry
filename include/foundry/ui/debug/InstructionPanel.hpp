@@ -2,6 +2,7 @@
 
 #include <bjit/guest/Machine.hpp>
 #include <foundry/Export.hpp>
+#include <foundry/ui/debug/FunctionBrowser.hpp>
 #include <foundry/ui/debug/PerformanceView.hpp>
 #include <foundry/ui/debug/WindowPlacement.hpp>
 #include <foundry/ui/scene/DirectCanvas.hpp>
@@ -115,10 +116,11 @@ namespace foundry::ui::debug
         /// Each inspection tool has an independent, host-owned window.
         enum class Pane
         {
-            State,   ///< Thread selection and registers.
-            Code,    ///< Disassembly and breakpoints.
-            Data,    ///< Memory, blocks and extended registers.
-            Counters ///< Process and heap counters.
+            State,    ///< Thread selection and registers.
+            Code,     ///< Disassembly and breakpoints.
+            Data,     ///< Memory, blocks and extended registers.
+            Counters, ///< Process and heap counters.
+            Functions ///< Guest functions and linked AMD64 output.
         };
 
         /// @return Desktop below the execution controls.
@@ -133,7 +135,7 @@ namespace foundry::ui::debug
         /// @param release True at pointer release.
         void Drag(bool release);
 
-        std::array<WindowPlacement, 4> panes = {};             ///< Bounds retained even for closed tools.
+        std::array<WindowPlacement, 5> panes = {};             ///< Bounds retained even for closed tools.
         std::vector<Pane> order = { Pane::State, Pane::Code }; ///< Visible tools from bottom to top.
         std::optional<Pane> dragging;                          ///< Window with pointer capture.
         scene::Point grab;                                     ///< Position within the captured handle.
@@ -141,6 +143,11 @@ namespace foundry::ui::debug
         bool unobstructed = false;                             ///< Hide all controls without changing the stop.
         std::optional<Pane> hovered;                           ///< Topmost window under the pointer.
         bool hot = true;                                       ///< Whether controls in the current window take pointer input.
+        FunctionBrowser browser;                               ///< Same linked viewer as the running workspace.
+        std::string functionQuery;                             ///< Filter available even when the title is stopped.
+        bool typingQuery = false;                              ///< Capture keyboard input for the filter.
+        bool functionClick = false;                            ///< Pending click inside the linked columns.
+        int functionWheel = 0;                                 ///< Wheel movement over those columns.
         PerformanceView counters;                              ///< Same graph component as the title's F7 scene.
         float scroll = 0.f;                                    ///< Wheel movement since the last system frame.
         Detail detail = Detail::Vectors;                       ///< Selected tool.

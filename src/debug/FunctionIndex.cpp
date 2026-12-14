@@ -168,8 +168,8 @@ namespace foundry::debug
             query.remove_prefix(2);
         }
         Address address = 0;
-        const auto parsed = std::from_chars(query.data(), query.data() + query.size(), address, 16);
-        const bool hex = parsed.ec == std::errc{} && parsed.ptr == query.data() + query.size();
+        const auto parsed = query.empty() ? std::from_chars_result{} : std::from_chars(query.data(), query.data() + query.size(), address, 16);
+        const bool hex = !query.empty() && parsed.ec == std::errc{} && parsed.ptr == query.data() + query.size();
         if (hex && !Code(address).empty())
         {
             const auto entry = functions.find(address);
@@ -183,7 +183,7 @@ namespace foundry::debug
         }
         for (const auto& [entry, definition] : functions)
         {
-            if (!query.empty() && !Contains(definition.Name, query) && !((hex || query.starts_with("sub_")) && Contains(std::format("sub_{:08X}", entry), query)))
+            if (!query.empty() && !Contains(definition.Name, query) && !((hex || (query.size() >= 4 && Contains(query.substr(0, 4), "sub_"))) && Contains(std::format("sub_{:08X}", entry), query)))
             {
                 continue;
             }

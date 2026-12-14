@@ -49,6 +49,8 @@ namespace foundry::debug
             using enum bjit::guest::TranslationStage;
             switch (change.Stage)
             {
+            case Probe:
+                return { "PROBE", "Debugger check" };
             case Binding:
                 return { "BIND", "Host dispatch" };
             case Hook:
@@ -70,30 +72,26 @@ namespace foundry::debug
             }
             return {};
         }
+    }
 
-        /// @param block Translation whose bytes to decode.
-        /// @param first First byte offset.
-        /// @param end Exclusive end offset.
-        /// @return The corresponding AMD64 instructions.
-        std::vector<HostLine> Disassemble(const bjit::guest::TranslationView& block, std::size_t first, std::size_t end)
+    std::vector<HostLine> FunctionView::Disassemble(const bjit::guest::TranslationView& block, std::size_t first, std::size_t end)
+    {
+        static const Decoder Host(true);
+        std::vector<HostLine> result;
+        while (first < end && end <= block.Code.size())
         {
-            static const Decoder Host(true);
-            std::vector<HostLine> result;
-            while (first < end && end <= block.Code.size())
+            ZydisDecodedInstruction instruction;
+            ZydisDecodedOperand operands[ZYDIS_MAX_OPERAND_COUNT];
+            const auto address = block.Host + first;
+            if (!ZYAN_SUCCESS(ZydisDecoderDecodeFull(&Host.Instructions, block.Code.data() + first, end - first, &instruction, operands)))
             {
-                ZydisDecodedInstruction instruction;
-                ZydisDecodedOperand operands[ZYDIS_MAX_OPERAND_COUNT];
-                const auto address = block.Host + first;
-                if (!ZYAN_SUCCESS(ZydisDecoderDecodeFull(&Host.Instructions, block.Code.data() + first, end - first, &instruction, operands)))
-                {
-                    result.push_back({ address, std::format("db {:02X}", block.Code[first++]) });
-                    continue;
-                }
-                result.push_back({ address, Host.Format(address, instruction, operands) });
-                first += instruction.length;
+                result.push_back({ address, std::format("db {:02X}", block.Code[first++]) });
+                continue;
             }
-            return result;
+            result.push_back({ address, Host.Format(address, instruction, operands) });
+            first += instruction.length;
         }
+        return result;
     }
 
     void FunctionView::Walk(const FunctionIndex& index, Address entry)
@@ -158,7 +156,7 @@ namespace foundry::debug
             }
         }
         std::ranges::sort(Lines, {}, &GuestLine::Address);
-        if (Lines.empty() || !seen.contains(entry) || !std::ranges::binary_search(Lines, entry, {}, &GuestLine::Address))
+        if (Lines.empty())
         {
             Error = "No executable instruction at this address.";
         }
@@ -186,6 +184,11 @@ namespace foundry::debug
             }
             for (; row != Lines.end() && row->Address <= last; ++row)
             {
+                if (row->Address != address)
+                {
+                    row->Host.clear();
+                }
+                row->HostStart = block.Host;
                 row->Block = entry;
                 row->Owner = address;
                 row->Bypass = bypass;
@@ -206,7 +209,24 @@ namespace foundry::debug
 
     FunctionView::FunctionView(bjit::guest::Machine& machine, const FunctionIndex& index, Address entry, Action action, bool original)
     {
-        Walk(index, entry);
+        // Signature hits and a paused EIP can be in the middle of a rule. Include
+        // the owning entry so that all shared rows link to its actual output.
+        auto covering = machine.GetTranslationContaining(entry, original);
+        if (!covering && original)
+            covering = machine.GetTranslationContaining(entry);
+        if (covering && covering->Entry != entry && !index.IsEntry(entry))
+        {
+            Walk(index, covering->Entry);
+            if (!std::ranges::binary_search(Lines, entry, {}, &GuestLine::Address))
+            {
+                Lines.clear();
+                Error.clear();
+                Limited = false;
+                Indirect = false;
+            }
+        }
+        if (Lines.empty())
+            Walk(index, entry);
         if (!Error.empty())
         {
             return;
@@ -228,31 +248,6 @@ namespace foundry::debug
         }
 
         // Prefer a translation starting at this instruction over an overlapping block.
-        // Entering at a byte hit can land in an existing translation.
-        if (action == Action::Inspect && !machine.GetTranslationAt(entry))
-        {
-            const auto blocks = machine.GetTranslations();
-            auto it = std::ranges::lower_bound(blocks, entry, {}, &bjit::guest::Translation::Entry);
-            while (it != blocks.begin())
-            {
-                --it;
-                if (entry - it->Entry > 1024)
-                {
-                    break;
-                }
-                if (const auto candidate = machine.InspectTranslation(it->Entry, it->Bypass))
-                {
-                    if (std::ranges::any_of(candidate->Instructions, [entry](const auto& item)
-                    {
-                        return item.second == entry;
-                    }))
-                    {
-                        Link(*candidate, it->Entry, it->Bypass);
-                        break;
-                    }
-                }
-            }
-        }
         for (const auto& row : Lines)
         {
             auto block = machine.InspectTranslation(row.Address, original);

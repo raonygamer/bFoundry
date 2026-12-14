@@ -18,6 +18,22 @@ namespace foundry::debug
         std::string Text;       ///< AMD64 Intel syntax.
     };
 
+    /// One line of an instruction-aligned comparison.
+    struct InstructionDelta
+    {
+        std::string_view Stage; ///< Owner of the edit or AMD64 for unchanged lowering.
+        char Sign;              ///< Minus for a removed instruction, plus for an insertion, space for context.
+        std::uintptr_t Host;    ///< Active host address, zero for guest and reference lines.
+        std::string Text;       ///< Disassembled instruction.
+    };
+
+    /// Transient comparison for one selected translation.
+    struct BlockDiff
+    {
+        std::map<bjit::guest::Address, std::vector<InstructionDelta>> Rows; ///< Edits by owning guest instruction.
+        std::string Error;                                                  ///< Stale or unavailable translation.
+    };
+
     /// A guest instruction and its link into a cached translation.
     struct GuestLine
     {
@@ -27,6 +43,7 @@ namespace foundry::debug
         bjit::guest::Address Target = 0;   ///< Followable direct call or jump.
         bjit::guest::Address Block = 0;    ///< Active translation entry, zero when absent.
         bjit::guest::Address Owner = 0;    ///< Guest instruction owning the emitted code, including multi-instruction rules.
+        std::uintptr_t HostStart = 0;      ///< Identifies this particular emission across invalidation.
         std::vector<CodeAnnotation> Notes; ///< All applicable layers.
         std::vector<HostLine> Host;        ///< Disassembly for this owner only.
         bool Bypass = false;               ///< Original code behind a host binding.
@@ -54,6 +71,13 @@ namespace foundry::debug
         /// @param original Prefer a cached CallOriginal translation.
         FunctionView(bjit::guest::Machine& machine, const FunctionIndex& index, bjit::guest::Address entry, Action action, bool original);
 
+        /// Compares one active block against plain lowering and the original guest instructions.
+        ///
+        /// @param machine Machine owning the cache.
+        /// @param row Guest row in this view.
+        /// @return Edits owned by the caller, empty for cold or unmodified code.
+        BlockDiff Compare(const bjit::guest::Machine& machine, const GuestLine& row) const;
+
         std::vector<GuestLine> Lines; ///< Rows in ascending guest address order.
         std::string Error;            ///< Failure diagnostic, empty on success.
         std::size_t Changed = 0;      ///< Entries emitted or retired.
@@ -61,6 +85,12 @@ namespace foundry::debug
         bool Indirect = false;        ///< An indirect jump has no statically known destination.
 
     private:
+        /// @param block Translation whose bytes to decode.
+        /// @param first First byte offset.
+        /// @param end Exclusive end offset.
+        /// @return Corresponding AMD64 instructions.
+        static std::vector<HostLine> Disassemble(const bjit::guest::TranslationView& block, std::size_t first, std::size_t end);
+
         /// Adds direct branch destinations to a work list and decodes fallthrough paths.
         /// @param index Loaded code and known entries.
         /// @param entry Selected start.

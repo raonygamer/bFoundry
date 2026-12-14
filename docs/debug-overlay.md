@@ -12,6 +12,22 @@ The [local debugger API](debug-http.md) exposes these tools to scripts. It is of
 
 Opening the workspace plays the front end's expand cue. Selecting a tool uses the short navigation click. The title-thread tools share bFoundry's scene tree and native developer font.
 
+## Functions
+
+Choose **F7 → FUNCTIONS** during ordinary play to inspect the optimized translations. The same browser is available in the independent instruction inspector while the title is stopped. In that mode, **AT EIP** selects the paused instruction and **TO CODE** takes the current row to the breakpoint view. Instruction stops require `--debugger`, which deliberately disables Magnum and translation rules.
+
+Use the filter to search by symbol, hexadecimal guest address or libhat byte pattern such as `sig 55 8B EC ?`. Delete clears the filter. **LIST** includes registered functions and inferred call destinations. CALL shows a candidate followed by its first bytes. Embedded data can look like a call and indirect-only functions can be absent. Signature matches can start inside instructions. Inspect the bytes before emitting code.
+
+- Teal addresses in LIST have cached entries. Select one to view its reachable i386 instructions. FOLLOW visits the direct target of a selected call or jump. BACK returns to the previous visit.
+- Click either instruction column to select its counterpart. A rule covering multiple guest instructions shares a single host range. The guest byte header starts each group in the AMD64 column. Wheel movement scrolls the column under the pointer. A narrow window switches to LIST, i386 and AMD64 tabs.
+- **DIFF** compares the selected block. A minus sign marks a removed instruction and a plus sign marks an insertion. Expand long removals inline. Click DIFF again to see the cached instructions with host addresses. Hover over an insertion to see its address.
+- Turquoise **T1** shows the i386 rewrite. Blue **T2** and gold **RULE** compare plain AMD64 lowering after T1 with the cached output. T2 changes how bJIT emits host code, so the plain version is generated on demand. It never runs. A shared rule compares against all the rows it replaced.
+- **HOOK** shows callback setup in pink. **BIND** marks host dispatch, **WATCH** a patch point and **PROBE** a debugger check. Numbered hook labels describe current registrations. A block’s other annotations record decisions when it was translated. Toggle DISPATCH to ORIGINAL to prefer an already cached CallOriginal block.
+- Changing blocks replaces the temporary comparison. Turning off DIFF or hiding the window releases it. A pinned window stays live while visible.
+- REFRESH rereads code and bindings. EMIT translates missing reachable blocks without running them. INVALIDATE requires a second click and retires both variants at the visited instruction addresses. Active threads can regenerate code immediately. A guest thread already inside a retired block can finish it.
+
+The [local debugger API](debug-http.md#function-lookup-and-translation-history) documents search syntax, control-flow limits and the same operations for scripts.
+
 ## CPU
 
 In an ordinary run, select Magnum T1, Magnum T2 and each translation rule independently. These session choices affect new translations. REBUILD CACHED CODE asks for confirmation before retiring all active translations. Code already running may finish. Old blocks remain allocated until exit, so prefer targeted invalidation for repeated experiments.

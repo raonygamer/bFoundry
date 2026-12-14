@@ -13,8 +13,8 @@ namespace foundry::ui::debug
     {
         /// Instructions per second available to the host controls.
         constexpr std::array<std::uint32_t, 6> Rates = { 1, 10, 100, 1000, 10000, 100000 };
-        constexpr std::array<std::string_view, 4> Names = { "STATE", "CODE", "DETAILS", "SYSTEM" }; ///< Toolbar and window names.
-        constexpr float Header = 26.f;                                                              ///< Title bar height.
+        constexpr std::array<std::string_view, 5> Names = { "STATE", "CODE", "DETAILS", "SYSTEM", "FUNCTIONS" }; ///< Toolbar and window names.
+        constexpr float Header = 26.f;                                                                           ///< Title bar height.
 
         /// @param painter Command recorder.
         /// @param area Rectangle to decorate.
@@ -41,7 +41,14 @@ namespace foundry::ui::debug
         {
             order.push_back(pane);
         }
+        else if (pane == Pane::Functions)
+        {
+            browser.Suspend();
+            functionClick = false;
+            functionWheel = 0;
+        }
         editing.reset();
+        typingQuery = false;
     }
 
     void InstructionPanel::Drag(bool release)
@@ -64,6 +71,8 @@ namespace foundry::ui::debug
         hovered.reset();
         if (unobstructed)
         {
+            if (browser.Selected())
+                browser.Suspend();
             return;
         }
         if (!panes.front().Floating.Width)
@@ -72,11 +81,12 @@ namespace foundry::ui::debug
             panes[1].Floating = { size.X - 394, 84, 388, 491 };
             panes[2].Floating = { size.X - 748, 84, 348, 491 };
             panes[3].Floating = { 15, 104, 906, 500 };
+            panes[4].Floating = { 12, 84, size.X - 24, size.Y - 117 };
         }
         for (const auto pane : order)
         {
             auto& place = panes[std::to_underlying(pane)];
-            place.Fit(Desktop(), { 220, 220 });
+            place.Fit(Desktop(), { pane == Pane::Functions ? 420.f : 220.f, 220 });
             if (place.Bounds.Contains(pointer))
             {
                 hovered = pane;
@@ -88,12 +98,12 @@ namespace foundry::ui::debug
         for (std::size_t index = 0; index < Names.size(); ++index)
         {
             const auto pane = static_cast<Pane>(index);
-            Control(painter, { 210.f + 120.f * static_cast<float>(index), 6, 114, Row }, Names[index], [this, pane]
+            Control(painter, { 190.f + 110.f * static_cast<float>(index), 6, 109, Row }, Names[index], [this, pane]
             {
                 TogglePane(pane);
             }, std::ranges::find(order, pane) != order.end());
         }
-        Control(painter, { 707, 6, 196, Row }, "SPACE  VIEW GAME", [this]
+        Control(painter, { 746, 6, 192, Row }, "SPACE  VIEW GAME", [this]
         {
             unobstructed = true;
         });
@@ -164,11 +174,45 @@ namespace foundry::ui::debug
         const auto index = std::to_underlying(pane);
         const Rect bounds = panes[index].Bounds;
         hot = hovered == pane;
+        if (pane == Pane::Functions)
+            painter.Rectangle(bounds, RGBA(7, 16, 15, 215));
         Frame(painter, bounds, Names[index], pane == order.back());
         buttons.push_back({ bounds, {} });
         const Rect body = { bounds.X, bounds.Y + Header, bounds.Width, bounds.Height - Header };
         painter.PushClip(body);
-        if (pane == Pane::Counters)
+        if (pane == Pane::Functions)
+        {
+            painter.SetTransform(Affine::Translation(body.GetOrigin()));
+            const float tools = body.Width - 197.f;
+            const auto hint = functionQuery.empty() && !typingQuery ? "SEARCH   /  name, address or sig ..." : functionQuery + (typingQuery ? "_" : "");
+            Control(painter, { 0, 0, tools, Row }, hint, [this]
+            {
+                typingQuery = true;
+                editing.reset();
+            }, typingQuery);
+            Control(painter, { tools, 0, 88, Row }, "AT EIP", [this]
+            {
+                if (snapshot || location)
+                    functionQuery = std::format("0x{:08X}", snapshot ? snapshot->Registers.EIP : *location);
+            });
+            Control(painter, { tools + 88, 0, 109, Row }, "TO CODE", [this]
+            {
+                if (browser.Selected())
+                {
+                    location = browser.Selected();
+                    trail.clear();
+                    std::erase(order, Pane::Code);
+                    order.push_back(Pane::Code);
+                }
+            });
+            const auto origin = body.GetOrigin() + Point{ 0, Row };
+            const auto extent = body.GetSize() - Point{ 0, Row };
+            painter.SetTransform(Affine::Translation(origin));
+            const std::optional<Point> cursor = hot ? std::optional(pointer - origin) : std::nullopt;
+            browser.Update(extent, cursor, std::exchange(functionClick, false), std::exchange(functionWheel, 0), functionQuery);
+            browser.Draw(painter, extent);
+        }
+        else if (pane == Pane::Counters)
         {
             painter.SetTransform(Affine::Translation(body.GetOrigin() + Point{ 10, 6 }));
             const Point extent = body.GetSize() - Point{ 20, 12 };
@@ -193,6 +237,7 @@ namespace foundry::ui::debug
             case Pane::Data:
                 Details(painter);
                 break;
+            case Pane::Functions:
             case Pane::Counters:
                 break;
             }

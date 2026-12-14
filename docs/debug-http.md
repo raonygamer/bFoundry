@@ -44,7 +44,7 @@ These operations run independently of title frames. The first system sample can 
 | `code` | `address`, optional `count` from 1 to 128. Decodes forward from a guest instruction. |
 | `memory` | `address`, optional `bytes` from 1 to 4096. Returns guest bytes in address order. |
 | `functions` | Optional `query` and zero-based `first`. Returns the total and up to 128 entries with address, name, evidence and current cache state. |
-| `function` | Guest `address`, optional `first` and `original`. Returns up to 64 linked guest rows with AMD64 output and translation decisions. |
+| `function` | Guest `address`, optional `first`, `original` and `diff`. Returns up to 64 linked guest rows with AMD64 output and translation decisions. |
 | `blocks` | Optional zero-based `first`. Returns up to 128 active translations and total count. The set can change between requests. |
 | `rules` | Current T1 and T2 flags, debugger lock, rule IDs, names, owners and states |
 | `physics` | Optional `ago`, zero for newest. Set `capture=true` for the full solver record described below. |
@@ -76,6 +76,8 @@ python3 tools/debug-client.py --port 8765 functions 'query=sig 55 8B EC ?'
 ```
 
 Search accepts case-insensitive names, hexadecimal strings and libhat patterns prefixed with `sig `. Use `address` with the singular command to inspect an exact address. The index combines registered functions, the XBE entry, hook destinations and inferred relative call targets. Stripped code has no complete function table. Inferred targets can include data. A byte match can be inside an instruction. Check the code before requesting emission.
+
+Pass `diff=true` to compare the block containing `address`. Edits appear on each owning row in `diff`. Each edit includes its `stage`, an instruction in `text`, a `sign` (`-` removed, `+` added, space unchanged) and a `host` address for live AMD64 lines. A zero host address denotes guest text or a reference instruction. T1 compares i386 input with its rewritten form. The other stages compare plain lowering after T1 with the cached bytes. A rule's first row owns its entire run. If the block has changed, read `diff_error` and request a fresh view. The service discards the comparison after the request.
 
 The view follows direct branches and fallthrough, stopping at returns, known jump destinations belonging to other functions and unresolved indirect jumps. It leaves calls as links. `limited` indicates the 2048-instruction limit and blocks changes. `indirect` warns of unresolved branches. Cache operations affect only entries found by this walk. At most 128 missing blocks are emitted per request. Errors include the count already changed. Live gameplay can recompile a retired block immediately.
 

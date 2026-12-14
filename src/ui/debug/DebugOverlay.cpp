@@ -1,5 +1,6 @@
 #include <foundry/black/PickupManager.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
+#include <foundry/ui/debug/FunctionBrowser.hpp>
 #include <foundry/ui/debug/PerformanceView.hpp>
 #include <foundry/ui/debug/PhysicsView.hpp>
 #include <foundry/ui/debug/WorldRay.hpp>
@@ -192,11 +193,19 @@ namespace foundry::ui::debug
                 font(face),
                 tool(kind)
             {
+                if (tool == Tool::Functions)
+                {
+                    browser = body;
+                    desktop.GetNodes().Add<FunctionBrowser>(browser, font);
+                    return;
+                }
                 Build(body);
             }
 
             bool Back() override
             {
+                if (tool == Tool::Functions)
+                    return desktop.GetNodes().Edit<FunctionBrowser>(browser)->Back();
                 if (!expanded.empty() || brush != Brush::Select || placeEnemy)
                 {
                     expanded.clear();
@@ -223,6 +232,8 @@ namespace foundry::ui::debug
 
             void Suspend() override
             {
+                if (tool == Tool::Functions)
+                    desktop.GetNodes().Edit<FunctionBrowser>(browser)->Suspend();
                 if (tool == Tool::Settings)
                 {
                     settings.Close();
@@ -326,6 +337,16 @@ namespace foundry::ui::debug
                 if (tool == Tool::Settings)
                 {
                     UpdateSettings(input, active);
+                }
+                if (tool == Tool::Functions)
+                {
+                    auto& tree = desktop.GetNodes();
+                    Affine inverse;
+                    std::optional<Point> local;
+                    if (const auto cursor = input.GetPointer(); cursor && tree.World(browser).Invert(inverse))
+                        local = inverse.Apply(*cursor);
+                    tree.Edit<FunctionBrowser>(browser)->Update(tree.Slot(browser).GetSize(), local, active && input.IsClicked(), wheel, filter);
+                    return;
                 }
                 tickPhase = std::fmod(tickPhase + time.Delta * TickSpacing / TickCycle, TickSpacing);
                 desktop.GetNodes().Edit<RulerTicks>(ticks)->Offset = tickPhase;
@@ -658,6 +679,8 @@ namespace foundry::ui::debug
                 case Tool::Hooks:
                     modRevision = GetRuntime().GetMods().GetRevision();
                     FillHooks();
+                    break;
+                case Tool::Functions:
                     break;
                 case Tool::CPU:
                     FillCPU();
@@ -2065,6 +2088,7 @@ namespace foundry::ui::debug
 
             PhysicsView::Table table = PhysicsView::Table::Bodies; ///< Selected physics table.
             bool side = false;                                     ///< Side projection of the solver axes.
+            NodeID browser;                                        ///< Body of the function browser.
             NodeID counters;                                       ///< Valid only on the system tool.
             TextFont font;                                         ///< Selected native or game face for labels.
             Tool tool;                                             ///< Identity of this window.

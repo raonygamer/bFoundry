@@ -96,6 +96,10 @@ namespace foundry::ui::debug
         dragging.reset();
         unobstructed = false;
         visible = false;
+        typingQuery = false;
+        functionClick = false;
+        functionWheel = 0;
+        browser.Suspend();
         watching = false;
         editing.reset();
         renderer.SubmitDirect({});
@@ -176,6 +180,36 @@ namespace foundry::ui::debug
         if (watching)
         {
             return false;
+        }
+        if (typingQuery)
+        {
+            if (key == Enter || key == Escape)
+                typingQuery = false;
+            else if (key == Delete)
+                functionQuery.clear();
+            else if (key == Backspace && !functionQuery.empty())
+                functionQuery.pop_back();
+            else if (functionQuery.size() < 192)
+            {
+                // Panel events carry USB keyboard usages even while the guest is stopped.
+                constexpr auto DigitOne = 0x1Eu;
+                constexpr auto Hyphen = 0x2Du;
+                constexpr auto Semicolon = 0x33u;
+                constexpr auto Slash = 0x38u;
+                if (key >= A && key < A + 26)
+                    functionQuery.push_back(static_cast<char>('a' + key - A));
+                else if (key >= DigitOne && key < DigitOne + 10)
+                    functionQuery.push_back("1234567890"[key - DigitOne]);
+                else if (key == Space)
+                    functionQuery.push_back(' ');
+                else if (key == Slash)
+                    functionQuery.push_back('?');
+                else if (key == Hyphen)
+                    functionQuery.push_back('_');
+                else if (key == Semicolon)
+                    functionQuery.push_back(':');
+            }
+            return true;
         }
         if (editing)
         {
@@ -270,6 +304,7 @@ namespace foundry::ui::debug
                 unobstructed = false;
                 return true;
             }
+            typingQuery = false;
             for (auto it = order.rbegin(); it != order.rend(); ++it)
             {
                 const Pane pane = *it;
@@ -294,6 +329,11 @@ namespace foundry::ui::debug
                     grab = place.Grab(pointer, resizing);
                     return true;
                 }
+                if (pane == Pane::Functions && local.Y >= 26.f + Row)
+                {
+                    functionClick = true;
+                    return true;
+                }
                 break;
             }
             for (const auto& button : buttons | std::views::reverse)
@@ -310,7 +350,11 @@ namespace foundry::ui::debug
         }
         else if (visible && event.Type == Kind::Wheel)
         {
-            if (hovered == Pane::Counters)
+            if (hovered == Pane::Functions)
+            {
+                functionWheel += event.Scroll;
+            }
+            else if (hovered == Pane::Counters)
             {
                 scroll += event.Scroll;
             }
@@ -390,10 +434,7 @@ namespace foundry::ui::debug
         if (auto picture = canvas.Build(list, { pixels.Width, pixels.Height }, scale); picture && !renderer.SubmitDirect(std::move(picture)))
         {
             Logger::Warn("debugger: direct presentation unavailable, F5 to resume");
-            window.SetPanelActive(false);
-            dragging.reset();
-            unobstructed = false;
-            visible = false;
+            Hide();
         }
     }
 
