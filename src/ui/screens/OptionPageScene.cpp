@@ -1,0 +1,234 @@
+#include <foundry/ui/screens/OptionPageScene.hpp>
+
+#include <foundry/Logger.hpp>
+#include <foundry/Runtime.hpp>
+#include <foundry/ui/options/GameOptions.hpp>
+#include <foundry/ui/screens/OptionsMenuScene.hpp>
+
+#include <algorithm>
+#include <utility>
+
+namespace foundry::ui::screens
+{
+    namespace
+    {
+        using black::FrontEnd;
+        using black::MenuInput;
+        using options::OptionCommand;
+        using options::OptionMenus;
+        using options::OptionPage;
+    }
+
+    std::unique_ptr<PageScene> OptionPageScene::Make(OptionMenus menu, std::string_view id, bool movie)
+    {
+        auto& catalog = GetRuntime().GetOptions();
+        auto* definition = catalog.Find(id);
+        if (!definition || !definition->IsVisible(menu))
+        {
+            return nullptr;
+        }
+        auto path = std::make_unique<Visit>(catalog, menu, id, movie);
+        if (!path->Navigator.Open(definition))
+        {
+            return nullptr;
+        }
+        return Build(std::move(path), 0);
+    }
+
+    std::unique_ptr<PageScene> OptionPageScene::Build(std::unique_ptr<Visit> path, std::size_t selection)
+    {
+        const auto* definition = path->Navigator.GetPage();
+        if (!definition)
+        {
+            return OptionsMenuScene::Make(path->Menu, path->ID);
+        }
+        std::vector<std::size_t> order;
+        const auto visible = [&](std::size_t index)
+        {
+            return index < definition->Rows.size() && definition->Rows[index].IsVisible(path->Menu);
+        };
+        for (std::size_t index = 0; index < definition->Rows.size(); ++index)
+        {
+            if (visible(index))
+            {
+                order.push_back(index);
+            }
+        }
+        OptionPageBuilding event(path->Menu, *definition, order, selection);
+        GetRuntime().GetEvents().Publish(event);
+        std::erase_if(order, [&](std::size_t index)
+        {
+            return !visible(index);
+        });
+        auto design = OptionsMenuScene::Design(path->Menu, MenuLabel::Caption(definition->Title));
+        design.Values = true;
+        design.Focus = event.Focus;
+        path->Details = false;
+        for (const auto index : order)
+        {
+            path->Details = path->Details || definition->Rows[index].HasDetails();
+            design.Rows.push_back(MenuLabel::Caption(definition->Rows[index].GetLabel()));
+        }
+        if (auto* bindings = GetRuntime().GetFeatures().GetOptionPrompts())
+        {
+            for (std::size_t index = 0; index < definition->Actions.size(); ++index)
+            {
+                const auto& action = definition->Actions[index];
+                const auto command = static_cast<OptionCommand>(index);
+                const bool dynamic = command == OptionCommand::Apply && path->Details;
+                if (action.Run || dynamic)
+                {
+                    scene::ButtonPromptBlueprint button;
+                    button.Key = bindings->Key(command);
+                    button.Button = bindings->Button(command);
+                    design.Prompts.push_back({ std::move(button), dynamic ? MenuLabel::Literal({}) : MenuLabel::Caption(action.Label) });
+                }
+            }
+        }
+        Logger::Info("ui: options: {} rows on {}", order.size(), definition->Title);
+        return std::unique_ptr<PageScene>(new OptionPageScene(design, std::move(path), std::move(order)));
+    }
+
+    OptionPageScene::OptionPageScene(const MenuPageDesign& design, std::unique_ptr<Visit> path, std::vector<std::size_t> order) :
+        MenuPageScene(design),
+        visit(std::move(path)),
+        indices(std::move(order))
+    {
+    }
+
+    void OptionPageScene::Prepare(FrontEnd& frontEnd)
+    {
+        MenuPageScene::Prepare(frontEnd);
+        if (auto* bindings = GetRuntime().GetFeatures().GetOptionPrompts())
+        {
+            for (std::size_t index = 0; index < held.size(); ++index)
+            {
+                held[index] = bindings->Held(static_cast<OptionCommand>(index));
+            }
+        }
+        if (const auto* definition = visit->Navigator.GetPage())
+        {
+            Refresh(*definition);
+        }
+    }
+
+    void OptionPageScene::Refresh(const OptionPage& definition)
+    {
+        const auto& texts = GetRuntime().GetTexts();
+        for (std::size_t row = 0; row < indices.size(); ++row)
+        {
+            if (indices[row] >= definition.Rows.size())
+            {
+                SetValue(row, {}, false);
+                continue;
+            }
+            const auto& source = definition.Rows[indices[row]];
+            const bool enabled = source.IsAvailable();
+            SetValue(row, enabled ? texts.Caption(source.GetValue(), true) : std::string(), enabled);
+        }
+        // Commands follow SELECT, CONFIRM and BACK.
+        std::size_t prompt = 3;
+        for (std::size_t index = 0; index < definition.Actions.size(); ++index)
+        {
+            const auto& action = definition.Actions[index];
+            if (visit->Details && index == static_cast<std::size_t>(OptionCommand::Apply))
+            {
+                const auto row = GetFocus();
+                const bool details = row < indices.size() && indices[row] < definition.Rows.size() && definition.Rows[indices[row]].GetDetails();
+                const auto label = details || !action.Run ? "foundry-i18n/settings" : action.Label;
+                SetPrompt(prompt++, details || (action.Run && (!action.Enabled || action.Enabled())), options::OptionCaption(label));
+            }
+            else if (action.Run)
+            {
+                SetPrompt(prompt++, !action.Enabled || action.Enabled());
+            }
+        }
+    }
+
+    bool OptionPageScene::HandleInput(FrontEnd& frontEnd)
+    {
+        if (!visit || frontEnd.PageState != FrontEnd::RunningPage)
+        {
+            return true;
+        }
+        auto& navigator = visit->Navigator;
+        const auto* definition = navigator.GetPage();
+        if (!definition)
+        {
+            return GoBack(frontEnd);
+        }
+        const auto row = GetFocus();
+        const bool captured = row < indices.size() && indices[row] < definition->Rows.size() && navigator.Command(indices[row], frontEnd.Input);
+        bool consumed = captured;
+        if (auto* bindings = GetRuntime().GetFeatures().GetOptionPrompts())
+        {
+            for (std::size_t index = 0; index < held.size(); ++index)
+            {
+                const auto command = static_cast<OptionCommand>(index);
+                const bool down = bindings->Held(command);
+                const bool pressed = down && !held[index];
+                held[index] = down;
+                if (consumed || !pressed)
+                {
+                    continue;
+                }
+                if (command == OptionCommand::Apply && row < indices.size() && indices[row] < definition->Rows.size() && definition->Rows[indices[row]].GetDetails())
+                {
+                    Play(Change(0) ? FrontEnd::Sound::Proceed : FrontEnd::Sound::Cancel);
+                    return true;
+                }
+                if (definition->Actions[index].Run)
+                {
+                    Play(navigator.Run(command) ? FrontEnd::Sound::Proceed : FrontEnd::Sound::Cancel);
+                    consumed = true;
+                }
+            }
+        }
+        if (!consumed && (frontEnd.Input == MenuInput::Left || frontEnd.Input == MenuInput::Right))
+        {
+            Play(Change(frontEnd.Input == MenuInput::Left ? -1 : 1) ? FrontEnd::Sound::Scroll : FrontEnd::Sound::Cancel);
+            consumed = true;
+        }
+        if (visit && visit->Navigator.GetPage() == definition)
+        {
+            Refresh(*definition);
+        }
+        return consumed;
+    }
+
+    bool OptionPageScene::Change(int direction)
+    {
+        const std::size_t row = GetFocus();
+        const auto* definition = visit->Navigator.GetPage();
+        if (!definition || row >= indices.size() || !visit->Navigator.Change(indices[row], direction))
+        {
+            return false;
+        }
+        if (visit->Navigator.GetPage() != definition)
+        {
+            visit->Focus.push_back(row);
+            return Follow(Build(std::move(visit), 0));
+        }
+        return true;
+    }
+
+    bool OptionPageScene::Confirm(FrontEnd&, std::size_t)
+    {
+        return Change(0);
+    }
+
+    bool OptionPageScene::GoBack(FrontEnd& frontEnd)
+    {
+        if (visit->Navigator.Back() && !visit->Focus.empty())
+        {
+            const auto selection = visit->Focus.back();
+            visit->Focus.pop_back();
+            return Follow(Build(std::move(visit), selection));
+        }
+        if (visit->Movie)
+        {
+            return frontEnd.Open("OptionsMenuXbox");
+        }
+        return Follow(OptionsMenuScene::Make(visit->Menu, visit->ID));
+    }
+}

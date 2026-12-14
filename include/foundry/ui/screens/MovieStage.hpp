@@ -151,6 +151,18 @@ namespace foundry::ui::screens
         /// @param stringID Game string table identifier.
         GameStringText(scene::NodeID textNode, std::uint32_t stringID) noexcept;
 
+        /// Converts a menu label to its key, omitting an optional leading dollar sign.
+        ///
+        /// @param name Name from the menu definition.
+        /// @return ID in the main string table.
+        static std::uint32_t GetID(std::string_view name) noexcept;
+
+        /// Reads a game string on the title thread, including replacements.
+        ///
+        /// @param stringID Hash of the game string name.
+        /// @return Borrowed text or null when unavailable.
+        static GPointer<const char> Lookup(std::uint32_t stringID);
+
         /// Copies at most 256 bytes on a changed lookup, clearing the label for a missing string and leaving it
         /// alone if lookup services are unavailable.
         ///

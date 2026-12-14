@@ -52,7 +52,12 @@ namespace foundry::interface
 
     std::uint32_t OptionPrompts::Glyph(ui::options::OptionCommand command) const
     {
-        return legends.Glyph(Button(command), "K:" + controls.GetKeys().Label(keys[static_cast<std::size_t>(command)]));
+        return legends.Glyph(Button(command), Key(command));
+    }
+
+    std::string OptionPrompts::Key(ui::options::OptionCommand command) const
+    {
+        return "K:" + controls.GetKeys().Label(keys[static_cast<std::size_t>(command)]);
     }
 
     bool OptionPrompts::Held(std::string_view key, std::int32_t button) const

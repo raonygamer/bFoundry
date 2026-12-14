@@ -168,6 +168,14 @@ namespace foundry
             return features;
         }
 
+        /// Accesses the runtime's package dialog and pending import.
+        ///
+        /// @return Import service shared across front-end transitions.
+        mods::ModImports& GetImports() noexcept
+        {
+            return imports;
+        }
+
         /// Retrieves the manager responsible for mod lifetimes.
         ///
         /// @return Manager of installed packages and active modules.

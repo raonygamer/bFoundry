@@ -2,6 +2,7 @@
 
 #include <foundry/Runtime.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/ui/options/GameOptions.hpp>
 #include <foundry/ui/options/OptionNavigator.hpp>
 
 #include <stdexcept>
@@ -11,14 +12,6 @@ namespace foundry::debug::http
     namespace
     {
         using namespace ui::options;
-
-        /// @param page Root entry.
-        /// @param menu Where the title is currently running.
-        /// @return Whether F7 offers this entry.
-        bool Visible(const OptionPage& page, OptionMenus menu)
-        {
-            return !page.Rows.empty() && (page.Menus == OptionMenus::Both || page.Menus == menu);
-        }
 
         /// @param value JSON index.
         /// @param count Length of the addressed collection.
@@ -38,9 +31,10 @@ namespace foundry::debug::http
         }
 
         /// @param navigator Owns open and close callbacks for this interaction.
+        /// @param menu Active front end.
         /// @param args Steps on a single page followed by an optional footer command.
         /// @return Number of successful steps and whether the whole interaction succeeded.
-        JSON Change(OptionNavigator& navigator, const JSON& args)
+        JSON Change(OptionNavigator& navigator, OptionMenus menu, const JSON& args)
         {
             const auto* page = navigator.GetPage();
             if (!page)
@@ -55,7 +49,7 @@ namespace foundry::debug::http
             {
                 const auto& row = page->Rows[Index(edit.at("row"), page->Rows.size())];
                 const auto& step = edit.at("direction");
-                if (Child(row) || !step.is_number_integer() || (step != 0 && step != 1 && step != -1))
+                if (!row.IsVisible(menu) || Child(row) || !step.is_number_integer() || (step != 0 && step != 1 && step != -1))
                     throw std::invalid_argument("direction");
             }
             std::size_t completed = 0;
@@ -88,32 +82,34 @@ namespace foundry::debug::http
             auto roots = JSON::array();
             for (std::size_t i = 0; i < entries.size(); ++i)
             {
-                if (Visible(*entries[i], menu))
-                    roots.push_back({ { "index", i }, { "title", texts.Caption(entries[i]->Title, true) } });
+                if (!entries[i]->Rows.empty() && entries[i]->IsVisible(menu))
+                    roots.push_back({ { "index", i }, { "id", catalog.GetID(*entries[i]) }, { "title", OptionCaption(entries[i]->Title) } });
             }
             return roots;
         }
         OptionNavigator navigator(catalog);
         auto* page = entries[Index(path.front(), entries.size())];
-        if (!Visible(*page, menu) || (edit && !navigator.Open(page)))
+        if (page->Rows.empty() || !page->IsVisible(menu) || (edit && !navigator.Open(page)))
             return { { "error", "page unavailable" } };
         for (std::size_t i = 1; i < path.size(); ++i)
         {
             const auto& row = page->Rows[Index(path.at(i), page->Rows.size())];
-            page = row.IsAvailable() ? Child(row) : nullptr;
-            if (!page || (edit && !navigator.Open(page)))
+            page = row.IsVisible(menu) && row.IsAvailable() ? Child(row) : nullptr;
+            if (!page || !page->IsVisible(menu) || (edit && !navigator.Open(page)))
                 return { { "error", "child unavailable" } };
         }
         if (edit)
-            return Change(navigator, Arguments);
-        JSON result = { { "title", texts.Caption(page->Title, true) }, { "rows", JSON::array() }, { "commands", JSON::array() } };
+            return Change(navigator, menu, Arguments);
+        JSON result = { { "id", catalog.GetID(*page) }, { "title", OptionCaption(page->Title) }, { "rows", JSON::array() }, { "commands", JSON::array() } };
         for (std::size_t i = 0; i < page->Rows.size(); ++i)
         {
             const auto& row = page->Rows[i];
+            if (!row.IsVisible(menu))
+                continue;
             const bool available = row.IsAvailable();
             result["rows"].push_back({
                 { "row", i },
-                { "label", texts.Caption(row.GetLabel(), true) },
+                { "label", OptionCaption(row.GetLabel()) },
                 { "available", available },
                 { "step", row.CanStep() },
                 { "child", Child(row) != nullptr },

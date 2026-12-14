@@ -70,6 +70,7 @@ namespace foundry::ui::screens
         bool MarkersTraceTitle = false;
         scene::RulerType LeftRuler = scene::RulerType::RollingBar; ///< Artwork on the opposite side from ruler_ line 2.
         MenuRulers Rulers = MenuRulers::FrontEnd;                  ///< Movement applied to the two rails and the page.
+        bool Values = false;                                       ///< Reserve a wider selector with independently aligned values.
         std::vector<MenuPrompt> Prompts;                           ///< Footer entries in display order.
     };
 
@@ -133,6 +134,29 @@ namespace foundry::ui::screens
         /// @return Zero-based focused row, zero for an empty page.
         std::size_t GetFocus() const noexcept;
 
+        /// Offers input to capture and adjustment handlers before ordinary navigation.
+        ///
+        /// @param frontEnd Live front end including the current command.
+        /// @return True to consume the update including a frame without a directional press.
+        virtual bool HandleInput(black::FrontEnd&)
+        {
+            return false;
+        }
+
+        /// Updates a value field and the availability of its entire row.
+        ///
+        /// @param index Displayed row.
+        /// @param value Translated value, empty for a link.
+        /// @param available Whether the row accepts input.
+        void SetValue(std::size_t index, std::string value, bool available);
+
+        /// Sets the visual availability of a footer command.
+        ///
+        /// @param index Prompt in the design's order.
+        /// @param enabled True if the command accepts input.
+        /// @param caption Replacement for a prompt with a dynamic, literal label.
+        void SetPrompt(std::size_t index, bool enabled, std::string_view caption = {});
+
     private:
         /// Caption resolved from the page's current language.
         struct Label
@@ -159,8 +183,12 @@ namespace foundry::ui::screens
             scene::NodeID Clip;
             /// Its flash, over it as it shows, where the selector's box would be on it.
             scene::NodeID Strip;
-            float Frame = 0.f;    ///< Fractional zero-based highlight frame.
-            bool Playing = false; ///< Whether the highlight is advancing toward a stop.
+            scene::NodeID Caption; ///< Text inside the left clip.
+            scene::NodeID Right;   ///< Optional right-anchored value clip.
+            scene::NodeID Value;   ///< Dynamic value inside Right.
+            bool Available = true; ///< Draw unavailable controls dimmed at either focus state.
+            float Frame = 0.f;     ///< Fractional zero-based highlight frame.
+            bool Playing = false;  ///< Whether the highlight is advancing toward a stop.
         };
 
         /// Installs a caption and tracks the source needed for later refreshes.
@@ -183,6 +211,13 @@ namespace foundry::ui::screens
         void Advance(float frames);
         /// The rows as their clips show them, as TextAnim shows them, scrolled to the focus.
         void ShowRows();
+
+        /// Divides a value row according to measured content, rolling only overflowing text.
+        ///
+        /// @param row Pair of fields occupying one selector box.
+        /// @param selected Whether this row can scroll.
+        /// @param highlight Shared colour, opacity and scale of both fields.
+        void ShowFields(const Row& row, bool selected, const scene::Transform& highlight);
         /// TextAnim's markers, around the rows shown, and the title where they trace it.
         void ShowMarkers();
         /// The title as TextAnim shows it, and its flash.
@@ -221,8 +256,10 @@ namespace foundry::ui::screens
             float Across = 0.f;   ///< Horizontal offset between the ruler origin and the holder at rest.
         };
 
-        std::vector<Label> labels; ///< Text bindings retained for font and language changes.
-        std::vector<Row> rows;     ///< Highlight state in menu order.
+        std::vector<scene::NodeID> prompts; ///< Footer prompt groups.
+        float focusedSeconds = 0.f;         ///< Elapsed time for scrolling a long focused caption.
+        std::vector<Label> labels;          ///< Text bindings retained for font and language changes.
+        std::vector<Row> rows;              ///< Highlight state in menu order.
         /// The Rolling number& bar's, then the ruler_ line 2's.
         std::array<RulerHolder, 2> rulers;
         /// The menu and the prompts, which the ruler_ line 2 carries.

@@ -141,6 +141,28 @@ namespace foundry::i18n
         }
     }
 
+    std::string Message::FromUTF16(std::u16string_view text)
+    {
+        std::string result;
+        for (std::size_t index = 0; index < text.size(); ++index)
+        {
+            char32_t point = text[index];
+            if (point >= 0xD800 && point <= 0xDFFF)
+            {
+                if (point < 0xDC00 && index + 1 < text.size() && text[index + 1] >= 0xDC00 && text[index + 1] <= 0xDFFF)
+                {
+                    point = 0x10000 + ((point - 0xD800) << 10) + (text[++index] - 0xDC00);
+                }
+                else
+                {
+                    point = foundry::text::Replacement;
+                }
+            }
+            Encode(result, point);
+        }
+        return result;
+    }
+
     std::string Message::Canonical(std::string_view tag)
     {
         std::vector<std::string> parts;

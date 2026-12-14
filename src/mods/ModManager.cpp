@@ -7,6 +7,7 @@
 #include <foundry/Logger.hpp>
 
 #include <bjit/hook/Manager.hpp>
+#include <runner/Presentation.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -506,6 +507,16 @@ namespace foundry::mods
             revision.fetch_add(1, std::memory_order_release);
         });
         unloads.push_back(std::move(unload));
+    }
+
+    bool ModManager::RequestRestart() const
+    {
+        if (!runner.Presentation)
+        {
+            return false;
+        }
+        runner.Presentation->RequestRestart();
+        return true;
     }
 
     bool ModManager::IsRestartPending() const

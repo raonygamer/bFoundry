@@ -19,6 +19,12 @@ namespace foundry::i18n
     /// Language tags and the texts of messages.
     struct FOUNDRY_API Message
     {
+        /// Converts a wide game caption to the catalog's UTF-8, replacing invalid surrogate pairs.
+        ///
+        /// @param text UTF-16 code units supplied by a game text field.
+        /// @return Caption suitable for display and casing.
+        static std::string FromUTF16(std::u16string_view text);
+
         /// Normalizes case and separators using BCP 47 conventions.
         ///
         /// @param tag Language tag accepting hyphen or underscore separators.

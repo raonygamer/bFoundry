@@ -28,6 +28,7 @@ namespace foundry::ui::screens
             GameString,
             /// A runtime or mod text by its I18n key, as "my-mod/extras".
             Text,
+            Caption, ///< Translation key or translatable plain caption in menu capitals.
             /// Text shown as it is.
             Literal,
         };
@@ -38,6 +39,19 @@ namespace foundry::ui::screens
         /// A game string's ID, where its name is not known: the game's lookup is asked for it
         /// where Value is empty.
         std::uint32_t ID = 0;
+
+        /// Selects the appropriate binding for an option caption.
+        ///
+        /// @param caption Game string starting with $, translation key or English text.
+        /// @return Label following the language used for the menu.
+        static MenuLabel Caption(std::string caption)
+        {
+            if (caption.starts_with('$'))
+            {
+                return GameString(std::move(caption));
+            }
+            return { Source::Caption, std::move(caption), 0 };
+        }
 
         /// A game string by its "$" name.
         ///

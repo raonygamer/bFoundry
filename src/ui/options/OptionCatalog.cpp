@@ -58,6 +58,28 @@ namespace foundry::ui::options
         return link ? link->Page.get() : nullptr;
     }
 
+    bool OptionRow::IsVisible(OptionMenus menu) const noexcept
+    {
+        if (Menus != OptionMenus::Both && Menus != menu)
+        {
+            return false;
+        }
+        const auto* target = GetLinked();
+        if (!target)
+        {
+            target = details.get();
+        }
+        return !target || target->Menus == OptionMenus::Both || target->Menus == menu;
+    }
+
+    bool OptionPage::IsVisible(OptionMenus menu) const noexcept
+    {
+        return (Menus == OptionMenus::Both || Menus == menu) && (Persistent || std::ranges::any_of(Rows, [menu](const OptionRow& row)
+        {
+            return row.IsVisible(menu);
+        }));
+    }
+
     void OptionRow::SetAvailable(std::function<bool()> availability)
     {
         available = std::move(availability);
@@ -73,9 +95,14 @@ namespace foundry::ui::options
         details = std::move(page);
     }
 
+    bool OptionRow::HasDetails() const noexcept
+    {
+        return details && !details->Rows.empty();
+    }
+
     OptionPage* OptionRow::GetDetails() const
     {
-        return details && !details->Rows.empty() && IsAvailable() ? details.get() : nullptr;
+        return HasDetails() && IsAvailable() ? details.get() : nullptr;
     }
 
     std::string OptionRow::GetValue() const
@@ -210,6 +237,18 @@ namespace foundry::ui::options
     void OptionCatalog::Branch(std::string_view parent, std::string_view child, std::string label, std::int32_t order)
     {
         linked = false;
+        for (PageBranch& registered : branches)
+        {
+            if (registered.Parent == parent && registered.Child == child)
+            {
+                if (order < registered.Order)
+                {
+                    registered.Order = order;
+                    registered.Label = std::move(label);
+                }
+                return;
+            }
+        }
         branches.push_back({ std::string(parent), std::string(child), std::move(label), order });
     }
 
@@ -264,7 +303,19 @@ namespace foundry::ui::options
         linked = false;
     }
 
-    void OptionCatalog::Link()
+    std::string_view OptionCatalog::GetID(const OptionPage& page) const noexcept
+    {
+        for (const NamedPage& named : pages)
+        {
+            if (named.Page.get() == &page)
+            {
+                return named.ID;
+            }
+        }
+        return {};
+    }
+
+    void OptionCatalog::Refresh()
     {
         const auto isBranch = [this](const OptionPage* page)
         {
@@ -277,9 +328,9 @@ namespace foundry::ui::options
         // Links made before are made again, as their pages may have filled since.
         for (NamedPage& named : pages)
         {
-            std::erase_if(named.Page->Rows, [&](const OptionRow& row)
+            std::erase_if(named.Page->Rows, [](const OptionRow& row)
             {
-                return row.GetLinked() && isBranch(row.GetLinked());
+                return row.generated;
             });
         }
         // A page of links only shows once a page it links to has rows, which may itself be
@@ -304,7 +355,9 @@ namespace foundry::ui::options
                 {
                     continue;
                 }
-                parent->Page->Add(OptionRow::Link(branch.Label, child->Page), branch.Order);
+                OptionRow link = OptionRow::Link(branch.Label, child->Page);
+                link.generated = true;
+                parent->Page->Add(std::move(link), branch.Order);
                 added[index] = changed = true;
             }
         }
@@ -324,7 +377,7 @@ namespace foundry::ui::options
     {
         if (!linked)
         {
-            Link();
+            Refresh();
         }
         NamedPage* const found = Named(id);
         return found ? found->Page.get() : nullptr;
@@ -334,7 +387,7 @@ namespace foundry::ui::options
     {
         if (!linked)
         {
-            Link();
+            Refresh();
         }
         return entries;
     }

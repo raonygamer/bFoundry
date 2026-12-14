@@ -14,8 +14,23 @@
 #include <variant>
 #include <vector>
 
+namespace foundry::events
+{
+    class EventBus;
+}
+
 namespace foundry::ui::options
 {
+    /// Which of the game's options pages a page's entry is on.
+    enum class OptionMenus : std::uint32_t
+    {
+        /// Offer on the title menu.
+        Title = 1,
+        /// Offer on the pause menu.
+        Pause = 2,
+        Both = 3 ///< Offer in both menus.
+    };
+
     struct OptionPage;
 
     /// A menu row backed by a feature's own getters and actions.
@@ -27,6 +42,14 @@ namespace foundry::ui::options
     class FOUNDRY_API OptionRow
     {
     public:
+        OptionMenus Menus = OptionMenus::Both; ///< Where this control is offered.
+
+        /// Checks the placement of the row and its destination.
+        ///
+        /// @param menu Active front end.
+        /// @return True if the row belongs in this menu, even when disabled.
+        bool IsVisible(OptionMenus menu) const noexcept;
+
         /// Creates an on/off switch.
         ///
         /// @param label Translation key or English caption.
@@ -97,6 +120,11 @@ namespace foundry::ui::options
         ///
         /// @param page Shared page to offer while focused, or null to remove.
         void SetDetails(std::shared_ptr<OptionPage> page);
+        /// Checks whether to reserve space for a context-sensitive SETTINGS command.
+        ///
+        /// @return True for a populated destination, even when this control is disabled.
+        bool HasDetails() const noexcept;
+
         /// Checks whether the menu can offer SETTINGS.
         ///
         /// @return Borrowed nonempty detail page, or null when missing, empty or unavailable.
@@ -196,22 +224,15 @@ namespace foundry::ui::options
 
         /// Allows the containing page to assign insertion order.
         friend struct OptionPage;
+        friend class OptionCatalog;
+
+        bool generated = false; ///< Link owned by the catalog's branch resolution pass.
 
         std::string label;                   ///< Caption before translation.
         Kind kind;                           ///< Active control and its bindings.
         std::int32_t order = 0;              ///< Sorting priority assigned on insertion.
         std::function<bool()> available;     ///< Optional predicate for menu input.
         std::shared_ptr<OptionPage> details; ///< Optional nested settings for the focused row.
-    };
-
-    /// Which of the game's options pages a page's entry is on.
-    enum class OptionMenus : std::uint32_t
-    {
-        /// Offer on the title menu.
-        Title = 1,
-        /// Offer on the pause menu.
-        Pause = 2,
-        Both = 3 ///< Offer in both menus.
     };
 
     /// Commands offered beside the menu prompts.
@@ -257,6 +278,12 @@ namespace foundry::ui::options
         /// Entry priority, with lower values first and ties in registration order.
         std::int32_t Order = 0;
 
+        /// Checks whether this page has an entry in the current menu.
+        ///
+        /// @param menu Active front end.
+        /// @return True for persistent pages or pages with at least one visible row.
+        bool IsVisible(OptionMenus menu) const noexcept;
+
         /// Inserts a row after existing rows at the same priority.
         ///
         /// @param row Row to transfer to the page.
@@ -271,6 +298,23 @@ namespace foundry::ui::options
     class FOUNDRY_API OptionCatalog
     {
     public:
+        /// Associates user interactions with an optional event bus.
+        ///
+        /// @param bus Runtime bus or null for a standalone catalog.
+        explicit OptionCatalog(events::EventBus* bus = nullptr) noexcept :
+            events(bus)
+        {
+        }
+
+        /// Returns the stable key for a named page.
+        ///
+        /// @param page Page to identify.
+        /// @return Borrowed key until the next registration, empty for an anonymous child.
+        std::string_view GetID(const OptionPage& page) const noexcept;
+
+        /// Relinks branches and entry points after editing pages in place.
+        void Refresh();
+
         /// Finds or creates a shared page, keeping the lowest priority supplied.
         ///
         /// @param id Stable page identifier.
@@ -343,9 +387,9 @@ namespace foundry::ui::options
         /// @param id Registered page identifier.
         /// @return Borrowed registration until the catalog changes, or null if unknown.
         NamedPage* Named(std::string_view id) noexcept;
-        /// Rebuilds nested links until no more pages become visible and orders the remaining entries.
-        void Link();
 
+        friend class OptionNavigator;
+        events::EventBus* events;         ///< Receives interactions while the runtime is running.
         std::vector<NamedPage> pages;     ///< Registrations in creation order.
         std::vector<PageBranch> branches; ///< Links to resolve after contributors populate the pages.
         std::vector<OptionPage*> entries; ///< Cached top-level pages in display order.

@@ -19,6 +19,17 @@ namespace foundry::ui
         SetModal(false);
     }
 
+    bool PageScene::Follow(std::unique_ptr<PageScene> replacement)
+    {
+        if (!replacement || nextScene)
+        {
+            return false;
+        }
+        nextScene = std::move(replacement);
+        playingOut = Release();
+        return true;
+    }
+
     void PageScene::Play(black::FrontEnd::Sound sound)
     {
         if (black::FrontEnd::PlaySound)

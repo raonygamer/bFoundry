@@ -1,5 +1,8 @@
 #include <foundry/ui/options/OptionNavigator.hpp>
 
+#include <foundry/events/EventBus.hpp>
+#include <foundry/ui/options/OptionEvents.hpp>
+
 #include <algorithm>
 
 namespace foundry::ui::options
@@ -107,19 +110,24 @@ namespace foundry::ui::options
         {
             return false;
         }
-        if (direction)
+        if (!direction)
         {
-            return row.Step(direction);
+            if (OptionPage* const link = row.GetLinked())
+            {
+                return Open(link);
+            }
+            if (OptionPage* const details = row.GetDetails())
+            {
+                return Open(details);
+            }
         }
-        if (OptionPage* const link = row.GetLinked())
+        const bool changed = direction ? row.Step(direction) : row.Press() || row.Step(1);
+        if (changed && catalog.events && GetPage() == page)
         {
-            return Open(link);
+            OptionActivated event(*page, index, std::nullopt, direction);
+            catalog.events->Publish(event);
         }
-        if (OptionPage* const details = row.GetDetails())
-        {
-            return Open(details);
-        }
-        return row.Press() || row.Step(1);
+        return changed;
     }
 
     bool OptionNavigator::Run(OptionCommand command)
@@ -131,6 +139,15 @@ namespace foundry::ui::options
             return false;
         }
         const OptionAction& action = page->Actions[index];
-        return action.Run && (!action.Enabled || action.Enabled()) && action.Run();
+        if (!action.Run || (action.Enabled && !action.Enabled()) || !action.Run())
+        {
+            return false;
+        }
+        if (catalog.events && GetPage() == page)
+        {
+            OptionActivated event(*page, std::nullopt, command, 0);
+            catalog.events->Publish(event);
+        }
+        return true;
     }
 }

@@ -17,6 +17,7 @@
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndPageRegistry.hpp>
 #include <foundry/ui/debug/DebugWorkspace.hpp>
+#include <foundry/ui/options/GameOptions.hpp>
 #include <foundry/ui/options/OptionNavigator.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
@@ -1225,19 +1226,25 @@ namespace foundry::ui::debug
             {
                 auto& texts = GetRuntime().GetTexts();
                 languageRevision = texts.GetRevision();
+                settingRows.clear();
+                const auto* const game = black::Game::Get();
+                const auto menu = game && game->IsInMission() ? options::OptionMenus::Pause : options::OptionMenus::Title;
                 shownPage = settings.GetPage();
+                if (shownPage && !shownPage->IsVisible(menu))
+                {
+                    settings.Close();
+                    shownPage = nullptr;
+                }
                 if (!shownPage)
                 {
                     noticeText = "SETTINGS   /   Select a category";
-                    const auto* const game = black::Game::Get();
-                    const auto menu = game && game->IsInMission() ? options::OptionMenus::Pause : options::OptionMenus::Title;
                     for (options::OptionPage* page : GetRuntime().GetOptions().GetEntries())
                     {
-                        if (page->Rows.empty() || (page->Menus != options::OptionMenus::Both && page->Menus != menu))
+                        if (page->Rows.empty() || !page->IsVisible(menu))
                         {
                             continue;
                         }
-                        AddRow(list, texts.Caption(page->Title, true), [this, page]
+                        AddRow(list, options::OptionCaption(page->Title), [this, page]
                         {
                             refill = settings.Open(page);
                             return refill ? Outcome::Acted : Outcome::Refused;
@@ -1248,14 +1255,20 @@ namespace foundry::ui::debug
                     }
                     return;
                 }
-                noticeText = std::format("{}   /   Left and right adjust    Enter selects    Esc returns", texts.Caption(shownPage->Title, true));
+                noticeText = std::format("{}   /   Left and right adjust    Enter selects    Esc returns", options::OptionCaption(shownPage->Title));
                 for (std::size_t index = 0; index < shownPage->Rows.size(); ++index)
                 {
-                    AddRow(list, texts.Caption(shownPage->Rows[index].GetLabel(), true), [this, index]
+                    if (!shownPage->Rows[index].IsVisible(menu))
+                    {
+                        continue;
+                    }
+                    const auto slot = settingRows.size();
+                    settingRows.push_back(index);
+                    AddRow(list, options::OptionCaption(shownPage->Rows[index].GetLabel()), [this, index, slot]
                     {
                         int direction = 0;
                         const NodeTree& tree = desktop.GetNodes();
-                        const NodeID tag = rows[index].Tag;
+                        const NodeID tag = rows[slot].Tag;
                         Affine inverse;
                         if (click && tree.World(tag).Invert(inverse))
                         {
@@ -1289,7 +1302,7 @@ namespace foundry::ui::debug
                     const auto& action = shownPage->Actions[index];
                     if (action.Run && !action.Label.empty())
                     {
-                        AddRow(list, texts.Caption(action.Label, true), [this, index]
+                        AddRow(list, options::OptionCaption(action.Label), [this, index]
                         {
                             return settings.Run(static_cast<options::OptionCommand>(index)) ? Outcome::Acted : Outcome::Refused;
                         }, [this, index]
@@ -1322,7 +1335,7 @@ namespace foundry::ui::debug
                     return;
                 }
                 std::size_t index = 0;
-                while (index < shownPage->Rows.size() && desktop.GetNodes().Parent(rows[index].Label) != desktop.GetFocused())
+                while (index < settingRows.size() && desktop.GetNodes().Parent(rows[index].Label) != desktop.GetFocused())
                 {
                     ++index;
                 }
@@ -1335,15 +1348,16 @@ namespace foundry::ui::debug
                         break;
                     }
                 }
-                if (settings.Command(index, command))
+                const auto selected = index < settingRows.size() ? settingRows[index] : shownPage->Rows.size();
+                if (settings.Command(selected, command))
                 {
                     input.ConsumeAll();
                 }
-                else if (index < shownPage->Rows.size() && (command == black::MenuInput::Left || command == black::MenuInput::Right))
+                else if (selected < shownPage->Rows.size() && (command == black::MenuInput::Left || command == black::MenuInput::Right))
                 {
                     const bool left = command == black::MenuInput::Left;
                     input.Consume(left ? MenuAction::Left : MenuAction::Right);
-                    if (settings.Change(index, left ? -1 : 1))
+                    if (settings.Change(selected, left ? -1 : 1))
                     {
                         PlaySound(black::FrontEnd::Sound::Scroll);
                     }
@@ -2048,6 +2062,7 @@ namespace foundry::ui::debug
             float distance = 4.f;                     ///< Placement distance in front of the camera.
             unsigned boxDegrees = 0;                  ///< Quarter-turn range for the symmetric cube.
             float radius = .45f;                      ///< Cube half width.
+            std::vector<std::size_t> settingRows;     ///< Catalog indices of the controls offered in the current group.
             options::OptionNavigator settings;        ///< Saves and releases the current page on exit.
             options::OptionPage* shownPage = nullptr; ///< Page identity for detecting a removed mod tool.
             std::uint64_t languageRevision = 0;       ///< Captions shown by the current list.

@@ -261,17 +261,29 @@ namespace foundry::ui
             Logger::Info("ui: page {}: no scene, movie shown", movie);
             return false;
         }
-        PageSceneMade event(movie, *made);
-        events.Publish(event);
-        level.Shown = &static_cast<PageScene&>(scenes.Push(std::move(made)));
+        Show(level, std::move(made));
         GiveSounds();
         Logger::Info("ui: page {} level {}", movie, index);
         return true;
     }
 
+    void FrontEndPageRegistry::Show(Level& level, std::unique_ptr<PageScene> made)
+    {
+        PageSceneMade event(level.Movie, *made);
+        events.Publish(event);
+        level.Shown = &static_cast<PageScene&>(scenes.Push(std::move(made)));
+    }
+
     void FrontEndPageRegistry::Update(black::FrontEnd& frontEnd)
     {
         Level& page = levels[PageLevel];
+        if (IsAlive(page.Shown) && page.Shown->nextScene && frontEnd.PageState == black::FrontEnd::RunningPage && frontEnd.GetRequested().empty() && (!page.Shown->playingOut || page.Shown->IsPlayedOut()))
+        {
+            auto next = std::move(page.Shown->nextScene);
+            TakeOff(page);
+            Show(page, std::move(next));
+            page.Shown->Prepare(frontEnd);
+        }
         // The empty movie has no PagePrepare to say the page runs.
         if (IsAlive(page.Shown) && !page.Prepared && frontEnd.PageState == PageLoaded && SameName(frontEnd.GetPage(), page.Movie))
         {
@@ -281,7 +293,7 @@ namespace foundry::ui
         }
         for (const Level& level : levels)
         {
-            if (IsAlive(level.Shown))
+            if (IsAlive(level.Shown) && !level.Shown->nextScene)
             {
                 level.Shown->FrontEndUpdate(frontEnd);
             }
@@ -352,7 +364,7 @@ namespace foundry::ui
         {
             return;
         }
-        if (letGo && shown->Release())
+        if (letGo && (shown->nextScene ? shown->playingOut : shown->Release()))
         {
             leaving.push_back(shown);
             return;

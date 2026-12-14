@@ -95,6 +95,14 @@ namespace foundry::ui::screens
         /// @note Main's LockSelectorPos puts common's Button_Selector_Animation on the focused row. Its 250 by 26
         ///       box has two-unit bars and lines reaching from the rail's back to the screen edge.
         constexpr Point SelectorBox = { 250.f, 26.f };
+        /// Two text columns, inset equally from the selector bars.
+        constexpr float ValueBoxWidth = 372.f;
+        constexpr float ValueInset = 10.f;     ///< Clear space inside each end of a two-column selector.
+        constexpr float ValueGap = 12.f;       ///< Minimum gap between a label and its value.
+        constexpr float DisabledAlpha = 0.42f; ///< Unavailable controls stay legible when selected.
+        constexpr float ScrollSpeed = 46.f;    ///< Long captions roll by this many menu units per second.
+        constexpr float ScrollPause = 0.85f;   ///< Time to read the start and end of an overflowing field.
+
         constexpr float SelectorBarWidth = 2.f; ///< Thickness of the vertical selector strokes.
         constexpr float SelectorInset = 5.f;    ///< How far the centred selector box extends left of the row.
 
@@ -469,7 +477,8 @@ namespace foundry::ui::screens
         // free to span the whole page and enough width for the widest field on a narrow TV.
         const ButtonPromptBlueprint select = ButtonPromptBlueprint::Select({});
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
-        const float fieldWidth = std::max({ rowsIndent - SelectorInset + SelectorBox.X, design.Title ? design.TitleField.X : 0.f, design.Body ? rowsIndent + MessageField.X : 0.f });
+        const float boxWidth = design.Values ? ValueBoxWidth : SelectorBox.X;
+        const float fieldWidth = std::max({ rowsIndent - SelectorInset + boxWidth + (design.Values ? lineRuler.ContentInset : 0.f), design.Title ? design.TitleField.X : 0.f, design.Body ? rowsIndent + MessageField.X : 0.f });
         tree.Add<CanvasScaler>(page, CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { lineRuler.ContentInset + fieldWidth, rowPitch } });
         const NodeID column = tree.Create(page, "column");
         tree.EditLayout(column).Padding.Left = lineRuler.ContentInset;
@@ -555,7 +564,7 @@ namespace foundry::ui::screens
         selectorLayout.Height = Length::Fixed(SelectorHeight(rowPitch));
         const float rowsLeft = lineRuler.ContentInset + rowsIndent;
         selectorLayout.Margin = { -rowsLeft, over, 0.f, 0.f };
-        tree.Add<ButtonSelector>(selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
+        tree.Add<ButtonSelector>(selector, ButtonSelector{ .Movie = ButtonSelector::Clip::Menu, .Frame = 0.f, .Lines = Shaded, .BoxWidth = boxWidth, .BoxLeft = rowsLeft - SelectorInset, .BarWidth = SelectorBarWidth });
         rowList = tree.Create(rowsNode, "row-list");
         Layout& listLayout = tree.EditLayout(rowList);
         listLayout.Height = Length::Fit();
@@ -567,24 +576,43 @@ namespace foundry::ui::screens
             const NodeID row = tree.Create(rowList, "row");
             tree.EditLayout(row).Height = Length::Fixed(rowPitch);
             const NodeID clip = tree.Create(row, "clip");
-            tree.EditLayout(clip).Width = Length::Fit();
+            tree.EditLayout(clip).Width = design.Values ? Length::Fixed(boxWidth - 2.f * ValueInset) : Length::Fit();
+            if (design.Values)
+            {
+                tree.EditLayout(clip).Margin.Left = ValueInset - SelectorInset;
+            }
             tree.EditTransform(clip).Pivot = HighlightPivot;
             const NodeID text = tree.Create(clip, "label");
             Layout& textLayout = tree.EditLayout(text);
             textLayout.Width = Length::Fit();
             textLayout.Height = Length::Fit();
-            textLayout.Margin.Left = FieldTextLeft;
+            textLayout.Margin.Left = design.Values ? 0.f : FieldTextLeft;
             textLayout.Align.Y = 0.5f;
             // By its capitals, centred down the row, as the selector and flash are.
             tree.Add<Text>(text, Text{ .Size = RowSize, .Tint = RowTint, .Capitals = true });
             AddLabel(text, label);
+            NodeID rightField = {};
+            NodeID value = {};
+            if (design.Values)
+            {
+                rightField = tree.Create(row, "right");
+                tree.EditLayout(rightField).Width = Length::Fixed(boxWidth - 2.f * ValueInset);
+                tree.EditLayout(rightField).Margin.Left = ValueInset - SelectorInset;
+                value = tree.Create(rightField, "value");
+                Layout& valueLayout = tree.EditLayout(value);
+                valueLayout.Width = Length::Fit();
+                valueLayout.Height = Length::Fit();
+                valueLayout.Align = { 1.f, 0.5f };
+                tree.Add<Text>(value, Text{ .Size = RowSize, .Tint = RowTint, .Capitals = true });
+                AddLabel(value, MenuLabel::Literal({}));
+            }
             const NodeID strip = tree.Create(row, "flash");
             Layout& stripLayout = tree.EditLayout(strip);
-            stripLayout.Width = Length::Fixed(SelectorBox.X);
+            stripLayout.Width = Length::Fixed(boxWidth);
             stripLayout.Margin = { -SelectorInset, over, 0.f, over };
             tree.Add<Fill>(strip, Fill{ .Tint = Shaded });
             tree.EditTransform(strip).Opacity = 0.f;
-            rows.push_back({ .Node = row, .Clip = clip, .Strip = strip });
+            rows.push_back({ .Node = row, .Clip = clip, .Strip = strip, .Caption = text, .Right = rightField, .Value = value });
         }
         // The movie's PagePrepare focuses its first (SetFocusButton): highlighted, the
         // selector on it.
@@ -624,17 +652,18 @@ namespace foundry::ui::screens
             sweeps[index][1].Measure(path, &Point::Y, top, bottom);
         }
 
-        const NodeID prompts = tree.Create(column, "prompts");
-        Layout& promptsLayout = tree.EditLayout(prompts);
+        const NodeID footer = tree.Create(column, "prompts");
+        Layout& promptsLayout = tree.EditLayout(footer);
         promptsLayout.Width = Length::Fit();
         promptsLayout.Height = Length::Fit();
-        tree.Add<Stack>(prompts, Stack{ .Spacing = PromptPitch - select.Glyph.Y });
+        tree.Add<Stack>(footer, Stack{ .Spacing = PromptPitch - select.Glyph.Y });
         for (const MenuPrompt& shown : design.Prompts)
         {
             ButtonPromptBlueprint prompt = shown.Button;
             prompt.Size = PromptSize;
             prompt.Tint = Shaded;
-            const NodeID made = prompt.Construct(tree, prompts);
+            const NodeID made = prompt.Construct(tree, footer);
+            prompts.push_back(made);
             AddLabel(tree.Find(made, "label"), shown.Label);
         }
         SetFont();
@@ -649,11 +678,9 @@ namespace foundry::ui::screens
         Label added = { .Node = node, .From = label.From, .Key = {}, .Game = {}, .Revision = {}, .Big = big };
         if (label.From == MenuLabel::Source::GameString)
         {
-            // Without its "$".
-            const std::string_view name = std::string_view(label.Value).substr(label.Value.starts_with('$') ? 1 : 0);
-            added.Game = label.Value.empty() ? GameStringText(node, label.ID) : GameStringText(node, name);
+            added.Game = label.Value.empty() ? GameStringText(node, label.ID) : GameStringText(node, label.Value);
         }
-        else if (label.From == MenuLabel::Source::Text)
+        else if (label.From == MenuLabel::Source::Text || label.From == MenuLabel::Source::Caption)
         {
             added.Key = label.Value;
         }
@@ -674,12 +701,12 @@ namespace foundry::ui::screens
             {
                 label.Game.Refresh(GetNodes());
             }
-            else if (label.From == MenuLabel::Source::Text && label.Revision != texts.GetRevision())
+            else if ((label.From == MenuLabel::Source::Text || label.From == MenuLabel::Source::Caption) && label.Revision != texts.GetRevision())
             {
                 label.Revision = texts.GetRevision();
                 if (Text* const text = GetNodes().Edit<Text>(label.Node))
                 {
-                    text->Value = texts.Text({}, label.Key);
+                    text->Value = label.From == MenuLabel::Source::Caption ? texts.Caption(label.Key, true) : texts.Text({}, label.Key);
                 }
             }
         }
@@ -800,15 +827,21 @@ namespace foundry::ui::screens
             const Row& row = rows[index];
             // TextAnim shows it at once, at its frame, its flash over it.
             const TextAnimTimeline* const text = Timeline(textAnim);
-            const float since = text ? textFrame - (text->RowsShownAt + RowsShownApart * static_cast<float>(index)) : static_cast<float>(StripOpacity.size());
+            const std::size_t visibleIndex = index - std::min(index, firstRow);
+            const float since = text && textFrame < TextFrames(textAnim) ? textFrame - (text->RowsShownAt + RowsShownApart * static_cast<float>(visibleIndex)) : static_cast<float>(StripOpacity.size());
             const float highlighted = HighlightOf(row.Frame);
             Transform transform = tree.GetTransform(row.Clip);
-            transform.Opacity = since >= 0.f ? 1.f : 0.f;
+            const float alpha = row.Available ? 1.f : DisabledAlpha;
+            transform.Opacity = since >= 0.f ? alpha : 0.f;
             transform.Scale = { 1.f + HighlightScale * highlighted, 1.f + HighlightScale * highlighted };
             // Apt adds to the colours it draws at half intensity.
             const float add = HighlightAdd * highlighted * Shaded[0];
             transform.Colour = { .Multiply = { 1.f - highlighted, 1.f - highlighted, 1.f - highlighted }, .Add = { add, add, add } };
-            if (tree.GetTransform(row.Clip) != transform)
+            if (row.Right)
+            {
+                ShowFields(row, focus == index, transform);
+            }
+            else if (tree.GetTransform(row.Clip) != transform)
             {
                 tree.EditTransform(row.Clip) = transform;
             }
@@ -818,6 +851,86 @@ namespace foundry::ui::screens
                 tree.EditTransform(row.Strip).Opacity = flash;
             }
         }
+    }
+
+    void MenuPageScene::SetPrompt(std::size_t index, bool enabled, std::string_view caption)
+    {
+        if (index < prompts.size())
+        {
+            if (!caption.empty())
+            {
+                auto& tree = GetNodes();
+                const NodeID node = tree.Find(prompts[index], "label");
+                const auto* label = std::as_const(tree).GetComponent<Text>(node);
+                if (label && label->Value != caption)
+                {
+                    tree.Edit<Text>(node)->Value = caption;
+                }
+            }
+            const float alpha = enabled ? 1.f : DisabledAlpha;
+            if (GetNodes().GetTransform(prompts[index]).Opacity != alpha)
+            {
+                GetNodes().EditTransform(prompts[index]).Opacity = alpha;
+            }
+        }
+    }
+
+    void MenuPageScene::SetValue(std::size_t index, std::string value, bool available)
+    {
+        if (index >= rows.size() || !rows[index].Value)
+        {
+            return;
+        }
+        Row& row = rows[index];
+        row.Available = available;
+        NodeTree& tree = GetNodes();
+        const Text* const current = std::as_const(tree).GetComponent<Text>(row.Value);
+        if (current && current->Value != value)
+        {
+            tree.Edit<Text>(row.Value)->Value = std::move(value);
+            if (focus == index)
+            {
+                focusedSeconds = 0.f;
+            }
+        }
+    }
+
+    void MenuPageScene::ShowFields(const Row& row, bool selected, const Transform& highlight)
+    {
+        NodeTree& tree = GetNodes();
+        // Keep each outer edge stationary even while both captions grow. Offer unused
+        // space to the other field before clipping either of them.
+        constexpr float Width = ValueBoxWidth - 2.f * ValueInset;
+        const float labelWidth = tree.Measured(row.Caption).X;
+        const float valueWidth = tree.Measured(row.Value).X;
+        const float usable = (Width - (valueWidth > 0.f ? ValueGap : 0.f)) / (1.f + HighlightScale);
+        const float left = std::max(usable - valueWidth, std::min(labelWidth, usable * 0.58f));
+        const float right = usable - std::min(left, labelWidth);
+        const auto field = [&](NodeID box, NodeID text, float measured, float space, bool trailing)
+        {
+            Transform style = highlight;
+            style.Pivot.X = trailing ? 1.f : 0.f;
+            const float overflow = std::max(0.f, measured - space);
+            float shift = 0.f;
+            if (selected && overflow > 0.f)
+            {
+                const float leg = ScrollPause + overflow / ScrollSpeed;
+                const float phase = std::fmod(focusedSeconds, 2.f * leg);
+                shift = std::max(0.f, (std::min(phase, 2.f * leg - phase) - ScrollPause) * ScrollSpeed);
+            }
+            style.Clip = Rect{ trailing ? Width - space : 0.f, 0.f, space, rowPitch };
+            if (tree.GetTransform(box) != style)
+            {
+                tree.EditTransform(box) = style;
+            }
+            const float offset = trailing ? shift : -shift;
+            if (tree.GetTransform(text).Translation.X != offset)
+            {
+                tree.EditTransform(text).Translation.X = offset;
+            }
+        };
+        field(row.Clip, row.Caption, labelWidth, left, false);
+        field(row.Right, row.Value, valueWidth, right, true);
     }
 
     void MenuPageScene::ShowMarkers()
@@ -1030,6 +1143,7 @@ namespace foundry::ui::screens
             SetFont();
         }
         RefreshLabels();
+        focusedSeconds += time.Delta;
         // The clips play on the movie's clock; with animations off, they are where they stop.
         Advance(interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) / FrameMilliseconds : ClipFrames + ButtonSelector::ScanFrames);
         ShowRulers();
@@ -1062,7 +1176,7 @@ namespace foundry::ui::screens
     {
         // The movie's Update takes input from its first frame until it is let go; once a
         // page is asked for, the front end moves on.
-        if (released || !frontEnd.GetRequested().empty())
+        if (released || !frontEnd.GetRequested().empty() || HandleInput(frontEnd))
         {
             return;
         }
@@ -1114,6 +1228,7 @@ namespace foundry::ui::screens
         // ChangeFocusButton: the old button let go, the selector's Scan played, the selector
         // gliding from where it stands, the new button highlighted.
         Play(black::FrontEnd::Sound::Scroll);
+        focusedSeconds = 0.f;
         Unhighlight(rows[focus]);
         scanning = true;
         if (selectorFrom)

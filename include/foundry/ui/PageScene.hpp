@@ -5,6 +5,8 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/ui/scene/Scene.hpp>
 
+#include <memory>
+
 namespace foundry::ui
 {
     /// Replaces a front end movie while preserving the game's page lifecycle.
@@ -49,6 +51,12 @@ namespace foundry::ui
         /// Creates a nonmodal page that takes its commands through the front end.
         PageScene();
 
+        /// Queues a native child or parent on the same movie level after this page plays out.
+        ///
+        /// @param replacement Scene to prepare on the next visit to the level.
+        /// @return False if the request is empty or a transition is already in progress.
+        bool Follow(std::unique_ptr<PageScene> replacement);
+
         /// Plays a front end sound if the game function is available.
         ///
         /// @param sound Numbered sound in the front end bank.
@@ -61,5 +69,11 @@ namespace foundry::ui
         /// @param boosted Apply the title opening boost to at most the first 50 milliseconds.
         /// @return Milliseconds to advance the movie clock.
         static float MovieMilliseconds(float delta, bool boosted = false);
+
+    private:
+        friend class FrontEndPageRegistry;
+
+        std::unique_ptr<PageScene> nextScene; ///< Discarded with this page if the game leaves the movie first.
+        bool playingOut = false;              ///< Whether the next scene must wait for release.
     };
 }

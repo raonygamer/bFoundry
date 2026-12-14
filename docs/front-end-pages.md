@@ -64,9 +64,73 @@ A native takes the front end's three parameters (`FrontEnd::Parameters`). The sc
 
 ## Menu pages
 
-`MenuPageScene` (`include/foundry/ui/screens/MenuPageScene.hpp`) is what the front end's menu pages built on Main and TextAnim share, the title menus' parts below made general: the rulers, in and out with Main's frames, and the page right of the ruler_ line 2, which it carries. A page gives it a `MenuPageDesign`: the logo (192 by 24: common's at 0.75, Core's, half its size, at 1.5), a title in the game's first font (`GetBigFont`, the movies' "ITC Machine Std", 30), right under the logo, the logo's letters lining up with it, and a text in the menus' font (15), each in its field (the title's confirmwarning's by default, `TitleField`), a node holding the text FieldInset in, wrapped across the field, the title's reaching down to what follows it and the text's to the rows, however many lines it fills, its rows and the one focused first, its prompts (`MenuPrompt`: a `ButtonPromptBlueprint` and its label), which TextAnim brings them in (`MenuTextAnim`): none, the title menus' or the options', whether its markers trace the title with the rows (`MarkersTraceTitle`, the rows alone by default), the ruler on the left, and whose Main moves the rulers (`MenuRulers`): FEMain's title menus', InGameOn's, which brings them in to 177.1 rather than 157.3 and rests the ruler_ line 2 at 237.2 rather than 217.3, the page with it, or the options', nearly InGameOn's (177.3 and 237.3). Overlapping parts share a container that overlays its children, never an absolute node: the title's field holds the title and its flash, the rows' scroll the selector and the rows over it, and the menu's frame the menu and the markers over it. A page's rows stand `RowPitch` apart, 23 by default, a little closer than the movies' 25 (30 on the confirmation's), the selector's box and each row's flash kept within the row where they stand closer than it is high. Up and Down move the focus, wrapping; Confirm (`Confirm(frontEnd, row)`) and Back (`GoBack(frontEnd)`) are the page's, each saying whether it acted, which its sound says (SNDSelect or the back sound, SNDError where it did not). The title menu, the options and the confirmation are built on it; the options' own pages are to come.
+`MenuPageScene` (`include/foundry/ui/screens/MenuPageScene.hpp`) is what the front end's menu pages built on Main and TextAnim share, the title menus' parts below made general: the rulers, in and out with Main's frames, and the page right of the ruler_ line 2, which it carries. A page gives it a `MenuPageDesign`: the logo (192 by 24: common's at 0.75, Core's, half its size, at 1.5), a title in the game's first font (`GetBigFont`, the movies' "ITC Machine Std", 30), right under the logo, the logo's letters lining up with it, and a text in the menus' font (15), each in its field (the title's confirmwarning's by default, `TitleField`), a node holding the text FieldInset in, wrapped across the field, the title's reaching down to what follows it and the text's to the rows, however many lines it fills, its rows and the one focused first, its prompts (`MenuPrompt`: a `ButtonPromptBlueprint` and its label), which TextAnim brings them in (`MenuTextAnim`): none, the title menus' or the options', whether its markers trace the title with the rows (`MarkersTraceTitle`, the rows alone by default), the ruler on the left, and whose Main moves the rulers (`MenuRulers`): FEMain's title menus', InGameOn's, which brings them in to 177.1 rather than 157.3 and rests the ruler_ line 2 at 237.2 rather than 217.3, the page with it, or the options', nearly InGameOn's (177.3 and 237.3). Overlapping parts share a container that overlays its children, never an absolute node: the title's field holds the title and its flash, the rows' scroll the selector and the rows over it, and the menu's frame the menu and the markers over it. A page's rows stand `RowPitch` apart, 23 by default, a little closer than the movies' 25 (30 on the confirmation's), the selector's box and each row's flash kept within the row where they stand closer than it is high. Up and Down move the focus, wrapping; Confirm (`Confirm(frontEnd, row)`) and Back (`GoBack(frontEnd)`) are the page's, each saying whether it acted, which its sound says (SNDSelect or the back sound, SNDError where it did not). The title menu, options pages and confirmations all use this base class.
 
-`OptionsMenuScene`, in place of `optionsmenuxbox` (FEMain.bin): FEMain's options Main and its Rolling number& bar, the logo, `$FE_OPTIONS` in its title field (297.5 across, down to the rows), the rows CONTROLLER SETUP, SOUND SETUP, PICTURE SETUP and PLAYER PROFILE, which open the game's ControllerSetup, SoundSetupXbox, PictureSetupXbox and ProfileOptions pages, and SELECT, CONFIRM and BACK. As PagePrepare does, it asks for the front end's second film, looped. Back calls the game's `StartAutosaveSettings` (0x114E00), as SelectBack does: where the settings changed, it starts saving them to the profile; otherwise the front end goes back at once. Its TextAnim, 99 frames, shows the title at frame 11 under its flash (ch24, 21 frames): across the title's field, 32 high, 5 over the title's text, a white box fades in, blinks and fades out, while five white squares sweep along it, each a frame after the last, widening as they slow, placed by the clip's keys along the laid-out flash. The rows show from frame 46, 3 frames apart, with the title menus' flashes; the markers trace the title and the rows together from frame 4 to 62, between both paths' extremes, around the title's flash and the rows' flashes, then flicker. The runtime's options entries (GENERAL, INTERFACE, MOD SETTINGS, MODS) are not listed yet: they come with the native option pages.
+## Options
+
+[OptionsMenuScene](../include/foundry/ui/screens/OptionsMenuScene.hpp) builds the title and pause roots from the runtime's [OptionCatalog](../include/foundry/ui/options/OptionCatalog.hpp). Each entry has a stable ID. A shared page keeps its first title and lowest requested order. Rows at equal priority stay in insertion order. A branch appears when its destination has rows or is marked persistent. Registering the same parent and child again keeps a single link. The same catalog backs F7 and the local debug commands. The commands return the catalog's indices even if some rows are hidden during a mission.
+
+The title front end still loads the ControllerSetup, SoundSetupXbox, PictureSetupXbox and ProfileOptions groups. This lets BLACK keep its profile, sound and input bindings. Their visible pages and the pause settings use [OptionPageScene](../include/foundry/ui/screens/OptionPageScene.hpp), derived from MenuPageScene. Setup callbacks resolve against the active group's native table. The profile commands enter the game's own storage and confirmation flows. Back at the title root invokes StartAutosaveSettings. Back at the pause root returns to PauseMenu.
+
+A nested page calls PageScene::Follow to play out the outgoing scene before presenting its successor in the same movie slot. OptionNavigator closes the parent when entering a child and reopens it on return. Back restores the previous selection. Opened, Closed and Command let a page prepare values, save on exit and handle binding capture before ordinary navigation. The selector and opening flashes follow the visible rows. A long label or value scrolls inside its field when focused.
+
+Use Left and Right for adjustments and Confirm for a link, action or forward step. Apply and Defaults use the current bindings, initially F and R on a keyboard. If a mod supplies a detail page with OptionRow::SetDetails, the selected row offers Settings on the Apply binding. The Xbox layout editor uses the second command for Undo Changes. It uses the game's own checks for duplicate and missing assignments. A preset takes effect immediately. Apply writes a valid edited layout to the custom slot. Back discards unapplied button changes.
+
+### Adding settings
+
+For settings owned by a mod, create a [ModSettingsPage](../include/foundry/ui/options/ModSettingsPage.hpp) in Start and destroy it in Stop. Keep it alive for the lifetime of the settings. The following example adds a persistent switch and a nested page to MOD SETTINGS. A mod reads the current values with Value or supplies a change listener.
+
+```cpp
+using namespace foundry::ui::options;
+std::unique_ptr<ModSettingsPage> settings;
+
+void StartSettings(const foundry::ModContext& context)
+{
+    std::vector<ModSetting> rows = {
+        ModSetting::Toggle("enabled", "SHOW TIMER", true),
+        ModSetting::Tab("appearance", "APPEARANCE"),
+        ModSetting::Range("opacity", "OPACITY", 90, 0, 100, 5, "%"),
+    };
+    settings = std::make_unique<ModSettingsPage>(context, "TIMER", std::move(rows));
+}
+
+void StopSettings()
+{
+    settings.reset();
+}
+```
+
+Use [SharedPages](../include/foundry/ui/options/SharedPages.hpp) for settings belonging on an existing page. For example, a mod that stays loaded for the run can subscribe during Start and place its own switch on DISPLAY. Supply an I18n key in place of a plain caption to translate it. The mod owns the backing value and decides how to persist it.
+
+```cpp
+using namespace foundry::ui::options;
+foundry::events::EventBus::Subscription registration;
+bool showTimer = false;
+
+void RegisterTimer()
+{
+    registration = foundry::GetRuntime().GetEvents().Subscribe<OptionCatalogBuilding>([](OptionCatalogBuilding& event)
+    {
+        constexpr auto display = pages::Display;
+        auto page = event.Catalog.Page(display.ID, std::string(display.Title), display.Order);
+        page->Add(OptionRow::Toggle("SHOW TIMER", [] { return showTimer; }, [](bool value) { showTimer = value; }), 50);
+    });
+}
+```
+
+### Events and lifetime
+
+Keep each EventBus subscription alive until Stop. Event references are borrowed for the synchronous dispatch. The [catalog events](../include/foundry/ui/options/OptionEvents.hpp) and [menu events](../include/foundry/ui/screens/OptionsMenu.hpp) have different lifetimes.
+
+| Event | When it fires | What handlers receive |
+| --- | --- | --- |
+| OptionCatalogBuilding | Once after startup mods have started | The live catalog, before the final branch resolution |
+| OptionsMenuBuilding | Whenever either root is built | The menu, visible buttons and initial focus. A button with an empty action opens the catalog page matching its ID. |
+| OptionPageBuilding | After Opened on each visit | The page, mutable row indices and focus. Reordering or removing indices affects this visit only. |
+| PageSceneMade | Before each scene enters its movie slot | The owning movie and the new scene, including nested pages |
+| OptionActivated | After a navigator accepts an edit or action | The page, catalog row or footer command, and requested direction. Navigating between pages and rejected edits do not emit this event. |
+
+A reloadable mod may start after OptionCatalogBuilding has fired. Register its ModSettingsPage directly in Start. For manual tabs use ModTab and RemoveModTabs with the same mod ID. A subscription only owns its handler. Before unloading, remove all callbacks installed on other pages too. Only change the catalog while affected pages are out of use. Use the view events for per-visit edits.
 
 ## Confirmation
 

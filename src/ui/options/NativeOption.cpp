@@ -1,0 +1,98 @@
+#include <foundry/ui/options/NativeOption.hpp>
+
+#include <foundry/game/NameHash.hpp>
+#include <foundry/i18n/Message.hpp>
+#include <foundry/ui/screens/MovieStage.hpp>
+
+#include <algorithm>
+#include <charconv>
+
+namespace foundry::ui::options
+{
+    using black::FrontEnd;
+
+    namespace
+    {
+        /// Reads a named group variable without retaining pointers past a group change.
+        ///
+        /// @param name Full variable name, with the FE prefix.
+        /// @param table Table for script variables or displayed strings.
+        /// @param type Required storage representation.
+        /// @return Bound storage or null for an inactive or mismatched binding.
+        GPointer<void> Variable(std::uint32_t name, FrontEnd::VariableTable table, black::ExternVariable::Kind type)
+        {
+            const auto* front = FrontEnd::Get();
+            if (!front || !front->Ready)
+            {
+                return nullptr;
+            }
+            const auto& entries = front->Variables[static_cast<std::size_t>(table)].Entries;
+            const auto found = std::ranges::find(entries, name, &black::ExternVariable::Hash);
+            return found != entries.end() && found->Type == type ? found->Value : nullptr;
+        }
+    }
+
+    NativeOption::NativeOption(std::string_view name) :
+        hash(game::NameHash(name))
+    {
+    }
+
+    bool NativeOption::Available() const
+    {
+        const auto* front = FrontEnd::Get();
+        return front && front->Ready && !front->CallPending && Find(*front);
+    }
+
+    bool NativeOption::Call(int number, int step) const
+    {
+        auto* front = FrontEnd::Get();
+        if (!front || !front->Ready)
+        {
+            return false;
+        }
+        const auto function = Find(*front);
+        if (!function)
+        {
+            return false;
+        }
+        const auto arguments = screens::NativeParameters(*front);
+        if (!arguments)
+        {
+            return false;
+        }
+        const std::array values = { number, step };
+        for (std::size_t index = 0; index < values.size(); ++index)
+        {
+            auto& parameter = front->Parameters[index];
+            const auto result = std::to_chars(parameter.data(), parameter.data() + parameter.size() - 1, values[index]);
+            if (result.ec != std::errc())
+            {
+                return false;
+            }
+            *result.ptr = '\0';
+        }
+        function(arguments);
+        return true;
+    }
+
+    GFunction<void(GPointer<const char>)> NativeOption::Find(const FrontEnd& front) const
+    {
+        const auto match = std::ranges::find(front.Natives, hash, &black::NativeEntry::Hash);
+        if (match == front.Natives.end())
+        {
+            return nullptr;
+        }
+        return match->Function;
+    }
+
+    GPointer<const std::int32_t> NativeOption::Integer(std::uint32_t key)
+    {
+        return Variable(key, FrontEnd::VariableTable::FrontEnd, black::ExternVariable::Kind::Integer).As<const std::int32_t>();
+    }
+
+    std::string NativeOption::Text(std::uint32_t key)
+    {
+        const auto text = Variable(key, FrontEnd::VariableTable::Strings, black::ExternVariable::Kind::WideText).As<const char16_t>();
+        return text ? i18n::Message::Upper(i18n::Message::FromUTF16(text.Get())) : std::string();
+    }
+}

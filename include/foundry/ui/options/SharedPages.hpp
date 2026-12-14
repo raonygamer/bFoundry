@@ -19,6 +19,10 @@ namespace foundry::ui::options::pages
 
     /// The first entry, ahead of the game's own.
     inline constexpr SharedPage General = { "general", "foundry-i18n/general", std::numeric_limits<std::int32_t>::min() };
+    /// Control setup and device bindings.
+    inline constexpr SharedPage Input = { "foundry-input.control_setup", "foundry-input/control_setup", 0 };
+    /// Original front-end profile and storage operations.
+    inline constexpr SharedPage Profile = { "profile", "$FE_PLAYERPROFILE", 3 };
     /// Options for fonts and prompt artwork.
     inline constexpr SharedPage Interface = { "interface", "INTERFACE", 4 };
     /// Scalable font options under INTERFACE.

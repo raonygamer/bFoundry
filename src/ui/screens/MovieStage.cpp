@@ -35,7 +35,7 @@ namespace foundry::ui::screens
 
     GameStringText::GameStringText(NodeID textNode, std::string_view name) noexcept :
         node(textNode),
-        id(game::NameHash(name))
+        id(GetID(name))
     {
     }
 
@@ -45,14 +45,27 @@ namespace foundry::ui::screens
     {
     }
 
+    std::uint32_t GameStringText::GetID(std::string_view name) noexcept
+    {
+        return game::NameHash(name.starts_with('$') ? name.substr(1) : name);
+    }
+
+    GPointer<const char> GameStringText::Lookup(std::uint32_t stringID)
+    {
+        if (!black::StringTable::Lookup || !black::StringTable::Current || !*black::StringTable::Current)
+        {
+            return nullptr;
+        }
+        return black::StringTable::Lookup(*black::StringTable::Current, stringID);
+    }
+
     void GameStringText::Refresh(NodeTree& tree)
     {
         if (!black::StringTable::Lookup || !black::StringTable::Current)
         {
             return;
         }
-        const bjit::guest::Address table = *black::StringTable::Current;
-        const GPointer<const char> text = table != 0 ? black::StringTable::Lookup(table, id) : GPointer<const char>();
+        const auto text = Lookup(id);
         if (read && text.GetAddress() == shown)
         {
             return;

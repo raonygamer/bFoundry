@@ -14,6 +14,7 @@
 
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/MenuTiming.hpp>
+#include <foundry/ui/options/OptionEvents.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
 #include <bjit/guest/Machine.hpp>
@@ -43,6 +44,7 @@ namespace foundry
         frontEnd(*runner.Machine),
         frameEnd(*runner.Machine),
         texts(*runner.Machine, runner.Disc, own),
+        options(&events),
         features(*runner.Machine, runner.Presentation, runner.Sound, runner.Input, frontEnd, frameEnd, fixes.GetFilms(), texts, modsFolder / "data" / manifest.ID / "settings.json", own / "assets", options),
         scenes(frameEnd, &features.GetInterface().GetCanvas(), runner.Presentation, runner.Input, features.GetControls()),
         pages(*runner.Machine, frontEnd, frameEnd, scenes, events),
@@ -111,13 +113,13 @@ namespace foundry
         {
             return ui::screens::ConfirmScene::Make(*confirmations);
         });
-        pages.Replace(std::string(ui::screens::OptionsMenuScene::Movie), [](GPointer<const char>)
-        {
-            return ui::screens::OptionsMenuScene::Make();
-        });
+        ui::screens::OptionsMenuScene::Install(pages);
         const std::shared_ptr<ui::options::OptionPage> modsPage = options.Page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;
         mods.Start();
+        ui::options::OptionCatalogBuilding building(options);
+        events.Publish(building);
+        options.Refresh();
         if (runner.Options.DebugHTTP)
         {
             server = std::make_unique<debug::http::Server>(*this, runner.Options.DebugHTTP, runner.Options.DebugWrite);

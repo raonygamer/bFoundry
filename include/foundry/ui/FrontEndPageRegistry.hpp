@@ -152,6 +152,12 @@ namespace foundry::ui
         /// @return True to pass the empty movie to Apt, false to keep the original on bypass, missing factory or
         ///         declined load.
         bool Load(std::uint32_t level, std::string_view movie, GPointer<const char> loaded);
+        /// Publishes the completed scene and transfers its ownership to the scene stack.
+        ///
+        /// @param level Current movie association.
+        /// @param made Initial or nested page replacing that movie.
+        void Show(Level& level, std::unique_ptr<PageScene> made);
+
         /// Prepares a newly loaded page once and dispatches input to every live level.
         ///
         /// @note BLACK's empty movie lacks PagePrepare, so the registry advances PageState to RunningPage itself.

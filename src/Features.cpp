@@ -8,6 +8,7 @@
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/interface/prompts/PromptWording.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
+#include <foundry/ui/options/GameOptions.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
@@ -153,12 +154,13 @@ namespace foundry
                 settings.SetFlag("interface", "menu_animations", playing);
             }),
                                1);
-            interfacePage->Add(OptionRow::Range("foundry-interface/animation_speed", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::GetSpeed, [this](std::int32_t speed)
+            auto speedRow = OptionRow::Range("foundry-interface/animation_speed", MenuTiming::LeastSpeed, MenuTiming::MostSpeed, 1, "X", &MenuTiming::GetSpeed, [this](std::int32_t speed)
             {
                 MenuTiming::SetSpeed(speed);
                 settings.SetInteger("interface", "animation_speed", MenuTiming::GetSpeed());
-            }),
-                               2);
+            });
+            speedRow.SetAvailable(&MenuTiming::HasAnimations);
+            interfacePage->Add(std::move(speedRow), 2);
         }
         if (fonts)
         {
@@ -191,6 +193,7 @@ namespace foundry
             }),
                              15);
         }
+        ui::options::AddGameOptions(options);
         if (sound)
         {
             const auto soundPage = shared(pages::Sound);

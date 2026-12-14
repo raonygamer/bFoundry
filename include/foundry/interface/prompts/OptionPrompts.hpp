@@ -57,13 +57,19 @@ namespace foundry::interface
         /// @return One-based atlas image, or zero if unavailable.
         std::uint32_t Glyph(std::int32_t button, std::string_view key) const override;
 
-    private:
+        /// Gets the configured keyboard artwork identifier.
+        ///
+        /// @param command Apply or restore defaults.
+        /// @return Key name for the active layout with the keyboard prefix.
+        std::string Key(ui::options::OptionCommand command) const;
+
         /// Resolves a command through the current controller bindings.
         ///
         /// @param command Apply or restore defaults.
         /// @return Physical button index mapped to the corresponding game action.
         std::int32_t Button(ui::options::OptionCommand command) const;
 
+    private:
         input::Controls& controls;               ///< Borrowed input state for polling and mapping.
         const MenuLegends& legends;              ///< Shared glyph lookup following the active device.
         std::array<input::KeyCode, 2> keys = {}; ///< Resolved desktop key codes in OptionCommand order.

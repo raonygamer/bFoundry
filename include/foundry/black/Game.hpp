@@ -135,7 +135,12 @@ namespace black
         /// The picture setup's brightness, from 0 to 1, which SetGammaLevel, its native, stores with
         /// PictureSetup::brightness and the display's.
         float Brightness;
-        Padding<0x2020C - 0x2015C> Unknown2015C; ///< Unmapped bytes before Level.
+        Padding<0x20164 - 0x2015C> Unknown2015C; ///< Unmapped bytes before Autosave.
+        /// Current profile's automatic saving policy.
+        ///
+        /// @note StartAutosaveSelect compares the requested flag to this byte at 0x11347B before confirming.
+        std::uint8_t Autosave;
+        Padding<0x2020C - 0x20165> Unknown20165; ///< Unmapped bytes before Level.
         /// Selected or most recently played level ID.
         ///
         /// @note The level being played, or last played, and its stage, from 1, which a mission starts at
@@ -201,5 +206,6 @@ namespace black
     };
 
     static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
+    static_assert(offsetof(Game, Autosave) == 0x20164);
     static_assert(offsetof(Game, Brightness) == 0x20158 && offsetof(Game, Fonts) == 0x2107C && offsetof(Game, Difficulty) == 0x2014C && offsetof(Game, Level) == 0x2020C && offsetof(Game, NewMission) == 0x2020E && offsetof(Game, FrontEndState) == 0x20220 && offsetof(Game, MissionState) == 0x20F78 && offsetof(Game, State) == 0x21070);
 }

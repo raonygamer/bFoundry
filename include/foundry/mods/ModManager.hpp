@@ -106,6 +106,11 @@ namespace foundry::mods
         /// @return True after an import or while any entry needs a restart.
         bool IsRestartPending() const;
 
+        /// Asks the runner to restart after user confirmation.
+        ///
+        /// @return False without a presentation service.
+        bool RequestRestart() const;
+
         /// Finds the mods again, once an import has installed some.
         void Installed();
 

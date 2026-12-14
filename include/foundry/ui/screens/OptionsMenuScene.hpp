@@ -1,56 +1,65 @@
 #pragma once
 
-#include <foundry/Export.hpp>
-
+#include <foundry/ui/FrontEndPageRegistry.hpp>
 #include <foundry/ui/screens/MenuPageScene.hpp>
-
-#include <array>
-#include <memory>
-#include <string_view>
+#include <foundry/ui/screens/OptionsMenu.hpp>
 
 namespace foundry::ui::screens
 {
-    /// Replaces optionsmenuxbox with its logo, heading, setup rows and SELECT, CONFIRM and BACK prompts revealed
-    /// by TextAnim. Confirm opens a setup page and Back asks StartAutosaveSettings to save changes before
-    /// returning. See docs/front-end-pages.md.
+    /// Catalog-driven title and pause roots, sharing the game's page lifecycle.
     class FOUNDRY_API OptionsMenuScene final : public MenuPageScene
     {
     public:
-        /// Container key of the Xbox options movie in FEMain.
-        static constexpr std::string_view Movie = "optionsmenuxbox";
+        static constexpr std::string_view Movie = "optionsmenuxbox";          ///< FEMain's options movie.
+        static constexpr std::string_view PauseMovie = "pausemenuoptionxbox"; ///< Options in PseMenu.
 
-        /// Destinations in row order.
+        /// Installs the two roots and the four original setup destinations.
         ///
-        /// @note BLACK's optionsmenuxbox PagePrepare assigns controller, sound, picture and profile setup in this
-        ///       order.
-        static constexpr std::array<std::string_view, 4> Pages = { "ControllerSetup", "SoundSetupXbox", "PictureSetupXbox", "ProfileOptions" };
+        /// @param registry Runtime page registry.
+        static void Install(FrontEndPageRegistry& registry);
 
-        /// Creates a replacement for the options movie.
+        /// Builds a fresh entry list and publishes OptionsMenuBuilding.
         ///
-        /// @return Owned page ready for the scene stack.
-        static std::unique_ptr<PageScene> Make();
+        /// @param menu Active front end.
+        /// @param selected ID to restore after visiting a child.
+        /// @return Root scene reflecting all current registrations.
+        static std::unique_ptr<PageScene> Make(options::OptionMenus menu = options::OptionMenus::Title, std::string_view selected = {});
 
-        /// Builds the four setup rows, heading and prompts.
-        OptionsMenuScene();
-
-        /// Requests the looping options film and starts the menu opening.
+        /// Starts the options film in the title front end only.
         ///
-        /// @param frontEnd Front end that loaded the page.
+        /// @param frontEnd Front end loading the movie.
         void Prepare(black::FrontEnd& frontEnd) override;
 
+        /// Creates the shared page design used for setup and nested pages.
+        ///
+        /// @param menu Active front end.
+        /// @param title Caption of this page.
+        /// @return Heading, ruler motion and common footer.
+        static MenuPageDesign Design(options::OptionMenus menu, MenuLabel title);
+
     protected:
-        /// Opens the selected setup page.
+        /// Dispatches a page, catalog entry or contributed action.
         ///
-        /// @param frontEnd Live front end.
-        /// @param row Zero-based index into Pages.
-        /// @return False for an invalid row or rejected transition.
+        /// @param frontEnd Owner of the active movie.
+        /// @param row Visible entry.
+        /// @return Whether the destination accepted the press.
         bool Confirm(black::FrontEnd& frontEnd, std::size_t row) override;
-        /// Asks the game to save changed settings and return.
+
+        /// Returns to PauseMenu or starts BLACK's autosave sequence.
         ///
-        /// @note SelectBack calls StartAutosaveSettings at 0x114E00, which goes back immediately for unchanged
-        ///       settings.
-        /// @param frontEnd Front end supplying the native parameters.
-        /// @return True if dispatched, false for a pending script call or unavailable native.
+        /// @param frontEnd Active front end.
+        /// @return True once the game accepts the request.
         bool GoBack(black::FrontEnd& frontEnd) override;
+
+    private:
+        /// Builds the final layout after subscribers have edited its buttons.
+        ///
+        /// @param design Layout with the resolved captions and focus.
+        /// @param menu Active menu.
+        /// @param entries Buttons in display order.
+        OptionsMenuScene(const MenuPageDesign& design, options::OptionMenus menu, std::vector<MenuButton> entries);
+
+        options::OptionMenus menu;       ///< Determines the destination for Back.
+        std::vector<MenuButton> buttons; ///< Button IDs and actions for this visit.
     };
 }

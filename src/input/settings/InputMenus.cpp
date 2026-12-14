@@ -4,6 +4,7 @@
 #include <foundry/input/Controls.hpp>
 #include <foundry/settings/Settings.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
+#include <foundry/ui/options/SharedPages.hpp>
 
 #include <array>
 #include <functional>
@@ -29,11 +30,6 @@ namespace foundry::input
         ///
         /// @note BLACK looks up 0x9EECB8E3 for CONTROLLER SETUP.
         constexpr std::uint32_t ControlSetupText = 0x9EECB8E3;
-        /// The pause menu's CONTROL SETUP entry, first of the setup pages, as the title menu lists its CONTROLLER
-        /// SETUP.
-        constexpr std::string_view ControlSetupPage = "foundry-input.control_setup";
-        constexpr std::int32_t ControlSetupOrder = 0; ///< First setup page in both title and pause menus.
-
         /// The KEYBOARD page's rows, KeyboardLayout::Actions' labels in its order.
         constexpr std::array<std::string_view, KeyboardLayout::ActionCount> KeyLabels = {
             "foundry-input/move_forward",
@@ -182,9 +178,10 @@ namespace foundry::input
         {
             ResetController();
         }));
-        auto input = options.Page(ControlSetupPage, "foundry-input/control_setup", ControlSetupOrder);
-        input->Rows.push_back(OptionRow::Link("foundry-input/mouse_and_keyboard", desktop));
-        input->Rows.push_back(OptionRow::Link("foundry-input/controller", controller));
+        constexpr auto InputPage = ui::options::pages::Input;
+        auto input = options.Page(InputPage.ID, std::string(InputPage.Title), InputPage.Order);
+        input->Add(OptionRow::Link("foundry-input/mouse_and_keyboard", desktop), 0);
+        input->Add(OptionRow::Link("foundry-input/controller", controller), 0);
         input->Closed = save;
         text.Bind(ControlSetupText, "foundry-input/control_setup");
     }

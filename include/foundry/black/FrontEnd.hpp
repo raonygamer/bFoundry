@@ -193,8 +193,8 @@ namespace black
     ///       which takes the call's parameters (0x112F85). Empty where Hash is 0.
     struct NativeEntry
     {
-        std::uint32_t Hash;      ///< NameHash of the native name, zero when unused.
-        GPointer<void> Function; ///< Guest entry point taking the page's parameters.
+        std::uint32_t Hash;                             ///< NameHash of the native name, zero when unused.
+        GFunction<void(GPointer<const char>)> Function; ///< Guest entry point taking the page's parameters.
     };
 
     static_assert(sizeof(NativeEntry) == 8);

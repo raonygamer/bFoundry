@@ -100,7 +100,7 @@ namespace foundry::events
         template <std::derived_from<Event> E>
         [[nodiscard]] Subscription Subscribe(std::function<void(E&)> handler, std::int32_t order = 0)
         {
-            return subscribe(E::Name, [handler = std::move(handler)](Event& event)
+            return Subscribe(E::Name, [handler = std::move(handler)](Event& event)
             {
                 handler(static_cast<E&>(event));
             }, order);

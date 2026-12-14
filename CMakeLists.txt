@@ -288,7 +288,10 @@ add_library(bFoundry SHARED
     src/ui/debug/PerformanceView.cpp
     src/ui/debug/PhysicsView.cpp
     src/ui/mods/ModCatalog.cpp
+    src/ui/options/ControllerSetup.cpp
+    src/ui/options/GameOptions.cpp
     src/ui/options/ModSettingsPage.cpp
+    src/ui/options/NativeOption.cpp
     src/ui/options/OptionCatalog.cpp
     src/ui/options/OptionNavigator.cpp
     src/ui/scene/Animation.cpp
@@ -314,7 +317,9 @@ add_library(bFoundry SHARED
     src/ui/screens/ConfirmScene.cpp
     src/ui/screens/LoadingScene.cpp
     src/ui/screens/MenuPageScene.cpp
+    src/ui/screens/ModsScene.cpp
     src/ui/screens/MovieStage.cpp
+    src/ui/screens/OptionPageScene.cpp
     src/ui/screens/OptionsMenuScene.cpp
     src/ui/screens/PressStartScene.cpp
     src/ui/screens/TitleMenuScene.cpp
@@ -383,8 +388,11 @@ if(BRUNNER_BUILD_TESTS)
     add_executable(bFoundryPhysicsTests tests/ConstraintSolverTest.cpp)
     target_link_libraries(bFoundryPhysicsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-physics COMMAND bFoundryPhysicsTests)
+    add_executable(bFoundryOptionsTests tests/OptionCatalogTest.cpp)
+    target_link_libraries(bFoundryOptionsTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-options COMMAND bFoundryOptionsTests)
     if(WIN32)
-        set_tests_properties(foundry-physics PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
+        set_tests_properties(foundry-physics foundry-options PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
     endif()
 endif()
 
