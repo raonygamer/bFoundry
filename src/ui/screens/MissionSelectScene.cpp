@@ -140,7 +140,7 @@ namespace foundry::ui::screens
         ShowHeading(level, 0.f);
         MenuPageScene::Update(time, input);
         ClipWindowContent(window);
-        GetNodes().Edit<MissionMap>(window)->Advance(MovieMilliseconds(time.Delta) / (1000.f * FrameSeconds), interface::MenuTiming::HasAnimations());
+        GetNodes().Edit<MissionMap>(window)->Advance(GetFrameStep(), interface::MenuTiming::HasAnimations());
     }
 
     bool MissionSelectScene::HandleInput(black::FrontEnd&, black::MenuInput input, std::optional<std::size_t>)

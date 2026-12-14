@@ -1511,15 +1511,18 @@ namespace foundry::ui::screens
         RefreshLabels();
         focusedSeconds += time.Delta;
         // The clips play on the movie's clock; with animations off, they are where they stop.
-        Advance(interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) / FrameMilliseconds : ClipFrames + ButtonSelector::ScanFrames);
+        const bool animate = interface::MenuTiming::HasAnimations();
+        const float elapsed = MovieMilliseconds(time.Delta);
+        frameStep = animate ? elapsed / FrameMilliseconds : 0.f;
+        Advance(animate ? frameStep : ClipFrames + ButtonSelector::ScanFrames);
         ShowRulers();
         ShowRows();
         ShowMarkers();
         ShowTitle();
         ShowSelector();
-        const float step = interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) : ClosedAt;
         if (released)
         {
+            const float step = animate ? elapsed : ClosedAt;
             played += step;
             textFrame = std::min(textFrame + step / FrameMilliseconds, TextFrames(textAnim));
             return;
@@ -1529,8 +1532,8 @@ namespace foundry::ui::screens
         {
             return;
         }
-        played += MovieMilliseconds(time.Delta);
-        textFrame = interface::MenuTiming::HasAnimations() ? std::min(textFrame + MovieMilliseconds(time.Delta) / FrameMilliseconds, TextFrames(textAnim)) : TextFrames(textAnim);
+        played += elapsed;
+        textFrame = animate ? std::min(textFrame + frameStep, TextFrames(textAnim)) : TextFrames(textAnim);
         if (!openSounded && played >= OpenSoundAt)
         {
             openSounded = true;

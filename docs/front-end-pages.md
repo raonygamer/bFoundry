@@ -73,6 +73,8 @@ The report uses the standard menu row pitch. Additional statistics inherit the s
 
 [MissionSelectScene](../include/foundry/ui/screens/MissionSelectScene.hpp) uses [MissionMap](../include/foundry/ui/screens/MissionMap.hpp) inside the moving rails. The scene borrows the map and Common textures from the front end for this visit. The game owns the current level, mission progress, translated name and rating. Confirm follows the selected mission's action. Back returns to the title.
 
+The map advances on the same fractional frame step as the rails. Veblensk and Treneska switch photographs under black in either direction. The position square stays visible during travel. Two ticks lead the outline up and across, then converge at the opposite corner before the grid pulses. Turning animations off shows the selected photograph and completed locator immediately.
+
 - `MissionSelectBuilding` supplies the unlocked campaign choices in navigation order. Remove, reorder or change their actions before the map opens. `Level` is a zero-based campaign index. Values outside the eight known locations are excluded before calling BLACK.
 - `MissionPreview` runs after the game's `LevelSelect` updates progress. `Previous` is empty on entry. Edit `Caption` to change the name and rating for this selection.
 - Left and Right, Up and Down and the wheel advance one available mission at a time and stop at either end. A click inside the map confirms the current mission. Use `MenuCommand` to intercept these commands and `MenuActionFinished` to observe navigation out of the page.

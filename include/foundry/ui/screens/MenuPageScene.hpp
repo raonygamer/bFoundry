@@ -195,6 +195,13 @@ namespace foundry::ui::screens
         /// @param at Frame at which the caption first appears.
         void ShowHeading(const Heading& heading, float at);
 
+        /// Elapsed fractional frames shared by the rails and this page's own effects.
+        /// @return Step for the current update after menu speed, zero with animations disabled.
+        float GetFrameStep() const noexcept
+        {
+            return frameStep;
+        }
+
         /// Current fractional frame of the page's text animation.
         ///
         /// @return Final frame when animations have been skipped.
@@ -505,6 +512,7 @@ namespace foundry::ui::screens
         float played = 0.f;
         /// TextAnim's frame, which plays on from the page's start, let go or not.
         float textFrame = 0.f;
+        float frameStep = 0.f;    ///< Fractional Main frames elapsed during this update.
         bool openSounded = false; ///< Whether the delayed expansion sound has already played.
         bool released = false;    ///< Whether Main is playing its closing frames.
     };

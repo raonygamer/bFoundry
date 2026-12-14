@@ -64,9 +64,16 @@ namespace foundry::ui::screens
         std::uint32_t scan = 0;                   ///< Scan stripe on the extra map page.
         std::uint32_t codes = 0;                  ///< Common's static text strips.
         unsigned mission = 0;                     ///< Destination selected on the campaign map.
+        scene::Point marker;                      ///< Centre of the moving acquisition square in the aperture.
+        scene::Point markerFrom;                  ///< Starting position, retained across interrupted moves.
         scene::Point from;                        ///< Starting crop origin of the current transition.
         scene::Point origin;                      ///< Current crop origin in MapBG units.
+        float brightness = 1.f;                   ///< Map photograph modulation, independent of the locator.
+        float initialBrightness = 1.f;            ///< Exposure at the start of this move.
+        float blackout = 0.f;                     ///< First black frame, zero for a continuous pan.
+        float duration = 0.f;                     ///< Time until the next location is acquired.
         float pan = 0.f;                          ///< Time elapsed while moving between photographs.
+        float highlight = 0.f;                    ///< Phase of the grid highlight after the outline closes.
         float trace = 0.f;                        ///< Elapsed target animation frames.
         float sweep = 0.f;                        ///< Phase of the looping sweep across the photograph.
     };
