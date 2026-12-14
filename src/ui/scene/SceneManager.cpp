@@ -310,6 +310,12 @@ namespace foundry::ui::scene
             Scene& scene = *stack[index];
             guarded(scene, "update", [&]
             {
+                // Scenes position moving parts from their slots. Resolve a new canvas
+                // before the first update, including a page pushed between frames.
+                if (scene.nodes.GetSurface() != laidOn)
+                {
+                    scene.nodes.Update(laidOn);
+                }
                 if (!scene.IsInteractive())
                 {
                     SceneInput none;
