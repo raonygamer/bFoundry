@@ -42,6 +42,14 @@ auto subscription = foundry::GetRuntime().GetEvents().Subscribe<OperatorProfileB
 });
 ```
 
+## Difficulty
+
+[DifficultyScene](../include/foundry/ui/screens/DifficultyScene.hpp) reads the availability count, focus and completion bits independently. On a new game Easy is always available. The game selects the destination on Back and launches the mission on Confirm.
+
+- `DifficultyMenuBuilding` offers the choices and starting button ID. The campaign IDs are `easy`, `normal`, `hard` and `black-ops`. Reordering preserves each row's game index and action. To add a custom button, supply a mod-prefixed ID and a `MenuAction`, and leave its difficulty index empty.
+- `DifficultyPreview` carries the focused choice and a mutable copy of its description. It runs on entry and focus changes, including pointer selection. Changes to this copy do not affect the save.
+- To interpose a loadout screen, replace the button's action during construction and keep its original action to trigger on acceptance. The game consumes the queued choice after the page update. The shared command and result events cover confirmation and cancellation.
+
 ## Sounds
 
 Use `PageScene::Play` in a page or `black::FrontEnd::PlayCue` on the title thread. Both resolve the cue against the current sound player on each request. They skip missing players, unloaded banks and cues unavailable in Pause. The game's lower-level `FrontEnd::PlaySound` (`0x11A610`) expects the number in the loaded bank. The same number can mean different things in the two menus.

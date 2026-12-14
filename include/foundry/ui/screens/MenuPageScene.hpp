@@ -33,7 +33,8 @@ namespace foundry::ui::screens
         FrontEnd,
         /// InGameOn motion, entering less far and resting further right.
         InGame,
-        Options ///< FEMain optionsmenuxbox motion, close to InGameOn.
+        Options,   ///< FEMain optionsmenuxbox motion, close to InGameOn.
+        Difficulty ///< Narrow window and wide list on the campaign difficulty page.
     };
 
     /// Sequence used to reveal the title, rows and corner markers.
@@ -171,6 +172,13 @@ namespace foundry::ui::screens
         /// @param emphasized Use white on both sides of the line.
         void AddStatistic(const MenuLabel& label, const MenuLabel& value, bool emphasized = false);
 
+        /// Reserves room beside a row caption for a symbol that shares its highlight and reveal.
+        ///
+        /// @param index Row in display order.
+        /// @param width Advance before the caption, including the gap.
+        /// @return Leading slot or an empty handle for an invalid row or width.
+        scene::NodeID AddRowPrefix(std::size_t index, float width);
+
         /// Shows or hides the selector and button prompts together while a page is busy.
         ///
         /// @param visible Whether to draw the controls.
@@ -193,6 +201,12 @@ namespace foundry::ui::screens
         ///
         /// @param design Page content, positive row pitch, ruler design and animation choices.
         explicit MenuPageScene(const MenuPageDesign& design);
+
+        /// Builds a menu whose two-column rows use the movie's wider selector.
+        ///
+        /// @param design Page layout and content.
+        /// @param valueBoxWidth Width of the selector including both field insets.
+        MenuPageScene(const MenuPageDesign& design, float valueBoxWidth);
 
         /// Refreshes labels, applies the current movie poses and advances the page clocks.
         ///
@@ -326,7 +340,8 @@ namespace foundry::ui::screens
         ///
         /// @param label Left caption.
         /// @param value Optional initial value for a second field.
-        void AddRow(const MenuLabel& label, const MenuLabel* value);
+        /// @param boxWidth Selector span, also used for the reveal strip.
+        void AddRow(const MenuLabel& label, const MenuLabel* value, float boxWidth);
 
         /// The title as TextAnim shows it, and its flash.
         void ShowTitle();

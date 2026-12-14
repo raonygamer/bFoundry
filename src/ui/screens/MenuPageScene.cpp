@@ -388,7 +388,51 @@ namespace foundry::ui::screens
             { 38, { 777.8f, 244.5f }, { 722.9f, 228.9f } },
             { 39, { 784.1f, 244.5f }, { 727.8f, 228.9f } },
         } };
-        /// Index of the open pose at Main frame 29 in all three sequences.
+
+        /// Samples Main's three quadratic ease-out tweens, including the hold from 11 through 20.
+        ///
+        /// @param pageWidth Stage width reserved for the page to the right of the window.
+        /// @param separation Distance between the two ruler origins once open.
+        /// @param entrance Horizontal travel of the rolling bar and line before the hold.
+        /// @param spread Distance each travels from the hold to the open window.
+        /// @return Keys indexed like the title movie's.
+        constexpr auto CampaignRulers(float pageWidth, float separation, Point entrance, Point spread)
+        {
+            auto keys = FrontEndRulerKeys;
+            const auto& rails = InGameRulerKeys[20];
+            const float right = Stage.X - pageWidth;
+            const float left = right - separation;
+            const RulerKey rest = { 29, { left, rails.RollingBar.Y }, { right, rails.Line.Y } };
+            const RulerKey together = { 11, rest.RollingBar + Point{ spread.X, 0.f }, rest.Line - Point{ spread.Y, 0.f } };
+            const RulerKey start = { 0, together.RollingBar + Point{ entrance.X, 0.f }, together.Line + Point{ entrance.Y, 0.f } };
+            for (auto& key : keys)
+            {
+                auto from = start;
+                auto to = together;
+                if (key.Frame > rest.Frame)
+                {
+                    from = rest;
+                    to = start;
+                    to.Frame = 39;
+                }
+                else if (key.Frame > together.Frame)
+                {
+                    from = together;
+                    from.Frame = 20;
+                    to = rest;
+                }
+                const float remaining = static_cast<float>(to.Frame - key.Frame) / static_cast<float>(to.Frame - from.Frame);
+                const float fraction = remaining * remaining;
+                key.RollingBar = to.RollingBar + (from.RollingBar - to.RollingBar) * fraction;
+                key.Line = to.Line + (from.Line - to.Line) * fraction;
+            }
+            return keys;
+        }
+
+        /// Difficulty.Main character 36, depths 1 and 5.
+        constexpr auto DifficultyRulerKeys = CampaignRulers(484.f, 46.75f, { 583.6f, 550.5f }, { 30.f, 40.f });
+
+        /// Index of the open pose at Main frame 29 in each sequence.
         constexpr std::size_t RestKey = 20;
         static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29 && OptionsRulerKeys[RestKey].Frame == 29);
 
@@ -400,6 +444,8 @@ namespace foundry::ui::screens
         {
             switch (rulers)
             {
+            case MenuRulers::Difficulty:
+                return DifficultyRulerKeys;
             case MenuRulers::InGame:
                 return InGameRulerKeys;
             case MenuRulers::Options:
@@ -436,6 +482,11 @@ namespace foundry::ui::screens
     }
 
     MenuPageScene::MenuPageScene(const MenuPageDesign& design) :
+        MenuPageScene(design, ValueBoxWidth)
+    {
+    }
+
+    MenuPageScene::MenuPageScene(const MenuPageDesign& design, float valueBoxWidth) :
         focus(design.Rows.empty() ? 0 : std::min(design.Focus, design.Rows.size() - 1)),
         rowPitch(design.RowPitch),
         textAnim(design.TextAnim),
@@ -491,7 +542,7 @@ namespace foundry::ui::screens
         // free to span the whole page and enough width for the widest field on a narrow TV.
         const ButtonPromptBlueprint select = ButtonPromptBlueprint::Select({});
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
-        const float boxWidth = design.Values ? ValueBoxWidth : SelectorBox.X;
+        const float boxWidth = design.Values ? valueBoxWidth : SelectorBox.X;
         const float fieldWidth = std::max({ rowsIndent - SelectorInset + boxWidth + (design.Values ? lineRuler.ContentInset : 0.f), design.Title ? design.TitleField.X : 0.f, design.Body ? rowsIndent + MessageField.X : 0.f });
         tree.Add<CanvasScaler>(page, CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { lineRuler.ContentInset + fieldWidth, rowPitch } });
         const NodeID column = tree.Create(page, "column");
@@ -575,7 +626,7 @@ namespace foundry::ui::screens
         for (const MenuLabel& label : design.Rows)
         {
             const auto initial = MenuLabel::Literal({});
-            AddRow(label, design.Values ? &initial : nullptr);
+            AddRow(label, design.Values ? &initial : nullptr, boxWidth);
         }
         // The movie's PagePrepare focuses its first (SetFocusButton): highlighted, the
         // selector on it.
@@ -660,16 +711,16 @@ namespace foundry::ui::screens
         return heading;
     }
 
-    void MenuPageScene::AddRow(const MenuLabel& label, const MenuLabel* initial)
+    void MenuPageScene::AddRow(const MenuLabel& label, const MenuLabel* initial, float boxWidth)
     {
         auto& tree = GetNodes();
-        const float boxWidth = initial ? ValueBoxWidth : SelectorBox.X;
+        const float width = boxWidth - 2.f * ValueInset;
         const float over = SelectorOver(rowPitch);
         const NodeID row = tree.Create(rowList, "row");
         tree.EditLayout(row).Height = Length::Fixed(rowPitch);
         tree.EditLayout(row).Width = Length::Fixed(boxWidth - SelectorInset);
         const NodeID clip = tree.Create(row, "clip");
-        tree.EditLayout(clip).Width = initial ? Length::Fixed(ValueWidth) : Length::Fit();
+        tree.EditLayout(clip).Width = initial ? Length::Fixed(width) : Length::Fit();
         if (initial)
         {
             tree.EditLayout(clip).Margin.Left = ValueInset - SelectorInset;
@@ -689,7 +740,7 @@ namespace foundry::ui::screens
         if (initial)
         {
             rightField = tree.Create(row, "right");
-            tree.EditLayout(rightField).Width = Length::Fixed(ValueWidth);
+            tree.EditLayout(rightField).Width = Length::Fixed(width);
             tree.EditLayout(rightField).Margin.Left = ValueInset - SelectorInset;
             value = tree.Create(rightField, "value");
             Layout& valueLayout = tree.EditLayout(value);
@@ -709,9 +760,23 @@ namespace foundry::ui::screens
         hasFont = false;
     }
 
+    NodeID MenuPageScene::AddRowPrefix(std::size_t index, float width)
+    {
+        if (index >= rows.size() || !(width > 0.f && width < ValueWidth))
+        {
+            return {};
+        }
+        auto& tree = GetNodes();
+        const auto& row = rows[index];
+        const auto slot = tree.Create(row.Clip, "prefix");
+        tree.EditLayout(slot).Width = Length::Fixed(width);
+        tree.EditLayout(row.Caption).Margin.Left += width;
+        return slot;
+    }
+
     void MenuPageScene::AddStatistic(const MenuLabel& label, const MenuLabel& value, bool emphasized)
     {
-        AddRow(label, &value);
+        AddRow(label, &value, ValueBoxWidth);
         auto& tree = GetNodes();
         auto& row = rows.back();
         tree.Edit<Text>(row.Value)->Tint = Shaded;
@@ -1052,9 +1117,11 @@ namespace foundry::ui::screens
         NodeTree& tree = GetNodes();
         // Keep each outer edge stationary even while both captions grow. Offer unused
         // space to the other field before clipping either of them.
-        const float labelWidth = tree.Measured(row.Caption).X;
+        const float prefix = tree.GetLayout(row.Caption).Margin.Left;
+        const float labelWidth = tree.Measured(row.Caption).X + prefix;
         const float valueWidth = tree.Measured(row.Value).X;
-        const float usable = (ValueWidth - (valueWidth > 0.f ? ValueGap : 0.f)) / (1.f + HighlightScale);
+        const float width = tree.GetLayout(row.Clip).Width.Value;
+        const float usable = (width - (valueWidth > 0.f ? ValueGap : 0.f)) / (1.f + HighlightScale);
         const float left = std::max(usable - valueWidth, std::min(labelWidth, usable * 0.58f));
         const float right = usable - std::min(left, labelWidth);
         const auto field = [&](NodeID box, NodeID text, float measured, float space, bool trailing)
@@ -1069,7 +1136,7 @@ namespace foundry::ui::screens
                 const float phase = std::fmod(focusedSeconds, 2.f * leg);
                 shift = std::max(0.f, (std::min(phase, 2.f * leg - phase) - ScrollPause) * ScrollSpeed);
             }
-            style.Clip = Rect{ trailing ? ValueWidth - space : 0.f, 0.f, space, rowPitch };
+            style.Clip = Rect{ trailing ? width - space : 0.f, 0.f, space, rowPitch };
             if (tree.GetTransform(box) != style)
             {
                 tree.EditTransform(box) = style;
@@ -1082,6 +1149,15 @@ namespace foundry::ui::screens
         };
         field(row.Clip, row.Caption, labelWidth, left, false);
         field(row.Right, row.Value, valueWidth, right, true);
+        if (prefix > 0.f)
+        {
+            const float shift = -tree.GetTransform(row.Caption).Translation.X;
+            const Rect clip = { shift, 0.f, std::max(0.f, left - prefix), rowPitch };
+            if (tree.GetTransform(row.Caption).Clip != clip)
+            {
+                tree.EditTransform(row.Caption).Clip = clip;
+            }
+        }
     }
 
     void MenuPageScene::ShowMarkers()

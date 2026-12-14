@@ -10,7 +10,7 @@ The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). 
 | blacktitlemenu, blacktitlemenu2 | Main menus for both profile states | TitleMenuScene |
 | OperatorProfile | Name, rank and career totals | OperatorProfileScene |
 | MissionModeSelect | Mission selection with scrolling map | Apt |
-| Difficulty | Difficulty, completion and rewards | Apt |
+| Difficulty | Difficulty, completion and rewards | DifficultyScene |
 | ChooseDifficulty | Difficulty change warning | Apt |
 | MissionModeSelect2 | Mission information and ratings | Apt |
 | OptionsMenuXbox, PauseMenuOptionXbox | Options at title and in a mission | OptionsMenuScene |

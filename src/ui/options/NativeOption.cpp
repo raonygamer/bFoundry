@@ -101,6 +101,11 @@ namespace foundry::ui::options
 
     bool NativeOption::Queue(std::string_view name)
     {
+        return Queue(name, 0);
+    }
+
+    bool NativeOption::Queue(std::string_view name, int value)
+    {
         auto* front = FrontEnd::Get();
         if (!front || !front->Ready || front->PageState != FrontEnd::RunningPage || name.empty() || name.size() >= sizeof(front->FunctionName) || name.contains('\0'))
         {
@@ -110,6 +115,13 @@ namespace foundry::ui::options
         {
             return false;
         }
+        auto& first = front->Parameters.front();
+        const auto result = std::to_chars(first.data(), first.data() + first.size() - 1, value);
+        if (result.ec != std::errc())
+        {
+            return false;
+        }
+        *result.ptr = '\0';
         name.copy(front->FunctionName, name.size());
         front->FunctionName[name.size()] = '\0';
         front->CallPending = 1;

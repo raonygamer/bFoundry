@@ -44,6 +44,13 @@ namespace foundry::ui::options
         /// @return False for an invalid name, unavailable action or occupied request slot.
         static bool Queue(std::string_view name);
 
+        /// Schedules a page-changing action with one integer parameter.
+        ///
+        /// @param name Registered native name.
+        /// @param value Absolute value for FEFunctionParam1.
+        /// @return False if the name, action or parameter buffer is unavailable.
+        static bool Queue(std::string_view name, int value);
+
         /// Reads a named integer in the current script group.
         ///
         /// @param key Name hash including the FE prefix.
