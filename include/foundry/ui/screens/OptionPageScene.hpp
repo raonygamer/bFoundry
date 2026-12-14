@@ -66,6 +66,7 @@ namespace foundry::ui::screens
             options::OptionMenus Menu;          ///< Entry point for Back.
             std::string ID;                     ///< Root catalog key.
             bool Movie;                         ///< Whether Back must return through the game's own loader.
+            bool PreviewOpen = false;           ///< The world preview has already been opened by this visit.
             bool Details = false;               ///< The current page shares its Apply binding with row settings.
             std::vector<std::size_t> Focus;     ///< Selection in each parent.
         };

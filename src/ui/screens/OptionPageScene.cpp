@@ -3,6 +3,7 @@
 #include <foundry/Logger.hpp>
 #include <foundry/Runtime.hpp>
 #include <foundry/ui/options/GameOptions.hpp>
+#include <foundry/ui/options/SharedPages.hpp>
 #include <foundry/ui/screens/OptionsMenuScene.hpp>
 
 #include <algorithm>
@@ -94,6 +95,11 @@ namespace foundry::ui::screens
         visit(std::move(path)),
         indices(std::move(order))
     {
+        if (visit->Menu == OptionMenus::Pause && visit->ID == options::pages::Display.ID)
+        {
+            SetWorldPreview(visit->PreviewOpen);
+            visit->PreviewOpen = true;
+        }
     }
 
     void OptionPageScene::Prepare(FrontEnd& frontEnd)
@@ -231,6 +237,8 @@ namespace foundry::ui::screens
         if (visit->Navigator.GetPage() != definition)
         {
             visit->Focus.push_back(row);
+            if (visit->PreviewOpen)
+                SetWorldPreview(true);
             return Follow(Build(std::move(visit), 0));
         }
         return true;
@@ -247,8 +255,12 @@ namespace foundry::ui::screens
         {
             const auto selection = visit->Focus.back();
             visit->Focus.pop_back();
+            if (visit->PreviewOpen)
+                SetWorldPreview(true);
             return Follow(Build(std::move(visit), selection));
         }
+        if (visit->PreviewOpen)
+            SetWorldPreview(false);
         if (visit->Movie)
         {
             return frontEnd.Open("OptionsMenuXbox");

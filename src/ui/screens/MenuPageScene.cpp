@@ -1032,6 +1032,70 @@ namespace foundry::ui::screens
         return released ? std::min(OpenFrame + elapsedFrames, static_cast<float>(LastFrame)) : std::min(elapsedFrames, static_cast<float>(OpenFrame));
     }
 
+    void MenuPageScene::SetWorldPreview(bool hold) noexcept
+    {
+        preview = hold ? Preview::Hold : Preview::Transition;
+    }
+
+    float MenuPageScene::ArrangePreview(float left, float right)
+    {
+        constexpr float Duration = 350.f;     ///< Milliseconds on the menu clock.
+        constexpr float Start = 0.045f;       ///< Left edge relative to the entire viewport.
+        constexpr float End = 0.53f;          ///< Right edge relative to the entire viewport.
+        constexpr float CurtainAlpha = 0.97f; ///< Contrast over a bright world.
+        constexpr float MinimumSpan = 190.f;  ///< Room for a progress meter and a scrolling caption.
+        NodeTree& tree = GetNodes();
+        const float half = tree.Slot(tree.Parent(page)).Width;
+        if (half <= 0.f)
+            return 0.f;
+
+        const float progress = std::min(1.f, played / Duration);
+        const float ramp = released ? 1.f - progress : progress;
+        const float t = preview == Preview::Hold ? 1.f : ramp;
+        const float open = t * t * (3.f - 2.f * t);
+        const float inset = half - Stage.X * 0.5f;
+        const float edge = std::lerp(left, Start * 2.f * half - inset, open);
+        const float shift = (End * 2.f * half - inset - right) * open;
+        const float span = right + shift - edge;
+        const auto window = tree.Parent(rulers.front().Holder);
+        const auto line = Ruler(RulerType::Line);
+        const float margin = right - Stage.X * 0.5f + line.GetRailBack() - line.GetRailEdge();
+        const float room = half - margin;
+        const float padding = 2.f * line.ContentInset + tree.GetLayout(rowsView).Margin.Left - SelectorInset;
+        const float scale = std::max(0.01f, std::min(tree.GetSurface().UIScale, room / (ValueBoxWidth + padding)));
+        // The box ends the same distance from the right edge as it starts from
+        // the inside of the rail. Leave the value column there as the view opens.
+        const float arm = padding - line.ContentInset;
+        const float width = std::max(MinimumSpan, (room - shift) / scale - 2.f * arm);
+        if (tree.GetLayout(window).Margin.Left == edge && tree.GetLayout(window).Width.Value == span &&
+            (rows.empty() || tree.GetLayout(rows.front().Strip).Width.Value == width))
+            return open;
+
+        auto& layout = tree.EditLayout(window);
+        layout.Margin.Left = edge;
+        layout.Width = Length::Fixed(span);
+        tree.EditLayout(page).Margin.Left = margin + shift;
+        tree.Edit<CanvasScaler>(page)->Reference.X = 2.f * arm + width;
+        for (const auto& ruler : rulers)
+        {
+            const auto sheet = tree.Find(tree.FirstChild(ruler.Holder), "curtain");
+            tree.Edit<Fill>(sheet)->Tint[3] = std::lerp(line.Curtain[3], CurtainAlpha, open);
+        }
+
+        // Only the space between the two fields contracts. Both hit testing and the
+        // reveal markers use the same boxes as the scrolling text and the selector.
+        if (selector)
+            tree.Edit<ButtonSelector>(selector)->BoxWidth = width;
+        for (const auto& row : rows)
+        {
+            tree.EditLayout(row.Node).Width = Length::Fixed(width - SelectorInset);
+            tree.EditLayout(row.Clip).Width = Length::Fixed(width - 2.f * ValueInset);
+            tree.EditLayout(row.Right).Width = Length::Fixed(width - 2.f * ValueInset);
+            tree.EditLayout(row.Strip).Width = Length::Fixed(width);
+        }
+        return open;
+    }
+
     void MenuPageScene::ShowRulers()
     {
         const float frame = GetMainFrame();
@@ -1043,9 +1107,10 @@ namespace foundry::ui::screens
         const float u = frame - whole;
         const std::array<Point, 2> moved = { from.RollingBar + (to.RollingBar - from.RollingBar) * u - rest.RollingBar, from.Line + (to.Line - from.Line) * u - rest.Line };
         NodeTree& tree = GetNodes();
+        const float open = preview == Preview::None ? 0.f : ArrangePreview(rest.RollingBar.X - rulers.front().Across, rest.Line.X - rulers.back().Across);
         for (std::size_t index = 0; index < rulers.size(); index++)
         {
-            const Point translation = { rulers[index].Across + moved[index].X, moved[index].Y };
+            const Point translation = { rulers[index].Across + moved[index].X * (1.f - open), moved[index].Y };
             if (tree.GetTransform(rulers[index].Holder).Translation != translation)
             {
                 tree.EditTransform(rulers[index].Holder).Translation = translation;
@@ -1053,7 +1118,7 @@ namespace foundry::ui::screens
         }
         // Main moves the logo, TextAnim and the prompts across with the ruler_ line 2, each
         // within a few units of it.
-        const Point carried = { moved[1].X, 0.f };
+        const Point carried = { std::max(moved[1].X, moved[1].X * (1.f - open)), 0.f };
         if (tree.GetTransform(page).Translation != carried)
         {
             tree.EditTransform(page).Translation = carried;
@@ -1268,8 +1333,8 @@ namespace foundry::ui::screens
         const float labelWidth = tree.Measured(row.Caption).X + prefix;
         const float valueWidth = row.Meter && tree.GetTransform(row.Meter).Visible ? tree.GetLayout(row.Meter).Width.Value : tree.Measured(row.Value).X;
         const float width = tree.GetLayout(row.Clip).Width.Value;
-        const float usable = (width - (valueWidth > 0.f ? ValueGap : 0.f)) / (1.f + HighlightScale);
-        const float left = std::max(usable - valueWidth, std::min(labelWidth, usable * 0.58f));
+        const float usable = (width - (valueWidth > 0.f ? ValueGap : 0.f)) / highlight.Scale.X;
+        const float left = std::max(usable - valueWidth, std::min(labelWidth, usable * 0.5f));
         const float right = usable - std::min(left, labelWidth);
         const auto field = [&](NodeID box, NodeID text, float measured, float space, bool trailing)
         {

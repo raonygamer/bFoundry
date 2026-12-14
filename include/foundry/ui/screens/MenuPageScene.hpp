@@ -365,6 +365,11 @@ namespace foundry::ui::screens
         /// @param adjustable Whether a click on the value can step it in either direction.
         void SetValue(std::size_t index, std::string value, bool available, bool adjustable = false);
 
+        /// Opens the view of the paused world or keeps it open across a page transition.
+        ///
+        /// @param hold True when arriving from or leaving for another preview page.
+        void SetWorldPreview(bool hold) noexcept;
+
         /// Shows an action's progress in its value column.
         /// @param index Display row.
         /// @param fraction Completed share, negative to restore the value caption.
@@ -423,6 +428,13 @@ namespace foundry::ui::screens
         bool SetFont();
         /// The rulers where Main's frame puts them, and the logo, rows and prompts with the ruler_ line 2.
         void ShowRulers();
+
+        /// Lays out a two-column page around the widened opening between its rulers.
+        ///
+        /// @param left Resting left edge of the opening in stage units.
+        /// @param right Resting right edge in stage units.
+        /// @return Fraction of the transition to a live world preview.
+        float ArrangePreview(float left, float right);
         /// Advances button clips and the selector scan to their next stops.
         ///
         /// @param frames Elapsed movie frames, including fractions.
@@ -525,7 +537,16 @@ namespace foundry::ui::screens
         /// Optional title text beneath the logo.
         Heading title;
         MenuRulers rulerMotion; ///< Source timeline for the ruler movement.
-        bool markersTraceTitle; ///< Whether marker bounds include the title flash.
+        /// Motion of the aperture on pages with a live preview.
+        enum class Preview : std::uint8_t
+        {
+            None,       ///< Ordinary movie layout.
+            Transition, ///< Widen on entry and narrow on return.
+            Hold        ///< Keep the view stable as the page changes.
+        };
+
+        Preview preview = Preview::None; ///< Current movement of the preview window.
+        bool markersTraceTitle;          ///< Whether marker bounds include the title flash.
         /// Milliseconds of the movie played since it opened, or since it was let go.
         float played = 0.f;
         /// TextAnim's frame, which plays on from the page's start, let go or not.
