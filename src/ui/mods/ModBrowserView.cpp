@@ -25,7 +25,8 @@ namespace foundry::ui::mods
         using screens::ShadedFromARGB;
 
         constexpr float ActionWidth = 180.f;                   ///< Clickable extent of a highlighted command.
-        constexpr float HeadingHeight = 67.f;                  ///< Space above the first mod and its description.
+        constexpr float HeadingGap = 6.f;                      ///< Clearance below the title and page counter.
+        constexpr float HeadingHeight = 67.f + HeadingGap;     ///< Space above the first mod and its description.
         constexpr float RowHeight = 25.f;                      ///< List row pitch.
         constexpr float PromptPitch = 22.f;                    ///< Footer spacing shared with the options pages.
         constexpr float LineHeight = 20.f;                     ///< Spacing in the details pane.
@@ -148,10 +149,11 @@ namespace foundry::ui::mods
     {
         const NodeID root = tree.GetRoot();
         *tree.Edit<CanvasScaler>(root) = { .Reference = screens::Stage, .FollowsUIScale = false };
-        tree.Add<Fill>(tree.Create(root, "backdrop"), Fill{ .Tint = screens::Ruler(RulerType::Line).Curtain });
+        const auto ruler = screens::Ruler(RulerType::Line);
+        tree.Add<Fill>(tree.Create(root, "backdrop"), Fill{ .Tint = ruler.Curtain });
 
         const NodeID content = tree.Create(root, "browser");
-        tree.EditLayout(content).Padding = { 44.f, 34.f, 44.f, 26.f };
+        tree.EditLayout(content).Padding = { ruler.ContentInset, 22.f, ruler.ContentInset, 6.f };
         constexpr float MinHeight = HeadingHeight + Lines * LineHeight + 5.f * PromptPitch + 16.f;
         tree.Add<CanvasScaler>(content, CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { 560.f, MinHeight } });
         const NodeID columns = tree.Create(content, "columns");
@@ -159,6 +161,7 @@ namespace foundry::ui::mods
         const NodeID left = tree.Create(columns, "installed");
         tree.Add<Stack>(left, Stack{});
         const NodeID header = Slot(tree, left, "header", HeadingHeight);
+        tree.EditLayout(header).Padding.Bottom = HeadingGap;
         const NodeID title = Label(tree, header, 30.f, Shaded);
         auto& heading = *tree.Edit<Text>(title);
         heading.Value = Caption("MODS");
