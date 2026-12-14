@@ -5,6 +5,7 @@
 #include <foundry/ui/FrontEndPageRegistry.hpp>
 #include <foundry/ui/PageEvents.hpp>
 #include <foundry/ui/options/NativeOption.hpp>
+#include <foundry/ui/screens/OptionsMenuScene.hpp>
 #include <foundry/ui/screens/PressStartScene.hpp>
 
 namespace foundry::ui::screens
@@ -113,7 +114,8 @@ namespace foundry::ui::screens
         case FilmPage::Player:
             return NativeOption::Queue("TriggerFMVDone", complete ? 1 : 0);
         case FilmPage::Credits:
-            return frontEnd.Open(complete ? "OptionsMenu" : "OptionsMenuXbox");
+            // Only OptionsMenuXbox is on disc, including when the credits finish naturally.
+            return frontEnd.Open(OptionsMenuScene::Movie);
         }
         return false;
     }

@@ -12,6 +12,22 @@ namespace foundry::ui::screens
 {
     class MenuPageScene;
 
+    /// Reports each transition of the start prompt once, after the game accepts it.
+    class StartPromptChanged final : public events::EventOf<StartPromptChanged>
+    {
+    public:
+        static constexpr std::string_view Name = "foundry.menu.start-prompt"; ///< Event bus key.
+
+        /// Current input phase of the start prompt.
+        enum class Stage
+        {
+            Listening,      ///< Player selection is active.
+            CheckingProfile ///< The player confirmed and the game started its profile check.
+        };
+
+        Stage Current = Stage::Listening; ///< Phase just entered.
+    };
+
     /// Reports a change of selection after keyboard, controller or pointer navigation.
     class MenuFocusChanged final : public events::EventOf<MenuFocusChanged>
     {

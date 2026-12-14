@@ -23,6 +23,7 @@ Use [the movie checklist](page-coverage.md) to find each page's name. Subscribe 
 | --- | --- |
 | [PageSceneMade](../include/foundry/ui/FrontEndPageRegistry.hpp) | Before the scene joins its level. Edit its initial nodes. |
 | [PageSceneOpened](../include/foundry/ui/PageEvents.hpp) | After page preparation or overlay installation. The scene now has the values supplied by the game. |
+| [StartPromptChanged](../include/foundry/ui/screens/MenuEvents.hpp) | Once when player selection opens and again when Confirm starts the profile check. |
 | [MenuFocusChanged](../include/foundry/ui/screens/MenuEvents.hpp) | A player gesture moved to a different row. Read the previous and new display indices. |
 | [MenuCommand](../include/foundry/ui/screens/MenuEvents.hpp) | Before the standard menu handles a direction, Confirm, Back or a footer click. Set Consumed to handle it yourself. Row is empty on reports. |
 | [MenuActionFinished](../include/foundry/ui/screens/MenuEvents.hpp) | After the default Confirm or Back handler. Inspect Accepted and the destination before BLACK follows it. Custom handlers and consumed inputs skip this event. |
@@ -303,4 +304,4 @@ A reloadable mod may start after OptionCatalogBuilding has fired. Register its M
 
 ## Without Apt
 
-Hooking `aptLoadMovie` to load the empty movie in a page's place is accepted while some pages are still movies. Once every page is native, Apt is not started at all, and the scenes hold the page control and the film player themselves.
+The registry currently uses the game’s empty movie for native pages. Shared movie slots, gameplay indicators and script-originated confirmations still use Apt. The [coverage table](page-coverage.md) distinguishes these from the navigable pages.

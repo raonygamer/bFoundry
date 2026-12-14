@@ -5,6 +5,7 @@
 #include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
+#include <foundry/Runtime.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/interface/MenuTiming.hpp>
@@ -16,6 +17,7 @@
 #include <foundry/ui/scene/components/Image.hpp>
 #include <foundry/ui/scene/components/Stack.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
+#include <foundry/ui/screens/MenuEvents.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -459,6 +461,8 @@ namespace foundry::ui::screens
             }
             listening = true;
             black::FrontEnd::ListenForPlayer(zero);
+            StartPromptChanged listeningEvent;
+            GetRuntime().GetEvents().Publish(listeningEvent);
             Logger::Info("ui: PressStart: listening");
             return;
         }
@@ -474,6 +478,9 @@ namespace foundry::ui::screens
         started = true;
         Play(black::FrontEnd::Sound::Proceed);
         black::FrontEnd::StartBootCheckProfile(zero);
+        StartPromptChanged startedEvent;
+        startedEvent.Current = StartPromptChanged::Stage::CheckingProfile;
+        GetRuntime().GetEvents().Publish(startedEvent);
         Logger::Info("ui: PressStart: started");
     }
 
