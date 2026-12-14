@@ -151,7 +151,7 @@ namespace foundry::debug::http
 
     bool Command::ReadOnly() const
     {
-        return Name == "status" || Name == "breakpoints" || Name == "threads" || Name == "snapshot" || Name == "code" || Name == "memory" ||
+        return Name == "functions" || Name == "function" || Name == "status" || Name == "breakpoints" || Name == "threads" || Name == "snapshot" || Name == "code" || Name == "memory" ||
                Name == "system" || Name == "blocks" || Name == "rules" || Name == "physics" || Name == "mission" || Name == "scene" || Name == "missions" || Name == "films" ||
                Name == "enemies" || Name == "spawns" || Name == "settings" || Name == "hooks" || Name == "pages";
     }
@@ -185,6 +185,10 @@ namespace foundry::debug::http
                 return result.Data->Encode();
             }
             return Physics(trace.GetStep(Arguments.contains("ago") ? Number("ago") : 0));
+        }
+        if (Name == "functions" || Name == "function" || Name == "emitfunction" || Name == "invalidatefunction")
+        {
+            return Functions();
         }
         if (Name == "code")
         {

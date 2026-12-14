@@ -157,6 +157,21 @@ namespace foundry
         return found;
     }
 
+    std::vector<std::pair<bjit::guest::Address, std::string>> GSymbolTable::Functions() const
+    {
+        std::vector<std::pair<bjit::guest::Address, std::string>> functions;
+        std::shared_lock lock(index->Mutex);
+        for (const auto& [address, entry] : index->ByAddress)
+        {
+            // Release removes both indexes under an exclusive lock before deleting the symbol.
+            if (!entry.Held.expired() && entry.Symbol->GetKind() == SymbolKind::Function)
+            {
+                functions.emplace_back(address, entry.Symbol->GetName());
+            }
+        }
+        return functions;
+    }
+
     std::shared_ptr<GSymbol> GSymbolTable::At(bjit::guest::Address address) const
     {
         std::shared_ptr<GSymbol> found = nullptr;

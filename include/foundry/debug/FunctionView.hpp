@@ -1,0 +1,75 @@
+#pragma once
+
+#include <foundry/debug/FunctionIndex.hpp>
+
+namespace foundry::debug
+{
+    /// One step actually taken by the translator or a current hook registration.
+    struct CodeAnnotation
+    {
+        std::string_view Stage; ///< Stable display key.
+        std::string Text;       ///< Replacement or explanation.
+    };
+
+    /// One host instruction in the selected emission range.
+    struct HostLine
+    {
+        std::uintptr_t Address; ///< Current host instruction address.
+        std::string Text;       ///< AMD64 Intel syntax.
+    };
+
+    /// A guest instruction and its link into a cached translation.
+    struct GuestLine
+    {
+        bjit::guest::Address Address = 0;  ///< Guest instruction pointer.
+        std::string Text;                  ///< Original i386 Intel syntax.
+        std::string Bytes;                 ///< Hexadecimal input for signature search.
+        bjit::guest::Address Target = 0;   ///< Followable direct call or jump.
+        bjit::guest::Address Block = 0;    ///< Active translation entry, zero when absent.
+        bjit::guest::Address Owner = 0;    ///< Guest instruction owning the emitted code, including multi-instruction rules.
+        std::vector<CodeAnnotation> Notes; ///< All applicable layers.
+        std::vector<HostLine> Host;        ///< Disassembly for this owner only.
+        bool Bypass = false;               ///< Original code behind a host binding.
+        bool Debug = false;                ///< Probes were active at translation.
+        bool T1 = false;                   ///< T1 was enabled.
+        bool T2 = false;                   ///< T2 was enabled.
+    };
+
+    /// A bounded control-flow walk from one guest entry. Calls are links, never followed implicitly.
+    class FOUNDRY_API FunctionView
+    {
+    public:
+        /// Explicit work requested when taking the snapshot.
+        enum class Action
+        {
+            Inspect,    ///< Do not modify the cache.
+            Emit,       ///< Translate missing reachable blocks without executing them.
+            Invalidate, ///< Retire active entries in the walk.
+        };
+
+        /// @param machine Guest whose code cache to inspect.
+        /// @param index Current loaded image snapshot.
+        /// @param entry Start of the selected function.
+        /// @param action Cache operation, performed only for explicit requests.
+        /// @param original Prefer a cached CallOriginal translation.
+        FunctionView(bjit::guest::Machine& machine, const FunctionIndex& index, bjit::guest::Address entry, Action action, bool original);
+
+        std::vector<GuestLine> Lines; ///< Rows in ascending guest address order.
+        std::string Error;            ///< Failure diagnostic, empty on success.
+        std::size_t Changed = 0;      ///< Entries emitted or retired.
+        bool Limited = false;         ///< The walk reached its inspection budget.
+        bool Indirect = false;        ///< An indirect jump has no statically known destination.
+
+    private:
+        /// Adds direct branch destinations to a work list and decodes fallthrough paths.
+        /// @param index Loaded code and known entries.
+        /// @param entry Selected start.
+        void Walk(const FunctionIndex& index, bjit::guest::Address entry);
+
+        /// Maps a cached block onto visible guest instructions.
+        /// @param block Owned copy of the cached translation.
+        /// @param entry Dispatch entry.
+        /// @param bypass Whether this copy bypasses a function hook.
+        void Link(const bjit::guest::TranslationView& block, bjit::guest::Address entry, bool bypass);
+    };
+}

@@ -8,7 +8,9 @@
 #include <bjit/guest/Memory.hpp>
 
 #include <memory>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace bjit::guest
@@ -54,6 +56,9 @@ namespace foundry
         /// @param address Address in the active release.
         /// @return Shared symbol, or null for an unknown address.
         std::shared_ptr<GSymbol> At(bjit::guest::Address address) const;
+
+        /// @return Snapshot of the live callable names and guest addresses. Does not prolong mod ownership.
+        std::vector<std::pair<bjit::guest::Address, std::string>> Functions() const;
 
         /// Looks up a callable entry by name.
         ///

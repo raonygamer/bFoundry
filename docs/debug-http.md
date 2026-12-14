@@ -43,6 +43,8 @@ These operations run independently of title frames. The first system sample can 
 | `breakpoints` | Active instruction addresses and thread scopes, including points placed in the inspector |
 | `code` | `address`, optional `count` from 1 to 128. Decodes forward from a guest instruction. |
 | `memory` | `address`, optional `bytes` from 1 to 4096. Returns guest bytes in address order. |
+| `functions` | Optional `query` and zero-based `first`. Returns the total and up to 128 entries with address, name, evidence and current cache state. |
+| `function` | Guest `address`, optional `first` and `original`. Returns up to 64 linked guest rows with AMD64 output and translation decisions. |
 | `blocks` | Optional zero-based `first`. Returns up to 128 active translations and total count. The set can change between requests. |
 | `rules` | Current T1 and T2 flags, debugger lock, rule IDs, names, owners and states |
 | `physics` | Optional `ago`, zero for newest. Set `capture=true` for the full solver record described below. |
@@ -59,10 +61,25 @@ Every operation in this table requires `--debug-write`. A returned `ok` reports 
 | `breakpoint` | Guest `address`, boolean `enabled` and optional `thread`. Use the same scope to remove it. |
 | `rule` | `id` from `rules` and boolean `enabled` |
 | `magnum` | Both `t1` and `t2` booleans on an ordinary run |
+| `emitfunction` | Guest `address`. Emit reachable missing dispatch blocks without executing the guest. |
+| `invalidatefunction` | Guest `address`. Retire dispatch and CallOriginal entries in the selected function walk. |
 | `invalidate` | Existing block `entry` to retire |
 | `rebuild` | `confirm=true` on an ordinary run. Retires all cached translations. Old code remains allocated until exit. |
 
 Magnum and rule choices apply to new translations. Prefer invalidating one entry for repeated comparisons. An executing block can finish.
+
+### Function lookup and translation history
+
+```sh
+python3 tools/debug-client.py --port 8765 functions query=FrontEnd
+python3 tools/debug-client.py --port 8765 functions 'query=sig 55 8B EC ?'
+```
+
+Search accepts case-insensitive names, hexadecimal strings and libhat patterns prefixed with `sig `. Use `address` with the singular command to inspect an exact address. The index combines registered functions, the XBE entry, hook destinations and inferred relative call targets. Stripped code has no complete function table. Inferred targets can include data. A byte match can be inside an instruction. Check the code before requesting emission.
+
+The view follows direct branches and fallthrough, stopping at returns, known jump destinations belonging to other functions and unresolved indirect jumps. It leaves calls as links. `limited` indicates the 2048-instruction limit and blocks changes. `indirect` warns of unresolved branches. Cache operations affect only entries found by this walk. At most 128 missing blocks are emitted per request. Errors include the count already changed. Live gameplay can recompile a retired block immediately.
+
+Each row includes the guest address, bytes, disassembly, direct target if known, translation entry and emitted host instructions. For a multi-instruction rule, use `owner` to locate the first row of the shared emission. A zero block means there is no cached mapping. `original=true` prefers a cached CallOriginal block at a binding. A binding alone dispatches to the host. Snapshot flags and changes describe the code at emission time. Numbered hooks show current registration state. Linked host destinations can change after sampling.
 
 ## Frame-bound operations
 

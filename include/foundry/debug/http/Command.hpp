@@ -39,5 +39,7 @@ namespace foundry::debug::http
     private:
         /// @return Settings catalog or the outcome of one page interaction.
         JSON Options() const;
+        /// @return Function search results, linked disassembly or a cache operation result.
+        JSON Functions() const;
     };
 }

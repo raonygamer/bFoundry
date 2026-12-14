@@ -121,12 +121,15 @@ add_library(bFoundry SHARED
     src/debug/EnemyDirector.cpp
     src/debug/FilmControl.cpp
     src/debug/FreeCamera.cpp
+    src/debug/FunctionIndex.cpp
+    src/debug/FunctionView.cpp
     src/debug/HeapUsage.cpp
     src/debug/FlatUnit.cpp
     src/debug/LevelRegistry.cpp
     src/debug/Equipment.cpp
     src/debug/UnitDirector.cpp
     src/debug/MissionTools.cpp
+    src/debug/http/Functions.cpp
     src/debug/http/Host.cpp
     src/debug/http/Server.cpp
     src/debug/http/Title.cpp
