@@ -10,6 +10,7 @@ namespace foundry::fixes
         const black::PhysicsWorld& World; ///< Owner of the active list, gravity and rest limits.
         float Share;                      ///< Step length in console steps.
         bool CountRest;                   ///< Whether a console step has elapsed for sleeping.
+        bool SampleRest = true;           ///< Compare motion at consecutive rest checks. False replays the original per-update sampling.
 
         /// Reads the current solver timing on the title thread.
         ///

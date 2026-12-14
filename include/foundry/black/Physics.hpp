@@ -65,7 +65,7 @@ namespace black
         Vector3 InverseInertiaTail;          ///< Remaining entries in title order, ZZ, YY and YZ.
         std::uint32_t Flags;                 ///< Bit 2 includes the body in joint solving at 0x77593.
         Vector3 Impulse;                     ///< Change of motion including one step of gravity.
-        float ImpulseSquared;                ///< Previous weighted squared motion compared at 0x77EE4.
+        float ImpulseSquared;                ///< Previous weighted squared motion sample compared at 0x77EE4.
         Vector3 Motion;                      ///< Angular increment consumed by integration.
         std::uint32_t RestCount;             ///< Eligible steps accumulated below the motion threshold.
 

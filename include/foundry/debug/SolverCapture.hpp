@@ -47,6 +47,7 @@ namespace foundry::debug
         bool FrameTime;                                  ///< Whether to adapt the joint bounds.
         bool FiniteRotation = false;                     ///< Whether angular limit violations are solved along the rotation arc.
         bool Split = false;                              ///< Whether the solver corrected geometry independently of motion.
+        bool SampleRest = false;                         ///< Whether motion history advances at the rest counter cadence.
         bool CountRest;                                  ///< Whether integration counts this update toward rest.
         black::Vector4 Gravity;                          ///< Acceleration in world coordinates.
         black::Vector4 GravityStep;                      ///< Displacement already included in incoming impulses.

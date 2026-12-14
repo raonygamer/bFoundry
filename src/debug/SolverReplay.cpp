@@ -366,7 +366,7 @@ namespace foundry::debug
 
     void SolverReplay::Integrate(ReplayMetrics& metrics, float share, bool count)
     {
-        const fixes::BodyIntegrator integrator = { world, share, count };
+        const fixes::BodyIntegrator integrator = { world, share, count, recording.SampleRest };
         const double rate = 1. / world.Step;
         double mass = 0.;
         for (const auto& item : recording.Bodies)

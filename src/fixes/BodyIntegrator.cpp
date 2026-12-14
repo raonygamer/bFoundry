@@ -134,7 +134,10 @@ namespace foundry::fixes
         {
             body.RestCount = 0;
         }
-        body.ImpulseSquared = motion;
+        // A two-step contact oscillation can rise on every fourth sample. Compare
+        // consecutive checks, while still resetting immediately on any excursion.
+        if (CountRest || !SampleRest || motion >= World.RestLimit)
+            body.ImpulseSquared = motion;
         response = {};
         std::copy_n(World.GravityStep.begin(), body.Impulse.size(), body.Impulse.begin());
         body.Motion = {};

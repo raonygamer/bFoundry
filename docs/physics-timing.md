@@ -516,10 +516,22 @@ On the matched live handoff, peak turns in the first 250 ms were 13.41°, 3.13°
 
 The captured reference rows remained unchanged across 36,450 original and 45,660 frame-scaled comparisons. The offline tool replayed all 14 sampled updates across capture formats 1 to 3 with exact reference checks. It uses the recorded angular calculation for that check even when `--solver=split` requests the current math for a subsequent experiment.
 
+## Friction and sleeping
+
+Repeat the two-contact isolation using rows 20 and 22 from a matched uncapped handoff. Clear incoming motion, leave the surface separation in place and compare the 13-body centre. After ten passes the original rows generated 2.257 mm of upward motion with friction and 0.037 mm without it. The split rows generated exactly zero motion and zero spin in both cases, at both ten and 500 passes. They still applied direct pose recovery.
+
+As a positive control place the 0.8 m Checkerboard cube at (0, 0.4, 0). At `0x7DAB3` give it 2 m/s along X by setting its initial displacement to twice the world step. With the original materials the largest observed X positions were 10.75 cm at console timing, 10.75 cm at 30 FPS with the fixes, 13.03 cm at 120 FPS and 13.80 cm uncapped. At 120 FPS with both friction coefficients cleared on the cube's contacts, the last active sample was at 1.223 m and still moving at 1.63 m/s. Console timing with the same change also retired the moving cube, at 1.214 m and 1.62 m/s. The test does not justify changing the retail threshold. A residual difference in sliding distance remains across step sizes.
+
+### Why a stationary cube stayed awake
+
+Capture the body before and after integration at `0x75696` and `0x7569D`. Record the step, threshold, weighted squared motion at body +0x9C, rest counter at +0xAC, and whether this update advances the rest clock. At `0x7C8D8` the active-list pass compares the counter with the world limit of 20. On the 4 m drop with a fixed 120 Hz clock one run reached 20 in 1.275 s and another stalled at four for the full 4.4 s. After 0.8 s the latter had no threshold resets. Its maximum linear speed was 0.000047 m/s and the height error was below 0.003 mm.
+
+The remaining motion alternated between two small values. The counter advanced once per four updates but compared the motion with the immediately preceding update. In two of the four possible phases every check saw an increase. Replaying the same 528 samples in those phases gave final counts of four and six. Comparing successive **rest samples** instead reached 20 in every phase, between 1.56 and 1.78 s. The [integrator](../src/fixes/BodyIntegrator.cpp) now retains the comparison value until that same boundary. Excess motion still resets the counter and refreshes history immediately, even between samples. The existing squared rescale keeps both samples in the same units.
+
+Four new in-game drops at fixed 120 Hz all reached 20 in 1.56–1.62 s. The observed height error stayed below 0.003 mm after 0.8 s. Separate 30 FPS and uncapped runs took 1.83 and 1.73 s. These are measurements of an isolated cube. A chain must also satisfy the title's connected-body activity checks.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.
 - Check the angular recovery on additional campaign animations, especially simultaneous contacts with walls and stairs.
-- For the rebound, test whether friction can respond to physical slip independently of overlap correction. Use the two-row case first, then keep all joints active and follow the contacts downstream of joints 1 and 6. Check the full arc, anchor separation, penetration, sliding and rest together.
 - For the slide, follow the movement vector from `0x1CC6AB` into the character sweep. Capture the requested displacement, contact normal, remaining distance and tangent after each hit, starting with the uninterrupted wall. Repeat at the ±3° seam and on the upper stair edge. A change to collision resolution must preserve free walking and avoid opening the blocked corner.
-- For settling, compare the per-body counter at ESI + 0xAC with the sequence of over-limit resets and previous-motion comparisons. Verify that any proposed change preserves the cube's rest height and releases the body when it should.

@@ -29,6 +29,7 @@ namespace foundry::debug
         Seconds = world.Step;
         Share = timing.Share;
         CountRest = timing.CountRest;
+        SampleRest = timing.SampleRest;
         FrameTime = fixes::BodyIntegrator::HasFrameTime(world);
         Split = FrameTime;
         FiniteRotation = Split;

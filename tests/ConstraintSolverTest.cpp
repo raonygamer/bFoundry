@@ -212,6 +212,32 @@ namespace
         Check(body.RestCount == 0, "reset at threshold");
     }
 
+    /// A two-update oscillation must be able to sleep at every phase of a four-update interval.
+    void CheckRestSampling()
+    {
+        black::PhysicsWorld world = {};
+        world.RestSteps = 20;
+        world.RestLimit = 1.f;
+        black::BodyProperties properties = {};
+        properties.LinearLimit = 4.f;
+        for (unsigned phase = 0; phase < 4; ++phase)
+        {
+            black::PhysicsBody body = {};
+            black::BodyResponse response = {};
+            body.Orientation[3] = 1.f;
+            for (unsigned i = 0; i < 84; ++i)
+            {
+                body.Linear[0] = i % 2 ? 0.25f : 0.125f;
+                const foundry::fixes::BodyIntegrator step = { world, 0.25f, i % 4 == phase };
+                step.Integrate(body, response, properties);
+            }
+            Check(body.RestCount == 20, "sleep independent of contact phase");
+            body.Linear[0] = 1.f;
+            foundry::fixes::BodyIntegrator{ world, 0.25f, false }.Integrate(body, response, properties);
+            Check(body.RestCount == 0 && body.ImpulseSquared == 1.f, "immediate wake between samples");
+        }
+    }
+
     /// @param id Index of a unit body with no initial motion.
     /// @return An active body with identity orientation and unit inertia.
     black::PhysicsBody JointBody(std::uint32_t id)
@@ -266,12 +292,15 @@ namespace
         sample.Contacts.emplace_back(39, 11, point);
         sample.Split = true;
         sample.FiniteRotation = true;
+        sample.SampleRest = true;
         auto input = nlohmann::json::parse(sample.Encode().dump());
         const auto copy = SolverCapture::Decode(input);
         Check(input == copy.Encode() && copy.Contacts.size() == 2 && copy.Bodies.size() == 2, "lossless capture");
         Check(std::signbit(copy.Bodies.front().Solved.Rotation[1]), "signed response");
         Check(copy.Bodies.front().Properties.LinearDamping == sample.Bodies.front().Properties.LinearDamping, "damping precision");
-        Check(copy.Split && copy.FiniteRotation, "split solver captured");
+        Check(copy.Split && copy.FiniteRotation && copy.SampleRest, "split solver captured");
+        input.erase("sample_rest");
+        Check(!SolverCapture::Decode(input).SampleRest, "legacy per-update rest history");
         input["version"] = 2u;
         input.erase("finite_rotation");
         const auto prior = SolverCapture::Decode(input);
@@ -415,6 +444,34 @@ namespace
         black::BodyResponse result = {};
         SolveSplitConstraints(&result, { &row, 1 }, {}, {}, 10);
         Check(result.Position == black::Vector4{} && result.Linear == black::Vector4{}, "no impulse while closing free space");
+    }
+
+    /// Tangential response depends on physical slip and loading, independent of the existing overlap.
+    void CheckSplitFriction()
+    {
+        using namespace foundry::fixes;
+        auto a = JointBody(0);
+        auto b = JointBody(1);
+        b.Flags = 0;
+        black::PhysicsContact contact = {};
+        contact.Normal[1] = contact.Tangent[0] = contact.Bitangent[2] = 1.f;
+        contact.StaticFriction = 0.5f;
+        contact.SlidingFriction = 0.25f;
+        contact.Relative = { 1.f, 0.25f, 0.f };
+        const auto solve = [&](float overlap)
+        {
+            contact.PointB[1] = overlap;
+            auto row = PrepareContact(contact, a, b, 1.f);
+            black::BodyResponse result = {};
+            SolveSplitConstraints(&result, { &row, 1 }, {}, {}, 10);
+            return result;
+        };
+        const auto touching = solve(0.f);
+        const auto overlapping = solve(0.125f);
+        Check(touching.Linear[0] > 0.f && touching.Linear[0] == touching.Linear[1] * contact.SlidingFriction, "sliding response to physical motion");
+        Check(touching.Linear == overlapping.Linear && touching.Position[1] < overlapping.Position[1], "overlap does not increase friction");
+        contact.StaticFriction = contact.SlidingFriction = 0.f;
+        Check(solve(0.125f).Linear[0] == 0.f, "no tangential response without friction");
     }
 
     /// Existing anchor and twist errors must use the pose accumulators in either body order.
@@ -623,6 +680,7 @@ int main()
     CheckCapture();
     CheckReplay();
     CheckSplitContact();
+    CheckSplitFriction();
     CheckSplitJoint();
     CheckFoldedJoints();
     CheckFreeRotation();
@@ -635,4 +693,5 @@ int main()
     CheckRotation();
     CheckIntegration();
     CheckSleep();
+    CheckRestSampling();
 }

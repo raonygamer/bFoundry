@@ -151,6 +151,7 @@ namespace foundry::debug
             { "share", Share },
             { "frame_time", FrameTime },
             { "count_rest", CountRest },
+            { "sample_rest", SampleRest },
             { "gravity", Gravity },
             { "gravity_step", GravityStep },
             { "rest_limit", RestLimit },
@@ -238,6 +239,7 @@ namespace foundry::debug
         result.FiniteRotation = version >= 3 && data.at("finite_rotation").get<bool>();
         Require(!result.FiniteRotation || result.Split, "finite_rotation");
         result.CountRest = data.at("count_rest").get<bool>();
+        result.SampleRest = version >= 3 && data.value("sample_rest", false);
         result.Gravity = Vector<4>(data, "gravity");
         result.GravityStep = Vector<4>(data, "gravity_step");
         result.RestLimit = Scalar(data.at("rest_limit"), "rest_limit");
