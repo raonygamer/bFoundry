@@ -5,6 +5,7 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/ui/MenuFont.hpp>
+#include <foundry/ui/scene/Animation.hpp>
 #include <foundry/ui/scene/CanvasScaler.hpp>
 #include <foundry/ui/scene/Navigation.hpp>
 #include <foundry/ui/scene/blueprints/ButtonPromptBlueprint.hpp>
@@ -234,37 +235,21 @@ namespace foundry::ui::screens
         /// The box reaches this far above the title's text.
         constexpr float TitleFlashOver = 5.f;
         constexpr float FlashSquareWidth = 8.f; ///< Unscaled width of common's Square stretched to the box height.
-        /// Authored left endpoint for mapping the square movement.
-        constexpr float FlashBoxFrom = -0.6f;
-        constexpr float FlashBoxTo = 299.4f; ///< Authored right endpoint for mapping the square movement.
         /// Held alpha keys for the white title backdrop.
         constexpr std::array<float, 21> FlashBoxOpacity = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0x0E / 255.f, 0x3D / 255.f, 0x89 / 255.f, 0xF5 / 255.f, 0.f, 1.f, 0.f, 0xB2 / 255.f, 0x94 / 255.f, 0x76 / 255.f, 0x59 / 255.f, 0x3B / 255.f, 0x1D / 255.f, 0.f };
 
-        /// One sample of a travelling square over the heading.
+        /// A travelling square in a heading flash.
         struct FlashSquare
         {
-            float Across, ///< Centre along the flash in movie units.
-                Width,    ///< Multiplier on the base width.
-                Opacity;  ///< Alpha held for this sample.
+            float Start;   ///< Initial centre measured from the leading edge of the wipe.
+            float Opacity; ///< Alpha held until the stroke disappears.
         };
 
-        /// Five staggered title strokes.
-        ///
-        /// @note Ch24 shows them over frames 0 through 10, one new square per frame. They start faint, widen to
-        ///       four times their size as they slow, and vanish by frame 11.
-        constexpr std::array<std::array<FlashSquare, 5>, 11> FlashSquares = { {
-            { { { 1.3f, 1.f, 1.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } } },
-            { { { 54.9f, 1.57f, 1.f }, { 7.3f, 1.f, 0xB2 / 255.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } } },
-            { { { 102.8f, 2.08f, 1.f }, { 58.5f, 1.63f, 1.f }, { 21.3f, 1.f, 0x7F / 255.f }, { 0.f, 1.f, 0.f }, { 0.f, 1.f, 0.f } } },
-            { { { 145.1f, 2.53f, 1.f }, { 103.7f, 2.185f, 1.f }, { 67.7f, 1.703f, 1.f }, { 32.3f, 1.f, 0x4C / 255.f }, { 0.f, 1.f, 0.f } } },
-            { { { 181.8f, 2.92f, 1.f }, { 142.9f, 2.667f, 1.f }, { 107.9f, 2.312f, 1.f }, { 73.4f, 1.796f, 1.f }, { 42.3f, 1.f, 0x19 / 255.f } } },
-            { { { 212.9f, 3.25f, 1.f }, { 176.f, 3.074f, 1.f }, { 141.9f, 2.828f, 1.f }, { 108.2f, 2.469f, 1.f }, { 76.8f, 1.917f, 1.f } } },
-            { { { 238.2f, 3.52f, 1.f }, { 203.1f, 3.407f, 1.f }, { 169.9f, 3.25f, 1.f }, { 136.7f, 3.02f, 1.f }, { 105.1f, 2.667f, 1.f } } },
-            { { { 257.9f, 3.73f, 1.f }, { 224.2f, 3.667f, 1.f }, { 191.4f, 3.578f, 1.f }, { 158.9f, 3.449f, 1.f }, { 127.1f, 3.25f, 1.f } } },
-            { { { 272.f, 3.88f, 1.f }, { 239.2f, 3.852f, 1.f }, { 206.9f, 3.812f, 1.f }, { 174.6f, 3.755f, 1.f }, { 142.8f, 3.667f, 1.f } } },
-            { { { 280.5f, 3.97f, 1.f }, { 248.3f, 3.963f, 1.f }, { 216.2f, 3.953f, 1.f }, { 184.1f, 3.939f, 1.f }, { 152.1f, 3.917f, 1.f } } },
-            { { { 283.3f, 4.f, 1.f }, { 251.3f, 4.f, 1.f }, { 219.3f, 4.f, 1.f }, { 187.3f, 4.f, 1.f }, { 155.3f, 4.f, 1.f } } },
-        } };
+        /// @note Options ch24 and ResultsScreen ch48 add a square each frame. Each placement
+        ///       sets its alpha once. Subsequent keys move and stretch it without changing that alpha.
+        constexpr FlashSquare FlashSquares[] = {
+            { 1.9f, 1.f }, { 7.9f, 0xB2 / 255.f }, { 21.9f, 0x7F / 255.f }, { 32.9f, 0x4C / 255.f }, { 42.9f, 0x19 / 255.f }
+        };
 
         /// Samples a step sequence without interpolation.
         ///
@@ -615,7 +600,8 @@ namespace foundry::ui::screens
         const ButtonPromptBlueprint select = ButtonPromptBlueprint::Select({});
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
         const float fieldWidth = std::max({ rowsIndent - SelectorInset + boxWidth + (design.Values ? lineRuler.ContentInset : 0.f), design.Title ? design.TitleField.X : 0.f, design.Body ? rowsIndent + MessageField.X : 0.f });
-        tree.Add<CanvasScaler>(page, CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { lineRuler.ContentInset + fieldWidth, rowPitch } });
+        const bool report = design.TextAnim == MenuTextAnim::Report;
+        tree.Add<CanvasScaler>(page, CanvasScaler{ .Scaling = report ? CanvasScaler::Mode::FitContent : CanvasScaler::Mode::Bounded, .Reference = { lineRuler.ContentInset + fieldWidth, rowPitch } });
         const NodeID column = tree.Create(page, "column");
         tree.EditLayout(column).Padding.Left = lineRuler.ContentInset;
         tree.Add<Stack>(column, Stack{});
@@ -632,7 +618,7 @@ namespace foundry::ui::screens
         {
             const NodeID logoNode = Box(tree, menu, "logo", LogoSize * LogoScale);
             // A little in from the column; over a title, its letters where the title's start.
-            tree.EditLayout(logoNode).Margin.Left = design.Title || design.TextAnim == MenuTextAnim::Report ? FieldTextLeft - LogoLetters * LogoScale : LogoLeft;
+            tree.EditLayout(logoNode).Margin.Left = design.Title || report ? FieldTextLeft - LogoLetters * LogoScale : LogoLeft;
             if (const bjit::guest::Address logo = LogoTexture(); logo != 0)
             {
                 tree.Add<Image>(logoNode, Image{ .ID = logo, .UV = LogoUV, .Tint = Shaded });
@@ -675,7 +661,8 @@ namespace foundry::ui::screens
         // The rows' labels start where the prompts' do.
         rowsView = tree.Create(menu, "rows-view");
         Layout& viewLayout = tree.EditLayout(rowsView);
-        viewLayout.Margin = { rowsIndent, rowsGap, 0.f, rowPitch };
+        // Reports have a fixed sheet and use this empty viewport as space above the prompts.
+        viewLayout.Margin = { rowsIndent, report ? 0.f : rowsGap, 0.f, report ? SectionGap : rowPitch };
         // What scrolls: the selector, and over it the rows.
         rowsNode = tree.Create(rowsView, "rows");
         // On the focused row, the selector: from the page's edge, the ruler's rail's back,
@@ -1177,7 +1164,7 @@ namespace foundry::ui::screens
             {
                 tree.EditTransform(row.Clip) = transform;
             }
-            const float flash = since >= 0.f ? HeldAt(StripOpacity, since) : 0.f;
+            const float flash = RowFlashOpacity(since);
             if (tree.GetTransform(row.Strip).Opacity != flash)
             {
                 tree.EditTransform(row.Strip).Opacity = flash;
@@ -1355,7 +1342,7 @@ namespace foundry::ui::screens
         ShowHeading(title, text ? text->TitleShownAt : 0.f);
     }
 
-    void MenuPageScene::ShowHeading(const Heading& heading, float at)
+    void MenuPageScene::ShowHeading(const Heading& heading, float at, float lead)
     {
         if (!heading.Text)
         {
@@ -1368,6 +1355,17 @@ namespace foundry::ui::screens
         {
             tree.EditTransform(heading.Text).Opacity = opacity;
         }
+        ShowFlash(heading, since + lead);
+    }
+
+    float MenuPageScene::RowFlashOpacity(float since)
+    {
+        return since >= 0.f ? HeldAt(StripOpacity, since) : 0.f;
+    }
+
+    void MenuPageScene::ShowFlash(const Heading& heading, float since)
+    {
+        auto& tree = GetNodes();
         const bool flashing = since >= 0.f && since < TitleFlashFrames && tree.Slot(heading.Flash).Width > 0.f;
         if (tree.GetTransform(heading.Flash).Visible != flashing)
         {
@@ -1382,30 +1380,29 @@ namespace foundry::ui::screens
         {
             tree.EditTransform(heading.Box).Opacity = box;
         }
-        // The squares along the flash, as the clip has them along its box, gone past their
-        // last key.
-        const float width = tree.Slot(heading.Flash).Width;
-        const float whole = std::floor(since);
-        const auto index = static_cast<std::size_t>(whole);
-        const float u = since - whole;
-        for (std::size_t square = 0; square < heading.Squares.size(); square++)
+        // The five strokes finish side by side on frame 10. Fit their centres and widths
+        // to the same field so that a short caption keeps the separation between strokes.
+        constexpr float LastStrokeFrame = 10.f;
+        constexpr float FinalWidth = FlashSquareWidth * 4.f;
+        const float span = textAnim == MenuTextAnim::Report ? 320.f : 300.f;
+        const float fit = tree.Slot(heading.Flash).Width / span;
+        for (std::size_t square = 0; square < heading.Squares.size(); ++square)
         {
             Transform transform = tree.GetTransform(heading.Squares[square]);
-            if (index >= FlashSquares.size())
+            const float start = static_cast<float>(square);
+            if (since < start || since >= LastStrokeFrame + 1.f)
             {
                 transform.Opacity = 0.f;
             }
             else
             {
-                const FlashSquare& from = FlashSquares[index][square];
-                const FlashSquare& to = FlashSquares[std::min(index + 1, FlashSquares.size() - 1)][square];
-                // Moving on toward the next key only once shown.
-                const float toward = to.Opacity > 0.f && from.Opacity > 0.f ? u : 0.f;
-                const float centre = (from.Across + (to.Across - from.Across) * toward - FlashBoxFrom) / (FlashBoxTo - FlashBoxFrom) * width;
-                const float scale = from.Width + (to.Width - from.Width) * toward;
+                const auto& stroke = FlashSquares[square];
+                const float progress = Eased(Curve::EaseOut, (since - start) / (LastStrokeFrame - start));
+                const float finish = span - FinalWidth * (start + 0.5f);
+                const float centre = std::lerp(stroke.Start, finish, progress) * fit;
                 transform.Translation = { centre - FlashSquareWidth / 2.f, 0.f };
-                transform.Scale = { scale, 1.f };
-                transform.Opacity = from.Opacity;
+                transform.Scale = { std::lerp(1.f, 4.f, progress) * fit, 1.f };
+                transform.Opacity = stroke.Opacity;
             }
             if (tree.GetTransform(heading.Squares[square]) != transform)
             {

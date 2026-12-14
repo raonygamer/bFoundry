@@ -50,6 +50,8 @@ namespace foundry::ui::screens
         float At = 0.f;                             ///< Reveal frame.
         float Gap = 0.f;                            ///< Space above this line in stage units.
         bool Divider = false;                       ///< Horizontal rule below the line.
+        float FlashLead = 11.f;                     ///< Frames by which the standard results wipe precedes its caption.
+        float ValueLead = 0.f;                      ///< Frames by which the score starts before the caption on a results page.
     };
 
     /// Editable report after the game has formatted all values and before layout.
@@ -59,7 +61,7 @@ namespace foundry::ui::screens
 
         MissionReport Page = MissionReport::Results; ///< Source of the data.
         MenuLabel Title;                             ///< Level name or congratulations.
-        float TitleAt = 0.f;                         ///< Frame of the heading flash.
+        float TitleAt = 0.f;                         ///< Frame of the heading text.
         std::vector<ReportLine> Lines;               ///< Ordered rows. Prefix new IDs with the contributor's mod ID.
     };
 
@@ -87,12 +89,25 @@ namespace foundry::ui::screens
         void Prepare(black::FrontEnd& frontEnd) override;
 
     private:
-        /// Field group revealed together by the movie.
+        /// One row of ScoreNames and the associated, independently timed ScoreTotals field.
         struct Reveal
         {
-            scene::NodeID Field; ///< Row containing the label and value.
-            float At;            ///< First visible frame.
+            scene::NodeID Caption; ///< Label or outcome text.
+            scene::NodeID Value;   ///< Score aligned to the trailing edge, when present.
+            scene::NodeID Divider; ///< Rule extended under the outcome.
+            scene::NodeID Blink;   ///< Short flash on ResultsEasy.
+            Heading Wipe;          ///< Full flash on ResultsScreen and on the outcome.
+            float At = 0.f;        ///< First frame of the caption.
+            float FlashLead = 0.f; ///< Time between the first wipe stroke and text.
+            float ValueLead = 0.f; ///< Time from the score's entrance to the caption.
+            bool Outcome = false;  ///< Apply the mission status pulse.
+            bool Muted = false;    ///< Dim a non-applicable objective.
         };
+
+        /// Plays the caption, score, divider and flashes on their individual tracks.
+        /// @param row Score nodes and timing.
+        /// @param frame Fractional frame on the page clock.
+        void ShowResult(const Reveal& row, float frame);
 
         /// Configures the rulers and footer for the requested page.
         /// @param kind Original movie.
@@ -120,8 +135,10 @@ namespace foundry::ui::screens
 
         MissionReport pageKind;      ///< Movie this visit replaces.
         Heading heading;             ///< Title with its flash.
-        float headingAt = 0.f;       ///< First frame of the flash.
+        float headingAt = 0.f;       ///< First frame of the heading text.
         std::vector<Reveal> reveals; ///< Fields in reveal order.
-        std::size_t next = 0;        ///< First pending reveal.
+        scene::NodeID sheet;         ///< Measured score stack carrying the two tracing ticks.
+        float outcomeAt = 0.f;       ///< Impact of the outcome after mod edits.
+        float pulse = 0.f;           ///< Looping outcome intensity clock after impact.
     };
 }

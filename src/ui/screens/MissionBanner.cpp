@@ -16,6 +16,17 @@ namespace foundry::ui::screens
 {
     using namespace scene;
 
+    namespace
+    {
+        /// Two diminishing rebounds after the caption lands.
+        /// @param age Frames from impact, negative during the approach.
+        /// @return Extra scale above the resting size.
+        float Rebound(float age) noexcept
+        {
+            return 0.1f * std::max(0.f, 2.f - std::abs(age - 2.f)) + 0.05f * std::max(0.f, 2.f - std::abs(age - 6.f));
+        }
+    }
+
     MissionBanner::MissionBanner(NodeTree& tree, bool success) :
         complete(success)
     {
@@ -39,7 +50,7 @@ namespace foundry::ui::screens
         label = GameStringText(caption, complete ? "$FE_DEMOMISSIONCOMPLETE" : "$FE_MISSIONFAILED");
         if (complete)
         {
-            const auto logo = Box(tree, stage, "logo", { 128.f, 16.f });
+            logo = Box(tree, stage, "logo", { 128.f, 16.f });
             tree.EditLayout(logo).Align = { 0.5f, 0.75f };
             tree.Add<Image>(logo, Image{ .ID = TexturePage("core", 0), .UV = { 0.f, 0.f, 1.f, 0.125f }, .Tint = Shaded });
         }
@@ -83,7 +94,17 @@ namespace foundry::ui::screens
         const float weight = approach * approach;
         float scale = 4.f - 3.f * weight;
         float opacity = 0.1f + 0.9f * weight;
-        if (!complete)
+        if (complete)
+        {
+            // MissionComplete character 6 lands on frame 11. Its logo responds one frame later at half amplitude.
+            scale += Rebound(frame - impact);
+            const float echo = 1.f + 0.5f * Rebound(frame - impact - 1.f);
+            if (tree.GetTransform(logo).Scale.X != echo)
+            {
+                tree.EditTransform(logo).Scale = { echo, echo };
+            }
+        }
+        else
         {
             const float fade = std::min(frame / 29.f, (60.f - frame) / 13.f);
             tree.EditTransform(backdrop).Opacity = 0.6f * std::clamp(fade, 0.f, 1.f);
@@ -93,9 +114,7 @@ namespace foundry::ui::screens
             }
             if (frame > impact)
             {
-                const float pulse = frame - impact;
-                scale += 0.1f * std::max(0.f, 2.f - std::abs(pulse - 2.f));
-                scale += 0.05f * std::max(0.f, 2.f - std::abs(pulse - 6.f));
+                scale += Rebound(frame - impact);
                 opacity = std::clamp((78.f - frame) / 18.f, 0.f, 1.f);
             }
         }

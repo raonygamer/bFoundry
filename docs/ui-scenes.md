@@ -244,6 +244,7 @@ A `CanvasScaler` on a node starts a canvas: the node's children are laid out and
 | `Fixed` | `Reference` exactly, centred in the slot and fitted to it, letterboxed; UI SCALE leaves it as it is |
 | `Pixels` | One unit a pixel of the display |
 | `Bounded` | One parent unit at 100%, multiplied by UI SCALE up to the largest scale that fits `Reference` on both axes. Children can use all remaining space in the slot. Use inside a frame with display-relative units to scale its contents independently. |
+| `FitContent` | Like `Bounded`, with a minimum canvas large enough to fit each measured child and its margins. Use for a non-scrolling stack that must keep its footer visible. Absolute children do not contribute. |
 
 The scaler does it through the tree's content spaces: a node's `ContentSpace` is its children's units, their origin in its own and how many of its units one of theirs is, which it never lets change its own slot. The canvas's size is the root's children's units across its slot.
 

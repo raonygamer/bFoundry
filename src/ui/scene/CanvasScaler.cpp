@@ -45,8 +45,24 @@ namespace foundry::ui::scene
             scale = uiScale / std::max(tree.UnitPixels(node), 1e-6f);
             break;
         case Mode::Bounded:
-            scale = std::min({ uiScale, slot.X / Reference.X, slot.Y / Reference.Y });
+        case Mode::FitContent: {
+            Point minimum = Reference;
+            if (Scaling == Mode::FitContent)
+            {
+                for (NodeID child = tree.FirstChild(node); child; child = tree.NextSibling(child))
+                {
+                    const Layout& layout = tree.GetLayout(child);
+                    if (!layout.Absolute)
+                    {
+                        const Point size = tree.Measured(child) + layout.Margin.GetTotal();
+                        minimum.X = std::max(minimum.X, size.X);
+                        minimum.Y = std::max(minimum.Y, size.Y);
+                    }
+                }
+            }
+            scale = std::min({ uiScale, slot.X / minimum.X, slot.Y / minimum.Y });
             break;
+        }
         }
         if (Scaling != Mode::Fixed)
         {

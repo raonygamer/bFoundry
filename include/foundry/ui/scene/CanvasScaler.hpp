@@ -36,7 +36,9 @@ namespace foundry::ui::scene
             Pixels,
             /// Scale the parent's units by UI SCALE, stopping when Reference just fits. Extra space remains
             /// available for layout around the content.
-            Bounded
+            Bounded,
+            /// As Bounded, reserving at least the measured extent of every child in the overlay.
+            FitContent
         };
 
         static constexpr bool FollowsSurface = true; ///< Requests layout when the display or UI scale changes.

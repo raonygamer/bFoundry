@@ -182,6 +182,23 @@ namespace foundry::ui::screens
             std::array<scene::NodeID, 5> Squares; ///< Staggered moving strokes.
         };
 
+        /// Builds a field-width flash above a heading.
+        ///
+        /// @param parent Field holding the text.
+        /// @param text Heading caption.
+        /// @return Nodes used by ShowHeading.
+        Heading MakeHeading(scene::NodeID parent, scene::NodeID text);
+
+        /// Samples the blink used when a row appears.
+        /// @param since Fractional frames from the start of the blink.
+        /// @return White overlay opacity, zero outside the blink.
+        static float RowFlashOpacity(float since);
+
+        /// Plays the shared five-stroke flash independently of the caption's reveal.
+        /// @param heading Field with its flash nodes.
+        /// @param since Fractional frames relative to the first stroke.
+        void ShowFlash(const Heading& heading, float since);
+
         /// Adds a line in the movie's title face.
         ///
         /// @param parent Container positioned by the page.
@@ -193,7 +210,8 @@ namespace foundry::ui::screens
         ///
         /// @param heading Live heading belonging to this page.
         /// @param at Frame at which the caption first appears.
-        void ShowHeading(const Heading& heading, float at);
+        /// @param lead Frames by which the flash precedes the text.
+        void ShowHeading(const Heading& heading, float at, float lead = 0.f);
 
         /// Elapsed fractional frames shared by the rails and this page's own effects.
         /// @return Step for the current update after menu speed, zero with animations disabled.
@@ -413,13 +431,6 @@ namespace foundry::ui::screens
         void ShowFields(const Row& row, bool selected, const scene::Transform& highlight);
         /// TextAnim's markers, around the rows shown, and the title where they trace it.
         void ShowMarkers();
-        /// Builds a field-width flash above a heading.
-        ///
-        /// @param parent Field holding the text.
-        /// @param text Heading caption.
-        /// @return Nodes used by ShowHeading.
-        Heading MakeHeading(scene::NodeID parent, scene::NodeID text);
-
         /// Appends a row to the shared scrolling and animation layout.
         ///
         /// @param label Left caption.

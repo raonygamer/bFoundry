@@ -339,6 +339,7 @@ add_library(bFoundry SHARED
     src/ui/screens/MissionSelectScene.cpp
     src/ui/screens/OperatorProfileScene.cpp
     src/ui/screens/MissionReportScene.cpp
+    src/ui/screens/ReportSweep.cpp
     src/ui/screens/OptionPageScene.cpp
     src/ui/screens/OptionsMenuScene.cpp
     src/ui/screens/PauseMenuScene.cpp

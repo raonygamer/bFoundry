@@ -51,7 +51,9 @@ The player sends FmvHasFinished to its current level. [PageSignal](../include/fo
 
 [MissionReportScene](../include/foundry/ui/screens/MissionReportScene.hpp) uses SetupResults for the selected mission and SetupResults with the current run for the two results movies. BLACK supplies the localized text, numbers and outcome. It also tells the page how to mark objectives through SetObjectiveAppearance. The registry forwards two-integer game calls to native scenes as [PageIntegerCall](../include/foundry/ui/PageEvents.hpp). Its arguments are copied, and the game retains the original call.
 
-Use MissionReportBuilding to edit a heading, add or reorder ReportLine entries or change the frame at which a score appears. Times use the same animation clock as the menu. Keep lines within the space above the prompts. The two unlock pages receive the same event after FESetupRewardScreen advances the reward list.
+Use `MissionReportBuilding` to edit a heading or add and reorder `ReportLine` entries. The two unlock pages receive the same event after FESetupRewardScreen advances the reward list. The page fits the measured report and its prompts together, so extra rows can reduce the maximum effective UI scale.
+
+On results pages, `At` is the frame when a caption appears. Its score starts zooming in at `At - ValueLead`. A negative lead delays the score. On the full report, `FlashLead` controls how far the five strokes lead the caption. Easy flashes each caption as it appears. Both sequences draw the divider as the outcome lands and pulse the outcome until the page closes. [ReportSweep](../include/foundry/ui/screens/ReportSweep.hpp) traces the measured sheet, crossing it for each group on the full report and making one short pass on Easy. All tracks follow menu speed. Turning animations off shows the settled results immediately.
 
 MissionReportLeaving exposes the pending reward and the action chosen at confirmation. Assign an OpenPage or MenuCallback to Action to change that route. The information page also publishes it on Back. An empty action rejects the transition. Without a handler, BLACK starts the mission, shows the next reward or saves the profile.
 
@@ -156,7 +158,7 @@ Restart Mission and Quit call `SetupConfirmWarning` with `RestartConfirm` or `Qu
 
 ## Mission announcements
 
-[MissionBanner](../include/foundry/ui/screens/MissionBanner.hpp) draws the shared impact caption. The demo's MissionCompleteScene keeps the logo and success text on screen until the game changes pages. MissionFailedScene fades the backdrop and brings in the rails before the failure caption disappears. Both publish `MissionBannerShown` once at impact, including when animations are disabled. A mod can clear `Shake` on failure to suppress the impact request.
+[MissionBanner](../include/foundry/ui/screens/MissionBanner.hpp) draws the shared impact caption. In the demo's MissionCompleteScene, the success text rebounds twice and the logo follows one frame later at half strength. Both stay on screen until the game changes pages. MissionFailedScene fades the backdrop and brings in the rails before the failure caption disappears. Both scenes publish `MissionBannerShown` once at impact, including when animations are disabled. A mod can clear `Shake` on failure to suppress the impact request.
 
 [MissionFailedBuilding](../include/foundry/ui/screens/MissionFailedScene.hpp) provides the buttons, preferred focus ID and checkpoint availability. Without a checkpoint the page skips Continue in both directions and initially selects Restart Mission. The mission group supplies `ContinueMission`, `RestartMission` and `QuitFromMissionFailed`. The pause group uses different actions for the same warning text. The game remains responsible for changing missions and restoring checkpoints.
 

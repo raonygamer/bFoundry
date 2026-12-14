@@ -37,6 +37,7 @@ namespace foundry::ui::screens
 
     private:
         scene::NodeID backdrop; ///< Full display curtain.
+        scene::NodeID logo;     ///< Demo logo, which echoes the caption impact one frame later.
         scene::NodeID caption;  ///< Text in the game's title face.
         GameStringText label;   ///< Current localized content.
         bool complete;          ///< Demo message stays on screen.
