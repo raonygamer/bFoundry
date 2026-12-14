@@ -139,6 +139,12 @@ Restart Mission and Quit call `SetupConfirmWarning` with `RestartConfirm` or `Qu
 
 `StorageMenuBuilding` exposes the page, text, buttons, initial focus ID and Back action. Keep the original button and callback together when reordering. IDs are `option-1` through `option-3`, `slot-1` through `slot-3` or `save`. The callback queues `MemcardSelectOption` and stores its original zero-based choice. `StorageSelectionQueued` reports that index, including a slot cancellation (3) or profile creation cancellation (1). It says nothing about the outcome of the disk operation. The game owns validation, saving and transitions.
 
+### Virtual keyboard
+
+[ProfileKeyboard](../include/foundry/ui/screens/ProfileKeyboard.hpp) owns the 43-key directional grid, its three layers and the 19-character edit buffer. [VirtualKeyboardScene](../include/foundry/ui/screens/VirtualKeyboardScene.hpp) draws the keys and device prompts inside the rails. Cursor placement uses the rendered prefix width. The game supplies `Str_KeyboardIn` and still validates the submitted UTF-8 name through `FE_KeyBoardDone`. Back deletes the preceding character while the field contains text. With an empty field it cancels through `MemcardSelectOption`.
+
+`KeyboardBuilding` can set the initial name and focused key. `MenuCommand` and `MenuFocusChanged` use the reading-order key index. `KeyboardEdited` exposes the new name, caret prefix and active mode after each edit. `KeyboardSubmitting` can cancel Done before dispatch. The name is a borrowed view during that event. `MenuActionFinished` reports dispatch success, and the original profile group determines whether to prompt, save or return to editing.
+
 ## Options
 
 [OptionsMenuScene](../include/foundry/ui/screens/OptionsMenuScene.hpp) builds the title and pause roots from the runtime's [OptionCatalog](../include/foundry/ui/options/OptionCatalog.hpp). Each entry has a stable ID. A shared page keeps its first title and lowest requested order. Rows at equal priority stay in insertion order. A branch appears when its destination has rows or is marked persistent. Registering the same parent and child again keeps a single link. The same catalog backs F7 and the local debug commands. The commands return the catalog's indices even if some rows are hidden during a mission.

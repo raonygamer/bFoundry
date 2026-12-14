@@ -332,7 +332,9 @@ add_library(bFoundry SHARED
     src/ui/screens/OptionsMenuScene.cpp
     src/ui/screens/PauseMenuScene.cpp
     src/ui/screens/PressStartScene.cpp
+    src/ui/screens/ProfileKeyboard.cpp
     src/ui/screens/StorageScene.cpp
+    src/ui/screens/VirtualKeyboardScene.cpp
     src/ui/screens/TitleMenuScene.cpp
 )
 # What differs between systems, in a folder for each.
@@ -399,6 +401,9 @@ if(BRUNNER_BUILD_TESTS)
     add_executable(bFoundryPhysicsTests tests/ConstraintSolverTest.cpp)
     target_link_libraries(bFoundryPhysicsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-physics COMMAND bFoundryPhysicsTests)
+    add_executable(bFoundryKeyboardTests tests/ProfileKeyboardTest.cpp)
+    target_link_libraries(bFoundryKeyboardTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-keyboard COMMAND bFoundryKeyboardTests)
     add_executable(bFoundryOptionsTests tests/OptionCatalogTest.cpp)
     target_link_libraries(bFoundryOptionsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-options COMMAND bFoundryOptionsTests)

@@ -51,6 +51,19 @@ namespace foundry::ui::options
         /// @return False if the name, action or parameter buffer is unavailable.
         static bool Queue(std::string_view name, int value);
 
+        /// Schedules a page-changing action with a single text parameter.
+        ///
+        /// @param name Registered native name.
+        /// @param text Null-free UTF-8 value for FEFunctionParam1.
+        /// @return Whether the value fit and the game accepted the request.
+        static bool Queue(std::string_view name, std::string_view text);
+
+        /// Reads an unprefixed narrow string from the active group's other variables.
+        ///
+        /// @param key Hash including the Str_ prefix.
+        /// @return Owned string, empty when not bound.
+        static std::string String(std::uint32_t key);
+
         /// Schedules an action whose choice is carried in a bound integer instead of a parameter.
         ///
         /// @param name Group callback receiving the choice after the page update.

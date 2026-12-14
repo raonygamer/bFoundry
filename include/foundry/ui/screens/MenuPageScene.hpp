@@ -37,6 +37,7 @@ namespace foundry::ui::screens
         Difficulty,     ///< Narrow window and wide list on the campaign difficulty page.
         Mission,        ///< Map window between the two rails.
         Failure,        ///< Mission Failed brings the opposite rail from the left.
+        Keyboard,       ///< VirtualKeyboard opens the full centre window.
         ProfileSlots,   ///< Storage slot list with a wider gap between rulers.
         StorageMessage, ///< Message box and save progress notices.
     };
@@ -141,6 +142,13 @@ namespace foundry::ui::screens
         /// @param location Place before or after the scrolling viewport.
         /// @return Section receiving content in display order.
         scene::NodeID AddSection(Section location);
+
+        /// Installs a caption and tracks the source needed for later refreshes.
+        ///
+        /// @param node Live text node.
+        /// @param label Literal, translated or game string descriptor.
+        /// @param big Use the game's first font for a large heading.
+        void AddLabel(scene::NodeID node, const MenuLabel& label, bool big = false);
 
         /// Adds menu text to a fitted field, tracking font and language changes.
         ///
@@ -252,6 +260,19 @@ namespace foundry::ui::screens
         /// @param headingGap Space above the menu in scaled stage units.
         MenuPageScene(const MenuPageDesign& design, float boxWidth, float headingGap);
 
+        /// Returns the interpolated Main frame, including the leave sequence.
+        ///
+        /// @return Current page animation frame.
+        float GetMainFrame() const noexcept;
+
+        /// Dispatches a mapped command through menu events and the page's handlers.
+        ///
+        /// @param frontEnd Current front end.
+        /// @param command Input after pointing and wheel navigation.
+        /// @param row Focused index in the page's list or grid.
+        /// @param shortcut Optional footer action.
+        void DispatchInput(black::FrontEnd& frontEnd, black::MenuInput command, std::optional<std::size_t> row, std::optional<std::size_t> shortcut = {});
+
         /// Refreshes labels, applies the current movie poses and advances the page clocks.
         ///
         /// @param time Frame timing from the scene stack.
@@ -344,12 +365,6 @@ namespace foundry::ui::screens
             bool Playing = false;    ///< Whether the highlight is advancing toward a stop.
         };
 
-        /// Installs a caption and tracks the source needed for later refreshes.
-        ///
-        /// @param node Live text node.
-        /// @param label Literal, translated or game string descriptor.
-        /// @param big Use the game's first font for a large heading.
-        void AddLabel(scene::NodeID node, const MenuLabel& label, bool big = false);
         /// Checks game strings every frame and refreshes runtime labels when translations change.
         void RefreshLabels();
         /// Applies the menu or heading font to every registered label.

@@ -138,6 +138,30 @@ namespace foundry::ui::options
         return match->Function;
     }
 
+    bool NativeOption::Queue(std::string_view name, std::string_view text)
+    {
+        auto* front = FrontEnd::Get();
+        if (!front || text.size() >= front->Parameters.front().size() || text.contains('\0') || !Queue(name))
+        {
+            return false;
+        }
+        auto& first = front->Parameters.front();
+        text.copy(first.data(), text.size());
+        first[text.size()] = '\0';
+        return true;
+    }
+
+    std::string NativeOption::String(std::uint32_t key)
+    {
+        const auto value = Variable(key, FrontEnd::VariableTable::Other, black::ExternVariable::Kind::Text).As<const char>();
+        if (!value)
+        {
+            return {};
+        }
+        const std::string_view buffer(value.Get(), 32);
+        return std::string(buffer.substr(0, buffer.find('\0')));
+    }
+
     bool NativeOption::QueueSelection(std::string_view name, std::uint32_t key, std::int32_t value)
     {
         const auto selection = Variable(key, FrontEnd::VariableTable::FrontEnd, black::ExternVariable::Kind::Integer).As<std::int32_t>();

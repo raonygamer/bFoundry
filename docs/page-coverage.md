@@ -19,7 +19,7 @@ The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). 
 | MemCardMessage | Storage prompt and choices | StorageScene |
 | MemCardSlots | Profile slots | StorageScene |
 | CreateBlackProfile | Operator name and save | StorageScene |
-| VirtualKeyboard | Name entry, accents and symbols | Apt |
+| VirtualKeyboard | Name entry, accents and symbols | VirtualKeyboardScene |
 | PauseMenu | Pause actions and current objective | PauseMenuScene |
 | PauseMenuObjectives | Objective status and hints | ObjectiveStatusScene |
 | ConfirmWarning | Yes and No | ConfirmScene for native requests, Apt for movie requests |

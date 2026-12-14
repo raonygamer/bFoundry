@@ -19,6 +19,7 @@
 #include <foundry/ui/screens/PressStartScene.hpp>
 #include <foundry/ui/screens/StorageScene.hpp>
 #include <foundry/ui/screens/TitleMenuScene.hpp>
+#include <foundry/ui/screens/VirtualKeyboardScene.hpp>
 
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/MenuTiming.hpp>
@@ -138,6 +139,7 @@ namespace foundry
         pages.Replace(std::string(ui::screens::MissionSelectScene::Movie), &ui::screens::MissionSelectScene::Make);
         pages.Replace(std::string(ui::screens::OperatorProfileScene::Movie), &ui::screens::OperatorProfileScene::Make);
         ui::screens::StorageScene::Install(pages);
+        pages.Replace(std::string(ui::screens::VirtualKeyboardScene::Movie), &ui::screens::VirtualKeyboardScene::Make);
         ui::screens::OptionsMenuScene::Install(pages);
         const std::shared_ptr<ui::options::OptionPage> modsPage = options.Page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;

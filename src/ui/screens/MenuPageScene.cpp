@@ -448,6 +448,29 @@ namespace foundry::ui::screens
         constexpr auto SlotRulerKeys = CampaignRulers(377.95f, 112.15f, { 573.5f, 530.5f }, { 60.f, 70.f });
         constexpr auto MessageRulerKeys = CampaignRulers(407.f, 82.15f, { 603.5f, 560.5f }, { 30.f, 70.f });
 
+        /// VirtualKeyboard.Main opens the centre over frames 15 to 23 and closes after the key fade at 34.
+        constexpr auto KeyboardRulerKeys = []
+        {
+            auto keys = FrontEndRulerKeys;
+            constexpr Point Entrance = { 883.45f, 822.6f };
+            constexpr Point Together = { 342.95f, 334.6f };
+            constexpr Point Apart = { 111.95f, 566.1f };
+            for (auto& key : keys)
+            {
+                if (key.Frame > 20 && key.Frame <= 29)
+                {
+                    key.Frame -= 6;
+                }
+                const auto frame = key.Frame;
+                const float start = frame <= 11 ? 1.f - frame / 11.f : 0.f;
+                const float spread = std::clamp((23.f - frame) / 9.f, 0.f, 1.f);
+                const auto position = frame >= 34 ? Apart + (Entrance - Apart) * ((frame - 34.f) / 5.f) : Apart + (Together - Apart) * (spread * spread) + (Entrance - Together) * (start * start);
+                key.RollingBar = { position.X, 244.35f };
+                key.Line = { position.Y, 228.f };
+            }
+            return keys;
+        }();
+
         /// Index of the open pose at Main frame 29 in each sequence.
         constexpr std::size_t RestKey = 20;
         static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29 && OptionsRulerKeys[RestKey].Frame == 29);
@@ -460,6 +483,8 @@ namespace foundry::ui::screens
         {
             switch (rulers)
             {
+            case MenuRulers::Keyboard:
+                return KeyboardRulerKeys;
             case MenuRulers::ProfileSlots:
                 return SlotRulerKeys;
             case MenuRulers::StorageMessage:
@@ -709,7 +734,8 @@ namespace foundry::ui::screens
             prompts.push_back(made);
             AddLabel(tree.Find(made, "label"), shown.Label);
         }
-        SetFont();
+        RefreshLabels();
+        hasFont = SetFont();
         ShowRulers();
         ShowRows();
         ShowMarkers();
@@ -882,7 +908,6 @@ namespace foundry::ui::screens
         layout.Height = Length::Fit();
         tree.Add<Text>(node, Text{ .Size = BodySize, .Tint = tint, .WrapWidth = wrapWidth, .Capitals = wrapWidth == 0.f });
         AddLabel(node, label, big);
-        hasFont = false;
         return node;
     }
 
@@ -896,7 +921,6 @@ namespace foundry::ui::screens
         tree.EditLayout(node).Margin.Top = FieldInset.Y;
         tree.Add<Text>(node, Text{ .Size = TitleSize, .Tint = Shaded });
         AddLabel(node, label, true);
-        hasFont = false;
         return MakeHeading(field, node);
     }
 
@@ -962,7 +986,7 @@ namespace foundry::ui::screens
             text->Value = label.Value;
         }
         labels.push_back(std::move(added));
-        RefreshLabels();
+        hasFont = false;
     }
 
     void MenuPageScene::RefreshLabels()
@@ -985,12 +1009,17 @@ namespace foundry::ui::screens
         }
     }
 
-    void MenuPageScene::ShowRulers()
+    float MenuPageScene::GetMainFrame() const noexcept
     {
         // Main's frame on the movie's clock, drawn between frames: before the page runs, its
         // first; open, its frame 29; let go, its closing's.
         const float elapsedFrames = std::max(played, 0.f) / FrameMilliseconds;
-        const float frame = released ? std::min(OpenFrame + elapsedFrames, static_cast<float>(LastFrame)) : std::min(elapsedFrames, static_cast<float>(OpenFrame));
+        return released ? std::min(OpenFrame + elapsedFrames, static_cast<float>(LastFrame)) : std::min(elapsedFrames, static_cast<float>(OpenFrame));
+    }
+
+    void MenuPageScene::ShowRulers()
+    {
+        const float frame = GetMainFrame();
         const float whole = std::floor(frame);
         const std::span<const RulerKey> keys = RulerKeys(rulerMotion);
         const RulerKey& rest = keys[RestKey];
@@ -1572,12 +1601,21 @@ namespace foundry::ui::screens
         {
             shortcut = PointAt(*gesture, command);
         }
+        DispatchInput(frontEnd, command, !selector ? std::nullopt : std::optional(focus), shortcut);
+    }
+
+    void MenuPageScene::DispatchInput(FrontEnd& frontEnd, MenuInput command, std::optional<std::size_t> row, std::optional<std::size_t> shortcut)
+    {
+        if (released || !frontEnd.GetRequested().empty())
+        {
+            return;
+        }
         if (command == MenuInput::None && !shortcut)
         {
             HandleInput(frontEnd, command, shortcut);
             return;
         }
-        MenuCommand press(frontEnd, *this, command, !selector ? std::nullopt : std::optional(focus), shortcut);
+        MenuCommand press(frontEnd, *this, command, row, shortcut);
         auto& events = GetRuntime().GetEvents();
         events.Publish(press);
         if (press.Consumed || !frontEnd.GetRequested().empty() || HandleInput(frontEnd, command, shortcut))
