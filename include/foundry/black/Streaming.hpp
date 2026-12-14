@@ -31,6 +31,8 @@ namespace black
         GPointer<StageStart> Spawn;   ///< Initial player pose.
     };
 
+    struct UnitGeometry;
+
     /// @note The release path at 0x1EB6B0 requires state 0x1C for resident data.
     struct UnitSlot
     {
@@ -38,7 +40,7 @@ namespace black
         std::int32_t State;                       ///< Streaming state.
         std::int32_t Requested;                   ///< Target unit or -1 to release.
         std::int32_t Resident;                    ///< Loaded unit or -1.
-        foundry::Padding<4> UnknownC;             ///< Unit buffer.
+        GPointer<UnitGeometry> Geometry;          ///< Relocated static geometry at the base of the unit buffer.
         GPointer<StageData> Stage;                ///< Stage-specific data.
         foundry::Padding<4> Unknown14;            ///< Sector array.
         GPointer<CompactProp> Compact;            ///< Compact pool.
@@ -59,6 +61,7 @@ namespace black
         }
     };
 
+    static_assert(offsetof(UnitSlot, Geometry) == 0xC);
     static_assert(offsetof(UnitSlot, Compact) == 0x18 && offsetof(UnitSlot, CompoundCount) == 0x34);
     static_assert(sizeof(UnitSlot) == 0x880 && offsetof(UnitSlot, Active) == 0x38 && offsetof(UnitSlot, Stage) == 0x10);
     static_assert(offsetof(MissionDefinition, UnitCount) == 0x11 && offsetof(StageStart, Placement) == 0x30);
