@@ -504,10 +504,22 @@ A separate 0.8 m cube dropped from 4 m reached 0.4580 m on its first bounce unde
 
 For timing, repeatedly prepare and solve the same captured world with 48 contacts, 12 joints and ten iterations. Alternate order over 60 batches of 400 updates per path, with the same initial response reset. Median times were 8.22 µs coupled and 8.98 µs split on the test host. These measurements exclude guest calls, new collision detection and integration. Old and new captures reproduced the live response and integration fields exactly. Two split replays of 10,000 updates at each of 30, 60, 120, 240, 5000 and mixed Hz produced identical output at every step. The limits on contact reuse still apply.
 
+## Angular limits at folded poses
+
+Limiting the scalar residual alone is insufficient. The hinge row uses a cross product as its axis. If the axes are almost parallel, the projection shrinks in proportion to the axis length while the inverse effective mass grows with the reciprocal of its square. For a pair of unit bodies with a 0.1 radian step limit, a hinge at π/2 − 0.002 radians requested **24.98 radians** of relative pose correction after ten iterations. A cone facing exactly backwards had a zero cross product and generated non-finite motion.
+
+In the split path [joint preparation](../src/fixes/JointPreparation.cpp) uses unit directions and measures the error along the rotation arc before applying the step limit. For a component lock the relative quaternion measures a half angle. With three locks at once the shortest rotation vector supplies the error, including at a half turn where the individual component derivatives lose rank. A vanishing cross product uses an orthogonal direction from the same joint frame. Swing and twist violations use the finite projection described in the earlier experiment. Unviolated limits still admit motion within the remaining range.
+
+With the same two unit bodies the folded hinge and reversed cone each produced 0.04995 radians after ten passes and no stored spin. A separate sweep covered 30,000 normalized orientations per swing and twist combination, including 10,000 half turns per combination. All 360,000 solves produced finite pose corrections and zero stored spin. The sample tests isolated joint bounds with zero lever arms. They do not impose a bound on an entire assembly interacting with other constraints.
+
+On the matched live handoff, peak turns in the first 250 ms were 13.41°, 3.13° and 0.77° at 30 FPS, 120 FPS and uncapped. The corresponding rises were 1.42, 1.16 and 2.32 cm. A second set with unmodified animation poses and incoming motion reached peak turns of 13.39°, 3.01° and 0.68° over the whole active trace. The uncapped centre still drifted up to 4.01 cm at 2.62 s in this second set.
+
+The captured reference rows remained unchanged across 36,450 original and 45,660 frame-scaled comparisons. The offline tool replayed all 14 sampled updates across capture formats 1 to 3 with exact reference checks. It uses the recorded angular calculation for that check even when `--solver=split` requests the current math for a subsequent experiment.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.
-- Check the finite rotation calculation on other animations, joint types, simultaneous limits, sleeping bodies and near-zero derivatives. Compare the same inputs over a full fall. Keep the early self-contact and later angular snaps as separate measurements.
+- Check the angular recovery on additional campaign animations, especially simultaneous contacts with walls and stairs.
 - For the rebound, test whether friction can respond to physical slip independently of overlap correction. Use the two-row case first, then keep all joints active and follow the contacts downstream of joints 1 and 6. Check the full arc, anchor separation, penetration, sliding and rest together.
 - For the slide, follow the movement vector from `0x1CC6AB` into the character sweep. Capture the requested displacement, contact normal, remaining distance and tangent after each hit, starting with the uninterrupted wall. Repeat at the ±3° seam and on the upper stair edge. A change to collision resolution must preserve free walking and avoid opening the blocked corner.
 - For settling, compare the per-body counter at ESI + 0xAC with the sequence of over-limit resets and previous-motion comparisons. Verify that any proposed change preserves the cube's rest height and releases the body when it should.

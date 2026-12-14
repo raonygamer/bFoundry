@@ -126,18 +126,81 @@ namespace foundry::fixes
             return a > b ? a : b;
         }
 
+        /// @param axis Derivative to turn into a unit world direction.
+        /// @param fallback Joint-frame direction when the derivative vanishes.
+        /// @return Derivative magnitude, or zero when the direction is indeterminate.
+        float UnitDirection(Vector3& axis, const Vector3& fallback) noexcept
+        {
+            const float length = std::sqrt(Dot(axis, axis));
+            if (length <= std::numeric_limits<float>::epsilon())
+            {
+                axis = fallback;
+                return 0.f;
+            }
+            const float inverse = 1.f / length;
+            for (auto& coordinate : axis)
+                coordinate *= inverse;
+            return length;
+        }
+
+        /// @param current Current projection of the constrained frame.
+        /// @param slope Signed rate of change about the joint axis.
+        /// @param target Smallest admissible projection.
+        /// @return Signed angle to the boundary, or to the nearest reachable extremum.
+        /// @note Along the axis the projection is current cos(angle) + slope sin(angle).
+        ///       Dividing by the slope is ill-conditioned near either extremum.
+        float RotationToLimit(float current, float slope, float target) noexcept
+        {
+            const float radius = std::sqrt(current * current + slope * slope);
+            if (radius <= std::numeric_limits<float>::epsilon())
+                return 0.f;
+            const float start = std::atan2(std::abs(slope), current);
+            const float end = std::acos(Maximum(-1.f, Minimum(1.f, target / radius)));
+            const float angle = Maximum(0.f, start - end);
+            return slope < 0.f ? -angle : angle;
+        }
+
+        /// Locks all three components to the shortest relative rotation. At half a turn
+        /// the three component derivatives alone have no response along the rotation axis.
+        ///
+        /// @param joint Receives unit axes and signed angular errors.
+        /// @param axes First joint frame in world space.
+        /// @param relative Second joint frame relative to the first.
+        void LockOrientation(JointCoordinates& joint, const Basis& axes, const Vector4& relative) noexcept
+        {
+            const auto [x, y, z, w] = relative;
+            const float sine = std::sqrt(x * x + y * y + z * z);
+            const float angle = 2.f * std::atan2(sine, std::abs(w));
+            float scale = sine > 0.f ? angle / sine : 0.f;
+            // At pi either path is equally short. Choose a consistent quaternion hemisphere.
+            for (const float component : { w, x, y, z })
+            {
+                if (component != 0.f)
+                {
+                    if (component < 0.f)
+                        scale = -scale;
+                    break;
+                }
+            }
+            joint.Angular = axes;
+            joint.AngularLow = joint.AngularHigh = { x * scale, y * scale, z * scale };
+        }
+
         /// Determines the angular axes and limits in the order of the two independent dispatches.
         ///
         /// @param joint Coordinates in original link order.
         /// @param first World orientation at the first anchor.
         /// @param second World orientation at the second anchor.
         /// @param limits Angular modes and thresholds.
+        /// @param finiteRotation Resolve existing violations in radians on unit axes.
         /// @note 0x78E77 chooses swing. Each path joins the twist test at 0x79045.
-        void BoundRotation(JointCoordinates& joint, const Vector4& first, const Vector4& second, const black::JointLimits& limits) noexcept
+        void BoundRotation(JointCoordinates& joint, const Vector4& first, const Vector4& second, const black::JointLimits& limits, bool finiteRotation) noexcept
         {
             const auto frame = CompareFrames(first, second);
-            const Basis relative = Axes(frame.Orientation);
             const Basis a = Axes(first);
+            if (finiteRotation && limits.Swing == 0 && limits.Twist == 0)
+                return LockOrientation(joint, a, frame.Orientation);
+            const Basis relative = Axes(frame.Orientation);
             const Basis b = Axes(second);
             auto& axes = joint.Angular;
             auto& low = joint.AngularLow;
@@ -147,6 +210,16 @@ namespace foundry::fixes
             const auto lock = [&](std::size_t i)
             {
                 const auto& derivative = frame.Derivatives[i];
+                if (finiteRotation)
+                {
+                    axes[i] = derivative;
+                    const float length = UnitDirection(axes[i], a[i]);
+                    // Quaternion components measure half angles. At exactly half a turn
+                    // choose the same direction for either sign of the quaternion.
+                    const float error = length == 0.f ? std::abs(frame.Orientation[i]) : frame.Orientation[i];
+                    low[i] = high[i] = 2.f * std::atan2(error, length);
+                    return;
+                }
                 axes[i] = { derivative[0] * 0.5f, derivative[1] * 0.5f, derivative[2] * 0.5f };
                 low[i] = high[i] = frame.Orientation[i];
             };
@@ -163,14 +236,23 @@ namespace foundry::fixes
             case 1:
                 if (cosine < 0.999f)
                 {
-                    const float inverse = 1.f / std::sqrt(relative[2][0] * relative[2][0] + relative[1][0] * relative[1][0]);
                     axes[1] = Cross(a[0], b[0]);
-                    for (float& component : axes[1])
+                    if (finiteRotation)
                     {
-                        component *= inverse;
+                        const float slope = UnitDirection(axes[1], a[1]);
+                        if (limits.SwingCosine > cosine)
+                            low[1] = RotationToLimit(cosine, slope, limits.SwingCosine);
+                        else if (slope != 0.f)
+                            low[1] = (limits.SwingCosine - cosine) / slope;
+                    }
+                    else
+                    {
+                        const float inverse = 1.f / std::sqrt(relative[2][0] * relative[2][0] + relative[1][0] * relative[1][0]);
+                        for (float& component : axes[1])
+                            component *= inverse;
+                        low[1] = (limits.SwingCosine - cosine) * inverse;
                     }
                     axes[2] = Cross(axes[1], a[0]);
-                    low[1] = (limits.SwingCosine - cosine) * inverse;
                     if (low[1] > 0.f)
                     {
                         low[2] = high[2] = 0.f;
@@ -196,11 +278,17 @@ namespace foundry::fixes
                 else
                 {
                     axes[2] = Cross(a[0], b[1]);
-                    low[2] = high[2] = 0.f - relative[1][0];
+                    const float error = 0.f - relative[1][0];
+                    low[2] = high[2] = finiteRotation ? std::atan2(error, UnitDirection(axes[2], b[2])) : error;
                 }
-                if (const float slope = relative[2][0]; limits.Swing == 2 && slope != 0.f)
+                if (limits.Swing == 2)
                 {
-                    (slope < 0.f ? high : low)[1] = (limits.SwingCosine - cosine) / slope;
+                    const float slope = relative[2][0];
+                    auto& bound = (slope < 0.f ? high : low)[1];
+                    if (finiteRotation && limits.SwingCosine > cosine)
+                        bound = RotationToLimit(cosine, slope, limits.SwingCosine);
+                    else if (slope != 0.f)
+                        bound = (limits.SwingCosine - cosine) / slope;
                 }
                 break;
             default:
@@ -211,13 +299,18 @@ namespace foundry::fixes
             case 0:
                 lock(0);
                 break;
-            case 1:
+            case 1: {
                 axes[0] = a[0];
-                if (const float slope = relative[1][2] - relative[2][1]; slope != 0.f)
-                {
-                    (slope < 0.f ? high : low)[0] = ((cosine + 1.f) * limits.TwistCosine - (relative[2][2] + relative[1][1])) / slope;
-                }
+                const float slope = relative[1][2] - relative[2][1];
+                const float projection = relative[2][2] + relative[1][1];
+                const float target = (cosine + 1.f) * limits.TwistCosine;
+                auto& bound = (slope < 0.f ? high : low)[0];
+                if (finiteRotation && target > projection)
+                    bound = RotationToLimit(projection, slope, target);
+                else if (slope != 0.f)
+                    bound = (target - projection) / slope;
                 break;
+            }
             default:
                 axes[0] = b[0];
                 break;
@@ -230,7 +323,7 @@ namespace foundry::fixes
         return Compute(a, b, frames, limits, share, nullptr);
     }
 
-    JointCoordinates JointCoordinates::Compute(const black::PhysicsBody& a, const black::PhysicsBody& b, const black::JointFrames& frames, const black::JointLimits& limits, std::optional<float> share, JointCorrection* correction) noexcept
+    JointCoordinates JointCoordinates::Compute(const black::PhysicsBody& a, const black::PhysicsBody& b, const black::JointFrames& frames, const black::JointLimits& limits, std::optional<float> share, JointCorrection* correction, bool finiteRotation) noexcept
     {
         JointCoordinates result;
         result.OffsetA = Lever(a, frames.OffsetA);
@@ -263,7 +356,7 @@ namespace foundry::fixes
 
         if (correction)
             *correction = {};
-        BoundRotation(result, Compose(a.Orientation, frames.OrientationA), Compose(b.Orientation, frames.OrientationB), limits);
+        BoundRotation(result, Compose(a.Orientation, frames.OrientationA), Compose(b.Orientation, frames.OrientationB), limits, correction && finiteRotation);
         for (std::size_t i = 0; i < 3; ++i)
         {
             const float error = Dot(result.Linear[i], gap);
@@ -286,8 +379,7 @@ namespace foundry::fixes
                 result.LinearLow[i] = speed + Maximum(Minimum(lower, 0.f), -slack);
                 result.LinearHigh[i] = speed + Minimum(Maximum(upper, 0.f), slack);
 
-                // Near a singular swing or twist axis the linearised correction can exceed
-                // a full revolution. Bound the pose step before applying the inverse inertia.
+                // Apply the per-axis limit in joint coordinates before inverse inertia.
                 correction->AngularLow[i] = Maximum(-cap, Minimum(low, cap)) * recovery;
                 correction->AngularHigh[i] = Maximum(-cap, Minimum(high, cap)) * recovery;
                 cap *= interval;

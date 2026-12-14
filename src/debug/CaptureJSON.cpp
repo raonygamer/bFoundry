@@ -144,7 +144,8 @@ namespace foundry::debug
     nlohmann::json SolverCapture::Encode() const
     {
         json data = {
-            { "version", 2u },
+            { "version", 3u },
+            { "finite_rotation", FiniteRotation },
             { "split_impulses", Split },
             { "seconds", Seconds },
             { "share", Share },
@@ -227,13 +228,15 @@ namespace foundry::debug
     SolverCapture SolverCapture::Decode(const nlohmann::json& data)
     {
         const auto version = Word(data, "version");
-        Require(version == 1 || version == 2, "version");
+        Require(version >= 1 && version <= 3, "version");
         SolverCapture result = {};
         result.Seconds = Scalar(data.at("seconds"), "seconds");
         result.Share = Scalar(data.at("share"), "share");
         Require(result.Seconds > 0.f && result.Share > 0.f, "duration");
         result.FrameTime = data.at("frame_time").get<bool>();
-        result.Split = version == 2 && data.at("split_impulses").get<bool>();
+        result.Split = version >= 2 && data.at("split_impulses").get<bool>();
+        result.FiniteRotation = version >= 3 && data.at("finite_rotation").get<bool>();
+        Require(!result.FiniteRotation || result.Split, "finite_rotation");
         result.CountRest = data.at("count_rest").get<bool>();
         result.Gravity = Vector<4>(data, "gravity");
         result.GravityStep = Vector<4>(data, "gravity_step");

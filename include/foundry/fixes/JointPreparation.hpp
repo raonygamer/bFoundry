@@ -54,8 +54,9 @@ namespace foundry::fixes
         /// @param limits Motion ranges and swing and twist modes.
         /// @param share Step duration in console steps, or empty to use the original arithmetic.
         /// @param correction Extra bounds before mass scaling, or null for the original coupled rows.
+        /// @param finiteRotation Solve violations on the rotation arc. False replays the first split solver.
         /// @return The six bounds and their world axes.
-        static JointCoordinates Compute(const black::PhysicsBody& a, const black::PhysicsBody& b, const black::JointFrames& frames, const black::JointLimits& limits, std::optional<float> share, JointCorrection* correction) noexcept;
+        static JointCoordinates Compute(const black::PhysicsBody& a, const black::PhysicsBody& b, const black::JointFrames& frames, const black::JointLimits& limits, std::optional<float> share, JointCorrection* correction, bool finiteRotation = true) noexcept;
 
         /// Scales and packs the coordinates into the solver's projection and response columns.
         ///

@@ -109,6 +109,7 @@ namespace foundry::debug
 
     SolverReplay::SolverReplay(SolverCapture capture, const ReplayOptions& options) :
         recording(std::move(capture)),
+        finiteRotation(options.Split.value_or(recording.FiniteRotation)),
         split(options.Split.value_or(recording.Split)),
         penetration(options.Penetration),
         angularLimits(options.AngularLimits)
@@ -311,7 +312,7 @@ namespace foundry::debug
             if (!((a.Flags | b.Flags) & 4))
                 continue;
             auto* const correction = split ? &corrections[joints.size()] : nullptr;
-            const auto coordinates = fixes::JointCoordinates::Compute(a, b, link.Frames, link.Limits, share, correction);
+            const auto coordinates = fixes::JointCoordinates::Compute(a, b, link.Frames, link.Limits, share, correction, finiteRotation);
             Vector3 distance;
             for (std::size_t i = 0; i < 3; ++i)
                 distance[i] = (b.Position[i] + coordinates.OffsetB[i]) - (a.Position[i] + coordinates.OffsetA[i]);

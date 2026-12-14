@@ -265,16 +265,21 @@ namespace
         sample.Contacts.emplace_back(39, 11, point);
         sample.Contacts.emplace_back(39, 11, point);
         sample.Split = true;
+        sample.FiniteRotation = true;
         auto input = nlohmann::json::parse(sample.Encode().dump());
         const auto copy = SolverCapture::Decode(input);
         Check(input == copy.Encode() && copy.Contacts.size() == 2 && copy.Bodies.size() == 2, "lossless capture");
         Check(std::signbit(copy.Bodies.front().Solved.Rotation[1]), "signed response");
         Check(copy.Bodies.front().Properties.LinearDamping == sample.Bodies.front().Properties.LinearDamping, "damping precision");
-        Check(copy.Split, "split solver captured");
+        Check(copy.Split && copy.FiniteRotation, "split solver captured");
+        input["version"] = 2u;
+        input.erase("finite_rotation");
+        const auto prior = SolverCapture::Decode(input);
+        Check(prior.Split && !prior.FiniteRotation, "initial split bounds preserved");
         input["version"] = 1u;
         input.erase("split_impulses");
         Check(!SolverCapture::Decode(input).Split, "legacy frame timing keeps coupled constraints");
-        input["version"] = 3u;
+        input["version"] = 4u;
         Check(RejectCapture(input), "unknown solver version");
         input = sample.Encode();
         input["joints"][0]["a"] = 1u;
@@ -447,6 +452,47 @@ namespace
         }
     }
 
+    /// Exercises singular and nearly singular rotations through preparation and the actual iteration loop.
+    void CheckFoldedJoints()
+    {
+        using namespace foundry::fixes;
+        const auto a = JointBody(0);
+        const auto b = JointBody(1);
+        black::JointFrames frames = {};
+        frames.OrientationA[3] = frames.Linear[3] = 1.f;
+        black::JointLimits limits = {};
+        limits.TwistCosine = limits.SwingCosine = 0.8f;
+        limits.TwistStep = limits.SwingStep = 0.1f;
+        const auto solve = [&](const black::Vector4& orientation)
+        {
+            frames.OrientationB = orientation;
+            black::JointConstraint row = {};
+            JointCorrection correction;
+            const auto coordinates = JointCoordinates::Compute(a, b, frames, limits, 1.f, &correction);
+            coordinates.Write(row, a, b, nullptr, 0, &correction);
+            black::BodyResponse result[2] = {};
+            SolveSplitConstraints(result, {}, { &row, 1 }, { &correction, 1 }, 10);
+            const auto& change = result[0].Rotation;
+            const float angle = 2.f * std::hypot(change[0], change[1], change[2]);
+            Check(angle > 0.f && angle < 0.1f, "finite angular recovery near a singularity");
+            Check(result[0].Angular == black::Vector4{} && result[1].Angular == black::Vector4{}, "angular correction cannot add spin");
+            return change;
+        };
+        constexpr float Diagonal = 0.70710678f;
+        const auto locked = solve({ Diagonal, Diagonal, 0.f, 0.f });
+        Check(locked[0] > 0.f && locked[0] == locked[1], "recover the locked half-turn about its axis");
+        Check(locked == solve({ -Diagonal, -Diagonal, 0.f, 0.f }), "equivalent quaternion sign");
+        solve({ 0.9999995f, 0.f, 0.f, 0.001f });
+        limits.Swing = limits.Twist = 1;
+        solve({ 0.f, 1.f, 0.f, 0.f });
+        solve({ 1.f, 0.f, 0.f, 0.f });
+        limits.Swing = 2;
+        solve({ 0.f, 0.f, Diagonal, Diagonal });
+        solve({ 0.f, 0.f, 0.7063993f, 0.70781356f });
+        limits.Twist = 0;
+        solve({ 0.f, 0.f, 1.f, 0.f });
+    }
+
     /// Checks that opening a joint removes its response to spin introduced by another constraint.
     void CheckFreeRotation()
     {
@@ -578,6 +624,7 @@ int main()
     CheckReplay();
     CheckSplitContact();
     CheckSplitJoint();
+    CheckFoldedJoints();
     CheckFreeRotation();
     CheckIsolation();
     CheckJointPreparation();

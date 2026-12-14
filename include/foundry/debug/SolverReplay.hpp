@@ -96,6 +96,7 @@ namespace foundry::debug
         std::vector<black::ContactConstraint> contacts;  ///< Contact scratch reused every update.
         std::vector<black::JointConstraint> joints;      ///< Link scratch reused every update.
         std::vector<fixes::JointCorrection> corrections; ///< Independent pose constraints, one per active link.
+        bool finiteRotation;                             ///< Use finite angles when explicitly testing the split solver or replaying a matching capture.
         bool split;                                      ///< Whether to use separate pose and velocity solves.
         float penetration;                               ///< Overlap correction retained.
         bool angularLimits;                              ///< Whether angular constraint impulses are enabled.
