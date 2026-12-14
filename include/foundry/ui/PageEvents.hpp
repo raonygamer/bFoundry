@@ -10,6 +10,15 @@ namespace foundry::ui
 {
     class PageScene;
 
+    /// Notification from the game to a scene without any arguments.
+    struct PageSignal final : events::EventOf<PageSignal>
+    {
+        static constexpr std::string_view Name = "foundry.page-scene.signal"; ///< Event bus key.
+
+        PageScene* Scene = nullptr; ///< Recipient, borrowed during dispatch.
+        std::string_view Method;    ///< Method name, borrowed during dispatch.
+    };
+
     /// A pair of integer arguments sent by BLACK to a native page, before the original call.
     ///
     /// @note Observers borrow the scene and method only during dispatch. The game retains its arguments.

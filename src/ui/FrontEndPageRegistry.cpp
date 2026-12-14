@@ -41,7 +41,7 @@ namespace foundry::ui
 
         static_assert(offsetof(LoadMovieFrame, Movie) == 4);
 
-        /// Stack at AptCallFunctionWithValues for calls with two values.
+        /// Common stack prefix of AptCallFunction and AptCallFunctionWithValues.
         ///
         /// @note SetupResults pushes the appearance and row at 0x11F83D and passes the level in EAX.
         struct PageCallFrame
@@ -152,6 +152,33 @@ namespace foundry::ui
                 frame.Movie = GPointer<const char>(black::FrontEnd::EmptyMovie.GetAddress());
             }
         });
+        if (black::AptCallFunction)
+        {
+            // The normal player (0x20F102) and its alternate completion path (0x20F132)
+            // both notify the current level through this entry.
+            hooks.HookInstruction(black::AptCallFunction.GetAddress(), [this](bjit::hook::InstructionContext& context)
+            {
+                using bjit::guest::Register;
+                const auto* call = bjit::guest::ToPointer<const PageCallFrame>(context.GetRegister(Register::ESP));
+                if (call->Count != 0)
+                {
+                    return;
+                }
+                const auto method = View(call->Method.Get());
+                if (method == "Update" || method == "Prepare" || method == "Release" || method == "Destruct")
+                {
+                    return;
+                }
+                const auto level = LevelOf(View(bjit::guest::ToPointer<const char>(context.GetRegister(Register::EAX))));
+                if (auto* target = level ? Shown(*level) : nullptr)
+                {
+                    PageSignal signal;
+                    signal.Scene = target;
+                    signal.Method = method;
+                    events.Publish(signal);
+                }
+            });
+        }
         if (black::AptCallFunctionWithValues)
         {
             hooks.HookInstruction(black::AptCallFunctionWithValues.GetAddress(), [this](bjit::hook::InstructionContext& context)

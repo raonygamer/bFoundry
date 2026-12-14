@@ -9,6 +9,8 @@
 #include <foundry/ui/screens/ChooseDifficultyScene.hpp>
 #include <foundry/ui/screens/ConfirmScene.hpp>
 #include <foundry/ui/screens/DifficultyScene.hpp>
+#include <foundry/ui/screens/FilmScene.hpp>
+#include <foundry/ui/screens/LegalScene.hpp>
 #include <foundry/ui/screens/LoadingScene.hpp>
 #include <foundry/ui/screens/MissionCompleteScene.hpp>
 #include <foundry/ui/screens/MissionFailedScene.hpp>
@@ -101,6 +103,8 @@ namespace foundry
             });
         }
         scenes.SetGlyphs(&features.GetInterface().GetLegends());
+        ui::screens::FilmScene::Install(pages);
+        pages.Replace(std::string(ui::screens::LegalScene::Movie), &ui::screens::LegalScene::Make);
         pages.Replace(std::string(ui::screens::LoadingScene::Movie), &ui::screens::LoadingScene::Make);
         pages.Replace(std::string(ui::screens::PressStartScene::Movie), &ui::screens::PressStartScene::Make);
         // The title menus' QUIT asks the native confirmation, whose YES ends the run.

@@ -32,9 +32,9 @@ The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). 
 
 | Movie | Function | Native coverage |
 | --- | --- | --- |
-| LegalScreen, BootSequence | Initial screens | Apt |
-| IntroCredits, BlackIntroSequence | Intro films and transitions | Apt |
-| FMVPlayer, Credits | Front end film controls | Apt |
+| LegalScreen, BootSequence | Initial screens | LegalScene, FilmScene |
+| IntroCredits, BlackIntroSequence | Intro films and transitions | FilmScene |
+| FMVPlayer, Credits | Front end film controls | FilmScene |
 | Loading_screen | Loading animation | LoadingScene |
 | LoadOverlayEasy, LoadOverlayHard, LoadOverlayBlack | Briefing, targets and hints | Apt |
 | ControllerDisconnected | Reconnection prompt | Apt |

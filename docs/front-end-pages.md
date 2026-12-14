@@ -30,6 +30,12 @@ Use [the movie checklist](page-coverage.md) to find each page's name. Subscribe 
 
 Each nested page gets its own lifecycle within the parent movie slot. Identify a visit by its scene during dispatch. Movie names preserve case. `black::FrontEnd::SamePage` compares them as the game does. Custom scenes outside MenuPageScene use the page lifecycle and can publish their own actions.
 
+## Film controls and legal text
+
+[LegalScene](../include/foundry/ui/screens/LegalScene.hpp) displays the localized legal notice for the original 90 frame intervals. LegalNoticeFinished exposes its next page. [FilmScene](../include/foundry/ui/screens/FilmScene.hpp) takes the five control movies. The game owns playback. FilmPagePreparing exposes the requested film index, empty for the mission film already selected by the game.
+
+The player sends FmvHasFinished to its current level. [PageSignal](../include/foundry/ui/PageEvents.hpp) forwards parameterless game notifications to the receiving native scene, excluding the ordinary movie lifecycle. A film page coalesces repeated end signals and emits FilmPageAction at the next available front end update. Its Finished flag distinguishes completion from a skip. Set Consumed to intercept an action. A handler that consumes completion must arrange its own route. A refused skip leaves the page listening for completion.
+
 ## Difficulty setting
 
 [ChooseDifficultyScene](../include/foundry/ui/screens/ChooseDifficultyScene.hpp) handles the independent Normal and Hard setting. The campaign still uses DifficultyScene. DifficultySettingBuilding supplies both captions, the warning and Hard availability. DifficultySettingChanged identifies a live preview, the warning, acceptance or restoration of the entry value. MenuFocusChanged identifies the Yes and No buttons while the warning is open.
