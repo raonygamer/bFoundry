@@ -137,6 +137,13 @@ namespace foundry::ui::screens
             SetValue(row, progress < 0.f ? texts.Caption(source.GetValue(), true) : std::string(), enabled, source.CanStep());
             SetProgress(row, progress);
         }
+        const auto selectedRow = GetFocus();
+        const bool toggle = selectedRow < indices.size() && indices[selectedRow] < definition.Rows.size() && definition.Rows[indices[selectedRow]].HasToggle() && definition.Rows[indices[selectedRow]].IsAvailable();
+        if (toggle != toggling)
+        {
+            toggling = toggle;
+            SetPrompt(1, true, options::OptionCaption(toggle ? "foundry-input/toggle" : "$FE_CONFIRM"));
+        }
         // Commands follow SELECT, CONFIRM and BACK.
         std::size_t prompt = 3;
         for (std::size_t index = 0; index < definition.Actions.size(); ++index)

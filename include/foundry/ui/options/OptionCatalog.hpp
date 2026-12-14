@@ -134,6 +134,12 @@ namespace foundry::ui::options
         /// @return Borrowed nonempty detail page, or null when missing, empty or unavailable.
         OptionPage* GetDetails() const;
 
+        /// @return True when confirmation switches a setting while directions edit its value.
+        bool HasToggle() const noexcept
+        {
+            return switchable;
+        }
+
         /// Reads the sorting priority assigned by the page.
         ///
         /// @return Insertion priority, lowest first.
@@ -232,7 +238,8 @@ namespace foundry::ui::options
         ModSettingsPage* contributor = nullptr; ///< Saves this setting on close and removes it before unload.
         friend class OptionCatalog;
 
-        bool generated = false; ///< Link owned by the catalog's branch resolution pass.
+        bool generated = false;  ///< Link owned by the catalog's branch resolution pass.
+        bool switchable = false; ///< Confirmation changes the enable flag independently of the value.
 
         std::string label;                   ///< Caption before translation.
         Kind kind;                           ///< Active control and its bindings.

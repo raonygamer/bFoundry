@@ -97,6 +97,7 @@ namespace foundry::ui::screens
         /// @param definition Validated current page.
         void Refresh(const options::OptionPage& definition);
 
+        bool toggling = false;            ///< The confirm prompt currently advertises the focused switch.
         std::unique_ptr<Visit> visit;     ///< Null during the outgoing transition to the next scene.
         std::vector<std::size_t> indices; ///< Displayed rows mapped to the catalog.
         std::array<bool, 2> held = {};    ///< Previous command levels for edge-triggered actions.

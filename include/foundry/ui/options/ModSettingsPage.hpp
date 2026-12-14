@@ -175,6 +175,12 @@ namespace foundry::ui::options
         /// @param next Returns the next stored value for the current value and direction.
         /// @return Bound control with the same ownership and persistence as MakeRow(index).
         OptionRow MakeRow(std::size_t index, std::function<std::int32_t(std::int32_t, int)> next);
+        /// Binds a value and a separate persistent enable flag to one control.
+        /// Confirmation switches the flag. A direction restores an inactive value before further steps.
+        /// @param index Range or choice definition.
+        /// @param enabled Toggle definition. Its value does not affect the stored range or choice.
+        /// @return Bound control. Throws std::invalid_argument on incompatible definitions.
+        OptionRow MakeSwitchableRow(std::size_t index, std::size_t enabled);
         /// Builds a nested page with child tabs for a range of definitions.
         /// @param title Caption of the link and destination.
         /// @param first First definition to include.

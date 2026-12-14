@@ -203,6 +203,29 @@ namespace foundry::ui::options
         return row;
     }
 
+    OptionRow ModSettingsPage::MakeSwitchableRow(std::size_t index, std::size_t enabled)
+    {
+        const auto kind = settings.at(index).Kind;
+        if ((kind != ModSettingKind::Range && kind != ModSettingKind::Choice) || settings.at(enabled).Kind != ModSettingKind::Toggle)
+            throw std::invalid_argument("Expected a range or choice and a separate toggle");
+        auto row = MakeRow(index);
+        auto& control = std::get<OptionRow::CustomRow>(row.kind);
+        control.Value = [this, enabled, text = std::move(control.Value)]
+        {
+            return IsEnabled(enabled) ? text() : std::string("foundry-i18n/off");
+        };
+        control.Step = [this, enabled, step = std::move(control.Step)](int direction)
+        {
+            return IsEnabled(enabled) ? step(direction) : Set(enabled, 1);
+        };
+        control.Press = [this, enabled]
+        {
+            return Set(enabled, !IsEnabled(enabled));
+        };
+        row.switchable = true;
+        return row;
+    }
+
     std::int32_t ModSettingsPage::Value(std::size_t index) const noexcept
     {
         return index < settings.size() ? values[index].load(std::memory_order_relaxed) : 0;
