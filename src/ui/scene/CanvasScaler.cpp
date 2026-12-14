@@ -44,6 +44,9 @@ namespace foundry::ui::scene
         case Mode::Pixels:
             scale = uiScale / std::max(tree.UnitPixels(node), 1e-6f);
             break;
+        case Mode::Bounded:
+            scale = std::min({ uiScale, slot.X / Reference.X, slot.Y / Reference.Y });
+            break;
         }
         if (Scaling != Mode::Fixed)
         {

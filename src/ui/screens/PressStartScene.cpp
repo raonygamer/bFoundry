@@ -211,20 +211,18 @@ namespace foundry::ui::screens
             return clip;
         }
 
-        /// Aligns a fixed box horizontally with its parent.
+        /// Centres a box across a layer and preserves its vertical alignment as its size changes.
         ///
         /// @param tree Destination scene tree.
         /// @param parent Container receiving the new node.
         /// @param name Local child name.
-        /// @param top Distance from the parent's top edge.
+        /// @param top Top edge at the movie's reference height.
         /// @param size Dimensions in stage units.
         /// @return New child handle.
         NodeID Centred(NodeTree& tree, NodeID parent, std::string_view name, float top, Point size)
         {
             const NodeID made = Box(tree, parent, name, size);
-            Layout& layout = tree.EditLayout(made);
-            layout.Margin.Top = top;
-            layout.Align = { 0.5f, 0.f };
+            tree.EditLayout(made).Align = { 0.5f, top / (Stage.Y - size.Y) };
             return made;
         }
 
@@ -238,9 +236,7 @@ namespace foundry::ui::screens
             Revealed,
             /// Curtains and complete ruler strips.
             Rulers,
-            /// Highlight with its lines over the strips.
-            Selector,
-            Prompt ///< Pulsing label above the selector, clipped like the logo.
+            Prompt ///< Selector and pulsing label above the rulers, clipped like the logo.
         };
 
         /// Adds a full-width layer initially hidden by an empty clip.
@@ -302,18 +298,6 @@ namespace foundry::ui::screens
             return node;
         }
 
-        /// Creates a centred field with inset text.
-        ///
-        /// @param tree Destination scene tree.
-        /// @param parent Container receiving the new node.
-        /// @param field Movie typography and wrapping constraints.
-        /// @param text Output binding for later string refreshes.
-        /// @return Text node within the field.
-        NodeID AddField(NodeTree& tree, NodeID parent, const Field& field, GameStringText& text)
-        {
-            return FieldText(tree, Centred(tree, parent, field.Name, field.Top, field.Bounds), field, text);
-        }
-
         /// Formats the version credit below the legal text.
         ///
         /// @return Runtime version preceded by the runner version when available.
@@ -338,25 +322,21 @@ namespace foundry::ui::screens
     PressStartScene::PressStartScene(bjit::guest::Address texture)
     {
         NodeTree& tree = GetNodes();
-        const NodeID scaled = tree.Create(tree.GetRoot(), "interface");
-        tree.Add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
-        const NodeID stage = Box(tree, scaled, "stage", Stage);
-        tree.EditLayout(stage).Align = { 0.5f, 0.5f };
-        // The rails' frame, centred on the stage, as high as it: the rest is laid out in it.
-        const NodeID frame = Centred(tree, stage, "frame", 0.f, { RailSpan, Stage.Y });
+        const NodeID root = tree.GetRoot();
+        *tree.Edit<CanvasScaler>(root) = { .Reference = Stage, .FollowsUIScale = false };
+        const NodeID frame = Box(tree, root, "frame", { RailSpan, Stage.Y });
+        tree.EditLayout(frame).Align = { 0.5f, 0.5f };
 
-        // What the rulers reveal as they part, cut to between their rails.
+        // The masks travel with the rails in stage units. The logo and legal text already
+        // occupy the full opening at their original size, so only the prompt can grow further.
         revealed = { AddRevealed(tree, frame, Revealed), AddRevealed(tree, frame, Prompt) };
+        tree.Add<CanvasScaler>(revealed[0], CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { RailSpan, Stage.Y } });
+        tree.Add<CanvasScaler>(revealed[1], CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = PressStart.Bounds });
         const NodeID logo = Centred(tree, revealed[0], "logo", LogoTop, { 2.f * LogoHalf.X, LogoHalf.Y });
         AddLogoHalf(tree, logo, "logo left", texture, 0.f, LogoLeftUV);
         AddLogoHalf(tree, logo, "logo right", texture, 1.f, LogoRightUV);
         // The legal text, then the credit under its lines, centred as its bounds.
-        const NodeID legalStack = tree.Create(revealed[0], Legal.Name);
-        Layout& legalLayout = tree.EditLayout(legalStack);
-        legalLayout.Width = Length::Fixed(Legal.Bounds.X);
-        legalLayout.Height = Length::Fit();
-        legalLayout.Margin.Top = Legal.Top;
-        legalLayout.Align = { 0.5f, 0.f };
+        const NodeID legalStack = Centred(tree, revealed[0], Legal.Name, Legal.Top, Legal.Bounds);
         tree.Add<Stack>(legalStack, Stack{ .Spacing = CreditSpacing });
         const NodeID legal = FieldText(tree, legalStack, Legal, strings[1]);
         const NodeID credits = tree.Create(legalStack, "credit");
@@ -385,12 +365,18 @@ namespace foundry::ui::screens
             blueprint.Construct(tree, holder);
             rulers[index] = holder;
         }
-        selector = Centred(tree, frame, "selector", SelectorTop, { RailSpan, SelectorBox.Y });
-        tree.EditTransform(selector).Layer = Selector;
+        // The selector spans its layer. Its box and prompt share one scale and centre.
+        selector = tree.Create(revealed[1], "selector");
+        Layout& selectorLayout = tree.EditLayout(selector);
+        selectorLayout.Height = Length::Fixed(SelectorBox.Y);
+        selectorLayout.Align.Y = SelectorTop / (Stage.Y - SelectorBox.Y);
         tree.Add<ButtonSelector>(selector, ButtonSelector{ .Frame = 0.f, .Lines = Shaded, .BoxWidth = SelectorBox.X, .BoxLeft = {} });
-        const NodeID promptText = AddField(tree, revealed[1], PressStart, strings[0]);
+        pressStart = Box(tree, selector, PressStart.Name, PressStart.Bounds);
+        Layout& promptLayout = tree.EditLayout(pressStart);
+        promptLayout.Align.X = 0.5f;
+        promptLayout.Margin.Top = PressStart.Top - SelectorTop;
+        const NodeID promptText = FieldText(tree, pressStart, PressStart, strings[0]);
         tree.Add<Animation>(promptText, Animation{ .Clip = GetPulse(), .AtEnd = Animation::Ending::Loop });
-        pressStart = tree.Parent(promptText);
         tree.EditTransform(pressStart).Opacity = 0.f;
         texts = { promptText, legal, credits };
         SetFont();

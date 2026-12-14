@@ -14,7 +14,7 @@
 
 namespace foundry::ui::screens
 {
-    /// Replaces PressStart with a scaled, centred stage over the second looping film.
+    /// Replaces PressStart with a centred stage and scalable contents over the second looping film.
     ///
     /// The rulers part to reveal the logo and legal text. After the boosted hold, PRESS START pulses above a
     /// selector extending to both rails. The game handles attract mode, controller selection and the boot profile
@@ -79,7 +79,7 @@ namespace foundry::ui::screens
         scene::NodeID selector;   ///< Highlight between the rails behind PRESS START.
         /// The right ruler's and the left's, and what they reveal.
         std::array<scene::NodeID, 2> rulers;
-        /// What they reveal under them, and over the selector.
+        /// The logo and credits below the rails and the selector with its prompt above them.
         std::array<scene::NodeID, 2> revealed;
         /// Where their rails' edges that face the page stand across from their points.
         std::array<float, 2> railEdges = {};

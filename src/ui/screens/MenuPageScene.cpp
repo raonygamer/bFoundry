@@ -422,10 +422,10 @@ namespace foundry::ui::screens
     {
         const float over = SelectorOver(rowPitch);
         NodeTree& tree = GetNodes();
-        const NodeID scaled = tree.Create(tree.GetRoot(), "interface");
-        tree.Add<CanvasScaler>(scaled, CanvasScaler{ .Reference = Stage });
+        const NodeID root = tree.GetRoot();
+        *tree.Edit<CanvasScaler>(root) = { .Reference = Stage, .FollowsUIScale = false };
         // From the bottom, as Main has them: the rulers, on the stage, and the page.
-        const NodeID rulersStage = Box(tree, scaled, "rulers-stage", Stage);
+        const NodeID rulersStage = Box(tree, root, "rulers-stage", Stage);
         tree.EditLayout(rulersStage).Align = { 0.5f, 0.5f };
 
         // Under the rest, their curtains with them.
@@ -455,7 +455,7 @@ namespace foundry::ui::screens
         // prompts, from the bottom, growing up. The rows show as many as fit above the
         // prompts, scrolling to the focus.
         const float pageEdge = rest.Line.X + lineRuler.GetRailBack();
-        const NodeID right = tree.Create(scaled, "right-of-centre");
+        const NodeID right = tree.Create(root, "right-of-centre");
         Layout& rightLayout = tree.EditLayout(right);
         rightLayout.Width = Length::Fraction(0.5f);
         rightLayout.Height = Length::Fixed(Stage.Y);
@@ -463,17 +463,24 @@ namespace foundry::ui::screens
         page = tree.Create(right, "page");
         Layout& pageLayout = tree.EditLayout(page);
         pageLayout.Margin.Left = pageEdge - Stage.X / 2.f;
-        pageLayout.Padding = { lineRuler.ContentInset, PageTop, 0.f, PageBottom };
-        tree.Add<Stack>(page, Stack{});
+        pageLayout.Padding = { 0.f, PageTop, 0.f, PageBottom };
+
+        // Main carries the page in stage units. Scale only its contents, leaving the selector
+        // free to span the whole page and enough width for the widest field on a narrow TV.
+        const ButtonPromptBlueprint select = ButtonPromptBlueprint::Select({});
+        const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
+        const float fieldWidth = std::max({ rowsIndent - SelectorInset + SelectorBox.X, design.Title ? design.TitleField.X : 0.f, design.Body ? rowsIndent + MessageField.X : 0.f });
+        tree.Add<CanvasScaler>(page, CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { lineRuler.ContentInset + fieldWidth, rowPitch } });
+        const NodeID column = tree.Create(page, "column");
+        tree.EditLayout(column).Padding.Left = lineRuler.ContentInset;
+        tree.Add<Stack>(column, Stack{});
 
         // The menu, and over it the markers that trace it as it comes in, which start where
         // it does.
-        const NodeID framed = tree.Create(page, "menu-frame");
+        const NodeID framed = tree.Create(column, "menu-frame");
         const NodeID menu = tree.Create(framed, "menu");
         tree.Add<Stack>(menu, Stack{});
         // The logo, the title and the text, each under the last, the rows under them.
-        const ButtonPromptBlueprint select = ButtonPromptBlueprint::Select({});
-        const float labelStart = select.Slot + select.Gap;
         float rowsGap = 0.f;
         if (design.Logo)
         {
@@ -493,7 +500,7 @@ namespace foundry::ui::screens
         // The title's field from the column, as the prompts' glyphs, reaching down to the
         // text's; the text's where the rows' labels and the prompts' start, the rows right
         // under it. Each field holds its text, FieldInset in, wrapped across it.
-        for (const auto& [shown, name, size, big, indent, field] : { std::tuple{ &design.Title, "title", TitleSize, true, 0.f, design.TitleField }, std::tuple{ &design.Body, "body", BodySize, false, labelStart - FieldTextLeft, MessageField } })
+        for (const auto& [shown, name, size, big, indent, field] : { std::tuple{ &design.Title, "title", TitleSize, true, 0.f, design.TitleField }, std::tuple{ &design.Body, "body", BodySize, false, rowsIndent, MessageField } })
         {
             if (!*shown)
             {
@@ -538,7 +545,6 @@ namespace foundry::ui::screens
         // The rows' labels start where the prompts' do.
         rowsView = tree.Create(menu, "rows-view");
         Layout& viewLayout = tree.EditLayout(rowsView);
-        const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
         viewLayout.Margin = { rowsIndent, rowsGap, 0.f, rowPitch };
         // What scrolls: the selector, and over it the rows.
         rowsNode = tree.Create(rowsView, "rows");
@@ -618,7 +624,7 @@ namespace foundry::ui::screens
             sweeps[index][1].Measure(path, &Point::Y, top, bottom);
         }
 
-        const NodeID prompts = tree.Create(page, "prompts");
+        const NodeID prompts = tree.Create(column, "prompts");
         Layout& promptsLayout = tree.EditLayout(prompts);
         promptsLayout.Width = Length::Fit();
         promptsLayout.Height = Length::Fit();

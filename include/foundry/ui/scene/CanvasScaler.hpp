@@ -33,7 +33,10 @@ namespace foundry::ui::scene
             /// Reference exactly, whatever UI SCALE, centred in the slot and fitted to it.
             Fixed,
             /// One unit a pixel, at a UI SCALE of 1.
-            Pixels
+            Pixels,
+            /// Scale the parent's units by UI SCALE, stopping when Reference just fits. Extra space remains
+            /// available for layout around the content.
+            Bounded
         };
 
         static constexpr bool FollowsSurface = true; ///< Requests layout when the display or UI scale changes.
