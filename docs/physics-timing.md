@@ -423,6 +423,30 @@ For a second set of runs, solve each captured step twice in private copies of th
 
 Direct centre-of-mass lift remained 18.807 mm in all six first-step solves. The repeated rows can change the distribution of impulses across a finite number of solver passes. These are independent one-step comparisons, so they cannot establish the effect on a complete fall. Leave the live walk unchanged and retain both cases for replay.
 
+## Replaying the same contact set
+
+Use [the debugger capture and bPhysics](debug-http.md) for controlled comparisons. The tool uses the same preparation, solve and integration code as the runtime. The six controls came from two different steps each at console timing, 120 FPS and uncapped frame time. Their 108 active body results matched. Changing a single recorded angular response caused the reference check to fail.
+
+The first console update contained 18 active bodies and the floor. Selecting the component of body 32 left the 13 linked bodies, 38 contacts and 12 joints. Preserve that starting pose, motion, contact geometry, row order and ten passes. Change only the target frequency with frame scaling. Each row below starts again at step zero. Speeds and kinetic energies use the stored motion after damping and speed limits. Direct changes to position are excluded.
+
+| Hz | Vertical speed (m/s) | Linear energy (J) | Angular energy (J) | Final pass max linear change (m/s) |
+| ---: | ---: | ---: | ---: | ---: |
+| 30 | +0.315 | 237.46 | 26.24 | 0.344 |
+| 60 | +0.505 | 313.87 | 31.05 | 0.146 |
+| 120 | +0.873 | 513.22 | 38.84 | 0.253 |
+| 240 | +1.158 | 865.77 | 49.47 | 2.248 |
+| 5000 | +1.898 | 3672.00 | 63.12 | 23.530 |
+
+Peak spin reached 6.75 rad/s at every rate. At 30 Hz, changing only the number of passes from 10 to 100 and 500 raised upward speed to 1.060 and 3.634 m/s. The largest linear component change on the last pass also rose to 0.920 and 2.352 m/s. Extra passes did not bring this contact set to rest.
+
+At the recorded 30 Hz and ten passes, removing the 12 repeated contacts gave +0.308 m/s. Independent runs with friction zeroed, overlap correction zeroed or link rotation freed gave +0.054, +0.065 and +0.043 m/s respectively. Each change affects how other rows respond on subsequent passes. These results isolate coupling in the first update. They do not establish that any one of those constraints can be removed safely.
+
+### Limits of repeated updates
+
+Two runs of 10,000 updates produced identical JSON at every step for each frequency above and for a repeating 60, 240, 30, 120 Hz sequence on the same Linux build. Only the original update has a recorded reference. Later updates transport the captured material points with their bodies, hold contact normals fixed and recompute relative motion and joint coordinates. They do not discover new contacts, change the active set or supply later game forces. The first unmodified update uses the recorded rest decision. The replay accumulates its own rest phase from zero.
+
+A body can roll off a recorded point and end up below the original floor. Use later steps to stress the solver and test repeatability. Use live collision detection for trajectories, sliding and time to rest.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.

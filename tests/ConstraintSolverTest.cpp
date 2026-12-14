@@ -1,4 +1,5 @@
 #include <foundry/debug/SolverCapture.hpp>
+#include <foundry/debug/SolverReplay.hpp>
 #include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/ConstraintSolver.hpp>
 #include <foundry/fixes/ContactPreparation.hpp>
@@ -284,6 +285,118 @@ namespace
         Check(RejectCapture(input), "zero timestep");
     }
 
+    /// @return An isolated unit body falling from rest in a field of 16 m/s squared.
+    foundry::debug::SolverCapture FallingBody()
+    {
+        foundry::debug::SolverCapture sample = {};
+        sample.Seconds = 1.f / 32.f;
+        sample.Share = 1.f;
+        sample.Iterations = 2;
+        sample.RestSteps = 30;
+        sample.CountRest = true;
+        sample.Gravity[1] = -16.f;
+        sample.GravityStep[1] = -1.f / 64.f;
+        auto& body = sample.Bodies.emplace_back();
+        body.Active = true;
+        body.State = JointBody(39);
+        body.State.Impulse[1] = sample.GravityStep[1];
+        body.Properties.InverseMass = 1.f;
+        body.Properties.InverseInertia.fill(1.f);
+        body.Properties.LinearLimit = body.Properties.AngularLimit = 8.f;
+        body.Integrated = body.State;
+        body.Integrated.Linear[1] = body.Integrated.Position[1] = sample.GravityStep[1];
+        body.Integrated.ImpulseSquared = 1.f / 4096.f;
+        return sample;
+    }
+
+    /// Verifies reference checks, per-step rescaling and repeated runs without a mapped title.
+    void CheckReplay()
+    {
+        using foundry::debug::SolverReplay;
+        auto sample = FallingBody();
+        const auto control = SolverReplay(sample).Step();
+        Check(!control.ResponseDifferences && !control.IntegrationDifferences, "free motion control");
+        Check(control.VerticalSpeed == -0.5 && control.LinearEnergy == 0.125, "kinetic energy and motion");
+        sample.Bodies.front().Solved.Linear[0] = 1.f;
+        sample.Bodies.front().Integrated.Position[0] = 1.f;
+        const auto changed = SolverReplay(sample).Step();
+        Check(changed.ResponseDifferences == 1 && changed.IntegrationDifferences == 1, "detect divergent references");
+        SolverReplay first(sample);
+        SolverReplay second(sample);
+        const auto half = first.Step(1.f / 64.f);
+        Check(half.VerticalSpeed == -0.25 && half.Height == -1. / 256., "gravity rescaled by squared duration");
+        second.Step(1.f / 64.f);
+        for (std::uint32_t i = 0; i < 2048; ++i)
+        {
+            const float duration = i % 2 ? 1.f / 64.f : 1.f / 128.f;
+            const auto a = first.Step(duration);
+            const auto b = second.Step(duration);
+            Check(a.Height == b.Height && a.LinearEnergy == b.LinearEnergy && a.Time == b.Time, "repeatable rate changes");
+        }
+    }
+
+    /// Checks that sharing a fixed surface does not merge independent moving bodies.
+    void CheckIsolation()
+    {
+        using namespace foundry::debug;
+        auto sample = FallingBody();
+        auto other = sample.Bodies.front();
+        other.State.ID = 4;
+        sample.Bodies.push_back(other);
+        auto& floor = sample.Bodies.emplace_back();
+        floor.State.ID = 12;
+        floor.State.Flags = 1;
+        black::PhysicsContact point = {};
+        point.PointA[1] = -0.125f;
+        point.Normal[1] = point.Tangent[0] = point.Bitangent[2] = 1.f;
+        point.StaticFriction = 0.5f;
+        point.SlidingFriction = 0.25f;
+        sample.Contacts.emplace_back(4, 12, point);
+        sample.Contacts.emplace_back(39, 12, point);
+        sample.Contacts.emplace_back(39, 12, point);
+        ReplayOptions options = {};
+        options.Island = 39;
+        options.UniqueContacts = true;
+        options.Penetration = 0.f;
+        options.Friction = 0.f;
+        SolverReplay one(sample, options);
+        const auto result = one.Step();
+        Check(result.Contacts == 1 && result.Penetration == 0.125, "independent island with exact duplicate");
+        const auto& row = one.GetContacts().front();
+        Check(row.A.BodyID == 39 && row.Target[3] == 0.f && row.Projection.Y[3] == 0.f, "material and overlap controls");
+        options.Contacts = { { 0 } };
+        Check(!SolverReplay(sample, options).Step().Contacts, "selection uses source indices");
+        options.Contacts.reset();
+        options.UniqueContacts = false;
+        Check(SolverReplay(sample, options).Step().Contacts == 2, "preserve duplicate rows by default");
+    }
+
+    /// Checks that opening a joint removes its response to spin introduced by another constraint.
+    void CheckFreeRotation()
+    {
+        using namespace foundry::debug;
+        auto sample = FallingBody();
+        auto other = sample.Bodies.front();
+        other.State.ID = 4;
+        other.State.Position[0] = 0.25f;
+        other.Initial.Angular[0] = 0.125f;
+        sample.Bodies.push_back(other);
+        auto& link = sample.Joints.emplace_back();
+        link.A = 39;
+        link.B = 4;
+        link.Frames.OrientationA[3] = link.Frames.OrientationB[3] = link.Frames.Linear[3] = 1.f;
+        SolverReplay locked(sample);
+        locked.Step();
+        Check(locked.GetJoints().front().AngularImpulse[0] != 0.f, "locked joint resists relative spin");
+        ReplayOptions options = {};
+        options.AngularLimits = false;
+        SolverReplay free(sample, options);
+        free.Step();
+        const auto& row = free.GetJoints().front();
+        Check(row.AngularImpulse == black::Vector4{} && free.GetBody(4).Angular[0] == 0.125f, "free joint leaves spin unchanged");
+        Check(row.LinearImpulse[0] != 0.f && row.LinearImpulse[0] == locked.GetJoints().front().LinearImpulse[0], "linear constraint preserved");
+    }
+
     /// Verifies link order, scaled separation, mass contributions and fixed-body scratch lanes.
     void CheckJointPreparation()
     {
@@ -370,6 +483,9 @@ int main()
     CheckFriction();
     CheckPair();
     CheckCapture();
+    CheckReplay();
+    CheckFreeRotation();
+    CheckIsolation();
     CheckJointPreparation();
     CheckJointLimits();
     CheckJoint();

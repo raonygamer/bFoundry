@@ -135,6 +135,7 @@ add_library(bFoundry SHARED
     src/debug/Performance.cpp
     src/debug/PhysicsTrace.cpp
     src/debug/SolverCapture.cpp
+    src/debug/SolverReplay.cpp
     src/debug/CaptureJSON.cpp
     src/debug/PlayerDirector.cpp
     src/display/DisplaySettings.cpp
@@ -340,6 +341,7 @@ target_link_libraries(bFoundrySDK INTERFACE bFoundry)
 target_compile_features(bFoundry PRIVATE cxx_std_23)
 # Constraint passes and body integration both rely on the title's single-precision rounding.
 set(physics_sources
+    src/debug/SolverReplay.cpp
     src/fixes/BodyIntegrator.cpp
     src/fixes/JointPreparation.cpp
     src/fixes/amd64/ConstraintSolver.cpp
@@ -391,3 +393,7 @@ add_executable(bUnit EXCLUDE_FROM_ALL tools/UnitTool.cpp src/debug/FlatUnit.cpp)
 target_compile_features(bUnit PRIVATE cxx_std_23)
 target_include_directories(bUnit PRIVATE "${PROJECT_SOURCE_DIR}/include")
 target_compile_definitions(bUnit PRIVATE FOUNDRY_BUILDING)
+
+# Offline experiments use exactly the same constraint and integration implementations as the runtime.
+add_executable(bPhysics EXCLUDE_FROM_ALL tools/PhysicsTool.cpp)
+target_link_libraries(bPhysics PRIVATE bFoundry::SDK)

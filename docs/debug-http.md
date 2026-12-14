@@ -132,3 +132,30 @@ python3 tools/debug-client.py --port 8765 record enabled=false
 The optional `min_joints` is a lower bound on the world's link count, including sleeping links. Omit it for the next populated update. The read returns `{"pending":true}` until integration finishes. Repeat the read if pending. Stopping recording cancels an outstanding request and retains a completed one. Arming again replaces either result. The normal `physics` history remains available. The two extra observation sites are installed only for capture sessions and removed when recording stops.
 
 Version 1 stores step length in seconds, frame scaling and rest decisions, gravity, body motion and material properties, ordered raw contact and joint inputs, the original accumulated responses and the post-integration states. Use each body's `id` to resolve an endpoint. The IDs are response slots and may be sparse. Only active bodies have integration data. The recorder holds one complete update independently of the history and serializes it on the debugger thread. It rejects incomplete lists or unsupported pool sizes rather than publishing partial solver inputs.
+
+### Replay a capture offline
+
+Build the optional `bPhysics` target from a configured bRunner checkout. On Linux, run the tool from the build tree so it can find the matching runtime. On Windows include the build's `mods/bundled/bfoundry` directory on the command's DLL search path. The tool uses the runtime's solver without launching the game.
+
+```sh
+cmake --build out/build/linux-release --target bPhysics
+out/build/linux-release/bin/bPhysics handoff.json
+out/build/linux-release/bin/bPhysics handoff.json --island=32 --body=32 --hz=30,60,120,240 --steps=10000 --every=100
+```
+
+Replace 32 with an active body ID in the file. Each invocation replays the unmodified first step and compares the four accumulated response vectors byte for byte and the integrated fields of every active body against the recording. A mismatch exits with status 2 before the experiment starts. Invalid input or a failed run exits with status 1. Diagnostics go to standard error. Standard output contains one JSON object per sampled step.
+
+| Option | Effect |
+| --- | --- |
+| `--hz=30,60,...` | Cycle through these rates, one per step, using frame scaling. Omit to preserve recorded timing and scaling. For a constant rate pass one number. |
+| `--steps=N`, `--every=N` | Run N updates or sample every Nth update respectively. Both default to 1. Always emit step zero and the final step. |
+| `--iterations=N` | Override passes per solve, from 1 to 4096. |
+| `--island=ID` | Keep the connected component of an active body before filtering rows. A shared static floor does not connect two bodies. |
+| `--body=ID` | Include one body's position, orientation, per-step motion and rest count. |
+| `--contacts=I,J`, `--joints=I,J` | Keep zero-based rows of the original arrays in original order. Use `none` for an empty selection. |
+| `--unique` | Keep only the first of each set of byte-identical ordered contact inputs. |
+| `--friction=F`, `--damping=F` | Multiply the friction coefficients or damping fractions by F, from 0 to 100. Damping saturates at a loss of 1. |
+| `--penetration=F` | Retain a fraction from 0 to 1 of positive overlap correction in both velocity and direct displacement. |
+| `--no-angular-limits` | Free the rotational axes of the links while retaining the anchor constraints. |
+
+The solver reports overlap and anchor gap before solving, the largest absolute change in a linear and angular velocity component on the final pass, and energy, mass-weighted height and vertical speed and peak spin after integration. See [physics timing](physics-timing.md) for the limits of repeated steps with the original contact set.
