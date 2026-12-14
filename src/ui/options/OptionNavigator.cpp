@@ -51,9 +51,9 @@ namespace foundry::ui::options
         {
             return false;
         }
-        if (current && current->Closed)
+        if (current)
         {
-            current->Closed();
+            current->Close();
         }
         path.push_back(page);
         if (page->Opened)
@@ -71,10 +71,7 @@ namespace foundry::ui::options
             return false;
         }
         path.pop_back();
-        if (current->Closed)
-        {
-            current->Closed();
-        }
+        current->Close();
         if (OptionPage* const parent = GetPage(); parent && parent->Opened)
         {
             parent->Opened();
@@ -86,9 +83,9 @@ namespace foundry::ui::options
     {
         OptionPage* const current = GetPage();
         path.clear();
-        if (current && current->Closed)
+        if (current)
         {
-            current->Closed();
+            current->Close();
         }
     }
 

@@ -113,6 +113,7 @@ namespace foundry::debug::http
                 { "available", available },
                 { "step", row.CanStep() },
                 { "child", Child(row) != nullptr },
+                { "progress", row.Progress ? row.Progress() : -1.f },
                 { "value", available ? texts.Caption(row.GetValue(), true) : "" },
             });
         }

@@ -125,7 +125,9 @@ namespace foundry::ui::screens
             const auto& source = definition.Rows[indices[row]];
             const auto* linked = source.GetLinked();
             const bool enabled = source.IsAvailable() && (!linked || linked->HasRows(visit->Menu));
-            SetValue(row, enabled ? texts.Caption(source.GetValue(), true) : std::string(), enabled, source.CanStep());
+            const float progress = source.Progress ? source.Progress() : -1.f;
+            SetValue(row, progress < 0.f && enabled ? texts.Caption(source.GetValue(), true) : std::string(), enabled, source.CanStep());
+            SetProgress(row, progress);
         }
         // Commands follow SELECT, CONFIRM and BACK.
         std::size_t prompt = 3;

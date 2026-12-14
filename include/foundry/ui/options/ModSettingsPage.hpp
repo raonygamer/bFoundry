@@ -22,6 +22,7 @@ namespace foundry
 namespace foundry::ui::options
 {
     struct OptionPage;
+    class OptionRow;
 
     /// Determines how the menu displays a definition and whether it stores a value.
     enum class ModSettingKind : std::uint8_t
@@ -131,15 +132,17 @@ namespace foundry::ui::options
     /// @note The page queries displayed rows on the title's thread. Any callback may be empty.
     struct ModSettingHooks
     {
-        /// The text beside a button or on a status line, by the row's index.
+        /// Text for a row, empty to use its standard caption.
         std::function<std::string(std::size_t index)> Describe;
         /// Returns whether the row can change now, dimming it when false.
         std::function<bool(std::size_t index)> Available;
         /// Receives a pressed button's definition index.
         std::function<void(std::size_t index)> Activate;
+        /// Action progress in the value column, or a negative result to display its caption.
+        std::function<float(std::size_t index)> Progress;
     };
 
-    /// Registers a MOD SETTINGS tab backed by settings.json in the mod's data directory.
+    /// Binds rows on shared pages or a MOD SETTINGS tab backed by settings.json in the mod's data directory.
     ///
     /// @note Create in the mod's Start and destroy by Stop. Values can be read from any thread while the page
     ///       lives. Call Set and Restore on the title's thread.
@@ -157,6 +160,22 @@ namespace foundry::ui::options
         /// @param listener Optional notification after a value changes.
         /// @param settingHooks Optional display and activation callbacks retained by the page.
         ModSettingsPage(const ModContext& context, std::string title, std::vector<ModSetting> definitions, Listener listener = {}, ModSettingHooks settingHooks = {});
+        /// Loads settings without creating a MOD SETTINGS entry.
+        /// @param context Mod identity and data directory.
+        /// @param definitions Rows addressable by index on one or more pages.
+        /// @param listener Notification after a setting changes.
+        /// @param settingHooks Optional status and action callbacks.
+        ModSettingsPage(const ModContext& context, std::vector<ModSetting> definitions, Listener listener = {}, ModSettingHooks settingHooks = {});
+        /// Builds a bound row for a shared page. The catalog removes it with this settings object.
+        /// @param index Index of a single control in the definitions.
+        /// @return Bound control. Throws std::out_of_range for an invalid index.
+        OptionRow MakeRow(std::size_t index);
+        /// Builds a nested page with child tabs for a range of definitions.
+        /// @param title Caption of the link and destination.
+        /// @param first First definition to include.
+        /// @param end One past the last definition.
+        /// @return Owned link. Throws std::out_of_range for an invalid range.
+        OptionRow MakeLink(std::string title, std::size_t first, std::size_t end);
         /// Removes the mod's tabs before their callbacks can outlive the mod.
         ~ModSettingsPage();
         /// Keeps the registered callbacks tied to their original page.
@@ -190,9 +209,19 @@ namespace foundry::ui::options
 
         /// Applies every stored setting's default and saves the file.
         void Restore();
+        /// Resets a group of settings without touching sibling pages.
+        /// @param first First definition in the group.
+        /// @param end Exclusive upper bound, limited to the definition count.
+        void Restore(std::size_t first, std::size_t end);
 
     private:
-        /// Populates a page with rows bound to the mod and saves changes on close.
+        friend struct OptionPage;
+        /// Builds a tab tree in declaration order.
+        /// @param page Parent page.
+        /// @param first First row to include.
+        /// @param end One past the last row.
+        void Populate(OptionPage& page, std::size_t first, std::size_t end);
+        /// Populates a page with rows bound to the mod.
         ///
         /// @param page Destination page.
         /// @param first First definition to include.
@@ -205,6 +234,7 @@ namespace foundry::ui::options
         void Apply(std::size_t index, std::int32_t value);
 
         std::vector<ModSetting> settings;                    ///< Definitions in the order used for all callback indices.
+        bool registeredTab = false;                          ///< Only the automatic constructor registers a MOD SETTINGS tab.
         Listener changed;                                    ///< Optional notification after publishing a setting.
         ModSettingHooks hooks;                               ///< Mod-specific descriptions, availability tests and button actions.
         Settings file;                                       ///< Per-mod settings persisted when closing or restoring.

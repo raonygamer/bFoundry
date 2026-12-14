@@ -365,6 +365,11 @@ namespace foundry::ui::screens
         /// @param adjustable Whether a click on the value can step it in either direction.
         void SetValue(std::size_t index, std::string value, bool available, bool adjustable = false);
 
+        /// Shows an action's progress in its value column.
+        /// @param index Display row.
+        /// @param fraction Completed share, negative to restore the value caption.
+        void SetProgress(std::size_t index, float fraction);
+
         /// Sets the visual availability of a footer command.
         ///
         /// @param index Prompt in the design's order.
@@ -401,6 +406,8 @@ namespace foundry::ui::screens
             scene::NodeID Caption;      ///< Text inside the left clip.
             scene::NodeID Right;        ///< Optional right-anchored value clip.
             scene::NodeID Value;        ///< Dynamic value inside Right.
+            scene::NodeID Meter;        ///< Optional progress frame in the value column.
+            scene::NodeID Completed;    ///< Filled part of the progress frame.
             bool Adjustable = false;    ///< Click the left or right half of the displayed value to step it.
             bool Available = true;      ///< Draw unavailable controls dimmed at either focus state.
             float Frame = 0.f;          ///< Fractional zero-based highlight frame.

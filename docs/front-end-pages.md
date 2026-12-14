@@ -229,23 +229,29 @@ void StopSettings()
 }
 ```
 
-Use [SharedPages](../include/foundry/ui/options/SharedPages.hpp) for settings belonging on an existing page. For example, a mod that stays loaded for the run can subscribe during Start and place its own switch on DISPLAY. Supply an I18n key in place of a plain caption to translate it. The mod owns the backing value and decides how to persist it.
+For persistent controls on an existing page, use [SharedPages](../include/foundry/ui/options/SharedPages.hpp) and the ModSettingsPage constructor without a tab title. Page finds or creates the same entry for every contributor. The existing Display branch lists Graphics as soon as it has rows.
 
 ```cpp
 using namespace foundry::ui::options;
-foundry::events::EventBus::Subscription registration;
-bool showTimer = false;
+std::unique_ptr<ModSettingsPage> settings;
 
-void RegisterTimer()
+void StartSettings(const foundry::ModContext& context)
 {
-    registration = foundry::GetRuntime().GetEvents().Subscribe<OptionCatalogBuilding>([](OptionCatalogBuilding& event)
-    {
-        constexpr auto display = pages::Display;
-        auto page = event.Catalog.Page(display.ID, std::string(display.Title), display.Order);
-        page->Add(OptionRow::Toggle("SHOW TIMER", [] { return showTimer; }, [](bool value) { showTimer = value; }), 50);
-    });
+    std::vector<ModSetting> rows = {
+        ModSetting::Toggle("enabled", "SHOW TIMER", true),
+        ModSetting::Range("opacity", "OPACITY", 90, 0, 100, 5, "%"),
+    };
+    settings = std::make_unique<ModSettingsPage>(context, std::move(rows));
+    constexpr auto graphics = pages::Graphics;
+    auto page = foundry::GetRuntime().GetOptions().Page(graphics.ID, std::string(graphics.Title), graphics.Order);
+    page->Add(settings->MakeRow(0), 30);
+    page->Add(settings->MakeLink("TIMER OPTIONS", 1, 2), 31);
 }
 ```
+
+MakeLink groups the specified range and turns tab markers within it into child pages. For an adjustable row with a second settings action, pass the child page to SetDetails on the row. A Progress callback on an action can return a fraction for a bar in the value column or a negative number to show ordinary text.
+
+Closing a shared page saves each contributor's changes and preserves the page's own close handler. Destroy the settings object during Stop to unregister its rows and links. Use Restore(first, end) to reset just one group of settings. Keep the settings object alive while its pages are in use.
 
 ### Events and lifetime
 

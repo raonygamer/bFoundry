@@ -32,6 +32,7 @@ namespace foundry::ui::options
     };
 
     struct OptionPage;
+    class ModSettingsPage;
 
     /// A menu row backed by a feature's own getters and actions.
     ///
@@ -43,7 +44,9 @@ namespace foundry::ui::options
     {
     public:
         OptionMenus Menus = OptionMenus::Both; ///< Where this control is offered.
-        bool PlaysChangeSound = false;         ///< Successful edits supply their own feedback. Rejections still use the menu's error cue.
+        /// Optional progress in the value column. A negative result selects ordinary text.
+        std::function<float()> Progress;
+        bool PlaysChangeSound = false; ///< Successful edits supply their own feedback. Rejections still use the menu's error cue.
 
         /// Checks the placement of the row and its destination.
         ///
@@ -225,6 +228,8 @@ namespace foundry::ui::options
 
         /// Allows the containing page to assign insertion order.
         friend struct OptionPage;
+        friend class ModSettingsPage;
+        ModSettingsPage* contributor = nullptr; ///< Saves this setting on close and removes it before unload.
         friend class OptionCatalog;
 
         bool generated = false; ///< Link owned by the catalog's branch resolution pass.
@@ -295,6 +300,8 @@ namespace foundry::ui::options
         /// @param row Row to transfer to the page.
         /// @param order Priority, lowest first.
         void Add(OptionRow row, std::int32_t order);
+        /// Flushes each contributor's settings before calling the page's own close handler.
+        void Close();
     };
 
     /// Combines features' and mods' rows on shared pages and links nested pages under their parents.
@@ -351,6 +358,9 @@ namespace foundry::ui::options
         /// @note Call on the title's thread while these pages are hidden.
         /// @param mod Owning mod's ID.
         void RemoveModTabs(std::string_view mod);
+        /// Removes only one settings object's rows from shared pages.
+        /// @param contributor Owner whose callbacks must no longer be reachable.
+        void RemoveRows(const ModSettingsPage& contributor);
 
         /// Resolves pending branches and orders the top-level entries.
         ///

@@ -5,6 +5,7 @@
 #include <foundry/ui/options/OptionCatalog.hpp>
 
 #include <algorithm>
+#include <stdexcept>
 #include <utility>
 
 namespace foundry::ui::options
@@ -54,6 +55,14 @@ namespace foundry::ui::options
     }
 
     ModSettingsPage::ModSettingsPage(const ModContext& context, std::string title, std::vector<ModSetting> definitions, Listener listener, ModSettingHooks settingHooks) :
+        ModSettingsPage(context, std::move(definitions), std::move(listener), std::move(settingHooks))
+    {
+        registeredTab = true;
+        const auto page = GetRuntime().GetOptions().ModTab(context.ID, context.ID, std::move(title));
+        Populate(*page, 0, settings.size());
+    }
+
+    ModSettingsPage::ModSettingsPage(const ModContext& context, std::vector<ModSetting> definitions, Listener listener, ModSettingHooks settingHooks) :
         settings(std::move(definitions)),
         changed(std::move(listener)),
         hooks(std::move(settingHooks)),
@@ -75,103 +84,117 @@ namespace foundry::ui::options
             }
             values[index].store(value, std::memory_order_relaxed);
         }
-        const std::shared_ptr<OptionPage> page = GetRuntime().GetOptions().ModTab(context.ID, context.ID, std::move(title));
-        const auto tab = std::ranges::find(settings, ModSettingKind::Tab, &ModSetting::Kind);
-        AddRows(*page, 0, static_cast<std::size_t>(tab - settings.begin()));
-        // Each tab's rows on a page of their own, linked where the tab stands.
-        for (std::size_t index = static_cast<std::size_t>(tab - settings.begin()); index < settings.size();)
+    }
+
+    OptionRow ModSettingsPage::MakeLink(std::string title, std::size_t first, std::size_t end)
+    {
+        auto page = std::make_shared<OptionPage>();
+        page->Title = title;
+        Populate(*page, first, end);
+        auto row = OptionRow::Link(std::move(title), std::move(page));
+        row.contributor = this;
+        return row;
+    }
+
+    void ModSettingsPage::Populate(OptionPage& page, std::size_t first, std::size_t end)
+    {
+        if (first > end || end > settings.size())
+            throw std::out_of_range("Invalid settings range");
+        std::size_t index = first;
+        while (index < end && settings[index].Kind != ModSettingKind::Tab) ++index;
+        AddRows(page, first, index);
+        while (index < end)
         {
-            const auto next = std::find_if(settings.begin() + static_cast<std::ptrdiff_t>(index) + 1, settings.end(), [](const ModSetting& setting)
-            {
-                return setting.Kind == ModSettingKind::Tab;
-            });
-            const auto end = static_cast<std::size_t>(next - settings.begin());
-            if (end > index + 1)
-            {
-                auto child = std::make_shared<OptionPage>();
-                child->Title = settings[index].Label;
-                AddRows(*child, index + 1, end);
-                page->Add(OptionRow::Link(settings[index].Label, std::move(child)), static_cast<std::int32_t>(index));
-            }
-            index = end;
+            const auto tab = index++;
+            while (index < end && settings[index].Kind != ModSettingKind::Tab) ++index;
+            if (index > tab + 1)
+                page.Add(MakeLink(settings[tab].Label, tab + 1, index), static_cast<std::int32_t>(tab));
         }
-        page->Closed = [this]
-        {
-            file.Save();
-        };
     }
 
     ModSettingsPage::~ModSettingsPage()
     {
-        // Its rows call into it, and into the mod's code.
-        GetRuntime().GetOptions().RemoveModTabs(section);
+        auto& catalog = GetRuntime().GetOptions();
+        catalog.RemoveRows(*this);
+        if (registeredTab)
+            catalog.RemoveModTabs(section);
+        file.Save();
     }
 
     void ModSettingsPage::AddRows(OptionPage& page, std::size_t first, std::size_t end)
     {
-        page.Closed = [this]
-        {
-            file.Save();
-        };
         for (std::size_t index = first; index < end; ++index)
+            page.Add(MakeRow(index), static_cast<std::int32_t>(index));
+    }
+
+    OptionRow ModSettingsPage::MakeRow(std::size_t index)
+    {
+        const ModSetting& setting = settings.at(index);
+        const auto describe = [this, index]
         {
-            const ModSetting& setting = settings[index];
-            const auto describe = [this, index]
+            return hooks.Describe ? hooks.Describe(index) : std::string();
+        };
+        OptionRow row = OptionRow::Custom(setting.Label, describe, {}, {});
+        switch (setting.Kind)
+        {
+        case ModSettingKind::Action:
+            row = OptionRow::Custom(setting.Label, describe, {}, [this, index]
             {
-                return hooks.Describe ? hooks.Describe(index) : std::string();
+                if (hooks.Activate)
+                {
+                    hooks.Activate(index);
+                }
+                return true;
+            });
+            break;
+        case ModSettingKind::Status:
+        case ModSettingKind::Tab:
+            break;
+        default: {
+            const auto step = [this, index](int direction)
+            {
+                return Set(index, settings[index].Stepped(Value(index), direction));
             };
-            OptionRow row = OptionRow::Custom(setting.Label, describe, {}, {});
-            switch (setting.Kind)
+            const auto shown = [this, index, describe]
             {
-            case ModSettingKind::Action:
-                row = OptionRow::Custom(setting.Label, describe, {}, [this, index]
+                if (auto caption = describe(); !caption.empty())
+                    return caption;
+                const ModSetting& kept = settings[index];
+                const std::int32_t current = Value(index);
+                if (kept.Kind == ModSettingKind::Toggle)
                 {
-                    if (hooks.Activate)
-                    {
-                        hooks.Activate(index);
-                    }
-                    return true;
-                });
-                break;
-            case ModSettingKind::Status:
-            case ModSettingKind::Tab:
-                break;
-            default: {
-                const auto step = [this, index](int direction)
+                    return std::string(current != 0 ? "foundry-i18n/on" : "foundry-i18n/off");
+                }
+                if (kept.Kind == ModSettingKind::Choice)
                 {
-                    return Set(index, settings[index].Stepped(Value(index), direction));
-                };
-                const auto shown = [this, index]
-                {
-                    const ModSetting& kept = settings[index];
-                    const std::int32_t current = Value(index);
-                    if (kept.Kind == ModSettingKind::Toggle)
-                    {
-                        return std::string(current != 0 ? "foundry-i18n/on" : "foundry-i18n/off");
-                    }
-                    if (kept.Kind == ModSettingKind::Choice)
-                    {
-                        return current >= 0 && static_cast<std::size_t>(current) < kept.Names.size() ? kept.Names[static_cast<std::size_t>(current)] : std::string();
-                    }
-                    return std::to_string(current) + kept.Suffix;
-                };
-                // A press steps on, round at the end, as right does.
-                row = OptionRow::Custom(setting.Label, shown, step, [step]
-                {
-                    return step(1);
-                });
-                break;
-            }
-            }
-            if (hooks.Available)
+                    return current >= 0 && static_cast<std::size_t>(current) < kept.Names.size() ? kept.Names[static_cast<std::size_t>(current)] : std::string();
+                }
+                return std::to_string(current) + kept.Suffix;
+            };
+            // A press steps on, round at the end, as right does.
+            row = OptionRow::Custom(setting.Label, shown, step, [step]
             {
-                row.SetAvailable([this, index]
-                {
-                    return hooks.Available(index);
-                });
-            }
-            page.Add(std::move(row), static_cast<std::int32_t>(index));
+                return step(1);
+            });
+            break;
         }
+        }
+        if (hooks.Progress && setting.Kind == ModSettingKind::Action)
+        {
+            row.Progress = [this, index]
+            {
+                return hooks.Progress(index);
+            };
+        }
+        if (hooks.Available)
+        {
+            row.SetAvailable([this, index]
+            {
+                return hooks.Available(index);
+            });
+        }
+        row.contributor = this;
+        return row;
     }
 
     std::int32_t ModSettingsPage::Value(std::size_t index) const noexcept
@@ -201,7 +224,13 @@ namespace foundry::ui::options
 
     void ModSettingsPage::Restore()
     {
-        for (std::size_t index = 0; index < settings.size(); ++index)
+        Restore(0, settings.size());
+    }
+
+    void ModSettingsPage::Restore(std::size_t first, std::size_t end)
+    {
+        end = std::min(end, settings.size());
+        for (std::size_t index = first; index < end; ++index)
         {
             if (settings[index].IsKept())
             {

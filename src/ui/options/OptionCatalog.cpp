@@ -1,5 +1,6 @@
 #include <foundry/ui/options/OptionCatalog.hpp>
 
+#include <foundry/ui/options/ModSettingsPage.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
 #include <algorithm>
@@ -221,6 +222,30 @@ namespace foundry::ui::options
         row.order = order;
         const auto after = std::ranges::upper_bound(Rows, order, {}, &OptionRow::GetOrder);
         Rows.insert(after, std::move(row));
+    }
+
+    void OptionPage::Close()
+    {
+        // Save returns immediately for an unchanged file, including later rows from the same mod.
+        for (const OptionRow& row : Rows)
+        {
+            if (row.contributor)
+                row.contributor->file.Save();
+        }
+        if (Closed)
+            Closed();
+    }
+
+    void OptionCatalog::RemoveRows(const ModSettingsPage& contributor)
+    {
+        for (NamedPage& named : pages)
+        {
+            if (std::erase_if(named.Page->Rows, [&](const OptionRow& row)
+            {
+                return row.contributor == &contributor;
+            }))
+                linked = false;
+        }
     }
 
     OptionCatalog::NamedPage* OptionCatalog::Named(std::string_view id) noexcept

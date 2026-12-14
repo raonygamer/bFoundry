@@ -816,7 +816,7 @@ namespace foundry::ui::screens
         stripLayout.Margin = { -SelectorInset, over, 0.f, over };
         tree.Add<Fill>(strip, Fill{ .Tint = Shaded });
         tree.EditTransform(strip).Opacity = 0.f;
-        rows.push_back({ .Node = row, .Clip = clip, .Strip = strip, .Caption = text, .Right = rightField, .Value = value });
+        rows.push_back({ .Node = row, .Clip = clip, .Strip = strip, .Caption = text, .Right = rightField, .Value = value, .Meter = {}, .Completed = {} });
         hasFont = false;
     }
 
@@ -1228,6 +1228,37 @@ namespace foundry::ui::screens
         }
     }
 
+    void MenuPageScene::SetProgress(std::size_t index, float fraction)
+    {
+        if (index >= rows.size() || !rows[index].Right)
+            return;
+        Row& row = rows[index];
+        const bool active = fraction >= 0.f;
+        if (!row.Meter && !active)
+            return;
+        NodeTree& tree = GetNodes();
+        if (!row.Meter)
+        {
+            row.Meter = tree.Create(row.Right, "progress");
+            auto& frame = tree.EditLayout(row.Meter);
+            frame.Width = Length::Fixed(120.f);
+            frame.Height = Length::Fixed(11.f);
+            frame.Align = { 1.f, 0.5f };
+            frame.Padding = { 1.f, 1.f, 1.f, 1.f };
+            tree.Add<Fill>(row.Meter, Fill{ .Tint = ShadedFromARGB(0xFFBABABA) });
+            const auto track = tree.Create(row.Meter, "track");
+            tree.EditLayout(track).Padding = { 1.f, 1.f, 1.f, 1.f };
+            tree.Add<Fill>(track, Fill{ .Tint = RGBA(0, 0, 0) });
+            row.Completed = tree.Create(track, "complete");
+            tree.EditLayout(row.Completed).Width = Length::Fraction(0.f);
+            tree.Add<Fill>(row.Completed, Fill{ .Tint = Shaded });
+        }
+        if (tree.GetTransform(row.Meter).Visible != active)
+            tree.EditTransform(row.Meter).Visible = active;
+        if (active && tree.GetLayout(row.Completed).Width.Value != std::min(1.f, fraction))
+            tree.EditLayout(row.Completed).Width = Length::Fraction(std::min(1.f, fraction));
+    }
+
     void MenuPageScene::ShowFields(const Row& row, bool selected, const Transform& highlight)
     {
         NodeTree& tree = GetNodes();
@@ -1235,7 +1266,7 @@ namespace foundry::ui::screens
         // space to the other field before clipping either of them.
         const float prefix = tree.GetLayout(row.Caption).Margin.Left;
         const float labelWidth = tree.Measured(row.Caption).X + prefix;
-        const float valueWidth = tree.Measured(row.Value).X;
+        const float valueWidth = row.Meter && tree.GetTransform(row.Meter).Visible ? tree.GetLayout(row.Meter).Width.Value : tree.Measured(row.Value).X;
         const float width = tree.GetLayout(row.Clip).Width.Value;
         const float usable = (width - (valueWidth > 0.f ? ValueGap : 0.f)) / (1.f + HighlightScale);
         const float left = std::max(usable - valueWidth, std::min(labelWidth, usable * 0.58f));
@@ -1243,6 +1274,12 @@ namespace foundry::ui::screens
         const auto field = [&](NodeID box, NodeID text, float measured, float space, bool trailing)
         {
             Transform style = highlight;
+            if (trailing && row.Meter && tree.GetTransform(row.Meter).Visible)
+            {
+                // Disabled labels use one ink for every pixel. Keep the track and fill distinct.
+                style.Colour = {};
+                style.Opacity = highlight.Opacity > 0.f ? 1.f : 0.f;
+            }
             style.Pivot.X = trailing ? 1.f : 0.f;
             const float overflow = std::max(0.f, measured - space);
             float shift = 0.f;
