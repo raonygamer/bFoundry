@@ -326,7 +326,7 @@ namespace foundry::ui::screens
 
         /// Reads the current selection.
         ///
-        /// @return Zero-based focused row, zero for an empty page.
+        /// @return Zero-based focused row, or the row count when none can take focus.
         std::size_t GetFocus() const noexcept;
 
         /// Offers input to capture and adjustment handlers before ordinary navigation.
@@ -494,7 +494,7 @@ namespace foundry::ui::screens
         /// @param row Previously focused row.
         static void Unhighlight(Row& row) noexcept;
 
-        std::size_t focus = 0; ///< Current zero-based selection.
+        std::size_t focus = 0; ///< Zero-based selection, or rows.size() when no row is selectable.
 
         /// A ruler's holder, standing at its side of the window at rest, and how far across it stands from the
         /// ruler's point there.

@@ -1199,7 +1199,7 @@ namespace foundry::ui::screens
             {
                 firstRow = focus;
             }
-            else if (focus >= firstRow + shown)
+            else if (focus < rows.size() && focus >= firstRow + shown)
             {
                 firstRow = focus + 1 - shown;
             }
@@ -1294,10 +1294,31 @@ namespace foundry::ui::screens
         {
             return;
         }
-        rows[index].Available = available;
-        if (!rows[focus].Available)
+        Row& row = rows[index];
+        row.Available = available;
+        if (available)
         {
-            Move(1, false);
+            if (focus == rows.size())
+            {
+                focus = index;
+                focusedSeconds = 0.f;
+                Highlight(row);
+            }
+            return;
+        }
+
+        // A disabled row leaves the highlight timeline immediately, including during a focus change.
+        row.Playing = false;
+        row.Frame = 0.f;
+        if (focus != index)
+            return;
+        Move(1, false);
+        if (focus == index)
+        {
+            focus = rows.size();
+            scanning = false;
+            scan = 0.f;
+            selectorFrom.reset();
         }
     }
 
@@ -1554,7 +1575,7 @@ namespace foundry::ui::screens
         // Main's frame 29 plays it, from its next frame, until it stops open; Main's frame 30,
         // as the page is let go, sends it to its 11th, which shows nothing.
         float frame = 0.f;
-        if (!released && !rows.empty() && rows[focus].Available)
+        if (!released && focus < rows.size())
         {
             frame = std::clamp((played - OpenedAt) / FrameMilliseconds, 0.f, ButtonSelector::OpenFrame);
         }
@@ -1565,7 +1586,7 @@ namespace foundry::ui::screens
             edited->Scan = scan;
         }
         // Not until the rows are laid out.
-        if (rows.empty() || GetNodes().Slot(rowsView).Height <= 0.f)
+        if (focus >= rows.size() || GetNodes().Slot(rowsView).Height <= 0.f)
         {
             return;
         }
@@ -1588,6 +1609,8 @@ namespace foundry::ui::screens
 
     float MenuPageScene::GetGlide() const noexcept
     {
+        if (focus >= rows.size())
+            return 1.f;
         const Row& focusedRow = rows[focus];
         return focusedRow.Playing && focusedRow.Frame < HighlightFrame ? std::min((focusedRow.Frame + 1.f) / (HighlightFrame + 1.f), 1.f) : 1.f;
     }
@@ -1762,7 +1785,7 @@ namespace foundry::ui::screens
         {
             shortcut = PointAt(*gesture, command);
         }
-        DispatchInput(frontEnd, command, !selector ? std::nullopt : std::optional(focus), shortcut);
+        DispatchInput(frontEnd, command, selector && focus < rows.size() ? std::optional(focus) : std::nullopt, shortcut);
     }
 
     void MenuPageScene::DispatchInput(FrontEnd& frontEnd, MenuInput command, std::optional<std::size_t> row, std::optional<std::size_t> shortcut)
@@ -1794,7 +1817,7 @@ namespace foundry::ui::screens
         case MenuInput::Confirm:
         case MenuInput::Back: {
             const bool back = command == MenuInput::Back;
-            const bool accepted = back ? GoBack(frontEnd) : (rows.empty() || rows[focus].Available) && Confirm(frontEnd, focus);
+            const bool accepted = back ? GoBack(frontEnd) : (rows.empty() || focus < rows.size()) && Confirm(frontEnd, focus);
             const auto sound = back ? FrontEnd::Sound::Back : FrontEnd::Sound::Proceed;
             Play(accepted ? sound : FrontEnd::Sound::Cancel);
             MenuActionFinished finished(press, accepted);
@@ -1842,6 +1865,8 @@ namespace foundry::ui::screens
             }
             return;
         }
+        if (focus >= rows.size())
+            return;
         auto index = focus;
         for (std::size_t tried = 1; tried < rows.size(); ++tried)
         {
@@ -1867,7 +1892,8 @@ namespace foundry::ui::screens
             Play(black::FrontEnd::Sound::Scroll);
         }
         focusedSeconds = 0.f;
-        Unhighlight(rows[focus]);
+        if (focus < rows.size() && rows[focus].Available)
+            Unhighlight(rows[focus]);
         scanning = true;
         if (selectorFrom)
         {
