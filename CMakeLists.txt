@@ -320,8 +320,10 @@ add_library(bFoundry SHARED
     src/ui/screens/MenuPageScene.cpp
     src/ui/screens/ModsScene.cpp
     src/ui/screens/MovieStage.cpp
+    src/ui/screens/ObjectiveStatusScene.cpp
     src/ui/screens/OptionPageScene.cpp
     src/ui/screens/OptionsMenuScene.cpp
+    src/ui/screens/PauseMenuScene.cpp
     src/ui/screens/PressStartScene.cpp
     src/ui/screens/TitleMenuScene.cpp
 )

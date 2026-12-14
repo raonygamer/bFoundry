@@ -105,13 +105,10 @@ namespace foundry::ui::screens
     /// What confirming a button does; nothing, with the cancel sound, where it is empty.
     using MenuAction = std::variant<std::monostate, OpenPage, MenuCallback>;
 
-    /// A button of the title menu, the runtime's in place of the front end's blacktitlemenu and
-    /// blacktitlemenu2 movies: a column of buttons, which mods may add to, take from and
-    /// reorder as it is made (TitleMenuBuilding). See docs/front-end-pages.md.
+    /// One editable entry in a native title, pause or options menu.
     struct MenuButton
     {
-        /// What a mod finds it by: the runtime's are "continue-mission", "start-mission",
-        /// "options", "operator-profile" and "quit"; a mod's start with its ID.
+        /// Stable menu-local identifier. Mods prefix their own entries with their ID.
         std::string ID;
         MenuLabel Label;   ///< What it reads.
         MenuAction Action; ///< What confirming it does.

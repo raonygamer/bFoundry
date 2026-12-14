@@ -5,6 +5,7 @@
 #include <foundry/ui/options/SharedPages.hpp>
 #include <foundry/ui/screens/ModsScene.hpp>
 #include <foundry/ui/screens/OptionPageScene.hpp>
+#include <foundry/ui/screens/PauseMenuScene.hpp>
 
 #include <algorithm>
 #include <utility>
@@ -145,13 +146,9 @@ namespace foundry::ui::screens
             return false;
         }
         const auto& button = buttons[row];
-        if (const auto* opening = std::get_if<OpenPage>(&button.Action))
+        if (!std::holds_alternative<std::monostate>(button.Action))
         {
-            return frontEnd.Open(opening->Page);
-        }
-        if (const auto* callback = std::get_if<MenuCallback>(&button.Action))
-        {
-            return *callback && (*callback)(frontEnd);
+            return Activate(frontEnd, button);
         }
         if (button.ID == pages::Mods.ID)
         {
@@ -164,7 +161,7 @@ namespace foundry::ui::screens
     {
         if (menu == OptionMenus::Pause)
         {
-            return frontEnd.Open("PauseMenu");
+            return frontEnd.Open(PauseMenuScene::Movie);
         }
         const GPointer<const char> zero = NativeParameters(frontEnd);
         if (!zero || !black::FrontEnd::StartAutosaveSettings)

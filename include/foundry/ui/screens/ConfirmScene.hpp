@@ -28,7 +28,7 @@ namespace foundry::ui::screens
     };
 
     /// Stores the runtime's next ConfirmWarning request. Without one the game's movie handles its own
-    /// confirmations, including the pause menu's.
+    /// confirmations, including those on MissionFailed.
     class FOUNDRY_API Confirmations
     {
     public:

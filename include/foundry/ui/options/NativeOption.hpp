@@ -30,6 +30,20 @@ namespace foundry::ui::options
         /// @return False if the front end has withdrawn the binding or its buffer is occupied.
         bool Call(int number = 0, int step = 0) const;
 
+        /// Runs a native with a text argument in the movie's first parameter.
+        ///
+        /// @param argument Null-free parameter name fitting the game's buffer.
+        /// @return False if the binding, parameter or buffer is unavailable.
+        bool Call(std::string_view argument) const;
+
+        /// Schedules an action which may unload its calling page.
+        ///
+        /// @note At 0x12465C the title consumes FEFunctionTrigger after the page update. ClosePauseMenu,
+        ///       RestartLevel and QuitLevel unload the movie while running.
+        /// @param name Registered native name, without parameters.
+        /// @return False for an invalid name, unavailable action or occupied request slot.
+        static bool Queue(std::string_view name);
+
         /// Reads a named integer in the current script group.
         ///
         /// @param key Name hash including the FE prefix.

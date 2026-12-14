@@ -11,7 +11,7 @@ namespace foundry::ui::screens
     {
     public:
         static constexpr std::string_view Movie = "optionsmenuxbox";          ///< FEMain's options movie.
-        static constexpr std::string_view PauseMovie = "pausemenuoptionxbox"; ///< Options in PseMenu.
+        static constexpr std::string_view PauseMovie = "PauseMenuOptionXbox"; ///< Options in PseMenu.
 
         /// Installs the two roots and the four original setup destinations.
         ///

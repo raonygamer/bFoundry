@@ -74,7 +74,7 @@ namespace foundry::ui::screens
         std::vector<MenuPrompt> Prompts;                           ///< Footer entries in display order.
     };
 
-    /// Runs the layout, animation and input shared by the title, options and confirmation pages.
+    /// Runs the layout, animation and input shared by the title, pause, options and confirmation pages.
     ///
     /// The heading and scrolling rows grow down from the logo. Prompts grow up from the foot. The selector glides
     /// between rows, wrapping on Up and Down, and each page decides how to handle Confirm and Back. See
@@ -104,6 +104,51 @@ namespace foundry::ui::screens
         bool IsPlayedOut() const override;
 
     protected:
+        static constexpr scene::Colour RowTint = ShadedFromARGB(0xFF6F917C);  ///< Normal menu ink before the display ramp.
+        static constexpr float ValueBoxWidth = 372.f;                         ///< Selector span for two-column rows.
+        static constexpr float ValueInset = 10.f;                             ///< Clear space at each end of a two-column selector.
+        static constexpr float ValueWidth = ValueBoxWidth - 2.f * ValueInset; ///< Usable width for labels and values.
+
+        /// Position of a non-scrolling block beside the list in the menu's vertical stack.
+        enum class Section
+        {
+            AboveRows, ///< Between the heading and the first visible row.
+            BelowRows, ///< Immediately after the last visible row.
+        };
+
+        /// Inserts a fitted stack aligned with the row labels.
+        ///
+        /// @param location Place before or after the scrolling viewport.
+        /// @return Section receiving content in display order.
+        scene::NodeID AddSection(Section location);
+
+        /// Adds menu text to a fitted field, tracking font and language changes.
+        ///
+        /// @param parent Container in the page.
+        /// @param label Source of the caption.
+        /// @param tint Text colour before the game's display ramp.
+        /// @param wrapWidth Positive wrapping width, or zero for one line.
+        /// @return Text node whose literal value the page may update.
+        scene::NodeID AddCaption(scene::NodeID parent, const MenuLabel& label, scene::Colour tint = Shaded, float wrapWidth = 0.f);
+
+        /// Shows or hides the selector and button prompts together while a page is busy.
+        ///
+        /// @param visible Whether to draw the controls.
+        void ShowControls(bool visible);
+
+        /// Dims an informational row without excluding it from navigation.
+        ///
+        /// @param index Row in display order.
+        /// @param muted Whether the row is inapplicable.
+        void SetMuted(std::size_t index, bool muted);
+
+        /// Dispatches a button's page or callback.
+        ///
+        /// @param frontEnd Owner of the active page.
+        /// @param button Selected entry.
+        /// @return Whether the action was accepted, false for an empty action.
+        static bool Activate(black::FrontEnd& frontEnd, const MenuButton& button);
+
         /// Builds the page and clamps the initial focus to its available rows.
         ///
         /// @param design Page content, positive row pitch, ruler design and animation choices.

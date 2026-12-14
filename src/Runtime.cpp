@@ -8,7 +8,9 @@
 #include <foundry/ui/debug/LogOverlays.hpp>
 #include <foundry/ui/screens/ConfirmScene.hpp>
 #include <foundry/ui/screens/LoadingScene.hpp>
+#include <foundry/ui/screens/ObjectiveStatusScene.hpp>
 #include <foundry/ui/screens/OptionsMenuScene.hpp>
+#include <foundry/ui/screens/PauseMenuScene.hpp>
 #include <foundry/ui/screens/PressStartScene.hpp>
 #include <foundry/ui/screens/TitleMenuScene.hpp>
 
@@ -112,6 +114,14 @@ namespace foundry
         pages.Replace(std::string(ui::screens::ConfirmScene::Movie), [confirmations](GPointer<const char>)
         {
             return ui::screens::ConfirmScene::Make(*confirmations);
+        });
+        pages.Replace(std::string(ui::screens::PauseMenuScene::Movie), [confirmations](GPointer<const char>)
+        {
+            return ui::screens::PauseMenuScene::Make(confirmations);
+        });
+        pages.Replace(std::string(ui::screens::ObjectiveStatusScene::Movie), [](GPointer<const char>)
+        {
+            return ui::screens::ObjectiveStatusScene::Make();
         });
         ui::screens::OptionsMenuScene::Install(pages);
         const std::shared_ptr<ui::options::OptionPage> modsPage = options.Page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);

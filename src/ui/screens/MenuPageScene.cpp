@@ -8,6 +8,7 @@
 #include <foundry/ui/scene/CanvasScaler.hpp>
 #include <foundry/ui/scene/Navigation.hpp>
 #include <foundry/ui/scene/blueprints/ButtonPromptBlueprint.hpp>
+#include <foundry/ui/scene/components/ButtonGlyph.hpp>
 #include <foundry/ui/scene/components/ButtonSelector.hpp>
 #include <foundry/ui/scene/components/Fill.hpp>
 #include <foundry/ui/scene/components/Image.hpp>
@@ -46,11 +47,17 @@ namespace foundry::ui::screens
         /// @note Common.bin's g_BLACK_Logo maps image 21 (BLACK_Logo.tif) across a 256 by 32 shape at half
         ///       intensity. Main draws it at 0.75 scale, slightly inside the column. Core's half-size logo at 1.5
         ///       scale gives the same result.
-        constexpr std::string_view LogoMovie = "common";
+        /// @return Preferred high-resolution title texture or the shared mission texture using the same UVs.
+        bjit::guest::Address LogoTexture()
+        {
+            const auto common = TexturePage("common", 0);
+            return common ? common : TexturePage("core", 0);
+        }
+
         /// Native dimensions of the shared logo.
         constexpr Point LogoSize = { 256.f, 32.f };
         constexpr float LogoScale = 0.75f; ///< Scale from the common movie to the menu.
-        /// Top eighth of common's single texture page.
+        /// Top eighth of common's image 21 or core's image 4, both named BLACK_Logo.tif.
         constexpr Rect LogoUV = { 0.f, 0.f, 1.f, 0.125f };
         constexpr float LogoLeft = 6.3f;    ///< Inset from the column to the logo's left edge.
         constexpr float LogoLetters = 20.f; ///< Horizontal inset to the first lettering in the source image.
@@ -69,8 +76,7 @@ namespace foundry::ui::screens
         constexpr float BodySize = 15.f; ///< Message font size.
         /// Message area down to the first row.
         constexpr Point MessageField = { 299.f, 86.8f };
-        constexpr float RowSize = 15.f;                        ///< Menu button font size.
-        constexpr Colour RowTint = ShadedFromARGB(0xFF6F917C); ///< Pre-ramp ink of an unfocused row.
+        constexpr float RowSize = 15.f; ///< Menu button font size.
 
         /// Vertical spacing of the footer prompts.
         ///
@@ -96,9 +102,6 @@ namespace foundry::ui::screens
         /// @note Main's LockSelectorPos puts common's Button_Selector_Animation on the focused row. Its 250 by 26
         ///       box has two-unit bars and lines reaching from the rail's back to the screen edge.
         constexpr Point SelectorBox = { 250.f, 26.f };
-        /// Two text columns, inset equally from the selector bars.
-        constexpr float ValueBoxWidth = 372.f;
-        constexpr float ValueInset = 10.f;     ///< Clear space inside each end of a two-column selector.
         constexpr float ValueGap = 12.f;       ///< Minimum gap between a label and its value.
         constexpr float DisabledAlpha = 0.42f; ///< Opacity of unavailable controls and prompts.
         constexpr float ScrollSpeed = 46.f;    ///< Long captions roll by this many menu units per second.
@@ -497,13 +500,13 @@ namespace foundry::ui::screens
             const NodeID logoNode = Box(tree, menu, "logo", LogoSize * LogoScale);
             // A little in from the column; over a title, its letters where the title's start.
             tree.EditLayout(logoNode).Margin.Left = design.Title ? FieldTextLeft - LogoLetters * LogoScale : LogoLeft;
-            if (const bjit::guest::Address logo = TexturePage(LogoMovie, 0); logo != 0)
+            if (const bjit::guest::Address logo = LogoTexture(); logo != 0)
             {
                 tree.Add<Image>(logoNode, Image{ .ID = logo, .UV = LogoUV, .Tint = Shaded });
             }
             else
             {
-                Logger::Warn("ui: menu page: {} texture not loaded", LogoMovie);
+                Logger::Warn("ui: menu page: no logo texture loaded");
             }
             rowsGap = RowsBelowLogo;
         }
@@ -578,7 +581,7 @@ namespace foundry::ui::screens
             tree.EditLayout(row).Height = Length::Fixed(rowPitch);
             tree.EditLayout(row).Width = Length::Fixed(boxWidth - SelectorInset);
             const NodeID clip = tree.Create(row, "clip");
-            tree.EditLayout(clip).Width = design.Values ? Length::Fixed(boxWidth - 2.f * ValueInset) : Length::Fit();
+            tree.EditLayout(clip).Width = design.Values ? Length::Fixed(ValueWidth) : Length::Fit();
             if (design.Values)
             {
                 tree.EditLayout(clip).Margin.Left = ValueInset - SelectorInset;
@@ -598,7 +601,7 @@ namespace foundry::ui::screens
             if (design.Values)
             {
                 rightField = tree.Create(row, "right");
-                tree.EditLayout(rightField).Width = Length::Fixed(boxWidth - 2.f * ValueInset);
+                tree.EditLayout(rightField).Width = Length::Fixed(ValueWidth);
                 tree.EditLayout(rightField).Margin.Left = ValueInset - SelectorInset;
                 value = tree.Create(rightField, "value");
                 Layout& valueLayout = tree.EditLayout(value);
@@ -673,6 +676,73 @@ namespace foundry::ui::screens
         ShowRows();
         ShowMarkers();
         ShowTitle();
+    }
+
+    NodeID MenuPageScene::AddSection(Section location)
+    {
+        NodeTree& tree = GetNodes();
+        const NodeID section = tree.Create(tree.Parent(rowsView), "section");
+        tree.Add<Stack>(section, Stack{});
+        const bool values = !rows.empty() && rows.front().Value;
+        Layout& layout = tree.EditLayout(section);
+        layout.Height = Length::Fit();
+        layout.Margin.Left = tree.GetLayout(rowsView).Margin.Left + (values ? ValueInset - SelectorInset : FieldTextLeft);
+        if (location == Section::AboveRows)
+        {
+            tree.MoveBefore(section, rowsView);
+        }
+        else
+        {
+            tree.MoveAfter(section, rowsView);
+            Layout& view = tree.EditLayout(rowsView);
+            view.Maximum.Y = rowPitch * static_cast<float>(rows.size());
+            view.Margin.Bottom = 0.f;
+        }
+        return section;
+    }
+
+    NodeID MenuPageScene::AddCaption(NodeID parent, const MenuLabel& label, Colour tint, float wrapWidth)
+    {
+        NodeTree& tree = GetNodes();
+        const NodeID node = tree.Create(parent, "caption");
+        Layout& layout = tree.EditLayout(node);
+        layout.Width = Length::Fit();
+        layout.Height = Length::Fit();
+        tree.Add<Text>(node, Text{ .Size = BodySize, .Tint = tint, .WrapWidth = wrapWidth, .Capitals = wrapWidth == 0.f });
+        AddLabel(node, label);
+        hasFont = false;
+        return node;
+    }
+
+    void MenuPageScene::ShowControls(bool visible)
+    {
+        NodeTree& tree = GetNodes();
+        tree.EditTransform(selector).Visible = visible;
+        for (const auto prompt : prompts)
+        {
+            tree.EditTransform(prompt).Visible = visible;
+        }
+    }
+
+    void MenuPageScene::SetMuted(std::size_t index, bool muted)
+    {
+        if (index < rows.size())
+        {
+            GetNodes().EditTransform(rows[index].Node).Opacity = muted ? DisabledAlpha : 1.f;
+        }
+    }
+
+    bool MenuPageScene::Activate(FrontEnd& frontEnd, const MenuButton& button)
+    {
+        if (const auto* opening = std::get_if<OpenPage>(&button.Action))
+        {
+            return frontEnd.Open(opening->Page);
+        }
+        if (const auto* callback = std::get_if<MenuCallback>(&button.Action))
+        {
+            return *callback && (*callback)(frontEnd);
+        }
+        return false;
     }
 
     void MenuPageScene::AddLabel(NodeID node, const MenuLabel& label, bool big)
@@ -917,10 +987,9 @@ namespace foundry::ui::screens
         NodeTree& tree = GetNodes();
         // Keep each outer edge stationary even while both captions grow. Offer unused
         // space to the other field before clipping either of them.
-        constexpr float Width = ValueBoxWidth - 2.f * ValueInset;
         const float labelWidth = tree.Measured(row.Caption).X;
         const float valueWidth = tree.Measured(row.Value).X;
-        const float usable = (Width - (valueWidth > 0.f ? ValueGap : 0.f)) / (1.f + HighlightScale);
+        const float usable = (ValueWidth - (valueWidth > 0.f ? ValueGap : 0.f)) / (1.f + HighlightScale);
         const float left = std::max(usable - valueWidth, std::min(labelWidth, usable * 0.58f));
         const float right = usable - std::min(left, labelWidth);
         const auto field = [&](NodeID box, NodeID text, float measured, float space, bool trailing)
@@ -935,7 +1004,7 @@ namespace foundry::ui::screens
                 const float phase = std::fmod(focusedSeconds, 2.f * leg);
                 shift = std::max(0.f, (std::min(phase, 2.f * leg - phase) - ScrollPause) * ScrollSpeed);
             }
-            style.Clip = Rect{ trailing ? Width - space : 0.f, 0.f, space, rowPitch };
+            style.Clip = Rect{ trailing ? ValueWidth - space : 0.f, 0.f, space, rowPitch };
             if (tree.GetTransform(box) != style)
             {
                 tree.EditTransform(box) = style;
@@ -1214,8 +1283,21 @@ namespace foundry::ui::screens
                 {
                     return index - 3;
                 }
-                constexpr std::array Commands = { MenuInput::Down, MenuInput::Confirm, MenuInput::Back };
-                command = Commands[index];
+                // Short footers can omit navigation or confirmation. The glyph retains its
+                // controller binding even while the keyboard legend is displayed.
+                const auto* glyph = tree.GetComponent<ButtonGlyph>(tree.Find(button, "glyph"));
+                if (glyph && glyph->Button == ButtonPromptBlueprint::Back({}).Button)
+                {
+                    command = MenuInput::Back;
+                }
+                else if (glyph && glyph->Button == ButtonPromptBlueprint::Confirm({}).Button)
+                {
+                    command = MenuInput::Confirm;
+                }
+                else if (glyph && glyph->Button == ButtonPromptBlueprint::Select({}).Button)
+                {
+                    command = MenuInput::Down;
+                }
                 return {};
             }
         }

@@ -133,17 +133,8 @@ namespace foundry::ui::screens
             return false;
         }
         const MenuButton& button = buttons[row];
-        if (const OpenPage* const opening = std::get_if<OpenPage>(&button.Action))
-        {
-            Logger::Info("ui: title menu: {} -> {}", button.ID, opening->Page);
-            return frontEnd.Open(opening->Page);
-        }
-        if (const MenuCallback* const callback = std::get_if<MenuCallback>(&button.Action))
-        {
-            Logger::Info("ui: title menu: {}", button.ID);
-            return *callback && (*callback)(frontEnd);
-        }
-        return false;
+        Logger::Info("ui: title menu: {}", button.ID);
+        return Activate(frontEnd, button);
     }
 
     bool TitleMenuScene::GoBack(FrontEnd& frontEnd)

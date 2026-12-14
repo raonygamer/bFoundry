@@ -75,6 +75,47 @@ namespace foundry::ui::options
         return true;
     }
 
+    bool NativeOption::Call(std::string_view argument) const
+    {
+        auto* front = FrontEnd::Get();
+        if (!front || !front->Ready || argument.size() >= front->Parameters.front().size() || argument.contains('\0'))
+        {
+            return false;
+        }
+        const auto function = Find(*front);
+        if (!function)
+        {
+            return false;
+        }
+        const auto arguments = screens::NativeParameters(*front);
+        if (!arguments)
+        {
+            return false;
+        }
+        auto& first = front->Parameters.front();
+        argument.copy(first.data(), argument.size());
+        first[argument.size()] = '\0';
+        function(arguments);
+        return true;
+    }
+
+    bool NativeOption::Queue(std::string_view name)
+    {
+        auto* front = FrontEnd::Get();
+        if (!front || !front->Ready || front->PageState != FrontEnd::RunningPage || name.empty() || name.size() >= sizeof(front->FunctionName) || name.contains('\0'))
+        {
+            return false;
+        }
+        if (!NativeOption(name).Find(*front) || !screens::NativeParameters(*front))
+        {
+            return false;
+        }
+        name.copy(front->FunctionName, name.size());
+        front->FunctionName[name.size()] = '\0';
+        front->CallPending = 1;
+        return true;
+    }
+
     GFunction<void(GPointer<const char>)> NativeOption::Find(const FrontEnd& front) const
     {
         const auto match = std::ranges::find(front.Natives, hash, &black::NativeEntry::Hash);
