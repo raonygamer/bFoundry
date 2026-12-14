@@ -79,7 +79,7 @@ namespace foundry::ui::screens
         GetRuntime().GetEvents().Publish(event);
         auto design = OptionsMenuScene::Design(options::OptionMenus::Pause, MenuLabel::GameString("$FE_PAUSEMENU"));
         design.Logo = true;
-        design.TitleField.Y = 44.f;
+        design.TitleField.Y = HeadingPitch;
         design.TextAnim = MenuTextAnim::None;
         design.Focus = event.Focus;
         for (const auto& button : entries)
@@ -94,11 +94,10 @@ namespace foundry::ui::screens
         buttons(std::move(entries))
     {
         constexpr float ObjectiveWidth = 272.f;
-        constexpr float ObjectiveGap = 8.f;
         const auto section = AddSection(Section::AboveRows);
         auto& tree = GetNodes();
         const auto heading = AddCaption(section, MenuLabel::GameString("$FE_CURRENTOBJECTIVES"), RowTint);
-        tree.EditLayout(heading).Margin.Bottom = ObjectiveGap;
+        tree.EditLayout(heading).Margin.Bottom = SectionGap;
         const auto message = tree.Create(section, "message");
         tree.EditLayout(message).Height = scene::Length::Fit();
         tree.EditLayout(message).Minimum.Y = design.RowPitch;

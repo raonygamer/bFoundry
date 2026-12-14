@@ -77,14 +77,17 @@ namespace foundry::ui::screens
         window = AddWindowContent();
         tree.Add<MissionMap>(window, map);
         const auto section = AddSection(Section::Heading);
-        tree.EditLayout(section).Margin.Top = 44.f;
+        tree.EditLayout(section).Margin.Top = HeadingPitch;
         title = AddHeading(section, MenuLabel::GameString("$FE_MISSIONMODESELECTSTATUSSCREEN"));
         level = AddHeading(section, {});
         for (const auto& line : { title, level })
         {
             auto& field = tree.EditLayout(tree.Parent(line.Text));
             field.Width = Length::Fixed(266.f);
-            field.Height = Length::Fixed(80.f);
+            field.Height = Length::Fit();
+            field.Minimum.Y = HeadingPitch;
+            field.Margin.Bottom = SectionGap;
+            tree.EditLayout(line.Text).Height = Length::Fit();
             tree.Edit<Text>(line.Text)->WrapWidth = 262.f;
         }
         if (choices.empty())

@@ -37,7 +37,6 @@ namespace foundry::ui::screens
             .TitleField = { ValueWidth, 32.f },
             .Body = std::nullopt,
             .Rows = {},
-            .RowPitch = 25.f,
             .TextAnim = MenuTextAnim::Statistics,
             .MarkersTraceTitle = true,
             .Values = true,
@@ -78,7 +77,7 @@ namespace foundry::ui::screens
         auto& tree = GetNodes();
         const auto heading = AddSection(Section::Heading);
         player = AddHeading(heading, profile.Player);
-        tree.EditLayout(heading).Margin.Bottom = 14.f;
+        tree.EditLayout(heading).Margin.Bottom = SectionGap;
         for (const auto& stat : profile.Stats)
         {
             AddStatistic(stat.Label, stat.Value, stat.Emphasized);

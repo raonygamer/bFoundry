@@ -65,7 +65,7 @@ namespace foundry::ui::screens
         auto design = OptionsMenuScene::Design(options::OptionMenus::Pause, MenuLabel::GameString("$FE_OBJECTIVESSTATUS"));
         design.Logo = true;
         design.TextAnim = MenuTextAnim::None;
-        design.TitleField.Y = 44.f;
+        design.TitleField.Y = HeadingPitch;
         design.Values = true;
         design.Prompts = { { ButtonPromptBlueprint::Back({}), MenuLabel::GameString("$FE_BACK") } };
         for (const auto& category : Categories)

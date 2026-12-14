@@ -42,6 +42,8 @@ auto subscription = foundry::GetRuntime().GetEvents().Subscribe<OperatorProfileB
 });
 ```
 
+The report uses the standard menu row pitch. Additional statistics inherit the same spacing and scroll with the original rows. The shared heading and section gaps leave room for wrapped text without changing the font size.
+
 ## Mission Select
 
 [MissionSelectScene](../include/foundry/ui/screens/MissionSelectScene.hpp) uses [MissionMap](../include/foundry/ui/screens/MissionMap.hpp) inside the moving rails. The scene borrows the map and Common textures from the front end for this visit. The game owns the current level, mission progress, translated name and rating. Confirm follows the selected mission's action. Back returns to the title.

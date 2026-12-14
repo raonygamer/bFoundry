@@ -108,6 +108,8 @@ namespace foundry::ui::screens
         bool IsPlayedOut() const override;
 
     protected:
+        static constexpr float HeadingPitch = 44.f;                           ///< Minimum space for a heading above a group of controls.
+        static constexpr float SectionGap = 8.f;                              ///< Separation between adjacent groups of text.
         static constexpr scene::Colour RowTint = ShadedFromARGB(0xFF6F917C);  ///< Normal menu ink before the display ramp.
         static constexpr float ValueBoxWidth = 372.f;                         ///< Selector span for two-column rows.
         static constexpr float ValueInset = 10.f;                             ///< Clear space at each end of a two-column selector.

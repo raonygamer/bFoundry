@@ -85,8 +85,7 @@ namespace foundry::ui::screens
 
         auto design = OptionsMenuScene::Design(options::OptionMenus::Title, MenuLabel::GameString("$FE_DIFFICULTYSELECT"));
         design.Rulers = MenuRulers::Difficulty;
-        design.TitleField = { ValueWidth, 58.f };
-        design.RowPitch = 26.f;
+        design.TitleField = { ValueWidth, HeadingPitch };
         design.Values = true;
         design.TextAnim = MenuTextAnim::Difficulty;
         for (const auto& choice : menu.Choices)
@@ -115,7 +114,7 @@ namespace foundry::ui::screens
             }
         }
         const auto section = AddSection(Section::BelowRows);
-        tree.EditLayout(section).Margin = { FieldInset.X + 2.f, 16.f, 0.f, 0.f };
+        tree.EditLayout(section).Margin = { FieldInset.X + 2.f, SectionGap, 0.f, 0.f };
         description = AddCaption(section, {}, Shaded, 390.f);
     }
 
