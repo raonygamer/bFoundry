@@ -78,7 +78,7 @@ namespace foundry::ui
 
         /// Plays a front end sound if the game function is available.
         ///
-        /// @param sound Numbered sound in the front end bank.
+        /// @param sound Cue to resolve against the active menu bank.
         static void Play(black::FrontEnd::Sound sound);
 
         /// Scales elapsed time at the configured menu speed.

@@ -107,23 +107,6 @@ namespace foundry::ui
             const auto [end, error] = std::from_chars(path.data(), path.data() + path.size(), level);
             return error == std::errc() && end == path.data() + path.size() ? std::optional(level) : std::nullopt;
         }
-
-        /// Registers the scroll and map sounds normally supplied by a movie, if the game exposes the required
-        /// symbols.
-        ///
-        /// @note BLACK's LoadSound at 0x113DE0 records the numbers its natives play under names from SoundNames
-        ///       at 0x2AC284. The empty movie supplies neither.
-        void GiveSounds()
-        {
-            if (!black::FrontEnd::LoadSound || !black::FrontEnd::SoundNames)
-            {
-                return;
-            }
-            constexpr std::size_t ScrollName = 1;
-            constexpr std::size_t MapName = 2;
-            black::FrontEnd::LoadSound(0, static_cast<std::uint32_t>(black::FrontEnd::Sound::Scroll), black::FrontEnd::SoundNames[ScrollName]);
-            black::FrontEnd::LoadSound(0, static_cast<std::uint32_t>(black::FrontEnd::Sound::Map), black::FrontEnd::SoundNames[MapName]);
-        }
     }
 
     FrontEndPageRegistry::FrontEndPageRegistry(bjit::guest::Machine& machine, FrontEndUpdate& frontEnd, FrameEnd& frameEnd, scene::SceneManager& sceneManager, events::EventBus& eventBus) :
@@ -262,7 +245,7 @@ namespace foundry::ui
             return false;
         }
         Show(level, std::move(made));
-        GiveSounds();
+        black::FrontEnd::RegisterMenuSounds();
         Logger::Info("ui: page {} level {}", movie, index);
         return true;
     }

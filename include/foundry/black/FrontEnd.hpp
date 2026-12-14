@@ -23,9 +23,17 @@ namespace black
 {
     /// Player used for named menu sounds.
     ///
-    /// @note The game's sound player, on which FrontEnd::PlaySound plays a sound by its name, one of two ways as
-    ///       its byte at +0x254 says (0x11A636).
-    struct SoundPlayer;
+    /// @note The bank loader at 0x141BB0 stores the bank at 0x141D30 and its channel mode at 0x141D50.
+    ///       FEAudio.awd requests paired channels (0x14D11D), PAudio.awd single voices (0x156763).
+    struct SoundPlayer
+    {
+        Padding<0x24C> Unknown0; ///< Unmapped bytes before the active sound bank.
+        GPointer<void> Bank;     ///< Bank searched for the requested name by 0x148A30 and 0x148C0D.
+        Padding<4> Unknown250;   ///< Unmapped bytes before the channel mode.
+        std::uint8_t Paired;     ///< Nonzero for the title's left and right pairs, zero for pause sounds.
+    };
+
+    static_assert(offsetof(SoundPlayer, Bank) == 0x24C && offsetof(SoundPlayer, Paired) == 0x254);
 
     /// Link from the sound system to the player.
     ///
@@ -55,15 +63,15 @@ namespace black
         /// @return The game's sound system, or null before startup.
         static SoundSystem* Get() noexcept
         {
-            return Current->Get();
+            return Current ? Current->Get() : nullptr;
         }
 
         /// Checks the links which PlaySound assumes are present.
         ///
-        /// @return True if there is both an output and a sound player.
+        /// @return True if the output has a player with a loaded bank.
         bool IsPlayable() const noexcept
         {
-            return Output && Output->Player;
+            return Output && Output->Player && Output->Player->Bank;
         }
     };
 
@@ -276,8 +284,7 @@ namespace black
             Strings = 3,  ///< Text fields with a leading ampersand, hashed without it.
         };
 
-        /// The front end's sounds, f_start.wav to f_scroll.wav of FEAudio.awd, by their numbers in it, which
-        /// PlaySound takes.
+        /// Menu cues numbered as in FEAudio.awd. PlayCue resolves their equivalents in the active bank.
         enum class Sound : std::uint32_t
         {
             Start = 1,    ///< Start prompt sound.
@@ -370,6 +377,13 @@ namespace black
         FOUNDRY_API static GFunction<void()>::Resolved Draw;
         /// Makes the front end's text again, on its player.
         FOUNDRY_API static GFunction<void()>::Resolved RebuildText;
+        /// Plays a menu cue on the title thread if the active bank provides it.
+        ///
+        /// @param sound Menu action, independent of the current movie.
+        FOUNDRY_API static void PlayCue(Sound sound);
+        /// Supplies the active bank's sound numbers to game callbacks when a native page replaces its movie.
+        FOUNDRY_API static void RegisterMenuSounds();
+
         /// Plays a numbered front-end effect through the game's sound player.
         ///
         /// @note Plays a front end sound by its number: sprintf("%d"), then the sound of that name on the game's

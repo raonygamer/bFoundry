@@ -8,6 +8,69 @@ namespace black
     {
         /// Shared assets, audio and overlays excluded from the list of movies the front end can open as pages.
         constexpr std::array<std::string_view, 14> Parts = { "empty", "core", "corexbox", "common", "commonxbox", "feaudio", "paudio", "loading_screen", "loadoverlayblack", "loadoverlayhard", "loadoverlayeasy", "controllerdisconnected", "hitring", "sniperhud" };
+
+        /// Resolves the sound exports shared by the title and pause movies.
+        ///
+        /// @param sound Cue requested by the menu.
+        /// @return The PAudio.awd number, or zero for cues exclusive to the title.
+        /// @note InGameOn.bin's PAudio movie exports SNDSelect, SNDOpen, SNDError, SNDChange, SNDClose
+        ///       and SNDBack in this order. SNDOpen uses p_confirm.wav.
+        constexpr std::uint32_t PauseNumber(FrontEnd::Sound sound) noexcept
+        {
+            using enum FrontEnd::Sound;
+            switch (sound)
+            {
+            case Proceed:
+                return 1;
+            case Expand:
+                return 2;
+            case Cancel:
+                return 3;
+            case Scroll:
+                return 4;
+            case Collapse:
+                return 5;
+            case Back:
+                return 6;
+            default:
+                return 0;
+            }
+        }
+    }
+
+    void FrontEnd::PlayCue(Sound sound)
+    {
+        const auto* system = SoundSystem::Get();
+        if (!PlaySound || !system || !system->IsPlayable())
+        {
+            return;
+        }
+        const auto number = system->Output->Player->Paired ? static_cast<std::uint32_t>(sound) : PauseNumber(sound);
+        if (number)
+        {
+            PlaySound(number);
+        }
+    }
+
+    void FrontEnd::RegisterMenuSounds()
+    {
+        const auto* system = SoundSystem::Get();
+        if (!LoadSound || !SoundNames || !system || !system->IsPlayable())
+        {
+            return;
+        }
+        constexpr std::size_t PauseScrollName = 0;
+        constexpr std::size_t ScrollName = 1;
+        constexpr std::size_t MapName = 2;
+        if (system->Output->Player->Paired)
+        {
+            LoadSound(0, static_cast<std::uint32_t>(Sound::Scroll), SoundNames[ScrollName]);
+            LoadSound(0, static_cast<std::uint32_t>(Sound::Map), SoundNames[MapName]);
+        }
+        else
+        {
+            LoadSound(0, PauseNumber(Sound::Scroll), SoundNames[PauseScrollName]);
+        }
     }
 
     bool FrontEnd::SamePage(std::string_view left, std::string_view right) noexcept

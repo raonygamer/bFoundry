@@ -192,10 +192,24 @@ namespace foundry::ui::screens
                 }
             }
         }
-        if (!consumed && (input == MenuInput::Left || input == MenuInput::Right))
+        if (!consumed && (input == MenuInput::Left || input == MenuInput::Right || input == MenuInput::Confirm))
         {
-            Play(Change(input == MenuInput::Left ? -1 : 1) ? FrontEnd::Sound::Scroll : FrontEnd::Sound::Cancel);
-            consumed = true;
+            const auto* source = row < indices.size() && indices[row] < definition->Rows.size() ? &definition->Rows[indices[row]] : nullptr;
+            const bool confirm = input == MenuInput::Confirm;
+            const bool ownSound = source && source->PlaysChangeSound && (!confirm || (!source->GetLinked() && !source->GetDetails()));
+            if (!confirm || ownSound)
+            {
+                const int step = input == MenuInput::Left ? -1 : 1;
+                if (!Change(confirm ? 0 : step))
+                {
+                    Play(FrontEnd::Sound::Cancel);
+                }
+                else if (!ownSound)
+                {
+                    Play(FrontEnd::Sound::Scroll);
+                }
+                consumed = true;
+            }
         }
         if (visit && visit->Navigator.GetPage() == definition)
         {

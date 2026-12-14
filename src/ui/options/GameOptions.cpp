@@ -23,7 +23,9 @@ namespace foundry::ui::options
         /// @param setter Callback updating the game, audio or profile.
         /// @param volume True for a percentage, false for a switch.
         /// @return Control disabled when the current page group lacks either binding.
-        /// @note SetMusicValue and SetSfxValue convert a percentage to a gain at 0x11DC40 and 0x11DCF0.
+        /// @note The input and volume setters play the registered scroll sound themselves. They read
+        ///       0x2F4148 and 0x2F4160 at the title and 0x2F4144 in Pause. SetMusicValue and SetSfxValue
+        ///       convert a percentage to a gain at 0x11DC40 and 0x11DCF0.
         OptionRow Integer(std::string label, std::string_view variable, std::string_view setter, bool volume)
         {
             const auto read = [key = game::NameHash(variable)]
@@ -53,6 +55,7 @@ namespace foundry::ui::options
                 const int next = volume ? std::clamp(*value + direction * 10, 0, 100) : !*value;
                 return next != *value && write.Call(next);
             }, {});
+            row.PlaysChangeSound = true;
             row.SetAvailable([read, write]
             {
                 return read() && write.Available();
@@ -67,6 +70,7 @@ namespace foundry::ui::options
         /// @param setter Native taking a signed step.
         /// @return Control following the game's own wraparound and music selection.
         /// @note ChangePlayMode and ChangeSoundtrack read FEFunctionParam2 at 0x11AFE7 and 0x11B12B.
+        ///       Both play the scroll sound from 0x2F4160 (0x11AFF9 and 0x11B0F2).
         OptionRow Soundtrack(std::string label, std::string_view variable, std::string_view setter)
         {
             const NativeOption write(setter);
@@ -77,6 +81,7 @@ namespace foundry::ui::options
             {
                 return write.Call(0, direction);
             }, {});
+            row.PlaysChangeSound = true;
             row.SetAvailable([write]
             {
                 return write.Available();

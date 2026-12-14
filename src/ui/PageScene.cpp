@@ -53,10 +53,7 @@ namespace foundry::ui
 
     void PageScene::Play(black::FrontEnd::Sound sound)
     {
-        if (black::FrontEnd::PlaySound)
-        {
-            black::FrontEnd::PlaySound(static_cast<std::uint32_t>(sound));
-        }
+        black::FrontEnd::PlayCue(sound);
     }
 
     float PageScene::MovieMilliseconds(float delta, bool boosted)

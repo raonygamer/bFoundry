@@ -1209,11 +1209,9 @@ namespace foundry::ui::screens
         textFrame = 0.f;
         if (!interface::MenuTiming::HasAnimations())
         {
-            // Run through at once, its sounds with it.
+            // The first update plays the cue. The game can release a prepared page before it ever shows.
             played = OpenedAt;
             textFrame = TextFrames(textAnim);
-            openSounded = true;
-            Play(black::FrontEnd::Sound::Expand);
         }
     }
 
@@ -1367,7 +1365,7 @@ namespace foundry::ui::screens
     bool MenuPageScene::Release()
     {
         // Let go before it opened, it is gone at once, as the front end has it.
-        if (!PlaysOut(std::min(played, OpenedAt) / FrameMilliseconds, LastFrame + 1u))
+        if (!openSounded || !PlaysOut(std::min(played, OpenedAt) / FrameMilliseconds, LastFrame + 1u))
         {
             return false;
         }

@@ -134,18 +134,6 @@ namespace foundry::ui::debug
             return running;
         }
 
-        /// Requests a menu sound when the sound system is playable.
-        ///
-        /// @param sound Front end sound ID.
-        void PlaySound(black::FrontEnd::Sound sound)
-        {
-            const black::SoundSystem* const system = black::SoundSystem::Get();
-            if (black::FrontEnd::PlaySound && system && system->IsPlayable())
-            {
-                black::FrontEnd::PlaySound(static_cast<std::uint32_t>(sound));
-            }
-        }
-
         /// Feedback policy after a row selection, using SNDSelect for success or SNDError on refusal unless the
         /// row supplied its own sound.
         enum class Outcome : std::uint8_t
@@ -227,7 +215,7 @@ namespace foundry::ui::debug
                 if (tool == Tool::Settings && settings.Back())
                 {
                     refill = true;
-                    PlaySound(black::FrontEnd::Sound::Collapse);
+                    black::FrontEnd::PlayCue(black::FrontEnd::Sound::Collapse);
                     return true;
                 }
                 return false;
@@ -531,7 +519,7 @@ namespace foundry::ui::debug
                     const Outcome outcome = select();
                     if (outcome != Outcome::Sounded)
                     {
-                        PlaySound(outcome == Outcome::Acted ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
+                        black::FrontEnd::PlayCue(outcome == Outcome::Acted ? black::FrontEnd::Sound::Proceed : black::FrontEnd::Sound::Cancel);
                     }
                 }, [this, selector, name]
                 {
@@ -633,7 +621,7 @@ namespace foundry::ui::debug
             {
                 if (!quiet)
                 {
-                    PlaySound(black::FrontEnd::Sound::Scroll);
+                    black::FrontEnd::PlayCue(black::FrontEnd::Sound::Scroll);
                 }
             }
 
@@ -1279,8 +1267,13 @@ namespace foundry::ui::debug
                                 direction = x < width * 0.5f ? -1 : 1;
                             }
                         }
+                        const bool ownSound = shownPage->Rows[index].PlaysChangeSound;
                         const bool acted = settings.Change(index, direction);
                         refill = shownPage != settings.GetPage();
+                        if (acted && !refill && ownSound)
+                        {
+                            return Outcome::Sounded;
+                        }
                         return acted ? Outcome::Acted : Outcome::Refused;
                     }, [this, index]
                     {
@@ -1357,9 +1350,10 @@ namespace foundry::ui::debug
                 {
                     const bool left = command == black::MenuInput::Left;
                     input.Consume(left ? MenuAction::Left : MenuAction::Right);
-                    if (settings.Change(selected, left ? -1 : 1))
+                    const bool ownSound = shownPage->Rows[selected].PlaysChangeSound;
+                    if (settings.Change(selected, left ? -1 : 1) && !ownSound)
                     {
-                        PlaySound(black::FrontEnd::Sound::Scroll);
+                        black::FrontEnd::PlayCue(black::FrontEnd::Sound::Scroll);
                     }
                 }
             }
@@ -1430,7 +1424,7 @@ namespace foundry::ui::debug
                     break;
                 case MissionStatus::Ready:
                     Leave();
-                    PlaySound(black::FrontEnd::Sound::Proceed);
+                    black::FrontEnd::PlayCue(black::FrontEnd::Sound::Proceed);
                     tools.StartMission(level);
                     return Outcome::Sounded;
                 }
@@ -2163,13 +2157,13 @@ namespace foundry::ui::debug
             if (watch)
             {
                 shown->SetEditing(!shown->IsInteractive(), true);
-                PlaySound(black::FrontEnd::Sound::Scroll);
+                black::FrontEnd::PlayCue(black::FrontEnd::Sound::Scroll);
             }
             else if (pressed)
             {
                 const bool editing = !shown->IsInteractive();
                 shown->SetEditing(editing);
-                PlaySound(editing ? black::FrontEnd::Sound::Expand : black::FrontEnd::Sound::Collapse);
+                black::FrontEnd::PlayCue(editing ? black::FrontEnd::Sound::Expand : black::FrontEnd::Sound::Collapse);
             }
             return;
         }
@@ -2183,9 +2177,9 @@ namespace foundry::ui::debug
             return std::make_unique<ToolWindow>(desktop, tool, body, pages, tools, layers, face);
         }, []
         {
-            PlaySound(black::FrontEnd::Sound::Scroll);
+            black::FrontEnd::PlayCue(black::FrontEnd::Sound::Scroll);
         });
-        PlaySound(black::FrontEnd::Sound::Expand);
+        black::FrontEnd::PlayCue(black::FrontEnd::Sound::Expand);
         Logger::Info("ui: debug overlay open");
     }
 }

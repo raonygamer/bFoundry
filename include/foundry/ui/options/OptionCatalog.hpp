@@ -43,6 +43,7 @@ namespace foundry::ui::options
     {
     public:
         OptionMenus Menus = OptionMenus::Both; ///< Where this control is offered.
+        bool PlaysChangeSound = false;         ///< Successful edits supply their own feedback. Rejections still use the menu's error cue.
 
         /// Checks the placement of the row and its destination.
         ///

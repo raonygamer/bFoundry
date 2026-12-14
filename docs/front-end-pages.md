@@ -13,28 +13,32 @@ The runtime replaces the front end's movies with native scenes, one page at a ti
 - **Update.** In the front end's update (`FrontEndUpdate`), after the frame's press is in `FrontEnd::Input` and before the page runs, each shown scene gets `FrontEndUpdate(frontEnd)`.
 - **Release.** At `0x124487` (`mov eax, [ebp+0x388C]; cmp eax, 1`), with `Leaving` 1 the page has gone. The registry calls `Release()`. A scene that plays out stays shown, and `Leaving` is held at 2 (`PlayingOut`) until its `IsPlayedOut()`, then set back to 1 so the front end loads the next page, as a movie's last frame did. A movie loaded onto a level that already shows one replaces it at once, as Apt replaces a level's movie: its scene is taken off without playing out. The front end reads Main's `_currentframe` as it calls `Release` (`+0x3950`) and, at `0x1245AB`, takes the page as gone at once where that frame is more than 10 short of `_totalframes`, or once Main reaches its last frame; a scene let go that early returns false from `Release()` (`PlaysOut`). The game asks for the title menu twice as it first shows it; the first, let go in its first frames, is gone at once.
 - **Take off.** A level's scene goes when another movie loads into that level. A page also goes once the front end stops (`Ready` 0). An overlay such as the loading screen stays while the game's state changes, until the empty movie is loaded into its level.
-- **Sounds.** Loading a movie hands the game each of its sounds (`FrontEnd::LoadSound`, `0x113DE0`), which keeps the numbers its natives play for `f_scroll` and `f_map`. For a replaced page, the registry calls `loadSound` with the game's own name strings (`FrontEnd::SoundNames`, `0x2AC284`) and the numbers below.
+- **Sounds.** The empty movie supplies no sound exports. `FrontEnd::RegisterMenuSounds` gives the game's `LoadSound` callback (`0x113DE0`) the active bank's scroll number and, on the title screen, the map number. It uses the game's own names from `FrontEnd::SoundNames` (`0x2AC284`).
 
 ## Sounds
 
-`FrontEnd::PlaySound` (`0x11A610`) formats the number with `%d` and plays the sound of that name on the game's sound player (`0x1489D0`, or `0x148BF0` for the left and right pair). The numbers are FEAudio.awd's, named in `black::FrontEnd::Sound`:
+Use `PageScene::Play` in a page or `black::FrontEnd::PlayCue` on the title thread. Both resolve the cue against the current sound player on each request. They skip missing players, unloaded banks and cues unavailable in Pause. The game's lower-level `FrontEnd::PlaySound` (`0x11A610`) expects the number in the loaded bank. The same number can mean different things in the two menus.
 
-| Number | Sound | The movies' name for it |
-|---|---|---|
-| 1 | `f_start` | |
-| 2 | `f_sc_back` | |
-| 3 | `f_confirm` | |
-| 4 | `f_back` | SNDBack |
-| 5 | `f_colapse` | SNDClose |
-| 6 | `f_expand` | SNDOpen, 9 frames after it is started |
-| 7 | `f_cancel` | SNDError |
-| 8 | `f_proceed` | SNDSelect |
-| 9 | `f_map` | SNDMapChange |
-| 10 | `f_scroll` | SNDChange, SNDValueChange |
+The bank loader stores the channel mode at `SoundPlayer + 0x254` (`0x141D50`). With FEAudio.awd the game looks up a left and right pair (`0x1489D0`). With PAudio.awd it looks up one voice (`0x148BF0`). The PAudio movie in InGameOn.bin exports these six pause cues.
+
+| Cue | Movie export | Title | Pause |
+|---|---|---|---|
+| Start | | 1 · f_start | — |
+| ScBack | | 2 · f_sc_back | — |
+| Confirm | | 3 · f_confirm | — |
+| Back | SNDBack | 4 · f_back | 6 · p_back |
+| Collapse | SNDClose | 5 · f_colapse | 5 · p_collapse |
+| Expand | SNDOpen | 6 · f_expand | 2 · p_confirm |
+| Cancel | SNDError | 7 · f_cancel | 3 · p_cancel |
+| Proceed | SNDSelect | 8 · f_proceed | 1 · p_proceed |
+| Map | SNDMapChange | 9 · f_map | — |
+| Scroll | SNDChange, also SNDValueChange on the title screen | 10 · f_scroll | 4 · p_scroll |
+
+Option edits normally receive feedback from the menu. Set `OptionRow::PlaysChangeSound` when the callback already plays the click, as BLACK's input and volume setters do. This applies to successful changes in the regular menus and the F7 settings window. It leaves navigation cues and error feedback to the UI.
 
 ## Timing
 
-A page's movie runs at 33 ms a frame. `PageScene::MovieMilliseconds` scales elapsed time by the interface's menu speed. The title screen's opening is boosted as `MenuTiming` boosts it, `elapsed × speed + 5 × min(elapsed, 50)`, but only through its hold, once the rulers have parted (frames 24 to 124): their motion plays at the menu speed. With animations off, openings and closings run through at once, their sounds still playing.
+A page's movie runs at 33 ms a frame. `PageScene::MovieMilliseconds` scales elapsed time by the interface's menu speed. The title screen's opening is boosted as `MenuTiming` boosts it, `elapsed × speed + 5 × min(elapsed, 50)`, but only through its hold, once the rulers have parted (frames 24 to 124): their motion plays at the menu speed. With animations off, a menu plays its opening cue on the first active update. A page discarded before that update stays silent. This avoids an extra open and close when BLACK prepares the title menu twice.
 
 ## PRESS START
 

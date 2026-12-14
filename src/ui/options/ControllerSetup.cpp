@@ -5,6 +5,7 @@
 
 #include <array>
 #include <optional>
+#include <utility>
 
 namespace foundry::ui::options
 {
@@ -46,6 +47,7 @@ namespace foundry::ui::options
         ///
         /// @note LaunchCustom reconstructs this table from the profile. ChangeButtonAction runs
         ///       BLACK's duplicate and missing-action checks. Only ConfirmCustom copies edits back.
+        ///       Changing a preset or an action plays the scroll cue from 0x2F4148 at 0x11E18C and 0x1203AC.
         struct LayoutEdit
         {
             NativeOption Launch = NativeOption("LaunchCustom");                   ///< Populate the working layout.
@@ -106,18 +108,19 @@ namespace foundry::ui::options
         {
             edit->Discard();
         };
-        page->Add(OptionRow::Custom("foundry-input/preset", [edit, label = game::NameHash("FE_CCONF_TYPE")]
+        auto preset = OptionRow::Custom("foundry-input/preset", [edit, label = game::NameHash("FE_CCONF_TYPE")]
         {
             return edit->Edited ? OptionCaption("$FE_CCONF_CUSTOM") : NativeOption::Text(label);
         }, [edit](int direction)
         {
             return !edit->Edited && edit->Preset.Call(0, direction);
-        }, {}),
-                  0);
+        }, {});
+        preset.PlaysChangeSound = true;
+        page->Add(std::move(preset), 0);
         for (std::size_t index = 0; index < std::size(Controls); ++index)
         {
             const Control& control = Controls[index];
-            page->Add(OptionRow::Custom(std::string(control.Label), [edit, index, field = game::NameHash(control.Field)]
+            auto binding = OptionRow::Custom(std::string(control.Label), [edit, index, field = game::NameHash(control.Field)]
             {
                 auto label = NativeOption::Text(field);
                 if (edit->Edited == index && !edit->Valid())
@@ -133,8 +136,9 @@ namespace foundry::ui::options
                 }
                 edit->Edited = index;
                 return true;
-            }, {}),
-                      1);
+            }, {});
+            binding.PlaysChangeSound = true;
+            page->Add(std::move(binding), 1);
         }
         page->Actions[static_cast<std::size_t>(OptionCommand::Apply)] = { "foundry-display/apply", [edit]
         {

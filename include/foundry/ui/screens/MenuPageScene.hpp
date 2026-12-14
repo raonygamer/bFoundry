@@ -185,7 +185,7 @@ namespace foundry::ui::screens
         /// @param input Command from the active keyboard, pad or pointer.
         /// @param shortcut Clicked command index following Select, Confirm and Back.
         /// @return True to consume the update including a frame without a directional press.
-        virtual bool HandleInput(black::FrontEnd&, black::MenuInput, std::optional<std::size_t>)
+        virtual bool HandleInput([[maybe_unused]] black::FrontEnd& frontEnd, [[maybe_unused]] black::MenuInput input, [[maybe_unused]] std::optional<std::size_t> shortcut)
         {
             return false;
         }
