@@ -79,6 +79,8 @@ namespace foundry::ui::screens
                 const bool dynamic = command == OptionCommand::Apply && path->Details;
                 if (action.Run || dynamic)
                 {
+                    if (!design.ShortcutRow)
+                        design.ShortcutRow = static_cast<std::uint8_t>(1 + index);
                     scene::ButtonPromptBlueprint button;
                     button.Key = bindings->Key(command);
                     button.Button = bindings->Button(command);
@@ -144,6 +146,7 @@ namespace foundry::ui::screens
             {
                 const auto row = GetFocus();
                 const bool details = row < indices.size() && indices[row] < definition.Rows.size() && definition.Rows[indices[row]].GetDetails();
+                SetPromptVisible(prompt, details || action.Run);
                 const auto label = details || !action.Run ? "foundry-i18n/settings" : action.Label;
                 SetPrompt(prompt++, details || (action.Run && (!action.Enabled || action.Enabled())), options::OptionCaption(label));
             }
@@ -190,7 +193,7 @@ namespace foundry::ui::screens
                 }
                 if (command == OptionCommand::Apply && row < indices.size() && indices[row] < definition->Rows.size() && definition->Rows[indices[row]].GetDetails())
                 {
-                    Play(Change(0) ? FrontEnd::Sound::Proceed : FrontEnd::Sound::Cancel);
+                    Play(Change(0, true) ? FrontEnd::Sound::Proceed : FrontEnd::Sound::Cancel);
                     return true;
                 }
                 if (definition->Actions[index].Run)
@@ -204,7 +207,7 @@ namespace foundry::ui::screens
         {
             const auto* source = row < indices.size() && indices[row] < definition->Rows.size() ? &definition->Rows[indices[row]] : nullptr;
             const bool confirm = input == MenuInput::Confirm;
-            const bool ownSound = source && source->PlaysChangeSound && (!confirm || (!source->GetLinked() && !source->GetDetails()));
+            const bool ownSound = source && source->PlaysChangeSound && (!confirm || !source->GetLinked());
             if (!confirm || ownSound)
             {
                 const int step = input == MenuInput::Left ? -1 : 1;
@@ -226,11 +229,14 @@ namespace foundry::ui::screens
         return consumed;
     }
 
-    bool OptionPageScene::Change(int direction)
+    bool OptionPageScene::Change(int direction, bool details)
     {
         const std::size_t row = GetFocus();
         const auto* definition = visit->Navigator.GetPage();
-        if (!definition || row >= indices.size() || !visit->Navigator.Change(indices[row], direction))
+        if (!definition || row >= indices.size() || indices[row] >= definition->Rows.size())
+            return false;
+        const bool accepted = details ? visit->Navigator.Open(definition->Rows[indices[row]].GetDetails()) : visit->Navigator.Change(indices[row], direction);
+        if (!accepted)
         {
             return false;
         }

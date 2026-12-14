@@ -24,7 +24,7 @@ namespace foundry::debug::http
         }
 
         /// @param row A setting or navigation item.
-        /// @return Destination for a confirm press.
+        /// @return Linked or secondary page reachable through this row.
         OptionPage* Child(const OptionRow& row)
         {
             return row.GetLinked() ? row.GetLinked() : row.GetDetails();
@@ -49,7 +49,7 @@ namespace foundry::debug::http
             {
                 const auto& row = page->Rows[Index(edit.at("row"), page->Rows.size())];
                 const auto& step = edit.at("direction");
-                if (!row.IsVisible(menu) || Child(row) || !step.is_number_integer() || (step != 0 && step != 1 && step != -1))
+                if (!row.IsVisible(menu) || row.GetLinked() || !step.is_number_integer() || (step != 0 && step != 1 && step != -1))
                     throw std::invalid_argument("direction");
             }
             std::size_t completed = 0;

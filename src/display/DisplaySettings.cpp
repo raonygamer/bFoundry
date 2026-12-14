@@ -126,7 +126,7 @@ namespace foundry::display
         {
             SetUIPercent(percent);
         }),
-                    5);
+                    7);
         monitor.Add(OptionRow::Toggle("foundry-display/vertical_sync", [this]
         {
             return verticalSync;

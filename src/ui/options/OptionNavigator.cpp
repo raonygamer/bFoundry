@@ -113,10 +113,6 @@ namespace foundry::ui::options
             {
                 return Open(link);
             }
-            if (OptionPage* const details = row.GetDetails())
-            {
-                return Open(details);
-            }
         }
         const bool changed = direction ? row.Step(direction) : row.Press() || row.Step(1);
         if (changed && catalog.events && GetPage() == page)

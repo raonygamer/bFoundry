@@ -1291,7 +1291,8 @@ namespace foundry::ui::debug
                             }
                         }
                         const bool ownSound = shownPage->Rows[index].PlaysChangeSound;
-                        const bool acted = settings.Change(index, direction);
+                        auto* const details = !direction ? shownPage->Rows[index].GetDetails() : nullptr;
+                        const bool acted = details ? settings.Open(details) : settings.Change(index, direction);
                         refill = shownPage != settings.GetPage();
                         if (acted && !refill && ownSound)
                         {

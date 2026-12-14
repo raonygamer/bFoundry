@@ -83,6 +83,7 @@ namespace foundry::ui::screens
         scene::RulerType LeftRuler = scene::RulerType::RollingBar; ///< Artwork on the opposite side from ruler_ line 2.
         MenuRulers Rulers = MenuRulers::FrontEnd;                  ///< Movement applied to the two rails and the page.
         bool Values = false;                                       ///< Reserve a wider selector with independently aligned values.
+        std::uint8_t ShortcutRow = 0;                              ///< First secondary prompt beside Confirm (1) or Back (2). Zero for a single column.
         std::vector<MenuPrompt> Prompts;                           ///< Footer entries in display order.
     };
 
@@ -381,6 +382,9 @@ namespace foundry::ui::screens
         /// @param enabled True if the command accepts input.
         /// @param caption Replacement for a prompt with a dynamic, literal label.
         void SetPrompt(std::size_t index, bool enabled, std::string_view caption = {});
+        /// @param index Position of a contextual prompt in the design.
+        /// @param visible Whether to draw and accept clicks on this prompt.
+        void SetPromptVisible(std::size_t index, bool visible);
 
     private:
         /// Caption resolved from the page's current language.

@@ -31,7 +31,7 @@ namespace foundry::ui::screens
         /// @return Whether this page consumed the frame's input.
         bool HandleInput(black::FrontEnd& frontEnd, black::MenuInput input, std::optional<std::size_t> shortcut) override;
 
-        /// Selects a link, opens details or invokes a row.
+        /// Selects a link or invokes the row, including a value with separate settings.
         ///
         /// @param frontEnd Owner of the movie.
         /// @param row Display index.
@@ -88,8 +88,9 @@ namespace foundry::ui::screens
         /// Routes a step or press and transfers navigation to a new page when it opens one.
         ///
         /// @param direction Negative for left, positive for right, zero for Confirm.
+        /// @param details Whether the SETTINGS prompt was pressed.
         /// @return Whether the row accepted the command.
-        bool Change(int direction);
+        bool Change(int direction, bool details = false);
 
         /// Refreshes dynamic readouts and action availability.
         ///

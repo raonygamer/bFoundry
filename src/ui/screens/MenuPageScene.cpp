@@ -86,7 +86,9 @@ namespace foundry::ui::screens
         ///       in white at 15, spaced 28 apart. The scene packs larger glyphs closer with a 20-unit slot and a
         ///       four-unit gap.
         constexpr float PromptPitch = 22.f;
-        constexpr float PromptSize = 15.f; ///< Label size shared by the footer prompts.
+        constexpr float ShortcutIndent = 110.f; ///< Movie offset from Back to the extra options commands.
+        constexpr float PromptGap = 8.f;        ///< Minimum gap for languages with wide confirmation labels.
+        constexpr float PromptSize = 15.f;      ///< Label size shared by the footer prompts.
 
         /// Origin of the row highlight at the left midpoint.
         ///
@@ -729,13 +731,34 @@ namespace foundry::ui::screens
         Layout& promptsLayout = tree.EditLayout(footer);
         promptsLayout.Width = Length::Fit();
         promptsLayout.Height = Length::Fit();
-        tree.Add<Stack>(footer, Stack{ .Spacing = PromptPitch - select.Glyph.Y });
+        const Stack vertical = { .Spacing = PromptPitch - select.Glyph.Y };
+        NodeID primary = footer;
+        NodeID secondary;
+        if (design.ShortcutRow && design.Prompts.size() > 3)
+        {
+            tree.Add<Stack>(footer, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = PromptGap });
+            const auto makeColumn = [&](std::string_view name)
+            {
+                const NodeID group = tree.Create(footer, name);
+                auto& layout = tree.EditLayout(group);
+                layout.Width = Length::Fit();
+                layout.Height = Length::Fit();
+                tree.Add<Stack>(group, vertical);
+                return group;
+            };
+            primary = makeColumn("navigation");
+            secondary = makeColumn("shortcuts");
+            tree.EditLayout(primary).Minimum.X = ShortcutIndent - PromptGap;
+            tree.EditLayout(secondary).Margin.Top = PromptPitch * design.ShortcutRow;
+        }
+        else
+            tree.Add<Stack>(footer, vertical);
         for (const MenuPrompt& shown : design.Prompts)
         {
             ButtonPromptBlueprint prompt = shown.Button;
             prompt.Size = PromptSize;
             prompt.Tint = Shaded;
-            const NodeID made = prompt.Construct(tree, footer);
+            const NodeID made = prompt.Construct(tree, secondary && prompts.size() >= 3 ? secondary : primary);
             prompts.push_back(made);
             AddLabel(tree.Find(made, "label"), shown.Label);
         }
@@ -1257,6 +1280,12 @@ namespace foundry::ui::screens
                 GetNodes().EditTransform(prompts[index]).Opacity = alpha;
             }
         }
+    }
+
+    void MenuPageScene::SetPromptVisible(std::size_t index, bool visible)
+    {
+        if (index < prompts.size() && GetNodes().GetTransform(prompts[index]).Visible != visible)
+            GetNodes().EditTransform(prompts[index]).Visible = visible;
     }
 
     void MenuPageScene::SetAvailable(std::size_t index, bool available)
