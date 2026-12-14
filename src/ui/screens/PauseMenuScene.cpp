@@ -26,40 +26,6 @@ namespace foundry::ui::screens
             return frontEnd.GetRequested().empty() && NativeOption::Queue("ClosePauseMenu");
         }
 
-        /// Builds one of the two checkpoint warnings with the game's own title and question.
-        ///
-        /// @note PauseMenu's GoToRestartConfirm and GoToQuitConfirm pair the warning with a Yes native and
-        ///       PauseMenu as the No destination. SetupConfirmWarning writes both wide strings at 0x11A660.
-        /// @param confirmations Destination of the request consumed by ConfirmScene.
-        /// @param warning Argument to SetupConfirmWarning.
-        /// @param action Mission native to dispatch only on Yes.
-        /// @return Handler for the corresponding menu button.
-        MenuCallback Ask(const std::shared_ptr<Confirmations>& confirmations, std::string warning, std::string action)
-        {
-            return [confirmations, warning = std::move(warning), action = std::move(action)](FrontEnd& frontEnd)
-            {
-                if (!NativeOption(action).Available() || !NativeOption("SetupConfirmWarning").Call(warning))
-                {
-                    return false;
-                }
-                auto title = NativeOption::Text(game::NameHash("FE_CONFIRMTITLE"));
-                auto question = NativeOption::Text(game::NameHash("FE_CONFIRMMESSAGE"));
-                if (title.empty() || question.empty() || !frontEnd.Open(ConfirmScene::Page))
-                {
-                    return false;
-                }
-                confirmations->Ask({
-                    .Title = MenuLabel::Literal(std::move(title)),
-                    .Body = MenuLabel::Literal(std::move(question)),
-                    .Return = std::string(PauseMenuScene::Movie),
-                    .Yes = [action](FrontEnd&)
-                {
-                    return NativeOption::Queue(action);
-                },
-                });
-                return true;
-            };
-        }
     }
 
     std::unique_ptr<PageScene> PauseMenuScene::Make(const std::shared_ptr<Confirmations>& confirmations)
@@ -72,9 +38,9 @@ namespace foundry::ui::screens
         entries.reserve(5);
         entries.push_back({ "continue", MenuLabel::GameString("$FE_CONTINUE"), ResumeMission });
         entries.push_back({ "objectives", MenuLabel::GameString("$FE_OBJECTIVESSTATUS"), OpenPage{ std::string(ObjectiveStatusScene::Movie) } });
-        entries.push_back({ "restart-mission", MenuLabel::GameString("$FE_RESTARTMISSION"), Ask(confirmations, "RestartConfirm", "RestartLevel") });
+        entries.push_back({ "restart-mission", MenuLabel::GameString("$FE_RESTARTMISSION"), Confirmations::MissionWarning(confirmations, Movie, "RestartConfirm", "RestartLevel") });
         entries.push_back({ "options", MenuLabel::GameString("$FE_OPTIONS"), OpenPage{ std::string(OptionsMenuScene::PauseMovie) } });
-        entries.push_back({ "quit", MenuLabel::GameString("$FE_QUIT"), Ask(confirmations, "QuitConfirm", "QuitLevel") });
+        entries.push_back({ "quit", MenuLabel::GameString("$FE_QUIT"), Confirmations::MissionWarning(confirmations, Movie, "QuitConfirm", "QuitLevel") });
         PauseMenuBuilding event(entries);
         GetRuntime().GetEvents().Publish(event);
         auto design = OptionsMenuScene::Design(options::OptionMenus::Pause, MenuLabel::GameString("$FE_PAUSEMENU"));

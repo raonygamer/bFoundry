@@ -393,10 +393,11 @@ namespace foundry::ui::screens
         ///
         /// @param pageWidth Stage width reserved for the page to the right of the window.
         /// @param separation Distance between the two ruler origins once open.
-        /// @param entrance Horizontal travel of the rolling bar and line before the hold.
+        /// @param entrance Signed horizontal travel of the rolling bar and line before the hold.
         /// @param spread Distance each travels from the hold to the open window.
+        /// @param closing Optional horizontal travel from the open pose when the rails exit asymmetrically.
         /// @return Keys indexed like the title movie's.
-        constexpr auto CampaignRulers(float pageWidth, float separation, Point entrance, Point spread)
+        constexpr auto CampaignRulers(float pageWidth, float separation, Point entrance, Point spread, std::optional<Point> closing = {})
         {
             auto keys = FrontEndRulerKeys;
             const auto& rails = InGameRulerKeys[20];
@@ -414,6 +415,11 @@ namespace foundry::ui::screens
                     from = rest;
                     to = start;
                     to.Frame = 39;
+                    if (closing)
+                    {
+                        to.RollingBar.X = rest.RollingBar.X + closing->X;
+                        to.Line.X = rest.Line.X + closing->Y;
+                    }
                 }
                 else if (key.Frame > together.Frame)
                 {
@@ -435,6 +441,9 @@ namespace foundry::ui::screens
         /// MissionModeSelect.Main character 27, depths 979 and 1004.
         constexpr auto MissionRulerKeys = CampaignRulers(336.f, 193.15f, { 583.f, 540.f }, { 99.f, 110.f });
 
+        /// MissionFailed.Main character 22. Its bar enters from the opposite side and exits with the line.
+        constexpr auto FailureRulerKeys = CampaignRulers(373.f, 117.f, { -460.f, 620.f }, { 80.f, 60.f }, Point{ 653.4f, 472.5f });
+
         /// Index of the open pose at Main frame 29 in each sequence.
         constexpr std::size_t RestKey = 20;
         static_assert(FrontEndRulerKeys[RestKey].Frame == 29 && InGameRulerKeys[RestKey].Frame == 29 && OptionsRulerKeys[RestKey].Frame == 29);
@@ -447,6 +456,8 @@ namespace foundry::ui::screens
         {
             switch (rulers)
             {
+            case MenuRulers::Failure:
+                return FailureRulerKeys;
             case MenuRulers::Mission:
                 return MissionRulerKeys;
             case MenuRulers::Difficulty:
@@ -487,11 +498,16 @@ namespace foundry::ui::screens
     }
 
     MenuPageScene::MenuPageScene(const MenuPageDesign& design) :
-        MenuPageScene(design, ValueBoxWidth)
+        MenuPageScene(design, design.Values ? ValueBoxWidth : SelectorBox.X)
     {
     }
 
     MenuPageScene::MenuPageScene(const MenuPageDesign& design, float valueBoxWidth) :
+        MenuPageScene(design, valueBoxWidth, 0.f)
+    {
+    }
+
+    MenuPageScene::MenuPageScene(const MenuPageDesign& design, float boxWidth, float headingGap) :
         focus(design.Rows.empty() ? 0 : std::min(design.Focus, design.Rows.size() - 1)),
         rowPitch(design.RowPitch),
         textAnim(design.TextAnim),
@@ -547,7 +563,6 @@ namespace foundry::ui::screens
         // free to span the whole page and enough width for the widest field on a narrow TV.
         const ButtonPromptBlueprint select = ButtonPromptBlueprint::Select({});
         const float rowsIndent = select.Slot + select.Gap - FieldTextLeft;
-        const float boxWidth = design.Values ? valueBoxWidth : SelectorBox.X;
         const float fieldWidth = std::max({ rowsIndent - SelectorInset + boxWidth + (design.Values ? lineRuler.ContentInset : 0.f), design.Title ? design.TitleField.X : 0.f, design.Body ? rowsIndent + MessageField.X : 0.f });
         tree.Add<CanvasScaler>(page, CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { lineRuler.ContentInset + fieldWidth, rowPitch } });
         const NodeID column = tree.Create(page, "column");
@@ -558,6 +573,7 @@ namespace foundry::ui::screens
         // it does.
         const NodeID framed = tree.Create(column, "menu-frame");
         const NodeID menu = tree.Create(framed, "menu");
+        tree.EditLayout(menu).Margin.Top = headingGap;
         tree.Add<Stack>(menu, Stack{});
         // The logo, the title and the text, each under the last, the rows under them.
         float rowsGap = 0.f;
@@ -869,6 +885,13 @@ namespace foundry::ui::screens
         AddLabel(node, label, true);
         hasFont = false;
         return MakeHeading(field, node);
+    }
+
+    void MenuPageScene::ShowMenu(bool visible)
+    {
+        auto& tree = GetNodes();
+        tree.EditTransform(tree.Parent(rulers.front().Holder)).Visible = visible;
+        tree.EditTransform(page).Visible = visible;
     }
 
     void MenuPageScene::ShowControls(bool visible)

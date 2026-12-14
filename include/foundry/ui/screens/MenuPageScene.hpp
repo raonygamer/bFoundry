@@ -35,7 +35,8 @@ namespace foundry::ui::screens
         InGame,
         Options,    ///< FEMain optionsmenuxbox motion, close to InGameOn.
         Difficulty, ///< Narrow window and wide list on the campaign difficulty page.
-        Mission     ///< Map window between the two rails.
+        Mission,    ///< Map window between the two rails.
+        Failure     ///< Mission Failed brings the opposite rail from the left.
     };
 
     /// Sequence used to reveal the title, rows and corner markers.
@@ -197,6 +198,11 @@ namespace foundry::ui::screens
         /// @param visible Whether to draw the controls.
         void ShowControls(bool visible);
 
+        /// Shows or hides both rails and all content carried by them during a page introduction.
+        ///
+        /// @param visible Whether the page should appear yet.
+        void ShowMenu(bool visible);
+
         /// Dims an informational row without excluding it from navigation.
         ///
         /// @param index Row in display order.
@@ -222,11 +228,18 @@ namespace foundry::ui::screens
         /// @param design Page content, positive row pitch, ruler design and animation choices.
         explicit MenuPageScene(const MenuPageDesign& design);
 
-        /// Builds a menu whose two-column rows use the movie's wider selector.
+        /// Builds a menu with an explicit selector width.
         ///
         /// @param design Page layout and content.
         /// @param valueBoxWidth Width of the selector including both field insets.
         MenuPageScene(const MenuPageDesign& design, float valueBoxWidth);
+
+        /// Builds a page that leaves room above its heading for the movie's introduction.
+        ///
+        /// @param design Page layout and content.
+        /// @param boxWidth Selector width including insets.
+        /// @param headingGap Space above the menu in scaled stage units.
+        MenuPageScene(const MenuPageDesign& design, float boxWidth, float headingGap);
 
         /// Refreshes labels, applies the current movie poses and advances the page clocks.
         ///

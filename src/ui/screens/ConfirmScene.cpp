@@ -1,7 +1,10 @@
 #include <foundry/ui/screens/ConfirmScene.hpp>
 
 #include <foundry/Logger.hpp>
+#include <foundry/Runtime.hpp>
 #include <foundry/black/FrontEnd.hpp>
+#include <foundry/game/NameHash.hpp>
+#include <foundry/ui/options/NativeOption.hpp>
 
 #include <utility>
 
@@ -41,6 +44,33 @@ namespace foundry::ui::screens
         }
     }
 
+    MenuCallback Confirmations::MissionWarning(const std::shared_ptr<Confirmations>& confirmations, std::string_view source, std::string warning, std::string action)
+    {
+        return [confirmations, page = std::string(source), warning = std::move(warning), action = std::move(action)](FrontEnd& frontEnd)
+        {
+            if (!options::NativeOption(action).Available() || !options::NativeOption("SetupConfirmWarning").Call(warning))
+            {
+                return false;
+            }
+            auto title = options::NativeOption::Text(game::NameHash("FE_CONFIRMTITLE"));
+            auto question = options::NativeOption::Text(game::NameHash("FE_CONFIRMMESSAGE"));
+            if (title.empty() || question.empty() || !frontEnd.Open(ConfirmScene::Page))
+            {
+                return false;
+            }
+            confirmations->Ask({
+                .Title = MenuLabel::Literal(std::move(title)),
+                .Body = MenuLabel::Literal(std::move(question)),
+                .Return = page,
+                .Yes = [action](FrontEnd&)
+            {
+                return options::NativeOption::Queue(action);
+            },
+            });
+            return true;
+        };
+    }
+
     std::unique_ptr<PageScene> ConfirmScene::Make(Confirmations& confirmations)
     {
         std::optional<Confirmation> asked = confirmations.Take();
@@ -48,7 +78,10 @@ namespace foundry::ui::screens
         {
             return nullptr;
         }
-        return std::make_unique<ConfirmScene>(std::move(*asked));
+        ConfirmationBuilding event;
+        event.Request = std::move(*asked);
+        GetRuntime().GetEvents().Publish(event);
+        return std::make_unique<ConfirmScene>(std::move(event.Request));
     }
 
     ConfirmScene::ConfirmScene(Confirmation request) :

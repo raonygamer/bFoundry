@@ -322,6 +322,9 @@ add_library(bFoundry SHARED
     src/ui/screens/MovieStage.cpp
     src/ui/screens/ObjectiveStatusScene.cpp
     src/ui/screens/DifficultyScene.cpp
+    src/ui/screens/MissionBanner.cpp
+    src/ui/screens/MissionCompleteScene.cpp
+    src/ui/screens/MissionFailedScene.cpp
     src/ui/screens/MissionMap.cpp
     src/ui/screens/MissionSelectScene.cpp
     src/ui/screens/OperatorProfileScene.cpp

@@ -27,11 +27,21 @@ namespace foundry::ui::screens
         MenuCallback Yes;   ///< Action returning whether it acted on YES.
     };
 
-    /// Stores the runtime's next ConfirmWarning request. Without one the game's movie handles its own
-    /// confirmations, including those on MissionFailed.
+    /// Stores the next ConfirmWarning request from a native title, pause or mission page.
     class FOUNDRY_API Confirmations
     {
     public:
+        /// Makes an action that asks the game to populate a checkpoint warning.
+        ///
+        /// @note SetupConfirmWarning at 0x11A660 supplies the two wide fields. Returning to the source
+        ///       and dispatching the affirmative action are separate requests.
+        /// @param confirmations Shared destination for the next ConfirmWarning visit.
+        /// @param source Movie to return to on No or Back.
+        /// @param warning Argument to SetupConfirmWarning.
+        /// @param action Game function to queue only on Yes.
+        /// @return Handler for the corresponding menu button.
+        static MenuCallback MissionWarning(const std::shared_ptr<Confirmations>& confirmations, std::string_view source, std::string warning, std::string action);
+
         /// Replaces any pending request for the next ConfirmWarning load.
         ///
         /// @param confirmation Question and responses to retain.
@@ -50,6 +60,13 @@ namespace foundry::ui::screens
 
     private:
         std::optional<Confirmation> asked; ///< Pending request, cleared after one use.
+    };
+
+    /// Offers the game or mod request before laying out the confirmation page.
+    struct ConfirmationBuilding final : events::EventOf<ConfirmationBuilding>
+    {
+        static constexpr std::string_view Name = "foundry.confirmation.building"; ///< Event bus key.
+        Confirmation Request;                                                     ///< Editable question, return page and affirmative action.
     };
 
     /// Replaces confirmwarning for runtime requests, showing the heading and question above YES and NO, with NO

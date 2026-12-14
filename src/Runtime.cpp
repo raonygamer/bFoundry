@@ -9,6 +9,8 @@
 #include <foundry/ui/screens/ConfirmScene.hpp>
 #include <foundry/ui/screens/DifficultyScene.hpp>
 #include <foundry/ui/screens/LoadingScene.hpp>
+#include <foundry/ui/screens/MissionCompleteScene.hpp>
+#include <foundry/ui/screens/MissionFailedScene.hpp>
 #include <foundry/ui/screens/MissionSelectScene.hpp>
 #include <foundry/ui/screens/ObjectiveStatusScene.hpp>
 #include <foundry/ui/screens/OperatorProfileScene.hpp>
@@ -127,6 +129,11 @@ namespace foundry
             return ui::screens::ObjectiveStatusScene::Make();
         });
         pages.Replace(std::string(ui::screens::DifficultyScene::Movie), &ui::screens::DifficultyScene::Make);
+        pages.Replace(std::string(ui::screens::MissionCompleteScene::Movie), &ui::screens::MissionCompleteScene::Make);
+        pages.Replace(std::string(ui::screens::MissionFailedScene::Movie), [confirmations](GPointer<const char>)
+        {
+            return ui::screens::MissionFailedScene::Make(confirmations);
+        });
         pages.Replace(std::string(ui::screens::MissionSelectScene::Movie), &ui::screens::MissionSelectScene::Make);
         pages.Replace(std::string(ui::screens::OperatorProfileScene::Movie), &ui::screens::OperatorProfileScene::Make);
         ui::screens::OptionsMenuScene::Install(pages);

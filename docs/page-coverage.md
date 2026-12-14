@@ -23,8 +23,8 @@ The names below are the Xbox movie keys from [the disc catalog](apt-movies.md). 
 | PauseMenu | Pause actions and current objective | PauseMenuScene |
 | PauseMenuObjectives | Objective status and hints | ObjectiveStatusScene |
 | ConfirmWarning | Yes and No | ConfirmScene for native requests, Apt for movie requests |
-| MissionFailed | Continue, restart and quit | Apt |
-| MissionComplete | Demo completion message | Apt |
+| MissionFailed | Continue, restart and quit | MissionFailedScene |
+| MissionComplete | Demo completion message | MissionCompleteScene |
 | ResultsEasy, ResultsScreen | Mission results | Apt |
 | Unlocks, UnlockWeapons | Rewards | Apt |
 
