@@ -21,10 +21,29 @@ namespace black
     struct GammaRamp;
     struct Viewport;
 
+    /// One entry in a display list. The list initializer at 0x15A625 advances by five words.
+    struct DrawEntry
+    {
+        Padding<20> Unknown0; ///< Material and geometry record.
+    };
+
+    /// One sort key and index. The parallel array advances by eight bytes at 0x15A631.
+    struct DrawOrder
+    {
+        Padding<8> Unknown0; ///< Sort data.
+    };
+
     /// A list of what the display draws in a frame.
+    ///
+    /// @note The USA list initializer at 0x15A5F0 lays out entries, optional ordering, count and capacity.
+    ///       Its first list starts at display + 0x14 + 0xCA58, the next at display + 0x14 + 0xCA70.
     struct DrawList
     {
-        Padding<0x18> Unknown0; ///< Unmapped bytes to the end of DrawList.
+        GPointer<DrawEntry> Entries; ///< Storage for the records submitted this frame.
+        GPointer<DrawOrder> Order;   ///< Parallel sort array, null for unsorted lists.
+        std::uint32_t Count;         ///< Entries in use.
+        std::uint32_t Capacity;      ///< Maximum safe element count for both arrays.
+        Padding<8> Unknown10;        ///< Unmapped tail.
 
         /// Submits the list for drawing.
         ///
@@ -32,7 +51,8 @@ namespace black
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<DrawList>>)>::Resolved Draw;
     };
 
-    static_assert(sizeof(DrawList) == 0x18);
+    static_assert(sizeof(DrawEntry) == 20 && sizeof(DrawOrder) == 8);
+    static_assert(sizeof(DrawList) == 0x18 && offsetof(DrawList, Order) == 4 && offsetof(DrawList, Count) == 8 && offsetof(DrawList, Capacity) == 12);
 
     /// The display: the TV's shape, and the views and the 2D stage set up for it.
     struct Display
