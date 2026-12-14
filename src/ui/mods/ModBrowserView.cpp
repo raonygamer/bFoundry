@@ -25,8 +25,8 @@ namespace foundry::ui::mods
         using screens::ShadedFromARGB;
 
         constexpr float ActionWidth = 180.f;                   ///< Clickable extent of a highlighted command.
-        constexpr float HeadingGap = 6.f;                      ///< Clearance below the title and page counter.
-        constexpr float HeadingHeight = 67.f + HeadingGap;     ///< Space above the first mod and its description.
+        constexpr float HeadingGap = 14.f;                     ///< Clearance below the title and page counter.
+        constexpr float HeadingHeight = 40.f + HeadingGap;     ///< Space above the first mod and its description.
         constexpr float RowHeight = 25.f;                      ///< List row pitch.
         constexpr float PromptPitch = 22.f;                    ///< Footer spacing shared with the options pages.
         constexpr float LineHeight = 20.f;                     ///< Spacing in the details pane.
@@ -153,7 +153,7 @@ namespace foundry::ui::mods
         tree.Add<Fill>(tree.Create(root, "backdrop"), Fill{ .Tint = ruler.Curtain });
 
         const NodeID content = tree.Create(root, "browser");
-        tree.EditLayout(content).Padding = { ruler.ContentInset, 22.f, ruler.ContentInset, 6.f };
+        tree.EditLayout(content).Padding = { ruler.ContentInset, 22.f, ruler.ContentInset, 12.f };
         constexpr float MinHeight = HeadingHeight + Lines * LineHeight + 5.f * PromptPitch + 16.f;
         tree.Add<CanvasScaler>(content, CanvasScaler{ .Scaling = CanvasScaler::Mode::Bounded, .Reference = { 560.f, MinHeight } });
         const NodeID columns = tree.Create(content, "columns");
@@ -166,9 +166,8 @@ namespace foundry::ui::mods
         auto& heading = *tree.Edit<Text>(title);
         heading.Value = Caption("MODS");
         heading.Font = GetBigFont().GetAddress();
-        heading.Align.Y = 0.2f;
         position = Label(tree, header, DetailSize, Muted);
-        tree.Edit<Text>(position)->Align = { 1.f, 0.25f };
+        tree.Edit<Text>(position)->Align.X = 1.f;
         for (Row& row : rows)
         {
             const NodeID slot = Slot(tree, left, "mod", RowHeight);
@@ -182,13 +181,13 @@ namespace foundry::ui::mods
             tree.EditLayout(row.State).Width = Length::Fit();
         }
         tree.Create(left, "space");
-        import = Prompt(tree, Slot(tree, left, "import", PromptPitch), Shortcut(Import, Caption("IMPORT")));
         message = Label(tree, Slot(tree, left, "result", PromptPitch), 11.f, Accent);
         notice = Label(tree, Slot(tree, left, "warning", PromptPitch), 11.f, Warning);
+        import = Prompt(tree, Slot(tree, left, "import", PromptPitch), Shortcut(Import, Caption("IMPORT")));
 
         const NodeID divider = tree.Create(columns, "divider");
         tree.EditLayout(divider).Width = Length::Fixed(1.f);
-        tree.EditLayout(divider).Margin = { 0.f, HeadingHeight, 0.f, PromptPitch };
+        tree.EditLayout(divider).Margin.Top = HeadingHeight;
         tree.Add<Fill>(divider, Fill{ .Tint = ShadedFromARGB(0x386F917C) });
 
         pane = tree.Create(columns, "details");
@@ -199,6 +198,7 @@ namespace foundry::ui::mods
             line = Label(tree, Slot(tree, pane, "line", LineHeight), DetailSize, Shaded);
         }
         tree.Create(pane, "space");
+        restart = Prompt(tree, Slot(tree, pane, "restart", PromptPitch), Shortcut(Restart, Caption("RESTART GAME")));
         const NodeID primary = Slot(tree, pane, "action", PromptPitch);
         toggle = Prompt(tree, primary, Shortcut(Toggle, {}));
         action = tree.Create(primary, "focused");
@@ -220,7 +220,6 @@ namespace foundry::ui::mods
         accept = choice(navigation, "accept");
         confirm = Prompt(tree, Slot(tree, pane, "confirm", PromptPitch), ButtonPromptBlueprint::Confirm({}));
         back = Prompt(tree, Slot(tree, pane, "back", PromptPitch), ButtonPromptBlueprint::Back({}));
-        restart = Prompt(tree, Slot(tree, pane, "restart", PromptPitch), Shortcut(Restart, Caption("RESTART GAME")));
         labels = { screens::GameStringText(tree.Find(select, "label"), "$FE_SELECT"), screens::GameStringText(tree.Find(confirm, "label"), "$FE_CONFIRM"), screens::GameStringText(tree.Find(back, "label"), "$FE_BACK") };
     }
 
