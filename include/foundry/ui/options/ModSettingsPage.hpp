@@ -170,6 +170,11 @@ namespace foundry::ui::options
         /// @param index Index of a single control in the definitions.
         /// @return Bound control. Throws std::out_of_range for an invalid index.
         OptionRow MakeRow(std::size_t index);
+        /// Builds a bound row whose traversal order can depend on available choices.
+        /// @param index Control in the stored definitions.
+        /// @param next Returns the next stored value for the current value and direction.
+        /// @return Bound control with the same ownership and persistence as MakeRow(index).
+        OptionRow MakeRow(std::size_t index, std::function<std::int32_t(std::int32_t, int)> next);
         /// Builds a nested page with child tabs for a range of definitions.
         /// @param title Caption of the link and destination.
         /// @param first First definition to include.

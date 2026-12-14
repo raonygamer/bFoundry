@@ -129,6 +129,11 @@ namespace foundry::ui::options
 
     OptionRow ModSettingsPage::MakeRow(std::size_t index)
     {
+        return MakeRow(index, {});
+    }
+
+    OptionRow ModSettingsPage::MakeRow(std::size_t index, std::function<std::int32_t(std::int32_t, int)> next)
+    {
         const ModSetting& setting = settings.at(index);
         const auto describe = [this, index]
         {
@@ -151,9 +156,10 @@ namespace foundry::ui::options
         case ModSettingKind::Tab:
             break;
         default: {
-            const auto step = [this, index](int direction)
+            const auto step = [this, index, next = std::move(next)](int direction)
             {
-                return Set(index, settings[index].Stepped(Value(index), direction));
+                const auto current = Value(index);
+                return Set(index, next ? next(current, direction) : settings[index].Stepped(current, direction));
             };
             const auto shown = [this, index, describe]
             {
