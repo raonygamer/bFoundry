@@ -91,6 +91,8 @@ namespace black
     constinit decltype(PhysicsSolver::Attach) PhysicsSolver::Attach = { "PhysicsSolver::attach", Stdcall, { 0x0007C530, "83 EC 1C 53 8B 5C 24 24 8B 43 08 55 56 8B" } };
     constinit decltype(PhysicsSolver::Detach) PhysicsSolver::Detach = { "PhysicsSolver::detach", Stdcall, { 0x0007D580, "83 EC 08 8B 44 24 0C 53 55 56 57 8B 38 8B" } };
     constinit decltype(ShapeMethods::Box) ShapeMethods::Box = { "ShapeMethods::box", 0x0029811C };
+    constinit decltype(Ragdoll::Prepare) Ragdoll::Prepare = { "Ragdoll::prepare", Cdecl, { { 0x000E0360 }, "55 8B EC 83 E4 F0 83 EC 7C 8A 46 18 84 C0 57 0F 85 38 01 00 00" } };
+    constinit decltype(PhysicsSystem::Step) PhysicsSystem::Step = { "PhysicsSystem::step", Stdcall, { { 0x000E0AA0 }, "55 8B EC 83 E4 F0 81 EC 44 01 00 00 53 8B 5D 08 56 57 33 FF" } };
     constinit decltype(PhysicsSystem::Current) PhysicsSystem::Current = { "PhysicsSystem::current", 0x002D45F4 };
 
     constinit decltype(Display::Current) Display::Current = { "Display::current", 0x002D67F4 };
@@ -449,6 +451,8 @@ namespace black
             &PhysicsSolver::Attach,
             &PhysicsSolver::Detach,
             &ShapeMethods::Box,
+            &Ragdoll::Prepare,
+            &PhysicsSystem::Step,
             &PhysicsSystem::Current,
             &WeaponDatabase::Current,
             &MissionObjects::Current,

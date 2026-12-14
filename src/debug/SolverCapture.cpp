@@ -25,12 +25,11 @@ namespace foundry::debug
             world.ContactCount > world.ContactCapacity || world.ContactCount > RowLimit || world.JointCount > RowLimit || (world.ContactCount && !world.Contacts))
             return false;
 
-        const auto timing = fixes::BodyIntegrator::Current(world);
         Seconds = world.Step;
-        Share = timing.Share;
-        CountRest = timing.CountRest;
-        SampleRest = timing.SampleRest;
-        FrameTime = fixes::BodyIntegrator::HasFrameTime(world);
+        Share = 1.f;
+        CountRest = true;
+        SampleRest = true;
+        FrameTime = fixes::BodyIntegrator::IsScheduled(world);
         Split = FrameTime;
         FiniteRotation = Split;
         Gravity = world.Gravity;

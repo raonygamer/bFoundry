@@ -1,6 +1,6 @@
 # Physics, character contacts and ragdoll timing
 
-**Update.** The split impulse tests in “Separating pose recovery from motion” compare the frame-clock fix with the original calculation on the same handoff. The earlier measurements below describe the coupled solver.
+**Current result.** Dynamics now step at 30 Hz. The sections on fixed dynamics and character movement give the scheduling, visual interpolation and campaign retests. The earlier sections preserve the measurements from each stage of the investigation.
 
 **The largest discrepancy was the upward rebound when animation hands a character over to physics.** In all three uncapped runs the highest body centre rose above one metre. At 30 FPS with console timing it stayed below 33 cm. The movement tests also separate two effects. A character can stick on a small lip at either rate, while sustained diagonal input slides the character farther along a smooth wall at high rates.
 
@@ -29,7 +29,7 @@ The 30 FPS control with fixes enabled produced the same 1.083 m/s as console tim
 
 The roughly 23% speed increase occurs with a single uninterrupted face. Splitting it into two flush boxes gave 1.095 and 1.337 m/s in the first direction. The small camera heading matters when comparing directions.
 
-At `0x1CC672` the game compares XMM1 against XMM0. Read the pair at `0x1CC675`, after the timing hook. The smaller scalar multiplies a direction at `0x1CC6A1` and the result adds to the existing movement vector at `0x1CC6AB`. The XMM1 limit divided by the actual step was 24 in both runs. XMM0 remained 1.5 during the slide. The limit scales correctly. The wall result still depends on how often the game integrates movement and resolves a contact.
+At `0x1CC672` the game compares XMM1 against XMM0. The original frame-rate fix was measured at `0x1CC675` after scaling the limit. The smaller scalar multiplies a direction at `0x1CC6A1` and the result adds to the existing movement vector at `0x1CC6AB`. The XMM1 limit divided by the actual step was 24 in both runs. XMM0 remained 1.5 during the slide. The limit scales correctly. The wall result still depends on how often the game integrates movement and resolves a contact.
 
 ## Angled seam
 
@@ -100,7 +100,7 @@ For rigid bodies, drop a single 0.8 m cube from centre `(0, 4, 0)` while the pla
 - Two uncapped drops first contacted at 0.5493 s with centre Y = 0.4258 and 0.4264 m. The last active samples were at 2.216 and 1.800 s. Another run still had an active cube at 3 s. The position can look settled while the solver still updates the body.
 - The median gravity increment divided by step squared was −25 m/s², linear retention over one second was about 0.7397, and the rest threshold divided by the squared fraction of a console frame was 0.01 in both modes. XMM1 at `0xA18A9` still contained 30 for contact reach. These checks argue against an overall gravity or damping multiplier error.
 
-[PhysicsWorld::Rescale](../src/black/Physics.cpp) converts per-step motion when the duration changes. [The physics fixes](../src/fixes/Physics.cpp) adjust damping, limits, joint terms, reach, prediction and rest counting. At `0x77ED7` XMM1 holds the rest limit and XMM0 the current motion measure. The next comparison uses the previous measure at `0x77EDC`–`0x77EE7`. The fix gates the increment at `0x77EE9`. The reset at `0x77F05` still runs on an over-limit update. Count both branches when investigating why two visually stationary cubes retire at different times.
+The earlier per-frame implementation rescaled motion, damping, limits, joint terms, reach, prediction and rest counting when the duration changed. Variable-rate [offline replay](../src/debug/SolverReplay.cpp) still rescales individual bodies. At `0x77ED7` XMM1 holds the rest limit and XMM0 the current motion measure. The next comparison uses the previous measure at `0x77EDC`–`0x77EE7`. The original timing fix gated the increment at `0x77EE9`. The reset at `0x77F05` still runs on an over-limit update. Count both branches when investigating why two visually stationary cubes retire at different times.
 
 ## Ragdoll handoff
 
@@ -530,8 +530,55 @@ The remaining motion alternated between two small values. The counter advanced o
 
 Four new in-game drops at fixed 120 Hz all reached 20 in 1.56–1.62 s. The observed height error stayed below 0.003 mm after 0.8 s. Separate 30 FPS and uncapped runs took 1.83 and 1.73 s. These are measurements of an isolated cube. A chain must also satisfy the title's connected-body activity checks.
 
+## Fixed dynamics and presentation
+
+The [level update](../src/fixes/Physics.cpp) uses the retail interval for one complete dynamics pass. Input and camera rotation, animation, scripting, the renderer and the other level callbacks continue to run at frame rate. This is separate from `--console-timing`, which bypasses the timing fixes and native solver.
+
+### Where the clock belongs
+
+- At `0xDD2EE` the loader reads the duration of the loading frame. One observed value was 17.89 ms. Supplying the title's own retail interval at `0xDD2F9` lets the loader derive the step, reciprocal and gravity displacement together at `0xDD319`–`0xDD357`.
+- `0x1F126A` calls `0xE0AA0` after requested character motion and before the level consumes the results. The call synchronizes registered bodies, prepares the two ragdoll slots, runs `0x7DAB0` with fresh broad and narrow phase contacts, then writes back the results and publishes impacts. Advancing only the constraint rows would reuse stale contacts.
+- Accumulate the level timer's delta in retail intervals. Keep the fractional remainder across frames and discard it when the world is initialized. The frame clock caps long frames at one retail interval, so a stall cannot burst through several updates with one input sample. On intermediate frames clear the impact count at system +0x8B00. Otherwise the consumers at `0x1780BD` and `0x16C5B8` see the previous hits again.
+- Initialize a new ragdoll on its handoff frame even if the next solve is later. `0xE043A` seeds motion from the character. Waiting until the next solve lets `0xDDAFF` replace the actor origin first. The velocity measurement at `0x1DFE07` then includes the change of origin divided by a very short frame duration. One delayed handoff supplied (−492.14, 113.43, 13.72) metres per step before any contact was solved. Calling the original preparation with its own started flag preserves the one-time inheritance.
+
+### Repeatability
+
+The Linux release ran on an isolated display. The presentation API reported 1920 × 1080 during each fall, with render scale set to 100%. Each run on Checkerboard began with the same 13-body pose and inherited motion. The title computed live collision contacts. Over the first 44 updates (1.467 s), all 654 recorded words per update matched bit for bit at 30 FPS, 120 FPS and uncapped. The peak mass-weighted rise was **1.418 cm** and the largest single body turn was **13.41°** at all three rates. In separate offscreen runs, two unmodified handoffs sampled at 120 FPS and uncapped rose **1.548 and 1.555 cm**. Those starts differed, so the byte comparison applies only to the controlled run.
+
+The 2 m/s cube slid 10.75 cm at both 30 FPS and uncapped. A separate 120 FPS drop reached 20 successive rest samples and retired after 51 ticks (1.70 s). A debugger capture now records one whole interval per solve. The variable-rate option in [bPhysics](debug-http.md) remains an offline experiment with the supplied contact set.
+
+### Display poses
+
+At `0x1F1295` the player has completed the floor correction. Retain the displacement from the start of that step to the grounded endpoint. Apply its interpolated offset only to the player's render view at `0xD2F85`. A placement outside the step invalidates the old displacement. At 120 FPS the unsmoothed view repeated 60 of 79 successive positions during steady walking. With interpolation it repeated none and advanced about 3.75 cm per frame. The collision proxy still moved 15 cm per tick.
+
+The title rebuilds the ragdoll palette at `0x1F0957`, before this frame's solve. [Ragdoll presentation](../src/fixes/RagdollPresentation.cpp) uses the phase at that point, the previous skin and the current completed skin. The USA remap addresses the root at index −1 and the highest bone at 24. Two aligned title buffers stay valid for deferred drawing. The mesh descriptor at `0x1C61C5` receives the blended palette and `0x1C5B55` supplies the matching model transform. The title retains its original matrices for gameplay, bounds, velocity sampling and the next solve. Other skeleton layouts and explicit model transform overrides keep their original paths.
+
+In the first 43 intervals between captured draws at 120 FPS, the source root repeated 32 times and the submitted root never repeated. Across 770 uncapped intervals at 1080p the counts were 759 and zero. The largest observed root displacement in the sampled X/Y plane at 120 FPS fell from 4.78 to 1.20 cm per draw. The recorded simulation was identical with and without visual blending. Interpolation presents the interval between two completed poses, so translation can trail the simulation by up to one step. These checks cover the player view and active ragdoll skin. They do not establish smooth motion for other props or independent animation paths.
+
+The USA and European images match all 26 checked sites for the solver, timing, debris and skin paths after applying the runner's release mapping. The European image (SHA-1 `796ad8369354e48aa15644d4707dd70bd3bc3b4c`) also loaded Checkerboard and produced a live capture with 48 contacts and 12 active joints. All 22 saved solver inputs, including the two European samples, matched the reference on replay.
+
+## Character movement on the fixed clock
+
+Three separate quantities must agree with the step.
+
+1. The speed ramp adds to the controller's previous local vector at `0x1CC6AB`. Preview the level clock there and apply the original increment on the frame which will solve. Updating the ramp every render with fractional increments gave a partial first acceleration, dependent on the input's phase within a tick.
+2. The title projects the local input onto the character axes at `0x1CC760` and `0x1CC78E`. After contact the solved axes differ from the view. On an intervening frame `0x1F0A4E` overwrites them. The same local input (−1.51342, 4.23787) then projected to (1.60669, 4.20340) instead of (1.22585, 4.32982) in one trace. Use the solved body axes for the player's unoffset fixture between updates. Preserve the title's own projection on the first frame after the solve.
+3. `0x1F0AB5` converts speed to displacement for the proxy and `0x1DFE04` converts the completed movement back to speed. Use a full interval in both directions and keep the last measured velocity until the next solve. Using the render delta for the first conversion reduced walking to 1.12 m/s at 120 FPS. Characters moving directly bypass the proxy changes.
+
+At 1080p the 120 FPS camera advanced at 4.50 m/s in the clear. The fitted wall speed from the physics samples was 1.081 m/s. On the uninterrupted wall the two lateral speeds were +1.083 and −0.954 m/s with console timing and +1.083 and −0.953 m/s uncapped. At 1.40 s all nine seam results below agreed to the displayed precision. The headings and stick inputs are those of the earlier angled seam test.
+
+| Right box yaw | X from −1 m | X from +1 m | X from +0.25 m |
+| --- | ---: | ---: | ---: |
+| −3° | 0.627 | 0.293 | 0.553 |
+| 0° | 0.569 | 0.276 | 0.355 |
+| +3° | 0.515 | 0.258 | 0.259 |
+
+At the Gulag frame, the two headings were −2.91752 and −2.91760 radians. With stick (−0.48, 1), the 1.70 s endpoints differed by about 0.5 mm. Both passed. With (−0.64, 1) both caught at Z = −263.622. At the closed rear doors both reached Z = −270.586 and the X difference was under 1 mm. On a repeat at 1080p, heading −2.91710, the open-frame difference was 6.5 mm, the catch was unchanged and the closed-door difference was 1.5 mm. These are individual passes. An earlier uncapped pass with render-rate acceleration differed by about 14 cm on the open frame.
+
+On the upper stair rail at Naszran Town both runs reached (−27.878, 2.936, −162.278). **The reversal still occurs.** After a (−0.1465, −0.0322) m horizontal step, the next step was (+0.0539, +0.0708) m on the console timing path and (+0.0183, +0.0510) m uncapped. The lower rail stopped both at (−24.008, 1.536, −163.471). Matching the cadence removes the extra sustained slide speed. The original corner response remains sensitive to the exact contact point.
+
 ## Next checks
 
 - Compare the same bone slots, local anchor frames and handoff pose on a known earlier build before attributing the initial overlap to a regression.
 - Check the angular recovery on additional campaign animations, especially simultaneous contacts with walls and stairs.
-- For the slide, follow the movement vector from `0x1CC6AB` into the character sweep. Capture the requested displacement, contact normal, remaining distance and tangent after each hit, starting with the uninterrupted wall. Repeat at the ±3° seam and on the upper stair edge. A change to collision resolution must preserve free walking and avoid opening the blocked corner.
+- For the original stair reversal, compare the contact planes and remaining tangent distance on the step immediately before the reversal. Preserve the blocked corner on the shallow seam.

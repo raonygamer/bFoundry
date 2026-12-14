@@ -156,6 +156,7 @@ add_library(bFoundry SHARED
     src/fixes/amd64/ConstraintSolver.cpp
     src/fixes/amd64/ContactPreparation.cpp
     src/fixes/Physics.cpp
+    src/fixes/RagdollPresentation.cpp
     src/black/Font.cpp
     src/black/FrontEnd.cpp
     src/black/Physics.cpp

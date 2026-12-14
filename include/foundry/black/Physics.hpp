@@ -206,12 +206,6 @@ namespace black
         static GFunction<Solve>::Resolved SolveContacts;   ///< Contact rows only.
         static GFunction<Solve>::Resolved SolveJoints;     ///< Joint rows only.
         static GFunction<Solve>::Resolved SolveCombined;   ///< Contacts then joints on every pass.
-
-        /// Updates step length, rate and gravity, rescaling up to 4096 bodies if the previous step was positive
-        /// and changed.
-        ///
-        /// @param dt New step duration in seconds, strictly positive.
-        void Rescale(float dt);
     };
 
     static_assert(offsetof(PhysicsWorld, Responses) == 8 && offsetof(PhysicsWorld, PreparedJoints) == 0x10);
@@ -257,10 +251,74 @@ namespace black
     static_assert(offsetof(PhysicsSolver, World) == 0x18 && offsetof(PhysicsSolver, Assemblies) == 0x44);
     static_assert(offsetof(PhysicsSolver, Occupied) == 0x60 && offsetof(PhysicsWorld, FreeBodies) == 0x18);
 
+    /// Entry in the level's array of collision proxies.
+    ///
+    /// @note 0xE0B18 reads the first fixture through Assembly. 0xE0B3F advances by 0x50.
+    struct PhysicsRegistration
+    {
+        Padding<0x34> Unknown0;             ///< Registration and owner.
+        GPointer<PhysicsAssembly> Assembly; ///< Rigid bodies belonging to the proxy.
+        Padding<4> Unknown38;               ///< Other proxy state.
+        std::uint8_t Dynamic;               ///< Retain solver motion at 0xE09B4 instead of overwriting it at 0x1F0AEB.
+        Padding<0x50 - 0x3D> Unknown3D;     ///< Remaining status and alignment.
+    };
+
+    static_assert(sizeof(PhysicsRegistration) == 0x50 && offsetof(PhysicsRegistration, Dynamic) == 0x3C && offsetof(PhysicsRegistration, Assembly) == 0x34);
+
+    struct Character;
+
+    /// Bone table used by 0xDD6A0 to reconstruct the character's pose.
+    struct RagdollSkeleton
+    {
+        Padding<0x5C> Unknown0; ///< Definition fields preceding the transform count.
+        std::uint32_t Count;    ///< Number of mapped entries at 0xDD6B9, including the root.
+    };
+
+    static_assert(offsetof(RagdollSkeleton, Count) == 0x5C);
+
+    /// One character transferred from animation to the level's rigid bodies.
+    ///
+    /// @note 0xDF080 stores the actor and 0xDF0CC clears the initial motion flag.
+    ///       0xE0BE0–0xE0C07 walk two slots with a stride of 0x1C.
+    struct Ragdoll
+    {
+        GPointer<Character> Owner;                    ///< Receives the root transform at 0xDDAFF.
+        GPointer<GPointer<RagdollSkeleton>> Skeleton; ///< Definition starts with a skeleton pointer at 0xDD6AF.
+        Padding<4> Unknown8;                          ///< Unmapped bytes before the assembly.
+        GPointer<PhysicsAssembly> Assembly;           ///< Thirteen registered fixtures at 0xE0410.
+        Padding<8> Unknown10;                         ///< Initialization and timestamp.
+        std::uint8_t Started;                         ///< 0xE0375 sets this before assigning the inherited motion.
+        Padding<3> Unknown19;                         ///< Trailing alignment.
+
+        /// Seeds motion once and prepares the body's contact properties.
+        ///
+        /// @note 0xE0BFB passes this slot in ESI and 0xE0717 returns without stack arguments.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Ragdoll>>)>::Resolved Prepare;
+    };
+
+    static_assert(offsetof(Ragdoll, Owner) == 0 && offsetof(Ragdoll, Skeleton) == 4);
+    static_assert(sizeof(Ragdoll) == 0x1C && offsetof(Ragdoll, Started) == 0x18 && offsetof(Ragdoll, Assembly) == 0xC);
+
     /// Entry point for the current simulation.
     struct PhysicsSystem
     {
         GPointer<PhysicsSolver> Active; ///< Solver in use by the level.
+
+        Padding<0x8B00 - 4> Unknown4; ///< Registrations and the impact records.
+        /// Number of impacts published to this frame's listeners.
+        ///
+        /// @note Cleared at 0xE0C5F, incremented at 0xE13EC and consumed at 0x1780BD.
+        std::uint32_t ImpactCount;
+        Padding<4> Unknown8B04;               ///< Registration cursor.
+        std::array<Ragdoll, 2> Ragdolls;      ///< Active and free character slots.
+        std::array<std::uint8_t, 2> Occupied; ///< Slot occupancy tested at 0xE0BF0.
+
+        /// Synchronizes the level with the active solver and publishes its impacts.
+        ///
+        /// @note The world passes its physics system at 0x1F126A. The callee returns with ret 4.
+        using Update = void(GPointer<PhysicsSystem>);
+        /// Entry enclosing proxy motion, broad phase, integration and event production.
+        FOUNDRY_API static GFunction<Update>::Resolved Step;
 
         /// Guest cell holding the physics system.
         FOUNDRY_API static GPointer<GPointer<PhysicsSystem>>::Resolved Current;
@@ -273,4 +331,7 @@ namespace black
             return Current->Get();
         }
     };
+
+    static_assert(offsetof(PhysicsSystem, ImpactCount) == 0x8B00);
+    static_assert(offsetof(PhysicsSystem, Ragdolls) == 0x8B08 && offsetof(PhysicsSystem, Occupied) == 0x8B40);
 }

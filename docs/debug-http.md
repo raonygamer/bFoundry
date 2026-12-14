@@ -121,6 +121,8 @@ Send pending adjustments and `command=apply` together. The navigator opens and c
 
 ## Save a solver update
 
+The history follows completed physics steps. With the [fixed physics clock](physics-timing.md), 240 samples cover eight seconds of active simulation even on an uncapped display. A frame between ticks publishes no new sample. The camera and skin transforms used for drawing are separate from the simulation data recorded here.
+
 With recording enabled, a full capture waits for one matching solver update. Use it when the handoff would otherwise leave the 240-step history before the client can read it. Arm it before the event, then fetch it after the event.
 
 ```sh

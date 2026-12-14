@@ -56,10 +56,4 @@ namespace foundry::fixes
     ///       Their easing now follows the frame clock, and their waits keep the console's cadence, as does a
     ///       reload's blur. Needs the frame clock.
     FOUNDRY_API void TimeWeaponsInFrameTime(HookGroup& hooks);
-
-    /// Scales player movement to the measured time when the instruction site matches.
-    ///
-    /// @param hooks Group retaining the installed hooks until teardown.
-    /// @note The player's running speed per step, likewise. Needs the frame clock.
-    FOUNDRY_API void MovePlayerInFrameTime(HookGroup& hooks);
 }

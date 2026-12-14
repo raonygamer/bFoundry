@@ -1,7 +1,5 @@
 #include <foundry/black/Physics.hpp>
 
-#include <bjit/guest/Memory.hpp>
-
 namespace black
 {
     void PhysicsBody::Rescale(float ratio, const Vector4& gravity)
@@ -16,25 +14,5 @@ namespace black
             Impulse[axis] = (Impulse[axis] - gravity[axis]) * ratio + gravity[axis] * squared;
         }
         ImpulseSquared *= squared;
-    }
-
-    void PhysicsWorld::Rescale(float dt)
-    {
-        if (Step > 0.f && Step != dt)
-        {
-            const float ratio = dt / Step;
-            const GPointer<PhysicsBody> end(bjit::guest::ToAddress(BodyListEnd.data()));
-            GPointer<PhysicsBody> body = FirstBody;
-            for (int i = 0; body && body != end && i < 4096; i++, body = body->Next)
-            {
-                body->Rescale(ratio, GravityStep);
-            }
-        }
-        Step = dt;
-        Rate = 1.f / dt;
-        for (std::size_t axis = 0; axis < Gravity.size(); axis++)
-        {
-            GravityStep[axis] = Gravity[axis] * dt * dt;
-        }
     }
 }
