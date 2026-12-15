@@ -65,7 +65,7 @@ Its `mod.json.in` is the manifest with what the build fills in:
   "author": "@MOD_AUTHOR@",
   "description": "@MOD_DESCRIPTION@",
   "executables": @MOD_EXECUTABLES@,
-  "dependencies": [{ "id": "bfoundry", "version": "^5.0.0" }],
+  "dependencies": [{ "id": "bfoundry", "version": "^1.1.0" }],
   "default_enabled": true
 }
 ```
