@@ -106,13 +106,10 @@ namespace foundry::ui::screens
         {
             // Reserve the same space for every row, even when only some
             // contributors to the shared page supply descriptions.
-            constexpr float Line = 11.f;
             const auto section = AddSection(Section::AbovePrompts);
-            GetNodes().EditLayout(section).Height = scene::Length::Fixed(3.f * Line);
             help = AddCaption(section, MenuLabel::Literal({}), Shaded, ValueWidth);
             auto* caption = GetNodes().Edit<scene::Text>(help);
-            caption->Size = Line;
-            caption->MaxHeight = 3.f * Line;
+            caption->Size = 11.f;
         }
         if (visit->Menu == OptionMenus::Pause && visit->ID == options::pages::Display.ID)
         {
@@ -124,28 +121,55 @@ namespace foundry::ui::screens
     void OptionPageScene::Update(const scene::FrameTime& time, scene::SceneInput& input)
     {
         MenuPageScene::Update(time, input);
-        if (!help)
-            return;
-        const float width = GetValueWidth();
-        if (std::as_const(GetNodes()).GetComponent<scene::Text>(help)->WrapWidth != width)
-            GetNodes().Edit<scene::Text>(help)->WrapWidth = width;
-        if (!visit)
+        auto& tree = GetNodes();
+        if (!help || !visit || !tree.GetSurface().Text)
             return;
         const auto& texts = GetRuntime().GetTexts();
         const auto row = GetFocus();
-        if (described == row && language == texts.GetRevision())
+        const float width = GetValueWidth();
+        const auto* current = std::as_const(tree).GetComponent<scene::Text>(help);
+        const bool resize = described == SIZE_MAX || language != texts.GetRevision() || current->WrapWidth != width;
+        if (!resize && described == row)
             return;
+
+        const auto* definition = visit->Navigator.GetPage();
+        const auto description = [&](std::size_t index) -> std::string
+        {
+            if (!definition || index >= definition->Rows.size())
+                return {};
+            const auto key = definition->Rows[index].GetLabel() + "/help";
+            return texts.HasKey(key) ? texts.Caption(key, true) : std::string{};
+        };
+        auto* caption = tree.Edit<scene::Text>(help);
+        const auto fit = [&](std::size_t index)
+        {
+            constexpr float MaximumHeight = 90.f;
+            caption->Value = description(index);
+            caption->Size = 11.f;
+            float height = 0.f;
+            for (;;)
+            {
+                height = static_cast<float>(caption->GetLines(tree).size()) * caption->Size;
+                if (height <= MaximumHeight || caption->Size <= 9.f)
+                    return std::min(height, MaximumHeight);
+                caption->Size -= 1.f;
+            }
+        };
+        if (resize)
+        {
+            // Measure each translation at the same width used to draw it.
+            // A longer explanation must never move a row away from the pointer.
+            caption->WrapWidth = width;
+            float height = 33.f;
+            for (const auto index : indices)
+                height = std::max(height, fit(index));
+            tree.EditLayout(tree.Parent(help)).Height = scene::Length::Fixed(height);
+        }
         described = row;
         language = texts.GetRevision();
-        auto& value = GetNodes().Edit<scene::Text>(help)->Value;
-        value.clear();
-        const auto* definition = visit->Navigator.GetPage();
-        if (definition && row < indices.size() && indices[row] < definition->Rows.size())
-        {
-            const auto key = definition->Rows[indices[row]].GetLabel() + "/help";
-            if (texts.HasKey(key))
-                value = texts.Caption(key, true);
-        }
+        // Text clips by the top of the last line, inclusive.
+        const float height = fit(row < indices.size() ? indices[row] : SIZE_MAX);
+        caption->MaxHeight = std::max(0.f, height - caption->Size);
     }
 
     void OptionPageScene::Prepare(FrontEnd& frontEnd)
