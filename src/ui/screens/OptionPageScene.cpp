@@ -108,8 +108,6 @@ namespace foundry::ui::screens
             // contributors to the shared page supply descriptions.
             const auto section = AddSection(Section::AbovePrompts);
             help = AddCaption(section, MenuLabel::Literal({}), Shaded, ValueWidth);
-            auto* caption = GetNodes().Edit<scene::Text>(help);
-            caption->Size = 11.f;
         }
         if (visit->Menu == OptionMenus::Pause && visit->ID == options::pages::Display.ID)
         {
@@ -143,14 +141,18 @@ namespace foundry::ui::screens
         auto* caption = tree.Edit<scene::Text>(help);
         const auto fit = [&](std::size_t index)
         {
-            constexpr float MaximumHeight = 90.f;
+            // Reduce the size before taking extra lines from the row list.
+            // Keep room for navigation even with a long translation.
+            constexpr float PreferredHeight = 90.f;
+            constexpr float MinimumSize = 9.f;
+            constexpr float MaximumHeight = 14.f * MinimumSize;
             caption->Value = description(index);
             caption->Size = 11.f;
             float height = 0.f;
             for (;;)
             {
                 height = static_cast<float>(caption->GetLines(tree).size()) * caption->Size;
-                if (height <= MaximumHeight || caption->Size <= 9.f)
+                if (height <= PreferredHeight || caption->Size <= MinimumSize)
                     return std::min(height, MaximumHeight);
                 caption->Size -= 1.f;
             }
