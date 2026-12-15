@@ -4,6 +4,7 @@
 #include <foundry/Runtime.hpp>
 #include <foundry/ui/options/GameOptions.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
+#include <foundry/ui/scene/components/Stack.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
 #include <foundry/ui/screens/OptionsMenuScene.hpp>
 
@@ -107,6 +108,7 @@ namespace foundry::ui::screens
             // Reserve the same space for every row, even when only some
             // contributors to the shared page supply descriptions.
             const auto section = AddSection(Section::AbovePrompts);
+            GetNodes().Edit<scene::Stack>(section)->Justify = 1.f;
             help = AddCaption(section, MenuLabel::Literal({}), Shaded, ValueWidth);
         }
         if (visit->Menu == OptionMenus::Pause && visit->ID == options::pages::Display.ID)
