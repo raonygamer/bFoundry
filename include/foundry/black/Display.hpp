@@ -64,8 +64,10 @@ namespace black
         Padding<0xCA6C - 0x0D> UnknownD; ///< Unmapped bytes before SceneLists.
         /// The world's lists, then the weapon in the player's hand's.
         std::array<DrawList, 5> SceneLists;
-        DrawList Viewmodel;                   ///< Separate list drawn for the item in the player's hands.
-        Padding<0xD428 - 0xCAFC> UnknownCAFC; ///< Unmapped bytes before Width.
+        DrawList Viewmodel; ///< Separate list drawn for the item in the player's hands.
+        /// @note The USA world pass calls Draw at 0x1EEAB6 with Display + 0xCAFC after submitting the grass.
+        DrawList LateWorld;
+        Padding<0xD428 - 0xCB14> UnknownCB14; ///< Unmapped bytes before Width.
         /// The frame's size in pixels.
         std::int32_t Width;
         std::int32_t Height;                  ///< Vertical extent of the frame in pixels.
@@ -114,7 +116,8 @@ namespace black
         }
     };
 
-    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4);
+    static_assert(offsetof(Display, Wide) == 0x0C && offsetof(Display, SceneLists) == 0xCA6C && offsetof(Display, Viewmodel) == 0xCAE4 && offsetof(Display, LateWorld) == 0xCAFC);
+    static_assert(offsetof(Display, Camera) == 0xD450 && offsetof(Display, Width) == 0xD428 && offsetof(Display, Height) == 0xD42C && offsetof(Display, Aspect) == 0xD4C4);
     static_assert(offsetof(Display, GammaGains) == 0xD5A0 && offsetof(Display, Fade) == 0xD5B0 && offsetof(Display, Brightness) == 0xD5B4);
 
     /// A D3DGAMMARAMP: what each level of red, green and blue is shown as.
