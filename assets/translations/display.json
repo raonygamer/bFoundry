@@ -21,7 +21,21 @@
     "foundry-display/windowed": "WINDOWED",
     "foundry-display/apply": "APPLY",
     "foundry-display/defaults": "DEFAULTS",
-    "foundry-display/camera": "CAMERA"
+    "foundry-display/camera": "CAMERA",
+    "foundry-display/graphics": "GRAPHICS",
+    "foundry-display/graphics/help": "Adjust image quality, lighting and texture enhancements.",
+    "foundry-display/camera/help": "Choose how much of the world you can see at once.",
+    "foundry-display/monitor/help": "Choose the screen for the game and adjust its picture.",
+    "foundry-display/display_mode/help": "Run in a window, fill the desktop or use fullscreen.",
+    "foundry-display/resolution/help": "Choose the width and height of the output picture.",
+    "foundry-display/render_resolution/help": "Lower the internal resolution for speed or raise it for finer detail.",
+    "foundry-display/ui_scale/help": "Change the size of menu text and controls.",
+    "foundry-display/vertical_sync/help": "Match presentation to screen refresh to prevent tearing.",
+    "foundry-display/hdr_output/help": "Show a wider range of brightness on a compatible display.",
+    "foundry-display/max_frame_rate/help": "Limit frames per second to reduce power use and heat.",
+    "foundry-display/brightness/help": "Adjust the picture until you can see detail in dark areas.",
+    "foundry-display/field_of_view/help": "Higher angles show more of your surroundings.",
+    "foundry-display/viewmodel_field_of_view/help": "Adjust how large the first person model appears."
   },
   "translations": {
     "fr": {

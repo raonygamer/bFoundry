@@ -40,7 +40,7 @@ namespace foundry::ui::options::pages
     /// Camera controls under PICTURE SETUP.
     inline constexpr SharedPage Camera = { "camera", "foundry-display/camera", 1 };
     /// Graphics options such as ray tracing, visible once a mod adds a row.
-    inline constexpr SharedPage Graphics = { "graphics", "GRAPHICS", 2 };
+    inline constexpr SharedPage Graphics = { "graphics", "foundry-display/graphics", 2 };
 
     /// Persistent MOD SETTINGS entry below the built-in options, with tabs contributed through
     /// OptionCatalog::ModTab.

@@ -2,6 +2,10 @@
 
 The runtime and mods share a stack of screens and overlays. Each screen owns a tree of nodes with layout, transforms, components and input focus. See [Scene](../include/foundry/ui/scene/Scene.hpp), [SceneManager](../include/foundry/ui/scene/SceneManager.hpp) and [NodeTree](../include/foundry/ui/scene/NodeTree.hpp).
 
+## Help for an option
+
+Give the row a caption key such as `example/detail` and register `example/detail/help` alongside it in the translation catalog. The native option scene shows that text above the prompts while the row has focus. Keep it to three short lines. The space stays fixed as the player moves between rows. Pages without help keep their full list height.
+
 ## A dismissible panel
 
 Call `ShowPanel` on the title thread. This example adds a centred panel above the current screen. Confirm and Back close it. The component check makes a misspelled drawing method a compile error.

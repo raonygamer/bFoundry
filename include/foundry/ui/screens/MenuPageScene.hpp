@@ -127,9 +127,10 @@ namespace foundry::ui::screens
         /// Position of a non-scrolling block beside the list in the menu's vertical stack.
         enum class Section
         {
-            AboveRows, ///< Between the heading and the first visible row.
-            BelowRows, ///< Immediately after the last visible row.
-            Heading,   ///< Secondary heading aligned with the title, before other sections.
+            AboveRows,    ///< Between the heading and the first visible row.
+            BelowRows,    ///< Immediately after the last visible row.
+            Heading,      ///< Secondary heading aligned with the title, before other sections.
+            AbovePrompts, ///< After the scrolling viewport, anchored above the bindings.
         };
 
         /// Places content behind both rulers in the aperture between the rails.
@@ -328,6 +329,9 @@ namespace foundry::ui::screens
         ///
         /// @return Zero-based focused row, or the row count when none can take focus.
         std::size_t GetFocus() const noexcept;
+
+        /// @return The width between the row insets as the world preview opens.
+        float GetValueWidth() const;
 
         /// Offers input to capture and adjustment handlers before ordinary navigation.
         ///

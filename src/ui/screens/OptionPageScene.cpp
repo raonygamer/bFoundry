@@ -4,6 +4,7 @@
 #include <foundry/Runtime.hpp>
 #include <foundry/ui/options/GameOptions.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
+#include <foundry/ui/scene/components/Text.hpp>
 #include <foundry/ui/screens/OptionsMenuScene.hpp>
 
 #include <algorithm>
@@ -97,10 +98,53 @@ namespace foundry::ui::screens
         visit(std::move(path)),
         indices(std::move(order))
     {
+        const auto& texts = GetRuntime().GetTexts();
+        if (std::ranges::any_of(design.Rows, [&](const MenuLabel& label)
+        {
+            return label.Value.contains('/') && texts.HasKey(label.Value + "/help");
+        }))
+        {
+            // Reserve the same space for every row, even when only some
+            // contributors to the shared page supply descriptions.
+            constexpr float Line = 11.f;
+            const auto section = AddSection(Section::AbovePrompts);
+            GetNodes().EditLayout(section).Height = scene::Length::Fixed(3.f * Line);
+            help = AddCaption(section, MenuLabel::Literal({}), Shaded, ValueWidth);
+            auto* caption = GetNodes().Edit<scene::Text>(help);
+            caption->Size = Line;
+            caption->MaxHeight = 3.f * Line;
+        }
         if (visit->Menu == OptionMenus::Pause && visit->ID == options::pages::Display.ID)
         {
             SetWorldPreview(visit->PreviewOpen);
             visit->PreviewOpen = true;
+        }
+    }
+
+    void OptionPageScene::Update(const scene::FrameTime& time, scene::SceneInput& input)
+    {
+        MenuPageScene::Update(time, input);
+        if (!help)
+            return;
+        const float width = GetValueWidth();
+        if (std::as_const(GetNodes()).GetComponent<scene::Text>(help)->WrapWidth != width)
+            GetNodes().Edit<scene::Text>(help)->WrapWidth = width;
+        if (!visit)
+            return;
+        const auto& texts = GetRuntime().GetTexts();
+        const auto row = GetFocus();
+        if (described == row && language == texts.GetRevision())
+            return;
+        described = row;
+        language = texts.GetRevision();
+        auto& value = GetNodes().Edit<scene::Text>(help)->Value;
+        value.clear();
+        const auto* definition = visit->Navigator.GetPage();
+        if (definition && row < indices.size() && indices[row] < definition->Rows.size())
+        {
+            const auto key = definition->Rows[indices[row]].GetLabel() + "/help";
+            if (texts.HasKey(key))
+                value = texts.Caption(key, true);
         }
     }
 

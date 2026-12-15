@@ -1,5 +1,7 @@
 {
   "keys": {
+    "foundry-interface/fps_counter/help": "Show how many frames the game draws per second.",
+    "foundry-interface/colour_blind_mode/help": "Adjust colours to make them easier to distinguish.",
     "foundry-interface/colour_blind_mode": "COLOUR BLIND MODE",
     "foundry-interface/pause_on_focus_loss": "PAUSE ON FOCUS LOSS",
     "foundry-interface/menu_animations": "MENU ANIMATIONS",

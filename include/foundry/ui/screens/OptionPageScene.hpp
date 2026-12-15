@@ -23,6 +23,12 @@ namespace foundry::ui::screens
         void Prepare(black::FrontEnd& frontEnd) override;
 
     protected:
+        /// Follows keyboard and pointer selection with the current row's help text.
+        ///
+        /// @param time Frame timing from the scene stack.
+        /// @param input Remaining mouse gestures after overlays.
+        void Update(const scene::FrameTime& time, scene::SceneInput& input) override;
+
         /// Dispatches page input capture, mapped commands and adjustment.
         ///
         /// @param frontEnd Live front end.
@@ -100,6 +106,9 @@ namespace foundry::ui::screens
         bool toggling = false;            ///< The confirm prompt currently advertises the focused switch.
         std::unique_ptr<Visit> visit;     ///< Null during the outgoing transition to the next scene.
         std::vector<std::size_t> indices; ///< Displayed rows mapped to the catalog.
+        scene::NodeID help = {};          ///< Fixed caption above the prompts on pages with help.
+        std::size_t described = SIZE_MAX; ///< Display index last shown in the caption.
+        std::uint64_t language = 0;       ///< Catalog revision of the visible caption.
         std::array<bool, 2> held = {};    ///< Previous command levels for edge-triggered actions.
     };
 }

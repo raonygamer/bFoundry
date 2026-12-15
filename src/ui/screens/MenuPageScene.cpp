@@ -918,7 +918,13 @@ namespace foundry::ui::screens
         {
             layout.Margin.Left = FieldTextLeft;
         }
-        if (location != Section::BelowRows)
+        if (location == Section::AbovePrompts)
+        {
+            tree.MoveAfter(section, rowsView);
+            tree.EditLayout(rowsView).Margin.Bottom = SectionGap;
+            layout.Margin.Bottom = SectionGap;
+        }
+        else if (location != Section::BelowRows)
         {
             tree.MoveBefore(section, rowsView);
         }
@@ -1649,6 +1655,11 @@ namespace foundry::ui::screens
     std::size_t MenuPageScene::GetFocus() const noexcept
     {
         return focus;
+    }
+
+    float MenuPageScene::GetValueWidth() const
+    {
+        return rows.empty() ? ValueWidth : GetNodes().GetLayout(rows.front().Clip).Width.Value;
     }
 
     void MenuPageScene::Update(const scene::FrameTime& time, scene::SceneInput& input)
