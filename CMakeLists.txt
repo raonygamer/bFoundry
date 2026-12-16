@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.280 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.281 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -229,6 +229,7 @@ add_library(bFoundry SHARED
     src/mods/ModVersion.cpp
     src/mods/PackageImport.cpp
     src/mods/VersionRange.cpp
+    src/mods/CachePresets.cpp
     src/mods/ZIPReader.cpp
     src/platform/SharedLibrary.cpp
     src/settings/Settings.cpp
@@ -416,11 +417,14 @@ if(BRUNNER_BUILD_TESTS)
     add_executable(bFoundryKeyboardTests tests/ProfileKeyboardTest.cpp)
     target_link_libraries(bFoundryKeyboardTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-keyboard COMMAND bFoundryKeyboardTests)
+    add_executable(bFoundryCachePresetsTests tests/CachePresetsTest.cpp)
+    target_link_libraries(bFoundryCachePresetsTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-cache-presets COMMAND bFoundryCachePresetsTests)
     add_executable(bFoundryOptionsTests tests/OptionCatalogTest.cpp)
     target_link_libraries(bFoundryOptionsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-options COMMAND bFoundryOptionsTests)
     if(WIN32)
-        set_tests_properties(foundry-physics foundry-options PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
+        set_tests_properties(foundry-physics foundry-options foundry-cache-presets PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
     endif()
 endif()
 
