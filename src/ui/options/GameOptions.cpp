@@ -21,12 +21,12 @@ namespace foundry::ui::options
         /// @param label Game string displayed beside the control.
         /// @param variable Name of the integer exposed to Apt.
         /// @param setter Callback updating the game, audio or profile.
-        /// @param volume True for a percentage, false for a switch.
+        /// @param volume Persistent audio key for a percentage, empty for a profile switch.
         /// @return Control disabled when the current page group lacks either binding.
         /// @note The input and volume setters play the registered scroll sound themselves. They read
         ///       0x2F4148 and 0x2F4160 at the title and 0x2F4144 in Pause. SetMusicValue and SetSfxValue
         ///       convert a percentage to a gain at 0x11DC40 and 0x11DCF0.
-        OptionRow Integer(std::string label, std::string_view variable, std::string_view setter, bool volume)
+        OptionRow Integer(std::string label, std::string_view variable, std::string_view setter, std::string_view volume = {})
         {
             const auto read = [key = game::NameHash(variable)]
             {
@@ -40,7 +40,7 @@ namespace foundry::ui::options
                 {
                     return std::string();
                 }
-                if (volume)
+                if (!volume.empty())
                 {
                     return std::to_string(*value) + "%";
                 }
@@ -52,8 +52,12 @@ namespace foundry::ui::options
                 {
                     return false;
                 }
-                const int next = volume ? std::clamp(*value + direction * 10, 0, 100) : !*value;
-                return next != *value && write.Call(next);
+                const int next = volume.empty() ? !*value : std::clamp(*value + direction * 10, 0, 100);
+                if (next == *value || !write.Call(next))
+                    return false;
+                if (!volume.empty())
+                    GetRuntime().GetFeatures().GetSettings().SetInteger("audio", volume, next);
+                return true;
             }, {});
             row.PlaysChangeSound = true;
             row.SetAvailable([read, write]
@@ -124,14 +128,14 @@ namespace foundry::ui::options
     void AddGameOptions(OptionCatalog& catalog)
     {
         const auto input = catalog.Page(pages::Input.ID, std::string(pages::Input.Title), pages::Input.Order);
-        input->Add(Integer("$FE_TOGGLECROUCH", "FEToggleCrouchFlag", "ToggleCrouchOnOff", false), -3);
-        input->Add(Integer("$FE_INVERTLOOK", "FEInvertLookFlag", "ToggleInvertLook", false), -2);
-        input->Add(Integer("$FE_VIBRATION", "FEVibration", "ToggleVibration", false), -1);
+        input->Add(Integer("$FE_TOGGLECROUCH", "FEToggleCrouchFlag", "ToggleCrouchOnOff"), -3);
+        input->Add(Integer("$FE_INVERTLOOK", "FEInvertLookFlag", "ToggleInvertLook"), -2);
+        input->Add(Integer("$FE_VIBRATION", "FEVibration", "ToggleVibration"), -1);
         input->Add(ControllerSetup(), 1);
 
         const auto sound = catalog.Page(pages::Sound.ID, std::string(pages::Sound.Title), pages::Sound.Order);
-        sound->Add(Integer("$FE_SFXVOLUME", "FESFXVolume", "SetSfxValue", true), -2);
-        sound->Add(Integer("$FE_MUSICVOLUME", "FEMusicVolume", "SetMusicValue", true), -1);
+        sound->Add(Integer("$FE_SFXVOLUME", "FESFXVolume", "SetSfxValue", "sfx_volume"), -2);
+        sound->Add(Integer("$FE_MUSICVOLUME", "FEMusicVolume", "SetMusicValue", "music_volume"), -1);
         auto soundtrack = Soundtrack("$FE_CUSTOMSOUNDTRACK", "FE_SOUNDTRACKNAME", "ChangeSoundtrack");
         soundtrack.Menus = OptionMenus::Title;
         sound->Add(std::move(soundtrack), 73);

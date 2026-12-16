@@ -1,6 +1,7 @@
 #include <chrono>
 #include <format>
 #include <foundry/mods/CachePresets.hpp>
+#include <foundry/mods/GenerationTime.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <fstream>
 #include <thread>
@@ -29,6 +30,18 @@ namespace
 /// @return Zero when the exported archive round-trips without replacing local data.
 int main()
 {
+    using namespace std::chrono_literals;
+    foundry::mods::GenerationTime estimate;
+    const auto origin = std::chrono::steady_clock::now();
+    estimate.Record(0, origin);
+    estimate.Record(1000, origin + 10s);
+    Check(estimate.Estimate(200) == "ESTIMATING");
+    estimate.Record(8, origin + 14s);
+    Check(estimate.Estimate(200) == "1M 40S");
+    estimate.Record(0, origin + 30s);
+    estimate.Record(8000, origin + 31s);
+    Check(estimate.Estimate(7202) == "1H 01M");
+    Check(estimate.Estimate(16) == "8S" && estimate.Estimate(0) == "0S");
     namespace fs = std::filesystem;
     const auto root = fs::temp_directory_path() / std::format("foundry-test-{}", std::chrono::steady_clock::now().time_since_epoch().count());
     const auto cache = root / "cache";

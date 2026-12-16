@@ -1,8 +1,11 @@
 #include <foundry/Features.hpp>
 
+#include <foundry/black/Game.hpp>
 #include <foundry/cinematics/FilmFrame.hpp>
 #include <foundry/cinematics/IntroSkip.hpp>
 #include <foundry/display/FieldOfView.hpp>
+#include <foundry/game/CodeSearch.hpp>
+#include <foundry/game/CodeSite.hpp>
 #include <foundry/i18n/GameText.hpp>
 #include <foundry/i18n/Internationalization.hpp>
 #include <foundry/interface/MenuTiming.hpp>
@@ -29,6 +32,37 @@ namespace foundry
         /// Settings section for TEXT controls.
         constexpr std::string_view TextSection = "text";
         constexpr std::string_view IconSection = "icons"; ///< Settings section for ICONS controls.
+
+        /// Restore the two Sound Setup preferences before BLACK builds the sliders and applies their gains.
+        ///
+        /// @param hooks Hooks owned by this runtime.
+        /// @param machine The title image to verify.
+        /// @param settings Persistent Sound Setup preferences. An unset gain follows the profile.
+        /// @note StartAutosaveSettings copies both live gains over the old options at 0x114E43 and
+        ///       0x114E62 before comparing them. Volume changes alone never trigger a profile save.
+        void RestoreVolumes(HookGroup& hooks, bjit::guest::Machine& machine, Settings& settings)
+        {
+            /// Front-end initialization reads the SFX gain, scales to percent and calls the sound engine at 0x11DF07.
+            constexpr game::CodeSite Initialize = { 0x0011DED9, "F3 0F 10 88 5C 01 02 00 F3 0F 59 C8 F3 0F 2C D1 53" };
+            /// Profile loading repeats the slider conversion before the call at 0x11D048.
+            constexpr game::CodeSite Load = { 0x0011D01D, "F3 0F 10 88 5C 01 02 00 F3 0F 59 C8 F3 0F 2C D1 89 15 ? ? ? ? F3 0F 10 88 60 01 02 00" };
+            constexpr std::array Sites = { Initialize, Load };
+            if (!game::Present(game::CodeSearch(machine), "sound setup volume", Sites))
+                return;
+            for (const auto& site : Sites)
+                hooks.HookInstruction(site.Address, [&settings](bjit::hook::InstructionContext&)
+                {
+                    auto* game = black::Game::Get();
+                    if (!game)
+                        return;
+                    const auto sfx = settings.Integer("audio", "sfx_volume", -1, -1, 100);
+                    const auto music = settings.Integer("audio", "music_volume", -1, -1, 100);
+                    if (sfx >= 0)
+                        game->SFXVolume = static_cast<float>(sfx) / 100.f;
+                    if (music >= 0)
+                        game->MusicVolume = static_cast<float>(music) / 100.f;
+                });
+        }
 
         /// Steps a scalable font percentage with wraparound at both ends.
         ///
@@ -193,10 +227,11 @@ namespace foundry
             }),
                              15);
         }
+        RestoreVolumes(hooks, machine, settings);
         ui::options::AddGameOptions(options);
+        const auto soundPage = shared(pages::Sound);
         if (sound)
         {
-            const auto soundPage = shared(pages::Sound);
             localization.GetGameText().Bind(SoundSetupText, "foundry-audio/sound_setup");
             soundPage->Add(OptionRow::Choice("foundry-audio/audio_output", { "foundry-i18n/automatic", "foundry-audio/mono", "foundry-audio/2_0_stereo", "foundry-audio/5_1_surround" }, [this]
             {

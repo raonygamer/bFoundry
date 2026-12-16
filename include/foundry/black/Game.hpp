@@ -135,7 +135,11 @@ namespace black
         /// The picture setup's brightness, from 0 to 1, which SetGammaLevel, its native, stores with
         /// PictureSetup::brightness and the display's.
         float Brightness;
-        Padding<0x20164 - 0x2015C> Unknown2015C; ///< Unmapped bytes before Autosave.
+        /// Sound Setup gains before the sound engine applies its volume curve.
+        ///
+        /// @note SetSfxValue at 0x11DD6B and SetMusicValue at 0x11DCD2 write these fractions.
+        float SFXVolume;
+        float MusicVolume; ///< Music slider gain from zero to one.
         /// Current profile's automatic saving policy.
         ///
         /// @note StartAutosaveSelect compares the requested flag to this byte at 0x11347B before confirming.
@@ -206,6 +210,7 @@ namespace black
     };
 
     static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
+    static_assert(offsetof(Game, SFXVolume) == 0x2015C && offsetof(Game, MusicVolume) == 0x20160);
     static_assert(offsetof(Game, Autosave) == 0x20164);
     static_assert(offsetof(Game, Brightness) == 0x20158 && offsetof(Game, Fonts) == 0x2107C && offsetof(Game, Difficulty) == 0x2014C && offsetof(Game, Level) == 0x2020C && offsetof(Game, NewMission) == 0x2020E && offsetof(Game, FrontEndState) == 0x20220 && offsetof(Game, MissionState) == 0x20F78 && offsetof(Game, State) == 0x21070);
 }
