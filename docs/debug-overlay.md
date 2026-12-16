@@ -213,3 +213,39 @@ In a campaign mission, LOAD SPARE and UNLOAD SPARE operate on the other streamin
 PHYSICS can overlay velocity arrows, joint links and contact normals on the game. Velocity shows displacement over a quarter second at the captured rate. Amber arrows indicate the contact normal. Turn on RECORD SOLVER to follow live motion again after browsing the trace. The guides use the mission camera, test against world depth when available and draw before the viewmodel and HUD.
 
 Mods can call `GetRuntime().GetMissionTools().GetScene()` on the title thread. `Add` expects centre coordinates and half extents in metres. Its optional fourth argument is yaw in radians, positive from +Z towards +X. See the [angled seam experiment](physics-timing.md#angled-seam) for a reproducible fixture. A nonzero return value is the handle for `GetBoxes`, `Move` and `Remove`. Keep the handle only for this experiment. Handles expire when the solver changes. `Start`, `Reset` and `Clear` operate on the same scene as F7.
+
+## Adding a mod tab
+
+Own a `foundry::ui::debug::DebugTab` subclass in the mod. Construct it during startup on the title thread and destroy it before unloading the mod. F7 uses the caption as the launcher and renders the same searchable rows as the built-in tools.
+
+```cpp
+#include <foundry/ui/debug/DebugTab.hpp>
+
+class Measurements final : public foundry::ui::debug::DebugTab
+{
+public:
+    Measurements() : DebugTab("METRICS") {}
+
+    Page Describe(Path path) const override
+    {
+        if (path.empty())
+            return { "Choose a group", { { 1, Kind::Subtab, "SAMPLES", "" } } };
+        return { "Left or right changes the interval", {
+            { 2, Kind::Adjust, "INTERVAL", std::to_string(interval) }
+        } };
+    }
+
+    bool Change(Path path, Key row, int direction) override
+    {
+        if (path.size() != 1 || path[0] != 1 || row != 2)
+            return false;
+        interval = direction < 0 ? 1 : 2;
+        return true;
+    }
+
+private:
+    unsigned interval = 1;
+};
+```
+
+Use unique, stable keys within each page. Subtabs append their key to the path. Back removes the last key. Confirmation passes zero to `Change`, left passes −1 and right passes +1. An action accepts confirmation, while an info row only displays text. Revalidate the path after a level change. Call `Refresh()` on the title thread when external state changes. The workspace refreshes after each edit automatically. Keep file access and long work out of the callbacks.

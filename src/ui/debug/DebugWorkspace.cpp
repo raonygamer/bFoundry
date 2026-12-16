@@ -1,3 +1,4 @@
+#include <foundry/ui/debug/DebugTab.hpp>
 #include <foundry/ui/debug/DebugWorkspace.hpp>
 #include <foundry/ui/debug/WindowPlacement.hpp>
 
@@ -129,10 +130,16 @@ namespace foundry::ui::debug
             SetEditing(false, true);
         };
         tree.Add<Selectable>(watch, std::move(observe));
-        for (std::size_t i = 0; i < Tools.size(); ++i)
+        static_assert(Tools.size() == static_cast<std::size_t>(Tool::Extension));
+        const auto tabs = DebugTab::Registered();
+        for (std::size_t i = 0; i < Tools.size() + tabs.size(); ++i)
         {
-            const NodeID button = tree.Create(buttons, Tools[i].Title);
-            const NodeID label = Caption(tree, button, font, Tools[i].Title, Ink);
+            const auto* extension = i < Tools.size() ? nullptr : tabs[i - Tools.size()];
+            if (i >= Tools.size() && !extension)
+                continue;
+            const std::string_view title = extension ? std::string_view(extension->GetCaption()) : Tools[i].Title;
+            const NodeID button = tree.Create(buttons, title);
+            const NodeID label = Caption(tree, button, font, title, Ink);
             const auto tool = static_cast<Tool>(i);
             Selectable target;
             target.OnFocus = [this, label]
@@ -168,7 +175,11 @@ namespace foundry::ui::debug
             }
         }
         NodeTree& tree = GetNodes();
-        const Spec& spec = Tools[static_cast<std::size_t>(tool)];
+        const auto index = static_cast<std::size_t>(tool);
+        const auto tabs = DebugTab::Registered();
+        if (index >= Tools.size() && (index - Tools.size() >= tabs.size() || !tabs[index - Tools.size()]))
+            return;
+        const Spec spec = index < Tools.size() ? Tools[index] : Spec{ tabs[index - Tools.size()]->GetCaption(), { 540, 530 }, true };
         auto window = std::make_unique<Window>();
         window->Kind = tool;
         const float stagger = 28.f * static_cast<float>(windows.size() / 2);
@@ -222,6 +233,13 @@ namespace foundry::ui::debug
         }
         windows.push_back(std::move(window));
         Raise(*windows.back());
+    }
+
+    void DebugWorkspace::ClearFilter(Tool tool)
+    {
+        for (const auto& window : windows)
+            if (window->Kind == tool)
+                window->Query.clear();
     }
 
     void DebugWorkspace::Raise(Window& window)

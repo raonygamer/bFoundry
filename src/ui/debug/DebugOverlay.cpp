@@ -1,5 +1,6 @@
 #include <foundry/black/PickupManager.hpp>
 #include <foundry/ui/debug/DebugOverlay.hpp>
+#include <foundry/ui/debug/DebugTab.hpp>
 #include <foundry/ui/debug/FunctionBrowser.hpp>
 #include <foundry/ui/debug/PerformanceView.hpp>
 #include <foundry/ui/debug/PhysicsView.hpp>
@@ -204,6 +205,13 @@ namespace foundry::ui::debug
 
             bool Back() override
             {
+                if (!path.empty())
+                {
+                    path.pop_back();
+                    desktop.ClearFilter(tool);
+                    refill = true;
+                    return true;
+                }
                 if (tool == Tool::Functions)
                     return desktop.GetNodes().Edit<FunctionBrowser>(browser)->Back();
                 if (!expanded.empty() || brush != Brush::Select || placeEnemy)
@@ -334,6 +342,8 @@ namespace foundry::ui::debug
 
             void Update(const FrameTime& time, SceneInput& input, std::string_view filter, bool active, int wheel) override
             {
+                if (tool >= Tool::Extension)
+                    UpdateTab(input, active);
                 if (tool == Tool::Settings)
                 {
                     UpdateSettings(input, active);
@@ -702,6 +712,99 @@ namespace foundry::ui::debug
                     break;
                 case Tool::Pages:
                     FillPages();
+                    break;
+                default:
+                    FillTab();
+                    break;
+                }
+            }
+
+            /// @return Live provider or null after mod shutdown.
+            DebugTab* Provider() const
+            {
+                const auto tabs = DebugTab::Registered();
+                const auto index = static_cast<std::size_t>(tool) - static_cast<std::size_t>(Tool::Extension);
+                return index < tabs.size() ? tabs[index] : nullptr;
+            }
+
+            /// @param index Position within the current snapshot.
+            /// @param direction Signed step or zero to select.
+            /// @return Feedback for this action.
+            Outcome Choose(std::size_t index, int direction)
+            {
+                auto* tab = Provider();
+                if (!tab || tabRevision != tab->GetRevision() || index >= tabPage.Rows.size() || refill)
+                    return Outcome::Refused;
+                const auto& item = tabPage.Rows[index];
+                if (item.Control == DebugTab::Kind::Subtab)
+                {
+                    path.push_back(item.ID);
+                    desktop.ClearFilter(tool);
+                    refill = true;
+                    return Outcome::Acted;
+                }
+                if (item.Control == DebugTab::Kind::Info)
+                    return Outcome::Sounded;
+                const bool changed = tab->Change(path, item.ID, direction);
+                tab->Refresh();
+                return changed ? Outcome::Acted : Outcome::Refused;
+            }
+
+            /// Copy the page so a window can safely outlast its mod.
+            void FillTab()
+            {
+                const auto* tab = Provider();
+                tabRevision = tab ? tab->GetRevision() : 0;
+                tabPage = tab ? tab->Describe(path) : DebugTab::Page{ "MOD UNLOADED", {} };
+                noticeText = tabPage.Notice;
+                if (!path.empty())
+                    AddRow(list, "< BACK", [this]
+                    {
+                        return Back() ? Outcome::Acted : Outcome::Refused;
+                    });
+                for (std::size_t i = 0; i < tabPage.Rows.size(); ++i)
+                {
+                    const auto& item = tabPage.Rows[i];
+                    AddRow(list, (item.Control == DebugTab::Kind::Subtab ? "> " : "") + item.Label, [this, i]
+                    {
+                        return Choose(i, 0);
+                    }, [this, i]
+                    {
+                        return tabPage.Rows[i].Value;
+                    });
+                }
+            }
+
+            /// Keep the focused control and scroll position on value-only changes.
+            /// @param input Unconsumed navigation.
+            /// @param active Whether this tool owns the keyboard.
+            void UpdateTab(SceneInput& input, bool active)
+            {
+                const auto* tab = Provider();
+                if (!refill && tabRevision != (tab ? tab->GetRevision() : 0))
+                {
+                    auto next = tab ? tab->Describe(path) : DebugTab::Page{};
+                    refill = !tab || !std::ranges::equal(tabPage.Rows, next.Rows, [](const auto& a, const auto& b)
+                    {
+                        return a.ID == b.ID && a.Label == b.Label && a.Control == b.Control;
+                    });
+                    if (!refill)
+                    {
+                        tabPage = std::move(next);
+                        noticeText = tabPage.Notice;
+                        tabRevision = tab->GetRevision();
+                    }
+                }
+                if (!active || refill || !tab || (!input.Pressed(MenuAction::Left) && !input.Pressed(MenuAction::Right)))
+                    return;
+                const auto offset = std::size_t(!path.empty());
+                for (std::size_t i = 0; i < tabPage.Rows.size(); ++i)
+                {
+                    if (tabPage.Rows[i].Control != DebugTab::Kind::Adjust || desktop.GetNodes().Parent(rows[i + offset].Label) != desktop.GetFocused())
+                        continue;
+                    const bool left = input.Pressed(MenuAction::Left);
+                    input.Consume(left ? MenuAction::Left : MenuAction::Right);
+                    Choose(i, left ? -1 : 1);
                     break;
                 }
             }
@@ -2070,6 +2173,9 @@ namespace foundry::ui::debug
                 }
             }
 
+            std::vector<DebugTab::Key> path;          ///< Selected mod subtabs.
+            DebugTab::Page tabPage;                   ///< Copied controls with no borrowed callbacks.
+            std::uint64_t tabRevision = 0;            ///< Last observed provider revision.
             DebugWorkspace& desktop;                  ///< Shared scene and input focus.
             std::string query;                        ///< Most recently applied filter.
             bool recheck = true;                      ///< List or searchable text changed.

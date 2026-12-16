@@ -23,7 +23,8 @@ namespace foundry::ui::debug
         System,    ///< Process and heap history.
         Threads,   ///< Host thread counters.
         Scene,     ///< Experimental collision assemblies.
-        Physics    ///< Solver history.
+        Physics,   ///< Solver history.
+        Extension  ///< First mod registration slot.
     };
 
     /// @param text Searchable caption or value.
@@ -67,6 +68,9 @@ namespace foundry::ui::debug
         /// @param observe Keep every live tool visible and pass input through to the game.
         void SetEditing(bool edit, bool observe = false);
         bool Back() override;
+        /// Clear the previous subtab's filter when navigating to a new page.
+        /// @param tool Window whose query should be cleared.
+        void ClearFilter(Tool tool);
 
     private:
         struct Window;
