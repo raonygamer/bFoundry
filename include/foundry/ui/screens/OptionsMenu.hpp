@@ -30,6 +30,25 @@ namespace foundry::ui::screens
         std::size_t Focus;                ///< Initial selection, clamped by the menu.
     };
 
+    /// Asks for a notice before displaying an options page, or reports its explicit acknowledgement.
+    class OptionPageNotice final : public events::EventOf<OptionPageNotice>
+    {
+    public:
+        static constexpr std::string_view Name = "foundry.option-page.notice"; ///< Notice event name.
+
+        /// @param page Destination of this visit.
+        /// @param accepted True only when the user presses I UNDERSTAND.
+        explicit OptionPageNotice(const options::OptionPage& page, bool accepted = false) noexcept :
+            Page(page),
+            Accepted(accepted)
+        {
+        }
+
+        const options::OptionPage& Page; ///< Destination owned by the catalog.
+        const bool Accepted;             ///< Whether to acknowledge the displayed message.
+        std::string Message;             ///< Leave empty to open normally.
+    };
+
     /// Offers a page's visible row order after its Opened callback and before constructing its scene.
     class OptionPageBuilding final : public events::EventOf<OptionPageBuilding>
     {

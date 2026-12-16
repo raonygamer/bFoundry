@@ -3,6 +3,7 @@
 #include <foundry/Mod.hpp>
 #include <foundry/Runtime.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
+#include <foundry/ui/screens/OptionsMenu.hpp>
 
 #include <algorithm>
 #include <stdexcept>
@@ -94,6 +95,23 @@ namespace foundry::ui::options
         auto row = OptionRow::Link(std::move(title), std::move(page));
         row.contributor = this;
         return row;
+    }
+
+    events::EventBus::Subscription ModSettingsPage::WarnOnce(const OptionPage& page, std::string key, std::string message)
+    {
+        using screens::OptionPageNotice;
+        return GetRuntime().GetEvents().Subscribe<OptionPageNotice>([this, &page, key = std::move(key), message = std::move(message)](OptionPageNotice& notice)
+        {
+            if (&notice.Page != &page || file.Flag(section, key, false))
+                return;
+            if (!notice.Accepted)
+            {
+                notice.Message = message;
+                return;
+            }
+            file.SetFlag(section, key, true);
+            file.Save();
+        });
     }
 
     void ModSettingsPage::Populate(OptionPage& page, std::size_t first, std::size_t end)

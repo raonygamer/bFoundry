@@ -15,6 +15,7 @@ namespace runner::platform
 namespace foundry::ui::options
 {
     struct OptionPage;
+    class OptionRow;
 }
 
 /// Shared services for generated mod data.
@@ -50,6 +51,11 @@ namespace foundry::mods
         /// @param page Parent upscaler page, owned by the mod.
         /// @param order First of three consecutive priorities.
         void Attach(ui::options::OptionPage& page, int order);
+        /// Keeps import and preset selection on the main page, with export under Advanced.
+        /// @param page Parent upscaler page.
+        /// @param order Priority of import, followed by the preset list and Advanced.
+        /// @param advanced Link to the generator, disabled outside desktop Windows and Linux.
+        void Attach(ui::options::OptionPage& page, int order, ui::options::OptionRow advanced);
         /// @param archive Source ZIP. Empty opens the system file picker.
         void Import(std::filesystem::path archive = {});
         /// Starts an export of the current recipe.
@@ -62,6 +68,10 @@ namespace foundry::mods
         std::string GetStatus() const;
 
     private:
+        /// @param page Destination for import and selection.
+        /// @param order First transfer priority.
+        /// @param output Destination for export, possibly the same page.
+        void AddControls(ui::options::OptionPage& page, int order, ui::options::OptionPage& output);
         /// Private transfer state and callbacks.
         struct State;
         std::unique_ptr<State> state; ///< Owned backing store for the menu.

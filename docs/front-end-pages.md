@@ -261,6 +261,7 @@ Keep each EventBus subscription alive until Stop. Event references are borrowed 
 | --- | --- | --- |
 | OptionCatalogBuilding | Once after startup mods have started | The live catalog, before the final branch resolution |
 | OptionsMenuBuilding | Whenever either root is built | The menu, visible buttons and initial focus. A button with an empty action opens the catalog page matching its ID. |
+| OptionPageNotice | Before a native page appears and on explicit acknowledgement | Set a message to show I UNDERSTAND. Back leaves the notice unacknowledged. |
 | OptionPageBuilding | After Opened on each visit | The page, mutable row indices and focus. Reordering or removing indices affects this visit only. |
 | PageSceneMade | Before each scene enters its movie slot | The owning movie and the new scene, including nested pages |
 | OptionActivated | After a navigator accepts an edit or action | The page, catalog row or footer command, and requested direction. Navigating between pages and rejected edits do not emit this event. |

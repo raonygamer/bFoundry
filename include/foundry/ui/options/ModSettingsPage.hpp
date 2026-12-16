@@ -2,6 +2,7 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/events/EventBus.hpp>
 #include <foundry/settings/Settings.hpp>
 
 #include <atomic>
@@ -187,6 +188,13 @@ namespace foundry::ui::options
         /// @param end One past the last definition.
         /// @return Owned link. Throws std::out_of_range for an invalid range.
         OptionRow MakeLink(std::string title, std::size_t first, std::size_t end);
+
+        /// Displays an explanation before the first visit to a mod page in the title or pause menu.
+        /// @param page Destination that owns the notice.
+        /// @param key Boolean preference in this mod's settings, independent of its configurable rows.
+        /// @param message Localizable text for the warning.
+        /// @return Keep the subscription until the page or this settings owner is destroyed.
+        events::EventBus::Subscription WarnOnce(const OptionPage& page, std::string key, std::string message);
         /// Removes the mod's tabs before their callbacks can outlive the mod.
         ~ModSettingsPage();
         /// Keeps the registered callbacks tied to their original page.

@@ -45,6 +45,22 @@ namespace foundry::ui::screens
         {
             return OptionsMenuScene::Make(path->Menu, path->ID);
         }
+        OptionPageNotice notice(*definition);
+        GetRuntime().GetEvents().Publish(notice);
+        if (!notice.Message.empty())
+        {
+            auto warningDesign = OptionsMenuScene::Design(path->Menu, MenuLabel::Caption("WARNING"));
+            warningDesign.Values = true;
+            warningDesign.Rows.push_back(MenuLabel::Caption("I UNDERSTAND"));
+            path->Details = false;
+            auto screen = std::unique_ptr<OptionPageScene>(new OptionPageScene(warningDesign, std::move(path), {}));
+            screen->warning = true;
+            const auto section = screen->AddSection(Section::AboveRows);
+            screen->GetNodes().EditLayout(section).Margin.Bottom = SectionGap * 2;
+            const auto caption = screen->AddCaption(section, MenuLabel::Caption(notice.Message), Shaded, ValueWidth);
+            screen->GetNodes().Edit<scene::Text>(caption)->Size = 12.f;
+            return screen;
+        }
         std::vector<std::size_t> order;
         const auto visible = [&](std::size_t index)
         {
@@ -179,6 +195,8 @@ namespace foundry::ui::screens
     void OptionPageScene::Prepare(FrontEnd& frontEnd)
     {
         MenuPageScene::Prepare(frontEnd);
+        if (warning)
+            return;
         if (auto* bindings = GetRuntime().GetFeatures().GetOptionPrompts())
         {
             for (std::size_t index = 0; index < held.size(); ++index)
@@ -248,6 +266,8 @@ namespace foundry::ui::screens
         {
             return GoBack(frontEnd);
         }
+        if (warning)
+            return false;
         const auto row = GetFocus();
         const bool captured = row < indices.size() && indices[row] < definition->Rows.size() && navigator.Command(indices[row], input);
         bool consumed = captured;
@@ -331,7 +351,15 @@ namespace foundry::ui::screens
 
     bool OptionPageScene::Confirm(FrontEnd&, std::size_t)
     {
-        return Change(0);
+        if (!warning)
+            return Change(0);
+        const auto* definition = visit->Navigator.GetPage();
+        if (!definition)
+            return false;
+        OptionPageNotice accepted(*definition, true);
+        GetRuntime().GetEvents().Publish(accepted);
+        // Replace only the presentation. Back still returns to the calling page.
+        return Follow(Build(std::move(visit), 0));
     }
 
     bool OptionPageScene::GoBack(FrontEnd& frontEnd)

@@ -103,6 +103,7 @@ namespace foundry::ui::screens
         /// @param definition Validated current page.
         void Refresh(const options::OptionPage& definition);
 
+        bool warning = false;             ///< Only Back and explicit acknowledgement are active during a notice.
         bool toggling = false;            ///< The confirm prompt currently advertises the focused switch.
         std::unique_ptr<Visit> visit;     ///< Null during the outgoing transition to the next scene.
         std::vector<std::size_t> indices; ///< Displayed rows mapped to the catalog.

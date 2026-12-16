@@ -85,6 +85,18 @@ int main()
     presets.Attach(page, 0);
     Check(page.Rows.size() == 3 && page.Rows[1].Press());
     Wait(presets, "SAVED IN EXPORTS");
+    using namespace foundry::ui::options;
+    OptionPage basic;
+    auto advanced = std::make_shared<OptionPage>();
+    presets.Attach(basic, 10, OptionRow::Link("ADVANCED", advanced));
+    Check(basic.Rows.size() == 3 && basic.Rows[0].GetLabel() == "IMPORT PRESET" && basic.Rows[1].GetLabel() == "PRESETS");
+    Check(basic.Rows[2].GetLinked() == advanced.get());
+    Check(advanced->Rows.size() == 1 && advanced->Rows[0].GetLabel() == "EXPORT CACHE");
+#if defined(__ANDROID__) || (!defined(_WIN32) && !defined(__linux__))
+    Check(!basic.Rows[2].IsAvailable());
+#else
+    Check(basic.Rows[2].IsAvailable());
+#endif
     Check(fs::file_size(zip) > 250000);
     fs::remove_all(source);
     valid = false;

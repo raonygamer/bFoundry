@@ -11,6 +11,7 @@
 #include <format>
 #include <fstream>
 #include <mutex>
+#include <stdexcept>
 #include <thread>
 
 namespace foundry::mods
@@ -353,6 +354,26 @@ namespace foundry::mods
 
     void CachePresets::Attach(OptionPage& page, int order)
     {
+        AddControls(page, order, page);
+    }
+
+    void CachePresets::Attach(OptionPage& page, int order, OptionRow advanced)
+    {
+        auto* output = advanced.GetLinked();
+        if (!output)
+            throw std::invalid_argument("Expected an Advanced page");
+#if defined(__ANDROID__) || (!defined(_WIN32) && !defined(__linux__))
+        advanced.SetAvailable([]
+        {
+            return false;
+        });
+#endif
+        AddControls(page, order, *output);
+        page.Add(std::move(advanced), order + 3);
+    }
+
+    void CachePresets::AddControls(OptionPage& page, int order, OptionPage& output)
+    {
         const auto idle = [this]
         {
             return !IsBusy() && !state->Format.Busy();
@@ -375,7 +396,7 @@ namespace foundry::mods
                 return state->Importing == importing ? state->Progress.load() : -1.f;
             };
             button.SetAvailable(idle);
-            page.Add(std::move(button), order++);
+            (importing ? page : output).Add(std::move(button), order++);
         }
         auto list = std::make_shared<OptionPage>();
         list->Title = "PRESETS";
