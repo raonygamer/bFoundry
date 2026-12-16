@@ -44,6 +44,7 @@ namespace foundry::mods
                     throw std::runtime_error("Cache staging unavailable");
             }
 
+            /// Remove the private staging directory, including any uncommitted files.
             ~Staging()
             {
                 std::error_code error;
@@ -75,6 +76,7 @@ namespace foundry::mods
                     throw std::runtime_error("Cannot create ZIP");
             }
 
+            /// Release the ZIP writer before its output stream closes.
             ~Writer()
             {
                 mz_zip_writer_end(&zip);
