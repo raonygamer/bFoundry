@@ -10,6 +10,11 @@ namespace runner
     class Presentation;
 }
 
+namespace foundry::text
+{
+    class NativeFont;
+}
+
 namespace foundry::ui
 {
     class FrameEnd;
@@ -41,6 +46,20 @@ namespace foundry::interface
         /// @return False if there is no presentation or the frame-end callback cannot be registered.
         bool Install(ui::FrameEnd& frameEnd, GameCanvas& target);
 
+        /// Adds the counter using the log overlay typeface.
+        ///
+        /// @param frameEnd Dispatcher invoked after scene drawing.
+        /// @param target Canvas borrowed for the lifetime of the handler.
+        /// @param font Borrowed developer font or null for the game font.
+        /// @return False if the presentation or frame-end hook is unavailable.
+        bool Install(ui::FrameEnd& frameEnd, GameCanvas& target, text::NativeFont* font);
+
+        /// Publishes the measured output of a frame generation provider.
+        ///
+        /// @param rate Successful presentations per second including source frames, or zero on teardown.
+        /// @note Callable from the presentation thread.
+        static void SetOutputRate(float rate) noexcept;
+
         /// Changes the shared visibility setting.
         ///
         /// @param shown Whether the overlay handler should draw the counter.
@@ -52,12 +71,15 @@ namespace foundry::interface
 
     private:
         /// Formats the rate only when the rounded value changes and skips unavailable canvas passes.
-        void Draw();
+        ///
+        /// @param font Borrowed developer font or null for the game font.
+        void Draw(text::NativeFont* font);
 
         runner::Presentation* presentation; ///< Borrowed source of the measured host frame rate.
         GameCanvas* canvas = nullptr;       ///< Target borrowed on installation.
         /// The rate the text shows, in tenths, so that it is written again only as it changes.
         std::int32_t shown = -1;
-        std::string text; ///< Cached decimal display of the last rounded rate.
+        std::int32_t output = -1; ///< Measured output rate in tenths, zero without frame generation.
+        std::string text;         ///< Cached decimal display of the last rounded rate.
     };
 }

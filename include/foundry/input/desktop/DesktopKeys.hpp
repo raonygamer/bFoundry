@@ -34,6 +34,7 @@ namespace foundry::input
         constexpr KeyCode Escape = 0x29;       ///< Cancels capture and backs out of menus.
         constexpr KeyCode Backspace = 0x2A;    ///< Menu back key outside text entry.
         constexpr KeyCode Space = 0x2C;        ///< Alternative menu confirm and free camera ascent.
+        constexpr KeyCode F2 = 0x3B;           ///< Toggle the frame counter.
         constexpr KeyCode F4 = 0x3D;           ///< Toggle input between the tools and the running game.
         constexpr KeyCode F5 = 0x3E;           ///< Continue all debugger-paused threads.
         constexpr KeyCode F6 = 0x3F;           ///< Request an instruction stop.

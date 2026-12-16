@@ -3,6 +3,7 @@
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/debug/LogStyle.hpp>
+#include <foundry/ui/debug/ToastStyle.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 #include <foundry/ui/scene/components/Fill.hpp>
 #include <foundry/ui/scene/components/Stack.hpp>
@@ -35,8 +36,6 @@ namespace foundry::ui::debug
 
         /// Distance to the canvas edges at 1080 lines.
         constexpr float ScreenMargin = 28.f;
-        /// Translucent backing behind each display.
-        constexpr Colour Curtain = RGBA(9, 16, 16, 0xD0);
         /// Secondary ink for timestamps and notes.
         constexpr Colour Faint = RGBA(0x6F, 0x91, 0x7C, 0xC0);
         /// Default caption ink before source styling.
@@ -60,8 +59,6 @@ namespace foundry::ui::debug
         /// Insets around a notification's contents.
         constexpr Edges ToastPadding = { 10.f, 6.f, 12.f, 6.f };
         constexpr float ToastSpacing = 6.f;    ///< Vertical separation between adjacent notifications.
-        constexpr float ToastText = 15.f;      ///< Font size of each short message.
-        constexpr float ToastBar = 3.f;        ///< Width of the source-coloured stripe.
         constexpr std::size_t ToastChars = 64; ///< UTF-8 byte limit for a notification including any ellipsis.
         /// Maximum gap in seconds for joining a burst of related lines.
         constexpr double Merge = 0.75;
@@ -265,7 +262,7 @@ namespace foundry::ui::debug
                 panelLayout.Height = Length::Fit();
                 panelLayout.Margin = Edges::All(ScreenMargin);
                 panelLayout.Align = { 1.f, 0.f };
-                tree.Add<Fill>(tree.Create(panel, "curtain"), Fill{ .Tint = Curtain });
+                tree.Add<Fill>(tree.Create(panel, "curtain"), Fill{ .Tint = toast::Curtain });
 
                 const NodeID frame = tree.Create(panel, "frame");
                 Layout& frameLayout = tree.EditLayout(frame);
@@ -434,16 +431,16 @@ namespace foundry::ui::debug
                 const NodeID node = tree.Create(list, "toast");
                 tree.EditLayout(node).Height = Length::Fit();
                 tree.EditTransform(node).Opacity = 0.f;
-                tree.Add<Fill>(tree.Create(node, "curtain"), Fill{ .Tint = Curtain });
+                tree.Add<Fill>(tree.Create(node, "curtain"), Fill{ .Tint = toast::Curtain });
                 const NodeID row = tree.Create(node, "row");
                 Layout& rowLayout = tree.EditLayout(row);
                 rowLayout.Height = Length::Fit();
                 rowLayout.Padding = ToastPadding;
                 tree.Add<Stack>(row, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 10.f });
                 const NodeID bar = tree.Create(row, "bar");
-                tree.EditLayout(bar).Width = Length::Fixed(ToastBar);
+                tree.EditLayout(bar).Width = Length::Fixed(toast::BarWidth);
                 tree.Add<Fill>(bar, Fill{ .Tint = White });
-                return { .Node = node, .Bar = bar, .Tag = AddText(row, "tag", ToastText, White, { 0.f, 0.5f }), .Message = AddText(row, "message", ToastText, White, { 0.f, 0.5f }), .Source = line.Source, .Category = line.Category, .Kind = std::string(KindOf(line.Text)), .Count = 1, .Born = now, .Last = now, .Line = index };
+                return { .Node = node, .Bar = bar, .Tag = AddText(row, "tag", toast::TextSize, White, { 0.f, 0.5f }), .Message = AddText(row, "message", toast::TextSize, White, { 0.f, 0.5f }), .Source = line.Source, .Category = line.Category, .Kind = std::string(KindOf(line.Text)), .Count = 1, .Born = now, .Last = now, .Line = index };
             }
 
             /// Displays the latest line and count using the source colour.

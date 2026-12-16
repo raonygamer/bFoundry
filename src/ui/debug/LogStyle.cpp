@@ -1,4 +1,5 @@
 #include <foundry/ui/debug/LogStyle.hpp>
+#include <foundry/ui/debug/ToastStyle.hpp>
 
 #include <bjit/Log.hpp>
 
@@ -28,7 +29,7 @@ namespace foundry::ui::debug
         constexpr Colour LightYellow = RGBA(0xF0, 0xE2, 0x96);  ///< The colour of bJIT's hooks and bKRNL's file lines.
         constexpr Colour LightMagenta = RGBA(0xF0, 0xA8, 0xF0); ///< The colour of bKRNL's section lines.
         constexpr Colour White = RGBA(0xE8, 0xE8, 0xE8);        ///< The colour of bRunner's own lines.
-        constexpr Colour Mint = RGBA(0x6F, 0xC8, 0x8C);         ///< The colour of mods' lines.
+        constexpr Colour Mint = toast::Accent;                  ///< The colour of mods' lines.
 
         /// Styles a line of bJIT's by its category.
         ///

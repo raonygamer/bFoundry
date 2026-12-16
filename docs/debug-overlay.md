@@ -1,5 +1,7 @@
 # Debug overlay
 
+F2 toggles **Display → FPS Counter** and saves the choice. The top-left number is the game frame rate. With frame generation, the number in parentheses includes the additional frames presented.
+
 F7 switches between gameplay and an interactive workspace. Use the launcher to open a tool or bring one forward. You can leave as many tools open as you need. The game continues running unless you stop it with the instruction debugger.
 
 - Drag a title bar to move a window. Drop it on an edge or corner to dock. Drag the title away to undock. Drag the lower right grip to resize. MAX fills the desktop and FREE restores the floating size.

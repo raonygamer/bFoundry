@@ -8,13 +8,16 @@
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/i18n/GameText.hpp>
 #include <foundry/i18n/Internationalization.hpp>
+#include <foundry/input/desktop/DesktopKeys.hpp>
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/interface/prompts/PromptWording.hpp>
+#include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/FrontEndUpdate.hpp>
 #include <foundry/ui/options/GameOptions.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
+#include <runner/Input.hpp>
 #include <runner/Presentation.hpp>
 
 #include <cstdint>
@@ -206,14 +209,27 @@ namespace foundry
         }
         const auto displayPage = shared(pages::Display);
         localization.GetGameText().Bind(PictureSetupText, "foundry-display/picture_setup");
-        if (frameCounter.Install(frameEnd, interface.GetCanvas()))
+        if (frameCounter.Install(frameEnd, interface.GetCanvas(), GetDeveloperFont()))
         {
-            displayPage->Add(OptionRow::Toggle("foundry-interface/fps_counter", &FrameCounter::IsShown, [this](bool shown)
+            const auto setCounter = [this](bool shown)
             {
                 FrameCounter::SetShown(shown);
                 settings.SetFlag("interface", "fps_counter", shown);
-            }),
-                             14);
+            };
+            displayPage->Add(OptionRow::Toggle("foundry-interface/fps_counter", &FrameCounter::IsShown, setCounter), 14);
+            if (input)
+            {
+                frameEnd.Add("the frame counter shortcut", [input, setCounter, save, held = false]() mutable
+                {
+                    const bool down = input->IsKeyHeld(input::keys::F2);
+                    if (down && !held)
+                    {
+                        setCounter(!FrameCounter::IsShown());
+                        save();
+                    }
+                    held = down;
+                });
+            }
         }
         if (cinematics::FitFilms(hooks))
         {
