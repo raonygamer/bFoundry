@@ -21,12 +21,13 @@ namespace foundry::debug
     {
         using namespace std::chrono_literals;
 
-        constexpr auto Limit = 90s;                ///< Longest request, including a cold start and two loads.
-        constexpr std::uint32_t PlaceFrames = 240; ///< Frames allowed for the view to follow a placement.
-        constexpr std::uint32_t PlaceEvery = 30;   ///< Frames between placements while the view differs.
-        constexpr std::uint32_t TurnAfter = 3;     ///< Frames a placement has to show before the view is turned.
-        constexpr float Aligned = .01f;            ///< Largest accepted view error in radians.
-        constexpr float Still = .0002f;            ///< Largest change of the view direction between frames once it has settled.
+        constexpr auto Limit = 90s; ///< Longest request, including a cold start and two loads.
+        /// Time allowed for the view to follow a placement: the game holds the view for a while after a mission starts.
+        constexpr auto PlaceTime = 30s;
+        constexpr std::uint32_t PlaceEvery = 30; ///< Frames between placements while the view differs.
+        constexpr std::uint32_t TurnAfter = 3;   ///< Frames a placement has to show before the view is turned.
+        constexpr float Aligned = .01f;          ///< Largest accepted view error in radians.
+        constexpr float Still = .0002f;          ///< Largest change of the view direction between frames once it has settled.
     }
 
     ScenarioDirector::ScenarioDirector(MissionTools& missionTools, input::Controls* inputControls) noexcept :
@@ -173,6 +174,7 @@ namespace foundry::debug
     {
         if (frames == 0)
         {
+            placed = Clock::now();
             auto& enemies = tools.GetEnemies();
             if (scenario.RemoveEnemies)
             {
@@ -209,7 +211,7 @@ namespace foundry::debug
             Finish(Step::Ready);
             return;
         }
-        if (frames >= PlaceFrames)
+        if (Clock::now() - placed >= PlaceTime)
         {
             Logger::Warn("debug: view heading {:.4f} pitch {:.4f}, requested {:.4f} {:.4f}, still {}", view->GetHeading(), std::asin(std::clamp(view->Forward[1], -1.f, 1.f)), scenario.Heading, scenario.Pitch.value_or(0.f), still);
             Finish(Step::Failed, "view did not settle");

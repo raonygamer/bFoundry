@@ -103,6 +103,7 @@ namespace foundry::debug
         Step step = Step::Idle;        ///< Current progress.
         std::string_view error;        ///< Static failure text.
         Clock::time_point deadline;    ///< Limit for the whole request.
+        Clock::time_point placed;      ///< When the placement step began.
         std::uint32_t frames = 0;      ///< Frames spent in the current step.
         std::array<float, 3> facing{}; ///< View direction at the previous frame while placing.
         bool travelled = false;        ///< Whether a stage change was already requested.
