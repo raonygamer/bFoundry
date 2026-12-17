@@ -35,8 +35,11 @@ namespace foundry::display
         /// Limit that follows the current display's refresh rate.
         static constexpr std::uint32_t RefreshRate = runner::Presentation::RefreshRateLimit;
         static constexpr std::uint32_t Unlimited = 0; ///< Sentinel disabling the explicit frame cap.
-        /// Choices in menu order, with refresh rate and uncapped output last.
-        static constexpr std::array<std::uint32_t, 11> FrameLimits = { 30, 60, 75, 90, 120, 144, 165, 240, 360, RefreshRate, Unlimited };
+        /// Limit that keeps the GPU busy for GPUShare of the time, whatever the scene costs.
+        static constexpr std::uint32_t GPUBudget = 2;
+        static constexpr std::uint32_t GPUShare = 80; ///< Percent of the GPU's time GPUBudget leaves the title's frames.
+        /// Choices in menu order, with refresh rate, the GPU budget and uncapped output last.
+        static constexpr std::array<std::uint32_t, 12> FrameLimits = { 30, 60, 75, 90, 120, 144, 165, 240, 360, RefreshRate, GPUBudget, Unlimited };
 
         /// Loads preferences and applies the window and output settings.
         ///
@@ -135,6 +138,8 @@ namespace foundry::display
         /// @param steps Signed number of choices to move.
         /// @return True after storing the requested limit.
         bool StepFrameLimit(int steps);
+        /// Hands the kept frame limit to the presentation, as a rate or as a share of the GPU's time.
+        void ApplyFrameLimit();
         /// Formats the game's profile value.
         ///
         /// @return A percentage, or a dash before options are available.
@@ -180,7 +185,7 @@ namespace foundry::display
         std::vector<runner::DisplayInfo> displays; ///< Snapshot taken when the page opened.
         Placement active;                          ///< Last committed placement.
         Placement pending;                         ///< Choices awaiting APPLY.
-        std::uint32_t frameLimit = RefreshRate;    ///< Active frame cap or special refresh or unlimited value.
+        std::uint32_t frameLimit = RefreshRate;    ///< Active frame cap or the refresh, GPU budget or unlimited value.
         bool verticalSync = true;                  ///< Requested synchronization with the display.
         bool hdr = true;                           ///< Preference retained even on displays without HDR.
         std::int32_t uiPercent = DefaultUIPercent; ///< Canvas scale stored in percentage points.

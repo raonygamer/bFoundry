@@ -58,7 +58,7 @@ namespace foundry::display
         frameLimit = static_cast<std::uint32_t>(settings.Integer(Section, "fps_cap", RefreshRate, 0, std::numeric_limits<std::int32_t>::max()));
         verticalSync = settings.Flag(Section, "vsync", true);
         hdr = settings.Flag(Section, "hdr_output", true);
-        presentation.SetFrameLimit(frameLimit);
+        ApplyFrameLimit();
         presentation.SetVerticalSync(verticalSync);
         presentation.SetHDROutput(hdr, runner::HDRGrading::ExpandHighlights);
         Begin();
@@ -261,11 +261,22 @@ namespace foundry::display
 
     std::string DisplaySettings::GetFrameLimitLabel() const
     {
+        if (frameLimit == GPUBudget)
+        {
+            return std::format("GPU {}%", GPUShare);
+        }
         if (frameLimit > RefreshRate)
         {
             return std::to_string(frameLimit);
         }
         return frameLimit == RefreshRate ? "REFRESH RATE" : "UNLIMITED";
+    }
+
+    void DisplaySettings::ApplyFrameLimit()
+    {
+        const bool budget = frameLimit == GPUBudget;
+        presentation.SetFrameBudget(budget ? GPUShare : 0);
+        presentation.SetFrameLimit(budget ? Unlimited : frameLimit);
     }
 
     bool DisplaySettings::StepFrameLimit(int steps)
@@ -276,7 +287,7 @@ namespace foundry::display
             return std::llabs(static_cast<long long>(limit) - static_cast<long long>(frameLimit));
         });
         frameLimit = FrameLimits[static_cast<std::size_t>(Cycle(static_cast<int>(nearest - FrameLimits.begin()), steps, static_cast<int>(FrameLimits.size())))];
-        presentation.SetFrameLimit(frameLimit);
+        ApplyFrameLimit();
         settings.SetInteger(Section, "fps_cap", frameLimit);
         return true;
     }
@@ -364,7 +375,7 @@ namespace foundry::display
         render.SetPercent(RenderResolution::DefaultPercent);
         settings.SetInteger(Section, "render_percent", render.GetPercent());
         frameLimit = RefreshRate;
-        presentation.SetFrameLimit(frameLimit);
+        ApplyFrameLimit();
         settings.SetInteger(Section, "fps_cap", frameLimit);
         SetVerticalSync(true);
         hdr = true;
