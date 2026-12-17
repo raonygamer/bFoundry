@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.286 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.287 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -132,6 +132,7 @@ add_library(bFoundry SHARED
     src/debug/MissionTools.cpp
     src/debug/http/Functions.cpp
     src/debug/http/Host.cpp
+    src/debug/http/ModCommand.cpp
     src/debug/http/Server.cpp
     src/debug/http/Title.cpp
     src/debug/http/Options.cpp
@@ -426,8 +427,11 @@ if(BRUNNER_BUILD_TESTS)
     add_executable(bFoundryOptionsTests tests/OptionCatalogTest.cpp)
     target_link_libraries(bFoundryOptionsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-options COMMAND bFoundryOptionsTests)
+    add_executable(bFoundryModCommandTests tests/ModCommandTest.cpp)
+    target_link_libraries(bFoundryModCommandTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-mod-command COMMAND bFoundryModCommandTests)
     if(WIN32)
-        set_tests_properties(foundry-physics foundry-options foundry-cache-presets PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
+        set_tests_properties(foundry-physics foundry-options foundry-cache-presets foundry-mod-command PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
     endif()
 endif()
 

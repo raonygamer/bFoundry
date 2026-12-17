@@ -6,6 +6,7 @@
 #include <foundry/Runtime.hpp>
 #include <foundry/debug/MissionTools.hpp>
 #include <foundry/debug/Performance.hpp>
+#include <foundry/debug/http/ModCommand.hpp>
 
 #include <algorithm>
 #include <limits>
@@ -151,14 +152,18 @@ namespace foundry::debug::http
 
     bool Command::ReadOnly() const
     {
-        return Name == "functions" || Name == "function" || Name == "status" || Name == "breakpoints" || Name == "threads" || Name == "snapshot" || Name == "code" || Name == "memory" ||
+        if (ModCommand::IsRoute(Name))
+        {
+            return ModCommand::OnlyReads(Name);
+        }
+        return Name == "commands" || Name == "functions" || Name == "function" || Name == "status" || Name == "breakpoints" || Name == "threads" || Name == "snapshot" || Name == "code" || Name == "memory" ||
                Name == "system" || Name == "blocks" || Name == "rules" || Name == "physics" || Name == "mission" || Name == "scene" || Name == "missions" || Name == "films" ||
                Name == "enemies" || Name == "spawns" || Name == "settings" || Name == "hooks" || Name == "pages";
     }
 
     bool Command::OnTitle() const
     {
-        return Name == "mission" || Name == "scene" || Name == "missions" || Name == "films" || Name == "enemies" || Name == "spawns" || Name == "settings" ||
+        return ModCommand::IsRoute(Name) || Name == "mission" || Name == "scene" || Name == "missions" || Name == "films" || Name == "enemies" || Name == "spawns" || Name == "settings" ||
                Name == "hooks" || Name == "pages" || Name == "record" || Name == "hook" || Name == "option" || Name == "start" || Name == "scenario" ||
                Name == "film" || Name == "camera" || Name == "player" || Name == "enemy" || Name == "experiment" || Name == "page";
     }
@@ -170,6 +175,8 @@ namespace foundry::debug::http
         const auto id = Arguments.contains("thread") ? Number("thread") : 0;
         if (Name == "status")
             return { { "api", 1 }, { "debugger", debugger != nullptr }, { "version", GetRunner().RunnerVersion } };
+        if (Name == "commands")
+            return ModCommand::Describe();
         if (Name == "system")
             return System(Owner.GetPerformance());
         if (Name == "physics")

@@ -1,4 +1,5 @@
 #include <foundry/debug/http/Command.hpp>
+#include <foundry/debug/http/ModCommand.hpp>
 
 #include <foundry/Runner.hpp>
 #include <foundry/Runtime.hpp>
@@ -259,6 +260,10 @@ namespace foundry::debug::http
 
     JSON Command::Title() const
     {
+        if (ModCommand::IsRoute(Name))
+        {
+            return ModCommand::Run(*this);
+        }
         auto& tools = Owner.GetMissionTools();
         if (Name == "mission")
             return Mission(tools);

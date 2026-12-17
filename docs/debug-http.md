@@ -37,6 +37,7 @@ These operations run independently of title frames. The first system sample can 
 | Command | Arguments and result |
 | --- | --- |
 | `status` | API version, runner version, instruction debugger and write grant |
+| `commands` | Commands added by mods: `name`, whether it only `reads`, and a `summary` of its arguments and result |
 | `system` | CPU percentages per logical core, resident bytes, host threads, CRT heap address and byte counts |
 | `threads` | Guest thread ID, state, stop sequence and current host binding, zero outside a binding |
 | `snapshot` | `thread` at a stop. Returns EIP, next fallthrough, stop reason, sequence, integer, SSE and x87 registers. XMM lanes are low to high. |
@@ -143,6 +144,36 @@ python3 tools/debug-client.py --port 8765 mission
 The command returns at once. `mission` reports `scenario.step` as `idle`, `front_end`, `loading`, `placing`, `ready` or `failed`, with a `reason` after a failure. A request fails after 90 seconds. A level that is already active stays loaded and only the stage changes, unless `restart=true`. Each request sets every override, so an omitted one returns to its default. They persist after arrival.
 
 `position` is the player's feet and needs `heading`. Without them the player stays at the stage's spawn. `pitch` is the angle above the horizon, up to 1.5. `hud`, `viewmodel` and `enemies` default to true. Set them to false to hide the HUD, to hide the item in the player's hands, whose animation would otherwise change between captures, or to remove enemies and keep the mission from creating more. The other switches default to false. `freeze` stops the AI, and `ignore` only keeps it from targeting the player.
+
+## Commands from mods
+
+A mod can answer requests of its own. Construct a `ModCommand` in the mod's `Start`, keep it while the mod runs and destroy it in `Stop`. It is served at `/v1/<mod>.<name>` and listed by `commands`.
+
+```cpp
+#include <foundry/debug/http/ModCommand.hpp>
+
+using namespace foundry::debug::http;
+
+std::optional<ModCommand> measure;
+
+bool Start(foundry::ModContext& context)
+{
+    foundry::Mod::Initialize(context);
+    measure.emplace(context.ID, "measure", ModCommand::Effect::Read, "Returns the last `count` samples", [](const Command& command)
+    {
+        return JSON{ { "samples", Samples(command.Number("count")) } };
+    });
+    return true;
+}
+```
+
+```sh
+python3 tools/debug-client.py --port 8765 my-mod.measure count=4
+```
+
+The handler runs on the title thread at a frame boundary, so the frame waits for it. For work that takes several frames, return `{"pending":true}` and deliver the result to a later request. An `error` member becomes HTTP 409, and a missing or mistyped argument HTTP 400. Declare `Effect::Change` for anything that alters the game or the mod. Such a command needs `--debug-write`.
+
+A mod needs none of this to use the runtime itself. It links bFoundry, so call the services behind these commands directly, such as `GetRuntime().GetMissionTools().GetScenario()`.
 
 ## Failure handling
 
