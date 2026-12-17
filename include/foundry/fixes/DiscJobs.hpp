@@ -21,4 +21,12 @@ namespace foundry::fixes
     ///       before and stays unfinished, and sound streaming, and with it a level's load, waits for it forever.
     ///       A read could start with the last read's buffer and offset. The job is now written before its flag.
     FOUNDRY_API void PostDiscJobsInOrder(HookGroup& hooks);
+
+    /// Runs the disc thread's jobs without waiting for the display between them, if its loop matches.
+    ///
+    /// @param hooks Group retaining the installed hooks until teardown.
+    /// @note BLACK's disc thread runs one job, such as opening or reading a file, then waits for the next vertical
+    ///       blank, even with more jobs posted. The console's one processor and its DVD drive hid the wait; here it
+    ///       was most of a load.
+    FOUNDRY_API void RunDiscJobsBackToBack(HookGroup& hooks);
 }

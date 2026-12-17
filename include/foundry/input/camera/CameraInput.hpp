@@ -45,6 +45,18 @@ namespace foundry::input
         /// @return False with no hooks installed if any instruction site differs.
         bool Install(HookGroup& hooks);
 
+        /// Tilts the view at the next camera update.
+        ///
+        /// @param radians Angle above the horizon.
+        /// @note Title thread only. Needs an installed camera input.
+        static void SetPitch(float radians) noexcept;
+
+        /// Turns the view about the vertical at the next camera update.
+        ///
+        /// @param radians Change of heading, positive from +Z towards +X.
+        /// @note Title thread only. Needs an installed camera input.
+        static void Turn(float radians) noexcept;
+
     private:
         Parts parts; ///< Borrowed input and settings services.
     };

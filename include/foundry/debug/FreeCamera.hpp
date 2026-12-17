@@ -108,6 +108,22 @@ namespace foundry::debug
         /// @return False when takeoff is requested without an available camera.
         bool SetFlying(bool airborne);
 
+        /// Checks whether the item in the player's hands is left out of the view.
+        ///
+        /// @return True only when asked for, not during flight, which leaves it out as well.
+        bool IsViewmodelHidden() const noexcept
+        {
+            return viewmodelHidden.load(std::memory_order_relaxed);
+        }
+
+        /// Draws or leaves out the item in the player's hands.
+        ///
+        /// @param hidden True to leave it out until shown again.
+        void SetViewmodelHidden(bool hidden) noexcept
+        {
+            viewmodelHidden.store(hidden, std::memory_order_relaxed);
+        }
+
         /// Reads the unboosted movement speed.
         ///
         /// @return Metres per second before Shift.
@@ -139,13 +155,14 @@ namespace foundry::debug
         /// @param frame Live frame after the game's update.
         void Fly(black::CameraFrame& frame);
 
-        runner::Input* input;                ///< Borrowed physical key state, possibly absent.
-        input::Controls* controls;           ///< Borrowed controls used to divert the mouse and capture the pad.
-        std::function<bool()> held;          ///< Optional scene input ownership query.
-        std::atomic<bool> available = false; ///< Whether takeoff was possible on the last frame.
-        std::atomic<bool> flying = false;    ///< Whether the camera hook should replace the view.
-        std::atomic<bool> suspended = false; ///< Whether a scene is temporarily consuming motion.
-        std::atomic<float> speed;            ///< Base movement rate in metres per second.
+        runner::Input* input;                      ///< Borrowed physical key state, possibly absent.
+        input::Controls* controls;                 ///< Borrowed controls used to divert the mouse and capture the pad.
+        std::function<bool()> held;                ///< Optional scene input ownership query.
+        std::atomic<bool> available = false;       ///< Whether takeoff was possible on the last frame.
+        std::atomic<bool> flying = false;          ///< Whether the camera hook should replace the view.
+        std::atomic<bool> suspended = false;       ///< Whether a scene is temporarily consuming motion.
+        std::atomic<bool> viewmodelHidden = false; ///< Whether the item in hand is left out on the ground too.
+        std::atomic<float> speed;                  ///< Base movement rate in metres per second.
         /// Raised as it takes off, so that the flight starts from the camera.
         std::atomic<std::uint32_t> takeoff = 0;
         /// The flight, on the camera's update's thread.

@@ -3,6 +3,7 @@
 #include <foundry/fixes/DiscJobs.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/FrontEnd.hpp>
+#include <foundry/fixes/LevelLoad.hpp>
 #include <foundry/fixes/LoaderWait.hpp>
 #include <foundry/fixes/Physics.hpp>
 #include <foundry/fixes/ProfileMessages.hpp>
@@ -18,7 +19,9 @@ namespace foundry::fixes
     {
         PostDiscJobsInOrder(hooks);
         ServiceStreamsInTurn(hooks);
+        RunDiscJobsBackToBack(hooks);
         SkipLoaderWait(hooks);
+        LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);
         // The rest scale what the game does each step by the frame clock's.
         if (consoleTiming || !FrameClock::Install(hooks))

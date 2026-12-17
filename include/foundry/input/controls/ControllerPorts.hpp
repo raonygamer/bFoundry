@@ -115,6 +115,14 @@ namespace foundry::input
             return hudHidden.load(std::memory_order_relaxed);
         }
 
+        /// Sets the state the HUD key toggles.
+        ///
+        /// @param hidden Whether the HUD stays hidden.
+        void SetHUDHidden(bool hidden) noexcept
+        {
+            hudHidden.store(hidden, std::memory_order_relaxed);
+        }
+
     private:
         static constexpr std::uint32_t PortCount = 4; ///< Number of controller slots exposed by the console.
 

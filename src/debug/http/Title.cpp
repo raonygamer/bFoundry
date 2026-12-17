@@ -13,8 +13,10 @@
 #include <bjit/guest/Machine.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace foundry::debug::http
 {
@@ -48,7 +50,10 @@ namespace foundry::debug::http
             const auto* game = black::Game::Get();
             if (!game)
                 return { { "error", "game unavailable" } };
+            constexpr std::array Steps = { "idle", "front_end", "loading", "placing", "ready", "failed" };
+            const auto& scenario = tools.GetScenario();
             JSON result = {
+                { "scenario", { { "step", Steps.at(std::to_underlying(scenario.GetStep())) }, { "reason", scenario.GetError() } } },
                 { "mission", game->IsInMission() },
                 { "front_end", game->IsInFrontEnd() },
                 { "level", tools.GetLevels().Current() },
@@ -81,11 +86,47 @@ namespace foundry::debug::http
             return result;
         }
 
+        /// @param command Destination and overrides.
+        /// @return Validated request with absent fields at their defaults.
+        Scenario ReadScenario(const Command& command)
+        {
+            const auto& args = command.Arguments;
+            const auto level = command.Number("level");
+            const auto unit = args.contains("unit") ? command.Number("unit") : 1;
+            if (level > UINT8_MAX || !unit || unit > UINT8_MAX || args.contains("position") != args.contains("heading"))
+                throw std::invalid_argument("scenario");
+            Scenario request;
+            request.Level = static_cast<std::uint8_t>(level);
+            request.Unit = static_cast<int>(unit);
+            if (args.contains("difficulty"))
+                request.Difficulty = command.Number("difficulty");
+            if (args.contains("position"))
+            {
+                request.Feet = Vector(args.at("position"));
+                request.Heading = Scalar(args.at("heading"));
+            }
+            if (args.contains("pitch"))
+            {
+                request.Pitch = Scalar(args.at("pitch"));
+                if (std::abs(*request.Pitch) > 1.5f)
+                    throw std::invalid_argument("pitch");
+            }
+            request.HideHUD = !args.value("hud", true);
+            request.HideViewmodel = !args.value("viewmodel", true);
+            request.RemoveEnemies = !args.value("enemies", true);
+            request.FreezeEnemies = args.value("freeze", false);
+            request.IgnorePlayer = args.value("ignore", false);
+            request.Invulnerable = args.value("invulnerable", false);
+            request.EndlessAmmo = args.value("endless", false);
+            request.Restart = args.value("restart", false);
+            return request;
+        }
+
         /// @param director AI controls for this mission.
         /// @return Occupied AI slots and their current targets.
         JSON Enemies(const EnemyDirector& director)
         {
-            JSON result = { { "frozen", director.IsAllFrozen() }, { "ignore_player", director.IsIgnoringPlayer() }, { "actors", JSON::array() } };
+            JSON result = { { "frozen", director.IsAllFrozen() }, { "ignore_player", director.IsIgnoringPlayer() }, { "spawns_blocked", director.AreSpawnsBlocked() }, { "actors", JSON::array() } };
             for (std::uint32_t slot = 0; slot < EnemyDirector::BrainCount; ++slot)
             {
                 if (const auto* brain = EnemyDirector::Brain(slot))
@@ -121,11 +162,13 @@ namespace foundry::debug::http
                     return { { "error", "spawn refused" } };
                 return { { "ok", true }, { "slot", *result } };
             }
-            if (action == "ignore" || action == "freeze_all")
+            if (action == "ignore" || action == "freeze_all" || action == "block_spawns")
             {
                 const bool enabled = args.at("enabled").get<bool>();
                 if (action == "ignore")
                     director.SetIgnoringPlayer(enabled);
+                else if (action == "block_spawns")
+                    director.SetSpawnsBlocked(enabled);
                 else
                     director.SetFrozenAll(enabled);
                 return { { "ok", true } };
@@ -295,6 +338,8 @@ namespace foundry::debug::http
                 throw std::invalid_argument("difficulty");
             return { { "ok", tools.StartMission(static_cast<std::uint8_t>(level)) == MissionStatus::Ready } };
         }
+        if (Name == "scenario")
+            return { { "ok", tools.GetScenario().Begin(ReadScenario(*this)) } };
         if (Name == "record")
         {
             if (Arguments.at("enabled").get<bool>())
@@ -388,6 +433,8 @@ namespace foundry::debug::http
                 player.SetInvulnerable(enabled);
             else if (action == "endless")
                 player.SetEndlessAmmo(enabled);
+            else if (action == "viewmodel")
+                tools.GetCamera().SetViewmodelHidden(!enabled);
             else
                 throw std::invalid_argument("player action");
             return { { "ok", true } };

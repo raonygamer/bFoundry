@@ -104,16 +104,17 @@ Use `--debug-write` for these commands. Positions and half extents take three nu
 | Command | Arguments |
 | --- | --- |
 | `start` | `level` from the ready mission list (9 for Checkerboard) and optional `difficulty` from 0 to 3 |
+| `scenario` | `level`, optional `unit`, `difficulty`, `position` with `heading`, `pitch`, and booleans `hud`, `viewmodel`, `enemies`, `freeze`, `ignore`, `invulnerable`, `endless` and `restart`. See Reach a test position, below. |
 | `film` | `action=play` with `id`, `skip`, `restart`, `stop` or `loop` with `enabled` |
 | `page` | Loaded page `name` or boolean `bypassed` |
 | `hook` | Editable registration `id` and boolean `enabled` |
 | `option` | Page `path`, up to 32 `changes` and optional `command` of `apply` or `defaults` |
 | `camera` | Boolean `flying` or `speed` in metres per second |
 | `player` | `action=health` with `fraction` above zero and at most 1. Use `mark`, `recall` or `move` with `position` and `heading` in radians. |
-| `player` | `action=heal`, `move_to_camera`, `invulnerable` or `endless`. Last two take `enabled`. |
+| `player` | `action=heal`, `move_to_camera`, `invulnerable`, `endless` or `viewmodel`. Last three take `enabled`. `viewmodel` draws or hides the item in the player's hands. |
 | `enemy` | `action=spawn` with `source` and optional pair of `position` and `heading`. Returns the assigned slot. |
 | `enemy` | `slot` with `action=move` and both pose fields, `bring`, `visit`, `heal`, `remove`, `carry`, `freeze` with `enabled` or `target` with a target slot, -1 to clear or -2 for the player |
-| `enemy` | `action=release`, `ignore` or `freeze_all`. Last two take `enabled`. |
+| `enemy` | `action=release`, `ignore`, `freeze_all` or `block_spawns`. Last three take `enabled`. `block_spawns` refuses the enemies the mission creates, not the squad or `spawn`. |
 | `record` | Boolean `enabled` for the 240-step physics recorder. Optional `capture=true` and `min_joints` arm one solver capture. |
 | `experiment` | `action=start`, `reset` or `clear`. Clear removes test fixtures and returns the player in a campaign mission. Checkerboard retains its ground. |
 | `experiment` | `action=prop` with `model` 0 for car or 1 for metal, and `position` at the contact point. `clear_props` releases the placed instances. Checkerboard only. |
@@ -129,6 +130,19 @@ python3 tools/debug-client.py --port 8765 option 'path=[3]' 'changes=[{"row":2,"
 ```
 
 Send pending adjustments and `command=apply` together. The navigator opens and closes the page once per edit request. The response counts successful changes. A later refusal stops the batch and earlier actions can already have taken effect.
+
+## Reach a test position
+
+`scenario` takes the game from any menu or mission to a requested view. It assigns the first port to the player, runs the profile check, enters the mission directly at `unit`, applies the overrides and places the player. No input is simulated and no film plays. Send it as soon as the listener answers.
+
+```sh
+python3 tools/debug-client.py --port 8765 scenario level=4 unit=5 'position=[-320.075,10.203,-12.21]' heading=-1.571 pitch=0.105 hud=false viewmodel=false freeze=true invulnerable=true
+python3 tools/debug-client.py --port 8765 mission
+```
+
+The command returns at once. `mission` reports `scenario.step` as `idle`, `front_end`, `loading`, `placing`, `ready` or `failed`, with a `reason` after a failure. A request fails after 90 seconds. A level that is already active stays loaded and only the stage changes, unless `restart=true`. Each request sets every override, so an omitted one returns to its default. They persist after arrival.
+
+`position` is the player's feet and needs `heading`. Without them the player stays at the stage's spawn. `pitch` is the angle above the horizon, up to 1.5. `hud`, `viewmodel` and `enemies` default to true. Set them to false to hide the HUD, to hide the item in the player's hands, whose animation would otherwise change between captures, or to remove enemies and keep the mission from creating more. The other switches default to false. `freeze` stops the AI, and `ignore` only keeps it from targeting the player.
 
 ## Failure handling
 

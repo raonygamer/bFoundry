@@ -43,8 +43,6 @@ namespace foundry::fixes
         /// @note AL holds one before pop esi and ret.
         constexpr game::CodeSite HoldAnswered = { 0x001FE255, "5E C3 CC CC CC CC CC CC CC CC CC C6" };
 
-        constexpr float HoldSeconds = 1.f; ///< Replacement delay for messages originally shown with a timer.
-
         /// The manager whose work runs, until it shows its next message.
         std::atomic<bjit::guest::Address> Working = 0;
         /// Whether the hold must not end yet, from its start to its answer.
@@ -59,16 +57,13 @@ namespace foundry::fixes
             Working.compare_exchange_strong(manager, 0);
         }
 
-        /// Shortens positive holds while preserving untimed messages.
+        /// Removes the timer, so that only unfinished work holds the message.
         ///
+        /// @note With no time left the expiry test waits for the work's state alone (0x1FE21E).
         /// @param context MessageShown state with the manager in ESI.
         void OnMessageShown(bjit::hook::InstructionContext& context)
         {
-            auto* manager = bjit::guest::ToPointer<ProfileManager>(context.GetRegister(bjit::guest::Register::ESI));
-            if (manager->SecondsLeft > 0.f)
-            {
-                manager->SecondsLeft = HoldSeconds;
-            }
+            bjit::guest::ToPointer<ProfileManager>(context.GetRegister(bjit::guest::Register::ESI))->SecondsLeft = 0.f;
         }
 
         /// Records the manager whose pending operation can extend the message.

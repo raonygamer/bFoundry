@@ -10,6 +10,7 @@
 #include <foundry/debug/LevelRegistry.hpp>
 #include <foundry/debug/PhysicsTrace.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
+#include <foundry/debug/ScenarioDirector.hpp>
 #include <foundry/debug/UnitDirector.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
@@ -73,11 +74,13 @@ namespace foundry::debug
         /// @return Ready or the reason the request would be declined.
         MissionStatus CheckMission(std::uint8_t level) const;
 
-        /// Starts a level at its first stage through the front end or a mission restart.
+        /// Starts a level through the front end or a mission restart.
         ///
         /// @param level Campaign level ID. Starting it discards the current run.
+        /// @param stage One-based stage.
+        /// @param film Whether a start from the front end plays the opening film.
         /// @return Ready after dispatch, otherwise the reason it did not start.
-        MissionStatus StartMission(std::uint8_t level);
+        MissionStatus StartMission(std::uint8_t level, int stage = 1, bool film = true);
 
         /// Selects the difficulty for the next launch.
         ///
@@ -141,6 +144,12 @@ namespace foundry::debug
             return *physics;
         }
 
+        /// @return Automated route to a requested test position.
+        ScenarioDirector& GetScenario() noexcept
+        {
+            return scenario;
+        }
+
     private:
         LevelRegistry levels;         ///< Disc-backed procedural missions.
         FilmControl films;            ///< Keeps a pending film restart alive across scene changes.
@@ -153,5 +162,7 @@ namespace foundry::debug
         /// Last, so that the hooks go before what they run.
         hooks::OwnedHookGroup hooks;
         std::unique_ptr<PhysicsTrace> physics; ///< Optional dynamics observer.
+        /// Uses no hooks. It follows the members whose inline accessors built mods use.
+        ScenarioDirector scenario;
     };
 }

@@ -142,6 +142,23 @@ namespace foundry::debug
             ignorePlayer.store(ignoring, std::memory_order_relaxed);
         }
 
+        /// Reads the policy for the mission's own enemies.
+        ///
+        /// @return True while its spawn points create none.
+        bool AreSpawnsBlocked() const noexcept
+        {
+            return spawnsBlocked.load(std::memory_order_relaxed);
+        }
+
+        /// Lets the mission create enemies or refuses them, as when the game has no slot left.
+        ///
+        /// @note The squad and Spawn are unaffected. A refused point asks again later.
+        /// @param blocked Whether to refuse.
+        void SetSpawnsBlocked(bool blocked) noexcept
+        {
+            spawnsBlocked.store(blocked, std::memory_order_relaxed);
+        }
+
         /// Requests removal of active enemies while keeping the squad.
         ///
         /// @return Number marked for removal.
@@ -232,10 +249,12 @@ namespace foundry::debug
         /// @param index Valid slot whose previous occupant is gone.
         void Forget(std::uint32_t index) noexcept;
 
-        CharacterPlacement& placement;          ///< Shared service for character moves.
-        FreeCamera& camera;                     ///< Controller to land when moving the player.
-        std::atomic<bool> freezeAll = false;    ///< Global override consulted by the thinking hook.
-        std::atomic<bool> ignorePlayer = false; ///< Whether scoring should suppress ordinary player targets.
+        CharacterPlacement& placement;           ///< Shared service for character moves.
+        FreeCamera& camera;                      ///< Controller to land when moving the player.
+        std::atomic<bool> freezeAll = false;     ///< Global override consulted by the thinking hook.
+        std::atomic<bool> ignorePlayer = false;  ///< Whether scoring should suppress ordinary player targets.
+        std::atomic<bool> spawnsBlocked = false; ///< Whether the mission's enemies are refused.
+        std::atomic<bool> summoning = false;     ///< Whether the current creation is SpawnAt's.
         /// Per-slot freeze bits read by the thinking hook.
         std::atomic<std::uint32_t> frozen = 0;
         /// The target IDs the scoring favours, by brain.

@@ -53,7 +53,8 @@ namespace foundry::debug
         player(placement, camera),
         enemies(placement, camera),
         hooks(machine),
-        physics(std::make_unique<PhysicsTrace>(machine))
+        physics(std::make_unique<PhysicsTrace>(machine)),
+        scenario(*this, controls)
     {
         levels.Install(hooks);
         units.Install(hooks);
@@ -68,6 +69,7 @@ namespace foundry::debug
             levels.Frame(scene);
             units.Frame();
             enemies.Frame();
+            scenario.Frame();
         });
     }
 
@@ -108,7 +110,7 @@ namespace foundry::debug
         return black::Mission::Restart ? MissionStatus::Ready : MissionStatus::Unavailable;
     }
 
-    MissionStatus MissionTools::StartMission(std::uint8_t level)
+    MissionStatus MissionTools::StartMission(std::uint8_t level, int stage, bool film)
     {
         if (const MissionStatus status = CheckMission(level); status != MissionStatus::Ready)
         {
@@ -120,7 +122,7 @@ namespace foundry::debug
         game.Stage = 1;
         game.NewMission = 1;
         Logger::Info("debug: starting level {}", level);
-        if (game.IsInFrontEnd() && !levels.Find(level))
+        if (film && game.IsInFrontEnd() && !levels.Find(level))
         {
             black::Mission::StartNew(GPointer<const char>());
         }
@@ -128,6 +130,8 @@ namespace foundry::debug
         {
             black::Mission::Restart(GPointer<const char>());
         }
+        // Both entries select the first stage themselves.
+        game.Stage = static_cast<std::uint8_t>(stage);
         return MissionStatus::Ready;
     }
 

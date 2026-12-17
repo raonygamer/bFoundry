@@ -49,6 +49,7 @@ namespace black
     namespace apt = foundry::apt;
 
     /// @note Read as the game by its loop (0x20F6E5) and its clock's users (0x17B314, 0x206180).
+    constinit decltype(PadSampler::Current) PadSampler::Current = { "PadSampler::current", 0x002D45E8 };
     constinit decltype(Game::Current) Game::Current = { "Game::current", 0x002D45F0 };
     constinit GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved Game::FontNamed = { "Game::fontNamed", Stdcall, { 0x00013CD0, "53 55 8B 6C 24 0C 56 8D 9D 7C 10 02 00 57 33 F6" } };
     /// @note ESI world, ECX unit. Returns AL and requests transition 2 at 0x1C7660.
@@ -306,6 +307,7 @@ namespace black
 
     /// @note Reads the world at World::Current; while its loader works, Sleep(16) or Sleep(6) (0x1F9183,
     ///       0x1F9190), and otherwise Sleep(1) on every third call (0x1F9195 to the ret 4).
+    constinit GFunction<bool(GPointer<World>)>::Resolved World::Load = { "World::load", Stdcall, { 0x001EDC90, "81 EC 38 02 00 00 53 55 8B AC 24 44 02 00 00" } };
     constinit GFunction<void(std::uint32_t)>::Resolved World::WaitForLoader = { "World::waitForLoader", Stdcall, { 0x001F9130, "8B 0D ? ? ? ? 85 C9 74 5B 83 B9" } };
 
     /// @note push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Returns with ret 0x20.
@@ -389,6 +391,7 @@ namespace black
             &MovieStream::Open,
             &D3DDevice::SetTexture,
             &World::WaitForLoader,
+            &World::Load,
             &UnitSlot::Release,
             &UnitProp::RegisterPhysics,
             &UnitProp::Attach,
@@ -466,6 +469,7 @@ namespace black
             &Mission::StartNew,
             &Mission::Restart,
             &Input::Map,
+            &PadSampler::Current,
             &FrontEnd::Current,
             &FrontEnd::Films,
             &SoundSystem::Current,
@@ -508,5 +512,22 @@ namespace black
             &installAptFuncs,
         });
         return Symbols;
+    }
+
+    bool Input::AssignPlayer() noexcept
+    {
+        auto* const game = Game::Current ? Game::Get() : nullptr;
+        auto* const frontEnd = FrontEnd::Current ? FrontEnd::Get() : nullptr;
+        auto* const pads = PadSampler::Current ? PadSampler::Current->Get() : nullptr;
+        if (!game || !frontEnd || !pads || !Map)
+        {
+            return false;
+        }
+        auto& port = pads->Ports.front();
+        game->Pad = GPointer<PadDevice>::Of(&port);
+        port.Assigned = 1;
+        frontEnd->WaitingForStart = 0;
+        *Map = bjit::guest::ToAddress(game->ButtonMap.data());
+        return true;
     }
 }

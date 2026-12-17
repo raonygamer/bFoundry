@@ -20,6 +20,9 @@
 #include <array>
 #include <chrono>
 #include <cstddef>
+#include <numbers>
+#include <optional>
+#include <utility>
 
 namespace foundry::input
 {
@@ -33,7 +36,7 @@ namespace foundry::input
         /// Combines stick and accumulated camera turns.
         ///
         /// @note At 0x1BD6A8 EDI holds the game timer at `addss xmm3, [esi+0x18]` followed by `mulss xmm0, xmm1`.
-        constexpr game::CodeSite Turn = { 0x001BD6A8, "F3 0F 58 5E 18 F3 0F 59 C1" };
+        constexpr game::CodeSite TurnSite = { 0x001BD6A8, "F3 0F 58 5E 18 F3 0F 59 C1" };
         /// Aim update after BLACK toggles AimWanted.
         ///
         /// @note At 0x1EC903 EBX holds the look controller and [ESP+0x18] the held item. The code loads AL from
@@ -65,6 +68,14 @@ namespace foundry::input
         /// @note The next test starts with `mov al, [ebx+0x101]` at 0x1ECF48.
         constexpr game::CodeSite AfterControllerAssist = { 0x001ECF48, "8A 83 01 01 00 00 84 C0 8B" };
 
+        /// Requested tilt in radians, consumed by the camera update.
+        ///
+        /// @note Kept out of CameraInput, whose size fixes the offsets inline accessors use in built mods.
+        std::optional<float> RequestedPitch;
+        float RequestedTurn = 0.f; ///< Change of heading in radians, consumed by the camera update.
+
+        constexpr float DegreesPerRadian = 180.f / std::numbers::pi_v<float>; ///< Scale of the look controller's angles.
+
         /// Samples the gyro integration clock.
         ///
         /// @return Nanoseconds since the monotonic clock's epoch.
@@ -74,6 +85,16 @@ namespace foundry::input
         }
     }
 
+    void CameraInput::SetPitch(float radians) noexcept
+    {
+        RequestedPitch = radians;
+    }
+
+    void CameraInput::Turn(float radians) noexcept
+    {
+        RequestedTurn += radians;
+    }
+
     CameraInput::CameraInput(const Parts& components) noexcept :
         parts(components)
     {
@@ -81,17 +102,23 @@ namespace foundry::input
 
     bool CameraInput::Install(HookGroup& hooks)
     {
-        constexpr std::array Sites = { Stick, Turn, Latch, TargetAssist, AfterTargetAssist, ControllerAssist, AfterControllerAssist };
+        constexpr std::array Sites = { Stick, TurnSite, Latch, TargetAssist, AfterTargetAssist, ControllerAssist, AfterControllerAssist };
         if (!game::Present(game::CodeSearch(*GetRunner().Machine), "the camera's input", Sites))
         {
             return false;
         }
-        hooks.HookInstruction(Turn.Address, [this](bjit::hook::InstructionContext& context)
+        hooks.HookInstruction(TurnSite.Address, [this](bjit::hook::InstructionContext& context)
         {
             parts.Window.Poll();
             const auto moved = parts.Window.Take();
             auto& look = *bjit::guest::ToPointer<black::LookController>(context.GetRegister(bjit::guest::Register::ESI));
             const CameraTurn turn = parts.Gyro.Take(GetNanoseconds(), look.AimWanted != 0 || look.AimHeld != 0);
+            if (const auto requested = std::exchange(RequestedPitch, std::nullopt))
+            {
+                // The controller's tilt grows downward.
+                look.Pitch = -*requested * DegreesPerRadian;
+            }
+            look.Yaw += std::exchange(RequestedTurn, 0.f) * DegreesPerRadian;
             // The free camera flies by the mouse: the view holds still.
             if (parts.Window.IsMenu() || parts.Window.IsDiverted())
             {

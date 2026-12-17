@@ -97,6 +97,11 @@ namespace black
         FOUNDRY_API static GPointer<GPointer<World>>::Resolved Current;
         /// Waits for the world's loader at the end of each frame; its argument is not known.
         FOUNDRY_API static GFunction<void(std::uint32_t)>::Resolved WaitForLoader;
+        /// Takes the level's load one step further, from a game state's entry once a frame.
+        ///
+        /// @note Switches on LoadState (0x1EDCE7) and returns true once it stores 0x1C. From 0x1C it first releases
+        ///       the previous level (0x1EDCAB).
+        FOUNDRY_API static GFunction<bool(GPointer<World>)>::Resolved Load;
 
         /// Reads the resolved world cell.
         ///
@@ -116,6 +121,30 @@ namespace black
     {
         Padding<0x10> Unknown0; ///< Unmapped bytes to the end of GameState.
     };
+
+    /// One console port as the game samples it.
+    ///
+    /// @note PRESS START's listener steps the ports by 0x16C (0x11A76A).
+    struct PadDevice
+    {
+        Padding<8> Unknown0;     ///< Unmapped bytes before Assigned.
+        std::uint8_t Assigned;   ///< Set when the port becomes the player's (0x11A7C2).
+        Padding<0x163> Unknown9; ///< Unmapped remainder.
+    };
+
+    static_assert(sizeof(PadDevice) == 0x16C);
+
+    /// Sampler of the console's four ports.
+    struct PadSampler
+    {
+        Padding<0x518> Unknown0;        ///< Unmapped bytes before Ports.
+        std::array<PadDevice, 4> Ports; ///< Controllers in port order (0x11A779).
+
+        /// Guest cell holding the sampler.
+        FOUNDRY_API static GPointer<GPointer<PadSampler>>::Resolved Current;
+    };
+
+    static_assert(offsetof(PadSampler, Ports) == 0x518);
 
     /// Root of the game's clock, active state, options and font set.
     ///
@@ -144,7 +173,10 @@ namespace black
         ///
         /// @note StartAutosaveSelect compares the requested flag to this byte at 0x11347B before confirming.
         std::uint8_t Autosave;
-        Padding<0x2020C - 0x20165> Unknown20165; ///< Unmapped bytes before Level.
+        Padding<0x20174 - 0x20165> Unknown20165; ///< Unmapped bytes before ButtonMap.
+        /// Button index for each action of the player's controller, which Input::Map points at once assigned.
+        std::array<std::uint32_t, 0x25> ButtonMap;
+        Padding<0x2020C - 0x20208> Unknown20208; ///< Unmapped bytes before Level.
         /// Selected or most recently played level ID.
         ///
         /// @note The level being played, or last played, and its stage, from 1, which a mission starts at
@@ -161,7 +193,10 @@ namespace black
         ///
         /// @note The mission's state, which loads the level and plays it (0x1241C0, 0x20DE06).
         GameState MissionState;
-        Padding<0x21070 - 0x20F88> Unknown20F88; ///< Unmapped bytes before State.
+        Padding<0x21060 - 0x20F88> Unknown20F88; ///< Unmapped bytes before Pad.
+        /// Controller read for the player, null until PRESS START assigns one (0x11A7BC).
+        GPointer<PadDevice> Pad;
+        Padding<0x21070 - 0x21064> Unknown21064; ///< Unmapped bytes before State.
         /// Active state updated by the loop.
         ///
         /// @note The state the game is in, which entering the next (0x20D3B7) changes.
@@ -212,5 +247,6 @@ namespace black
     static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
     static_assert(offsetof(Game, SFXVolume) == 0x2015C && offsetof(Game, MusicVolume) == 0x20160);
     static_assert(offsetof(Game, Autosave) == 0x20164);
+    static_assert(offsetof(Game, ButtonMap) == 0x20174 && offsetof(Game, Pad) == 0x21060);
     static_assert(offsetof(Game, Brightness) == 0x20158 && offsetof(Game, Fonts) == 0x2107C && offsetof(Game, Difficulty) == 0x2014C && offsetof(Game, Level) == 0x2020C && offsetof(Game, NewMission) == 0x2020E && offsetof(Game, FrontEndState) == 0x20220 && offsetof(Game, MissionState) == 0x20F78 && offsetof(Game, State) == 0x21070);
 }

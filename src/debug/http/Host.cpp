@@ -159,7 +159,7 @@ namespace foundry::debug::http
     bool Command::OnTitle() const
     {
         return Name == "mission" || Name == "scene" || Name == "missions" || Name == "films" || Name == "enemies" || Name == "spawns" || Name == "settings" ||
-               Name == "hooks" || Name == "pages" || Name == "record" || Name == "hook" || Name == "option" || Name == "start" ||
+               Name == "hooks" || Name == "pages" || Name == "record" || Name == "hook" || Name == "option" || Name == "start" || Name == "scenario" ||
                Name == "film" || Name == "camera" || Name == "player" || Name == "enemy" || Name == "experiment" || Name == "page";
     }
 

@@ -77,7 +77,7 @@ namespace foundry::debug
         // The weapon in hand is drawn where the player is, not where the camera flies.
         hooks.HookFunction(black::DrawList::Draw, [this](auto& original, GPointer<black::DrawList> list)
         {
-            const black::Display* const display = IsFlying() ? black::Display::Get() : nullptr;
+            const black::Display* const display = IsFlying() || IsViewmodelHidden() ? black::Display::Get() : nullptr;
             if (display && list.Get() == &display->Viewmodel)
             {
                 return;

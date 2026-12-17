@@ -131,6 +131,17 @@ namespace foundry::debug
             }
             brain.Trigger = 0;
         });
+        if (black::CharacterSpawn::Create)
+        {
+            hooks.HookFunction(black::CharacterSpawn::Create, [this](auto& original, GPointer<void> route, std::uint32_t index, std::uint32_t group, std::uint32_t tag, GPointer<std::uint32_t> context, GPointer<black::CharacterDefinition> definition, GPointer<void> data, std::uint32_t model, std::uint32_t variant) -> GPointer<black::Character>
+            {
+                if (AreSpawnsBlocked() && !summoning.load(std::memory_order_relaxed) && definition->Kind >= black::CharacterDefinition::FirstEnemy)
+                {
+                    return {};
+                }
+                return original(route, index, group, tag, context, definition, data, model, variant);
+            });
+        }
         hooks.HookFunction(black::TargetRecord::ScoreTargets, [this](auto& original, GPointer<black::TargetRecord> record, GPointer<std::array<black::TargetRecord, 3>> targets)
         {
             original(record, targets);
@@ -430,7 +441,9 @@ namespace foundry::debug
         {
             return std::nullopt;
         }
+        summoning.store(true, std::memory_order_relaxed);
         const GPointer<black::Character> actor = black::CharacterSpawn::Create(point->Route, point->Index, point->Group, point->Tag, GPointer<std::uint32_t>::Of(&manager->SpawnContext), point->Definition, point->Data, point->Model[0], point->Model[1]);
+        summoning.store(false, std::memory_order_relaxed);
         black::AIBrain* const brain = actor ? actor->Brain.Get() : nullptr;
         if (!brain || brain->Body != actor || Brain(brain->Index) != brain)
         {

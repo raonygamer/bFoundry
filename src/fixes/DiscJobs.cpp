@@ -13,7 +13,9 @@
 #include <bjit/guest/Memory.hpp>
 
 #include <array>
+#include <chrono>
 #include <cstdint>
+#include <thread>
 
 namespace foundry::fixes
 {
@@ -54,6 +56,41 @@ namespace foundry::fixes
             "88 88 35 01 00 00 89 48 08 8B 4C 24 04 89 88 18 01 00 00 8B 4C 24 08 89 90 24 01 00 00 8B 54 24 0C "
             "C6 80 38 01 00 00 00 89 88 28 01 00 00 89 90 2C 01 00 00 C2 0C 00",
         };
+
+        /// Wait after the disc thread's turn.
+        ///
+        /// @note EAX tells whether the runner (0x1FBBB0) found a job. The loop then resets the device's vertical
+        ///       blank event and waits for it: mov eax, [0x27BFF8]; push esi; push esi; push 1.
+        constexpr game::CodeSite TurnOver = { 0x001FBDBD, "A1 ? ? ? ? 56 56 6A 01 89 B0 C0 1D 00 00 6A 06 05 BC 1D 00 00 50 FF D7 EB B8" };
+        /// Top of the disc thread's loop.
+        constexpr game::CodeSite NextTurn = { 0x001FBD90, "8B 0D ? ? ? ? 8B 81 E8 0D 00 00 3B C6 74 18" };
+
+        constexpr auto Nap = std::chrono::microseconds(500); ///< Pause between checks soon after a job.
+        constexpr std::uint32_t Alertness = 20;              ///< Checks made after the last job before waiting for the display.
+
+        /// Starts the next turn at once after a job, and soon after it while more are likely.
+        ///
+        /// @note A load posts each job as the last one ends. Once none follows, the loop waits in the kernel as
+        ///       before, so an idle thread costs nothing and stops with the title.
+        /// @param context TurnOver state with the runner's answer in EAX.
+        void StartNextTurn(bjit::hook::InstructionContext& context)
+        {
+            thread_local std::uint32_t checks = 0;
+            if (context.GetRegister(bjit::guest::Register::EAX) != 0)
+            {
+                checks = Alertness;
+            }
+            else if (checks == 0)
+            {
+                return;
+            }
+            else
+            {
+                checks--;
+                std::this_thread::sleep_for(Nap);
+            }
+            context.ContinueAt(NextTurn.Address);
+        }
 
         /// Resolves a live job from the register used at a posting site.
         ///
@@ -147,5 +184,14 @@ namespace foundry::fixes
         hooks.HookInstruction(GeneralClose.Address, &PostGeneralClose);
         hooks.HookInstruction(UpdateRead.Address, &PostUpdateRead);
         hooks.HookInstruction(GeneralRead.Address, &PostGeneralRead);
+    }
+
+    void RunDiscJobsBackToBack(HookGroup& hooks)
+    {
+        constexpr std::array Sites = { NextTurn, TurnOver };
+        if (game::Present(game::CodeSearch(*GetRunner().Machine), "the disc thread's turns", Sites))
+        {
+            hooks.HookInstruction(TurnOver.Address, &StartNextTurn);
+        }
     }
 }

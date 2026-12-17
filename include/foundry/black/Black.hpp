@@ -84,6 +84,11 @@ namespace black
         /// @note Set once PRESS START takes a controller as the player's (0x11A750); null until then, when no
         ///       mission can start.
         FOUNDRY_API static GPointer<std::uint32_t>::Resolved Map;
+
+        /// Makes the first port the player's, as PRESS START's listener does on a press (0x11A7B6).
+        ///
+        /// @return False before the game, its front end and its pad sampler exist.
+        FOUNDRY_API static bool AssignPlayer() noexcept;
     };
 
     /// Brightness control shared by the picture setup page and the display.
