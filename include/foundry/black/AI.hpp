@@ -2,6 +2,7 @@
 
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/black/Physics.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -119,6 +120,38 @@ namespace black
     static_assert(offsetof(AIBrain, Selected) == 0x280 && offsetof(AIBrain, Bursts) == 0x2D0 && offsetof(AIBrain, SingleShots) == 0x3A0 && offsetof(AIBrain, Rocket) == 0x410 && offsetof(AIBrain, Sniping) == 0x4A0);
     static_assert(offsetof(AIBrain, Behaviour) == 0x648 && offsetof(AIBrain, Trigger) == 0x6DD && offsetof(AIBrain, Type) == 0xCA8 && offsetof(AIBrain, States) == 0xED0);
     static_assert(offsetof(AIBrain, Depth) == 0x1390 && offsetof(AIBrain, Index) == 0x1F04 && offsetof(AIBrain, Remove) == 0x1FD0 && sizeof(AIBrain) == 0x1FE0);
+
+    /// An AI brain's hearing, which the noises it hears reach.
+    ///
+    /// @note At +0x700 in each of the AI manager's brains: a shot's notice hands every running brain's to the
+    ///       shot's hearing (0x1A2318), which reads the brain through it (0x19FEE8, 0x1A0014).
+    struct Hearing
+    {
+        /// The noise of a suppressed shot. The shot's hearing chooses it for a shooter whose weapon in hand is
+        /// suppressed (0x19FEAD), whose shots also have the MZ_TSUP_V01 flash (0x1DB8BF).
+        static constexpr std::uint32_t SuppressedShot = 1;
+        /// The noise of a shot.
+        static constexpr std::uint32_t Shot = 2;
+        /// The noise of a loud shot close to the brain's character.
+        static constexpr std::uint32_t CloseShot = 3;
+        /// The noise of a surface struck at a point, louder the nearer it is: the AI manager's notice (0x197F70),
+        /// sent beside a struck surface's impact sounds (0x1681E9 to 0x168210), and from 0x165BE4.
+        static constexpr std::uint32_t Impact = 6;
+
+        GPointer<AIBrain> Brain; ///< The brain it belongs to.
+
+        /// Registers a noise the brain hears: its class, where it was, how loud and who made it.
+        ///
+        /// @note (position in EBX, hearing in ESI, class in EDI, loudness, maker): from the shot's hearing
+        ///       (0x1A0042) for the shot classes, and from the brain's noise method (0x1CC91B, the brain vtable's
+        ///       +0x10) for the others: the player's presence (4 and 5, 0x19FD80), Impact, a shot's path passing
+        ///       close (7 and 11, 0x195120), being hit (9, 0x1DFA34). Does nothing for a loudness of zero or less
+        ///       (0x195454). The maker may be null: the brain reads only its group (+0x39C, 0x186E30) and compares
+        ///       it with the makers of the noises it remembers. Ret 8.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<const Vector4>>, InRegister<bjit::guest::Register::ESI, GPointer<Hearing>>, InRegister<bjit::guest::Register::EDI, std::uint32_t>, float, GPointer<Character>)>::Resolved Register;
+    };
+
+    static_assert(offsetof(Hearing, Brain) == 0);
 
     /// The AI, with a brain for each character it can run at once, the squad's included.
     struct AIManager

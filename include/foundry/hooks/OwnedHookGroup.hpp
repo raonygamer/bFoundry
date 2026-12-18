@@ -37,6 +37,7 @@ namespace foundry::hooks
         /// @param id Registration returned by the machine's hook manager.
         /// @return Whether this group installed it.
         bool Owns(bjit::hook::ID id) const;
+
         /// @return Hooks this group has installed.
         std::size_t GetCount() const
         {
