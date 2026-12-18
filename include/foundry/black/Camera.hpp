@@ -32,7 +32,12 @@ namespace black
         CameraView View;
         /// The vertical field of view, in degrees, which the zoom's update sets.
         float FieldOfView;
-        Padding<0x16A0 - 0x754> Unknown754; ///< Unmapped bytes before CullingTangent.
+        Padding<0x770 - 0x754> Unknown754; ///< Unmapped bytes before Position.
+        /// Where the eye is, and a fourth word kept with it.
+        ///
+        /// @note The character's detail selection measures its distance from here (0x1C5617).
+        std::array<float, 4> Position;
+        Padding<0x16A0 - 0x780> Unknown780; ///< Unmapped bytes before CullingTangent.
         /// The tangent of half the field of view, from which the culling planes are made.
         float CullingTangent;
         /// Set while it is in use.
@@ -49,7 +54,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(Camera, View) == 0x740 && offsetof(Camera, FieldOfView) == 0x750 && offsetof(Camera, CullingTangent) == 0x16A0 && offsetof(Camera, Active) == 0x16A4);
+    static_assert(offsetof(Camera, View) == 0x740 && offsetof(Camera, FieldOfView) == 0x750 && offsetof(Camera, Position) == 0x770 && offsetof(Camera, CullingTangent) == 0x16A0 && offsetof(Camera, Active) == 0x16A4);
 
     /// One of a matrix's rows: an axis, or the position, and a word the game keeps with it.
     struct CameraAxis
