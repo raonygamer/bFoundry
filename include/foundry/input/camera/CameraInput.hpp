@@ -57,6 +57,12 @@ namespace foundry::input
         /// @note Title thread only. Needs an installed camera input.
         static void Turn(float radians) noexcept;
 
+        /// Turns the view steadily at every camera update, for tests in motion.
+        ///
+        /// @param radiansPerSecond Rate of heading change in game time, positive from +Z towards +X; 0 stops.
+        /// @note Title thread only. Needs an installed camera input.
+        static void Spin(float radiansPerSecond) noexcept;
+
     private:
         Parts parts; ///< Borrowed input and settings services.
     };

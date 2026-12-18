@@ -73,6 +73,7 @@ namespace foundry::input
         /// @note Kept out of CameraInput, whose size fixes the offsets inline accessors use in built mods.
         std::optional<float> RequestedPitch;
         float RequestedTurn = 0.f; ///< Change of heading in radians, consumed by the camera update.
+        float SpinRate = 0.f;      ///< Steady change of heading in radians per second of game time.
 
         constexpr float DegreesPerRadian = 180.f / std::numbers::pi_v<float>; ///< Scale of the look controller's angles.
 
@@ -93,6 +94,11 @@ namespace foundry::input
     void CameraInput::Turn(float radians) noexcept
     {
         RequestedTurn += radians;
+    }
+
+    void CameraInput::Spin(float radiansPerSecond) noexcept
+    {
+        SpinRate = radiansPerSecond;
     }
 
     CameraInput::CameraInput(const Parts& components) noexcept :
@@ -118,7 +124,8 @@ namespace foundry::input
                 // The controller's tilt grows downward.
                 look.Pitch = -*requested * DegreesPerRadian;
             }
-            look.Yaw += std::exchange(RequestedTurn, 0.f) * DegreesPerRadian;
+            const auto& timer = *bjit::guest::ToPointer<const black::GameTimer>(context.GetRegister(bjit::guest::Register::EDI));
+            look.Yaw += (std::exchange(RequestedTurn, 0.f) + SpinRate * timer.Delta) * DegreesPerRadian;
             // The free camera flies by the mouse: the view holds still.
             if (parts.Window.IsMenu() || parts.Window.IsDiverted())
             {
@@ -137,7 +144,6 @@ namespace foundry::input
                 y = moved->second;
                 parts.Keyboard.MouseMotion(x, y, look.IsZoomed(scale));
             }
-            const auto& timer = *bjit::guest::ToPointer<const black::GameTimer>(context.GetRegister(bjit::guest::Register::EDI));
             input::ApplyTurn(look, x, y, turn, scale * timer.Delta);
         });
         hooks.HookInstruction(Stick.Address, [this](bjit::hook::InstructionContext& context)

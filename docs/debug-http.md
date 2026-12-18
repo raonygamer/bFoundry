@@ -110,7 +110,7 @@ Use `--debug-write` for these commands. Positions and half extents take three nu
 | `page` | Loaded page `name` or boolean `bypassed` |
 | `hook` | Editable registration `id` and boolean `enabled` |
 | `option` | Page `path`, up to 32 `changes` and optional `command` of `apply` or `defaults` |
-| `camera` | Boolean `flying` or `speed` in metres per second |
+| `camera` | Boolean `flying`, `speed` in metres per second, or `spin` in radians per second of game time, which turns the view steadily until set to 0 |
 | `player` | `action=health` with `fraction` above zero and at most 1. Use `mark`, `recall` or `move` with `position` and `heading` in radians. |
 | `player` | `action=heal`, `move_to_camera`, `invulnerable`, `endless` or `viewmodel`. Last three take `enabled`. `viewmodel` draws or hides the item in the player's hands. |
 | `enemy` | `action=spawn` with `source` and optional pair of `position` and `heading`. Returns the assigned slot. |

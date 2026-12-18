@@ -9,6 +9,7 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/debug/MissionTools.hpp>
+#include <foundry/input/camera/CameraInput.hpp>
 #include <foundry/ui/FrontEndPageRegistry.hpp>
 
 #include <bjit/guest/Machine.hpp>
@@ -400,6 +401,11 @@ namespace foundry::debug::http
             auto& camera = tools.GetCamera();
             if (Arguments.contains("flying"))
                 return { { "ok", camera.SetFlying(Arguments.at("flying").get<bool>()) } };
+            if (Arguments.contains("spin"))
+            {
+                input::CameraInput::Spin(Scalar(Arguments.at("spin")));
+                return { { "ok", true } };
+            }
             camera.SetSpeed(Scalar(Arguments.at("speed")));
             return { { "ok", true }, { "speed", camera.GetSpeed() } };
         }
