@@ -132,7 +132,7 @@ namespace foundry::input
         }
         if (!reported.exchange(true, std::memory_order_relaxed))
         {
-            Logger::Info("input: port {} trigger held at connect, ignored until released", port + 1);
+            Logger::Debug("input: port {} trigger held at connect, ignored until released", port + 1);
         }
     }
 

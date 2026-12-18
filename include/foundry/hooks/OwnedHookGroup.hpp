@@ -6,6 +6,7 @@
 
 #include <bjit/guest/Machine.hpp>
 
+#include <cstddef>
 #include <mutex>
 #include <vector>
 
@@ -36,6 +37,12 @@ namespace foundry::hooks
         /// @param id Registration returned by the machine's hook manager.
         /// @return Whether this group installed it.
         bool Owns(bjit::hook::ID id) const;
+        /// @return Hooks this group has installed.
+        std::size_t GetCount() const
+        {
+            std::scoped_lock lock(mutex);
+            return hooks.size();
+        }
 
         using HookGroup::HookFunction;
         using HookGroup::HookInstruction;

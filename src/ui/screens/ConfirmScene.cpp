@@ -94,7 +94,7 @@ namespace foundry::ui::screens
     {
         if (row == YesRow)
         {
-            Logger::Info("ui: confirm: yes");
+            Logger::Debug("ui: confirm: yes");
             return confirmation.Yes && confirmation.Yes(frontEnd);
         }
         return GoBack(frontEnd);
@@ -102,7 +102,7 @@ namespace foundry::ui::screens
 
     bool ConfirmScene::GoBack(FrontEnd& frontEnd)
     {
-        Logger::Info("ui: confirm: no -> {}", confirmation.Return);
+        Logger::Debug("ui: confirm: no -> {}", confirmation.Return);
         return frontEnd.Open(confirmation.Return);
     }
 }

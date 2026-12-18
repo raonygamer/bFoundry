@@ -123,7 +123,7 @@ namespace foundry::display
             return;
         }
         Widening = std::tan(static_cast<float>(degrees) * HalfRadians) / std::tan(static_cast<float>(ConsoleFieldOfView) * HalfRadians);
-        Logger::Info("display: field of view {} degrees", degrees);
+        Logger::Debug("display: field of view {} degrees", degrees);
     }
 
     int GetFieldOfView() noexcept

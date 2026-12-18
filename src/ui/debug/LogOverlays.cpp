@@ -566,12 +566,12 @@ namespace foundry::ui::debug
             if (console.Shown)
             {
                 Hide(console);
-                Logger::Info("ui: log console closed");
+                Logger::Debug("ui: log console closed");
             }
             else
             {
                 console.Shown = &scenes.Push<ConsoleScene>(*feed, font);
-                Logger::Info("ui: log console open");
+                Logger::Debug("ui: log console open");
             }
         }
         if (Pressed(toasts, input::keys::F9))
@@ -579,12 +579,12 @@ namespace foundry::ui::debug
             if (toasts.Shown)
             {
                 Hide(toasts);
-                Logger::Info("ui: log toasts closed");
+                Logger::Debug("ui: log toasts closed");
             }
             else
             {
                 toasts.Shown = &scenes.Push<ToastScene>(*feed, font);
-                Logger::Info("ui: log toasts open");
+                Logger::Debug("ui: log toasts open");
             }
         }
     }

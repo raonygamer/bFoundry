@@ -41,6 +41,20 @@ namespace foundry
     class Logger
     {
     public:
+        /// Formats a trace of routine activity, such as a page shown or an atlas built. Only debug builds of the
+        /// calling module write it; release builds still evaluate the arguments.
+        ///
+        /// @tparam Arguments Types used to check the format string.
+        /// @param format Message format without the module name or severity label.
+        /// @param arguments Values to format into the message.
+        template <typename... Arguments>
+        static void Debug([[maybe_unused]] std::format_string<Arguments...> format, [[maybe_unused]] Arguments&&... arguments)
+        {
+#ifndef NDEBUG
+            Write(LogLevel::Info, std::format(format, std::forward<Arguments>(arguments)...));
+#endif
+        }
+
         /// Formats an informational message about normal operation.
         ///
         /// @tparam Arguments Types used to check the format string.

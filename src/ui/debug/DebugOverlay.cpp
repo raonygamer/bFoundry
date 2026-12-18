@@ -2311,6 +2311,6 @@ namespace foundry::ui::debug
             black::FrontEnd::PlayCue(black::FrontEnd::Sound::Scroll);
         });
         black::FrontEnd::PlayCue(black::FrontEnd::Sound::Expand);
-        Logger::Info("ui: debug overlay open");
+        Logger::Debug("ui: debug overlay open");
     }
 }

@@ -6,6 +6,8 @@
 #include <foundry/Logger.hpp>
 
 #include <algorithm>
+#include <format>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -108,6 +110,8 @@ namespace foundry::mods
                     continue;
                 }
             }
+            Logger::Info("mods: found {} {} at {}{}{}", chosen.Info.Name, chosen.Info.VersionText, chosen.Directory.lexically_relative(mods).generic_string(),
+                         copies.size() > 1 ? std::format(", {} copies", copies.size()) : std::string(), pin && chosen.Info.VersionText == *pin ? ", pinned" : "");
             selected.emplace(uuid, std::move(chosen));
         }
         return selected;

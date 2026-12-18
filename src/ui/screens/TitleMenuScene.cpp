@@ -104,7 +104,7 @@ namespace foundry::ui::screens
         std::vector<MenuButton> buttons = BaseButtons(set, quit);
         TitleMenuBuilding building(set, buttons);
         events.Publish(building);
-        Logger::Info("ui: title menu: {} buttons", buttons.size());
+        Logger::Debug("ui: title menu: {} buttons", buttons.size());
         return std::make_unique<TitleMenuScene>(std::move(buttons), building.Focus, std::move(quit));
     }
 
@@ -133,13 +133,13 @@ namespace foundry::ui::screens
             return false;
         }
         const MenuButton& button = buttons[row];
-        Logger::Info("ui: title menu: {}", button.ID);
+        Logger::Debug("ui: title menu: {}", button.ID);
         return Activate(frontEnd, button);
     }
 
     bool TitleMenuScene::GoBack(FrontEnd& frontEnd)
     {
-        Logger::Info("ui: title menu: back -> quit");
+        Logger::Debug("ui: title menu: back -> quit");
         return quit && quit(frontEnd);
     }
 }

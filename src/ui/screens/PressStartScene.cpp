@@ -463,7 +463,7 @@ namespace foundry::ui::screens
             black::FrontEnd::ListenForPlayer(zero);
             StartPromptChanged listeningEvent;
             GetRuntime().GetEvents().Publish(listeningEvent);
-            Logger::Info("ui: PressStart: listening");
+            Logger::Debug("ui: PressStart: listening");
             return;
         }
         if (started || frontEnd.Input != black::MenuInput::Confirm)
@@ -481,7 +481,7 @@ namespace foundry::ui::screens
         StartPromptChanged startedEvent;
         startedEvent.Current = StartPromptChanged::Stage::CheckingProfile;
         GetRuntime().GetEvents().Publish(startedEvent);
-        Logger::Info("ui: PressStart: started");
+        Logger::Debug("ui: PressStart: started");
     }
 
     bool PressStartScene::Release()

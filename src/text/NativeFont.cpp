@@ -82,7 +82,7 @@ namespace foundry::text
         const auto* os2 = static_cast<const TT_OS2*>(FT_Get_Sfnt_Table(face, FT_SFNT_OS2));
         capitalHeight = (os2 && os2->sCapHeight > 0 ? static_cast<float>(os2->sCapHeight) : ascender * 0.7f) / unitsPerEm;
         ClearImage(FirstImage);
-        Logger::Info("text: native font {} {}", face->family_name ? face->family_name : "?", face->style_name ? face->style_name : "");
+        Logger::Debug("text: native font {} {}", face->family_name ? face->family_name : "?", face->style_name ? face->style_name : "");
     }
 
     NativeFont::~NativeFont()
@@ -255,7 +255,7 @@ namespace foundry::text
                 shelfHeight = savedShelfHeight;
                 continue;
             }
-            Logger::Info("text: native font image full; glyphs rasterized again");
+            Logger::Debug("text: native font image full; glyphs rasterized again");
             rasters.clear();
             ClearImage(extent);
             generation++;

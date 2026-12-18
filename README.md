@@ -103,7 +103,7 @@ Mods and the runtime tell each other what happens through events ([include/found
 
 A layout leaves the bytes it does not know as `Padding<Size>` ([include/foundry/Padding.hpp](include/foundry/Padding.hpp)), named `Unknown` and the offset they start at, as `Padding<0x24 - 0x20> Unknown20`.
 
-`Logger` ([include/foundry/Logger.hpp](include/foundry/Logger.hpp)) writes to bRunner's log, each line under the mod's ID: `Logger::Info("loaded {} weapons", count)` gives `my-mod: loaded 3 weapons`, and `Logger::Warn` and `Logger::Error` mark theirs `warning:` and `error:`. The runtime's own lines go under `runtime`.
+`Logger` ([include/foundry/Logger.hpp](include/foundry/Logger.hpp)) writes to bRunner's log, each line under the mod's ID: `Logger::Info("loaded {} weapons", count)` gives `my-mod: loaded 3 weapons`, and `Logger::Warn` and `Logger::Error` mark theirs `warning:` and `error:`. `Logger::Debug` traces routine activity that only a debug build of the mod writes. The runtime's own lines go under `runtime`: release builds keep the mod loader's steps (each mod found, the load order, each library loaded and started with its hook count and time) and leave page, menu and font traces to debug builds.
 
 Writes to the game's memory go through bJIT's `store`, so that what bRunner keeps of it, such as textures and vertices, follows.
 

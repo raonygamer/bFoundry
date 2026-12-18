@@ -16,6 +16,7 @@
 #include <map>
 #include <ranges>
 #include <set>
+#include <string>
 #include <utility>
 
 namespace foundry::mods
@@ -69,11 +70,18 @@ namespace foundry::mods
             const InstalledMod& mod = installedMods.at(uuid);
             Logger::Warn("mods: {} {} skipped: {}", mod.Info.Name, mod.Info.VersionText, problem);
         }
+        std::string order;
+        for (const InstalledMod* mod : plan.Order)
+        {
+            order += std::format("{}{} {}", order.empty() ? "" : ", ", mod->Info.Name, mod->Info.VersionText);
+        }
+        Logger::Info("mods: load order {}", order.empty() ? "empty" : order);
         for (const InstalledMod* mod : plan.Order)
         {
             // A reloadable mod whose activation waits starts as the game gets there.
             if (!IsActive(*mod))
             {
+                Logger::Info("mods: {} {} deferred until {}", mod->Info.Name, mod->Info.VersionText, mod->Info.Activation == ModActivation::Gameplay ? "gameplay" : "front end");
                 continue;
             }
             // A mod whose dependency did not start does not start either. A reloadable one
@@ -534,6 +542,8 @@ namespace foundry::mods
 
     bool ModManager::StartMod(const InstalledMod& mod)
     {
+        const auto begin = std::chrono::steady_clock::now();
+        Logger::Info("mods: loading {} {} from {}", mod.Info.Name, mod.Info.VersionText, mod.Library.filename().string());
         auto library = platform::SharedLibrary::Open(mod.Library);
         if (!library)
         {
@@ -578,7 +588,8 @@ namespace foundry::mods
             }
             return false;
         }
-        Logger::Info("mods: started {} {}{}", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? " (bundled)" : "");
+        const auto took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
+        Logger::Info("mods: started {} {}{}, {} hooks, {:.1f} ms", mod.Info.Name, mod.Info.VersionText, mod.Bundled ? " (bundled)" : "", starting->Hooks->GetCount(), took);
         started.push_back(std::move(starting));
         return true;
     }

@@ -357,12 +357,12 @@ namespace foundry::ui
         std::unique_ptr<PageScene> made = entry->Make(loaded);
         if (!made)
         {
-            Logger::Info("ui: page {}: no scene, movie shown", movie);
+            Logger::Debug("ui: page {}: no scene, movie shown", movie);
             return false;
         }
         Show(level, std::move(made));
         black::FrontEnd::RegisterMenuSounds();
-        Logger::Info("ui: page {} level {}", movie, index);
+        Logger::Debug("ui: page {} level {}", movie, index);
         return true;
     }
 

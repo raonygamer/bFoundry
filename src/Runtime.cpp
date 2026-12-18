@@ -32,7 +32,10 @@
 #include <foundry/ui/options/OptionEvents.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
+#include <foundry/Logger.hpp>
+
 #include <bjit/guest/Machine.hpp>
+#include <bjit/hook/Manager.hpp>
 
 #include <runner/Presentation.hpp>
 
@@ -155,6 +158,8 @@ namespace foundry
         ui::screens::OptionsMenuScene::Install(pages);
         const std::shared_ptr<ui::options::OptionPage> modsPage = options.Page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;
+        // Mods have placed none yet: every hook so far is the runtime's.
+        Logger::Info("hooks: {} placed", runner.Machine->GetHookManager().GetHooks().size());
         mods.Start();
         ui::options::OptionCatalogBuilding building(options);
         events.Publish(building);

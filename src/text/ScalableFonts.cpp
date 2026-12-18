@@ -222,7 +222,7 @@ namespace foundry::text
                 if (active[i].Atlas)
                 {
                     const FontAtlas& atlas = *active[i].Atlas;
-                    Logger::Info("text: font {} outlined, atlas {}x{}, coverage scale {}", i, atlas.GetWidth(), atlas.GetHeight(), atlas.GetScale());
+                    Logger::Debug("text: font {} outlined, atlas {}x{}, coverage scale {}", i, atlas.GetWidth(), atlas.GetHeight(), atlas.GetScale());
                 }
             }
         }

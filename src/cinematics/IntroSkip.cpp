@@ -53,7 +53,7 @@ namespace foundry::cinematics
                 {
                     if (!player.Skip)
                     {
-                        Logger::Info("cinematics: skipped {}", name);
+                        Logger::Debug("cinematics: skipped {}", name);
                     }
                     player.Skip = 1;
                     return;

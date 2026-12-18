@@ -106,7 +106,7 @@ namespace foundry::ui::screens
         {
             design.Rows.push_back(button.Label);
         }
-        Logger::Info("ui: options: {} entries", entries.size());
+        Logger::Debug("ui: options: {} entries", entries.size());
         return std::unique_ptr<PageScene>(new OptionsMenuScene(design, menu, std::move(entries)));
     }
 

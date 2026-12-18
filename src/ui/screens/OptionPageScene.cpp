@@ -106,7 +106,7 @@ namespace foundry::ui::screens
                 }
             }
         }
-        Logger::Info("ui: options: {} rows on {}", order.size(), definition->Title);
+        Logger::Debug("ui: options: {} rows on {}", order.size(), definition->Title);
         return std::unique_ptr<PageScene>(new OptionPageScene(design, std::move(path), std::move(order)));
     }
 
