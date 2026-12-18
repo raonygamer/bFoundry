@@ -47,7 +47,7 @@ namespace black
     /// A weapon the game knows, by the order it numbers them in (WeaponInstance::ID).
     struct WeaponDefinition
     {
-        /// The hash of its name, as the levels and the spawns name it.
+        /// The ResourceKey of its name, as BG1_SNR, by which the levels and the spawns name it.
         std::uint64_t Name;
         GPointer<const WeaponOptics> Optics; ///< Sight settings supplied to instances of this definition.
         Padding<0x20 - 0x0C> UnknownC;       ///< Unmapped bytes to the end of WeaponDefinition.

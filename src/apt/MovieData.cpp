@@ -1,24 +1,18 @@
 #include <foundry/apt/MovieData.hpp>
 
 #include <foundry/black/FrontEnd.hpp>
+#include <foundry/black/ResourceKey.hpp>
 
 #include <algorithm>
 #include <bit>
+#include <charconv>
 #include <cstring>
 
 namespace foundry::apt
 {
-    /// Resource naming rules and bounded reads of container strings.
+    /// Bounded reads of container strings.
     namespace
     {
-        /// Number of digit positions in an encoded resource name.
-        ///
-        /// @note The game's resource names are coded 12 characters in base 40, each by its digit (0xC0C00): "_"
-        ///       39, letters 13 on, digits 3 on, "/" 2, "-" 1.
-        constexpr std::uint32_t CodeLength = 12;
-        constexpr std::uint64_t CodeBase = 40;  ///< Radix of the game's resource keys.
-        constexpr std::uint64_t FirstDigit = 3; ///< Base-40 digit assigned to the character zero.
-
         /// Reads a bounded name from guest storage.
         ///
         /// @param text Start of the name in the mapped container.
@@ -45,23 +39,9 @@ namespace foundry::apt
     std::uint64_t GeometryKey(std::uint32_t index) noexcept
     {
         char digits[10];
-        std::uint32_t count = 0;
-        do
-        {
-            digits[count++] = static_cast<char>(index % 10);
-            index /= 10;
-        }
-        while (index != 0 && count < std::size(digits));
-        std::uint64_t key = 0;
-        for (std::uint32_t position = 0; position < CodeLength; ++position)
-        {
-            key *= CodeBase;
-            if (position < count)
-            {
-                key += FirstDigit + static_cast<std::uint64_t>(digits[count - 1 - position]);
-            }
-        }
-        return key;
+        const char* const end = std::to_chars(std::begin(digits), std::end(digits), index).ptr;
+        // At most ten decimal digits, within the key's length and alphabet.
+        return *black::ResourceKey::Encode({ digits, static_cast<std::size_t>(end - digits) });
     }
 
     std::optional<MovieData> MovieData::Find(std::string_view name) noexcept

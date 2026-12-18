@@ -319,7 +319,7 @@ namespace foundry::apt
     /// Encodes a movie shape index as a container key.
     ///
     /// @param index Character number of the shape.
-    /// @return The base-40 code of its decimal spelling.
+    /// @return The black::ResourceKey of its decimal spelling.
     /// @note The game's geometry callback at 0x112B00 uses the resource name encoding at 0xC0C00.
     FOUNDRY_API std::uint64_t GeometryKey(std::uint32_t index) noexcept;
 
