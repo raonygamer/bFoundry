@@ -8,12 +8,14 @@
 
 #include <runner/dsound/DSoundLayout.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
 /// @file
 /// BLACK's sounds where they start in the world, and the voices that play them (USA default.xbe): the AI's weapons,
-/// impacts, explosions, and the sound system's voices.
+/// impacts, explosions, bullets passing by, the sound system's voices, channels and waves, and the sound memory
+/// they play from.
 
 namespace black
 {
@@ -185,4 +187,294 @@ namespace black
     };
 
     static_assert(offsetof(SoundVoice, Flags) == 0x28 && offsetof(SoundVoice, Buffer) == 0xBC && offsetof(SoundVoice, Placement) == 0xC0);
+
+    /// The format of a wave's samples, as the wave driver takes it.
+    ///
+    /// @note Each wave BLACK makes at an address of its own fills one for 16-bit mono PCM, with Size the bytes it
+    ///       places, Rate 16000 (0x1413D3) or 48000 (0x141B16) and the rest zero, and passes it as both of
+    ///       Wave::Create's formats (0x1413A2, 0x141AFD).
+    struct WaveFormat
+    {
+        std::uint32_t Rate; ///< Samples a second.
+        /// The codec's GUID: PCM's, or ADPCM's at 0x286180, which the driver compares (0x7E15A).
+        GPointer<const void> Codec;
+        std::uint32_t Size;           ///< Bytes of samples.
+        std::uint8_t Bits;            ///< Bits a sample.
+        std::uint8_t Channels;        ///< Channels a frame; only a mono wave can be positional (0x7ED9D).
+        Padding<0x1C - 0xE> UnknownE; ///< Unmapped bytes, which BLACK's own waves leave zero (0x1413CA to 0x1413D0).
+
+        /// The PCM codec's GUID, which Codec points at for PCM samples (0x1413C3, 0x141AE9).
+        FOUNDRY_API static GPointer<const void>::Resolved PCM;
+    };
+
+    static_assert(offsetof(WaveFormat, Codec) == 0x4 && offsetof(WaveFormat, Size) == 0x8 && offsetof(WaveFormat, Channels) == 0xD && sizeof(WaveFormat) == 0x1C);
+
+    /// A sound's samples in sound memory, with their format: what a voice plays.
+    ///
+    /// @note Made by Create where the sound system's allocation callbacks place it, which WavePlacement directs, and
+    ///       undone by Destroy. A SoundSample hands it to the channels that play it.
+    struct Wave
+    {
+        /// Flags' bit of a wave placed in the world, which Create sets for a positional mono wave (0x7EDA3) and its
+        /// sample answers voices with (0x13AE0).
+        static constexpr std::uint32_t Positional = 0x2;
+        /// Flags' bit of a wave in its maker's storage, which Destroy leaves to the maker (0x7EBDC).
+        static constexpr std::uint32_t Kept = 0x4;
+
+        Padding<0xC> Unknown0;          ///< Unmapped bytes before Driver.
+        GPointer<const void> Driver;    ///< The wave driver's table it was made with: the Xbox's, 0x2C2C38 (0x7ED77).
+        WaveFormat Format;              ///< Its samples' format, as made (0x7ED8A).
+        WaveFormat PlayFormat;          ///< The format its voices play it in (0x7ED72).
+        Padding<0x4C - 0x48> Unknown48; ///< Unmapped bytes before Data.
+        GPointer<void> Data;            ///< Its samples, in sound memory.
+        Padding<4> Unknown50;           ///< The driver's record of it (0x7ED63).
+        std::uint32_t Flags;            ///< How it was made: Positional and Kept among others.
+        GPointer<void> Device;          ///< The device it was made on (0x7ED7A).
+
+        /// Makes a wave on a device, its samples where the sound system's allocation callbacks place them.
+        ///
+        /// @note (device, format, play format, positional, storage): through the Xbox's wave driver (0x7EF50). A
+        ///       nonzero positional marks a mono wave Positional (0x7ED9D). Storage of sizeof(Wave) bytes stays the
+        ///       caller's, marked Kept (0x7EF61); null takes a wave from the driver's free list. Returns the wave, or
+        ///       null on failure. Cdecl.
+        FOUNDRY_API static GFunction<GPointer<Wave>(GPointer<void>, GPointer<const WaveFormat>, GPointer<const WaveFormat>, std::uint32_t, GPointer<Wave>)>::Resolved Create;
+        /// Undoes Create: frees its samples through the allocation callbacks, its driver's record and formats, and
+        /// the wave unless Kept (0x7EBA0).
+        ///
+        /// @note (wave): cdecl; the sound system's own release jumps to it (0x8CE60).
+        FOUNDRY_API static GFunction<void(GPointer<Wave>)>::Resolved Destroy;
+    };
+
+    static_assert(offsetof(Wave, Driver) == 0xC && offsetof(Wave, Format) == 0x10 && offsetof(Wave, PlayFormat) == 0x2C);
+    static_assert(offsetof(Wave, Data) == 0x4C && offsetof(Wave, Flags) == 0x54 && sizeof(Wave) == 0x5C);
+
+    /// Where the sound system's allocation callbacks place the next wave's samples: at an address the game gives
+    /// rather than one they allocate.
+    ///
+    /// @note The callbacks BLACK installs (0x152BAC): the allocation (0xB7640) returns Location and clears Preset and
+    ///       Size, the free (0xB7630) clears Location, and the size query (0xB7610) answers Size while Preset is set.
+    ///       Each wave BLACK makes at an address of its own sets the three just before Wave::Create (0x141398,
+    ///       0x141B22, 0x14F77E), and a byte at 0x2F3B00 that nothing reads.
+    struct WavePlacement
+    {
+        /// Set while Location and Size are given.
+        FOUNDRY_API static GPointer<std::uint8_t>::Resolved Preset;
+        /// Where the next wave's samples go.
+        FOUNDRY_API static GPointer<GPointer<void>>::Resolved Location;
+        /// How many bytes there are.
+        FOUNDRY_API static GPointer<std::uint32_t>::Resolved Size;
+
+        /// Places the next wave's samples, as BLACK does before making each wave at an address of its own.
+        ///
+        /// @param location Where they go: sound memory, which the voices play from.
+        /// @param bytes How many bytes there are.
+        /// @note Shared by every thread making waves: call it just before Wave::Create, on the same thread.
+        static void Set(GPointer<void> location, std::uint32_t bytes) noexcept
+        {
+            *Size.Get() = bytes;
+            *Location.Get() = location;
+            *Preset.Get() = 1;
+        }
+    };
+
+    /// One sound of a bank, its wave and name, which requests play.
+    ///
+    /// @note 0x20 bytes each in the bank; the pass-by player's lists point at them (0x14DD85). Its virtual methods
+    ///       read Data alone: whether it is positional (0x13AE0), its rate (0xB76D0) and its length (0xB7680).
+    struct SoundSample
+    {
+        GPointer<const void> Methods;   ///< Its virtual table: Table for a sample of a wave.
+        Padding<4> Unknown4;            ///< Unmapped bytes before Key.
+        std::uint64_t Key;              ///< The ResourceKey of its name, as BulletByS0's.
+        Padding<0x18 - 0x10> Unknown10; ///< Unmapped bytes before Data.
+        GPointer<Wave> Data;            ///< Its wave.
+        Padding<0x20 - 0x1C> Unknown1C; ///< Unmapped bytes to the end of SoundSample.
+
+        /// The virtual table of a sample of a wave, which the bank's samples have.
+        FOUNDRY_API static GPointer<const void>::Resolved Table;
+    };
+
+    static_assert(offsetof(SoundSample, Key) == 0x8 && offsetof(SoundSample, Data) == 0x18 && sizeof(SoundSample) == 0x20);
+
+    /// What a channel is asked to play, and how: Fields says which of its fields apply, and the defaults' at
+    /// 0x5652D0 apply for the others (0xBC860).
+    struct PlayRequest
+    {
+        static constexpr std::uint32_t PositionField = 0x1;      ///< Position applies to a positional sample (0xBC90C).
+        static constexpr std::uint32_t VelocityField = 0x2;      ///< Velocity applies to a positional sample (0xBC92B).
+        static constexpr std::uint32_t SampleField = 0x4;        ///< Sample applies (0xBC886).
+        static constexpr std::uint32_t GainField = 0x8;          ///< Gain applies (0xBC8BD).
+        static constexpr std::uint32_t LevelField = 0x10;        ///< Level applies (0xBCA73).
+        static constexpr std::uint32_t FrequencyField = 0x20;    ///< Frequency applies (0xBC8D6).
+        static constexpr std::uint32_t MinDistanceField = 0x100; ///< MinDistance applies to a positional sample (0xBC99B).
+        static constexpr std::uint32_t MaxDistanceField = 0x200; ///< MaxDistance applies to a positional sample (0xBC9C1).
+        static constexpr std::uint32_t GroupField = 0x800;       ///< Group applies (0xBCB5B).
+        static constexpr std::uint32_t PitchField = 0x4000;      ///< Pitch applies (0xBCAC9).
+        /// The group of what passes the listener, the bullet-by's (0x14DE68), whose pitch and gain scales the
+        /// groups' table at 0x2F3A58 holds.
+        static constexpr std::uint8_t PassByGroup = 15;
+
+        Padding<0x30> Unknown0; ///< Unmapped bytes before Position.
+        Vector4 Position;       ///< Where it sounds.
+        Vector4 Velocity;       ///< How fast that moves, in m/s, which the voice takes (0x8DD60).
+        /// What it plays; with SampleField unset, the defaults' sample.
+        GPointer<const SoundSample> Sample;
+        /// Its gain, which the channel keeps; a request with GainField and a gain of 2^-16 or less does not start
+        /// (0xBBD35).
+        float Gain;
+        /// A level from 0 to 1, which the channel keeps as its gain at the index in its +0x4A (0xBCA8F) and the voice
+        /// in millibels at its +0x60 (0x8E550): 1 in the defaults, 0 in the bullet-by's one-shot (0x14DE8A).
+        float Level;
+        /// Its samples a second; with FrequencyField unset, the sample's rate (0xBC8EC).
+        float Frequency;
+        Padding<4> Unknown60; ///< Unmapped: a value a sample that is not positional takes (0xBCA26).
+        /// Its pitch, which the channel keeps (0xBCAD3); the bullet-by's varies it by Pitch Variance (0x14DE70).
+        float Pitch;
+        Padding<0x70 - 0x68> Unknown68; ///< Unmapped bytes before MaxDistance.
+        float MaxDistance;              ///< The voice's maximum distance, in metres (0x8DE90).
+        float MinDistance;              ///< The voice's minimum distance, in metres (0x8DE60).
+        Padding<0xA4 - 0x78> Unknown78; ///< Unmapped: the speaker bins' gains at +0x88 among others.
+        std::uint32_t Fields;           ///< Which fields apply.
+        std::uint8_t Group;             ///< Its volume group, which the channel keeps (0xBCB68).
+        Padding<0xB0 - 0xA9> UnknownA9; ///< Unmapped bytes to the end of PlayRequest.
+
+        /// The defaults, which SoundChannel::Play applies for each field Fields leaves out (0xBC89F).
+        ///
+        /// @note Zero in the image and filled once the sound system starts: in a live level 1, a Gain of 0.125, a
+        ///       Level of 1, a MaxDistance of 100 m and a MinDistance of 1 m.
+        FOUNDRY_API static GPointer<const PlayRequest>::Resolved Defaults;
+    };
+
+    static_assert(offsetof(PlayRequest, Position) == 0x30 && offsetof(PlayRequest, Sample) == 0x50 && offsetof(PlayRequest, Level) == 0x58);
+    static_assert(offsetof(PlayRequest, Pitch) == 0x64 && offsetof(PlayRequest, MinDistance) == 0x74 && offsetof(PlayRequest, Fields) == 0xA4);
+    static_assert(offsetof(PlayRequest, Group) == 0xA8 && sizeof(PlayRequest) == 0xB0);
+
+    /// One of a player's channels: the voice it plays on, and what it plays.
+    ///
+    /// @note 0x54 bytes each in their player's pool, with the virtual table at 0x28D050. Its +0x44 to +0x49 index
+    ///       its gains for its six speaker bins, which SetSpeakerGains sets, and its +0x4A the gain PlayRequest::Level
+    ///       sets.
+    struct SoundChannel
+    {
+        Padding<4> Unknown0;                ///< Its virtual table.
+        GPointer<const SoundSample> Sample; ///< What it plays, which Play sets (0xBC895).
+        Padding<0x35 - 0x8> Unknown8;       ///< Unmapped bytes before CustomBlock.
+        /// Whether its voice keeps a block of its own at +0x1BC, which a manager sets for its channels (0x1404D2);
+        /// with it clear, the channel's update gives the voice the default block at 0x28B7FC (0xB7E54). The
+        /// bullet-by's one-shot clears it once started (0x14DEA3).
+        std::uint8_t CustomBlock;
+        Padding<0x38 - 0x36> Unknown36; ///< Unmapped bytes before Voice.
+        GPointer<SoundVoice> Voice;     ///< The voice it plays on (0xBAA57).
+        Padding<0x54 - 0x3C> Unknown3C; ///< Unmapped bytes to the end of SoundChannel.
+
+        /// Starts a request on the channel.
+        ///
+        /// @note (culler in EAX, channel, request): ret 8. A request the culler refuses, or that GainField marks
+        ///       too quiet, does not start (0xBBCF0); a null culler, as the bullet-by's (0x14DE88), refuses none.
+        ///       Gives the voice the sample's wave (0x8E140), applies each field or its default, the speaker bins'
+        ///       gains through SetSpeakerGains among them (0xBCA6E), and starts the voice (0xBCC10). Returns whether
+        ///       it started.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, GPointer<void>>, GPointer<SoundChannel>, GPointer<const PlayRequest>)>::Resolved Play;
+        /// Sets the gains of the channel's six speaker bins, and whether they reach a positional wave's voice.
+        ///
+        /// @note (channel in ESI, the gains of the bins its +0x44 to +0x49 index in order, override): ret 0x1C.
+        ///       Nothing without the channel's +0x32 (0xB7EB5). A nonzero override marks the voice's wave with 0x80
+        ///       (0x7EF10), which lets the channel's gains reach a positional wave's voice (0x8FB81). The bullet-by's
+        ///       one-shot passes FrontGain to the first three, LFEGain to the fourth, SurroundGain to the last two
+        ///       and OverridePan (0x14DEC5).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<SoundChannel>>, float, float, float, float, float, float, std::uint32_t)>::Resolved SetSpeakerGains;
+    };
+
+    static_assert(offsetof(SoundChannel, Sample) == 0x4 && offsetof(SoundChannel, CustomBlock) == 0x35 && offsetof(SoundChannel, Voice) == 0x38);
+    static_assert(sizeof(SoundChannel) == 0x54);
+
+    /// One channel of a pool, as its player hands it out.
+    struct SoundChannelSlot
+    {
+        GPointer<SoundChannel> Channel; ///< The channel.
+        /// How long it has been busy, which the pool takes the greatest of when none is free (0xBAA2A).
+        std::uint32_t Age;
+        std::uint8_t Busy;   ///< Set once handed out (0xBAA93).
+        Padding<3> Unknown9; ///< Unmapped bytes to the end of SoundChannelSlot.
+    };
+
+    static_assert(offsetof(SoundChannelSlot, Age) == 0x4 && offsetof(SoundChannelSlot, Busy) == 0x8 && sizeof(SoundChannelSlot) == 0xC);
+
+    /// The channels a player plays its sounds on, at the player's start.
+    ///
+    /// @note The front end's player hands itself to Acquire (0x148BB0), the pass-by player too (0x14DE12), and
+    ///       another player its +0x40 (0x14C883).
+    struct SoundChannelPool
+    {
+        std::array<SoundChannelSlot, 48> Slots; ///< The slots, Count of them used.
+        std::int32_t Count;                     ///< How many slots it has.
+
+        /// Hands out a channel: the first free, or else the one busy longest, whose voice it stops and releases.
+        ///
+        /// @note (pool in EAX): plain ret. Stops and releases a busy channel's voice (0x8DF20, 0x8E140) and clears
+        ///       its flags but the first, then marks the slot busy and its age zero (0xBAA75). Returns the channel,
+        ///       or null for a pool without one.
+        FOUNDRY_API static GFunction<GPointer<SoundChannel>(InRegister<bjit::guest::Register::EAX, GPointer<SoundChannelPool>>)>::Resolved Acquire;
+        /// Ages the busy slots and frees each whose channel has finished, once a frame.
+        ///
+        /// @note (pool): ret 4. From each player's frame update, the mission's for the pass-by player first
+        ///       (0x1559A2). Frees a slot by its channel's state at +0x2C and flags at +0x30 (0xBAB49).
+        FOUNDRY_API static GFunction<void(GPointer<SoundChannelPool>)>::Resolved Update;
+    };
+
+    static_assert(offsetof(SoundChannelPool, Count) == 0x240 && sizeof(SoundChannelPool) == 0x244);
+
+    /// The player of what passes the listener: bullets, sniper rounds and RPGs.
+    ///
+    /// @note The sound output's player at +0x1C (0x168FC1), whose "Bullet By" tuning (named at 0x290808) its
+    ///       statics hold. Its bullet-bys play once where the bullet passes closest, unless the sound system has
+    ///       surround sound (+0xD39D, 0x14DD7C), when they hold one of four slots at +0x250 that follow the bullet.
+    struct PassBySound
+    {
+        SoundChannelPool Channels; ///< The channels it plays on.
+
+        /// Plays a bullet-by for a segment of a bullet's flight that passes near the listener.
+        ///
+        /// @note (end in EAX, start in ECX, player): ret 4. From the tracer (0x168FC9), which draws one on 80% of the
+        ///       shots asking (0x168E20): the AI's that miss (0x1DC8BD) or hit near (0x1DC4EB), and the player's
+        ///       bullets' hits (0x1DBABE). Finds the segment's closest approach to a point half a metre ahead of the
+        ///       camera, and plays nothing beyond the "Outer Dist" of 5 m (0x2AB390) or within 0.01 m. The gain is 1
+        ///       within the "Ducker Dist" of 1 m (0x2AB394) and falls from 0.5 to 0.1 out to the outer distance.
+        ///       Plays one of BulletByS0 to BulletByS5 in turn at that point at once (0x14DD50).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<const Vector4>>, InRegister<bjit::guest::Register::ECX, GPointer<const Vector4>>, GPointer<PassBySound>)>::Resolved BulletBy;
+        /// The "Front Gain" (named at 0x28E024): the bullet-bys' gain on the first three speaker bins.
+        ///
+        /// @note Zero-filled data that nothing but the tuning writes, read where the bullet-by sets its gains
+        ///       (0x14DEBD).
+        FOUNDRY_API static GPointer<float>::Resolved FrontGain;
+        /// The "LFE Gain" (named at 0x28E00C): the bullet-bys' gain on the fourth speaker bin, 1 (0x14DEB7).
+        FOUNDRY_API static GPointer<float>::Resolved LFEGain;
+        /// The "Surround Gain" (named at 0x28DFFC): the bullet-bys' gain on the last two speaker bins, 1 (0x14DEA7).
+        FOUNDRY_API static GPointer<float>::Resolved SurroundGain;
+        /// The "Override Pan" (named at 0x28DFEC): whether the bullet-bys' speaker gains reach their voices, 1
+        /// (0x14DEAE).
+        FOUNDRY_API static GPointer<std::uint8_t>::Resolved OverridePan;
+    };
+
+    static_assert(offsetof(PassBySound, Channels) == 0);
+
+    /// The sound memory the sound system's waves play from, in a partition for the resident sounds and one for the
+    /// level's.
+    ///
+    /// @note The sound system's at +0xD3E4. Its setup (0xBA270, from 0x152BD4) splits the 0x7FC000 bytes of sound
+    ///       memory into 0x17E700 resident and 0x67D900 for the level, taken in steps of 0x40 bytes. The resident
+    ///       sounds' nine blocks fill theirs exactly (0x2AB588, 0x13EE10). SoundOutput::Configure takes the level's
+    ///       blocks from the start of its partition, which the level's release rewinds (0x144195).
+    struct SoundArena
+    {
+        static constexpr std::uint32_t Resident = 0; ///< The resident sounds' partition.
+        static constexpr std::uint32_t Level = 1;    ///< The level's partition.
+
+        /// Takes bytes past a partition's last allocation.
+        ///
+        /// @note (arena in EAX, partition in ECX, bytes in EDX): plain ret. Returns the partition's cursor aligned
+        ///       to its step, moved past the bytes, or null when they do not fit. BLACK calls it for the resident
+        ///       partition (0x13EE6E); SoundOutput::Configure takes the level's blocks the same way inline (0x13F03A).
+        FOUNDRY_API static GFunction<GPointer<void>(InRegister<bjit::guest::Register::EAX, GPointer<SoundArena>>, InRegister<bjit::guest::Register::ECX, std::uint32_t>, InRegister<bjit::guest::Register::EDX, std::uint32_t>)>::Resolved Allocate;
+    };
 }

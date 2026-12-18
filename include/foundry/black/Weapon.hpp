@@ -2,6 +2,7 @@
 
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/black/Physics.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -224,7 +225,45 @@ namespace black
         /// The weapon that fired: the fire routine reads its number, optics and owner (0x1DBD61), and the hit its
         /// definition (0x1DB9A5).
         foundry::GPointer<const WeaponInstance> Weapon;
+
+        /// Fires the weapon once: a bullet or a shotgun's pellets.
+        ///
+        /// @note (shot): ret 4. The weapon's fire update passes its Primary or Secondary (0x1EF8E7, 0x1EFE96). For
+        ///       the player's character (its controller's type 2, 0x1DBD6A), launches bullets that travel
+        ///       (0x1DC0D1). For others, traces each pellet's path at once (0x1DC0DB), ricochets included, keeping
+        ///       ShotTrace in its frame, and hits or misses at the end of each segment.
+        FOUNDRY_API static GFunction<void(foundry::GPointer<Shot>)>::Resolved Fire;
     };
 
     static_assert(offsetof(Shot, Weapon) == 4);
+
+    /// The fire routine's locals while it traces a pellet's path, from its stack pointer, which stays at the
+    /// frame's base from the trace loop's head (0x1DC210) through its raycasts' join (0x1DC33A).
+    ///
+    /// @note Each pass of the loop traces one straight segment: from the muzzle, then from each ricochet's point.
+    ///       The raycasts join with the result in Hit, then a hit applies, or a miss draws its tracer (0x1DC81E). A
+    ///       shooter within the player's reach hits at once at Origin (0x1DC16B), skipping the raycasts.
+    struct ShotTrace
+    {
+        Padding<0x12> Unknown0;         ///< Unmapped locals before Hit.
+        std::uint8_t Hit;               ///< At the join, whether the raycast hit something (0x1DC259, 0x1DC331).
+        Padding<0x24 - 0x13> Unknown13; ///< Unmapped locals before Ricochets.
+        /// The pellet's ricochets so far: zero for its first segment (0x1DBF71), one more after each (0x1DC718).
+        std::int8_t Ricochets;
+        Padding<0x30 - 0x25> Unknown25; ///< Unmapped locals before Origin.
+        /// Where the segment starts: the muzzle (0x1DC003), then the ricochet's point (0x1DC703). A surface the
+        /// bullet passes through moves it past that surface before the join (0x1DC327).
+        Vector4 Origin;
+        /// Which way it flies, of unit length, reflected at each ricochet (0x1DC6FA).
+        Vector4 Direction;
+        Padding<0x70 - 0x50> Unknown50; ///< Unmapped locals before Impact.
+        /// At the join, where the raycast hit when Hit is set: the hit record's position (0x1DC249, 0x1DC276).
+        Vector4 Impact;
+        Padding<0xB0 - 0x80> Unknown80; ///< Unmapped locals before End: the rest of the hit record.
+        /// Where the segment ends if nothing is hit: Origin plus Direction times the range left (0x1DC044, 0x1DC710).
+        Vector4 End;
+    };
+
+    static_assert(offsetof(ShotTrace, Hit) == 0x12 && offsetof(ShotTrace, Ricochets) == 0x24 && offsetof(ShotTrace, Origin) == 0x30);
+    static_assert(offsetof(ShotTrace, Direction) == 0x40 && offsetof(ShotTrace, Impact) == 0x70 && offsetof(ShotTrace, End) == 0xB0);
 }

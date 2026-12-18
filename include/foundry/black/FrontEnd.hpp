@@ -35,16 +35,42 @@ namespace black
 
     static_assert(offsetof(SoundPlayer, Bank) == 0x24C && offsetof(SoundPlayer, Paired) == 0x254);
 
-    /// Link from the sound system to the player.
+    /// The player of what passes the listener. See Sound.hpp for the known layout.
+    struct PassBySound;
+
+    /// The sound memory the waves play from. See Sound.hpp for the known layout.
+    struct SoundArena;
+
+    /// The game's sound players, and the sounds set up for what the game is doing.
     ///
-    /// @note What the game's sound player is reached through from the sound system (0x11A623).
+    /// @note What the game's sound players are reached through from the sound system (0x11A623): the impact
+    ///       player at +0x10 (0x146B30), the pass-by player at +0x1C (0x168FC1), the explosion player at +0x24
+    ///       (0x1768DA) and the front end's at +0x38.
     struct SoundOutput
     {
-        Padding<0x38> Unknown0;       ///< Unmapped bytes before Player.
-        GPointer<SoundPlayer> Player; ///< Target for the front end's sound requests.
+        /// The mode the level's load configures (0x1EDFE6), whose blocks the level's definition sizes (0x13EF79).
+        /// The others, 1 (0x20F50D) and 2 (0x20CAE6), take the whole level partition as one block (0x13EF60).
+        static constexpr std::uint32_t Mission = 0;
+
+        Padding<0x1C> Unknown0;         ///< Unmapped bytes before PassBy.
+        GPointer<PassBySound> PassBy;   ///< The player of what passes the listener.
+        Padding<0x38 - 0x20> Unknown20; ///< Unmapped bytes before Player.
+        GPointer<SoundPlayer> Player;   ///< Target for the front end's sound requests.
+        Padding<0x40 - 0x3C> Unknown3C; ///< Unmapped bytes before Setup.
+        /// The sounds set up for the mode last configured, one of the setups at +0x44 by mode; null once the
+        /// level's release has rewound the level partition (0x1441CC).
+        GPointer<void> Setup;
+
+        /// Sets up the sounds of a mode: reserves its blocks in the level partition, unless Setup is already the
+        /// mode's, and starts the setup.
+        ///
+        /// @note (mode in ECX, output): ret 4. For a new setup, rewinds the level partition unless the level's
+        ///       release did (0x13F009) and takes the mode's ten blocks from its start (0x13F034), which the table
+        ///       at 0x2AB618 records. Returns what the setup's first virtual method returns (0x13F07C).
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, std::uint32_t>, GPointer<SoundOutput>)>::Resolved Configure;
     };
 
-    static_assert(offsetof(SoundOutput, Player) == 0x38);
+    static_assert(offsetof(SoundOutput, PassBy) == 0x1C && offsetof(SoundOutput, Player) == 0x38 && offsetof(SoundOutput, Setup) == 0x40);
 
     /// Root of the game's sound output chain.
     ///
@@ -52,8 +78,14 @@ namespace black
     ///       is there (0x11A610 to 0x11A623).
     struct SoundSystem
     {
-        Padding<0xD3C8> Unknown0;     ///< Unmapped bytes before Output.
-        GPointer<SoundOutput> Output; ///< Link to the current player, empty before sound startup.
+        Padding<0xD3A0> Unknown0; ///< Unmapped bytes before Device.
+        /// The device its waves are made on, which BLACK's waves at addresses of their own pass to Wave::Create
+        /// (0x1413D9, 0x141B3E).
+        GPointer<void> Device;
+        Padding<0xD3C8 - 0xD3A4> UnknownD3A4; ///< Unmapped bytes before Output.
+        GPointer<SoundOutput> Output;         ///< Link to the current player, empty before sound startup.
+        Padding<0xD3E4 - 0xD3CC> UnknownD3CC; ///< Unmapped bytes before Arena.
+        GPointer<SoundArena> Arena;           ///< The sound memory its waves play from (0x13EF60).
 
         /// Null until the game makes it.
         FOUNDRY_API static GPointer<GPointer<SoundSystem>>::Resolved Current;
@@ -75,7 +107,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(SoundSystem, Output) == 0xD3C8);
+    static_assert(offsetof(SoundSystem, Device) == 0xD3A0 && offsetof(SoundSystem, Output) == 0xD3C8 && offsetof(SoundSystem, Arena) == 0xD3E4);
 
     /// Decoder clock of a playing film.
     ///

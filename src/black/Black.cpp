@@ -394,6 +394,66 @@ namespace black
     constinit decltype(Hearing::Register) Hearing::Register = {
         "Hearing::register", Stdcall, { 0x00195450, "51 0F 57 C0 0F 2F 44 24 08 55 8B 6C 24 10 73 ? 8B 44 24 0C 55 50 53 8B D7 8B CE E8" }
     };
+    /// @note Compares the shooter's controller type with 2 before anything else (0x1DBD6A).
+    constinit decltype(Shot::Fire) Shot::Fire = {
+        "Shot::fire", Stdcall, { 0x001DBD50, "55 8B EC 83 E4 F0 81 EC E4 02 00 00 53 8B 5D 08 56 8B 73 04 8B 86 F0 00 00 00 83 B8 C4 00 00 00 02" }
+    };
+    /// @note Copies both ends with movaps before working out the closest approach (0x151479).
+    constinit decltype(PassBySound::BulletBy) PassBySound::BulletBy = {
+        "PassBySound::bulletBy", Stdcall, { 0x00151470, "55 8B EC 83 E4 F0 83 EC 60 0F 28 00 0F 28 09 0F 29 44 24 40 0F 29 4C 24 30 0F 5C C8" }
+    };
+    /// @note Registered with its name by the tuning (0x144A6B onwards); the bullet-by pushes it three times (0x14DEC2).
+    constinit decltype(PassBySound::FrontGain) PassBySound::FrontGain = { "PassBySound::frontGain", 0x002F3CB8 };
+    /// @note Pushed once by the bullet-by (0x14DEBC).
+    constinit decltype(PassBySound::LFEGain) PassBySound::LFEGain = { "PassBySound::lfeGain", 0x002AB3AC };
+    /// @note Pushed twice by the bullet-by (0x14DEB5).
+    constinit decltype(PassBySound::SurroundGain) PassBySound::SurroundGain = { "PassBySound::surroundGain", 0x002AB3B0 };
+    /// @note Read as a byte and pushed zero-extended by the bullet-by (0x14DEAE).
+    constinit decltype(PassBySound::OverridePan) PassBySound::OverridePan = { "PassBySound::overridePan", 0x002AB3B4 };
+    /// @note Reads the pool's count at +0x240 and steps its slots from +0x4 by 0xC (0xBAA01, 0xBAA18).
+    constinit decltype(SoundChannelPool::Acquire) SoundChannelPool::Acquire = {
+        "SoundChannelPool::acquire", Cdecl, { 0x000BAA00, "53 8B 98 40 02 00 00 55 56 57 33 FF 33 F6 33 ED 85 DB 0F 8E ? ? ? ? 8D 50 04" }
+    };
+    /// @note Reads the pool's count at +0x240 and steps its slots from +0x4 by 0xC, as Acquire (0xBAB25, 0xBAB33).
+    constinit decltype(SoundChannelPool::Update) SoundChannelPool::Update = {
+        "SoundChannelPool::update", Stdcall, { 0x000BAB20, "55 8B 6C 24 08 8B 85 40 02 00 00 57 33 FF 85 C0 7E ? 56 8D 75 04" }
+    };
+    /// @note Play reads its sample (0xBC89F), gain (0xBC8C9) and distances (0xBC9A9, 0xBC9DE) here.
+    constinit decltype(PlayRequest::Defaults) PlayRequest::Defaults = { "PlayRequest::defaults", 0x005652D0 };
+    /// @note Hands the request in ESI and the culler in EDI to its check before anything else (0xBC873).
+    constinit decltype(SoundChannel::Play) SoundChannel::Play = {
+        "SoundChannel::play", Stdcall, { 0x000BC860, "83 EC 0C 53 8B 5C 24 18 55 8B 6C 24 18 56 57 8B F8 8B F3 E8 ? ? ? ? 84 C0 75 0A" }
+    };
+    /// @note Stores each gain through the channel's gains at +0x3C by the bin index at +0x44 onwards (0xB7EBB).
+    constinit decltype(SoundChannel::SetSpeakerGains) SoundChannel::SetSpeakerGains = {
+        "SoundChannel::setSpeakerGains", Stdcall, { 0x000B7EB0, "8A 46 32 84 C0 0F 84 ? ? ? ? 8B 44 24 04 0F B6 4E 44 8B 56 3C 50 51 52 E8" }
+    };
+    /// @note The bank's samples point at it (0x28C518 holds 0x13AE0, which reads the wave's flags).
+    constinit decltype(SoundSample::Table) SoundSample::Table = { "SoundSample::table", 0x0028C518 };
+    /// @note The GUID BLACK's PCM waves point at (0x1413C3); ADPCM's is at 0x286180.
+    constinit decltype(WaveFormat::PCM) WaveFormat::PCM = { "WaveFormat::pcm", 0x00286150 };
+    /// @note Passes its arguments on to the driver's creation with the Xbox's wave driver, 0x2C2C38, first.
+    constinit decltype(Wave::Create) Wave::Create = {
+        "Wave::create", Cdecl, { 0x0008CE30, "8B 44 24 14 8B 4C 24 10 8B 54 24 0C 50 8B 44 24 0C 51 8B 4C 24 0C 52 50 51 68 38 2C 2C 00 E8 ? ? ? ? 83 C4 18 C3" }
+    };
+    /// @note Calls the driver's free through the wave's +0xC first (0x7EDB5).
+    constinit decltype(Wave::Destroy) Wave::Destroy = {
+        "Wave::destroy", Cdecl, { 0x0007EDB0, "56 8B 74 24 08 8B 46 0C 8B 40 10 85 C0 74 06 56 FF D0 83 C4 04 8D 4E 10 51 E8" }
+    };
+    /// @note A byte the size query tests (0xB7610) and the allocation clears (0xB7642).
+    constinit decltype(WavePlacement::Preset) WavePlacement::Preset = { "WavePlacement::preset", 0x002F3A50 };
+    /// @note What the allocation returns (0xB764C).
+    constinit decltype(WavePlacement::Location) WavePlacement::Location = { "WavePlacement::location", 0x002F3A4C };
+    /// @note What the size query returns while Preset is set (0xB7615).
+    constinit decltype(WavePlacement::Size) WavePlacement::Size = { "WavePlacement::size", 0x002F3A54 };
+    /// @note Branches on the partition in ECX: zero for the resident, one for the level's, null for others (0xBA1C0).
+    constinit decltype(SoundArena::Allocate) SoundArena::Allocate = {
+        "SoundArena::allocate", Cdecl, { 0x000BA1C0, "83 E9 00 56 8B F2 74 2F 49 75 4A 8B 50 4C 8B 48 48 8D 4C 11 FF" }
+    };
+    /// @note Reads the sound system and checks the mode in ECX for 1 and 2 before anything else (0x13EF11).
+    constinit decltype(SoundOutput::Configure) SoundOutput::Configure = {
+        "SoundOutput::configure", Stdcall, { 0x0013EF10, "53 8B 1D ? ? ? ? 55 33 ED 3B CD 56 7E 5A 83 F9 02 7F 55 89 2D" }
+    };
 
     std::span<foundry::detail::ResolvedAddress* const> GetSymbols() noexcept
     {
@@ -412,6 +472,26 @@ namespace black
             &ExplosionSound::Schedule,
             &ExplosionSound::Bass,
             &Hearing::Register,
+            &Shot::Fire,
+            &PassBySound::BulletBy,
+            &PassBySound::FrontGain,
+            &PassBySound::LFEGain,
+            &PassBySound::SurroundGain,
+            &PassBySound::OverridePan,
+            &SoundChannelPool::Acquire,
+            &SoundChannelPool::Update,
+            &PlayRequest::Defaults,
+            &SoundChannel::Play,
+            &SoundChannel::SetSpeakerGains,
+            &SoundSample::Table,
+            &WaveFormat::PCM,
+            &Wave::Create,
+            &Wave::Destroy,
+            &WavePlacement::Preset,
+            &WavePlacement::Location,
+            &WavePlacement::Size,
+            &SoundArena::Allocate,
+            &SoundOutput::Configure,
             &Allocator::Realloc,
             &Allocator::Free,
             &ProcessHeap::Current,
