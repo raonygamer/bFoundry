@@ -857,6 +857,22 @@ namespace foundry::ui::screens
         return slot;
     }
 
+    NodeID MenuPageScene::AddRowSuffix(std::size_t index, float width)
+    {
+        if (index >= rows.size() || !rows[index].Value || rows[index].Meter || !(width > 0.f && width < ValueWidth))
+        {
+            return {};
+        }
+        auto& tree = GetNodes();
+        const auto& row = rows[index];
+        const auto slot = tree.Create(row.Right, "suffix");
+        auto& layout = tree.EditLayout(slot);
+        layout.Width = Length::Fixed(width);
+        layout.Align.X = 1.f;
+        tree.EditLayout(row.Value).Margin.Right += width;
+        return slot;
+    }
+
     NodeID MenuPageScene::AddRowChoices(std::size_t index)
     {
         const auto slot = AddRowPrefix(index, ValueWidth - ValueInset);
@@ -1387,7 +1403,8 @@ namespace foundry::ui::screens
         // space to the other field before clipping either of them.
         const float prefix = tree.GetLayout(row.Caption).Margin.Left;
         const float labelWidth = tree.Measured(row.Caption).X + prefix;
-        const float valueWidth = row.Meter && tree.GetTransform(row.Meter).Visible ? tree.GetLayout(row.Meter).Width.Value : tree.Measured(row.Value).X;
+        const float suffix = tree.GetLayout(row.Value).Margin.Right;
+        const float valueWidth = row.Meter && tree.GetTransform(row.Meter).Visible ? tree.GetLayout(row.Meter).Width.Value : tree.Measured(row.Value).X + suffix;
         const float width = tree.GetLayout(row.Clip).Width.Value;
         const float usable = (width - (valueWidth > 0.f ? ValueGap : 0.f)) / highlight.Scale.X;
         constexpr float MinimumValueShare = 0.45f;
@@ -1432,6 +1449,17 @@ namespace foundry::ui::screens
             if (tree.GetTransform(row.Caption).Clip != clip)
             {
                 tree.EditTransform(row.Caption).Clip = clip;
+            }
+        }
+        if (suffix > 0.f)
+        {
+            // The value's own extent, left of the suffix, as the prefix's caption is right of it.
+            const float measured = tree.Measured(row.Value).X;
+            const float offset = tree.GetTransform(row.Value).Translation.X;
+            const Rect clip = { measured + suffix - right - offset, 0.f, std::max(0.f, right - suffix), rowPitch };
+            if (tree.GetTransform(row.Value).Clip != clip)
+            {
+                tree.EditTransform(row.Value).Clip = clip;
             }
         }
     }

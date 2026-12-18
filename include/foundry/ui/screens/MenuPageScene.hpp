@@ -244,6 +244,13 @@ namespace foundry::ui::screens
         /// @return Leading slot or an empty handle for an invalid row or width.
         scene::NodeID AddRowPrefix(std::size_t index, float width);
 
+        /// Reserves room after a row's value for a symbol that shares its highlight, reveal and clip.
+        ///
+        /// @param index Row in display order.
+        /// @param width Advance after the value, including the gap.
+        /// @return Trailing slot, or an empty handle for a row without a value, a meter row or an invalid width.
+        scene::NodeID AddRowSuffix(std::size_t index, float width);
+
         /// Shows or hides the selector and button prompts together while a page is busy.
         ///
         /// @param visible Whether to draw the controls.

@@ -108,7 +108,7 @@ namespace foundry::ui::screens
         {
             const auto& choice = choices[index];
             SetAvailable(index, choice.Available);
-            if (choice.Difficulty)
+            if (choice.Difficulty || choice.Marked)
             {
                 CompletionMark(tree, AddRowPrefix(index, 30.f), choice.Completed);
             }

@@ -78,9 +78,18 @@ namespace foundry::ui::screens
         const auto heading = AddSection(Section::Heading);
         player = AddHeading(heading, profile.Player);
         tree.EditLayout(heading).Margin.Bottom = SectionGap;
-        for (const auto& stat : profile.Stats)
+        // The page has no other rows, so each statistic's row is its index.
+        for (std::size_t index = 0; index < profile.Stats.size(); ++index)
         {
+            const auto& stat = profile.Stats[index];
             AddStatistic(stat.Label, stat.Value, stat.Emphasized);
+            if (stat.Suffix)
+            {
+                if (const auto slot = AddRowSuffix(index, stat.SuffixWidth))
+                {
+                    stat.Suffix->Construct(tree, slot);
+                }
+            }
         }
     }
 

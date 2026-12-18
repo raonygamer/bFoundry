@@ -17,6 +17,7 @@
 #include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/Physics.hpp>
 #include <foundry/black/ProcessHeap.hpp>
+#include <foundry/black/Profile.hpp>
 #include <foundry/black/Weapon.hpp>
 
 #include <array>
@@ -70,6 +71,12 @@ namespace black
     constinit decltype(PickupManager::Spawn) PickupManager::Spawn = { "PickupManager::spawn", Stdcall, { { 0x001E1290 }, "55 56 57 8B F0 33 ED E8 ? ? ? ? 8B F8 85 FF" } };
     /// @note Gameplay pickup manager used by the mission object loader.
     constinit decltype(PickupManager::Current) PickupManager::Current = { "PickupManager::current", 0x002D0D64 };
+    /// @note The title's frame loads it into EAX for the manager's update at 0x20F781, 0x20F7CF and 0x20F80E.
+    constinit decltype(ProfileManager::Current) ProfileManager::Current = { "ProfileManager::current", 0x002D19BC };
+    /// @note EAX file, no stack arguments, plain ret at 0x1F2E4D.
+    constinit decltype(ProfileManager::Sign) ProfileManager::Sign = { "ProfileManager::sign", Cdecl, { { 0x001F2E20 }, "56 57 6A 01 8B F8 E8 ? ? ? ? 8B F0 83 FE FF 74 19 68 EC 17 00 00" } };
+    /// @note EAX file, no stack arguments, sete al then ret at 0x1F2E10.
+    constinit decltype(ProfileManager::Verify) ProfileManager::Verify = { "ProfileManager::verify", Cdecl, { { 0x001F2DC0 }, "83 EC 14 56 57 6A 01 8B F8 E8 ? ? ? ? 8B F0 83 FE FF 74 17 68 EC 17 00 00" } };
     /// @note Read as the world by the loader's wait at 0x1F9130.
     constinit decltype(World::Current) World::Current = { "World::current", 0x002D45D4 };
     /// @note Read by the CRT heap accessor at 0x26FE9.
@@ -401,6 +408,9 @@ namespace black
             &ModelBundle::Relocate,
             &PickupManager::Spawn,
             &PickupManager::Current,
+            &ProfileManager::Current,
+            &ProfileManager::Sign,
+            &ProfileManager::Verify,
             &WeaponInstance::UpdateFire,
             &AnimationController::Update,
             &WeaponInstance::Release,

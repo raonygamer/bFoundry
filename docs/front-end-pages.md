@@ -69,6 +69,8 @@ auto subscription = foundry::GetRuntime().GetEvents().Subscribe<OperatorProfileB
 });
 ```
 
+A statistic's `Suffix` blueprint builds a symbol after its value, as a rank's marks, in `SuffixWidth` units the value gives up. The symbol shares the row's highlight, reveal and clip; an overflowing value scrolls beside it ([MenuPageScene::AddRowSuffix](../include/foundry/ui/screens/MenuPageScene.hpp)).
+
 The report uses the standard menu row pitch. Additional statistics inherit the same spacing and scroll with the original rows. The shared heading and section gaps leave room for wrapped text without changing the font size.
 
 ## Mission Select
@@ -85,7 +87,7 @@ The map advances on the same fractional frame step as the rails. Veblensk and Tr
 
 [DifficultyScene](../include/foundry/ui/screens/DifficultyScene.hpp) reads the availability count, focus and completion bits independently. On a new game Easy is always available. The game selects the destination on Back and launches the mission on Confirm.
 
-- `DifficultyMenuBuilding` offers the choices and starting button ID. The campaign IDs are `easy`, `normal`, `hard` and `black-ops`. Reordering preserves each row's game index and action. To add a custom button, supply a mod-prefixed ID and a `MenuAction`, and leave its difficulty index empty.
+- `DifficultyMenuBuilding` offers the choices and starting button ID. The campaign IDs are `easy`, `normal`, `hard` and `black-ops`. Reordering preserves each row's game index and action. To add a custom button, supply a mod-prefixed ID and a `MenuAction`, and leave its difficulty index empty. A mod's own difficulty sets `Marked` to draw the completion mark the game's rows draw, filled by `Completed`.
 - `DifficultyPreview` carries the focused choice and a mutable copy of its description. It runs on entry and focus changes, including pointer selection. Changes to this copy do not affect the save.
 - To interpose a loadout screen, replace the button's action during construction and keep its original action to trigger on acceptance. The game consumes the queued choice after the page update. The shared command and result events cover confirmation and cancellation.
 

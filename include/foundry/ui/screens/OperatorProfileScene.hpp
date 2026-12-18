@@ -1,8 +1,10 @@
 #pragma once
 
 #include <foundry/events/Event.hpp>
+#include <foundry/ui/scene/NodeBlueprint.hpp>
 #include <foundry/ui/screens/MenuPageScene.hpp>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -16,6 +18,9 @@ namespace foundry::ui::screens
         MenuLabel Label;         ///< Localized caption on the left.
         MenuLabel Value;         ///< Formatted statistic on the right.
         bool Emphasized = false; ///< White caption matching the value.
+        /// Optional symbol after the value, as a rank's stars, sharing its highlight, reveal and clip.
+        std::shared_ptr<const scene::NodeBlueprint> Suffix = nullptr;
+        float SuffixWidth = 0.f; ///< Room Suffix takes after the value, including the gap.
     };
 
     /// Mutable profile snapshot, published after BLACK formats its statistics and before layout.

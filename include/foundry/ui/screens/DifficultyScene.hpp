@@ -15,6 +15,10 @@ namespace foundry::ui::screens
         std::optional<unsigned> Difficulty; ///< Original game index from Easy (0) to Black Ops (3), if applicable.
         bool Available = true;              ///< Exclude locked choices from keyboard, gamepad and pointer input.
         bool Completed = false;             ///< Fill the centre of the mission completion marker.
+        /// Draw the mission completion marker without a game index, for a difficulty a mod adds.
+        ///
+        /// @note Choices with a game index always draw it.
+        bool Marked = false;
     };
 
     /// Published before building the difficulty list for the selected mission.
