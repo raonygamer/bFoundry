@@ -35,7 +35,7 @@ bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mo
 
 ## Mods
 
-The runtime uses mod ABI 61. Rebuild native mods against the current SDK before loading them. Option rows can now report when their handlers play their own sound.
+The runtime uses mod ABI 62. Rebuild native mods against the current SDK before loading them. Operator profile statistics can now carry a symbol after their value.
 
 A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id in PascalCase: `libExampleMod.so` on Linux and `ExampleMod.dll` on Windows for `example-mod`. A mod's build makes both through `foundry_add_mod`, from [cmake/FoundryMod.cmake](cmake/FoundryMod.cmake), which the runtime's build includes:
 
