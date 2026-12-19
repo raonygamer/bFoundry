@@ -374,6 +374,8 @@ namespace black
     constinit decltype(WeaponSound::Update) WeaponSound::Update = { "WeaponSound::update", Stdcall, { 0x0013FC90, "8B 48 5C 83 F9 03 0F 8C ? ? ? ? 83 F9 04 7E ?" } };
     /// @note Refuses a request once the player's count reaches 0x40, then copies it in 0x50-byte steps.
     constinit decltype(ImpactSound::Queue) ImpactSound::Queue = { "ImpactSound::queue", Stdcall, { 0x0013FF80, "55 8B EC 83 E4 F0 83 EC 0C 8B 82 10 24 00 00 83 F8 40 56 73 ? 8B 31" } };
+    /// @note Skips the sounds already silent (0x1459EA) and keeps the sample's index at +0x40 (0x145A24).
+    constinit decltype(ImpactSound::Resolve) ImpactSound::Resolve = { "ImpactSound::resolve", Stdcall, { 0x001459D0, "8B 87 10 24 00 00 83 EC 20 53 33 DB 85 C0 76 ? 56 8D B7 14 01 00 00 80 3E 00" } };
     /// @note Gathers which of the player's 0x80 slots are clear (+0x14E8, 0x1C-byte steps) before reading the queue.
     constinit decltype(ImpactSound::Play) ImpactSound::Play = { "ImpactSound::play", Stdcall, { 0x0014E790, "81 EC 90 00 00 00 53 33 DB 55 33 ED C6 44 24 0B 00 89 5C 24 0C 33 C0 8D 8E E8 14 00 00" } };
     /// @note Reads the position from the stack (0x1427A1), unlike Request, and keeps the rank at +0x1DE4.
@@ -469,6 +471,7 @@ namespace black
             &WeaponSound::Fire,
             &WeaponSound::Update,
             &ImpactSound::Queue,
+            &ImpactSound::Resolve,
             &ImpactSound::Play,
             &ExplosionSound::Announce,
             &ExplosionSound::Request,

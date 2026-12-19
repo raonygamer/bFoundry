@@ -89,34 +89,83 @@ namespace black
     ///       copied into the player's queue whole (0x13FF95 to 0x13FFDA).
     struct ImpactRequest
     {
-        /// Unmapped: the sound table (+0x0, 0x146B47), the surface's material (+0x4) and levels (+0x8 to +0x10).
+        /// Unmapped: the sound's group (+0x0, 0x146B47) and the surface's material (+0x4), each an index into the
+        /// bank's table at +0x30 (0x13FE57), and levels (+0x8 to +0x10), the first two of which pick a band of the
+        /// sample (0x13FE70).
         Padding<0x20> Unknown0;
         /// Where it sounds, which the queue copies with movaps (0x13FFC3).
         Vector4 Position;
-        /// Unmapped kind and category (+0x30, +0x34, 0x146BC8) to the end of the part the queue copies.
-        Padding<0x40 - 0x30> Unknown30;
+        /// What kind of sound it is, which picks the sample (0x13FEAA) and which a frame plays only the nearest
+        /// contesting sound of (0x145AF6): 5 for a bullet's hit (0x146BC8).
+        std::uint32_t Kind;
+        /// Unmapped category (+0x34, 0x146BD0), which picks the sample's chance (0x13FF48), to the end of the part
+        /// the queue copies.
+        Padding<0x40 - 0x34> Unknown34;
     };
 
-    static_assert(offsetof(ImpactRequest, Position) == 0x20 && sizeof(ImpactRequest) == 0x40);
+    static_assert(offsetof(ImpactRequest, Position) == 0x20 && offsetof(ImpactRequest, Kind) == 0x30 && sizeof(ImpactRequest) == 0x40);
+
+    /// One of the sounds the impact player queued for the frame.
+    ///
+    /// @note 0x50 bytes a sound in the queue (0x13FF97).
+    struct ImpactEntry
+    {
+        ImpactRequest Request; ///< The request, as the queue copies it.
+        /// The sample it plays: its index in the bank's samples at +0x34 (0x14E801), which the frame's Resolve finds,
+        /// or below 0 for none.
+        std::int32_t Sample;
+        /// Whether it stays silent this frame, nonzero: clear when queued (0x13FFE9), then set or cleared by the
+        /// frame's choice of the contesting sounds (0x145B0E), by Resolve (0x145A29) and by the contesting sounds'
+        /// chance (0x13FF5B). Play skips it when set (0x14E7E5).
+        std::uint8_t Silent;
+        /// Whether it contests, nonzero: the low byte of the flag it was queued with (0x13FFFA). A contesting sound
+        /// plays only if it is the nearest of its kind to the listener among the frame's sounds (0x145A40), and
+        /// then by its sample's chance (0x13FEF0); the others always play.
+        std::uint8_t Contested;
+        Padding<0x50 - 0x46> Unknown46; ///< Unmapped bytes to the next sound.
+    };
+
+    static_assert(offsetof(ImpactEntry, Sample) == 0x40 && offsetof(ImpactEntry, Silent) == 0x44 && offsetof(ImpactEntry, Contested) == 0x45 && sizeof(ImpactEntry) == 0x50);
 
     /// The player of impact and collision sounds: bullet hits, bodies, debris and objects striking the world.
     ///
-    /// @note The sound output's player at +0x10 (0x146B30). Its callers queue requests, at most 0x40 a frame
-    ///       (0x13FF8F), which it plays and clears in its frame update.
+    /// @note The sound output's player at +0x10 (0x146B30). Its callers queue requests, at most Capacity a frame,
+    ///       which each of the sound output's frame updates then sorts out and plays: it chooses which contesting
+    ///       sounds play (0x145A40), finds their samples (Resolve), lets each contesting sound play by its sample's
+    ///       chance (0x13FEF0), and plays them (Play), at 0x151694 to 0x1516A5, 0x15534E to 0x15535F and 0x155A46
+    ///       to 0x155A57.
     struct ImpactSound
     {
-        /// Queues one sound for the frame, with a flag the queue keeps beside it.
+        /// The most sounds it queues in a frame (0x13FF8F).
+        static constexpr std::uint32_t Capacity = 0x40;
+
+        Padding<0xD0> Unknown0;                   ///< Unmapped bytes before Queued.
+        std::array<ImpactEntry, Capacity> Queued; ///< The frame's sounds, the first Count of them.
+        /// Unmapped bytes before Count, from the voices' slots (+0x14D0, 0x1C-byte steps, 0x14E876).
+        Padding<0x2410 - 0xD0 - Capacity * sizeof(ImpactEntry)> Unknown14D0;
+        std::uint32_t Count; ///< How many of Queued it queued this frame; Play clears it (0x14E942).
+
+        /// Queues one sound for the frame, with whether it contests (ImpactEntry::Contested).
         ///
         /// @note (request in ECX, player in EDX, flag): from each impact's caller, 18 of them, such as a bullet's
         ///       hit (0x146BDC), which passes 1. Only the flag's low byte is kept (0x13FFFA). A full queue drops the
         ///       request. Ret 4.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<const ImpactRequest>>, InRegister<bjit::guest::Register::EDX, GPointer<ImpactSound>>, std::uint32_t)>::Resolved Queue;
+        /// Finds the sample of each of the frame's sounds that is not silent, and silences those it finds none for.
+        ///
+        /// @note (player in EDI): from each of the sound output's frame updates (0x151699, 0x155353, 0x155A4B),
+        ///       after their choice of the contesting sounds and before the contesting sounds' chance and Play.
+        ///       Looks each up by its request's group, material, levels and kind (0x13FE40), either way round
+        ///       (0x140060). Ret.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDI, GPointer<ImpactSound>>)>::Resolved Resolve;
         /// Plays the frame's queued sounds and clears the queue.
         ///
         /// @note (player in ESI): from each of the sound output's frame updates (0x1516A5, 0x15535F, 0x155A57),
-        ///       after their other players. Clears the count at its end (0x14E931). Ret.
+        ///       after their other players. Clears Count at its end (0x14E942). Ret.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<ImpactSound>>)>::Resolved Play;
     };
+
+    static_assert(offsetof(ImpactSound, Queued) == 0xD0 && offsetof(ImpactSound, Count) == 0x2410);
 
     /// The player of explosions' sounds, which plays the highest ranked explosion asked for each frame.
     ///
@@ -429,6 +478,9 @@ namespace black
     /// @note The sound output's player at +0x1C (0x168FC1), whose "Bullet By" tuning (named at 0x290808) its
     ///       statics hold. Its bullet-bys play once where the bullet passes closest, unless the sound system has
     ///       surround sound (+0xD39D, 0x14DD7C), when they hold one of four slots at +0x250 that follow the bullet.
+    ///       Its "Sniper In" whoosh (0x14A9D0, player in ESI), one of the samples at +0x33C in turn (0x14AA3B), is
+    ///       for the sniping behaviour's shot alone (0x1AC113), which plays it at once, from the level's +0xD0 moved
+    ///       by half its +0xC0 (0x14AA1A).
     struct PassBySound
     {
         SoundChannelPool Channels; ///< The channels it plays on.

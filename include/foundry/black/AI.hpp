@@ -67,7 +67,9 @@ namespace black
     /// @note Its aiming (0x1A2610) aims a shot at the player at the player's feet, raised by 0.8 of the
     ///       character's +0x2E0, its height as the aiming uses it, and by the shot's entry in the table at 0x2897C4,
     ///       and up to 6 cm aside: 1.3 m lower for the opening shot, a warning at the player's feet, then within
-    ///       0.5 m above or below.
+    ///       0.5 m above or below. When its time to fire comes (0x1AC0BD), its frame plays at once the pass-by
+    ///       player's "Sniper In" whoosh (0x1AC113), its weapon's sound at its character (0x1AC139, WeaponSound::Fire)
+    ///       and an effect (0x1AC16F), with itself in EDI.
     struct SnipingBehaviour
     {
         FiringBehaviour Common;         ///< The part every firing behaviour has.
