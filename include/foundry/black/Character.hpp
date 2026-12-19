@@ -91,10 +91,11 @@ namespace black
         std::uint8_t Invulnerable;
         Padding<0x900 - 0x8F3> Unknown8F3; ///< Unmapped bytes to the end of Character.
 
-        /// Makes the player's character as a level is created, its inventory with two empty slots.
+        /// Makes the player's character, once, as the game starts, its inventory with two empty slots.
         ///
         /// @note (character in EAX, which of the world's players it is): called for World::Local from the world's
-        ///       construction (0x1E7D2D), before the level gives it weapons. Ret 4.
+        ///       construction (0x1E7D2D), which the main thread runs before its loop (0xE1A7B). Every level reuses
+        ///       the character; its respawn (0x1DEC70) empties the slots and gives it weapons. Ret 4.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Character>>, std::uint32_t)>::Resolved SetUpPlayer;
         /// Moves a character to a scripted position and heading.
         ///

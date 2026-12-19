@@ -77,10 +77,10 @@ namespace black
             return Slots && SlotCount > 0 ? std::span<GPointer<WeaponInstance>>(Slots.Get(), static_cast<std::size_t>(SlotCount)) : std::span<GPointer<WeaponInstance>>();
         }
 
-        /// Makes the slots anew, all empty, from the level's memory.
+        /// Makes the slots anew, all empty, from the game's memory arena.
         ///
-        /// @note (inventory in ESI, count in AL): sets SlotCount and allocates Slots. Those it had are not freed; the
-        ///       level's memory goes with the level. Plain ret.
+        /// @note (inventory in ESI, count in AL): sets SlotCount and allocates Slots. Those it had are not freed:
+        ///       the arena (0x2D12E8) is made once, as the game starts (0xE1A53). Plain ret.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Inventory>>, InRegister<bjit::guest::Register::EAX, std::uint32_t>)>::Resolved SetSlots;
         /// Whether a weapon lying on the ground is one the player may ask for.
         ///
