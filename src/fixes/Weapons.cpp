@@ -88,11 +88,10 @@ namespace foundry::fixes
         /// @note A shot is a round gone from the primary's magazine, or one from the secondary's reserve.
         struct Discharge
         {
-            black::PrimaryFireMode* Primary = nullptr; ///< Original primary state, used to detect a change of instance.
-            /// Original secondary state, used to detect a change of instance.
-            black::SecondaryFireMode* Secondary = nullptr;
-            std::uint16_t Rounds = 0;  ///< Primary count before the update.
-            std::uint32_t Reserve = 0; ///< Secondary count before the update.
+            black::FireMode* Primary = nullptr;   ///< Original primary state, used to detect a change of instance.
+            black::FireMode* Secondary = nullptr; ///< Original secondary state, used to detect a change of instance.
+            std::uint16_t Rounds = 0;             ///< Primary count before the update.
+            std::uint32_t Reserve = 0;            ///< Secondary count before the update.
 
             /// Captures the two modes and their counters without taking ownership.
             ///

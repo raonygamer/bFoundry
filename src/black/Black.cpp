@@ -399,8 +399,8 @@ namespace black
         "Hearing::register", Stdcall, { 0x00195450, "51 0F 57 C0 0F 2F 44 24 08 55 8B 6C 24 10 73 ? 8B 44 24 0C 55 50 53 8B D7 8B CE E8" }
     };
     /// @note Compares the shooter's controller type with 2 before anything else (0x1DBD6A).
-    constinit decltype(Shot::Fire) Shot::Fire = {
-        "Shot::fire", Stdcall, { 0x001DBD50, "55 8B EC 83 E4 F0 81 EC E4 02 00 00 53 8B 5D 08 56 8B 73 04 8B 86 F0 00 00 00 83 B8 C4 00 00 00 02" }
+    constinit decltype(FireMode::Fire) FireMode::Fire = {
+        "FireMode::fire", Stdcall, { 0x001DBD50, "55 8B EC 83 E4 F0 81 EC E4 02 00 00 53 8B 5D 08 56 8B 73 04 8B 86 F0 00 00 00 83 B8 C4 00 00 00 02" }
     };
     /// @note Copies both ends with movaps before working out the closest approach (0x151479).
     constinit decltype(PassBySound::BulletBy) PassBySound::BulletBy = {
@@ -476,7 +476,7 @@ namespace black
             &ExplosionSound::Schedule,
             &ExplosionSound::Bass,
             &Hearing::Register,
-            &Shot::Fire,
+            &FireMode::Fire,
             &PassBySound::BulletBy,
             &PassBySound::FrontGain,
             &PassBySound::LFEGain,

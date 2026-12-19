@@ -15,19 +15,7 @@
 
 namespace black
 {
-    /// Per-instance state used to observe the primary ammunition count.
-    struct PrimaryFireMode
-    {
-        Padding<0x18> Unknown0; ///< Unmapped bytes before Rounds.
-        std::uint16_t Rounds;   ///< Remaining count sampled across the game's fire update.
-    };
-
-    /// Per-instance state used to observe the secondary ammunition count.
-    struct SecondaryFireMode
-    {
-        Padding<0x14> Unknown0; ///< Unmapped bytes before Reserve.
-        std::uint32_t Reserve;  ///< Remaining reserve sampled across the game's fire update.
-    };
+    struct FireMode;
 
     /// Magnification and interpolation settings shared with the camera update.
     struct WeaponOptics
@@ -120,10 +108,10 @@ namespace black
         GPointer<const WeaponDefinition> Definition; ///< Database entry for the current instance.
         /// The weapon's sight, if it has one to aim down.
         GPointer<WeaponOptics> Optics;
-        GPointer<Character> Owner;             ///< Character holding the instance.
-        GPointer<PrimaryFireMode> Primary;     ///< Primary state borrowed from the game's pool.
-        GPointer<SecondaryFireMode> Secondary; ///< Secondary state borrowed from the game's pool.
-        Padding<0x102 - 0xFC> UnknownFC;       ///< Unmapped bytes before Stage.
+        GPointer<Character> Owner;       ///< Character holding the instance.
+        GPointer<FireMode> Primary;      ///< Primary fire mode borrowed from the game's pool.
+        GPointer<FireMode> Secondary;    ///< Secondary fire mode borrowed from the game's pool.
+        Padding<0x102 - 0xFC> UnknownFC; ///< Unmapped bytes before Stage.
         /// A scope's zoom step, 1 or 2.
         std::uint8_t Stage;
         Padding<0x105 - 0x103> Unknown103; ///< Unmapped bytes before Aiming.
@@ -253,28 +241,35 @@ namespace black
     static_assert(offsetof(FireModeData, Spread) == 0x08 && offsetof(FireModeData, Range) == 0x14 && offsetof(FireModeData, Damage) == 0x18);
     static_assert(offsetof(FireModeData, Falloff) == 0x1C && offsetof(FireModeData, HeatSpread) == 0x28 && offsetof(FireModeData, HeatTime) == 0x2C);
 
-    /// A weapon's discharge. The fire routine (0x1DBD50) hands it to the bullets it launches (0x1DB7B0) and the
-    /// impacts it delays (0x1BAA40); a bullet keeps it until it lands, and the hit (0x1DB910) receives it again.
-    struct Shot
+    /// One of a weapon's ways of firing, its Primary or its Secondary, borrowed from the weapons' pool.
+    ///
+    /// @note The weapon's fire update fires one through Fire (0x1EF8E7 for the primary, 0x1EFE96 for the
+    ///       secondary). The fire routine hands it to the bullets it launches (0x1DB7B0) and the impacts it delays
+    ///       (0x1BAA40); a bullet keeps it until it lands, and the hit (0x1DB910) receives it again.
+    struct FireMode
     {
-        foundry::Padding<4> Unknown0; ///< Unmapped bytes before Weapon; the fire routine compares them with 4 (0x1DBDAB).
-        /// The weapon that fired: the fire routine reads its number, optics and owner (0x1DBD61), and the hit its
+        Padding<4> Unknown0; ///< Unmapped bytes before Weapon; the fire routine compares them with 4 (0x1DBDAB).
+        /// The weapon it belongs to: the fire routine reads its number, optics and owner (0x1DBD61), and the hit its
         /// definition (0x1DB9A5).
-        foundry::GPointer<const WeaponInstance> Weapon;
+        GPointer<const WeaponInstance> Weapon;
         Padding<0x0C - 0x08> Unknown8; ///< Unmapped bytes before Data.
         /// What its shots do (0x1DBF4F).
         GPointer<const FireModeData> Data;
+        Padding<0x14 - 0x10> Unknown10; ///< Unmapped bytes before Reserve.
+        /// Remaining reserve sampled across the game's fire update; firing the secondary takes one from it.
+        std::uint32_t Reserve;
+        /// Remaining count sampled across the game's fire update; firing the primary takes one from it.
+        std::uint16_t Rounds;
 
         /// Fires the weapon once: a bullet or a shotgun's pellets.
         ///
-        /// @note (shot): ret 4. The weapon's fire update passes its Primary or Secondary (0x1EF8E7, 0x1EFE96). For
-        ///       the player's character (its controller's type 2, 0x1DBD6A), launches bullets that travel
-        ///       (0x1DC0D1). For others, traces each pellet's path at once (0x1DC0DB), ricochets included, keeping
-        ///       ShotTrace in its frame, and hits or misses at the end of each segment.
-        FOUNDRY_API static GFunction<void(foundry::GPointer<Shot>)>::Resolved Fire;
+        /// @note (fire mode): ret 4. For the player's character (its controller's type 2, 0x1DBD6A), launches
+        ///       bullets that travel (0x1DC0D1). For others, traces each pellet's path at once (0x1DC0DB), ricochets
+        ///       included, keeping ShotTrace in its frame, and hits or misses at the end of each segment.
+        FOUNDRY_API static GFunction<void(GPointer<FireMode>)>::Resolved Fire;
     };
 
-    static_assert(offsetof(Shot, Weapon) == 4 && offsetof(Shot, Data) == 0x0C);
+    static_assert(offsetof(FireMode, Weapon) == 0x04 && offsetof(FireMode, Data) == 0x0C && offsetof(FireMode, Reserve) == 0x14 && offsetof(FireMode, Rounds) == 0x18);
 
     /// A bullet's hit on a character: the arguments of the character's bullet handler, its vtable's +0x20, as the
     /// hit (0x1D89E0) pushes them, the first at [EBP + 8] in the handler once it set its frame.

@@ -54,7 +54,7 @@ namespace foundry::debug
             protecting = false;
         }
         black::WeaponInstance* const inHand = character->Weapon.Get();
-        black::PrimaryFireMode* const primary = inHand ? inHand->Primary.Get() : nullptr;
+        black::FireMode* const primary = inHand ? inHand->Primary.Get() : nullptr;
         if (!endlessAmmo || !primary)
         {
             weapon = nullptr;
