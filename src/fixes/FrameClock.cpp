@@ -43,7 +43,7 @@ namespace foundry::fixes
         struct Sample
         {
             std::uint32_t Frame = 0; ///< Game presentation number identifying this measurement.
-            float Seconds = 0.f;     ///< Capped real duration assigned to the frame.
+            float Seconds = -1.f;    ///< Capped duration assigned to the frame, negative before the first.
         };
 
         /// The clock an update started with, on the thread updating it.
@@ -54,10 +54,11 @@ namespace foundry::fixes
             float Time = 0.f;                  ///< Accumulated seconds at update entry.
         };
 
-        std::atomic<Sample> LastSample = {}; ///< Frame number and duration published together for other threads.
-        std::mutex Measuring;                ///< Serializes sampling when a frame has no published duration.
-        Clock::time_point LastFrame = {};    ///< Monotonic timestamp of the previous sample under Measuring.
-        thread_local Update PendingUpdate;   ///< Per-thread baseline consumed at the timer return.
+        std::atomic<Sample> LastSample = {};  ///< Frame number and duration published together for other threads.
+        std::atomic<float> ChosenStep = -1.f; ///< Duration SetStep gives each frame, negative while frames are measured.
+        std::mutex Measuring;                 ///< Serializes sampling when a frame has no published duration.
+        Clock::time_point LastFrame = {};     ///< Monotonic timestamp of the previous sample under Measuring.
+        thread_local Update PendingUpdate;    ///< Per-thread baseline consumed at the timer return.
 
         /// Saves the pre-update timer values for this thread.
         ///
@@ -104,22 +105,28 @@ namespace foundry::fixes
     {
         const std::uint32_t frame = *black::GameTimer::Frame;
         Sample sample = LastSample.load(std::memory_order_acquire);
-        if (sample.Frame == frame && sample.Seconds > 0.f)
+        if (sample.Frame == frame && sample.Seconds >= 0.f)
         {
             return sample.Seconds;
         }
         std::scoped_lock lock(Measuring);
         sample = LastSample.load(std::memory_order_relaxed);
-        if (sample.Frame != frame || sample.Seconds <= 0.f)
+        if (sample.Frame != frame || sample.Seconds < 0.f)
         {
             const Clock::time_point now = Clock::now();
             const float limit = GetRetailSeconds();
             const float elapsed = LastFrame == Clock::time_point{} ? limit : std::chrono::duration<float>(now - LastFrame).count();
-            sample = { frame, std::min(elapsed, limit) };
+            const float chosen = ChosenStep.load(std::memory_order_relaxed);
+            sample = { frame, std::min(chosen < 0.f ? elapsed : chosen, limit) };
             LastFrame = now;
             LastSample.store(sample, std::memory_order_release);
         }
         return sample.Seconds;
+    }
+
+    void FrameClock::SetStep(std::optional<float> seconds)
+    {
+        ChosenStep.store(seconds ? std::max(*seconds, 0.f) : -1.f, std::memory_order_relaxed);
     }
 
     float FrameClock::GetShare()

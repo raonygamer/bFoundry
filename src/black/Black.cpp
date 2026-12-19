@@ -18,6 +18,7 @@
 #include <foundry/black/Physics.hpp>
 #include <foundry/black/ProcessHeap.hpp>
 #include <foundry/black/Profile.hpp>
+#include <foundry/black/Random.hpp>
 #include <foundry/black/Sound.hpp>
 #include <foundry/black/Weapon.hpp>
 
@@ -85,6 +86,8 @@ namespace black
     /// @note The clock's update at 0xBE3F0: cmp against [frame] at 0xBE3F3, movss xmm0, [RetailStep] at 0xBE45B.
     constinit GPointer<std::uint32_t>::Resolved GameTimer::Frame = { "GameTimer::frame", 0x002F4368 };
     constinit GPointer<float>::Resolved GameTimer::RetailStep = { "GameTimer::retailStep", 0x002F3A38 };
+    constinit GPointer<Random>::Resolved Random::Particles = { "Random::particles", 0x002D9530 };
+    constinit GPointer<Random>::Resolved Random::Weapons = { "Random::weapons", 0x002D6840 };
     constinit decltype(PhysicsAssembly::Construct) PhysicsAssembly::Construct = { "PhysicsAssembly::construct", Cdecl, { 0x0007BC40, "83 EC 08 8B 4C 24 10 8B 44 24 0C 51 8D 54" } };
     constinit decltype(PhysicsAssembly::Wake) PhysicsAssembly::Wake = { "PhysicsAssembly::wake", Cdecl, { 0x0007BF20, "55 57 8B F9 8B 47 08 33 ED 85 C0 76 3E 53" } };
     /// @note 0x75657 passes the world in ECX. The walker calls 0x785F0 for active links from the sentinel at +0x340.
@@ -619,6 +622,8 @@ namespace black
             &World::Current,
             &GameTimer::Frame,
             &GameTimer::RetailStep,
+            &Random::Particles,
+            &Random::Weapons,
             &ProcessHeap::Current,
             &PhysicsAssembly::Construct,
             &PhysicsAssembly::Wake,

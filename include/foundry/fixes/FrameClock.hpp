@@ -2,6 +2,8 @@
 
 #include <foundry/Export.hpp>
 
+#include <optional>
+
 namespace foundry
 {
     class HookGroup;
@@ -29,6 +31,11 @@ namespace foundry::fixes
         ///
         /// @return Seconds since the last sample, capped at the retail step and initially equal to that step.
         static float GetSeconds();
+        /// Replaces the measured duration, so that a test plays the same frames on every run.
+        ///
+        /// @param seconds Duration of each frame after the current one, capped at the retail step. Zero holds the
+        ///                game still, none measures again.
+        static void SetStep(std::optional<float> seconds);
         /// Reads the title's configured step duration.
         ///
         /// @return Seconds per console frame, normally one thirtieth.
