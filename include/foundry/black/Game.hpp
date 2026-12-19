@@ -122,6 +122,25 @@ namespace black
         Padding<0x10> Unknown0; ///< Unmapped bytes to the end of GameState.
     };
 
+    /// The state a completed mission ends in, 0x2104C into the game: the picture and the sound fade to nothing
+    /// over Length seconds, then the front end opens on the report.
+    struct MissionEnding
+    {
+        static constexpr float Length = 3.f; ///< Seconds from entering the state (0x1FF86C) to the front end.
+
+        Padding<8> Unknown0; ///< Unmapped bytes before End.
+        /// Time on the game's clock at which the front end opens.
+        float End;
+
+        /// Shows the fade for the time left and opens the front end after End.
+        ///
+        /// @note The update that still has the whole Length ahead, the one entering the state, also starts the
+        ///       closing screen effect.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<MissionEnding>>)>::Resolved Update;
+    };
+
+    static_assert(offsetof(MissionEnding, End) == 0x8);
+
     /// One console port as the game samples it.
     ///
     /// @note PRESS START's listener steps the ports by 0x16C (0x11A76A).

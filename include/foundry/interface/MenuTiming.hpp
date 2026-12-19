@@ -40,6 +40,11 @@ namespace foundry::interface
         ///
         /// @return The clamped speed before any title screen acceleration.
         static std::int32_t GetSpeed() noexcept;
+        /// Reads the multiplier for the black fades between scenes.
+        ///
+        /// @note With animations off the fades still hide the change of scene, as short as the settings allow.
+        /// @return The selected speed, MostSpeed with animations off.
+        static std::int32_t GetFadeSpeed() noexcept;
 
         /// Scales the pending tick or advances through a disabled transition while retaining its actions and
         /// sounds.

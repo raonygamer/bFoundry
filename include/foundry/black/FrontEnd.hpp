@@ -398,6 +398,13 @@ namespace black
         ///
         /// @note Nonzero once the front end has started (read at 0x124358).
         std::uint8_t Ready;
+        Padding<0x3948 - 0x3910> Unknown3910; ///< Unmapped bytes before FadeLeft.
+        /// Part of the screen's fade still to play, from one to zero.
+        ///
+        /// @note Loading, missions and the menus set it to one and some wait for zero. Draw shows the picture from
+        ///       it (0x121EEF), then takes off the frame's seconds on the way in, or twice those on the way out.
+        float FadeLeft;
+        std::uint8_t FadesIn; ///< Nonzero while the picture fades in from black, zero while it fades out.
 
         /// Guest cell pointing to the current menu system.
         ///
@@ -545,4 +552,5 @@ namespace black
     static_assert(offsetof(FrontEnd, PageState) == 0x381C && offsetof(FrontEnd, Page) == 0x3840);
     static_assert(offsetof(FrontEnd, Requested) == 0x3884 && offsetof(FrontEnd, Leaving) == 0x388C);
     static_assert(offsetof(FrontEnd, AllowAttractMode) == 0x3894 && offsetof(FrontEnd, Ready) == 0x390F);
+    static_assert(offsetof(FrontEnd, FadeLeft) == 0x3948 && offsetof(FrontEnd, FadesIn) == 0x394C);
 }

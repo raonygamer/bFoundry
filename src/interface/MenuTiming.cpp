@@ -64,6 +64,11 @@ namespace foundry::interface
         return Speed;
     }
 
+    std::int32_t MenuTiming::GetFadeSpeed() noexcept
+    {
+        return HasAnimations() ? GetSpeed() : MostSpeed;
+    }
+
     bool MenuTiming::OpeningPlays()
     {
         const GPointer<apt::CIH> main = GetMainClip();

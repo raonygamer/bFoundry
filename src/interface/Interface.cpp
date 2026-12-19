@@ -7,6 +7,7 @@
 #include <foundry/game/CodeSite.hpp>
 #include <foundry/input/Controls.hpp>
 #include <foundry/interface/MenuRails.hpp>
+#include <foundry/interface/SceneFade.hpp>
 #include <foundry/ui/FrameEnd.hpp>
 #include <foundry/ui/MenuScript.hpp>
 
@@ -61,6 +62,7 @@ namespace foundry::interface
     {
         InstallMenus();
         InstallDrawing();
+        FadeAtMenuSpeed(hooks);
         const bool placed = hud.Install(hooks);
         if (!placed)
         {

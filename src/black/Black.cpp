@@ -55,6 +55,8 @@ namespace black
     constinit decltype(PadSampler::Current) PadSampler::Current = { "PadSampler::current", 0x002D45E8 };
     constinit decltype(Game::Current) Game::Current = { "Game::current", 0x002D45F0 };
     constinit GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved Game::FontNamed = { "Game::fontNamed", Stdcall, { 0x00013CD0, "53 55 8B 6C 24 0C 56 8D 9D 7C 10 02 00 57 33 F6" } };
+    /// @note Thiscall, in the state's table at 0x29528C; reads the game's clock at +0x20140 against End.
+    constinit decltype(MissionEnding::Update) MissionEnding::Update = { "MissionEnding::update", Cdecl, { { 0x0020DF20 }, "83 EC 10 57 8B 3D ? ? ? ? F3 0F 10 87 40 01 02 00 0F 2F 41 08" } };
     /// @note ESI world, ECX unit. Returns AL and requests transition 2 at 0x1C7660.
     constinit decltype(World::ActivateNext) World::ActivateNext = { "World::activateNext", Cdecl, { { 0x001C7620 }, "39 8E F0 5A 00 00 74 03 32 C0 C3 8D 51 01 33 C0" } };
     /// @note ECX world, ret 4. Requests transition 1 at 0x1B73CD.
@@ -560,6 +562,7 @@ namespace black
             &MovieStream::Open,
             &D3DDevice::SetTexture,
             &World::WaitForLoader,
+            &MissionEnding::Update,
             &World::Load,
             &UnitSlot::Release,
             &UnitProp::RegisterPhysics,

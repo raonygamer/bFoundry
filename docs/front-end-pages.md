@@ -190,7 +190,11 @@ On the native title, confirmation and options pages, moving the mouse focuses an
 
 MOD SETTINGS stays visible in both Options menus. It is gray and skipped by directional navigation, the wheel and pointer hits when no tab has content for that menu. A title-only contribution does not enable the entry during a mission.
 
-### Mods browser
+### Fades between scenes
+
+BLACK has one screen fade, which loading, the menus and missions all start: a second in from black, half a second out to it. Its closing fade after a completed mission is another, three seconds long, and takes the sound with it. Both run at the interface's menu speed, so at 2X a level shows a quarter of a second sooner and the report opens after a second and a half. With animations off they run at the highest speed, five times the game's, since a fade also hides the change of scene. [SceneFade](../include/foundry/interface/SceneFade.hpp) scales the steps the game takes and leaves the fades' starts and ends to it.
+
+## Mods browser
 
 [ModsScene](../include/foundry/ui/screens/ModsScene.hpp) is a standalone PageScene. Both Options roots open it in the current movie slot. Its [view](../include/foundry/ui/mods/ModBrowserView.hpp) uses one full-screen curtain, eight reusable list rows and a separately scrollable details pane. The list keeps the same selection box when focus moves to the right. Package updates preserve selection by UUID.
 

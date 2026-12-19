@@ -97,17 +97,17 @@ namespace foundry::debug
         /// @param fast Whether the front end runs without them.
         void Hurry(bool fast) noexcept;
 
-        MissionTools& tools;           ///< Owner of the commands.
-        input::Controls* controls;     ///< Borrowed input or null.
-        Scenario scenario;             ///< Current request.
-        Step step = Step::Idle;        ///< Current progress.
-        std::string_view error;        ///< Static failure text.
-        Clock::time_point deadline;    ///< Limit for the whole request.
-        Clock::time_point placed;      ///< When the placement step began.
-        std::uint32_t frames = 0;      ///< Frames spent in the current step.
+        MissionTools& tools;              ///< Owner of the commands.
+        input::Controls* controls;        ///< Borrowed input or null.
+        Scenario scenario;                ///< Current request.
+        Step step = Step::Idle;           ///< Current progress.
+        std::string_view error;           ///< Static failure text.
+        Clock::time_point deadline;       ///< Limit for the whole request.
+        Clock::time_point placed;         ///< When the placement step began.
+        std::uint32_t frames = 0;         ///< Frames spent in the current step.
         std::array<float, 3> facing = {}; ///< View direction at the previous frame while placing.
-        bool travelled = false;        ///< Whether a stage change was already requested.
-        bool hurried = false;          ///< Whether this request removed the animations.
-        bool animated = true;          ///< Animation setting to restore.
+        bool travelled = false;           ///< Whether a stage change was already requested.
+        bool hurried = false;             ///< Whether this request removed the animations.
+        bool animated = true;             ///< Animation setting to restore.
     };
 }
