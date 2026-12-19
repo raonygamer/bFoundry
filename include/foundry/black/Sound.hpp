@@ -8,9 +8,11 @@
 
 #include <runner/dsound/DSoundLayout.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 /// @file
 /// BLACK's sounds where they start in the world, and the voices that play them (USA default.xbe): the AI's weapons,
@@ -85,25 +87,41 @@ namespace black
 
     /// One sound asked of the impact player: what struck what, how hard, and where.
     ///
-    /// @note Built on the stack by each of the impact player's callers, such as a bullet's hit (0x146AD0), and
+    /// @note Built on the stack by each of the impact player's callers, such as a bullet's hit (0x153820), and
     ///       copied into the player's queue whole (0x13FF95 to 0x13FFDA).
     struct ImpactRequest
     {
-        /// Unmapped: the sound's group (+0x0, 0x146B47) and the surface's material (+0x4), each an index into the
-        /// bank's table at +0x30 (0x13FE57), and levels (+0x8 to +0x10), the first two of which pick a band of the
-        /// sample (0x13FE70).
-        Padding<0x20> Unknown0;
+        /// Kind of what a bullet's hit throws off what it struck, asked for beside its Hit (0x146A68, from 0x16A2EA):
+        /// the banks' rules for it play PTCLSTN0 on stone and PTCLWOD0 on wood.
+        static constexpr std::uint32_t Debris = 1;
+        /// Kind of a bullet's hit on a surface or a body (0x153820, from 0x16A2DD): the banks' rules for it play
+        /// CONCRETE and WOOD, and FLESH on a body.
+        static constexpr std::uint32_t Hit = 4;
+        /// Kind of a bullet's ricochet (0x146BC8), which the banks' rules play RICOGEN0 for.
+        static constexpr std::uint32_t Ricochet = 5;
+
+        std::uint32_t Group;    ///< What strikes: an index into the bank's Keys (0x13FE57).
+        std::uint32_t Material; ///< What is struck: an index into the bank's Keys (0x13FE5D).
+        /// How hard each of the two strikes, which picks its band among ImpactRule::Levels: up to 1, 200, 6000, or
+        /// more (0x2AB2F0, 0x13FE70, 0x13FE90).
+        std::array<float, 2> Strength;
+        /// A random share from 0 to 1 of the way from the cue's lowest gain and pitch to its highest (0x14E499).
+        float Share;
+        Padding<0x20 - 0x14> Unknown14; ///< Unmapped bytes before Position.
         /// Where it sounds, which the queue copies with movaps (0x13FFC3).
         Vector4 Position;
-        /// What kind of sound it is, which picks the sample (0x13FEAA) and which a frame plays only the nearest
-        /// contesting sound of (0x145AF6): 5 for a bullet's hit (0x146BC8).
+        /// What kind of sound it is, which picks the rule (0x13FEAA) and which a frame plays only the nearest
+        /// contesting sound of (0x145AF6): Debris, Hit and Ricochet for a bullet's.
         std::uint32_t Kind;
-        /// Unmapped category (+0x34, 0x146BD0), which picks the sample's chance (0x13FF48), to the end of the part
-        /// the queue copies.
-        Padding<0x40 - 0x34> Unknown34;
+        /// Who caused it, which picks the rule's chance (0x13FF48) and the cue's volume (0x14E50B): 0 for the player
+        /// or no one, 1 for an AI character of weapon states 0x1D to 0x1F, 2 for any other (0x153829 to 0x153871).
+        std::uint32_t Category;
+        Padding<0x40 - 0x38> Unknown38; ///< Unmapped mode (+0x38, 0x14E632), to the end of the part the queue copies.
     };
 
-    static_assert(offsetof(ImpactRequest, Position) == 0x20 && offsetof(ImpactRequest, Kind) == 0x30 && sizeof(ImpactRequest) == 0x40);
+    static_assert(offsetof(ImpactRequest, Material) == 0x4 && offsetof(ImpactRequest, Strength) == 0x8 && offsetof(ImpactRequest, Share) == 0x10);
+    static_assert(offsetof(ImpactRequest, Position) == 0x20 && offsetof(ImpactRequest, Kind) == 0x30 && offsetof(ImpactRequest, Category) == 0x34);
+    static_assert(sizeof(ImpactRequest) == 0x40);
 
     /// One of the sounds the impact player queued for the frame.
     ///
@@ -111,27 +129,96 @@ namespace black
     struct ImpactEntry
     {
         ImpactRequest Request; ///< The request, as the queue copies it.
-        /// The sample it plays: its index in the bank's samples at +0x34 (0x14E801), which the frame's Resolve finds,
-        /// or below 0 for none.
-        std::int32_t Sample;
+        /// The rule it plays by: its index in the bank's Rules (0x14E801), which the frame's Resolve finds, or below 0
+        /// for none.
+        std::int32_t Rule;
         /// Whether it stays silent this frame, nonzero: clear when queued (0x13FFE9), then set or cleared by the
         /// frame's choice of the contesting sounds (0x145B0E), by Resolve (0x145A29) and by the contesting sounds'
         /// chance (0x13FF5B). Play skips it when set (0x14E7E5).
         std::uint8_t Silent;
         /// Whether it contests, nonzero: the low byte of the flag it was queued with (0x13FFFA). A contesting sound
         /// plays only if it is the nearest of its kind to the listener among the frame's sounds (0x145A40), and
-        /// then by its sample's chance (0x13FEF0); the others always play.
+        /// then by its rule's chance (0x13FEF0); the others always play.
         std::uint8_t Contested;
         Padding<0x50 - 0x46> Unknown46; ///< Unmapped bytes to the next sound.
     };
 
-    static_assert(offsetof(ImpactEntry, Sample) == 0x40 && offsetof(ImpactEntry, Silent) == 0x44 && offsetof(ImpactEntry, Contested) == 0x45 && sizeof(ImpactEntry) == 0x50);
+    static_assert(offsetof(ImpactEntry, Rule) == 0x40 && offsetof(ImpactEntry, Silent) == 0x44 && offsetof(ImpactEntry, Contested) == 0x45 && sizeof(ImpactEntry) == 0x50);
+
+    /// One rule of an impact bank: which impacts play which of its cues, and how often.
+    ///
+    /// @note Resolve scores each rule by the bits it shares with the request (0xB35B0), with the request's two sides
+    ///       either way round, and takes the highest (0x140106 to 0x140111).
+    struct ImpactRule
+    {
+        std::uint32_t Groups;    ///< What strikes: a mask of the bank's Keys.
+        std::uint32_t Materials; ///< What is struck: a mask of the bank's Keys.
+        /// How often a contesting impact plays, out of 255, by the request's Category (0x13FF4B).
+        std::array<std::uint8_t, 3> Chances;
+        Padding<1> UnknownB; ///< An unmapped byte before Cue.
+        std::uint16_t Cue;   ///< What plays: an index into the bank's Cues (0x14E801).
+        std::uint8_t Levels; ///< The bands of the request's Strength: a mask for each, the first in the high half.
+        std::uint8_t Kinds;  ///< The requests' Kinds, a mask by 1 << Kind (0x13FEBA).
+    };
+
+    static_assert(offsetof(ImpactRule, Chances) == 0x8 && offsetof(ImpactRule, Cue) == 0xC && offsetof(ImpactRule, Kinds) == 0xF && sizeof(ImpactRule) == 0x10);
+
+    /// One sound of an impact bank, and how it plays.
+    ///
+    /// @note Read by the impact's start (0x14E470): its gain and pitch go from their lowest to their highest by the
+    ///       request's Share, and are then each multiplied by a random factor from 1 less its spread to 1 more. With
+    ///       a GainSpread of 1, as FLESH has, the factor goes from silence to twice the gain.
+    struct ImpactCue
+    {
+        std::uint64_t Key;  ///< The ResourceKey its samples share, which finds them in the dictionary (0x14E4E7).
+        float MinDistance;  ///< PlayRequest::MinDistance, in metres (0x14E63D).
+        float MaxDistance;  ///< PlayRequest::MaxDistance, in metres, past which it does not start (0xBBDEC).
+        float LowestGain;   ///< Its gain at a Share of 0.
+        float HighestGain;  ///< Its gain at a Share of 1.
+        float GainSpread;   ///< How far its gain varies at random, as a share of it.
+        float LowestPitch;  ///< Its pitch at a Share of 0.
+        float HighestPitch; ///< Its pitch at a Share of 1.
+        float PitchSpread;  ///< How far its pitch varies at random, as a share of it.
+        /// Its volume out of 255, by the request's Category (0x14E50B).
+        std::array<std::uint8_t, 3> Volumes;
+        std::uint8_t Group;   ///< PlayRequest::Group; 0 for the request's Category's own, at 0x28A470 (0x14E5FD).
+        Padding<4> Unknown2C; ///< Unmapped bytes to the end of ImpactCue.
+    };
+
+    static_assert(offsetof(ImpactCue, GainSpread) == 0x18 && offsetof(ImpactCue, PitchSpread) == 0x24 && offsetof(ImpactCue, Volumes) == 0x28);
+    static_assert(offsetof(ImpactCue, Group) == 0x2B && sizeof(ImpactCue) == 0x30);
+
+    /// The impact sounds of a level, and which impacts play them.
+    ///
+    /// @note One in each level's LevelDat.bin, its tables' offsets made addresses once loaded (0x140168).
+    struct ImpactBank
+    {
+        Padding<0x8> Unknown0;              ///< Unmapped bytes before BulletGroup.
+        std::uint32_t BulletGroup;          ///< The Group of a bullet's hits and ricochets (0x15388B, 0x146B47).
+        Padding<0x10 - 0xC> UnknownC;       ///< An unmapped group, equal to BulletGroup in the levels' banks.
+        std::uint32_t FleshMaterial;        ///< The Material of an AI character a bullet hits (0x1538E2).
+        std::uint32_t PlayerFleshMaterial;  ///< The Material of the player a bullet hits (0x1538DD).
+        Padding<0x1C - 0x18> Unknown18;     ///< Unmapped bytes before LeftFootGroup.
+        std::uint32_t LeftFootGroup;        ///< The Group of left footsteps, whose rules play CONC4L and alike.
+        std::uint32_t RightFootGroup;       ///< The Group of right footsteps, whose rules play CONC4R and alike.
+        std::uint32_t RuleCount;            ///< How many Rules there are (0x1400B6).
+        std::uint32_t CueCount;             ///< How many Cues there are.
+        Padding<0x30 - 0x2C> Unknown2C;     ///< Unmapped bytes before Keys.
+        GPointer<const std::uint32_t> Keys; ///< The bits of each group and material, which the rules' masks hold.
+        GPointer<const ImpactRule> Rules;   ///< Its rules.
+        GPointer<const ImpactCue> Cues;     ///< Its cues.
+    };
+
+    static_assert(offsetof(ImpactBank, BulletGroup) == 0x8 && offsetof(ImpactBank, FleshMaterial) == 0x10 && offsetof(ImpactBank, LeftFootGroup) == 0x1C);
+    static_assert(offsetof(ImpactBank, RuleCount) == 0x24 && offsetof(ImpactBank, Keys) == 0x30 && offsetof(ImpactBank, Cues) == 0x38);
+
+    struct SoundDictionary;
 
     /// The player of impact and collision sounds: bullet hits, bodies, debris and objects striking the world.
     ///
     /// @note The sound output's player at +0x10 (0x146B30). Its callers queue requests, at most Capacity a frame,
     ///       which each of the sound output's frame updates then sorts out and plays: it chooses which contesting
-    ///       sounds play (0x145A40), finds their samples (Resolve), lets each contesting sound play by its sample's
+    ///       sounds play (0x145A40), finds their rules (Resolve), lets each contesting sound play by its rule's
     ///       chance (0x13FEF0), and plays them (Play), at 0x151694 to 0x1516A5, 0x15534E to 0x15535F and 0x155A46
     ///       to 0x155A57.
     struct ImpactSound
@@ -143,15 +230,30 @@ namespace black
         std::array<ImpactEntry, Capacity> Queued; ///< The frame's sounds, the first Count of them.
         /// Unmapped bytes before Count, from the voices' slots (+0x14D0, 0x1C-byte steps, 0x14E876).
         Padding<0x2410 - 0xD0 - Capacity * sizeof(ImpactEntry)> Unknown14D0;
-        std::uint32_t Count; ///< How many of Queued it queued this frame; Play clears it (0x14E942).
+        std::uint32_t Count;                  ///< How many of Queued it queued this frame; Play clears it (0x14E942).
+        Padding<0x241C - 0x2414> Unknown2414; ///< Unmapped bytes, its loading's phase (+0x2418) last.
+        /// The samples it plays, the level's Collide.awd (0x14B1FE), or null before they load and once the level ends.
+        GPointer<const SoundDictionary> Dictionary;
+        Padding<0x2424 - 0x2420> Unknown2420; ///< A second dictionary, which Play does not use (0x14B2FE).
+        /// The level's rules and cues (0x14B236), or null outside a level (0x145D21).
+        GPointer<const ImpactBank> Bank;
+
+        /// Finds the cue one of the frame's sounds plays, as Play does (0x14E7F3 to 0x14E80F).
+        ///
+        /// @param sound One of Queued, its rule found by Resolve.
+        /// @return The cue, or null for none.
+        GPointer<const ImpactCue> GetCue(const ImpactEntry& sound) const noexcept
+        {
+            return Bank && sound.Rule >= 0 ? Bank->Cues + Bank->Rules[sound.Rule].Cue : GPointer<const ImpactCue>();
+        }
 
         /// Queues one sound for the frame, with whether it contests (ImpactEntry::Contested).
         ///
         /// @note (request in ECX, player in EDX, flag): from each impact's caller, 18 of them, such as a bullet's
-        ///       hit (0x146BDC), which passes 1. Only the flag's low byte is kept (0x13FFFA). A full queue drops the
-        ///       request. Ret 4.
+        ///       ricochet (0x146BDC), which passes 1. Only the flag's low byte is kept (0x13FFFA). A full queue drops
+        ///       the request. Ret 4.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<const ImpactRequest>>, InRegister<bjit::guest::Register::EDX, GPointer<ImpactSound>>, std::uint32_t)>::Resolved Queue;
-        /// Finds the sample of each of the frame's sounds that is not silent, and silences those it finds none for.
+        /// Finds the rule of each of the frame's sounds that is not silent, and silences those it finds none for.
         ///
         /// @note (player in EDI): from each of the sound output's frame updates (0x151699, 0x155353, 0x155A4B),
         ///       after their choice of the contesting sounds and before the contesting sounds' chance and Play.
@@ -166,6 +268,7 @@ namespace black
     };
 
     static_assert(offsetof(ImpactSound, Queued) == 0xD0 && offsetof(ImpactSound, Count) == 0x2410);
+    static_assert(offsetof(ImpactSound, Dictionary) == 0x241C && offsetof(ImpactSound, Bank) == 0x2424);
 
     /// The player of explosions' sounds, which plays the highest ranked explosion asked for each frame.
     ///
@@ -280,6 +383,19 @@ namespace black
         std::uint32_t Flags;            ///< How it was made: Positional and Kept among others.
         GPointer<void> Device;          ///< The device it was made on (0x7ED7A).
 
+        /// @return Its samples, or none unless it holds 16-bit mono PCM, as the impacts' do.
+        /// @note A loaded wave's codec is the driver's own GUID pointer, taken from its table at 0x2982D0 by the
+        ///       number the file holds (0x7E4D0), so that PCM's compares by address. Data is an address rather than
+        ///       a handle of the driver's since BLACK installs allocation callbacks (0x152BAC, 0x8CF00).
+        std::span<const std::int16_t> GetSamples() const noexcept
+        {
+            if (!Data || Format.Codec != WaveFormat::PCM.GetPointer() || Format.Bits != 16 || Format.Channels != 1)
+            {
+                return {};
+            }
+            return { Data.As<const std::int16_t>().Get(), Format.Size / sizeof(std::int16_t) };
+        }
+
         /// Makes a wave on a device, its samples where the sound system's allocation callbacks place them.
         ///
         /// @note (device, format, play format, positional, storage): through the Xbox's wave driver (0x7EF50). A
@@ -332,10 +448,16 @@ namespace black
     ///       read Data alone: whether it is positional (0x13AE0), its rate (0xB76D0) and its length (0xB7680).
     struct SoundSample
     {
-        GPointer<const void> Methods;   ///< Its virtual table: Table for a sample of a wave.
-        Padding<4> Unknown4;            ///< Unmapped bytes before Key.
-        std::uint64_t Key;              ///< The ResourceKey of its name, as BulletByS0's.
-        Padding<0x18 - 0x10> Unknown10; ///< Unmapped bytes before Data.
+        GPointer<const void> Methods; ///< Its virtual table: Table for a sample of a wave.
+        Padding<4> Unknown4;          ///< Unmapped bytes before Key.
+        /// The ResourceKey of its name, as BulletByS0's; in a dictionary of variants, without the name's last two
+        /// characters, so that a sound's variants share it (0xBCCFE).
+        std::uint64_t Key;
+        Padding<4> Unknown10; ///< Zero in a dictionary (0xBCC54).
+        /// How many variants its sound has, the last character of its name (0xBCCD8), and 1 for a name without.
+        std::uint8_t VariantCount;
+        std::uint8_t Variant;           ///< Which of them it is, from 0: the character before, less one (0xBCCDB).
+        Padding<0x18 - 0x16> Unknown16; ///< Unmapped bytes before Data.
         GPointer<Wave> Data;            ///< Its wave.
         Padding<0x20 - 0x1C> Unknown1C; ///< Unmapped bytes to the end of SoundSample.
 
@@ -343,7 +465,34 @@ namespace black
         FOUNDRY_API static GPointer<const void>::Resolved Table;
     };
 
-    static_assert(offsetof(SoundSample, Key) == 0x8 && offsetof(SoundSample, Data) == 0x18 && sizeof(SoundSample) == 0x20);
+    static_assert(offsetof(SoundSample, Key) == 0x8 && offsetof(SoundSample, VariantCount) == 0x14 && offsetof(SoundSample, Variant) == 0x15);
+    static_assert(offsetof(SoundSample, Data) == 0x18 && sizeof(SoundSample) == 0x20);
+
+    /// The samples of a loaded wave dictionary, an .awd file, ordered by Key.
+    ///
+    /// @note Filled from the file and sorted (0xBD710, 0xBC3A0). The game's search (0xBB1A0) finds a key by halves
+    ///       and, asked to, takes one of its variants at random.
+    struct SoundDictionary
+    {
+        static constexpr std::size_t Capacity = 127; ///< The most samples it holds, before its file's name (0xBD7DD).
+
+        Padding<0x18> Unknown0;                    ///< Unmapped bytes before Samples.
+        std::array<SoundSample, Capacity> Samples; ///< The first Count of them.
+        /// Its file's name (+0xFF8, 0xBD7DD) and how many hold it besides its first holder (+0x102C, 0x145C9E).
+        Padding<0x1030 - 0x18 - Capacity * sizeof(SoundSample)> UnknownFF8;
+        std::uint32_t Count; ///< How many samples it has (0xBD76B).
+
+        /// @param key A sound's key.
+        /// @return The sound's variants, or none without the sound.
+        std::span<const SoundSample> Find(std::uint64_t key) const noexcept
+        {
+            const std::span<const SoundSample> held(Samples.data(), std::min<std::size_t>(Count, Capacity));
+            const auto found = std::ranges::equal_range(held, key, {}, &SoundSample::Key);
+            return { found.begin(), found.end() };
+        }
+    };
+
+    static_assert(offsetof(SoundDictionary, Samples) == 0x18 && offsetof(SoundDictionary, Count) == 0x1030);
 
     /// What a channel is asked to play, and how: Fields says which of its fields apply, and the defaults' at
     /// 0x5652D0 apply for the others (0xBC860).
