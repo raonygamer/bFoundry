@@ -38,6 +38,10 @@ namespace foundry::interface
     class FOUNDRY_API HUDPlacement
     {
     public:
+        static constexpr std::int32_t LeastReticlePercent = 25; ///< Smallest size of the reticle.
+        static constexpr std::int32_t MostReticlePercent = 100; ///< The reticle at the game's own size.
+        static constexpr std::int32_t ReticlePercentStep = 5;   ///< Between two sizes the options offer.
+
         /// Hooks HUD lists, clips and 2D batches after verifying their sites.
         ///
         /// @param hooks Group keeping the hooks alive while this placement object exists.
@@ -81,6 +85,24 @@ namespace foundry::interface
         {
             hidden = std::move(hiddenQuery);
         }
+
+        /// Checks whether the player's reticle can be told from the rest of the HUD.
+        ///
+        /// @return True once Install has found the reticle's code.
+        bool CanSizeReticle() const noexcept
+        {
+            return reticleFound;
+        }
+
+        /// Sizes the player's reticle around its middle from the next frame the HUD draws.
+        ///
+        /// @param percent Share of the game's own size, clamped between LeastReticlePercent and MostReticlePercent.
+        /// @note Safe to set while the game runs.
+        static void SetReticlePercent(std::int32_t percent) noexcept;
+        /// Reads the size last set.
+        ///
+        /// @return Share of the game's own size, MostReticlePercent unless set.
+        static std::int32_t GetReticlePercent() noexcept;
 
     private:
         /// Monotonic time base for the visibility window.
@@ -128,7 +150,8 @@ namespace foundry::interface
         /// @param frame The call to Draw2D::Begin.
         /// @note The player's HUDList::Draw calls Begin before drawing its items (USA 0xDA4C4).
         void Begin(bjit::guest::CallFrame& frame);
-        /// Identifies the full-screen fade or finds the item's frame among the player's anchored components.
+        /// Identifies the full-screen fade and the reticle, and finds the item's frame among the player's anchored
+        /// components.
         ///
         /// @param item Guest address of the HUDItem entering its draw callback.
         /// @param stack Guest stack before the callback, with the first argument at the top.
@@ -137,7 +160,8 @@ namespace foundry::interface
         ///
         /// @param frame HUDList::Draw call, identified as the player's by its return address.
         void DrawList(bjit::guest::CallFrame& frame);
-        /// Places a batch and adjusts the player's sprite coordinates for the interface resolution.
+        /// Places a batch, sizes the reticle's and adjusts the player's sprite coordinates for the interface
+        /// resolution.
         ///
         /// @param frame The game's call with the points and texture coordinates it lends the batch.
         /// @param shape How the batch interprets those points.
@@ -160,11 +184,13 @@ namespace foundry::interface
         /// While the player's HUD draws: whether it drew anything, and whether the title's fade covered it.
         bool rendered = false;
         bool covered = false;                   ///< Whether an opaque enough fade spanned most of the viewport.
+        bool reticle = false;                   ///< Whether the item drawn now is the player's reticle at a changed size.
+        bool reticleFound = false;              ///< Whether the reticle's code is as DrawItem expects.
         std::atomic<Clock::rep> shownUntil = 0; ///< Monotonic clock count when the player's last visible draw expires.
         Placement placement;                    ///< Anchor, viewport width and sprite sampling density of the current pass.
         /// The player's HUD while its list draws.
         bjit::guest::Address playerList = 0;
-        /// Original texture coordinates and horizontal positions, stacked for nested batches.
+        /// Original texture coordinates and positions, stacked for nested batches.
         std::vector<float> saved;
         /// What the game last clipped to, and the anchor its scissor is placed for: negative while it stands as
         /// the game set it.

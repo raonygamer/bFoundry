@@ -156,6 +156,8 @@ namespace black
 
     constinit GPointer<HUDAnchor>::Resolved PlayerHUD::Anchors = { "PlayerHUD::anchors", 0x002AD968 };
     constinit GPointer<float>::Resolved PlayerHUD::MiddleHeight = { "PlayerHUD::middleHeight", 0x002AD9BC };
+    /// @note The player's HUD gives it to the reticle it makes: mov [eax], 0x290F64 (0x1308FE).
+    constinit decltype(Reticle::Table) Reticle::Table = { "Reticle::table", 0x00290F64 };
     /// @note Drawn through Batch2D::TexturedRectangles by Draw2D::text (0xD987B).
     constinit decltype(Pickups::Positions) Pickups::Positions = { "Pickups::positions", 0x002EDB00 };
     constinit GPointer<float>::Resolved Pickups::Coordinates = { "Pickups::coordinates", 0x002EEAE0 };
@@ -670,6 +672,7 @@ namespace black
             &Batch2D::Primitive,
             &PlayerHUD::Anchors,
             &PlayerHUD::MiddleHeight,
+            &Reticle::Table,
             &Pickups::Positions,
             &Pickups::Coordinates,
             &Pickups::Prompts,

@@ -21,6 +21,7 @@
 #include <runner/Presentation.hpp>
 
 #include <cstdint>
+#include <format>
 #include <string>
 
 namespace foundry
@@ -78,6 +79,19 @@ namespace foundry
             const std::int32_t count = most / text::ScalableFonts::PercentStep + 1;
             return ((percent / text::ScalableFonts::PercentStep + steps % count + count) % count) * text::ScalableFonts::PercentStep;
         }
+
+        /// Steps the reticle's size to the next one on the HUDPlacement::ReticlePercentStep grid.
+        ///
+        /// @param percent Current size, off the grid where the settings file was edited.
+        /// @param direction Positive for larger, otherwise smaller.
+        /// @return The next size, past the limits from either end.
+        constexpr std::int32_t StepReticle(std::int32_t percent, int direction) noexcept
+        {
+            constexpr std::int32_t Step = interface::HUDPlacement::ReticlePercentStep;
+            return direction > 0 ? (percent / Step + 1) * Step : (percent - 1) / Step * Step;
+        }
+
+        static_assert(StepReticle(100, -1) == 95 && StepReticle(30, -1) == 25 && StepReticle(25, 1) == 30 && StepReticle(62, 1) == 65 && StepReticle(62, -1) == 60);
     }
 
     Features::Features(bjit::guest::Machine& machine, runner::Presentation* presenter, runner::Sound* soundOutput, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
@@ -95,6 +109,7 @@ namespace foundry
     {
         using interface::ColourVision;
         using interface::FrameCounter;
+        using interface::HUDPlacement;
         using interface::MenuTiming;
         using ui::options::OptionCommand;
         using ui::options::OptionRow;
@@ -122,6 +137,7 @@ namespace foundry
         SetSpeakerMode(static_cast<runner::SpeakerMode>(settings.Integer("audio", "audio_output", 0, 0, static_cast<std::int64_t>(runner::SpeakerMode::Mono))));
         colourVision.SetMode(static_cast<std::int32_t>(settings.Integer("interface", "colour_blind", ColourVision::Off, ColourVision::Off, ColourVision::ModeCount - 1)));
         FrameCounter::SetShown(settings.Flag("interface", "fps_counter", false));
+        HUDPlacement::SetReticlePercent(static_cast<std::int32_t>(settings.Integer("interface", "reticle_size", HUDPlacement::MostReticlePercent, HUDPlacement::LeastReticlePercent, HUDPlacement::MostReticlePercent)));
         if (input)
         {
             controls.emplace(*input, settings);
@@ -198,6 +214,20 @@ namespace foundry
             });
             speedRow.SetAvailable(&MenuTiming::HasAnimations);
             interfacePage->Add(std::move(speedRow), 2);
+        }
+        if (interface.GetHUD().CanSizeReticle())
+        {
+            shared(pages::Interface)->Add(OptionRow::Custom("foundry-interface/reticle_size", []
+            {
+                return std::format("{:g}X", static_cast<float>(HUDPlacement::GetReticlePercent()) / static_cast<float>(HUDPlacement::MostReticlePercent));
+            }, [this](int direction)
+            {
+                const std::int32_t size = HUDPlacement::GetReticlePercent();
+                HUDPlacement::SetReticlePercent(StepReticle(size, direction));
+                settings.SetInteger("interface", "reticle_size", HUDPlacement::GetReticlePercent());
+                return HUDPlacement::GetReticlePercent() != size;
+            }, nullptr),
+                                          5);
         }
         if (fonts)
         {

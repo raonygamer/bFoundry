@@ -10,6 +10,7 @@
     "foundry-interface/tritanopia": "TRITANOPIA",
     "foundry-interface/fps_counter": "FPS COUNTER",
     "foundry-interface/animation_speed": "ANIMATIONS SPEED",
+    "foundry-interface/reticle_size": "RETICLE SIZE",
     "foundry-interface/settings": "SETTINGS",
     "foundry-interface/icons": "ICONS",
     "foundry-interface/smooth_icons": "SMOOTH ICONS"
@@ -24,6 +25,7 @@
       "foundry-interface/tritanopia": "Tritanopie",
       "foundry-interface/fps_counter": "Compteur d'images par seconde",
       "foundry-interface/animation_speed": "Vitesse des animations",
+      "foundry-interface/reticle_size": "Taille du réticule",
       "foundry-interface/settings": "PARAMÈTRES",
       "foundry-interface/icons": "Icônes",
       "foundry-interface/smooth_icons": "Icônes lissées"
@@ -37,6 +39,7 @@
       "foundry-interface/tritanopia": "Tritanopie",
       "foundry-interface/fps_counter": "FPS-Anzeige",
       "foundry-interface/animation_speed": "Animationsgeschwindigkeit",
+      "foundry-interface/reticle_size": "Fadenkreuzgröße",
       "foundry-interface/settings": "EINSTELLUNGEN",
       "foundry-interface/icons": "Symbole",
       "foundry-interface/smooth_icons": "Geglättete Symbole"
@@ -50,6 +53,7 @@
       "foundry-interface/tritanopia": "Tritanopia",
       "foundry-interface/fps_counter": "Contatore FPS",
       "foundry-interface/animation_speed": "Velocità animazioni",
+      "foundry-interface/reticle_size": "Dimensioni del mirino",
       "foundry-interface/settings": "IMPOSTAZIONI",
       "foundry-interface/icons": "Icone",
       "foundry-interface/smooth_icons": "Icone smussate"
@@ -63,6 +67,7 @@
       "foundry-interface/tritanopia": "Tritanopía",
       "foundry-interface/fps_counter": "Contador de FPS",
       "foundry-interface/animation_speed": "Velocidad de animación",
+      "foundry-interface/reticle_size": "Tamaño de la retícula",
       "foundry-interface/settings": "AJUSTES",
       "foundry-interface/icons": "Iconos",
       "foundry-interface/smooth_icons": "Iconos suavizados"

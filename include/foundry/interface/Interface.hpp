@@ -72,6 +72,14 @@ namespace foundry::interface
             menusHidden = std::move(hidden);
         }
 
+        /// Provides the placement of the player's HUD.
+        ///
+        /// @return The placement owned by this interface.
+        HUDPlacement& GetHUD() noexcept
+        {
+            return hud;
+        }
+
         /// Provides a target for runtime overlays.
         ///
         /// @return The canvas owned by this interface.

@@ -148,18 +148,33 @@ namespace black
 
     static_assert(offsetof(HUDFrame, Height) == 0x0C);
 
+    /// The rectangle a HUD item draws, in its frame's pixels.
+    struct HUDRectangle
+    {
+        float X,    ///< Left edge.
+            Y,      ///< Top edge.
+            Width,  ///< Horizontal extent.
+            Height; ///< Vertical extent.
+    };
+
+    static_assert(sizeof(HUDRectangle) == 0x10);
+
     /// Drawing callback and frame of one HUD element.
     ///
-    /// @note A HUD item, as the items' draw at 0x21260 calls it: its frame, and its own draw.
+    /// @note A HUD item, as the items' draw at 0x21260 calls it: its frame, and its own draw. 0xC3520 takes one for a
+    ///       list, and gives a component the address of its rectangle rather than its own.
     struct HUDItem
     {
-        Padding<0x40> Unknown0;    ///< Unmapped bytes before Bounds.
-        GPointer<HUDFrame> Bounds; ///< Frame the draw callback uses.
+        GPointer<HUDItem> Next;         ///< Item drawn after it.
+        GPointer<HUDItem> Previous;     ///< Item drawn before it.
+        HUDRectangle Rectangle;         ///< Where it draws.
+        Padding<0x40 - 0x18> Unknown18; ///< Unmapped bytes before Bounds.
+        GPointer<HUDFrame> Bounds;      ///< Frame the draw callback uses.
         /// Its own draw; its signature is not known yet.
         GPointer<void> Draw;
     };
 
-    static_assert(offsetof(HUDItem, Bounds) == 0x40 && offsetof(HUDItem, Draw) == 0x44);
+    static_assert(offsetof(HUDItem, Rectangle) == 0x08 && offsetof(HUDItem, Bounds) == 0x40 && offsetof(HUDItem, Draw) == 0x44);
 
     /// Where one of the player HUD's anchors sits, X from 0 at the left to 1 at the right.
     struct HUDAnchor
@@ -172,14 +187,43 @@ namespace black
     /// PlayerHUD::Anchors.
     struct HUDComponent
     {
-        Padding<0x04> Unknown0;        ///< Unmapped bytes before Bounds.
+        GPointer<const void> Methods;  ///< Its virtual table: Reticle::Table for the reticle.
         GPointer<HUDFrame> Bounds;     ///< Frame positioned by this component.
         GPointer<HUDComponent> Next;   ///< Following component in the player's list.
         Padding<0x10 - 0x0C> UnknownC; ///< Unmapped bytes before Anchor.
         std::uint32_t Anchor;          ///< Index into PlayerHUD::Anchors.
     };
 
-    static_assert(offsetof(HUDComponent, Next) == 0x08 && offsetof(HUDComponent, Anchor) == 0x10);
+    static_assert(offsetof(HUDComponent, Next) == 0x08 && offsetof(HUDComponent, Anchor) == 0x10 && sizeof(HUDComponent) == 0x14);
+
+    /// The player's reticle: the HUD component drawing the dot at the middle of the screen.
+    ///
+    /// @note Made with the player's HUD (0x1308FE). Its update (0x139BF0) takes both items as the player first has a
+    ///       weapon (0x139C9C), and each frame sizes them around the middle, 8 by 8 pixels (0x2ADC98) by the weapon's
+    ///       own scale, and blends from the first to the second by the fraction at +0x2C.
+    struct Reticle
+    {
+        HUDComponent Component;         ///< What every component of the HUD starts with.
+        Padding<0x18 - 0x14> Unknown14; ///< Unmapped bytes before Rectangles.
+        /// The rectangles of the items that draw it, null before the player has a weapon.
+        std::array<GPointer<const HUDRectangle>, 2> Rectangles;
+        Padding<0x30 - 0x20> Unknown20; ///< Unmapped bytes to the end of Reticle.
+
+        /// The virtual table of the reticle, which no other component has.
+        FOUNDRY_API static GPointer<const void>::Resolved Table;
+
+        /// Tells its items from the HUD's others.
+        ///
+        /// @param item An item of the HUD's list.
+        /// @return Whether the reticle draws through it.
+        bool Draws(const HUDItem& item) const noexcept
+        {
+            const auto rectangle = GPointer<const HUDRectangle>::Of(&item.Rectangle);
+            return Rectangles[0] == rectangle || Rectangles[1] == rectangle;
+        }
+    };
+
+    static_assert(offsetof(Reticle, Rectangles) == 0x18 && sizeof(Reticle) == 0x30);
 
     /// A HUD's list of items.
     struct HUDList
@@ -211,6 +255,19 @@ namespace black
         static PlayerHUD* FromList(bjit::guest::Address list) noexcept
         {
             return bjit::guest::ToPointer<PlayerHUD>(list - static_cast<bjit::guest::Address>(offsetof(PlayerHUD, List)));
+        }
+
+        /// Finds the reticle among its components.
+        ///
+        /// @return The reticle in title memory, or null for a HUD without one.
+        const Reticle* GetReticle() const noexcept
+        {
+            GPointer<HUDComponent> component = Components;
+            while (component && component->Methods != Reticle::Table.GetPointer())
+            {
+                component = component->Next;
+            }
+            return component.As<const Reticle>().Get();
         }
 
         /// Reads the normalized reference point for one HUD position.

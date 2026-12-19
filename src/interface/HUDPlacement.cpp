@@ -16,9 +16,12 @@
 #include <bjit/guest/HostCall.hpp>
 #include <bjit/guest/Memory.hpp>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <numeric>
 #include <span>
 #include <utility>
 
@@ -49,6 +52,17 @@ namespace foundry::interface
         constexpr game::CodeSite PlayerList = { 0x0013C02A, "E8 ? ? ? ? 5E 8B E5 5D C3" };
         /// Address after PlayerList distinguishing the player from other HUDs.
         constexpr GAddress PlayerListReturn = { 0x0013C02F };
+
+        /// The player's HUD making the reticle.
+        ///
+        /// @note It gives the component its virtual table, black::Reticle::Table: mov [eax], 0x290F64; jmp; xor eax,
+        ///       eax; mov [ebp+0x10], eax.
+        constexpr game::CodeSite ReticleMade = { 0x001308FE, "C7 00 ? ? ? ? EB 02 33 C0 89 45 10" };
+        /// The reticle's update taking its items.
+        ///
+        /// @note The component in ESI, the first of its two rectangles at +0x18: mov ecx, 1; cmp edi, ecx; je; mov
+        ///       ebx, [0x2D12E4]; mov [esi+0x28], ecx; lea edi, [esi+0x18]; mov dword [esp+0x18], 2.
+        constexpr game::CodeSite ReticleItems = { 0x00139C86, "B9 01 00 00 00 3B F9 0F 84 ? ? ? ? 8B 1D ? ? ? ? 89 4E 28 8D 7E 18 C7 44 24 18 02 00 00 00" };
 
         /// The game's 4:3 HUD width as a fraction of the widescreen viewport.
         constexpr float WideNarrowing = (4.f / 3.f) / (16.f / 9.f);
@@ -142,6 +156,23 @@ namespace foundry::interface
             std::array<float, 4> Colour; ///< Red, green, blue and opacity used to detect covering fades.
         };
 
+        /// The reticle's size, which the options menu changes while the game runs.
+        std::atomic<std::int32_t> ReticlePercent = HUDPlacement::MostReticlePercent;
+
+        /// Moves a rectangle's corners towards its middle.
+        ///
+        /// @param corners Two opposite corners, changed in place.
+        /// @param scale New size as a share of the old.
+        void Shrink(std::span<Point, 2> corners, float scale) noexcept
+        {
+            for (std::size_t axis = 0; axis < 2; ++axis)
+            {
+                const float middle = std::midpoint(corners[0][axis], corners[1][axis]);
+                corners[0][axis] = std::lerp(middle, corners[0][axis], scale);
+                corners[1][axis] = std::lerp(middle, corners[1][axis], scale);
+            }
+        }
+
         /// Grace period for overlays after the player HUD last drew.
         constexpr std::chrono::milliseconds ShownFor = std::chrono::milliseconds(200);
 
@@ -165,10 +196,13 @@ namespace foundry::interface
             Logger::Warn("interface: HUD placement disabled: 2D drawing not found");
             return false;
         }
-        if (!game::Present(game::CodeSearch(*GetRunner().Machine), "the HUD's placement", Sites))
+        const game::CodeSearch search(*GetRunner().Machine);
+        if (!game::Present(search, "the HUD's placement", Sites))
         {
             return false;
         }
+        constexpr std::array ReticleSites = { ReticleMade, ReticleItems };
+        reticleFound = black::Reticle::Table && game::Present(search, "the reticle's size", ReticleSites);
         hooks.HookFunction(black::Draw2D::Begin, [this](bjit::guest::CallFrame& frame)
         {
             Begin(frame);
@@ -214,6 +248,16 @@ namespace foundry::interface
             DrawItem(context.GetRegister(bjit::guest::Register::EBX), context.GetRegister(bjit::guest::Register::ESP));
         });
         return true;
+    }
+
+    void HUDPlacement::SetReticlePercent(std::int32_t percent) noexcept
+    {
+        ReticlePercent.store(std::clamp(percent, LeastReticlePercent, MostReticlePercent), std::memory_order_relaxed);
+    }
+
+    std::int32_t HUDPlacement::GetReticlePercent() noexcept
+    {
+        return ReticlePercent.load(std::memory_order_relaxed);
     }
 
     bool HUDPlacement::IsPlaced(const Placement& active, float x) noexcept
@@ -319,6 +363,7 @@ namespace foundry::interface
         }
         frame.CallOriginal();
         playerList = previous;
+        reticle = false;
         if (list != 0)
         {
             DrawInterface(previous != 0);
@@ -345,6 +390,12 @@ namespace foundry::interface
             {
                 covered = true;
             }
+        }
+        reticle = false;
+        if (reticleFound && playerList != 0 && GetReticlePercent() != MostReticlePercent)
+        {
+            const black::Reticle* const drawn = black::PlayerHUD::FromList(playerList)->GetReticle();
+            reticle = drawn && drawn->Draws(item);
         }
         if (placement.Anchor < 0.f)
         {
@@ -386,7 +437,9 @@ namespace foundry::interface
         const BatchCall& call = *GPointer<const BatchCall>(frame.GetRegister(bjit::guest::Register::ESP));
         const bool place = active.Anchor >= 0.f && call.Offset;
         const bool sample = active.PixelSize < 1.f && (shape == Shape::Textured || (shape == Shape::Strip && call.Count == 4)) && call.UV;
-        if (call.Count == 0 || (!place && !sample))
+        const bool resize = reticle && shape == Shape::Textured;
+        const bool move = place || resize;
+        if (call.Count == 0 || (!move && !sample))
         {
             frame.CallOriginal();
             return;
@@ -400,11 +453,19 @@ namespace foundry::interface
         const std::span<Point> uv = sample ? std::span(call.UV.Get(), count) : std::span<Point>();
         // Nested batches save after the ones they are within.
         const std::size_t first = saved.size();
-        saved.reserve(first + uv.size() * 2 + (place ? count : 0));
+        saved.reserve(first + uv.size() * 2 + (move ? count * 2 : 0));
         for (const Point& pair : uv)
         {
             saved.push_back(pair[0]);
             saved.push_back(pair[1]);
+        }
+        if (move)
+        {
+            for (const Point& point : points)
+            {
+                saved.push_back(point[0]);
+                saved.push_back(point[1]);
+            }
         }
         if (sample && shape == Shape::Strip)
         {
@@ -421,12 +482,21 @@ namespace foundry::interface
                 }
             }
         }
+        // After its coordinates are inset for the game's own size, so that the smaller
+        // reticle shows the same part of its sprite.
+        if (resize)
+        {
+            const float scale = static_cast<float>(GetReticlePercent()) / static_cast<float>(MostReticlePercent);
+            for (std::size_t i = 0; i < count; i += 2)
+            {
+                Shrink(points.subspan(i).first<2>(), scale);
+            }
+        }
         if (place)
         {
             const float offset = (*call.Offset)[0];
             for (Point& point : points)
             {
-                saved.push_back(point[0]);
                 const float x = point[0] + offset;
                 if (IsPlaced(active, x))
                 {
@@ -442,11 +512,12 @@ namespace foundry::interface
                 pair = { saved[index], saved[index + 1] };
                 index += 2;
             }
-            if (place)
+            if (move)
             {
                 for (Point& point : points)
                 {
-                    point[0] = saved[index++];
+                    point = { saved[index], saved[index + 1] };
+                    index += 2;
                 }
             }
             saved.resize(first);
