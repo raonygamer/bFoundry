@@ -270,6 +270,10 @@ namespace black
     ///       loaded, stores it at [[ebx+0x258]+0xC]; the game's swap calls it first (0x1E88E5), as the
     ///       character's construction does for one the AI runs (0x1DA8B2).
     constinit GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<Character>>, std::uint64_t)>::Resolved Character::SetWeaponModel = { "Character::setWeaponModel", Stdcall, { 0x001C5CD0, "8B 44 24 04 8B 4C 24 08 8B D0 81" } };
+    /// @note mov al, [ecx+0x8E1]; cmp al, 3: the character's HealthPacks against HealthPackLimit.
+    constinit GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<Character>>)>::Resolved Character::TakeHealthPack = { "Character::takeHealthPack", Cdecl, { 0x001EA6B0, "8A 81 E1 08 00 00 3C 03 56 75" } };
+    /// @note sub esp, 8; the character in EAX, read as a health fraction (0x15BB0) before the mode at [esp+0x14].
+    constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Character>>, std::uint32_t)>::Resolved Character::UseHealthPack = { "Character::useHealthPack", Stdcall, { 0x001EA730, "83 EC 08 56 57 8B F8 8B CF E8" } };
 
     /// @note The mission update at 0x1F1298 reads the table before calling 0x1E7FF0.
     constinit decltype(MissionObjects::Current) MissionObjects::Current = { "MissionObjects::current", 0x002D45D0 };
@@ -550,6 +554,8 @@ namespace black
             &WeaponDatabase::Find,
             &Character::Place,
             &Character::SetWeaponModel,
+            &Character::TakeHealthPack,
+            &Character::UseHealthPack,
             &CharacterSpawn::Create,
             &AIBrain::Think,
             &AIBrain::Remember,

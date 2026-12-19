@@ -42,11 +42,42 @@ namespace black
 
     static_assert(sizeof(TargetRecord) == 0x60 && offsetof(TargetRecord, Visible) == 0x06 && offsetof(TargetRecord, Score) == 0x0C && offsetof(TargetRecord, Distance) == 0x18);
 
+    struct AIBrain;
+
     /// One of the ways a brain fires, which Behaviour points at while it fires so.
+    ///
+    /// @note The part the brain's behaviours share: each one's reset, its vtable's first entry, clears Aim
+    ///       (0x189D76 for the bursts, 0x189D3C for single shots).
     struct FiringBehaviour
     {
-        Padding<0x04> Unknown0; ///< Unmapped bytes to the end of FiringBehaviour.
+        Padding<0x48> Unknown0; ///< Unmapped bytes before Brain.
+        /// The brain it belongs to.
+        GPointer<AIBrain> Brain;
+        Padding<0x50 - 0x4C> Unknown4C; ///< Unmapped bytes before Aim.
+        /// Where it aims: the sniping behaviour's aiming sets it each frame it aims (0x1A27A5), and its frame
+        /// passes it on to 0x1A2E80 (0x1AC096).
+        Vector4 Aim;
+        Padding<0x70 - 0x60> Unknown60; ///< Unmapped bytes to the end of the shared part.
     };
+
+    static_assert(sizeof(FiringBehaviour) == 0x70 && offsetof(FiringBehaviour, Brain) == 0x48 && offsetof(FiringBehaviour, Aim) == 0x50);
+
+    /// How a brain snipes: it aims at its target, waits a moment and fires once.
+    ///
+    /// @note Its aiming (0x1A2610) aims a shot at the player at the player's feet, raised by 0.8 of the
+    ///       character's +0x2E0, its height as the aiming uses it, and by the shot's entry in the table at 0x2897C4,
+    ///       and up to 6 cm aside: 1.3 m lower for the opening shot, a warning at the player's feet, then within
+    ///       0.5 m above or below.
+    struct SnipingBehaviour
+    {
+        FiringBehaviour Common;         ///< The part every firing behaviour has.
+        Padding<0x88 - 0x70> Unknown70; ///< Unmapped bytes before Shot.
+        /// Which shot it aims, the table's index: its start of aiming counts 1 to 6 and round again, and sets 0,
+        /// the opening shot, when 10 s have passed since its last shot (0x1A25CC to 0x1A25F5).
+        std::uint8_t Shot;
+    };
+
+    static_assert(offsetof(SnipingBehaviour, Shot) == 0x88);
 
     /// The AI's brain for one character.
     struct AIBrain
@@ -66,15 +97,14 @@ namespace black
         std::array<TargetRecord, 3> Targets; ///< Candidates compared by ScoreTargets.
         /// The record in Targets it goes after, or below 0.
         std::int32_t Selected;
-        Padding<0x2D0 - 0x284> Unknown284; ///< Unmapped bytes before Bursts.
-        FiringBehaviour Bursts;            ///< Behaviour selected for bursts.
-        Padding<0x3A0 - 0x2D4> Unknown2D4; ///< Unmapped bytes before SingleShots.
-        FiringBehaviour SingleShots;       ///< Behaviour selected for individual shots.
-        Padding<0x410 - 0x3A4> Unknown3A4; ///< Unmapped bytes before Rocket.
-        FiringBehaviour Rocket;            ///< Behaviour selected for rocket attacks.
-        Padding<0x4A0 - 0x414> Unknown414; ///< Unmapped bytes before Sniping.
-        FiringBehaviour Sniping;           ///< Behaviour selected for sniping.
-        Padding<0x648 - 0x4A4> Unknown4A4; ///< Unmapped bytes before Behaviour.
+        Padding<0x2D0 - 0x284> Unknown284;                            ///< Unmapped bytes before Bursts.
+        FiringBehaviour Bursts;                                       ///< Behaviour selected for bursts.
+        Padding<0x3A0 - 0x2D0 - sizeof(FiringBehaviour)> Unknown340;  ///< Unmapped bytes before SingleShots.
+        FiringBehaviour SingleShots;                                  ///< Behaviour selected for individual shots.
+        FiringBehaviour Rocket;                                       ///< Behaviour selected for rocket attacks.
+        Padding<0x4A0 - 0x410 - sizeof(FiringBehaviour)> Unknown480;  ///< Unmapped bytes before Sniping.
+        SnipingBehaviour Sniping;                                     ///< Behaviour selected for sniping.
+        Padding<0x648 - 0x4A0 - sizeof(SnipingBehaviour)> Unknown52C; ///< Unmapped bytes before Behaviour.
         /// How it fires: one of the behaviours above, another of its own, which sweeps, or null while it holds
         /// its fire.
         GPointer<const FiringBehaviour> Behaviour;

@@ -207,7 +207,7 @@ namespace foundry::debug
         {
             return "rocket";
         }
-        if (behaviour == &brain.Sniping)
+        if (behaviour == &brain.Sniping.Common)
         {
             return "sniping";
         }

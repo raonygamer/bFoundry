@@ -42,6 +42,12 @@ namespace black
         static constexpr std::uint32_t Player = 2;
         /// LifeState's, while the character lives.
         static constexpr std::uint32_t Alive = 0;
+        /// HealthPacks' most: TakeHealthPack refuses a pack at this count (0x1EA6B6).
+        static constexpr std::uint8_t HealthPackLimit = 3;
+        /// UseHealthPack's mode for a pack from the pouch, as the player's use passes it (0x1ECDA7).
+        static constexpr std::uint32_t CarriedPack = 0;
+        /// UseHealthPack's mode for a small pack, used where it is picked up (0x1EAE16).
+        static constexpr std::uint32_t SmallPack = 1;
 
         Padding<0xA0> Unknown0; ///< Unmapped bytes before Position.
         /// Where its feet are, and a fourth word the placement keeps.
@@ -62,7 +68,9 @@ namespace black
         /// @note The view's magnification, which the zoom's update at 0x1BB2BA steps toward the weapon's.
         float Zoom;
         Padding<0x2F0 - 0x2A8> Unknown2A8; ///< Unmapped bytes before Health.
-        /// 100 for a new character the AI runs.
+        /// What it has left before it dies: 100 for a new character the AI runs, which the AI's spawn sets once it
+        /// made the character (0x1AF98E); the player's is the health fraction times 1200 on Easy and Normal, 750 on
+        /// Hard and Black Ops (0x13F10).
         float Health;
         Padding<0x324 - 0x2F4> Unknown2F4; ///< Unmapped bytes before Brain.
         /// The AI's, for a character it runs.
@@ -81,7 +89,10 @@ namespace black
         Padding<0x39C - 0x388> Unknown388; ///< Unmapped bytes before Group.
         /// Team used to reject friendly targets in AIBrain::Remember.
         std::uint32_t Group;
-        Padding<0x8F2 - 0x3A0> Unknown3A0; ///< Unmapped bytes before Invulnerable.
+        Padding<0x8E1 - 0x3A0> Unknown3A0; ///< Unmapped bytes before HealthPacks.
+        /// The health packs the player carries, up to HealthPackLimit.
+        std::uint8_t HealthPacks;
+        Padding<0x8F2 - 0x8E2> Unknown8E2; ///< Unmapped bytes before Invulnerable.
         /// While set, the player takes no damage.
         std::uint8_t Invulnerable;
 
@@ -96,10 +107,23 @@ namespace black
         /// @note (character in EBX, weapon's name hash): puts the model of the weapon named on the character,
         ///       where the level has it loaded; where it does not, leaves the model it had. Ret 8.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<Character>>, std::uint64_t)>::Resolved SetWeaponModel;
+        /// Puts a health pack the player picked up in its pouch.
+        ///
+        /// @note (character in ECX): at HealthPackLimit refuses it (0x1EA6B6) with the front end's message 0x35;
+        ///       otherwise counts it in HealthPacks, shows the count on the HUD's HealthPacks and returns true.
+        ///       The pickup's handler calls it for a carried pack (0x1EAE20). Plain ret.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<Character>>)>::Resolved TakeHealthPack;
+        /// Heals the player with a health pack.
+        ///
+        /// @note (character in EAX, mode): raises the health fraction f, the player's Health over its full health,
+        ///       to √(f + 0.5) for a CarriedPack and to √(f + 0.25) for a SmallPack, at most 1, through the
+        ///       fraction's setter (0x13F10). A CarriedPack does nothing at full health or with no HealthPacks;
+        ///       otherwise it plays the pack's sound, shows ReloadHealth and takes one from HealthPacks. Ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Character>>, std::uint32_t)>::Resolved UseHealthPack;
     };
 
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Weapon) == 0x29C && offsetof(Character, Zoom) == 0x2A4 && offsetof(Character, Health) == 0x2F0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
-    static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, Group) == 0x39C && offsetof(Character, Invulnerable) == 0x8F2);
+    static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, Group) == 0x39C && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2);
 }

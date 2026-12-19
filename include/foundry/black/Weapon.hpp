@@ -111,7 +111,12 @@ namespace black
         /// @note The seconds before the weapon may fire again, which the fire update at 0x1EEFD0 counts down by
         ///       the clock's step.
         float Wait;
-        Padding<0xE8 - 0xE0> UnknownE0;              ///< Unmapped bytes before Definition.
+        /// Seconds it has fired without a pause, which widens its shots' spread (FireModeData::HeatTime).
+        ///
+        /// @note The fire update adds the clock's step while State is 1 and clears it otherwise (0x1F0210).
+        float FiringTime;
+        /// What its shots' spread is multiplied by: 1 from its making (0x1C2857).
+        float SpreadScale;
         GPointer<const WeaponDefinition> Definition; ///< Database entry for the current instance.
         /// The weapon's sight, if it has one to aim down.
         GPointer<WeaponOptics> Optics;
@@ -144,7 +149,8 @@ namespace black
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, GPointer<Character>>, InRegister<bjit::guest::Register::EDX, GPointer<WeaponInstance>>, std::uint32_t)>::Resolved Initialize;
     };
 
-    static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC && offsetof(WeaponInstance, Definition) == 0xE8);
+    static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC && offsetof(WeaponInstance, FiringTime) == 0xE0);
+    static_assert(offsetof(WeaponInstance, SpreadScale) == 0xE4 && offsetof(WeaponInstance, Definition) == 0xE8);
     static_assert(offsetof(WeaponInstance, Optics) == 0xEC && offsetof(WeaponInstance, Owner) == 0xF0 && offsetof(WeaponInstance, Primary) == 0xF4);
     static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Stage) == 0x102);
     static_assert(offsetof(WeaponInstance, Aiming) == 0x105 && offsetof(WeaponInstance, ScopeReady) == 0x107);
@@ -217,6 +223,36 @@ namespace black
     static_assert(offsetof(AnimationController, Clip) == 0x54 && offsetof(AnimationController, Name) == 0x5C);
     static_assert(offsetof(AnimationController, Previous) == 0x90);
 
+    /// What a fire mode's shots do: how many pellets, how far they spread and reach, and how much they hurt.
+    ///
+    /// @note A shot that spreads leaves along its aim turned by an offset whose two components are each r² − 0.5,
+    ///       for r drawn in [0, 1), times Spread plus HeatSpread × min(1, FiringTime / HeatTime), times the weapon's
+    ///       SpreadScale, an offset of one turning it by a unit sideways per unit ahead (0x1CF0A9 to 0x1CF29E). The
+    ///       AI's shots always spread so; the player's first shot of a one-pellet weapon flies straight (0x1CF061).
+    struct FireModeData
+    {
+        /// Pellets a shot fires, each traced on its own (0x1DC8DF).
+        std::int32_t Pellets;
+        /// Ricochets a pellet may make (0x1DC608).
+        std::int32_t Ricochets;
+        float Spread;                  ///< The spread's base, from the first shot.
+        Padding<0x14 - 0x0C> UnknownC; ///< Unmapped bytes before Range.
+        /// How far a pellet reaches, in metres (0x1DBF60).
+        float Range;
+        /// The damage of a hit at the muzzle.
+        ///
+        /// @note A hit with the share s of Range still ahead does Damage × (Falloff + (1 − Falloff) × s) (0x1D8A73).
+        float Damage;
+        float Falloff;                  ///< The share of Damage a hit at the end of Range does.
+        Padding<0x28 - 0x20> Unknown20; ///< Unmapped bytes before HeatSpread.
+        float HeatSpread;               ///< The spread added once the weapon fired for HeatTime.
+        /// Seconds of firing without a pause after which HeatSpread is added whole; zero adds none.
+        float HeatTime;
+    };
+
+    static_assert(offsetof(FireModeData, Spread) == 0x08 && offsetof(FireModeData, Range) == 0x14 && offsetof(FireModeData, Damage) == 0x18);
+    static_assert(offsetof(FireModeData, Falloff) == 0x1C && offsetof(FireModeData, HeatSpread) == 0x28 && offsetof(FireModeData, HeatTime) == 0x2C);
+
     /// A weapon's discharge. The fire routine (0x1DBD50) hands it to the bullets it launches (0x1DB7B0) and the
     /// impacts it delays (0x1BAA40); a bullet keeps it until it lands, and the hit (0x1DB910) receives it again.
     struct Shot
@@ -225,6 +261,9 @@ namespace black
         /// The weapon that fired: the fire routine reads its number, optics and owner (0x1DBD61), and the hit its
         /// definition (0x1DB9A5).
         foundry::GPointer<const WeaponInstance> Weapon;
+        Padding<0x0C - 0x08> Unknown8; ///< Unmapped bytes before Data.
+        /// What its shots do (0x1DBF4F).
+        GPointer<const FireModeData> Data;
 
         /// Fires the weapon once: a bullet or a shotgun's pellets.
         ///
@@ -235,7 +274,31 @@ namespace black
         FOUNDRY_API static GFunction<void(foundry::GPointer<Shot>)>::Resolved Fire;
     };
 
-    static_assert(offsetof(Shot, Weapon) == 4);
+    static_assert(offsetof(Shot, Weapon) == 4 && offsetof(Shot, Data) == 0x0C);
+
+    /// A bullet's hit on a character: the arguments of the character's bullet handler, its vtable's +0x20, as the
+    /// hit (0x1D89E0) pushes them, the first at [EBP + 8] in the handler once it set its frame.
+    ///
+    /// @note The AI's shots reach the player's handler (0x1ED990) from the fire routine at once (0x1DC796), or
+    ///       from the delayed impacts' update (0x1E1778, through 0x1DBCEB) for a shot beyond 20 m. It hurts the
+    ///       player only while the shooter's brain allows (its +0x4D, which the firing behaviour's start clears for
+    ///       a blank burst, 0x1A2534), by Damage, whatever the part.
+    struct BulletHit
+    {
+        Padding<0x04> Unknown0; ///< The hit's record, ESI at the hit.
+        /// Which way the bullet flew, of unit length.
+        GPointer<const Vector4> Direction;
+        /// What the hit does, by the fire mode's Damage and Falloff.
+        float Damage;
+        /// The part of the character it hit, the record's byte at +0x2C.
+        std::uint32_t Part;
+        /// The number of the weapon that fired, WeaponInstance::ID widened with its sign.
+        std::int32_t Weapon;
+        /// The character that fired.
+        GPointer<Character> Shooter;
+    };
+
+    static_assert(offsetof(BulletHit, Direction) == 0x04 && offsetof(BulletHit, Damage) == 0x08 && offsetof(BulletHit, Weapon) == 0x10 && offsetof(BulletHit, Shooter) == 0x14);
 
     /// The fire routine's locals while it traces a pellet's path, from its stack pointer, which stays at the
     /// frame's base from the trace loop's head (0x1DC210) through its raycasts' join (0x1DC33A).
