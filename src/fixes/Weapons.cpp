@@ -167,7 +167,7 @@ namespace foundry::fixes
         bool InHand(const black::WeaponInstance& weapon)
         {
             const black::Character* owner = weapon.Owner ? weapon.Owner.Get() : nullptr;
-            return IsLocal(owner) && owner->Weapon.Get() == &weapon;
+            return IsLocal(owner) && owner->Carried.Weapon.Get() == &weapon;
         }
 
         /// Captures timing and optional local event data before forwarding the update.
@@ -263,7 +263,7 @@ namespace foundry::fixes
             {
                 return;
             }
-            const black::WeaponInstance* weapon = animation.Controller->Owner->Weapon ? animation.Controller->Owner->Weapon.Get() : nullptr;
+            const black::WeaponInstance* weapon = animation.Controller->Owner->Carried.Weapon.Get();
             if (weapon && weapon->State == 1 && !IsShot(animation.Controller->Name))
             {
                 IdleEarly.store(true, std::memory_order_relaxed);
@@ -307,7 +307,7 @@ namespace foundry::fixes
         {
             auto* weapon = bjit::guest::ToPointer<black::WeaponInstance>(context.GetRegister(bjit::guest::Register::ECX));
             const black::Character* owner = weapon->Owner ? weapon->Owner.Get() : nullptr;
-            const float old = owner ? owner->Zoom : 0.f;
+            const float old = owner ? owner->Carried.Zoom : 0.f;
             float& next = context.GetXMM(0).F32[0];
             if (!(old > 0.f))
             {

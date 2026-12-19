@@ -274,6 +274,20 @@ namespace black
     constinit GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<Character>>)>::Resolved Character::TakeHealthPack = { "Character::takeHealthPack", Cdecl, { 0x001EA6B0, "8A 81 E1 08 00 00 3C 03 56 75" } };
     /// @note sub esp, 8; the character in EAX, read as a health fraction (0x15BB0) before the mode at [esp+0x14].
     constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Character>>, std::uint32_t)>::Resolved Character::UseHealthPack = { "Character::useHealthPack", Stdcall, { 0x001EA730, "83 EC 08 56 57 8B F8 8B CF E8" } };
+    /// @note Constructs the character (0x1E03D0), sets Type to Player, then makes two empty slots (0x1E67F3 to
+    ///       0x1E6836).
+    constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Character>>, std::uint32_t)>::Resolved Character::SetUpPlayer = { "Character::setUpPlayer", Stdcall, { 0x001E6770, "53 56 57 8B F0 6A 01 8B DE E8" } };
+
+    /// @note Stores the count at [esi+0x42] and the allocation of four bytes a slot at [esi+0x20], each cleared.
+    constinit GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Inventory>>, InRegister<bjit::guest::Register::EAX, std::uint32_t>)>::Resolved Inventory::SetSlots = { "Inventory::setSlots", Cdecl, { 0x001C2650, "57 0F BE F8 88 46 42 C1 E7 02 B8" } };
+    /// @note Reads Busy at [eax+0x45], then the first two entries of [eax+0x20].
+    constinit GFunction<bool(InRegister<bjit::guest::Register::EAX, GPointer<Inventory>>, std::uint32_t)>::Resolved Inventory::CanTake = { "Inventory::canTake", Stdcall, { 0x001B5410, "8A 48 45 84 C9 53 75 2A 8B 40 20" } };
+    /// @note and esp, -16; sub esp, 0xA4; the inventory's update calls it at 0x1F07C2.
+    constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Inventory>>)>::Resolved Inventory::Take = { "Inventory::take", Cdecl, { 0x001E2920, "55 8B EC 83 E4 F0 81 EC A4 00 00 00 53 56 8B F0" } };
+    /// @note Called at 0x1EB834 with the loadout at the world's +0x3F0.
+    constinit GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<Loadout>>, InRegister<bjit::guest::Register::EAX, std::uint32_t>)>::Resolved Loadout::Save = { "Loadout::save", Cdecl, { 0x001C8D20, "55 8B EC 83 E4 F0 83 EC 18 8B 0D" } };
+    /// @note Clears Ammo at [esi+0x14] first; called at 0x1DECE0.
+    constinit GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Loadout>>, GPointer<const void>)>::Resolved Loadout::SetDefault = { "Loadout::setDefault", Stdcall, { 0x001B7800, "33 C0 89 46 14 89 46 18 89 46 1C" } };
 
     /// @note The mission update at 0x1F1298 reads the table before calling 0x1E7FF0.
     constinit decltype(MissionObjects::Current) MissionObjects::Current = { "MissionObjects::current", 0x002D45D0 };
@@ -294,12 +308,16 @@ namespace black
     constinit decltype(WeaponDatabase::Current) WeaponDatabase::Current = { "WeaponDatabase::current", 0x002D12D0 };
     /// @note Compares the two words at +0 and +4 of each 0x20-byte definition; or al, 0xFF where none.
     constinit GFunction<std::int8_t(InRegister<bjit::guest::Register::ECX, GPointer<WeaponDatabase>>, std::uint64_t)>::Resolved WeaponDatabase::Find = { "WeaponDatabase::find", Stdcall, { 0x00014090, "8B 11 53 55 56 0F" } };
+    /// @note Looks for a zero in the pool's occupancy at [edi+8], instances at [edi+4], 0x110 apart.
+    constinit GFunction<GPointer<WeaponInstance>(InRegister<bjit::guest::Register::EDI, GPointer<WeaponDatabase>>, GPointer<Character>, std::uint32_t, std::uint32_t)>::Resolved WeaponDatabase::Create = { "WeaponDatabase::create", Stdcall, { 0x001CEE10, "8B 4F 08 8A 11 53 8B 5C 24 08" } };
     /// @note Frees the fire modes at [ebx+0xF4] and [ebx+0xF8], then clears them and the owner at [ebx+0xF0]
     ///       (0x1C2AD6).
     constinit GFunction<bool(InRegister<bjit::guest::Register::EBX, GPointer<WeaponInstance>>)>::Resolved WeaponInstance::Release = { "WeaponInstance::release", Cdecl, { 0x001C2A30, "8B 93 F4 00 00 00 55" } };
     /// @note Stores the owner at [esi+0xF0] and the number at [esi], the definition at +0xE8 and its optics at
     ///       +0xEC (0x1C9FA9 to 0x1CA054).
     constinit GFunction<bool(InRegister<bjit::guest::Register::EAX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, GPointer<Character>>, InRegister<bjit::guest::Register::EDX, GPointer<WeaponInstance>>, std::uint32_t)>::Resolved WeaponInstance::Initialize = { "WeaponInstance::initialize", Stdcall, { 0x001C9FA0, "0F 57 C0 53 33 DB 56 8B" } };
+    /// @note Nothing calls it; its code is also inlined in the take (0x1E2AC2) and the respawn (0x1DF038).
+    constinit GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<WeaponInstance>>, InRegister<bjit::guest::Register::ECX, std::uint32_t>)>::Resolved WeaponInstance::SetRounds = { "WeaponInstance::setRounds", Cdecl, { 0x001BB0A0, "66 85 C9 8B 90 F4 00 00 00 66 89 4A 18 75 21 8B" } };
 
     /// @note Ret 4; the player's from 0x13C02A; calls each item's draw at 0x2139D.
     constinit GFunction<void(std::uint32_t)>::Resolved HUDList::Draw = { "HUDList::draw", Stdcall, { 0x000DA4B0, "53 55 56 57 8B F9 8B F0 E8 ? ? ? ? BB 40 00 00 00 33 ED" } };
@@ -554,11 +572,19 @@ namespace black
             &AnimationController::Update,
             &WeaponInstance::Release,
             &WeaponInstance::Initialize,
+            &WeaponInstance::SetRounds,
             &WeaponDatabase::Find,
+            &WeaponDatabase::Create,
             &Character::Place,
             &Character::SetWeaponModel,
             &Character::TakeHealthPack,
             &Character::UseHealthPack,
+            &Character::SetUpPlayer,
+            &Inventory::SetSlots,
+            &Inventory::CanTake,
+            &Inventory::Take,
+            &Loadout::Save,
+            &Loadout::SetDefault,
             &CharacterSpawn::Create,
             &AIBrain::Think,
             &AIBrain::Remember,

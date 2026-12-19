@@ -67,6 +67,12 @@ namespace black
         /// The number of the weapon whose name hashes to the one given, or -1; thiscall, the database in ECX, ret
         /// 8.
         FOUNDRY_API static GFunction<std::int8_t(InRegister<bjit::guest::Register::ECX, GPointer<WeaponDatabase>>, std::uint64_t)>::Resolved Find;
+        /// Makes a weapon for a character from the pool of instances.
+        ///
+        /// @note (database in EDI, owner, weapon's number, 0): takes the first free instance, whose search has no
+        ///       end where none is, and initializes it (WeaponInstance::Initialize). The player's weapon also counts
+        ///       as found in the mission's statistics (0x1CEE62). The caller puts it in a slot. Ret 0xC.
+        FOUNDRY_API static GFunction<GPointer<WeaponInstance>(InRegister<bjit::guest::Register::EDI, GPointer<WeaponDatabase>>, GPointer<Character>, std::uint32_t, std::uint32_t)>::Resolved Create;
 
         /// Reads the resolved database cell.
         ///
@@ -119,6 +125,11 @@ namespace black
         Padding<1> Unknown106;             ///< Unmapped bytes before ScopeReady.
         /// Whether the scope is up, ready to zoom.
         std::uint8_t ScopeReady;
+        std::uint8_t Suppressed;           ///< Whether the suppressor is fitted.
+        Padding<0x10B - 0x109> Unknown109; ///< Unmapped bytes before Empty.
+        /// Whether neither the weapon nor its owner has rounds for it left; SetRounds keeps it.
+        std::uint8_t Empty;
+        Padding<0x110 - 0x10C> Unknown10C; ///< Unmapped bytes to the end of WeaponInstance.
 
         /// Advances the game object's firing state.
         ///
@@ -135,6 +146,11 @@ namespace black
         ///       owner's, its fire modes from the pool, loaded as the weapon is given, as the weapons' pool does
         ///       (0x1CEE49) and the game's swap (0x1E8907). Ret 4.
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, GPointer<Character>>, InRegister<bjit::guest::Register::EDX, GPointer<WeaponInstance>>, std::uint32_t)>::Resolved Initialize;
+        /// Sets the rounds in the weapon.
+        ///
+        /// @note (instance in EAX, rounds in CX): sets Primary's Rounds, and Empty by whether they are zero and the
+        ///       owner's inventory has no ammunition of the weapon's kind. Plain ret.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<WeaponInstance>>, InRegister<bjit::guest::Register::ECX, std::uint32_t>)>::Resolved SetRounds;
     };
 
     static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC && offsetof(WeaponInstance, FiringTime) == 0xE0);
@@ -142,6 +158,7 @@ namespace black
     static_assert(offsetof(WeaponInstance, Optics) == 0xEC && offsetof(WeaponInstance, Owner) == 0xF0 && offsetof(WeaponInstance, Primary) == 0xF4);
     static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Stage) == 0x102);
     static_assert(offsetof(WeaponInstance, Aiming) == 0x105 && offsetof(WeaponInstance, ScopeReady) == 0x107);
+    static_assert(offsetof(WeaponInstance, Suppressed) == 0x108 && offsetof(WeaponInstance, Empty) == 0x10B && sizeof(WeaponInstance) == 0x110);
 
     /// First-person animation response to view movement.
     ///

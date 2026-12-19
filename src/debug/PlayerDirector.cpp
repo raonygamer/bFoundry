@@ -53,7 +53,7 @@ namespace foundry::debug
             character->Invulnerable = 0;
             protecting = false;
         }
-        black::WeaponInstance* const inHand = character->Weapon.Get();
+        black::WeaponInstance* const inHand = character->Carried.Weapon.Get();
         black::FireMode* const primary = inHand ? inHand->Primary.Get() : nullptr;
         if (!endlessAmmo || !primary)
         {

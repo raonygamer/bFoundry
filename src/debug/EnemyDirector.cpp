@@ -527,7 +527,7 @@ namespace foundry::debug
             return false;
         }
         const GPointer<black::Character> body = found->Body;
-        const GPointer<black::WeaponInstance> held = body->Weapon;
+        const GPointer<black::WeaponInstance> held = body->Carried.Weapon;
         black::CharacterAttachments* const attachments = body->Attachments.Get();
         if (!held || !attachments)
         {

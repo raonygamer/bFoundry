@@ -69,7 +69,7 @@ namespace black
         Padding<0x30 - sizeof(GameTimer)> Unknown24; ///< Unmapped bytes before Local.
         /// The player's character.
         Character Local;
-        Padding<0x49D0 - 0x30 - sizeof(Character)> Unknown924; ///< Remaining world objects.
+        Padding<0x49D0 - 0x30 - sizeof(Character)> Unknown930; ///< Remaining world objects.
         std::array<UnitSlot, 2> Slots;                         ///< Alternating area buffers.
         Padding<0x10> Unknown5AD0;                             ///< Streaming bookkeeping.
         std::int32_t LoadState;                                ///< 0x1EE73E marks the world ready with 0x1C.

@@ -1967,7 +1967,7 @@ namespace foundry::ui::debug
                     }, [index, weapon]
                     {
                         const black::AIBrain* const brain = EnemyDirector::Brain(index);
-                        const black::WeaponInstance* const held = brain ? brain->Body->Weapon.Get() : nullptr;
+                        const black::WeaponInstance* const held = brain ? brain->Body->Carried.Weapon.Get() : nullptr;
                         return std::string(held && held->ID == weapon ? "HELD" : "");
                     });
                 }
