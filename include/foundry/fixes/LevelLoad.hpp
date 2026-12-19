@@ -13,7 +13,9 @@ namespace foundry::fixes
     ///
     /// @param hooks Group retaining the installed hooks until teardown.
     /// @note BLACK takes one step a frame, most of which only start or check a file, so the display's rate set the
-    ///       length of a load. The release of the previous level keeps its pace: it counts frames until the GPU is
+    ///       length of a load. The sound streams take their turn between the steps too: the level's sound setup
+    ///       (0x155FE0) reads its files and the first part of each group of sounds one at a time through them, and
+    ///       waited three frames for each. The release of the previous level keeps its pace: it counts frames until the GPU is
     ///       done with its textures (0x13F0EC).
     FOUNDRY_API void LoadLevelsWithoutFrames(HookGroup& hooks);
 }

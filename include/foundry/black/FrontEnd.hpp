@@ -82,7 +82,9 @@ namespace black
         /// The device its waves are made on, which BLACK's waves at addresses of their own pass to Wave::Create
         /// (0x1413D9, 0x141B3E).
         GPointer<void> Device;
-        Padding<0xD3C8 - 0xD3A4> UnknownD3A4; ///< Unmapped bytes before Output.
+        Padding<0xD3C4 - 0xD3A4> UnknownD3A4; ///< Unmapped bytes before Streams.
+        /// The streams SoundStreams::Service works on, which the game passes it once a frame (0x150603).
+        GPointer<SoundStreams> Streams;
         GPointer<SoundOutput> Output;         ///< Link to the current player, empty before sound startup.
         Padding<0xD3E4 - 0xD3CC> UnknownD3CC; ///< Unmapped bytes before Arena.
         GPointer<SoundArena> Arena;           ///< The sound memory its waves play from (0x13EF60).
@@ -107,7 +109,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(SoundSystem, Device) == 0xD3A0 && offsetof(SoundSystem, Output) == 0xD3C8 && offsetof(SoundSystem, Arena) == 0xD3E4);
+    static_assert(offsetof(SoundSystem, Device) == 0xD3A0 && offsetof(SoundSystem, Streams) == 0xD3C4 && offsetof(SoundSystem, Output) == 0xD3C8 && offsetof(SoundSystem, Arena) == 0xD3E4);
 
     /// Decoder clock of a playing film.
     ///

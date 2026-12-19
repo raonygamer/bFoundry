@@ -2,6 +2,8 @@
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
+#include <foundry/black/Black.hpp>
+#include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 
 #include <chrono>
@@ -16,6 +18,16 @@ namespace foundry::fixes
         constexpr std::int32_t Loaded = 0x1C; ///< World::LoadState between loads.
         constexpr auto Budget = 12ms;         ///< Time a frame gives to the steps, leaving the loading screen above 60 frames a second.
         constexpr auto Pause = 50us;          ///< Wait between checks of a file still being read.
+
+        /// Posts and finishes the sound streams' reads, as the game does once a frame after the step.
+        void ServiceStreams()
+        {
+            const auto* system = black::SoundSystem::Get();
+            if (system && system->Streams && black::SoundStreams::Service)
+            {
+                black::SoundStreams::Service(system->Streams.GetAddress());
+            }
+        }
     }
 
     void LoadLevelsWithoutFrames(HookGroup& hooks)
@@ -29,6 +41,7 @@ namespace foundry::fixes
                 {
                     return false;
                 }
+                ServiceStreams();
                 std::this_thread::sleep_for(Pause);
             }
             return true;
