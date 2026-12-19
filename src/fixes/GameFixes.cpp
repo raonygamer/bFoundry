@@ -6,6 +6,7 @@
 #include <foundry/fixes/LevelLoad.hpp>
 #include <foundry/fixes/LoaderWait.hpp>
 #include <foundry/fixes/Physics.hpp>
+#include <foundry/fixes/PoolRelease.hpp>
 #include <foundry/fixes/ProfileMessages.hpp>
 #include <foundry/fixes/SoundCountdowns.hpp>
 #include <foundry/fixes/StreamSlots.hpp>
@@ -20,6 +21,7 @@ namespace foundry::fixes
         PostDiscJobsInOrder(hooks);
         ServiceStreamsInTurn(hooks);
         RunDiscJobsBackToBack(hooks);
+        EmptyPoolsAfterFrames(hooks);
         SkipLoaderWait(hooks);
         LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);
