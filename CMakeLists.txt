@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.309 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.310 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -425,7 +425,7 @@ foundry_add_mod(bFoundry
     UUID 7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd
     NAME bFoundry
     AUTHOR rydev
-    DESCRIPTION "Fixes what BLACK assumed of the console and loads mods."
+    DESCRIPTION "Runs the mod loader and adapts game timing, input and menus to the host."
     MANIFEST "${PROJECT_SOURCE_DIR}/mod.json.in"
     PACKAGE_DIR "${FOUNDRY_PACKAGE_DIR}"
     LIBRARY bFoundry

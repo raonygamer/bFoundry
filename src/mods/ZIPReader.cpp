@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <stdexcept>
 #include <string>
 
@@ -64,6 +65,15 @@ namespace foundry::mods
     {
         std::error_code error;
         const std::uintmax_t size = std::filesystem::file_size(archivePath, error);
+#ifdef __ANDROID__
+        // The picker stages non-seekable documents in this private cache.
+        // An open descriptor keeps the bytes alive until miniz finishes.
+        if (const char* cache = std::getenv("BRUNNER_PICKED_ARCHIVES"); cache && *cache && archivePath.parent_path() == cache && archivePath.filename().string().starts_with("selected-"))
+        {
+            std::error_code ignored;
+            std::filesystem::remove(archivePath, ignored);
+        }
+#endif
         archive->ZIP.m_pRead = &ZIPReader::Read;
         archive->ZIP.m_pIO_opaque = this;
         if (!file || error || !mz_zip_reader_init(&archive->ZIP, size, 0))

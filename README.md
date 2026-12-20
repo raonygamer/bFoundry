@@ -119,6 +119,8 @@ Run `doxygen Doxyfile` from this directory to check the API documentation. The r
 
 Android and Linux AArch64 builds use NEON for the packed physics passes and the ARM64 decoder from [Capstone](vendor/capstone) for the function browser. Initialize it with `git submodule update --init vendor/capstone` in this checkout. AMD64 builds use Zydis for both panes.
 
+On Android, **Mods → Import** opens the system picker for a trusted mod or pack. Restart after installation. Runtime updates use the media folder.
+
 Install a standalone runtime by extracting its trusted `.bmod` under `mods/bfoundry@<version>/` beside `mods/bundled/`. On Android, place the file directly in `Android/media/dev.raony.brunner/mods/`. A newer version takes precedence unless you pinned another version. Keep the bundled runtime for fallback.
 
 The runtime builds with bRunner, as its `packages/bFoundry` submodule, into `bundled/bfoundry@<version>` in the mods folder: `RUNNER_MODS_DIR`'s where it is set, as bRunner's builds set it to its `run/mods`, else `mods` beside bRunner's executable. Mods built with `foundry_add_mod` go to `<id>` in the same folder, and bRunner loads them from `RUNNER_MODS_DIR` too. A package carries a library for each system: a build leaves the other system's in place, so building for Linux and then for Windows into one folder, as bRunner's `tools/package-mods.sh` does, makes a whole package. On its own:

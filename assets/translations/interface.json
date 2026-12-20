@@ -1,7 +1,7 @@
 {
   "keys": {
-    "foundry-interface/fps_counter/help": "Show the game frame rate and, with frame generation, the total output rate. F2 toggles this setting.",
-    "foundry-interface/colour_blind_mode/help": "Adjust colours to make them easier to distinguish.",
+    "foundry-interface/fps_counter/help": "F2 toggles the FPS counter. Frame generation shows both rendered and displayed FPS.",
+    "foundry-interface/colour_blind_mode/help": "Adjust the palette for colour vision deficiency.",
     "foundry-interface/colour_blind_mode": "COLOUR BLIND MODE",
     "foundry-interface/pause_on_focus_loss": "PAUSE ON FOCUS LOSS",
     "foundry-interface/menu_animations": "MENU ANIMATIONS",

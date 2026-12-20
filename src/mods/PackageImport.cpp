@@ -201,6 +201,13 @@ namespace foundry::mods
                 continue;
             }
             const fs::path relative = zip.Path(index);
+#ifdef __ANDROID__
+            // A universal pack also carries desktop inference workers and DLLs.
+            if (relative != fs::path(*executable) && (relative.generic_string().starts_with("lib/linux/") || relative.generic_string().starts_with("lib/windows/")))
+            {
+                continue;
+            }
+#endif
             if (zip.IsDirectory(index))
             {
                 fs::create_directories(folder / relative);
@@ -208,6 +215,12 @@ namespace foundry::mods
             }
             library |= relative == fs::path(*executable);
             zip.Extract(index, folder / relative, remaining);
+#ifdef __ANDROID__
+            if (relative == fs::path(*executable))
+            {
+                fs::permissions(folder / relative, fs::perms::owner_read);
+            }
+#endif
         }
         if (!library)
         {
