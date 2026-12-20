@@ -1,4 +1,5 @@
 #include <foundry/mods/Manifest.hpp>
+#include <runner/ModLibrary.hpp>
 
 #include <foundry/platform/SharedLibrary.hpp>
 
@@ -185,7 +186,7 @@ namespace foundry::mods
                 {
                     // A file in the package's own folder.
                     const std::string name = file.is_string() ? file.get<std::string>() : std::string();
-                    if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
+                    if (!runner::IsModLibrary(system, name))
                     {
                         throw ManifestError(std::format("\"executables\" names no file in the package for {}", system));
                     }
@@ -269,7 +270,14 @@ namespace foundry::mods
 
     std::optional<std::string> Manifest::GetExecutable() const
     {
-        const auto found = Executables.find(std::string(platform::SharedLibrary::GetSystemName()));
+        const auto system = platform::SharedLibrary::GetSystemName();
+        auto found = Executables.find(std::string(system));
+        if ((system == "android" || system == "linux-aarch64") && found == Executables.end())
+        {
+            found = Executables.find("linux");
+            if (found != Executables.end() && !runner::IsModLibrary(system, found->second))
+                return std::nullopt;
+        }
         return found != Executables.end() ? std::optional(found->second) : std::nullopt;
     }
 }

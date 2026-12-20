@@ -6,12 +6,12 @@ bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mo
 
 - **Title-specific optimizations.** The runtime recognizes the game's mesh decoder, trigonometric and integer conversion routines, and display code. It reuses a completed gamma ramp only while the RGB gains, brightness, fade, guest x87 mode and output bytes still match. The game still compares the ramp with the active device state on every call. Use `--translation-rules=off` in bRunner to compare against the original routines.
 - **The game's fixes.** BLACK advances its world a thirtieth of a second each frame. The runtime [advances physics](docs/physics-timing.md) once per game frame, using elapsed time capped at one thirtieth of a second. It also scales debris, sounds, movement, weapon timing, menus, films and reload blur with the frame clock. It also skips a wait the loader adds for nothing, takes several load steps a frame and serves the sound streams between them, runs queued disc jobs without waiting for the display between them, empties a memory pool as soon as the frames that may use it are drawn, ends a profile message when its work is done, has the game write each disc job before flagging it, and has its sound streams' servicer and the disc thread's stream callbacks take turns. Its disc thread runs on a processor of its own here, and could otherwise run a job half-written or finish a stream's close while the servicer was checking it, which left a level's load, or its speech, waiting forever. Each fix checks the game's code where it changes it and is left out where the code differs, so both the USA and European releases are fixed. bRunner's `--console-timing` keeps the console's timing.
-- **Features, as settings ask.** A wider or narrower field of view, and skipping the intro films. Their settings are in `mods/data/bfoundry/settings.json`, which the runtime fills with the defaults it reads:
+- **Features, as settings ask.** A wider or narrower field of view, and skipping the intro films by default. Press Confirm to skip a mission cinematic even on the first playthrough. Their settings are in `mods/data/bfoundry/settings.json`, which the runtime fills with the defaults it reads:
 
   ```json
   {
       "display": { "fov": 70 },
-      "cinematics": { "skip_intros": false }
+      "cinematics": { "skip_intros": true }
   }
   ```
 
@@ -71,7 +71,7 @@ Its `mod.json.in` is the manifest with what the build fills in:
 }
 ```
 
-`executables` names the package's library for each system, as `{ "linux": "libExampleMod.so", "windows": "ExampleMod.dll" }`. The mod's code gets the same as definitions: `FOUNDRY_MOD_ID`, `FOUNDRY_MOD_UUID`, `FOUNDRY_MOD_NAME`, `FOUNDRY_MOD_AUTHOR`, `FOUNDRY_MOD_DESCRIPTION`, `FOUNDRY_MOD_VERSION` and `FOUNDRY_MOD_LIBRARY` as strings, and `FOUNDRY_MOD_VERSION_MAJOR`, `_MINOR`, `_PATCH` and `FOUNDRY_MOD_API_VERSION` as numbers. A build removes the libraries of earlier builds from the package.
+`executables` names the package's library for each system, as `{ "linux": "lib/linux/amd64/libExampleMod.so", "windows": "lib/windows/amd64/ExampleMod.dll", "android": "lib/android/aarch64/libExampleMod.so" }`. The mod's code gets the same as definitions: `FOUNDRY_MOD_ID`, `FOUNDRY_MOD_UUID`, `FOUNDRY_MOD_NAME`, `FOUNDRY_MOD_AUTHOR`, `FOUNDRY_MOD_DESCRIPTION`, `FOUNDRY_MOD_VERSION` and `FOUNDRY_MOD_LIBRARY` as strings, and `FOUNDRY_MOD_VERSION_MAJOR`, `_MINOR`, `_PATCH` and `FOUNDRY_MOD_API_VERSION` as numbers. A build leaves other platforms intact. Legacy manifests with single filenames still work. Android also accepts a flat Linux entry from an old ARM package.
 
 `api_version` is the mod ABI, `ModABIVersion` in [include/foundry/Mod.hpp](include/foundry/Mod.hpp): the library exports `FoundryQueryMod`, and its `Start` gets a `ModContext` with bRunner's `runner::Context`, the mod's `HookGroup`, and its view of the symbol table. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
 
@@ -118,6 +118,8 @@ A reloadable mod's `"activation"` says when it runs: `"always"`, the default, `"
 Run `doxygen Doxyfile` from this directory to check the API documentation. The reference opens at `out/docs/html/index.html`. Missing documentation and invalid references fail the check and appear in `out/docs/warnings.txt`.
 
 Android and Linux AArch64 builds use NEON for the packed physics passes and the ARM64 decoder from [Capstone](vendor/capstone) for the function browser. Initialize it with `git submodule update --init vendor/capstone` in this checkout. AMD64 builds use Zydis for both panes.
+
+Install a standalone runtime by extracting its trusted `.bmod` under `mods/bfoundry@<version>/` beside `mods/bundled/`. On Android, place the file directly in `Android/media/dev.raony.brunner/mods/`. A newer version takes precedence unless you pinned another version. Keep the bundled runtime for fallback.
 
 The runtime builds with bRunner, as its `packages/bFoundry` submodule, into `bundled/bfoundry@<version>` in the mods folder: `RUNNER_MODS_DIR`'s where it is set, as bRunner's builds set it to its `run/mods`, else `mods` beside bRunner's executable. Mods built with `foundry_add_mod` go to `<id>` in the same folder, and bRunner loads them from `RUNNER_MODS_DIR` too. A package carries a library for each system: a build leaves the other system's in place, so building for Linux and then for Windows into one folder, as bRunner's `tools/package-mods.sh` does, makes a whole package. On its own:
 

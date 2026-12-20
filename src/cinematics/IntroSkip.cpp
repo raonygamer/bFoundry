@@ -23,7 +23,7 @@ namespace foundry::cinematics
         /// Filename prefixes of the publisher logos and opening movie.
         constexpr std::array<std::string_view, 2> Intros = { "LO_", "02_" };
 
-        std::atomic<bool> Skipping = false; ///< Whether film updates should request a skip.
+        std::atomic<bool> Skipping = true; ///< Whether film updates should request a skip.
 
         /// Requests a button-style skip for an active intro, ignoring looping backgrounds.
         ///

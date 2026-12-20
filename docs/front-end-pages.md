@@ -41,7 +41,7 @@ Each nested page gets its own lifecycle within the parent movie slot. Identify a
 
 [LegalScene](../include/foundry/ui/screens/LegalScene.hpp) displays the localized legal notice for the original 90 frame intervals. LegalNoticeFinished exposes its next page. [FilmScene](../include/foundry/ui/screens/FilmScene.hpp) takes the five control movies. The game owns playback. FilmPagePreparing exposes the requested film index, empty for the mission film already selected by the game.
 
-The player sends FmvHasFinished to its current level. [PageSignal](../include/foundry/ui/PageEvents.hpp) forwards parameterless game notifications to the receiving native scene, excluding the ordinary movie lifecycle. A film page coalesces repeated end signals and emits FilmPageAction at the next available front end update. Its Finished flag distinguishes completion from a skip. Set Consumed to intercept an action. A handler that consumes completion must arrange its own route. A refused skip leaves the page listening for completion.
+The player sends FmvHasFinished to its current level. [PageSignal](../include/foundry/ui/PageEvents.hpp) forwards parameterless game notifications to the receiving native scene, excluding the ordinary movie lifecycle. A film page coalesces repeated end signals and emits FilmPageAction at the next available front end update. Its Finished flag distinguishes completion from a skip. Set Consumed to intercept an action. A handler that consumes completion must arrange its own route. Confirm requests a player skip even on the first visit to a mission. The page still waits for the player to finish before sending the completion command.
 
 ## Difficulty setting
 

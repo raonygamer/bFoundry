@@ -95,8 +95,7 @@ namespace foundry::ui::screens
             handled = finished;
             return;
         }
-        // TriggerFMVDone may refuse a skip in an unskippable scene. It must still
-        // receive the eventual completion, even after accepting the queued command.
+        // A skip only requests playback shutdown. FmvHasFinished still owns the transition.
         handled = Route(frontEnd, finished) && finished;
     }
 
@@ -112,7 +111,18 @@ namespace foundry::ui::screens
         case FilmPage::Introduction:
             return NativeOption::Queue(complete ? "StartMainMenu" : "StartMainMenuSkip");
         case FilmPage::Player:
-            return NativeOption::Queue("TriggerFMVDone", complete ? 1 : 0);
+            if (complete)
+            {
+                return NativeOption::Queue("TriggerFMVDone", 1);
+            }
+            // TriggerFMVDone(0) checks the replay flag at 0x112670. Ask
+            // the active player to stop without changing mission progress.
+            if (auto* state = black::FrontEndState::Get(); state && state->Films.State >= 2 && state->Films.State <= 0x1C)
+            {
+                state->Films.Skip = 1;
+                return true;
+            }
+            return false;
         case FilmPage::Credits:
             // Only OptionsMenuXbox is on disc, including when the credits finish naturally.
             return frontEnd.Open(OptionsMenuScene::Movie);

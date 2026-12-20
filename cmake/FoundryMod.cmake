@@ -19,7 +19,7 @@
 # FOUNDRY_MOD_LIBRARY as strings, and FOUNDRY_MOD_VERSION_MAJOR, _MINOR and _PATCH and
 # FOUNDRY_MOD_API_VERSION as numbers.
 #
-# Libraries in the package that are not the mod's, as those of an earlier build, are removed.
+# Multiple targets can share a package without overwriting libraries from other platforms.
 
 set(FOUNDRY_MOD_HEADER "${CMAKE_CURRENT_LIST_DIR}/../include/foundry/Mod.hpp")
 file(STRINGS "${FOUNDRY_MOD_HEADER}" FOUNDRY_MOD_ABI_LINE REGEX "ModABIVersion = [0-9]+;")
@@ -92,15 +92,27 @@ function(foundry_add_mod target)
         set(library "${linux}")
         set(prefix "lib")
     endif()
+    if(ANDROID)
+        set(libdir lib/android/aarch64)
+    elseif(WIN32)
+        set(libdir lib/windows/amd64)
+    elseif(BJIT_HOST_ARCHITECTURE STREQUAL "aarch64")
+        set(libdir lib/linux/aarch64)
+    else()
+        set(libdir lib/linux/amd64)
+    endif()
     set_target_properties(${target} PROPERTIES
         OUTPUT_NAME "${stem}"
         PREFIX "${prefix}"
-        LIBRARY_OUTPUT_DIRECTORY "$<1:${MOD_PACKAGE_DIR}>"
-        RUNTIME_OUTPUT_DIRECTORY "$<1:${MOD_PACKAGE_DIR}>"
+        LIBRARY_OUTPUT_DIRECTORY "$<1:${MOD_PACKAGE_DIR}/${libdir}>"
+        RUNTIME_OUTPUT_DIRECTORY "$<1:${MOD_PACKAGE_DIR}/${libdir}>"
     )
 
     set(MOD_API_VERSION "${FOUNDRY_MOD_API_VERSION}")
-    set(MOD_EXECUTABLES "{ \"linux\": \"${linux}\", \"windows\": \"${windows}\" }")
+    set(MOD_EXECUTABLES "{ \"linux\": \"lib/linux/amd64/${linux}\", \"windows\": \"lib/windows/amd64/${windows}\", \"android\": \"lib/android/aarch64/${linux}\" }")
+    if(libdir STREQUAL "lib/linux/aarch64")
+        string(JSON MOD_EXECUTABLES SET "${MOD_EXECUTABLES}" linux-aarch64 "\"lib/linux/aarch64/${linux}\"")
+    endif()
     # Escaped as JSON and C both take text, for the manifest and the definitions.
     foreach(field IN ITEMS NAME AUTHOR DESCRIPTION)
         string(REPLACE "\\" "\\\\" MOD_${field} "${MOD_${field}}")
@@ -120,14 +132,4 @@ function(foundry_add_mod target)
         "FOUNDRY_MOD_LIBRARY=\"${library}\""
     )
     configure_file("${MOD_MANIFEST}" "${MOD_PACKAGE_DIR}/mod.json" @ONLY)
-
-    # Libraries of earlier names go; the other system's, built into the same package by its
-    # own build, stays, as a package carries one for each system.
-    file(GLOB stale LIST_DIRECTORIES false "${MOD_PACKAGE_DIR}/*.so" "${MOD_PACKAGE_DIR}/*.dll")
-    foreach(file IN LISTS stale)
-        get_filename_component(name "${file}" NAME)
-        if(NOT name STREQUAL linux AND NOT name STREQUAL windows)
-            file(REMOVE "${file}")
-        endif()
-    endforeach()
 endfunction()

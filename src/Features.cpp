@@ -113,7 +113,7 @@ namespace foundry
         using interface::MenuTiming;
         using ui::options::OptionCommand;
         using ui::options::OptionRow;
-        cinematics::SetSkipIntros(settings.Flag("cinematics", "skip_intros", false));
+        cinematics::SetSkipIntros(settings.Flag("cinematics", "skip_intros", true));
         cinematics::SetFilmScale(static_cast<cinematics::FilmScale>(settings.Integer("cinematics", "fmv_scale", 0, 0, 1)));
         display::SetFieldOfView(static_cast<int>(settings.Integer("display", "fov", display::ConsoleFieldOfView, display::LeastFieldOfView, display::MostFieldOfView)));
         if (presenter)

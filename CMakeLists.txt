@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.308 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.309 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -430,6 +430,11 @@ foundry_add_mod(bFoundry
     PACKAGE_DIR "${FOUNDRY_PACKAGE_DIR}"
     LIBRARY bFoundry
 )
+configure_file(LICENSE "${FOUNDRY_PACKAGE_DIR}/LICENSE" COPYONLY)
+add_custom_command(TARGET bFoundry POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E tar cf "${CMAKE_BINARY_DIR}/bfoundry@${PROJECT_VERSION}.bmod"
+        --format=zip mod.json lib LICENSE assets licences
+    WORKING_DIRECTORY "${FOUNDRY_PACKAGE_DIR}" VERBATIM)
 if(MSVC)
     target_compile_options(bFoundry PRIVATE /W4 /permissive-)
 else()
