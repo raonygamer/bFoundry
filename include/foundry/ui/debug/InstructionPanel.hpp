@@ -120,7 +120,7 @@ namespace foundry::ui::debug
             Code,     ///< Disassembly and breakpoints.
             Data,     ///< Memory, blocks and extended registers.
             Counters, ///< Process and heap counters.
-            Functions ///< Guest functions and linked AMD64 output.
+            Functions ///< Guest functions and linked host output.
         };
 
         /// @return Desktop below the execution controls.

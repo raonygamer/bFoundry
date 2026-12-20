@@ -407,10 +407,11 @@ namespace foundry::ui::debug
             const auto colour = i == 5 ? Pink : White;
             text(name, box.GetCentre().X, 5, enabled ? colour : Dim, TextAlign::Centre);
         }
+        constexpr auto Host = foundry::debug::FunctionView::HostName;
         const std::array<std::string, 3> names = {
             std::format("LIST  {}", matches.size()),
             std::format("i386  {:08X}", entry),
-            current && current->Block ? std::format("AMD64  {:08X}", current->Block) : "AMD64  /  COLD",
+            current && current->Block ? std::format("{}  {:08X}", Host, current->Block) : std::format("{}  /  COLD", Host),
         };
         std::string hovered;
         for (std::size_t column = 0; column < 3; ++column)
@@ -419,7 +420,7 @@ namespace foundry::ui::debug
             const float titleX = layout.Compact ? size.X * static_cast<float>(column) / 3.f : body.X;
             auto title = std::string_view(names[column]);
             if (size.X < 610.f && column > 0)
-                title = column == 1 ? "i386" : "AMD64";
+                title = column == 1 ? "i386" : Host;
             text(title, titleX + 7, Header + 5, !layout.Compact || column == tab ? White : Dim);
             if (body.Width <= 0.f)
                 continue;
@@ -557,7 +558,7 @@ namespace foundry::ui::debug
             if (view->Limited)
                 footer = "Inspection limit reached. Choose a smaller region.";
             else
-                footer = std::format("{}  {} {} {} {}   {}{}", current->Bypass ? "ORIGINAL" : "DISPATCH", current->Debug ? "PROBES" : "", current->T1 ? "T1" : "", current->T2 ? "T2" : "", view->Indirect ? "/ INDIRECT JUMP" : "", current->Text, current->Block ? "" : "  /  EMIT for AMD64");
+                footer = std::format("{}  {} {} {} {}   {}{}", current->Bypass ? "ORIGINAL" : "DISPATCH", current->Debug ? "PROBES" : "", current->T1 ? "T1" : "", current->T2 ? "T2" : "", view->Indirect ? "/ INDIRECT JUMP" : "", current->Text, current->Block ? "" : std::format("  /  EMIT for {}", Host));
         }
         text(footer, 8, size.Y - Header + 6, confirm ? Pink : Gold);
     }

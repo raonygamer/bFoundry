@@ -39,7 +39,7 @@ namespace foundry::debug
                 const auto at = i * width + j;
                 if (i < before.size() && j < after.size() && before[i].Text == after[j].Text)
                 {
-                    lines.push_back({ "AMD64", ' ', after[j].Address, after[j].Text });
+                    lines.push_back({ FunctionView::HostName, ' ', after[j].Address, after[j].Text });
                     ++i;
                     ++j;
                 }
@@ -140,7 +140,7 @@ namespace foundry::debug
                 if (lines.empty())
                     continue;
                 for (const auto& host : after)
-                    lines.push_back({ "AMD64", ' ', host.Address, host.Text });
+                    lines.push_back({ FunctionView::HostName, ' ', host.Address, host.Text });
             }
             else
             {

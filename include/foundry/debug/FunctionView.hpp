@@ -15,13 +15,13 @@ namespace foundry::debug
     struct HostLine
     {
         std::uintptr_t Address; ///< Current host instruction address.
-        std::string Text;       ///< AMD64 Intel syntax.
+        std::string Text;       ///< Native mnemonic and operands.
     };
 
     /// One line of an instruction-aligned comparison.
     struct InstructionDelta
     {
-        std::string_view Stage; ///< Owner of the edit or AMD64 for unchanged lowering.
+        std::string_view Stage; ///< Owner of the edit or the host ISA for unchanged lowering.
         char Sign;              ///< Minus for a removed instruction, plus for an insertion, space for context.
         std::uintptr_t Host;    ///< Active host address, zero for guest and reference lines.
         std::string Text;       ///< Disassembled instruction.
@@ -84,13 +84,19 @@ namespace foundry::debug
         bool Limited = false;         ///< The walk reached its inspection budget.
         bool Indirect = false;        ///< An indirect jump has no statically known destination.
 
-    private:
+#if defined(__aarch64__)
+        static constexpr std::string_view HostName = "AArch64"; ///< Architecture displayed for translated instructions.
+#else
+        static constexpr std::string_view HostName = "AMD64"; ///< Architecture displayed for translated instructions.
+#endif
+
         /// @param block Translation whose bytes to decode.
         /// @param first First byte offset.
         /// @param end Exclusive end offset.
-        /// @return Corresponding AMD64 instructions.
+        /// @return Corresponding host instructions at their original addresses.
         static std::vector<HostLine> Disassemble(const bjit::guest::TranslationView& block, std::size_t first, std::size_t end);
 
+    private:
         /// Adds direct branch destinations to a work list and decodes fallthrough paths.
         /// @param index Loaded code and known entries.
         /// @param entry Selected start.

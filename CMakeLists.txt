@@ -123,6 +123,7 @@ add_library(bFoundry SHARED
     src/debug/FreeCamera.cpp
     src/debug/FunctionIndex.cpp
     src/debug/FunctionView.cpp
+    src/debug/${BJIT_HOST_ARCHITECTURE}/Disassembly.cpp
     src/debug/InstructionDiff.cpp
     src/debug/HeapUsage.cpp
     src/debug/FlatUnit.cpp
@@ -376,6 +377,22 @@ target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json 
 if(WIN32)
     target_link_libraries(bFoundry PRIVATE ws2_32)
 endif()
+if(BJIT_HOST_ARCHITECTURE STREQUAL "aarch64")
+    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/capstone/CMakeLists.txt")
+        message(FATAL_ERROR "Missing vendor/capstone. Run: git submodule update --init vendor/capstone")
+    endif()
+    block()
+        set(BUILD_SHARED_LIBS OFF)
+        set(BUILD_STATIC_LIBS ON)
+        set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+        set(CAPSTONE_ARCHITECTURE_DEFAULT OFF)
+        set(CAPSTONE_ARM64_SUPPORT ON)
+        add_subdirectory(vendor/capstone EXCLUDE_FROM_ALL SYSTEM)
+    endblock()
+    target_link_libraries(bFoundry PRIVATE capstone_static)
+    configure_file(vendor/capstone/LICENSE.TXT "${FOUNDRY_PACKAGE_DIR}/licences/Capstone.txt" COPYONLY)
+    configure_file(vendor/capstone/LICENSE_LLVM.TXT "${FOUNDRY_PACKAGE_DIR}/licences/Capstone-LLVM.txt" COPYONLY)
+endif()
 target_compile_definitions(bFoundry PRIVATE FOUNDRY_BUILDING)
 
 # What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.
@@ -424,6 +441,13 @@ if(UNIX AND NOT APPLE)
 endif()
 
 if(BRUNNER_BUILD_TESTS)
+    if(ANDROID)
+        # adb deploys the test executables and their shared libraries together.
+        add_link_options("$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:LINKER:-rpath,$ORIGIN>")
+    endif()
+    add_executable(bFoundryDisassemblyTests tests/DisassemblyTest.cpp)
+    target_link_libraries(bFoundryDisassemblyTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-disassembly COMMAND bFoundryDisassemblyTests)
     add_executable(bFoundryPhysicsTests tests/ConstraintSolverTest.cpp)
     target_link_libraries(bFoundryPhysicsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-physics COMMAND bFoundryPhysicsTests)

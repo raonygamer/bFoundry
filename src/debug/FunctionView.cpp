@@ -17,13 +17,13 @@ namespace foundry::debug
         /// One formatter reused for a complete disassembly.
         struct Decoder
         {
-            ZydisDecoder Instructions; ///< i386 or AMD64 decoder.
+            ZydisDecoder Instructions; ///< Guest i386 decoder.
             ZydisFormatter Formatter;  ///< Intel syntax formatter.
 
-            /// @param host Select AMD64 instead of the guest's i386.
-            explicit Decoder(bool host)
+            /// Prepares the guest decoder and formatter.
+            Decoder()
             {
-                ZydisDecoderInit(&Instructions, host ? ZYDIS_MACHINE_MODE_LONG_64 : ZYDIS_MACHINE_MODE_LEGACY_32, host ? ZYDIS_STACK_WIDTH_64 : ZYDIS_STACK_WIDTH_32);
+                ZydisDecoderInit(&Instructions, ZYDIS_MACHINE_MODE_LEGACY_32, ZYDIS_STACK_WIDTH_32);
                 ZydisFormatterInit(&Formatter, ZYDIS_FORMATTER_STYLE_INTEL);
             }
 
@@ -64,41 +64,21 @@ namespace foundry::debug
             case StackMerge:
                 return { "T2", std::format("Merge ESP {:08X}-{:08X}", change.First, change.Last) };
             case Stash:
-                return { "T2", "Keep store in XMM" };
+                return { "T2", "Keep store in a vector register" };
             case Reuse:
                 return { "T2", "Reuse unchanged XMM from stack store" };
             case Rebuild:
                 return { "T2", "Rebuild load from stored lanes" };
             case Convert:
-                return { "T2", "Convert in private XMM" };
+                return { "T2", "Convert in a scratch vector register" };
             }
             return {};
         }
     }
 
-    std::vector<HostLine> FunctionView::Disassemble(const bjit::guest::TranslationView& block, std::size_t first, std::size_t end)
-    {
-        static const Decoder Host(true);
-        std::vector<HostLine> result;
-        while (first < end && end <= block.Code.size())
-        {
-            ZydisDecodedInstruction instruction;
-            ZydisDecodedOperand operands[ZYDIS_MAX_OPERAND_COUNT];
-            const auto address = block.Host + first;
-            if (!ZYAN_SUCCESS(ZydisDecoderDecodeFull(&Host.Instructions, block.Code.data() + first, end - first, &instruction, operands)))
-            {
-                result.push_back({ address, std::format("db {:02X}", block.Code[first++]) });
-                continue;
-            }
-            result.push_back({ address, Host.Format(address, instruction, operands) });
-            first += instruction.length;
-        }
-        return result;
-    }
-
     void FunctionView::Walk(const FunctionIndex& index, Address entry)
     {
-        const Decoder guest(false);
+        const Decoder guest;
         std::vector<Address> pending = { entry };
         std::set<Address> seen;
         while (!pending.empty())
