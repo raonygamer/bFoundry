@@ -32,12 +32,12 @@ namespace foundry::translation
             return "ftol2";
         }
 
-        /// Checks the entry address, span and terminating conditional jump.
+        /// Checks the helper bytes and requests inlining at ARM64 direct calls.
         ///
         /// @param context Candidate instruction and its decoded block.
-        /// @return Instruction count or zero for another address or incomplete block.
+        /// @return Entry instruction count, an inline request, or zero for no match.
         std::uint32_t Match(const bjit::translate::RuleContext& context) const override;
-        /// Emits a truncating conversion and returns through the caller's original stack.
+        /// Truncates in the caller or returns from a separate helper entry.
         ///
         /// @note The compiled C callers do not rely on the outgoing flags or ECX.
         /// @param emitter Generator positioned at the matched sequence.

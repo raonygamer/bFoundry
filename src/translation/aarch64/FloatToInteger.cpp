@@ -8,7 +8,10 @@ namespace foundry::translation
         const auto value = emitter.TruncateFloat();
         a.mov(emitter.GetHostRegister(ZYDIS_REGISTER_EAX), value.w());
         a.lsr(emitter.GetHostRegister(ZYDIS_REGISTER_EDX).x(), value, 32);
-        emitter.ReturnFromFunction(0);
+        if (emitter.GetInstruction().Address == entry)
+        {
+            emitter.ReturnFromFunction(0);
+        }
         return true;
     }
 }
