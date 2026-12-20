@@ -16,6 +16,7 @@ namespace foundry::platform
         std::optional<int> GPUMHz;     ///< Current device clock in MHz.
         std::optional<float> Heat;     ///< Thermal pressure, where one means severe throttling.
         std::string_view Throttle;     ///< OS thermal severity, empty when unsupported.
+        std::optional<int> GPULimit;   ///< Current GPU clock ceiling in MHz.
 
         /// Reads available sensors on the performance worker at most once per second.
         /// @return Absent values for unsupported or inaccessible sensors.

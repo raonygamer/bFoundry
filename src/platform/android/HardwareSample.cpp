@@ -28,6 +28,8 @@ namespace foundry::platform
             sample.GPUBusy = value;
         if (std::ifstream("/sys/class/kgsl/kgsl-3d0/clock_mhz") >> value && value > 0)
             sample.GPUMHz = value;
+        if (std::ifstream("/sys/class/kgsl/kgsl-3d0/max_clock_mhz") >> value && value > 0)
+            sample.GPULimit = value;
         return sample;
     }
 }

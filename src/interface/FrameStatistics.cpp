@@ -109,7 +109,9 @@ namespace foundry::interface
         const auto& sensors = sample->Hardware;
         if (sensors.GPUBusy)
             std::format_to(std::back_inserter(rows[2]), "   {}%", *sensors.GPUBusy);
-        if (sensors.GPUMHz)
+        if (sensors.GPUMHz && sensors.GPULimit)
+            std::format_to(std::back_inserter(rows[2]), "  {}/{} MHz", *sensors.GPUMHz, *sensors.GPULimit);
+        else if (sensors.GPUMHz)
             std::format_to(std::back_inserter(rows[2]), "   {} MHz", *sensors.GPUMHz);
         if (sensors.CPUDegrees)
             std::format_to(std::back_inserter(rows[3]), "CPU   {} C   ", *sensors.CPUDegrees);
@@ -118,7 +120,7 @@ namespace foundry::interface
         if (sensors.Heat)
             std::format_to(std::back_inserter(rows[3]), "HEAT  {:.0f}%   ", *sensors.Heat * 100.f);
         if (!sensors.Throttle.empty())
-            std::format_to(std::back_inserter(rows[3]), "THROTTLE {}", sensors.Throttle);
+            std::format_to(std::back_inserter(rows[3]), "OS THROTTLE {}", sensors.Throttle);
     }
 
     void FrameStatistics::Draw(GameCanvas& canvas, text::NativeFont* font, std::string_view rate, float scale)

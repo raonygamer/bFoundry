@@ -49,6 +49,6 @@ int main()
         return 8;
     if (hardware.Heat && (!std::isfinite(*hardware.Heat) || *hardware.Heat < 0))
         return 9;
-    std::println("hardware: gpu={}%, clock={} MHz, thermal={}, throttle={}", hardware.GPUBusy.value_or(-1), hardware.GPUMHz.value_or(-1), hardware.Heat.value_or(-1), hardware.Throttle);
+    std::println("hardware: gpu={}%, clock={}/{} MHz, thermal={}, throttle={}", hardware.GPUBusy.value_or(-1), hardware.GPUMHz.value_or(-1), hardware.GPULimit.value_or(-1), hardware.Heat.value_or(-1), hardware.Throttle);
     return 0;
 }
