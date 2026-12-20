@@ -2,6 +2,12 @@
 
 F2 toggles **Display → FPS Counter** and saves the choice. The top-left number is the game frame rate. With frame generation, the number in parentheses includes the additional frames presented.
 
+**Interface → FPS Counter Size** scales both displays from 0.5× to 3×. F3 toggles **Interface → Frame Statistics** without changing the F2 setting. The menu also works with touch and a controller.
+
+The graph shows the last 120 title frame intervals in milliseconds, newest on the right. P95 is the 95th percentile over the visible samples. The axis expands for slower scenes. Amber bars exceed the 60 Hz frame budget by more than 5%. Red bars exceed the graph range. Generated frames count toward FG only.
+
+CPU shows how many cores bRunner used on average. TITLE shows the title thread’s share of one core. GPU time comes from completed Vulkan frames, smoothed over recent samples. Where available, the GPU percentage and clock are device-wide readings. Linux can report CPU and GPU temperatures in Celsius. Android HEAT measures thermal pressure relative to the severe throttling threshold (100%). THROTTLE is Android’s reported thermal state. Unsupported sensors are omitted.
+
 F7 switches between gameplay and an interactive workspace. Use the launcher to open a tool or bring one forward. You can leave as many tools open as you need. The game continues running unless you stop it with the instruction debugger.
 
 - Drag a title bar to move a window. Drop it on an edge or corner to dock. Drag the title away to undock. Drag the lower right grip to resize. MAX fills the desktop and FREE restores the floating size.

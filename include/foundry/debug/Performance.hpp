@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/debug/HeapUsage.hpp>
+#include <foundry/platform/HardwareSample.hpp>
 
 #include <chrono>
 #include <condition_variable>
@@ -36,6 +37,7 @@ namespace foundry::debug
     {
         std::vector<PerformancePoint> History; ///< Up to thirty seconds, newest last.
         std::vector<ThreadUsage> Threads;      ///< Named roles first, followed by workers in load order.
+        platform::HardwareSample Hardware;     ///< Latest slow sensor readings.
     };
 
     /// Samples on demand on an independent host thread, even while the guest is parked.

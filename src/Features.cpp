@@ -137,6 +137,8 @@ namespace foundry
         SetSpeakerMode(static_cast<runner::SpeakerMode>(settings.Integer("audio", "audio_output", 0, 0, static_cast<std::int64_t>(runner::SpeakerMode::Mono))));
         colourVision.SetMode(static_cast<std::int32_t>(settings.Integer("interface", "colour_blind", ColourVision::Off, ColourVision::Off, ColourVision::ModeCount - 1)));
         FrameCounter::SetShown(settings.Flag("interface", "fps_counter", false));
+        FrameCounter::SetScale(static_cast<int>(settings.Integer("interface", "fps_scale", 100, FrameCounter::MinimumScale, FrameCounter::MaximumScale)));
+        FrameCounter::SetDetailed(settings.Flag("interface", "frame_statistics", false));
         HUDPlacement::SetReticlePercent(static_cast<std::int32_t>(settings.Integer("interface", "reticle_size", HUDPlacement::MostReticlePercent, HUDPlacement::LeastReticlePercent, HUDPlacement::MostReticlePercent)));
         if (input)
         {
@@ -247,9 +249,28 @@ namespace foundry
                 settings.SetFlag("interface", "fps_counter", shown);
             };
             displayPage->Add(OptionRow::Toggle("foundry-interface/fps_counter", &FrameCounter::IsShown, setCounter), 14);
+            const auto interfacePage = shared(pages::Interface);
+            interfacePage->Add(OptionRow::Custom("foundry-interface/fps_scale", []
+            {
+                return std::format("{:g}X", static_cast<float>(FrameCounter::GetScale()) / 100.f);
+            }, [this](int direction)
+            {
+                const int size = FrameCounter::GetScale();
+                constexpr int Step = 25;
+                FrameCounter::SetScale(direction > 0 ? (size / Step + 1) * Step : (size - 1) / Step * Step);
+                settings.SetInteger("interface", "fps_scale", FrameCounter::GetScale());
+                return size != FrameCounter::GetScale();
+            }, nullptr),
+                               6);
+            const auto setDetailed = [this](bool enabled)
+            {
+                FrameCounter::SetDetailed(enabled);
+                settings.SetFlag("interface", "frame_statistics", enabled);
+            };
+            interfacePage->Add(OptionRow::Toggle("foundry-interface/frame_statistics", &FrameCounter::IsDetailed, setDetailed), 7);
             if (input)
             {
-                frameEnd.Add("the frame counter shortcut", [input, setCounter, save, held = false]() mutable
+                frameEnd.Add("the frame counter shortcuts", [input, setCounter, setDetailed, save, held = false, detailsHeld = false]() mutable
                 {
                     const bool down = input->IsKeyHeld(input::keys::F2);
                     if (down && !held)
@@ -258,6 +279,13 @@ namespace foundry
                         save();
                     }
                     held = down;
+                    const bool details = input->IsKeyHeld(input::keys::F3);
+                    if (details && !detailsHeld)
+                    {
+                        setDetailed(!FrameCounter::IsDetailed());
+                        save();
+                    }
+                    detailsHeld = details;
                 });
             }
         }

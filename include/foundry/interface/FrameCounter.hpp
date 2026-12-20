@@ -23,6 +23,7 @@ namespace foundry::ui
 namespace foundry::interface
 {
     class GameCanvas;
+    class FrameStatistics;
 
     /// Draws the presentation rate at the top left after scenes, in a separate canvas pass.
     ///
@@ -69,11 +70,23 @@ namespace foundry::interface
         /// @return True when the counter is requested, even without a presentation.
         static bool IsShown() noexcept;
 
+        static constexpr int MinimumScale = 50;  ///< Smallest readout, in percent.
+        static constexpr int MaximumScale = 300; ///< Largest readout, in percent.
+        /// @param percent Size relative to the original counter, clamped to the supported range.
+        static void SetScale(int percent) noexcept;
+        /// @return Shared counter and graph scale in percent.
+        static int GetScale() noexcept;
+        /// @param enabled Show timings independently of compact counter visibility.
+        static void SetDetailed(bool enabled) noexcept;
+        /// @return Whether the frame history and hardware counters are visible.
+        static bool IsDetailed() noexcept;
+
     private:
         /// Formats the rate only when the rounded value changes and skips unavailable canvas passes.
         ///
         /// @param font Borrowed developer font or null for the game font.
-        void Draw(text::NativeFont* font);
+        /// @param details History when the expanded view is enabled, otherwise null.
+        void Draw(text::NativeFont* font, FrameStatistics* details);
 
         runner::Presentation* presentation; ///< Borrowed source of the measured host frame rate.
         GameCanvas* canvas = nullptr;       ///< Target borrowed on installation.

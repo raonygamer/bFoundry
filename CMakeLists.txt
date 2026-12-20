@@ -215,6 +215,7 @@ add_library(bFoundry SHARED
     src/interface/ColourVision.cpp
     src/interface/ControlSurface.cpp
     src/interface/FrameCounter.cpp
+    src/interface/FrameStatistics.cpp
     src/interface/GameCanvas.cpp
     src/interface/Interface.cpp
     src/interface/MenuRails.cpp
@@ -371,6 +372,12 @@ else()
     set(FOUNDRY_PLATFORM posix)
 endif()
 target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/LocalSocket.cpp src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SharedLibrary.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
+if(ANDROID)
+    target_sources(bFoundry PRIVATE src/platform/android/HardwareSample.cpp)
+    target_link_libraries(bFoundry PRIVATE android)
+else()
+    target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/HardwareSample.cpp)
+endif()
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
@@ -450,6 +457,9 @@ if(BRUNNER_BUILD_TESTS)
         # adb deploys the test executables and their shared libraries together.
         add_link_options("$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:LINKER:-rpath,$ORIGIN>")
     endif()
+    add_executable(bFoundryFrameHistoryTests tests/FrameHistoryTest.cpp)
+    target_link_libraries(bFoundryFrameHistoryTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-frame-history COMMAND bFoundryFrameHistoryTests)
     add_executable(bFoundryDisassemblyTests tests/DisassemblyTest.cpp)
     target_link_libraries(bFoundryDisassemblyTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-disassembly COMMAND bFoundryDisassemblyTests)

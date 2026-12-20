@@ -109,6 +109,8 @@ namespace foundry::debug
     {
         runner::platform::NameThisThread("Debug counters");
         platform::ProcessUsage previous;
+        platform::HardwareSample hardware;
+        std::chrono::steady_clock::time_point nextReading = {};
         std::vector<PerformancePoint> history;
         while (!stop.stop_requested())
         {
@@ -127,6 +129,12 @@ namespace foundry::debug
                 return current.Time - point.Time >= 30s;
             });
             history.push_back({ current.Time, std::nullopt, current.Resident, HeapUsage::Read(machine) });
+            if (current.Time >= nextReading)
+            {
+                hardware = platform::HardwareSample::Read();
+                nextReading = std::chrono::steady_clock::now() + 1s;
+            }
+            sample->Hardware = hardware;
             sample->History = history;
             Calculate(current, previous, *sample);
             history.back() = sample->History.back();
