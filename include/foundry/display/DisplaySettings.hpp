@@ -26,7 +26,7 @@ namespace foundry::ui::options
 namespace foundry::display
 {
     /// Applies MONITOR preferences to bRunner and the game. Display, mode and resolution wait for APPLY. Render
-    /// and UI scale, sync, HDR highlight expansion, frame rate and brightness change immediately.
+    /// and UI scale, colour depth, sync, HDR highlight expansion, frame rate and brightness change immediately.
     ///
     /// @note Access on the title thread. This object must outlive the page's callbacks.
     class FOUNDRY_API DisplaySettings
@@ -157,6 +157,10 @@ namespace foundry::display
         ///
         /// @param on Whether to wait for vertical blank.
         void SetVerticalSync(bool on);
+        /// Requests a title colour format and saves the choice for the next launch.
+        ///
+        /// @param enabled Prefer 16 bits per colour channel on capable devices.
+        void SetDeepColor(bool enabled);
         /// Describes both HDR support and the user's preference.
         ///
         /// @return Localization key for unsupported, on or off.
@@ -187,6 +191,8 @@ namespace foundry::display
         Placement pending;                         ///< Choices awaiting APPLY.
         std::uint32_t frameLimit = RefreshRate;    ///< Active frame cap or the refresh, GPU budget or unlimited value.
         bool verticalSync = true;                  ///< Requested synchronization with the display.
+        bool supportsDeepColor = false;            ///< Whether the runner offers 16-bit colour targets.
+        bool deepColor = true;                     ///< Preferred title colour precision, independent of HDR output.
         bool hdr = true;                           ///< Preference retained even on displays without HDR.
         std::int32_t uiPercent = DefaultUIPercent; ///< Canvas scale stored in percentage points.
         std::function<void(float)> uiScaleChanged; ///< Optional observer receiving the normalized scale.

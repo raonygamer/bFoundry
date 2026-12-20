@@ -1,8 +1,11 @@
 #include <foundry/display/DisplaySettings.hpp>
 
+#include <foundry/Runner.hpp>
 #include <foundry/display/GameBrightness.hpp>
 #include <foundry/settings/Settings.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
+#include <runner/nv2a/GPU.hpp>
+#include <runner/render/Renderer.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -57,6 +60,11 @@ namespace foundry::display
         uiPercent = static_cast<std::int32_t>(settings.Integer(Section, "ui_percent", DefaultUIPercent, LeastUIPercent, MostUIPercent));
         frameLimit = static_cast<std::uint32_t>(settings.Integer(Section, "fps_cap", RefreshRate, 0, std::numeric_limits<std::int32_t>::max()));
         verticalSync = settings.Flag(Section, "vsync", true);
+        const auto& host = GetRunner();
+        supportsDeepColor = host.GPU && host.Renderer && host.Renderer->GetCapabilities().TitleColor == runner::render::Format::RGBA16;
+        deepColor = settings.Integer(Section, "color_depth", 16, 8, 16) != 8;
+        if (supportsDeepColor)
+            host.GPU->SetDeepColor(deepColor);
         hdr = settings.Flag(Section, "hdr_output", true);
         ApplyFrameLimit();
         presentation.SetVerticalSync(verticalSync);
@@ -127,6 +135,18 @@ namespace foundry::display
             SetUIPercent(percent);
         }),
                     7);
+        auto depth = OptionRow::Choice("foundry-display/color_depth", { "8 BIT", "16 BIT" }, [this]
+        {
+            return supportsDeepColor && deepColor ? 1 : 0;
+        }, [this](std::int32_t index)
+        {
+            SetDeepColor(index == 1);
+        });
+        depth.SetAvailable([this]
+        {
+            return supportsDeepColor;
+        });
+        monitor.Add(std::move(depth), 10);
         monitor.Add(OptionRow::Toggle("foundry-display/vertical_sync", [this]
         {
             return verticalSync;
@@ -329,6 +349,14 @@ namespace foundry::display
         return true;
     }
 
+    void DisplaySettings::SetDeepColor(bool enabled)
+    {
+        deepColor = enabled;
+        if (supportsDeepColor)
+            GetRunner().GPU->SetDeepColor(enabled);
+        settings.SetInteger(Section, "color_depth", enabled ? 16 : 8);
+    }
+
     std::string DisplaySettings::GetHDRLabel() const
     {
         if (!presentation.IsHDRAvailable())
@@ -378,6 +406,7 @@ namespace foundry::display
         ApplyFrameLimit();
         settings.SetInteger(Section, "fps_cap", frameLimit);
         SetVerticalSync(true);
+        SetDeepColor(true);
         hdr = true;
         presentation.SetHDROutput(hdr, runner::HDRGrading::ExpandHighlights);
         settings.SetFlag(Section, "hdr_output", hdr);
