@@ -72,13 +72,13 @@ endif()
 # How mods are packaged: foundry_add_mod, which mods built against the runtime use too.
 include("${PROJECT_SOURCE_DIR}/cmake/FoundryMod.cmake")
 
-# The package: mod.json and the library, in a folder of its own in the mods folder's
-# bundled folder: RUNNER_MODS_DIR's where it is set, else beside bRunner's executable where
-# it is built with bRunner. See foundry_mods_dir.
+# The package: mod.json and the library, in a folder named by its id and version in the mods
+# folder's bundled folder: RUNNER_MODS_DIR's where it is set, else beside bRunner's
+# executable where it is built with bRunner. See foundry_mods_dir.
 # Followed at each configure; -DFOUNDRY_PACKAGE_DIR puts it elsewhere.
 if(NOT FOUNDRY_PACKAGE_DIR)
     foundry_mods_dir(FOUNDRY_MODS_DIR)
-    set(FOUNDRY_PACKAGE_DIR "${FOUNDRY_MODS_DIR}/bundled/bfoundry")
+    set(FOUNDRY_PACKAGE_DIR "${FOUNDRY_MODS_DIR}/bundled/bfoundry@${PROJECT_VERSION}")
 endif()
 # The translations, which the runtime reads from its package; copied again as they change.
 file(GLOB FOUNDRY_RUNTIME_TRANSLATIONS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/translations/*.json")

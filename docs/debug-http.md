@@ -199,7 +199,7 @@ Version 3 records whether the joint limits used finite angles in `finite_rotatio
 
 ### Replay a capture offline
 
-Build the optional `bPhysics` target from a configured bRunner checkout. On Linux, run the tool from the build tree so it can find the matching runtime. On Windows include the build's `mods/bundled/bfoundry` directory on the command's DLL search path. The tool uses the runtime's solver without launching the game.
+Build the optional `bPhysics` target from a configured bRunner checkout. On Linux, run the tool from the build tree so it can find the matching runtime. On Windows include the build's `mods/bundled/bfoundry@<version>` directory on the command's DLL search path. The tool uses the runtime's solver without launching the game.
 
 ```sh
 cmake --build out/build/linux-release --target bPhysics
