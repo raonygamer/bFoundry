@@ -2,11 +2,6 @@
 
 #include <foundry/Export.hpp>
 
-#include <array>
-#include <cstdint>
-#include <string>
-#include <string_view>
-
 namespace foundry::ui
 {
     class FrameEnd;
@@ -20,7 +15,6 @@ namespace foundry::i18n
 namespace foundry::input
 {
     class Controls;
-    struct TriggerGauge;
 }
 
 namespace foundry::interface
@@ -29,9 +23,7 @@ namespace foundry::interface
     class HUDPlacement;
     class PromptAtlas;
 
-    /// The controls beside the player's HUD, while it shows and no menu does: the buttons of the main actions, as
-    /// the key bound or the controller's own button, and the adaptive triggers' travel, resistance and where they
-    /// fire. Drawn in a 2D pass of its own once the scene is drawn. On the title's thread.
+    /// Keeps the non-interactive controls scene on the stack only during gameplay.
     class FOUNDRY_API ControlSurface
     {
     public:
@@ -48,7 +40,7 @@ namespace foundry::interface
         {
         }
 
-        /// Registers a pass after scene drawing when the HUD is visible and no menu is open.
+        /// Registers the visibility check before the scene stack draws.
         ///
         /// @param frameEnd Dispatcher whose callbacks must finish before destruction.
         /// @return False if the canvas is unavailable or registration fails.
@@ -65,33 +57,12 @@ namespace foundry::interface
             captions = labelCaptions;
         }
 
+        /// @param enabled Whether gameplay should show mapped actions and trigger travel.
+        static void SetEnabled(bool enabled) noexcept;
+        /// @return The saved preference, independent of current menu and HUD visibility.
+        static bool IsEnabled() noexcept;
+
     private:
-        /// Normalized red, green, blue and opacity components.
-        using Colour = std::array<float, 4>;
-
-        /// Draws active bindings from the bottom up and adds paired trigger gauges for a controller.
-        void Draw();
-        /// Draws resistance, travel and any actuation threshold for one trigger.
-        ///
-        /// @param gauge Current trigger reading and effect profile.
-        /// @param x Left edge of the track.
-        /// @param y Baseline of the travel bar.
-        /// @param scale Layout units expressed in canvas units.
-        void Track(const input::TriggerGauge& gauge, float x, float y, float scale);
-        /// Draws the mapped icon or key name and centres its action label alongside it.
-        ///
-        /// @param action Valid action index in the gamepad layout.
-        /// @param x Left edge of the icon.
-        /// @param y Upper edge of the icon.
-        /// @param scale Layout units expressed in canvas units.
-        /// @param keyboard Use keyboard bindings when true.
-        void Hint(std::int32_t action, float x, float y, float scale, bool keyboard);
-        /// Looks up a localized action caption.
-        ///
-        /// @param action Valid action index in the gamepad layout.
-        /// @return Translated label, or the built-in text without a caption provider.
-        std::string Label(std::int32_t action) const;
-
         GameCanvas& canvas;                       ///< Target borrowed for the overlay pass.
         const PromptAtlas& atlas;                 ///< Artwork shared with text and menu prompts.
         const HUDPlacement& hud;                  ///< Determines whether the player's HUD is visible.

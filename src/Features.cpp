@@ -9,6 +9,7 @@
 #include <foundry/i18n/GameText.hpp>
 #include <foundry/i18n/Internationalization.hpp>
 #include <foundry/input/desktop/DesktopKeys.hpp>
+#include <foundry/interface/ControlSurface.hpp>
 #include <foundry/interface/MenuTiming.hpp>
 #include <foundry/interface/prompts/PromptWording.hpp>
 #include <foundry/ui/FrameEnd.hpp>
@@ -143,6 +144,7 @@ namespace foundry
         if (input)
         {
             controls.emplace(*input, settings);
+            interface::ControlSurface::SetEnabled(settings.Flag("interface", "control_overlay", true));
         }
         settings.Save();
         const auto save = [this]
@@ -199,6 +201,15 @@ namespace foundry
                 settings.SetFlag("interface", "pause_unfocused", pause);
             }),
                          70);
+        }
+        if (controls)
+        {
+            shared(pages::Interface)->Add(OptionRow::Toggle("foundry-interface/control_overlay", &interface::ControlSurface::IsEnabled, [this](bool enabled)
+            {
+                interface::ControlSurface::SetEnabled(enabled);
+                settings.SetFlag("interface", "control_overlay", enabled);
+            }),
+                                          8);
         }
         if (interface.IsTimed())
         {

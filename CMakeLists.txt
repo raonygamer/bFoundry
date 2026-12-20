@@ -338,6 +338,7 @@ add_library(bFoundry SHARED
     src/ui/scene/SceneManager.cpp
     src/ui/screens/BriefingScene.cpp
     src/ui/screens/ChooseDifficultyScene.cpp
+    src/ui/screens/ControlOverlay.cpp
     src/ui/screens/ControllerNoticeScene.cpp
     src/ui/screens/ConfirmScene.cpp
     src/ui/screens/FilmScene.cpp
