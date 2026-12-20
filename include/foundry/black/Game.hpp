@@ -22,6 +22,7 @@ namespace black
 
     /// Bitmap face shared by the game's own text and Apt. See Font for the known layout.
     struct Font;
+    struct GunSoundTable;
 
     /// The game's clock, which counts the game's steps in the frames shown.
     ///
@@ -79,6 +80,8 @@ namespace black
         Padding<3> Unknown5AED;                                ///< Alignment before the unit index.
         std::int32_t Unit;                                     ///< Current one-based area number.
         GPointer<MissionDefinition> Definition;                ///< Level metadata loaded from the disc.
+        Padding<0x5B30 - 0x5AF8> Unknown5AF8;                  ///< Unmapped bytes before GunSounds.
+        GPointer<GunSoundTable> GunSounds;                     ///< The level's StLevel.bin (0x13FD45).
 
         /// @return The active buffer in a ready world.
         std::size_t GetSlot() const noexcept
@@ -113,7 +116,7 @@ namespace black
     };
 
     static_assert(offsetof(World, Local) == 0x30);
-    static_assert(offsetof(World, Slots) == 0x49D0 && offsetof(World, LoadState) == 0x5AE0 && offsetof(World, Unit) == 0x5AF0 && offsetof(World, Definition) == 0x5AF4);
+    static_assert(offsetof(World, Slots) == 0x49D0 && offsetof(World, LoadState) == 0x5AE0 && offsetof(World, Unit) == 0x5AF0 && offsetof(World, Definition) == 0x5AF4 && offsetof(World, GunSounds) == 0x5B30);
 
     /// A state the game is in, as its loop enters and updates it; past its start, each state's layout is its own,
     /// as FrontEndState's.

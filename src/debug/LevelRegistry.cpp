@@ -11,6 +11,7 @@
 #include <foundry/debug/FreeCamera.hpp>
 #include <foundry/debug/LevelRegistry.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
+#include <foundry/debug/PropDirector.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
 #include <numeric>
@@ -292,7 +293,6 @@ namespace foundry::debug
 
     bool LevelRegistry::PlaceProp(unsigned model, const black::Vector3& position)
     {
-        using black::UnitProp;
         if (!OnDeck(position) || !AvailableProps(model) || !*black::PhysicsSystem::Current)
             return false;
         auto& world = *Ready();
@@ -301,13 +301,8 @@ namespace foundry::debug
             auto* prop = Spare(world, model, index);
             if (!prop || prop->Active || prop->Physics)
                 continue;
-            const auto object = GPointer<UnitProp>::Of(prop);
             prop->Placement->Matrix[3] = { position[0], position[1] + (model == 0 ? .3f : .5f), position[2], 0.f };
-            prop->Methods->Reset(object);
-            if (!prop->Static && !prop->Methods->SkipPhysics(object))
-                UnitProp::RegisterPhysics(8, -1, *black::PhysicsSystem::Current, object, 0);
-            UnitProp::Attach(object, GPointer<black::World>::Of(&world));
-            prop->Active = 1;
+            PropDirector::Show(*prop);
             return true;
         }
         return false;
@@ -320,8 +315,8 @@ namespace foundry::debug
             return;
         for (unsigned model = 0; model < 2; ++model)
             for (unsigned index = 1; index <= FlatUnit::Reserve; ++index)
-                if (auto* prop = Spare(*world, model, index); prop && prop->Active)
-                    black::UnitProp::Detach(GPointer<black::UnitProp>::Of(prop), GPointer<black::World>::Of(world), 1);
+                if (auto* prop = Spare(*world, model, index))
+                    PropDirector::Hide(*prop);
     }
 
     bool LevelRegistry::Spawn(const LevelPickup& pickup)

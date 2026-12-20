@@ -6,7 +6,8 @@
 #include <cstdint>
 
 /// @file
-/// Serialized unit records. Offsets here are file-relative or record-relative, never guest addresses.
+/// Serialized unit records. Offsets here are file-relative or record-relative in the file, and addresses once the unit
+/// is resident (0x1D3290).
 
 namespace black
 {
@@ -20,7 +21,8 @@ namespace black
         std::uint32_t Auxiliary;                 ///< Secondary collision set.
         foundry::Padding<0x1C - 0x10> Unknown10; ///< Optional indices.
         std::uint32_t Sectors;                   ///< Sector batches.
-        foundry::Padding<0x2C - 0x20> Unknown20; ///< Dictionaries.
+        std::uint32_t Models;                    ///< The props' ModelDictionary.
+        foundry::Padding<0x2C - 0x24> Unknown24; ///< Other dictionaries.
         std::uint32_t Props;                     ///< Prop placement table.
         foundry::Padding<0x38 - 0x30> Unknown30; ///< Auxiliary resources.
         std::uint32_t Details;                   ///< First detail group.
@@ -100,17 +102,64 @@ namespace black
         std::array<std::uint32_t, 2> Key; ///< Object key.
     };
 
-    /// @note Unlinked regular and soldier templates have a 96-byte payload in stage 1.
+    /// What a spawn makes and how often.
+    ///
+    /// @note Unlinked regular and soldier templates have a 96-byte payload in stage 1. CharacterSpawn::Initialize
+    ///       (0x189160) reads when and how many, CharacterSpawn::Enlist (0x1B2640) who. The character keeps the
+    ///       record's address (0x1AF988), so it outlives the character. The fields from +0x10 are loaded aligned to 16
+    ///       bytes (0x1AF8C9).
     struct SpawnRecord
     {
+        static constexpr float Never = 99999.f; ///< Delay of the disc's spawns that wait for a trigger.
+
         std::uint32_t Links;                     ///< Relative route table.
         std::uint32_t LinkCount;                 ///< Number of routes.
         foundry::Padding<8> Unknown8;            ///< Alignment.
         std::array<float, 4> Placement;          ///< Spawn point and heading.
-        foundry::Padding<0x60 - 0x20> Unknown20; ///< Model key, behaviour and attributes.
+        std::array<std::uint32_t, 2> Order;      ///< The order its characters start with, or zero for none.
+        std::array<std::uint32_t, 2> Weapon;     ///< A heavy's weapon; the other classes take the level's (0x1B2870).
+        std::uint32_t Targets;                   ///< What its characters attack first, used with TargetCount.
+        std::uint32_t Routes;                    ///< Where its characters may go, used with RouteCount.
+        float Interval;                          ///< Seconds from one character to the next.
+        float Delay;                             ///< Seconds until the first character.
+        std::array<float, 3> Grenades;           ///< Distances in metres a grenade is thrown from (0x1B2702).
+        std::int32_t Unknown4C;                  ///< -1 in most records.
+        foundry::Padding<0x53 - 0x50> Unknown50; ///< Unmapped bytes before TargetCount.
+        std::uint8_t TargetCount;                ///< How many Targets has (0x1B26DC).
+        std::uint8_t RouteCount;                 ///< How many Routes has (0x1B26C3).
+        std::uint8_t Enabled;                    ///< Whether the spawn starts enabled.
+        std::uint8_t Count;                      ///< How many characters it makes, or zero for no end.
+        std::uint8_t Class;                      ///< The character's class, the definition's kind less three (0x1B2647).
+        std::uint8_t Tag;                        ///< Whether the spawn's Tag is set.
+        std::uint8_t Mode;                       ///< The spawn's Mode.
+        std::uint8_t Unknown5A;                  ///< Passed to the character's setup (0x1B26B0).
+        std::uint8_t Difficulties;               ///< A bit for each difficulty it is in, Hard and Black Ops sharing one.
+        std::uint8_t GrenadeCount;               ///< How many grenades a character carries.
+        std::uint8_t ThrowsGrenades;             ///< Whether its characters throw them.
+        foundry::Padding<0x60 - 0x5E> Unknown5E; ///< Alignment.
+    };
+
+    /// Where a character that holds a point stands and how far it may go from it.
+    ///
+    /// @note The payload of a kind 55 record.
+    struct HoldRecord
+    {
+        static constexpr std::uint32_t Kind = 55;          ///< ScriptRecord::Kind of a hold order.
+        static constexpr std::uint8_t NoAnimations = 0xFF; ///< Animations of an order without any (0x197317).
+
+        foundry::Padding<0x10> Unknown0;         ///< No links.
+        std::array<float, 4> Placement;          ///< Point and heading in degrees.
+        foundry::Padding<0x38 - 0x20> Unknown20; ///< Zero in most records.
+        float Radius;                            ///< Metres from the point.
+        foundry::Padding<0x44 - 0x3C> Unknown3C; ///< Zero in most records.
+        std::uint8_t Animations;                 ///< Index of the animations it plays, or NoAnimations.
+        std::uint8_t Unknown45;                  ///< Two in records without animations.
+        foundry::Padding<0x50 - 0x46> Unknown46; ///< Zero in most records.
     };
 
     static_assert(offsetof(UnitFile, SectorCount) == 0x90 && offsetof(UnitFile, EmitterCount) == 0x94);
     static_assert(sizeof(PropPlacement) == 0x50 && sizeof(UnitCollision) == 0x30 && sizeof(CollisionLeaf) == 0x10 && sizeof(CollisionFace) == 8);
     static_assert(sizeof(StageScript) == 0xA0 && offsetof(StageScript, Spawns) == 0x72 && sizeof(ScriptRecord) == 0x10 && sizeof(SpawnRecord) == 0x60);
+    static_assert(offsetof(SpawnRecord, Interval) == 0x38 && offsetof(SpawnRecord, Enabled) == 0x55 && offsetof(SpawnRecord, Difficulties) == 0x5B && offsetof(SpawnRecord, ThrowsGrenades) == 0x5D);
+    static_assert(offsetof(HoldRecord, Radius) == 0x38 && offsetof(HoldRecord, Animations) == 0x44 && sizeof(HoldRecord) == 0x50);
 }

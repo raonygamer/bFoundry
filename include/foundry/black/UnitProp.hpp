@@ -5,9 +5,65 @@
 
 namespace black
 {
+    using foundry::Padding;
+
     struct PhysicsSystem;
     struct UnitProp;
     struct World;
+
+    /// One damage state of a prop's model, or one of its components.
+    struct PropPart
+    {
+        Padding<0x5A> Unknown0;         ///< Parts shown and limits.
+        std::uint8_t Flags;             ///< Scripted among others.
+        Padding<0xC8 - 0x5B> Unknown5B; ///< Physics and effects.
+        std::uint32_t Chain;            ///< Nonzero for a part the unit keeps a table of (0x1C7359).
+        Padding<0xCE - 0xCC> UnknownCC; ///< Unmapped bytes before States.
+        std::uint8_t States;            ///< How many states follow, more than one for a compound prop (0x1C7405).
+        Padding<0xD0 - 0xCF> UnknownCF; ///< Alignment.
+
+        /// Flags' bit of a prop the unit counts and gives room of its own (0x1CD55D).
+        static constexpr std::uint8_t Scripted = 0x20;
+    };
+
+    /// A prop's model, as the prop constructors read it.
+    struct PropModel
+    {
+        std::array<float, 3> Centre;    ///< Centre of the sphere around it, in its own space.
+        float Radius;                   ///< The sphere's radius in metres.
+        Padding<0x48 - 0x10> Unknown10; ///< Parts and materials.
+        GPointer<PropPart> Parts;       ///< States, the components' first.
+        Padding<0x64 - 0x4C> Unknown4C; ///< Frames.
+        GPointer<std::int32_t> Parents; ///< Each component's parent, -1 for the root (0x15A560).
+        std::uint8_t StateCount;        ///< How many Parts has.
+        std::uint8_t ComponentCount;    ///< How many components it is made of.
+
+        /// @return Whether a compact prop shows it rather than a compound one, as the unit's counts choose (0x1C73FD).
+        bool IsCompact() const noexcept
+        {
+            return ComponentCount == 1 && Parts[0].States <= 1;
+        }
+
+        /// @return Whether the unit's own tables know props of it, which only the props of the unit's file enter.
+        bool IsRegistered() const noexcept
+        {
+            for (std::uint32_t index = 0; index < ComponentCount; ++index)
+            {
+                if (Parts[index].Chain != 0 && !IsCompact())
+                {
+                    return true;
+                }
+                if (Parents[index] == -1 && (Parts[index].Flags & PropPart::Scripted) != 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    };
+
+    static_assert(offsetof(PropPart, Flags) == 0x5A && offsetof(PropPart, Chain) == 0xC8 && offsetof(PropPart, States) == 0xCE && sizeof(PropPart) == 0xD0);
+    static_assert(offsetof(PropModel, Parts) == 0x48 && offsetof(PropModel, Parents) == 0x64 && offsetof(PropModel, ComponentCount) == 0x69);
 
     /// @note Both activation loops at 0x1EB4BC dispatch through these slots.
     struct PropMethods
@@ -49,6 +105,14 @@ namespace black
     {
         UnitProp Object;                   ///< Shared state.
         Padding<0x1D0 - 0x13C> Unknown13C; ///< Compact components.
+
+        /// Makes a compact prop of a placement, its parts from Allocator::Reserve.
+        ///
+        /// @note (prop in EBX, placement in EDX): plain ret. Follows 0x16110, which sets Methods. Looks its model up
+        ///       by key and reads it without a null check (0x1CFFD8).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EBX, GPointer<UnitProp>>, InRegister<bjit::guest::Register::EDX, GPointer<PropPlacement>>)>::Resolved Construct;
+        /// The virtual table of a compact prop.
+        FOUNDRY_API static GPointer<PropMethods>::Resolved Methods;
     };
 
     /// @note 0x1EB5B7 advances one compound object.
@@ -56,6 +120,14 @@ namespace black
     {
         UnitProp Object;                   ///< Shared state.
         Padding<0x200 - 0x13C> Unknown13C; ///< Compound components.
+
+        /// Makes a compound prop of a placement, its parts from Allocator::Reserve.
+        ///
+        /// @note (prop in ESI, placement in EDX, the unit's shared bodies): ret 4. Follows 0x16120, which sets
+        ///       Methods. Null for the shared bodies gives the prop its own, as 0x1D1A96 does once they run out.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<UnitProp>>, InRegister<bjit::guest::Register::EDX, GPointer<PropPlacement>>, GPointer<void>)>::Resolved Construct;
+        /// The virtual table of a compound prop.
+        FOUNDRY_API static GPointer<PropMethods>::Resolved Methods;
     };
 
     static_assert(offsetof(PropMethods, Reset) == 0x48 && offsetof(PropMethods, SkipPhysics) == 0x60);

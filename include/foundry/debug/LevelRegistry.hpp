@@ -81,6 +81,12 @@ namespace foundry::debug
         /// @param scene Fixture owner, updated before this call on each title frame.
         void Frame(CollisionScene& scene);
 
+        /// @return The weapons of other levels, for this one's characters and pickups.
+        Equipment& GetEquipment() noexcept
+        {
+            return equipment;
+        }
+
         /// @param pickup Model and placement to submit to the title.
         /// @return True if a resident model was instantiated.
         bool Spawn(const LevelPickup& pickup);

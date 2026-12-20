@@ -490,9 +490,70 @@ namespace black
             const auto found = std::ranges::equal_range(held, key, {}, &SoundSample::Key);
             return { found.begin(), found.end() };
         }
+
+        /// The game's own search.
+        ///
+        /// @note (dictionary in ESI, key's address in EAX, whether to take a variant at random): ret 4, or null for a
+        ///       zero key and for one it lacks. Each shot's sounds are found again as they play (0x145828).
+        FOUNDRY_API static GFunction<GPointer<SoundSample>(InRegister<bjit::guest::Register::ESI, GPointer<SoundDictionary>>, InRegister<bjit::guest::Register::EAX, GPointer<const std::uint64_t>>, std::uint32_t)>::Resolved Search;
     };
 
     static_assert(offsetof(SoundDictionary, Samples) == 0x18 && offsetof(SoundDictionary, Count) == 0x1030);
+
+    /// How a weapon sounds in others' hands, one of the choices its weapon has in a level.
+    ///
+    /// @note A voice takes its samples by name from the level's AIWpns.awd (0x145807). The names are ResourceKeys.
+    struct GunVoice
+    {
+        static constexpr std::size_t MaxShots = 9; ///< Room for shot names before Start.
+
+        Padding<0x18> Unknown0;                    ///< Volumes and distances.
+        std::array<std::uint64_t, MaxShots> Shots; ///< The shots' samples, the first ShotCount of them.
+        Padding<0x68 - 0x60> Unknown60;            ///< Unmapped bytes before Start.
+        std::uint64_t Start;                       ///< A burst's first sample, used when HasBursts.
+        std::uint64_t End;                         ///< A burst's last sample, used when HasBursts.
+        std::uint64_t Distant;                     ///< The sample heard from far away.
+        std::uint64_t Silenced;                    ///< The silenced weapon's sample, or zero.
+        std::uint32_t Speaker;                     ///< Which of the squad it is for, as SpeakerOf tells (0x13D550).
+        Padding<0x90 - 0x8C> Unknown8C;            ///< Unmapped bytes before ShotCount.
+        std::uint32_t ShotCount;                   ///< How many Shots it has.
+        Padding<0xAC - 0x94> Unknown94;            ///< Rates and volumes.
+        std::uint8_t HasBursts;                    ///< Whether it has Start and End (0x145850).
+        Padding<0xB0 - 0xAD> UnknownAD;            ///< Alignment.
+    };
+
+    static_assert(offsetof(GunVoice, Shots) == 0x18 && offsetof(GunVoice, Start) == 0x68 && offsetof(GunVoice, Distant) == 0x78);
+    static_assert(offsetof(GunVoice, Speaker) == 0x88 && offsetof(GunVoice, ShotCount) == 0x90 && offsetof(GunVoice, HasBursts) == 0xAC && sizeof(GunVoice) == 0xB0);
+
+    /// A weapon's voices in a level.
+    struct GunVoices
+    {
+        Padding<0x10> Unknown0;    ///< The weapon's name in its sound bank, for people.
+        std::uint64_t Weapon;      ///< The weapon's ResourceKey (0x13FD62).
+        GPointer<GunVoice> Common; ///< Anyone's: a shooter takes the one its number gives (0x13D58A).
+        GPointer<GunVoice> Squad;  ///< The squad's own, by GunVoice::Speaker.
+        std::uint32_t CommonCount; ///< How many Common has.
+        std::uint32_t SquadCount;  ///< How many Squad has.
+    };
+
+    static_assert(offsetof(GunVoices, Weapon) == 0x10 && offsetof(GunVoices, Common) == 0x18 && offsetof(GunVoices, SquadCount) == 0x24 && sizeof(GunVoices) == 0x28);
+
+    struct CharacterModels;
+
+    /// The weapons heard in a level and the bodies of its characters, at the start of its StLevel.bin.
+    struct GunSoundTable
+    {
+        std::uint32_t Version;                ///< Format of the file.
+        GPointer<GunVoices> Weapons;          ///< The weapons with voices, at an offset into the file on disc.
+        std::uint32_t Count;                  ///< How many there are.
+        GPointer<CharacterModels> Characters; ///< The bodies of the level's characters (0x1EE0FA).
+
+        /// Finds the voice a shooter's weapon has in the running level.
+        ///
+        /// @note (voice's owner, weapon low and high, character type, shooter's number): ret 0x14. Null leaves the shots
+        ///       silent (0x1457E9). Its one caller readies an actor's gun sounds (0x1457DC).
+        FOUNDRY_API static GFunction<GPointer<GunVoice>(GPointer<void>, std::uint32_t, std::uint32_t, std::int32_t, std::int32_t)>::Resolved Find;
+    };
 
     /// What a channel is asked to play, and how: Fields says which of its fields apply, and the defaults' at
     /// 0x5652D0 apply for the others (0xBC860).

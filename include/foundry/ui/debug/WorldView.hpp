@@ -21,7 +21,7 @@ namespace foundry::ui::debug
         std::uint32_t Selected = 0; ///< Highlighted test box.
     };
 
-    /// Draws physics geometry in the mission pass, before the first-person model and the HUD.
+    /// Draws physics geometry and the editors' outlines (GuideLayer) in the mission pass, before the first-person model and the HUD.
     class FOUNDRY_API WorldView
     {
     public:

@@ -59,6 +59,12 @@ namespace black
         std::array<StreamJob, 10> Jobs;                     ///< Current streaming requests.
         Padding<0xC64 - 10 * sizeof(StreamJob)> UnknownC58; ///< Stream handles.
         Dictionaries Models;                                ///< Active stage dictionaries.
+
+        /// Finds a model in the active dictionaries.
+        ///
+        /// @note (resources, key low and high): ret 0xC, or null when no dictionary has it. The held and dropped
+        ///       weapons' models are found with it (0x1C5D0A, 0x1E0F4A).
+        FOUNDRY_API static GFunction<GPointer<void>(GPointer<Resources>, std::uint32_t, std::uint32_t)>::Resolved FindModel;
     };
 
     static_assert(sizeof(ModelEntry) == 16 && sizeof(ModelDictionary) == 16 && sizeof(ModelBundle) == 8);

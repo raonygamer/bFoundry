@@ -19,11 +19,11 @@ namespace foundry::debug
         /// @param variant Equipment pickup record.
         /// @return Definition index or -1 for a non-playable item.
         static int Definition(unsigned variant);
+        /// @param model Resource key of a weapon's model, in hand or as a pickup.
+        /// @return Borrowed model, retained until the title shuts down, or null if no level has it.
+        GPointer<void> Load(std::uint64_t model);
 
     private:
-        /// @param model Resource key requested by the pickup.
-        /// @return Borrowed model, retained until the title shuts down.
-        GPointer<void> Load(std::uint64_t model);
         std::map<std::uint64_t, GPointer<void>> models; ///< Relocated objects, shared across level changes.
         bool available = false;                         ///< Both streaming sites match this release.
     };

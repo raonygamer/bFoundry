@@ -1,0 +1,51 @@
+#pragma once
+
+#include <foundry/black/Equipment.hpp>
+
+#include <cstddef>
+#include <cstdint>
+
+/// @file
+/// Which characters a level and its units have bodies for (USA default.xbe).
+
+namespace black
+{
+    /// The characters' bodies in a level's StLevel.bin or a unit's StUnitNN.bin.
+    ///
+    /// @note As a level or a unit starts, 0x1C4C30 looks each character type up in Types and keeps its body in the
+    ///       character pool, at +0x7A20. A type neither has keeps what the last unit left there, and a character made of
+    ///       it reads that body without a check (0x1C5C60).
+    struct CharacterModels
+    {
+        Padding<0x20> Unknown0;           ///< Textures, skeletons and animations.
+        GPointer<ModelDictionary> Models; ///< The bodies, by name.
+        GPointer<ModelDictionary> Types;  ///< How each character type looks, by its TypeKeys.
+
+        /// The key of each character type, by AIBrain::Type.
+        ///
+        /// @note 44 of them, read at 0x1C4C60.
+        FOUNDRY_API static GPointer<const std::uint64_t>::Resolved TypeKeys;
+        static constexpr std::uint32_t TypeCount = 44; ///< How many TypeKeys there are.
+
+        /// @param type A character type, as AIBrain::Type.
+        /// @return Whether characters of it have a body here.
+        bool Has(std::uint32_t type) const noexcept
+        {
+            if (!Types || !TypeKeys || type >= TypeCount)
+            {
+                return false;
+            }
+            const std::uint64_t key = TypeKeys[type];
+            for (std::uint32_t index = 0; index < Types->Count; ++index)
+            {
+                if (Types->Entries[index].ID() == key)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    };
+
+    static_assert(offsetof(CharacterModels, Models) == 0x20 && offsetof(CharacterModels, Types) == 0x24);
+}

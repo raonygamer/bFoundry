@@ -2,7 +2,10 @@
 
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/black/CharacterModels.hpp>
+#include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
+#include <foundry/black/Sound.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/FreeCamera.hpp>
@@ -52,7 +55,7 @@ namespace foundry::debug
                 return nullptr;
             }
             const black::CharacterSpawn* const point = objects->Spawns[source].Get();
-            if (!point || point->Route || !point->Data || !point->Definition || !point->Definition->Profile)
+            if (!point || point->Object.Links || !point->Data || !point->Definition || !point->Definition->Profile)
             {
                 return nullptr;
             }
@@ -133,13 +136,13 @@ namespace foundry::debug
         });
         if (black::CharacterSpawn::Create)
         {
-            hooks.HookFunction(black::CharacterSpawn::Create, [this](auto& original, GPointer<void> route, std::uint32_t index, std::uint32_t group, std::uint32_t tag, GPointer<std::uint32_t> context, GPointer<black::CharacterDefinition> definition, GPointer<void> data, std::uint32_t model, std::uint32_t variant) -> GPointer<black::Character>
+            hooks.HookFunction(black::CharacterSpawn::Create, [this](auto& original, GPointer<void> links, std::uint32_t linkCount, std::uint32_t group, std::uint32_t tag, GPointer<std::uint32_t> context, GPointer<black::CharacterDefinition> definition, GPointer<void> data, std::uint32_t orderLow, std::uint32_t orderHigh) -> GPointer<black::Character>
             {
                 if (AreSpawnsBlocked() && !summoning.load(std::memory_order_relaxed) && definition->Kind >= black::CharacterDefinition::FirstEnemy)
                 {
                     return {};
                 }
-                return original(route, index, group, tag, context, definition, data, model, variant);
+                return original(links, linkCount, group, tag, context, definition, data, orderLow, orderHigh);
             });
         }
         hooks.HookFunction(black::TargetRecord::ScoreTargets, [this](auto& original, GPointer<black::TargetRecord> record, GPointer<std::array<black::TargetRecord, 3>> targets)
@@ -162,6 +165,18 @@ namespace foundry::debug
             }
         });
         return true;
+    }
+
+    bool EnemyDirector::HasBody(const black::UnitSlot& slot, std::uint32_t type)
+    {
+        const black::World* const world = black::World::Current ? black::World::Get() : nullptr;
+        if (!world || !world->GunSounds || slot.State != black::UnitSlot::Ready || !slot.Stage)
+        {
+            return false;
+        }
+        const GPointer<black::CharacterModels> shared = world->GunSounds->Characters;
+        const GPointer<black::CharacterModels> own = slot.Stage->Models;
+        return (shared && shared->Has(type)) || (own && own->Has(type));
     }
 
     black::AIBrain* EnemyDirector::Brain(std::uint32_t index) noexcept
@@ -442,7 +457,7 @@ namespace foundry::debug
             return std::nullopt;
         }
         summoning.store(true, std::memory_order_relaxed);
-        const GPointer<black::Character> actor = black::CharacterSpawn::Create(point->Route, point->Index, point->Group, point->Tag, GPointer<std::uint32_t>::Of(&manager->SpawnContext), point->Definition, point->Data, point->Model[0], point->Model[1]);
+        const GPointer<black::Character> actor = black::CharacterSpawn::Create(point->Object.Links.As<void>(), point->Object.LinkCount, point->Group, point->Tag, GPointer<std::uint32_t>::Of(&manager->SpawnContext), point->Definition, point->Data, point->Order[0], point->Order[1]);
         summoning.store(false, std::memory_order_relaxed);
         black::AIBrain* const brain = actor ? actor->Brain.Get() : nullptr;
         if (!brain || brain->Body != actor || Brain(brain->Index) != brain)

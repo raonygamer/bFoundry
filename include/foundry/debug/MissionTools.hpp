@@ -10,8 +10,10 @@
 #include <foundry/debug/LevelRegistry.hpp>
 #include <foundry/debug/PhysicsTrace.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
+#include <foundry/debug/PropDirector.hpp>
 #include <foundry/debug/ScenarioDirector.hpp>
 #include <foundry/debug/UnitDirector.hpp>
+#include <foundry/debug/WeaponSupply.hpp>
 #include <foundry/hooks/OwnedHookGroup.hpp>
 
 #include <functional>
@@ -126,6 +128,18 @@ namespace foundry::debug
             return levels;
         }
 
+        /// @return The props added to the current mission and the changes to its own.
+        PropDirector& GetProps() noexcept
+        {
+            return props;
+        }
+
+        /// @return The weapons of other levels, for the current one's characters and pickups.
+        WeaponSupply& GetWeapons() noexcept
+        {
+            return weapons;
+        }
+
         /// @return Streaming controls for the current mission.
         UnitDirector& GetUnits() noexcept
         {
@@ -164,5 +178,9 @@ namespace foundry::debug
         std::unique_ptr<PhysicsTrace> physics; ///< Optional dynamics observer.
         /// Uses no hooks. It follows the members whose inline accessors built mods use.
         ScenarioDirector scenario;
+        PropDirector props;   ///< Props added, moved and taken away. New members go from here, for the same reason.
+        WeaponSupply weapons; ///< Other levels' weapons.
+        /// The hooks of the members since scenario, after them for the same reason as hooks.
+        hooks::OwnedHookGroup laterHooks;
     };
 }

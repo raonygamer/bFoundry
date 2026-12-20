@@ -82,7 +82,7 @@ namespace foundry::interface
     {
         if (!hooks.HookFunction(black::FrontEnd::Draw, &StepScreenFade))
         {
-            Logger::Warn("interface: screen fade keeps its length: FrontEnd::draw not found");
+            Logger::Warn("interface: screen fade length unchanged: FrontEnd::draw not found");
         }
         constexpr std::array Sites = { EffectStart };
         if (game::Present(game::CodeSearch(*GetRunner().Machine), "the mission's closing fade", Sites) && hooks.HookFunction(black::MissionEnding::Update, &StepMissionEnding))

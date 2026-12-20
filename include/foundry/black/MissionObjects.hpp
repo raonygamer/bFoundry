@@ -1,6 +1,8 @@
 #pragma once
 
 #include <foundry/black/AI.hpp>
+#include <foundry/black/ScriptObject.hpp>
+#include <foundry/black/UnitFile.hpp>
 
 /// @file
 /// BLACK's script object table and character creation records (USA default.xbe).
@@ -20,36 +22,92 @@ namespace black
 
     static_assert(sizeof(CharacterDefinition) == 8 && offsetof(CharacterDefinition, Profile) == 4);
 
-    /// A scripted creation point. The mission owns the definition, route and original actor.
+    /// A scripted creation point: makes its characters one after another, each once the last is dead.
     ///
     /// @note 0x1B3030 passes these fields to Create, then records the result at +0x24. The caller at 0x1B30D2
     /// decrements the mission's remaining count only for that scripted path.
     struct CharacterSpawn
     {
-        Padding<0x10> Unknown0;                   ///< Unmapped prefix.
-        GPointer<void> Route;                     ///< Script link in EBX.
-        std::uint8_t Index;                       ///< Link index in ECX.
-        Padding<0x18 - 0x15> Unknown15;           ///< Unmapped bytes before Definition.
+        static constexpr std::uint32_t Unlimited = 0xFFFFFFFF; ///< Remaining of a spawn that never runs out.
+
+        ScriptObject Object;                      ///< Its key, and the links its characters fire as they die.
         GPointer<CharacterDefinition> Definition; ///< Kind and attributes.
         GPointer<void> Data;                      ///< Level context shared by spawn points.
-        Padding<0x24 - 0x20> Unknown20;           ///< Unmapped bytes before Actor.
+        GPointer<SpawnRecord> Record;             ///< The definition's attributes, as Initialize was given them.
         GPointer<Character> Actor;                ///< Actor tracked by this script.
-        Padding<0x29 - 0x28> Unknown28;           ///< Unmapped byte before Tag.
+        std::uint8_t Enabled;                     ///< Whether it makes characters, which a trigger toggles.
         std::uint8_t Tag;                         ///< Low byte passed in EDX.
-        Padding<0x38 - 0x2A> Unknown2A;           ///< Unmapped bytes before Group.
-        std::uint32_t Group;                      ///< Group argument in EDI.
-        Padding<0x40 - 0x3C> Unknown3C;           ///< Unmapped bytes before Model.
-        std::array<std::uint32_t, 2> Model;       ///< Optional model key, defaulting to the profile at 0x1B2668.
+        std::uint8_t Allowed;                     ///< Whether the record has the game's difficulty (0x1891F2).
+        std::uint8_t Open;                        ///< Cleared and set by the script's gates (0x1B7BF0).
+        std::uint32_t Remaining;                  ///< Characters left to make, or Unlimited.
+        float Delay;                              ///< Seconds until the next one, counted down while it could be made.
+        float Interval;                           ///< Seconds from one to the next.
+        std::uint32_t Group;                      ///< The unit it belongs to.
+        std::uint32_t Mode;                       ///< One to stop after each character until triggered again (0x1B30FD).
+        std::array<std::uint32_t, 2> Order;       ///< The order its characters start with, or zero for the record's.
 
         /// Creates an independent character and returns null when the game's pools cannot supply it.
         ///
         /// @note 0x1B305A passes four registers followed by five stack words. The enemy paths return the
-        /// character at brain + 0x8C, for example at 0x1B295C.
+        /// character at brain + 0x8C, for example at 0x1B295C. The last two words are an order's key, replacing the
+        /// record's when not zero (0x1B2664).
         FOUNDRY_API static GFunction<GPointer<Character>(InRegister<bjit::guest::Register::EBX, GPointer<void>>, InRegister<bjit::guest::Register::ECX, std::uint32_t>, InRegister<bjit::guest::Register::EDI, std::uint32_t>, InRegister<bjit::guest::Register::EDX, std::uint32_t>, GPointer<std::uint32_t>, GPointer<CharacterDefinition>, GPointer<void>, std::uint32_t, std::uint32_t)>::Resolved Create;
+
+        /// Makes the brain and character of an enemy, where every enemy kind's branch of Create ends.
+        ///
+        /// @note (record in ESI, context, AI type, definition, order low and high, weapon low and high, group, links,
+        ///       link count, tag): ret 0x2C. The weapon is the level's for the enemy's class (LevelDat.bin's +0x2C8 to
+        ///       +0x2F0, as at 0x1B276F) but for the heavy's, its record's (0x1B2870). Returns null when the pools are
+        ///       full (0x1E6860).
+        FOUNDRY_API static GFunction<GPointer<AIBrain>(InRegister<bjit::guest::Register::ESI, GPointer<SpawnRecord>>, GPointer<std::uint32_t>, std::uint32_t, GPointer<CharacterDefinition>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, GPointer<void>, std::uint32_t, std::uint32_t)>::Resolved Enlist;
+
+        /// Readies a spawn as its unit starts, from its definition.
+        ///
+        /// @note (definition in EAX, spawn in ECX, key low and high, data, record, group): ret 0x14. Leaves Links as
+        ///       they are. Called for each spawn of the unit's script (0x1E1900), and reads the game's difficulty
+        ///       against the record's (0x1891CB).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CharacterDefinition>>, InRegister<bjit::guest::Register::ECX, GPointer<CharacterSpawn>>, std::uint32_t, std::uint32_t, GPointer<void>, GPointer<SpawnRecord>, std::uint32_t)>::Resolved Initialize;
+
+        /// Makes the spawn's next character when it is due.
+        ///
+        /// @note (spawn in EAX): the scripts' update calls it for every spawn each frame (0x1E824A). One the pools
+        ///       refuse is asked for again up to half a second later (0x1B310D).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CharacterSpawn>>)>::Resolved Update;
+
+        /// The virtual table of a spawn, for one made outside a level's script.
+        FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Methods;
     };
 
-    static_assert(offsetof(CharacterSpawn, Route) == 0x10 && offsetof(CharacterSpawn, Index) == 0x14 && offsetof(CharacterSpawn, Definition) == 0x18 && offsetof(CharacterSpawn, Data) == 0x1C);
-    static_assert(offsetof(CharacterSpawn, Actor) == 0x24 && offsetof(CharacterSpawn, Tag) == 0x29 && offsetof(CharacterSpawn, Group) == 0x38 && offsetof(CharacterSpawn, Model) == 0x40);
+    static_assert(offsetof(CharacterSpawn, Definition) == 0x18 && offsetof(CharacterSpawn, Data) == 0x1C && offsetof(CharacterSpawn, Record) == 0x20);
+    static_assert(offsetof(CharacterSpawn, Actor) == 0x24 && offsetof(CharacterSpawn, Tag) == 0x29 && offsetof(CharacterSpawn, Remaining) == 0x2C && offsetof(CharacterSpawn, Group) == 0x38);
+    static_assert(offsetof(CharacterSpawn, Order) == 0x40 && sizeof(CharacterSpawn) == 0x48);
+
+    /// An order to hold a point: the character goes there and fights from within the record's radius of it.
+    ///
+    /// @note One of the kinds of order a character can start with. A brain looks its order up by key
+    ///       (MissionObjects::FindOrder) and gives it to the behaviour at Behaviour (0x193953). Made at 0x197300 and
+    ///       0x1ABB70.
+    struct HoldOrder
+    {
+        static constexpr std::uint32_t HoldBehaviour = 2; ///< Behaviour of a hold order (0x1ABB86).
+
+        ScriptObject Object;            ///< Its key.
+        GPointer<void> Data;            ///< The script header its record belongs to, which its animations index.
+        std::uint16_t Unknown1C;        ///< Cleared (0x1ABB93).
+        Padding<0x20 - 0x1E> Unknown1E; ///< Unmapped bytes before Behaviour.
+        std::uint32_t Behaviour;        ///< Which of the brain's behaviours carries it out.
+        Padding<0x28 - 0x24> Unknown24; ///< Unmapped bytes before Animations.
+        GPointer<void> Animations;      ///< The order in which its animations play, or null without any (0x197319).
+        std::uint32_t AnimationCount;   ///< How many there are, set only with Animations.
+        GPointer<HoldRecord> Record;    ///< The point and how to hold it.
+        Padding<0x38 - 0x34> Unknown34; ///< Unmapped bytes to the end of HoldOrder.
+
+        /// The virtual table of a hold order.
+        FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Methods;
+    };
+
+    static_assert(offsetof(HoldOrder, Data) == 0x18 && offsetof(HoldOrder, Behaviour) == 0x20 && offsetof(HoldOrder, Animations) == 0x28);
+    static_assert(offsetof(HoldOrder, Record) == 0x30 && sizeof(HoldOrder) == 0x38);
 
     /// Script object lists for the current mission.
     ///
@@ -61,6 +119,18 @@ namespace black
         Padding<0x78 - 0x1A> Unknown1A;                                          ///< Unmapped bytes before Spawns.
         GPointer<GPointer<CharacterSpawn>> Spawns;                               ///< Scene-owned spawn records.
         FOUNDRY_API static GPointer<GPointer<MissionObjects>>::Resolved Current; ///< Active object table.
+
+        /// Advances the current unit's script by one step of the level's clock: its areas, spawns, counters and the rest.
+        ///
+        /// @note (objects in ESI, seconds, the world's movement of the step): ret 8, once for each step the world takes
+        ///       (0x1F12A6) and so never while the game is paused. The spawns come near its end (0x1E822E).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<MissionObjects>>, float, GPointer<void>)>::Resolved Update;
+
+        /// Finds an order of a unit's script by its key.
+        ///
+        /// @note (objects in EAX, key low and high): ret 8, over the list at +0x3C of +0x7C orders. The brains' setup
+        ///       asks each resident unit in turn (0x193934), and so does the script's change of orders (0x1C2016).
+        FOUNDRY_API static GFunction<GPointer<ScriptObject>(InRegister<bjit::guest::Register::EAX, GPointer<MissionObjects>>, std::uint32_t, std::uint32_t)>::Resolved FindOrder;
 
         /// Reads the active mission table.
         ///

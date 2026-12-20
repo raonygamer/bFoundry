@@ -53,6 +53,11 @@ namespace black
         FOUNDRY_API static GFunction<GPointer<void>(GPointer<void>, std::uint32_t)>::Resolved Realloc;
         /// Gives an allocation back to the title's C runtime.
         FOUNDRY_API static GFunction<void(GPointer<void>)>::Resolved Free;
+        /// Takes storage for a level's objects: from the level's arena on the loader's thread, else from Malloc.
+        ///
+        /// @note (arenas in EAX, bytes in EDI): plain ret. The caller leaves the alignment it wants in the arena
+        ///       (0x1D1A1B), which Malloc's branch ignores (0x1F3FEA). Nothing taken is ever given back.
+        FOUNDRY_API static GFunction<GPointer<void>(InRegister<bjit::guest::Register::EAX, GPointer<void>>, InRegister<bjit::guest::Register::EDI, std::uint32_t>)>::Resolved Reserve;
     };
 
     /// Starting the campaign's missions, at the level and stage Game names.

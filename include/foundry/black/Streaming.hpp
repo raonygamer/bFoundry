@@ -24,11 +24,14 @@ namespace black
         std::array<float, 4> Placement;  ///< Feet and heading.
     };
 
-    /// Entry point of the currently streamed stage.
+    struct CharacterModels;
+
+    /// A unit's StUnitNN.bin.
     struct StageData
     {
-        foundry::Padding<4> Unknown0; ///< Stage header.
-        GPointer<StageStart> Spawn;   ///< Initial player pose.
+        foundry::Padding<4> Unknown0;     ///< Stage header.
+        GPointer<StageStart> Spawn;       ///< The script's header, with the player's first pose.
+        GPointer<CharacterModels> Models; ///< Bodies of the unit's characters that the level's own file lacks (0x1EB452).
     };
 
     struct UnitGeometry;
@@ -54,6 +57,17 @@ namespace black
         /// Releases the inactive slot through the title's allocator.
         FOUNDRY_API static GFunction<bool(GPointer<UnitSlot>)>::Resolved Release;
 
+        /// Puts a resident unit's props and sectors in the world and starts its script.
+        ///
+        /// @note (slot): ret 4, nothing unless the slot is Ready (0x1EB445). Each prop is reset to its placement first
+        ///       (0x1EB4D8). The script's objects are made last (0x1EB5D8).
+        FOUNDRY_API static GFunction<void(GPointer<UnitSlot>)>::Resolved Activate;
+        /// Takes an active unit's props and sectors out of the world and ends its script.
+        ///
+        /// @note (slot): ret 4, nothing unless Active. Before the unit is released (0x1EB6D7), restarted (0x1EB801) and
+        ///       the level left, for both slots (0x1EBB5D).
+        FOUNDRY_API static GFunction<void(GPointer<UnitSlot>)>::Resolved Deactivate;
+
         /// @return Whether a new request can safely replace the current one.
         bool IsSettled() const noexcept
         {
@@ -64,5 +78,5 @@ namespace black
     static_assert(offsetof(UnitSlot, Geometry) == 0xC);
     static_assert(offsetof(UnitSlot, Compact) == 0x18 && offsetof(UnitSlot, CompoundCount) == 0x34);
     static_assert(sizeof(UnitSlot) == 0x880 && offsetof(UnitSlot, Active) == 0x38 && offsetof(UnitSlot, Stage) == 0x10);
-    static_assert(offsetof(MissionDefinition, UnitCount) == 0x11 && offsetof(StageStart, Placement) == 0x30);
+    static_assert(offsetof(MissionDefinition, UnitCount) == 0x11 && offsetof(StageStart, Placement) == 0x30 && offsetof(StageData, Models) == 0x8);
 }

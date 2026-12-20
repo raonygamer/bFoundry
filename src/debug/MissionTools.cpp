@@ -54,12 +54,16 @@ namespace foundry::debug
         enemies(placement, camera),
         hooks(machine),
         physics(std::make_unique<PhysicsTrace>(machine)),
-        scenario(*this, controls)
+        scenario(*this, controls),
+        weapons(levels.GetEquipment()),
+        laterHooks(machine)
     {
         levels.Install(hooks);
         units.Install(hooks);
         camera.Install(hooks);
         enemies.Install(hooks);
+        props.Install(laterHooks);
+        weapons.Install(laterHooks);
         frameEnd.Add("mission tools", [this]
         {
             films.Frame();
@@ -69,6 +73,7 @@ namespace foundry::debug
             levels.Frame(scene);
             units.Frame();
             enemies.Frame();
+            props.Frame();
             scenario.Frame();
         });
     }

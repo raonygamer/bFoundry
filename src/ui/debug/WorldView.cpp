@@ -3,6 +3,7 @@
 
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Display.hpp>
+#include <foundry/debug/GuideLayer.hpp>
 #include <foundry/debug/MissionTools.hpp>
 
 #include <algorithm>
@@ -223,6 +224,33 @@ namespace foundry::ui::debug
                 }
             }
 
+            /// @param box An editor's outline.
+            void Outline(const foundry::debug::GuideBox& box) const
+            {
+                const float sine = std::sin(box.Heading);
+                const float cosine = std::cos(box.Heading);
+                const auto world = [&](Vector3 v)
+                {
+                    return Vector3{ box.Centre[0] + v[0] * cosine + v[2] * sine, box.Centre[1] + v[1], box.Centre[2] - v[0] * sine + v[2] * cosine };
+                };
+                const Colour tint = { box.Tint[0], box.Tint[1], box.Tint[2], box.Tint[3] };
+                const auto& half = box.Half;
+                std::array<Vector3, 8> corners;
+                for (unsigned i = 0; i < 8; ++i)
+                {
+                    corners[i] = world({ i & 1 ? half[0] : -half[0], i & 2 ? half[1] : -half[1], i & 4 ? half[2] : -half[2] });
+                    for (unsigned bit : { 1u, 2u, 4u })
+                    {
+                        if (i & bit)
+                            Segment(corners[i ^ bit], corners[i], tint);
+                    }
+                }
+                if (box.Facing)
+                {
+                    Segment(box.Centre, world({ 0.f, 0.f, half[2] + .75f }), tint, true);
+                }
+            }
+
             /// @param box Live pose and dimensions.
             /// @param selected Emphasise the active fixture.
             /// @param solid Emit shaded faces instead of guides.
@@ -277,6 +305,18 @@ namespace foundry::ui::debug
         };
     }
 
+    namespace
+    {
+        /// @return Whether an editor outlines anything.
+        bool HasOutlines()
+        {
+            return std::ranges::any_of(foundry::debug::GuideLayer::Registered(), [](const foundry::debug::GuideLayer* layer)
+            {
+                return layer && !layer->Get().empty();
+            });
+        }
+    }
+
     WorldView::WorldView(foundry::debug::MissionTools& mission, const WorldLayers& options) :
         tools(mission),
         layers(options)
@@ -294,7 +334,7 @@ namespace foundry::ui::debug
 
     void WorldView::Update()
     {
-        if (tools.GetScene().IsEmpty() && !layers.Contacts && !layers.Joints && !layers.Velocity)
+        if (tools.GetScene().IsEmpty() && !layers.Contacts && !layers.Joints && !layers.Velocity && !HasOutlines())
         {
             observer.reset();
             return;
@@ -346,6 +386,16 @@ namespace foundry::ui::debug
         {
             if (!box.Floor && (!solid || box.ID == layers.Selected))
                 projection.Box(box, box.ID == layers.Selected, false);
+        }
+        for (const auto* const layer : foundry::debug::GuideLayer::Registered())
+        {
+            if (layer)
+            {
+                for (const auto& box : layer->Get())
+                {
+                    projection.Outline(box);
+                }
+            }
         }
         const auto step = layers.Velocity || layers.Contacts || layers.Joints ? tools.GetPhysics().GetStep(layers.Ago) : nullptr;
         const auto* system = black::PhysicsSystem::Current ? black::PhysicsSystem::Get() : nullptr;

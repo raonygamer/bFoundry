@@ -11,6 +11,33 @@ namespace black
         FOUNDRY_API static GPointer<ShapeMethods>::Resolved Box; ///< Static box dispatch table.
     };
 
+    struct World;
+
+    /// What a ray through the world met first.
+    struct alignas(16) WorldHit
+    {
+        /// The surfaces a character stands on: sectors and props, as its ground probe asks for (0x1DF696).
+        static constexpr std::uint32_t Ground = 0xA1;
+
+        Vector4 Point;                  ///< Nearest intersection.
+        Vector4 Normal;                 ///< Surface normal.
+        float Fraction;                 ///< Distance along the segment, normalized to its length.
+        GPointer<void> Entity;          ///< The prop or character met, or null for a sector.
+        std::uint32_t Material;         ///< Surface flags and footstep material.
+        std::uint32_t Flags;            ///< Additional hit classification.
+        std::int32_t Sector;            ///< Unit of the sector met, or -1.
+        Padding<0x40 - 0x34> Unknown34; ///< Alignment.
+
+        /// Traces a segment through the world.
+        ///
+        /// @note (start in EAX, end in ECX, world, what to meet, two zeros, result): ret 0x14, AL set on a hit. Both
+        ///       points are loaded aligned to 16 bytes (0x1DAFFC). Bit 0 of the mask meets the sectors (0x1DB081) and
+        ///       the others kinds of objects (0x1DB11F).
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, GPointer<const Vector4>>, InRegister<bjit::guest::Register::ECX, GPointer<const Vector4>>, GPointer<World>, std::uint32_t, std::uint32_t, std::uint32_t, GPointer<WorldHit>)>::Resolved Trace;
+    };
+
+    static_assert(offsetof(WorldHit, Fraction) == 0x20 && offsetof(WorldHit, Sector) == 0x30 && sizeof(WorldHit) == 0x40);
+
     /// Box descriptor consumed by the game's collision routines.
     struct CollisionBox
     {

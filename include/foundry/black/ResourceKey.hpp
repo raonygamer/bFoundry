@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 
 /// @file
@@ -79,8 +80,27 @@ namespace black
             }
             return key;
         }
+
+        /// Spells a key's name, its letters in capitals.
+        ///
+        /// @param key A key the game's encoder made.
+        /// @return The name without the positions past its end, empty for zero. Encode gives the key back.
+        static constexpr std::string Decode(std::uint64_t key)
+        {
+            constexpr std::string_view Digits = " -/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_";
+            static_assert(Digits.size() == Base);
+            std::string name(Length, ' ');
+            for (std::size_t position = Length; position > 0; --position)
+            {
+                name[position - 1] = Digits[key % Base];
+                key /= Base;
+            }
+            name.resize(name.find_last_not_of(' ') + 1);
+            return name;
+        }
     };
 
     // The sniper rifle's name, which the shots' impact compares its weapon's with at 0x1DB86C.
     static_assert(ResourceKey::Encode("BG1_SNR") == 0x54461524B8230000ull && ResourceKey::Encode("bg1_snr") == ResourceKey::Encode("BG1_SNR"));
+    static_assert(ResourceKey::Decode(0x54461524B8230000ull) == "BG1_SNR" && ResourceKey::Decode(0).empty());
 }

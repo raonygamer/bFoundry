@@ -13,6 +13,7 @@ namespace black
 {
     struct AIBrain;
     struct Character;
+    struct UnitSlot;
 }
 
 namespace foundry
@@ -88,6 +89,14 @@ namespace foundry::debug
         /// @param heading Facing in radians.
         /// @return False on an invalid slot, non-finite transform or placement failure.
         bool Move(std::uint32_t index, const std::array<float, 3>& feet, float heading);
+
+        /// Tells whether a unit can have characters of a type: whether the level's file or the unit's own has their body.
+        /// The game makes others of whatever body it last had, or fails.
+        ///
+        /// @param slot The unit's slot.
+        /// @param type Character type, as GetSpawns gives them.
+        /// @return False too while the unit is not in memory.
+        static bool HasBody(const black::UnitSlot& slot, std::uint32_t type);
 
         /// Looks up a character's active AI state.
         ///

@@ -8,6 +8,7 @@
 #include <foundry/black/AI.hpp>
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/black/CharacterModels.hpp>
 #include <foundry/black/Collision.hpp>
 #include <foundry/black/Container.hpp>
 #include <foundry/black/Display.hpp>
@@ -63,12 +64,28 @@ namespace black
     constinit decltype(World::Advance) World::Advance = { "World::advance", Stdcall, { { 0x001B73B0 }, "8B 91 F4 5A 00 00 0F B6 52 11 8B 81 F0 5A 00 00" } };
     /// @note USA 0x1EB6B1 takes a stack pointer to the slot, ret 4 at 0x1EB7CE.
     constinit decltype(UnitSlot::Release) UnitSlot::Release = { "UnitSlot::release", Stdcall, { { 0x001EB6B0 }, "55 8B 6C 24 08 8B 45 00 83 F8 02 0F 8C" } };
+    /// @note Called with the active unit's slot at 0x1F11BE and once a unit has loaded at 0x1EBC5C, ret 4 at 0x1EB6A5.
+    constinit decltype(UnitSlot::Activate) UnitSlot::Activate = { "UnitSlot::activate", Stdcall, { { 0x001EB440 }, "55 8B 6C 24 08 83 7D 00 1C 0F 85 ? ? ? ? 8B 45 10" } };
+    /// @note Called for both slots at 0x1EBB5D and 0x1EBB69, ret 4 at 0x1EB434.
+    constinit decltype(UnitSlot::Deactivate) UnitSlot::Deactivate = { "UnitSlot::deactivate", Stdcall, { { 0x001EB1F0 }, "55 8B 6C 24 08 8A 45 38 84 C0 0F 84 ? ? ? ? A1" } };
     /// @note 0x1EB509 supplies the physics system, prop and zero, with ECX = -1 and EAX = 8.
     constinit decltype(UnitProp::RegisterPhysics) UnitProp::RegisterPhysics = { "UnitProp::registerPhysics", Stdcall, { { 0x000E0820 }, "55 8B EC 83 E4 F0 51 53 8B 5D 08 56 8B F1 83 FE FF 57" } };
     /// @note 0x1EB51F pushes the world. 0x1CE207 links EAX into its object list.
     constinit decltype(UnitProp::Attach) UnitProp::Attach = { "UnitProp::attach", Stdcall, { { 0x001CE1F0 }, "55 8B EC 83 E4 F0 83 EC 14 53 8B 5D 08 56 8B F0 8B 83" } };
     /// @note 0x1EB2AF and 0x1EB2EF unregister ESI from the world in EDI with the cleanup flag set.
     constinit decltype(UnitProp::Detach) UnitProp::Detach = { "UnitProp::detach", Stdcall, { { 0x001CE270 }, "8A 86 3B 01 00 00 84 C0 0F 84 A0 00 00 00 8B 15" } };
+    /// @note The unit's props are made with it from the counts at 0x1C73C0, plain ret at 0x1D0111.
+    constinit decltype(CompactProp::Construct) CompactProp::Construct = { "CompactProp::construct", Cdecl, { { 0x001CFF50 }, "55 8B EC 83 E4 F0 83 EC 28 56 57 8B C3 E8 ? ? ? ? 33 FF 3B D7" } };
+    /// @note Set by the element constructor at 0x16112.
+    constinit decltype(CompactProp::Methods) CompactProp::Methods = { "CompactProp::methods", 0x0028ECA8 };
+    /// @note Takes the physics system's bodies for the unit's bank, read at 0x1D1A6F.
+    constinit decltype(CompoundProp::Construct) CompoundProp::Construct = { "CompoundProp::construct", Stdcall, { { 0x001D1770 }, "55 8B EC 83 E4 F0 83 EC 28 53 57 8B C6 E8 ? ? ? ? 89 96 14 01 00 00" } };
+    /// @note Set by the element constructor at 0x16122.
+    constinit decltype(CompoundProp::Methods) CompoundProp::Methods = { "CompoundProp::methods", 0x0028ED98 };
+    /// @note Searches the eleven geometry dictionaries at +0xC90; its twin at 0x1F8350 the textures'.
+    constinit decltype(Resources::FindModel) Resources::FindModel = { "Resources::findModel", Stdcall, { { 0x001F83E0 }, "51 A1 ? ? ? ? 8B 88 E4 0D 00 00 53 55 56 8B 34 CD ? ? ? ? 57 E8 ? ? ? ? 8B 6C 24 20 8B 5C 24 1C 3B C6 8B 74 24 18 0F 94 44 24 13 33 FF 81 C6 90 0C 00 00" } };
+    /// @note The character's ground probe calls it at 0x1DF6AA and tests AL.
+    constinit decltype(WorldHit::Trace) WorldHit::Trace = { "WorldHit::trace", Stdcall, { { 0x001DAFF0 }, "55 8B EC 83 E4 F0 81 EC 84 00 00 00 0F 28 19 0F 28 10" } };
     /// @note EAX carries the package base, both dictionary pointers are rebased at 0xB5F32.
     constinit decltype(ModelBundle::Relocate) ModelBundle::Relocate = { "ModelBundle::relocate", Cdecl, { { 0x000B5F20 }, "53 56 57 8B F8 8B 0F 8B 57 04 03 CF 8B F1 03 D7" } };
     /// @note USA 0x1E1290 receives the manager in EAX, ret 12 at 0x1E1364.
@@ -199,6 +216,8 @@ namespace black
     constinit GFunction<GPointer<void>(std::uint32_t)>::Resolved Allocator::Malloc = { "Allocator::malloc", Cdecl, { 0x000A1E2F, "FF 35 ? ? ? ? FF 74 24 08 E8 ? ? ? ? 59 59 C3" } };
     constinit GFunction<GPointer<void>(GPointer<void>, std::uint32_t)>::Resolved Allocator::Realloc = { "Allocator::realloc", Cdecl, { 0x000A394A, "6A 10 68 ? ? ? ? E8 ? ? ? ? 33 FF 39 7D 08" } };
     constinit GFunction<void(GPointer<void>)>::Resolved Allocator::Free = { "Allocator::free", Cdecl, { 0x000A3791, "6A 0C 68 ? ? ? ? E8 ? ? ? ? 33 F6 39 75 08" } };
+    /// @note Twenty-nine callers, the prop constructors among them (0x1CFFEB, 0x1D1814), which pass the arenas at 0x2D12E8.
+    constinit decltype(Allocator::Reserve) Allocator::Reserve = { "Allocator::reserve", Cdecl, { { 0x001F3FC0 }, "56 8B F0 8A 86 70 03 00 00 84 C0 75 28 A1" } };
 
     /// @note Returns at once unless the front end's flags at +0x390F and +0x3913 are set; then Draw2D::begin
     ///       (0x121E7D), the films' surface (0x1217C0, the front end in EAX), AptDisplay (0x121EC1),
@@ -302,6 +321,21 @@ namespace black
     constinit decltype(CharacterPool::Current) CharacterPool::Current = { "CharacterPool::current", 0x002D1980 };
     /// @note Dispatches by definition kind, ret 0x14.
     constinit decltype(CharacterSpawn::Create) CharacterSpawn::Create = { "CharacterSpawn::create", Stdcall, { 0x001B2BC0, "8B 44 24 08 55 8B 28 83 FD 09 56 8B 74 24 0C" } };
+    /// @note Seven callers, one for each enemy kind's branch of Create and the dispatcher's (0x1B278F to 0x1B29AF).
+    constinit decltype(CharacterSpawn::Enlist) CharacterSpawn::Enlist = { "CharacterSpawn::enlist", Stdcall, { { 0x001B2640 }, "8B 15 ? ? ? ? 57 0F B6 7E 57 E8 ? ? ? ? 84 C0 75 06 33 C0 5F C2 2C 00" } };
+    /// @note Called at 0x1E1900 with the record in EAX and the object made for it in ECX.
+    constinit decltype(CharacterSpawn::Initialize) CharacterSpawn::Initialize = { "CharacterSpawn::initialize", Stdcall, { { 0x00189160 }, "8B 54 24 08 0F 57 C0 53 56 8B F0 8B 44 24 0C 89 41 08" } };
+    /// @note Called at 0x1E824A and 0x1E826F over the two lists of spawns.
+    constinit decltype(CharacterSpawn::Update) CharacterSpawn::Update = { "CharacterSpawn::update", Cdecl, { { 0x001B3070 }, "56 8B F0 8A 46 28 84 C0 0F 84 A3 00 00 00 8B 46 2C" } };
+    constinit decltype(CharacterSpawn::Methods) CharacterSpawn::Methods = { "CharacterSpawn::methods", 0x0028EEF0 };
+    /// @note Stored at 0x1D85AA as the object of a kind 55 record is made.
+    constinit decltype(HoldOrder::Methods) HoldOrder::Methods = { "HoldOrder::methods", 0x0028F06C };
+    /// @note Returns the entry whose +8 and +0xC match, or null.
+    constinit decltype(MissionObjects::Update) MissionObjects::Update = { "MissionObjects::update", Stdcall, { { 0x001E7FF0 }, "51 A1 ? ? ? ? 83 C0 30 53 89 44 24 04 8B 46 48 55 33 DB 3B C3 57 BD 03 00 00 00" } };
+    constinit decltype(CharacterModels::TypeKeys) CharacterModels::TypeKeys = { "CharacterModels::typeKeys", 0x00288A10 };
+    constinit decltype(MissionObjects::FindOrder) MissionObjects::FindOrder = { "MissionObjects::findOrder", Stdcall, { { 0x001BA9B0 }, "53 55 56 8B 70 7C 33 C9 85 F6 57 7E 23 8B 58 3C" } };
+    /// @note Calls vtable +8 of each of the links with the instigator.
+    constinit decltype(ScriptObject::FireLinks) ScriptObject::FireLinks = { "ScriptObject::fireLinks", Stdcall, { { 0x001B48A0 }, "57 8B F9 8A 47 14 84 C0 74 2B 56 33 F6 84 C0 76 23 53" } };
     /// @note Read by the brains' updates; their brains from +0x2B00, 0x1FE0 apart.
     constinit decltype(AIManager::Current) AIManager::Current = { "AIManager::current", 0x002D1988 };
     /// @note mov esi, ecx; sets Remove at +0x1FD0.
@@ -461,6 +495,10 @@ namespace black
     };
     /// @note The bank's samples point at it (0x28C518 holds 0x13AE0, which reads the wave's flags).
     constinit decltype(SoundSample::Table) SoundSample::Table = { "SoundSample::table", 0x0028C518 };
+    /// @note Called at 0x145828 for each of a voice's samples, ret 4 at 0xBB27A.
+    constinit decltype(SoundDictionary::Search) SoundDictionary::Search = { "SoundDictionary::search", Stdcall, { { 0x000BB1A0 }, "83 EC 0C 8B 8E 30 10 00 00 85 C9 55 57 C7 44 24 08" } };
+    /// @note Reads the world's level data at +0x5B30 and picks a voice at 0x13D530, ret 0x14 at 0x13FD91.
+    constinit decltype(GunSoundTable::Find) GunSoundTable::Find = { "GunSoundTable::find", Stdcall, { { 0x0013FD40 }, "A1 ? ? ? ? 8B 88 30 5B 00 00 8B 51 08 53 56 33 C0 85 D2" } };
     /// @note The GUID BLACK's PCM waves point at (0x1413C3); ADPCM's is at 0x286180.
     constinit decltype(WaveFormat::PCM) WaveFormat::PCM = { "WaveFormat::pcm", 0x00286150 };
     /// @note Passes its arguments on to the driver's creation with the Xbox's wave driver, 0x2C2C38, first.
@@ -516,6 +554,8 @@ namespace black
             &SoundChannel::Play,
             &SoundChannel::SetSpeakerGains,
             &SoundSample::Table,
+            &SoundDictionary::Search,
+            &GunSoundTable::Find,
             &WaveFormat::PCM,
             &Wave::Create,
             &Wave::Destroy,
@@ -526,6 +566,7 @@ namespace black
             &SoundOutput::Configure,
             &Allocator::Realloc,
             &Allocator::Free,
+            &Allocator::Reserve,
             &ProcessHeap::Current,
             &FrontEnd::Draw,
             &FrontEnd::RebuildText,
@@ -565,12 +606,20 @@ namespace black
             &MissionEnding::Update,
             &World::Load,
             &UnitSlot::Release,
+            &UnitSlot::Activate,
+            &UnitSlot::Deactivate,
             &UnitProp::RegisterPhysics,
             &UnitProp::Attach,
             &UnitProp::Detach,
+            &CompactProp::Construct,
+            &CompactProp::Methods,
+            &CompoundProp::Construct,
+            &CompoundProp::Methods,
+            &WorldHit::Trace,
             &World::ActivateNext,
             &World::Advance,
             &ModelBundle::Relocate,
+            &Resources::FindModel,
             &PickupManager::Spawn,
             &PickupManager::Current,
             &ProfileManager::Current,
@@ -594,6 +643,15 @@ namespace black
             &Loadout::Save,
             &Loadout::SetDefault,
             &CharacterSpawn::Create,
+            &CharacterSpawn::Enlist,
+            &CharacterSpawn::Initialize,
+            &CharacterSpawn::Update,
+            &CharacterSpawn::Methods,
+            &HoldOrder::Methods,
+            &MissionObjects::Update,
+            &CharacterModels::TypeKeys,
+            &MissionObjects::FindOrder,
+            &ScriptObject::FireLinks,
             &AIBrain::Think,
             &AIBrain::Remember,
             &TargetRecord::ScoreTargets,
