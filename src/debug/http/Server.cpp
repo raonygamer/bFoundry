@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <future>
+#include <mutex>
 #include <thread>
 
 namespace foundry::debug::http
@@ -61,11 +62,12 @@ namespace foundry::debug::http
     /// A single consumer owns the listener. Only title work enters the frame mailbox.
     struct Server::State
     {
-        Runtime& Owner;                            ///< Borrowed runtime.
-        bool Writable;                             ///< Explicit launch grant.
-        std::atomic<std::shared_ptr<Job>> Pending; ///< Empty until a title command arrives.
-        std::atomic<bool> Ready = false;           ///< Skip mailbox locking on idle frames.
-        std::jthread Worker;                       ///< Joined before the mailbox and owner are released.
+        Runtime& Owner;                  ///< Borrowed runtime.
+        bool Writable;                   ///< Explicit launch grant.
+        std::mutex Mailbox;              ///< Guards ownership transfer and cancellation only.
+        std::unique_ptr<Job> Pending;    ///< Empty until a title command arrives.
+        std::atomic<bool> Ready = false; ///< Skip mailbox locking on idle frames.
+        std::jthread Worker;             ///< Joined before the mailbox and owner are released.
 
         /// @param runtime Lifetime owner.
         /// @param writable Whether changing state is permitted.
@@ -80,8 +82,14 @@ namespace foundry::debug::http
         {
             if (!Ready.load(std::memory_order_acquire))
                 return;
-            Ready.store(false, std::memory_order_relaxed);
-            auto request = Pending.exchange({});
+            std::unique_ptr<Job> request;
+            {
+                std::unique_lock lock(Mailbox, std::try_to_lock);
+                if (!lock)
+                    return;
+                request = std::move(Pending);
+                Ready.store(false, std::memory_order_relaxed);
+            }
             if (request)
             {
                 try
@@ -119,16 +127,24 @@ namespace foundry::debug::http
                         result["write"] = Writable;
                     return Reply(result);
                 }
-                auto job = std::make_shared<Job>(std::move(action), std::promise<JSON>{});
+                auto job = std::make_unique<Job>(std::move(action), std::promise<JSON>{});
                 auto answer = job->Done.get_future();
-                Pending.store(job);
-                Ready.store(true, std::memory_order_release);
+                {
+                    std::scoped_lock lock(Mailbox);
+                    Pending = std::move(job);
+                    Ready.store(true, std::memory_order_release);
+                }
                 if (answer.wait_for(300ms) == std::future_status::ready)
                 {
                     return Reply(answer.get());
                 }
-                if (Pending.compare_exchange_strong(job, {}))
+                // The listener handles one request at a time. A nonempty slot
+                // still belongs to this request and can be cancelled safely.
+                std::scoped_lock lock(Mailbox);
+                if (Pending)
                 {
+                    Pending.reset();
+                    Ready.store(false, std::memory_order_relaxed);
                     return { 503, R"({"error":"title unavailable, command cancelled"})" };
                 }
                 return { 202, R"({"pending":true,"message":"already dispatched, inspect state before retrying"})" };

@@ -166,8 +166,8 @@ add_library(bFoundry SHARED
     src/fixes/BodyIntegrator.cpp
     src/fixes/JointPreparation.cpp
     src/fixes/ConstraintSolver.cpp
-    src/fixes/amd64/ConstraintSolver.cpp
-    src/fixes/amd64/ContactPreparation.cpp
+    src/fixes/ConstraintPass.cpp
+    src/fixes/ContactPreparation.cpp
     src/fixes/Physics.cpp
     src/black/Font.cpp
     src/black/FrontEnd.cpp
@@ -270,7 +270,9 @@ add_library(bFoundry SHARED
     src/text/reconstruction/RoundedFit.cpp
     src/text/reconstruction/ScalableFont.cpp
     src/translation/CollisionVertex.cpp
-    src/translation/amd64/CollisionVertex.cpp
+    src/translation/${BJIT_HOST_ARCHITECTURE}/CollisionVertex.cpp
+    src/translation/${BJIT_HOST_ARCHITECTURE}/FloatToInteger.cpp
+    src/translation/${BJIT_HOST_ARCHITECTURE}/SineCosine.cpp
     src/translation/FloatToInteger.cpp
     src/translation/GammaRampCache.cpp
     src/translation/SineCosine.cpp
@@ -386,8 +388,8 @@ set(physics_sources
     src/debug/SolverReplay.cpp
     src/fixes/BodyIntegrator.cpp
     src/fixes/JointPreparation.cpp
-    src/fixes/amd64/ConstraintSolver.cpp
-    src/fixes/amd64/ContactPreparation.cpp
+    src/fixes/ConstraintPass.cpp
+    src/fixes/ContactPreparation.cpp
 )
 if(MSVC)
     set_source_files_properties(${physics_sources} PROPERTIES COMPILE_OPTIONS "/fp:precise")

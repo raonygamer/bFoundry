@@ -296,7 +296,7 @@ For the closest pair, subtract the first body's position and fit one yaw rotatio
 
 ## Native constraint passes
 
-In normal frame timing, [bFoundry](../src/fixes/ConstraintSolver.cpp) replaces the contact-only, joint-only and combined loops. The [native solver](../src/fixes/amd64/ConstraintSolver.cpp) borrows the prepared rows and response pool for one call. The title retains its dispatch order, iteration count and row order. Console timing retains the original loops for comparison.
+In normal frame timing, [bFoundry](../src/fixes/ConstraintSolver.cpp) replaces the contact-only, joint-only and combined loops. The [native solver](../src/fixes/ConstraintPass.cpp) borrows the prepared rows and response pool for one call. The title retains its dispatch order, iteration count and row order. Console timing retains the original loops for comparison.
 
 The fidelity check uses the original USA loops as the reference. Capture the rows and response pool at `0x7565C`. Replay each input separately in all three modes, keeping the original number of iterations. Compare the complete pool and both row arrays after each solve, including the fourth lanes. All 8,268 comparisons matched exactly across 15 console steps, 58 steps at 120 FPS and 2,683 uncapped steps. In the integrated test, instruction counters inside the guest loops stayed at zero while contact and combined dispatches continued. See [the regression tests](../tests/ConstraintSolverTest.cpp) for asset-free examples.
 
@@ -353,7 +353,7 @@ Even eliminating the entire measured dynamics interval would give about 21–22%
 
 ## Contact preparation
 
-At `0x775C0` the title converts each 256-byte raw contact into a prepared row in the same storage. The [native pass](../src/fixes/amd64/ContactPreparation.cpp) preserves the following details of `0x7AFE0`.
+At `0x775C0` the title converts each 256-byte raw contact into a prepared row in the same storage. The [native pass](../src/fixes/ContactPreparation.cpp) preserves the following details of `0x7AFE0`.
 
 - If both bodies participate, add their angular contributions component by component before the effective mass reduction. If only B participates, exchange the anchors and body references, negate the normal and first tangent, and preserve the bitangent.
 - The effective mass uses the packed reciprocal instruction at `0x7B7B8`. Its rounding affects the response across iterations.
@@ -481,7 +481,7 @@ At the first handoff, the largest overlap was 62.89 mm and the largest anchor ga
 
 Two placement trials help separate bad transfer from constraint response. Translating subtrees until the anchors agreed displaced one fixture by 17.23 cm and increased the worst overlap to 81.67 mm. Repeating collision detection and constraint projection forty times before the first visible update moved one fixture by 22.73 cm and turned it by 100.6°. Both trials introduced an immediate discontinuity. The live fix keeps the original handoff matrices.
 
-With the frame clock active, [contact preparation](../src/fixes/amd64/ContactPreparation.cpp) allows a separated pair to close its free distance. Positive overlap drives only the fourth impulse lane. A body at rest can therefore be displaced and rotated out of contact without the correction generating friction, restitution or kinetic energy. [Joint preparation](../src/fixes/JointPreparation.cpp) projects relative motion and existing anchor error separately. The orientation correction is limited in joint coordinates before mass scaling. The [iteration loop](../src/fixes/amd64/ConstraintSolver.cpp) uses the same axes, inverse inertia and link order for both sets of bounds. Velocity changes accumulate in `Linear` and `Angular`. Direct changes accumulate in `Position` and `Rotation`, which integration consumes once. Each link needs 96 extra host bytes. The title pools and number of bindings are unchanged.
+With the frame clock active, [contact preparation](../src/fixes/ContactPreparation.cpp) allows a separated pair to close its free distance. Positive overlap drives only the fourth impulse lane. A body at rest can therefore be displaced and rotated out of contact without the correction generating friction, restitution or kinetic energy. [Joint preparation](../src/fixes/JointPreparation.cpp) projects relative motion and existing anchor error separately. The orientation correction is limited in joint coordinates before mass scaling. The [iteration loop](../src/fixes/ConstraintPass.cpp) uses the same axes, inverse inertia and link order for both sets of bounds. Velocity changes accumulate in `Linear` and `Angular`. Direct changes accumulate in `Position` and `Rotation`, which integration consumes once. Each link needs 96 extra host bytes. The title pools and number of bindings are unchanged.
 
 A full gap correction in the handoff trial moved one fixture by 12.16 cm on a single 30 Hz update. Recovering half the error per retail interval reduced this to 6.59 cm in the trial. The integrated solver applies that rate to both contacts and joints, scaled by the frame share. This is a linear fraction of the current gap, so dividing a step changes the net recovery. The guest path under `--console-timing` remains the reference. For an offline comparison use [the replay tool](debug-http.md) with `--solver=original` and `--solver=split` on the same capture.
 
