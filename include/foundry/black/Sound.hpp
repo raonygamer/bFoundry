@@ -1,6 +1,5 @@
 #pragma once
 
-#include <foundry/GAddress.hpp>
 #include <foundry/GFunction.hpp>
 #include <foundry/GPointer.hpp>
 #include <foundry/Padding.hpp>
@@ -357,9 +356,6 @@ namespace black
         std::uint8_t Bits;            ///< Bits a sample.
         std::uint8_t Channels;        ///< Channels a frame; only a mono wave can be positional (0x7ED9D).
         Padding<0x1C - 0xE> UnknownE; ///< Unmapped bytes, which BLACK's own waves leave zero (0x1413CA to 0x1413D0).
-
-        /// Xbox ADPCM GUID, entry 4 of the codec table at 0x2982D0 (0x7E4D4, 0x7E15A).
-        static constexpr foundry::GAddress XboxADPCM{ 0x00286180 };
 
         /// The PCM codec's GUID, which Codec points at for PCM samples (0x1413C3, 0x141AE9).
         FOUNDRY_API static GPointer<const void>::Resolved PCM;
