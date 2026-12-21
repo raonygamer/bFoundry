@@ -22,6 +22,7 @@ jobs:
   package:
     needs: native
     uses: raonygamer/bRunner/.github/workflows/package.yml@d6b681879c596e6fba846bf202b209298499df56
+    secrets: inherit
     with:
       sdk: d6b681879c596e6fba846bf202b209298499df56
 
@@ -41,6 +42,7 @@ jobs:
     permissions:
       contents: write
     uses: raonygamer/bRunner/.github/workflows/publish.yml@d6b681879c596e6fba846bf202b209298499df56
+    secrets: inherit
     with:
       sdk: d6b681879c596e6fba846bf202b209298499df56
       version: ${{ needs.package.outputs.version }}
