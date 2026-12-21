@@ -16,10 +16,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: raonygamer/bRunner
+          ref: 88d623dec8c6adbee8e3f7079b9f3b6ed43f710c
           path: .bRunner
           submodules: recursive
       - run: >-
-          sudo apt-get update && sudo apt-get install -y ninja-build g++-14
+          sudo apt-get update && sudo apt-get install -y ninja-build g++-14 libcurl4-openssl-dev
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxfixes-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libdecor-0-dev libegl1-mesa-dev libgl-dev libdrm-dev libgbm-dev
           libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev
