@@ -40,6 +40,34 @@ namespace foundry::mods
         /// Keeps one owner for pending dialogs and imports.
         ModImports& operator=(const ModImports&) = delete;
 
+        /// Sets the packaged fallback location for online service configuration.
+        ///
+        /// @param folder Runtime assets directory.
+        void SetAssets(std::filesystem::path folder);
+
+        /// Starts a background catalogue refresh, coalescing overlapping requests.
+        void RefreshDirectory();
+        /// Publishes a completed listing without waiting for network I/O.
+        ///
+        /// @return True if a new listing or error is available.
+        bool PollDirectory();
+        /// @return Last successful release list, valid until the next refresh.
+        const std::vector<ModRelease>& GetReleases() const noexcept;
+        /// @return Connection status, empty once the listing has loaded.
+        const std::string& GetDirectoryStatus() const noexcept;
+
+        /// @return Installed runtime version waiting for a restart, empty if unchanged.
+        std::string_view GetRuntimeUpdate() const noexcept
+        {
+            return shared->RuntimeUpdate;
+        }
+
+        /// Starts a reviewed download using the active catalogue.
+        ///
+        /// @param id Numeric mod.io profile ID.
+        /// @return Whether this request acquired the importer.
+        bool Download(std::uint64_t id);
+
         /// Shows the file dialog, unless a package is being read or waits for the player.
         void Choose();
 
@@ -61,9 +89,22 @@ namespace foundry::mods
         std::string Finish(bool accept);
 
     private:
+        /// A single catalogue snapshot and the connection that provided its identities.
+        struct Online
+        {
+            ModDirectory Directory;           ///< Configured service.
+            std::vector<ModRelease> Releases; ///< Public active files.
+        };
+
         /// What the dialog's callback, on any thread, shares with the imports, which may be gone by then.
         struct Shared
         {
+            std::filesystem::path Assets;                        ///< Public configuration fallback.
+            std::stop_source Stop;                               ///< Cancels network reads on runtime shutdown.
+            std::future<Online> Listing;                         ///< Background request owned by the runtime across page changes.
+            std::optional<Online> Catalog;                       ///< Last successfully fetched catalogue.
+            std::string RuntimeUpdate;                           ///< Installed runtime for the next launch.
+            std::string Status;                                  ///< Listing error or progress.
             std::mutex Mutex;                                    ///< Guards dialog state and transfers between callback and title thread.
             std::future<std::unique_ptr<PackageImport>> Reading; ///< Background preparation result consumed by Poll.
             std::unique_ptr<PackageImport> Pending;              ///< Staged import retained for confirmation.

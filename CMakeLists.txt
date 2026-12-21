@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.315 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.316 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -80,6 +80,13 @@ if(NOT FOUNDRY_PACKAGE_DIR)
     foundry_mods_dir(FOUNDRY_MODS_DIR)
     set(FOUNDRY_PACKAGE_DIR "${FOUNDRY_MODS_DIR}/bundled/bfoundry@${PROJECT_VERSION}")
 endif()
+# Only the public read key and trusted profile IDs belong in a release.
+set(FOUNDRY_MODIO_CONFIG "" CACHE FILEPATH "Public mod.io configuration JSON for the native browser")
+if(FOUNDRY_MODIO_CONFIG)
+    configure_file("${FOUNDRY_MODIO_CONFIG}" "${FOUNDRY_PACKAGE_DIR}/assets/modio.json" COPYONLY)
+else()
+    file(REMOVE "${FOUNDRY_PACKAGE_DIR}/assets/modio.json")
+endif()
 # The translations, which the runtime reads from its package; copied again as they change.
 file(GLOB FOUNDRY_RUNTIME_TRANSLATIONS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/translations/*.json")
 foreach(translation IN LISTS FOUNDRY_RUNTIME_TRANSLATIONS)
@@ -142,6 +149,7 @@ add_library(bFoundry SHARED
     src/debug/http/Server.cpp
     src/debug/http/Title.cpp
     src/debug/http/Options.cpp
+    src/platform/HTTPS.cpp
     src/platform/LocalHTTP.cpp
     src/debug/Performance.cpp
     src/debug/PhysicsTrace.cpp
@@ -234,6 +242,7 @@ add_library(bFoundry SHARED
     src/mods/GameplayWatch.cpp
     src/mods/LoadOrder.cpp
     src/mods/Manifest.cpp
+    src/mods/ModDirectory.cpp
     src/mods/ModDiscovery.cpp
     src/mods/ModImports.cpp
     src/mods/ModManager.cpp
@@ -309,6 +318,7 @@ add_library(bFoundry SHARED
     src/ui/debug/PerformanceView.cpp
     src/ui/debug/PhysicsView.cpp
     src/ui/mods/ModBrowserView.cpp
+    src/ui/mods/ModCard.cpp
     src/ui/mods/ModCatalog.cpp
     src/ui/options/ControllerSetup.cpp
     src/ui/options/GameOptions.cpp
@@ -374,16 +384,19 @@ else()
 endif()
 target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/LocalSocket.cpp src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SharedLibrary.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
 if(ANDROID)
-    target_sources(bFoundry PRIVATE src/platform/android/HardwareSample.cpp)
+    target_sources(bFoundry PRIVATE src/platform/android/HardwareSample.cpp src/platform/android/HTTPS.cpp)
     target_link_libraries(bFoundry PRIVATE android)
 else()
-    target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/HardwareSample.cpp)
+    target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/HardwareSample.cpp src/platform/${FOUNDRY_PLATFORM}/HTTPS.cpp)
 endif()
 # Its headers are public, in include/foundry: mods link it as they link bRunner's library.
 target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
 if(WIN32)
-    target_link_libraries(bFoundry PRIVATE ws2_32)
+    target_link_libraries(bFoundry PRIVATE ws2_32 winhttp)
+elseif(NOT ANDROID)
+    find_path(FOUNDRY_CURL_INCLUDE_DIR curl/curl.h REQUIRED)
+    target_include_directories(bFoundry PRIVATE "${FOUNDRY_CURL_INCLUDE_DIR}")
 endif()
 if(BJIT_HOST_ARCHITECTURE STREQUAL "aarch64")
     if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/capstone/CMakeLists.txt")
@@ -479,11 +492,14 @@ if(BRUNNER_BUILD_TESTS)
     add_executable(bFoundryModSelectionTests tests/ModSelectionTest.cpp)
     target_link_libraries(bFoundryModSelectionTests PRIVATE bFoundry::SDK miniz)
     add_test(NAME foundry-mod-selection COMMAND bFoundryModSelectionTests)
+    add_executable(bFoundryModDirectoryTests tests/ModDirectoryTest.cpp)
+    target_link_libraries(bFoundryModDirectoryTests PRIVATE bFoundry::SDK miniz)
+    add_test(NAME foundry-mod-directory COMMAND bFoundryModDirectoryTests)
     add_executable(bFoundryModCommandTests tests/ModCommandTest.cpp)
     target_link_libraries(bFoundryModCommandTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-mod-command COMMAND bFoundryModCommandTests)
     if(WIN32)
-        set_tests_properties(foundry-physics foundry-options foundry-cache-presets foundry-mod-command foundry-mod-selection PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
+        set_tests_properties(foundry-physics foundry-options foundry-cache-presets foundry-mod-command foundry-mod-selection foundry-mod-directory PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
     endif()
 endif()
 

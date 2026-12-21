@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <fstream>
 #include <random>
 #include <stdexcept>
 
@@ -119,6 +120,35 @@ namespace foundry::mods
         {
             session->confirm = true;
         }
+        return session;
+    }
+
+    std::unique_ptr<PackageImport> PackageImport::PrepareOnline(const ModDirectory& directory, const ModRelease& release, const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences, std::stop_token stop)
+    {
+        std::unique_ptr<PackageImport> session(new PackageImport(mods, runtime));
+        const auto path = session->stage / "download.bmod";
+        {
+            std::ofstream output(path, std::ios::binary);
+            if (!output)
+                throw std::runtime_error("Cannot stage download");
+            directory.Download(release, output, stop);
+            output.close();
+            if (!output || stop.stop_requested())
+                throw std::runtime_error("Download interrupted");
+        }
+        session->current = ModDiscovery::Find(mods, runtime, &session->latest);
+        session->Stage(path, false);
+        fs::remove(path);
+        if (!session->items.empty())
+        {
+            const auto& info = session->items.front().Info;
+            if (info.VersionText != release.Version || !directory.Accepts(release.ID, info.UUID))
+                throw std::runtime_error("Package does not match listing");
+            if (release.UUID.empty() && (info.IsRuntime || session->current.contains(info.UUID)))
+                throw std::runtime_error("Unverified update source");
+        }
+        session->Compare(preferences);
+        session->confirm = true;
         return session;
     }
 

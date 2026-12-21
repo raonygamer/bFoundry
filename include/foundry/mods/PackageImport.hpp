@@ -2,6 +2,7 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/mods/ModDirectory.hpp>
 #include <foundry/mods/ModDiscovery.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 
@@ -34,6 +35,17 @@ namespace foundry::mods
         /// @return A staging session, throwing for unsupported, empty, invalid or incompatible packages.
         static std::unique_ptr<PackageImport> Prepare(const std::filesystem::path& file, const std::filesystem::path& mods, const Manifest& runtime, const ModPreferences& preferences);
 
+        /// Downloads a single native package into private staging and forces a second review.
+        ///
+        /// @param directory Service that supplied the listing.
+        /// @param release Reviewed profile and exact file revision.
+        /// @param mods Installation root.
+        /// @param runtime Active dependency provider.
+        /// @param preferences Snapshot of current choices.
+        /// @param stop Runtime shutdown.
+        /// @return Staged changes, throwing on identity, download or package errors.
+        static std::unique_ptr<PackageImport> PrepareOnline(const ModDirectory& directory, const ModRelease& release, const std::filesystem::path& mods, const Manifest& runtime, const ModPreferences& preferences, std::stop_token stop);
+
         /// Removes all remaining staged files.
         ~PackageImport();
         /// Keeps the temporary directory and commit decision with one session.
@@ -55,6 +67,14 @@ namespace foundry::mods
         const std::vector<std::string>& GetSummary() const noexcept
         {
             return summary;
+        }
+
+        /// @return Runtime installed by this transaction, empty before commit or for other mods.
+        std::string_view GetRuntimeUpdate() const noexcept
+        {
+            if (committed && !items.empty() && items.front().Info.IsRuntime)
+                return items.front().Info.VersionText;
+            return {};
         }
 
         /// Rechecks installed versions and the preview, then installs and saves choices. Throws on conflicts or

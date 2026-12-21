@@ -6,7 +6,7 @@
 
 namespace foundry::ui::screens
 {
-    /// Fullscreen mod manager shared by title and pause, with independent list and action focus.
+    /// Fullscreen mod manager shared by title and pause, with card navigation and a separate detail view.
     class FOUNDRY_API ModsScene final : public PageScene
     {
     public:
@@ -50,10 +50,14 @@ namespace foundry::ui::screens
         ModsScene(options::OptionMenus parent, std::size_t selection);
         /// Refreshes the snapshot and tracks the selected package by UUID.
         void Refresh();
-        /// Samples rising edges of the three shortcuts.
+        /// Samples rising edges of native page shortcuts.
         ///
-        /// @return Toggle, Import and Restart presses in that order.
-        std::array<bool, 3> Pressed();
+        /// @return Toggle, Import, Restart, Previous and Next presses in that order.
+        std::array<bool, 5> Pressed();
+        /// Moves to a different tab with its remembered selection.
+        ///
+        /// @param index Destination tab index.
+        void SwitchTab(std::size_t index);
         /// Requests an activation change and updates the list in place.
         void Toggle();
         /// Routes hover, list and detail scrolling, and visible shortcut clicks.
@@ -61,7 +65,7 @@ namespace foundry::ui::screens
         /// @param gesture Pointer activity on this page.
         /// @param pressed Shortcut edges, including any clicked shortcuts.
         /// @return Command for the active pane or confirmation.
-        black::MenuInput PointAt(const Pointer& gesture, std::array<bool, 3>& pressed);
+        black::MenuInput PointAt(const Pointer& gesture, std::array<bool, 5>& pressed);
         /// Selects an entry and resets its reading position.
         ///
         /// @param index Valid index of the visible listing.
@@ -78,12 +82,15 @@ namespace foundry::ui::screens
 
         options::OptionMenus menu;                           ///< Return destination.
         mods::ModBrowserView view;                           ///< Layout and reading position of the two panes.
+        mods::ModTab tab = mods::ModTab::Installed;          ///< Active tab.
+        std::array<std::size_t, 3> positions = {};           ///< Remembered selection per page.
+        bool requested = false;                              ///< Whether this visit has requested the public catalogue.
         mods::ModCatalog catalog;                            ///< Owned data surviving live reloads.
         std::uint64_t revision = 0;                          ///< Mod manager revision of the snapshot.
         std::uint64_t language = 0;                          ///< Caption revision of the active view.
         std::size_t selected;                                ///< Selected index, clamped on refresh.
         mods::BrowserFocus focus = mods::BrowserFocus::List; ///< Pane receiving input.
-        std::array<bool, 3> held = {};                       ///< Previous shortcut states.
+        std::array<bool, 5> held = {};                       ///< Previous shortcut states.
         bool accept = false;                                 ///< True when the affirmative action has focus.
         bool pending = false;                                ///< Manager requests a restart.
         bool leaving = false;                                ///< Closing while still drawn.
