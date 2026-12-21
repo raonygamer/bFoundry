@@ -2,7 +2,7 @@
 
 bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLACK**. bRunner loads it from its mods folder before the game runs; it fixes what the game assumed of the original Xbox, then loads the other mods, which build on it. Its code is in namespace `foundry`.
 
-bFoundry 1.1.311 requires bRunner 1.0.444 for color depth switching and extra DirectSound sample banks. Update bRunner first. Its bundled runtime already includes this version.
+bFoundry 1.1.312 requires bRunner 1.0.444 or newer for color depth switching and extra DirectSound sample banks. Install this runtime alongside the bundled copy to get the low frame rate simulation fixes.
 
 ## What it does
 
