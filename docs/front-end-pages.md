@@ -196,20 +196,47 @@ BLACK has one screen fade, which loading, the menus and missions all start: a se
 
 ## Mods browser
 
-[ModsScene](../include/foundry/ui/screens/ModsScene.hpp) is a standalone PageScene. Both Options roots open it in the current movie slot. Its [view](../include/foundry/ui/mods/ModBrowserView.hpp) uses one full-screen curtain, eight reusable list rows and a separately scrollable details pane. The list keeps the same selection box when focus moves to the right. Package updates preserve selection by UUID.
+[ModsScene](../include/foundry/ui/screens/ModsScene.hpp) opens from Options in the title and pause menus. Its [view](../include/foundry/ui/mods/ModBrowserView.hpp) reuses four cards in a two-column grid. The selected card shows a short description below the grid. Open it for the full description, author, source, version and dependency information. The selection follows the same package across a refresh.
+
+**Installed** works offline. It includes bFoundry and any mods that are switched off. **Browse** lists public releases on mod.io. **Updates** shows newer versions from the profiles configured for installed mods. Opening either online tab starts a background request. Each tab remembers its position.
 
 | Action | Keyboard | Xbox | PlayStation |
 | --- | --- | --- | --- |
-| Select mod or scroll focused details | Up / Down | D-pad | D-pad |
-| Focus details or activate focused command | Enter | A | Cross |
-| Return to list or leave Mods | Esc | B | Circle |
-| Toggle selected mod | T | Y | Triangle |
-| Import a .bmod or .bpack | I | X | Square |
-| Review a pending restart | R | RB | R1 |
+| Move between cards | Arrows | D-pad | D-pad |
+| Change tab or profile section | Q / E | LB / RB | L1 / R1 |
+| Open details or confirm | Enter | A | Cross |
+| Go back or cancel | Esc | B | Circle |
+| Toggle, download or update | T | Y | Triangle |
+| Import a local package or refresh online listings | I | X | Square |
+| Review a pending restart | R | Start | Options |
 
-Hover a package to preview its details. Click the row to focus its actions, or click the toggle shortcut directly. While actions have focus, the selection stays put until you click a different row, scroll the list or go back. Wheel over the right pane to read a long description or page through an import review. Click Cancel or the affirmative choice in the review to finish it.
+Open a card in **Browse** or **Updates** to see **Overview**. The profile opens from the focused card at the configured menu speed. Its icon, title and credits stay in place when switching sections. Back, the available action and scrolling share one footer. With animations off it opens immediately. The overview shows the publisher, current release, date, size, reported platforms and plain-text description. A missing description falls back to the card summary. The package manifest still determines whether the library can run on this host.
 
-The right pane shows the current status, package origin, version, author, description and dependency information. Protected entries omit the ON/OFF value and toggle. Restart and package changes open with Cancel selected. Use Left and Right to page through a long package review and Up and Down to choose an action. Back cancels the request.
+Use Left and Right, the bumpers or the section headings to switch between **Overview** and **Files**. The browser fetches file history only on opening Files. It lists scanned revisions returned for this platform, newest first. Each entry shows its version, publication date, size, filename and approved platforms when available. The download action always names the current release. Earlier revisions are for reference. Back returns to the same card and scroll position.
+
+Hover to select a card and click to open it. Scroll long descriptions and package reviews with Up and Down or the mouse wheel. In a confirmation, use Left and Right or click the desired action. Cancel is selected first.
+
+Import accepts local `.bmod` and `.bpack` archives. Downloads always ask twice. First review the author, version and file size before downloading native code. Then review the proposed installation and any changes to other mods. Back cancels without installing. An updated bFoundry takes effect on restart.
+
+### Connecting mod.io
+
+Place `modio.json` in `mods/data/bfoundry/` for a local override. To ship a public configuration in the runtime's assets, pass `-DFOUNDRY_MODIO_CONFIG=/absolute/path/to/modio.json` when configuring each build. Both files use the same format. Replace the example numbers and key with those from your [mod.io game](https://docs.mod.io/restapiref/).
+
+```json
+{
+  "game_id": 42,
+  "api_key": "<32-character public read key>",
+  "sources": {
+    "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd": 51
+  }
+}
+```
+
+Use only the game's read-only API key. Anyone can extract it from a distribution. Keep account tokens and publishing credentials out of these files. Without a configuration, the online tabs display a setup message and local imports remain available.
+
+Each optional `sources` entry maps a lowercase manifest UUID to the numeric **mod profile ID**. Use the stable profile ID across file revisions. The example reserves bFoundry for profile 51. A different profile cannot claim that UUID even on a fresh install. Unmapped profiles can supply new community mods. Updates to existing mods and the runtime require a mapping.
+
+Upload a single mod as a ZIP with `mod.json` at its root and the libraries under the paths named by the manifest. Use the exact manifest version for the published file. The catalog accepts public, free releases with a completed clean scan. It checks the file revision again before downloading and checks the archive's identity and host library before offering installation.
 
 ### Adding settings
 

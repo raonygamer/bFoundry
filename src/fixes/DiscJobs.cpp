@@ -75,18 +75,18 @@ namespace foundry::fixes
         /// @param context TurnOver state with the runner's answer in EAX.
         void StartNextTurn(bjit::hook::InstructionContext& context)
         {
-            thread_local std::uint32_t checks = 0;
+            thread_local std::uint32_t Checks = 0;
             if (context.GetRegister(bjit::guest::Register::EAX) != 0)
             {
-                checks = Alertness;
+                Checks = Alertness;
             }
-            else if (checks == 0)
+            else if (Checks == 0)
             {
                 return;
             }
             else
             {
-                checks--;
+                Checks--;
                 std::this_thread::sleep_for(Nap);
             }
             context.ContinueAt(NextTurn.Address);

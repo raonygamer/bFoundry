@@ -2,7 +2,7 @@
 
 bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLACK**. bRunner loads it from its mods folder before the game runs; it fixes what the game assumed of the original Xbox, then loads the other mods, which build on it. Its code is in namespace `foundry`.
 
-bFoundry 1.1.314 requires bRunner 1.0.444 or newer for color depth switching and extra DirectSound sample banks. Install it alongside the bundled copy for low frame rate simulation, loading screen pacing and frame generation limits. With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. bRunner accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
+bFoundry 1.1.318 requires bRunner 1.0.444 or newer for color depth switching and extra DirectSound sample banks. Install it alongside the bundled copy for low frame rate simulation, loading screen pacing and frame generation limits. With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. bRunner accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
 
 ## What it does
 
@@ -33,7 +33,7 @@ bFoundry 1.1.314 requires bRunner 1.0.444 or newer for color depth switching and
 - **[Function browser](docs/debug-overlay.md#functions).** F7 → FUNCTIONS searches loaded code by symbol, address or byte pattern. Follow branches between the i386 and native code panes, inspect hook and optimizer changes, emit a missing translation or invalidate a function. The stopped inspector can open the same view at EIP.
 - **[Debugger commands](docs/debug-http.md#commands-from-mods).** Mods can answer requests of their own over the local debugger.
 - **A debug overlay.** F7 opens a workspace. F4 keeps all open tools visible while you play. Start [Checkerboard](docs/debug-overlay.md) from MISSIONS to test placement, collision and physics in a stripped unit. See the [unit tool](docs/debug-overlay.md) and the [prop pointer inventory](docs/prop-pools.md) for level editing. Drag and resize tools, dock them at the edges and pin live readings over gameplay. F6 opens the independent instruction inspector with `--debugger --gpu-threads=2`. The cursor stays available alongside a controller. SETTINGS opens the registered options, including nested controls, rebinding, monitor changes and defaults. The panel starts any of the campaign's missions at any difficulty, from the front end or in a mission, plays, skips, restarts and loops the front end's films, opens any page the front end has loaded, and turns the native pages off to compare them with the game's movies. In a mission it flies a free camera, makes the player invulnerable with endless ammunition, heals them or moves them to the camera, and commands the AI: freezes it, makes it ignore the player, sets characters on each other, carries one in front of the camera, brings or visits it, heals it, arms it with another weapon or takes it out. F8 shows a log console top right and F9 log toasts bottom right, coloured by source: blocks bJIT translates, what Magnum does to them, what the kernel and the game report, and the runtime's and mods' lines ([docs/debug-overlay.md](docs/debug-overlay.md)). An [optional local API](docs/debug-http.md) lets a script inspect and resume a stopped guest.
-- **Mods.** It finds the mods in bRunner's mods folder and its `bundled` folder, picks one version of each, orders them by their dependencies and starts them, then stops them in reverse once the game has stopped; those marked `reloadable` start and stop as the user turns them on and off. The [fullscreen MODS browser](docs/front-end-pages.md#mods-browser) shows details beside the selected package. T toggles it, I imports a package and R offers a restart when needed. The footer shows the matching buttons on a controller.
+- **Mods.** It finds the mods in bRunner's mods folder and its `bundled` folder, picks one version of each, orders them by their dependencies and starts them, then stops them in reverse once the game has stopped; those marked `reloadable` start and stop as the user turns them on and off. The [MODS browser](docs/front-end-pages.md#mods-browser) shows installed mods, public mod.io releases and updates as selectable cards. Switch tabs with Q and E or the controller bumpers. Open a card for details or press I on Installed to import a local package.
 
 ## Mods
 
@@ -119,9 +119,11 @@ A reloadable mod's `"activation"` says when it runs: `"always"`, the default, `"
 
 Run `doxygen Doxyfile` from this directory to check the API documentation. The reference opens at `out/docs/html/index.html`. Missing documentation and invalid references fail the check and appear in `out/docs/warnings.txt`.
 
+Linux builds need the libcurl headers (`libcurl4-openssl-dev` on Ubuntu). The [online browser](docs/front-end-pages.md#connecting-modio) loads `libcurl.so.4` on demand. Windows uses WinHTTP. Android uses the system HTTPS client through bRunner 1.0.448 or newer. Local imports work offline on all three platforms.
+
 Android and Linux AArch64 builds use NEON for the packed physics passes and the ARM64 decoder from [Capstone](vendor/capstone) for the function browser. Initialize it with `git submodule update --init vendor/capstone` in this checkout. AMD64 builds use Zydis for both panes.
 
-Use **Mods → Import** to select a trusted bFoundry `.bmod` on Linux, Windows or Android. Confirm the version change and restart bRunner. Import the runtime separately from a `.bpack`. The running copy stays loaded until exit.
+Use **Mods → Installed → Import** to select a trusted bFoundry `.bmod` on Linux, Windows or Android. Confirm the version change and restart bRunner. Import the runtime separately from a `.bpack`. The running copy stays loaded until exit.
 
 To install manually or update an older importer, extract its trusted `.bmod` under `mods/bfoundry@<version>/` beside `mods/bundled/`. On Android, place the file directly in `Android/media/dev.raony.brunner/mods/`. The newest version takes precedence. External copies win ties. Keep the bundled runtime for fallback.
 

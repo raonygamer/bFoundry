@@ -77,6 +77,7 @@ namespace foundry
         gameplay(*runner.Machine, mods),
         imports(mods, runner.Window)
     {
+        imports.SetAssets(own / "assets");
         if (runner.Window && runner.Renderer && runner.Options.GPUThreads == 2 && runner.Machine->GetDebugger())
         {
             if (auto face = text::NativeFont::Load(own / "assets" / "fonts" / "JetBrainsMono-Regular.ttf"))
