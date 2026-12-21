@@ -58,6 +58,12 @@ namespace foundry::mods
         }
     }
 
+    void ModManager::Start(const std::filesystem::path& runtimeFolder)
+    {
+        runtimeBundled = runtimeFolder.parent_path() == mods / "bundled";
+        Start();
+    }
+
     void ModManager::Start()
     {
         preferences = ModPreferences::Load(mods);

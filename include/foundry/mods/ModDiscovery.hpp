@@ -31,5 +31,13 @@ namespace foundry::mods
         /// @param runtime Runtime identifying itself and the packages it supersedes.
         /// @return Eligible installations by UUID, including disabled mods.
         static std::map<std::string, InstalledMod> Find(const std::filesystem::path& mods, const Manifest& runtime);
+
+        /// Scans for ordinary mods and tracks runtime updates waiting for a restart.
+        ///
+        /// @param mods Package root including bundled copies.
+        /// @param runtime Active runtime whose identity and exclusions apply to the running session.
+        /// @param latest If supplied, receives the newest matching host runtime, including the active one.
+        /// @return The same catalog as the two-argument overload. The runtime is never started as a child mod.
+        static std::map<std::string, InstalledMod> Find(const std::filesystem::path& mods, const Manifest& runtime, Manifest* latest);
     };
 }

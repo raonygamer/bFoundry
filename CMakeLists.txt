@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.313 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.314 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -477,7 +477,7 @@ if(BRUNNER_BUILD_TESTS)
     target_link_libraries(bFoundryOptionsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-options COMMAND bFoundryOptionsTests)
     add_executable(bFoundryModSelectionTests tests/ModSelectionTest.cpp)
-    target_link_libraries(bFoundryModSelectionTests PRIVATE bFoundry::SDK)
+    target_link_libraries(bFoundryModSelectionTests PRIVATE bFoundry::SDK miniz)
     add_test(NAME foundry-mod-selection COMMAND bFoundryModSelectionTests)
     add_executable(bFoundryModCommandTests tests/ModCommandTest.cpp)
     target_link_libraries(bFoundryModCommandTests PRIVATE bFoundry::SDK)

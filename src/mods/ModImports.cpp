@@ -89,7 +89,10 @@ namespace foundry::mods
         }
         try
         {
-            const std::uint32_t count = Offer(reading.get());
+            auto package = reading.get();
+            if (package->GetSummary().empty())
+                return "Same or newer version installed";
+            const std::uint32_t count = Offer(std::move(package));
             message = count != 0 ? std::format("{} imported", count) : std::string();
         }
         catch (const std::exception& failure)

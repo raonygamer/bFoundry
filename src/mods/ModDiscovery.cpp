@@ -21,8 +21,9 @@ namespace foundry::mods
         /// @param root Directory containing package folders.
         /// @param bundled Whether the scanned copies ship with bRunner.
         /// @param runtime Runtime whose identity and superseded packages are excluded.
+        /// @param latest Optional newest runtime for the import preview.
         /// @param versions Destination grouping all acceptable copies by UUID.
-        void Scan(const fs::path& root, bool bundled, const Manifest& runtime, std::map<std::string, std::vector<InstalledMod>>& versions)
+        void Scan(const fs::path& root, bool bundled, const Manifest& runtime, Manifest* latest, std::map<std::string, std::vector<InstalledMod>>& versions)
         {
             std::error_code error;
             for (fs::directory_iterator entry(root, error), end; !error && entry != end; entry.increment(error))
@@ -38,8 +39,14 @@ namespace foundry::mods
                     Logger::Warn("mods: {}: mod.json: {}", folder.string(), manifest.error());
                     continue;
                 }
-                if (manifest->IsRuntime || manifest->UUID == runtime.UUID || manifest->ID == runtime.ID)
+                if (manifest->IsRuntime || manifest->UUID == runtime.UUID || (!runtime.ID.empty() && manifest->ID == runtime.ID))
                 {
+                    if (latest && manifest->IsRuntime && manifest->UUID == runtime.UUID && manifest->ID == runtime.ID && manifest->Version > latest->Version)
+                    {
+                        const auto library = manifest->GetExecutable();
+                        if (library && fs::is_regular_file(folder / *library))
+                            *latest = std::move(*manifest);
+                    }
                     continue;
                 }
                 if (std::ranges::contains(runtime.Supersedes, manifest->UUID))
@@ -64,11 +71,18 @@ namespace foundry::mods
         }
     }
 
-    std::map<std::string, InstalledMod> ModDiscovery::Find(const fs::path& mods, const Manifest& runtime)
+    std::map<std::string, InstalledMod> ModDiscovery::Find(const std::filesystem::path& mods, const Manifest& runtime)
     {
+        return Find(mods, runtime, nullptr);
+    }
+
+    std::map<std::string, InstalledMod> ModDiscovery::Find(const std::filesystem::path& mods, const Manifest& runtime, Manifest* latest)
+    {
+        if (latest)
+            *latest = runtime;
         std::map<std::string, std::vector<InstalledMod>> versions;
-        Scan(mods / "bundled", true, runtime, versions);
-        Scan(mods, false, runtime, versions);
+        Scan(mods / "bundled", true, runtime, latest, versions);
+        Scan(mods, false, runtime, latest, versions);
         std::map<std::string, InstalledMod> selected;
         std::map<std::string, std::string> byID;
         for (auto& [uuid, copies] : versions)

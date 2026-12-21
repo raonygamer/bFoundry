@@ -82,7 +82,8 @@ namespace foundry::mods
         /// Validates one mod's identity and library, skipping versions that would not upgrade it.
         ///
         /// @param archive Individual .bmod archive, possibly extracted from a pack.
-        void Stage(const std::filesystem::path& archive);
+        /// @param packed Whether the archive came from a mod pack.
+        void Stage(const std::filesystem::path& archive, bool packed);
         /// Rebuilds the preview and proposed choices, rejecting conflicts with always-active packages.
         ///
         /// @param preferences Preferences against which to plan changes.
@@ -91,6 +92,7 @@ namespace foundry::mods
         std::filesystem::path mods;                  ///< Destination root shared by staging and installation.
         std::filesystem::path stage;                 ///< Session directory removed on destruction.
         Manifest runtime;                            ///< Copy of the dependency provider's manifest.
+        Manifest latest;                             ///< Newest installed runtime when the preview was built, including pending updates.
         std::vector<Item> items;                     ///< Changes proposed for this import, excluding already selected versions.
         std::vector<std::string> summary;            ///< Player-facing lines describing the proposed changes.
         std::map<std::string, InstalledMod> current; ///< Installations selected when preparation began.

@@ -76,6 +76,10 @@ namespace foundry::mods
 
         /// Loads and starts the mods. Those that fail are logged and left out, with the mods that need them.
         void Start();
+        /// Starts mods with the origin of the runtime selected by bRunner.
+        ///
+        /// @param runtimeFolder Directory of the active runtime, including an external update or bundled fallback.
+        void Start(const std::filesystem::path& runtimeFolder);
 
         /// Builds a name-sorted snapshot of current and planned mod states.
         ///
@@ -143,6 +147,12 @@ namespace foundry::mods
         const Manifest& GetRuntimeManifest() const noexcept
         {
             return runtime;
+        }
+
+        /// @return Whether bRunner loaded the current runtime from its bundled folder.
+        bool IsRuntimeBundled() const noexcept
+        {
+            return runtimeBundled;
         }
 
         /// Reads the choices used for discovery.
@@ -236,6 +246,7 @@ namespace foundry::mods
         std::map<std::string, InstalledMod> installed; ///< Selected package per UUID after the last discovery pass.
         std::set<std::string> loaded;                  ///< UUIDs of modules currently started.
         std::set<std::string> failed;                  ///< UUIDs whose startup failed, cleared for reloadable mods when disabled.
+        bool runtimeBundled = true;                    ///< Source of the active runtime, unchanged until restart.
         bool imported = false;                         ///< Whether a package import requires rediscovery on restart.
         bool gameplay = false;                         ///< Last observed phase, initially the front end.
         /// Whether a mod to start waits for its last library to close.

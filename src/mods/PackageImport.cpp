@@ -81,11 +81,11 @@ namespace foundry::mods
     std::unique_ptr<PackageImport> PackageImport::Prepare(const fs::path& file, const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences)
     {
         std::unique_ptr<PackageImport> session(new PackageImport(mods, runtime));
-        session->current = ModDiscovery::Find(mods, runtime);
+        session->current = ModDiscovery::Find(mods, runtime, &session->latest);
         const std::string kind = Extension(file);
         if (kind == ".bmod")
         {
-            session->Stage(file);
+            session->Stage(file, false);
         }
         else if (kind == ".bpack")
         {
@@ -102,7 +102,7 @@ namespace foundry::mods
                 }
                 const fs::path nested = session->stage / "entry.bmod";
                 pack.Extract(index, nested, session->remaining);
-                session->Stage(nested);
+                session->Stage(nested, true);
                 fs::remove(nested);
             }
         }
@@ -122,7 +122,7 @@ namespace foundry::mods
         return session;
     }
 
-    void PackageImport::Stage(const fs::path& archive)
+    void PackageImport::Stage(const fs::path& archive, bool packed)
     {
         const fs::path folder = stage / std::to_string(uuids.size());
         fs::create_directory(folder);
@@ -159,14 +159,18 @@ namespace foundry::mods
         {
             throw std::runtime_error(info.Name + " is not built for this system");
         }
-        if (info.IsRuntime)
-        {
-            throw std::runtime_error("The runtime is not imported as a mod");
-        }
+        if (info.IsRuntime && packed)
+            throw std::runtime_error("Import the runtime as a separate .bmod");
+        const bool sameUUID = info.UUID == runtime.UUID;
+        const bool sameID = !runtime.ID.empty() && info.ID == runtime.ID;
+        if (info.IsRuntime ? !(sameUUID && sameID) : (sameUUID || sameID))
+            throw std::runtime_error("Conflicting runtime identity: " + info.Name);
         if (!uuids.insert(info.UUID).second || (!info.ID.empty() && !ids.insert(info.ID).second))
         {
             throw std::runtime_error("Duplicate mod in package");
         }
+        if (info.IsRuntime && latest.Version >= info.Version)
+            return;
         for (const auto& [uuid, installed] : current)
         {
             if ((uuid == info.UUID && installed.Info.ID != info.ID) || (uuid != info.UUID && !info.ID.empty() && installed.Info.ID == info.ID))
@@ -218,6 +222,14 @@ namespace foundry::mods
     void PackageImport::Compare(const ModPreferences& preferences)
     {
         chosen = preferences;
+        // bRunner starts the runtime itself on the next launch. Never put it in its own load plan.
+        if (!items.empty() && items.front().Info.IsRuntime)
+        {
+            const auto& update = items.front().Info;
+            confirm = true;
+            summary = { "Update " + update.Name, latest.VersionText + " > " + update.VersionText, "Restart bRunner to apply" };
+            return;
+        }
         std::map<std::string, InstalledMod> next = current;
         for (const Item& item : items)
         {
@@ -279,8 +291,9 @@ namespace foundry::mods
             return 0;
         }
         // Read again where another import or a choice changed what it was read against.
-        std::map<std::string, InstalledMod> live = ModDiscovery::Find(mods, runtime);
-        if (!SameInstall(live, current))
+        Manifest available;
+        const auto live = ModDiscovery::Find(mods, runtime, &available);
+        if (available.Version != latest.Version || !SameInstall(live, current))
         {
             throw std::runtime_error("Installed mods changed. Import again.");
         }

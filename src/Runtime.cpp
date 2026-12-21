@@ -160,7 +160,7 @@ namespace foundry
         modsPage->Persistent = true;
         // Mods have placed none yet: every hook so far is the runtime's.
         Logger::Info("hooks: {} placed", runner.Machine->GetHookManager().GetHooks().size());
-        mods.Start();
+        mods.Start(own);
         ui::options::OptionCatalogBuilding building(options);
         events.Publish(building);
         options.Refresh();

@@ -14,7 +14,7 @@ namespace foundry::ui::mods
             .UUID = runtime.UUID,
             .Name = runtime.Name,
             .Status = "Runs the mods",
-            .Source = "Bundled",
+            .Source = manager.IsRuntimeBundled() ? "Bundled" : "Mod folder",
             .Version = runtime.VersionText,
             .Author = runtime.Author,
             .ID = runtime.ID,
