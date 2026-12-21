@@ -10,8 +10,6 @@
 
 namespace foundry::mods
 {
-    class ModPreferences;
-
     /// A mod installed in the mods folder, with its library for this system.
     struct InstalledMod
     {
@@ -26,13 +24,12 @@ namespace foundry::mods
     class FOUNDRY_API ModDiscovery
     {
     public:
-        /// Prefers pinned versions, then newer versions and user installations on ties. Skips runtimes,
+        /// Prefers the newest version and user installations on ties. Skips runtimes,
         /// superseded packages and missing host builds, logging broken packages and conflicting identities.
         ///
         /// @param mods Folder containing user packages and the bundled subfolder.
         /// @param runtime Runtime identifying itself and the packages it supersedes.
-        /// @param preferences User's exact version pins.
         /// @return Eligible installations by UUID, including disabled mods.
-        static std::map<std::string, InstalledMod> Find(const std::filesystem::path& mods, const Manifest& runtime, const ModPreferences& preferences);
+        static std::map<std::string, InstalledMod> Find(const std::filesystem::path& mods, const Manifest& runtime);
     };
 }

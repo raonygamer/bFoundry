@@ -61,7 +61,7 @@ namespace foundry::mods
     void ModManager::Start()
     {
         preferences = ModPreferences::Load(mods);
-        installed = ModDiscovery::Find(mods, runtime, preferences);
+        installed = ModDiscovery::Find(mods, runtime);
         const std::map<std::string, InstalledMod>& installedMods = installed;
         std::set<std::string>& failedMods = failed;
         const LoadPlan plan = LoadOrder::Plan(installedMods, runtime, preferences);
@@ -535,7 +535,7 @@ namespace foundry::mods
     void ModManager::Installed()
     {
         preferences = ModPreferences::Load(mods);
-        installed = ModDiscovery::Find(mods, runtime, preferences);
+        installed = ModDiscovery::Find(mods, runtime);
         imported = true;
         revision.fetch_add(1, std::memory_order_release);
     }

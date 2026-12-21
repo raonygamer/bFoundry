@@ -16,8 +16,8 @@
 namespace foundry::mods
 {
     /// Stages a .bmod ZIP containing mod.json and the host library, or a .bpack ZIP of .bmods. Accepted packages
-    /// are installed under `uuid@version`. Updates retain pins, downgrades pin the older version and mods that
-    /// would stop loading are disabled.
+    /// are installed under `uuid@version`. Equal or older versions are skipped. Mods that would stop loading
+    /// after an update are disabled.
     ///
     /// @note Reports package errors with a player-facing std::runtime_error. Destruction removes the temporary
     ///       folder.
@@ -65,13 +65,13 @@ namespace foundry::mods
         std::uint32_t Commit(ModPreferences& preferences);
 
     private:
-        /// Proposed installation or reuse of one package version.
+        /// Proposed installation of one package version.
         struct Item
         {
             Manifest Info; ///< Validated metadata for the proposed version.
-            /// Where it was read to; empty for a version already installed.
+            /// Temporary directory holding the extracted files.
             std::filesystem::path Staged;
-            std::filesystem::path Target; ///< Final directory, possibly an existing installation.
+            std::filesystem::path Target; ///< Final installation directory.
         };
 
         /// Creates a private staging directory under the installation root.
@@ -79,7 +79,7 @@ namespace foundry::mods
         /// @param modsFolder Destination containing user mods.
         /// @param ownManifest Runtime manifest copied for later comparisons.
         PackageImport(const std::filesystem::path& modsFolder, const Manifest& ownManifest);
-        /// Validates one mod's identity and library, reusing matching installed versions.
+        /// Validates one mod's identity and library, skipping versions that would not upgrade it.
         ///
         /// @param archive Individual .bmod archive, possibly extracted from a pack.
         void Stage(const std::filesystem::path& archive);

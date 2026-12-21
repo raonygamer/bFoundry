@@ -44,7 +44,7 @@ namespace foundry::mods
         std::string Name;        ///< Display label in the MODS list.
         std::string Author;      ///< Creator credit from the package.
         std::string Description; ///< Summary shown to the player.
-        std::string VersionText; ///< Exact version spelling used when pinning an installation.
+        std::string VersionText; ///< Exact version spelling used for display and installation paths.
         ModVersion Version;      ///< Parsed version for ordering and dependency checks.
         /// The mod ABI it is built for: ModABIVersion for the mods the runtime loads.
         std::uint32_t APIVersion = 0;

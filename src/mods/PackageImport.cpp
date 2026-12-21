@@ -81,7 +81,7 @@ namespace foundry::mods
     std::unique_ptr<PackageImport> PackageImport::Prepare(const fs::path& file, const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences)
     {
         std::unique_ptr<PackageImport> session(new PackageImport(mods, runtime));
-        session->current = ModDiscovery::Find(mods, runtime, preferences);
+        session->current = ModDiscovery::Find(mods, runtime);
         const std::string kind = Extension(file);
         if (kind == ".bmod")
         {
@@ -174,24 +174,9 @@ namespace foundry::mods
                 throw std::runtime_error("Conflicting mod identity: " + info.Name);
             }
         }
-        if (const auto existing = current.find(info.UUID); existing != current.end() && existing->second.Info.VersionText == info.VersionText)
+        if (const auto existing = current.find(info.UUID); existing != current.end() && existing->second.Info.Version >= info.Version)
         {
             return;
-        }
-        // A version already installed, a bundled copy too, is chosen again rather than
-        // installed twice.
-        for (const fs::path& root : { mods / "bundled", mods })
-        {
-            std::error_code error;
-            for (fs::directory_iterator entry(root, error), end; !error && entry != end; entry.increment(error))
-            {
-                const std::expected<Manifest, std::string> old = Manifest::Read(entry->path() / "mod.json");
-                if (old && old->UUID == info.UUID && old->ID == info.ID && old->VersionText == info.VersionText && fs::is_regular_file(entry->path() / *executable))
-                {
-                    items.push_back({ *old, {}, entry->path() });
-                    return;
-                }
-            }
         }
         bool library = false;
         for (std::uint32_t index = 0; index < zip.GetCount(); ++index)
@@ -242,13 +227,8 @@ namespace foundry::mods
             {
                 confirm = true;
                 const Manifest& old = existing->second.Info;
-                const bool downgrade = info.Version < old.Version;
-                summary.push_back((downgrade ? "Downgrade " : "Update ") + info.Name);
+                summary.push_back("Update " + info.Name);
                 summary.push_back(old.VersionText + " > " + info.VersionText);
-                if (downgrade || preferences.PinnedVersion(info.UUID))
-                {
-                    chosen.Pin(info.UUID, info.VersionText);
-                }
             }
             else
             {
@@ -299,7 +279,7 @@ namespace foundry::mods
             return 0;
         }
         // Read again where another import or a choice changed what it was read against.
-        std::map<std::string, InstalledMod> live = ModDiscovery::Find(mods, runtime, preferences);
+        std::map<std::string, InstalledMod> live = ModDiscovery::Find(mods, runtime);
         if (!SameInstall(live, current))
         {
             throw std::runtime_error("Installed mods changed. Import again.");
@@ -316,10 +296,6 @@ namespace foundry::mods
         {
             for (const Item& item : items)
             {
-                if (item.Staged.empty())
-                {
-                    continue;
-                }
                 if (fs::exists(item.Target))
                 {
                     throw std::runtime_error("Package destination is occupied");

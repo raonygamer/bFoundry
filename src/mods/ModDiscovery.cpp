@@ -1,6 +1,5 @@
 #include <foundry/mods/ModDiscovery.hpp>
 
-#include <foundry/mods/ModPreferences.hpp>
 #include <foundry/platform/SharedLibrary.hpp>
 
 #include <foundry/Logger.hpp>
@@ -65,7 +64,7 @@ namespace foundry::mods
         }
     }
 
-    std::map<std::string, InstalledMod> ModDiscovery::Find(const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences)
+    std::map<std::string, InstalledMod> ModDiscovery::Find(const fs::path& mods, const Manifest& runtime)
     {
         std::map<std::string, std::vector<InstalledMod>> versions;
         Scan(mods / "bundled", true, runtime, versions);
@@ -74,15 +73,8 @@ namespace foundry::mods
         std::map<std::string, std::string> byID;
         for (auto& [uuid, copies] : versions)
         {
-            const std::string* pin = preferences.PinnedVersion(uuid);
-            std::ranges::sort(copies, [pin](const InstalledMod& a, const InstalledMod& b)
+            std::ranges::sort(copies, [](const InstalledMod& a, const InstalledMod& b)
             {
-                const bool aPinned = pin && a.Info.VersionText == *pin;
-                const bool bPinned = pin && b.Info.VersionText == *pin;
-                if (aPinned != bPinned)
-                {
-                    return aPinned;
-                }
                 if (a.Info.Version != b.Info.Version)
                 {
                     return a.Info.Version > b.Info.Version;
@@ -110,7 +102,7 @@ namespace foundry::mods
                     continue;
                 }
             }
-            Logger::Info("mods: found {} {} at {}{}{}", chosen.Info.Name, chosen.Info.VersionText, chosen.Directory.lexically_relative(mods).generic_string(), copies.size() > 1 ? std::format(", {} copies", copies.size()) : std::string(), pin && chosen.Info.VersionText == *pin ? ", pinned" : "");
+            Logger::Info("mods: found {} {} at {}{}", chosen.Info.Name, chosen.Info.VersionText, chosen.Directory.lexically_relative(mods).generic_string(), copies.size() > 1 ? std::format(", {} copies", copies.size()) : std::string());
             selected.emplace(uuid, std::move(chosen));
         }
         return selected;

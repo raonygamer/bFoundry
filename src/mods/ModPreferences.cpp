@@ -36,32 +36,18 @@ namespace foundry::mods
             return preferences;
         }
         const nlohmann::json document = nlohmann::json::parse(input, nullptr, false);
-        const auto section = [&document](const char* name)
-        {
-            return document.is_object() && document.contains(name) && document.at(name).is_object() ? &document.at(name) : nullptr;
-        };
         if (document.is_discarded() || !document.is_object())
         {
             Logger::Warn("mods: {}: not JSON object, defaults used", path.string());
             return preferences;
         }
-        if (const nlohmann::json* enabled = section("enabled"))
+        if (const auto enabled = document.find("enabled"); enabled != document.end() && enabled->is_object())
         {
             for (const auto& [uuid, on] : enabled->items())
             {
                 if (on.is_boolean())
                 {
                     preferences.enabled.emplace(Lowercase(uuid), on.get<bool>());
-                }
-            }
-        }
-        if (const nlohmann::json* versions = section("versions"))
-        {
-            for (const auto& [uuid, version] : versions->items())
-            {
-                if (version.is_string())
-                {
-                    preferences.versions.emplace(Lowercase(uuid), version.get<std::string>());
                 }
             }
         }
@@ -74,27 +60,16 @@ namespace foundry::mods
         return found == enabled.end() ? byDefault : found->second;
     }
 
-    const std::string* ModPreferences::PinnedVersion(const std::string& uuid) const
-    {
-        const auto found = versions.find(uuid);
-        return found == versions.end() ? nullptr : &found->second;
-    }
-
     void ModPreferences::SetEnabled(const std::string& uuid, bool on)
     {
         enabled[Lowercase(uuid)] = on;
-    }
-
-    void ModPreferences::Pin(const std::string& uuid, std::string version)
-    {
-        versions[Lowercase(uuid)] = std::move(version);
     }
 
     bool ModPreferences::Save(const std::filesystem::path& mods) const
     {
         const std::filesystem::path path = mods / "enabled.json";
         const std::filesystem::path temporary = mods / "enabled.json.tmp";
-        const nlohmann::json document = { { "enabled", enabled }, { "versions", versions } };
+        const nlohmann::json document = { { "enabled", enabled } };
         {
             std::ofstream output(temporary, std::ios::trunc);
             output << document.dump(2) << '\n';

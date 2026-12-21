@@ -109,7 +109,7 @@ A layout leaves the bytes it does not know as `Padding<Size>` ([include/foundry/
 
 Writes to the game's memory go through bJIT's `store`, so that what bRunner keeps of it, such as textures and vertices, follows.
 
-`enabled.json` in the mods folder holds the user's choices: `enabled`, by UUID, and `versions`, the version to load where several are installed.
+`enabled.json` in the mods folder stores only the `enabled` map of UUIDs to booleans. The newest installed package for the current platform wins. External copies take precedence on ties. Import skips equal and older versions, including in mixed packs.
 
 A mod whose manifest has `"reloadable": true` starts as soon as the user turns it on and stops as soon as they turn it off, without restarting the game, where what it needs is loaded or reloadable too and no loaded mod names it. Once it has stopped, its library is closed, on a thread of its own, after bJIT has seen every game thread leave its hooks and the system lets it go; otherwise the library stays until the game exits and the mod waits for the next run. Such a mod's `Stop` leaves nothing that runs its code: it destroys its `ModSettingsPage`, its `I18n` sources and its event subscriptions, joins its threads, and takes back what it handed the runtime or bRunner. Its hooks and symbols go by themselves. A library loaded again starts with its state anew.
 
@@ -123,7 +123,7 @@ Android and Linux AArch64 builds use NEON for the packed physics passes and the 
 
 On Android, **Mods → Import** opens the system picker for a trusted mod or pack. Restart after installation. Runtime updates use the media folder.
 
-Install a standalone runtime by extracting its trusted `.bmod` under `mods/bfoundry@<version>/` beside `mods/bundled/`. On Android, place the file directly in `Android/media/dev.raony.brunner/mods/`. A newer version takes precedence unless you pinned another version. Keep the bundled runtime for fallback.
+Install a standalone runtime by extracting its trusted `.bmod` under `mods/bfoundry@<version>/` beside `mods/bundled/`. On Android, place the file directly in `Android/media/dev.raony.brunner/mods/`. The newest version takes precedence. External copies win ties. Keep the bundled runtime for fallback.
 
 The runtime builds with bRunner, as its `packages/bFoundry` submodule, into `bundled/bfoundry@<version>` in the mods folder: `RUNNER_MODS_DIR`'s where it is set, as bRunner's builds set it to its `run/mods`, else `mods` beside bRunner's executable. Mods built with `foundry_add_mod` go to `<id>` in the same folder, and bRunner loads them from `RUNNER_MODS_DIR` too. A package carries a library for each system: a build leaves the other system's in place, so building for Linux and then for Windows into one folder, as bRunner's `tools/package-mods.sh` does, makes a whole package. On its own:
 
