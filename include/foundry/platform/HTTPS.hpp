@@ -6,6 +6,7 @@
 #include <ostream>
 #include <stop_token>
 #include <string>
+#include <utility>
 
 /// Synchronous host networking for background jobs.
 namespace foundry::platform
@@ -20,6 +21,8 @@ namespace foundry::platform
         std::ostream& Output;    ///< Receives only a successful response.
         std::uint64_t Remaining; ///< Hard byte budget decremented for every chunk.
         std::stop_token Stop;    ///< Cooperative cancellation during reads.
+
+        std::pair<std::string, std::string> Header = {}; ///< Optional header supplied by the caller for this request alone.
 
         /// Streams one chunk without propagating exceptions through host callbacks.
         ///

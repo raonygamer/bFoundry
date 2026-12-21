@@ -54,11 +54,13 @@ namespace foundry::ui::mods
             return;
         for (const auto& release : releases)
         {
+            if (!release.Details)
+                continue;
             const auto previous = std::ranges::find(installed, release.UUID, &ModListing::UUID);
             const bool present = previous != installed.end();
             const auto latest = foundry::mods::ModVersion::Parse(release.Version);
             const bool upgrade = present && latest && foundry::mods::ModVersion::Parse(previous->Version) < latest;
-            if (tab == ModTab::Updates && !upgrade)
+            if (tab == ModTab::Updates && (!upgrade || !release.Details->Active.Compatible))
                 continue;
             ModListing entry;
             entry.UUID = release.UUID;
@@ -69,8 +71,11 @@ namespace foundry::ui::mods
             entry.Version = release.Version;
             entry.Description = release.Summary;
             entry.Bytes = release.Size;
-            entry.Available = !present || upgrade;
-            if (upgrade)
+            entry.Details = release.Details;
+            entry.Available = (!present || upgrade) && entry.Details->Active.Compatible;
+            if (!entry.Details->Active.Compatible)
+                entry.Status = "Unavailable on this platform";
+            else if (upgrade)
                 entry.Status = previous->Version + " > " + release.Version;
             else
                 entry.Status = present ? "Installed" : "Available";
@@ -79,6 +84,29 @@ namespace foundry::ui::mods
         }
         if (entries.empty())
             message = tab == ModTab::Updates ? "No updates available" : "No releases available";
+    }
+
+    std::vector<ModDetail> ModCatalog::Files(const foundry::mods::ModHistory& history, std::uint64_t active)
+    {
+        using enum ModDetail::Kind;
+        std::vector<ModDetail> lines;
+        if (!history.Error.empty())
+            return { { "Could not load files", Notice }, { history.Error } };
+        if (history.Files.empty())
+            return { { "No published files" } };
+        for (const auto& file : history.Files)
+        {
+            if (!lines.empty())
+                lines.emplace_back();
+            auto title = file.Version.empty() ? std::format("File {}", file.ID) : file.Version;
+            if (file.ID == active)
+                title += "   /   Current";
+            lines.push_back({ std::move(title), Heading });
+            const auto date = file.Date.empty() ? std::string() : file.Date + "   /   ";
+            lines.push_back({ std::format("{}{:.2f} MB   {}", date, static_cast<double>(file.Size) / 1000000.0, file.Name) });
+            lines.push_back({ file.Platforms.empty() ? "Platforms not listed" : file.Platforms, Source });
+        }
+        return lines;
     }
 
     std::vector<ModDetail> ModCatalog::Details(std::size_t index) const
@@ -93,8 +121,18 @@ namespace foundry::ui::mods
             { entry.Author.empty() ? entry.Source : entry.Author + "   /   " + entry.Source, Source },
             { entry.Status, Heading },
         };
-        if (entry.Profile)
-            lines.push_back({ std::format("{:.2f} MB", static_cast<double>(entry.Bytes) / 1000000.0), Source });
+        if (entry.Details)
+        {
+            const auto& active = entry.Details->Active;
+            auto size = std::format("{:.2f} MB", static_cast<double>(active.Size) / 1000000.0);
+            if (!active.Date.empty())
+                size += "   /   " + active.Date;
+            lines.push_back({ std::move(size), Source });
+            lines.push_back({ active.Platforms.empty() ? "Platforms not listed" : "Platforms   " + active.Platforms, active.Compatible ? Body : Notice });
+            lines.emplace_back();
+            lines.push_back({ entry.Details->Description.empty() ? entry.Description : entry.Details->Description });
+            return lines;
+        }
         if (!entry.Description.empty())
         {
             lines.emplace_back();

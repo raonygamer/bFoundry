@@ -14,12 +14,14 @@ namespace foundry::platform
         /// Keeps the local browser usable on machines without libcurl.
         struct Client
         {
-            platform::SharedLibrary Library;                                                                                ///< Retains the system library through all requests.
-            decltype(&curl_easy_init) Create = Library.FindFunction<decltype(&curl_easy_init)>("curl_easy_init");           ///< Allocates a transfer.
-            decltype(&curl_easy_cleanup) Destroy = Library.FindFunction<decltype(&curl_easy_cleanup)>("curl_easy_cleanup"); ///< Releases a transfer.
-            decltype(&curl_easy_setopt) Set = Library.FindFunction<decltype(&curl_easy_setopt)>("curl_easy_setopt");        ///< Applies options.
-            decltype(&curl_easy_perform) Perform = Library.FindFunction<decltype(&curl_easy_perform)>("curl_easy_perform"); ///< Runs the transfer.
-            decltype(&curl_easy_getinfo) Info = Library.FindFunction<decltype(&curl_easy_getinfo)>("curl_easy_getinfo");    ///< Reads the response status.
+            platform::SharedLibrary Library;                                                                                   ///< Retains the system library through all requests.
+            decltype(&curl_slist_append) Append = Library.FindFunction<decltype(&curl_slist_append)>("curl_slist_append");     ///< Adds a request header.
+            decltype(&curl_slist_free_all) Free = Library.FindFunction<decltype(&curl_slist_free_all)>("curl_slist_free_all"); ///< Releases request headers.
+            decltype(&curl_easy_init) Create = Library.FindFunction<decltype(&curl_easy_init)>("curl_easy_init");              ///< Allocates a transfer.
+            decltype(&curl_easy_cleanup) Destroy = Library.FindFunction<decltype(&curl_easy_cleanup)>("curl_easy_cleanup");    ///< Releases a transfer.
+            decltype(&curl_easy_setopt) Set = Library.FindFunction<decltype(&curl_easy_setopt)>("curl_easy_setopt");           ///< Applies options.
+            decltype(&curl_easy_perform) Perform = Library.FindFunction<decltype(&curl_easy_perform)>("curl_easy_perform");    ///< Runs the transfer.
+            decltype(&curl_easy_getinfo) Info = Library.FindFunction<decltype(&curl_easy_getinfo)>("curl_easy_getinfo");       ///< Reads the response status.
         };
 
         /// Acquires the system transport on first online use.
@@ -31,7 +33,7 @@ namespace foundry::platform
             if (library)
             {
                 Client client = { std::move(*library) };
-                if (client.Create && client.Destroy && client.Set && client.Perform && client.Info)
+                if (client.Append && client.Free && client.Create && client.Destroy && client.Set && client.Perform && client.Info)
                     return client;
             }
             throw std::runtime_error("libcurl unavailable");
@@ -89,6 +91,13 @@ namespace foundry::platform
             API.Set(handle.get(), CURLOPT_XFERINFODATA, this) != CURLE_OK ||
             API.Set(handle.get(), CURLOPT_NOPROGRESS, 0L) != CURLE_OK)
             throw std::runtime_error("HTTPS unavailable");
+        std::unique_ptr<curl_slist, decltype(API.Free)> headers(nullptr, API.Free);
+        if (!Header.first.empty())
+        {
+            headers.reset(API.Append(nullptr, (Header.first + ": " + Header.second).c_str()));
+            if (!headers || API.Set(handle.get(), CURLOPT_HTTPHEADER, headers.get()) != CURLE_OK)
+                throw std::runtime_error("HTTPS header unavailable");
+        }
         const auto result = API.Perform(handle.get());
         long status = 0;
         API.Info(handle.get(), CURLINFO_RESPONSE_CODE, &status);

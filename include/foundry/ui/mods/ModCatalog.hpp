@@ -48,6 +48,8 @@ namespace foundry::ui::mods
         bool Available = false;    ///< Online file is a new installation or upgrade.
         std::uint64_t Bytes = 0;   ///< Compressed network transfer size.
 
+        std::shared_ptr<const foundry::mods::ModProfile> Details = {}; ///< Remote profile and active file, absent for local mods.
+
         /// Checks whether the player can change this entry.
         ///
         /// @return False for the runtime, an always-active mod or an entry blocked by a dependent.
@@ -109,6 +111,13 @@ namespace foundry::ui::mods
         {
             return entries;
         }
+
+        /// Formats revision history for the open profile.
+        ///
+        /// @param history Metadata retrieved on the worker.
+        /// @param active File corresponding to the card.
+        /// @return Paragraphs for the scrollable Files page.
+        static std::vector<ModDetail> Files(const foundry::mods::ModHistory& history, std::uint64_t active);
 
         /// Describes the selected mod independently of the display width.
         ///

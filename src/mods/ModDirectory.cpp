@@ -2,10 +2,12 @@
 
 #include <foundry/mods/ModVersion.hpp>
 #include <foundry/platform/HTTPS.hpp>
+#include <foundry/platform/SharedLibrary.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <format>
 #include <fstream>
 #include <optional>
@@ -24,6 +26,13 @@ namespace foundry::mods
         constexpr std::size_t MaxProfiles = 2000;            ///< Limit on title memory and API calls for a single refresh.
         constexpr std::string_view Scheme = "https://";      ///< Only transport accepted by the browser.
 
+        /// @return Service platform name shared by listing, history and revision checks.
+        std::string_view Platform()
+        {
+            const auto host = platform::SharedLibrary::GetSystemName();
+            return host.starts_with("linux") ? "linux" : host;
+        }
+
         /// Performs a bounded download, validating every redirect before connecting.
         ///
         /// @param url Current service URL.
@@ -38,6 +47,8 @@ namespace foundry::mods
                     throw std::runtime_error("Untrusted mod.io address");
                 const auto path = url.find('/', Scheme.size());
                 platform::HTTPSRequest request = { url.substr(Scheme.size(), path - Scheme.size()), url.substr(path), output, limit, stop };
+                if (request.Host.ends_with(".modapi.io"))
+                    request.Header = { "X-Modio-Platform", std::string(Platform()) };
                 url = request.Get();
                 if (url.empty())
                     return;
@@ -63,12 +74,44 @@ namespace foundry::mods
             return parsed;
         }
 
-        /// Keeps untrusted display text within a single bounded paragraph.
+        /// Iterates public results without trusting the server to advance the offset.
+        ///
+        /// @tparam Visitor Consumer of one result.
+        /// @param fetch Request transport.
+        /// @param query Endpoint with key and sort order.
+        /// @param stop Runtime shutdown or superseded request.
+        /// @param visit Called once per row in response order.
+        template <class Visitor>
+        void Pages(const ModDirectory::Fetch& fetch, const std::string& query, std::stop_token stop, Visitor visit)
+        {
+            std::size_t offset = 0;
+            for (;;)
+            {
+                if (stop.stop_requested())
+                    throw std::runtime_error("Request cancelled");
+                const auto page = Request(fetch, std::format("{}&_limit={}&_offset={}", query, PageSize, offset), stop);
+                if (!page.contains("data") || !page["data"].is_array() || page["data"].size() > PageSize || !page.contains("result_total") || !page["result_total"].is_number_unsigned() || !page.contains("result_offset") || page["result_offset"] != offset)
+                    throw std::runtime_error("Invalid mod.io page");
+                const auto total = page["result_total"].get<std::uint64_t>();
+                if (total > MaxProfiles || offset + page["data"].size() > MaxProfiles)
+                    throw std::runtime_error("Catalogue limit reached");
+                for (const auto& row : page["data"])
+                    visit(row);
+                offset += page["data"].size();
+                if (offset >= total)
+                    return;
+                if (page["data"].empty())
+                    throw std::runtime_error("Incomplete mod.io page");
+            }
+        }
+
+        /// Keeps untrusted display text within a bounded field.
         ///
         /// @param value Profile text.
         /// @param limit Byte budget.
-        /// @return Plain text without control characters.
-        std::string Plain(std::string value, std::size_t limit)
+        /// @param multiline Retain line breaks in long descriptions.
+        /// @return Plain text without other control characters.
+        std::string Plain(std::string value, std::size_t limit, bool multiline = false)
         {
             if (value.size() > limit)
             {
@@ -76,11 +119,69 @@ namespace foundry::mods
                     --limit;
                 value.resize(limit);
             }
-            std::ranges::replace_if(value, [](unsigned char ch)
+            std::ranges::replace_if(value, [multiline](unsigned char ch)
             {
-                return ch < 32 || ch == 127;
+                return (ch < 32 && !(multiline && ch == '\n')) || ch == 127;
             }, ' ');
             return value;
+        }
+
+        /// Reads a published revision without carrying links into the interface.
+        ///
+        /// @param file Current or historical file from the provider.
+        /// @param profile Expected owner.
+        /// @param live Optional platform to active file mappings on the parent profile.
+        /// @return Public metadata for a clean file belonging to this mod.
+        std::optional<PublishedFile> Revision(const JSON& file, std::uint64_t profile, const JSON* live = nullptr)
+        {
+            try
+            {
+                if (!file.at("id").is_number_unsigned() || !file.at("filesize").is_number_unsigned() || file.at("mod_id") != profile || file.at("virus_positive") != 0 || file.at("virus_status") != 1)
+                    return {};
+                PublishedFile result;
+                result.ID = file.at("id").get<std::uint64_t>();
+                result.Size = file.at("filesize").get<std::uint64_t>();
+                if (!result.ID || !result.Size)
+                    return {};
+                result.Name = Plain(file.value("filename", std::string()), 128);
+                if (file.contains("version") && file["version"].is_string())
+                    result.Version = Plain(file["version"].get<std::string>(), 32);
+                const auto date = file.contains("date_added") && file["date_added"].is_number_unsigned() ? file["date_added"].get<std::uint64_t>() : 0;
+                if (date > 0 && date < 253402300800ll)
+                {
+                    using namespace std::chrono;
+                    const year_month_day day(floor<days>(sys_seconds(seconds(date))));
+                    result.Date = std::format("{:04}-{:02}-{:02}", static_cast<int>(day.year()), static_cast<unsigned>(day.month()), static_cast<unsigned>(day.day()));
+                }
+                const bool published = live && live->is_array() && !live->empty();
+                const JSON* targets = published ? live : nullptr;
+                if (!targets && file.contains("platforms"))
+                    targets = &file["platforms"];
+                if (targets && !targets->empty())
+                {
+                    if (!targets->is_array() || targets->size() > 32)
+                        return {};
+                    result.Compatible = false;
+                    std::set<std::string> names;
+                    for (const auto& target : *targets)
+                    {
+                        if (published ? target.at("modfile_live") != result.ID : target.at("status") != 1)
+                            continue;
+                        auto name = target.at("platform").get<std::string>();
+                        if (name.empty() || name.size() > 24 || name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-") != std::string::npos || !names.insert(name).second)
+                            continue;
+                        if (!result.Platforms.empty())
+                            result.Platforms += "   /   ";
+                        result.Platforms += name;
+                        result.Compatible |= name == Platform();
+                    }
+                }
+                return result;
+            }
+            catch (const JSON::exception&)
+            {
+                return {};
+            }
         }
 
         /// Interprets a public profile, excluding hidden, inactive, unsafe and malformed files.
@@ -95,18 +196,24 @@ namespace foundry::mods
                 if (!profile.at("id").is_number_unsigned() || profile.at("game_id") != game || profile.at("status") != 1 || profile.at("visible") != 1 || profile.value("price", 0) != 0)
                     return {};
                 const auto& file = profile.at("modfile");
-                if (!file.at("id").is_number_unsigned() || !file.at("filesize").is_number_unsigned() || file.at("mod_id") != profile.at("id") || file.at("virus_positive") != 0 || file.at("virus_status") != 1)
-                    return {};
                 ModRelease release;
                 release.ID = profile.at("id").get<std::uint64_t>();
-                release.File = file.at("id").get<std::uint64_t>();
-                release.Size = file.at("filesize").get<std::uint64_t>();
+                auto revision = Revision(file, release.ID, profile.contains("platforms") ? &profile["platforms"] : nullptr);
+                if (!revision)
+                    return {};
+                release.File = revision->ID;
+                release.Size = revision->Size;
                 release.Version = file.at("version").get<std::string>();
                 release.Name = Plain(profile.at("name").get<std::string>(), 128);
                 release.Author = Plain(profile.at("submitted_by").at("username").get<std::string>(), 96);
                 release.Summary = Plain(profile.at("summary").get<std::string>(), 1024);
                 if (!release.ID || !release.File || !release.Size || release.Size > MaxDownload || release.Name.empty() || release.Version.size() > 32 || !ModVersion::Parse(release.Version) || release.Version != Plain(release.Version, 32))
                     return {};
+                auto details = std::make_shared<ModProfile>();
+                details->Active = std::move(*revision);
+                if (profile.contains("description_plaintext") && profile["description_plaintext"].is_string())
+                    details->Description = Plain(profile["description_plaintext"].get<std::string>(), 32768, true);
+                release.Details = std::move(details);
                 return release;
             }
             catch (const JSON::exception&)
@@ -186,31 +293,30 @@ namespace foundry::mods
     {
         std::vector<ModRelease> result;
         std::set<std::uint64_t> seen;
-        std::size_t offset = 0;
-        for (;;)
+        Pages(fetch, std::format("{}?api_key={}&_sort=id", endpoint, key), stop, [&](const JSON& profile)
         {
-            if (stop.stop_requested() || offset >= MaxProfiles)
-                throw std::runtime_error("Catalogue limit reached");
-            const auto url = std::format("{}?api_key={}&_sort=id&_limit={}&_offset={}", endpoint, key, PageSize, offset);
-            const auto page = Request(fetch, url, stop);
-            if (!page.contains("data") || !page["data"].is_array() || page["data"].size() > PageSize || !page.contains("result_total") || !page["result_total"].is_number_unsigned() || !page.contains("result_offset") || page["result_offset"] != offset)
-                throw std::runtime_error("Invalid mod.io page");
-            for (const auto& profile : page["data"])
-            {
-                auto release = Read(profile, game);
-                if (!release || !seen.insert(release->ID).second)
-                    continue;
-                for (const auto& [id, uuid] : sources)
-                    if (id == release->ID)
-                        release->UUID = uuid;
-                result.push_back(std::move(*release));
-            }
-            offset += page["data"].size();
-            if (offset >= page["result_total"].get<std::uint64_t>())
-                return result;
-            if (page["data"].empty())
-                throw std::runtime_error("Incomplete mod.io page");
-        }
+            auto release = Read(profile, game);
+            if (!release || !seen.insert(release->ID).second)
+                return;
+            for (const auto& [id, uuid] : sources)
+                if (id == release->ID)
+                    release->UUID = uuid;
+            result.push_back(std::move(*release));
+        });
+        return result;
+    }
+
+    std::vector<PublishedFile> ModDirectory::Files(std::uint64_t profile, std::stop_token stop) const
+    {
+        std::vector<PublishedFile> result;
+        std::set<std::uint64_t> seen;
+        Pages(fetch, std::format("{}/{}/files?api_key={}&_sort=-date_added", endpoint, profile, key), stop, [&](const JSON& file)
+        {
+            auto revision = Revision(file, profile);
+            if (revision && seen.insert(revision->ID).second)
+                result.push_back(std::move(*revision));
+        });
+        return result;
     }
 
     void ModDirectory::Download(const ModRelease& release, std::ostream& output, std::stop_token stop) const
@@ -224,7 +330,7 @@ namespace foundry::mods
         const auto url = std::format("{}/{}?api_key={}", endpoint, release.ID, key);
         const auto profile = Request(fetch, url, stop);
         const auto current = Read(profile, game);
-        if (!current || current->ID != release.ID || current->File != release.File || current->Version != release.Version || current->Size != release.Size || current->Author != release.Author)
+        if (!current || !current->Details->Active.Compatible || current->ID != release.ID || current->File != release.File || current->Version != release.Version || current->Size != release.Size || current->Author != release.Author)
             throw std::runtime_error("Release changed. Refresh the list");
         const auto& file = profile.at("modfile");
         if (!file.contains("download") || !file["download"].contains("binary_url") || !file["download"]["binary_url"].is_string())

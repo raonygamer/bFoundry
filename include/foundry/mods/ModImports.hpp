@@ -62,6 +62,12 @@ namespace foundry::mods
             return shared->RuntimeUpdate;
         }
 
+        /// Starts or polls the file history for the open profile. Only one request runs at a time.
+        ///
+        /// @param profile Selected profile from the current directory.
+        /// @return Null while loading. A result is borrowed until changing profiles or refreshing.
+        const ModHistory* PollFiles(std::uint64_t profile);
+
         /// Starts a reviewed download using the active catalogue.
         ///
         /// @param id Numeric mod.io profile ID.
@@ -101,6 +107,10 @@ namespace foundry::mods
         {
             std::filesystem::path Assets;                        ///< Public configuration fallback.
             std::stop_source Stop;                               ///< Cancels network reads on runtime shutdown.
+            std::stop_source FileStop;                           ///< Cancel a superseded files request.
+            std::future<ModHistory> Files;                       ///< At most one metadata worker.
+            std::uint64_t Profile = 0;                           ///< Owner of the file request or cached result.
+            std::optional<ModHistory> History;                   ///< Most recently inspected file list.
             std::future<Online> Listing;                         ///< Background request owned by the runtime across page changes.
             std::optional<Online> Catalog;                       ///< Last successfully fetched catalogue.
             std::string RuntimeUpdate;                           ///< Installed runtime for the next launch.

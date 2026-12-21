@@ -17,6 +17,7 @@ namespace foundry::ui::mods
         Download, ///< Review third-party executable content before fetching it.
         List,     ///< Navigate cards in the current tab.
         Actions,  ///< Scroll the description and operate on the selected entry.
+        Files,    ///< Read this profile's published revisions.
         Import,   ///< Review proposed package changes.
         Restart   ///< Confirm a restart.
     };
@@ -25,6 +26,7 @@ namespace foundry::ui::mods
     enum class BrowserTarget
     {
         Tab,     ///< Direct tab hit with the tab index.
+        Section, ///< Overview or Files within an online profile.
         None,    ///< Outside the interactive controls.
         List,    ///< One of the visible packages.
         Details, ///< Description or package review.
@@ -131,6 +133,10 @@ namespace foundry::ui::mods
         /// @param next Pane to operate.
         /// @param changes Import preview when opening the review.
         void Focus(BrowserFocus next, std::vector<std::string> changes = {});
+        /// Replaces the loading message with the open profile's file history.
+        ///
+        /// @param history Formatted revision metadata.
+        void ShowFiles(std::vector<ModDetail> history);
         /// Changes the focused confirmation action.
         ///
         /// @param accept Whether to highlight the affirmative action.
@@ -182,10 +188,15 @@ namespace foundry::ui::mods
         void ShowLines();
         /// @return Whether package or restart confirmation owns input.
         bool IsDialog() const noexcept;
+        /// @return Whether the player is reading an online profile.
+        bool InProfile() const noexcept;
+        /// Blends the selected card into its profile and reverses the motion on Back.
+        void Reveal();
         /// Switches between quick toggle, action and locked state.
         void ShowPrompts();
 
         scene::NodeTree& tree;                         ///< Tree borrowed from the scene.
+        std::array<scene::NodeID, 2> sections;         ///< Profile section labels.
         std::array<scene::NodeID, 3> tabs;             ///< Pointer targets and current tab tint.
         std::array<scene::NodeID, 2> bumpers;          ///< Page shortcuts at either end of the tab strip.
         ModTab tab = ModTab::Installed;                ///< Current page.
@@ -217,10 +228,14 @@ namespace foundry::ui::mods
         scene::NodeID scroll;                          ///< Directional prompt for reading further.
         scene::NodeID cancel;                          ///< Safe initial action in a confirmation.
         scene::NodeID accept;                          ///< Apply or restart action.
+        std::vector<ModDetail> files;                  ///< Published revisions for the current selection.
         std::vector<ModDetail> description;            ///< Current listing before wrapping.
         std::vector<std::string> preview;              ///< Pending import changes.
         std::vector<ModDetail> lines;                  ///< Measured lines in the detail view.
+        float reveal = 0.f;                            ///< Progress from card grid to profile.
+        std::size_t slotIndex = 0;                     ///< Focused cell, for directional opening.
         std::size_t first = 0;                         ///< First installed mod in the viewport.
+        std::size_t reviewOffset = 0;                  ///< Reading position to restore on a cancelled download.
         std::size_t offset = 0;                        ///< First visible detail or preview line.
         float width = 0.f;                             ///< Last measured width.
         BrowserFocus focus = BrowserFocus::List;       ///< Active controls.

@@ -58,6 +58,10 @@ namespace foundry::ui::screens
         ///
         /// @param index Destination tab index.
         void SwitchTab(std::size_t index);
+        /// Opens a profile section without losing the underlying card selection.
+        ///
+        /// @param files True for revision history, false for the overview.
+        void Section(bool files);
         /// Requests an activation change and updates the list in place.
         void Toggle();
         /// Routes hover, list and detail scrolling, and visible shortcut clicks.
@@ -80,20 +84,22 @@ namespace foundry::ui::screens
         /// @param command Press from the front end.
         void Confirm(black::MenuInput command);
 
-        options::OptionMenus menu;                           ///< Return destination.
-        mods::ModBrowserView view;                           ///< Layout and reading position of the two panes.
-        mods::ModTab tab = mods::ModTab::Installed;          ///< Active tab.
-        std::array<std::size_t, 3> positions = {};           ///< Remembered selection per page.
-        bool requested = false;                              ///< Whether this visit has requested the public catalogue.
-        mods::ModCatalog catalog;                            ///< Owned data surviving live reloads.
-        std::uint64_t revision = 0;                          ///< Mod manager revision of the snapshot.
-        std::uint64_t language = 0;                          ///< Caption revision of the active view.
-        std::size_t selected;                                ///< Selected index, clamped on refresh.
-        mods::BrowserFocus focus = mods::BrowserFocus::List; ///< Pane receiving input.
-        std::array<bool, 5> held = {};                       ///< Previous shortcut states.
-        bool accept = false;                                 ///< True when the affirmative action has focus.
-        bool pending = false;                                ///< Manager requests a restart.
-        bool leaving = false;                                ///< Closing while still drawn.
-        float opacity = 0.f;                                 ///< Progress of the fade, from hidden to fully open.
+        options::OptionMenus menu;                                    ///< Return destination.
+        mods::ModBrowserView view;                                    ///< Layout and reading position of the two panes.
+        mods::ModTab tab = mods::ModTab::Installed;                   ///< Active tab.
+        std::array<std::size_t, 3> positions = {};                    ///< Remembered selection per page.
+        bool loadingFiles = false;                                    ///< Waiting for this profile's file list.
+        bool requested = false;                                       ///< Whether this visit has requested the public catalogue.
+        mods::ModCatalog catalog;                                     ///< Owned data surviving live reloads.
+        std::uint64_t revision = 0;                                   ///< Mod manager revision of the snapshot.
+        std::uint64_t language = 0;                                   ///< Caption revision of the active view.
+        std::size_t selected;                                         ///< Selected index, clamped on refresh.
+        mods::BrowserFocus downloadOrigin = mods::BrowserFocus::List; ///< Screen underneath the download prompt.
+        mods::BrowserFocus focus = mods::BrowserFocus::List;          ///< Pane receiving input.
+        std::array<bool, 5> held = {};                                ///< Previous shortcut states.
+        bool accept = false;                                          ///< True when the affirmative action has focus.
+        bool pending = false;                                         ///< Manager requests a restart.
+        bool leaving = false;                                         ///< Closing while still drawn.
+        float opacity = 0.f;                                          ///< Progress of the fade, from hidden to fully open.
     };
 }

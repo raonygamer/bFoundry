@@ -91,6 +91,19 @@ namespace foundry::platform
         connection.Check();
         vm->CallVoidMethod(handle, connection.Method(type, "setUseCaches", "(Z)V"), JNI_FALSE);
         connection.Check();
+        const auto property = connection.Method(type, "setRequestProperty", "(Ljava/lang/String;Ljava/lang/String;)V");
+        const auto setHeader = [&](const char* field, const char* contents)
+        {
+            const auto name = vm->NewStringUTF(field);
+            connection.Check();
+            const auto value = vm->NewStringUTF(contents);
+            connection.Check();
+            vm->CallVoidMethod(handle, property, name, value);
+            connection.Check();
+        };
+        setHeader("User-Agent", "bFoundry/1");
+        if (!Header.first.empty())
+            setHeader(Header.first.c_str(), Header.second.c_str());
         const jint status = vm->CallIntMethod(handle, connection.Method(type, "getResponseCode", "()I"));
         connection.Check();
         if (status >= 300 && status < 400)

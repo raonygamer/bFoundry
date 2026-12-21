@@ -61,7 +61,7 @@ namespace foundry::ui::screens
             selected = static_cast<std::size_t>(found - entries.begin());
         else
             selected = entries.empty() ? 0 : std::min(selected, entries.size() - 1);
-        if (removed && focus == BrowserFocus::Actions)
+        if (removed && (focus == BrowserFocus::Actions || focus == BrowserFocus::Files))
         {
             focus = BrowserFocus::List;
             view.Focus(focus);
@@ -138,6 +138,17 @@ namespace foundry::ui::screens
         return leaving && opacity <= 0.f;
     }
 
+    void ModsScene::Section(bool files)
+    {
+        const auto next = files ? BrowserFocus::Files : BrowserFocus::Actions;
+        if (focus == next)
+            return;
+        focus = next;
+        loadingFiles = files;
+        view.Focus(focus);
+        Play(FrontEnd::Sound::Scroll);
+    }
+
     void ModsScene::Toggle()
     {
         if (selected >= catalog.GetEntries().size())
@@ -145,6 +156,7 @@ namespace foundry::ui::screens
         const auto& mod = catalog.GetEntries()[selected];
         if (mod.Available)
         {
+            downloadOrigin = focus;
             focus = BrowserFocus::Download;
             accept = false;
             view.Focus(focus, {
@@ -195,6 +207,15 @@ namespace foundry::ui::screens
         {
             Refresh();
         }
+        if (focus == BrowserFocus::Files && loadingFiles)
+        {
+            const auto& mod = catalog.GetEntries()[selected];
+            if (const auto* history = imports.PollFiles(mod.Profile))
+            {
+                view.ShowFiles(mods::ModCatalog::Files(*history, mod.Details->Active.ID));
+                loadingFiles = false;
+            }
+        }
         auto preview = imports.GetPreview();
         if (!preview.empty() || (pending && restart))
         {
@@ -205,7 +226,10 @@ namespace foundry::ui::screens
         }
         else if (previous || next)
         {
-            SwitchTab((static_cast<std::size_t>(tab) + (next ? 1 : positions.size() - 1)) % positions.size());
+            if (tab != ModTab::Installed && focus != BrowserFocus::List)
+                Section(focus != BrowserFocus::Files);
+            else
+                SwitchTab((static_cast<std::size_t>(tab) + (next ? 1 : positions.size() - 1)) % positions.size());
         }
         else if (importPressed && focus == BrowserFocus::List)
         {
@@ -255,6 +279,9 @@ namespace foundry::ui::screens
         }
         switch (target)
         {
+        case BrowserTarget::Section:
+            Section(index == 1);
+            break;
         case BrowserTarget::Tab:
             SwitchTab(index);
             break;
@@ -286,7 +313,7 @@ namespace foundry::ui::screens
 
     void ModsScene::Navigate(MenuInput command)
     {
-        const bool actions = focus == BrowserFocus::Actions;
+        const bool actions = focus == BrowserFocus::Actions || focus == BrowserFocus::Files;
         switch (command)
         {
         case MenuInput::Left:
@@ -297,7 +324,9 @@ namespace foundry::ui::screens
             const bool forward = command == MenuInput::Down || command == MenuInput::Right;
             if (actions)
             {
-                if (view.Scroll(forward))
+                if (!vertical && tab != ModTab::Installed)
+                    Section(forward);
+                else if (view.Scroll(forward))
                 {
                     Play(FrontEnd::Sound::Scroll);
                 }
@@ -320,9 +349,7 @@ namespace foundry::ui::screens
                 Play(FrontEnd::Sound::Cancel);
                 return;
             }
-            focus = BrowserFocus::Actions;
-            view.Focus(focus);
-            Play(FrontEnd::Sound::Scroll);
+            Section(false);
             break;
         case MenuInput::Back:
             if (actions)
@@ -378,7 +405,7 @@ namespace foundry::ui::screens
             {
                 view.SetMessage("Could not restart the game");
             }
-            focus = BrowserFocus::List;
+            focus = !proceed && focus == BrowserFocus::Download ? downloadOrigin : BrowserFocus::List;
             view.Focus(focus);
             Refresh();
             Play(proceed ? FrontEnd::Sound::Proceed : FrontEnd::Sound::Back);

@@ -22,9 +22,11 @@ namespace foundry::platform
         if (!connection)
             throw std::runtime_error("Cannot connect");
         Handle request(WinHttpOpenRequest(connection.get(), L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE | WINHTTP_FLAG_ESCAPE_DISABLE), WinHttpCloseHandle);
+        const auto header = Header.first + ": " + Header.second;
+        const std::wstring field(header.begin(), header.end());
         DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
         if (!request || !WinHttpSetOption(request.get(), WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy)) ||
-            !WinHttpSendRequest(request.get(), WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+            !WinHttpSendRequest(request.get(), Header.first.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : field.c_str(), Header.first.empty() ? 0 : static_cast<DWORD>(field.size()), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
             !WinHttpReceiveResponse(request.get(), nullptr))
             throw std::runtime_error("HTTPS transfer failed");
         DWORD status = 0;

@@ -203,12 +203,16 @@ BLACK has one screen fade, which loading, the menus and missions all start: a se
 | Action | Keyboard | Xbox | PlayStation |
 | --- | --- | --- | --- |
 | Move between cards | Arrows | D-pad | D-pad |
-| Change tab | Q / E | LB / RB | L1 / R1 |
+| Change tab or profile section | Q / E | LB / RB | L1 / R1 |
 | Open details or confirm | Enter | A | Cross |
 | Go back or cancel | Esc | B | Circle |
 | Toggle, download or update | T | Y | Triangle |
 | Import a local package or refresh online listings | I | X | Square |
 | Review a pending restart | R | Start | Options |
+
+Open a card in **Browse** or **Updates** to see **Overview**. The profile opens from the focused card at the configured menu speed. With animations off it opens immediately. The overview shows the publisher, current release, date, size, reported platforms and plain-text description. A missing description falls back to the card summary. The package manifest still determines whether the library can run on this host.
+
+Use Left and Right, the bumpers or the section headings to switch between **Overview** and **Files**. The browser fetches file history only on opening Files. It lists scanned revisions returned for this platform, newest first. Each entry shows its version, publication date, size, filename and approved platforms when available. The download action always names the current release. Earlier revisions are for reference. Back returns to the same card and scroll position.
 
 Hover to select a card and click to open it. Scroll long descriptions and package reviews with Up and Down or the mouse wheel. In a confirmation, use Left and Right or click the desired action. Cancel is selected first.
 

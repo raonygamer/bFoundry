@@ -94,9 +94,23 @@ int main()
         { "visible", 1 },
         { "name", "bFoundry" },
         { "summary", "Example" },
+        { "description_plaintext", "Long description\n\nSecond paragraph." },
+        { "description", "<p>Unused markup</p>" },
         { "submitted_by", { { "username", "Publisher" } } },
         { "modfile", { { "id", 200 }, { "mod_id", 51 }, { "version", "1.0.1" }, { "virus_status", 1 }, { "virus_positive", 0 }, { "filesize", fs::file_size(file) }, { "download", { { "binary_url", "https://cdn.mod.io/package" } } } } },
     };
+    const std::string host = system.starts_with("linux") ? "linux" : system;
+    auto& active = profile["modfile"];
+    active["platforms"] = JSON::array({ { { "platform", host }, { "status", 1 } }, { { "platform", "mac" }, { "status", 2 } } });
+    active["filename"] = "bfoundry.bmod";
+    active["date_added"] = 1735689600;
+    auto previous = active;
+    previous["id"] = 199;
+    previous["version"] = "1.0.0";
+    previous["platforms"] = JSON::array();
+    auto foreign = previous;
+    foreign["mod_id"] = 67;
+    foreign["id"] = 211;
     auto hidden = profile;
     hidden["visible"] = 0;
     auto flagged = profile;
@@ -112,6 +126,16 @@ int main()
         }
         if (!url.starts_with("https://g-42.modapi.io/v1/games/42/mods") || !url.contains("api_key="))
             throw std::logic_error("Wrong endpoint");
+        if (url.contains("/mods/51/files?"))
+        {
+            if (!url.contains("_sort=-date_added"))
+                throw std::logic_error("File history lost publication order");
+            if (url.ends_with("_offset=0"))
+                sink << JSON{ { "data", JSON::array({ active, foreign, flagged["modfile"] }) }, { "result_total", 5 }, { "result_offset", 0 } };
+            else if (url.ends_with("_offset=3"))
+                sink << JSON{ { "data", JSON::array({ active, previous }) }, { "result_total", 5 }, { "result_offset", 3 } };
+            return;
+        }
         if (url.ends_with("_offset=0"))
             sink << JSON{ { "data", JSON::array({ hidden, flagged }) }, { "result_total", 3 }, { "result_offset", 0 } };
         else if (url.ends_with("_offset=2"))
@@ -128,6 +152,23 @@ int main()
     const auto releases = directory.Browse({});
     if (releases.size() != 1 || releases.front().UUID != uuid)
         throw std::runtime_error("Catalogue filtering or paging failed");
+    const auto& details = *releases.front().Details;
+    if (details.Description != "Long description\n\nSecond paragraph." || details.Active.Platforms != host || !details.Active.Compatible)
+        throw std::runtime_error("Incorrect description or platform support");
+    const auto history = directory.Files(51, {});
+    if (history.size() != 2 || history.front().ID != 200 || history[1].ID != 199 || history.front().Date != "2025-01-01" || history.front().Name != "bfoundry.bmod" || !history[1].Platforms.empty())
+        throw std::runtime_error("File history lost published metadata or exposed unrelated revisions");
+    using namespace foundry::ui::mods;
+    ModCatalog catalog;
+    catalog.Select(ModTab::Browse, releases, {});
+    const auto overview = catalog.Details(0);
+    const auto rows = ModCatalog::Files({ history, {} }, 200);
+    if (overview.back().Text != details.Description || !rows.front().Text.contains("Current") || rows.back().Text != "Platforms not listed")
+        throw std::runtime_error("Incorrect profile presentation");
+    Reject([&]
+    {
+        directory.Files(51, stop.get_token());
+    });
     auto choices = ModPreferences::Load(mods);
     const auto prepare = [&]
     {
@@ -137,6 +178,12 @@ int main()
     {
         directory.Browse(stop.get_token());
     });
+    profile["platforms"] = JSON::array({ { { "platform", host }, { "modfile_live", 199 } }, { { "platform", "mac" }, { "modfile_live", 200 } } });
+    const auto restricted = directory.Browse({});
+    if (restricted.front().Details->Active.Compatible || restricted.front().Details->Active.Platforms != "mac")
+        throw std::runtime_error("Incorrect live file for platform");
+    Reject(prepare);
+    profile.erase("platforms");
     profile["modfile"]["id"] = 201;
     Reject(prepare);
     profile["modfile"]["id"] = 200;

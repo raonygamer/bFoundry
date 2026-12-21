@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <ostream>
 #include <stop_token>
 #include <string>
@@ -14,17 +15,44 @@
 
 namespace foundry::mods
 {
+    /// Public file metadata. Historical files have no associated download action.
+    struct PublishedFile
+    {
+        std::uint64_t ID = 0;   ///< File identifier within the provider.
+        std::uint64_t Size = 0; ///< Compressed bytes.
+        std::string Name;       ///< Display filename, never used as a path.
+        std::string Version;    ///< Publisher's version label.
+        std::string Date;       ///< Publication date in UTC, empty when unknown.
+        std::string Platforms;  ///< Approved targets, empty when unreported.
+        bool Compatible = true; ///< No published restriction excludes this host.
+    };
+
+    /// Long-form content shared by the directory and the card view.
+    struct ModProfile
+    {
+        std::string Description; ///< Publisher's plain text with paragraph breaks.
+        PublishedFile Active;    ///< Current publication for this platform.
+    };
+
+    /// Published revisions of the same mod, or the error returned by the service.
+    struct ModHistory
+    {
+        std::vector<PublishedFile> Files; ///< Newest first.
+        std::string Error;                ///< Empty for a successful query.
+    };
+
     /// One public mod.io release. Expiring download URLs and API keys never enter the UI.
     struct ModRelease
     {
-        std::uint64_t ID = 0;   ///< Profile ID in the configured game.
-        std::uint64_t File = 0; ///< Active file ID at review time.
-        std::uint64_t Size = 0; ///< Compressed byte count.
-        std::string UUID;       ///< Locally trusted update identity, empty for new community mods.
-        std::string Name;       ///< Listing title.
-        std::string Author;     ///< Submitting account.
-        std::string Version;    ///< Published package version.
-        std::string Summary;    ///< Short plain text description.
+        std::uint64_t ID = 0;                      ///< Profile ID in the configured game.
+        std::uint64_t File = 0;                    ///< Active file ID at review time.
+        std::uint64_t Size = 0;                    ///< Compressed byte count.
+        std::string UUID;                          ///< Locally trusted update identity, empty for new community mods.
+        std::string Name;                          ///< Listing title.
+        std::string Author;                        ///< Submitting account.
+        std::string Version;                       ///< Published package version.
+        std::string Summary;                       ///< Short plain text description.
+        std::shared_ptr<const ModProfile> Details; ///< Profile associated with this exact release.
     };
 
     /// Public read-only mod.io catalogue and verified download selection.
@@ -49,6 +77,13 @@ namespace foundry::mods
         /// @param stop Cancellation of outstanding network work.
         /// @return Published, downloadable releases, throwing on a partial response.
         std::vector<ModRelease> Browse(std::stop_token stop) const;
+
+        /// Lists public file metadata without retaining download URLs.
+        ///
+        /// @param profile Mod profile selected by the player.
+        /// @param stop Cancellation of outstanding requests.
+        /// @return Published revisions, newest first.
+        std::vector<PublishedFile> Files(std::uint64_t profile, std::stop_token stop) const;
 
         /// Refreshes the file URL and streams the exact reviewed release.
         ///

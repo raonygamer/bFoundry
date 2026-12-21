@@ -2,7 +2,7 @@
 
 bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLACK**. bRunner loads it from its mods folder before the game runs; it fixes what the game assumed of the original Xbox, then loads the other mods, which build on it. Its code is in namespace `foundry`.
 
-bFoundry 1.1.316 requires bRunner 1.0.444 or newer for color depth switching and extra DirectSound sample banks. Install it alongside the bundled copy for low frame rate simulation, loading screen pacing and frame generation limits. With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. bRunner accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
+bFoundry 1.1.317 requires bRunner 1.0.444 or newer for color depth switching and extra DirectSound sample banks. Install it alongside the bundled copy for low frame rate simulation, loading screen pacing and frame generation limits. With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. bRunner accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
 
 ## What it does
 
@@ -123,7 +123,7 @@ Linux builds need the libcurl headers (`libcurl4-openssl-dev` on Ubuntu). The [o
 
 Android and Linux AArch64 builds use NEON for the packed physics passes and the ARM64 decoder from [Capstone](vendor/capstone) for the function browser. Initialize it with `git submodule update --init vendor/capstone` in this checkout. AMD64 builds use Zydis for both panes.
 
-Use **Mods → Import** to select a trusted bFoundry `.bmod` on Linux, Windows or Android. Confirm the version change and restart bRunner. Import the runtime separately from a `.bpack`. The running copy stays loaded until exit.
+Use **Mods → Installed → Import** to select a trusted bFoundry `.bmod` on Linux, Windows or Android. Confirm the version change and restart bRunner. Import the runtime separately from a `.bpack`. The running copy stays loaded until exit.
 
 To install manually or update an older importer, extract its trusted `.bmod` under `mods/bfoundry@<version>/` beside `mods/bundled/`. On Android, place the file directly in `Android/media/dev.raony.brunner/mods/`. The newest version takes precedence. External copies win ties. Keep the bundled runtime for fallback.
 
