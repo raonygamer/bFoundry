@@ -1,5 +1,6 @@
 #pragma once
 
+#include <foundry/GAddress.hpp>
 #include <foundry/GFunction.hpp>
 #include <foundry/GPointer.hpp>
 #include <foundry/Padding.hpp>
@@ -57,7 +58,9 @@ namespace black
         GPointer<const WeaponSoundDefinition> Definition;
         /// Its phase: Started and Looping while its loop sounds, 7 once released (0x13FB62).
         std::uint32_t State;
-        Padding<0x78 - 0x60> Unknown60; ///< Unmapped timers, which shots and the frame update count down.
+        Padding<0x6C - 0x60> Unknown60; ///< Timers for shots and the frame update.
+        float Distance;                 ///< Metres to the listener, computed at 0x145161 and tested at 0x14E226.
+        Padding<0x78 - 0x70> Unknown70; ///< Priority and pitch.
         /// Set while a weapon owns it: the pool claims the first one clear (0x13FB83).
         std::uint8_t Claimed;
         Padding<0x80 - 0x79> Unknown79; ///< Unmapped flags to the end of WeaponSound.
@@ -82,7 +85,7 @@ namespace black
     };
 
     static_assert(offsetof(WeaponSound, Position) == 0x10 && offsetof(WeaponSound, Definition) == 0x58 && offsetof(WeaponSound, State) == 0x5C);
-    static_assert(offsetof(WeaponSound, Claimed) == 0x78 && sizeof(WeaponSound) == 0x80);
+    static_assert(offsetof(WeaponSound, Distance) == 0x6C && offsetof(WeaponSound, Claimed) == 0x78 && sizeof(WeaponSound) == 0x80);
     static_assert(offsetof(WeaponSoundDefinition, Looping) == 0xAC);
 
     /// One sound asked of the impact player: what struck what, how hard, and where.
@@ -354,6 +357,9 @@ namespace black
         std::uint8_t Bits;            ///< Bits a sample.
         std::uint8_t Channels;        ///< Channels a frame; only a mono wave can be positional (0x7ED9D).
         Padding<0x1C - 0xE> UnknownE; ///< Unmapped bytes, which BLACK's own waves leave zero (0x1413CA to 0x1413D0).
+
+        /// Xbox ADPCM GUID, entry 4 of the codec table at 0x2982D0 (0x7E4D4, 0x7E15A).
+        static constexpr foundry::GAddress XboxADPCM{ 0x00286180 };
 
         /// The PCM codec's GUID, which Codec points at for PCM samples (0x1413C3, 0x141AE9).
         FOUNDRY_API static GPointer<const void>::Resolved PCM;
