@@ -76,7 +76,7 @@ namespace foundry::ui::mods
             if (!entry.Details->Active.Compatible)
                 entry.Status = "Unavailable on this platform";
             else if (upgrade)
-                entry.Status = previous->Version + " > " + release.Version;
+                entry.Status = "Installed  " + previous->Version;
             else
                 entry.Status = present ? "Installed" : "Available";
             entry.Enabled = present;
@@ -117,10 +117,7 @@ namespace foundry::ui::mods
         }
         using enum ModDetail::Kind;
         const ModListing& entry = entries[index];
-        std::vector<ModDetail> lines = {
-            { entry.Author.empty() ? entry.Source : entry.Author + "   /   " + entry.Source, Source },
-            { entry.Status, Heading },
-        };
+        std::vector<ModDetail> lines;
         if (entry.Details)
         {
             const auto& active = entry.Details->Active;
@@ -134,10 +131,7 @@ namespace foundry::ui::mods
             return lines;
         }
         if (!entry.Description.empty())
-        {
-            lines.emplace_back();
             lines.push_back({ entry.Description });
-        }
         if ((entry.RequiresRestart && !entry.AlwaysActive) || !entry.Blocker.empty() || !entry.Dependencies.empty())
         {
             lines.emplace_back();

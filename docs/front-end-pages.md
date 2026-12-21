@@ -210,7 +210,7 @@ BLACK has one screen fade, which loading, the menus and missions all start: a se
 | Import a local package or refresh online listings | I | X | Square |
 | Review a pending restart | R | Start | Options |
 
-Open a card in **Browse** or **Updates** to see **Overview**. The profile opens from the focused card at the configured menu speed. With animations off it opens immediately. The overview shows the publisher, current release, date, size, reported platforms and plain-text description. A missing description falls back to the card summary. The package manifest still determines whether the library can run on this host.
+Open a card in **Browse** or **Updates** to see **Overview**. The profile opens from the focused card at the configured menu speed. Its icon, title and credits stay in place when switching sections. Back, the available action and scrolling share one footer. With animations off it opens immediately. The overview shows the publisher, current release, date, size, reported platforms and plain-text description. A missing description falls back to the card summary. The package manifest still determines whether the library can run on this host.
 
 Use Left and Right, the bumpers or the section headings to switch between **Overview** and **Files**. The browser fetches file history only on opening Files. It lists scanned revisions returned for this platform, newest first. Each entry shows its version, publication date, size, filename and approved platforms when available. The download action always names the current release. Earlier revisions are for reference. Back returns to the same card and scroll position.
 

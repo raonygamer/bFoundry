@@ -112,23 +112,6 @@ namespace foundry::ui::mods
             tree.Add<Fill>(tree.Create(parent, "selection"), Fill{ .Tint = ShadedFromARGB(0xFF253C32) });
         }
 
-        /// Aligns large headings with the corresponding counter in the same row.
-        ///
-        /// @param tree Screen tree.
-        /// @param parent Containing column.
-        /// @param counter Receives the trailing fitted text node.
-        /// @return Large title field in the remaining space.
-        NodeID Header(NodeTree& tree, NodeID parent, NodeID& counter)
-        {
-            const NodeID header = Slot(tree, parent, "header", 42.f);
-            tree.Add<Stack>(header, Stack{ .Direction = Stack::Axis::Horizontal, .Spacing = 10.f });
-            const NodeID label = Label(tree, header, 31.f, Shaded);
-            tree.Edit<Text>(label)->Font = GetBigFont().GetAddress();
-            counter = Label(tree, header, DetailSize, Accent);
-            tree.EditLayout(counter).Width = Length::Fit();
-            return label;
-        }
-
         /// Fits an unbroken name or identifier without splitting a UTF-8 character.
         ///
         /// @param value Remaining text.
@@ -161,6 +144,27 @@ namespace foundry::ui::mods
         {
             return GetRuntime().GetTexts().Caption(key, true);
         }
+    }
+
+    void ModBrowserView::BuildCard(Card& card, NodeID parent)
+    {
+        card.Box = tree.Create(parent, "card");
+        const auto contentRow = tree.Create(card.Box, "content");
+        tree.EditLayout(contentRow).Padding = { 16.f, 0.f, 16.f, 0.f };
+        Horizontal(tree, contentRow, 14.f);
+        const auto fields = tree.Create(contentRow, "fields");
+        tree.Add<Stack>(fields, Stack{ .Justify = .5f });
+        card.State = Label(tree, Slot(tree, fields, "status", 22.f), 11.f, Accent);
+        card.Name = Label(tree, Slot(tree, fields, "name", 38.f), 28.f, Shaded);
+        tree.Edit<Text>(card.Name)->Font = GetBigFont().GetAddress();
+        card.Byline = Label(tree, Slot(tree, fields, "version", 21.f), 11.f, Origin);
+        const auto icon = screens::Box(tree, contentRow, "placeholder", { 76.f, 76.f });
+        tree.EditLayout(icon).Align.Y = .5f;
+        tree.Add<Fill>(icon, Fill{ .Tint = ShadedFromARGB(0x80000000) });
+        auto& glyph = *tree.Edit<Text>(Label(tree, icon, 44.f, Muted));
+        glyph.Font = GetBigFont().GetAddress();
+        glyph.Value = "?";
+        glyph.Align.X = .5f;
     }
 
     ModBrowserView::ModBrowserView(NodeTree& nodes) :
@@ -227,24 +231,8 @@ namespace foundry::ui::mods
             for (std::size_t column = 0; column < Columns; ++column)
             {
                 auto& card = cards[row * Columns + column];
-                card.Box = tree.Create(line, "card");
+                BuildCard(card, line);
                 tree.Add<ModCard>(card.Box, ModCard{});
-                const auto contentRow = tree.Create(card.Box, "content");
-                tree.EditLayout(contentRow).Padding = { 16.f, 0.f, 16.f, 0.f };
-                Horizontal(tree, contentRow, 14.f);
-                const auto fields = tree.Create(contentRow, "fields");
-                tree.Add<Stack>(fields, Stack{ .Justify = .5f });
-                card.State = Label(tree, Slot(tree, fields, "status", 22.f), 11.f, Accent);
-                card.Name = Label(tree, Slot(tree, fields, "name", 38.f), 28.f, Shaded);
-                tree.Edit<Text>(card.Name)->Font = GetBigFont().GetAddress();
-                card.Byline = Label(tree, Slot(tree, fields, "version", 21.f), 11.f, Origin);
-                const auto icon = screens::Box(tree, contentRow, "placeholder", { 76.f, 76.f });
-                tree.EditLayout(icon).Align.Y = .5f;
-                tree.Add<Fill>(icon, Fill{ .Tint = ShadedFromARGB(0x80000000) });
-                auto& glyph = *tree.Edit<Text>(Label(tree, icon, 44.f, Muted));
-                glyph.Font = GetBigFont().GetAddress();
-                glyph.Value = "?";
-                glyph.Align.X = .5f;
             }
         }
         summarySlot = Slot(tree, grid, "summary", 37.f);
@@ -254,23 +242,26 @@ namespace foundry::ui::mods
         const auto dialog = tree.Create(body, "review");
         tree.Add<Fill>(dialog, Fill{ .Tint = ShadedFromARGB(0xF3091412) });
         pane = tree.Create(dialog, "content");
-        auto& panel = tree.EditLayout(pane);
-        panel.Maximum.X = 640.f;
-        panel.Align.X = .5f;
-        panel.Padding = { 24.f, 14.f, 24.f, 15.f };
+        tree.EditLayout(pane).Padding = { 0.f, 14.f, 0.f, 15.f };
         tree.Add<Stack>(pane, Stack{});
-        heading = Header(tree, pane, version);
+        const auto header = Slot(tree, pane, "header", 94.f);
+        BuildCard(identity, header);
+        tree.EditLayout(identity.Box).Margin.Bottom = 12.f;
+        heading = Label(tree, header, 31.f, Shaded);
+        tree.EditLayout(heading).Margin.Left = 16.f;
+        tree.Edit<Text>(heading)->Font = GetBigFont().GetAddress();
+        const auto bodyText = Slot(tree, pane, "text", (Lines + 1) * LineHeight);
+        tree.EditLayout(bodyText).Padding = { 16.f, 0.f, 16.f, 0.f };
+        tree.Add<Stack>(bodyText, Stack{});
         for (NodeID& line : details)
-            line = Label(tree, Slot(tree, pane, "line", LineHeight), DetailSize, Shaded);
-        page = Label(tree, Slot(tree, pane, "page", LineHeight), 11.f, Origin);
+            line = Label(tree, Slot(tree, bodyText, "line", LineHeight), DetailSize, Shaded);
+        page = Label(tree, Slot(tree, bodyText, "page", LineHeight), 11.f, Origin);
         tree.Create(pane, "space");
-        const auto controls = Slot(tree, pane, "controls", 30.f);
-        Horizontal(tree, controls);
-        const auto primary = tree.Create(controls, "primary");
-        action = Prompt(tree, primary, ButtonPromptBlueprint::Confirm({}));
-        locked = Label(tree, primary, 12.f, Muted);
-        const auto secondary = tree.Create(controls, "secondary");
-        scroll = Prompt(tree, secondary, ButtonPromptBlueprint::Select(Caption("SCROLL")));
+        choices = Slot(tree, pane, "choices", 30.f);
+        Horizontal(tree, choices);
+        const auto primary = tree.Create(choices, "primary");
+        const auto secondary = tree.Create(choices, "secondary");
+        tree.EditLayout(choices).Padding = { 16.f, 0.f, 16.f, 0.f };
         const auto choice = [&](NodeID parent, std::string_view name)
         {
             const NodeID button = tree.Create(parent, name);
@@ -287,18 +278,14 @@ namespace foundry::ui::mods
         notice = Label(tree, info, 11.f, Warning);
         tree.EditLayout(notice).Width = Length::Fit();
         const auto footer = Slot(tree, content, "commands", 28.f);
-        Horizontal(tree, footer, 15.f);
-        const auto command = [&](ButtonPromptBlueprint blueprint)
-        {
-            const auto slot = tree.Create(footer, "slot");
-            tree.EditLayout(slot).Width = Length::Fit();
-            return Prompt(tree, slot, std::move(blueprint));
-        };
-        back = command(ButtonPromptBlueprint::Back({}));
-        confirm = command(ButtonPromptBlueprint::Confirm({}));
-        toggle = command(Shortcut(Toggle, {}));
-        import = command(Shortcut(Import, Caption("IMPORT")));
-        restart = command(Shortcut(Restart, Caption("RESTART")));
+        Horizontal(tree, footer, 0.f);
+        back = Prompt(tree, footer, ButtonPromptBlueprint::Back({}));
+        confirm = Prompt(tree, footer, ButtonPromptBlueprint::Confirm({}));
+        action = Prompt(tree, footer, ButtonPromptBlueprint::Confirm({}));
+        scroll = Prompt(tree, footer, ButtonPromptBlueprint::Select(Caption("SCROLL")));
+        toggle = Prompt(tree, footer, Shortcut(Toggle, {}));
+        import = Prompt(tree, footer, Shortcut(Import, Caption("IMPORT")));
+        restart = Prompt(tree, footer, Shortcut(Restart, Caption("RESTART")));
         labels = { screens::GameStringText(tree.Find(confirm, "label"), "$FE_CONFIRM"), screens::GameStringText(tree.Find(back, "label"), "$FE_BACK") };
     }
 
@@ -325,7 +312,6 @@ namespace foundry::ui::mods
             offset = 0;
             canToggle = false;
             tree.Edit<Text>(position)->Value.clear();
-            tree.Edit<Text>(version)->Value.clear();
             tree.Edit<Text>(blank)->Value = Message::Upper(catalog.GetMessage());
             description.clear();
             Reflow();
@@ -372,17 +358,18 @@ namespace foundry::ui::mods
         const auto& entry = entries[selected];
         blurb = Message::Upper(entry.Description.empty() ? entry.Status : entry.Description);
         FitSummary();
-        fullHeading = Message::Upper(entry.Name);
-        tree.Edit<Text>(version)->Value = Message::Upper(entry.Version);
+        identity.FullName = cards[slotIndex].FullName;
+        identity.FullByline = Message::Upper(entry.Version + "   /   " + (entry.Author.empty() ? "" : entry.Author + "   /   ") + entry.Source);
+        auto& status = *tree.Edit<Text>(identity.State);
+        status.Value = Message::Upper(entry.Status);
+        status.Tint = entry.Available && entry.Enabled ? Warning : Accent;
+        FitName(identity);
         canToggle = entry.CanToggle() || entry.Available;
         auto caption = Caption(entry.Enabled ? "DISABLE" : "ENABLE");
         if (entry.Profile)
             caption = Caption(entry.Enabled ? "UPDATE" : "DOWNLOAD");
         tree.Edit<Text>(tree.Find(toggle, "label"))->Value = caption;
         tree.Edit<Text>(tree.Find(action, "label"))->Value = entry.Profile && canToggle ? caption + "  " + entry.Version : caption;
-        tree.Edit<Text>(locked)->Value = Caption(entry.Profile ? "UP TO DATE" : "CANNOT BE DISABLED");
-        if (entry.Details && !entry.Details->Active.Compatible)
-            tree.Edit<Text>(locked)->Value = Caption("UNAVAILABLE");
         description = catalog.Details(selected);
         if (moved)
         {
@@ -598,23 +585,32 @@ namespace foundry::ui::mods
         tree.Edit<Text>(sections.front())->Tint = focus == BrowserFocus::Actions ? Shaded : Muted;
         tree.Edit<Text>(sections.back())->Tint = focus == BrowserFocus::Files ? Shaded : Muted;
         tree.EditTransform(blank).Visible = empty && focus == BrowserFocus::List;
-        tree.EditTransform(confirm).Visible = dialog || (focus == BrowserFocus::List && HasActions());
-        tree.EditTransform(toggle).Visible = canToggle && focus == BrowserFocus::List;
-        tree.EditTransform(action).Visible = canToggle && (focus == BrowserFocus::Actions || focus == BrowserFocus::Files);
-        tree.EditTransform(locked).Visible = !empty && !canToggle && !dialog;
-        tree.EditTransform(import).Visible = focus == BrowserFocus::List;
-        tree.EditTransform(restart).Visible = pendingRestart && focus == BrowserFocus::List;
-
-        tree.EditTransform(scroll).Visible = reading;
-        tree.EditTransform(cancel).Visible = dialog;
-        tree.EditTransform(accept).Visible = dialog;
+        // Hidden children still take space in a stack. Collapse the prompt and its gap together.
+        const auto show = [&](NodeID prompt, bool visible)
+        {
+            tree.EditTransform(prompt).Visible = visible;
+            auto& slot = tree.EditLayout(prompt);
+            slot.Width = visible ? Length::Fit() : Length::Fixed(0.f);
+            slot.Margin.Left = visible ? 15.f : 0.f;
+        };
+        const bool browsing = focus == BrowserFocus::List;
+        show(confirm, dialog || (browsing && HasActions()));
+        show(action, canToggle && !dialog && !browsing);
+        show(scroll, reading);
+        show(toggle, canToggle && browsing);
+        show(import, browsing);
+        show(restart, pendingRestart && browsing);
+        tree.EditLayout(tree.Parent(heading)).Height = Length::Fixed(dialog ? 42.f : 94.f);
+        tree.EditLayout(choices).Height = Length::Fixed(dialog ? 30.f : 0.f);
+        tree.EditTransform(identity.Box).Visible = !dialog;
+        tree.EditTransform(heading).Visible = dialog;
+        tree.EditTransform(choices).Visible = dialog;
         std::string_view title = focus == BrowserFocus::Import ? "IMPORT" : "RESTART";
         if (focus == BrowserFocus::Download)
             title = "DOWNLOAD";
-        Fit(heading, dialog ? Caption(title) : fullHeading);
-        tree.EditTransform(version).Visible = !dialog;
         if (dialog)
         {
+            tree.Edit<Text>(heading)->Value = Caption(title);
             tree.Edit<Text>(tree.Find(cancel, "label"))->Value = Caption("CANCEL");
             const auto apply = focus == BrowserFocus::Import ? "foundry-i18n/apply" : title;
             tree.Edit<Text>(tree.Find(accept, "label"))->Value = Caption(apply);
@@ -773,8 +769,10 @@ namespace foundry::ui::mods
             }
             return false;
         };
-        if (clip(heading) && !IsDialog())
-            Fit(heading, fullHeading);
+        if (clip(identity.Name))
+            FitName(identity);
+        clip(identity.Byline);
+        clip(identity.State);
         if (clip(summarySlot))
             FitSummary();
         for (const auto& card : cards)

@@ -171,7 +171,12 @@ namespace foundry::ui::mods
             scene::NodeID State;    ///< Enabled state for switchable packages.
         };
 
-        /// Fits a mod name within the space left by its state label.
+        /// Builds the same title, status, credits and icon in the grid and profile header.
+        ///
+        /// @param card Handles for a cell or the profile identity.
+        /// @param parent Slot in which to construct the card.
+        void BuildCard(Card& card, scene::NodeID parent);
+        /// Fits the title and credits beside the icon.
         ///
         /// @param card Visible card, retaining the full title for wider surfaces.
         void FitName(const Card& card);
@@ -192,7 +197,7 @@ namespace foundry::ui::mods
         bool InProfile() const noexcept;
         /// Blends the selected card into its profile and reverses the motion on Back.
         void Reveal();
-        /// Switches between quick toggle, action and locked state.
+        /// Arranges the visible commands on one footer line.
         void ShowPrompts();
 
         scene::NodeTree& tree;                         ///< Tree borrowed from the scene.
@@ -210,11 +215,10 @@ namespace foundry::ui::mods
         std::array<Card, Columns * Rows> cards;        ///< Reused cells in the current grid.
         std::array<scene::NodeID, Lines> details;      ///< Reused text lines on the right.
         std::array<screens::GameStringText, 2> labels; ///< Game translations for the footer.
-        scene::NodeID heading;                         ///< Selected package or review title.
-        scene::NodeID version;                         ///< Version opposite the package name.
+        Card identity;                                 ///< Persistent profile header in Overview and Files.
+        scene::NodeID heading;                         ///< Title of a confirmation dialog.
         scene::NodeID page;                            ///< Reading position of a multi-page description.
         scene::NodeID scanning;                        ///< Cell playing its focus flash, if any.
-        std::string fullHeading;                       ///< Unabridged package name when reflowing.
         scene::NodeID position;                        ///< Visible range when the list scrolls.
         scene::NodeID message;                         ///< Result of the last operation.
         scene::NodeID notice;                          ///< Pending restart warning.
@@ -222,10 +226,10 @@ namespace foundry::ui::mods
         scene::NodeID restart;                         ///< Restart shortcut.
         scene::NodeID toggle;                          ///< Immediate action shortcut.
         scene::NodeID action;                          ///< Focused action with the confirm glyph.
-        scene::NodeID locked;                          ///< Reason no action is offered.
         scene::NodeID confirm;                         ///< Confirmation prompt.
         scene::NodeID back;                            ///< Return prompt.
         scene::NodeID scroll;                          ///< Directional prompt for reading further.
+        scene::NodeID choices;                         ///< Paired buttons shown only during confirmation.
         scene::NodeID cancel;                          ///< Safe initial action in a confirmation.
         scene::NodeID accept;                          ///< Apply or restart action.
         std::vector<ModDetail> files;                  ///< Published revisions for the current selection.
