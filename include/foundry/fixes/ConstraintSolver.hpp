@@ -2,6 +2,7 @@
 
 #include <foundry/black/Constraints.hpp>
 
+#include <algorithm>
 #include <span>
 
 namespace foundry
@@ -18,7 +19,8 @@ namespace foundry::fixes
     ///         joints must use the same time scale when they share a moving anchor.
     constexpr float PoseRecovery(float share) noexcept
     {
-        return share * 0.5f;
+        // A long frame may close the entire gap, but must never push through the anchor.
+        return std::min(share * 0.5f, 1.f);
     }
 
     /// Applies the world's prepared rows directly to its response pool.

@@ -8,7 +8,7 @@
 #include <foundry/HookGroup.hpp>
 
 #include <array>
-#include <atomic>
+#include <cstdint>
 
 namespace foundry::fixes
 {
@@ -34,25 +34,34 @@ namespace foundry::fixes
             { 0x0014B552, "FE C8 A2 ? ? ? ? C3 CC" },
         } };
 
-        FrameCounter Frames;               ///< Accumulated portion of a console update.
-        std::atomic<bool> Counting = true; ///< Shared decision for all decrements in this sweep.
+        FrameCounter Frames;                 ///< Accumulated portion of a console update.
+        thread_local std::uint8_t Ticks = 1; ///< Whole intervals shared by the decrements in this sweep.
 
-        /// Decides once per sound update whether a console step elapsed.
+        /// Samples the elapsed tick count once after servicing the mixer.
         void StartCount(bjit::hook::InstructionContext&)
         {
-            Counting.store(Frames.Advance(), std::memory_order_relaxed);
+            Ticks = Frames.Advance();
         }
 
-        /// Skips only the decrement between console steps.
-        ///
-        /// @note Between console frames, the delays stay as they were. The flags the decrement leaves are set
-        ///       again before they are read.
-        /// @param context State at a word or byte decrement.
-        void HoldDelay(bjit::hook::InstructionContext& context)
+        /// @tparam Byte Selects AL for the byte delays or ECX for the word delays.
+        /// @param context State at DEC, before the title stores the result and replaces the flags.
+        template <bool Byte>
+        void StepCountdown(bjit::hook::InstructionContext& context)
         {
-            if (!Counting.load(std::memory_order_relaxed))
+            if (Ticks == 1)
+                return;
+            context.Skip();
+            if (Ticks == 0)
+                return;
+            if constexpr (Byte)
             {
-                context.Skip();
+                auto& value = context.GetRegister(bjit::guest::Register::EAX);
+                value = (value & ~0xFFu) | FrameCounter::Remaining(value & 0xFFu, Ticks);
+            }
+            else
+            {
+                auto& value = context.GetRegister(bjit::guest::Register::ECX);
+                value = FrameCounter::Remaining(value, Ticks);
             }
         }
     }
@@ -65,10 +74,10 @@ namespace foundry::fixes
             return;
         }
         hooks.HookInstruction(CountDown.Address, &StartCount);
-        hooks.HookInstruction(StepDelay.Address, &HoldDelay);
+        hooks.HookInstruction(StepDelay.Address, &StepCountdown<false>);
         for (const game::CodeSite& site : StepByteDelays)
         {
-            hooks.HookInstruction(site.Address, &HoldDelay);
+            hooks.HookInstruction(site.Address, &StepCountdown<true>);
         }
     }
 }

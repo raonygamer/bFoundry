@@ -3,6 +3,7 @@
 #include <foundry/fixes/BodyIntegrator.hpp>
 #include <foundry/fixes/ConstraintSolver.hpp>
 #include <foundry/fixes/ContactPreparation.hpp>
+#include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/JointPreparation.hpp>
 
 #include <nlohmann/json.hpp>
@@ -186,6 +187,35 @@ namespace
         Check(response.Linear == black::Vector4{} && response.Position == black::Vector4{} && response.Angular == black::Vector4{}, "responses consumed");
     }
 
+    /// Long updates consume every console tick and leave no backlog when the rate recovers.
+    void CheckFrameClock()
+    {
+        using namespace foundry::fixes;
+        constexpr float Retail = 1.f / 30.f;
+        FrameCounter counter;
+        Check(counter.Advance(0.5f) == 0 && counter.Advance(2.75f) == 3, "fractional carry into a long frame");
+        Check(counter.Advance(0.75f) == 1 && counter.Advance(0.25f) == 0, "no backlog at high frame rate");
+        Check(FrameCounter::Remaining(1, 3) == 0 && FrameCounter::Remaining(5, 3) == 2, "saturate countdowns");
+        Check(FrameClock::LimitSeconds(0.f, Retail) == 0.f, "frozen clock");
+        Check(FrameClock::LimitSeconds(10.f, Retail) == FrameClock::MaximumSteps * Retail, "bound a stalled frame");
+        for (const unsigned rate : { 5u, 6u, 8u, 10u, 12u, 15u, 20u, 24u, 30u, 60u, 120u })
+        {
+            const float duration = 1.f / static_cast<float>(rate);
+            Check(FrameClock::LimitSeconds(duration, Retail) == duration, "preserve elapsed frame duration");
+            black::PhysicsWorld world = {};
+            world.RestLimit = 1.f;
+            world.RestSteps = 30;
+            black::PhysicsBody body = {};
+            body.Orientation[3] = 1.f;
+            black::BodyResponse response = {};
+            FrameCounter rest;
+            const float share = duration / Retail;
+            for (unsigned i = 0; i < rate; ++i)
+                BodyIntegrator{ world, share, rest.Advance(share) }.Integrate(body, response, {});
+            Check(body.RestCount == 30, "one second of rest independent of update rate");
+        }
+    }
+
     /// The sleep count advances on console boundaries only and resets at the exact threshold.
     void CheckSleep()
     {
@@ -299,6 +329,13 @@ namespace
         Check(std::signbit(copy.Bodies.front().Solved.Rotation[1]), "signed response");
         Check(copy.Bodies.front().Properties.LinearDamping == sample.Bodies.front().Properties.LinearDamping, "damping precision");
         Check(copy.Split && copy.FiniteRotation && copy.SampleRest, "split solver captured");
+        input["rest_ticks"] = 4u;
+        Check(SolverCapture::Decode(input).RestTicks == 4, "preserve multiple rest ticks");
+        input["rest_ticks"] = 7u;
+        Check(RejectCapture(input), "reject excess rest ticks");
+        input.erase("rest_ticks");
+        input["count_rest"] = true;
+        Check(SolverCapture::Decode(input).RestTicks == 1, "legacy rest decision");
         input.erase("sample_rest");
         Check(!SolverCapture::Decode(input).SampleRest, "legacy per-update rest history");
         input["version"] = 2u;
@@ -335,7 +372,7 @@ namespace
         sample.Share = 1.f;
         sample.Iterations = 2;
         sample.RestSteps = 30;
-        sample.CountRest = true;
+        sample.RestTicks = 1;
         sample.Gravity[1] = -16.f;
         sample.GravityStep[1] = -1.f / 64.f;
         auto& body = sample.Bodies.emplace_back();
@@ -356,6 +393,35 @@ namespace
     {
         using foundry::debug::SolverReplay;
         auto sample = FallingBody();
+        for (unsigned steps = 2; steps <= foundry::fixes::FrameClock::MaximumSteps; ++steps)
+        {
+            SolverReplay retail(sample);
+            SolverReplay slow(sample);
+            for (unsigned i = 0; i < steps; ++i)
+                retail.Step();
+            slow.Step(static_cast<float>(steps) * sample.Seconds);
+            const auto& reference = retail.GetBody(39);
+            const auto& body = slow.GetBody(39);
+            Check(std::abs(reference.Position[1] - body.Position[1]) < 0.000001f, "free fall follows consecutive retail steps");
+            Check(body.Linear[1] == reference.Linear[1] * static_cast<float>(steps), "gravity consumed exactly once");
+        }
+        auto predicted = sample;
+        predicted.FrameTime = true;
+        predicted.Share = 4.f;
+        predicted.Seconds *= predicted.Share;
+        predicted.GravityStep[1] *= predicted.Share * predicted.Share;
+        auto& falling = predicted.Bodies.front().State;
+        falling.Impulse[1] = predicted.GravityStep[1];
+        falling.PredictMotion();
+        Check(falling.Linear[1] == predicted.GravityStep[1] && falling.Impulse[1] == 0.f, "bounds include pending gravity");
+        Check(SolverReplay(predicted).Step().VerticalSpeed == -2., "captured prediction is not repeated");
+        Check(SolverReplay(predicted).Step(sample.Seconds * 0.5f).VerticalSpeed == -0.25, "rescale gravity from a predicted capture");
+        SolverReplay changing(sample);
+        for (const float share : { 0.5f, 2.f, 2.5f, 3.f, 3.75f, 5.f, 6.f, 0.25f, 1.f })
+        {
+            const auto result = changing.Step(share * sample.Seconds);
+            Check(std::abs(result.VerticalSpeed + 16. * result.Time) < 0.00001, "gravity through long frames and recovery");
+        }
         const auto control = SolverReplay(sample).Step();
         Check(!control.ResponseDifferences && !control.IntegrationDifferences, "free motion control");
         Check(control.VerticalSpeed == -0.5 && control.LinearEnergy == 0.125, "kinetic energy and motion");
@@ -427,13 +493,13 @@ namespace
         contact.StaticFriction = 0.75f;
         contact.SlidingFriction = 0.5f;
         contact.Restitution = 0.5f;
-        for (const float share : { 1.f, 0.25f })
+        for (const float share : { 1.f, 0.25f, 1.5f, 2.f, 2.5f, 3.f, 5.f, 6.f })
         {
             black::BodyResponse result = {};
             auto row = PrepareContact(contact, a, b, share);
             SolveSplitConstraints(&result, { &row, 1 }, {}, {}, 10);
             Check(result.Linear == black::Vector4{} && result.Angular == black::Vector4{}, "overlap cannot launch or spin");
-            Check(result.Rotation[2] > 0.f && std::abs(result.Position[1] + 0.5f * result.Rotation[2] - 0.125f * share) < 0.000001f, "normal recovery at the contact");
+            Check(result.Rotation[2] > 0.f && std::abs(result.Position[1] + 0.5f * result.Rotation[2] - std::min(0.125f * share, 0.25f)) < 0.000001f, "normal recovery at the contact");
             Check(row.Impulse[0] == 0.f && row.Impulse[1] == 0.f && row.Impulse[2] == 0.f, "pose correction cannot drive friction");
         }
         contact.Relative[1] = 0.125f;
@@ -444,6 +510,26 @@ namespace
         black::BodyResponse result = {};
         SolveSplitConstraints(&result, { &row, 1 }, {}, {}, 10);
         Check(result.Position == black::Vector4{} && result.Linear == black::Vector4{}, "no impulse while closing free space");
+        contact.PointB[1] = 0.f;
+        contact.Relative[1] = 0.25f;
+        row = PrepareContact(contact, a, b, 3.f, -0.25f);
+        Check(row.Target[0] == row.Projection.Y[0] * 0.25f, "gravity alone cannot launch a body");
+        contact.Relative[1] = 0.625f;
+        row = PrepareContact(contact, a, b, 3.f, -0.25f);
+        Check(row.Target[0] == row.Projection.Y[0] * 0.625f, "settle when the rebound cannot survive the next gravity increment");
+        contact.Relative[1] = 1.f;
+        row = PrepareContact(contact, a, b, 3.f, -0.25f);
+        Check(row.Target[0] == row.Projection.Y[0] * 1.375f, "bounce uses the incident speed before gravity");
+        contact.Relative[1] = 0.5f;
+        for (const float share : { 1.5f, 3.f, 6.f })
+        {
+            contact.PointB[1] = -0.25f;
+            row = PrepareContact(contact, a, b, share);
+            Check(row.Target[0] == row.Projection.Y[0] * 0.25f, "stop at the surface without an early bounce");
+            contact.PointB[1] = 0.f;
+            row = PrepareContact(contact, a, b, share);
+            Check(row.Target[0] == row.Projection.Y[0] * 0.75f, "keep restitution at the surface");
+        }
     }
 
     /// Tangential response depends on physical slip and loading, independent of the existing overlap.
@@ -486,6 +572,17 @@ namespace
         frames.OrientationB.fill(0.5f);
         black::JointLimits limits = {};
         limits.SwingStep = limits.TwistStep = 0.125f;
+        for (const float share : { 1.5f, 2.f, 2.5f, 3.f, 3.75f, 5.f, 6.f })
+        {
+            black::JointConstraint row = {};
+            JointCorrection correction;
+            const auto coordinates = JointCoordinates::Compute(a, b, frames, limits, share, &correction);
+            coordinates.Write(row, a, b, nullptr, 0, &correction);
+            black::BodyResponse result[2] = {};
+            SolveSplitConstraints(result, {}, { &row, 1 }, { &correction, 1 }, 10);
+            const float closed = result[0].Position[0] - result[1].Position[0];
+            Check(closed == std::min(0.125f * share, 0.25f), "long frame cannot overcorrect the anchor gap");
+        }
         for (const bool pair : { true, false })
         {
             a.Flags = pair ? 4u : 0u;
@@ -692,6 +789,7 @@ int main()
     CheckOrder();
     CheckRotation();
     CheckIntegration();
+    CheckFrameClock();
     CheckSleep();
     CheckRestSampling();
 }

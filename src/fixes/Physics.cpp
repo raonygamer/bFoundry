@@ -66,10 +66,9 @@ namespace foundry::fixes
         ///
         /// @note The store to ESP+0x74 takes XMM6.
         constexpr game::CodeSite NextHigh = { 0x0007946F, "F3 0F 11 74 24 74 F3 0F 11 74 24 78" };
-        /// Contact calculation using the step frequency.
-        ///
-        /// @note A contact's reach, the steps a second in XMM1: lea edx, [esp+0x20].
-        constexpr game::CodeSite ContactReach = { 0x000A18A5, "8D 54 24 20 F3 0F 11 02 8D 88 60 03" };
+        /// @note At MINSS XMM0, [ESP+0x18], XMM0 holds relative linear travel, XMM1 the solver
+        ///       frequency. The following store saves the reach before the gravity comparison.
+        constexpr game::CodeSite ContactReach = { 0x000A1928, "F3 0F 5D 44 24 18 F3 0F 11 44 24 1C 0F 28 C1 F3 0F 59 C1" };
         /// First prediction of future body motion.
         ///
         /// @note A moving body's look ahead, in steps in XMM0: comiss xmm0, [constant], and lea edx, [esp+0x40]
@@ -88,7 +87,7 @@ namespace foundry::fixes
             float Limit = 0.f;                    ///< Latest threshold supplied by the title.
             float Written = 0.f;                  ///< Last scaled value, used to detect a replacement by the title.
             FrameCounter Steps;                   ///< Fractional console steps accumulated for this world.
-            bool Counts = true;                   ///< Whether rest counters advance during this integration.
+            std::uint8_t Ticks = 1;               ///< Elapsed console intervals toward sleep.
         };
 
         RestCount Rest; ///< Baseline and decision shared by all bodies in the current world.
@@ -104,19 +103,21 @@ namespace foundry::fixes
             {
                 return;
             }
-            world->Rescale(dt);
+            // 0x7C409 expands fixture bounds from Linear, before 0xA1852 reads
+            // the same motion for the pair. Waiting until 0x77910 misses fast falls.
+            const float share = FrameClock::GetShare();
+            world->Rescale(dt, share > 1.f);
             if (world != Rest.World)
             {
-                Rest = RestCount{ .World = world, .Limit = world->RestLimit, .Written = 0.f, .Steps = {}, .Counts = true };
+                Rest = RestCount{ .World = world, .Limit = world->RestLimit, .Written = 0.f, .Steps = {}, .Ticks = 1 };
             }
             else if (world->RestLimit != Rest.Written)
             {
                 Rest.Limit = world->RestLimit;
             }
             // The limit is on motion per step, squared.
-            const float share = FrameClock::GetShare();
             world->RestLimit = Rest.Written = Rest.Limit * share * share;
-            Rest.Counts = Rest.Steps.Advance();
+            Rest.Ticks = Rest.Steps.Advance(share);
         }
 
         /// Consumes the prepared response pool in list order with one host entry per world step.
@@ -145,12 +146,16 @@ namespace foundry::fixes
             context.GetXMM(XMM).F32[0] *= FrameClock::GetShare();
         }
 
-        /// Preserves the console step frequency used for contact reach.
-        ///
-        /// @param context ContactReach state with the frequency in XMM1.
-        void ReachInConsoleSteps(bjit::hook::InstructionContext& context)
+        /// Preserve retail contact padding at high frame rates. For longer frames the original
+        /// distance cap can discard a collision before the solver sees it.
+        /// @param context State at the clamp of the pair's relative displacement.
+        void ReachInFrameTime(bjit::hook::InstructionContext& context)
         {
-            context.GetXMM(1).F32[0] = 1.f / FrameClock::GetRetailSeconds();
+            float& rate = context.GetXMM(1).F32[0];
+            const float retail = 1.f / FrameClock::GetRetailSeconds();
+            if (rate > 0.f && rate < retail)
+                context.Skip();
+            rate = retail;
         }
 
         /// Converts the prediction interval to shorter steps when time advances.
@@ -173,8 +178,8 @@ namespace foundry::fixes
     BodyIntegrator BodyIntegrator::Current(const black::PhysicsWorld& world) noexcept
     {
         if (HasFrameTime(world))
-            return { world, FrameClock::GetShare(), Rest.Counts };
-        return { world, 1.f, true };
+            return { world, FrameClock::GetShare(), Rest.Ticks };
+        return { world, 1.f, 1 };
     }
 
     void StepPhysicsInFrameTime(HookGroup& hooks)
@@ -186,7 +191,7 @@ namespace foundry::fixes
         }
         hooks.HookInstruction(UpdateWorld.Address, &StepWorld);
         hooks.HookFunction(black::PhysicsWorld::Integrate, &IntegrateBodies);
-        hooks.HookInstruction(ContactReach.Address, &ReachInConsoleSteps);
+        hooks.HookInstruction(ContactReach.Address, &ReachInFrameTime);
         hooks.HookInstruction(FirstLookAhead.Address, &LookAhead);
         hooks.HookInstruction(NextLookAhead.Address, &LookAhead);
     }
@@ -227,27 +232,41 @@ namespace foundry::fixes
         ///
         /// @note ShardTurn writes EBX+0xF4.
         constexpr std::uint32_t ShardAngle = 0xF4;
+        /// Remaining lifetime word addressed by ShardLifetime.
+        constexpr std::uint32_t ShardLife = 0x10A;
 
-        FrameCounter DebrisSteps; ///< Fractional clock shared by all fragments in an update.
-        bool DebrisCounts = true; ///< Whether this update consumes a lifetime and delay tick.
+        FrameCounter DebrisSteps;     ///< Fractional clock shared by all fragments in an update.
+        std::uint8_t DebrisTicks = 1; ///< Elapsed console intervals for every fragment in this update.
 
-        /// Decides once for all shards whether a full console step has elapsed.
+        /// Samples the step count once for all shards.
         void OnUpdateDebris(bjit::hook::InstructionContext&)
         {
-            DebrisCounts = DebrisSteps.Advance();
+            DebrisTicks = DebrisSteps.Advance();
         }
 
-        /// Skips a lifetime or delay decrement on fractional steps.
-        ///
-        /// @note Between console steps, the counts stay where they were. The flags the decrements leave are set
-        ///       again before they are read.
-        /// @param context State at the pending decrement.
-        void HoldCount(bjit::hook::InstructionContext& context)
+        /// @param context State at the word decrement before the lifetime comparison.
+        /// @note The following CMP sets the flags for the expiration branch.
+        void StepLifetime(bjit::hook::InstructionContext& context)
         {
-            if (!DebrisCounts)
+            if (DebrisTicks == 1)
+                return;
+            context.Skip();
+            if (DebrisTicks)
             {
-                context.Skip();
+                const auto address = context.GetRegister(bjit::guest::Register::EBX) + ShardLife;
+                const auto life = bjit::guest::Load<std::uint16_t>(address);
+                bjit::guest::Store<std::uint16_t>(address, static_cast<std::uint16_t>(FrameCounter::Remaining(life, DebrisTicks)));
             }
+        }
+
+        /// @param context State after a positive 16-bit delay has been zero-extended into EAX.
+        void StepDelay(bjit::hook::InstructionContext& context)
+        {
+            if (DebrisTicks == 1)
+                return;
+            context.Skip();
+            auto& delay = context.GetRegister(bjit::guest::Register::EAX);
+            delay = FrameCounter::Remaining(delay, DebrisTicks);
         }
 
         /// Recomputes the angle from the previous value and this frame's fraction of spin.
@@ -280,8 +299,8 @@ namespace foundry::fixes
             return;
         }
         hooks.HookInstruction(UpdateDebris.Address, &OnUpdateDebris);
-        hooks.HookInstruction(ShardLifetime.Address, &HoldCount);
-        hooks.HookInstruction(ShardDelay.Address, &HoldCount);
+        hooks.HookInstruction(ShardLifetime.Address, &StepLifetime);
+        hooks.HookInstruction(ShardDelay.Address, &StepDelay);
         hooks.HookInstruction(ShardSpin.Address, &Scale<1>);
         hooks.HookInstruction(ShardTurn.Address, &Turn);
         hooks.HookInstruction(ShardVelocity.Address, &Move);

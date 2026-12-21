@@ -10,7 +10,6 @@
 
 #include <foundry/HookGroup.hpp>
 
-#include <algorithm>
 #include <array>
 #include <chrono>
 
@@ -39,16 +38,16 @@ namespace foundry::fixes
         Clock::time_point LastMenuStep = {};
         float MenuCarry = 0.f; ///< Sub-millisecond part preserved between updates.
 
-        /// Supplies whole elapsed milliseconds, carrying the fraction and capping each sample at one console
-        /// frame.
+        /// Supplies whole elapsed milliseconds with fractional carry and the game clock's stall limit.
         ///
         /// @param context MenuStep state with the pending integer delta in EAX.
         void StepMenus(bjit::hook::InstructionContext& context)
         {
             const Clock::time_point now = Clock::now();
-            const float seconds = std::chrono::duration<float>(now - LastMenuStep).count();
+            const float retail = FrameClock::GetRetailSeconds();
+            const float seconds = LastMenuStep == Clock::time_point{} ? retail : std::chrono::duration<float>(now - LastMenuStep).count();
             LastMenuStep = now;
-            MenuCarry += std::min(seconds, FrameClock::GetRetailSeconds()) * 1000.f;
+            MenuCarry += FrameClock::LimitSeconds(seconds, retail) * 1000.f;
             const auto milliseconds = static_cast<std::uint32_t>(MenuCarry);
             MenuCarry -= static_cast<float>(milliseconds);
             context.GetRegister(bjit::guest::Register::EAX) = milliseconds;

@@ -86,8 +86,8 @@ namespace
                 options.Durations = Numbers<float>(value);
                 for (auto& rate : options.Durations)
                 {
-                    if (rate < 30.f || rate > 1000000.f)
-                        throw std::invalid_argument("frequency outside 30 to 1000000 Hz");
+                    if (rate < 30.f / foundry::fixes::FrameClock::MaximumSteps || rate > 1000000.f)
+                        throw std::invalid_argument("frequency outside 5 to 1000000 Hz");
                     rate = 1.f / rate;
                 }
             }
@@ -212,7 +212,7 @@ int main(int argc, char** argv)
 {
     if (argc < 2 || std::string_view(argv[1]) == "--help")
     {
-        std::cout << "bPhysics CAPTURE.json [--steps=N] [--every=N] [--hz=30,60,...] [--iterations=N]\n"
+        std::cout << "bPhysics CAPTURE.json [--steps=N] [--every=N] [--hz=10,20,30,60,...] [--iterations=N]\n"
                      "  [--contacts=I,J|none] [--joints=I,J|none] [--island=ID] [--body=ID] [--unique]\n"
                      "  [--friction=F] [--damping=F] [--penetration=0..1] [--no-angular-limits]\n";
         return argc < 2 ? 1 : 0;

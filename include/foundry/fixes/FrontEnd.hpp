@@ -17,7 +17,7 @@ namespace foundry::fixes
     /// @note The front end's Flash menus advance by the whole milliseconds of the front end's step, its fraction
     ///       dropped: a thirtieth lost a third of a millisecond, and above the console's frame rate the menus
     ///       slowed down, at hundreds of frames a second to a stop. They now advance by the real time since the
-    ///       last update, at most a thirtieth, with the fraction carried over. Needs the frame clock.
+    ///       last update, carrying the fraction forward and applying the frame clock's stall limit.
     FOUNDRY_API void TimeMenusInFrameTime(HookGroup& hooks);
 
     /// Registers an adjustment that preserves the film cadence as frame duration changes.

@@ -74,6 +74,9 @@ namespace black
         /// @param ratio New step length divided by the previous one.
         /// @param gravity Previous step's gravity contribution already included in Impulse.
         void Rescale(float ratio, const Vector4& gravity);
+
+        /// Make pending translation visible to collision detection and consume it exactly once.
+        void PredictMotion() noexcept;
     };
 
     static_assert(offsetof(PhysicsBody, Linear) == 0x20 && offsetof(PhysicsBody, Next) == 0x2C);
@@ -207,11 +210,14 @@ namespace black
         static GFunction<Solve>::Resolved SolveJoints;     ///< Joint rows only.
         static GFunction<Solve>::Resolved SolveCombined;   ///< Contacts then joints on every pass.
 
-        /// Updates step length, rate and gravity, rescaling up to 4096 bodies if the previous step was positive
-        /// and changed.
+        /// @param dt New positive duration for a step without motion prediction.
+        void Rescale(float dt);
+
+        /// Rescales up to 4096 active bodies, then updates step length, rate and gravity.
         ///
         /// @param dt New step duration in seconds, strictly positive.
-        void Rescale(float dt);
+        /// @param predict Include pending translation before the title builds fixture bounds.
+        void Rescale(float dt, bool predict);
     };
 
     static_assert(offsetof(PhysicsWorld, Responses) == 8 && offsetof(PhysicsWorld, PreparedJoints) == 0x10);

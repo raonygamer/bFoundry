@@ -114,10 +114,10 @@ namespace foundry::fixes
         if (sample.Frame != frame || sample.Seconds < 0.f)
         {
             const Clock::time_point now = Clock::now();
-            const float limit = GetRetailSeconds();
-            const float elapsed = LastFrame == Clock::time_point{} ? limit : std::chrono::duration<float>(now - LastFrame).count();
+            const float retail = GetRetailSeconds();
+            const float elapsed = LastFrame == Clock::time_point{} ? retail : std::chrono::duration<float>(now - LastFrame).count();
             const float chosen = ChosenStep.load(std::memory_order_relaxed);
-            sample = { frame, std::min(chosen < 0.f ? elapsed : chosen, limit) };
+            sample = { frame, LimitSeconds(chosen < 0.f ? elapsed : chosen, retail) };
             LastFrame = now;
             LastSample.store(sample, std::memory_order_release);
         }

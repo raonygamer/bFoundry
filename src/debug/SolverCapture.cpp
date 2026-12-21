@@ -28,7 +28,7 @@ namespace foundry::debug
         const auto timing = fixes::BodyIntegrator::Current(world);
         Seconds = world.Step;
         Share = timing.Share;
-        CountRest = timing.CountRest;
+        RestTicks = timing.RestTicks;
         SampleRest = timing.SampleRest;
         FrameTime = fixes::BodyIntegrator::HasFrameTime(world);
         Split = FrameTime;

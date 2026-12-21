@@ -9,6 +9,7 @@
 #include <foundry/fixes/ConstraintSolver.hpp>
 
 #include <bit>
+#include <cmath>
 
 namespace foundry::fixes
 {
@@ -118,7 +119,7 @@ namespace foundry::fixes
             const auto y = MultiplyFirst(projection.Y, Shuffle<1, 1, 1, 1>(gap, gap));
             const auto z = MultiplyFirst(projection.Z, Shuffle<2, 2, 2, 2>(gap, gap));
             const auto separation = AddFirst(AddFirst(x, z), y);
-            const auto rebound = MultiplyFirst(projection.Y, Shuffle<1, 1, 1, 1>(bounce, bounce));
+            const auto rebound = MultiplyFirst(projection.Y, bounce);
             const auto zero = Broadcast(0.f);
             // A separated pair may still close the free distance. An existing overlap
             // belongs only to the position solve and never supplies friction or rebound.
@@ -128,7 +129,9 @@ namespace foundry::fixes
             const auto negative = AboveFirst(zero, separation);
             const auto separated = Mask(Exclude(negative, approaching), rebound);
             const auto both = Mask(negative, AboveFirst(zero, rebound));
-            const auto closing = Mask(Mask(both, approaching), AddFirst(separation, rebound));
+            // Long frames can predict a contact far ahead. Let the pair close the gap
+            // before applying restitution, otherwise the bounce cancels the free travel.
+            const auto closing = share && *share > 1.f ? zero : Mask(Mask(both, approaching), AddFirst(separation, rebound));
             Vector4 result;
             Store(result.data(), SubtractFirst(motion, AddFirst(separated, closing)));
             result[3] = FirstLane(separation);
@@ -145,6 +148,11 @@ namespace foundry::fixes
 
     black::ContactConstraint PrepareContact(const black::PhysicsContact& contact, const black::PhysicsBody& a, const black::PhysicsBody& b, std::optional<float> share) noexcept
     {
+        return PrepareContact(contact, a, b, share, 0.f);
+    }
+
+    black::ContactConstraint PrepareContact(const black::PhysicsContact& contact, const black::PhysicsBody& a, const black::PhysicsBody& b, std::optional<float> share, float gravity) noexcept
+    {
         const bool reverse = !(a.Flags & 4u);
         const bool pair = (a.Flags & b.Flags & 4u) != 0;
         const auto& first = reverse ? b : a;
@@ -157,7 +165,16 @@ namespace foundry::fixes
         const auto relative = Pack(contact.Relative);
         const auto origin = share ? Broadcast(0.f) : gap;
         const auto travel = reverse ? Subtract(origin, relative) : Add(origin, relative);
-        const auto bounce = Multiply(relative, Broadcast(reverse ? contact.Restitution : -contact.Restitution));
+        float incident = contact.Relative[1];
+        if (gravity != 0.f && !pair)
+        {
+            // Remove this step's gravity from the incident velocity. A rebound whose
+            // upward speed cannot survive one gravity increment settles in this step.
+            incident += reverse ? -gravity : gravity;
+            if (std::abs(incident * contact.Restitution) <= std::abs(gravity))
+                incident = 0.f;
+        }
+        const auto bounce = Broadcast(incident * (reverse ? contact.Restitution : -contact.Restitution));
         const auto sign = Broadcast(reverse ? -0.f : 0.f);
         Columns axes = {
             Toggle(Pack(contact.Normal), sign),

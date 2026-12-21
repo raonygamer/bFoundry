@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/debug/SolverCapture.hpp>
+#include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/JointPreparation.hpp>
 
 #include <optional>
@@ -84,8 +85,8 @@ namespace foundry::debug
         /// Advances active bodies and measures the resulting motion.
         /// @param metrics Receives energy, height and velocity measurements.
         /// @param share Fraction of a console step.
-        /// @param count Whether to count this update toward rest.
-        void Integrate(ReplayMetrics& metrics, float share, bool count);
+        /// @param ticks Whole retail intervals to count toward rest.
+        void Integrate(ReplayMetrics& metrics, float share, std::uint8_t ticks);
 
         SolverCapture recording;                         ///< Initial poses and filtered input rows.
         black::PhysicsWorld world = {};                  ///< Timing, gravity and sleep data only.
@@ -100,7 +101,7 @@ namespace foundry::debug
         bool split;                                      ///< Whether to use separate pose and velocity solves.
         float penetration;                               ///< Overlap correction retained.
         bool angularLimits;                              ///< Whether angular constraint impulses are enabled.
-        float restPhase = 0.f;                           ///< Fractional steps since the replay started.
+        fixes::FrameCounter restSteps;                   ///< Fractional steps since the replay started.
         std::uint32_t index = 0;                         ///< Next step number.
         double time = 0.;                                ///< Time advanced so far.
     };

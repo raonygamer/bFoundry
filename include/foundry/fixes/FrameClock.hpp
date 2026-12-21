@@ -2,6 +2,8 @@
 
 #include <foundry/Export.hpp>
 
+#include <algorithm>
+#include <cstdint>
 #include <optional>
 
 namespace foundry
@@ -11,16 +13,21 @@ namespace foundry
 
 namespace foundry::fixes
 {
-    /// Measures simulation time once per game frame, capping the step at the console's duration.
-    ///
-    /// @note BLACK advances its world a thirtieth of a second each frame, whatever the time the frame took: above
-    ///       the console's 30 frames a second, the game ran fast. The clock now gives each step the time its
-    ///       frame took, at most the thirtieth, so that the game keeps its speed at any frame rate and slows down
-    ///       below 30 as it did on the console. The game's code that counts in steps rather than seconds is fixed
-    ///       beside it, scaled by GetShare().
+    /// Measures simulation time once per game frame. Long frames can consume several retail
+    /// intervals in one update. A stall beyond six intervals cannot advance the world further.
     class FOUNDRY_API FrameClock
     {
     public:
+        static constexpr unsigned MaximumSteps = 6; ///< Largest advance per update, normally 200 ms.
+
+        /// @param seconds Measured or requested duration in seconds.
+        /// @param retail Seconds per console step.
+        /// @return Time to simulate in this update, discarding excess time after a stall.
+        static constexpr float LimitSeconds(float seconds, float retail) noexcept
+        {
+            return std::min(seconds, MaximumSteps * retail);
+        }
+
         /// Verifies the update, retail step and return sites before hooking either end of a timer update.
         ///
         /// @param hooks Group retaining the paired instruction hooks.
@@ -29,11 +36,11 @@ namespace foundry::fixes
 
         /// Shares the measured duration across timer updates for the same frame.
         ///
-        /// @return Seconds since the last sample, capped at the retail step and initially equal to that step.
+        /// @return Seconds since the last sample, initially one retail step, bounded by MaximumSteps.
         static float GetSeconds();
         /// Replaces the measured duration, so that a test plays the same frames on every run.
         ///
-        /// @param seconds Duration of each frame after the current one, capped at the retail step. Zero holds the
+        /// @param seconds Duration of each frame after the current one, bounded by MaximumSteps. Zero holds the
         ///                game still, none measures again.
         static void SetStep(std::optional<float> seconds);
         /// Reads the title's configured step duration.
@@ -42,7 +49,7 @@ namespace foundry::fixes
         static float GetRetailSeconds();
         /// Measures this step relative to one console frame.
         ///
-        /// @return A fraction from zero through one, or one for a nonpositive reference duration.
+        /// @return Elapsed console steps, including the fractional part, or one for a nonpositive reference duration.
         static float GetShare();
         /// Rounds a countdown up to whole retail steps at higher frame rates.
         ///
@@ -53,25 +60,31 @@ namespace foundry::fixes
         static float WholeFrames(float wait, float rest);
     };
 
-    /// Counts what the game does once a step at the console's rate, at a share of it each step.
+    /// Counts whole console intervals with fractional carry across changes in frame rate.
     class FrameCounter
     {
     public:
-        /// Adds the current frame's fraction and retains any excess.
-        ///
-        /// @return True once for each whole console step reached.
-        bool Advance()
+        /// @param share Duration in console steps, bounded by FrameClock::MaximumSteps.
+        /// @return Whole ticks due for this update.
+        constexpr std::uint8_t Advance(float share = FrameClock::GetShare()) noexcept
         {
-            phase += FrameClock::GetShare();
-            if (phase < 1.f)
-            {
-                return false;
-            }
-            phase -= 1.f;
-            return true;
+            phase += share;
+            const auto ticks = static_cast<std::uint8_t>(phase);
+            phase -= ticks;
+            return ticks;
+        }
+
+        /// @param remaining Current countdown value.
+        /// @param ticks Console intervals consumed by this update.
+        /// @return Remaining ticks, stopping at zero even when the interval spans expiration.
+        static constexpr std::uint32_t Remaining(std::uint32_t remaining, std::uint32_t ticks) noexcept
+        {
+            return remaining - std::min(remaining, ticks);
         }
 
     private:
-        float phase = 0.f; ///< Accumulated fraction toward the next console step.
+        /// Carry the fractional ticks in double precision. A one-time allowance of a third of a
+        /// microsecond absorbs rounding in the retail interval (eight 125 ms shares sum to 29.999998).
+        double phase = 0.00001;
     };
 }

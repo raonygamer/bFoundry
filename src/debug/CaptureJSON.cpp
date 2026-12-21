@@ -1,4 +1,5 @@
 #include <foundry/debug/SolverCapture.hpp>
+#include <foundry/fixes/FrameClock.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -150,7 +151,8 @@ namespace foundry::debug
             { "seconds", Seconds },
             { "share", Share },
             { "frame_time", FrameTime },
-            { "count_rest", CountRest },
+            { "count_rest", RestTicks != 0 },
+            { "rest_ticks", RestTicks },
             { "sample_rest", SampleRest },
             { "gravity", Gravity },
             { "gravity_step", GravityStep },
@@ -238,7 +240,9 @@ namespace foundry::debug
         result.Split = version >= 2 && data.at("split_impulses").get<bool>();
         result.FiniteRotation = version >= 3 && data.at("finite_rotation").get<bool>();
         Require(!result.FiniteRotation || result.Split, "finite_rotation");
-        result.CountRest = data.at("count_rest").get<bool>();
+        const auto ticks = data.contains("rest_ticks") ? Word(data, "rest_ticks") : static_cast<unsigned>(data.at("count_rest").get<bool>());
+        Require(ticks <= fixes::FrameClock::MaximumSteps, "rest_ticks");
+        result.RestTicks = static_cast<std::uint8_t>(ticks);
         result.SampleRest = version >= 3 && data.value("sample_rest", false);
         result.Gravity = Vector<4>(data, "gravity");
         result.GravityStep = Vector<4>(data, "gravity_step");

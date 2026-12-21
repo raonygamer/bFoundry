@@ -114,7 +114,7 @@ namespace foundry::debug
         penetration(options.Penetration),
         angularLimits(options.AngularLimits)
     {
-        if (!(recording.Seconds > 0.f && recording.Share > 0.f && recording.Seconds <= 1.f && recording.Share <= 1.f) || recording.Bodies.empty() ||
+        if (!(recording.Seconds > 0.f && recording.Share > 0.f && recording.Seconds <= 1.f && recording.Share <= fixes::FrameClock::MaximumSteps) || recording.Bodies.empty() ||
             recording.Bodies.size() > SolverCapture::BodyLimit || recording.Contacts.size() > SolverCapture::RowLimit || recording.Joints.size() > SolverCapture::RowLimit)
             throw std::invalid_argument("capture bounds");
         if (!(penetration >= 0.f && penetration <= 1.f && options.Friction >= 0.f && options.Friction <= 100.f && options.Damping >= 0.f && options.Damping <= 100.f))
@@ -290,7 +290,7 @@ namespace foundry::debug
             }
             const double overlap = Dot(Difference(point.PointB, point.PointA), point.Normal);
             metrics.Penetration = std::max(metrics.Penetration, overlap);
-            auto& row = contacts.emplace_back(fixes::PrepareContact(point, a, b, share));
+            auto& row = contacts.emplace_back(fixes::PrepareContact(point, a, b, share, share && *share > 1.f ? world.GravityStep[1] : 0.f));
             if (penetration != 1.f && row.Target[3] > 0.f)
             {
                 const float reduced = row.Target[3] * penetration;
@@ -364,9 +364,9 @@ namespace foundry::debug
         }
     }
 
-    void SolverReplay::Integrate(ReplayMetrics& metrics, float share, bool count)
+    void SolverReplay::Integrate(ReplayMetrics& metrics, float share, std::uint8_t ticks)
     {
-        const fixes::BodyIntegrator integrator = { world, share, count, recording.SampleRest };
+        const fixes::BodyIntegrator integrator = { world, share, ticks, recording.SampleRest };
         const double rate = 1. / world.Step;
         double mass = 0.;
         for (const auto& item : recording.Bodies)
@@ -409,16 +409,37 @@ namespace foundry::debug
         const bool adjusted = seconds.has_value() || recording.FrameTime;
         const float duration = seconds.value_or(recording.Seconds);
         const float share = seconds ? duration / (recording.Seconds / recording.Share) : recording.Share;
-        if (!(duration > 0.f && share > 0.f && share <= 1.f))
-            throw std::invalid_argument("step exceeds retail interval");
-        if (world.Step != duration)
+        if (!(duration > 0.f && share > 0.f && share <= fixes::FrameClock::MaximumSteps))
+            throw std::invalid_argument("step outside frame clock bounds");
+        const bool rescale = world.Step != duration;
+        // Captures start after prediction. On a rate change put gravity back in
+        // Impulse so it scales with duration squared, unlike the carried velocity.
+        const bool predicted = !index && recording.FrameTime && recording.Share > 1.f;
+        const bool predict = share > 1.f && !predicted;
+        if (rescale || predict)
         {
             const float ratio = duration / world.Step;
             for (const auto& item : recording.Bodies)
             {
-                if (item.Active)
-                    bodies[item.State.ID].Rescale(ratio, world.GravityStep);
+                if (!item.Active)
+                    continue;
+                auto& body = bodies[item.State.ID];
+                if (predicted)
+                {
+                    for (std::size_t i = 0; i < 3; ++i)
+                    {
+                        body.Linear[i] -= world.GravityStep[i];
+                        body.Impulse[i] += world.GravityStep[i];
+                    }
+                }
+                if (rescale)
+                    body.Rescale(ratio, world.GravityStep);
+                if (share > 1.f)
+                    body.PredictMotion();
             }
+        }
+        if (rescale)
+        {
             world.Step = duration;
             for (std::size_t i = 0; i < 4; ++i)
                 world.GravityStep[i] = world.Gravity[i] * duration * duration;
@@ -433,11 +454,8 @@ namespace foundry::debug
         PrepareContacts(metrics, split ? std::optional<float>(share) : std::nullopt);
         PrepareJoints(metrics, (split || adjusted) ? std::optional<float>(share) : std::nullopt);
         Solve(metrics);
-        restPhase += share;
-        const bool count = restPhase >= 1.f;
-        if (count)
-            restPhase -= 1.f;
-        Integrate(metrics, share, !index && !seconds ? recording.CountRest : count);
+        const auto ticks = restSteps.Advance(share);
+        Integrate(metrics, share, !index && !seconds ? recording.RestTicks : ticks);
         time = metrics.Time;
         ++index;
         return metrics;

@@ -1,8 +1,22 @@
 # Physics, character contacts and ragdoll timing
 
-**Current timing.** The [physics update](../src/fixes/Physics.cpp) runs once per game frame using measured time, capped at one retail interval. The solver retains split impulses, finite rotation corrections and consecutive rest samples. Fixed stepping is deferred. The experiment and its campaign results are recorded below. The split impulse tests in “Separating pose recovery from motion” compare the frame-clock fix with the original calculation on the same handoff. The earlier measurements below describe the coupled solver.
+**Current timing.** The [physics update](../src/fixes/Physics.cpp) runs once per game frame using measured time up to six retail intervals (normally 200 ms). The solver retains split impulses, finite rotation corrections and consecutive rest samples. Fixed stepping is deferred. The experiment and its campaign results are recorded below. The split impulse tests in “Separating pose recovery from motion” compare the frame-clock fix with the original calculation on the same handoff. The earlier measurements below describe the coupled solver.
 
 **The largest discrepancy was the upward rebound when animation hands a character over to physics.** In all three uncapped runs the highest body centre rose above one metre. At 30 FPS with console timing it stayed below 33 cm. The movement tests also separate two effects. A character can stick on a small lip at either rate, while sustained diagonal input slides the character farther along a smooth wall at high rates.
+
+## Below 30 FPS
+
+The old clock discarded elapsed time beyond 33.3 ms. At 10 FPS the world therefore advanced only a third of a second per second. The clock now lets a frame consume up to six intervals. A longer stall still discards time. At 4 FPS, the game clock advanced 1.600 s in 2.000 s and returned to real time on recovery to 10 FPS. The first sample starts at one interval, and console timing keeps its original step. Debris, sound delays and rest counters consume whole intervals with fractional carry, saturating at expiration or the sleep threshold.
+
+Changing the clock alone let a falling box pass through the floor. On long updates the following order matters.
+
+1. Rescale the active bodies, then fold pending linear impulses into their motion. The fixture bounds at `0x7C409` and relative travel at `0xA1852` both read this motion. Waiting until integration at `0x77910` hides this frame's gravity from both tests. Skip the retail distance clamp at `0xA1928` for these frames only.
+2. Let predicted contacts use the free distance before applying restitution. For a fixed surface, exclude the current gravity increment from incident speed and suppress a rebound whose upward speed cannot survive one gravity increment. Pose recovery for both joints and contacts stops at 100% of the error. Previously it reached 125% at 12 FPS and 250% at 6 FPS.
+3. Integrate once. In free flight, `n` undamped retail updates contribute `n(n+1)/2` increments of gravity to displacement. Moving at the final velocity for the entire update would contribute `n²`. Correct only free displacement, keeping the final velocity and any constrained solution intact. The solver still samples contacts once per update. Damping, rotation, multiple impacts and changing constraints can give different trajectories from repeated 30 Hz updates.
+
+In a Linux Release run on BLACK USA, the campaign timer advanced 5.000 s in 4.996 s at 10 FPS and 4.800 s in 4.813 s at 5 FPS. On Checkerboard, the test dropped a 0.8 m cube with its centre at 1, 2, 3, 4, 5, 6 and 8 m at each of 5, 6, 8, 10 and 12 FPS. All 35 drops reached the floor. The lowest sampled centre was 0.399 m (floor contact at 0.400 m). A separate 8 m control at 30 FPS still dipped to 0.272 m before recovering to 0.400 m, also observed in three runs with the original contact reach. This checks collision detection in the running title. Offline replay only has the contact rows present in its capture.
+
+For a rate transition test, capture a cube just as it meets the floor. Select its connected bodies with `--island=ID` so the height measurement excludes the player. Run `bPhysics capture.json --island=ID --hz=5,6,8,10,12,15,20,24,30,60,120,240 --steps=1200`. With four floor contacts each, seven captures taken between 5 and 30 FPS stayed within 0.2 mm of the expected height.
 
 ## Test conditions
 

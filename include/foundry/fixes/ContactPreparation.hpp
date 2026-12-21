@@ -25,4 +25,14 @@ namespace foundry::fixes
     /// @param share Step in retail intervals for split impulses, or empty for the original solve.
     /// @return Motion and correction constraints sharing the original contact layout.
     FOUNDRY_API black::ContactConstraint PrepareContact(const black::PhysicsContact& contact, const black::PhysicsBody& a, const black::PhysicsBody& b, std::optional<float> share) noexcept;
+
+    /// Prepares a contact after motion prediction.
+    ///
+    /// @param contact Original collision geometry.
+    /// @param a Body at the first contact point.
+    /// @param b Body at the second contact point.
+    /// @param share Duration in retail intervals, or empty for original timing.
+    /// @param gravity Vertical gravity already included in active bodies' predicted motion.
+    /// @return Motion and correction constraints sharing the original contact layout.
+    FOUNDRY_API black::ContactConstraint PrepareContact(const black::PhysicsContact& contact, const black::PhysicsBody& a, const black::PhysicsBody& b, std::optional<float> share, float gravity) noexcept;
 }

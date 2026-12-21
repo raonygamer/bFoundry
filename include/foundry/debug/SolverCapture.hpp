@@ -43,12 +43,12 @@ namespace foundry::debug
         static constexpr std::uint32_t BodyLimit = 4096; ///< Same bound as the world rescaling walk.
         static constexpr std::uint32_t RowLimit = 4096;  ///< Maximum accepted length of either constraint table.
         float Seconds;                                   ///< Duration of the recorded step.
-        float Share;                                     ///< Fraction of a retail step used for motion limits.
+        float Share;                                     ///< Duration in retail steps used for motion limits.
         bool FrameTime;                                  ///< Whether to adapt the joint bounds.
         bool FiniteRotation = false;                     ///< Whether angular limit violations are solved along the rotation arc.
         bool Split = false;                              ///< Whether the solver corrected geometry independently of motion.
         bool SampleRest = false;                         ///< Whether motion history advances at the rest counter cadence.
-        bool CountRest;                                  ///< Whether integration counts this update toward rest.
+        std::uint8_t RestTicks;                          ///< Whole retail intervals toward rest.
         black::Vector4 Gravity;                          ///< Acceleration in world coordinates.
         black::Vector4 GravityStep;                      ///< Displacement already included in incoming impulses.
         float RestLimit;                                 ///< Squared threshold for this step.

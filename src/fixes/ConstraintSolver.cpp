@@ -54,7 +54,7 @@ namespace foundry::fixes
             for (std::uint32_t i = 0; i < count; ++i)
             {
                 const auto& contact = contacts[i];
-                const auto row = PrepareContact(contact, *contact.A, *contact.B, share);
+                const auto row = PrepareContact(contact, *contact.A, *contact.B, share, share && *share > 1.f ? world->GravityStep[1] : 0.f);
                 std::memcpy(static_cast<void*>(contacts + i), &row, sizeof(row));
             }
         }

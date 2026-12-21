@@ -115,6 +115,15 @@ namespace foundry::fixes
             body.Position[i] = body.Position[i] + response.Position[i] + body.Linear[i];
             spin[i] = body.Angular[i] + response.Rotation[i];
         }
+        // In free flight the last velocity includes all of this frame's gravity.
+        // Sum the retail velocity staircase instead: n(n+1)/2 rather than n².
+        // A constraint already chose the allowed displacement for the entire frame.
+        if (Share > 1.f && response.Linear[0] == 0.f && response.Linear[1] == 0.f && response.Linear[2] == 0.f)
+        {
+            const float excess = 0.5f * (1.f - 1.f / Share);
+            for (std::size_t i = 0; i < body.Position.size(); ++i)
+                body.Position[i] -= World.GravityStep[i] * excess;
+        }
         Rotate(body, spin);
         RotateInertia(body, properties.InverseInertia);
         body.InverseMass = properties.InverseMass;
@@ -124,11 +133,11 @@ namespace foundry::fixes
         const float motion = properties.AngularWeight * body.InverseMass * angular + linear;
         if (motion < World.RestLimit)
         {
-            if (CountRest && body.ImpulseSquared >= motion)
-            {
-                ++body.RestCount;
-            }
             body.RestCount = std::min(body.RestCount, World.RestSteps);
+            if (RestTicks && body.ImpulseSquared >= motion)
+            {
+                body.RestCount += std::min<std::uint32_t>(RestTicks, World.RestSteps - body.RestCount);
+            }
         }
         else
         {
@@ -136,7 +145,7 @@ namespace foundry::fixes
         }
         // A two-step contact oscillation can rise on every fourth sample. Compare
         // consecutive checks, while still resetting immediately on any excursion.
-        if (CountRest || !SampleRest || motion >= World.RestLimit)
+        if (RestTicks || !SampleRest || motion >= World.RestLimit)
             body.ImpulseSquared = motion;
         response = {};
         std::copy_n(World.GravityStep.begin(), body.Impulse.size(), body.Impulse.begin());
