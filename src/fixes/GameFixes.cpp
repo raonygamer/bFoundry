@@ -31,6 +31,7 @@ namespace foundry::fixes
             return;
         }
         frameTime = true;
+        PaceLoadingScreens(hooks);
         CountSoundsInConsoleFrames(hooks);
         StepPhysicsInFrameTime(hooks);
         StepDebrisInFrameTime(hooks);

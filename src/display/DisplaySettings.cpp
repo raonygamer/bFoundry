@@ -2,12 +2,15 @@
 
 #include <foundry/Runner.hpp>
 #include <foundry/display/GameBrightness.hpp>
+#include <foundry/interface/FrameCounter.hpp>
 #include <foundry/settings/Settings.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <runner/nv2a/GPU.hpp>
+#include <runner/platform/Window.hpp>
 #include <runner/render/Renderer.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdlib>
 #include <format>
@@ -20,6 +23,25 @@ namespace foundry::display
     namespace
     {
         constexpr std::string_view Section = "display"; ///< Settings object shared by presentation preferences.
+
+        /// @param limit Requested display limit or a special MONITOR choice.
+        /// @param generating Whether the presenter produced an extra image per source frame.
+        /// @param refresh Current display refresh in Hz, zero if unavailable.
+        /// @return Source frames per second. Keep unlimited and GPU time budgets independent of generation.
+        constexpr std::uint32_t SourceRate(std::uint32_t limit, bool generating, std::uint32_t refresh) noexcept
+        {
+            if (limit == DisplaySettings::GPUBudget)
+                return DisplaySettings::Unlimited;
+            if (!generating || !limit)
+                return limit;
+            const auto output = limit == DisplaySettings::RefreshRate ? refresh : limit;
+            // One is a sentinel in bRunner. Never turn a low or unknown cap into that sentinel.
+            return output >= 4 ? output / 2 : limit;
+        }
+
+        static_assert(SourceRate(30, true, 120) == 15 && SourceRate(30, false, 120) == 30);
+        static_assert(SourceRate(DisplaySettings::RefreshRate, true, 144) == 72 && SourceRate(DisplaySettings::RefreshRate, false, 144) == DisplaySettings::RefreshRate);
+        static_assert(SourceRate(75, true, 120) == 37 && SourceRate(0, true, 120) == 0 && SourceRate(DisplaySettings::GPUBudget, true, 120) == 0);
 
         /// Persisted strings in runner::WindowMode order.
         constexpr std::array<std::string_view, 3> ModeKeys = { "fullscreen", "borderless", "windowed" };
@@ -296,7 +318,25 @@ namespace foundry::display
     {
         const bool budget = frameLimit == GPUBudget;
         presentation.SetFrameBudget(budget ? GPUShare : 0);
-        presentation.SetFrameLimit(budget ? Unlimited : frameLimit);
+        sourceLimit = std::numeric_limits<std::uint32_t>::max();
+        UpdateFrameLimit();
+    }
+
+    void DisplaySettings::UpdateFrameLimit()
+    {
+        const bool generating = interface::FrameCounter::IsGenerating();
+        std::uint32_t refresh = 0;
+        if (generating && frameLimit == RefreshRate)
+        {
+            if (const auto* window = GetRunner().Window)
+                refresh = static_cast<std::uint32_t>(std::lround(window->GetRefreshRate()));
+        }
+        const auto limit = SourceRate(frameLimit, generating, refresh);
+        if (limit != sourceLimit)
+        {
+            sourceLimit = limit;
+            presentation.SetFrameLimit(limit);
+        }
     }
 
     bool DisplaySettings::StepFrameLimit(int steps)

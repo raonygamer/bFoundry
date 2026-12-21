@@ -60,6 +60,8 @@ namespace foundry::interface
         /// @param rate Successful presentations per second including source frames, or zero on teardown.
         /// @note Callable from the presentation thread.
         static void SetOutputRate(float rate) noexcept;
+        /// @return Whether the last swapchain sample included generated frames, even if the counter is hidden.
+        static bool IsGenerating() noexcept;
 
         /// Changes the shared visibility setting.
         ///

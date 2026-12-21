@@ -79,6 +79,9 @@ namespace foundry::display
         /// @param monitor Page that retains callbacks to this object.
         void Add(ui::options::OptionPage& monitor);
 
+        /// Updates the source cap on a change of presentation rate or interpolation state.
+        void UpdateFrameLimit();
+
     private:
         /// Window configuration committed as one unit.
         struct Placement
@@ -189,6 +192,7 @@ namespace foundry::display
         std::vector<runner::DisplayInfo> displays; ///< Snapshot taken when the page opened.
         Placement active;                          ///< Last committed placement.
         Placement pending;                         ///< Choices awaiting APPLY.
+        std::uint32_t sourceLimit = Unlimited;     ///< Last source rate sent to the runner.
         std::uint32_t frameLimit = RefreshRate;    ///< Active frame cap or the refresh, GPU budget or unlimited value.
         bool verticalSync = true;                  ///< Requested synchronization with the display.
         bool supportsDeepColor = false;            ///< Whether the runner offers 16-bit colour targets.

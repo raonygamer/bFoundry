@@ -120,6 +120,10 @@ namespace foundry
         if (presenter)
         {
             display.emplace(*presenter, settings);
+            frameEnd.Add("the output frame limit", [this]
+            {
+                display->UpdateFrameLimit();
+            });
             sampling.emplace(*presenter);
             fonts.emplace(machine, *presenter, settingsPath.parent_path() / "fonts");
             fonts->SetEnabled(settings.Flag(TextSection, "scalable_fonts", true));

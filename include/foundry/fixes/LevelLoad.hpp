@@ -9,6 +9,11 @@ namespace foundry
 
 namespace foundry::fixes
 {
+    /// Leaves loading screens in the main loop paced by the presentation limit in frame time mode.
+    ///
+    /// @param hooks Group retaining the installed hooks until teardown.
+    FOUNDRY_API void PaceLoadingScreens(HookGroup& hooks);
+
     /// Lets a level's load take several steps a frame, logging a missing target.
     ///
     /// @param hooks Group retaining the installed hooks until teardown.

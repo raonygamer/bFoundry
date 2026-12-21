@@ -69,6 +69,11 @@ namespace foundry::interface
         return Install(frameEnd, target, nullptr);
     }
 
+    bool FrameCounter::IsGenerating() noexcept
+    {
+        return OutputRate.load(std::memory_order_relaxed) > 0;
+    }
+
     void FrameCounter::SetOutputRate(float rate) noexcept
     {
         OutputRate.store(static_cast<std::int32_t>(std::lround(rate * 10.f)), std::memory_order_relaxed);
