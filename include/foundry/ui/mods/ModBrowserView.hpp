@@ -193,7 +193,9 @@ namespace foundry::ui::mods
         void ShowLines();
         /// @return Whether package or restart confirmation owns input.
         bool IsDialog() const noexcept;
-        /// @return Whether the player is reading an online profile.
+        /// @return Whether the selected card is open, including locally installed mods.
+        bool InDetails() const noexcept;
+        /// @return Whether Overview and Files replace the top-level tabs.
         bool InProfile() const noexcept;
         /// Blends the selected card into its profile and reverses the motion on Back.
         void Reveal();

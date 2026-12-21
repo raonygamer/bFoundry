@@ -116,14 +116,17 @@ namespace foundry::ui::screens
         {
             SamplePointer(input);
         }
-        const float step = interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) / FadeMilliseconds : 1.f;
+        const bool animated = interface::MenuTiming::HasAnimations();
+        const float elapsed = MovieMilliseconds(time.Delta);
+        const float step = animated ? elapsed / FadeMilliseconds : 1.f;
         const float next = std::clamp(opacity + (leaving ? -step : step), 0.f, 1.f);
         if (opacity != next)
         {
             opacity = next;
             GetNodes().EditTransform(GetNodes().GetRoot()).Opacity = opacity;
         }
-        view.Update(interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) / (1000.f * FrameSeconds) : 0.f);
+        if (!animated || elapsed > 0.f)
+            view.Update(animated ? elapsed / (1000.f * FrameSeconds) : 0.f);
     }
 
     bool ModsScene::Release()

@@ -491,6 +491,9 @@ namespace foundry::ui::mods
         {
             return BrowserTarget::Toggle;
         }
+        // Keep the return target stable while the pointer is over a fading cell.
+        if (reveal > 0.f)
+            return BrowserTarget::None;
         for (std::size_t slot = 0; slot < cards.size(); ++slot)
         {
             if (hits(cards[slot].Box))
@@ -509,7 +512,7 @@ namespace foundry::ui::mods
 
     void ModBrowserView::Focus(BrowserFocus next, std::vector<std::string> changes)
     {
-        const bool closing = InProfile() && next == BrowserFocus::List;
+        const bool closing = InDetails() && next == BrowserFocus::List;
         const bool returning = focus == BrowserFocus::Download && (next == BrowserFocus::Actions || next == BrowserFocus::Files);
         if (next == BrowserFocus::Download)
             reviewOffset = offset;
@@ -552,16 +555,20 @@ namespace foundry::ui::mods
         return focus == BrowserFocus::Restart || focus == BrowserFocus::Import || focus == BrowserFocus::Download;
     }
 
+    bool ModBrowserView::InDetails() const noexcept
+    {
+        return focus == BrowserFocus::Actions || focus == BrowserFocus::Files;
+    }
+
     bool ModBrowserView::InProfile() const noexcept
     {
-        return tab != ModTab::Installed && (focus == BrowserFocus::Actions || focus == BrowserFocus::Files);
+        return tab != ModTab::Installed && InDetails();
     }
 
     void ModBrowserView::Reveal()
     {
-        const bool transition = InProfile() || (focus == BrowserFocus::List && reveal > 0.f);
+        const bool transition = InDetails() || (focus == BrowserFocus::List && reveal > 0.f);
         const float progress = reveal * reveal * (3.f - 2.f * reveal);
-        const Point origin = { static_cast<float>(slotIndex % Columns), static_cast<float>(slotIndex / Columns) };
         auto& cardsLayer = tree.EditTransform(grid);
         cardsLayer.Visible = !empty && (focus == BrowserFocus::List || (transition && reveal < 1.f));
         // Fade the card captions out before the profile text appears over them.
@@ -570,15 +577,28 @@ namespace foundry::ui::mods
         sheet.Visible = focus != BrowserFocus::List || transition;
         sheet.Opacity = transition ? std::min(1.f, 2.f * progress) : 1.f;
         tree.EditTransform(pane).Opacity = transition ? std::max(0.f, 2.f * progress - 1.f) : 1.f;
-        sheet.Pivot = origin;
-        const float scale = transition ? .52f + .48f * progress : 1.f;
-        sheet.Scale = { scale, scale };
+        sheet.Scale = { 1.f, 1.f };
+        if (!transition || progress >= 1.f)
+            return;
+
+        // The row supplies the vertical offset and the cell supplies the horizontal
+        // offset. The grid includes a summary below both rows, so the bottom row
+        // does not extend to the bottom edge of the expanded sheet.
+        const auto box = cards[slotIndex].Box;
+        const auto cell = tree.Slot(box);
+        const auto row = tree.Slot(tree.Parent(box));
+        const auto full = tree.Slot(tree.Parent(pane));
+        if (full.Width > cell.Width && full.Height > cell.Height)
+        {
+            sheet.Pivot = { cell.X / (full.Width - cell.Width), row.Y / (full.Height - cell.Height) };
+            sheet.Scale = { std::lerp(cell.Width / full.Width, 1.f, progress), std::lerp(cell.Height / full.Height, 1.f, progress) };
+        }
     }
 
     void ModBrowserView::ShowPrompts()
     {
         const bool dialog = IsDialog();
-        const bool reading = (focus == BrowserFocus::Actions || focus == BrowserFocus::Files) && lines.size() > Lines;
+        const bool reading = InDetails() && lines.size() > Lines;
         Reveal();
         tree.EditTransform(tree.Parent(tabs.front())).Visible = !InProfile();
         tree.EditTransform(tree.Parent(sections.front())).Visible = InProfile();
@@ -739,10 +759,10 @@ namespace foundry::ui::mods
         {
             label.Refresh(tree);
         }
-        const float destination = InProfile() ? 1.f : 0.f;
+        const float destination = InDetails() ? 1.f : 0.f;
         if (reveal != destination)
         {
-            constexpr float OpenFrames = 7.f;
+            constexpr float OpenFrames = 12.f;
             const float step = frames > 0.f ? frames / OpenFrames : 1.f;
             reveal = std::clamp(reveal + (destination > 0.f ? step : -step), 0.f, 1.f);
             Reveal();
