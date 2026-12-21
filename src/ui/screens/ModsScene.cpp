@@ -94,7 +94,7 @@ namespace foundry::ui::screens
             opacity = next;
             GetNodes().EditTransform(GetNodes().GetRoot()).Opacity = opacity;
         }
-        view.Update();
+        view.Update(interface::MenuTiming::HasAnimations() ? MovieMilliseconds(time.Delta) / (1000.f * FrameSeconds) : 0.f);
     }
 
     bool ModsScene::Release()

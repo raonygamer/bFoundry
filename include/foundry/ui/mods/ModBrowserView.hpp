@@ -95,11 +95,12 @@ namespace foundry::ui::mods
         /// @param text Message or empty string to clear.
         void SetMessage(std::string text);
         /// Refreshes device legends and reflows content when its measured width changes.
-        void Update();
+        /// @param frames Elapsed movie frames, or zero when menu animations are disabled.
+        void Update(float frames);
 
     private:
         static constexpr std::size_t Rows = 8;            ///< Installed packages visible at once.
-        static constexpr std::size_t Lines = 10;          ///< Maximum visible description lines.
+        static constexpr std::size_t Lines = 11;          ///< Maximum visible description lines.
         static constexpr std::size_t Preview = Lines - 3; ///< Review rows below the question, above pagination.
 
         /// Fixed width list row with a trailing optional state.
@@ -115,6 +116,11 @@ namespace foundry::ui::mods
         ///
         /// @param row Visible row, retaining the full title for wider surfaces.
         void FitName(const Row& row);
+        /// Fits any single line without breaking a UTF-8 sequence.
+        ///
+        /// @param node Text slot.
+        /// @param text Unabridged content.
+        void Fit(scene::NodeID node, const std::string& text);
         /// Wraps the current paragraphs using their rendered type sizes.
         void Reflow();
         /// Updates only the visible slice of the selected description or preview.
@@ -127,6 +133,12 @@ namespace foundry::ui::mods
         std::array<Row, Rows> rows;                    ///< Reused slots in the left column.
         std::array<scene::NodeID, Lines> details;      ///< Reused text lines on the right.
         std::array<screens::GameStringText, 3> labels; ///< Game translations for the footer.
+        scene::NodeID heading;                         ///< Selected package or review title.
+        scene::NodeID version;                         ///< Version opposite the package name.
+        scene::NodeID page;                            ///< Reading position of a multi-page description.
+        scene::NodeID scanning;                        ///< Selector playing the menu scan, if any.
+        std::string fullHeading;                       ///< Unabridged package name when reflowing.
+        std::size_t highlighted = 0;                   ///< Visible slot holding the selection.
         scene::NodeID position;                        ///< Visible range when the list scrolls.
         scene::NodeID message;                         ///< Result of the last operation.
         scene::NodeID notice;                          ///< Pending restart warning.

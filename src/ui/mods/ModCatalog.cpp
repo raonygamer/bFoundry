@@ -13,7 +13,7 @@ namespace foundry::ui::mods
         entries.push_back({
             .UUID = runtime.UUID,
             .Name = runtime.Name,
-            .Status = "Runs the mods",
+            .Status = "Runtime",
             .Source = manager.IsRuntimeBundled() ? "Bundled" : "Mod folder",
             .Version = runtime.VersionText,
             .Author = runtime.Author,
@@ -41,15 +41,9 @@ namespace foundry::ui::mods
         using enum ModDetail::Kind;
         const ModListing& entry = entries[index];
         std::vector<ModDetail> lines = {
-            { entry.Name, Heading },
-            { entry.Status },
-            { entry.Source, Source },
-            { "Version " + entry.Version + "  /  " + entry.Author },
+            { entry.Author.empty() ? entry.Source : entry.Author + "   /   " + entry.Source, Source },
+            { entry.Status, Heading },
         };
-        if (!entry.ID.empty())
-        {
-            lines.push_back({ entry.ID });
-        }
         if (!entry.Description.empty())
         {
             lines.emplace_back();
@@ -59,9 +53,9 @@ namespace foundry::ui::mods
         {
             lines.emplace_back();
         }
-        if (entry.RequiresRestart && !entry.AlwaysActive)
+        if (entry.RequiresRestart && entry.CanToggle() && !entry.Status.starts_with("Restart"))
         {
-            lines.push_back({ "Changes require a restart", Notice });
+            lines.push_back({ "Restart required after changes", Notice });
         }
         if (!entry.Blocker.empty())
         {
@@ -69,7 +63,7 @@ namespace foundry::ui::mods
         }
         for (const std::string& dependency : entry.Dependencies)
         {
-            lines.push_back({ dependency });
+            lines.push_back({ "Requires " + dependency });
         }
         return lines;
     }
