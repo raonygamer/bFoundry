@@ -517,13 +517,15 @@ namespace black
         std::uint32_t Speaker;                     ///< Which of the squad it is for, as SpeakerOf tells (0x13D550).
         Padding<0x90 - 0x8C> Unknown8C;            ///< Unmapped bytes before ShotCount.
         std::uint32_t ShotCount;                   ///< How many Shots it has.
-        Padding<0xAC - 0x94> Unknown94;            ///< Rates and volumes.
+        Padding<0xA8 - 0x94> Unknown94;            ///< Rates and distances.
+        float Gain;                                ///< Sample gain before the caller's multiplier (0x14AF32, 0x14AF3A).
         std::uint8_t HasBursts;                    ///< Whether it has Start and End (0x145850).
         Padding<0xB0 - 0xAD> UnknownAD;            ///< Alignment.
     };
 
     static_assert(offsetof(GunVoice, Shots) == 0x18 && offsetof(GunVoice, Start) == 0x68 && offsetof(GunVoice, Distant) == 0x78);
-    static_assert(offsetof(GunVoice, Speaker) == 0x88 && offsetof(GunVoice, ShotCount) == 0x90 && offsetof(GunVoice, HasBursts) == 0xAC && sizeof(GunVoice) == 0xB0);
+    static_assert(offsetof(GunVoice, Speaker) == 0x88 && offsetof(GunVoice, ShotCount) == 0x90 && offsetof(GunVoice, Gain) == 0xA8);
+    static_assert(offsetof(GunVoice, HasBursts) == 0xAC && sizeof(GunVoice) == 0xB0);
 
     /// A weapon's voices in a level.
     struct GunVoices
