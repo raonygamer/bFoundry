@@ -4,7 +4,7 @@
 
 namespace black
 {
-    /// Local axes and translation of a weapon attachment in world space.
+    /// Axes and translation of a weapon attachment in its parent space.
     /// @note USA 0x176DDD supplies the transform at ESP+0x20 to the particle attachment update.
     struct MuzzleTransform
     {
@@ -15,10 +15,12 @@ namespace black
     };
 
     /// An attachment in the character's current model.
+    /// @note At 0x1E6757 on USA, the first transform follows Pistol_Root before the
+    /// player's weapon pose is applied. The DC3 and Glock slides move independently.
     struct WeaponFrame
     {
-        Padding<0x40> Unknown0; ///< Unmapped transform before World.
-        MuzzleTransform World;  ///< Animated attachment in world coordinates.
+        MuzzleTransform Local; ///< Animated attachment relative to the model.
+        MuzzleTransform World; ///< Animated attachment in world coordinates.
     };
 
     /// Attachment indices used by the first-person flash.
@@ -51,7 +53,7 @@ namespace black
         Padding<8> Unknown68;                ///< Unmapped playback state.
     };
 
-    static_assert(sizeof(MuzzleTransform) == 0x40 && offsetof(WeaponFrame, World) == 0x40);
+    static_assert(sizeof(MuzzleTransform) == 0x40 && offsetof(WeaponFrame, Local) == 0 && offsetof(WeaponFrame, World) == 0x40);
     static_assert(offsetof(WeaponBones, Muzzle) == 0x4C && offsetof(WeaponRig, Muzzle) == 0x44 && offsetof(WeaponRig, Bones) == 0x50);
     static_assert(sizeof(AttachedEffect) == 0x70 && offsetof(AttachedEffect, Definition) == 0x60 && offsetof(AttachedEffect, Start) == 0x64);
 }
