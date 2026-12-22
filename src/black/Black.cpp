@@ -503,7 +503,7 @@ namespace black
     constinit decltype(WaveFormat::PCM) WaveFormat::PCM = { "WaveFormat::pcm", 0x00286150 };
     /// @note Passes its arguments on to the driver's creation with the Xbox's wave driver, 0x2C2C38, first.
     constinit decltype(Wave::Create) Wave::Create = {
-        "Wave::create", Cdecl, { 0x0008CE30, "8B 44 24 14 8B 4C 24 10 8B 54 24 0C 50 8B 44 24 0C 51 8B 4C 24 0C 52 50 51 68 38 2C 2C 00 E8 ? ? ? ? 83 C4 18 C3" }
+        "Wave::create", Cdecl, { 0x0008CE30, "8B 44 24 14 8B 4C 24 10 8B 54 24 0C 50 8B 44 24 0C 51 8B 4C 24 0C 52 50 51 68 ? ? ? ? E8 ? ? ? ? 83 C4 18 C3" }
     };
     /// @note Calls the driver's free through the wave's +0xC first (0x7EDB5).
     constinit decltype(Wave::Destroy) Wave::Destroy = {
