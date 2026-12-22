@@ -1,0 +1,57 @@
+#pragma once
+
+#include <foundry/black/Physics.hpp>
+
+namespace black
+{
+    /// Local axes and translation of a weapon attachment in world space.
+    /// @note USA 0x176DDD supplies the transform at ESP+0x20 to the particle attachment update.
+    struct MuzzleTransform
+    {
+        Vector4 Right;    ///< Local X.
+        Vector4 Up;       ///< Local Y.
+        Vector4 Forward;  ///< Local Z, along the barrel.
+        Vector4 Position; ///< End of the barrel.
+    };
+
+    /// An attachment in the character's current model.
+    struct WeaponFrame
+    {
+        Padding<0x40> Unknown0; ///< Unmapped transform before World.
+        MuzzleTransform World;  ///< Animated attachment in world coordinates.
+    };
+
+    /// Attachment indices used by the first-person flash.
+    struct WeaponBones
+    {
+        Padding<0x4C> Unknown0; ///< Unmapped indices before Muzzle.
+        std::int32_t Muzzle;    ///< Negative when the model has no muzzle attachment.
+    };
+
+    /// The weapon attachments of a character.
+    /// @note USA 0x16B2F6 reads the player's rig at World+0x358, checks the bone at 0x16B2FF
+    /// and takes the muzzle's world matrix from the frame at 0x16B30C.
+    struct WeaponRig
+    {
+        Padding<0x44> Unknown0;             ///< Unmapped attachments before Muzzle.
+        GPointer<const WeaponFrame> Muzzle; ///< Animated muzzle frame.
+        Padding<8> Unknown48;               ///< Remaining attachments.
+        GPointer<const WeaponBones> Bones;  ///< Model's attachment mapping.
+    };
+
+    /// One of BLACK's attached particle effects.
+    /// @note USA 0x16FE43 skips layers marked 1 and starts unclaimed layers at 0x16FEE8.
+    /// The pool retires the effect once all layers have finished (0x176E86).
+    struct AttachedEffect
+    {
+        std::array<std::uint32_t, 8> Layers; ///< Zero until spawned, then a layer address or 1 when finished.
+        MuzzleTransform Transform;           ///< Attachment updated by 0x163FD0.
+        GPointer<const char> Definition;     ///< Effect template beginning with its twelve-byte name.
+        float Start;                         ///< Time of emission on the world clock.
+        Padding<8> Unknown68;                ///< Unmapped playback state.
+    };
+
+    static_assert(sizeof(MuzzleTransform) == 0x40 && offsetof(WeaponFrame, World) == 0x40);
+    static_assert(offsetof(WeaponBones, Muzzle) == 0x4C && offsetof(WeaponRig, Muzzle) == 0x44 && offsetof(WeaponRig, Bones) == 0x50);
+    static_assert(sizeof(AttachedEffect) == 0x70 && offsetof(AttachedEffect, Definition) == 0x60 && offsetof(AttachedEffect, Start) == 0x64);
+}

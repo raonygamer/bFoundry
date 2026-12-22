@@ -17,6 +17,7 @@ namespace black
     using foundry::Padding;
 
     struct AIBrain;
+    struct WeaponRig;
 
     /// Models attached to a character.
     ///
@@ -67,7 +68,7 @@ namespace black
         Padding<0x324 - 0x2F4> Unknown2F4; ///< Unmapped bytes before Brain.
         /// The AI's, for a character it runs.
         GPointer<AIBrain> Brain;
-        Padding<0x32C - 0x328> Unknown328; ///< Unmapped bytes before FireRequest.
+        GPointer<const WeaponRig> Rig; ///< Animated attachments read at 0x176C50 and 0x16B2F6.
         /// Set while the player asks to fire.
         std::uint32_t FireRequest;
         Padding<0x378 - 0x330> Unknown330; ///< Unmapped bytes before TargetID.
@@ -125,6 +126,6 @@ namespace black
 
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
-    static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
+    static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, Group) == 0x39C && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
 }
