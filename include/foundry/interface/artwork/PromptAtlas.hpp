@@ -125,8 +125,8 @@ namespace foundry::interface
         bool Load(const std::filesystem::path& assets);
 
         std::mutex mutex; ///< Serializes texture creation and listener changes.
-        /// The texture's pixels until it is made, swizzled as the console's textures are.
-        std::vector<std::uint32_t> pixels;
+        /// Swizzled A8 masks awaiting upload to the title.
+        std::vector<std::uint8_t> pixels;
         /// The artwork's file, for its other sizes.
         std::vector<std::uint8_t> data;
         std::function<void(std::uint32_t)> made; ///< Callback receiving the physical texel address after publication.

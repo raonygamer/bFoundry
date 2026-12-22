@@ -559,6 +559,32 @@ namespace black
         FOUNDRY_API static GFunction<GPointer<GunVoice>(GPointer<void>, std::uint32_t, std::uint32_t, std::int32_t, std::int32_t)>::Resolved Find;
     };
 
+    /// A target for BLACK's crossfade between sound mixes.
+    ///
+    /// @note 0x143AC6 copies the selected pitch and gain into the target. Each channel
+    ///       multiplies its pitch and gain separately by the interpolated pair at 0xB94E3.
+    struct SoundGroup
+    {
+        float Pitch; ///< Playback rate multiplier.
+        float Gain;  ///< Linear amplitude multiplier.
+    };
+
+    static_assert(sizeof(SoundGroup) == 8 && offsetof(SoundGroup, Gain) == 4);
+
+    /// The active sound presets and their combined targets.
+    ///
+    /// @note The mission update passes this in ESI at 0x155A80. The mixer selects among
+    ///       17 active bits at 0x1439C7, and points each of 18 fades at its target at
+    ///       0x143B07. Preset changes trigger a rebuild at 0x143D50.
+    struct SoundMix
+    {
+        std::array<SoundGroup, 18> Groups; ///< Targets in the order of the names at 0x2AB478.
+        std::uint32_t Active;              ///< Mask of active presets, including ducking.
+        std::uint32_t Previous;            ///< Last mask used to build the targets.
+    };
+
+    static_assert(offsetof(SoundMix, Active) == 0x90 && offsetof(SoundMix, Previous) == 0x94);
+
     /// What a channel is asked to play, and how: Fields says which of its fields apply, and the defaults' at
     /// 0x5652D0 apply for the others (0xBC860).
     struct PlayRequest

@@ -25,8 +25,9 @@ namespace foundry::interface
         /// Where the physical window of Kernel::MmAllocateContiguousMemory's memory starts.
         constexpr bjit::guest::Address PhysicalWindow = 0x80000000;
 
-        /// A swizzled 1024 by 1024 A8R8G8B8 2D texture of one level, in DMA context A.
-        constexpr std::uint32_t TextureFormat = 0x0AA10621;
+        /// Swizzled 1024 by 1024 A8, one level in DMA context A. A8 supplies white RGB, saving
+        /// three MiB in the title's contiguous memory window.
+        constexpr std::uint32_t TextureFormat = 0x0AA11921;
         /// A texture, with one reference, the atlas's, which the GPU never drops.
         constexpr std::uint32_t TextureCommon = 0x00040001;
         /// Room for the header before the pixels, which the GPU reads aligned.
@@ -118,7 +119,7 @@ namespace foundry::interface
             Logger::Warn("interface: prompt artwork unreadable: {}", path.string());
             return false;
         }
-        std::vector<std::uint32_t> texels(std::size_t{ Side } * Side, 0x00FFFFFFu);
+        std::vector<std::uint8_t> texels(std::size_t{ Side } * Side);
         std::array<std::uint8_t, Cell * Cell> mask = {};
         for (std::uint32_t index = 0; index < Count; ++index)
         {
@@ -147,7 +148,7 @@ namespace foundry::interface
                     right = std::max(right, x + 1);
                     top = std::min(top, y);
                     bottom = std::max(bottom, y + 1);
-                    texels[Spread[column + x] | (Spread[row + y] << 1)] = (std::uint32_t{ alpha } << 24) | 0xFFFFFFu;
+                    texels[Spread[column + x] | (Spread[row + y] << 1)] = alpha;
                 }
             }
             constexpr float Extent = Side;
@@ -263,7 +264,7 @@ namespace foundry::interface
         {
             return texture;
         }
-        const std::uint32_t bytes = static_cast<std::uint32_t>(pixels.size() * sizeof(std::uint32_t));
+        const std::uint32_t bytes = static_cast<std::uint32_t>(pixels.size());
         const GPointer<std::uint8_t> block = black::Kernel::MmAllocateContiguousMemory(HeaderRoom + bytes);
         if (!block)
         {

@@ -33,6 +33,9 @@ namespace foundry::ui::options::pages
     /// page.
     inline constexpr SharedPage Sound = { "sound", "foundry-audio/sound_setup", 1 };
 
+    /// Per-category gains under AUDIO.
+    inline constexpr SharedPage Mixer = { "sound.mixer", "foundry-audio/mixer", 0 };
+
     /// PICTURE SETUP holds display options and the MONITOR, CAMERA and GRAPHICS links.
     inline constexpr SharedPage Display = { "display", "foundry-display/picture_setup", 2 };
     /// Monitor selection under PICTURE SETUP.
