@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.320 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.321 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -120,6 +120,7 @@ add_library(bFoundry SHARED
     src/apt/MovieData.cpp
     src/apt/NameTable.cpp
     src/apt/Script.cpp
+    src/audio/VolumeMixer.cpp
     src/black/Black.cpp
     src/cinematics/FilmFrame.cpp
     src/cinematics/IntroSkip.cpp
@@ -471,6 +472,9 @@ if(BRUNNER_BUILD_TESTS)
         # adb deploys the test executables and their shared libraries together.
         add_link_options("$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:LINKER:-rpath,$ORIGIN>")
     endif()
+    add_executable(bFoundryVolumeMixerTests tests/VolumeMixerTest.cpp)
+    target_link_libraries(bFoundryVolumeMixerTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-volume-mixer COMMAND bFoundryVolumeMixerTests)
     add_executable(bFoundryFrameHistoryTests tests/FrameHistoryTest.cpp)
     target_link_libraries(bFoundryFrameHistoryTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-frame-history COMMAND bFoundryFrameHistoryTests)

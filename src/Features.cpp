@@ -1,5 +1,6 @@
 #include <foundry/Features.hpp>
 
+#include <foundry/audio/VolumeMixer.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/cinematics/FilmFrame.hpp>
 #include <foundry/cinematics/IntroSkip.hpp>
@@ -322,6 +323,10 @@ namespace foundry
         if (sound)
         {
             localization.GetGameText().Bind(SoundSetupText, "foundry-audio/sound_setup");
+            if (audio::VolumeMixer::Install(hooks, machine, settings, *shared(pages::Mixer)))
+            {
+                options.Branch(pages::Sound.ID, pages::Mixer.ID, std::string(pages::Mixer.Title), pages::Mixer.Order);
+            }
             soundPage->Add(OptionRow::Choice("foundry-audio/audio_output", { "foundry-i18n/automatic", "foundry-audio/mono", "foundry-audio/2_0_stereo", "foundry-audio/5_1_surround" }, [this]
             {
                 return static_cast<std::int32_t>(std::ranges::find(SpeakerChoices, speakerMode) - SpeakerChoices.begin());
