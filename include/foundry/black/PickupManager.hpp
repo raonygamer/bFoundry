@@ -9,7 +9,8 @@ namespace black
     {
         std::uint64_t Item;   ///< Inventory definition hash.
         std::uint64_t Model;  ///< World model hash.
-        Padding<8> Unknown10; ///< Catalog metadata.
+        std::uint8_t Weapon;  ///< Weapon ID compared by the drop at 0x1E0EE6.
+        Padding<7> Unknown11; ///< Remaining catalog metadata.
     };
 
     /// @note The switch at 0x1E12B2 sums preceding model counts in file order.
@@ -20,7 +21,7 @@ namespace black
         GPointer<PickupEquipment> Equipment; ///< Equipment definitions in variant order.
     };
 
-    static_assert(sizeof(PickupEquipment) == 24 && offsetof(PickupCatalog, Equipment) == 8);
+    static_assert(offsetof(PickupEquipment, Weapon) == 0x10 && sizeof(PickupEquipment) == 24 && offsetof(PickupCatalog, Equipment) == 8);
 
     /// Loaded pickup models for the active level.
     /// @note 0x1E132E looks up the model and 0x1E1354 inserts the instance into the world.

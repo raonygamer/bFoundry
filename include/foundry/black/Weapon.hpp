@@ -33,16 +33,49 @@ namespace black
     static_assert(offsetof(WeaponOptics, Zoom) == 0xB4 && offsetof(WeaponOptics, HighZoom) == 0xB8);
     static_assert(offsetof(WeaponOptics, Rate) == 0xBC && offsetof(WeaponOptics, Scoped) == 0xC0);
 
+    /// First-person billboard stages read by the draw at 0x16B1E0.
+    struct MuzzleProfile
+    {
+        Padding<0x20> Unknown0;                 ///< Unmapped bytes before Textures.
+        std::array<GPointer<void>, 3> Textures; ///< Native flash images, absent for particle-only effects.
+        std::uint32_t Tint;                     ///< Packed colour before the stage alpha is applied.
+        std::array<std::uint32_t, 3> Alpha;     ///< Opacity of each stage, from 0 to 255.
+        std::array<float, 3> Size;              ///< Half extent before the game's transform scales it by 0.2.
+        float SuppressorOffset;                 ///< Additional translation along the barrel with a suppressor.
+        float Rotation;                         ///< Range of the random roll in degrees.
+    };
+
+    static_assert(offsetof(MuzzleProfile, Textures) == 0x20 && offsetof(MuzzleProfile, Tint) == 0x2C);
+    static_assert(offsetof(MuzzleProfile, Alpha) == 0x30 && offsetof(MuzzleProfile, Size) == 0x3C);
+    static_assert(offsetof(MuzzleProfile, SuppressorOffset) == 0x48 && offsetof(MuzzleProfile, Rotation) == 0x4C);
+
     /// A weapon the game knows, by the order it numbers them in (WeaponInstance::ID).
     struct WeaponDefinition
     {
         /// The ResourceKey of its name, as BG1_SNR, by which the levels and the spawns name it.
         std::uint64_t Name;
         GPointer<const WeaponOptics> Optics; ///< Sight settings supplied to instances of this definition.
-        Padding<0x20 - 0x0C> UnknownC;       ///< Unmapped bytes to the end of WeaponDefinition.
+        Padding<4> UnknownC;                 ///< Unmapped bytes before Flash.
+        GPointer<const MuzzleProfile> Flash; ///< Settings selected when the weapon fires (0x159CD0).
+        Padding<0x20 - 0x14> Unknown14;      ///< Unmapped bytes to the end of WeaponDefinition.
     };
 
     static_assert(sizeof(WeaponDefinition) == 0x20 && offsetof(WeaponDefinition, Optics) == 0x08);
+
+    static_assert(offsetof(WeaponDefinition, Flash) == 0x10);
+
+    /// First-person flash passed as six immediate vertices to the draw at 0xD4B09.
+    struct MuzzleFlash
+    {
+        Padding<6 * 32> Unknown0;                    ///< Two triangles in the local muzzle plane.
+        float Angle;                                 ///< Roll applied by the game to the billboard.
+        GPointer<const WeaponDefinition> Definition; ///< Weapon that initiated this flash.
+        std::uint8_t Variant;                        ///< Chosen texture.
+        std::uint8_t Stage;                          ///< Reset on fire at 0x159D82 and advanced at 0x15E6C0. Three is idle.
+    };
+
+    static_assert(offsetof(MuzzleFlash, Angle) == 0xC0 && offsetof(MuzzleFlash, Definition) == 0xC4);
+    static_assert(offsetof(MuzzleFlash, Variant) == 0xC8 && offsetof(MuzzleFlash, Stage) == 0xC9);
 
     /// Contiguous definitions indexed by the game's weapon number.
     struct WeaponTable

@@ -111,6 +111,7 @@ Use `--debug-write` for these commands. Positions and half extents take three nu
 | `hook` | Editable registration `id` and boolean `enabled` |
 | `option` | Page `path`, up to 32 `changes` and optional `command` of `apply` or `defaults` |
 | `camera` | Boolean `flying`, `speed` in metres per second, or `spin` in radians per second of game time, which turns the view steadily until set to 0 |
+| `player` | `action=weapon`, `weapon=BG1_HVY` (M249) and optional `rounds` (default 30). Streams missing first-person files from other missions. Poll `mission.player.weapon` and `mission.player.switching` until drawn. Carried weapons retain their rounds. |
 | `player` | `action=health` with `fraction` above zero and at most 1. Use `mark`, `recall` or `move` with `position` and `heading` in radians. |
 | `player` | `action=heal`, `move_to_camera`, `invulnerable`, `endless` or `viewmodel`. Last three take `enabled`. `viewmodel` draws or hides the item in the player's hands. |
 | `enemy` | `action=spawn` with `source` and optional pair of `position` and `heading`. Returns the assigned slot. |

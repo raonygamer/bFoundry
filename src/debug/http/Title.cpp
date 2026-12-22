@@ -8,6 +8,8 @@
 #include <foundry/black/Character.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/ResourceKey.hpp>
+#include <foundry/black/Weapon.hpp>
 #include <foundry/debug/MissionTools.hpp>
 #include <foundry/input/camera/CameraInput.hpp>
 #include <foundry/ui/FrontEndPageRegistry.hpp>
@@ -74,6 +76,10 @@ namespace foundry::debug::http
                     { "invulnerable", tools.GetPlayer().IsInvulnerable() },
                     { "endless", tools.GetPlayer().HasEndlessAmmo() },
                 };
+                const auto& inventory = player->Carried;
+                result["player"]["switching"] = inventory.Busy || inventory.State != black::Inventory::Activity::None;
+                if (const auto weapon = inventory.Weapon; weapon && weapon->Definition)
+                    result["player"]["weapon"] = black::ResourceKey::Decode(weapon->Definition->Name);
             }
             if (const auto view = FreeCamera::GetView())
             {
@@ -427,6 +433,15 @@ namespace foundry::debug::http
         if (Name == "player")
         {
             auto& player = tools.GetPlayer();
+            if (action == "weapon")
+            {
+                const auto name = black::ResourceKey::Encode(Arguments.at("weapon").get<std::string>());
+                const auto rounds = Arguments.contains("rounds") ? Number("rounds") : 30u;
+                if (!name || rounds == 0 || rounds > 65535)
+                    throw std::invalid_argument("weapon or rounds");
+                auto* character = LevelRegistry::Ready() ? PlayerDirector::GetPlayer() : nullptr;
+                return { { "ok", character && tools.GetLevels().GetEquipment().Equip(*character, *name, static_cast<std::uint16_t>(rounds)) } };
+            }
             if (action == "heal")
                 return { { "ok", player.Heal() } };
             if (action == "health")
