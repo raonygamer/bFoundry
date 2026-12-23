@@ -17,10 +17,15 @@ namespace black
 {
     struct FireMode;
 
-    /// Magnification and interpolation settings shared with the camera update.
+    /// Weapon settings shared by the fire modes and the camera update.
     struct WeaponOptics
     {
-        Padding<0xB4> Unknown0; ///< Unmapped bytes before Zoom.
+        Padding<0x60> Unknown0; ///< Unmapped bytes before MagazineSize.
+        /// Rounds in a full magazine. The reload check compares this with FireMode::Rounds at 0x1EF4E2.
+        std::uint32_t MagazineSize;
+        /// Index in Inventory::Ammo, used by the reload check at 0x1EF4CE and the refill at 0x1EFC19.
+        std::uint32_t AmmoKind;
+        Padding<0xB4 - 0x68> Unknown68; ///< Unmapped bytes before Zoom.
         /// The magnification the sight aims at, a scope's second step's, and the share it closes on its zoom in a
         /// step.
         float Zoom;
@@ -30,6 +35,7 @@ namespace black
         std::uint8_t Scoped;
     };
 
+    static_assert(offsetof(WeaponOptics, MagazineSize) == 0x60 && offsetof(WeaponOptics, AmmoKind) == 0x64);
     static_assert(offsetof(WeaponOptics, Zoom) == 0xB4 && offsetof(WeaponOptics, HighZoom) == 0xB8);
     static_assert(offsetof(WeaponOptics, Rate) == 0xBC && offsetof(WeaponOptics, Scoped) == 0xC0);
 
