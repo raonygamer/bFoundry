@@ -39,6 +39,12 @@ namespace foundry::input
         /// @param buttons Digital mask, replaced in action order.
         static void Remap(const GamepadLayout& layout, std::array<std::uint8_t, 8>& analog, std::uint16_t& buttons) noexcept;
 
+        /// Waits for release, a fresh physical press and its release.
+        ///
+        /// @param state State retained between polls until release or cancellation.
+        /// @return The pressed physical button once, or -1 while waiting or cancelled.
+        std::int32_t TakeButton(GamepadCapture& state);
+
         /// Advances a capture, swapping and saving the actions on a new press.
         ///
         /// @param state State retained between polls until release or cancellation.

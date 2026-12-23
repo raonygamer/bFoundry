@@ -59,15 +59,11 @@ namespace foundry::input
         buttons = digital;
     }
 
-    void Bindings::Capture(GamepadCapture& state, std::int32_t action)
+    std::int32_t Bindings::TakeButton(GamepadCapture& state)
     {
-        if (action < 0 || static_cast<std::size_t>(action) >= GamepadLayout::Count)
-        {
-            state.Done = true;
-        }
         if (state.Done)
         {
-            return;
+            return -1;
         }
         const std::int32_t button = pressed();
         if (cancelled())
@@ -78,13 +74,27 @@ namespace foundry::input
         {
             state.Armed = true;
             state.Done = state.Finishing;
-            return;
+            return -1;
         }
         if (!state.Armed || state.Finishing)
         {
-            return;
+            return -1;
         }
         state.Finishing = true;
+        return button;
+    }
+
+    void Bindings::Capture(GamepadCapture& state, std::int32_t action)
+    {
+        if (action < 0 || static_cast<std::size_t>(action) >= GamepadLayout::Count)
+        {
+            state.Done = true;
+        }
+        const std::int32_t button = TakeButton(state);
+        if (button < 0)
+        {
+            return;
+        }
         {
             std::scoped_lock lock(mutex);
             const std::int32_t other = layout.Action(button);

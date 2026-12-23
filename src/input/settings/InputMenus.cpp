@@ -30,6 +30,8 @@ namespace foundry::input
         ///
         /// @note BLACK looks up 0x9EECB8E3 for CONTROLLER SETUP.
         constexpr std::uint32_t ControlSetupText = 0x9EECB8E3;
+        /// Custom desktop actions follow the title bindings and walk speed.
+        constexpr std::size_t FirstModKey = KeyboardLayout::ActionCount + 1;
         /// The KEYBOARD page's rows, KeyboardLayout::Actions' labels in its order.
         constexpr std::array<std::string_view, KeyboardLayout::ActionCount> KeyLabels = {
             "foundry-input/move_forward",
@@ -212,7 +214,7 @@ namespace foundry::input
 
     std::string InputMenus::KeyLabel(std::size_t action) const
     {
-        std::string label = controls.GetMapping().Labels(action);
+        std::string label = action >= FirstModKey ? controls.GetKeys().Label(ModAction::GetKey(action - FirstModKey)) : controls.GetMapping().Labels(action);
         for (char& character : label)
         {
             character = character == ',' ? '/' : static_cast<char>(character >= 'a' && character <= 'z' ? character - 'a' + 'A' : character);
@@ -227,18 +229,13 @@ namespace foundry::input
             Release();
             settings.Save();
         });
-        made->Opened = [this]
-        {
-            Release();
-            deleteHeld = controls.GetKeys().Held(keys::Delete);
-        };
         made->Command = [this](std::size_t row, MenuInput input)
         {
             return KeyboardCommand(row, input);
         };
-        for (std::size_t action = 0; action < KeyboardLayout::ActionCount; action++)
+        const auto add = [this, page = made.get()](std::size_t action, std::string_view labelKey)
         {
-            made->Rows.push_back(OptionRow::Custom(std::string(KeyLabels[action]), [this, action]() -> std::string
+            page->Rows.push_back(OptionRow::Custom(std::string(labelKey), [this, action]() -> std::string
             {
                 if (key == action && (capture == Capture::Release || capture == Capture::Listen))
                 {
@@ -252,9 +249,23 @@ namespace foundry::input
                 capture = Capture::Release;
                 return true;
             }));
+        };
+        for (std::size_t action = 0; action < KeyLabels.size(); action++)
+        {
+            add(action, KeyLabels[action]);
         }
         auto& values = controls.GetKeyboardSettings().GetValues();
         made->Rows.push_back(MakeValueRow("foundry-input/walk_speed", KeyboardSettings::Control::WalkSpeed, Stepper(values)));
+        made->Opened = [this, page = made.get(), add]
+        {
+            Release();
+            deleteHeld = controls.GetKeys().Held(keys::Delete);
+            page->Rows.erase(page->Rows.begin() + FirstModKey, page->Rows.end());
+            for (const auto& binding : ModAction::GetBindings())
+            {
+                add(page->Rows.size(), binding.Label);
+            }
+        };
         return made;
     }
 
@@ -267,6 +278,11 @@ namespace foundry::input
         if (capture == Capture::Idle)
         {
             controls.GetWindow().SetInputReserved(false);
+            if (clear && row >= FirstModKey)
+            {
+                ModAction::SetKey(row - FirstModKey, 0);
+                return true;
+            }
             if (!clear || row >= KeyboardLayout::ActionCount)
             {
                 return false;
@@ -280,7 +296,14 @@ namespace foundry::input
             // Escape cancels.
             if (pressedKey != keys::Escape)
             {
-                controls.GetMapping().Change(key, pressedKey, 0);
+                if (key >= FirstModKey)
+                {
+                    ModAction::SetKey(key - FirstModKey, pressedKey);
+                }
+                else
+                {
+                    controls.GetMapping().Change(key, pressedKey, 0);
+                }
             }
             capture = Capture::Finish;
         }
@@ -392,13 +415,33 @@ namespace foundry::input
             Release();
             settings.Save();
         });
-        made->Opened = [this]
+        made->Opened = [this, page = made.get()]
         {
             Release();
+            deleteHeld = controls.GetKeys().Held(keys::Delete);
+            page->Rows.erase(page->Rows.begin() + ButtonLabels.size(), page->Rows.end());
+            for (const auto& binding : ModAction::GetBindings())
+            {
+                const auto action = static_cast<std::int32_t>(page->Rows.size());
+                page->Rows.push_back(OptionRow::Custom(binding.Label, [this, action]() -> std::string
+                {
+                    if (button == action)
+                    {
+                        return "foundry-input/press_a_button";
+                    }
+                    const auto physical = ModAction::GetButton(action - ButtonLabels.size());
+                    return physical < 0 ? "foundry-i18n/unbound" : std::string(controls.GetArtwork().Physical(physical).Label);
+                }, {}, [this, action]
+                {
+                    button = action;
+                    buttonCapture = {};
+                    return true;
+                }));
+            }
         };
-        made->Command = [this](std::size_t, MenuInput)
+        made->Command = [this](std::size_t row, MenuInput)
         {
-            return BindingCommand();
+            return BindingCommand(row);
         };
         for (std::size_t index = 0; index < ButtonLabels.size(); index++)
         {
@@ -416,14 +459,29 @@ namespace foundry::input
         return made;
     }
 
-    bool InputMenus::BindingCommand()
+    bool InputMenus::BindingCommand(std::size_t row)
     {
+        const bool deleted = controls.GetKeys().Held(keys::Delete);
+        const bool clear = deleted && !deleteHeld;
+        deleteHeld = deleted;
+        if (clear && button < 0 && row >= ButtonLabels.size())
+        {
+            ModAction::SetButton(row - ButtonLabels.size(), -1);
+            return true;
+        }
         if (button < 0)
         {
             controls.GetWindow().SetInputReserved(false);
             return false;
         }
-        controls.GetBindings().Capture(buttonCapture, button);
+        if (static_cast<std::size_t>(button) < ButtonLabels.size())
+        {
+            controls.GetBindings().Capture(buttonCapture, button);
+        }
+        else if (const auto physical = controls.GetBindings().TakeButton(buttonCapture); physical >= 0)
+        {
+            ModAction::SetButton(button - ButtonLabels.size(), physical);
+        }
         if (buttonCapture.Done)
         {
             button = -1;
@@ -443,6 +501,7 @@ namespace foundry::input
     {
         controls.GetKeyboardSettings().GetValues().Reset();
         controls.GetMapping().Reset();
+        ModAction::Reset(true);
         settings.Save();
     }
 
@@ -452,6 +511,7 @@ namespace foundry::input
         controls.GetGyro().Reset();
         controls.GetTriggerSettings().Reset();
         controls.GetBindings().Reset();
+        ModAction::Reset(false);
         settings.Save();
     }
 }

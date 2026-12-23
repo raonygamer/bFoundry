@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/input/desktop/DesktopKeys.hpp>
+#include <foundry/input/controls/ModAction.hpp>
 #include <foundry/input/keyboard/KeyboardLayout.hpp>
 
 #include <runner/Input.hpp>
@@ -60,6 +60,15 @@ namespace foundry::input
         /// @param typing Whether text entry restricts normal bindings.
         /// @return Simulated controls and runtime actions, restricted to pause during typing.
         KeyboardSample Sample(bool playing, bool menu, bool typing) const;
+
+        /// Samples the title's controls after context-sensitive mod actions.
+        ///
+        /// @param playing Whether the camera consumes relative motion.
+        /// @param menu Whether a menu is active.
+        /// @param typing Whether text entry is active.
+        /// @param consumed Physical keys owned by active mod bindings.
+        /// @return Combined desktop report for BLACK.
+        KeyboardSample Sample(bool playing, bool menu, bool typing, const KeyMask& consumed) const;
 
         /// Tests membership in one action's bindings.
         ///

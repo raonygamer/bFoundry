@@ -200,6 +200,11 @@ namespace foundry::input
 
     KeyboardSample KeyboardMapping::Sample(bool playing, bool menu, bool typing) const
     {
+        return Sample(playing, menu, typing, {});
+    }
+
+    KeyboardSample KeyboardMapping::Sample(bool playing, bool menu, bool typing, const KeyMask& consumed) const
+    {
         KeyboardSample result;
         const auto current = GetSnapshot();
         bool walk = false;
@@ -209,7 +214,7 @@ namespace foundry::input
             const std::int32_t button = KeyboardLayout::Actions[i].Button;
             const bool held = std::ranges::any_of((*current)[i], [&](KeyCode key)
             {
-                return !(menu && key == keys::Delete) && (playing || !DesktopKeys::IsWheel(key)) && keys.Held(key);
+                return !consumed[key] && !(menu && key == keys::Delete) && (playing || !DesktopKeys::IsWheel(key)) && keys.Held(key);
             });
             if (!held)
             {

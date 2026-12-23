@@ -38,6 +38,11 @@ namespace foundry::input
 
     KeyboardSample KeyboardPad::Sample(bool playing, bool menu, bool typing)
     {
+        return Sample(playing, menu, typing, {});
+    }
+
+    KeyboardSample KeyboardPad::Sample(bool playing, bool menu, bool typing, const KeyMask& consumed)
+    {
         std::scoped_lock lock(mutex);
         std::uint16_t arrows = 0;
         for (std::size_t i = 0; i < Arrows.size(); i++)
@@ -56,7 +61,7 @@ namespace foundry::input
             }
             waitForRelease = false;
         }
-        KeyboardSample result = mapping.Sample(playing, menu, typing);
+        KeyboardSample result = mapping.Sample(playing, menu, typing, consumed);
         ApplyPause(result, menu);
         if ((!playing && !typing && (enter || space)) || std::chrono::steady_clock::now() < confirmUntil)
         {

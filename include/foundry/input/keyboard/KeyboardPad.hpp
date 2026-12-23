@@ -20,6 +20,14 @@ namespace foundry::input
         /// @param keyboardMapping Borrowed layout used for gameplay and release checks.
         KeyboardPad(const DesktopKeys& desktopKeys, const KeyboardMapping& keyboardMapping) noexcept;
 
+        /// Supplies physical keys to mod actions before combining the controller reports.
+        ///
+        /// @return Borrowed desktop source.
+        const DesktopKeys& GetKeys() const noexcept
+        {
+            return keys;
+        }
+
         /// Applies fixed menu keys, pause latching and synthetic clicks to the current bindings.
         ///
         /// @param playing Whether the camera is consuming relative motion.
@@ -27,6 +35,15 @@ namespace foundry::input
         /// @param typing Whether text entry restricts normal bindings.
         /// @return First-port contribution, empty while awaiting key release.
         KeyboardSample Sample(bool playing, bool menu, bool typing);
+
+        /// Samples the title's controls after context-sensitive mod actions.
+        ///
+        /// @param playing Whether the camera consumes relative motion.
+        /// @param menu Whether a menu is active.
+        /// @param typing Whether text entry is active.
+        /// @param consumed Physical keys owned by active mod bindings.
+        /// @return Combined desktop report for BLACK.
+        KeyboardSample Sample(bool playing, bool menu, bool typing, const KeyMask& consumed);
 
         /// Lets go of everything until every key is released, as when the window loses the focus with keys held.
         void Suspend();

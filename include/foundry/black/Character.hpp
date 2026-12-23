@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/black/Black.hpp>
+#include <foundry/black/Camera.hpp>
 #include <foundry/black/Inventory.hpp>
 
 #include <foundry/Padding.hpp>
@@ -54,9 +55,15 @@ namespace black
         Padding<0xA0> Unknown0; ///< Unmapped bytes before Position.
         /// Where its feet are, and a fourth word the placement keeps.
         std::array<float, 4> Position;
-        Padding<0xC4 - 0xB0> UnknownB0;             ///< Unmapped bytes before Type.
-        std::uint32_t Type;                         ///< Character category compared with Player.
-        Padding<0x258 - 0xC8> UnknownC8;            ///< Unmapped bytes before Attachments.
+        Padding<0xC4 - 0xB0> UnknownB0; ///< Unmapped bytes before Type.
+        std::uint32_t Type;             ///< Character category compared with Player.
+        Padding<0xD0 - 0xC8> UnknownC8; ///< Unmapped bytes before View.
+        /// World transform shared by the first-person eye, aim and weapon attachments.
+        ///
+        /// @note BLACK writes the four rows at 0x1DFF65 through 0x1DFFEC, with alternate views at
+        ///       0x1E6033. The model uses it at 0x1D2651, attachments at 0x17F0D8 and scoped fire at 0x1DBFED.
+        CameraMatrix View;
+        Padding<0x258 - 0x110> Unknown110;          ///< Unmapped bytes before Attachments.
         GPointer<CharacterAttachments> Attachments; ///< Models added to the base character.
         Padding<0x278 - 0x25C> Unknown25C;          ///< Unmapped bytes before Carried.
         Inventory Carried;                          ///< Its weapons, the one in hand among them, and their ammunition.
@@ -124,7 +131,7 @@ namespace black
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Character>>, std::uint32_t)>::Resolved UseHealthPack;
     };
 
-    static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, Attachments) == 0x258);
+    static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, Group) == 0x39C && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);

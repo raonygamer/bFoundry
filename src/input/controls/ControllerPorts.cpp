@@ -180,6 +180,13 @@ namespace foundry::input
         });
         const GamepadSample sample = { .Port = port, .Device = input.Controller(port), .Connected = connected, .Active = active, .Gameplay = !context.Menu, .Bindings = layout.GetText() };
         parts.Triggers.Filter(sample, pad.Analog[ControllerPad::LeftTrigger], pad.Analog[ControllerPad::RightTrigger]);
+        KeyMask consumed;
+        if (port == 0)
+        {
+            const bool gameplay = input.IsFocused() && !context.Menu && !context.TextEntry && !parts.Window.IsInputReserved() && captured.load(std::memory_order_relaxed) == 0;
+            const bool desktop = context.DesktopAvailable && parts.Pad.IsReady();
+            consumed = ModAction::Filter(desktop ? &parts.Pad.GetKeys() : nullptr, pad, gameplay);
+        }
         if (connected && !context.Menu)
         {
             Bindings::Remap(layout, pad.Analog, pad.Buttons);
@@ -198,7 +205,7 @@ namespace foundry::input
             parts.Pad.Suspend();
             return;
         }
-        const KeyboardSample keys = parts.Pad.Sample(context.RelativePointer, context.Menu, context.TextEntry);
+        const KeyboardSample keys = parts.Pad.Sample(context.RelativePointer, context.Menu, context.TextEntry, consumed);
         // Not while an options page waits for a key to bind.
         const bool hide = keys.HideHUD && !parts.Window.IsInputReserved();
         if (hide && !hideHeld)
@@ -221,7 +228,7 @@ namespace foundry::input
                 pad.*axis = keys.Pad.*axis;
             }
         }
-        if (keys.Used)
+        if (keys.Used || consumed.any())
         {
             parts.Device.Desktop();
         }

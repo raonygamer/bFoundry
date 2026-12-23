@@ -1,0 +1,116 @@
+#pragma once
+
+#include <foundry/input/desktop/DesktopKeys.hpp>
+
+#include <runner/Input.hpp>
+
+#include <bitset>
+#include <mutex>
+#include <vector>
+
+namespace foundry
+{
+    class Settings;
+}
+
+namespace foundry::input
+{
+    /// Desktop controls claimed by active mod bindings for one poll.
+    using KeyMask = std::bitset<keys::Alt + 1>;
+
+    /// One mod's held action on the local player's keyboard and physical controller.
+    /// Keep it alive while the mod runs. Destruction withdraws both bindings before unloading the mod.
+    class FOUNDRY_API ModAction final
+    {
+    public:
+        /// A copy safe to display after the contributing mod stops.
+        struct Binding
+        {
+            std::string Label;        ///< Qualified translation key.
+            KeyCode Key = 0;          ///< Desktop control, zero for none.
+            std::int32_t Button = -1; ///< Physical GamepadLayout button, negative for none.
+        };
+
+        /// Registers an action and restores its saved bindings.
+        ///
+        /// @param store Runtime settings used by the input pages.
+        /// @param mod Manifest ID.
+        /// @param name Stable action ID within the mod.
+        /// @param defaults Initial label and controls.
+        ModAction(Settings& store, std::string_view mod, std::string_view name, Binding defaults);
+        /// Removes the action from polling and the binding pages.
+        ~ModAction();
+
+        /// Chooses when the action owns its bindings. Release is swallowed if the context ends mid-press.
+        ///
+        /// @param active True while the mod can use the action.
+        void SetActive(bool active) noexcept
+        {
+            enabled.store(active, std::memory_order_relaxed);
+        }
+
+        /// Tests the last gameplay poll without querying the host.
+        ///
+        /// @return True while either assigned control is pressed and this action is active.
+        bool IsHeld() const noexcept
+        {
+            return enabled.load(std::memory_order_relaxed) && held.load(std::memory_order_relaxed);
+        }
+
+        /// Lists the bindings for either options page.
+        ///
+        /// @return Registered actions in load order.
+        static std::vector<Binding> GetBindings();
+        /// Reads one assignment for a displayed row.
+        ///
+        /// @param index Index in GetBindings().
+        /// @return Assigned keyboard code, zero if missing.
+        static KeyCode GetKey(std::size_t index);
+        /// Reads one assignment for a displayed row.
+        ///
+        /// @param index Index in GetBindings().
+        /// @return Assigned button, -1 if missing.
+        static std::int32_t GetButton(std::size_t index);
+        /// Changes one desktop binding, ignoring a withdrawn row.
+        ///
+        /// @param index Index in GetBindings().
+        /// @param key New key or zero to clear.
+        static void SetKey(std::size_t index, KeyCode key);
+        /// Changes one physical binding, ignoring a withdrawn row.
+        ///
+        /// @param index Index in GetBindings().
+        /// @param button Physical button or -1 to clear.
+        static void SetButton(std::size_t index, std::int32_t button);
+        /// Restores one device's defaults.
+        ///
+        /// @param keyboard True for keyboard and mouse, false for the controller.
+        static void Reset(bool keyboard);
+
+        /// Polls before the first port's remapping. No mod code runs inside the filter.
+        ///
+        /// @param keys Available desktop source or null.
+        /// @param pad Physical controller report, with consumed presses removed on return.
+        /// @param playing False when menus or other input owners take precedence.
+        /// @return Keys to exclude from the built-in bindings for this poll.
+        static KeyMask Filter(const DesktopKeys* keys, runner::ControllerPad& pad, bool playing) noexcept;
+
+    private:
+        /// Writes one assignment into the runtime document.
+        ///
+        /// @param keyboard True for the key, false for the button.
+        void Store(bool keyboard);
+
+        Settings& settings;               ///< Document saved by the input pages.
+        std::string section;              ///< Input namespace for this mod.
+        std::string id;                   ///< Action within that namespace.
+        Binding original;                 ///< Defaults supplied by the mod.
+        Binding binding;                  ///< Current assignments.
+        std::atomic<bool> enabled = true; ///< Gameplay context chosen by the mod.
+        std::atomic<bool> held = false;   ///< Latest combined input state.
+        bool keyOwned = false;            ///< Keep this key until release.
+        bool buttonOwned = false;         ///< Keep this button until release.
+
+        static std::mutex Mutex;                ///< Serializes registration, input and menu edits.
+        static std::vector<ModAction*> Actions; ///< Live registrations for the runtime's first port.
+    };
+}

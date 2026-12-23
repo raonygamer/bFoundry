@@ -107,8 +107,9 @@ namespace foundry::input
         bool KeyboardCommand(std::size_t row, black::MenuInput input);
         /// Polls for a controller assignment and reserves input until release.
         ///
-        /// @return False when no button capture is active.
-        bool BindingCommand();
+        /// @param row Highlighted row index.
+        /// @return True while capturing or clearing a binding.
+        bool BindingCommand(std::size_t row);
         /// Cancels both captures and returns input to ordinary navigation.
         void Release();
         /// Restores and saves desktop preferences and key assignments.
