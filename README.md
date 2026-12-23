@@ -2,7 +2,7 @@
 
 bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLACK**. bRunner loads it from its mods folder before the game runs; it fixes what the game assumed of the original Xbox, then loads the other mods, which build on it. Its code is in namespace `foundry`.
 
-bFoundry 1.1.327 requires bRunner 1.0.444 or newer for color depth switching and extra DirectSound sample banks. Install it alongside the bundled copy for low frame rate simulation, loading screen pacing and frame generation limits. With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. bRunner accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
+bFoundry 1.1.328 requires bRunner 1.0.444 or newer for color depth switching and extra DirectSound sample banks. Install it alongside the bundled copy for low frame rate simulation, loading screen pacing and frame generation limits. With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. bRunner accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
 
 ## What it does
 

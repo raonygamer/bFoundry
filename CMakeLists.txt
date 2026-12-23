@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.327 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.328 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -485,6 +485,9 @@ if(BRUNNER_BUILD_TESTS)
     add_executable(bFoundryPhysicsTests tests/ConstraintSolverTest.cpp)
     target_link_libraries(bFoundryPhysicsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-physics COMMAND bFoundryPhysicsTests)
+    add_executable(bFoundryAimTests tests/AimTest.cpp)
+    target_link_libraries(bFoundryAimTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-aim COMMAND bFoundryAimTests)
     add_executable(bFoundryKeyboardTests tests/ProfileKeyboardTest.cpp)
     target_link_libraries(bFoundryKeyboardTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-keyboard COMMAND bFoundryKeyboardTests)
