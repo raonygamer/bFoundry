@@ -82,6 +82,12 @@ namespace black
         GPointer<MissionDefinition> Definition;                ///< Level metadata loaded from the disc.
         Padding<0x5B30 - 0x5AF8> Unknown5AF8;                  ///< Unmapped bytes before GunSounds.
         GPointer<GunSoundTable> GunSounds;                     ///< The level's StLevel.bin (0x13FD45).
+        Padding<0x5CB0 - 0x5B34> Unknown5B34;                  ///< Unmapped bytes before SilverWeapons.
+        /// Selects the silver weapon set and BLACK's unlimited reserves.
+        ///
+        /// @note The loader sets this at 0x1EE1B5 and 0x1EE1D7. It becomes the high byte of the guns resource
+        ///       key at 0x1EE201. The first-person loader checks it at 0x1D4F43 and firing at 0x1EFC0F.
+        std::uint8_t SilverWeapons;
 
         /// @return The active buffer in a ready world.
         std::size_t GetSlot() const noexcept
@@ -116,6 +122,7 @@ namespace black
     };
 
     static_assert(offsetof(World, Local) == 0x30);
+    static_assert(offsetof(World, SilverWeapons) == 0x5CB0);
     static_assert(offsetof(World, Slots) == 0x49D0 && offsetof(World, LoadState) == 0x5AE0 && offsetof(World, Unit) == 0x5AF0 && offsetof(World, Definition) == 0x5AF4 && offsetof(World, GunSounds) == 0x5B30);
 
     /// A state the game is in, as its loop enters and updates it; past its start, each state's layout is its own,
