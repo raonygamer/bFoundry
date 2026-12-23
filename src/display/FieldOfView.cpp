@@ -14,6 +14,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <numbers>
 
 namespace foundry::display
@@ -47,6 +49,8 @@ namespace foundry::display
         /// game runs.
         std::atomic<float> Widening = 1.f;
         std::atomic<int> Degrees = ConsoleFieldOfView; ///< Requested unzoomed angle shared with the menu.
+        /// Indexed by WeaponInstance::ID. Publish the target and its travel together.
+        std::array<std::atomic<AimZoom>, std::numeric_limits<std::uint8_t>::max() + 1> Sights = {};
 
         /// The view the zoom's update last stored, on the thread that updates the camera, and how much wider than
         /// the game's it is.
@@ -66,10 +70,27 @@ namespace foundry::display
             float& degrees = context.GetXMM(1).F32[0];
             const float zoom = context.GetXMM(0).F32[0];
             const auto* weapon = bjit::guest::ToPointer<const black::WeaponInstance>(context.GetRegister(bjit::guest::Register::ECX));
-            const float sight = weapon && weapon->Optics ? weapon->Optics->Zoom : 1.f;
+            const auto* optics = weapon ? weapon->Optics.Get() : nullptr;
+            const float sight = optics ? optics->Zoom : 1.f;
+            const float wide = Widening.load(std::memory_order_relaxed);
+            if (optics && zoom > 1.f)
+            {
+                const auto requested = Sights[weapon->ID].load(std::memory_order_relaxed);
+                const float full = optics->Scoped ? std::max(sight, optics->HighZoom) : sight;
+                const float scale = requested.Magnification(zoom, full);
+                if (scale > 0.f)
+                {
+                    // XMM0 goes on to drive the pose, trigger and scope stages. Only
+                    // change the projection, using the hip tangent for a true 1x.
+                    constexpr float Hip = static_cast<float>(ConsoleFieldOfView) * HalfRadians;
+                    degrees = std::atan(std::tan(Hip) * wide / scale) / HalfRadians;
+                    CurrentView = { degrees, wide };
+                    return;
+                }
+            }
             // Wide at the hip, the sight's own view once aimed down.
             const float hip = sight > 1.f ? std::clamp((sight - zoom) / (sight - 1.f), 0.f, 1.f) : 1.f;
-            const float widening = std::lerp(1.f, Widening.load(std::memory_order_relaxed), hip);
+            const float widening = std::lerp(1.f, wide, hip);
             if (widening != 1.f)
             {
                 degrees = std::atan(std::tan(degrees * HalfRadians) * widening) / HalfRadians;
@@ -113,6 +134,11 @@ namespace foundry::display
         hooks.HookInstruction(CullingPlanes.Address, &WidenCulling);
         hooks.HookInstruction(ParticleSize.Address, &SizeParticles);
         return true;
+    }
+
+    void SetAimZoom(std::uint8_t weapon, AimZoom zoom) noexcept
+    {
+        Sights[weapon].store(zoom, std::memory_order_relaxed);
     }
 
     void SetFieldOfView(int degrees)
