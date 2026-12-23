@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.326 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.327 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -170,6 +170,7 @@ add_library(bFoundry SHARED
     src/fixes/FrameClock.cpp
     src/fixes/FrontEnd.cpp
     src/fixes/GameFixes.cpp
+    src/fixes/GlowHistory.cpp
     src/fixes/LevelLoad.cpp
     src/fixes/LoaderWait.cpp
     src/fixes/PoolRelease.cpp
