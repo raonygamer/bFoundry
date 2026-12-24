@@ -2,6 +2,8 @@
 
 #include <foundry/black/Physics.hpp>
 
+#include <optional>
+
 namespace black
 {
     /// Axes and translation of a weapon attachment in its parent space.
@@ -23,10 +25,47 @@ namespace black
         MuzzleTransform World; ///< Animated attachment in world coordinates.
     };
 
+    /// Model-space bone transforms of one animated character.
+    ///
+    /// @note 0x17F6B5 selects one of two arrays, advancing by Count times 64
+    ///       at 0x17F6C4. Character::Submit reads the current pointer at
+    ///       0x1C61B7 and stores it in the character's queued skin batches.
+    struct AnimationPalette
+    {
+        Padding<0x50> Unknown0;            ///< Animation controls.
+        GPointer<MuzzleTransform> Current; ///< Current model-space matrices.
+        GPointer<MuzzleTransform> First;   ///< Start of the two alternating buffers.
+        Padding<0x5E - 0x58> Unknown58;    ///< Animation bookkeeping.
+        std::int16_t Count;                ///< Number of transforms in each buffer.
+
+        /// @return The alternating animation buffer index, or no value for a detached palette.
+        std::optional<std::size_t> GetBuffer() const noexcept
+        {
+            if (!Current || !First || Count <= 0)
+                return std::nullopt;
+            const auto offset = Current.GetAddress() - First.GetAddress();
+            if (offset == 0)
+                return 0;
+            if (offset == static_cast<std::size_t>(Count) * sizeof(MuzzleTransform))
+                return 1;
+            return std::nullopt;
+        }
+    };
+
     /// Attachment indices used by held weapons.
     struct WeaponBones
     {
-        Padding<0x38> Unknown0;         ///< Unmapped indices before the weapon attachment.
+        /// The common soldier skin uses 25 transforms. These indices address Joints,
+        /// not the palette itself. The corresponding palette order differs between limbs.
+        static constexpr unsigned SoldierJoints = 25;
+        static constexpr unsigned LeftShoulder = 8; ///< Root of the left upper arm.
+        static constexpr unsigned LeftElbow = 9;    ///< Left forearm joint.
+        static constexpr unsigned LeftWrist = 10;   ///< Left hand joint.
+        static constexpr unsigned RightWrist = 14;  ///< Right hand joint.
+
+        Padding<0x34> Unknown0; ///< Model resources.
+        /// Maps the skin's joint order into AnimationPalette::Current (0x17DB6A, 0x1C61CE).
+        GPointer<const std::int32_t> Joints;
         std::int32_t Weapon;            ///< Locator zero in the character effect update at 0x176C59.
         Padding<0x4C - 0x3C> Unknown3C; ///< Other attachments.
         std::int32_t Muzzle;            ///< Negative when the model has no muzzle attachment.
@@ -63,6 +102,7 @@ namespace black
         GPointer<const WeaponFrame> Muzzle; ///< Animated muzzle frame.
         Padding<8> Unknown48;               ///< Remaining attachments.
         GPointer<const WeaponBones> Bones;  ///< Model's attachment mapping.
+        GPointer<AnimationPalette> Palette; ///< Character animation buffers used by the skinned draw.
 
         /// Submits a character animation request.
         /// @note (rig in ECX, request in EAX) at 0x1E765D and 0x1E7B0D, plain ret.
@@ -82,6 +122,8 @@ namespace black
     };
 
     static_assert(sizeof(MuzzleTransform) == 0x40 && offsetof(WeaponFrame, Local) == 0 && offsetof(WeaponFrame, World) == 0x40);
+    static_assert(offsetof(AnimationPalette, Current) == 0x50 && offsetof(AnimationPalette, First) == 0x54 && offsetof(AnimationPalette, Count) == 0x5E);
+    static_assert(offsetof(WeaponBones, Joints) == 0x34 && offsetof(WeaponRig, Palette) == 0x54);
     static_assert(offsetof(WeaponBones, Weapon) == 0x38 && offsetof(WeaponRig, Weapon) == 0x30);
     static_assert(offsetof(WeaponBones, Muzzle) == 0x4C && offsetof(WeaponRig, Muzzle) == 0x44 && offsetof(WeaponRig, Bones) == 0x50);
     static_assert(sizeof(AttachedEffect) == 0x70 && offsetof(AttachedEffect, Definition) == 0x60 && offsetof(AttachedEffect, Start) == 0x64);
