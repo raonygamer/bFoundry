@@ -22,6 +22,7 @@ namespace black
     struct AIBrain;
     struct CharacterCollider;
     struct WeaponRig;
+    struct WeaponFrame;
 
     /// Models attached to a character.
     ///
@@ -29,11 +30,17 @@ namespace black
     ///       (0x1C5D19).
     struct CharacterAttachments
     {
-        Padding<0x0C> Unknown0;      ///< Unmapped bytes before Weapon.
-        GPointer<const void> Weapon; ///< Model currently displayed in the character's hands.
+        Padding<8> Unknown0; ///< Attachment owner and locator.
+        /// 0x1C3CFD submits the world half of this frame.
+        GPointer<const WeaponFrame> Frame;
+        GPointer<const void> Weapon;    ///< Model currently displayed in the character's hands.
+        Padding<0x19 - 0x10> Unknown10; ///< Alternate models and flags.
+        std::uint8_t Selected;          ///< Index into the model list beginning at Weapon (0x1C3CE0).
+        Padding<2> Unknown1A;           ///< Reserved.
     };
 
-    static_assert(offsetof(CharacterAttachments, Weapon) == 0x0C);
+    static_assert(offsetof(CharacterAttachments, Frame) == 8 && offsetof(CharacterAttachments, Weapon) == 0x0C);
+    static_assert(offsetof(CharacterAttachments, Selected) == 0x19);
 
     /// Explosion queued on a character until the shock wave reaches it.
     struct PendingBlast
@@ -124,11 +131,12 @@ namespace black
         PendingBlast Explosion;                     ///< Delayed character blast passed to the damage handler at 0x1CE80F.
         Padding<0x258 - 0x204> Unknown204;          ///< Unmapped bytes before Attachments.
         GPointer<CharacterAttachments> Attachments; ///< Models added to the base character.
-        Padding<0x278 - 0x25C> Unknown25C;          ///< Unmapped bytes before Carried.
-        Inventory Carried;                          ///< Its weapons, the one in hand among them, and their ammunition.
-        Padding<0x2D8 - 0x2C0> Unknown2C0;          ///< Unmapped bytes before MeasuredSpeed.
-        float MeasuredSpeed;                        ///< Speed checked during gait selection at 0x17E353 and 0x17FFC1.
-        Padding<0x2F0 - 0x2DC> Unknown2DC;          ///< Unmapped bytes before Health.
+        /// The submission loop at 0x1C611C visits eight consecutive slots starting with Attachments.
+        std::array<GPointer<CharacterAttachments>, 7> Accessories;
+        Inventory Carried;                 ///< Its weapons, the one in hand among them, and their ammunition.
+        Padding<0x2D8 - 0x2C0> Unknown2C0; ///< Unmapped bytes before MeasuredSpeed.
+        float MeasuredSpeed;               ///< Speed checked during gait selection at 0x17E353 and 0x17FFC1.
+        Padding<0x2F0 - 0x2DC> Unknown2DC; ///< Unmapped bytes before Health.
         /// What it has left before it dies: 100 for a new character the AI runs, which the AI's spawn sets once it
         /// made the character (0x1AF98E); the player's is the health fraction times 1200 on Easy and Normal, 750 on
         /// Hard and Black Ops (0x13F10).
@@ -209,6 +217,7 @@ namespace black
 
     static_assert(offsetof(Character, Controls) == 0x4F0 && offsetof(Character, Fall) == 0x630);
     static_assert(offsetof(Character, Basis) == 0x70 && offsetof(Character, WeaponView) == 0x420);
+    static_assert(offsetof(Character, Accessories) == 0x25C);
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Collider) == 0xB4 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, PreviousPosition) == 0x190 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Explosion) == 0x1E0);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);

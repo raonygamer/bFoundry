@@ -93,8 +93,13 @@ namespace black
         Padding<0x10> Unknown28;                  ///< Distance thresholds.
         GPointer<const PickupMaterial> Materials; ///< Single-texture runs, one per detail mesh for supplies.
         std::uint32_t MaterialBytes;              ///< Size in bytes of the resolved material table.
+        Padding<0x68 - 0x40> Unknown40;           ///< Surface parameter table, selection masks and metadata.
+        std::uint8_t Groups;                      ///< Mask groups visited at 0x1C3D37.
+        Padding<2> Unknown69;                     ///< Other selection metadata.
+        std::uint8_t LastDetail;                  ///< Upper bound on the distance level at 0x1C3D07.
     };
 
+    static_assert(offsetof(PickupModel, Groups) == 0x68 && offsetof(PickupModel, LastDetail) == 0x6B);
     static_assert(offsetof(PickupModel, Meshes) == 0x1C && offsetof(PickupModel, Count) == 0x24);
     static_assert(offsetof(PickupModel, Materials) == 0x38 && offsetof(PickupModel, MaterialBytes) == 0x3C);
 }
