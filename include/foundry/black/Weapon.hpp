@@ -91,7 +91,8 @@ namespace black
         std::uint32_t MagazineSize;
         /// Index in Inventory::Ammo, used by the reload check at 0x1EF4CE and the refill at 0x1EFC19.
         std::uint32_t AmmoKind;
-        Padding<0x90 - 0x68> Unknown68; ///< Magazine parameters.
+        Padding<0x80 - 0x68> Unknown68; ///< Magazine parameters.
+        Vector4 Barrel;                 ///< Muzzle in the held weapon's frame, transformed at 0x176D0E on USA.
         std::uint32_t FireType;         ///< Mode identifier copied at 0x1C2760.
         Padding<4> Unknown94;           ///< Additional mode settings.
         std::uint32_t Burst;            ///< Burst length used by fire mode initialization.
@@ -108,6 +109,7 @@ namespace black
 
     static_assert(sizeof(WeaponOptics) == 0x1E0 && offsetof(WeaponOptics, Player) == 0 && offsetof(WeaponOptics, AI) == 0x30);
     static_assert(offsetof(WeaponOptics, MagazineSize) == 0x60 && offsetof(WeaponOptics, AmmoKind) == 0x64);
+    static_assert(offsetof(WeaponOptics, Barrel) == 0x80 && offsetof(WeaponOptics, FireType) == 0x90);
     static_assert(offsetof(WeaponOptics, Zoom) == 0xB4 && offsetof(WeaponOptics, HighZoom) == 0xB8);
     static_assert(offsetof(WeaponOptics, Rate) == 0xBC && offsetof(WeaponOptics, Scoped) == 0xC0);
 

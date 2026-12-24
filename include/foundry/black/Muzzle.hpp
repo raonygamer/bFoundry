@@ -23,11 +23,13 @@ namespace black
         MuzzleTransform World; ///< Animated attachment in world coordinates.
     };
 
-    /// Attachment indices used by the first-person flash.
+    /// Attachment indices used by held weapons.
     struct WeaponBones
     {
-        Padding<0x4C> Unknown0; ///< Unmapped indices before Muzzle.
-        std::int32_t Muzzle;    ///< Negative when the model has no muzzle attachment.
+        Padding<0x38> Unknown0;         ///< Unmapped indices before the weapon attachment.
+        std::int32_t Weapon;            ///< Locator zero in the character effect update at 0x176C59.
+        Padding<0x4C - 0x3C> Unknown3C; ///< Other attachments.
+        std::int32_t Muzzle;            ///< Negative when the model has no muzzle attachment.
     };
 
     /// Hit form of the animation request sent by the character damage handlers.
@@ -51,7 +53,9 @@ namespace black
     /// and takes the muzzle's world matrix from the frame at 0x16B30C.
     struct WeaponRig
     {
-        Padding<0x44> Unknown0;             ///< Unmapped attachments before Muzzle.
+        Padding<0x30> Unknown0;             ///< Unmapped data before the animated sockets.
+        GPointer<const WeaponFrame> Weapon; ///< Held weapon frame at 0x176C67 with locator zero.
+        Padding<0x44 - 0x34> Unknown34;     ///< Other attachments.
         GPointer<const WeaponFrame> Muzzle; ///< Animated muzzle frame.
         Padding<8> Unknown48;               ///< Remaining attachments.
         GPointer<const WeaponBones> Bones;  ///< Model's attachment mapping.
@@ -74,6 +78,7 @@ namespace black
     };
 
     static_assert(sizeof(MuzzleTransform) == 0x40 && offsetof(WeaponFrame, Local) == 0 && offsetof(WeaponFrame, World) == 0x40);
+    static_assert(offsetof(WeaponBones, Weapon) == 0x38 && offsetof(WeaponRig, Weapon) == 0x30);
     static_assert(offsetof(WeaponBones, Muzzle) == 0x4C && offsetof(WeaponRig, Muzzle) == 0x44 && offsetof(WeaponRig, Bones) == 0x50);
     static_assert(sizeof(AttachedEffect) == 0x70 && offsetof(AttachedEffect, Definition) == 0x60 && offsetof(AttachedEffect, Start) == 0x64);
 }

@@ -31,13 +31,17 @@ namespace black
     /// Scene's effect submission queue.
     struct FireEffects
     {
+        static constexpr std::uint32_t Weapon = 0; ///< Character's animated weapon at 0x1DB8AC and 0x176C9F.
+        static constexpr std::uint32_t World = 8;  ///< Unattached world transform at 0x176C47.
+
         foundry::Padding<0x3458> Unknown0; ///< Requests and particle templates.
         std::uint16_t Count;               ///< Up to 32 pending effects at 0x169A30.
 
         /// Adds a named effect to the queue.
         ///
         /// @note ESI is the queue. The arguments are the resource key, source, transform mode and
-        ///       locator. Mode 1 copies all four rows from the source, ret 0x14 (0x169BB8).
+        ///       locator. Mode 1 copies the source transform. Weapon takes a live character as its
+        ///       source and follows its weapon until the effect ends or the actor is released. Ret 0x14.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<FireEffects>>, std::uint64_t, GPointer<const EffectSource>, std::uint32_t, std::uint32_t)>::Resolved Emit;
     };
 
