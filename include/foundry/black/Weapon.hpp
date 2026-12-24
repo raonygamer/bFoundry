@@ -16,6 +16,28 @@
 namespace black
 {
     struct FireMode;
+    struct BulletPool;
+
+    /// A travelling pellet stepped by 0x1E26E0 in the weapon manager.
+    struct Bullet
+    {
+        Padding<0x88> Unknown0; ///< Trace and impact data.
+        std::uint8_t Live;      ///< Nonzero until impact or range exhaustion.
+        Padding<7> Unknown89;   ///< Trailing flags.
+        /// Steps a bullet in EAX by the supplied time (ret 4).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Bullet>>, float)>::Resolved Step;
+    };
+
+    /// The bullet section of the weapon manager as scanned at 0x1DB7B0.
+    struct BulletPool
+    {
+        Padding<0x6E0> Unknown0;      ///< Weapon resources.
+        std::array<Bullet, 16> Shots; ///< Fixed slot array.
+        /// Creates one travelling pellet. ECX is an aligned origin, EDX the manager, AL indicates success (ret 0x14).
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<const Vector4>>, InRegister<bjit::guest::Register::EDX, GPointer<BulletPool>>, GPointer<FireMode>, GPointer<const Vector4>, float, float, std::uint32_t)>::Resolved Spawn;
+    };
+
+    static_assert(sizeof(Bullet) == 0x90 && offsetof(BulletPool, Shots) == 0x6E0);
 
     /// What a fire mode's shots do: how many pellets, how far they spread and reach, and how much they hurt.
     ///
@@ -63,7 +85,11 @@ namespace black
         std::uint32_t MagazineSize;
         /// Index in Inventory::Ammo, used by the reload check at 0x1EF4CE and the refill at 0x1EFC19.
         std::uint32_t AmmoKind;
-        Padding<0xB4 - 0x68> Unknown68; ///< Unmapped bytes before Zoom.
+        Padding<0x90 - 0x68> Unknown68; ///< Magazine parameters.
+        std::uint32_t FireType;         ///< Mode identifier copied at 0x1C2760.
+        Padding<4> Unknown94;           ///< Additional mode settings.
+        std::uint32_t Burst;            ///< Burst length used by fire mode initialization.
+        Padding<0xB4 - 0x9C> Unknown9C; ///< Unmapped bytes before Zoom.
         /// The magnification the sight aims at, a scope's second step's, and the share it closes on its zoom in a
         /// step.
         float Zoom;
@@ -193,10 +219,11 @@ namespace black
         GPointer<const WeaponDefinition> Definition; ///< Database entry for the current instance.
         /// The weapon's sight, if it has one to aim down.
         GPointer<WeaponOptics> Optics;
-        GPointer<Character> Owner;       ///< Character holding the instance.
-        GPointer<FireMode> Primary;      ///< Primary fire mode borrowed from the game's pool.
-        GPointer<FireMode> Secondary;    ///< Secondary fire mode borrowed from the game's pool.
-        Padding<0x102 - 0xFC> UnknownFC; ///< Unmapped bytes before Stage.
+        GPointer<Character> Owner;          ///< Character holding the instance.
+        GPointer<FireMode> Primary;         ///< Primary fire mode borrowed from the game's pool.
+        GPointer<FireMode> Secondary;       ///< Secondary fire mode borrowed from the game's pool.
+        GPointer<Inventory> InventoryOwner; ///< Inventory attached at 0x1C9FB1.
+        Padding<2> Unknown100;              ///< Unmapped bytes before Stage.
         /// A scope's zoom step, 1 or 2.
         std::uint8_t Stage;
         Padding<0x105 - 0x103> Unknown103; ///< Unmapped bytes before Aiming.
@@ -314,11 +341,11 @@ namespace black
     ///       (0x1BAA40); a bullet keeps it until it lands, and the hit (0x1DB910) receives it again.
     struct FireMode
     {
-        Padding<4> Unknown0; ///< Unmapped bytes before Weapon; the fire routine compares them with 4 (0x1DBDAB).
+        std::uint32_t Type; ///< The fire routine compares this with 4 (0x1DBDAB).
         /// The weapon it belongs to: the fire routine reads its number, optics and owner (0x1DBD61), and the hit its
         /// definition (0x1DB9A5).
         GPointer<const WeaponInstance> Weapon;
-        Padding<0x0C - 0x08> Unknown8; ///< Unmapped bytes before Data.
+        GPointer<const WeaponOptics> Settings; ///< Full fire configuration selected at 0x1C2760.
         /// What its shots do (0x1DBF4F).
         GPointer<const FireModeData> Data;
         Padding<0x14 - 0x10> Unknown10; ///< Unmapped bytes before Reserve.
@@ -326,6 +353,7 @@ namespace black
         std::uint32_t Reserve;
         /// Remaining count sampled across the game's fire update; firing the primary takes one from it.
         std::uint16_t Rounds;
+        Padding<0x30 - 0x1A> Unknown1A; ///< Mode state through the end of the pooled slot.
 
         /// Fires the weapon once: a bullet or a shotgun's pellets.
         ///
@@ -390,4 +418,5 @@ namespace black
 
     static_assert(offsetof(ShotTrace, Hit) == 0x12 && offsetof(ShotTrace, Ricochets) == 0x24 && offsetof(ShotTrace, Origin) == 0x30);
     static_assert(offsetof(ShotTrace, Direction) == 0x40 && offsetof(ShotTrace, Impact) == 0x70 && offsetof(ShotTrace, End) == 0xB0);
+    static_assert(offsetof(WeaponInstance, InventoryOwner) == 0xFC && offsetof(WeaponOptics, FireType) == 0x90 && sizeof(FireMode) == 0x30);
 }

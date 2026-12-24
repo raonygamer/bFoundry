@@ -104,7 +104,12 @@ namespace black
     struct CompactProp
     {
         UnitProp Object;                   ///< Shared state.
-        Padding<0x1D0 - 0x13C> Unknown13C; ///< Compact components.
+        Padding<0x1A0 - 0x13C> Unknown13C; ///< Compact components.
+        float Health;                      ///< Remaining durability.
+        std::int32_t State;                ///< Damage state or -1 once destroyed (0x1E8C50).
+        Padding<0x1D0 - 0x1A8> Unknown1A8; ///< State flags.
+        /// Changes state, optionally to destruction (EAX object, destruction flag and zero, 0x1E3DB0).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CompactProp>>, std::uint32_t, std::uint32_t)>::Resolved Change;
 
         /// Makes a compact prop of a placement, its parts from Allocator::Reserve.
         ///
@@ -118,8 +123,23 @@ namespace black
     /// @note 0x1EB5B7 advances one compound object.
     struct CompoundProp
     {
-        UnitProp Object;                   ///< Shared state.
-        Padding<0x200 - 0x13C> Unknown13C; ///< Compound components.
+        UnitProp Object; ///< Shared state.
+
+        /// One entry of the damage table indexed at 0x1E5070.
+        struct Component
+        {
+            float Health;        ///< Remaining durability.
+            std::int32_t State;  ///< Current damage state or -1.
+            Padding<4> Unknown8; ///< Physics flags.
+        };
+
+        Padding<0x1A0 - 0x13C> Unknown13C; ///< Compound components.
+        GPointer<Component> Parts;         ///< Damage table.
+        Padding<0x1F5 - 0x1A4> Unknown1A4; ///< Component metadata.
+        std::uint8_t Count;                ///< Table length.
+        Padding<0x200 - 0x1F6> Unknown1F6; ///< Trailing flags.
+        /// Changes the indexed component (EAX object, part and destruction flag, 0x1E4B80).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CompoundProp>>, std::uint32_t, std::uint32_t)>::Resolved Change;
 
         /// Makes a compound prop of a placement, its parts from Allocator::Reserve.
         ///
@@ -133,4 +153,5 @@ namespace black
     static_assert(offsetof(PropMethods, Reset) == 0x48 && offsetof(PropMethods, SkipPhysics) == 0x60);
     static_assert(offsetof(UnitProp, Placement) == 0x114 && offsetof(UnitProp, Active) == 0x13B);
     static_assert(sizeof(CompactProp) == 0x1D0 && sizeof(CompoundProp) == 0x200);
+    static_assert(offsetof(CompactProp, State) == 0x1A4 && offsetof(CompoundProp, Parts) == 0x1A0 && offsetof(CompoundProp, Count) == 0x1F5);
 }

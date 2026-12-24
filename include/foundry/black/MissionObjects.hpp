@@ -74,6 +74,8 @@ namespace black
         ///       refuse is asked for again up to half a second later (0x1B310D).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CharacterSpawn>>)>::Resolved Update;
 
+        /// Attempts the current script spawn (ESI, 0x1B3030, plain ret), returning success in AL and storing the result in Actor.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ESI, GPointer<CharacterSpawn>>)>::Resolved Spawn;
         /// The virtual table of a spawn, for one made outside a level's script.
         FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Methods;
     };
@@ -143,15 +145,38 @@ namespace black
 
     static_assert(offsetof(MissionObjects, SpawnCount) == 0x18 && offsetof(MissionObjects, Spawns) == 0x78);
 
+    /// Transform block passed by the ally constructor (0x1B29D0).
+    struct CharacterStart
+    {
+        Padding<0x10> Unknown0;  ///< Transform header.
+        Vector4 Position;        ///< Aligned world position.
+        Padding<0x20> Unknown20; ///< Additional placement data.
+    };
+
+    /// One cached character type (0x1C4C30).
+    struct CharacterType
+    {
+        GPointer<void> Body;    ///< Loaded model.
+        Padding<0x3C> Unknown4; ///< Remaining resources.
+    };
+
     /// The game's active character list.
     ///
     /// @note Before creating a character, 0x1E6860 compares the count at +0x79B8 to the capacity at +0x79B4.
     /// When full it can retire an existing character to make room.
     struct CharacterPool
     {
-        Padding<0x79B4> Unknown0;                                               ///< Unmapped prefix.
-        std::uint32_t Capacity;                                                 ///< Size of the active list.
-        std::uint32_t Count;                                                    ///< Occupied entries.
+        Padding<0x79B4> Unknown0;             ///< Unmapped prefix.
+        std::uint32_t Capacity;               ///< Size of the active list.
+        std::uint32_t Count;                  ///< Occupied entries.
+        Padding<0x7A20 - 0x79BC> Unknown79BC; ///< Remainder of the living list.
+        std::array<CharacterType, 44> Types;  ///< May retain old pointers, check CharacterModels::Has first.
+        /// Makes an actor from the script source in ECX and counter in EDI (0x1AF880, ret 0x30).
+        FOUNDRY_API static GFunction<GPointer<AIBrain>(InRegister<bjit::guest::Register::ECX, GPointer<ScriptObject>>, InRegister<bjit::guest::Register::EDI, GPointer<std::uint32_t>>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, GPointer<CharacterStart>, std::uint64_t, std::uint32_t, GPointer<GPointer<ScriptObject>>, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved Create;
+        /// Checks the living list in EDX, possibly retiring an actor if full (0x1E6860, AL).
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EDX, GPointer<CharacterPool>>)>::Resolved MakeRoom;
+        /// Returns the character and its AI resources to the pool (0x1DA1A0, ret 8).
+        FOUNDRY_API static GFunction<void(GPointer<CharacterPool>, GPointer<Character>)>::Resolved Release;
         FOUNDRY_API static GPointer<GPointer<CharacterPool>>::Resolved Current; ///< Pool passed to 0x1DF440.
 
         /// Locates the active pool.
@@ -164,4 +189,5 @@ namespace black
     };
 
     static_assert(offsetof(CharacterPool, Capacity) == 0x79B4 && offsetof(CharacterPool, Count) == 0x79B8);
+    static_assert(offsetof(CharacterPool, Types) == 0x7A20 && sizeof(CharacterStart) == 0x40);
 }

@@ -90,7 +90,24 @@ namespace black
         static constexpr std::uint32_t FirstSquad = 0x1D;
         static constexpr std::uint32_t FirstEnemy = 0x24; ///< First character type in the enemy range.
 
-        Padding<0x88> Unknown0;              ///< Unmapped bytes before InUse.
+        Padding<0x10> Unknown0;         ///< Controller header.
+        std::array<float, 4> Angles;    ///< Body, torso, aim yaw and pitch in degrees.
+        float Speed;                    ///< Displacement rate used for gait selection at 0x17FC50.
+        Padding<0x40 - 0x24> Unknown24; ///< Movement flags.
+        std::uint8_t Crouch;            ///< Lower stance.
+        std::uint8_t Fire;              ///< Primary trigger.
+        Padding<8> Unknown42;           ///< Additional actions.
+        std::uint8_t Locomotion;        ///< Selects moving animations at 0x17FDF0.
+        std::uint8_t Melee;             ///< Close attack.
+        Padding<0x60 - 0x4C> Unknown4C; ///< Controller actions.
+        Vector4 Move;                   ///< Physical direction.
+        Vector4 Direction;              ///< Locomotion direction.
+        Padding<4> Unknown80;           ///< Gait data.
+        float Rate;                     ///< Animation speed.
+        /// Selects animations with ESI pointing to the character reference (0x17E280, plain ret).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<GPointer<Character>>>)>::Resolved Animate;
+        /// Updates the selected target from the squad table (0x1AD440, ret 4).
+        FOUNDRY_API static GFunction<void(GPointer<GPointer<AIBrain>>)>::Resolved Perceive;
         std::uint8_t InUse;                  ///< Whether the manager has assigned this slot.
         Padding<0x8C - 0x89> Unknown89;      ///< Unmapped bytes before Body.
         GPointer<Character> Body;            ///< Character controlled by this brain.
@@ -194,8 +211,14 @@ namespace black
         Padding<0x2B00 - 0xFA8> UnknownFA8; ///< Unmapped bytes before Brains.
         std::array<AIBrain, 16> Brains;     ///< Slots shared by squad members and enemies.
 
-        Padding<0x22CDC - 0x22900> Unknown22900; ///< Unmapped bytes before Free.
-        GPointer<AIBrain> Free;                  ///< Head of the free list consumed at 0x1AF893.
+        Padding<0x22974 - 0x22900> Unknown22900;  ///< Target bookkeeping.
+        std::array<GPointer<Character>, 4> Squad; ///< Candidates scanned at 0x1AD440.
+        Padding<0x22CC4 - 0x22984> Unknown22984;  ///< AI pools.
+        GPointer<GPointer<void>> Behaviours;      ///< Slots searched by 0x1899F0.
+        GPointer<std::uint8_t> Used;              ///< One byte per behaviour.
+        std::uint32_t Count;                      ///< Behaviour capacity, independent of the free brain list.
+        Padding<0x22CDC - 0x22CD0> Unknown22CD0;  ///< Pool tail.
+        GPointer<AIBrain> Free;                   ///< Head of the free list consumed at 0x1AF893.
 
         /// Guest cell holding the active AI manager.
         FOUNDRY_API static GPointer<GPointer<AIManager>>::Resolved Current;
@@ -210,4 +233,5 @@ namespace black
     };
 
     static_assert(offsetof(AIManager, SpawnContext) == 0xFA4 && offsetof(AIManager, Brains) == 0x2B00 && offsetof(AIManager, Free) == 0x22CDC);
+    static_assert(offsetof(AIBrain, Angles) == 0x10 && offsetof(AIBrain, Rate) == 0x84 && offsetof(AIManager, Squad) == 0x22974 && offsetof(AIManager, Behaviours) == 0x22CC4);
 }

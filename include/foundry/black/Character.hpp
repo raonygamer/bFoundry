@@ -3,6 +3,7 @@
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Inventory.hpp>
+#include <foundry/black/ScriptObject.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -43,6 +44,15 @@ namespace black
         ///
         /// @note Type's: the player's, which the weapon code checks (0x1C2784, 0x1E893E).
         static constexpr std::uint32_t Player = 2;
+
+        /// Moves the spatial object without resetting locomotion (ECX object, EAX aligned position, plain ret at 0x1CE660).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, InRegister<bjit::guest::Register::EAX, GPointer<const std::array<float, 4>>>)>::Resolved SetPosition;
+        /// Applies a shot to a victim in ECX. The shooter is the sixth argument (0x1E7714, ret 0x1C).
+        FOUNDRY_API static GFunction<std::uint32_t(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, std::uint32_t, std::uint32_t, GPointer<Character>, std::uint32_t)>::Resolved TakeDamage;
+        /// Starts a native death with the noise class in EAX, manager, victim, hit part, aligned direction, damage and attacker (0x205C60, ret 0x18).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, std::uint32_t>, GPointer<void>, GPointer<Character>, std::uint32_t, GPointer<const std::array<float, 4>>, float, GPointer<Character>)>::Resolved Die;
+        /// Death manager used by the damage handler at 0x1E74B0.
+        FOUNDRY_API static GPointer<GPointer<void>>::Resolved DeathManager;
         /// LifeState's, while the character lives.
         static constexpr std::uint32_t Alive = 0;
         /// HealthPacks' most: TakeHealthPack refuses a pack at this count (0x1EA6B6).
@@ -52,7 +62,8 @@ namespace black
         /// UseHealthPack's mode for a small pack, used where it is picked up (0x1EAE16).
         static constexpr std::uint32_t SmallPack = 1;
 
-        Padding<0xA0> Unknown0; ///< Unmapped bytes before Position.
+        ScriptObject Object;                            ///< Spawn identity and outgoing links copied by 0x1AF8D4 and 0x1AF97F.
+        Padding<0xA0 - sizeof(ScriptObject)> Unknown18; ///< Spatial data before Position.
         /// Where its feet are, and a fourth word the placement keeps.
         std::array<float, 4> Position;
         Padding<0xC4 - 0xB0> UnknownB0; ///< Unmapped bytes before Type.
@@ -89,7 +100,9 @@ namespace black
         Padding<0x39C - 0x388> Unknown388; ///< Unmapped bytes before Group.
         /// Team used to reject friendly targets in AIBrain::Remember.
         std::uint32_t Group;
-        Padding<0x3C0 - 0x3A0> Unknown3A0; ///< Unmapped bytes before Checkpoint.
+        Padding<7> Unknown3A0;             ///< Appearance flags.
+        std::uint8_t Kinematic;            ///< Character controller drives placement (0x1CCBB0).
+        Padding<0x3C0 - 0x3A8> Unknown3A8; ///< Unmapped bytes before Checkpoint.
         Loadout Checkpoint;                ///< What the player's next respawn starts with.
         Padding<0x8E1 - 0x418> Unknown418; ///< Unmapped bytes before HealthPacks.
         /// The health packs the player carries, up to HealthPackLimit.

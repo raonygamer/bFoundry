@@ -318,6 +318,20 @@ namespace black
     /// @note The mission update at 0x1F1298 reads the table before calling 0x1E7FF0.
     constinit decltype(MissionObjects::Current) MissionObjects::Current = { "MissionObjects::current", 0x002D45D0 };
     /// @note Passed in EDX to the pool check at 0x1B264B.
+    constinit decltype(Character::SetPosition) Character::SetPosition = { "Character::setPosition", Cdecl, { 0x001CE660, "55 8B EC 83 E4 F0 83 EC 28 0F 28 00 56 8B F1 57" } };
+    constinit decltype(Character::TakeDamage) Character::TakeDamage = { "Character::takeDamage", Stdcall, { 0x001E74B0, "55 8B EC 83 E4 F0 83 EC 74 8B 55 14 0F 57 C0 53" } };
+    constinit decltype(Character::Die) Character::Die = { "Character::die", Stdcall, { 0x00205C60, "55 8B EC 83 E4 F0 83 EC 24 53 8B 5D 0C 56 8B F0" } };
+    constinit decltype(Character::DeathManager) Character::DeathManager = { "Character::deathManager", 0x002D19B0 };
+    constinit decltype(AIBrain::Animate) AIBrain::Animate = { "AIBrain::animate", Cdecl, { 0x0017E280, "8A 86 34 02 00 00 83 EC 10 84 C0 0F 84 81 01 00" } };
+    constinit decltype(AIBrain::Perceive) AIBrain::Perceive = { "AIBrain::perceive", Stdcall, { 0x001AD440, "55 8B EC 83 E4 F0 83 EC 64 53 56 57 8B 7D 08 8B" } };
+    constinit decltype(CharacterPool::Create) CharacterPool::Create = { "CharacterPool::create", Stdcall, { 0x001AF880, "55 8B EC 83 E4 F0 83 EC 68 A1 ? ? ? ? 53 8B 5D 30 56 8B B0 DC 2C 02 00" } };
+    constinit decltype(CharacterPool::MakeRoom) CharacterPool::MakeRoom = { "CharacterPool::makeRoom", Cdecl, { 0x001E6860, "8B 82 B4 79 00 00 8B 8A B8 79 00 00 81 C2 B0 79" } };
+    constinit decltype(CharacterPool::Release) CharacterPool::Release = { "CharacterPool::release", Stdcall, { 0x001DA1A0, "A1 ? ? ? ? 53 55 8B 6C 24 10 56 57 50 8B DD" } };
+    constinit decltype(CharacterSpawn::Spawn) CharacterSpawn::Spawn = { "CharacterSpawn::spawn", Cdecl, { 0x001B3030, "8B 46 44 8B 56 40 0F B6 4E 14 53 8B 5E 10 57 8B" } };
+    constinit decltype(Bullet::Step) Bullet::Step = { "Bullet::step", Stdcall, { 0x001E26E0, "55 8B EC 83 E4 F0 83 EC 64 53 56 8B F0 8A 86 88 00 00 00" } };
+    constinit decltype(BulletPool::Spawn) BulletPool::Spawn = { "BulletPool::spawn", Stdcall, { 0x001DB7B0, "55 8B EC 83 E4 F0 83 EC 0C 56 8B F2 33 C0 81 C6 E0 06 00 00" } };
+    constinit decltype(CompactProp::Change) CompactProp::Change = { "CompactProp::change", Stdcall, { 0x001E3DB0, "53 55 56 8B F0 8B 86 A4 01 00 00 83 F8 FF 74 13" } };
+    constinit decltype(CompoundProp::Change) CompoundProp::Change = { "CompoundProp::change", Stdcall, { 0x001E4B80, "8B 4C 24 04 53 55 56 57 8B F0 8B 86 A0 01 00 00" } };
     constinit decltype(CharacterPool::Current) CharacterPool::Current = { "CharacterPool::current", 0x002D1980 };
     /// @note Dispatches by definition kind, ret 0x14.
     constinit decltype(CharacterSpawn::Create) CharacterSpawn::Create = { "CharacterSpawn::create", Stdcall, { 0x001B2BC0, "8B 44 24 08 55 8B 28 83 FD 09 56 8B 74 24 0C" } };
@@ -642,6 +656,19 @@ namespace black
             &Inventory::Take,
             &Loadout::Save,
             &Loadout::SetDefault,
+            &Character::SetPosition,
+            &Character::TakeDamage,
+            &Character::Die,
+            &AIBrain::Animate,
+            &AIBrain::Perceive,
+            &CharacterPool::Create,
+            &CharacterPool::MakeRoom,
+            &CharacterPool::Release,
+            &CharacterSpawn::Spawn,
+            &Bullet::Step,
+            &BulletPool::Spawn,
+            &CompactProp::Change,
+            &CompoundProp::Change,
             &CharacterSpawn::Create,
             &CharacterSpawn::Enlist,
             &CharacterSpawn::Initialize,
@@ -700,6 +727,7 @@ namespace black
             &PhysicsSystem::Current,
             &WeaponDatabase::Current,
             &MissionObjects::Current,
+            &Character::DeathManager,
             &CharacterPool::Current,
             &AIManager::Current,
             &Camera::Current,

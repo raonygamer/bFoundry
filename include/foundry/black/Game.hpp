@@ -134,7 +134,8 @@ namespace black
     /// as FrontEndState's.
     struct GameState
     {
-        Padding<0x10> Unknown0; ///< Unmapped bytes to the end of GameState.
+        Padding<0xC> Unknown0; ///< State header.
+        std::uint32_t Flags;   ///< Mission outcome bits set at 0x1F45C0 (failure), 0x1F45B0 (success) and 0x1F4590 (end).
     };
 
     /// The state a completed mission ends in, 0x2104C into the game: the picture and the sound fade to nothing
