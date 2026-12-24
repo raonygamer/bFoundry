@@ -2,6 +2,7 @@
 
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/black/Objective.hpp>
 #include <foundry/black/Streaming.hpp>
 
 #include <foundry/Padding.hpp>
@@ -70,19 +71,22 @@ namespace black
         Padding<0x30 - sizeof(GameTimer)> Unknown24; ///< Unmapped bytes before Local.
         /// The player's character.
         Character Local;
-        Padding<0x49D0 - 0x30 - sizeof(Character)> Unknown930; ///< Remaining world objects.
-        std::array<UnitSlot, 2> Slots;                         ///< Alternating area buffers.
-        Padding<0x10> Unknown5AD0;                             ///< Streaming bookkeeping.
-        std::int32_t LoadState;                                ///< 0x1EE73E marks the world ready with 0x1C.
-        Padding<4> Unknown5AE4;                                ///< Following loader step.
-        std::uint32_t Transition;                              ///< Nonzero during a unit handover.
-        std::uint8_t Level;                                    ///< Active disc level.
-        Padding<3> Unknown5AED;                                ///< Alignment before the unit index.
-        std::int32_t Unit;                                     ///< Current one-based area number.
-        GPointer<MissionDefinition> Definition;                ///< Level metadata loaded from the disc.
-        Padding<0x5B30 - 0x5AF8> Unknown5AF8;                  ///< Unmapped bytes before GunSounds.
-        GPointer<GunSoundTable> GunSounds;                     ///< The level's StLevel.bin (0x13FD45).
-        Padding<0x5CB0 - 0x5B34> Unknown5B34;                  ///< Unmapped bytes before SilverWeapons.
+        GPointer<Objective> Objectives;         ///< Table searched at 0x1BA710.
+        std::uint32_t ObjectiveCount;           ///< Number of entries in Objectives.
+        Padding<0x49D0 - 0x938> Unknown938;     ///< Remaining world objects.
+        std::array<UnitSlot, 2> Slots;          ///< Alternating area buffers.
+        Padding<0x10> Unknown5AD0;              ///< Streaming bookkeeping.
+        std::int32_t LoadState;                 ///< 0x1EE73E marks the world ready with 0x1C.
+        Padding<4> Unknown5AE4;                 ///< Following loader step.
+        std::uint32_t Transition;               ///< Nonzero during a unit handover.
+        std::uint8_t Level;                     ///< Active disc level.
+        std::uint8_t Stage;                     ///< Current stage of the mission.
+        Padding<2> Unknown5AEE;                 ///< Alignment before the unit index.
+        std::int32_t Unit;                      ///< Current one-based area number.
+        GPointer<MissionDefinition> Definition; ///< Level metadata loaded from the disc.
+        Padding<0x5B30 - 0x5AF8> Unknown5AF8;   ///< Unmapped bytes before GunSounds.
+        GPointer<GunSoundTable> GunSounds;      ///< The level's StLevel.bin (0x13FD45).
+        Padding<0x5CB0 - 0x5B34> Unknown5B34;   ///< Unmapped bytes before SilverWeapons.
         /// Selects the silver weapon set and BLACK's unlimited reserves.
         ///
         /// @note The loader sets this at 0x1EE1B5 and 0x1EE1D7. It becomes the high byte of the guns resource
@@ -126,7 +130,8 @@ namespace black
         }
     };
 
-    static_assert(offsetof(World, Local) == 0x30);
+    static_assert(offsetof(World, Local) == 0x30 && offsetof(World, Objectives) == 0x930 && offsetof(World, ObjectiveCount) == 0x934);
+    static_assert(offsetof(World, Stage) == 0x5AED);
     static_assert(offsetof(World, SilverWeapons) == 0x5CB0 && offsetof(World, BonusM16A2) == 0x5CB1);
     static_assert(offsetof(World, Slots) == 0x49D0 && offsetof(World, LoadState) == 0x5AE0 && offsetof(World, Unit) == 0x5AF0 && offsetof(World, Definition) == 0x5AF4 && offsetof(World, GunSounds) == 0x5B30);
 

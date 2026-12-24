@@ -100,7 +100,9 @@ namespace black
         Padding<0x39C - 0x388> Unknown388; ///< Unmapped bytes before Group.
         /// Team used to reject friendly targets in AIBrain::Remember.
         std::uint32_t Group;
-        Padding<7> Unknown3A0;             ///< Appearance flags.
+        Padding<1> Unknown3A0;             ///< Appearance flag.
+        std::uint8_t Crouch;               ///< Current crouching stance.
+        Padding<5> Unknown3A2;             ///< Appearance flags.
         std::uint8_t Kinematic;            ///< Character controller drives placement (0x1CCBB0).
         Padding<0x3C0 - 0x3A8> Unknown3A8; ///< Unmapped bytes before Checkpoint.
         Loadout Checkpoint;                ///< What the player's next respawn starts with.
@@ -147,5 +149,5 @@ namespace black
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
-    static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, Group) == 0x39C && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
+    static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, Group) == 0x39C && offsetof(Character, Crouch) == 0x3A1 && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
 }

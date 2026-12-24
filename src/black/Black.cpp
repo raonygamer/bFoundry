@@ -1,5 +1,6 @@
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Equipment.hpp>
+#include <foundry/black/Objective.hpp>
 #include <foundry/black/PickupManager.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
@@ -89,6 +90,16 @@ namespace black
     /// @note EAX carries the package base, both dictionary pointers are rebased at 0xB5F32.
     constinit decltype(ModelBundle::Relocate) ModelBundle::Relocate = { "ModelBundle::relocate", Cdecl, { { 0x000B5F20 }, "53 56 57 8B F8 8B 0F 8B 57 04 03 CF 8B F1 03 D7" } };
     /// @note USA 0x1E1290 receives the manager in EAX, ret 12 at 0x1E1364.
+    constinit decltype(Objective::Advance) Objective::Advance = { "Objective::advance", Cdecl, { { 0x001BA430 }, "83 EC 10 57 8B F8 8B 46 08 85 C0 0F 84 3A 01 00" } };
+
+    constinit decltype(ObjectiveAction::Trigger) ObjectiveAction::Trigger = { "ObjectiveAction::trigger", Stdcall, { { 0x001C2290 }, "8B 41 20 0F BE 50 0C 83 EA 00 74 24 4A 75 3D 8B" } };
+
+    constinit decltype(MissionScore::Current) MissionScore::Current = { "MissionScore::current", 0x002D12CC };
+
+    constinit decltype(Pickup::Update) Pickup::Update = { "Pickup::update", Stdcall, { { 0x001E4580 }, "55 8B EC 83 E4 F0 83 EC 08 8B 45 08 56 57 50 8B" } };
+
+    constinit decltype(PickupManager::Remove) PickupManager::Remove = { "PickupManager::remove", Stdcall, { { 0x001BED90 }, "F6 86 52 01 00 00 08 74 0B A1 ? ? ? ? 8B 48 0C 51 EB 41" } };
+
     constinit decltype(PickupManager::Spawn) PickupManager::Spawn = { "PickupManager::spawn", Stdcall, { { 0x001E1290 }, "55 56 57 8B F0 33 ED E8 ? ? ? ? 8B F8 85 FF" } };
     /// @note Gameplay pickup manager used by the mission object loader.
     constinit decltype(PickupManager::Current) PickupManager::Current = { "PickupManager::current", 0x002D0D64 };
@@ -634,6 +645,11 @@ namespace black
             &World::Advance,
             &ModelBundle::Relocate,
             &Resources::FindModel,
+            &Objective::Advance,
+            &ObjectiveAction::Trigger,
+            &MissionScore::Current,
+            &Pickup::Update,
+            &PickupManager::Remove,
             &PickupManager::Spawn,
             &PickupManager::Current,
             &ProfileManager::Current,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/black/Camera.hpp>
+#include <foundry/black/ScriptObject.hpp>
 
 namespace black
 {
@@ -23,16 +24,34 @@ namespace black
 
     static_assert(offsetof(PickupEquipment, Weapon) == 0x10 && sizeof(PickupEquipment) == 24 && offsetof(PickupCatalog, Equipment) == 8);
 
+    /// @note 0x1E4580 advances one instance and fires its script links before detaching them.
+    struct Pickup
+    {
+        ScriptObject Object;                             ///< Script identity and collection actions.
+        Padding<0x13B - sizeof(ScriptObject)> Unknown18; ///< Model and collection state.
+        std::uint8_t Active;                             ///< Occupied slot.
+        Padding<0x154 - 0x13C> Unknown13C;               ///< Item properties.
+        std::uint8_t Removing;                           ///< Pending removal at the next update.
+        Padding<0x160 - 0x155> Unknown155;               ///< Remaining instance state.
+
+        /// Advances the pickup by the supplied frame time.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Pickup>>, float)>::Resolved Update;
+    };
+
+    static_assert(offsetof(Pickup, Active) == 0x13B && offsetof(Pickup, Removing) == 0x154 && sizeof(Pickup) == 0x160);
+
     /// Loaded pickup models for the active level.
     /// @note 0x1E132E looks up the model and 0x1E1354 inserts the instance into the world.
     struct PickupManager
     {
-        foundry::Padding<0x5800> Unknown0;     ///< Mission instances.
+        std::array<Pickup, 64> Items;          ///< Mission instances.
         GPointer<GPointer<void>> Models;       ///< Model table in file order.
         std::array<std::uint8_t, 64> Occupied; ///< Runtime resource tables.
         GPointer<PickupCatalog> Catalog;       ///< Current model counts.
         /// Cell containing the active manager.
         FOUNDRY_API static GPointer<GPointer<PickupManager>>::Resolved Current;
+        /// Queues removal of the pickup in ESI from the manager in ECX (0x1BED90).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<PickupManager>>, InRegister<bjit::guest::Register::ESI, GPointer<Pickup>>, std::uint32_t)>::Resolved Remove;
         /// Creates a world pickup from a resident variant and an aligned transform.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<PickupManager>>, std::uint32_t, std::uint32_t, GPointer<CameraMatrix>)>::Resolved Spawn;
     };
