@@ -16,14 +16,17 @@
 namespace black
 {
     struct FireMode;
+    struct WeaponSound;
     struct BulletPool;
 
     /// A travelling pellet stepped by 0x1E26E0 in the weapon manager.
     struct Bullet
     {
-        Padding<0x88> Unknown0; ///< Trace and impact data.
-        std::uint8_t Live;      ///< Nonzero until impact or range exhaustion.
-        Padding<7> Unknown89;   ///< Trailing flags.
+        Padding<0x74> Unknown0;         ///< Trace and impact data.
+        float Reach;                    ///< Path length to the first impact, clamped to the shot's range.
+        Padding<0x88 - 0x78> Unknown78; ///< Pellet state before Live.
+        std::uint8_t Live;              ///< Nonzero until impact or range exhaustion.
+        Padding<7> Unknown89;           ///< Trailing flags.
         /// Steps a bullet in EAX by the supplied time (ret 4).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Bullet>>, float)>::Resolved Step;
     };
@@ -37,6 +40,7 @@ namespace black
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<const Vector4>>, InRegister<bjit::guest::Register::EDX, GPointer<BulletPool>>, GPointer<FireMode>, GPointer<const Vector4>, float, float, std::uint32_t)>::Resolved Spawn;
     };
 
+    static_assert(offsetof(Bullet, Reach) == 0x74 && offsetof(Bullet, Live) == 0x88);
     static_assert(sizeof(Bullet) == 0x90 && offsetof(BulletPool, Shots) == 0x6E0);
 
     /// What a fire mode's shots do: how many pellets, how far they spread and reach, and how much they hurt.
@@ -108,7 +112,9 @@ namespace black
     /// First-person billboard stages read by the draw at 0x16B1E0.
     struct MuzzleProfile
     {
-        Padding<0x20> Unknown0;                 ///< Unmapped bytes before Textures.
+        Padding<8> Unknown0;                    ///< Unmapped bytes before ThirdPerson.
+        std::uint64_t ThirdPerson;              ///< Particle effect key passed to 0x169960 at 0x1DB8FD.
+        Padding<0x20 - 0x10> Unknown10;         ///< Unmapped bytes before Textures.
         std::array<GPointer<void>, 3> Textures; ///< Native flash images, absent for particle-only effects.
         std::uint32_t Tint;                     ///< Packed colour before the stage alpha is applied.
         std::array<std::uint32_t, 3> Alpha;     ///< Opacity of each stage, from 0 to 255.
@@ -117,6 +123,7 @@ namespace black
         float Rotation;                         ///< Range of the random roll in degrees.
     };
 
+    static_assert(offsetof(MuzzleProfile, ThirdPerson) == 8);
     static_assert(offsetof(MuzzleProfile, Textures) == 0x20 && offsetof(MuzzleProfile, Tint) == 0x2C);
     static_assert(offsetof(MuzzleProfile, Alpha) == 0x30 && offsetof(MuzzleProfile, Size) == 0x3C);
     static_assert(offsetof(MuzzleProfile, SuppressorOffset) == 0x48 && offsetof(MuzzleProfile, Rotation) == 0x4C);
@@ -355,7 +362,7 @@ namespace black
         GPointer<const WeaponOptics> Settings; ///< Full fire configuration selected at 0x1C2760.
         /// What its shots do (0x1DBF4F).
         GPointer<const FireModeData> Data;
-        Padding<0x14 - 0x10> Unknown10; ///< Unmapped bytes before Reserve.
+        GPointer<WeaponSound> Sound; ///< Voice claimed for AI weapons at 0x1C2814, ticked by the weapon at 0x1F02A8.
         /// Remaining reserve sampled across the game's fire update; firing the secondary takes one from it.
         std::uint32_t Reserve;
         /// Remaining count sampled across the game's fire update; firing the primary takes one from it.
@@ -370,6 +377,7 @@ namespace black
         FOUNDRY_API static GFunction<void(GPointer<FireMode>)>::Resolved Fire;
     };
 
+    static_assert(offsetof(FireMode, Sound) == 0x10);
     static_assert(offsetof(FireMode, Weapon) == 0x04 && offsetof(FireMode, Data) == 0x0C && offsetof(FireMode, Reserve) == 0x14 && offsetof(FireMode, Rounds) == 0x18);
 
     /// A bullet's hit on a character: the arguments of the character's bullet handler, its vtable's +0x20, as the

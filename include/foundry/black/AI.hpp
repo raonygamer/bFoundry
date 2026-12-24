@@ -236,6 +236,12 @@ namespace black
         Padding<0x22CDC - 0x22CD0> Unknown22CD0;  ///< Pool tail.
         GPointer<AIBrain> Free;                   ///< Head of the free list consumed at 0x1AF893.
 
+        /// Sends a shot to the hearing of all active brains.
+        ///
+        /// @note USA 0x1DBE06 supplies the noise class in EAX, manager in ECX, aligned origin in EDI
+        ///       and firing character on the stack. Class 11 is silent. Ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, GPointer<AIManager>>, InRegister<bjit::guest::Register::EDI, GPointer<const Vector4>>, GPointer<Character>)>::Resolved ReportShot;
+
         /// Guest cell holding the active AI manager.
         FOUNDRY_API static GPointer<GPointer<AIManager>>::Resolved Current;
 

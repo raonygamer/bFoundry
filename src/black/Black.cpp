@@ -156,6 +156,14 @@ namespace black
 
     constinit decltype(WeaponRig::Request) WeaponRig::Request = { "WeaponRig::request", Cdecl, { { 0x0017F270 }, "83 EC 10 56 8B F1 8B 4E 54 C6 44 24 04 00 8B 51" } };
 
+    constinit decltype(AIManager::ReportShot) AIManager::ReportShot = { "AIManager::reportShot", Stdcall, { { 0x001A22B0 }, "55 8B EC 83 E4 F0 83 EC 08 83 F8 0B 53 56 74 6C" } };
+
+    constinit decltype(Tracers::Add) Tracers::Add = { "Tracers::add", Stdcall, { { 0x00168E20 }, "55 8B EC 83 E4 F0 83 EC 08 84 DB 56 57 0F 85 96" } };
+
+    constinit decltype(FireEffects::Emit) FireEffects::Emit = { "FireEffects::emit", Stdcall, { { 0x00169960 }, "55 8B EC 83 E4 F0 83 EC 78 8B 4D 0C 8B 55 08 8B" } };
+
+    constinit decltype(WeaponSound::Bind) WeaponSound::Bind = { "WeaponSound::bind", Stdcall, { { 0x001457C0 }, "8B 4C 24 10 8B 54 24 0C 55 8B 6C 24 08 57 50 8B" } };
+
     constinit decltype(Objective::Advance) Objective::Advance = { "Objective::advance", Cdecl, { { 0x001BA430 }, "83 EC 10 57 8B F8 8B 46 08 85 C0 0F 84 3A 01 00" } };
 
     constinit decltype(ObjectiveAction::Trigger) ObjectiveAction::Trigger = { "ObjectiveAction::trigger", Stdcall, { { 0x001C2290 }, "8B 41 20 0F BE 50 0C 83 EA 00 74 24 4A 75 3D 8B" } };
@@ -742,6 +750,10 @@ namespace black
             &AreaTrigger::Test,
             &Game::ResumeStreaming,
             &WeaponRig::Request,
+            &AIManager::ReportShot,
+            &Tracers::Add,
+            &FireEffects::Emit,
+            &WeaponSound::Bind,
             &Objective::Advance,
             &ObjectiveAction::Trigger,
             &MissionScore::Current,

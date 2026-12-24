@@ -64,6 +64,12 @@ namespace black
         std::uint8_t Claimed;
         Padding<0x80 - 0x79> Unknown79; ///< Unmapped flags to the end of WeaponSound.
 
+        /// Binds a level's gun sounds to a claimed slot.
+        ///
+        /// @note At 0x1C2839 the fire mode supplies the voice index in EAX, then the sound,
+        ///       weapon name and character type. A missing voice leaves Definition null. Ret 0x10.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EAX, std::uint32_t>, GPointer<WeaponSound>, std::uint64_t, std::uint32_t)>::Resolved Bind;
+
         /// Signals one shot of its weapon: where it was fired from, and how long until the next shot keeps the
         /// loop going.
         ///
