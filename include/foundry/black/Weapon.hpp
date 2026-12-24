@@ -169,6 +169,11 @@ namespace black
         ///
         /// @note Read by the weapons' construction (0x1C9FBD) and their lookup's callers (0x1DA5AB, 0x1E88D0).
         FOUNDRY_API static GPointer<GPointer<WeaponDatabase>>::Resolved Current;
+        /// Maps noise classes 1 through 18 to a weapon index, or -1 when absent.
+        /// @note 0x205D6B selects the attacker's weapon for the death sequence.
+        FOUNDRY_API static GPointer<const std::int8_t>::Resolved NoiseWeapons;
+        /// Reverse table, indexed by the live weapon definition number (0x17D57A).
+        FOUNDRY_API static GPointer<GPointer<const std::uint32_t>>::Resolved NoiseClasses;
         /// The number of the weapon whose name hashes to the one given, or -1; thiscall, the database in ECX, ret
         /// 8.
         FOUNDRY_API static GFunction<std::int8_t(InRegister<bjit::guest::Register::ECX, GPointer<WeaponDatabase>>, std::uint64_t)>::Resolved Find;

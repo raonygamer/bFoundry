@@ -3,6 +3,7 @@
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Camera.hpp>
 #include <foundry/black/Inventory.hpp>
+#include <foundry/black/LookController.hpp>
 #include <foundry/black/ScriptObject.hpp>
 
 #include <foundry/Padding.hpp>
@@ -47,6 +48,10 @@ namespace black
 
         /// Moves the spatial object without resetting locomotion (ECX object, EAX aligned position, plain ret at 0x1CE660).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, InRegister<bjit::guest::Register::EAX, GPointer<const std::array<float, 4>>>)>::Resolved SetPosition;
+        /// Submits the third-person character and attachments to the scene lists.
+        /// @note ECX is the character. 0x1C6150 draws the skinned model (0x1C620C), then the weapon
+        ///       and other attachments (0x1C62FD, 0x1C631B). The extra flag is read at 0x1C617B. Ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t)>::Resolved Submit;
         /// Applies a shot to a victim in ECX. The shooter is the sixth argument (0x1E7714, ret 0x1C).
         FOUNDRY_API static GFunction<std::uint32_t(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, std::uint32_t, std::uint32_t, GPointer<Character>, std::uint32_t)>::Resolved TakeDamage;
         /// Starts a native death with the noise class in EAX, manager, victim, hit part, aligned direction, damage and attacker (0x205C60, ret 0x18).
@@ -74,7 +79,9 @@ namespace black
         /// @note BLACK writes the four rows at 0x1DFF65 through 0x1DFFEC, with alternate views at
         ///       0x1E6033. The model uses it at 0x1D2651, attachments at 0x17F0D8 and scoped fire at 0x1DBFED.
         CameraMatrix View;
-        Padding<0x258 - 0x110> Unknown110;          ///< Unmapped bytes before Attachments.
+        Padding<0x190 - 0x110> Unknown110;          ///< Unmapped bytes before PreviousPosition.
+        std::array<float, 4> PreviousPosition;      ///< Start of the player's trigger sweep (World + 0x1C0 at 0x1F09C7).
+        Padding<0x258 - 0x1A0> Unknown1A0;          ///< Unmapped bytes before Attachments.
         GPointer<CharacterAttachments> Attachments; ///< Models added to the base character.
         Padding<0x278 - 0x25C> Unknown25C;          ///< Unmapped bytes before Carried.
         Inventory Carried;                          ///< Its weapons, the one in hand among them, and their ammunition.
@@ -100,13 +107,17 @@ namespace black
         Padding<0x39C - 0x388> Unknown388; ///< Unmapped bytes before Group.
         /// Team used to reject friendly targets in AIBrain::Remember.
         std::uint32_t Group;
-        Padding<1> Unknown3A0;             ///< Appearance flag.
-        std::uint8_t Crouch;               ///< Current crouching stance.
-        Padding<5> Unknown3A2;             ///< Appearance flags.
-        std::uint8_t Kinematic;            ///< Character controller drives placement (0x1CCBB0).
-        Padding<0x3C0 - 0x3A8> Unknown3A8; ///< Unmapped bytes before Checkpoint.
-        Loadout Checkpoint;                ///< What the player's next respawn starts with.
-        Padding<0x8E1 - 0x418> Unknown418; ///< Unmapped bytes before HealthPacks.
+        Padding<1> Unknown3A0;                                       ///< Appearance flag.
+        std::uint8_t Crouch;                                         ///< Current crouching stance.
+        Padding<5> Unknown3A2;                                       ///< Appearance flags.
+        std::uint8_t Kinematic;                                      ///< Character controller drives placement (0x1CCBB0).
+        Padding<0x3C0 - 0x3A8> Unknown3A8;                           ///< Unmapped bytes before Checkpoint.
+        Loadout Checkpoint;                                          ///< What the player's next respawn starts with.
+        Padding<0x4F0 - 0x418> Unknown418;                           ///< Unmapped bytes before Controls.
+        LookController Controls;                                     ///< Player controller at World + 0x520.
+        Padding<0x630 - 0x4F0 - sizeof(LookController)> Unknown604;  ///< Unmapped bytes before Fall.
+        DeathController Fall;                                        ///< Death controller selected at 0x1D54DE.
+        Padding<0x8E1 - 0x630 - sizeof(DeathController)> Unknown634; ///< Unmapped bytes before HealthPacks.
         /// The health packs the player carries, up to HealthPackLimit.
         std::uint8_t HealthPacks;
         Padding<0x8F2 - 0x8E2> Unknown8E2; ///< Unmapped bytes before Invulnerable.
@@ -146,7 +157,8 @@ namespace black
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Character>>, std::uint32_t)>::Resolved UseHealthPack;
     };
 
-    static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, Attachments) == 0x258);
+    static_assert(offsetof(Character, Controls) == 0x4F0 && offsetof(Character, Fall) == 0x630);
+    static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, PreviousPosition) == 0x190 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, Group) == 0x39C && offsetof(Character, Crouch) == 0x3A1 && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);

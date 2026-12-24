@@ -139,9 +139,18 @@ namespace black
     /// as FrontEndState's.
     struct GameState
     {
-        Padding<0xC> Unknown0; ///< State header.
-        std::uint32_t Flags;   ///< Mission outcome bits set at 0x1F45C0 (failure), 0x1F45B0 (success) and 0x1F4590 (end).
+        Padding<4> Unknown0;  ///< State methods.
+        std::uint32_t Step;   ///< Mission loader step at 0x20F7C.
+        GPointer<void> Phase; ///< Active mission substate at 0x20F80.
+        std::uint32_t Flags;  ///< Mission outcome bits set at 0x1F45C0 (failure), 0x1F45B0 (success) and 0x1F4590 (end).
+
+        /// Sets the mission failure flag at 0x1F45C0, with the caller's argument on the stack.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<GameState>>, std::uint32_t)>::Resolved Fail;
+        /// Sets the mission completion flag at 0x1F45B0.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<GameState>>, std::uint32_t)>::Resolved Complete;
     };
+
+    static_assert(offsetof(GameState, Phase) == 8 && offsetof(GameState, Flags) == 12);
 
     /// The state a completed mission ends in, 0x2104C into the game: the picture and the sound fade to nothing
     /// over Length seconds, then the front end opens on the report.
@@ -233,7 +242,10 @@ namespace black
         ///
         /// @note The mission's state, which loads the level and plays it (0x1241C0, 0x20DE06).
         GameState MissionState;
-        Padding<0x21060 - 0x20F88> Unknown20F88; ///< Unmapped bytes before Pad.
+        Padding<0x2103C - 0x20F88> Unknown20F88;                         ///< Prior substates.
+        GameState Failed;                                                ///< Failed mission substate selected by 0x20EB60.
+        MissionEnding Ending;                                            ///< Completion fade selected by 0x20EB60.
+        Padding<0x21060 - 0x2104C - sizeof(MissionEnding)> Unknown21058; ///< Unmapped bytes before Pad.
         /// Controller read for the player, null until PRESS START assigns one (0x11A7BC).
         GPointer<PadDevice> Pad;
         Padding<0x21070 - 0x21064> Unknown21064; ///< Unmapped bytes before State.
@@ -247,6 +259,16 @@ namespace black
         ///
         /// @note The fonts it loads, of which the font lookup at 0x13CD0 searches both.
         std::array<GPointer<const Font>, 2> Fonts;
+        Padding<4> Unknown21084;                 ///< State transition bookkeeping.
+        std::uint32_t PauseRequest;              ///< One pauses, two resumes (0x20D44B and 0x20D569).
+        std::uint32_t StallRequest;              ///< Wait for a streaming buffer at 0x20D66C.
+        Padding<8> Unknown21090;                 ///< Unmapped bytes before Sequence.
+        std::uint32_t Sequence;                  ///< Scripted death sets one at 0x2002C0.
+        Padding<0x210C8 - 0x2109C> Unknown2109C; ///< Unmapped bytes before Paused.
+        std::uint8_t Paused;                     ///< World paused.
+        std::uint8_t Stalled;                    ///< Streaming wait active at 0x1F10E5.
+        Padding<1> Unknown210CA;                 ///< Unmapped byte before ShowPause.
+        std::uint8_t ShowPause;                  ///< Whether the requested pause opens the menu (0x1BD37F).
 
         /// Guest cell holding the active game object.
         ///
@@ -284,6 +306,9 @@ namespace black
         }
     };
 
+    static_assert(offsetof(Game, Failed) == 0x2103C && offsetof(Game, Ending) == 0x2104C);
+    static_assert(offsetof(Game, PauseRequest) == 0x21088 && offsetof(Game, StallRequest) == 0x2108C && offsetof(Game, Sequence) == 0x21098);
+    static_assert(offsetof(Game, Paused) == 0x210C8 && offsetof(Game, ShowPause) == 0x210CB);
     static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
     static_assert(offsetof(Game, SFXVolume) == 0x2015C && offsetof(Game, MusicVolume) == 0x20160);
     static_assert(offsetof(Game, Autosave) == 0x20164);

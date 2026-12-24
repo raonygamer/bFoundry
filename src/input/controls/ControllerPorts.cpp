@@ -16,10 +16,19 @@ namespace foundry::input
 {
     using runner::ControllerPad;
 
+    decltype(ControllerPorts::Actions) ControllerPorts::Actions = {};
+
+    std::uint16_t ControllerPorts::GetActions(std::uint32_t port) noexcept
+    {
+        return port < PortCount ? Actions[port].load(std::memory_order_relaxed) : 0;
+    }
+
     ControllerPorts::ControllerPorts(runner::Input& hostInput, const Parts& components) noexcept :
         input(hostInput),
         parts(components)
     {
+        for (auto& actions : Actions)
+            actions.store(0, std::memory_order_relaxed);
     }
 
     void ControllerPorts::PollEvents()
@@ -156,6 +165,13 @@ namespace foundry::input
         {
             pad = {};
         }
+        std::uint16_t actions = static_cast<std::uint16_t>(pad.Buttons << 8);
+        for (unsigned button = 0; button < pad.Analog.size(); ++button)
+        {
+            if (Held(pad, button))
+                actions |= static_cast<std::uint16_t>(1u << button);
+        }
+        Actions[port].store(actions, std::memory_order_relaxed);
     }
 
     void ControllerPorts::Map(std::uint32_t port, ControllerPad& pad) noexcept

@@ -2,6 +2,7 @@
 #include <foundry/black/Equipment.hpp>
 #include <foundry/black/Objective.hpp>
 #include <foundry/black/PickupManager.hpp>
+#include <foundry/black/SceneEffects.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
 #include <foundry/apt/AptValue.hpp>
@@ -90,6 +91,30 @@ namespace black
     /// @note EAX carries the package base, both dictionary pointers are rebased at 0xB5F32.
     constinit decltype(ModelBundle::Relocate) ModelBundle::Relocate = { "ModelBundle::relocate", Cdecl, { { 0x000B5F20 }, "53 56 57 8B F8 8B 0F 8B 57 04 03 CF 8B F1 03 D7" } };
     /// @note USA 0x1E1290 receives the manager in EAX, ret 12 at 0x1E1364.
+    constinit decltype(LookController::Message) LookController::Message = { "LookController::message", Stdcall, { { 0x001D54C0 }, "83 7C 24 04 05 53 8B D9 0F 85 8F 00 00 00 8B 83" } };
+
+    constinit decltype(LookController::Enter) LookController::Enter = { "LookController::enter", Cdecl, { { 0x001BD360 }, "8B 81 8C 00 00 00 83 B8 84 03 00 00 02 75 25 A1" } };
+
+    constinit decltype(DeathController::Update) DeathController::Update = { "DeathController::update", Cdecl, { { 0x001C6410 }, "A1 ? ? ? ? F3 0F 10 48 1C 83 EC 0C 56 8B F1 0F BE 86 C4 00" } };
+
+    constinit decltype(GameState::Fail) GameState::Fail = { "GameState::fail", Stdcall, { { 0x001F45C0 }, "83 49 0C 01 C2 04 00 CC CC CC CC CC CC CC CC CC" } };
+
+    constinit decltype(GameState::Complete) GameState::Complete = { "GameState::complete", Stdcall, { { 0x001F45B0 }, "83 49 0C 02 C2 04 00 CC CC CC CC CC CC CC CC CC" } };
+
+    constinit decltype(Mission::Continue) Mission::Continue = { "Mission::continue", Cdecl, { { 0x001240D0 }, "56 8B 35 ? ? ? ? 57 6A 00 8D BE E7 38 00 00 6A 00 68 ? ? ? ? 8B C7" } };
+
+    constinit decltype(SceneEffects::Current) SceneEffects::Current = { "SceneEffects::current", 0x002D1990 };
+
+    constinit decltype(SceneEffects::Neutral) SceneEffects::Neutral = { "SceneEffects::neutral", 0x002AD690 };
+
+    constinit decltype(MissionScore::RecordKill) MissionScore::RecordKill = { "MissionScore::recordKill", Cdecl, { { 0x001FF640 }, "55 8B EC 83 E4 F0 83 EC 0C 8B 0D ? ? ? ? 8B 81 70 10 02 00 81 C1 A0 0F 02 00" } };
+
+    constinit decltype(WeaponDatabase::NoiseWeapons) WeaponDatabase::NoiseWeapons = { "WeaponDatabase::noiseWeapons", 0x002D67F8 };
+
+    constinit decltype(WeaponDatabase::NoiseClasses) WeaponDatabase::NoiseClasses = { "WeaponDatabase::noiseClasses", 0x002D680C };
+
+    constinit decltype(Character::Submit) Character::Submit = { "Character::submit", Stdcall, { { 0x001C6150 }, "55 8B EC 83 E4 F0 51 53 56 57 8B F9 8B 87 20 03" } };
+
     constinit decltype(Objective::Advance) Objective::Advance = { "Objective::advance", Cdecl, { { 0x001BA430 }, "83 EC 10 57 8B F8 8B 46 08 85 C0 0F 84 3A 01 00" } };
 
     constinit decltype(ObjectiveAction::Trigger) ObjectiveAction::Trigger = { "ObjectiveAction::trigger", Stdcall, { { 0x001C2290 }, "8B 41 20 0F BE 50 0C 83 EA 00 74 24 4A 75 3D 8B" } };
@@ -645,6 +670,18 @@ namespace black
             &World::Advance,
             &ModelBundle::Relocate,
             &Resources::FindModel,
+            &LookController::Message,
+            &LookController::Enter,
+            &DeathController::Update,
+            &GameState::Fail,
+            &GameState::Complete,
+            &Mission::Continue,
+            &SceneEffects::Current,
+            &SceneEffects::Neutral,
+            &MissionScore::RecordKill,
+            &WeaponDatabase::NoiseWeapons,
+            &WeaponDatabase::NoiseClasses,
+            &Character::Submit,
             &Objective::Advance,
             &ObjectiveAction::Trigger,
             &MissionScore::Current,

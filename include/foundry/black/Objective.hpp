@@ -70,6 +70,11 @@ namespace black
     {
         GPointer<MissionStatistics> Values; ///< Statistics for the active player.
 
+        std::uint32_t KillFlags; ///< Kind of the current kill, cleared by the damage handler at 0x1E796D.
+
+        /// Records a kill and updates the current streak (0x1FF640, ESI, plain ret).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<MissionScore>>)>::Resolved RecordKill;
+
         /// Cell read by the scoring paths.
         FOUNDRY_API static GPointer<GPointer<MissionScore>>::Resolved Current;
     };

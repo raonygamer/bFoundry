@@ -79,6 +79,8 @@ namespace black
         /// RestartMission, the pause menu's native: takes the front end's movie off and enters the mission's
         /// state again at stage 1, which loads the level set.
         FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved Restart;
+        /// Continues from the checkpoint selected on the failed mission page (0x1240D0).
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved Continue;
     };
 
     /// Player controller assignment made by the front end.

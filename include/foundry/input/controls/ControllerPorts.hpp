@@ -83,6 +83,10 @@ namespace foundry::input
         /// @return A snapshot after initial trigger suppression, empty for an unconnected pad.
         runner::ControllerPad GetActivePad() const;
 
+        /// @param port Console port.
+        /// @return Latest buttons as delivered to BLACK in GamepadLayout order, or zero for an absent port.
+        static std::uint16_t GetActions(std::uint32_t port) noexcept;
+
         /// Independent reasons for suppressing all title input.
         enum class Capturer : std::uint8_t
         {
@@ -149,7 +153,8 @@ namespace foundry::input
         Parts parts;          ///< Services used to translate each report.
         /// The triggers let go on each port, bit 0 the left.
         std::array<std::atomic<std::uint8_t>, PortCount> rested = {};
-        std::atomic<bool> reported = false; ///< Suppresses repeated diagnostics for triggers held at connection.
+        static std::array<std::atomic<std::uint16_t>, PortCount> Actions; ///< Last logical button samples, including the keyboard.
+        std::atomic<bool> reported = false;                               ///< Suppresses repeated diagnostics for triggers held at connection.
         /// Whether a host's controller is on each port, as last asked.
         std::array<std::atomic<bool>, PortCount> host = {};
         mutable std::mutex physicalMutex;                           ///< Protects snapshots read from outside the filter.
