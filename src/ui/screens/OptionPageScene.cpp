@@ -6,6 +6,7 @@
 #include <foundry/ui/options/SharedPages.hpp>
 #include <foundry/ui/scene/components/Stack.hpp>
 #include <foundry/ui/scene/components/Text.hpp>
+#include <foundry/ui/screens/InputScene.hpp>
 #include <foundry/ui/screens/OptionsMenuScene.hpp>
 
 #include <algorithm>
@@ -30,6 +31,8 @@ namespace foundry::ui::screens
         {
             return nullptr;
         }
+        if (id == options::pages::Input.ID && GetRuntime().GetFeatures().GetInputMenus())
+            return InputScene::Make(menu, movie, *definition);
         auto path = std::make_unique<Visit>(catalog, menu, id, movie);
         if (!path->Navigator.Open(definition))
         {

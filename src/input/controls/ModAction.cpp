@@ -105,21 +105,22 @@ namespace foundry::input
         });
     }
 
-    void ModAction::Store(bool keyboard, const Registration& registration)
+    void ModAction::Store(bool keyboard, Registration& registration)
     {
         if (keyboard)
         {
             binding.Key = registration.Keys.Size() == 1 ? registration.Keys.Parts.front() : 0;
             settings.SetText(section, id + "_key", registration.Keys.Text());
-            keyOwned = false;
+            registration.KeyOwned = false;
         }
         else
         {
             binding.Button = std::has_single_bit(registration.Buttons) ? std::countr_zero(registration.Buttons) : -1;
             settings.SetInteger(section, id + "_button", binding.Button < 16 ? binding.Button : -1);
             settings.SetInteger(section, id + "_buttons", registration.Buttons);
-            buttonOwned = false;
+            registration.ButtonOwned = false;
         }
+        sources.store(0, std::memory_order_relaxed);
         held.store(false, std::memory_order_relaxed);
     }
 
@@ -174,9 +175,10 @@ namespace foundry::input
     void ModAction::Suspend() noexcept
     {
         std::scoped_lock lock(Mutex);
-        for (const auto& entry : Actions)
+        for (auto& entry : Actions)
         {
-            entry.Owner->keyOwned = entry.Owner->buttonOwned = false;
+            entry.KeyOwned = entry.ButtonOwned = false;
+            entry.Owner->sources.store(0, std::memory_order_relaxed);
             entry.Owner->held.store(false, std::memory_order_relaxed);
         }
     }

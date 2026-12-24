@@ -177,7 +177,7 @@ namespace
         ModAction::SetKeys(0, KeyChord::Parse("Ctrl+Shift+LMB"));
         host.Mouse = 1;
         host.Down.set(keys::LeftControl).set(keys::RightShift);
-        Check(!step(1) && mod.IsHeld(), "three-way mod beats overlapping title combo");
+        Check(!step(1) && mod.IsHeld() && mod.GetSources().Desktop && !mod.GetSources().Controller, "three-way mod beats overlapping title combo");
         host.Down.reset(keys::LeftControl);
         Check(!step(1) && !mod.IsHeld(), "releasing a three-way chord does not activate a two-way chord");
         ModAction::Reset(true);
@@ -187,6 +187,22 @@ namespace
     /// Check output routing, preserving pressure and the original permutation.
     void Controller()
     {
+        ButtonCapture capture;
+        const auto now = std::chrono::steady_clock::time_point();
+        Check(!capture.Update(1, 1, false, now) && !capture.Update(1, 0, false, now), "ignore opening button");
+        capture.Update(1, 2, false, now);
+        capture.Update(1, 6, false, now);
+        capture.Update(1, 4, false, now);
+        Check(capture.Update(1, 0, false, now) && capture.GetButtons() == 6, "record peak press on release");
+        capture = {};
+        capture.Update(1, 0, false, now);
+        capture.Update(1, 2, false, now);
+        capture.Update(1, 2, false, now + std::chrono::seconds(1));
+        Check(capture.Update(1, 0, false, now) && !capture.GetButtons(), "long back cancels");
+        capture = {};
+        capture.Update(1, 0, false, now);
+        capture.Update(1, 5, false, now);
+        Check(capture.Update(0, 0, false, now) && !capture.GetButtons(), "disconnect cancels capture");
         foundry::Settings settings("");
         settings.SetText("controller", "controller_layout", "1023456789abcdef");
         Bindings bindings(settings, {}, {});
@@ -248,7 +264,7 @@ namespace
         shortcuts.Filter(0, 3, nullptr, nullptr, pad, ButtonBit(PadInput::Hold), true);
         Check(pad.Analog[5] == 192 && mod.IsHeld(), "physical button still works alongside hold");
         shortcuts.Filter(0, 3, nullptr, nullptr, pad, ButtonBit(PadInput::Hold), true);
-        Check(mod.IsHeld(), "hold stays active");
+        Check(mod.IsHeld() && !mod.GetSources().Desktop && mod.GetSources().Controller, "hold stays active on the controller");
         shortcuts.Filter(0, 3, nullptr, nullptr, pad, 0, true);
         Check(!mod.IsHeld(), "end of hold");
         shortcuts.Change(4, ButtonBit(PadInput::Hold));

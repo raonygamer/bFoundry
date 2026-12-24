@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.359 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.360 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -324,6 +324,7 @@ add_library(bFoundry SHARED
     src/ui/debug/LogStyle.cpp
     src/ui/debug/PerformanceView.cpp
     src/ui/debug/PhysicsView.cpp
+    src/ui/controls/InputView.cpp
     src/ui/mods/ModBrowserView.cpp
     src/ui/mods/ModCard.cpp
     src/ui/mods/ModCatalog.cpp
@@ -362,6 +363,7 @@ add_library(bFoundry SHARED
     src/ui/screens/LegalScene.cpp
     src/ui/screens/LoadingScene.cpp
     src/ui/screens/MenuPageScene.cpp
+    src/ui/screens/InputScene.cpp
     src/ui/screens/ModsScene.cpp
     src/ui/screens/MovieStage.cpp
     src/ui/screens/ObjectiveStatusScene.cpp

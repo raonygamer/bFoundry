@@ -135,7 +135,7 @@ namespace foundry::input
             for (const auto& entry : ModAction::Actions)
             {
                 const bool enabled = entry.Owner->enabled.load(std::memory_order_relaxed);
-                if (enabled || entry.Owner->keyOwned)
+                if (enabled || entry.KeyOwned)
                     collect(entry.Keys);
                 if (enabled)
                     include(entry.Buttons);
@@ -154,25 +154,25 @@ namespace foundry::input
                     auto& action = *entry.Owner;
                     const bool enabled = action.enabled.load(std::memory_order_relaxed);
                     if (size == largest)
-                        action.keyOwned = action.keyOwned && entry.Keys.Size() == 1;
+                        entry.KeyOwned = entry.KeyOwned && entry.Keys.Size() == 1;
                     if (entry.Keys.Size() == size)
                     {
                         const auto mask = entry.Keys.Mask();
-                        action.keyOwned = enabled && (size == 1 ? desktop.Single(mask, action.keyOwned) : desktop.Match(mask, size));
-                        if (action.keyOwned)
+                        entry.KeyOwned = enabled && (size == 1 ? desktop.Single(mask, entry.KeyOwned) : desktop.Match(mask, size));
+                        if (entry.KeyOwned)
                             result.Consumed |= mask;
                     }
                     if (static_cast<unsigned>(std::popcount(entry.Buttons)) == size)
                     {
                         const ButtonSet mask = entry.Buttons;
-                        action.buttonOwned = enabled && (size == 1 ? gamepad.Single(mask, action.buttonOwned) : gamepad.Match(mask, size));
+                        entry.ButtonOwned = enabled && (size == 1 ? gamepad.Single(mask, entry.ButtonOwned) : gamepad.Match(mask, size));
                     }
                     if (size == 1)
                     {
                         if (!enabled || !entry.Keys.Size())
-                            action.keyOwned = false;
+                            entry.KeyOwned = false;
                         if (!enabled || !entry.Buttons)
-                            action.buttonOwned = false;
+                            entry.ButtonOwned = false;
                     }
                 }
             }
@@ -239,10 +239,12 @@ namespace foundry::input
             for (const auto& entry : ModAction::Actions)
             {
                 auto& action = *entry.Owner;
-                bool held = action.keyOwned || action.buttonOwned;
-                for (auto bits = gestures; bits && !held; bits &= bits - 1)
-                    held = target(bits) == entry.ID && action.enabled.load(std::memory_order_relaxed);
-                action.held.store(held, std::memory_order_relaxed);
+                bool controller = entry.ButtonOwned;
+                for (auto bits = gestures; bits && !controller; bits &= bits - 1)
+                    controller = target(bits) == entry.ID && action.enabled.load(std::memory_order_relaxed);
+                const auto sources = static_cast<std::uint8_t>(entry.KeyOwned | (controller << 1));
+                action.sources.store(sources, std::memory_order_relaxed);
+                action.held.store(sources != 0, std::memory_order_relaxed);
             }
         }
         if (!bindings)

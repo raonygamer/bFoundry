@@ -105,4 +105,39 @@ namespace foundry::input
             append(code);
         return false;
     }
+
+    bool ButtonCapture::Update(std::uint32_t device, ButtonMask down, bool cancel, std::chrono::steady_clock::time_point now) noexcept
+    {
+        if (cancel || (connection && device != connection))
+        {
+            chord = 0;
+            cancelled = true;
+        }
+        if (cancelled || invalid)
+            return !down && !cancel;
+        if (!connection)
+        {
+            if (!down)
+                connection = device;
+            return false;
+        }
+        if (!down)
+            return chord != 0;
+        if (!ValidButtons(down))
+        {
+            invalid = true;
+            chord = 0;
+            return false;
+        }
+        if (!chord)
+            began = now;
+        if ((chord & down) == chord)
+            chord = down;
+        if (chord == ButtonBit(1) && now - began >= std::chrono::milliseconds(950))
+        {
+            chord = 0;
+            cancelled = true;
+        }
+        return false;
+    }
 }

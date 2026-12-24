@@ -107,6 +107,12 @@ namespace foundry
             return controls ? &*controls : nullptr;
         }
 
+        /// @return Binding editor and settings for INPUT, if the host provides controls.
+        input::InputMenus* GetInputMenus() noexcept
+        {
+            return inputMenus ? &*inputMenus : nullptr;
+        }
+
         /// Retrieves the controls and labels for commands on options pages.
         ///
         /// @return Borrowed prompt handler, or null without controls.

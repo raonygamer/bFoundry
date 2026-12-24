@@ -68,6 +68,21 @@ namespace foundry::input
         ///
         /// @return Registered actions in load order.
         static std::vector<Binding> GetBindings();
+
+        /// Devices sustaining the same action during the most recent poll.
+        struct Sources
+        {
+            bool Desktop;    ///< Keyboard, mouse or wheel.
+            bool Controller; ///< Buttons or gesture shortcuts.
+        };
+
+        /// @return Active devices from a single poll. A long hold can distinguish changing devices from continuous input.
+        Sources GetSources() const noexcept
+        {
+            const unsigned active = enabled.load(std::memory_order_relaxed) ? sources.load(std::memory_order_relaxed) : 0;
+            return { (active & 1u) != 0, (active & 2u) != 0 };
+        }
+
         /// Reads one assignment for a displayed row.
         ///
         /// @param index Index in GetBindings().
@@ -129,28 +144,29 @@ namespace foundry::input
         /// Runtime assignments are kept with the registry so existing mods keep their object layout.
         struct Registration
         {
-            ModAction* Owner;    ///< Live action, protected by Mutex.
-            KeyChord Keys;       ///< Desktop binding.
-            ButtonMask Buttons;  ///< Controller binding.
-            ButtonMask Defaults; ///< Controller reset value.
-            std::string ID;      ///< Stable manifest ID and action name.
+            ModAction* Owner;         ///< Live action, protected by Mutex.
+            KeyChord Keys;            ///< Desktop binding.
+            ButtonMask Buttons;       ///< Controller binding.
+            ButtonMask Defaults;      ///< Controller reset value.
+            std::string ID;           ///< Stable manifest ID and action name.
+            bool KeyOwned = false;    ///< Preserve single-key ownership until release.
+            bool ButtonOwned = false; ///< Preserve single-button ownership until release.
         };
 
         /// Writes one assignment into the runtime document.
         ///
         /// @param keyboard True for the key, false for the button.
         /// @param registration Live assignment for this action.
-        void Store(bool keyboard, const Registration& registration);
+        void Store(bool keyboard, Registration& registration);
 
-        Settings& settings;               ///< Document saved by the input pages.
-        std::string section;              ///< Input namespace for this mod.
-        std::string id;                   ///< Action within that namespace.
-        Binding original;                 ///< Defaults supplied by the mod.
-        Binding binding;                  ///< Current assignments.
-        std::atomic<bool> enabled = true; ///< Gameplay context chosen by the mod.
-        std::atomic<bool> held = false;   ///< Latest combined input state.
-        bool keyOwned = false;            ///< Keep this key until release.
-        bool buttonOwned = false;         ///< Keep this button until release.
+        Settings& settings;                    ///< Document saved by the input pages.
+        std::string section;                   ///< Input namespace for this mod.
+        std::string id;                        ///< Action within that namespace.
+        Binding original;                      ///< Defaults supplied by the mod.
+        Binding binding;                       ///< Current assignments.
+        std::atomic<bool> enabled = true;      ///< Gameplay context chosen by the mod.
+        std::atomic<bool> held = false;        ///< Latest combined input state.
+        std::atomic<std::uint8_t> sources = 0; ///< Desktop and gamepad ownership published together.
 
         static std::mutex Mutex;                  ///< Serializes registration, input and menu edits.
         static std::vector<Registration> Actions; ///< Live registrations for the runtime's first port.

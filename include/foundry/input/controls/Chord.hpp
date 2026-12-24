@@ -5,6 +5,7 @@
 #include <array>
 #include <bit>
 #include <bitset>
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -109,5 +110,36 @@ namespace foundry::input
         bool overflow = false;  ///< Invalid input must not silently bind a subset.
         bool cancelled = false; ///< Escape was held.
         KeyChord chord;         ///< Combination before the first member was released.
+    };
+
+    /// Captures one physical combination on a single controller, after the initiating press lifts.
+    class FOUNDRY_API ButtonCapture
+    {
+    public:
+        /// @param device Physical connection, zero if disconnected.
+        /// @param down Buttons and gestures currently held.
+        /// @param cancel External cancellation such as Escape.
+        /// @param now Sample time for a long Back press.
+        /// @return Whether capture has ended, including cancellation and invalid combinations.
+        bool Update(std::uint32_t device, ButtonMask down, bool cancel, std::chrono::steady_clock::time_point now) noexcept;
+
+        /// @return Combination being shown, zero when cancelled or invalid.
+        ButtonMask GetButtons() const noexcept
+        {
+            return chord;
+        }
+
+        /// @return Whether the combination is impossible or exceeded the allowed size.
+        bool Invalid() const noexcept
+        {
+            return invalid;
+        }
+
+    private:
+        std::uint32_t connection = 0;                ///< Device that armed this capture.
+        ButtonMask chord = 0;                        ///< Largest accepted combination.
+        bool invalid = false;                        ///< Additional controls invalidated the candidate.
+        bool cancelled = false;                      ///< Wait for release before resuming navigation.
+        std::chrono::steady_clock::time_point began; ///< Beginning of a stand-alone Back press.
     };
 }
