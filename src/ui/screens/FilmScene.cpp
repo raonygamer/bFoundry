@@ -82,7 +82,8 @@ namespace foundry::ui::screens
         {
             return;
         }
-        if (!finished && frontEnd.Input != black::MenuInput::Confirm)
+        const bool confirm = frontEnd.Input == black::MenuInput::Confirm;
+        if (!finished && !confirm)
         {
             return;
         }
@@ -93,6 +94,21 @@ namespace foundry::ui::screens
         if (event.Consumed || !frontEnd.GetRequested().empty() || frontEnd.CallPending)
         {
             handled = finished;
+            return;
+        }
+        // The finale keeps FMVPlayer open while the credits scroll. A
+        // background film ending advances its playlist at 0x1F8CCB. Only
+        // finishing the scroll itself returns the team to the results.
+        if (auto* state = black::FrontEndState::Get(); pageKind == FilmPage::Player && state && state->CreditsActive && !state->CreditsFinished)
+        {
+            if (confirm)
+            {
+                state->CreditsFinished = 1;
+            }
+            else if (Route(frontEnd, true))
+            {
+                finished = false;
+            }
             return;
         }
         // A skip only requests playback shutdown. FmvHasFinished still owns the transition.

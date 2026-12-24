@@ -210,6 +210,15 @@ namespace black
         ///
         /// @note Whether the film loops, FELoopFmv, which the state's enter binds (0x20F3E6).
         std::uint32_t LoopFilm;
+        Padding<4> Unknown214; ///< Unmapped bytes before the credits.
+        /// The campaign credits scroll over a sequence of background films.
+        /// @note Enabled at 0x208A1E and tested by the credits update at 0x208549.
+        std::uint8_t CreditsActive;
+        Padding<7> Unknown219; ///< Alignment and credits start time.
+        /// Completion of the scroll, independent of any one background film.
+        /// @note Set at 0x20859F. The front end emits FmvHasFinished at 0x20F132
+        ///       and the film callback at 0x1F8CB5 returns to the requested page.
+        std::uint8_t CreditsFinished;
 
         FOUNDRY_API static GPointer<void>::Resolved Enter;  ///< Registers the native calls and enters each page group.
         FOUNDRY_API static GPointer<void>::Resolved Update; ///< Advances the player and the active page groups.
@@ -226,6 +235,7 @@ namespace black
     };
 
     static_assert(offsetof(FrontEndState, Films) == 0x4C);
+    static_assert(offsetof(FrontEndState, CreditsActive) == 0x218 && offsetof(FrontEndState, CreditsFinished) == 0x220);
     static_assert(offsetof(FrontEndState, Films) + offsetof(FilmPlayer, State) == 0x1F4);
     static_assert(offsetof(FrontEndState, StartedFilm) == 0x208 && offsetof(FrontEndState, Film) == 0x20C && offsetof(FrontEndState, LoopFilm) == 0x210);
 
