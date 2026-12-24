@@ -187,9 +187,19 @@ namespace black
 
     constinit decltype(MissionScore::Current) MissionScore::Current = { "MissionScore::current", 0x002D12CC };
 
+    /// @note USA indexed by the reserve number at 0x1B56C9.
+    constinit decltype(Inventory::Limits) Inventory::Limits = { "Inventory::limits", 0x00288D04 };
+    /// @note USA ECX carries the inventory, EAX the reserve, ret 4 at 0x1B56E0.
+    constinit decltype(Inventory::AddAmmo) Inventory::AddAmmo = { "Inventory::addAmmo", Stdcall, { { 0x001B56C0 }, "66 8B 54 24 04 66 01 14 41 66 8B 14 45 ? ? ? ? 56 66 8B 34 41" } };
+    /// @note USA EDI carries the inventory, ret 4 at 0x1C9EF9.
+    constinit decltype(Inventory::BeginTake) Inventory::BeginTake = { "Inventory::beginTake", Stdcall, { { 0x001C9DD0 }, "8B 0D ? ? ? ? 8B 81 48 58 00 00 85 C0 53 74 34 0F B6 80 48 01 00 00" } };
+
     constinit decltype(Pickup::Update) Pickup::Update = { "Pickup::update", Stdcall, { { 0x001E4580 }, "55 8B EC 83 E4 F0 83 EC 08 8B 45 08 56 57 50 8B" } };
 
     constinit decltype(PickupManager::Remove) PickupManager::Remove = { "PickupManager::remove", Stdcall, { { 0x001BED90 }, "F6 86 52 01 00 00 08 74 0B A1 ? ? ? ? 8B 48 0C 51 EB 41" } };
+
+    /// @note USA EAX is the manager, ret 0x14 at 0x1E1095.
+    constinit decltype(PickupManager::DropWeapon) PickupManager::DropWeapon = { "PickupManager::dropWeapon", Stdcall, { { 0x001E0EB0 }, "55 8B EC 83 E4 F0 83 EC 14 53 8A 5D 08 56 57 8B F8" } };
 
     constinit decltype(PickupManager::Spawn) PickupManager::Spawn = { "PickupManager::spawn", Stdcall, { { 0x001E1290 }, "55 56 57 8B F0 33 ED E8 ? ? ? ? 8B F8 85 FF" } };
     /// @note Gameplay pickup manager used by the mission object loader.
@@ -790,6 +800,7 @@ namespace black
             &Pickup::Update,
             &PickupManager::Remove,
             &PickupManager::Spawn,
+            &PickupManager::DropWeapon,
             &PickupManager::Current,
             &ProfileManager::Current,
             &ProfileManager::Sign,
@@ -808,6 +819,8 @@ namespace black
             &Character::SetUpPlayer,
             &Inventory::SetSlots,
             &Inventory::CanTake,
+            &Inventory::BeginTake,
+            &Inventory::AddAmmo,
             &Inventory::Take,
             &Loadout::Save,
             &Loadout::SetDefault,
@@ -883,6 +896,7 @@ namespace black
             &ShapeMethods::Box,
             &PhysicsSystem::Current,
             &WeaponDatabase::Current,
+            &Inventory::Limits,
             &MissionObjects::Current,
             &Character::DeathManager,
             &CharacterPool::Current,

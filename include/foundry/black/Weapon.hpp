@@ -174,7 +174,9 @@ namespace black
     /// The weapons the game knows, and the pools their instances and fire modes come from.
     struct WeaponDatabase
     {
-        GPointer<const WeaponTable> Table; ///< Definition table owned by the game.
+        GPointer<const WeaponTable> Table;  ///< Definition table owned by the game.
+        GPointer<WeaponInstance> Instances; ///< Pool of 0x110-byte records indexed by 0x1E2A68.
+        GPointer<std::uint8_t> Occupied;    ///< One byte per pooled weapon cleared by 0x1E2A8F.
 
         /// Guest cell holding the database.
         ///
@@ -282,6 +284,7 @@ namespace black
     static_assert(offsetof(WeaponInstance, Optics) == 0xEC && offsetof(WeaponInstance, Owner) == 0xF0 && offsetof(WeaponInstance, Primary) == 0xF4);
     static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Stage) == 0x102);
     static_assert(offsetof(WeaponInstance, Aiming) == 0x105 && offsetof(WeaponInstance, ScopeReady) == 0x107);
+    static_assert(offsetof(WeaponDatabase, Instances) == 4 && offsetof(WeaponDatabase, Occupied) == 8);
     static_assert(offsetof(WeaponInstance, Suppressed) == 0x108 && offsetof(WeaponInstance, Empty) == 0x10B && sizeof(WeaponInstance) == 0x110);
 
     /// First-person animation response to view movement.

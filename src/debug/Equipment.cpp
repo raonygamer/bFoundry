@@ -246,7 +246,13 @@ namespace foundry::debug
             return true;
         if (!available || !Mission::Levels)
             return false;
-        manager.Models[variant] = Load(manager.Catalog->Equipment[variant].Model);
+        // Held weapons can be in the stage dictionary without a placed pickup. Their
+        // original materials have already been resolved against this stage's textures.
+        const auto model = manager.Catalog->Equipment[variant].Model;
+        if (auto* resources = Current(); resources && Resources::FindModel)
+            manager.Models[variant] = Resources::FindModel(GPointer<Resources>::Of(resources), static_cast<std::uint32_t>(model), static_cast<std::uint32_t>(model >> 32));
+        if (!manager.Models[variant])
+            manager.Models[variant] = Load(model);
         return manager.Models[variant] != nullptr;
     }
 
