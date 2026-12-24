@@ -411,6 +411,7 @@ namespace black
     constinit decltype(Character::TakeDamage) Character::TakeDamage = { "Character::takeDamage", Stdcall, { 0x001E74B0, "55 8B EC 83 E4 F0 83 EC 74 8B 55 14 0F 57 C0 53" } };
     constinit decltype(Character::Die) Character::Die = { "Character::die", Stdcall, { 0x00205C60, "55 8B EC 83 E4 F0 83 EC 24 53 8B 5D 0C 56 8B F0" } };
     constinit decltype(Character::DeathManager) Character::DeathManager = { "Character::deathManager", 0x002D19B0 };
+    constinit decltype(FormationMember::Destination) FormationMember::Destination = { "FormationMember::destination", Stdcall, { 0x001A0050, "55 8B EC 83 E4 F0 81 EC A4 00 00 00 53 8B 5D 08 56" } };
     constinit decltype(AIBrain::Animate) AIBrain::Animate = { "AIBrain::animate", Cdecl, { 0x0017E280, "8A 86 34 02 00 00 83 EC 10 84 C0 0F 84 81 01 00" } };
     constinit decltype(AIBrain::Perceive) AIBrain::Perceive = { "AIBrain::perceive", Stdcall, { 0x001AD440, "55 8B EC 83 E4 F0 83 EC 64 53 56 57 8B 7D 08 8B" } };
     constinit decltype(CharacterPool::Create) CharacterPool::Create = { "CharacterPool::create", Stdcall, { 0x001AF880, "55 8B EC 83 E4 F0 83 EC 68 A1 ? ? ? ? 53 8B 5D 30 56 8B B0 DC 2C 02 00" } };
@@ -790,6 +791,7 @@ namespace black
             &Character::SetPosition,
             &Character::TakeDamage,
             &Character::Die,
+            &FormationMember::Destination,
             &AIBrain::Animate,
             &AIBrain::Perceive,
             &CharacterPool::Create,

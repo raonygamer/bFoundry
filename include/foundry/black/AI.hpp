@@ -81,6 +81,40 @@ namespace black
 
     static_assert(offsetof(SnipingBehaviour, Shot) == 0x88);
 
+    /// Shared destination and leader of a group moving in formation.
+    ///
+    /// @note 0x1A0061 subtracts the leader's position from the first vector.
+    /// When the anchor is the player, 0x1A008F uses the vector at +0x30.
+    struct Formation
+    {
+        Vector4 Target;                 ///< Heading target.
+        GPointer<Character> Leader;     ///< Reference point for the formation's heading.
+        Padding<0x30 - 0x14> Unknown14; ///< Fields before the player target.
+        Vector4 PlayerTarget;           ///< Anchor point used when following the player.
+    };
+
+    /// Per-controller formation assignment rebuilt by 0x18FC10.
+    ///
+    /// @note 0x18FE73 stores the anchor, offset and formation at +0x1ED0,
+    /// +0x1EE0 and +0x1EF0 in the brain. 0x1A176E clears the links.
+    struct FormationMember
+    {
+        GPointer<AIBrain> Brain;        ///< Owning controller.
+        Padding<0x10 - 4> Unknown4;     ///< State read by 0x182480.
+        GPointer<Character> Anchor;     ///< Character the member follows.
+        Padding<0x20 - 0x14> Unknown14; ///< Alignment before the local offset.
+        Vector4 Offset;                 ///< Position relative to the formation's axes.
+        GPointer<Formation> Group;      ///< May outlive an individual anchor.
+
+        /// Calculates a destination in world space for an assigned member.
+        /// @note 0x1A0202 passes the member and output on the stack. 0x1A0130
+        /// returns the output pointer in EAX and pops both arguments.
+        FOUNDRY_API static GFunction<GPointer<Vector4>(GPointer<FormationMember>, GPointer<Vector4>)>::Resolved Destination;
+    };
+
+    static_assert(offsetof(Formation, Leader) == 0x10 && offsetof(Formation, PlayerTarget) == 0x30 && sizeof(Formation) == 0x40);
+    static_assert(offsetof(FormationMember, Anchor) == 0x10 && offsetof(FormationMember, Offset) == 0x20 && offsetof(FormationMember, Group) == 0x30);
+
     /// The AI's brain for one character.
     struct AIBrain
     {
@@ -140,9 +174,11 @@ namespace black
         Padding<0xED0 - 0xCAC> UnknownCAC; ///< Unmapped bytes before States.
         /// Its states, outermost first, Depth of them, by the game's table of 74.
         std::array<std::uint32_t, 8> States;
-        Padding<0x1390 - 0xEF0> UnknownEF0;   ///< Unmapped bytes before Depth.
-        std::uint32_t Depth;                  ///< Number of active entries in States.
-        Padding<0x1F04 - 0x1394> Unknown1394; ///< Unmapped bytes before Index.
+        Padding<0x1390 - 0xEF0> UnknownEF0;                             ///< Unmapped bytes before Depth.
+        std::uint32_t Depth;                                            ///< Number of active entries in States.
+        Padding<0x1EC0 - 0x1394> Unknown1394;                           ///< Unmapped bytes before Member.
+        FormationMember Member;                                         ///< Assignment used by the formation action.
+        Padding<0x1F04 - 0x1EC0 - sizeof(FormationMember)> Unknown1EF4; ///< Unmapped bytes before Index.
         /// Its index in AIManager::Brains.
         std::uint32_t Index;
         Padding<0x1FD0 - 0x1F08> Unknown1F08; ///< Unmapped bytes before Remove.
@@ -184,6 +220,7 @@ namespace black
     static_assert(offsetof(AIBrain, InUse) == 0x88 && offsetof(AIBrain, Body) == 0x8C && offsetof(AIBrain, Kind) == 0x90 && offsetof(AIBrain, Targets) == 0x160);
     static_assert(offsetof(AIBrain, Selected) == 0x280 && offsetof(AIBrain, Bursts) == 0x2D0 && offsetof(AIBrain, SingleShots) == 0x3A0 && offsetof(AIBrain, Rocket) == 0x410 && offsetof(AIBrain, Sniping) == 0x4A0);
     static_assert(offsetof(AIBrain, Behaviour) == 0x648 && offsetof(AIBrain, Trigger) == 0x6DD && offsetof(AIBrain, Type) == 0xCA8 && offsetof(AIBrain, States) == 0xED0);
+    static_assert(offsetof(AIBrain, Member) == 0x1EC0);
     static_assert(offsetof(AIBrain, Depth) == 0x1390 && offsetof(AIBrain, Index) == 0x1F04 && offsetof(AIBrain, Remove) == 0x1FD0 && sizeof(AIBrain) == 0x1FE0);
 
     /// An AI brain's hearing, which the noises it hears reach.
