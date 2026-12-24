@@ -126,9 +126,15 @@ namespace black
 
     constinit decltype(ProjectilePool::FireRocket) ProjectilePool::FireRocket = { "ProjectilePool::fireRocket", Stdcall, { { 0x001E35F0 }, "32 C0 53 0F BE D0 8A 9C 0A 20 37 00 00 84 DB 74" } };
 
+    constinit decltype(ProjectilePool::DetonateGrenade) ProjectilePool::DetonateGrenade = { "ProjectilePool::detonateGrenade", Stdcall, { { 0x001E3680 }, "83 EC 08 53 55 8B 6C 24 14 56 8D 88 00 37 00 00" } };
+
+    constinit decltype(ProjectilePool::RemoveRocket) ProjectilePool::RemoveRocket = { "ProjectilePool::removeRocket", Stdcall, { { 0x001E34C0 }, "83 EC 08 53 55 8B 6C 24 14 8D 88 20 37 00 00 8D 98 80" } };
+
     constinit decltype(Projectile::LaunchRocket) Projectile::LaunchRocket = { "Projectile::launchRocket", Cdecl, { { 0x001DDA70 }, "55 8B EC 83 E4 F0 83 EC 7C 84 DB 57 8B F8 0F 28" } };
 
     constinit decltype(Character::Strike) Character::Strike = { "Character::strike", Stdcall, { { 0x001DFA90 }, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B F9 8B 87 9C" } };
+
+    constinit decltype(Character::QueueBlast) Character::QueueBlast = { "Character::queueBlast", Stdcall, { { 0x001CD310 }, "8B 44 24 1C 8B 54 24 18 53 8B 5C 24 14 56 57 50 8B 44 24 24 52 8B 54 24 20 50 8D B1 E0 01" } };
 
     constinit decltype(Character::Blast) Character::Blast = { "Character::blast", Stdcall, { { 0x001DF830 }, "55 8B EC 83 E4 F0 83 EC 24 53 56 8B 75 1C 57 8B" } };
 
@@ -746,8 +752,11 @@ namespace black
             &ProjectilePool::FireGrenade,
             &ProjectilePool::ThrowGrenade,
             &ProjectilePool::FireRocket,
+            &ProjectilePool::DetonateGrenade,
+            &ProjectilePool::RemoveRocket,
             &Projectile::LaunchRocket,
             &Character::Strike,
+            &Character::QueueBlast,
             &Character::Blast,
             &Character::Impact,
             &Character::Crush,

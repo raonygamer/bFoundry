@@ -35,6 +35,21 @@ namespace black
 
     static_assert(offsetof(CharacterAttachments, Weapon) == 0x0C);
 
+    /// Explosion queued on a character until the shock wave reaches it.
+    struct PendingBlast
+    {
+        std::array<float, 4> Origin; ///< Source copied at 0x1C82F1 or 0x1C8336.
+        float Power;                 ///< Total damage accumulated by 0x1C8349.
+        float Radius;                ///< Range passed back at 0x1CE7FD.
+        std::uint32_t Side;          ///< Source team at 0x1CE7F7.
+        std::uint32_t Kind;          ///< Explosion type at 0x1CE7F4.
+        std::uint8_t Delay;          ///< Frames to impact, decremented at 0x1CE7AC.
+        std::uint8_t Active;         ///< Set by 0x1C82EA and cleared by 0x1CE812.
+        Padding<2> Unknown22;        ///< Unmapped bytes after the pending flag.
+    };
+
+    static_assert(sizeof(PendingBlast) == 0x24 && offsetof(PendingBlast, Active) == 0x21);
+
     /// Player or AI character in the world.
     ///
     /// @note A character, the player's (World::Local) or one the AI runs (AIBrain::Body), which the character's
@@ -58,9 +73,15 @@ namespace black
         /// Applies a close-range strike with the victim in ECX.
         /// @note 0x1ED6C4 supplies the aligned direction as the second argument, the attacker as the fourth. Ret 16.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, GPointer<const std::array<float, 4>>, std::uint32_t, GPointer<Character>)>::Resolved Strike;
+        /// Character vtable entries for scheduling and applying a blast.
+        using BlastFunction = GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, GPointer<const std::array<float, 4>>, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved;
+        /// Schedules a hit with its origin and delay on the character in ECX.
+        /// @note 0x1CD32A locates the queue at 0x1E0. A second hit takes ownership
+        ///       if it exceeds the accumulated power (0x1C8327). Ret 28.
+        FOUNDRY_API static BlastFunction QueueBlast;
         /// Applies blast damage to the character in ECX.
         /// @note 0x1DF95D subtracts the third argument from health. 0x1DF9D0 forwards the second through fifth to the death manager. Ret 28.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, GPointer<const std::array<float, 4>>, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved Blast;
+        FOUNDRY_API static BlastFunction Blast;
         /// Applies a moving object's impact to the character in ECX.
         /// @note 0x1DFC3A reads the moving object, 0x1DFCBE checks the impulse and 0x1DFD4E handles a fatal impact. Ret 16.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, GPointer<void>)>::Resolved Impact;
@@ -96,7 +117,9 @@ namespace black
         CameraMatrix View;
         Padding<0x190 - 0x110> Unknown110;          ///< Unmapped bytes before PreviousPosition.
         std::array<float, 4> PreviousPosition;      ///< Start of the player's trigger sweep (World + 0x1C0 at 0x1F09C7).
-        Padding<0x258 - 0x1A0> Unknown1A0;          ///< Unmapped bytes before Attachments.
+        Padding<0x1E0 - 0x1A0> Unknown1A0;          ///< Unmapped bytes before Explosion.
+        PendingBlast Explosion;                     ///< Delayed character blast passed to the damage handler at 0x1CE80F.
+        Padding<0x258 - 0x204> Unknown204;          ///< Unmapped bytes before Attachments.
         GPointer<CharacterAttachments> Attachments; ///< Models added to the base character.
         Padding<0x278 - 0x25C> Unknown25C;          ///< Unmapped bytes before Carried.
         Inventory Carried;                          ///< Its weapons, the one in hand among them, and their ammunition.
@@ -178,6 +201,7 @@ namespace black
 
     static_assert(offsetof(Character, Controls) == 0x4F0 && offsetof(Character, Fall) == 0x630);
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Collider) == 0xB4 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, PreviousPosition) == 0x190 && offsetof(Character, Attachments) == 0x258);
+    static_assert(offsetof(Character, Explosion) == 0x1E0);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, MeasuredSpeed) == 0x2D8 && offsetof(Character, Rig) == 0x328 && offsetof(Character, Hit) == 0x3AB);

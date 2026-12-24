@@ -50,6 +50,15 @@ namespace black
         ///       0x1E365B and 0x1E365F the two halves of the trail key. Ret 16.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<ProjectilePool>>, InRegister<bjit::guest::Register::EDI, std::uint32_t>, GPointer<const Transform>, GPointer<const Vector4>, std::uint64_t)>::Resolved FireRocket;
 
+        /// Retires a grenade and schedules its blast.
+        /// @note 0x1E368A uses EAX as the pool, 0x1E36B0 finds the projectile passed on the stack.
+        ///       0x1E373F reads its side before 0x1E375E dispatches the explosion. Ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<ProjectilePool>>, GPointer<Projectile>)>::Resolved DetonateGrenade;
+        /// Retires a rocket, optionally scheduling its blast.
+        /// @note 0x1E34C9 uses EAX as the pool. 0x1E34F0 compares with the projectile,
+        ///       0x1E354C tests the detonation flag and 0x1E3561 selects the effect. Ret 12.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<ProjectilePool>>, GPointer<Projectile>, std::uint32_t, std::uint32_t)>::Resolved RemoveRocket;
+
         std::array<Projectile, 32> GrenadePool;     ///< Starts at the base of the pool.
         std::array<Projectile, 16> RocketPool;      ///< Native projectile objects.
         std::array<std::uint32_t, 32> GrenadeSides; ///< Ownership at 0x1DCE9A and 0x1DD040.
