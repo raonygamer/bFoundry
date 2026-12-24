@@ -33,6 +33,10 @@ namespace foundry::debug
         /// @return Whether the running level has its sounds or this does.
         bool Require(std::uint64_t weapon);
 
+        /// @param voice Sound definition assigned to an AI or teammate weapon.
+        /// @return The equipped weapon key for a level or imported voice, or zero if unknown.
+        std::uint64_t GetWeapon(GPointer<const black::GunVoice> voice) const;
+
     private:
         /// A weapon's voices, kept in title memory.
         struct Arsenal

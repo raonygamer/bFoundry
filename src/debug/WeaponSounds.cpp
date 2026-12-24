@@ -114,13 +114,37 @@ namespace foundry::debug
             visit(voice.Silenced);
         }
 
-        /// @param weapon The weapon's ResourceKey.
-        /// @return Whether the running level gives the weapon voices.
-        bool InLevel(std::uint64_t weapon)
+        /// @param weapon Requested weapon.
+        /// @return A voice set on the retail discs. Three player weapons have
+        ///         no third-person table, so borrow the corresponding AI family.
+        std::uint64_t Source(std::uint64_t weapon) noexcept
+        {
+            if (weapon == *ResourceKey::Encode("BG1_GK1"))
+                return *ResourceKey::Encode("BG1_PST");
+            if (weapon == *ResourceKey::Encode("BG1_BNS"))
+                return *ResourceKey::Encode("BG1_M16");
+            if (weapon == *ResourceKey::Encode("BG1_GRL"))
+                return *ResourceKey::Encode("BG1_RPG");
+            return weapon;
+        }
+
+        /// @return Live table for this level. Never retain its addresses across loads.
+        std::span<const GunVoices> Entries() noexcept
         {
             const World* const world = World::Current ? World::Get() : nullptr;
             const GunSoundTable* const table = world ? world->GunSounds.Get() : nullptr;
-            return table && std::ranges::contains(std::span(table->Weapons.Get(), table->Count), weapon, &GunVoices::Weapon);
+            if (!table || !table->Weapons)
+                return {};
+            return { table->Weapons.Get(), table->Count };
+        }
+
+        /// @param weapon Requested weapon.
+        /// @return The local set if the mission has any voices for the weapon.
+        const GunVoices* InLevel(std::uint64_t weapon) noexcept
+        {
+            const auto entries = Entries();
+            const auto match = std::ranges::find(entries, weapon, &GunVoices::Weapon);
+            return match != entries.end() && (match->CommonCount || match->SquadCount) ? &*match : nullptr;
         }
     }
 
@@ -148,6 +172,12 @@ namespace foundry::debug
 
     GPointer<GunVoice> WeaponSounds::Voice(std::uint64_t weapon, std::int32_t type, std::int32_t shooter) const
     {
+        // The native lookup at 0x13D57E can fail for a gun carried only by
+        // named squad members. Its samples work for other soldiers too.
+        if (const auto* entry = InLevel(weapon); entry && entry->Squad && entry->SquadCount)
+        {
+            return entry->Squad + static_cast<std::ptrdiff_t>(static_cast<std::uint32_t>(shooter) % entry->SquadCount);
+        }
         const std::shared_lock lock(guard);
         const auto found = arsenals.find(weapon);
         if (found == arsenals.end())
@@ -169,6 +199,38 @@ namespace foundry::debug
         // A weapon only the squad fires has no common voice: an enemy takes one of the squad's.
         const auto& voices = arsenal.Common.empty() ? arsenal.Squad : arsenal.Common;
         return voices[static_cast<std::uint32_t>(shooter) % voices.size()];
+    }
+
+    std::uint64_t WeaponSounds::GetWeapon(GPointer<const GunVoice> voice) const
+    {
+        if (!voice)
+            return 0;
+        const auto contains = [voice](GPointer<GunVoice> first, std::uint32_t count)
+        {
+            if (!first || voice.GetAddress() < first.GetAddress())
+                return false;
+            const auto offset = voice.GetAddress() - first.GetAddress();
+            return offset % sizeof(GunVoice) == 0 && offset / sizeof(GunVoice) < count;
+        };
+        for (const auto& entry : Entries())
+        {
+            if (contains(entry.Common, entry.CommonCount) || contains(entry.Squad, entry.SquadCount))
+                return entry.Weapon;
+        }
+
+        // An imported definition has a stable address of its own even when
+        // several weapons share the same sample. Match by voice, not sample.
+        const auto matches = [voice](GPointer<GunVoice> candidate)
+        {
+            return candidate.GetAddress() == voice.GetAddress();
+        };
+        const std::shared_lock lock(guard);
+        for (const auto& [weapon, arsenal] : arsenals)
+        {
+            if (std::ranges::any_of(arsenal.Common, matches) || std::ranges::any_of(arsenal.Squad, matches))
+                return weapon;
+        }
+        return 0;
     }
 
     GPointer<SoundSample> WeaponSounds::Sample(std::uint64_t key) const
@@ -312,11 +374,12 @@ namespace foundry::debug
         {
             return false;
         }
+        const auto source = Source(weapon);
         for (std::size_t index = 0; index < Mission::Count; ++index)
         {
             const auto level = Mission::Levels.Get()[index];
             Arsenal arsenal;
-            if (!Copy(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/StLevel.bin", level)), weapon, arsenal))
+            if (!Copy(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/StLevel.bin", level)), source, arsenal))
             {
                 continue;
             }

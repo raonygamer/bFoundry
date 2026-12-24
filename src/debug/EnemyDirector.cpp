@@ -9,10 +9,12 @@
 #include <foundry/black/Weapon.hpp>
 #include <foundry/debug/CharacterPlacement.hpp>
 #include <foundry/debug/FreeCamera.hpp>
+#include <foundry/debug/MissionTools.hpp>
 #include <foundry/debug/PlayerDirector.hpp>
 
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
+#include <foundry/Runtime.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -573,8 +575,17 @@ namespace foundry::debug
         {
             return false;
         }
+        // A pickup or another character can put a model in the level without
+        // its shooting sounds. Resolve both before the instance binds its slot.
+        GetRuntime().GetMissionTools().GetWeapons().Require(definition->Name);
         if (held->ID == weapon)
         {
+            if (held->Primary && black::WeaponSound::Bind)
+            {
+                const auto sound = held->Primary->Sound;
+                if (sound && sound->Claimed && !sound->Definition)
+                    black::WeaponSound::Bind(0, sound, definition->Name, found->Type);
+            }
             return true;
         }
         // As the game's swap (0x1E88B9): the model first, which shows whether the level has
