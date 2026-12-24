@@ -207,7 +207,9 @@ namespace black
     {
         /// The weapon's number, as the trigger profiles list them.
         std::uint8_t ID;
-        Padding<0xD8 - 0x1> Unknown1; ///< Unmapped bytes before State.
+        Padding<0x10 - 0x1> Unknown1;   ///< Unmapped bytes before Aim.
+        Vector4 Aim;                    ///< Target the AI writes for the barrel.
+        Padding<0xD8 - 0x20> Unknown20; ///< Weapon transforms and other state.
         /// 1 while the weapon is ready to fire.
         std::uint32_t State;
         /// Remaining game time before another fire update can succeed.
@@ -264,7 +266,7 @@ namespace black
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<WeaponInstance>>, InRegister<bjit::guest::Register::ECX, std::uint32_t>)>::Resolved SetRounds;
     };
 
-    static_assert(offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC && offsetof(WeaponInstance, FiringTime) == 0xE0);
+    static_assert(offsetof(WeaponInstance, Aim) == 0x10 && offsetof(WeaponInstance, State) == 0xD8 && offsetof(WeaponInstance, Wait) == 0xDC && offsetof(WeaponInstance, FiringTime) == 0xE0);
     static_assert(offsetof(WeaponInstance, SpreadScale) == 0xE4 && offsetof(WeaponInstance, Definition) == 0xE8);
     static_assert(offsetof(WeaponInstance, Optics) == 0xEC && offsetof(WeaponInstance, Owner) == 0xF0 && offsetof(WeaponInstance, Primary) == 0xF4);
     static_assert(offsetof(WeaponInstance, Secondary) == 0xF8 && offsetof(WeaponInstance, Stage) == 0x102);

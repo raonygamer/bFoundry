@@ -30,6 +30,22 @@ namespace black
         std::int32_t Muzzle;    ///< Negative when the model has no muzzle attachment.
     };
 
+    /// Hit form of the animation request sent by the character damage handlers.
+    ///
+    /// @note 0x1E7AC9 builds request 5, 0x17F3FA reads its fields for slot +0x24 on Bones.
+    struct AnimationRequest
+    {
+        static constexpr std::uint32_t Hit = 5; ///< Select the hit reaction.
+        std::uint32_t Kind;                     ///< Operation in the table at 0x17F604.
+        std::uint32_t Clip;                     ///< Reaction selector, 0x29 to 0x2B at 0x1E7AD1 and 0x1DFC14.
+        float Strength;                         ///< Scaled hit intensity or zero (0x1E7B07).
+        std::uint32_t Part;                     ///< Struck body region.
+        std::uint8_t Back;                      ///< Direction flag at 0x1E7AE3.
+        Padding<0x20 - 0x11> Unknown11;         ///< Remaining request storage.
+    };
+
+    static_assert(offsetof(AnimationRequest, Back) == 0x10 && sizeof(AnimationRequest) == 0x20);
+
     /// The weapon attachments of a character.
     /// @note USA 0x16B2F6 reads the player's rig at World+0x358, checks the bone at 0x16B2FF
     /// and takes the muzzle's world matrix from the frame at 0x16B30C.
@@ -39,6 +55,10 @@ namespace black
         GPointer<const WeaponFrame> Muzzle; ///< Animated muzzle frame.
         Padding<8> Unknown48;               ///< Remaining attachments.
         GPointer<const WeaponBones> Bones;  ///< Model's attachment mapping.
+
+        /// Submits a character animation request.
+        /// @note (rig in ECX, request in EAX) at 0x1E765D and 0x1E7B0D, plain ret.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<WeaponRig>>, InRegister<bjit::guest::Register::EAX, GPointer<AnimationRequest>>)>::Resolved Request;
     };
 
     /// One of BLACK's attached particle effects.

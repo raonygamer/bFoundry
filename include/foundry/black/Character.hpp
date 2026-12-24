@@ -97,7 +97,9 @@ namespace black
         GPointer<CharacterAttachments> Attachments; ///< Models added to the base character.
         Padding<0x278 - 0x25C> Unknown25C;          ///< Unmapped bytes before Carried.
         Inventory Carried;                          ///< Its weapons, the one in hand among them, and their ammunition.
-        Padding<0x2F0 - 0x2C0> Unknown2C0;          ///< Unmapped bytes before Health.
+        Padding<0x2D8 - 0x2C0> Unknown2C0;          ///< Unmapped bytes before MeasuredSpeed.
+        float MeasuredSpeed;                        ///< Speed checked during gait selection at 0x17E353 and 0x17FFC1.
+        Padding<0x2F0 - 0x2DC> Unknown2DC;          ///< Unmapped bytes before Health.
         /// What it has left before it dies: 100 for a new character the AI runs, which the AI's spawn sets once it
         /// made the character (0x1AF98E); the player's is the health fraction times 1200 on Easy and Normal, 750 on
         /// Hard and Black Ops (0x13F10).
@@ -105,7 +107,7 @@ namespace black
         Padding<0x324 - 0x2F4> Unknown2F4; ///< Unmapped bytes before Brain.
         /// The AI's, for a character it runs.
         GPointer<AIBrain> Brain;
-        GPointer<const WeaponRig> Rig; ///< Animated attachments read at 0x176C50 and 0x16B2F6.
+        GPointer<WeaponRig> Rig; ///< Animated attachments read at 0x176C50 and 0x16B2F6.
         /// Set while the player asks to fire.
         std::uint32_t FireRequest;
         Padding<0x378 - 0x330> Unknown330; ///< Unmapped bytes before TargetID.
@@ -123,7 +125,9 @@ namespace black
         std::uint8_t Crouch;                                         ///< Current crouching stance.
         Padding<5> Unknown3A2;                                       ///< Appearance flags.
         std::uint8_t Kinematic;                                      ///< Character controller drives placement (0x1CCBB0).
-        Padding<0x3C0 - 0x3A8> Unknown3A8;                           ///< Unmapped bytes before Checkpoint.
+        Padding<3> Unknown3A8;                                       ///< Unmapped bytes before Hit.
+        std::uint8_t Hit;                                            ///< Set by the damage handler at 0x1E74CF.
+        Padding<0x3C0 - 0x3AC> Unknown3AC;                           ///< Unmapped bytes before Checkpoint.
         Loadout Checkpoint;                                          ///< What the player's next respawn starts with.
         Padding<0x4F0 - 0x418> Unknown418;                           ///< Unmapped bytes before Controls.
         LookController Controls;                                     ///< Player controller at World + 0x520.
@@ -173,5 +177,6 @@ namespace black
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, PreviousPosition) == 0x190 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
+    static_assert(offsetof(Character, MeasuredSpeed) == 0x2D8 && offsetof(Character, Rig) == 0x328 && offsetof(Character, Hit) == 0x3AB);
     static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, Group) == 0x39C && offsetof(Character, Crouch) == 0x3A1 && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
 }

@@ -20,6 +20,7 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
+#include <foundry/black/Muzzle.hpp>
 #include <foundry/black/Physics.hpp>
 #include <foundry/black/ProcessHeap.hpp>
 #include <foundry/black/Profile.hpp>
@@ -152,6 +153,8 @@ namespace black
     constinit decltype(AreaTrigger::Test) AreaTrigger::Test = { "AreaTrigger::test", Stdcall, { { 0x001C9370 }, "53 8B 5C 24 08 56 8B F1 8B C6 E8 F1 FE FF FF 84 C0" } };
 
     constinit decltype(Game::ResumeStreaming) Game::ResumeStreaming = { "Game::resumeStreaming", Stdcall, { { 0x001BE8F0 }, "A1 ? ? ? ? 8A 88 C9 10 02 00 84 C9 74 0A C7 80 8C 10 02 00 02 00 00 00 C3" } };
+
+    constinit decltype(WeaponRig::Request) WeaponRig::Request = { "WeaponRig::request", Cdecl, { { 0x0017F270 }, "83 EC 10 56 8B F1 8B 4E 54 C6 44 24 04 00 8B 51" } };
 
     constinit decltype(Objective::Advance) Objective::Advance = { "Objective::advance", Cdecl, { { 0x001BA430 }, "83 EC 10 57 8B F8 8B 46 08 85 C0 0F 84 3A 01 00" } };
 
@@ -738,6 +741,7 @@ namespace black
             &AreaTrigger::Crosses,
             &AreaTrigger::Test,
             &Game::ResumeStreaming,
+            &WeaponRig::Request,
             &Objective::Advance,
             &ObjectiveAction::Trigger,
             &MissionScore::Current,

@@ -90,20 +90,24 @@ namespace black
         static constexpr std::uint32_t FirstSquad = 0x1D;
         static constexpr std::uint32_t FirstEnemy = 0x24; ///< First character type in the enemy range.
 
-        Padding<0x10> Unknown0;         ///< Controller header.
-        std::array<float, 4> Angles;    ///< Body, torso, aim yaw and pitch in degrees.
-        float Speed;                    ///< Displacement rate used for gait selection at 0x17FC50.
-        Padding<0x40 - 0x24> Unknown24; ///< Movement flags.
-        std::uint8_t Crouch;            ///< Lower stance.
-        std::uint8_t Fire;              ///< Primary trigger.
-        Padding<8> Unknown42;           ///< Additional actions.
-        std::uint8_t Locomotion;        ///< Selects moving animations at 0x17FDF0.
-        std::uint8_t Melee;             ///< Close attack.
-        Padding<0x60 - 0x4C> Unknown4C; ///< Controller actions.
-        Vector4 Move;                   ///< Physical direction.
-        Vector4 Direction;              ///< Locomotion direction.
-        Padding<4> Unknown80;           ///< Gait data.
-        float Rate;                     ///< Animation speed.
+        Padding<0x10> Unknown0;                ///< Controller header.
+        std::array<float, 4> Angles;           ///< Body, torso, aim yaw and pitch in degrees.
+        float Speed;                           ///< Displacement rate used for gait selection at 0x17FC50.
+        Padding<0x40 - 0x24> Unknown24;        ///< Movement flags.
+        std::uint8_t Crouch;                   ///< Lower stance.
+        std::uint8_t Fire;                     ///< Primary trigger.
+        std::array<std::uint8_t, 2> Secondary; ///< Additional fire requests.
+        std::uint8_t Reload;                   ///< Empty primary magazine at 0x1A1114.
+        std::uint8_t Action45;                 ///< Additional controller request cleared alongside Reload.
+        Padding<4> Unknown46;                  ///< Additional movement actions.
+        std::uint8_t Locomotion;               ///< Selects moving animations at 0x17FDF0.
+        std::uint8_t Melee;                    ///< Close attack.
+        std::uint8_t Throw;                    ///< Grenade request.
+        Padding<0x60 - 0x4D> Unknown4D;        ///< Controller actions.
+        Vector4 Move;                          ///< Physical direction.
+        Vector4 Direction;                     ///< Locomotion direction.
+        Padding<4> Unknown80;                  ///< Gait data.
+        float Rate;                            ///< Animation speed.
         /// Selects animations with ESI pointing to the character reference (0x17E280, plain ret).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<GPointer<Character>>>)>::Resolved Animate;
         /// Updates the selected target from the squad table (0x1AD440, ret 4).
@@ -233,5 +237,6 @@ namespace black
     };
 
     static_assert(offsetof(AIManager, SpawnContext) == 0xFA4 && offsetof(AIManager, Brains) == 0x2B00 && offsetof(AIManager, Free) == 0x22CDC);
+    static_assert(offsetof(AIBrain, Reload) == 0x44 && offsetof(AIBrain, Locomotion) == 0x4A && offsetof(AIBrain, Melee) == 0x4B && offsetof(AIBrain, Throw) == 0x4C);
     static_assert(offsetof(AIBrain, Angles) == 0x10 && offsetof(AIBrain, Rate) == 0x84 && offsetof(AIManager, Squad) == 0x22974 && offsetof(AIManager, Behaviours) == 0x22CC4);
 }
