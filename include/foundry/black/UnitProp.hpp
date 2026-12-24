@@ -18,7 +18,7 @@ namespace black
         std::uint8_t Flags;             ///< Scripted among others.
         Padding<0xC8 - 0x5B> Unknown5B; ///< Physics and effects.
         std::uint32_t Chain;            ///< Nonzero for a part the unit keeps a table of (0x1C7359).
-        Padding<0xCE - 0xCC> UnknownCC; ///< Unmapped bytes before States.
+        std::int16_t Next;              ///< Next damage state, -1 for destruction.
         std::uint8_t States;            ///< How many states follow, more than one for a compound prop (0x1C7405).
         Padding<0xD0 - 0xCF> UnknownCF; ///< Alignment.
 
@@ -62,7 +62,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(PropPart, Flags) == 0x5A && offsetof(PropPart, Chain) == 0xC8 && offsetof(PropPart, States) == 0xCE && sizeof(PropPart) == 0xD0);
+    static_assert(offsetof(PropPart, Flags) == 0x5A && offsetof(PropPart, Chain) == 0xC8 && offsetof(PropPart, Next) == 0xCC && offsetof(PropPart, States) == 0xCE && sizeof(PropPart) == 0xD0);
     static_assert(offsetof(PropModel, Parts) == 0x48 && offsetof(PropModel, Parents) == 0x64 && offsetof(PropModel, ComponentCount) == 0x69);
 
     /// @note Both activation loops at 0x1EB4BC dispatch through these slots.
@@ -108,6 +108,8 @@ namespace black
         float Health;                      ///< Remaining durability.
         std::int32_t State;                ///< Damage state or -1 once destroyed (0x1E8C50).
         Padding<0x1D0 - 0x1A8> Unknown1A8; ///< State flags.
+        /// Damages the compact prop in ESI. 0x1E8C9D subtracts the damage, ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<CompactProp>>, float)>::Resolved Damage;
         /// Changes state, optionally to destruction (EAX object, destruction flag and zero, 0x1E3DB0).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CompactProp>>, std::uint32_t, std::uint32_t)>::Resolved Change;
 
@@ -138,6 +140,9 @@ namespace black
         Padding<0x1F5 - 0x1A4> Unknown1A4; ///< Component metadata.
         std::uint8_t Count;                ///< Table length.
         Padding<0x200 - 0x1F6> Unknown1F6; ///< Trailing flags.
+        /// Damages one component of the compound prop in EAX.
+        /// @note 0x1E5074 indexes the damage table by the first argument. Part, damage and flags, ret 12.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CompoundProp>>, std::uint32_t, float, std::uint32_t)>::Resolved Damage;
         /// Changes the indexed component (EAX object, part and destruction flag, 0x1E4B80).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CompoundProp>>, std::uint32_t, std::uint32_t)>::Resolved Change;
 

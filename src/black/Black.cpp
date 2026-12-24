@@ -2,6 +2,7 @@
 #include <foundry/black/Equipment.hpp>
 #include <foundry/black/Objective.hpp>
 #include <foundry/black/PickupManager.hpp>
+#include <foundry/black/ProjectilePool.hpp>
 #include <foundry/black/SceneEffects.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
@@ -114,6 +115,28 @@ namespace black
     constinit decltype(WeaponDatabase::NoiseClasses) WeaponDatabase::NoiseClasses = { "WeaponDatabase::noiseClasses", 0x002D680C };
 
     constinit decltype(Character::Submit) Character::Submit = { "Character::submit", Stdcall, { { 0x001C6150 }, "55 8B EC 83 E4 F0 51 53 56 57 8B F9 8B 87 20 03" } };
+
+    constinit decltype(ProjectilePool::Current) ProjectilePool::Current = { "ProjectilePool::current", 0x002D1998 };
+
+    constinit decltype(ProjectilePool::FireGrenade) ProjectilePool::FireGrenade = { "ProjectilePool::fireGrenade", Stdcall, { { 0x001DCE60 }, "55 8B EC 83 E4 F0 83 EC 18 53 8B 5D 10 56 32 C0" } };
+
+    constinit decltype(ProjectilePool::ThrowGrenade) ProjectilePool::ThrowGrenade = { "ProjectilePool::throwGrenade", Stdcall, { { 0x001DD000 }, "55 8B EC 83 E4 F0 83 EC 18 53 8A 5D 14 56 32 C0" } };
+
+    constinit decltype(ProjectilePool::FireRocket) ProjectilePool::FireRocket = { "ProjectilePool::fireRocket", Stdcall, { { 0x001E35F0 }, "32 C0 53 0F BE D0 8A 9C 0A 20 37 00 00 84 DB 74" } };
+
+    constinit decltype(Projectile::LaunchRocket) Projectile::LaunchRocket = { "Projectile::launchRocket", Cdecl, { { 0x001DDA70 }, "55 8B EC 83 E4 F0 83 EC 7C 84 DB 57 8B F8 0F 28" } };
+
+    constinit decltype(Character::Strike) Character::Strike = { "Character::strike", Stdcall, { { 0x001DFA90 }, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B F9 8B 87 9C" } };
+
+    constinit decltype(Character::Blast) Character::Blast = { "Character::blast", Stdcall, { { 0x001DF830 }, "55 8B EC 83 E4 F0 83 EC 24 53 56 8B 75 1C 57 8B" } };
+
+    constinit decltype(Character::Impact) Character::Impact = { "Character::impact", Stdcall, { { 0x001DFC30 }, "55 8B EC 83 E4 F0 83 EC 14 53 8B 5D 14 8B 83 B4" } };
+
+    constinit decltype(Character::Crush) Character::Crush = { "Character::crush", Stdcall, { { 0x001D6000 }, "F3 0F 10 05 ? ? ? ? 0F 2F 44 24 04 77 6F 8B 82 84 03 00 00 85 C0 75 65 8B 82 24 03 00 00" } };
+
+    constinit decltype(CompactProp::Damage) CompactProp::Damage = { "CompactProp::damage", Stdcall, { { 0x001E8C50 }, "83 EC 08 8B 86 A4 01 00 00 83 F8 FF 89 44 24 04" } };
+
+    constinit decltype(CompoundProp::Damage) CompoundProp::Damage = { "CompoundProp::damage", Stdcall, { { 0x001E5070 }, "83 EC 14 53 8B 5C 24 1C 56 8B F0 8B 8E A0 01 00" } };
 
     constinit decltype(Objective::Advance) Objective::Advance = { "Objective::advance", Cdecl, { { 0x001BA430 }, "83 EC 10 57 8B F8 8B 46 08 85 C0 0F 84 3A 01 00" } };
 
@@ -682,6 +705,17 @@ namespace black
             &WeaponDatabase::NoiseWeapons,
             &WeaponDatabase::NoiseClasses,
             &Character::Submit,
+            &ProjectilePool::Current,
+            &ProjectilePool::FireGrenade,
+            &ProjectilePool::ThrowGrenade,
+            &ProjectilePool::FireRocket,
+            &Projectile::LaunchRocket,
+            &Character::Strike,
+            &Character::Blast,
+            &Character::Impact,
+            &Character::Crush,
+            &CompactProp::Damage,
+            &CompoundProp::Damage,
             &Objective::Advance,
             &ObjectiveAction::Trigger,
             &MissionScore::Current,

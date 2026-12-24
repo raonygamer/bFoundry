@@ -54,6 +54,18 @@ namespace black
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t)>::Resolved Submit;
         /// Applies a shot to a victim in ECX. The shooter is the sixth argument (0x1E7714, ret 0x1C).
         FOUNDRY_API static GFunction<std::uint32_t(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, std::uint32_t, std::uint32_t, GPointer<Character>, std::uint32_t)>::Resolved TakeDamage;
+        /// Applies a close-range strike with the victim in ECX.
+        /// @note 0x1ED6C4 supplies the aligned direction as the second argument, the attacker as the fourth. Ret 16.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, GPointer<const std::array<float, 4>>, std::uint32_t, GPointer<Character>)>::Resolved Strike;
+        /// Applies blast damage to the character in ECX.
+        /// @note 0x1DF95D subtracts the third argument from health. 0x1DF9D0 forwards the second through fifth to the death manager. Ret 28.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, GPointer<const std::array<float, 4>>, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved Blast;
+        /// Applies a moving object's impact to the character in ECX.
+        /// @note 0x1DFC3A reads the moving object, 0x1DFCBE checks the impulse and 0x1DFD4E handles a fatal impact. Ret 16.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, GPointer<void>)>::Resolved Impact;
+        /// Handles crushing by a moving object.
+        /// @note EDX is the victim, EDI the object. 0x1D6008 tests the impulse, ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDX, GPointer<Character>>, InRegister<bjit::guest::Register::EDI, GPointer<void>>, float)>::Resolved Crush;
         /// Starts a native death with the noise class in EAX, manager, victim, hit part, aligned direction, damage and attacker (0x205C60, ret 0x18).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, std::uint32_t>, GPointer<void>, GPointer<Character>, std::uint32_t, GPointer<const std::array<float, 4>>, float, GPointer<Character>)>::Resolved Die;
         /// Death manager used by the damage handler at 0x1E74B0.
