@@ -32,7 +32,11 @@ namespace black
     ///       0x1C61B7 and stores it in the character's queued skin batches.
     struct AnimationPalette
     {
-        Padding<0x50> Unknown0;            ///< Animation controls.
+        Padding<0x14> Unknown0;            ///< Animation controls.
+        float Cursor;                      ///< Current frame before sampling, advanced at USA 0x97CC3.
+        float Sampled;                     ///< Frame last evaluated at USA 0x97EF1. May span several loops.
+        float Frames;                      ///< Source clip length compared at USA 0x97E3C.
+        Padding<0x50 - 0x20> Unknown20;    ///< Animation controls.
         GPointer<MuzzleTransform> Current; ///< Current model-space matrices.
         GPointer<MuzzleTransform> First;   ///< Start of the two alternating buffers.
         Padding<0x5E - 0x58> Unknown58;    ///< Animation bookkeeping.
@@ -64,6 +68,8 @@ namespace black
         static constexpr unsigned RightShoulder = 12; ///< Root of the right upper arm.
         static constexpr unsigned RightElbow = 13;    ///< Right forearm joint.
         static constexpr unsigned RightWrist = 14;    ///< Right hand joint.
+        static constexpr unsigned Neck = 15;          ///< Torso to head joint.
+        static constexpr unsigned Head = 16;          ///< Head joint above the shoulder line.
 
         Padding<0x34> Unknown0; ///< Model resources.
         /// Maps the skin's joint order into AnimationPalette::Current (0x17DB6A, 0x1C61CE).
@@ -71,6 +77,31 @@ namespace black
         std::int32_t Weapon;            ///< Locator zero in the character effect update at 0x176C59.
         Padding<0x4C - 0x3C> Unknown3C; ///< Other attachments.
         std::int32_t Muzzle;            ///< Negative when the model has no muzzle attachment.
+
+        /// First-person palms in the animation palette.
+        struct Wrists
+        {
+            unsigned Support; ///< Wrist_lft, after the left twist where present.
+            unsigned Trigger; ///< Wrist_rt, before the weapon and fingers.
+        };
+
+        /// @param count Number of animation matrices.
+        /// @return Both palms for the retail first-person skeletons, or nothing for a different hierarchy.
+        /// @note The Magnum's cylinder precedes the arms. The belt-fed rig omits Joint_wrist_twist.
+        std::optional<Wrists> FirstPersonWrists(std::int16_t count) const noexcept
+        {
+            if (!Joints || count < 40 || count > 47)
+                return std::nullopt;
+            if (count == 47 && Joints[3] == 7 && Joints[4] == 11 && Joints[13] == 17)
+                return Wrists{ 17, 19 };
+            if (Joints[3] != 3 || Joints[4] != 5)
+                return std::nullopt;
+            if (Joints[5] == 7 && Joints[23] == 8)
+                return Wrists{ 7, 8 };
+            if (Joints[6] == 7 && Joints[24] == 9)
+                return Wrists{ 7, 9 };
+            return std::nullopt;
+        }
     };
 
     /// Requests for character animations, including weapons and hit reactions.
@@ -129,6 +160,7 @@ namespace black
     };
 
     static_assert(sizeof(MuzzleTransform) == 0x40 && offsetof(WeaponFrame, Local) == 0 && offsetof(WeaponFrame, World) == 0x40);
+    static_assert(offsetof(AnimationPalette, Cursor) == 0x14 && offsetof(AnimationPalette, Sampled) == 0x18 && offsetof(AnimationPalette, Frames) == 0x1C);
     static_assert(offsetof(AnimationPalette, Current) == 0x50 && offsetof(AnimationPalette, First) == 0x54 && offsetof(AnimationPalette, Count) == 0x5E);
     static_assert(offsetof(WeaponRig, Owner) == 0);
     static_assert(offsetof(WeaponBones, Joints) == 0x34 && offsetof(WeaponRig, Palette) == 0x54);
