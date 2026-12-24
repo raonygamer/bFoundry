@@ -36,6 +36,8 @@ namespace black
     {
         Padding<0x6E0> Unknown0;      ///< Weapon resources.
         std::array<Bullet, 16> Shots; ///< Fixed slot array.
+        /// Advances the native bullet pools by the current world step (ret 4).
+        FOUNDRY_API static GFunction<void(GPointer<BulletPool>)>::Resolved Update;
         /// Creates one travelling pellet. ECX is an aligned origin, EDX the manager, AL indicates success (ret 0x14).
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<const Vector4>>, InRegister<bjit::guest::Register::EDX, GPointer<BulletPool>>, GPointer<FireMode>, GPointer<const Vector4>, float, float, std::uint32_t)>::Resolved Spawn;
     };

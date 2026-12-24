@@ -419,6 +419,8 @@ namespace black
     constinit decltype(CharacterPool::Release) CharacterPool::Release = { "CharacterPool::release", Stdcall, { 0x001DA1A0, "A1 ? ? ? ? 53 55 8B 6C 24 10 56 57 50 8B DD" } };
     constinit decltype(CharacterSpawn::Spawn) CharacterSpawn::Spawn = { "CharacterSpawn::spawn", Cdecl, { 0x001B3030, "8B 46 44 8B 56 40 0F B6 4E 14 53 8B 5E 10 57 8B" } };
     constinit decltype(Bullet::Step) Bullet::Step = { "Bullet::step", Stdcall, { 0x001E26E0, "55 8B EC 83 E4 F0 83 EC 64 53 56 8B F0 8A 86 88 00 00 00" } };
+    /// @note Called by the world at 0x1F1222. Reads the world delta at +0x1C, then steps 36 shots at +0x20 and 16 at +0x6E0.
+    constinit decltype(BulletPool::Update) BulletPool::Update = { "BulletPool::update", Stdcall, { 0x001E28C0, "A1 ? ? ? ? F3 0F 10 40 1C 53 55 8B 6C 24 0C 56 F3 0F 11 44 24 10" } };
     constinit decltype(BulletPool::Spawn) BulletPool::Spawn = { "BulletPool::spawn", Stdcall, { 0x001DB7B0, "55 8B EC 83 E4 F0 83 EC 0C 56 8B F2 33 C0 81 C6 E0 06 00 00" } };
     constinit decltype(CompactProp::Change) CompactProp::Change = { "CompactProp::change", Stdcall, { 0x001E3DB0, "53 55 56 8B F0 8B 86 A4 01 00 00 83 F8 FF 74 13" } };
     constinit decltype(CompoundProp::Change) CompoundProp::Change = { "CompoundProp::change", Stdcall, { 0x001E4B80, "8B 4C 24 04 53 55 56 57 8B F0 8B 86 A0 01 00 00" } };
@@ -799,6 +801,7 @@ namespace black
             &CharacterPool::Release,
             &CharacterSpawn::Spawn,
             &Bullet::Step,
+            &BulletPool::Update,
             &BulletPool::Spawn,
             &CompactProp::Change,
             &CompoundProp::Change,
