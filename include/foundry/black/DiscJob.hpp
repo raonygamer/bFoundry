@@ -14,6 +14,29 @@ namespace black
 {
     using foundry::Padding;
 
+    /// RenderWare's file slot, shared by the bank loader and its worker at 0xD04E0.
+    /// @note Distinct from the streaming job table. Eleven slots of 0x160 bytes start
+    ///       at the array passed to 0xD1710. Read setup is at 0xC57C0.
+    struct WaveFile
+    {
+        static constexpr std::uint32_t Read = 2;  ///< Worker operation dispatched to 0xCC5AE.
+        static constexpr std::uint32_t Ready = 1; ///< Completed operation in the polling method (0xC2160).
+        Padding<0x20> Unknown0;                   ///< Methods, size and current position.
+        std::uint32_t State;                      ///< Completion state observed by the bank loader.
+        Padding<4> Unknown24;                     ///< Last error.
+        std::uint32_t Asynchronous;               ///< Nonzero for reads served by the worker.
+        Padding<0x38 - 0x2C> Unknown2C;           ///< File handle and open mode.
+        std::uint32_t Remaining;                  ///< Bytes requested, decremented by the worker in 128 KiB steps.
+        GPointer<std::byte> Destination;          ///< Cursor advanced by the actual number of bytes read.
+        Padding<0x140 - 0x40> Unknown40;          ///< Other operation parameters.
+        std::uint32_t Operation;                  ///< Command observed by 0xC1DD4. Zero when the final read has completed.
+        Padding<0x160 - 0x144> Unknown144;        ///< Cancellation flag and service information.
+    };
+
+    static_assert(offsetof(WaveFile, State) == 0x20 && offsetof(WaveFile, Asynchronous) == 0x28);
+    static_assert(offsetof(WaveFile, Remaining) == 0x38 && offsetof(WaveFile, Destination) == 0x3C);
+    static_assert(offsetof(WaveFile, Operation) == 0x140 && sizeof(WaveFile) == 0x160);
+
     /// A job in the disc thread's table, at [0x2D45D8] + 0x13C for each job. The disc thread's runner (0x1FBBB0)
     /// finds a pending flag set, then reads the job.
     struct DiscJob

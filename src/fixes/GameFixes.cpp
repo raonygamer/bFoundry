@@ -1,5 +1,6 @@
 #include <foundry/fixes/GameFixes.hpp>
 
+#include <foundry/fixes/BankReads.hpp>
 #include <foundry/fixes/DiscJobs.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/FrontEnd.hpp>
@@ -19,6 +20,7 @@ namespace foundry::fixes
         films(machine),
         hooks(machine)
     {
+        OrderBankReads(hooks);
         PostDiscJobsInOrder(hooks);
         ServiceStreamsInTurn(hooks);
         RunDiscJobsBackToBack(hooks);

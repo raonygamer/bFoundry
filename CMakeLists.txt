@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.349 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.350 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -165,6 +165,7 @@ add_library(bFoundry SHARED
     src/display/PostProcessSampling.cpp
     src/display/RenderResolution.cpp
     src/events/EventBus.cpp
+    src/fixes/BankReads.cpp
     src/fixes/DiscJobs.cpp
     src/fixes/FilmUpdate.cpp
     src/fixes/FrameClock.cpp
