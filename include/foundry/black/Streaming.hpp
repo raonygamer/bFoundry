@@ -35,6 +35,7 @@ namespace black
     };
 
     struct UnitGeometry;
+    struct AreaTrigger;
 
     /// @note The release path at 0x1EB6B0 requires state 0x1C for resident data.
     struct UnitSlot
@@ -52,7 +53,9 @@ namespace black
         std::int32_t CompactCount;                ///< Compact prop count.
         std::int32_t CompoundCount;               ///< Streaming metadata.
         std::uint8_t Active;                      ///< Gameplay still references this unit.
-        foundry::Padding<0x880 - 0x39> Unknown39; ///< Remaining slot resources.
+        foundry::Padding<0x48 - 0x39> Unknown39;  ///< Activation state.
+        GPointer<GPointer<AreaTrigger>> Triggers; ///< Same table as the corresponding script list.
+        foundry::Padding<0x880 - 0x4C> Unknown4C; ///< Remaining slot resources.
 
         /// Releases the inactive slot through the title's allocator.
         FOUNDRY_API static GFunction<bool(GPointer<UnitSlot>)>::Resolved Release;
@@ -75,7 +78,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(UnitSlot, Geometry) == 0xC);
+    static_assert(offsetof(UnitSlot, Geometry) == 0xC && offsetof(UnitSlot, Triggers) == 0x48);
     static_assert(offsetof(UnitSlot, Compact) == 0x18 && offsetof(UnitSlot, CompoundCount) == 0x34);
     static_assert(sizeof(UnitSlot) == 0x880 && offsetof(UnitSlot, Active) == 0x38 && offsetof(UnitSlot, Stage) == 0x10);
     static_assert(offsetof(MissionDefinition, UnitCount) == 0x11 && offsetof(StageStart, Placement) == 0x30 && offsetof(StageData, Models) == 0x8);

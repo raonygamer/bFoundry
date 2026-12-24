@@ -111,15 +111,23 @@ namespace black
     static_assert(offsetof(HoldOrder, Data) == 0x18 && offsetof(HoldOrder, Behaviour) == 0x20 && offsetof(HoldOrder, Animations) == 0x28);
     static_assert(offsetof(HoldOrder, Record) == 0x30 && sizeof(HoldOrder) == 0x38);
 
+    struct AreaTrigger;
+
     /// Script object lists for the current mission.
     ///
-    /// @note 0x1E822E visits the sparse array at +0x78 and calls 0x1B3070 on each populated slot.
+    /// @note The two sparse spawn tables at +0x78 and +0x7C are updated by 0x1E824A and 0x1E826F.
+    ///       0x1E7FF0 also walks the two lists of area triggers starting at +0x48.
     struct MissionObjects
     {
-        Padding<0x18> Unknown0;                                                  ///< Unmapped prefix.
+        std::array<std::uint16_t, 2> TriggerCounts;                              ///< Area counts in each resident list.
+        Padding<0x18 - 4> Unknown4;                                              ///< Other object counts.
         std::uint16_t SpawnCount;                                                ///< Slots including holes.
-        Padding<0x78 - 0x1A> Unknown1A;                                          ///< Unmapped bytes before Spawns.
+        std::uint16_t OtherSpawnCount;                                           ///< Slots in the second spawn list.
+        Padding<0x48 - 0x1C> Unknown1C;                                          ///< Remaining counts.
+        std::array<GPointer<GPointer<AreaTrigger>>, 2> Triggers;                 ///< Area lists per resident unit.
+        Padding<0x78 - 0x50> Unknown50;                                          ///< Other object lists.
         GPointer<GPointer<CharacterSpawn>> Spawns;                               ///< Scene-owned spawn records.
+        GPointer<GPointer<CharacterSpawn>> OtherSpawns;                          ///< Second resident list.
         FOUNDRY_API static GPointer<GPointer<MissionObjects>>::Resolved Current; ///< Active object table.
 
         /// Advances the current unit's script by one step of the level's clock: its areas, spawns, counters and the rest.
@@ -143,6 +151,8 @@ namespace black
         }
     };
 
+    static_assert(offsetof(MissionObjects, TriggerCounts) == 0 && offsetof(MissionObjects, Triggers) == 0x48);
+    static_assert(offsetof(MissionObjects, OtherSpawnCount) == 0x1A && offsetof(MissionObjects, OtherSpawns) == 0x7C);
     static_assert(offsetof(MissionObjects, SpawnCount) == 0x18 && offsetof(MissionObjects, Spawns) == 0x78);
 
     /// Transform block passed by the ally constructor (0x1B29D0).
