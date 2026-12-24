@@ -281,6 +281,11 @@ namespace black
         ///       first for any other.
         FOUNDRY_API static GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved FontNamed;
 
+        /// Resumes the simulation after the pending unit becomes available.
+        ///
+        /// @note 0x1BE8F0 takes no arguments and sets StallRequest to two only if Stalled is set.
+        FOUNDRY_API static GFunction<void()>::Resolved ResumeStreaming;
+
         /// Reads the resolved game cell.
         ///
         /// @return The borrowed game object, or null before creation.

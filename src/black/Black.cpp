@@ -1,3 +1,4 @@
+#include <foundry/black/AreaTrigger.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Equipment.hpp>
 #include <foundry/black/Objective.hpp>
@@ -137,6 +138,20 @@ namespace black
     constinit decltype(CompactProp::Damage) CompactProp::Damage = { "CompactProp::damage", Stdcall, { { 0x001E8C50 }, "83 EC 08 8B 86 A4 01 00 00 83 F8 FF 89 44 24 04" } };
 
     constinit decltype(CompoundProp::Damage) CompoundProp::Damage = { "CompoundProp::damage", Stdcall, { { 0x001E5070 }, "83 EC 14 53 8B 5C 24 1C 56 8B F0 8B 8E A0 01 00" } };
+
+    constinit decltype(AreaTrigger::Methods) AreaTrigger::Methods = { "AreaTrigger::methods", 0x0028EF88 };
+
+    constinit decltype(SceneAction::Type31) SceneAction::Type31 = { "SceneAction::type31", 0x0028F0E0 };
+
+    constinit decltype(SceneAction::Type32) SceneAction::Type32 = { "SceneAction::type32", 0x0028F0A4 };
+
+    constinit decltype(AreaTrigger::Unit) AreaTrigger::Unit = { "AreaTrigger::unit", Stdcall, { { 0x001C1260 }, "8B 48 0C 8B 50 08 83 EC 14 57 51 52 8D 7C 24 10 E8 ? ? ? ? 8A 4C 24 1B 83 C4 08 80 F9 20" } };
+
+    constinit decltype(AreaTrigger::Crosses) AreaTrigger::Crosses = { "AreaTrigger::crosses", Stdcall, { { 0x001C9270 }, "55 8B EC 83 E4 F0 83 EC 68 8B 0D ? ? ? ? 0F 28 0B 0F 28 81 C0 01 00 00" } };
+
+    constinit decltype(AreaTrigger::Test) AreaTrigger::Test = { "AreaTrigger::test", Stdcall, { { 0x001C9370 }, "53 8B 5C 24 08 56 8B F1 8B C6 E8 F1 FE FF FF 84 C0" } };
+
+    constinit decltype(Game::ResumeStreaming) Game::ResumeStreaming = { "Game::resumeStreaming", Stdcall, { { 0x001BE8F0 }, "A1 ? ? ? ? 8A 88 C9 10 02 00 84 C9 74 0A C7 80 8C 10 02 00 02 00 00 00 C3" } };
 
     constinit decltype(Objective::Advance) Objective::Advance = { "Objective::advance", Cdecl, { { 0x001BA430 }, "83 EC 10 57 8B F8 8B 46 08 85 C0 0F 84 3A 01 00" } };
 
@@ -716,6 +731,13 @@ namespace black
             &Character::Crush,
             &CompactProp::Damage,
             &CompoundProp::Damage,
+            &AreaTrigger::Methods,
+            &SceneAction::Type31,
+            &SceneAction::Type32,
+            &AreaTrigger::Unit,
+            &AreaTrigger::Crosses,
+            &AreaTrigger::Test,
+            &Game::ResumeStreaming,
             &Objective::Advance,
             &ObjectiveAction::Trigger,
             &MissionScore::Current,
