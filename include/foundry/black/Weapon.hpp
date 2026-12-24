@@ -17,10 +17,48 @@ namespace black
 {
     struct FireMode;
 
+    /// What a fire mode's shots do: how many pellets, how far they spread and reach, and how much they hurt.
+    ///
+    /// @note A shot that spreads leaves along its aim turned by an offset whose two components are each r² − 0.5,
+    ///       for r drawn in [0, 1), times Spread plus HeatSpread × min(1, FiringTime / HeatTime), times the weapon's
+    ///       SpreadScale, an offset of one turning it by a unit sideways per unit ahead (0x1CF0A9 to 0x1CF29E). The
+    ///       AI's shots always spread so; the player's first shot of a one-pellet weapon flies straight (0x1CF061).
+    struct FireModeData
+    {
+        /// Pellets a shot fires, each traced on its own (0x1DC8DF).
+        std::int32_t Pellets;
+        /// Ricochets a pellet may make (0x1DC608).
+        std::int32_t Ricochets;
+        float Spread;                  ///< The spread's base, from the first shot.
+        Padding<0x14 - 0x0C> UnknownC; ///< Unmapped bytes before Range.
+        /// How far a pellet reaches, in metres (0x1DBF60).
+        float Range;
+        /// The damage of a hit at the muzzle.
+        ///
+        /// @note A hit with the share s of Range still ahead does Damage × (Falloff + (1 − Falloff) × s) (0x1D8A73).
+        float Damage;
+        float Falloff; ///< The share of Damage a hit at the end of Range does.
+        /// Seconds between shots. The primary fire paths copy this to WeaponInstance::Wait at 0x1EFC94 and 0x1EFCA6.
+        float ShotInterval;
+        Padding<0x28 - 0x24> Unknown24; ///< Unmapped bytes before HeatSpread.
+        float HeatSpread;               ///< The spread added once the weapon fired for HeatTime.
+        /// Seconds of firing without a pause after which HeatSpread is added whole; zero adds none.
+        float HeatTime;
+    };
+
+    static_assert(sizeof(FireModeData) == 0x30 && offsetof(FireModeData, ShotInterval) == 0x20);
+    static_assert(offsetof(FireModeData, Spread) == 0x08 && offsetof(FireModeData, Range) == 0x14 && offsetof(FireModeData, Damage) == 0x18);
+    static_assert(offsetof(FireModeData, Falloff) == 0x1C && offsetof(FireModeData, HeatSpread) == 0x28 && offsetof(FireModeData, HeatTime) == 0x2C);
+
     /// Weapon settings shared by the fire modes and the camera update.
+    ///
+    /// @note The 17 primary records in GlobData.bin start at 0x1BF330 and repeat every 0x1E0 bytes on USA
+    ///       and EU discs. Fire mode setup at 0x1C27B2 selects the first record for the player and the
+    ///       second at offset 0x30 for everyone else.
     struct WeaponOptics
     {
-        Padding<0x60> Unknown0; ///< Unmapped bytes before MagazineSize.
+        FireModeData Player; ///< Primary shot settings for the player.
+        FireModeData AI;     ///< Primary shot settings for other characters.
         /// Rounds in a full magazine. The reload check compares this with FireMode::Rounds at 0x1EF4E2.
         std::uint32_t MagazineSize;
         /// Index in Inventory::Ammo, used by the reload check at 0x1EF4CE and the refill at 0x1EFC19.
@@ -33,8 +71,10 @@ namespace black
         float Rate;     ///< Fraction of the remaining zoom change applied per step.
         /// Whether the sight is a scope, which zooms in steps.
         std::uint8_t Scoped;
+        Padding<0x1E0 - 0xC1> UnknownC1; ///< Remaining mode flags, effects and animation settings.
     };
 
+    static_assert(sizeof(WeaponOptics) == 0x1E0 && offsetof(WeaponOptics, Player) == 0 && offsetof(WeaponOptics, AI) == 0x30);
     static_assert(offsetof(WeaponOptics, MagazineSize) == 0x60 && offsetof(WeaponOptics, AmmoKind) == 0x64);
     static_assert(offsetof(WeaponOptics, Zoom) == 0xB4 && offsetof(WeaponOptics, HighZoom) == 0xB8);
     static_assert(offsetof(WeaponOptics, Rate) == 0xBC && offsetof(WeaponOptics, Scoped) == 0xC0);
@@ -266,36 +306,6 @@ namespace black
 
     static_assert(offsetof(AnimationController, Clip) == 0x54 && offsetof(AnimationController, Name) == 0x5C);
     static_assert(offsetof(AnimationController, Previous) == 0x90);
-
-    /// What a fire mode's shots do: how many pellets, how far they spread and reach, and how much they hurt.
-    ///
-    /// @note A shot that spreads leaves along its aim turned by an offset whose two components are each r² − 0.5,
-    ///       for r drawn in [0, 1), times Spread plus HeatSpread × min(1, FiringTime / HeatTime), times the weapon's
-    ///       SpreadScale, an offset of one turning it by a unit sideways per unit ahead (0x1CF0A9 to 0x1CF29E). The
-    ///       AI's shots always spread so; the player's first shot of a one-pellet weapon flies straight (0x1CF061).
-    struct FireModeData
-    {
-        /// Pellets a shot fires, each traced on its own (0x1DC8DF).
-        std::int32_t Pellets;
-        /// Ricochets a pellet may make (0x1DC608).
-        std::int32_t Ricochets;
-        float Spread;                  ///< The spread's base, from the first shot.
-        Padding<0x14 - 0x0C> UnknownC; ///< Unmapped bytes before Range.
-        /// How far a pellet reaches, in metres (0x1DBF60).
-        float Range;
-        /// The damage of a hit at the muzzle.
-        ///
-        /// @note A hit with the share s of Range still ahead does Damage × (Falloff + (1 − Falloff) × s) (0x1D8A73).
-        float Damage;
-        float Falloff;                  ///< The share of Damage a hit at the end of Range does.
-        Padding<0x28 - 0x20> Unknown20; ///< Unmapped bytes before HeatSpread.
-        float HeatSpread;               ///< The spread added once the weapon fired for HeatTime.
-        /// Seconds of firing without a pause after which HeatSpread is added whole; zero adds none.
-        float HeatTime;
-    };
-
-    static_assert(offsetof(FireModeData, Spread) == 0x08 && offsetof(FireModeData, Range) == 0x14 && offsetof(FireModeData, Damage) == 0x18);
-    static_assert(offsetof(FireModeData, Falloff) == 0x1C && offsetof(FireModeData, HeatSpread) == 0x28 && offsetof(FireModeData, HeatTime) == 0x2C);
 
     /// One of a weapon's ways of firing, its Primary or its Secondary, borrowed from the weapons' pool.
     ///
