@@ -97,7 +97,7 @@ namespace foundry::ui::screens
         const bool keyboard = controls.GetDevice().IsKeyboardActive();
         const Bindings current = {
             .Keyboard = keyboard,
-            .Revision = keyboard ? controls.GetMapping().GetRevision() : 0,
+            .Revision = keyboard ? controls.GetMapping().GetRevision() : controls.GetBindings().GetRevision(),
             .Language = GetRuntime().GetTexts().GetRevision(),
             .Family = keyboard ? runner::ControllerFamily::Generic : controls.GetArtwork().GetFamily(),
             .Layout = keyboard ? input::GamepadLayout() : controls.GetBindings().GetLayout(),
@@ -132,9 +132,12 @@ namespace foundry::ui::screens
             }
             else
             {
-                const auto button = interface::ControllerArtwork::Resolve(bindings.Family, bindings.Layout.Physical(action));
-                row.Key = button.Label;
-                row.Image = atlas.Find(button.Icon);
+                const auto mask = controls.GetBindings().GetButtons(action);
+                if (!mask)
+                    return row;
+                row.Key = interface::ControllerArtwork::Combination(bindings.Family, mask);
+                if (std::has_single_bit(mask))
+                    row.Image = atlas.Find(interface::ControllerArtwork::Resolve(bindings.Family, std::countr_zero(mask)).Icon);
             }
             const auto label = Labels[static_cast<unsigned>(action)];
             row.Label = captions ? captions->Render(label, true) : std::string(label);
@@ -145,7 +148,9 @@ namespace foundry::ui::screens
         unsigned count = 0;
         const int left = bindings.Layout.Action(LeftTrigger);
         const int right = bindings.Layout.Action(LeftTrigger + 1);
-        const bool gauges = !bindings.Keyboard && left >= 0 && right >= 0;
+        const bool gauges = !bindings.Keyboard && left >= 0 && right >= 0 &&
+                            controls.GetBindings().GetButtons(left) == input::ButtonBit(LeftTrigger) &&
+                            controls.GetBindings().GetButtons(right) == input::ButtonBit(LeftTrigger + 1);
         for (const int action : Actions)
         {
             if (gauges && (action == left || action == right))

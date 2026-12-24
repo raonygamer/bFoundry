@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.358 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.359 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -203,13 +203,16 @@ add_library(bFoundry SHARED
     src/input/camera/CameraInput.cpp
     src/input/camera/LookInput.cpp
     src/input/controls/ActiveDevice.cpp
+    src/input/controls/BindingResolver.cpp
     src/input/controls/Bindings.cpp
+    src/input/controls/Chord.cpp
     src/input/controls/ControllerPorts.cpp
     src/input/controls/ModAction.cpp
     src/input/desktop/DesktopKeys.cpp
     src/input/desktop/DesktopWindow.cpp
     src/input/dualsense/AdaptiveTriggers.cpp
     src/input/dualsense/DualSense.cpp
+    src/input/dualsense/Touchpad.cpp
     src/input/dualsense/TriggerGate.cpp
     src/input/dualsense/TriggerMotor.cpp
     src/input/dualsense/TriggerSettings.cpp
@@ -493,6 +496,9 @@ if(BRUNNER_BUILD_TESTS)
     add_executable(bFoundryKeyboardTests tests/ProfileKeyboardTest.cpp)
     target_link_libraries(bFoundryKeyboardTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-keyboard COMMAND bFoundryKeyboardTests)
+    add_executable(bFoundryInputChordTests tests/InputChordTest.cpp)
+    target_link_libraries(bFoundryInputChordTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-input-chord COMMAND bFoundryInputChordTests)
     add_executable(bFoundryModActionTests tests/ModActionTest.cpp)
     target_link_libraries(bFoundryModActionTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-mod-action COMMAND bFoundryModActionTests)

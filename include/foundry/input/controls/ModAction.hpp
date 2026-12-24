@@ -1,6 +1,6 @@
 #pragma once
 
-#include <foundry/input/desktop/DesktopKeys.hpp>
+#include <foundry/input/controls/Chord.hpp>
 
 #include <runner/Input.hpp>
 
@@ -15,8 +15,7 @@ namespace foundry
 
 namespace foundry::input
 {
-    /// Desktop controls claimed by active mod bindings for one poll.
-    using KeyMask = std::bitset<keys::Alt + 1>;
+    class BindingResolver;
 
     /// One mod's held action on the local player's keyboard and physical controller.
     /// Keep it alive while the mod runs. Destruction withdraws both bindings before unloading the mod.
@@ -38,6 +37,14 @@ namespace foundry::input
         /// @param name Stable action ID within the mod.
         /// @param defaults Initial label and controls.
         ModAction(Settings& store, std::string_view mod, std::string_view name, Binding defaults);
+
+        /// Registers an action with a compound controller default.
+        /// @param store Runtime settings.
+        /// @param mod Manifest ID.
+        /// @param name Stable action ID.
+        /// @param defaults Label and desktop default.
+        /// @param buttons Simultaneous pad buttons, replacing the single button in @p defaults.
+        ModAction(Settings& store, std::string_view mod, std::string_view name, Binding defaults, ButtonMask buttons);
         /// Removes the action from polling and the binding pages.
         ~ModAction();
 
@@ -71,6 +78,28 @@ namespace foundry::input
         /// @param index Index in GetBindings().
         /// @return Assigned button, -1 if missing.
         static std::int32_t GetButton(std::size_t index);
+
+        /// @param index Live action index.
+        /// @return Complete desktop assignment, empty for none.
+        static KeyChord GetKeys(std::size_t index);
+        /// @param index Live action index.
+        /// @return Persistent mod and action IDs for gesture settings.
+        static std::string GetID(std::size_t index);
+        /// @param index Live action index.
+        /// @return Complete controller assignment, zero for none.
+        static ButtonMask GetButtons(std::size_t index);
+        /// @param index Live action index.
+        /// @param chord Simultaneous desktop inputs.
+        static void SetKeys(std::size_t index, KeyChord chord);
+        /// @param index Live action index.
+        /// @param buttons Simultaneous controller inputs.
+        static void SetButtons(std::size_t index, ButtonMask buttons);
+        /// @param button Extra control to test.
+        /// @return Whether any enabled mod uses that input.
+        static bool Uses(PadInput button);
+
+        /// Releases gameplay actions while a menu or another window owns input.
+        static void Suspend() noexcept;
         /// Changes one desktop binding, ignoring a withdrawn row.
         ///
         /// @param index Index in GetBindings().
@@ -95,10 +124,23 @@ namespace foundry::input
         static KeyMask Filter(const DesktopKeys* keys, runner::ControllerPad& pad, bool playing) noexcept;
 
     private:
+        friend class BindingResolver;
+
+        /// Runtime assignments are kept with the registry so existing mods keep their object layout.
+        struct Registration
+        {
+            ModAction* Owner;    ///< Live action, protected by Mutex.
+            KeyChord Keys;       ///< Desktop binding.
+            ButtonMask Buttons;  ///< Controller binding.
+            ButtonMask Defaults; ///< Controller reset value.
+            std::string ID;      ///< Stable manifest ID and action name.
+        };
+
         /// Writes one assignment into the runtime document.
         ///
         /// @param keyboard True for the key, false for the button.
-        void Store(bool keyboard);
+        /// @param registration Live assignment for this action.
+        void Store(bool keyboard, const Registration& registration);
 
         Settings& settings;               ///< Document saved by the input pages.
         std::string section;              ///< Input namespace for this mod.
@@ -110,7 +152,7 @@ namespace foundry::input
         bool keyOwned = false;            ///< Keep this key until release.
         bool buttonOwned = false;         ///< Keep this button until release.
 
-        static std::mutex Mutex;                ///< Serializes registration, input and menu edits.
-        static std::vector<ModAction*> Actions; ///< Live registrations for the runtime's first port.
+        static std::mutex Mutex;                  ///< Serializes registration, input and menu edits.
+        static std::vector<Registration> Actions; ///< Live registrations for the runtime's first port.
     };
 }

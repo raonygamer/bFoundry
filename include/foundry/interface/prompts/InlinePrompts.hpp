@@ -73,8 +73,8 @@ namespace foundry::interface
             bool Keyboard = false; ///< Whether prompts should use desktop key bindings.
             /// Controller layout whose artwork was selected.
             runner::ControllerFamily Family = runner::ControllerFamily::Generic;
-            std::uint64_t KeyboardRevision = 0; ///< Last observed version of the desktop mapping.
-            input::GamepadLayout Pad;           ///< Physical mapping used for controller prompts.
+            std::uint64_t Revision = 0; ///< Last observed version of this device’s mapping.
+            input::GamepadLayout Pad;   ///< Physical mapping used for controller prompts.
 
             /// Compares only the settings affecting the selected device.
             ///

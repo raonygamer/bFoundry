@@ -1,5 +1,6 @@
 #include <foundry/input/controls/ModAction.hpp>
 
+#include <foundry/input/controls/BindingResolver.hpp>
 #include <foundry/input/controls/GamepadLayout.hpp>
 #include <foundry/settings/Settings.hpp>
 
@@ -8,31 +9,51 @@
 namespace foundry::input
 {
     std::mutex ModAction::Mutex;
-    std::vector<ModAction*> ModAction::Actions;
+    std::vector<ModAction::Registration> ModAction::Actions;
 
     ModAction::ModAction(Settings& store, std::string_view mod, std::string_view name, Binding defaults) :
+        ModAction(store, mod, name, defaults, ButtonBit(defaults.Button))
+    {
+    }
+
+    ModAction::ModAction(Settings& store, std::string_view mod, std::string_view name, Binding defaults, ButtonMask buttons) :
         settings(store),
         section("input_" + std::string(mod)),
         id(name),
         original(std::move(defaults)),
         binding(original)
     {
+        if (!ValidButtons(buttons))
+            buttons = 0;
         const auto saved = settings.Text(section, id + "_key", DesktopKeys::Name(original.Key));
-        binding.Key = DesktopKeys::Code(saved);
-        if (!saved.empty() && binding.Key == 0)
+        const auto key = KeyChord::Parse(saved);
+        const auto legacy = static_cast<int>(settings.Integer(section, id + "_button", original.Button, -1, GamepadLayout::Count - 1));
+        const ButtonMask fallback = legacy < 0 && original.Button < 0 ? buttons : ButtonBit(legacy);
+        const auto mask = static_cast<ButtonMask>(settings.Integer(section, id + "_buttons", fallback, 0, AllButtons));
+        Registration entry = { this, key, mask, buttons, std::string(mod) + "/" + id };
+        if (!saved.empty() && !key.Size())
         {
-            binding.Key = original.Key;
-            Store(true);
+            entry.Keys = { { original.Key } };
+            Store(true, entry);
         }
-        binding.Button = static_cast<std::int32_t>(settings.Integer(section, id + "_button", original.Button, -1, GamepadLayout::Count - 1));
+        if (!ValidButtons(mask))
+        {
+            entry.Buttons = fallback;
+            Store(false, entry);
+        }
+        binding.Key = entry.Keys.Size() == 1 ? entry.Keys.Parts.front() : 0;
+        binding.Button = std::has_single_bit(entry.Buttons) ? std::countr_zero(entry.Buttons) : -1;
         std::scoped_lock lock(Mutex);
-        Actions.push_back(this);
+        Actions.push_back(entry);
     }
 
     ModAction::~ModAction()
     {
         std::scoped_lock lock(Mutex);
-        std::erase(Actions, this);
+        std::erase_if(Actions, [this](const auto& entry)
+        {
+            return entry.Owner == this;
+        });
     }
 
     std::vector<ModAction::Binding> ModAction::GetBindings()
@@ -40,35 +61,63 @@ namespace foundry::input
         std::scoped_lock lock(Mutex);
         std::vector<Binding> result;
         result.reserve(Actions.size());
-        for (const auto* action : Actions)
-        {
-            result.push_back(action->binding);
-        }
+        for (const auto& entry : Actions)
+            result.push_back(entry.Owner->binding);
         return result;
     }
 
     KeyCode ModAction::GetKey(std::size_t index)
     {
         std::scoped_lock lock(Mutex);
-        return index < Actions.size() ? Actions[index]->binding.Key : 0;
+        return index < Actions.size() ? Actions[index].Owner->binding.Key : 0;
     }
 
     std::int32_t ModAction::GetButton(std::size_t index)
     {
         std::scoped_lock lock(Mutex);
-        return index < Actions.size() ? Actions[index]->binding.Button : -1;
+        return index < Actions.size() ? Actions[index].Owner->binding.Button : -1;
     }
 
-    void ModAction::Store(bool keyboard)
+    std::string ModAction::GetID(std::size_t index)
+    {
+        std::scoped_lock lock(Mutex);
+        return index < Actions.size() ? Actions[index].ID : std::string();
+    }
+
+    KeyChord ModAction::GetKeys(std::size_t index)
+    {
+        std::scoped_lock lock(Mutex);
+        return index < Actions.size() ? Actions[index].Keys : KeyChord();
+    }
+
+    ButtonMask ModAction::GetButtons(std::size_t index)
+    {
+        std::scoped_lock lock(Mutex);
+        return index < Actions.size() ? Actions[index].Buttons : 0;
+    }
+
+    bool ModAction::Uses(PadInput button)
+    {
+        std::scoped_lock lock(Mutex);
+        return std::ranges::any_of(Actions, [button](const auto& entry)
+        {
+            return (entry.Buttons & ButtonBit(button)) && entry.Owner->enabled.load(std::memory_order_relaxed);
+        });
+    }
+
+    void ModAction::Store(bool keyboard, const Registration& registration)
     {
         if (keyboard)
         {
-            settings.SetText(section, id + "_key", DesktopKeys::Name(binding.Key));
+            binding.Key = registration.Keys.Size() == 1 ? registration.Keys.Parts.front() : 0;
+            settings.SetText(section, id + "_key", registration.Keys.Text());
             keyOwned = false;
         }
         else
         {
-            settings.SetInteger(section, id + "_button", binding.Button);
+            binding.Button = std::has_single_bit(registration.Buttons) ? std::countr_zero(registration.Buttons) : -1;
+            settings.SetInteger(section, id + "_button", binding.Button < 16 ? binding.Button : -1);
+            settings.SetInteger(section, id + "_buttons", registration.Buttons);
             buttonOwned = false;
         }
         held.store(false, std::memory_order_relaxed);
@@ -76,78 +125,72 @@ namespace foundry::input
 
     void ModAction::SetKey(std::size_t index, KeyCode key)
     {
+        SetKeys(index, { { key } });
+    }
+
+    void ModAction::SetKeys(std::size_t index, KeyChord chord)
+    {
         std::scoped_lock lock(Mutex);
-        if (index < Actions.size() && (key == 0 || !DesktopKeys::Name(key).empty()))
-        {
-            auto& action = *Actions[index];
-            action.binding.Key = key;
-            action.Store(true);
-        }
+        if (index >= Actions.size() || (chord.Parts != KeyChord().Parts && chord.Mask().none()))
+            return;
+        for (auto code : chord.Parts)
+            if (code && DesktopKeys::Name(code).empty())
+                return;
+        auto& entry = Actions[index];
+        entry.Keys = chord;
+        entry.Owner->Store(true, entry);
     }
 
     void ModAction::SetButton(std::size_t index, std::int32_t button)
     {
+        if (button == -1 || ButtonBit(button))
+            SetButtons(index, ButtonBit(button));
+    }
+
+    void ModAction::SetButtons(std::size_t index, ButtonMask buttons)
+    {
         std::scoped_lock lock(Mutex);
-        if (index < Actions.size() && button >= -1 && button < static_cast<std::int32_t>(GamepadLayout::Count))
+        if (index < Actions.size() && ValidButtons(buttons))
         {
-            auto& action = *Actions[index];
-            action.binding.Button = button;
-            action.Store(false);
+            auto& entry = Actions[index];
+            entry.Buttons = buttons;
+            entry.Owner->Store(false, entry);
         }
     }
 
     void ModAction::Reset(bool keyboard)
     {
         std::scoped_lock lock(Mutex);
-        for (auto* action : Actions)
+        for (auto& entry : Actions)
         {
             if (keyboard)
-            {
-                action->binding.Key = action->original.Key;
-            }
+                entry.Keys = { { entry.Owner->original.Key } };
             else
-            {
-                action->binding.Button = action->original.Button;
-            }
-            action->Store(keyboard);
+                entry.Buttons = entry.Defaults;
+            entry.Owner->Store(keyboard, entry);
+        }
+    }
+
+    void ModAction::Suspend() noexcept
+    {
+        std::scoped_lock lock(Mutex);
+        for (const auto& entry : Actions)
+        {
+            entry.Owner->keyOwned = entry.Owner->buttonOwned = false;
+            entry.Owner->held.store(false, std::memory_order_relaxed);
         }
     }
 
     KeyMask ModAction::Filter(const DesktopKeys* keys, runner::ControllerPad& pad, bool playing) noexcept
     {
-        KeyMask consumed;
-        std::scoped_lock lock(Mutex);
-        for (auto* action : Actions)
+        // Standalone consumers use the same matching and release rules as the title.
+        static thread_local BindingResolver Resolver;
+        if (!playing)
         {
-            const bool active = playing && action->enabled.load(std::memory_order_relaxed);
-            const KeyCode key = action->binding.Key;
-            const auto button = action->binding.Button;
-            const bool keyDown = keys && key != 0 && key < consumed.size() && !consumed[key] && keys->Held(key);
-            action->keyOwned = keyDown && (action->keyOwned || active);
-            if (action->keyOwned && playing)
-            {
-                consumed[key] = true;
-            }
-
-            bool down = false;
-            if (button >= 0 && button < static_cast<std::int32_t>(GamepadLayout::Count))
-            {
-                down = button < 8 ? pad.Analog[button] >= 32 : (pad.Buttons & (1u << (button - 8))) != 0;
-            }
-            action->buttonOwned = down && (action->buttonOwned || active);
-            if (action->buttonOwned && playing)
-            {
-                if (button < 8)
-                {
-                    pad.Analog[button] = 0;
-                }
-                else
-                {
-                    pad.Buttons &= static_cast<std::uint16_t>(~(1u << (button - 8)));
-                }
-            }
-            action->held.store(active && (keyDown || down), std::memory_order_relaxed);
+            Suspend();
+            Resolver = {};
+            return {};
         }
-        return consumed;
+        return Resolver.Filter(keys, nullptr, pad, nullptr, 0, playing, std::chrono::steady_clock::now()).Consumed;
     }
 }

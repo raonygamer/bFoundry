@@ -4,6 +4,7 @@
 
 #include <array>
 #include <atomic>
+#include <bitset>
 #include <chrono>
 #include <cstdint>
 #include <optional>
@@ -125,6 +126,9 @@ namespace foundry::input
         ///
         /// @return First held code or zero.
         KeyCode GetPressed() const noexcept;
+
+        /// @return All pressed controls for a binding capture, with one code per modifier.
+        std::bitset<keys::Alt + 1> GetCombination() const noexcept;
 
         /// Starts a short tap in the reported direction.
         ///

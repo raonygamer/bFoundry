@@ -267,6 +267,19 @@ namespace foundry::input
         return 0;
     }
 
+    std::bitset<keys::Alt + 1> DesktopKeys::GetCombination() const noexcept
+    {
+        std::bitset<keys::Alt + 1> result;
+        for (const auto& key : Names)
+        {
+            if (key.Key >= keys::LeftControl && key.Key <= keys::RightAlt)
+                continue;
+            if (Held(key.Key))
+                result[key.Key] = true;
+        }
+        return result;
+    }
+
     void DesktopKeys::TurnWheel(std::int32_t notch) noexcept
     {
         if (notch != 0)

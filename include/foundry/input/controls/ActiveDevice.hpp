@@ -2,6 +2,8 @@
 
 #include <foundry/Export.hpp>
 
+#include <foundry/input/dualsense/Touchpad.hpp>
+
 #include <runner/Input.hpp>
 
 #include <atomic>
@@ -47,6 +49,12 @@ namespace foundry::input
         /// @return True when a touch event switches input to the controller.
         bool Gamepad(const runner::ControllerEvent& event);
 
+        /// @param device Current controller connection.
+        /// @param doubleTap Whether a second tap can have a separate meaning.
+        /// @param focused Whether the application accepts controller input.
+        /// @return The extra controls active at this poll.
+        ButtonMask Extra(std::uint32_t device, bool doubleTap, bool focused);
+
         /// Suppresses button presses generated while a controller touchpad is active.
         ///
         /// @param packet Changes since the previous pointer poll.
@@ -91,7 +99,14 @@ namespace foundry::input
         std::atomic<std::uint32_t> gamepad = 0;      ///< Device ID retained across desktop activity.
         std::atomic<std::uint32_t> mouseButtons = 0; ///< Touchpad-generated button bits awaiting release.
         std::mutex pointerMutex;                     ///< Serializes pointer transitions with touch contacts.
-        /// The fingers on each controller's touchpad, bit 0 its press.
-        std::map<std::uint32_t, std::uint64_t> contacts;
+
+        /// Auxiliary buttons and contacts belong to one connection, even while the active device changes.
+        struct Surface
+        {
+            std::uint64_t Contacts = 0; ///< Currently touching fingers, bit zero for a mechanical press.
+            Touchpad Pad;               ///< Gesture history.
+        };
+
+        std::map<std::uint32_t, Surface> contacts; ///< Live touch surfaces by device.
     };
 }

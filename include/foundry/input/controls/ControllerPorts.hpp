@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/Export.hpp>
+#include <foundry/input/controls/Chord.hpp>
 
 #include <runner/Input.hpp>
 
@@ -68,6 +69,9 @@ namespace foundry::input
         ///
         /// @return Button index in GamepadLayout order or -1.
         std::int32_t GetPressed() const;
+
+        /// @return Every held button or recognized gesture on the active physical controller.
+        ButtonMask GetPressedButtons() const;
         /// Queries a button on the selected controller.
         ///
         /// @param button Index in GamepadLayout order.
