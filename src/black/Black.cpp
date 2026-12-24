@@ -96,6 +96,7 @@ namespace black
     /// @note USA 0x1E1290 receives the manager in EAX, ret 12 at 0x1E1364.
     constinit decltype(LookController::Message) LookController::Message = { "LookController::message", Stdcall, { { 0x001D54C0 }, "83 7C 24 04 05 53 8B D9 0F 85 8F 00 00 00 8B 83" } };
 
+    constinit decltype(LookController::ReadInput) LookController::ReadInput = { "LookController::readInput", Cdecl, { { 0x001EC450 }, "55 8B EC 83 E4 F0 83 EC 74 53 8B D9 8B 83 8C 00 00 00 56 8B B0 9C 02 00 00" } };
     constinit decltype(LookController::Enter) LookController::Enter = { "LookController::enter", Cdecl, { { 0x001BD360 }, "8B 81 8C 00 00 00 83 B8 84 03 00 00 02 75 25 A1" } };
 
     constinit decltype(DeathController::Update) DeathController::Update = { "DeathController::update", Cdecl, { { 0x001C6410 }, "A1 ? ? ? ? F3 0F 10 48 1C 83 EC 0C 56 8B F1 0F BE 86 C4 00" } };
@@ -740,6 +741,7 @@ namespace black
             &Resources::FindModel,
             &LookController::Message,
             &LookController::Enter,
+            &LookController::ReadInput,
             &DeathController::Update,
             &GameState::Fail,
             &GameState::Complete,

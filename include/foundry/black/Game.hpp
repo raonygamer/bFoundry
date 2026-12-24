@@ -171,17 +171,33 @@ namespace black
 
     static_assert(offsetof(MissionEnding, End) == 0x8);
 
+    /// Current sample used by both the player controller and the front end.
+    /// @note The pause edge test at 0x1F5F21 compares the current bank with the
+    ///       previous one. The stick read at 0x1EC4AD indexes 28 analog values.
+    struct PadReport
+    {
+        Padding<9> Unknown0;                   ///< Unmapped bytes before Previous.
+        std::array<std::uint8_t, 28> Previous; ///< Buttons on the previous frame.
+        std::array<std::uint8_t, 28> Held;     ///< Buttons down this frame.
+        Padding<3> Unknown41;                  ///< Alignment before Strength.
+        std::array<float, 28> Strength;        ///< Current analog levels, including stick directions.
+    };
+
+    static_assert(offsetof(PadReport, Previous) == 0x9 && offsetof(PadReport, Held) == 0x25 && offsetof(PadReport, Strength) == 0x44);
+
     /// One console port as the game samples it.
     ///
     /// @note PRESS START's listener steps the ports by 0x16C (0x11A76A).
     struct PadDevice
     {
-        Padding<8> Unknown0;     ///< Unmapped bytes before Assigned.
-        std::uint8_t Assigned;   ///< Set when the port becomes the player's (0x11A7C2).
-        Padding<0x163> Unknown9; ///< Unmapped remainder.
+        Padding<8> Unknown0;             ///< Unmapped bytes before Assigned.
+        std::uint8_t Assigned;           ///< Set when the port becomes the player's (0x11A7C2).
+        Padding<3> Unknown9;             ///< Unmapped bytes before Report.
+        GPointer<PadReport> Report;      ///< Current button sample (0x1F5F16).
+        Padding<0x16C - 0x10> Unknown10; ///< Unmapped remainder.
     };
 
-    static_assert(sizeof(PadDevice) == 0x16C);
+    static_assert(sizeof(PadDevice) == 0x16C && offsetof(PadDevice, Report) == 0xC);
 
     /// Sampler of the console's four ports.
     struct PadSampler

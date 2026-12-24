@@ -15,6 +15,7 @@ namespace black
     using foundry::Padding;
 
     struct Character;
+    struct PadDevice;
 
     /// Life-cycle callbacks shared by the player and death controllers.
     /// @note The handover at 0x1D54FD calls Leave on the outgoing controller and Enter on its successor.
@@ -50,7 +51,9 @@ namespace black
         std::uint8_t AimWanted;
         Padding<0x8C - 0x46> Unknown46; ///< Unmapped bytes before Body.
         GPointer<Character> Body;       ///< Owner read on event 5 at 0x1D54D7.
-        Padding<0xB8 - 0x90> Unknown90; ///< Unmapped bytes before YawSpeed.
+        Padding<0xA8 - 0x90> Unknown90; ///< Unmapped bytes before Pad.
+        GPointer<PadDevice> Pad;        ///< Assigned controller read at 0x1EC495.
+        Padding<0xB8 - 0xAC> UnknownAC; ///< Unmapped bytes before YawSpeed.
         /// The degrees a second the stick turns the view at, held all the way.
         float YawSpeed;
         float PitchSpeed;               ///< Degrees of tilt per second at full deflection.
@@ -76,6 +79,10 @@ namespace black
         /// Activates the controller, requesting mission failure if the owner is dead (0x1BD360).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<LookController>>)>::Resolved Enter;
 
+        /// Samples movement, aim and weapon input for this player.
+        /// @note The controller is in ECX at 0x1EC450. Both exits use a plain ret (0x1ED1A3 and 0x1ED1D6).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<LookController>>)>::Resolved ReadInput;
+
         /// Checks for a sight that slows rotation.
         ///
         /// @param scale Multiplier applied to the stick's turning rate.
@@ -90,6 +97,7 @@ namespace black
     static_assert(offsetof(LookController, Body) == 0x8C && offsetof(LookController, DeathSequence) == 0x110);
     static_assert(offsetof(LookController, Yaw) == 0x18 && offsetof(LookController, Pitch) == 0x1C);
     static_assert(offsetof(LookController, AimWanted) == 0x45 && offsetof(LookController, AimHeld) == 0x104);
+    static_assert(offsetof(LookController, Pad) == 0xA8);
     static_assert(offsetof(LookController, YawSpeed) == 0xB8 && offsetof(LookController, PitchSpeed) == 0xBC);
     static_assert(offsetof(LookController, StickCurve) == 0xC8 && offsetof(LookController, StickYaw) == 0xD8);
     static_assert(offsetof(LookController, StickPitch) == 0xDC && offsetof(LookController, InvertY) == 0x101);
