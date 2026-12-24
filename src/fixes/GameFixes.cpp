@@ -39,6 +39,7 @@ namespace foundry::fixes
         CountSoundsInConsoleFrames(hooks);
         StepPhysicsInFrameTime(hooks);
         StepDebrisInFrameTime(hooks);
+        RouteWeaponSounds(hooks);
         TimeWeaponsInFrameTime(hooks);
         MovePlayerInFrameTime(hooks);
         TimeMenusInFrameTime(hooks);

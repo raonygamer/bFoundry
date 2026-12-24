@@ -102,7 +102,10 @@ namespace black
         static constexpr std::uint32_t SmallPack = 1;
 
         ScriptObject Object;                            ///< Spawn identity and outgoing links copied by 0x1AF8D4 and 0x1AF97F.
-        Padding<0xA0 - sizeof(ScriptObject)> Unknown18; ///< Spatial data before Position.
+        Padding<0x70 - sizeof(ScriptObject)> Unknown18; ///< Before the character's world basis.
+        /// Model-space axes in the world, followed by the translation in Position.
+        /// @note USA 0x17F13F passes the transform at +0x70 for non-player attachments, also used by 0x1C5B52.
+        std::array<CameraAxis, 3> Basis;
         /// Where its feet are, and a fourth word the placement keeps.
         std::array<float, 4> Position;
         Padding<4> UnknownB0;                 ///< Between the placement and its physics registration.
@@ -148,15 +151,19 @@ namespace black
         std::uint32_t ImpactSide;          ///< Last team to move this body, read when it crushes another character at 0x1D6049.
         /// Team used to reject friendly targets in AIBrain::Remember.
         std::uint32_t Group;
-        Padding<1> Unknown3A0;                                       ///< Appearance flag.
-        std::uint8_t Crouch;                                         ///< Current crouching stance.
-        Padding<5> Unknown3A2;                                       ///< Appearance flags.
-        std::uint8_t Kinematic;                                      ///< Character controller drives placement (0x1CCBB0).
-        Padding<3> Unknown3A8;                                       ///< Unmapped bytes before Hit.
-        std::uint8_t Hit;                                            ///< Set by the damage handler at 0x1E74CF.
-        Padding<0x3C0 - 0x3AC> Unknown3AC;                           ///< Unmapped bytes before Checkpoint.
-        Loadout Checkpoint;                                          ///< What the player's next respawn starts with.
-        Padding<0x4F0 - 0x418> Unknown418;                           ///< Unmapped bytes before Controls.
+        Padding<1> Unknown3A0;             ///< Appearance flag.
+        std::uint8_t Crouch;               ///< Current crouching stance.
+        Padding<5> Unknown3A2;             ///< Appearance flags.
+        std::uint8_t Kinematic;            ///< Character controller drives placement (0x1CCBB0).
+        Padding<3> Unknown3A8;             ///< Unmapped bytes before Hit.
+        std::uint8_t Hit;                  ///< Set by the damage handler at 0x1E74CF.
+        Padding<0x3C0 - 0x3AC> Unknown3AC; ///< Unmapped bytes before Checkpoint.
+        Loadout Checkpoint;                ///< What the player's next respawn starts with.
+        Padding<0x420 - 0x418> Unknown418; ///< Before the first-person weapon transform.
+        /// The player's weapon animation offset in view space, including aiming and sway.
+        /// @note USA 0x1E632C initializes this matrix, 0x17F0DE composes it with View before transforming the sockets.
+        CameraMatrix WeaponView;
+        Padding<0x4F0 - 0x460> Unknown460;                           ///< Unmapped bytes before Controls.
         LookController Controls;                                     ///< Player controller at World + 0x520.
         Padding<0x630 - 0x4F0 - sizeof(LookController)> Unknown604;  ///< Unmapped bytes before Fall.
         DeathController Fall;                                        ///< Death controller selected at 0x1D54DE.
@@ -201,6 +208,7 @@ namespace black
     };
 
     static_assert(offsetof(Character, Controls) == 0x4F0 && offsetof(Character, Fall) == 0x630);
+    static_assert(offsetof(Character, Basis) == 0x70 && offsetof(Character, WeaponView) == 0x420);
     static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Collider) == 0xB4 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, PreviousPosition) == 0x190 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Explosion) == 0x1E0);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);

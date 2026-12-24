@@ -3,6 +3,8 @@
 #include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/MissionObjects.hpp>
+#include <foundry/black/Sound.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -374,6 +376,40 @@ namespace foundry::fixes
             const auto* clip = bjit::guest::ToPointer<const black::AnimationClip>(context.GetRegister(bjit::guest::Register::ECX));
             context.GetXMM(0).F32[0] = clip->Frames * FrameClock::GetRetailSeconds();
         }
+    }
+
+    void RouteWeaponSounds(HookGroup& hooks)
+    {
+        // BLACK only gives types 29..31 the global squad suppressor at 0x1458A5
+        // and 0x14E36C. Select the actual shooter's attachment for this voice.
+        constexpr game::CodeSite Sites[] = { { 0x0014E377, "8B 54 24 14 8B 4C 24 2C 52 51 50 8B CE E8 ? ? ? ? 8A 46 7B 84 C0" } };
+        if (!black::CharacterPool::Current || !game::Present(game::CodeSearch(*GetRunner().Machine), "positional weapon sound", Sites))
+        {
+            return;
+        }
+        hooks.HookInstruction(Sites[0].Address, [](bjit::hook::InstructionContext& context)
+        {
+            using bjit::guest::Register;
+            const GPointer<black::WeaponSound> sound(context.GetRegister(Register::ESI));
+            const auto* pool = black::CharacterPool::Get();
+            if (!sound || !sound->Claimed || !pool)
+            {
+                return;
+            }
+            for (auto body : pool->Active())
+            {
+                const auto weapon = body ? body->Carried.Weapon : nullptr;
+                if (!weapon || !weapon->Primary || weapon->Primary->Sound != sound)
+                {
+                    continue;
+                }
+                // BL selects the silenced sample. 0x14AEC2 keeps the regular
+                // report if the level didn't supply one. Leave other voices alone.
+                auto& flags = context.GetRegister(Register::EBX);
+                flags = (flags & ~0xffu) | (weapon->Suppressed != 0);
+                return;
+            }
+        });
     }
 
     void TimeWeaponsInFrameTime(HookGroup& hooks)

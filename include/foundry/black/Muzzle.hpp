@@ -58,10 +58,12 @@ namespace black
         /// The common soldier skin uses 25 transforms. These indices address Joints,
         /// not the palette itself. The corresponding palette order differs between limbs.
         static constexpr unsigned SoldierJoints = 25;
-        static constexpr unsigned LeftShoulder = 8; ///< Root of the left upper arm.
-        static constexpr unsigned LeftElbow = 9;    ///< Left forearm joint.
-        static constexpr unsigned LeftWrist = 10;   ///< Left hand joint.
-        static constexpr unsigned RightWrist = 14;  ///< Right hand joint.
+        static constexpr unsigned LeftShoulder = 8;   ///< Root of the left upper arm.
+        static constexpr unsigned LeftElbow = 9;      ///< Left forearm joint.
+        static constexpr unsigned LeftWrist = 10;     ///< Left hand joint.
+        static constexpr unsigned RightShoulder = 12; ///< Root of the right upper arm.
+        static constexpr unsigned RightElbow = 13;    ///< Right forearm joint.
+        static constexpr unsigned RightWrist = 14;    ///< Right hand joint.
 
         Padding<0x34> Unknown0; ///< Model resources.
         /// Maps the skin's joint order into AnimationPalette::Current (0x17DB6A, 0x1C61CE).
@@ -96,13 +98,18 @@ namespace black
     /// and takes the muzzle's world matrix from the frame at 0x16B30C.
     struct WeaponRig
     {
-        Padding<0x30> Unknown0;             ///< Unmapped data before the animated sockets.
-        GPointer<const WeaponFrame> Weapon; ///< Held weapon frame at 0x176C67 with locator zero.
+        GPointer<Character> Owner;          ///< Character whose world basis supplies the parent transform at USA 0x17F0CD.
+        Padding<0x30 - 4> Unknown4;         ///< Before the animated sockets.
+        GPointer<WeaponFrame> Weapon;       ///< Held weapon frame at 0x176C67 with locator zero.
         Padding<0x44 - 0x34> Unknown34;     ///< Other attachments.
         GPointer<const WeaponFrame> Muzzle; ///< Animated muzzle frame.
         Padding<8> Unknown48;               ///< Remaining attachments.
         GPointer<const WeaponBones> Bones;  ///< Model's attachment mapping.
         GPointer<AnimationPalette> Palette; ///< Character animation buffers used by the skinned draw.
+
+        /// Updates the eight socket frames from the current local animation.
+        /// @note USA 0x1DFFF4 and 0x1E675E pass the rig on the stack. 0x17F233 pops four bytes.
+        FOUNDRY_API static GFunction<void(GPointer<WeaponRig>)>::Resolved UpdateAttachments;
 
         /// Submits a character animation request.
         /// @note (rig in ECX, request in EAX) at 0x1E765D and 0x1E7B0D, plain ret.
@@ -123,6 +130,7 @@ namespace black
 
     static_assert(sizeof(MuzzleTransform) == 0x40 && offsetof(WeaponFrame, Local) == 0 && offsetof(WeaponFrame, World) == 0x40);
     static_assert(offsetof(AnimationPalette, Current) == 0x50 && offsetof(AnimationPalette, First) == 0x54 && offsetof(AnimationPalette, Count) == 0x5E);
+    static_assert(offsetof(WeaponRig, Owner) == 0);
     static_assert(offsetof(WeaponBones, Joints) == 0x34 && offsetof(WeaponRig, Palette) == 0x54);
     static_assert(offsetof(WeaponBones, Weapon) == 0x38 && offsetof(WeaponRig, Weapon) == 0x30);
     static_assert(offsetof(WeaponBones, Muzzle) == 0x4C && offsetof(WeaponRig, Muzzle) == 0x44 && offsetof(WeaponRig, Bones) == 0x50);

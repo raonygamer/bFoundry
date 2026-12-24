@@ -91,7 +91,7 @@ namespace black
         FOUNDRY_API static GPointer<const std::uint16_t>::Resolved Limits;
         /// Adds ammo to one reserve and clamps to the retail maximum. USA 0x1EAEA3 passes the amount on the stack.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Inventory>>, InRegister<bjit::guest::Register::EAX, std::uint32_t>, std::uint32_t)>::Resolved AddAmmo;
-        /// Starts taking the nearest weapon. USA 0x1ECAA7 passes one to replace a full slot, 0x1F068F passes zero for automatic collection.
+        /// Starts taking the nearest weapon. USA 0x1ECAA7 passes one to replace a full slot, 0x1F068F passes zero to check availability without taking it.
         FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EDI, GPointer<Inventory>>, std::uint32_t)>::Resolved BeginTake;
         /// Takes the weapon PickupID names and draws it.
         ///
