@@ -22,7 +22,6 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
-#include <string_view>
 #include <utility>
 
 namespace foundry::fixes
@@ -80,8 +79,6 @@ namespace foundry::fixes
         /// @note Identified by the store of EAX at ESP+0x1C before the constant at ESP+0x14.
         constexpr game::CodeSite EndSway = { 0x001E644A, "89 44 24 1C C7 44 24 14 00 00 00 80" };
 
-        /// The weapon's firing animations, which may start while it is ready to fire.
-        constexpr std::array<std::string_view, 6> ShotAnimations = { "S_100", "S_110", "S_114", "S_130", "S_170", "S_176" };
         /// A firing loop's animation.
         constexpr std::uint32_t LoopAnimation = 3;
 
@@ -228,19 +225,6 @@ namespace foundry::fixes
             }
         }
 
-        /// Classifies the bounded name by its animation suffix.
-        ///
-        /// @param name Fixed-size title field that can lack a terminator.
-        /// @return True for any suffix in ShotAnimations.
-        bool IsShot(const char (&name)[13])
-        {
-            const std::string_view clip(name, std::find(name, name + sizeof(name), '\0'));
-            return std::ranges::any_of(ShotAnimations, [clip](std::string_view suffix)
-            {
-                return clip.ends_with(suffix);
-            });
-        }
-
         /// Captures the local player's transition state before the game advances it.
         ///
         /// @param controller Controller supplied to the game.
@@ -266,7 +250,7 @@ namespace foundry::fixes
                 return;
             }
             const black::WeaponInstance* weapon = animation.Controller->Owner->Carried.Weapon.Get();
-            if (weapon && weapon->State == 1 && !IsShot(animation.Controller->Name))
+            if (weapon && weapon->State == 1 && !animation.Controller->IsFiring())
             {
                 IdleEarly.store(true, std::memory_order_relaxed);
             }

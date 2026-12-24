@@ -112,7 +112,7 @@ namespace black
         static constexpr std::uint32_t Hit = 5;     ///< Select the hit reaction.
         static constexpr std::uint32_t Reload = 10; ///< 0x1EFD17 begins a reload.
         static constexpr std::uint32_t Fire = 11;   ///< 0x1EF5B4 selects the firing pose.
-        static constexpr std::uint32_t Throw = 12;  ///< 0x1EFEB3 prepares the grenade throw.
+        static constexpr std::uint32_t Throw = 18;  ///< 0x1EFF4B checks the carried grenades and starts FP_*_S_104.
         static constexpr std::uint32_t Strike = 20; ///< 0x1EFF64 requests a melee swing.
         std::uint32_t Kind;                         ///< Operation in the table at 0x17F604.
         std::uint32_t Clip;                         ///< Reaction selector, 0x29 to 0x2B at 0x1E7AD1 and 0x1DFC14.

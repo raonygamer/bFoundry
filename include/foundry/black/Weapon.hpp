@@ -6,9 +6,11 @@
 
 #include <foundry/Padding.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 /// @file
 /// BLACK's weapons and their animations (USA default.xbe).
@@ -347,6 +349,17 @@ namespace black
         char Name[13];                    ///< Fixed-size clip name checked for animation suffixes.
         Padding<0x90 - 0x69> Unknown69;   ///< Unmapped bytes before Previous.
         GPointer<AnimationClip> Previous; ///< Clip being replaced by the current one.
+
+        /// @return Whether the active clip is a firing cycle, including alternate shots.
+        bool IsFiring() const noexcept
+        {
+            constexpr std::array<std::string_view, 6> Shots = { "S_100", "S_110", "S_114", "S_130", "S_170", "S_176" };
+            const std::string_view clip(Name, std::find(Name, Name + sizeof(Name), '\0'));
+            return std::ranges::any_of(Shots, [clip](std::string_view suffix)
+            {
+                return clip.ends_with(suffix);
+            });
+        }
 
         /// Advances the player's animation and its transitions.
         FOUNDRY_API static GFunction<void(GPointer<AnimationController>)>::Resolved Update;
