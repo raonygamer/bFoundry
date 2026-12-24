@@ -111,7 +111,7 @@ namespace black
         /// The AI's, for a character it runs.
         GPointer<AIBrain> Brain;
         GPointer<WeaponRig> Rig; ///< Animated attachments read at 0x176C50 and 0x16B2F6.
-        /// Set while the player asks to fire.
+        /// Current AnimationRequest kind, submitted by the weapon controller at 0x1F08BE.
         std::uint32_t FireRequest;
         Padding<0x378 - 0x330> Unknown330; ///< Unmapped bytes before TargetID.
         /// Index used by the AI to target this character.

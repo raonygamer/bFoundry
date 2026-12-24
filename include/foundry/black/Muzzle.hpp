@@ -32,18 +32,22 @@ namespace black
         std::int32_t Muzzle;            ///< Negative when the model has no muzzle attachment.
     };
 
-    /// Hit form of the animation request sent by the character damage handlers.
+    /// Requests for character animations, including weapons and hit reactions.
     ///
     /// @note 0x1E7AC9 builds request 5, 0x17F3FA reads its fields for slot +0x24 on Bones.
     struct AnimationRequest
     {
-        static constexpr std::uint32_t Hit = 5; ///< Select the hit reaction.
-        std::uint32_t Kind;                     ///< Operation in the table at 0x17F604.
-        std::uint32_t Clip;                     ///< Reaction selector, 0x29 to 0x2B at 0x1E7AD1 and 0x1DFC14.
-        float Strength;                         ///< Scaled hit intensity or zero (0x1E7B07).
-        std::uint32_t Part;                     ///< Struck body region.
-        std::uint8_t Back;                      ///< Direction flag at 0x1E7AE3.
-        Padding<0x20 - 0x11> Unknown11;         ///< Remaining request storage.
+        static constexpr std::uint32_t Hit = 5;     ///< Select the hit reaction.
+        static constexpr std::uint32_t Reload = 10; ///< 0x1EFD17 begins a reload.
+        static constexpr std::uint32_t Fire = 11;   ///< 0x1EF5B4 selects the firing pose.
+        static constexpr std::uint32_t Throw = 12;  ///< 0x1EFEB3 prepares the grenade throw.
+        static constexpr std::uint32_t Strike = 20; ///< 0x1EFF64 requests a melee swing.
+        std::uint32_t Kind;                         ///< Operation in the table at 0x17F604.
+        std::uint32_t Clip;                         ///< Reaction selector, 0x29 to 0x2B at 0x1E7AD1 and 0x1DFC14.
+        float Strength;                             ///< Scaled hit intensity or zero (0x1E7B07).
+        std::uint32_t Part;                         ///< Struck body region or weapon animation variant.
+        std::uint8_t Back;                          ///< Hit direction at 0x1E7AE3 or alternate weapon clip.
+        Padding<0x20 - 0x11> Unknown11;             ///< Remaining request storage.
     };
 
     static_assert(offsetof(AnimationRequest, Back) == 0x10 && sizeof(AnimationRequest) == 0x20);
