@@ -81,6 +81,12 @@ namespace black
         FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved Restart;
         /// Continues from the checkpoint selected on the failed mission page (0x1240D0).
         FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved Continue;
+        /// Leaves play through QuitLevel, clearing the pause menu before changing states.
+        /// @note Registered at 0x12495E. Unlike QuitFromMissionFailed this calls 0x114460.
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved Quit;
+        /// Returns to the front end from the failed page through QuitFromMissionFailed.
+        /// @note Registered at 0x12483D. Both exits queue Game::FrontEndState via 0x20DCA0.
+        FOUNDRY_API static GFunction<void(GPointer<const char>)>::Resolved QuitFailed;
     };
 
     /// Player controller assignment made by the front end.
