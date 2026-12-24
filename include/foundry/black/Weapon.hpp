@@ -221,7 +221,7 @@ namespace black
         Padding<0x10 - 0x1> Unknown1;   ///< Unmapped bytes before Aim.
         Vector4 Aim;                    ///< Target the AI writes for the barrel.
         Padding<0xD8 - 0x20> Unknown20; ///< Weapon transforms and other state.
-        /// 1 while the weapon is ready to fire.
+        /// 0 when idle, 1 during fire and 9 while raising a newly equipped launcher.
         std::uint32_t State;
         /// Remaining game time before another fire update can succeed.
         ///

@@ -87,7 +87,9 @@ namespace black
         GPointer<void> Binding;            ///< Link into a stage script.
         GPointer<PropPlacement> Placement; ///< Resident unit transform and keys.
         GPointer<void> Model;              ///< Resource dictionary entry.
-        Padding<0x139 - 0x11C> Unknown11C; ///< Runtime component links.
+        Padding<0x124 - 0x11C> Unknown11C; ///< Runtime component links.
+        std::uint32_t ImpactSide;          ///< Source team propagated at 0x1B5E40 and used for a fatal impact at 0x1DFD0F.
+        Padding<0x139 - 0x128> Unknown128; ///< Physics state.
         std::uint8_t Static;               ///< Bypasses physics registration.
         Padding<1> Unknown13A;             ///< State.
         std::uint8_t Active;               ///< World membership checked at 0x1CE270.
@@ -156,7 +158,7 @@ namespace black
     };
 
     static_assert(offsetof(PropMethods, Reset) == 0x48 && offsetof(PropMethods, SkipPhysics) == 0x60);
-    static_assert(offsetof(UnitProp, Placement) == 0x114 && offsetof(UnitProp, Active) == 0x13B);
+    static_assert(offsetof(UnitProp, Placement) == 0x114 && offsetof(UnitProp, ImpactSide) == 0x124 && offsetof(UnitProp, Active) == 0x13B);
     static_assert(sizeof(CompactProp) == 0x1D0 && sizeof(CompoundProp) == 0x200);
     static_assert(offsetof(CompactProp, State) == 0x1A4 && offsetof(CompoundProp, Parts) == 0x1A0 && offsetof(CompoundProp, Count) == 0x1F5);
 }

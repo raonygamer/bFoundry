@@ -130,6 +130,7 @@ namespace black
 
     constinit decltype(ProjectilePool::RemoveRocket) ProjectilePool::RemoveRocket = { "ProjectilePool::removeRocket", Stdcall, { { 0x001E34C0 }, "83 EC 08 53 55 8B 6C 24 14 8D 88 20 37 00 00 8D 98 80" } };
 
+    constinit decltype(Projectile::UpdateRocket) Projectile::UpdateRocket = { "Projectile::updateRocket", Stdcall, { { 0x001E43F0 }, "F6 05 ? ? ? ? 01 53 56 57 8B F9 75 22 A1 ? ? ? ? 0F 57 C0" } };
     constinit decltype(Projectile::LaunchRocket) Projectile::LaunchRocket = { "Projectile::launchRocket", Cdecl, { { 0x001DDA70 }, "55 8B EC 83 E4 F0 83 EC 7C 84 DB 57 8B F8 0F 28" } };
 
     constinit decltype(Character::Strike) Character::Strike = { "Character::strike", Stdcall, { { 0x001DFA90 }, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B F9 8B 87 9C" } };
@@ -754,6 +755,7 @@ namespace black
             &ProjectilePool::FireRocket,
             &ProjectilePool::DetonateGrenade,
             &ProjectilePool::RemoveRocket,
+            &Projectile::UpdateRocket,
             &Projectile::LaunchRocket,
             &Character::Strike,
             &Character::QueueBlast,

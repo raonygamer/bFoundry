@@ -144,7 +144,8 @@ namespace black
         std::int32_t TargetID;
         Padding<0x384 - 0x37C> Unknown37C; ///< Unmapped bytes before LifeState.
         std::uint32_t LifeState;           ///< Whether the character still has the Alive state.
-        Padding<0x39C - 0x388> Unknown388; ///< Unmapped bytes before Group.
+        Padding<0x398 - 0x388> Unknown388; ///< Unmapped bytes before ImpactSide.
+        std::uint32_t ImpactSide;          ///< Last team to move this body, read when it crushes another character at 0x1D6049.
         /// Team used to reject friendly targets in AIBrain::Remember.
         std::uint32_t Group;
         Padding<1> Unknown3A0;                                       ///< Appearance flag.
@@ -205,5 +206,5 @@ namespace black
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, MeasuredSpeed) == 0x2D8 && offsetof(Character, Rig) == 0x328 && offsetof(Character, Hit) == 0x3AB);
-    static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, Group) == 0x39C && offsetof(Character, Crouch) == 0x3A1 && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
+    static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, ImpactSide) == 0x398 && offsetof(Character, Group) == 0x39C && offsetof(Character, Crouch) == 0x3A1 && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
 }

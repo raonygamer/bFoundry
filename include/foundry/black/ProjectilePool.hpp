@@ -12,7 +12,8 @@ namespace black
         Vector4 Position;                           ///< World origin at 0x1DDAA8.
         foundry::Padding<0xF0 - 0xB0> UnknownB0;    ///< Physics and model state.
         Vector4 Velocity;                           ///< Written at 0x1DD124 and 0x1DDA81.
-        foundry::Padding<0x117 - 0x100> Unknown100; ///< Lifetime and flight state.
+        Vector4 ImpactDirection;                    ///< Ray result at 0x1E432E, normalized for the explosion at 0x1E3554.
+        foundry::Padding<0x117 - 0x110> Unknown110; ///< Lifetime and flight state.
         std::uint8_t AILaunch;                      ///< Rocket launched ahead of the character (0x1DDC05).
         std::uint8_t Flag;                          ///< Throw flag at 0x1DD156 or rocket launch flag at 0x1DDC0B.
         foundry::Padding<0x120 - 0x119> Unknown119; ///< Tail of the pool entry.
@@ -21,9 +22,12 @@ namespace black
         /// @note 0x1E364E passes the rocket in ESI, velocity in EAX and the AI flag in BL.
         ///       0x1DDA79 selects the ray origin and 0x1DDC0B stores the flight flags. Plain ret.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Projectile>>, InRegister<bjit::guest::Register::EAX, GPointer<const Vector4>>, InRegister<bjit::guest::Register::EBX, std::uint32_t>)>::Resolved LaunchRocket;
+        /// Steps one live rocket in ECX by the supplied duration.
+        /// @note 0x1E43FA saves ECX in EDI. 0x1E4425 tests the flight path and 0x1E4432 subtracts the frame delta. Ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Projectile>>, float)>::Resolved UpdateRocket;
     };
 
-    static_assert(sizeof(Projectile) == 0x120 && offsetof(Projectile, Flag) == 0x118);
+    static_assert(sizeof(Projectile) == 0x120 && offsetof(Projectile, ImpactDirection) == 0x100 && offsetof(Projectile, Flag) == 0x118);
 
     /// Native grenade and rocket allocator.
     struct ProjectilePool
