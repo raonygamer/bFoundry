@@ -26,6 +26,15 @@ namespace foundry::debug
         black::Vector3 Position; ///< World position, or deck-relative when part of a level.
     };
 
+    /// Initial motion passed to the native pickup solver.
+    struct PickupMotion
+    {
+        black::Vector3 Linear;  ///< World velocity in metres per second.
+        black::Vector3 Angular; ///< Spin about the world axes in radians per second.
+        float Heading = 0.f;    ///< Facing about the world up axis, in radians.
+        float Roll = 0.f;       ///< Rotation about the resulting forward axis, in radians.
+    };
+
     /// A distinct playable layout using the resources of a disc mission.
     /// @note IDs 0 through 8 are reserved for the title. The guest always receives the resource level.
     struct Level
@@ -91,6 +100,11 @@ namespace foundry::debug
         /// @return True if a resident model was instantiated.
         bool Spawn(const LevelPickup& pickup);
 
+        /// @param pickup Model and release point.
+        /// @param motion Initial velocities in world space.
+        /// @return Whether the native drop path accepted a pickup.
+        bool Drop(const LevelPickup& pickup, const PickupMotion& motion);
+
         /// @param model Zero for the car, one for the metal fixture.
         /// @param position Contact point on the checkerboard.
         /// @return Whether a spare native instance was placed.
@@ -114,6 +128,11 @@ namespace foundry::debug
         }
 
     private:
+        /// @param pickup Model and placement.
+        /// @param motion Null for a fixed placement.
+        /// @return True if the manager allocated an instance.
+        bool PlacePickup(const LevelPickup& pickup, const PickupMotion* motion);
+
         /// @param level Title-thread selection, or null to restore unmodified disc loading.
         void Select(const Level* level) noexcept;
 

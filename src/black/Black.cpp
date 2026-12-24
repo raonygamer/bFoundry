@@ -202,6 +202,10 @@ namespace black
     /// @note USA EAX is the manager, ret 0x14 at 0x1E1095.
     constinit decltype(PickupManager::DropWeapon) PickupManager::DropWeapon = { "PickupManager::dropWeapon", Stdcall, { { 0x001E0EB0 }, "55 8B EC 83 E4 F0 83 EC 14 53 8A 5D 08 56 57 8B F8" } };
 
+    constinit decltype(Pickup::Refresh) Pickup::Refresh = { "Pickup::refresh", Stdcall, { { 0x001CE1A0 }, "55 8B EC 83 E4 F0 83 EC 28 56 8B F0 0F 28 46 60 57 8D 44 24 10 50" } };
+
+    constinit decltype(PickupManager::Drop) PickupManager::Drop = { "PickupManager::drop", Stdcall, { { 0x001E10D0 }, "83 EC 08 53 55 56 57 8B 3D ? ? ? ? 8B F0 B8 02 00 00 00 8B CF C7 44 24 14 00 00 00 00 E8 ? ? ? ?" } };
+
     constinit decltype(PickupManager::Spawn) PickupManager::Spawn = { "PickupManager::spawn", Stdcall, { { 0x001E1290 }, "55 56 57 8B F0 33 ED E8 ? ? ? ? 8B F8 85 FF" } };
     /// @note Gameplay pickup manager used by the mission object loader.
     constinit decltype(PickupManager::Current) PickupManager::Current = { "PickupManager::current", 0x002D0D64 };
@@ -801,6 +805,8 @@ namespace black
             &MissionScore::Current,
             &Pickup::Update,
             &PickupManager::Remove,
+            &Pickup::Refresh,
+            &PickupManager::Drop,
             &PickupManager::Spawn,
             &PickupManager::DropWeapon,
             &PickupManager::Current,

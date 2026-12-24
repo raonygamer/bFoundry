@@ -49,13 +49,28 @@ namespace black
 
     static_assert(offsetof(PickupCatalog, Ammunition) == 0x0C && offsetof(PickupCatalog, Attachments) == 0x18);
 
+    struct World;
+    struct PhysicsAssembly;
+
+    /// @note USA 0x1E45A0 follows this registration to the first fixture's body.
+    struct PickupCollider
+    {
+        Padding<0x34> Unknown0;             ///< Contact and owner state.
+        GPointer<PhysicsAssembly> Assembly; ///< Active solver registration.
+    };
+
+    static_assert(offsetof(PickupCollider, Assembly) == 0x34);
+
     /// @note 0x1E4580 advances one instance and fires its script links before detaching them.
     struct Pickup
     {
         ScriptObject Object;                            ///< Script identity and collection actions.
-        Padding<0xA0 - sizeof(ScriptObject)> Unknown18; ///< Unmapped object transform.
+        Padding<0x70 - sizeof(ScriptObject)> Unknown18; ///< Embedded spatial node and bounds.
+        std::array<CameraAxis, 3> Basis;                ///< Orientation copied at USA 0x1DDE00.
         std::array<float, 4> Position;                  ///< Contact position read by 0x1EAD0B.
-        Padding<0x13B - 0xB0> UnknownB0;                ///< Model and collision state.
+        Padding<4> UnknownB0;                           ///< World list link.
+        GPointer<PickupCollider> Physics;               ///< Physics registration read by USA 0x1E4596.
+        Padding<0x13B - 0xB8> UnknownB8;                ///< Model and collision state.
         std::uint8_t Active;                            ///< Occupied slot.
         Padding<4> Unknown13C;                          ///< Unmapped instance metadata.
         std::uint32_t Kind;                             ///< Dispatch table category at 0x1EAD53.
@@ -68,12 +83,17 @@ namespace black
         std::uint8_t Removing;                          ///< Pending removal at the next update.
         Padding<0x160 - 0x155> Unknown155;              ///< Remaining instance state.
 
+        /// Refresh the embedded spatial node after moving a static pickup.
+        /// @note USA 0x1CE1A0 transforms the bounds at +0x60 by the frame at +0x70 and updates the node at +0x20.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<Pickup>>, GPointer<World>)>::Resolved Refresh;
+
         /// Advances the pickup by the supplied frame time.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Pickup>>, float)>::Resolved Update;
     };
 
     static_assert(offsetof(Pickup, Position) == 0xA0 && offsetof(Pickup, Kind) == 0x140 && offsetof(Pickup, Variant) == 0x148);
     static_assert(offsetof(Pickup, Rounds) == 0x150 && offsetof(Pickup, Flags) == 0x152);
+    static_assert(offsetof(Pickup, Basis) == 0x70 && offsetof(Pickup, Physics) == 0xB4);
     static_assert(offsetof(Pickup, Active) == 0x13B && offsetof(Pickup, Removing) == 0x154 && sizeof(Pickup) == 0x160);
 
     /// Loaded pickup models for the active level.
@@ -91,6 +111,10 @@ namespace black
         FOUNDRY_API static GPointer<GPointer<PickupManager>>::Resolved Current;
         /// Queues removal of the pickup in ESI from the manager in ECX (0x1BED90).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<PickupManager>>, InRegister<bjit::guest::Register::ESI, GPointer<Pickup>>, std::uint32_t)>::Resolved Remove;
+        /// Launch a catalog pickup using the level's rigid body solver.
+        /// @note USA 0x1E11BD passes kind, variant and frame to the constructor. 0x1E1211 and 0x1E1221
+        ///       set linear and angular velocities from two aligned vectors before the five-argument return.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<PickupManager>>, std::uint32_t, std::uint32_t, GPointer<CameraMatrix>, GPointer<std::array<float, 4>>, GPointer<std::array<float, 4>>)>::Resolved Drop;
         /// Creates a world pickup from a resident variant and an aligned transform.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<PickupManager>>, std::uint32_t, std::uint32_t, GPointer<CameraMatrix>)>::Resolved Spawn;
     };
