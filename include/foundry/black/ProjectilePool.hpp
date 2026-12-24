@@ -22,6 +22,10 @@ namespace black
         /// @note 0x1E364E passes the rocket in ESI, velocity in EAX and the AI flag in BL.
         ///       0x1DDA79 selects the ray origin and 0x1DDC0B stores the flight flags. Plain ret.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Projectile>>, InRegister<bjit::guest::Register::EAX, GPointer<const Vector4>>, InRegister<bjit::guest::Register::EBX, std::uint32_t>)>::Resolved LaunchRocket;
+        /// Advances a loose grenade or launcher round in ECX, including the fuse on a resting grenade.
+        /// @note 0x1E4A3A saves ECX in ESI. 0x1E4A4A tests collisions, 0x1E4A54 adds the delta to the timer.
+        ///       0x1E4AC3 and 0x1E4ADF detonate a timed grenade. Ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Projectile>>, float)>::Resolved UpdateGrenade;
         /// Steps one live rocket in ECX by the supplied duration.
         /// @note 0x1E43FA saves ECX in EDI. 0x1E4425 tests the flight path and 0x1E4432 subtracts the frame delta. Ret 4.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Projectile>>, float)>::Resolved UpdateRocket;
