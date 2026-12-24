@@ -132,7 +132,8 @@ namespace foundry::debug
                 original(found);
                 return;
             }
-            brain.Trigger = 0;
+            // Think normally replaces last frame's movement and weapon requests.
+            brain.ClearActions();
         });
         if (black::CharacterSpawn::Create)
         {

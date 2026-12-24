@@ -150,6 +150,18 @@ namespace black
         std::uint8_t Remove;
         Padding<0x1FE0 - 0x1FD1> Unknown1FD1; ///< Unmapped bytes to the end of AIBrain.
 
+        /// Clear requests left by the previous Think when a controller takes over.
+        /// Preserve orientation, stance and the native weapon's current animation.
+        void ClearActions() noexcept
+        {
+            Trigger = Fire = Reload = Action45 = Melee = Throw = 0;
+            Secondary = {};
+            Speed = Rate = 0;
+            Move = {};
+            Direction = {};
+            Locomotion = 0;
+        }
+
         /// Advances this character's decision for the frame.
         ///
         /// @note Thinks for the brain in ECX, once a frame for each (0x1E5F70). Plain ret.
