@@ -178,7 +178,8 @@ namespace black
         std::uint32_t Depth;                                            ///< Number of active entries in States.
         Padding<0x1EC0 - 0x1394> Unknown1394;                           ///< Unmapped bytes before Member.
         FormationMember Member;                                         ///< Assignment used by the formation action.
-        Padding<0x1F04 - 0x1EC0 - sizeof(FormationMember)> Unknown1EF4; ///< Unmapped bytes before Index.
+        Padding<0x1F00 - 0x1EC0 - sizeof(FormationMember)> Unknown1EF4; ///< Unmapped bytes before NextFree.
+        GPointer<AIBrain> NextFree;                                     ///< Next unused controller when linked into AIManager::Free.
         /// Its index in AIManager::Brains.
         std::uint32_t Index;
         Padding<0x1FD0 - 0x1F08> Unknown1F08; ///< Unmapped bytes before Remove.
@@ -197,6 +198,16 @@ namespace black
             Direction = {};
             Locomotion = 0;
         }
+
+        /// Installs the controller's subobject tables before its first initialization.
+        ///
+        /// @note ECX points at the controller as it does in the array constructor (0x14282).
+        ///       Returns the same controller in EAX. Plain ret.
+        FOUNDRY_API static GFunction<GPointer<AIBrain>(InRegister<bjit::guest::Register::ECX, GPointer<AIBrain>>)>::Resolved Construct;
+        /// Initializes the controller's internal links and scheduling number.
+        ///
+        /// @note 0x1AE8F7 passes one constructed controller from the manager's array. Ret 4.
+        FOUNDRY_API static GFunction<void(GPointer<AIBrain>)>::Resolved Initialize;
 
         /// Advances this character's decision for the frame.
         ///
@@ -220,7 +231,7 @@ namespace black
     static_assert(offsetof(AIBrain, InUse) == 0x88 && offsetof(AIBrain, Body) == 0x8C && offsetof(AIBrain, Kind) == 0x90 && offsetof(AIBrain, Targets) == 0x160);
     static_assert(offsetof(AIBrain, Selected) == 0x280 && offsetof(AIBrain, Bursts) == 0x2D0 && offsetof(AIBrain, SingleShots) == 0x3A0 && offsetof(AIBrain, Rocket) == 0x410 && offsetof(AIBrain, Sniping) == 0x4A0);
     static_assert(offsetof(AIBrain, Behaviour) == 0x648 && offsetof(AIBrain, Trigger) == 0x6DD && offsetof(AIBrain, Type) == 0xCA8 && offsetof(AIBrain, States) == 0xED0);
-    static_assert(offsetof(AIBrain, Member) == 0x1EC0);
+    static_assert(offsetof(AIBrain, Member) == 0x1EC0 && offsetof(AIBrain, NextFree) == 0x1F00);
     static_assert(offsetof(AIBrain, Depth) == 0x1390 && offsetof(AIBrain, Index) == 0x1F04 && offsetof(AIBrain, Remove) == 0x1FD0 && sizeof(AIBrain) == 0x1FE0);
 
     /// An AI brain's hearing, which the noises it hears reach.
@@ -258,7 +269,9 @@ namespace black
     /// The AI, with a brain for each character it can run at once, the squad's included.
     struct AIManager
     {
-        Padding<0xFA4> Unknown0; ///< Unmapped prefix.
+        Padding<0xA40> Unknown0;           ///< Unmapped prefix.
+        std::uint32_t ScheduleCount;       ///< Number of participants in the round-robin AI update (0x1B35D9).
+        Padding<0xFA4 - 0xA44> UnknownA44; ///< Unmapped bytes before SpawnContext.
         /// Context passed by address to character creation at 0x1B3054.
         std::uint32_t SpawnContext;
         Padding<0x2B00 - 0xFA8> UnknownFA8; ///< Unmapped bytes before Brains.
@@ -291,7 +304,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(AIManager, SpawnContext) == 0xFA4 && offsetof(AIManager, Brains) == 0x2B00 && offsetof(AIManager, Free) == 0x22CDC);
+    static_assert(offsetof(AIManager, ScheduleCount) == 0xA40 && offsetof(AIManager, SpawnContext) == 0xFA4 && offsetof(AIManager, Brains) == 0x2B00 && offsetof(AIManager, Free) == 0x22CDC);
     static_assert(offsetof(AIBrain, Reload) == 0x44 && offsetof(AIBrain, Locomotion) == 0x4A && offsetof(AIBrain, Melee) == 0x4B && offsetof(AIBrain, Throw) == 0x4C);
     static_assert(offsetof(AIBrain, Angles) == 0x10 && offsetof(AIBrain, Rate) == 0x84 && offsetof(AIManager, Squad) == 0x22974 && offsetof(AIManager, Behaviours) == 0x22CC4);
 }

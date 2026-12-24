@@ -191,6 +191,26 @@ namespace foundry::debug
         return found.IsRunning() ? &found : nullptr;
     }
 
+    const black::AIBrain* EnemyDirector::TargetBrain(std::uint32_t index) noexcept
+    {
+        if (index < BrainCount)
+        {
+            return Brain(index);
+        }
+        const auto* pool = black::CharacterPool::Get();
+        if (pool && index < pool->Capacity && PlayerDirector::GetPlayer())
+        {
+            for (auto actor : pool->Active())
+            {
+                if (actor && actor->Brain && actor->Brain->Index == index && actor->Brain->IsRunning() && !actor->Brain->Remove)
+                {
+                    return actor->Brain.Get();
+                }
+            }
+        }
+        return nullptr;
+    }
+
     std::string_view EnemyDirector::CharacterName(std::uint32_t type) noexcept
     {
         if (type >= black::AIBrain::FirstSquad && type < black::AIBrain::FirstSquad + Squad.size())
@@ -241,11 +261,15 @@ namespace foundry::debug
         {
             return PlayerTarget;
         }
-        for (std::uint32_t other = 0; other < BrainCount; other++)
+        const auto* pool = black::CharacterPool::Get();
+        if (pool && id >= 0)
         {
-            if (const black::AIBrain* const candidate = EnemyDirector::Brain(other); candidate && candidate->Body->TargetID == id)
+            for (auto actor : pool->Active())
             {
-                return static_cast<std::int32_t>(other);
+                if (actor && actor->TargetID == id && actor->Brain && actor->Brain->IsRunning() && !actor->Brain->Remove && actor->Brain->Index < pool->Capacity)
+                {
+                    return static_cast<std::int32_t>(actor->Brain->Index);
+                }
             }
         }
         return PointTarget;
@@ -369,7 +393,7 @@ namespace foundry::debug
         }
         else if (other >= 0 && static_cast<std::uint32_t>(other) != attacker)
         {
-            const black::AIBrain* const prey = Brain(static_cast<std::uint32_t>(other));
+            const black::AIBrain* const prey = TargetBrain(static_cast<std::uint32_t>(other));
             found = prey ? prey->Body.Get() : nullptr;
         }
         return found && found->TargetID >= 0 ? found : nullptr;

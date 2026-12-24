@@ -4,6 +4,8 @@
 #include <foundry/black/ScriptObject.hpp>
 #include <foundry/black/UnitFile.hpp>
 
+#include <span>
+
 /// @file
 /// BLACK's script object table and character creation records (USA default.xbe).
 
@@ -176,11 +178,13 @@ namespace black
     /// When full it can retire an existing character to make room.
     struct CharacterPool
     {
-        Padding<0x79B4> Unknown0;             ///< Unmapped prefix.
-        std::uint32_t Capacity;               ///< Size of the active list.
-        std::uint32_t Count;                  ///< Occupied entries.
-        Padding<0x7A20 - 0x79BC> Unknown79BC; ///< Remainder of the living list.
-        std::array<CharacterType, 44> Types;  ///< May retain old pointers, check CharacterModels::Has first.
+        static constexpr std::uint32_t Limit = 32; ///< Number of character records handed to the free list at 0x1E6B14.
+        Padding<0x79B4> Unknown0;                  ///< Unmapped prefix.
+        std::uint32_t Capacity;                    ///< Size of the active list.
+        std::uint32_t Count;                       ///< Occupied entries.
+        GPointer<GPointer<Character>> Living;      ///< Slots scanned by the mission and targeting routines (0x1C2F47).
+        Padding<0x7A20 - 0x79C0> Unknown79C0;      ///< Other character lists.
+        std::array<CharacterType, 44> Types;       ///< May retain old pointers, check CharacterModels::Has first.
         /// Makes an actor from the script source in ECX and counter in EDI (0x1AF880, ret 0x30).
         FOUNDRY_API static GFunction<GPointer<AIBrain>(InRegister<bjit::guest::Register::ECX, GPointer<ScriptObject>>, InRegister<bjit::guest::Register::EDI, GPointer<std::uint32_t>>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, GPointer<CharacterStart>, std::uint64_t, std::uint32_t, GPointer<GPointer<ScriptObject>>, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved Create;
         /// Checks the living list in EDX, possibly retiring an actor if full (0x1E6860, AL).
@@ -188,6 +192,14 @@ namespace black
         /// Returns the character and its AI resources to the pool (0x1DA1A0, ret 8).
         FOUNDRY_API static GFunction<void(GPointer<CharacterPool>, GPointer<Character>)>::Resolved Release;
         FOUNDRY_API static GPointer<GPointer<CharacterPool>>::Resolved Current; ///< Pool passed to 0x1DF440.
+
+        /// @return Living list with nulls for unoccupied slots. Count excludes the holes.
+        std::span<const GPointer<Character>> Active() const noexcept
+        {
+            if (!Living || Count > Capacity || Capacity > Limit)
+                return {};
+            return { Living.Get(), Capacity };
+        }
 
         /// Locates the active pool.
         ///
@@ -198,6 +210,6 @@ namespace black
         }
     };
 
-    static_assert(offsetof(CharacterPool, Capacity) == 0x79B4 && offsetof(CharacterPool, Count) == 0x79B8);
+    static_assert(offsetof(CharacterPool, Capacity) == 0x79B4 && offsetof(CharacterPool, Count) == 0x79B8 && offsetof(CharacterPool, Living) == 0x79BC);
     static_assert(offsetof(CharacterPool, Types) == 0x7A20 && sizeof(CharacterStart) == 0x40);
 }

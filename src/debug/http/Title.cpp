@@ -8,6 +8,7 @@
 #include <foundry/black/Character.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/debug/MissionTools.hpp>
@@ -203,7 +204,8 @@ namespace foundry::debug::http
             if (action == "target")
             {
                 const auto& target = args.at("target");
-                if (!target.is_number_integer() || target < EnemyDirector::PlayerTarget || target >= EnemyDirector::BrainCount)
+                if (!target.is_number_integer() || target < EnemyDirector::PlayerTarget || target >= black::CharacterPool::Limit ||
+                    (target >= EnemyDirector::BrainCount && !EnemyDirector::TargetBrain(target.get<std::uint32_t>())))
                 {
                     throw std::invalid_argument("target");
                 }

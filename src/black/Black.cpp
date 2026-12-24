@@ -168,6 +168,10 @@ namespace black
 
     constinit decltype(Mission::QuitFailed) Mission::QuitFailed = { "Mission::quitFailed", Cdecl, { { 0x00124750 }, "8B 0D ? ? ? ? 56 57 BA 01 00 00 00 E8 ? ? ? ? 8B 35 ? ? ? ? 6A 00 8D BE E7 38 00 00" } };
 
+    constinit decltype(AIBrain::Construct) AIBrain::Construct = { "AIBrain::construct", Cdecl, { { 0x000145A0 }, "56 8B F1 C7 06 ? ? ? ? C7 86 D0 02 00 00 ? ? ? ? C7 86 A0 03 00 00" } };
+
+    constinit decltype(AIBrain::Initialize) AIBrain::Initialize = { "AIBrain::initialize", Stdcall, { { 0x001C4550 }, "53 55 8B 6C 24 0C 56 57 8D B5 D0 0E 00 00 8B C5" } };
+
     constinit decltype(Objective::Advance) Objective::Advance = { "Objective::advance", Cdecl, { { 0x001BA430 }, "83 EC 10 57 8B F8 8B 46 08 85 C0 0F 84 3A 01 00" } };
 
     constinit decltype(ObjectiveAction::Trigger) ObjectiveAction::Trigger = { "ObjectiveAction::trigger", Stdcall, { { 0x001C2290 }, "8B 41 20 0F BE 50 0C 83 EA 00 74 24 4A 75 3D 8B" } };
@@ -763,6 +767,8 @@ namespace black
             &WeaponSound::Bind,
             &Mission::Quit,
             &Mission::QuitFailed,
+            &AIBrain::Construct,
+            &AIBrain::Initialize,
             &Objective::Advance,
             &ObjectiveAction::Trigger,
             &MissionScore::Current,
