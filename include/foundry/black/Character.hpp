@@ -20,6 +20,7 @@ namespace black
     using foundry::Padding;
 
     struct AIBrain;
+    struct CharacterCollider;
     struct WeaponRig;
 
     /// Models attached to a character.
@@ -83,9 +84,11 @@ namespace black
         Padding<0xA0 - sizeof(ScriptObject)> Unknown18; ///< Spatial data before Position.
         /// Where its feet are, and a fourth word the placement keeps.
         std::array<float, 4> Position;
-        Padding<0xC4 - 0xB0> UnknownB0; ///< Unmapped bytes before Type.
-        std::uint32_t Type;             ///< Character category compared with Player.
-        Padding<0xD0 - 0xC8> UnknownC8; ///< Unmapped bytes before View.
+        Padding<4> UnknownB0;                 ///< Between the placement and its physics registration.
+        GPointer<CharacterCollider> Collider; ///< Set by 0xDF12E and cleared on removal at 0xDBC48.
+        Padding<0xC4 - 0xB8> UnknownB8;       ///< Unmapped bytes before Type.
+        std::uint32_t Type;                   ///< Character category compared with Player.
+        Padding<0xD0 - 0xC8> UnknownC8;       ///< Unmapped bytes before View.
         /// World transform shared by the first-person eye, aim and weapon attachments.
         ///
         /// @note BLACK writes the four rows at 0x1DFF65 through 0x1DFFEC, with alternate views at
@@ -174,7 +177,7 @@ namespace black
     };
 
     static_assert(offsetof(Character, Controls) == 0x4F0 && offsetof(Character, Fall) == 0x630);
-    static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, PreviousPosition) == 0x190 && offsetof(Character, Attachments) == 0x258);
+    static_assert(offsetof(Character, Position) == 0xA0 && offsetof(Character, Collider) == 0xB4 && offsetof(Character, Type) == 0xC4 && offsetof(Character, View) == 0xD0 && offsetof(Character, PreviousPosition) == 0x190 && offsetof(Character, Attachments) == 0x258);
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, MeasuredSpeed) == 0x2D8 && offsetof(Character, Rig) == 0x328 && offsetof(Character, Hit) == 0x3AB);

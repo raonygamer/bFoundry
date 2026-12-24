@@ -263,10 +263,30 @@ namespace black
     static_assert(offsetof(PhysicsSolver, World) == 0x18 && offsetof(PhysicsSolver, Assemblies) == 0x44);
     static_assert(offsetof(PhysicsSolver, Occupied) == 0x60 && offsetof(PhysicsWorld, FreeBodies) == 0x18);
 
+    struct Character;
+
+    /// One character's registration in the collision world. Created by 0xDF120,
+    /// updated on both sides of the solver at 0xE0B5E and 0xE0C4B.
+    struct CharacterCollider
+    {
+        Padding<0x30> Unknown0;             ///< Contact data.
+        GPointer<Character> Owner;          ///< Cleared by 0xDBC4E after detaching the assembly.
+        GPointer<PhysicsAssembly> Assembly; ///< Registration with one inline fixture (0xDF5E5).
+        Padding<4> Unknown38;               ///< Parameter copied from the world during attachment.
+        std::uint8_t Dynamic;               ///< Zero keeps the driven body awake at 0xE0BB0.
+        Padding<0x50 - 0x3D> Unknown3D;     ///< Contact flags and trailing state.
+    };
+
+    static_assert(offsetof(CharacterCollider, Owner) == 0x30 && offsetof(CharacterCollider, Assembly) == 0x34);
+    static_assert(offsetof(CharacterCollider, Dynamic) == 0x3C && sizeof(CharacterCollider) == 0x50);
+
     /// Entry point for the current simulation.
     struct PhysicsSystem
     {
-        GPointer<PhysicsSolver> Active; ///< Solver in use by the level.
+        GPointer<PhysicsSolver> Active;               ///< Solver in use by the level.
+        Padding<0x2320 - 4> Unknown4;                 ///< Other object pools.
+        std::array<CharacterCollider, 20> Characters; ///< Character registrations scanned by 0xDBBE8.
+        std::array<std::uint8_t, 20> Used;            ///< Parallel occupancy flags tested at 0xDF410.
 
         /// Guest cell holding the physics system.
         FOUNDRY_API static GPointer<GPointer<PhysicsSystem>>::Resolved Current;
@@ -279,4 +299,6 @@ namespace black
             return Current->Get();
         }
     };
+
+    static_assert(offsetof(PhysicsSystem, Characters) == 0x2320 && offsetof(PhysicsSystem, Used) == 0x2960);
 }
