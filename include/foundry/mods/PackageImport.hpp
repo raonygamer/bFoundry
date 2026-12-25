@@ -18,7 +18,8 @@ namespace foundry::mods
 {
     /// Stages a .bmod ZIP containing mod.json and the host library, or a .bpack ZIP of .bmods. Accepted packages
     /// are installed under `uuid@version`. Equal or older versions are skipped. Mods that would stop loading
-    /// after an update are disabled.
+    /// after an update are disabled. A pack can include the matching runtime. It is checked as
+    /// the dependency provider for the next launch and never appears in its own mod list.
     ///
     /// @note Reports package errors with a player-facing std::runtime_error. Destruction removes the temporary
     ///       folder.
@@ -72,8 +73,10 @@ namespace foundry::mods
         /// @return Runtime installed by this transaction, empty before commit or for other mods.
         std::string_view GetRuntimeUpdate() const noexcept
         {
-            if (committed && !items.empty() && items.front().Info.IsRuntime)
-                return items.front().Info.VersionText;
+            if (committed)
+                for (const auto& item : items)
+                    if (item.Info.IsRuntime)
+                        return item.Info.VersionText;
             return {};
         }
 
@@ -102,8 +105,7 @@ namespace foundry::mods
         /// Validates one mod's identity and library, skipping versions that would not upgrade it.
         ///
         /// @param archive Individual .bmod archive, possibly extracted from a pack.
-        /// @param packed Whether the archive came from a mod pack.
-        void Stage(const std::filesystem::path& archive, bool packed);
+        void Stage(const std::filesystem::path& archive);
         /// Rebuilds the preview and proposed choices, rejecting conflicts with always-active packages.
         ///
         /// @param preferences Preferences against which to plan changes.
