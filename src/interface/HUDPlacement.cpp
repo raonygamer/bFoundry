@@ -53,6 +53,12 @@ namespace foundry::interface
         /// Address after PlayerList distinguishing the player from other HUDs.
         constexpr GAddress PlayerListReturn = { 0x0013C02F };
 
+        /// The HUD's text callback submitting the final glyph rectangles after their shadow.
+        ///
+        /// @note At 0x1356FA ECX takes the colour at [EDI+0x10], EAX the positions. The
+        ///       call to Batch2D::TexturedRectangles returns at 0x135713.
+        constexpr game::CodeSite Caption = { 0x001356FA, "8D 4F 10 B8 ? ? ? ? F3 0F 11 44 24 2C F3 0F 11 44 24 30 E8 ? ? ? ? 83 C4 0C 5F 5E 5B 8B E5 5D C3" };
+
         /// The player's HUD making the reticle.
         ///
         /// @note It gives the component its virtual table, black::Reticle::Table: mov [eax], 0x290F64; jmp; xor eax,
@@ -70,6 +76,55 @@ namespace foundry::interface
 
         /// A pair of screen or texture coordinates in a 2D batch.
         using Point = std::array<float, 2>;
+
+        /// Bounds published together so scene readers never see two different HUD frames.
+        struct CaptionBounds
+        {
+            static constexpr float Scale = 32768.f; ///< Units per viewport dimension.
+            std::uint16_t Left = 0;                 ///< Left edge.
+            std::uint16_t Top = 0;                  ///< Top edge.
+            std::uint16_t Right = 0;                ///< Right edge.
+            std::uint16_t Bottom = 0;               ///< Bottom edge.
+
+            /// Extends the last line bounds with all visible glyphs, including accents and descenders.
+            /// @param points Opposite corners of the glyphs after widescreen placement.
+            /// @param offset Translation of the whole batch.
+            /// @param width Width of the title viewport.
+            void Include(std::span<const Point> points, const Point& offset, float width) noexcept
+            {
+                const auto* display = black::Display::Get();
+                if (!display || display->Height <= 0 || width <= 0.f || points.empty())
+                    return;
+                const float height = static_cast<float>(display->Height);
+                Point from = points.front(), to = from;
+                for (const auto& point : points)
+                {
+                    for (unsigned axis = 0; axis < 2; ++axis)
+                    {
+                        from[axis] = std::min(from[axis], point[axis]);
+                        to[axis] = std::max(to[axis], point[axis]);
+                    }
+                }
+                for (unsigned axis = 0; axis < 2; ++axis)
+                {
+                    from[axis] += offset[axis];
+                    to[axis] += offset[axis];
+                }
+                if (!(from[0] < to[0] && from[1] < to[1] && from[1] < height * .5f && to[1] > 0 && to[0] > 0 && from[0] < width))
+                    return;
+                const auto x = Scale / width, y = Scale / height;
+                const auto left = static_cast<std::uint16_t>(std::max(0.f, from[0]) * x);
+                const auto top = static_cast<std::uint16_t>(std::max(0.f, from[1]) * y);
+                Left = Right ? std::min(left, Left) : left;
+                Top = Right ? std::min(top, Top) : top;
+                Right = std::max(Right, static_cast<std::uint16_t>(std::min(width, to[0]) * x));
+                Bottom = std::max(Bottom, static_cast<std::uint16_t>(std::min(height, to[1]) * y));
+            }
+        };
+
+        bjit::guest::Address CaptionReturn = 0;      ///< Checked return address in the active release.
+        CaptionBounds UpperCaption;                  ///< Written during player HUD submission only.
+        std::atomic<CaptionBounds> LastCaption = {}; ///< Last complete player pass.
 
         /// The arguments of a 2D batch on the game's stack.
         ///
@@ -201,6 +256,7 @@ namespace foundry::interface
         {
             return false;
         }
+        CaptionReturn = game::Present(search, "HUD captions", { &Caption, 1 }) ? bjit::guest::Address{ Caption.Address + 25 } : 0;
         constexpr std::array ReticleSites = { ReticleMade, ReticleItems };
         reticleFound = black::Reticle::Table && game::Present(search, "the reticle's size", ReticleSites);
         hooks.HookFunction(black::Draw2D::Begin, [this](bjit::guest::CallFrame& frame)
@@ -258,6 +314,12 @@ namespace foundry::interface
     std::int32_t HUDPlacement::GetReticlePercent() noexcept
     {
         return ReticlePercent.load(std::memory_order_relaxed);
+    }
+
+    ui::scene::Rect HUDPlacement::GetUpperCaption() noexcept
+    {
+        const auto [left, top, right, bottom] = LastCaption.load(std::memory_order_relaxed);
+        return { left / CaptionBounds::Scale, top / CaptionBounds::Scale, (right - left) / CaptionBounds::Scale, (bottom - top) / CaptionBounds::Scale };
     }
 
     bool HUDPlacement::IsPlaced(const Placement& active, float x) noexcept
@@ -357,6 +419,7 @@ namespace foundry::interface
         fade = false;
         if (list != 0)
         {
+            UpperCaption = {};
             rendered = false;
             covered = false;
             DrawInterface(true);
@@ -370,6 +433,7 @@ namespace foundry::interface
         }
         if (list != 0)
         {
+            LastCaption.store(rendered && !covered ? UpperCaption : CaptionBounds{}, std::memory_order_relaxed);
             const Clock::time_point until = rendered && !covered ? Clock::now() + ShownFor : Clock::time_point();
             shownUntil.store(until.time_since_epoch().count(), std::memory_order_relaxed);
         }
@@ -437,9 +501,10 @@ namespace foundry::interface
         const BatchCall& call = *GPointer<const BatchCall>(frame.GetRegister(bjit::guest::Register::ESP));
         const bool place = active.Anchor >= 0.f && call.Offset;
         const bool sample = active.PixelSize < 1.f && (shape == Shape::Textured || (shape == Shape::Strip && call.Count == 4)) && call.UV;
+        const bool caption = playerList && shape == Shape::Textured && CaptionReturn && call.Return == CaptionReturn && call.Offset;
         const bool resize = reticle && shape == Shape::Textured;
         const bool move = place || resize;
-        if (call.Count == 0 || (!move && !sample))
+        if (call.Count == 0 || (!move && !sample && !caption))
         {
             frame.CallOriginal();
             return;
@@ -503,6 +568,13 @@ namespace foundry::interface
                     point[0] = Place(active, x) - offset;
                 }
             }
+        }
+        if (caption)
+        {
+            // Faded objectives still submit glyphs at zero alpha.
+            const GPointer<const std::array<float, 4>> colour(frame.GetRegister(bjit::guest::Register::ECX));
+            if (colour && (*colour)[3] > .01f)
+                UpperCaption.Include(points, *call.Offset, active.Width);
         }
         const auto restore = [&]
         {

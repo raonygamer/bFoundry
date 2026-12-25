@@ -321,6 +321,24 @@ namespace foundry::debug
 
     bool LevelRegistry::Spawn(const LevelPickup& pickup)
     {
+        return PlacePickup(pickup, nullptr);
+    }
+
+    bool LevelRegistry::Drop(const LevelPickup& pickup, const PickupMotion& motion)
+    {
+        const auto system = black::PhysicsSystem::Current ? *black::PhysicsSystem::Current : nullptr;
+        const auto solver = system ? system->Active : nullptr;
+        if (!std::isfinite(motion.Heading) || !std::isfinite(motion.Roll) || !black::PickupManager::Drop || !solver || !solver->World || !solver->World->FreeBodies || solver->AssemblyCount >= solver->AssemblyCapacity ||
+            solver->FixtureCount >= solver->FixtureCapacity)
+            return false;
+        for (unsigned i = 0; i < 3; ++i)
+            if (!std::isfinite(motion.Linear[i]) || !std::isfinite(motion.Angular[i]))
+                return false;
+        return PlacePickup(pickup, &motion);
+    }
+
+    bool LevelRegistry::PlacePickup(const LevelPickup& pickup, const PickupMotion* motion)
+    {
         using Manager = black::PickupManager;
         constexpr std::array<unsigned, 5> Order = { 2, 1, 0, 3, 4 };
         if (!Ready() || !Manager::Current || !Manager::Spawn || pickup.Kind >= Order.size() ||
@@ -340,18 +358,41 @@ namespace foundry::debug
         const auto free = std::ranges::count(manager->Occupied, 0);
         if (index > 255 || !free || (pickup.Kind == 2 && !equipment.Supply(*manager, pickup.Variant)) || !manager->Models[index])
             return false;
+
+        // Both velocity loads use movaps. Keep the pose and both vectors
+        // in a single aligned title allocation until the call returns.
+        struct Placement
+        {
+            black::CameraMatrix Frame; ///< Initial pose.
+            black::Vector4 Linear;     ///< Consumed by 0xDC100.
+            black::Vector4 Angular;    ///< Consumed by 0xDC070.
+        };
+
         constexpr std::uint32_t Mask = 15;
-        const auto block = GAllocator::Allocate<std::byte>(sizeof(black::CameraMatrix) + Mask);
+        const auto block = GAllocator::Allocate<std::byte>(sizeof(Placement) + Mask);
         if (!block)
             return false;
-        const auto matrix = (block + ((0u - block.GetAddress()) & Mask)).As<black::CameraMatrix>();
-        *matrix = {};
+        const auto args = (block + ((0u - block.GetAddress()) & Mask)).As<Placement>();
+        *args = {};
+        const auto matrix = GPointer<black::CameraMatrix>::Of(&args->Frame);
         matrix->Right.Direction[0] = 1.f;
         matrix->Up.Direction[1] = 1.f;
         matrix->Forward.Direction[2] = 1.f;
         matrix->Position.Direction = pickup.Position;
         matrix->Position.Flags = std::bit_cast<std::uint32_t>(1.f);
-        Manager::Spawn(manager, pickup.Kind, pickup.Variant, matrix);
+        if (motion)
+        {
+            const auto x = std::sin(motion->Heading), z = std::cos(motion->Heading);
+            const auto s = std::sin(motion->Roll), c = std::cos(motion->Roll);
+            matrix->Right.Direction = { z * c, s, -x * c };
+            matrix->Up.Direction = { -z * s, c, x * s };
+            matrix->Forward.Direction = { x, 0.f, z };
+            std::ranges::copy(motion->Linear, args->Linear.begin());
+            std::ranges::copy(motion->Angular, args->Angular.begin());
+            Manager::Drop(manager, pickup.Kind, pickup.Variant, matrix, GPointer<black::Vector4>::Of(&args->Linear), GPointer<black::Vector4>::Of(&args->Angular));
+        }
+        else
+            Manager::Spawn(manager, pickup.Kind, pickup.Variant, matrix);
         GAllocator::Free(block);
         return std::ranges::count(manager->Occupied, 0) < free;
     }

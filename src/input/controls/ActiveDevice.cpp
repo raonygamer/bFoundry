@@ -1,5 +1,6 @@
 #include <foundry/input/controls/ActiveDevice.hpp>
 
+#include <algorithm>
 #include <cstddef>
 
 namespace foundry::input
@@ -37,6 +38,16 @@ namespace foundry::input
         case Kind::Axis:
             gamepad.store(event.Device, std::memory_order_relaxed);
             break;
+        case Kind::ExtraButton: {
+            std::scoped_lock lock(pointerMutex);
+            contacts[event.Device].Pad.Receive(event, std::chrono::steady_clock::now());
+            if (event.Down)
+            {
+                gamepad.store(event.Device, std::memory_order_relaxed);
+                return Select(false);
+            }
+            break;
+        }
         case Kind::Touch:
         case Kind::ReleaseTouch: {
             if (event.Value < -1 || event.Value > 62)
@@ -45,21 +56,22 @@ namespace foundry::input
             }
             const std::uint64_t bit = std::uint64_t(1) << (event.Value + 1);
             std::scoped_lock lock(pointerMutex);
+            auto& surface = contacts[event.Device];
             if (event.Type == Kind::Touch)
-            {
-                contacts[event.Device] |= bit;
-            }
-            else if (const auto contact = contacts.find(event.Device); contact != contacts.end() && (contact->second &= ~bit) == 0)
-            {
-                contacts.erase(contact);
-            }
+                surface.Contacts |= bit;
+            else
+                surface.Contacts &= ~bit;
+            surface.Pad.Receive(event, std::chrono::steady_clock::now());
             gamepad.store(event.Device, std::memory_order_relaxed);
             return Select(false);
         }
         case Kind::Removed: {
             std::scoped_lock lock(pointerMutex);
             contacts.erase(event.Device);
-            if (contacts.empty())
+            if (std::ranges::none_of(contacts, [](const auto& entry)
+            {
+                return entry.second.Contacts != 0;
+            }))
             {
                 mouseButtons.store(0, std::memory_order_relaxed);
             }
@@ -73,11 +85,31 @@ namespace foundry::input
         return false;
     }
 
+    ButtonMask ActiveDevice::Extra(std::uint32_t device, bool doubleTap, bool focused)
+    {
+        if (!device)
+            return 0;
+        std::scoped_lock lock(pointerMutex);
+        const auto it = contacts.find(device);
+        if (it == contacts.end())
+            return 0;
+        if (!focused)
+        {
+            it->second.Pad = {};
+            it->second.Contacts = 0;
+            return 0;
+        }
+        return it->second.Pad.Sample(std::chrono::steady_clock::now(), doubleTap);
+    }
+
     bool ActiveDevice::Pointer(const PointerPacket& packet)
     {
         std::scoped_lock lock(pointerMutex);
         const std::uint32_t suppressed = mouseButtons.load(std::memory_order_relaxed);
-        const bool touchpad = !contacts.empty();
+        const bool touchpad = std::ranges::any_of(contacts, [](const auto& entry)
+        {
+            return entry.second.Contacts != 0;
+        });
         // A release can follow the last finger's lifting, and still be the touchpad's.
         const std::uint32_t released = packet.Up & ~suppressed;
         mouseButtons.store((suppressed & ~(packet.Down | packet.Up)) | (touchpad ? packet.Down : 0), std::memory_order_relaxed);

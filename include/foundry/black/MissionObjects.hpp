@@ -4,6 +4,8 @@
 #include <foundry/black/ScriptObject.hpp>
 #include <foundry/black/UnitFile.hpp>
 
+#include <span>
+
 /// @file
 /// BLACK's script object table and character creation records (USA default.xbe).
 
@@ -74,6 +76,8 @@ namespace black
         ///       refuse is asked for again up to half a second later (0x1B310D).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, GPointer<CharacterSpawn>>)>::Resolved Update;
 
+        /// Attempts the current script spawn (ESI, 0x1B3030, plain ret), returning success in AL and storing the result in Actor.
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::ESI, GPointer<CharacterSpawn>>)>::Resolved Spawn;
         /// The virtual table of a spawn, for one made outside a level's script.
         FOUNDRY_API static GPointer<ScriptObjectMethods>::Resolved Methods;
     };
@@ -109,15 +113,23 @@ namespace black
     static_assert(offsetof(HoldOrder, Data) == 0x18 && offsetof(HoldOrder, Behaviour) == 0x20 && offsetof(HoldOrder, Animations) == 0x28);
     static_assert(offsetof(HoldOrder, Record) == 0x30 && sizeof(HoldOrder) == 0x38);
 
+    struct AreaTrigger;
+
     /// Script object lists for the current mission.
     ///
-    /// @note 0x1E822E visits the sparse array at +0x78 and calls 0x1B3070 on each populated slot.
+    /// @note The two sparse spawn tables at +0x78 and +0x7C are updated by 0x1E824A and 0x1E826F.
+    ///       0x1E7FF0 also walks the two lists of area triggers starting at +0x48.
     struct MissionObjects
     {
-        Padding<0x18> Unknown0;                                                  ///< Unmapped prefix.
+        std::array<std::uint16_t, 2> TriggerCounts;                              ///< Area counts in each resident list.
+        Padding<0x18 - 4> Unknown4;                                              ///< Other object counts.
         std::uint16_t SpawnCount;                                                ///< Slots including holes.
-        Padding<0x78 - 0x1A> Unknown1A;                                          ///< Unmapped bytes before Spawns.
+        std::uint16_t OtherSpawnCount;                                           ///< Slots in the second spawn list.
+        Padding<0x48 - 0x1C> Unknown1C;                                          ///< Remaining counts.
+        std::array<GPointer<GPointer<AreaTrigger>>, 2> Triggers;                 ///< Area lists per resident unit.
+        Padding<0x78 - 0x50> Unknown50;                                          ///< Other object lists.
         GPointer<GPointer<CharacterSpawn>> Spawns;                               ///< Scene-owned spawn records.
+        GPointer<GPointer<CharacterSpawn>> OtherSpawns;                          ///< Second resident list.
         FOUNDRY_API static GPointer<GPointer<MissionObjects>>::Resolved Current; ///< Active object table.
 
         /// Advances the current unit's script by one step of the level's clock: its areas, spawns, counters and the rest.
@@ -141,7 +153,24 @@ namespace black
         }
     };
 
+    static_assert(offsetof(MissionObjects, TriggerCounts) == 0 && offsetof(MissionObjects, Triggers) == 0x48);
+    static_assert(offsetof(MissionObjects, OtherSpawnCount) == 0x1A && offsetof(MissionObjects, OtherSpawns) == 0x7C);
     static_assert(offsetof(MissionObjects, SpawnCount) == 0x18 && offsetof(MissionObjects, Spawns) == 0x78);
+
+    /// Transform block passed by the ally constructor (0x1B29D0).
+    struct CharacterStart
+    {
+        Padding<0x10> Unknown0;  ///< Transform header.
+        Vector4 Position;        ///< Aligned world position.
+        Padding<0x20> Unknown20; ///< Additional placement data.
+    };
+
+    /// One cached character type (0x1C4C30).
+    struct CharacterType
+    {
+        GPointer<void> Body;    ///< Loaded model.
+        Padding<0x3C> Unknown4; ///< Remaining resources.
+    };
 
     /// The game's active character list.
     ///
@@ -149,10 +178,28 @@ namespace black
     /// When full it can retire an existing character to make room.
     struct CharacterPool
     {
-        Padding<0x79B4> Unknown0;                                               ///< Unmapped prefix.
-        std::uint32_t Capacity;                                                 ///< Size of the active list.
-        std::uint32_t Count;                                                    ///< Occupied entries.
+        static constexpr std::uint32_t Limit = 32; ///< Number of character records handed to the free list at 0x1E6B14.
+        Padding<0x79B4> Unknown0;                  ///< Unmapped prefix.
+        std::uint32_t Capacity;                    ///< Size of the active list.
+        std::uint32_t Count;                       ///< Occupied entries.
+        GPointer<GPointer<Character>> Living;      ///< Slots scanned by the mission and targeting routines (0x1C2F47).
+        Padding<0x7A20 - 0x79C0> Unknown79C0;      ///< Other character lists.
+        std::array<CharacterType, 44> Types;       ///< May retain old pointers, check CharacterModels::Has first.
+        /// Makes an actor from the script source in ECX and counter in EDI (0x1AF880, ret 0x30).
+        FOUNDRY_API static GFunction<GPointer<AIBrain>(InRegister<bjit::guest::Register::ECX, GPointer<ScriptObject>>, InRegister<bjit::guest::Register::EDI, GPointer<std::uint32_t>>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, GPointer<CharacterStart>, std::uint64_t, std::uint32_t, GPointer<GPointer<ScriptObject>>, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved Create;
+        /// Checks the living list in EDX, possibly retiring an actor if full (0x1E6860, AL).
+        FOUNDRY_API static GFunction<bool(InRegister<bjit::guest::Register::EDX, GPointer<CharacterPool>>)>::Resolved MakeRoom;
+        /// Returns the character and its AI resources to the pool (0x1DA1A0, ret 8).
+        FOUNDRY_API static GFunction<void(GPointer<CharacterPool>, GPointer<Character>)>::Resolved Release;
         FOUNDRY_API static GPointer<GPointer<CharacterPool>>::Resolved Current; ///< Pool passed to 0x1DF440.
+
+        /// @return Living list with nulls for unoccupied slots. Count excludes the holes.
+        std::span<const GPointer<Character>> Active() const noexcept
+        {
+            if (!Living || Count > Capacity || Capacity > Limit)
+                return {};
+            return { Living.Get(), Capacity };
+        }
 
         /// Locates the active pool.
         ///
@@ -163,5 +210,6 @@ namespace black
         }
     };
 
-    static_assert(offsetof(CharacterPool, Capacity) == 0x79B4 && offsetof(CharacterPool, Count) == 0x79B8);
+    static_assert(offsetof(CharacterPool, Capacity) == 0x79B4 && offsetof(CharacterPool, Count) == 0x79B8 && offsetof(CharacterPool, Living) == 0x79BC);
+    static_assert(offsetof(CharacterPool, Types) == 0x7A20 && sizeof(CharacterStart) == 0x40);
 }

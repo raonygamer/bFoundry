@@ -1,5 +1,6 @@
 #include <foundry/input/keyboard/KeyboardMapping.hpp>
 
+#include <foundry/input/controls/BindingResolver.hpp>
 #include <foundry/input/settings/KeyboardSettings.hpp>
 #include <foundry/settings/Settings.hpp>
 
@@ -32,7 +33,7 @@ namespace foundry::input
         while (!list.empty())
         {
             const std::size_t comma = list.find(',');
-            if (const KeyCode key = DesktopKeys::Code(list.substr(0, comma)))
+            if (const auto key = KeyChord::Parse(list.substr(0, comma)); key.Size())
             {
                 keys.push_back(key);
             }
@@ -58,13 +59,13 @@ namespace foundry::input
     std::string KeyboardMapping::Join(const Keys& actionKeys, bool labelled) const
     {
         std::string list;
-        for (const KeyCode key : actionKeys)
+        for (const auto& key : actionKeys)
         {
             if (!list.empty())
             {
                 list += ',';
             }
-            list += labelled ? keys.Label(key) : std::string(DesktopKeys::Name(key));
+            list += key.Text(labelled ? &keys : nullptr);
         }
         return list;
     }
@@ -92,35 +93,45 @@ namespace foundry::input
 
     void KeyboardMapping::Change(std::size_t action, KeyCode key, std::int32_t slot)
     {
+        ChangeChord(action, { { key } }, slot);
+    }
+
+    KeyChord KeyboardMapping::GetChord(std::size_t action, std::size_t slot) const
+    {
+        const auto current = GetSnapshot();
+        if (action >= current->size() || slot >= (*current)[action].size())
+            return {};
+        return (*current)[action][slot];
+    }
+
+    bool KeyboardMapping::ChangeChord(std::size_t action, KeyChord chord, std::int32_t slot)
+    {
         if (action >= KeyboardLayout::ActionCount || slot < 0 || slot > 1)
-        {
-            return;
-        }
-        if (key != 0 && (DesktopKeys::Name(key).empty() || (KeyboardLayout::Actions[action].Button == KeyboardLayout::RuntimeKey && DesktopKeys::IsMouse(key))))
-        {
-            return;
-        }
+            return false;
+        if (chord.Parts != KeyChord().Parts && chord.Mask().none())
+            return false;
+        for (auto code : chord.Parts)
+            if (code && DesktopKeys::Name(code).empty())
+                return false;
+        if (KeyboardLayout::Actions[action].Button == KeyboardLayout::RuntimeKey && chord.HasMouse())
+            return false;
         {
             std::scoped_lock lock(edit);
-            const Keys& current = (*GetSnapshot())[action];
-            std::array<KeyCode, 2> slots = {};
+            const auto snapshot = GetSnapshot();
+            const auto& current = (*snapshot)[action];
+            std::array<KeyChord, 2> slots = {};
             std::copy_n(current.begin(), std::min(current.size(), slots.size()), slots.begin());
-            if (key == slots[1 - slot])
-            {
-                slots[1 - slot] = 0;
-            }
-            slots[slot] = key;
+            if (chord.Mask() == slots[1 - slot].Mask())
+                slots[1 - slot] = {};
+            slots[slot] = chord;
             Keys actionKeys;
-            for (const KeyCode code : slots)
-            {
-                if (code != 0)
-                {
-                    actionKeys.push_back(code);
-                }
-            }
+            for (const auto& entry : slots)
+                if (entry.Size())
+                    actionKeys.push_back(entry);
             Store(action, std::move(actionKeys));
         }
         file.Save();
+        return true;
     }
 
     void KeyboardMapping::Clear(std::size_t action)
@@ -154,7 +165,10 @@ namespace foundry::input
         {
             if (KeyboardLayout::Actions[i].ID == id)
             {
-                return std::ranges::find((*current)[i], key) != (*current)[i].end();
+                return std::ranges::any_of((*current)[i], [key](const KeyChord& chord)
+                {
+                    return key && std::ranges::find(chord.Parts, key) != chord.Parts.end();
+                });
             }
         }
         return false;
@@ -176,7 +190,7 @@ namespace foundry::input
             {
                 continue;
             }
-            std::string text = actionKeys.front() == keys::Escape ? "Esc" : keys.Label(actionKeys.front());
+            std::string text = actionKeys.front().Text(&keys);
             std::ranges::transform(text, text.begin(), [](unsigned char c)
             {
                 return static_cast<char>(std::toupper(c));
@@ -191,27 +205,35 @@ namespace foundry::input
         const auto current = GetSnapshot();
         return std::ranges::any_of(*current, [this](const Keys& actionKeys)
         {
-            return std::ranges::any_of(actionKeys, [this](KeyCode key)
+            return std::ranges::any_of(actionKeys, [this](const KeyChord& chord)
             {
-                return keys.Held(key);
+                return std::ranges::any_of(chord.Parts, [this](KeyCode key)
+                {
+                    return key && keys.Held(key);
+                });
             });
         });
     }
 
     KeyboardSample KeyboardMapping::Sample(bool playing, bool menu, bool typing) const
     {
+        return Sample(playing, menu, typing, {});
+    }
+
+    KeyboardSample KeyboardMapping::Sample(bool playing, bool menu, bool typing, const KeyMask& consumed) const
+    {
+        return Report(BindingResolver::Keyboard(*this, playing, menu, consumed), playing, typing);
+    }
+
+    KeyboardSample KeyboardMapping::Report(std::uint32_t actions, bool playing, bool typing) const
+    {
         KeyboardSample result;
-        const auto current = GetSnapshot();
         bool walk = false;
         std::array<std::int32_t, 8> directions = {};
-        for (std::size_t i = 0; i < current->size(); i++)
+        for (std::size_t i = 0; i < KeyboardLayout::ActionCount; ++i)
         {
             const std::int32_t button = KeyboardLayout::Actions[i].Button;
-            const bool held = std::ranges::any_of((*current)[i], [&](KeyCode key)
-            {
-                return !(menu && key == keys::Delete) && (playing || !DesktopKeys::IsWheel(key)) && keys.Held(key);
-            });
-            if (!held)
+            if (!(actions & (1u << i)))
             {
                 continue;
             }

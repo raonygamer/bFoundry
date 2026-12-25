@@ -25,6 +25,8 @@ namespace foundry::ui::options::pages
     inline constexpr SharedPage Profile = { "profile", "$FE_PLAYERPROFILE", 3 };
     /// Options for fonts and prompt artwork.
     inline constexpr SharedPage Interface = { "interface", "INTERFACE", 4 };
+    /// Campaign and weapon settings contributed by mods.
+    inline constexpr SharedPage Gameplay = { "gameplay", "GAMEPLAY", 5 };
     /// Scalable font options under INTERFACE.
     inline constexpr SharedPage Text = { "text", "foundry-truetype/text", 3 };
     /// Prompt artwork options under INTERFACE.

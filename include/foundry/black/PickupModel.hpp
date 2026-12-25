@@ -1,0 +1,105 @@
+#pragma once
+
+#include <foundry/black/Black.hpp>
+
+#include <foundry/Padding.hpp>
+
+#include <runner/d3d/D3DLayout.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+/// @file
+/// Static weapon and supply meshes in BLACK's relocated geometry dictionaries (USA default.xbe).
+namespace black
+{
+    using foundry::Padding;
+
+    /// Position, packed signed normal and a single set of UV coordinates.
+    /// @note BG1_SHG_LOD in StLevel.bin uses this stride at both detail levels.
+    struct PickupVertex
+    {
+        std::array<float, 3> Position; ///< Local model coordinates.
+        std::uint32_t Normal;          ///< NV2A 11:11:10 normal.
+        std::array<float, 2> UV;       ///< Diffuse texture coordinates.
+    };
+
+    static_assert(sizeof(PickupVertex) == 24 && offsetof(PickupVertex, Normal) == 12 && offsetof(PickupVertex, UV) == 16);
+
+    /// Index stream in a resident pickup model.
+    /// @note The near BG1_SHG_LOD range at model +0x160 has 602 indices for a triangle strip.
+    struct PickupStrip
+    {
+        std::array<float, 4> Maximum;          ///< Upper draw bounds.
+        std::array<float, 4> Minimum;          ///< Lower draw bounds.
+        std::uint32_t Primitive;               ///< Xbox primitive type, six for a strip.
+        std::uint32_t Count;                   ///< Number of 16-bit indices.
+        GPointer<const std::uint16_t> Indices; ///< Resolved after the bundle loads.
+        Padding<4> Unknown2C;                  ///< Remaining draw flags.
+    };
+
+    static_assert(sizeof(PickupStrip) == 0x30 && offsetof(PickupStrip, Minimum) == 0x10);
+    static_assert(offsetof(PickupStrip, Primitive) == 0x20 && offsetof(PickupStrip, Count) == 0x24 && offsetof(PickupStrip, Indices) == 0x28);
+
+    /// A D3D vertex buffer followed by the draw ranges for one detail level.
+    /// @note Entries at +0xF0 and +0x10C of the held weapon and BP1_MED models.
+    struct PickupMesh
+    {
+        Padding<4> Unknown0;               ///< Resource flags.
+        std::uint32_t Data;                ///< Physical address of the first vertex.
+        Padding<4> Unknown8;               ///< Lock state.
+        GPointer<const PickupStrip> Draws; ///< Draw bounds and topology.
+        std::uint32_t Count;               ///< Material runs in Draws.
+        std::uint32_t Stride;              ///< Vertex bytes.
+        Padding<4> Unknown18;              ///< Material lookup.
+
+        /// @return The vertex span before the first strip, empty for an incompatible format.
+        std::span<const PickupVertex> Vertices() const noexcept
+        {
+            if (Stride != sizeof(PickupVertex) || !Data || !Draws || !Count || Count > 16)
+                return {};
+            const GPointer<const PickupVertex> vertices(Data | 0x80000000u);
+            const auto first = Draws->Indices.GetAddress();
+            const auto begin = vertices.GetAddress();
+            if (!first || first <= begin || first - begin > 16384 * sizeof(PickupVertex))
+                return {};
+            return { vertices.Get(), (first - begin) / sizeof(PickupVertex) };
+        }
+    };
+
+    static_assert(sizeof(PickupMesh) == 0x1C && offsetof(PickupMesh, Data) == 4 && offsetof(PickupMesh, Draws) == 0xC);
+    static_assert(offsetof(PickupMesh, Count) == 0x10 && offsetof(PickupMesh, Stride) == 0x14);
+
+    /// Eight-byte single-texture run in a placed pickup's relocated dictionary.
+    /// @note USA StLevel.bin, BP1_MED and BG1_SHG_LOD each resolve two entries with matching diffuse maps.
+    struct PickupMaterial
+    {
+        Padding<4> Unknown0;                                  ///< Render flags.
+        GPointer<const runner::d3d::layout::Texture> Diffuse; ///< Borrowed NV2A texture.
+    };
+
+    static_assert(sizeof(PickupMaterial) == 8 && offsetof(PickupMaterial, Diffuse) == 4);
+
+    /// Model resolved by the pickup manager or Resources::FindModel.
+    /// @note The retail equipment and supply models order their meshes from far to near.
+    struct PickupModel
+    {
+        Padding<0x1C> Unknown0;                   ///< Culling sphere and geometry metadata.
+        GPointer<const PickupMesh> Meshes;        ///< Resolved vertex buffers and draws.
+        Padding<4> Unknown20;                     ///< Material table.
+        std::uint32_t Count;                      ///< Number of detail meshes.
+        Padding<0x10> Unknown28;                  ///< Distance thresholds.
+        GPointer<const PickupMaterial> Materials; ///< Single-texture runs, one per detail mesh for supplies.
+        std::uint32_t MaterialBytes;              ///< Size in bytes of the resolved material table.
+        Padding<0x68 - 0x40> Unknown40;           ///< Surface parameter table, selection masks and metadata.
+        std::uint8_t Groups;                      ///< Mask groups visited at 0x1C3D37.
+        Padding<2> Unknown69;                     ///< Other selection metadata.
+        std::uint8_t LastDetail;                  ///< Upper bound on the distance level at 0x1C3D07.
+    };
+
+    static_assert(offsetof(PickupModel, Groups) == 0x68 && offsetof(PickupModel, LastDetail) == 0x6B);
+    static_assert(offsetof(PickupModel, Meshes) == 0x1C && offsetof(PickupModel, Count) == 0x24);
+    static_assert(offsetof(PickupModel, Materials) == 0x38 && offsetof(PickupModel, MaterialBytes) == 0x3C);
+}

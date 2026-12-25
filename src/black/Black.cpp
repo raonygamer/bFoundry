@@ -1,6 +1,10 @@
+#include <foundry/black/AreaTrigger.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Equipment.hpp>
+#include <foundry/black/Objective.hpp>
 #include <foundry/black/PickupManager.hpp>
+#include <foundry/black/ProjectilePool.hpp>
+#include <foundry/black/SceneEffects.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
 #include <foundry/apt/AptValue.hpp>
@@ -16,6 +20,7 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/MissionObjects.hpp>
+#include <foundry/black/Muzzle.hpp>
 #include <foundry/black/Physics.hpp>
 #include <foundry/black/ProcessHeap.hpp>
 #include <foundry/black/Profile.hpp>
@@ -89,6 +94,118 @@ namespace black
     /// @note EAX carries the package base, both dictionary pointers are rebased at 0xB5F32.
     constinit decltype(ModelBundle::Relocate) ModelBundle::Relocate = { "ModelBundle::relocate", Cdecl, { { 0x000B5F20 }, "53 56 57 8B F8 8B 0F 8B 57 04 03 CF 8B F1 03 D7" } };
     /// @note USA 0x1E1290 receives the manager in EAX, ret 12 at 0x1E1364.
+    constinit decltype(LookController::Message) LookController::Message = { "LookController::message", Stdcall, { { 0x001D54C0 }, "83 7C 24 04 05 53 8B D9 0F 85 8F 00 00 00 8B 83" } };
+
+    constinit decltype(LookController::ReadInput) LookController::ReadInput = { "LookController::readInput", Cdecl, { { 0x001EC450 }, "55 8B EC 83 E4 F0 83 EC 74 53 8B D9 8B 83 8C 00 00 00 56 8B B0 9C 02 00 00" } };
+    constinit decltype(LookController::Enter) LookController::Enter = { "LookController::enter", Cdecl, { { 0x001BD360 }, "8B 81 8C 00 00 00 83 B8 84 03 00 00 02 75 25 A1" } };
+
+    constinit decltype(DeathController::Update) DeathController::Update = { "DeathController::update", Cdecl, { { 0x001C6410 }, "A1 ? ? ? ? F3 0F 10 48 1C 83 EC 0C 56 8B F1 0F BE 86 C4 00" } };
+
+    constinit decltype(GameState::Fail) GameState::Fail = { "GameState::fail", Stdcall, { { 0x001F45C0 }, "83 49 0C 01 C2 04 00 CC CC CC CC CC CC CC CC CC" } };
+
+    constinit decltype(GameState::Complete) GameState::Complete = { "GameState::complete", Stdcall, { { 0x001F45B0 }, "83 49 0C 02 C2 04 00 CC CC CC CC CC CC CC CC CC" } };
+
+    constinit decltype(Mission::Continue) Mission::Continue = { "Mission::continue", Cdecl, { { 0x001240D0 }, "56 8B 35 ? ? ? ? 57 6A 00 8D BE E7 38 00 00 6A 00 68 ? ? ? ? 8B C7" } };
+
+    constinit decltype(SceneEffects::Current) SceneEffects::Current = { "SceneEffects::current", 0x002D1990 };
+
+    constinit decltype(SceneEffects::Neutral) SceneEffects::Neutral = { "SceneEffects::neutral", 0x002AD690 };
+
+    constinit decltype(MissionScore::RecordKill) MissionScore::RecordKill = { "MissionScore::recordKill", Cdecl, { { 0x001FF640 }, "55 8B EC 83 E4 F0 83 EC 0C 8B 0D ? ? ? ? 8B 81 70 10 02 00 81 C1 A0 0F 02 00" } };
+
+    constinit decltype(WeaponDatabase::NoiseWeapons) WeaponDatabase::NoiseWeapons = { "WeaponDatabase::noiseWeapons", 0x002D67F8 };
+
+    constinit decltype(WeaponDatabase::NoiseClasses) WeaponDatabase::NoiseClasses = { "WeaponDatabase::noiseClasses", 0x002D680C };
+
+    constinit decltype(Character::Submit) Character::Submit = { "Character::submit", Stdcall, { { 0x001C6150 }, "55 8B EC 83 E4 F0 51 53 56 57 8B F9 8B 87 20 03" } };
+
+    constinit decltype(ProjectilePool::Current) ProjectilePool::Current = { "ProjectilePool::current", 0x002D1998 };
+
+    constinit decltype(ProjectilePool::FireGrenade) ProjectilePool::FireGrenade = { "ProjectilePool::fireGrenade", Stdcall, { { 0x001DCE60 }, "55 8B EC 83 E4 F0 83 EC 18 53 8B 5D 10 56 32 C0" } };
+
+    constinit decltype(ProjectilePool::ThrowGrenade) ProjectilePool::ThrowGrenade = { "ProjectilePool::throwGrenade", Stdcall, { { 0x001DD000 }, "55 8B EC 83 E4 F0 83 EC 18 53 8A 5D 14 56 32 C0" } };
+
+    constinit decltype(ProjectilePool::FireRocket) ProjectilePool::FireRocket = { "ProjectilePool::fireRocket", Stdcall, { { 0x001E35F0 }, "32 C0 53 0F BE D0 8A 9C 0A 20 37 00 00 84 DB 74" } };
+
+    constinit decltype(ProjectilePool::DetonateGrenade) ProjectilePool::DetonateGrenade = { "ProjectilePool::detonateGrenade", Stdcall, { { 0x001E3680 }, "83 EC 08 53 55 8B 6C 24 14 56 8D 88 00 37 00 00" } };
+
+    constinit decltype(ProjectilePool::RemoveRocket) ProjectilePool::RemoveRocket = { "ProjectilePool::removeRocket", Stdcall, { { 0x001E34C0 }, "83 EC 08 53 55 8B 6C 24 14 8D 88 20 37 00 00 8D 98 80" } };
+
+    constinit decltype(Projectile::UpdateGrenade) Projectile::UpdateGrenade = { "Projectile::updateGrenade", Stdcall, { { 0x001E4A30 }, "55 8B EC 83 E4 F0 83 EC 1C 56 8B F1 8A 86 17 01 00 00 84 C0 75 09 8B 45" } };
+    constinit decltype(Projectile::UpdateRocket) Projectile::UpdateRocket = { "Projectile::updateRocket", Stdcall, { { 0x001E43F0 }, "F6 05 ? ? ? ? 01 53 56 57 8B F9 75 22 A1 ? ? ? ? 0F 57 C0" } };
+    constinit decltype(Projectile::LaunchRocket) Projectile::LaunchRocket = { "Projectile::launchRocket", Cdecl, { { 0x001DDA70 }, "55 8B EC 83 E4 F0 83 EC 7C 84 DB 57 8B F8 0F 28" } };
+
+    constinit decltype(Character::Strike) Character::Strike = { "Character::strike", Stdcall, { { 0x001DFA90 }, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B F9 8B 87 9C" } };
+
+    constinit decltype(Character::QueueBlast) Character::QueueBlast = { "Character::queueBlast", Stdcall, { { 0x001CD310 }, "8B 44 24 1C 8B 54 24 18 53 8B 5C 24 14 56 57 50 8B 44 24 24 52 8B 54 24 20 50 8D B1 E0 01" } };
+
+    constinit decltype(Character::Blast) Character::Blast = { "Character::blast", Stdcall, { { 0x001DF830 }, "55 8B EC 83 E4 F0 83 EC 24 53 56 8B 75 1C 57 8B" } };
+
+    constinit decltype(Character::Impact) Character::Impact = { "Character::impact", Stdcall, { { 0x001DFC30 }, "55 8B EC 83 E4 F0 83 EC 14 53 8B 5D 14 8B 83 B4" } };
+
+    constinit decltype(Character::Crush) Character::Crush = { "Character::crush", Stdcall, { { 0x001D6000 }, "F3 0F 10 05 ? ? ? ? 0F 2F 44 24 04 77 6F 8B 82 84 03 00 00 85 C0 75 65 8B 82 24 03 00 00" } };
+
+    constinit decltype(CompactProp::Damage) CompactProp::Damage = { "CompactProp::damage", Stdcall, { { 0x001E8C50 }, "83 EC 08 8B 86 A4 01 00 00 83 F8 FF 89 44 24 04" } };
+
+    constinit decltype(CompoundProp::Damage) CompoundProp::Damage = { "CompoundProp::damage", Stdcall, { { 0x001E5070 }, "83 EC 14 53 8B 5C 24 1C 56 8B F0 8B 8E A0 01 00" } };
+
+    constinit decltype(AreaTrigger::Methods) AreaTrigger::Methods = { "AreaTrigger::methods", 0x0028EF88 };
+
+    constinit decltype(SceneAction::Type31) SceneAction::Type31 = { "SceneAction::type31", 0x0028F0E0 };
+
+    constinit decltype(SceneAction::Type32) SceneAction::Type32 = { "SceneAction::type32", 0x0028F0A4 };
+
+    constinit decltype(AreaTrigger::Unit) AreaTrigger::Unit = { "AreaTrigger::unit", Stdcall, { { 0x001C1260 }, "8B 48 0C 8B 50 08 83 EC 14 57 51 52 8D 7C 24 10 E8 ? ? ? ? 8A 4C 24 1B 83 C4 08 80 F9 20" } };
+
+    constinit decltype(AreaTrigger::Crosses) AreaTrigger::Crosses = { "AreaTrigger::crosses", Stdcall, { { 0x001C9270 }, "55 8B EC 83 E4 F0 83 EC 68 8B 0D ? ? ? ? 0F 28 0B 0F 28 81 C0 01 00 00" } };
+
+    constinit decltype(AreaTrigger::Test) AreaTrigger::Test = { "AreaTrigger::test", Stdcall, { { 0x001C9370 }, "53 8B 5C 24 08 56 8B F1 8B C6 E8 F1 FE FF FF 84 C0" } };
+
+    constinit decltype(Game::ResumeStreaming) Game::ResumeStreaming = { "Game::resumeStreaming", Stdcall, { { 0x001BE8F0 }, "A1 ? ? ? ? 8A 88 C9 10 02 00 84 C9 74 0A C7 80 8C 10 02 00 02 00 00 00 C3" } };
+
+    constinit decltype(WeaponRig::UpdateAttachments) WeaponRig::UpdateAttachments = { "WeaponRig::updateAttachments", Stdcall, { { 0x0017F0A0 }, "55 8B EC 83 E4 F0 81 EC 74 01 00 00 53 8B 5D 08 56 57 83 C3 30" } };
+    constinit decltype(WeaponRig::Request) WeaponRig::Request = { "WeaponRig::request", Cdecl, { { 0x0017F270 }, "83 EC 10 56 8B F1 8B 4E 54 C6 44 24 04 00 8B 51" } };
+
+    constinit decltype(AIManager::ReportShot) AIManager::ReportShot = { "AIManager::reportShot", Stdcall, { { 0x001A22B0 }, "55 8B EC 83 E4 F0 83 EC 08 83 F8 0B 53 56 74 6C" } };
+
+    constinit decltype(Tracers::Add) Tracers::Add = { "Tracers::add", Stdcall, { { 0x00168E20 }, "55 8B EC 83 E4 F0 83 EC 08 84 DB 56 57 0F 85 96" } };
+
+    constinit decltype(FireEffects::Emit) FireEffects::Emit = { "FireEffects::emit", Stdcall, { { 0x00169960 }, "55 8B EC 83 E4 F0 83 EC 78 8B 4D 0C 8B 55 08 8B" } };
+
+    constinit decltype(WeaponSound::Bind) WeaponSound::Bind = { "WeaponSound::bind", Stdcall, { { 0x001457C0 }, "8B 4C 24 10 8B 54 24 0C 55 8B 6C 24 08 57 50 8B" } };
+
+    constinit decltype(Mission::Quit) Mission::Quit = { "Mission::quit", Cdecl, { { 0x00124850 }, "8B 0D ? ? ? ? 56 57 BA 01 00 00 00 E8 ? ? ? ? BE ? ? ? ? E8 ? ? ? ? 8B 35" } };
+
+    constinit decltype(Mission::QuitFailed) Mission::QuitFailed = { "Mission::quitFailed", Cdecl, { { 0x00124750 }, "8B 0D ? ? ? ? 56 57 BA 01 00 00 00 E8 ? ? ? ? 8B 35 ? ? ? ? 6A 00 8D BE E7 38 00 00" } };
+
+    constinit decltype(AIBrain::Construct) AIBrain::Construct = { "AIBrain::construct", Cdecl, { { 0x000145A0 }, "56 8B F1 C7 06 ? ? ? ? C7 86 D0 02 00 00 ? ? ? ? C7 86 A0 03 00 00" } };
+
+    constinit decltype(AIBrain::Initialize) AIBrain::Initialize = { "AIBrain::initialize", Stdcall, { { 0x001C4550 }, "53 55 8B 6C 24 0C 56 57 8D B5 D0 0E 00 00 8B C5" } };
+
+    constinit decltype(Objective::Advance) Objective::Advance = { "Objective::advance", Cdecl, { { 0x001BA430 }, "83 EC 10 57 8B F8 8B 46 08 85 C0 0F 84 3A 01 00" } };
+
+    constinit decltype(ObjectiveAction::Trigger) ObjectiveAction::Trigger = { "ObjectiveAction::trigger", Stdcall, { { 0x001C2290 }, "8B 41 20 0F BE 50 0C 83 EA 00 74 24 4A 75 3D 8B" } };
+
+    constinit decltype(MissionScore::Current) MissionScore::Current = { "MissionScore::current", 0x002D12CC };
+
+    /// @note USA indexed by the reserve number at 0x1B56C9.
+    constinit decltype(Inventory::Limits) Inventory::Limits = { "Inventory::limits", 0x00288D04 };
+    /// @note USA ECX carries the inventory, EAX the reserve, ret 4 at 0x1B56E0.
+    constinit decltype(Inventory::AddAmmo) Inventory::AddAmmo = { "Inventory::addAmmo", Stdcall, { { 0x001B56C0 }, "66 8B 54 24 04 66 01 14 41 66 8B 14 45 ? ? ? ? 56 66 8B 34 41" } };
+    /// @note USA EDI carries the inventory, ret 4 at 0x1C9EF9.
+    constinit decltype(Inventory::BeginTake) Inventory::BeginTake = { "Inventory::beginTake", Stdcall, { { 0x001C9DD0 }, "8B 0D ? ? ? ? 8B 81 48 58 00 00 85 C0 53 74 34 0F B6 80 48 01 00 00" } };
+
+    constinit decltype(Pickup::Update) Pickup::Update = { "Pickup::update", Stdcall, { { 0x001E4580 }, "55 8B EC 83 E4 F0 83 EC 08 8B 45 08 56 57 50 8B" } };
+
+    constinit decltype(PickupManager::Remove) PickupManager::Remove = { "PickupManager::remove", Stdcall, { { 0x001BED90 }, "F6 86 52 01 00 00 08 74 0B A1 ? ? ? ? 8B 48 0C 51 EB 41" } };
+
+    /// @note USA EAX is the manager, ret 0x14 at 0x1E1095.
+    constinit decltype(PickupManager::DropWeapon) PickupManager::DropWeapon = { "PickupManager::dropWeapon", Stdcall, { { 0x001E0EB0 }, "55 8B EC 83 E4 F0 83 EC 14 53 8A 5D 08 56 57 8B F8" } };
+
+    constinit decltype(Pickup::Refresh) Pickup::Refresh = { "Pickup::refresh", Stdcall, { { 0x001CE1A0 }, "55 8B EC 83 E4 F0 83 EC 28 56 8B F0 0F 28 46 60 57 8D 44 24 10 50" } };
+
+    constinit decltype(PickupManager::Drop) PickupManager::Drop = { "PickupManager::drop", Stdcall, { { 0x001E10D0 }, "83 EC 08 53 55 56 57 8B 3D ? ? ? ? 8B F0 B8 02 00 00 00 8B CF C7 44 24 14 00 00 00 00 E8 ? ? ? ?" } };
+
     constinit decltype(PickupManager::Spawn) PickupManager::Spawn = { "PickupManager::spawn", Stdcall, { { 0x001E1290 }, "55 56 57 8B F0 33 ED E8 ? ? ? ? 8B F8 85 FF" } };
     /// @note Gameplay pickup manager used by the mission object loader.
     constinit decltype(PickupManager::Current) PickupManager::Current = { "PickupManager::current", 0x002D0D64 };
@@ -318,6 +435,23 @@ namespace black
     /// @note The mission update at 0x1F1298 reads the table before calling 0x1E7FF0.
     constinit decltype(MissionObjects::Current) MissionObjects::Current = { "MissionObjects::current", 0x002D45D0 };
     /// @note Passed in EDX to the pool check at 0x1B264B.
+    constinit decltype(Character::SetPosition) Character::SetPosition = { "Character::setPosition", Cdecl, { 0x001CE660, "55 8B EC 83 E4 F0 83 EC 28 0F 28 00 56 8B F1 57" } };
+    constinit decltype(Character::TakeDamage) Character::TakeDamage = { "Character::takeDamage", Stdcall, { 0x001E74B0, "55 8B EC 83 E4 F0 83 EC 74 8B 55 14 0F 57 C0 53" } };
+    constinit decltype(Character::Die) Character::Die = { "Character::die", Stdcall, { 0x00205C60, "55 8B EC 83 E4 F0 83 EC 24 53 8B 5D 0C 56 8B F0" } };
+    constinit decltype(Character::DeathManager) Character::DeathManager = { "Character::deathManager", 0x002D19B0 };
+    constinit decltype(FormationMember::Destination) FormationMember::Destination = { "FormationMember::destination", Stdcall, { 0x001A0050, "55 8B EC 83 E4 F0 81 EC A4 00 00 00 53 8B 5D 08 56" } };
+    constinit decltype(AIBrain::Animate) AIBrain::Animate = { "AIBrain::animate", Cdecl, { 0x0017E280, "8A 86 34 02 00 00 83 EC 10 84 C0 0F 84 81 01 00" } };
+    constinit decltype(AIBrain::Perceive) AIBrain::Perceive = { "AIBrain::perceive", Stdcall, { 0x001AD440, "55 8B EC 83 E4 F0 83 EC 64 53 56 57 8B 7D 08 8B" } };
+    constinit decltype(CharacterPool::Create) CharacterPool::Create = { "CharacterPool::create", Stdcall, { 0x001AF880, "55 8B EC 83 E4 F0 83 EC 68 A1 ? ? ? ? 53 8B 5D 30 56 8B B0 DC 2C 02 00" } };
+    constinit decltype(CharacterPool::MakeRoom) CharacterPool::MakeRoom = { "CharacterPool::makeRoom", Cdecl, { 0x001E6860, "8B 82 B4 79 00 00 8B 8A B8 79 00 00 81 C2 B0 79" } };
+    constinit decltype(CharacterPool::Release) CharacterPool::Release = { "CharacterPool::release", Stdcall, { 0x001DA1A0, "A1 ? ? ? ? 53 55 8B 6C 24 10 56 57 50 8B DD" } };
+    constinit decltype(CharacterSpawn::Spawn) CharacterSpawn::Spawn = { "CharacterSpawn::spawn", Cdecl, { 0x001B3030, "8B 46 44 8B 56 40 0F B6 4E 14 53 8B 5E 10 57 8B" } };
+    constinit decltype(Bullet::Step) Bullet::Step = { "Bullet::step", Stdcall, { 0x001E26E0, "55 8B EC 83 E4 F0 83 EC 64 53 56 8B F0 8A 86 88 00 00 00" } };
+    /// @note Called by the world at 0x1F1222. Reads the world delta at +0x1C, then steps 36 shots at +0x20 and 16 at +0x6E0.
+    constinit decltype(BulletPool::Update) BulletPool::Update = { "BulletPool::update", Stdcall, { 0x001E28C0, "A1 ? ? ? ? F3 0F 10 40 1C 53 55 8B 6C 24 0C 56 F3 0F 11 44 24 10" } };
+    constinit decltype(BulletPool::Spawn) BulletPool::Spawn = { "BulletPool::spawn", Stdcall, { 0x001DB7B0, "55 8B EC 83 E4 F0 83 EC 0C 56 8B F2 33 C0 81 C6 E0 06 00 00" } };
+    constinit decltype(CompactProp::Change) CompactProp::Change = { "CompactProp::change", Stdcall, { 0x001E3DB0, "53 55 56 8B F0 8B 86 A4 01 00 00 83 F8 FF 74 13" } };
+    constinit decltype(CompoundProp::Change) CompoundProp::Change = { "CompoundProp::change", Stdcall, { 0x001E4B80, "8B 4C 24 04 53 55 56 57 8B F0 8B 86 A0 01 00 00" } };
     constinit decltype(CharacterPool::Current) CharacterPool::Current = { "CharacterPool::current", 0x002D1980 };
     /// @note Dispatches by definition kind, ret 0x14.
     constinit decltype(CharacterSpawn::Create) CharacterSpawn::Create = { "CharacterSpawn::create", Stdcall, { 0x001B2BC0, "8B 44 24 08 55 8B 28 83 FD 09 56 8B 74 24 0C" } };
@@ -503,7 +637,7 @@ namespace black
     constinit decltype(WaveFormat::PCM) WaveFormat::PCM = { "WaveFormat::pcm", 0x00286150 };
     /// @note Passes its arguments on to the driver's creation with the Xbox's wave driver, 0x2C2C38, first.
     constinit decltype(Wave::Create) Wave::Create = {
-        "Wave::create", Cdecl, { 0x0008CE30, "8B 44 24 14 8B 4C 24 10 8B 54 24 0C 50 8B 44 24 0C 51 8B 4C 24 0C 52 50 51 68 38 2C 2C 00 E8 ? ? ? ? 83 C4 18 C3" }
+        "Wave::create", Cdecl, { 0x0008CE30, "8B 44 24 14 8B 4C 24 10 8B 54 24 0C 50 8B 44 24 0C 51 8B 4C 24 0C 52 50 51 68 ? ? ? ? E8 ? ? ? ? 83 C4 18 C3" }
     };
     /// @note Calls the driver's free through the wave's +0xC first (0x7EDB5).
     constinit decltype(Wave::Destroy) Wave::Destroy = {
@@ -620,7 +754,61 @@ namespace black
             &World::Advance,
             &ModelBundle::Relocate,
             &Resources::FindModel,
+            &LookController::Message,
+            &LookController::Enter,
+            &LookController::ReadInput,
+            &DeathController::Update,
+            &GameState::Fail,
+            &GameState::Complete,
+            &Mission::Continue,
+            &SceneEffects::Current,
+            &SceneEffects::Neutral,
+            &MissionScore::RecordKill,
+            &WeaponDatabase::NoiseWeapons,
+            &WeaponDatabase::NoiseClasses,
+            &Character::Submit,
+            &ProjectilePool::Current,
+            &ProjectilePool::FireGrenade,
+            &ProjectilePool::ThrowGrenade,
+            &ProjectilePool::FireRocket,
+            &ProjectilePool::DetonateGrenade,
+            &ProjectilePool::RemoveRocket,
+            &Projectile::UpdateGrenade,
+            &Projectile::UpdateRocket,
+            &Projectile::LaunchRocket,
+            &Character::Strike,
+            &Character::QueueBlast,
+            &Character::Blast,
+            &Character::Impact,
+            &Character::Crush,
+            &CompactProp::Damage,
+            &CompoundProp::Damage,
+            &AreaTrigger::Methods,
+            &SceneAction::Type31,
+            &SceneAction::Type32,
+            &AreaTrigger::Unit,
+            &AreaTrigger::Crosses,
+            &AreaTrigger::Test,
+            &Game::ResumeStreaming,
+            &WeaponRig::UpdateAttachments,
+            &WeaponRig::Request,
+            &AIManager::ReportShot,
+            &Tracers::Add,
+            &FireEffects::Emit,
+            &WeaponSound::Bind,
+            &Mission::Quit,
+            &Mission::QuitFailed,
+            &AIBrain::Construct,
+            &AIBrain::Initialize,
+            &Objective::Advance,
+            &ObjectiveAction::Trigger,
+            &MissionScore::Current,
+            &Pickup::Update,
+            &PickupManager::Remove,
+            &Pickup::Refresh,
+            &PickupManager::Drop,
             &PickupManager::Spawn,
+            &PickupManager::DropWeapon,
             &PickupManager::Current,
             &ProfileManager::Current,
             &ProfileManager::Sign,
@@ -639,9 +827,26 @@ namespace black
             &Character::SetUpPlayer,
             &Inventory::SetSlots,
             &Inventory::CanTake,
+            &Inventory::BeginTake,
+            &Inventory::AddAmmo,
             &Inventory::Take,
             &Loadout::Save,
             &Loadout::SetDefault,
+            &Character::SetPosition,
+            &Character::TakeDamage,
+            &Character::Die,
+            &FormationMember::Destination,
+            &AIBrain::Animate,
+            &AIBrain::Perceive,
+            &CharacterPool::Create,
+            &CharacterPool::MakeRoom,
+            &CharacterPool::Release,
+            &CharacterSpawn::Spawn,
+            &Bullet::Step,
+            &BulletPool::Update,
+            &BulletPool::Spawn,
+            &CompactProp::Change,
+            &CompoundProp::Change,
             &CharacterSpawn::Create,
             &CharacterSpawn::Enlist,
             &CharacterSpawn::Initialize,
@@ -699,7 +904,9 @@ namespace black
             &ShapeMethods::Box,
             &PhysicsSystem::Current,
             &WeaponDatabase::Current,
+            &Inventory::Limits,
             &MissionObjects::Current,
+            &Character::DeathManager,
             &CharacterPool::Current,
             &AIManager::Current,
             &Camera::Current,

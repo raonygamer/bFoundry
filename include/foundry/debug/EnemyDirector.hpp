@@ -103,6 +103,11 @@ namespace foundry::debug
         /// @param index Zero-based brain slot.
         /// @return Borrowed brain or null outside a mission, for a bad slot or when idle.
         static black::AIBrain* Brain(std::uint32_t index) noexcept;
+        /// Resolves a target without granting control over a mod-owned controller.
+        ///
+        /// @param index Controller number in the current level.
+        /// @return Active brain from the living list or null if its owner has left.
+        static const black::AIBrain* TargetBrain(std::uint32_t index) noexcept;
         /// Maps squad types to names and enemy types to roles.
         ///
         /// @param type Character type from the game's AI data.

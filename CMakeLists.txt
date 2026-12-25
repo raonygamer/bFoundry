@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.322 LANGUAGES C CXX)
+project(bFoundry VERSION 1.1.370 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -165,11 +165,13 @@ add_library(bFoundry SHARED
     src/display/PostProcessSampling.cpp
     src/display/RenderResolution.cpp
     src/events/EventBus.cpp
+    src/fixes/BankReads.cpp
     src/fixes/DiscJobs.cpp
     src/fixes/FilmUpdate.cpp
     src/fixes/FrameClock.cpp
     src/fixes/FrontEnd.cpp
     src/fixes/GameFixes.cpp
+    src/fixes/GlowHistory.cpp
     src/fixes/LevelLoad.cpp
     src/fixes/LoaderWait.cpp
     src/fixes/PoolRelease.cpp
@@ -201,12 +203,16 @@ add_library(bFoundry SHARED
     src/input/camera/CameraInput.cpp
     src/input/camera/LookInput.cpp
     src/input/controls/ActiveDevice.cpp
+    src/input/controls/BindingResolver.cpp
     src/input/controls/Bindings.cpp
+    src/input/controls/Chord.cpp
     src/input/controls/ControllerPorts.cpp
+    src/input/controls/ModAction.cpp
     src/input/desktop/DesktopKeys.cpp
     src/input/desktop/DesktopWindow.cpp
     src/input/dualsense/AdaptiveTriggers.cpp
     src/input/dualsense/DualSense.cpp
+    src/input/dualsense/Touchpad.cpp
     src/input/dualsense/TriggerGate.cpp
     src/input/dualsense/TriggerMotor.cpp
     src/input/dualsense/TriggerSettings.cpp
@@ -318,6 +324,7 @@ add_library(bFoundry SHARED
     src/ui/debug/LogStyle.cpp
     src/ui/debug/PerformanceView.cpp
     src/ui/debug/PhysicsView.cpp
+    src/ui/controls/InputView.cpp
     src/ui/mods/ModBrowserView.cpp
     src/ui/mods/ModCard.cpp
     src/ui/mods/ModCatalog.cpp
@@ -356,6 +363,7 @@ add_library(bFoundry SHARED
     src/ui/screens/LegalScene.cpp
     src/ui/screens/LoadingScene.cpp
     src/ui/screens/MenuPageScene.cpp
+    src/ui/screens/InputScene.cpp
     src/ui/screens/ModsScene.cpp
     src/ui/screens/MovieStage.cpp
     src/ui/screens/ObjectiveStatusScene.cpp
@@ -484,9 +492,18 @@ if(BRUNNER_BUILD_TESTS)
     add_executable(bFoundryPhysicsTests tests/ConstraintSolverTest.cpp)
     target_link_libraries(bFoundryPhysicsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-physics COMMAND bFoundryPhysicsTests)
+    add_executable(bFoundryAimTests tests/AimTest.cpp)
+    target_link_libraries(bFoundryAimTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-aim COMMAND bFoundryAimTests)
     add_executable(bFoundryKeyboardTests tests/ProfileKeyboardTest.cpp)
     target_link_libraries(bFoundryKeyboardTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-keyboard COMMAND bFoundryKeyboardTests)
+    add_executable(bFoundryInputChordTests tests/InputChordTest.cpp)
+    target_link_libraries(bFoundryInputChordTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-input-chord COMMAND bFoundryInputChordTests)
+    add_executable(bFoundryModActionTests tests/ModActionTest.cpp)
+    target_link_libraries(bFoundryModActionTests PRIVATE bFoundry::SDK)
+    add_test(NAME foundry-mod-action COMMAND bFoundryModActionTests)
     add_executable(bFoundryCachePresetsTests tests/CachePresetsTest.cpp)
     target_link_libraries(bFoundryCachePresetsTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-cache-presets COMMAND bFoundryCachePresetsTests)
@@ -503,7 +520,7 @@ if(BRUNNER_BUILD_TESTS)
     target_link_libraries(bFoundryModCommandTests PRIVATE bFoundry::SDK)
     add_test(NAME foundry-mod-command COMMAND bFoundryModCommandTests)
     if(WIN32)
-        set_tests_properties(foundry-physics foundry-options foundry-cache-presets foundry-mod-command foundry-mod-selection foundry-mod-directory PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
+        set_tests_properties(foundry-mod-action foundry-physics foundry-options foundry-cache-presets foundry-mod-command foundry-mod-selection foundry-mod-directory PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:bFoundry>")
     endif()
 endif()
 

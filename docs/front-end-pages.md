@@ -190,6 +190,19 @@ On the native title, confirmation and options pages, moving the mouse focuses an
 
 MOD SETTINGS stays visible in both Options menus. It is gray and skipped by directional navigation, the wheel and pointer hits when no tab has content for that menu. A title-only contribution does not enable the entry during a mission.
 
+### Adding input actions
+
+Keep one [ModAction](../include/foundry/input/controls/ModAction.hpp) per action for the lifetime of the mod. Pass the runtime settings, the manifest ID, a stable action name and the defaults. The label is a qualified translation key. A key of zero and a physical [button](../include/foundry/input/controls/GamepadLayout.hpp) of -1 mean unbound.
+
+```cpp
+foundry::input::ModAction peek(foundry::GetRuntime().GetFeatures().GetSettings(), context.ID, "peek",
+                               { "example/peek", foundry::input::DesktopKeys::Code("Q"), 10 });
+```
+
+Both INPUT binding pages list registered actions after the built-in controls. Confirm captures a replacement, Escape cancels, and Delete clears a binding. Each device has its own Restore Defaults. Assignments are saved by mod ID and action name.
+
+Call `SetActive` when the gameplay context changes and read `IsHeld` on the title thread. Active actions consume the physical input before BLACK’s mappings, in registration order. If an action becomes inactive while held, BLACK gets that control back on release. Menus and captured input take precedence. Destroying the action removes it from polling and future page opens.
+
 ### Fades between scenes
 
 BLACK has one screen fade, which loading, the menus and missions all start: a second in from black, half a second out to it. Its closing fade after a completed mission is another, three seconds long, and takes the sound with it. Both run at the interface's menu speed, so at 2X a level shows a quarter of a second sooner and the report opens after a second and a half. With animations off they run at the highest speed, five times the game's, since a fade also hides the change of scene. [SceneFade](../include/foundry/interface/SceneFade.hpp) scales the steps the game takes and leaves the fades' starts and ends to it.

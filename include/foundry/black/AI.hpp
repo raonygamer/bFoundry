@@ -81,6 +81,40 @@ namespace black
 
     static_assert(offsetof(SnipingBehaviour, Shot) == 0x88);
 
+    /// Shared destination and leader of a group moving in formation.
+    ///
+    /// @note 0x1A0061 subtracts the leader's position from the first vector.
+    /// When the anchor is the player, 0x1A008F uses the vector at +0x30.
+    struct Formation
+    {
+        Vector4 Target;                 ///< Heading target.
+        GPointer<Character> Leader;     ///< Reference point for the formation's heading.
+        Padding<0x30 - 0x14> Unknown14; ///< Fields before the player target.
+        Vector4 PlayerTarget;           ///< Anchor point used when following the player.
+    };
+
+    /// Per-controller formation assignment rebuilt by 0x18FC10.
+    ///
+    /// @note 0x18FE73 stores the anchor, offset and formation at +0x1ED0,
+    /// +0x1EE0 and +0x1EF0 in the brain. 0x1A176E clears the links.
+    struct FormationMember
+    {
+        GPointer<AIBrain> Brain;        ///< Owning controller.
+        Padding<0x10 - 4> Unknown4;     ///< State read by 0x182480.
+        GPointer<Character> Anchor;     ///< Character the member follows.
+        Padding<0x20 - 0x14> Unknown14; ///< Alignment before the local offset.
+        Vector4 Offset;                 ///< Position relative to the formation's axes.
+        GPointer<Formation> Group;      ///< May outlive an individual anchor.
+
+        /// Calculates a destination in world space for an assigned member.
+        /// @note 0x1A0202 passes the member and output on the stack. 0x1A0130
+        /// returns the output pointer in EAX and pops both arguments.
+        FOUNDRY_API static GFunction<GPointer<Vector4>(GPointer<FormationMember>, GPointer<Vector4>)>::Resolved Destination;
+    };
+
+    static_assert(offsetof(Formation, Leader) == 0x10 && offsetof(Formation, PlayerTarget) == 0x30 && sizeof(Formation) == 0x40);
+    static_assert(offsetof(FormationMember, Anchor) == 0x10 && offsetof(FormationMember, Offset) == 0x20 && offsetof(FormationMember, Group) == 0x30);
+
     /// The AI's brain for one character.
     struct AIBrain
     {
@@ -90,7 +124,28 @@ namespace black
         static constexpr std::uint32_t FirstSquad = 0x1D;
         static constexpr std::uint32_t FirstEnemy = 0x24; ///< First character type in the enemy range.
 
-        Padding<0x88> Unknown0;              ///< Unmapped bytes before InUse.
+        Padding<0x10> Unknown0;                ///< Controller header.
+        std::array<float, 4> Angles;           ///< Body, torso, aim yaw and pitch in degrees.
+        float Speed;                           ///< Displacement rate used for gait selection at 0x17FC50.
+        Padding<0x40 - 0x24> Unknown24;        ///< Movement flags.
+        std::uint8_t Crouch;                   ///< Lower stance.
+        std::uint8_t Fire;                     ///< Primary trigger.
+        std::array<std::uint8_t, 2> Secondary; ///< Additional fire requests.
+        std::uint8_t Reload;                   ///< Empty primary magazine at 0x1A1114.
+        std::uint8_t Action45;                 ///< Additional controller request cleared alongside Reload.
+        Padding<4> Unknown46;                  ///< Additional movement actions.
+        std::uint8_t Locomotion;               ///< Selects moving animations at 0x17FDF0.
+        std::uint8_t Melee;                    ///< Close attack.
+        std::uint8_t Throw;                    ///< Grenade request.
+        Padding<0x60 - 0x4D> Unknown4D;        ///< Controller actions.
+        Vector4 Move;                          ///< Physical direction.
+        Vector4 Direction;                     ///< Locomotion direction.
+        Padding<4> Unknown80;                  ///< Gait data.
+        float Rate;                            ///< Animation speed.
+        /// Selects animations with ESI pointing to the character reference (0x17E280, plain ret).
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<GPointer<Character>>>)>::Resolved Animate;
+        /// Updates the selected target from the squad table (0x1AD440, ret 4).
+        FOUNDRY_API static GFunction<void(GPointer<GPointer<AIBrain>>)>::Resolved Perceive;
         std::uint8_t InUse;                  ///< Whether the manager has assigned this slot.
         Padding<0x8C - 0x89> Unknown89;      ///< Unmapped bytes before Body.
         GPointer<Character> Body;            ///< Character controlled by this brain.
@@ -119,15 +174,40 @@ namespace black
         Padding<0xED0 - 0xCAC> UnknownCAC; ///< Unmapped bytes before States.
         /// Its states, outermost first, Depth of them, by the game's table of 74.
         std::array<std::uint32_t, 8> States;
-        Padding<0x1390 - 0xEF0> UnknownEF0;   ///< Unmapped bytes before Depth.
-        std::uint32_t Depth;                  ///< Number of active entries in States.
-        Padding<0x1F04 - 0x1394> Unknown1394; ///< Unmapped bytes before Index.
+        Padding<0x1390 - 0xEF0> UnknownEF0;                             ///< Unmapped bytes before Depth.
+        std::uint32_t Depth;                                            ///< Number of active entries in States.
+        Padding<0x1EC0 - 0x1394> Unknown1394;                           ///< Unmapped bytes before Member.
+        FormationMember Member;                                         ///< Assignment used by the formation action.
+        Padding<0x1F00 - 0x1EC0 - sizeof(FormationMember)> Unknown1EF4; ///< Unmapped bytes before NextFree.
+        GPointer<AIBrain> NextFree;                                     ///< Next unused controller when linked into AIManager::Free.
         /// Its index in AIManager::Brains.
         std::uint32_t Index;
         Padding<0x1FD0 - 0x1F08> Unknown1F08; ///< Unmapped bytes before Remove.
         /// Set to take its character out of the level, as the level's scripts do.
         std::uint8_t Remove;
         Padding<0x1FE0 - 0x1FD1> Unknown1FD1; ///< Unmapped bytes to the end of AIBrain.
+
+        /// Clear requests left by the previous Think when a controller takes over.
+        /// Preserve orientation, stance and the native weapon's current animation.
+        void ClearActions() noexcept
+        {
+            Trigger = Fire = Reload = Action45 = Melee = Throw = 0;
+            Secondary = {};
+            Speed = Rate = 0;
+            Move = {};
+            Direction = {};
+            Locomotion = 0;
+        }
+
+        /// Installs the controller's subobject tables before its first initialization.
+        ///
+        /// @note ECX points at the controller as it does in the array constructor (0x14282).
+        ///       Returns the same controller in EAX. Plain ret.
+        FOUNDRY_API static GFunction<GPointer<AIBrain>(InRegister<bjit::guest::Register::ECX, GPointer<AIBrain>>)>::Resolved Construct;
+        /// Initializes the controller's internal links and scheduling number.
+        ///
+        /// @note 0x1AE8F7 passes one constructed controller from the manager's array. Ret 4.
+        FOUNDRY_API static GFunction<void(GPointer<AIBrain>)>::Resolved Initialize;
 
         /// Advances this character's decision for the frame.
         ///
@@ -151,6 +231,7 @@ namespace black
     static_assert(offsetof(AIBrain, InUse) == 0x88 && offsetof(AIBrain, Body) == 0x8C && offsetof(AIBrain, Kind) == 0x90 && offsetof(AIBrain, Targets) == 0x160);
     static_assert(offsetof(AIBrain, Selected) == 0x280 && offsetof(AIBrain, Bursts) == 0x2D0 && offsetof(AIBrain, SingleShots) == 0x3A0 && offsetof(AIBrain, Rocket) == 0x410 && offsetof(AIBrain, Sniping) == 0x4A0);
     static_assert(offsetof(AIBrain, Behaviour) == 0x648 && offsetof(AIBrain, Trigger) == 0x6DD && offsetof(AIBrain, Type) == 0xCA8 && offsetof(AIBrain, States) == 0xED0);
+    static_assert(offsetof(AIBrain, Member) == 0x1EC0 && offsetof(AIBrain, NextFree) == 0x1F00);
     static_assert(offsetof(AIBrain, Depth) == 0x1390 && offsetof(AIBrain, Index) == 0x1F04 && offsetof(AIBrain, Remove) == 0x1FD0 && sizeof(AIBrain) == 0x1FE0);
 
     /// An AI brain's hearing, which the noises it hears reach.
@@ -188,14 +269,28 @@ namespace black
     /// The AI, with a brain for each character it can run at once, the squad's included.
     struct AIManager
     {
-        Padding<0xFA4> Unknown0; ///< Unmapped prefix.
+        Padding<0xA40> Unknown0;           ///< Unmapped prefix.
+        std::uint32_t ScheduleCount;       ///< Number of participants in the round-robin AI update (0x1B35D9).
+        Padding<0xFA4 - 0xA44> UnknownA44; ///< Unmapped bytes before SpawnContext.
         /// Context passed by address to character creation at 0x1B3054.
         std::uint32_t SpawnContext;
         Padding<0x2B00 - 0xFA8> UnknownFA8; ///< Unmapped bytes before Brains.
         std::array<AIBrain, 16> Brains;     ///< Slots shared by squad members and enemies.
 
-        Padding<0x22CDC - 0x22900> Unknown22900; ///< Unmapped bytes before Free.
-        GPointer<AIBrain> Free;                  ///< Head of the free list consumed at 0x1AF893.
+        Padding<0x22974 - 0x22900> Unknown22900;  ///< Target bookkeeping.
+        std::array<GPointer<Character>, 4> Squad; ///< Candidates scanned at 0x1AD440.
+        Padding<0x22CC4 - 0x22984> Unknown22984;  ///< AI pools.
+        GPointer<GPointer<void>> Behaviours;      ///< Slots searched by 0x1899F0.
+        GPointer<std::uint8_t> Used;              ///< One byte per behaviour.
+        std::uint32_t Count;                      ///< Behaviour capacity, independent of the free brain list.
+        Padding<0x22CDC - 0x22CD0> Unknown22CD0;  ///< Pool tail.
+        GPointer<AIBrain> Free;                   ///< Head of the free list consumed at 0x1AF893.
+
+        /// Sends a shot to the hearing of all active brains.
+        ///
+        /// @note USA 0x1DBE06 supplies the noise class in EAX, manager in ECX, aligned origin in EDI
+        ///       and firing character on the stack. Class 11 is silent. Ret 4.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EAX, std::uint32_t>, InRegister<bjit::guest::Register::ECX, GPointer<AIManager>>, InRegister<bjit::guest::Register::EDI, GPointer<const Vector4>>, GPointer<Character>)>::Resolved ReportShot;
 
         /// Guest cell holding the active AI manager.
         FOUNDRY_API static GPointer<GPointer<AIManager>>::Resolved Current;
@@ -209,5 +304,7 @@ namespace black
         }
     };
 
-    static_assert(offsetof(AIManager, SpawnContext) == 0xFA4 && offsetof(AIManager, Brains) == 0x2B00 && offsetof(AIManager, Free) == 0x22CDC);
+    static_assert(offsetof(AIManager, ScheduleCount) == 0xA40 && offsetof(AIManager, SpawnContext) == 0xFA4 && offsetof(AIManager, Brains) == 0x2B00 && offsetof(AIManager, Free) == 0x22CDC);
+    static_assert(offsetof(AIBrain, Reload) == 0x44 && offsetof(AIBrain, Locomotion) == 0x4A && offsetof(AIBrain, Melee) == 0x4B && offsetof(AIBrain, Throw) == 0x4C);
+    static_assert(offsetof(AIBrain, Angles) == 0x10 && offsetof(AIBrain, Rate) == 0x84 && offsetof(AIManager, Squad) == 0x22974 && offsetof(AIManager, Behaviours) == 0x22CC4);
 }

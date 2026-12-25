@@ -1,8 +1,10 @@
 #include <foundry/fixes/GameFixes.hpp>
 
+#include <foundry/fixes/BankReads.hpp>
 #include <foundry/fixes/DiscJobs.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/fixes/FrontEnd.hpp>
+#include <foundry/fixes/GlowHistory.hpp>
 #include <foundry/fixes/LevelLoad.hpp>
 #include <foundry/fixes/LoaderWait.hpp>
 #include <foundry/fixes/Physics.hpp>
@@ -18,6 +20,7 @@ namespace foundry::fixes
         films(machine),
         hooks(machine)
     {
+        OrderBankReads(hooks);
         PostDiscJobsInOrder(hooks);
         ServiceStreamsInTurn(hooks);
         RunDiscJobsBackToBack(hooks);
@@ -25,6 +28,7 @@ namespace foundry::fixes
         SkipLoaderWait(hooks);
         LoadLevelsWithoutFrames(hooks);
         ShortenProfileMessages(hooks);
+        ResetGlowOnViewmodelChange(hooks);
         // The rest scale what the game does each step by the frame clock's.
         if (consoleTiming || !FrameClock::Install(hooks))
         {
@@ -35,6 +39,7 @@ namespace foundry::fixes
         CountSoundsInConsoleFrames(hooks);
         StepPhysicsInFrameTime(hooks);
         StepDebrisInFrameTime(hooks);
+        RouteWeaponSounds(hooks);
         TimeWeaponsInFrameTime(hooks);
         MovePlayerInFrameTime(hooks);
         TimeMenusInFrameTime(hooks);

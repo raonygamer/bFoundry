@@ -1,5 +1,7 @@
 #include <foundry/input/keyboard/KeyboardPad.hpp>
 
+#include <foundry/input/controls/BindingResolver.hpp>
+
 #include <array>
 
 namespace foundry::input
@@ -38,6 +40,16 @@ namespace foundry::input
 
     KeyboardSample KeyboardPad::Sample(bool playing, bool menu, bool typing)
     {
+        return Sample(playing, menu, typing, {});
+    }
+
+    KeyboardSample KeyboardPad::Sample(bool playing, bool menu, bool typing, const KeyMask& consumed)
+    {
+        return Resolved(playing, menu, typing, BindingResolver::Keyboard(mapping, playing, menu, consumed));
+    }
+
+    KeyboardSample KeyboardPad::Resolved(bool playing, bool menu, bool typing, std::optional<std::uint32_t> actions)
+    {
         std::scoped_lock lock(mutex);
         std::uint16_t arrows = 0;
         for (std::size_t i = 0; i < Arrows.size(); i++)
@@ -56,7 +68,7 @@ namespace foundry::input
             }
             waitForRelease = false;
         }
-        KeyboardSample result = mapping.Sample(playing, menu, typing);
+        KeyboardSample result = actions ? mapping.Report(*actions, playing, typing) : mapping.Sample(playing, menu, typing);
         ApplyPause(result, menu);
         if ((!playing && !typing && (enter || space)) || std::chrono::steady_clock::now() < confirmUntil)
         {

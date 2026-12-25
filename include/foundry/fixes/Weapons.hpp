@@ -47,6 +47,11 @@ namespace foundry::fixes
     ///       called.
     FOUNDRY_API void SetWeaponEvents(WeaponEvents* events);
 
+    /// Use the suppressor of the weapon that owns a positional sound channel.
+    ///
+    /// @param hooks Holds the selection hook for the lifetime of the runtime.
+    FOUNDRY_API void RouteWeaponSounds(HookGroup& hooks);
+
     /// Installs frame timing for the game's first-person animations and effects when both routines and the
     /// required code sites match.
     ///

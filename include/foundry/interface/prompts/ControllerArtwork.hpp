@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/Export.hpp>
+#include <foundry/input/controls/Chord.hpp>
 
 #include <runner/Input.hpp>
 
@@ -54,6 +55,11 @@ namespace foundry::interface
         /// @param button Button in console order.
         /// @return Static label and artwork name, empty for an invalid button.
         ButtonPrompt Physical(std::int32_t button) const noexcept;
+
+        /// @param family Controller used to name each physical member.
+        /// @param mask Complete binding, including extra controls and touchpad gestures.
+        /// @return Printable button names separated by plus signs.
+        static std::string Combination(runner::ControllerFamily family, input::ButtonMask mask);
 
         /// Maps an action through the active bindings before resolving its prompt.
         ///

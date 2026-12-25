@@ -35,6 +35,13 @@ namespace foundry::debug
         ///       so that a unit's start is the place for it.
         bool Require(std::uint64_t weapon);
 
+        /// @param voice Definition chosen by BLACK for a positional gunshot.
+        /// @return Weapon key even when the voice came from another level or a related weapon.
+        std::uint64_t GetWeapon(GPointer<const black::GunVoice> voice) const
+        {
+            return sounds.GetWeapon(voice);
+        }
+
     private:
         Equipment& equipment;                           ///< Reads the models.
         WeaponSounds sounds;                            ///< The gunshots.

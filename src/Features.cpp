@@ -406,13 +406,29 @@ namespace foundry
         }
     }
 
+    BackgroundActivity::BackgroundActivity(Features& owner) noexcept :
+        features(owner)
+    {
+        if (++features.backgroundActivities == 1)
+            features.ApplyFocusPolicy();
+    }
+
+    BackgroundActivity::~BackgroundActivity()
+    {
+        if (--features.backgroundActivities == 0)
+            features.ApplyFocusPolicy();
+    }
+
+    void Features::ApplyFocusPolicy() const noexcept
+    {
+        if (presentation)
+            presentation->SetPauseUnfocused(pauseUnfocused && !backgroundActivities);
+    }
+
     void Features::SetPauseUnfocused(bool pausing)
     {
         pauseUnfocused = pausing;
-        if (presentation)
-        {
-            presentation->SetPauseUnfocused(pausing);
-        }
+        ApplyFocusPolicy();
     }
 
     void Features::AddTextRows(ui::options::OptionCatalog& options, const std::shared_ptr<ui::options::OptionPage>& page)

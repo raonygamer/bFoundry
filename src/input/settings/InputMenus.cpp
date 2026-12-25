@@ -8,6 +8,7 @@
 
 #include <array>
 #include <functional>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -15,12 +16,8 @@ namespace foundry::input
 {
     namespace
     {
-        /// Commands delivered to the binding pages by BLACK.
-        using black::MenuInput;
         /// Registry receiving the input pages.
         using ui::options::OptionCatalog;
-        /// Menu navigation service used by input settings.
-        using ui::options::OptionMenus;
         /// Page model shared by device submenus.
         using ui::options::OptionPage;
         /// Row model used for settings and bindings.
@@ -162,26 +159,14 @@ namespace foundry::input
         {
             settings.Save();
         };
-        auto desktop = Page("foundry-input/mouse_and_keyboard", save);
-        desktop->Rows.push_back(OptionRow::Link("foundry-input/mouse", MousePage()));
-        desktop->Rows.push_back(OptionRow::Link("foundry-input/keyboard", KeyboardPage()));
-        desktop->Rows.push_back(OptionRow::Action("foundry-input/restore_defaults", [this]
-        {
-            ResetKeyboard();
-        }));
-        auto controller = Page("foundry-input/controller", save);
-        controller->Rows.push_back(OptionRow::Link("GENERAL", GeneralPage()));
-        controller->Rows.push_back(OptionRow::Link("foundry-input/adaptive_triggers", TriggerPage()));
-        controller->Rows.push_back(OptionRow::Link("foundry-input/button_bindings", BindingPage()));
-        controller->Rows.push_back(OptionRow::Link("foundry-input/gyro", GyroPage()));
-        controller->Rows.push_back(OptionRow::Action("foundry-input/restore_defaults", [this]
-        {
-            ResetController();
-        }));
         constexpr auto InputPage = ui::options::pages::Input;
         auto input = options.Page(InputPage.ID, std::string(InputPage.Title), InputPage.Order);
-        input->Add(OptionRow::Link("foundry-input/mouse_and_keyboard", desktop), 0);
-        input->Add(OptionRow::Link("foundry-input/controller", controller), 0);
+        for (auto& page : { MousePage(), GeneralPage(), TriggerPage(), GyroPage() })
+            input->Add(OptionRow::Link(page->Title, page), 0);
+        input->Opened = [this]
+        {
+            Refresh();
+        };
         input->Closed = save;
         text.Bind(ControlSetupText, "foundry-input/control_setup");
     }
@@ -207,97 +192,12 @@ namespace foundry::input
         {
             made->Rows.push_back(MakeValueRow(row.Label, row.Value, Stepper(values)));
         }
+        made->Rows.push_back(MakeValueRow("foundry-input/walk_speed", WalkSpeed, Stepper(values)));
+        made->Rows.push_back(OptionRow::Action("foundry-input/restore_defaults", [this]
+        {
+            controls.GetKeyboardSettings().GetValues().Reset();
+        }));
         return made;
-    }
-
-    std::string InputMenus::KeyLabel(std::size_t action) const
-    {
-        std::string label = controls.GetMapping().Labels(action);
-        for (char& character : label)
-        {
-            character = character == ',' ? '/' : static_cast<char>(character >= 'a' && character <= 'z' ? character - 'a' + 'A' : character);
-        }
-        return label;
-    }
-
-    std::shared_ptr<OptionPage> InputMenus::KeyboardPage()
-    {
-        auto made = Page("foundry-input/keyboard", [this]
-        {
-            Release();
-            settings.Save();
-        });
-        made->Opened = [this]
-        {
-            Release();
-            deleteHeld = controls.GetKeys().Held(keys::Delete);
-        };
-        made->Command = [this](std::size_t row, MenuInput input)
-        {
-            return KeyboardCommand(row, input);
-        };
-        for (std::size_t action = 0; action < KeyboardLayout::ActionCount; action++)
-        {
-            made->Rows.push_back(OptionRow::Custom(std::string(KeyLabels[action]), [this, action]() -> std::string
-            {
-                if (key == action && (capture == Capture::Release || capture == Capture::Listen))
-                {
-                    return "foundry-input/press_a_key";
-                }
-                std::string label = KeyLabel(action);
-                return label.empty() ? "foundry-i18n/unbound" : label;
-            }, {}, [this, action]
-            {
-                key = action;
-                capture = Capture::Release;
-                return true;
-            }));
-        }
-        auto& values = controls.GetKeyboardSettings().GetValues();
-        made->Rows.push_back(MakeValueRow("foundry-input/walk_speed", KeyboardSettings::Control::WalkSpeed, Stepper(values)));
-        return made;
-    }
-
-    bool InputMenus::KeyboardCommand(std::size_t row, MenuInput input)
-    {
-        const DesktopKeys& keys = controls.GetKeys();
-        const bool deleted = keys.Held(keys::Delete);
-        const bool clear = deleted && !deleteHeld;
-        deleteHeld = deleted;
-        if (capture == Capture::Idle)
-        {
-            controls.GetWindow().SetInputReserved(false);
-            if (!clear || row >= KeyboardLayout::ActionCount)
-            {
-                return false;
-            }
-            controls.GetMapping().Clear(row);
-            return true;
-        }
-        const KeyCode pressedKey = keys.GetPressed();
-        if (capture == Capture::Listen && pressedKey != 0)
-        {
-            // Escape cancels.
-            if (pressedKey != keys::Escape)
-            {
-                controls.GetMapping().Change(key, pressedKey, 0);
-            }
-            capture = Capture::Finish;
-        }
-        else if (input == MenuInput::Back)
-        {
-            capture = pressedKey != 0 ? Capture::Finish : Capture::Idle;
-        }
-        else if (pressedKey == 0 && capture == Capture::Release)
-        {
-            capture = Capture::Listen;
-        }
-        else if (pressedKey == 0 && capture == Capture::Finish)
-        {
-            capture = Capture::Idle;
-        }
-        controls.GetWindow().SetInputReserved(capture != Capture::Idle);
-        return true;
     }
 
     std::shared_ptr<OptionPage> InputMenus::GeneralPage()
@@ -314,7 +214,7 @@ namespace foundry::input
             { "foundry-input/deadzone", DeadZone },
             { "foundry-input/rumble_intensity", Rumble },
         };
-        auto made = Page("GENERAL", [this]
+        auto made = Page("foundry-input/controller", [this]
         {
             settings.Save();
         });
@@ -323,6 +223,10 @@ namespace foundry::input
         {
             made->Rows.push_back(MakeValueRow(row.Label, row.Value, Stepper(values)));
         }
+        made->Rows.push_back(OptionRow::Action("foundry-input/restore_defaults", [this]
+        {
+            controls.GetControllerSettings().GetValues().Reset();
+        }));
         return made;
     }
 
@@ -352,6 +256,10 @@ namespace foundry::input
         {
             made->Rows.push_back(MakeValueRow(row.Label, row.Value, Describer(values)));
         }
+        made->Rows.push_back(OptionRow::Action("foundry-input/restore_defaults", [this]
+        {
+            controls.GetTriggerSettings().Reset();
+        }));
         return made;
     }
 
@@ -382,76 +290,99 @@ namespace foundry::input
         {
             made->Rows.push_back(MakeValueRow(row.Label, row.Value, Describer(values)));
         }
+        made->Rows.push_back(OptionRow::Action("foundry-input/restore_defaults", [this]
+        {
+            controls.GetGyro().Reset();
+        }));
         return made;
     }
 
-    std::shared_ptr<OptionPage> InputMenus::BindingPage()
+    void InputMenus::Refresh()
     {
-        auto made = Page("foundry-input/button_bindings", [this]
-        {
-            Release();
-            settings.Save();
-        });
-        made->Opened = [this]
-        {
-            Release();
-        };
-        made->Command = [this](std::size_t, MenuInput)
-        {
-            return BindingCommand();
-        };
-        for (std::size_t index = 0; index < ButtonLabels.size(); index++)
-        {
-            const auto action = static_cast<std::int32_t>(index);
-            made->Rows.push_back(OptionRow::Custom(std::string(ButtonLabels[index]), [this, action]
-            {
-                return button == action ? std::string("foundry-input/press_a_button") : std::string(controls.GetArtwork().Action(action).Label);
-            }, {}, [this, action]
-            {
-                button = action;
-                buttonCapture = {};
-                return true;
-            }));
-        }
-        return made;
+        mods = ModAction::GetBindings();
     }
 
-    bool InputMenus::BindingCommand()
+    std::size_t InputMenus::Count(bool keyboard) const noexcept
     {
-        if (button < 0)
-        {
-            controls.GetWindow().SetInputReserved(false);
+        return (keyboard ? KeyLabels.size() : ButtonLabels.size()) + mods.size();
+    }
+
+    std::string_view InputMenus::Label(bool keyboard, std::size_t index) const noexcept
+    {
+        if (index >= Count(keyboard))
+            return {};
+        const auto labels = keyboard ? std::span<const std::string_view>(KeyLabels) : std::span<const std::string_view>(ButtonLabels);
+        return index < labels.size() ? labels[index] : std::string_view(mods[index - labels.size()].Label);
+    }
+
+    KeyChord InputMenus::Keys(std::size_t index, unsigned slot) const
+    {
+        if (index < KeyLabels.size())
+            return controls.GetMapping().GetChord(index, slot);
+        return slot == 0 ? ModAction::GetKeys(index - KeyLabels.size()) : KeyChord();
+    }
+
+    ButtonMask InputMenus::Buttons(std::size_t index) const
+    {
+        return index < ButtonLabels.size() ? controls.GetBindings().GetButtons(index) : ModAction::GetButtons(index - ButtonLabels.size());
+    }
+
+    bool InputMenus::SetKeys(std::size_t index, unsigned slot, KeyChord keys)
+    {
+        if (index < KeyLabels.size())
+            return controls.GetMapping().ChangeChord(index, keys, static_cast<int>(slot));
+        if (slot || index >= Count(true))
             return false;
-        }
-        controls.GetBindings().Capture(buttonCapture, button);
-        if (buttonCapture.Done)
-        {
-            button = -1;
-        }
-        controls.GetWindow().SetInputReserved(button >= 0);
+        ModAction::SetKeys(index - KeyLabels.size(), keys);
         return true;
     }
 
-    void InputMenus::Release()
+    bool InputMenus::SetButtons(std::size_t index, ButtonMask buttons)
     {
-        capture = Capture::Idle;
-        button = -1;
-        controls.GetWindow().SetInputReserved(false);
+        if (index < ButtonLabels.size())
+            return controls.GetBindings().Change(index, buttons);
+        if (!ValidButtons(buttons) || index >= Count(false))
+            return false;
+        ModAction::SetButtons(index - ButtonLabels.size(), buttons);
+        return true;
     }
 
-    void InputMenus::ResetKeyboard()
+    std::optional<std::size_t> InputMenus::GetGesture(std::size_t gesture) const
     {
-        controls.GetKeyboardSettings().GetValues().Reset();
-        controls.GetMapping().Reset();
-        settings.Save();
+        const auto id = controls.GetBindings().GetGesture(gesture);
+        if (id.size() == 1)
+        {
+            const auto index = GamepadLayout::Buttons.find(id.front());
+            if (index != std::string_view::npos)
+                return index;
+        }
+        else if (!id.empty())
+        {
+            for (std::size_t i = 0; i < mods.size(); ++i)
+                if (ModAction::GetID(i) == id)
+                    return i + ButtonLabels.size();
+        }
+        return std::nullopt;
     }
 
-    void InputMenus::ResetController()
+    void InputMenus::SetGesture(std::size_t gesture, std::optional<std::size_t> index)
     {
-        controls.GetControllerSettings().GetValues().Reset();
-        controls.GetGyro().Reset();
-        controls.GetTriggerSettings().Reset();
-        controls.GetBindings().Reset();
+        auto& bindings = controls.GetBindings();
+        if (!index)
+            bindings.SetGesture(gesture, {});
+        else if (*index < ButtonLabels.size())
+            bindings.SetGesture(gesture, GamepadLayout::Buttons.substr(*index, 1));
+        else if (*index < Count(false))
+            bindings.SetGesture(gesture, ModAction::GetID(*index - ButtonLabels.size()));
+    }
+
+    void InputMenus::Reset(bool keyboard)
+    {
+        if (keyboard)
+            controls.GetMapping().Reset();
+        else
+            controls.GetBindings().Reset();
+        ModAction::Reset(keyboard);
         settings.Save();
     }
 }

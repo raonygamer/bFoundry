@@ -65,6 +65,14 @@ namespace foundry::interface
     ButtonPrompt ControllerArtwork::Resolve(runner::ControllerFamily family, std::int32_t button) noexcept
     {
         using enum runner::ControllerFamily;
+        if (button >= static_cast<int>(input::PadInput::Click) && button < static_cast<int>(input::PadInput::Count))
+        {
+            constexpr std::array<std::string_view, static_cast<unsigned>(input::PadInput::Count) - XboxButtons.size()> Names = {
+                "PAD CLICK", "MISC", "PADDLE R1", "PADDLE L1", "PADDLE R2", "PADDLE L2",
+                "TAP", "DOUBLE TAP", "HOLD", "SWIPE UP", "SWIPE DOWN", "SWIPE LEFT", "SWIPE RIGHT", "TWO-FINGER TAP"
+            };
+            return { Names[button - XboxButtons.size()], {} };
+        }
         if (button < 0 || static_cast<std::size_t>(button) >= XboxButtons.size())
         {
             return {};
@@ -118,9 +126,22 @@ namespace foundry::interface
         return Resolve(GetFamily(), button);
     }
 
+    std::string ControllerArtwork::Combination(runner::ControllerFamily family, input::ButtonMask mask)
+    {
+        std::string text;
+        for (auto bits = mask & input::AllButtons; bits; bits &= bits - 1)
+        {
+            if (!text.empty())
+                text += " + ";
+            text += Resolve(family, std::countr_zero(bits)).Label;
+        }
+        return text;
+    }
+
     ButtonPrompt ControllerArtwork::Action(std::int32_t action) const
     {
-        return Physical(bindings.GetLayout().Physical(action));
+        const auto mask = bindings.GetButtons(action);
+        return std::has_single_bit(mask) ? Physical(std::countr_zero(mask)) : ButtonPrompt();
     }
 
     std::string_view ControllerArtwork::Legend(std::int32_t button, std::string_view key, bool keyboard) const noexcept

@@ -2,6 +2,7 @@
 
 #include <foundry/Export.hpp>
 #include <foundry/GPointer.hpp>
+#include <foundry/ui/scene/Geometry.hpp>
 
 #include <bjit/guest/Memory.hpp>
 
@@ -77,6 +78,11 @@ namespace foundry::interface
         {
             return Clock::now().time_since_epoch().count() < shownUntil.load(std::memory_order_relaxed);
         }
+
+        /// Bounds of visible text in the upper half of the player's last HUD pass.
+        ///
+        /// @return Normalized viewport coordinates, or an empty rectangle when no caption was drawn.
+        static ui::scene::Rect GetUpperCaption() noexcept;
 
         /// Supplies a predicate suppressing the player's batches while preserving the full-screen fade.
         ///

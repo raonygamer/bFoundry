@@ -86,7 +86,7 @@ namespace foundry::mods
         const std::string kind = Extension(file);
         if (kind == ".bmod")
         {
-            session->Stage(file, false);
+            session->Stage(file);
         }
         else if (kind == ".bpack")
         {
@@ -103,7 +103,7 @@ namespace foundry::mods
                 }
                 const fs::path nested = session->stage / "entry.bmod";
                 pack.Extract(index, nested, session->remaining);
-                session->Stage(nested, true);
+                session->Stage(nested);
                 fs::remove(nested);
             }
         }
@@ -137,7 +137,7 @@ namespace foundry::mods
                 throw std::runtime_error("Download interrupted");
         }
         session->current = ModDiscovery::Find(mods, runtime, &session->latest);
-        session->Stage(path, false);
+        session->Stage(path);
         fs::remove(path);
         if (!session->items.empty())
         {
@@ -152,7 +152,7 @@ namespace foundry::mods
         return session;
     }
 
-    void PackageImport::Stage(const fs::path& archive, bool packed)
+    void PackageImport::Stage(const fs::path& archive)
     {
         const fs::path folder = stage / std::to_string(uuids.size());
         fs::create_directory(folder);
@@ -189,8 +189,6 @@ namespace foundry::mods
         {
             throw std::runtime_error(info.Name + " is not built for this system");
         }
-        if (info.IsRuntime && packed)
-            throw std::runtime_error("Import the runtime as a separate .bmod");
         const bool sameUUID = info.UUID == runtime.UUID;
         const bool sameID = !runtime.ID.empty() && info.ID == runtime.ID;
         if (info.IsRuntime ? !(sameUUID && sameID) : (sameUUID || sameID))
@@ -252,18 +250,22 @@ namespace foundry::mods
     void PackageImport::Compare(const ModPreferences& preferences)
     {
         chosen = preferences;
-        // bRunner starts the runtime itself on the next launch. Never put it in its own load plan.
-        if (!items.empty() && items.front().Info.IsRuntime)
-        {
-            const auto& update = items.front().Info;
-            confirm = true;
-            summary = { "Update " + update.Name, latest.VersionText + " > " + update.VersionText, "Restart bRunner to apply" };
-            return;
-        }
+        // A pack may depend on a pending runtime even when it is already installed.
+        // bRunner starts that provider itself. Keep it out of the child load plan.
+        const Manifest* provider = &latest;
         std::map<std::string, InstalledMod> next = current;
         for (const Item& item : items)
         {
             const Manifest& info = item.Info;
+            if (info.IsRuntime)
+            {
+                provider = &info;
+                confirm = true;
+                summary.push_back("Update " + info.Name);
+                summary.push_back(latest.VersionText + " > " + info.VersionText);
+                summary.push_back("Restart bRunner to apply");
+                continue;
+            }
             const auto existing = current.find(info.UUID);
             if (existing != current.end())
             {
@@ -283,12 +285,12 @@ namespace foundry::mods
             }
             next[info.UUID] = std::move(installed);
         }
-        if (items.empty())
+        if (items.empty() || (items.size() == 1 && items.front().Info.IsRuntime))
         {
             return;
         }
         const std::set<std::string> before = Loading(current, runtime, preferences);
-        const std::set<std::string> after = Loading(next, runtime, chosen);
+        const std::set<std::string> after = Loading(next, *provider, chosen);
         std::vector<std::string> warnings;
         for (const std::string& uuid : before)
         {
@@ -307,7 +309,7 @@ namespace foundry::mods
         summary.insert(summary.begin(), warnings.begin(), warnings.end());
         for (const Item& item : items)
         {
-            if (item.Info.AlwaysActive && !after.contains(item.Info.UUID))
+            if (!item.Info.IsRuntime && item.Info.AlwaysActive && !after.contains(item.Info.UUID))
             {
                 throw std::runtime_error("Missing dependency for " + item.Info.Name);
             }

@@ -16,10 +16,19 @@ namespace foundry::input
 {
     using runner::ControllerPad;
 
+    decltype(ControllerPorts::Actions) ControllerPorts::Actions = {};
+
+    std::uint16_t ControllerPorts::GetActions(std::uint32_t port) noexcept
+    {
+        return port < PortCount ? Actions[port].load(std::memory_order_relaxed) : 0;
+    }
+
     ControllerPorts::ControllerPorts(runner::Input& hostInput, const Parts& components) noexcept :
         input(hostInput),
         parts(components)
     {
+        for (auto& actions : Actions)
+            actions.store(0, std::memory_order_relaxed);
     }
 
     void ControllerPorts::PollEvents()
@@ -73,6 +82,20 @@ namespace foundry::input
         }
         std::scoped_lock lock(physicalMutex);
         return physical[port];
+    }
+
+    ButtonMask ControllerPorts::GetPressedButtons() const
+    {
+        const auto active = GetActiveController();
+        for (std::uint32_t port = 0; active.Device && port < PortCount; ++port)
+        {
+            if (input.Controller(port).Device != active.Device)
+                continue;
+            const auto extra = parts.Buttons.GetExtra(port);
+            std::scoped_lock lock(physicalMutex);
+            return BindingResolver::Pressed(physical[port], 64) | extra;
+        }
+        return 0;
     }
 
     std::int32_t ControllerPorts::GetPressed() const
@@ -156,6 +179,13 @@ namespace foundry::input
         {
             pad = {};
         }
+        std::uint16_t actions = static_cast<std::uint16_t>(pad.Buttons << 8);
+        for (unsigned button = 0; button < pad.Analog.size(); ++button)
+        {
+            if (Held(pad, button))
+                actions |= static_cast<std::uint16_t>(1u << button);
+        }
+        Actions[port].store(actions, std::memory_order_relaxed);
     }
 
     void ControllerPorts::Map(std::uint32_t port, ControllerPad& pad) noexcept
@@ -173,17 +203,19 @@ namespace foundry::input
             }
             physical[port] = connected ? pad : ControllerPad{};
         }
-        const GamepadLayout layout = parts.Buttons.GetLayout();
+        const GamepadLayout layout = parts.Buttons.GetTriggerLayout();
         const bool active = pad.Buttons != 0 || std::ranges::any_of(pad.Analog, [](std::uint8_t value)
         {
             return value != 0;
         });
         const GamepadSample sample = { .Port = port, .Device = input.Controller(port), .Connected = connected, .Active = active, .Gameplay = !context.Menu, .Bindings = layout.GetText() };
         parts.Triggers.Filter(sample, pad.Analog[ControllerPad::LeftTrigger], pad.Analog[ControllerPad::RightTrigger]);
-        if (connected && !context.Menu)
-        {
-            Bindings::Remap(layout, pad.Analog, pad.Buttons);
-        }
+        const bool focused = input.IsFocused();
+        const bool gameplay = focused && !context.Menu && !context.TextEntry && !parts.Window.IsInputReserved() && captured.load(std::memory_order_relaxed) == 0;
+        const bool desktop = !port && context.DesktopAvailable && parts.Pad.IsReady();
+        const bool doubleTap = sample.Device.Touchpads && (!gameplay || parts.Buttons.HasDoubleTap() || ModAction::Uses(PadInput::DoubleTap));
+        const auto extra = parts.Device.Extra(sample.Device.Device, doubleTap, focused);
+        const auto resolved = parts.Buttons.Filter(port, sample.Device.Device, desktop ? &parts.Pad.GetKeys() : nullptr, desktop ? &parts.Pad.GetMapping() : nullptr, pad, extra, gameplay);
         parts.Response.Axes(pad.LeftX, pad.LeftY, pad.RightX, pad.RightY);
         if (port != 0)
         {
@@ -198,7 +230,7 @@ namespace foundry::input
             parts.Pad.Suspend();
             return;
         }
-        const KeyboardSample keys = parts.Pad.Sample(context.RelativePointer, context.Menu, context.TextEntry);
+        const KeyboardSample keys = parts.Pad.Resolved(context.RelativePointer, context.Menu, context.TextEntry, gameplay && desktop ? std::optional(resolved.Actions) : std::nullopt);
         // Not while an options page waits for a key to bind.
         const bool hide = keys.HideHUD && !parts.Window.IsInputReserved();
         if (hide && !hideHeld)
@@ -221,7 +253,7 @@ namespace foundry::input
                 pad.*axis = keys.Pad.*axis;
             }
         }
-        if (keys.Used)
+        if (keys.Used || resolved.Consumed.any())
         {
             parts.Device.Desktop();
         }

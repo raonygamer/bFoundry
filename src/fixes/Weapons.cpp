@@ -3,6 +3,8 @@
 #include <foundry/Runner.hpp>
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/MissionObjects.hpp>
+#include <foundry/black/Sound.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/fixes/FrameClock.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -20,7 +22,6 @@
 #include <cstdint>
 #include <mutex>
 #include <optional>
-#include <string_view>
 #include <utility>
 
 namespace foundry::fixes
@@ -78,8 +79,6 @@ namespace foundry::fixes
         /// @note Identified by the store of EAX at ESP+0x1C before the constant at ESP+0x14.
         constexpr game::CodeSite EndSway = { 0x001E644A, "89 44 24 1C C7 44 24 14 00 00 00 80" };
 
-        /// The weapon's firing animations, which may start while it is ready to fire.
-        constexpr std::array<std::string_view, 6> ShotAnimations = { "S_100", "S_110", "S_114", "S_130", "S_170", "S_176" };
         /// A firing loop's animation.
         constexpr std::uint32_t LoopAnimation = 3;
 
@@ -226,19 +225,6 @@ namespace foundry::fixes
             }
         }
 
-        /// Classifies the bounded name by its animation suffix.
-        ///
-        /// @param name Fixed-size title field that can lack a terminator.
-        /// @return True for any suffix in ShotAnimations.
-        bool IsShot(const char (&name)[13])
-        {
-            const std::string_view clip(name, std::find(name, name + sizeof(name), '\0'));
-            return std::ranges::any_of(ShotAnimations, [clip](std::string_view suffix)
-            {
-                return clip.ends_with(suffix);
-            });
-        }
-
         /// Captures the local player's transition state before the game advances it.
         ///
         /// @param controller Controller supplied to the game.
@@ -264,7 +250,7 @@ namespace foundry::fixes
                 return;
             }
             const black::WeaponInstance* weapon = animation.Controller->Owner->Carried.Weapon.Get();
-            if (weapon && weapon->State == 1 && !IsShot(animation.Controller->Name))
+            if (weapon && weapon->State == 1 && !animation.Controller->IsFiring())
             {
                 IdleEarly.store(true, std::memory_order_relaxed);
             }
@@ -374,6 +360,40 @@ namespace foundry::fixes
             const auto* clip = bjit::guest::ToPointer<const black::AnimationClip>(context.GetRegister(bjit::guest::Register::ECX));
             context.GetXMM(0).F32[0] = clip->Frames * FrameClock::GetRetailSeconds();
         }
+    }
+
+    void RouteWeaponSounds(HookGroup& hooks)
+    {
+        // BLACK only gives types 29..31 the global squad suppressor at 0x1458A5
+        // and 0x14E36C. Select the actual shooter's attachment for this voice.
+        constexpr game::CodeSite Sites[] = { { 0x0014E377, "8B 54 24 14 8B 4C 24 2C 52 51 50 8B CE E8 ? ? ? ? 8A 46 7B 84 C0" } };
+        if (!black::CharacterPool::Current || !game::Present(game::CodeSearch(*GetRunner().Machine), "positional weapon sound", Sites))
+        {
+            return;
+        }
+        hooks.HookInstruction(Sites[0].Address, [](bjit::hook::InstructionContext& context)
+        {
+            using bjit::guest::Register;
+            const GPointer<black::WeaponSound> sound(context.GetRegister(Register::ESI));
+            const auto* pool = black::CharacterPool::Get();
+            if (!sound || !sound->Claimed || !pool)
+            {
+                return;
+            }
+            for (auto body : pool->Active())
+            {
+                const auto weapon = body ? body->Carried.Weapon : nullptr;
+                if (!weapon || !weapon->Primary || weapon->Primary->Sound != sound)
+                {
+                    continue;
+                }
+                // BL selects the silenced sample. 0x14AEC2 keeps the regular
+                // report if the level didn't supply one. Leave other voices alone.
+                auto& flags = context.GetRegister(Register::EBX);
+                flags = (flags & ~0xffu) | (weapon->Suppressed != 0);
+                return;
+            }
+        });
     }
 
     void TimeWeaponsInFrameTime(HookGroup& hooks)

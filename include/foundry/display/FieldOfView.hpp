@@ -2,6 +2,9 @@
 
 #include <foundry/Export.hpp>
 
+#include <algorithm>
+#include <cstdint>
+
 namespace foundry
 {
     class HookGroup;
@@ -13,6 +16,30 @@ namespace foundry::display
     inline constexpr int ConsoleFieldOfView = 70;
     inline constexpr int LeastFieldOfView = 45; ///< Lower limit in degrees for the unzoomed view.
     inline constexpr int MostFieldOfView = 140; ///< Upper limit in degrees for the unzoomed view.
+
+    /// Maps BLACK's zoom travel to screen magnification without changing the weapon's aim state.
+    struct AimZoom
+    {
+        float Maximum = 0.f; ///< Magnification relative to the hip view, or zero to keep BLACK's projection.
+        float Travel = 0.f;  ///< Full travel for a modded sight, or zero to use the weapon's optics.
+
+        /// @param zoom Current magnification driving BLACK's animation.
+        /// @param full Magnification at the last native sight stage.
+        /// @return Requested optical magnification, or zero to leave the native view alone.
+        constexpr float Magnification(float zoom, float full) const noexcept
+        {
+            const float end = Travel > 1.f ? Travel : full;
+            if (!(Maximum >= 1.f && end > 1.f))
+                return 0.f;
+            return 1.f + (Maximum - 1.f) * std::clamp((zoom - 1.f) / (end - 1.f), 0.f, 1.f);
+        }
+    };
+
+    /// Sets a camera override for a weapon across instances and mission changes.
+    ///
+    /// @param weapon BLACK's weapon ID.
+    /// @param zoom View to apply on the next update. Clear with an empty value when the mod stops.
+    FOUNDRY_API void SetAimZoom(std::uint8_t weapon, AimZoom zoom) noexcept;
 
     /// Adjusts the player view, culling frustum and particle scale together. Aiming blends back to the sight's
     /// own magnification.

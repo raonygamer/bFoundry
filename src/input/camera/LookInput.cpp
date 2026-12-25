@@ -60,7 +60,10 @@ namespace foundry::input
     {
         if (!keyboard && trigger.Zoom >= 0.f)
         {
-            look.AimWanted = trigger.Pressed && supportsZoom ? 1 : 0;
+            // The trigger owns the request, just like a held button. BLACK
+            // decides whether to raise the weapon later, when a mod can
+            // supply a sight even for a definition with unit magnification.
+            look.AimWanted = trigger.Pressed ? 1 : 0;
         }
         else if (hold || !supportsZoom)
         {

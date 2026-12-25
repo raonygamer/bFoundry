@@ -43,7 +43,7 @@ namespace foundry::interface
 
         /// The pickups' prompts: the text the HUD shows for each of these actions' buttons.
         constexpr std::array<std::int32_t, 4> PickupActions = { 3, 0, 1, 2 };
-        constexpr std::size_t SlotSize = 16; ///< Bytes reserved for each pickup prompt including its terminator.
+        constexpr std::size_t SlotSize = 64; ///< Bytes reserved for each pickup prompt including its terminator.
 
         /// The atlas's glyph for keys it has no keycap of.
         constexpr std::string_view AnyKey = "K:KEY";
@@ -55,7 +55,7 @@ namespace foundry::interface
         {
             return false;
         }
-        return Keyboard ? KeyboardRevision == other.KeyboardRevision : Family == other.Family && Pad.Keys == other.Pad.Keys;
+        return Revision == other.Revision && (Keyboard || Family == other.Family);
     }
 
     InlinePrompts::Bindings InlinePrompts::GetBindings(bool keyboard) const
@@ -64,12 +64,12 @@ namespace foundry::interface
         result.Keyboard = keyboard;
         if (keyboard)
         {
-            result.KeyboardRevision = controls.GetMapping().GetRevision();
+            result.Revision = controls.GetMapping().GetRevision();
         }
         else
         {
             result.Family = controls.GetArtwork().GetFamily();
-            result.Pad = controls.GetBindings().GetLayout();
+            result.Revision = controls.GetBindings().GetRevision();
         }
         return result;
     }
@@ -83,6 +83,8 @@ namespace foundry::interface
             {
                 return {};
             }
+            if (key.contains(" + "))
+                return { key, false };
             std::string_view glyph = atlas.Character("K:" + key);
             if (glyph.empty())
             {
@@ -90,7 +92,10 @@ namespace foundry::interface
             }
             return glyph.empty() ? ButtonText{ key, false } : ButtonText{ std::string(glyph), true };
         }
-        const ButtonPrompt prompt = ControllerArtwork::Resolve(bindings.Family, bindings.Pad.Physical(action));
+        const auto buttons = controls.GetBindings().GetButtons(action);
+        if (!std::has_single_bit(buttons))
+            return { ControllerArtwork::Combination(bindings.Family, buttons), false };
+        const ButtonPrompt prompt = ControllerArtwork::Resolve(bindings.Family, std::countr_zero(buttons));
         const std::string_view glyph = atlas.Character(prompt.Icon);
         return glyph.empty() ? ButtonText{ std::string(prompt.Label), false } : ButtonText{ std::string(glyph), true };
     }

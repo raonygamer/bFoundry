@@ -2,12 +2,13 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/black/FrontEnd.hpp>
-#include <foundry/input/controls/GamepadLayout.hpp>
+#include <foundry/input/controls/ModAction.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <vector>
 
 namespace foundry
 {
@@ -57,73 +58,61 @@ namespace foundry::input
         /// @param text Game string replacements used for the title menu.
         void Add(ui::options::OptionCatalog& options, i18n::GameText& text);
 
-    private:
-        /// Where a key's capture is: waiting for the keys held as it began to be let go, for a key, or for the
-        /// key bound to be let go.
-        enum class Capture
-        {
-            Idle,    ///< Normal page navigation.
-            Release, ///< Wait for controls held at entry to be released.
-            Listen,  ///< Accept the next named key or Escape to cancel.
-            Finish   ///< Wait for release before resuming navigation.
-        };
+        /// Snapshot the registered actions on entry. Indices remain stable while the menu is open.
+        void Refresh();
 
-        /// Builds sensitivity, inversion and hold-to-aim rows.
-        ///
-        /// @return New mouse options page.
+        /// @param keyboard Whether to use desktop action order.
+        /// @return Number of title and mod actions.
+        std::size_t Count(bool keyboard) const noexcept;
+
+        /// @param keyboard Whether to use desktop action order.
+        /// @param index Action in that order.
+        /// @return Caption key, including the mod's own localization domain.
+        std::string_view Label(bool keyboard, std::size_t index) const noexcept;
+
+        /// @param index Desktop action.
+        /// @param slot First or alternate binding.
+        /// @return Saved key chord.
+        KeyChord Keys(std::size_t index, unsigned slot) const;
+
+        /// @param index Controller action.
+        /// @return Saved physical buttons.
+        ButtonMask Buttons(std::size_t index) const;
+
+        /// @param index Desktop action.
+        /// @param slot First or alternate binding.
+        /// @param keys Chord to store, or empty to clear.
+        /// @return Whether the assignment is valid for this action.
+        bool SetKeys(std::size_t index, unsigned slot, KeyChord keys);
+
+        /// @param index Controller action.
+        /// @param buttons Chord to store, or zero to clear.
+        /// @return Whether the assignment was accepted.
+        bool SetButtons(std::size_t index, ButtonMask buttons);
+
+        /// @param gesture Index relative to the first touch gesture.
+        /// @return Controller action or an empty result for an unassigned or absent target.
+        std::optional<std::size_t> GetGesture(std::size_t gesture) const;
+
+        /// @param gesture Index relative to the first touch gesture.
+        /// @param index Target action, or an empty result to clear.
+        void SetGesture(std::size_t gesture, std::optional<std::size_t> index);
+
+        /// @param keyboard Restore the desktop or controller assignments, retaining calibration.
+        void Reset(bool keyboard);
+
+    private:
+        /// @return Mouse and movement settings.
         std::shared_ptr<ui::options::OptionPage> MousePage();
-        /// Builds key assignments, capture handling and walking speed.
-        ///
-        /// @return New keyboard options page.
-        std::shared_ptr<ui::options::OptionPage> KeyboardPage();
-        /// Builds controller sensitivity, dead zone and vibration controls.
-        ///
-        /// @return New general controller page.
+        /// @return Controller axes and feedback.
         std::shared_ptr<ui::options::OptionPage> GeneralPage();
-        /// Builds adaptive controller effect controls.
-        ///
-        /// @return New page for global and per-profile settings.
+        /// @return DualSense trigger configuration.
         std::shared_ptr<ui::options::OptionPage> TriggerPage();
-        /// Builds physical controller assignments and capture handling.
-        ///
-        /// @return New button bindings page.
-        std::shared_ptr<ui::options::OptionPage> BindingPage();
-        /// Builds motion control and calibration options.
-        ///
-        /// @return New gyroscope settings page.
+        /// @return Gyroscope calibration and sensitivity.
         std::shared_ptr<ui::options::OptionPage> GyroPage();
 
-        /// Formats the user's layout labels for one action.
-        ///
-        /// @param action Index in KeyboardLayout::Actions.
-        /// @return Uppercase labels separated by slashes or empty when unbound.
-        std::string KeyLabel(std::size_t action) const;
-
-        /// Handles Delete and advances or cancels key capture.
-        ///
-        /// @param row Highlighted row index.
-        /// @param input Menu command, including Back to cancel.
-        /// @return True if clearing a binding or consuming input during capture.
-        bool KeyboardCommand(std::size_t row, black::MenuInput input);
-        /// Polls for a controller assignment and reserves input until release.
-        ///
-        /// @return False when no button capture is active.
-        bool BindingCommand();
-        /// Cancels both captures and returns input to ordinary navigation.
-        void Release();
-        /// Restores and saves desktop preferences and key assignments.
-        void ResetKeyboard();
-        /// Restores and saves controller, motion, trigger and button defaults.
-        void ResetController();
-
-        Controls& controls; ///< Services supplying page values and binding changes.
-        Settings& settings; ///< Document saved on reset or page close.
-        /// The keyboard's action whose key is captured.
-        std::size_t key = 0;
-        Capture capture = Capture::Idle; ///< Current keyboard assignment phase.
-        bool deleteHeld = false;         ///< Previous Delete state used to recognize a fresh press.
-        /// The game's action whose button is captured, or -1.
-        std::int32_t button = -1;
-        GamepadCapture buttonCapture; ///< Release and press state shared across button polls.
+        Controls& controls;                   ///< Devices and physical assignments.
+        Settings& settings;                   ///< Persisted by the enclosing options page.
+        std::vector<ModAction::Binding> mods; ///< Mod labels in registration order.
     };
 }

@@ -48,6 +48,12 @@ namespace foundry::ui
             return true;
         }
 
+        /// Queues a native child or parent on the same movie level after this page plays out.
+        ///
+        /// @param replacement Scene to prepare on the next visit to the level.
+        /// @return False if the request is empty or a transition is already in progress.
+        bool Follow(std::unique_ptr<PageScene> replacement);
+
     protected:
         /// Creates a nonmodal page that takes its commands through the front end.
         PageScene();
@@ -69,12 +75,6 @@ namespace foundry::ui
         ///
         /// @return Empty after consumption, on release or without new activity.
         std::optional<Pointer> TakePointer();
-
-        /// Queues a native child or parent on the same movie level after this page plays out.
-        ///
-        /// @param replacement Scene to prepare on the next visit to the level.
-        /// @return False if the request is empty or a transition is already in progress.
-        bool Follow(std::unique_ptr<PageScene> replacement);
 
         /// Plays a front end sound if the game function is available.
         ///

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <foundry/Padding.hpp>
 #include <foundry/black/Black.hpp>
 
 /// @file
@@ -7,6 +8,8 @@
 
 namespace black
 {
+    using foundry::Padding;
+
     struct ScriptObject;
 
     /// The first methods of a script object's virtual table.

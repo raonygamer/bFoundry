@@ -11,6 +11,7 @@
 #include <foundry/black/Character.hpp>
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
+#include <foundry/black/MissionObjects.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/debug/MissionTools.hpp>
 #include <foundry/input/desktop/DesktopKeys.hpp>
@@ -1827,7 +1828,7 @@ namespace foundry::ui::debug
                 {
                     return "A POINT";
                 }
-                const black::AIBrain* const brain = target >= 0 ? EnemyDirector::Brain(static_cast<std::uint32_t>(target)) : nullptr;
+                const black::AIBrain* const brain = target >= 0 ? EnemyDirector::TargetBrain(static_cast<std::uint32_t>(target)) : nullptr;
                 return brain ? Describe(static_cast<std::uint32_t>(target), *brain) : std::string("NOBODY");
             }
 
@@ -1922,9 +1923,9 @@ namespace foundry::ui::debug
                 AddRow(list, "SET TARGET", [this, &enemies, index]
                 {
                     std::vector<std::int32_t> choices = { EnemyDirector::NoTarget, EnemyDirector::PlayerTarget };
-                    for (const auto& [other, body] : GetRunningBrains())
+                    for (std::uint32_t other = 0; other < black::CharacterPool::Limit; ++other)
                     {
-                        if (other != index)
+                        if (other != index && EnemyDirector::TargetBrain(other))
                         {
                             choices.push_back(static_cast<std::int32_t>(other));
                         }

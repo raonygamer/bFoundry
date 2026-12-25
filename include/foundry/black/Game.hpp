@@ -2,6 +2,7 @@
 
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Character.hpp>
+#include <foundry/black/Objective.hpp>
 #include <foundry/black/Streaming.hpp>
 
 #include <foundry/Padding.hpp>
@@ -70,18 +71,32 @@ namespace black
         Padding<0x30 - sizeof(GameTimer)> Unknown24; ///< Unmapped bytes before Local.
         /// The player's character.
         Character Local;
-        Padding<0x49D0 - 0x30 - sizeof(Character)> Unknown930; ///< Remaining world objects.
-        std::array<UnitSlot, 2> Slots;                         ///< Alternating area buffers.
-        Padding<0x10> Unknown5AD0;                             ///< Streaming bookkeeping.
-        std::int32_t LoadState;                                ///< 0x1EE73E marks the world ready with 0x1C.
-        Padding<4> Unknown5AE4;                                ///< Following loader step.
-        std::uint32_t Transition;                              ///< Nonzero during a unit handover.
-        std::uint8_t Level;                                    ///< Active disc level.
-        Padding<3> Unknown5AED;                                ///< Alignment before the unit index.
-        std::int32_t Unit;                                     ///< Current one-based area number.
-        GPointer<MissionDefinition> Definition;                ///< Level metadata loaded from the disc.
-        Padding<0x5B30 - 0x5AF8> Unknown5AF8;                  ///< Unmapped bytes before GunSounds.
-        GPointer<GunSoundTable> GunSounds;                     ///< The level's StLevel.bin (0x13FD45).
+        GPointer<Objective> Objectives;         ///< Table searched at 0x1BA710.
+        std::uint32_t ObjectiveCount;           ///< Number of entries in Objectives.
+        Padding<0x49D0 - 0x938> Unknown938;     ///< Remaining world objects.
+        std::array<UnitSlot, 2> Slots;          ///< Alternating area buffers.
+        Padding<0x10> Unknown5AD0;              ///< Streaming bookkeeping.
+        std::int32_t LoadState;                 ///< 0x1EE73E marks the world ready with 0x1C.
+        Padding<4> Unknown5AE4;                 ///< Following loader step.
+        std::uint32_t Transition;               ///< Nonzero during a unit handover.
+        std::uint8_t Level;                     ///< Active disc level.
+        std::uint8_t Stage;                     ///< Current stage of the mission.
+        Padding<2> Unknown5AEE;                 ///< Alignment before the unit index.
+        std::int32_t Unit;                      ///< Current one-based area number.
+        GPointer<MissionDefinition> Definition; ///< Level metadata loaded from the disc.
+        Padding<0x5B30 - 0x5AF8> Unknown5AF8;   ///< Unmapped bytes before GunSounds.
+        GPointer<GunSoundTable> GunSounds;      ///< The level's StLevel.bin (0x13FD45).
+        Padding<0x5CB0 - 0x5B34> Unknown5B34;   ///< Unmapped bytes before SilverWeapons.
+        /// Selects the silver weapon set and BLACK's unlimited reserves.
+        ///
+        /// @note The loader sets this at 0x1EE1B5 and 0x1EE1D7. It becomes the high byte of the guns resource
+        ///       key at 0x1EE201. The first-person loader checks it at 0x1D4F43 and firing at 0x1EFC0F.
+        std::uint8_t SilverWeapons;
+        /// Whether BLACK substitutes the bonus M16A2 for the mission's starting weapon.
+        ///
+        /// @note The loader sets this at 0x1EE1EF or clears it at 0x1EE1F8. Loadout::SetDefault reads it at
+        ///       0x1B78B8. The equipment paths at 0x1DECFF and 0x1DEE54 select the same weapon key.
+        std::uint8_t BonusM16A2;
 
         /// @return The active buffer in a ready world.
         std::size_t GetSlot() const noexcept
@@ -115,15 +130,27 @@ namespace black
         }
     };
 
-    static_assert(offsetof(World, Local) == 0x30);
+    static_assert(offsetof(World, Local) == 0x30 && offsetof(World, Objectives) == 0x930 && offsetof(World, ObjectiveCount) == 0x934);
+    static_assert(offsetof(World, Stage) == 0x5AED);
+    static_assert(offsetof(World, SilverWeapons) == 0x5CB0 && offsetof(World, BonusM16A2) == 0x5CB1);
     static_assert(offsetof(World, Slots) == 0x49D0 && offsetof(World, LoadState) == 0x5AE0 && offsetof(World, Unit) == 0x5AF0 && offsetof(World, Definition) == 0x5AF4 && offsetof(World, GunSounds) == 0x5B30);
 
     /// A state the game is in, as its loop enters and updates it; past its start, each state's layout is its own,
     /// as FrontEndState's.
     struct GameState
     {
-        Padding<0x10> Unknown0; ///< Unmapped bytes to the end of GameState.
+        Padding<4> Unknown0;  ///< State methods.
+        std::uint32_t Step;   ///< Mission loader step at 0x20F7C.
+        GPointer<void> Phase; ///< Active mission substate at 0x20F80.
+        std::uint32_t Flags;  ///< Mission outcome bits set at 0x1F45C0 (failure), 0x1F45B0 (success) and 0x1F4590 (end).
+
+        /// Sets the mission failure flag at 0x1F45C0, with the caller's argument on the stack.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<GameState>>, std::uint32_t)>::Resolved Fail;
+        /// Sets the mission completion flag at 0x1F45B0.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<GameState>>, std::uint32_t)>::Resolved Complete;
     };
+
+    static_assert(offsetof(GameState, Phase) == 8 && offsetof(GameState, Flags) == 12);
 
     /// The state a completed mission ends in, 0x2104C into the game: the picture and the sound fade to nothing
     /// over Length seconds, then the front end opens on the report.
@@ -144,17 +171,33 @@ namespace black
 
     static_assert(offsetof(MissionEnding, End) == 0x8);
 
+    /// Current sample used by both the player controller and the front end.
+    /// @note The pause edge test at 0x1F5F21 compares the current bank with the
+    ///       previous one. The stick read at 0x1EC4AD indexes 28 analog values.
+    struct PadReport
+    {
+        Padding<9> Unknown0;                   ///< Unmapped bytes before Previous.
+        std::array<std::uint8_t, 28> Previous; ///< Buttons on the previous frame.
+        std::array<std::uint8_t, 28> Held;     ///< Buttons down this frame.
+        Padding<3> Unknown41;                  ///< Alignment before Strength.
+        std::array<float, 28> Strength;        ///< Current analog levels, including stick directions.
+    };
+
+    static_assert(offsetof(PadReport, Previous) == 0x9 && offsetof(PadReport, Held) == 0x25 && offsetof(PadReport, Strength) == 0x44);
+
     /// One console port as the game samples it.
     ///
     /// @note PRESS START's listener steps the ports by 0x16C (0x11A76A).
     struct PadDevice
     {
-        Padding<8> Unknown0;     ///< Unmapped bytes before Assigned.
-        std::uint8_t Assigned;   ///< Set when the port becomes the player's (0x11A7C2).
-        Padding<0x163> Unknown9; ///< Unmapped remainder.
+        Padding<8> Unknown0;             ///< Unmapped bytes before Assigned.
+        std::uint8_t Assigned;           ///< Set when the port becomes the player's (0x11A7C2).
+        Padding<3> Unknown9;             ///< Unmapped bytes before Report.
+        GPointer<PadReport> Report;      ///< Current button sample (0x1F5F16).
+        Padding<0x16C - 0x10> Unknown10; ///< Unmapped remainder.
     };
 
-    static_assert(sizeof(PadDevice) == 0x16C);
+    static_assert(sizeof(PadDevice) == 0x16C && offsetof(PadDevice, Report) == 0xC);
 
     /// Sampler of the console's four ports.
     struct PadSampler
@@ -215,7 +258,10 @@ namespace black
         ///
         /// @note The mission's state, which loads the level and plays it (0x1241C0, 0x20DE06).
         GameState MissionState;
-        Padding<0x21060 - 0x20F88> Unknown20F88; ///< Unmapped bytes before Pad.
+        Padding<0x2103C - 0x20F88> Unknown20F88;                         ///< Prior substates.
+        GameState Failed;                                                ///< Failed mission substate selected by 0x20EB60.
+        MissionEnding Ending;                                            ///< Completion fade selected by 0x20EB60.
+        Padding<0x21060 - 0x2104C - sizeof(MissionEnding)> Unknown21058; ///< Unmapped bytes before Pad.
         /// Controller read for the player, null until PRESS START assigns one (0x11A7BC).
         GPointer<PadDevice> Pad;
         Padding<0x21070 - 0x21064> Unknown21064; ///< Unmapped bytes before State.
@@ -229,6 +275,16 @@ namespace black
         ///
         /// @note The fonts it loads, of which the font lookup at 0x13CD0 searches both.
         std::array<GPointer<const Font>, 2> Fonts;
+        Padding<4> Unknown21084;                 ///< State transition bookkeeping.
+        std::uint32_t PauseRequest;              ///< One pauses, two resumes (0x20D44B and 0x20D569).
+        std::uint32_t StallRequest;              ///< Wait for a streaming buffer at 0x20D66C.
+        Padding<8> Unknown21090;                 ///< Unmapped bytes before Sequence.
+        std::uint32_t Sequence;                  ///< Scripted death sets one at 0x2002C0.
+        Padding<0x210C8 - 0x2109C> Unknown2109C; ///< Unmapped bytes before Paused.
+        std::uint8_t Paused;                     ///< World paused.
+        std::uint8_t Stalled;                    ///< Streaming wait active at 0x1F10E5.
+        Padding<1> Unknown210CA;                 ///< Unmapped byte before ShowPause.
+        std::uint8_t ShowPause;                  ///< Whether the requested pause opens the menu (0x1BD37F).
 
         /// Guest cell holding the active game object.
         ///
@@ -240,6 +296,11 @@ namespace black
         ///       "ITC Machine Std" the first, "Eurostile LT Std" the second (the names at 0x29D998), and the
         ///       first for any other.
         FOUNDRY_API static GFunction<GPointer<Font>(GPointer<Game>, GPointer<const char>)>::Resolved FontNamed;
+
+        /// Resumes the simulation after the pending unit becomes available.
+        ///
+        /// @note 0x1BE8F0 takes no arguments and sets StallRequest to two only if Stalled is set.
+        FOUNDRY_API static GFunction<void()>::Resolved ResumeStreaming;
 
         /// Reads the resolved game cell.
         ///
@@ -266,6 +327,9 @@ namespace black
         }
     };
 
+    static_assert(offsetof(Game, Failed) == 0x2103C && offsetof(Game, Ending) == 0x2104C);
+    static_assert(offsetof(Game, PauseRequest) == 0x21088 && offsetof(Game, StallRequest) == 0x2108C && offsetof(Game, Sequence) == 0x21098);
+    static_assert(offsetof(Game, Paused) == 0x210C8 && offsetof(Game, ShowPause) == 0x210CB);
     static_assert(offsetof(Game, Timer) + offsetof(GameTimer, Delta) == 0x2013C);
     static_assert(offsetof(Game, SFXVolume) == 0x2015C && offsetof(Game, MusicVolume) == 0x20160);
     static_assert(offsetof(Game, Autosave) == 0x20164);

@@ -19,6 +19,7 @@
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/text/ScalableFonts.hpp>
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -106,6 +107,12 @@ namespace foundry
             return controls ? &*controls : nullptr;
         }
 
+        /// @return Binding editor and settings for INPUT, if the host provides controls.
+        input::InputMenus* GetInputMenus() noexcept
+        {
+            return inputMenus ? &*inputMenus : nullptr;
+        }
+
         /// Retrieves the controls and labels for commands on options pages.
         ///
         /// @return Borrowed prompt handler, or null without controls.
@@ -147,6 +154,10 @@ namespace foundry
         }
 
     private:
+        friend class BackgroundActivity;
+
+        /// Applies the current option when no title-thread service needs the background.
+        void ApplyFocusPolicy() const noexcept;
         /// Records the focus-loss policy and applies it to the presenter when available.
         ///
         /// @param pausing True to pause when the window loses focus.
@@ -178,7 +189,8 @@ namespace foundry
         /// Sampling adjustments for the title's post-processing passes.
         std::optional<display::PostProcessSampling> sampling;
         std::optional<text::ScalableFonts> fonts; ///< Scalable replacement fonts and their rendering controls.
-        bool pauseUnfocused = true;               ///< Whether the game pauses while its window lacks focus.
+        bool pauseUnfocused = true;               ///< Player's focus-loss preference, also while activities are running.
+        std::uint32_t backgroundActivities = 0;   ///< Live services that require frames while unfocused.
         interface::ColourVision colourVision;     ///< Color vision adjustment applied to the presented image.
         interface::FrameCounter frameCounter;     ///< Optional frame rate readout drawn at the end of a frame.
         interface::PromptAtlas atlas;             ///< Artwork shared by interface legends, prompts and icon filtering.
@@ -193,5 +205,24 @@ namespace foundry
         std::optional<interface::OptionPrompts> optionPrompts; ///< Navigation commands and legends for options pages.
         /// Hooks removed before any of the feature objects they reference.
         hooks::OwnedHookGroup hooks;
+    };
+
+    /// Keeps the title running across focus changes for the lifetime of a service.
+    ///
+    /// @note Construct and release on the title thread or during mod startup and shutdown.
+    /// The last release applies the latest player preference. Manual pause is unaffected.
+    class FOUNDRY_API BackgroundActivity
+    {
+    public:
+        /// @param owner Runtime feature set that outlives this activity.
+        explicit BackgroundActivity(Features& owner) noexcept;
+        /// Releases this service's requirement for continued frames.
+        ~BackgroundActivity();
+
+        BackgroundActivity(const BackgroundActivity&) = delete;
+        BackgroundActivity& operator=(const BackgroundActivity&) = delete;
+
+    private:
+        Features& features; ///< Borrowed until the activity ends.
     };
 }

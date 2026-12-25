@@ -1,3 +1,4 @@
+#include <foundry/Mod.hpp>
 #include <foundry/mods/ModDiscovery.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 #include <foundry/mods/PackageImport.hpp>
@@ -55,15 +56,19 @@ int main()
     const auto active = Manifest::Read(bundled / "mod.json").value();
     auto choices = preferences;
     const auto archive = mods / "update.bmod";
-    const auto prepare = [&]
+    const auto write = [](const fs::path& path, const nlohmann::json& info)
     {
-        const auto text = manifest.dump();
+        const auto text = info.dump();
         mz_zip_archive zip = {};
-        if (!mz_zip_writer_init_file(&zip, archive.string().c_str(), 0))
+        if (!mz_zip_writer_init_file(&zip, path.string().c_str(), 0))
             throw std::runtime_error("Cannot create test package");
         const bool written = mz_zip_writer_add_mem(&zip, "mod.json", text.data(), text.size(), 0) && mz_zip_writer_add_mem(&zip, "runtime.so", "b", 1, 0) && mz_zip_writer_finalize_archive(&zip);
         if (!mz_zip_writer_end(&zip) || !written)
             throw std::runtime_error("Cannot write test package");
+    };
+    const auto prepare = [&]
+    {
+        write(archive, manifest);
         return PackageImport::Prepare(archive, mods, active, choices);
     };
     if (!prepare()->GetSummary().empty())
@@ -103,5 +108,60 @@ int main()
     }
     if (!rejected)
         throw std::runtime_error("A different runtime claimed the active ID");
+    // The child requires this pack's new provider, even if it occurs first in the archive.
+    manifest["uuid"] = provider;
+    auto dependent = manifest;
+    dependent["id"] = "dependent";
+    dependent["uuid"] = "d5b0624e-9a65-4dbe-862a-1bd451b97883";
+    dependent["name"] = "Dependent";
+    dependent["is_runtime"] = false;
+    dependent["api_version"] = foundry::ModABIVersion;
+    dependent["dependencies"] = nlohmann::json::array({ { { "id", "bfoundry" }, { "version", "^1.0.4" } } });
+    const auto child = mods / "child.bmod";
+    const auto pack = mods / "both.bpack";
+    const auto mixed = [&](bool first)
+    {
+        write(archive, manifest);
+        write(child, dependent);
+        mz_zip_archive zip = {};
+        if (!mz_zip_writer_init_file(&zip, pack.string().c_str(), 0))
+            throw std::runtime_error("Cannot create test pack");
+        const auto add = [&](const fs::path& entry)
+        {
+            return mz_zip_writer_add_file(&zip, entry.filename().string().c_str(), entry.string().c_str(), nullptr, 0, 0);
+        };
+        const bool written = add(first ? archive : child) && add(first ? child : archive) && mz_zip_writer_finalize_archive(&zip);
+        if (!mz_zip_writer_end(&zip) || !written)
+            throw std::runtime_error("Cannot write test pack");
+        return PackageImport::Prepare(pack, mods, active, choices);
+    };
+    for (const bool first : { false, true })
+    {
+        const std::string version = first ? "1.0.5" : "1.0.4";
+        manifest["version"] = dependent["version"] = version;
+        auto batch = mixed(first);
+        if (!batch->NeedsConfirmation() || !batch->GetRuntimeUpdate().empty() || batch->Commit(choices) != 2 || batch->GetRuntimeUpdate() != version)
+            throw std::runtime_error("Pack failed to install both the provider and its child");
+        const auto installed = ModDiscovery::Find(mods, active);
+        if (installed.contains(provider) || installed.at(dependent["uuid"].get<std::string>()).Info.VersionText != version ||
+            choices != preferences || mixed(!first)->Commit(choices) != 0)
+            throw std::runtime_error("Pack changed preferences, installed twice or exposed the runtime as its own child");
+    }
+    manifest["version"] = "1.0.6";
+    dependent["version"] = "1.0.6";
+    auto blocked = mixed(false);
+    const auto occupied = mods / (provider + "@1.0.6");
+    fs::create_directory(occupied);
+    rejected = false;
+    try
+    {
+        blocked->Commit(choices);
+    }
+    catch (const std::runtime_error&)
+    {
+        rejected = true;
+    }
+    if (!rejected || !blocked->GetRuntimeUpdate().empty() || fs::exists(mods / (dependent["uuid"].get<std::string>() + "@1.0.6")))
+        throw std::runtime_error("Interrupted pack import installed only part of the update");
     fs::remove_all(mods);
 }

@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <foundry/input/desktop/DesktopKeys.hpp>
+#include <foundry/input/controls/ModAction.hpp>
 #include <foundry/input/keyboard/KeyboardLayout.hpp>
 
 #include <runner/Input.hpp>
@@ -61,6 +61,15 @@ namespace foundry::input
         /// @return Simulated controls and runtime actions, restricted to pause during typing.
         KeyboardSample Sample(bool playing, bool menu, bool typing) const;
 
+        /// Samples the title's controls after context-sensitive mod actions.
+        ///
+        /// @param playing Whether the camera consumes relative motion.
+        /// @param menu Whether a menu is active.
+        /// @param typing Whether text entry is active.
+        /// @param consumed Physical keys owned by active mod bindings.
+        /// @return Combined desktop report for BLACK.
+        KeyboardSample Sample(bool playing, bool menu, bool typing, const KeyMask& consumed) const;
+
         /// Tests membership in one action's bindings.
         ///
         /// @param id Exact action ID.
@@ -87,6 +96,21 @@ namespace foundry::input
         /// @param key New code or zero to clear.
         /// @param slot Zero for the first binding, one for the second.
         void Change(std::size_t action, KeyCode key, std::int32_t slot);
+
+        /// @param action Action to edit.
+        /// @param chord Simultaneous controls or an empty chord to clear this alternative.
+        /// @param slot Primary (0) or alternate (1).
+        /// @return Whether the assignment was valid.
+        bool ChangeChord(std::size_t action, KeyChord chord, std::int32_t slot);
+        /// @param action Index in the desktop layout.
+        /// @param slot Alternative to read.
+        /// @return The selected chord, empty for unassigned or out-of-range inputs.
+        KeyChord GetChord(std::size_t action, std::size_t slot) const;
+        /// @param actions Resolved action bits in KeyboardLayout order.
+        /// @param playing Whether the keyboard may turn the camera.
+        /// @param typing Whether text input is active.
+        /// @return A console pad and runtime shortcuts for these actions.
+        KeyboardSample Report(std::uint32_t actions, bool playing, bool typing) const;
         /// Saves an empty binding list, ignoring invalid actions.
         ///
         /// @param action Index in KeyboardLayout::Actions.
@@ -103,8 +127,9 @@ namespace foundry::input
         }
 
     private:
+        friend class BindingResolver;
         /// Ordered controls bound to one action.
-        using Keys = std::vector<KeyCode>;
+        using Keys = std::vector<KeyChord>;
         /// Complete binding snapshot in action order.
         using Layout = std::array<Keys, KeyboardLayout::ActionCount>;
 
