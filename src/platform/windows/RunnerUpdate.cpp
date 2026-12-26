@@ -1,7 +1,8 @@
 #include "../RunnerDigest.hpp"
 
-#include <bcrypt.h>
 #include <windows.h>
+
+#include <bcrypt.h>
 
 #include <memory>
 
