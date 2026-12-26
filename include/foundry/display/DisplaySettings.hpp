@@ -82,6 +82,12 @@ namespace foundry::display
         /// Updates the source cap on a change of presentation rate or interpolation state.
         void UpdateFrameLimit();
 
+        /// Applies a temporary GPU time ceiling alongside every MONITOR frame limit.
+        /// The selected frame rate and any stricter GPU budget stay in effect.
+        ///
+        /// @param percent Maximum share of frame time, in percent. Pass zero on detach.
+        void SetFrameBudgetCeiling(std::uint32_t percent);
+
     private:
         /// Window configuration committed as one unit.
         struct Placement
@@ -195,7 +201,7 @@ namespace foundry::display
         std::uint32_t sourceLimit = Unlimited;     ///< Last source rate sent to the runner.
         std::uint32_t frameLimit = RefreshRate;    ///< Active frame cap or the refresh, GPU budget or unlimited value.
         bool verticalSync = true;                  ///< Requested synchronization with the display.
-        bool supportsDeepColor = false;            ///< Whether the runner offers 16-bit colour targets.
+        std::uint8_t budgetCeiling = 0;            ///< Runtime-only constraint, independent of the saved frame limit.
         bool deepColor = true;                     ///< Preferred title colour precision, independent of HDR output.
         bool hdr = true;                           ///< Preference retained even on displays without HDR.
         std::int32_t uiPercent = DefaultUIPercent; ///< Canvas scale stored in percentage points.

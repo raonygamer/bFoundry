@@ -43,6 +43,28 @@ namespace foundry::display
         static_assert(SourceRate(DisplaySettings::RefreshRate, true, 144) == 72 && SourceRate(DisplaySettings::RefreshRate, false, 144) == DisplaySettings::RefreshRate);
         static_assert(SourceRate(75, true, 120) == 37 && SourceRate(0, true, 120) == 0 && SourceRate(DisplaySettings::GPUBudget, true, 120) == 0);
 
+        /// @param limit Active MONITOR selection.
+        /// @param ceiling Temporary GPU time limit in percent, or zero for none.
+        /// @return The stricter of the selected and temporary GPU time budgets.
+        constexpr std::uint32_t FrameBudget(std::uint32_t limit, std::uint32_t ceiling) noexcept
+        {
+            if (limit != DisplaySettings::GPUBudget)
+                return ceiling;
+            return ceiling ? std::min(DisplaySettings::GPUShare, ceiling) : DisplaySettings::GPUShare;
+        }
+
+        static_assert(FrameBudget(DisplaySettings::Unlimited, 95) == 95 && FrameBudget(DisplaySettings::RefreshRate, 95) == 95);
+        static_assert(FrameBudget(60, 95) == 95 && FrameBudget(60, 0) == 0 && FrameBudget(DisplaySettings::Unlimited, 0) == 0);
+        static_assert(FrameBudget(DisplaySettings::GPUBudget, 95) == DisplaySettings::GPUShare && FrameBudget(DisplaySettings::GPUBudget, 70) == 70);
+        static_assert(FrameBudget(DisplaySettings::GPUBudget, 0) == DisplaySettings::GPUShare);
+
+        /// @return The active GPU if it can render 16-bit title surfaces.
+        runner::nv2a::GPU* DeepColorGPU() noexcept
+        {
+            const auto& host = GetRunner();
+            return host.Renderer && host.Renderer->GetCapabilities().TitleColor == runner::render::Format::RGBA16 ? host.GPU : nullptr;
+        }
+
         /// Persisted strings in runner::WindowMode order.
         constexpr std::array<std::string_view, 3> ModeKeys = { "fullscreen", "borderless", "windowed" };
         /// MONITOR labels in runner::WindowMode order.
@@ -82,11 +104,9 @@ namespace foundry::display
         uiPercent = static_cast<std::int32_t>(settings.Integer(Section, "ui_percent", DefaultUIPercent, LeastUIPercent, MostUIPercent));
         frameLimit = static_cast<std::uint32_t>(settings.Integer(Section, "fps_cap", RefreshRate, 0, std::numeric_limits<std::int32_t>::max()));
         verticalSync = settings.Flag(Section, "vsync", true);
-        const auto& host = GetRunner();
-        supportsDeepColor = host.GPU && host.Renderer && host.Renderer->GetCapabilities().TitleColor == runner::render::Format::RGBA16;
         deepColor = settings.Integer(Section, "color_depth", 16, 8, 16) != 8;
-        if (supportsDeepColor)
-            host.GPU->SetDeepColor(deepColor);
+        if (auto* gpu = DeepColorGPU())
+            gpu->SetDeepColor(deepColor);
         hdr = settings.Flag(Section, "hdr_output", true);
         ApplyFrameLimit();
         presentation.SetVerticalSync(verticalSync);
@@ -159,14 +179,14 @@ namespace foundry::display
                     7);
         auto depth = OptionRow::Choice("foundry-display/color_depth", { "8 BIT", "16 BIT" }, [this]
         {
-            return supportsDeepColor && deepColor ? 1 : 0;
+            return deepColor && DeepColorGPU() ? 1 : 0;
         }, [this](std::int32_t index)
         {
             SetDeepColor(index == 1);
         });
-        depth.SetAvailable([this]
+        depth.SetAvailable([]
         {
-            return supportsDeepColor;
+            return DeepColorGPU() != nullptr;
         });
         monitor.Add(std::move(depth), 10);
         monitor.Add(OptionRow::Toggle("foundry-display/vertical_sync", [this]
@@ -314,10 +334,15 @@ namespace foundry::display
         return frameLimit == RefreshRate ? "REFRESH RATE" : "UNLIMITED";
     }
 
+    void DisplaySettings::SetFrameBudgetCeiling(std::uint32_t percent)
+    {
+        budgetCeiling = static_cast<std::uint8_t>(std::min(percent, 100u));
+        presentation.SetFrameBudget(FrameBudget(frameLimit, budgetCeiling));
+    }
+
     void DisplaySettings::ApplyFrameLimit()
     {
-        const bool budget = frameLimit == GPUBudget;
-        presentation.SetFrameBudget(budget ? GPUShare : 0);
+        presentation.SetFrameBudget(FrameBudget(frameLimit, budgetCeiling));
         sourceLimit = std::numeric_limits<std::uint32_t>::max();
         UpdateFrameLimit();
     }
@@ -392,8 +417,8 @@ namespace foundry::display
     void DisplaySettings::SetDeepColor(bool enabled)
     {
         deepColor = enabled;
-        if (supportsDeepColor)
-            GetRunner().GPU->SetDeepColor(enabled);
+        if (auto* gpu = DeepColorGPU())
+            gpu->SetDeepColor(enabled);
         settings.SetInteger(Section, "color_depth", enabled ? 16 : 8);
     }
 
