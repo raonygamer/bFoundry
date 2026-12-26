@@ -55,7 +55,7 @@ namespace
             fs::copy_file(tests / dll, root / dll);
         }
         const nlohmann::json runtime{
-            { "id", "bfoundry" }, { "uuid", "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd" }, { "name", "bFoundry" }, { "version", "1.2.2" }, { "author", "Tests" }, { "description", "Test host" }, { "schema_version", 1 }, { "is_runtime", true }, { "executables", { { "windows", "lib/windows/amd64/bFoundry.dll" } } }
+            { "id", "bfoundry" }, { "namespace", "foundry" }, { "uuid", "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd" }, { "name", "bFoundry" }, { "version", "1.2.2" }, { "author", "Tests" }, { "description", "Test host" }, { "schema_version", 1 }, { "is_runtime", true }, { "executables", { { "windows", "lib/windows/amd64/bFoundry.dll" } } }
         };
         literal("mods/bundled/bfoundry@1.2.2/mod.json", runtime.dump());
         file("mods/bundled/bfoundry@1.2.2/lib/windows/amd64/bFoundry.dll", tests / "bFoundry.dll");

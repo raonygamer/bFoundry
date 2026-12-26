@@ -79,7 +79,7 @@ namespace
         {
             return std::unexpected(manifest.error());
         }
-        if (!manifest->IsRuntime || manifest->ID != FOUNDRY_MOD_ID || manifest->VersionText != FOUNDRY_MOD_VERSION || manifest->APIVersion != foundry::ModABIVersion)
+        if (!manifest->IsRuntime || manifest->ID != FOUNDRY_MOD_ID || manifest->Namespace != FOUNDRY_MOD_NAMESPACE || manifest->VersionText != FOUNDRY_MOD_VERSION || manifest->APIVersion != foundry::ModABIVersion)
         {
             return std::unexpected("mod.json does not match the installed bFoundry library");
         }

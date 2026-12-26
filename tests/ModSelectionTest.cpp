@@ -28,7 +28,7 @@ static int Run()
         fs::create_directories(folder);
         std::ofstream(folder / "example.so").put('x');
         std::ofstream(folder / "mod.json") << nlohmann::json{
-            { "schema_version", 1 }, { "id", "example" }, { "uuid", uuid }, { "name", "Example" }, { "author", "Tester" }, { "description", "Test mod" }, { "version", version }, { "executables", { { system, "example.so" } } }
+            { "schema_version", 1 }, { "id", "example" }, { "namespace", "sample_mod" }, { "uuid", uuid }, { "name", "Example" }, { "author", "Tester" }, { "description", "Test mod" }, { "version", version }, { "executables", { { system, "example.so" } } }
         };
     };
     const nlohmann::json enabled = { { "enabled", { { uuid, false } } } };
@@ -50,7 +50,7 @@ static int Run()
     // The active runtime is absent from the child catalog, even after staging its replacement.
     const std::string provider = "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd";
     nlohmann::json manifest = {
-        { "schema_version", 1 }, { "is_runtime", true }, { "always_active", true }, { "id", "bfoundry" }, { "uuid", provider }, { "name", "bFoundry" }, { "author", "Tester" }, { "description", "Test runtime" }, { "version", "1.0.1" }, { "executables", { { system, "runtime.so" } } }
+        { "schema_version", 1 }, { "is_runtime", true }, { "always_active", true }, { "id", "bfoundry" }, { "namespace", "foundry" }, { "uuid", provider }, { "name", "bFoundry" }, { "author", "Tester" }, { "description", "Test runtime" }, { "version", "1.0.1" }, { "executables", { { system, "runtime.so" } } }
     };
     const auto bundled = mods / "bundled/runtime";
     fs::create_directories(bundled);
@@ -142,6 +142,7 @@ static int Run()
     dependent["name"] = "Dependent";
     dependent["is_runtime"] = false;
     dependent["api_version"] = foundry::ModABIVersion;
+    dependent["namespace"] = "dependent";
     dependent["dependencies"] = nlohmann::json::array({ { { "id", "bfoundry" }, { "version", "^1.0.4" } } });
     const auto child = source / "child.bmod";
     const auto pack = source / "both.bpack";

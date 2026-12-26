@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.2.5 LANGUAGES C CXX)
+project(bFoundry VERSION 1.3.0 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -152,6 +152,7 @@ add_library(bFoundry SHARED
     src/display/PostProcessSampling.cpp
     src/display/RenderResolution.cpp
     src/events/EventBus.cpp
+    src/network/Packet.cpp
     src/fixes/BankReads.cpp
     src/fixes/DiscJobs.cpp
     src/fixes/FilmUpdate.cpp
@@ -466,6 +467,8 @@ endif()
 if(BRUNNER_BUILD_TESTS)
     enable_testing()
     include(cmake/HostTests.cmake)
+    brunner_add_test(foundry-binary-packet tests/BinaryPacketTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-identifier tests/IdentifierTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-settings tests/SettingsTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-volume-mixer tests/VolumeMixerTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-frame-history tests/FrameHistoryTest.cpp LIBRARIES bFoundry::SDK)

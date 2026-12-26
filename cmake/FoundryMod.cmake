@@ -11,8 +11,9 @@
 # The package's mod.json is made from MANIFEST, in which CMake replaces @MOD_ID@, @MOD_UUID@,
 # @MOD_NAME@, @MOD_AUTHOR@, @MOD_DESCRIPTION@ and @MOD_VERSION@; @MOD_API_VERSION@, the mod
 # ABI it builds against (ModABIVersion in foundry/Mod.hpp); and @MOD_EXECUTABLES@, the
-# "executables" object naming each system's library. The rest of the manifest, as its
-# dependencies, is the template's own.
+# "executables" object naming each system's library. The required snake_case "namespace"
+# in the manifest supplies FOUNDRY_MOD_NAMESPACE to the compiled library.
+# The template provides the remaining fields, including dependencies.
 #
 # The mod's code gets the same as definitions: FOUNDRY_MOD_ID, FOUNDRY_MOD_UUID,
 # FOUNDRY_MOD_NAME, FOUNDRY_MOD_AUTHOR, FOUNDRY_MOD_DESCRIPTION, FOUNDRY_MOD_VERSION and
@@ -118,7 +119,16 @@ function(foundry_add_mod target)
         string(REPLACE "\\" "\\\\" MOD_${field} "${MOD_${field}}")
         string(REPLACE "\"" "\\\"" MOD_${field} "${MOD_${field}}")
     endforeach()
+    configure_file("${MOD_MANIFEST}" "${MOD_PACKAGE_DIR}/mod.json" @ONLY)
+    file(READ "${MOD_PACKAGE_DIR}/mod.json" manifest)
+    string(JSON mod_namespace GET "${manifest}" namespace)
+    string(JSON kind TYPE "${manifest}" namespace)
+    string(LENGTH "${mod_namespace}" length)
+    if(NOT kind STREQUAL "STRING" OR length GREATER 64 OR NOT mod_namespace MATCHES "^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
+        message(FATAL_ERROR "foundry_add_mod(${target}): namespace must be a snake_case name of 1 to 64 characters starting with a letter")
+    endif()
     target_compile_definitions(${target} PRIVATE
+        "FOUNDRY_MOD_NAMESPACE=\"${mod_namespace}\""
         "FOUNDRY_MOD_ID=\"${MOD_ID}\""
         "FOUNDRY_MOD_UUID=\"${MOD_UUID}\""
         "FOUNDRY_MOD_NAME=\"${MOD_NAME}\""
@@ -131,5 +141,4 @@ function(foundry_add_mod target)
         FOUNDRY_MOD_API_VERSION=${MOD_API_VERSION}
         "FOUNDRY_MOD_LIBRARY=\"${library}\""
     )
-    configure_file("${MOD_MANIFEST}" "${MOD_PACKAGE_DIR}/mod.json" @ONLY)
 endfunction()

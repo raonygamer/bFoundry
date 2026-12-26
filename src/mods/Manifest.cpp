@@ -1,3 +1,4 @@
+#include <foundry/Identifier.hpp>
 #include <foundry/mods/Manifest.hpp>
 #include <runner/ModLibrary.hpp>
 #include <runner/package/Input.hpp>
@@ -187,6 +188,9 @@ namespace foundry::mods
                 // Mods named by UUID alone, as the first manifests were.
                 manifest.UUID = UUID(Text(document, "id"));
             }
+            manifest.Namespace = Text(document, "namespace");
+            if (!Identifier::IsName(manifest.Namespace))
+                throw ManifestError("namespace must be a snake_case name of 1 to 64 characters starting with a letter");
             manifest.Name = Text(document, "name");
             manifest.Author = Text(document, "author");
             manifest.Description = Text(document, "description");

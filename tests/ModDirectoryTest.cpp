@@ -77,7 +77,7 @@ static int Run()
     const auto live = mods / "bundled/runtime";
     fs::create_directories(live);
     JSON manifest = {
-        { "schema_version", 1 }, { "is_runtime", true }, { "always_active", true }, { "id", "bfoundry" }, { "uuid", uuid }, { "name", "bFoundry" }, { "author", "Publisher" }, { "description", "Test" }, { "version", "1.0.0" }, { "executables", { { system, "runtime.so" } } }
+        { "schema_version", 1 }, { "is_runtime", true }, { "always_active", true }, { "id", "bfoundry" }, { "namespace", "foundry" }, { "uuid", uuid }, { "name", "bFoundry" }, { "author", "Publisher" }, { "description", "Test" }, { "version", "1.0.0" }, { "executables", { { system, "runtime.so" } } }
     };
     std::ofstream(live / "mod.json") << manifest;
     std::ofstream(live / "runtime.so").put('a');

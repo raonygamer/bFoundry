@@ -86,7 +86,7 @@ namespace
         add(bundle + library);
         add(bundle + native + (windows ? "SDL3.dll" : "libSDL3.so.0"));
         const JSON manifest{
-            { "id", "bfoundry" }, { "uuid", "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd" }, { "name", "bFoundry" }, { "version", "1.1.3" }, { "author", "Tests" }, { "description", "Test" }, { "schema_version", 1 }, { "is_runtime", true }, { "executables", { { system, library } } }
+            { "id", "bfoundry" }, { "namespace", "foundry" }, { "uuid", "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd" }, { "name", "bFoundry" }, { "version", "1.1.3" }, { "author", "Tests" }, { "description", "Test" }, { "schema_version", 1 }, { "is_runtime", true }, { "executables", { { system, library } } }
         };
         add(bundle + "mod.json", manifest.dump());
         if (unsafe)

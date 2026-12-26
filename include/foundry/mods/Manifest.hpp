@@ -41,6 +41,7 @@ namespace foundry::mods
         /// Lowercase letters, digits and single hyphens starting with a letter, empty for legacy UUID-only
         /// manifests.
         std::string ID;
+        std::string Namespace; ///< Required snake_case prefix of identifiers owned by this package.
         /// Normalized lowercase identity shared by all package versions.
         std::string UUID;
         std::string Name;        ///< Display label in the MODS list.

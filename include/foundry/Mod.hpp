@@ -5,6 +5,7 @@
 #include <foundry/GSymbolTable.hpp>
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
+#include <foundry/ModIdentity.hpp>
 #include <foundry/Title.hpp>
 #include <foundry/host/Context.hpp>
 
@@ -23,7 +24,7 @@
 
 /// Runtime services shared with mods loaded from bRunner's mods folder.
 ///
-/// Each package supplies a mod.json naming its lowercase `id`, `uuid`, `version`, per-system `executables` for
+/// Each package supplies a mod.json naming its lowercase `id`, snake_case `namespace`, `uuid`, `version`, per-system `executables` for
 /// `linux` or `windows`, `api_version` and `dependencies`. The foundry_add_mod function in cmake/FoundryMod.cmake
 /// generates the manifest from mod.json.in and exposes the metadata as `FOUNDRY_MOD_` definitions.
 ///
@@ -40,7 +41,7 @@
 namespace foundry
 {
     /// Mod ABI revision declared as `api_version` in the manifest.
-    inline constexpr std::uint32_t ModABIVersion = 64;
+    inline constexpr std::uint32_t ModABIVersion = 65;
 
     /// Runtime services and package paths available to the mod until it stops.
     struct ModContext
@@ -58,6 +59,7 @@ namespace foundry
         GSymbolTable& Symbols;
         /// Registrations owned by this mod and removed after Stop returns.
         HookGroup& Hooks;
+        const ModIdentity Self; ///< Identity supplied by the loader, borrowed for registrations until Stop.
     };
 
     /// Lifecycle callbacks returned by a mod's FoundryQueryMod entry point.
@@ -79,6 +81,7 @@ namespace foundry
         /// Release symbol handles. The runtime removes hooks and waits for title threads to leave them before
         /// closing the library. A subsequent load starts with fresh state.
         void (*Stop)();
+        std::string_view Namespace; ///< FOUNDRY_MOD_NAMESPACE, checked against the installed manifest.
 
         /// Checks whether the runtime can use this callback table.
         ///

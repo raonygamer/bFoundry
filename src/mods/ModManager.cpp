@@ -554,6 +554,15 @@ namespace foundry::mods
 
     bool ModManager::StartMod(const InstalledMod& mod)
     {
+        // A disabled non-reloadable package can still hold its namespace until restart.
+        for (const auto& running : started)
+        {
+            if (running->Package.Info.Namespace == mod.Info.Namespace)
+            {
+                Logger::Error("mods: {} namespace {} still owned by {}", mod.Info.ID, mod.Info.Namespace, running->Package.Info.ID);
+                return false;
+            }
+        }
         const auto begin = std::chrono::steady_clock::now();
         Logger::Info("mods: loading {} {} from {}", mod.Info.Name, mod.Info.VersionText, mod.Library.GetName().string());
         auto library = runner::platform::SharedLibrary::OpenPackage(mod.Library);
@@ -567,6 +576,11 @@ namespace foundry::mods
         if (!module || !module->IsCompatible())
         {
             Logger::Error("mods: {} {}: no FoundryQueryMod for mod API {}", mod.Info.Name, mod.Info.VersionText, ModABIVersion);
+            return false;
+        }
+        if (module->Namespace != mod.Info.Namespace)
+        {
+            Logger::Error("mods: {} library namespace '{}' differs from manifest '{}'", mod.Info.ID, module->Namespace, mod.Info.Namespace);
             return false;
         }
         // From Start on, its hooks may run from the library: kept until the
@@ -587,7 +601,8 @@ namespace foundry::mods
         std::filesystem::path data = mods / "data" / name;
         std::error_code error;
         std::filesystem::create_directories(data, error);
-        starting->Context = std::make_unique<ModContext>(ModContext{ hostContext.Runner, hostContext, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks });
+        const ModIdentity identity = { name, starting->Package.Info.UUID, starting->Package.Info.Namespace };
+        starting->Context = std::make_unique<ModContext>(ModContext{ hostContext.Runner, hostContext, name, starting->Package.Directory, std::move(data), symbols, *starting->Hooks, identity });
         if (!module->Start(*starting->Context))
         {
             Logger::Error("mods: {} {} start failed", mod.Info.Name, mod.Info.VersionText);
