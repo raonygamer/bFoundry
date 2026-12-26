@@ -109,6 +109,7 @@ namespace foundry::i18n
             { "foundry-display", "assets/translations/display.json" },
             { "foundry-input", "assets/translations/input.json" },
             { "foundry-interface", "assets/translations/interface.json" },
+            { "foundry-update", "assets/translations/updates.json" },
             { "foundry-cinematics", "assets/translations/cinematics.json" },
             { "foundry-truetype", "assets/translations/truetype.json" },
         };

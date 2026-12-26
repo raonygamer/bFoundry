@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.2.1 LANGUAGES C CXX)
+project(bFoundry VERSION 1.2.2 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -411,6 +411,7 @@ if(BJIT_HOST_ARCHITECTURE STREQUAL "aarch64")
 endif()
 target_compile_definitions(bFoundry PRIVATE FOUNDRY_BUILDING)
 include(cmake/Host.cmake)
+include(cmake/RunnerUpdate.cmake)
 
 # What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.
 add_library(bFoundrySDK INTERFACE)
@@ -477,6 +478,12 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-options tests/OptionCatalogTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-mod-selection tests/ModSelectionTest.cpp LIBRARIES bFoundry::SDK miniz)
     brunner_add_test(foundry-mod-directory tests/ModDirectoryTest.cpp LIBRARIES bFoundry::SDK miniz)
+    if(NOT ANDROID)
+        brunner_add_test(foundry-runner-update tests/RunnerUpdateTest.cpp LIBRARIES bFoundry::SDK miniz)
+        if(WIN32)
+            brunner_add_test(foundry-runner-handoff tests/windows/RunnerHandoffTest.cpp LIBRARIES bFoundry::SDK miniz)
+        endif()
+    endif()
     brunner_add_test(foundry-mod-command tests/ModCommandTest.cpp LIBRARIES bFoundry::SDK)
 endif()
 

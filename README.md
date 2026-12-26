@@ -2,7 +2,7 @@
 
 bFoundry runs **BLACK** as a runtime mod for [bRunner](https://github.com/raonygamer/bRunner). It selects the disc and identifies the game revision, creates the window, graphics, audio and input services, binds the XDK calls and starts the title. It also handles mods and their settings.
 
-Version 1.2.1 requires bRunner 1.1.1 or newer with runtime ABI 3. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
+Version 1.2.2 uses runtime ABI 3. Use bRunner 1.1.2 or newer for full updater support. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
 
 With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. The frame limiter accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
 
@@ -41,6 +41,12 @@ With interpolation active, MONITOR's numeric and refresh rate limits count both 
 - **[Debugger commands](docs/debug-http.md#commands-from-mods).** Mods can answer requests of their own over the local debugger.
 - **A debug overlay.** F7 opens a workspace. F4 keeps all open tools visible while you play. Start [Checkerboard](docs/debug-overlay.md) from MISSIONS to test placement, collision and physics in a stripped unit. See the [unit tool](docs/debug-overlay.md) and the [prop pointer inventory](docs/prop-pools.md) for level editing. Drag and resize tools, dock them at the edges and pin live readings over gameplay. F6 opens the independent instruction inspector with `--debugger --gpu-threads=2`. The cursor stays available alongside a controller. SETTINGS opens the registered options, including nested controls, rebinding, monitor changes and defaults. The panel starts any of the campaign's missions at any difficulty, from the front end or in a mission, plays, skips, restarts and loops the front end's films, opens any page the front end has loaded, and turns the native pages off to compare them with the game's movies. In a mission it flies a free camera, makes the player invulnerable with endless ammunition, heals them or moves them to the camera, and commands the AI: freezes it, makes it ignore the player, sets characters on each other, carries one in front of the camera, brings or visits it, heals it, arms it with another weapon or takes it out. F8 shows a log console top right and F9 log toasts bottom right, coloured by source: blocks bJIT translates, what Magnum does to them, what the kernel and the game report, and the runtime's and mods' lines ([docs/debug-overlay.md](docs/debug-overlay.md)). An [optional local API](docs/debug-http.md) lets a script inspect and resume a stopped guest.
 - **Mods.** It finds the mods in bRunner's mods folder and its `bundled` folder, picks one version of each, orders them by their dependencies and starts them, then stops them in reverse once the game has stopped; those marked `reloadable` start and stop as the user turns them on and off. The [MODS browser](docs/front-end-pages.md#mods-browser) shows installed mods, public mod.io releases and updates as selectable cards. Switch tabs with Q and E or the controller bumpers. Open a card for details or press I on Installed to import a local package.
+
+## Runner updates
+
+bFoundry checks [bRunner releases](https://github.com/raonygamer/bRunner/releases/latest) in the background after Press Start. The offer appears at the title menu only. **Not Now** dismisses it until the next run. **Skip This Version** remembers the exact release. **Don't Show Again** disables the automatic check. **Options → General** lets you turn it back on or check manually, including skipped releases.
+
+**Update Now** verifies the exact native asset against GitHub's SHA-256 digest before installing it. The desktop updater stages the runner and the bundled runtime beside the executable, keeps rollback copies during replacement and restarts with the original arguments. Android requires system approval. If the update cannot be verified or applied, open the release page to install it manually. The mod.io browser remains responsible for individual mod downloads.
 
 ## Mods
 
@@ -128,7 +134,7 @@ A reloadable mod's `"activation"` says when it runs: `"always"`, the default, `"
 
 Run `doxygen Doxyfile` from this directory to check the API documentation. The reference opens at `out/docs/html/index.html`. Missing documentation and invalid references fail the check and appear in `out/docs/warnings.txt`.
 
-Linux builds need the libcurl headers (`libcurl4-openssl-dev` on Ubuntu). The [online browser](docs/front-end-pages.md#connecting-modio) loads `libcurl.so.4` on demand. Windows uses WinHTTP. Android uses the system HTTPS client through bRunner 1.0.448 or newer. Local imports work offline on all three platforms.
+Linux builds need libcurl and OpenSSL headers (`libcurl4-openssl-dev` and `libssl-dev` on Ubuntu). HTTPS uses `libcurl.so.4` on demand. Runner verification tries system libcrypto first, then the private OpenSSL 3 shared library packaged with its license when available. Neither service is needed to launch a game or import local mods. Windows uses WinHTTP and BCrypt. Android uses the system HTTPS client, MessageDigest and PackageInstaller.
 
 Android and Linux AArch64 builds use NEON for the packed physics passes and the ARM64 decoder from [Capstone](vendor/capstone) for the function browser. Initialize it with `git submodule update --init vendor/capstone` in this checkout. AMD64 builds use Zydis for both panes.
 

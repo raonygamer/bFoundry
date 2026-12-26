@@ -24,6 +24,15 @@ import org.libsdl.app.SDLActivity;
 public class RunnerActivity extends SDLActivity {
     private final BluetoothTriggers triggers = new BluetoothTriggers();
 
+    // Invoked on bFoundry's update thread after explicit menu confirmation.
+    public boolean prepareRunnerUpdate() throws IOException {
+        return RunnerUpdate.prepare(this);
+    }
+
+    public void installRunnerUpdate(String path) throws IOException, android.content.pm.PackageManager.NameNotFoundException {
+        RunnerUpdate.install(this, path);
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         if (code == BluetoothTriggers.REQUEST_CONNECT) {

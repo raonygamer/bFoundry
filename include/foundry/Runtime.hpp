@@ -37,6 +37,11 @@ namespace foundry::debug::http
     class Server;
 }
 
+namespace foundry::ui::screens
+{
+    class UpdatePrompt;
+}
+
 namespace foundry::ui::debug
 {
     class DebugOverlay;
@@ -245,9 +250,10 @@ namespace foundry
         mods::ModManager mods;   ///< Mod lifetimes ending before the services their callbacks use.
         /// Starts and stops affected mods on gameplay transitions, detached before mod shutdown.
         mods::GameplayWatch gameplay;
-        mods::ModImports imports;                               ///< Package picker and staging work completed before the manager is destroyed.
-        std::unique_ptr<ui::debug::InstructionPanel> inspector; ///< Independent inspector owned by the window thread.
-        std::unique_ptr<debug::http::Server> server;            ///< Stops before all services it can query.
+        mods::ModImports imports;                                ///< Package picker and staging work completed before the manager is destroyed.
+        std::unique_ptr<ui::debug::InstructionPanel> inspector;  ///< Independent inspector owned by the window thread.
+        std::unique_ptr<debug::http::Server> server;             ///< Stops before all services it can query.
+        std::unique_ptr<ui::screens::UpdatePrompt> updatePrompt; ///< Joins the transfer before the presentation and event bus stop.
     };
 
     /// Provides access to runtime services from mod startup through shutdown.

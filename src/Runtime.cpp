@@ -1,3 +1,4 @@
+#include "ui/screens/UpdatePrompt.hpp"
 #include <foundry/Runtime.hpp>
 #include <foundry/ui/debug/InstructionPanel.hpp>
 
@@ -134,14 +135,20 @@ namespace foundry
                 presentation->RequestExit();
             }
         };
-        pages.Replace(std::string(ui::screens::TitleMenuScene::ContinueMovie), [this, confirmations, exit](GPointer<const char>)
+        if (session.Presentation)
+            updatePrompt = std::make_unique<ui::screens::UpdatePrompt>(*this, session);
+        const auto title = [this, confirmations, exit](ui::screens::TitleMenuSet set)
         {
-            return ui::screens::TitleMenuScene::Make(events, ui::screens::TitleMenuSet::Continue, confirmations, exit);
-        });
-        pages.Replace(std::string(ui::screens::TitleMenuScene::NewProfileMovie), [this, confirmations, exit](GPointer<const char>)
-        {
-            return ui::screens::TitleMenuScene::Make(events, ui::screens::TitleMenuSet::NewProfile, confirmations, exit);
-        });
+            return [this, make = [this, confirmations, exit, set]
+            {
+                return ui::screens::TitleMenuScene::Make(events, set, confirmations, exit);
+            }](GPointer<const char>)
+            {
+                return updatePrompt ? updatePrompt->Title(make) : make();
+            };
+        };
+        pages.Replace(std::string(ui::screens::TitleMenuScene::ContinueMovie), title(ui::screens::TitleMenuSet::Continue));
+        pages.Replace(std::string(ui::screens::TitleMenuScene::NewProfileMovie), title(ui::screens::TitleMenuSet::NewProfile));
         pages.Replace(std::string(ui::screens::ConfirmScene::Movie), [confirmations](GPointer<const char>)
         {
             return ui::screens::ConfirmScene::Make(*confirmations);

@@ -1,4 +1,7 @@
 #include "host/Run.hpp"
+#ifdef _WIN32
+#include <foundry/updates/windows/RunnerInstallation.hpp>
+#endif
 #ifndef __ANDROID__
 #include "host/platform/GamePicker.hpp"
 #endif
@@ -28,6 +31,10 @@ namespace
         /// @return Whether to start, or a diagnostic if the options are invalid.
         std::expected<bool, std::string> Prepare(runner::Launch& launch) override
         {
+#ifdef _WIN32
+            if (foundry::updates::FinishWindowsUpdate(launch))
+                return false;
+#endif
             auto parsed = foundry::host::Options::Parse(launch.RuntimeArguments);
             if (!parsed)
             {
