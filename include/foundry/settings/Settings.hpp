@@ -22,7 +22,7 @@ namespace foundry
         /// Starts with empty settings if the file cannot be read. Logs a warning if its contents are not a JSON
         /// object.
         ///
-        /// @param settingsPath File to read and later replace.
+        /// @param settingsPath File to read and later replace. An empty path or a path without a filename keeps settings in memory.
         explicit Settings(std::filesystem::path settingsPath);
 
         /// Reads a switch, storing its default where needed.
@@ -83,7 +83,7 @@ namespace foundry
         void SetText(std::string_view feature, std::string_view name, std::string_view setting);
 
         /// Writes changes through a temporary file renamed over the old one. Logs write and rename failures and
-        /// retains pending changes for retry.
+        /// retains pending changes for retry. In-memory settings never touch the filesystem.
         void Save();
 
     private:

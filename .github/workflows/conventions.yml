@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: raonygamer/bRunner
-          ref: 61cd1f1373d71913c10d8c9e280b236fe20a14dc
+          ref: f56377d7d44f76dd90f648d41f634852fd3bf31b
           path: .bRunner
           submodules: recursive
       - run: >-
