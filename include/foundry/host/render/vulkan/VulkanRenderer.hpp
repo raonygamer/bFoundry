@@ -1,12 +1,14 @@
 #pragma once
 
-#include "host/render/vulkan/SwapchainSurface.hpp"
-#include "host/render/vulkan/VulkanLoader.hpp"
-#include "host/render/vulkan/VulkanPipelines.hpp"
+#include <foundry/Export.hpp>
+
 #include <foundry/host/platform/Window.hpp>
 #include <foundry/host/render/Backend.hpp>
 #include <foundry/host/render/vulkan/Pass.hpp>
 #include <foundry/host/render/vulkan/Presentation.hpp>
+#include <foundry/host/render/vulkan/SwapchainSurface.hpp>
+#include <foundry/host/render/vulkan/VulkanLoader.hpp>
+#include <foundry/host/render/vulkan/VulkanPipelines.hpp>
 
 #include <array>
 #include <cstddef>
@@ -31,7 +33,7 @@ namespace foundry::host::render
     ///
     /// With a presentation surface the backend fits the title's image into the window. Without a usable surface
     /// it continues rendering offscreen.
-    class VulkanRenderer final : public Backend
+    class FOUNDRY_API VulkanRenderer final : public Backend
     {
     public:
         /// Maximum number of submitted frames before a slot must be reused.

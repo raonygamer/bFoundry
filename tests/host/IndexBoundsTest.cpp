@@ -1,6 +1,7 @@
 #include "Check.hpp"
 
 #include <foundry/host/nv2a/IndexBounds.hpp>
+#include <foundry/host/nv2a/IndexWidening.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -36,6 +37,8 @@ namespace foundry::host::tests
                     const nv2a::IndexBounds bounds = nv2a::WidenIndices(span, indices, path);
                     const auto direct = nv2a::GetIndexBounds(span, path);
                     const auto fastest = nv2a::GetIndexBounds(span);
+                    const auto scalar = nv2a::WidenScalar(span.data(), span.size(), nullptr);
+                    RUNNER_CHECK(scalar.Lowest == bounds.Lowest && scalar.Highest == bounds.Highest);
                     RUNNER_CHECK(direct.Lowest == bounds.Lowest && direct.Highest == bounds.Highest);
                     RUNNER_CHECK(fastest.Lowest == bounds.Lowest && fastest.Highest == bounds.Highest);
                     RUNNER_CHECK(indices.size() == count);

@@ -1,4 +1,4 @@
-#include "host/platform/android/BluetoothTriggers.hpp"
+#include <foundry/host/platform/android/BluetoothTriggers.hpp>
 
 #include <SDL3/SDL.h>
 #include <jni.h>

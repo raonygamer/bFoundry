@@ -1,4 +1,4 @@
-#include "MethodDecoder.hpp"
+#include <foundry/host/nv2a/PacketDecoder.hpp>
 
 namespace foundry::host::nv2a
 {

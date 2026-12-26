@@ -1,6 +1,6 @@
-#include "../../updates/Installation.hpp"
-#include "../../updates/Workspace.hpp"
-#include "../RunnerDigest.hpp"
+#include <foundry/platform/RunnerDigest.hpp>
+#include <foundry/updates/Installation.hpp>
+#include <foundry/updates/Workspace.hpp>
 
 #include <foundry/host/platform/android/Environment.hpp>
 

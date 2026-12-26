@@ -1,5 +1,5 @@
-#include "host/nv2a/MethodDecoder.hpp"
 #include "Check.hpp"
+#include <foundry/host/nv2a/PacketDecoder.hpp>
 
 #include <foundry/host/nv2a/Kelvin.hpp>
 #include <foundry/host/nv2a/MethodDecoder.hpp>

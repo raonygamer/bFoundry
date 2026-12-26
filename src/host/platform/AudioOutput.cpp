@@ -1,6 +1,6 @@
 #include <foundry/host/platform/AudioOutput.hpp>
 
-#include "host/platform/SDLSession.hpp"
+#include <foundry/host/platform/SDLSession.hpp>
 #include <runner/Log.hpp>
 #include <runner/platform/ThreadName.hpp>
 

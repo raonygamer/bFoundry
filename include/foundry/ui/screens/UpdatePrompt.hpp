@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <foundry/events/EventBus.hpp>
 #include <foundry/updates/UpdateService.hpp>
 
@@ -30,7 +32,7 @@ namespace foundry::ui
 namespace foundry::ui::screens
 {
     /// Manages one automatic check per launch and explicit checks from General.
-    class UpdatePrompt
+    class FOUNDRY_API UpdatePrompt
     {
     public:
         /// Makes a fresh page with the current profile's title actions or General settings.

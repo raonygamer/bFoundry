@@ -1,6 +1,6 @@
-#include "ui/screens/UpdatePrompt.hpp"
 #include <foundry/Runtime.hpp>
 #include <foundry/ui/debug/InstructionPanel.hpp>
+#include <foundry/ui/screens/UpdatePrompt.hpp>
 
 #include <foundry/debug/MissionTools.hpp>
 #include <foundry/debug/Performance.hpp>

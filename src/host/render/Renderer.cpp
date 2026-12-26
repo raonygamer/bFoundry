@@ -1,6 +1,6 @@
 #include <foundry/host/render/Renderer.hpp>
 
-#include "host/render/DirectOutput.hpp"
+#include <foundry/host/render/DirectOutput.hpp>
 #include <runner/platform/ThreadName.hpp>
 
 #include <algorithm>

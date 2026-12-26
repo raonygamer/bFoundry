@@ -1,5 +1,7 @@
 #include "Check.hpp"
 
+#include <foundry/host/render/null/NullRenderer.hpp>
+
 #include <foundry/host/render/RendererFactory.hpp>
 
 #include <foundry/host/nv2a/GPU.hpp>
@@ -17,7 +19,9 @@ namespace foundry::host::tests
         /// Observer allocations share the recorder's identifier space without allocating storage.
         const TestCase ObserverHandles("Observer handles are distinct from recorded resources", []
         {
-            render::Renderer renderer(render::CreateNullBackend(), false);
+            auto backend = std::make_unique<render::NullRenderer>();
+            RUNNER_CHECK(backend->GetCapabilities().Backend == render::BackendKind::Null);
+            render::Renderer renderer(std::move(backend), false);
             const auto texture = renderer.ReserveTexture();
             const auto shader = renderer.ReserveShader();
             constexpr std::uint32_t Words[] = { 0x07230203u };

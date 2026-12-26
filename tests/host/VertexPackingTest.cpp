@@ -1,5 +1,5 @@
-#include "host/d3d/VertexPacking.hpp"
 #include "Check.hpp"
+#include <foundry/host/d3d/VertexPacking.hpp>
 
 #include <algorithm>
 #include <array>

@@ -1,11 +1,13 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <filesystem>
 
 namespace foundry::updates
 {
     /// An exclusive staging area on the installation volume or in the app cache.
-    class Workspace
+    class FOUNDRY_API Workspace
     {
     public:
         /// @param parent Destination directory. Existing workspaces are never adopted.

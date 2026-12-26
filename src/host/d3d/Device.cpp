@@ -1,7 +1,7 @@
 #include <foundry/host/d3d/Device.hpp>
 
-#include "host/d3d/VertexPacking.hpp"
 #include <foundry/host/d3d/Symbols.hpp>
+#include <foundry/host/d3d/VertexPacking.hpp>
 #include <foundry/host/nv2a/KelvinMethods.hpp>
 #include <runner/Log.hpp>
 

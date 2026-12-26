@@ -1,9 +1,9 @@
-#include "host/render/vulkan/VulkanRenderer.hpp"
+#include <foundry/host/render/vulkan/VulkanRenderer.hpp>
 
 #include <foundry/host/render/vulkan/Picture.hpp>
 #include <runner/Log.hpp>
 #ifdef __ANDROID__
-#include "host/platform/android/Waydroid.hpp"
+#include <foundry/host/platform/android/Waydroid.hpp>
 #endif
 
 #include <algorithm>
@@ -271,66 +271,66 @@ namespace foundry::host::render
             }
             for (auto& [handle, module] : shaders)
             {
-                vk.vkDestroyShaderModule(device, module, nullptr);
+                vk.DestroyShaderModule(device, module, nullptr);
             }
             for (auto& [description, sampler] : samplers)
             {
-                vk.vkDestroySampler(device, sampler, nullptr);
+                vk.DestroySampler(device, sampler, nullptr);
             }
             if (pipelineLayout)
             {
-                vk.vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
+                vk.DestroyPipelineLayout(device, pipelineLayout, nullptr);
             }
             for (const VkDescriptorSetLayout layout : { setLayout, uniformSetLayout })
             {
                 if (layout)
                 {
-                    vk.vkDestroyDescriptorSetLayout(device, layout, nullptr);
+                    vk.DestroyDescriptorSetLayout(device, layout, nullptr);
                 }
             }
             for (FrameSlot& slot : slots)
             {
                 for (const StreamBlock& block : slot.Stream)
                 {
-                    vk.vkDestroyBuffer(device, block.Buffer, nullptr);
-                    vk.vkFreeMemory(device, block.Memory, nullptr);
+                    vk.DestroyBuffer(device, block.Buffer, nullptr);
+                    vk.FreeMemory(device, block.Memory, nullptr);
                 }
                 for (const VkDescriptorPool pool : slot.DescriptorPools)
                 {
-                    vk.vkDestroyDescriptorPool(device, pool, nullptr);
+                    vk.DestroyDescriptorPool(device, pool, nullptr);
                 }
                 if (slot.ComputePool)
-                    vk.vkDestroyCommandPool(device, slot.ComputePool, nullptr);
+                    vk.DestroyCommandPool(device, slot.ComputePool, nullptr);
                 if (slot.Computed)
-                    vk.vkDestroySemaphore(device, slot.Computed, nullptr);
+                    vk.DestroySemaphore(device, slot.Computed, nullptr);
                 if (slot.Pool)
                 {
-                    vk.vkDestroyCommandPool(device, slot.Pool, nullptr);
+                    vk.DestroyCommandPool(device, slot.Pool, nullptr);
                 }
                 if (slot.Acquired)
                 {
-                    vk.vkDestroySemaphore(device, slot.Acquired, nullptr);
+                    vk.DestroySemaphore(device, slot.Acquired, nullptr);
                 }
             }
             if (timeline)
             {
-                vk.vkDestroySemaphore(device, timeline, nullptr);
+                vk.DestroySemaphore(device, timeline, nullptr);
             }
             if (timestamps)
-                vk.vkDestroyQueryPool(device, timestamps, nullptr);
-            vk.vkDestroyDevice(device, nullptr);
+                vk.DestroyQueryPool(device, timestamps, nullptr);
+            vk.DestroyDevice(device, nullptr);
         }
         if (surface)
         {
-            vk.vkDestroySurfaceKHR(instance, surface, nullptr);
+            vk.DestroySurfaceKHR(instance, surface, nullptr);
         }
         if (messenger)
         {
-            vk.vkDestroyDebugUtilsMessengerEXT(instance, messenger, nullptr);
+            vk.DestroyDebugUtilsMessengerEXT(instance, messenger, nullptr);
         }
         if (instance)
         {
-            vk.vkDestroyInstance(instance, nullptr);
+            vk.DestroyInstance(instance, nullptr);
         }
     }
 
@@ -343,7 +343,7 @@ namespace foundry::host::render
     {
         VulkanLoader& vk = *vulkan;
         std::uint32_t version = 0;
-        vk.vkEnumerateInstanceVersion(&version);
+        vk.EnumerateInstanceVersion(&version);
         if (version < RequiredVersion)
         {
             failure = std::format("the Vulkan loader is version {}.{}, 1.1 is needed", VK_API_VERSION_MAJOR(version), VK_API_VERSION_MINOR(version));
@@ -364,9 +364,9 @@ namespace foundry::host::render
             {
                 // Colour spaces beyond sRGB, for HDR10 output, where the loader has them.
                 std::uint32_t count = 0;
-                vk.vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
+                vk.EnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
                 std::vector<VkExtensionProperties> available(count);
-                vk.vkEnumerateInstanceExtensionProperties(nullptr, &count, available.data());
+                vk.EnumerateInstanceExtensionProperties(nullptr, &count, available.data());
                 colourSpaces = std::ranges::any_of(available, [](const VkExtensionProperties& extension)
                 {
                     return std::strcmp(extension.extensionName, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME) == 0;
@@ -380,9 +380,9 @@ namespace foundry::host::render
         if (IsValidationRequested())
         {
             std::uint32_t count = 0;
-            vk.vkEnumerateInstanceLayerProperties(&count, nullptr);
+            vk.EnumerateInstanceLayerProperties(&count, nullptr);
             std::vector<VkLayerProperties> available(count);
-            vk.vkEnumerateInstanceLayerProperties(&count, available.data());
+            vk.EnumerateInstanceLayerProperties(&count, available.data());
             const bool found = std::ranges::any_of(available, [](const VkLayerProperties& layer)
             {
                 return std::strcmp(layer.layerName, ValidationLayer) == 0;
@@ -415,7 +415,7 @@ namespace foundry::host::render
             .enabledExtensionCount = static_cast<std::uint32_t>(extensions.size()),
             .ppEnabledExtensionNames = extensions.data(),
         };
-        if (const VkResult result = vk.vkCreateInstance(&info, nullptr, &instance); result != VK_SUCCESS)
+        if (const VkResult result = vk.CreateInstance(&info, nullptr, &instance); result != VK_SUCCESS)
         {
             failure = std::format("vkCreateInstance failed with {}", static_cast<int>(result));
             return false;
@@ -446,9 +446,9 @@ namespace foundry::host::render
                 .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT,
                 .pfnUserCallback = DebugMessage,
             };
-            if (vk.vkCreateDebugUtilsMessengerEXT)
+            if (vk.CreateDebugUtilsMessengerEXT)
             {
-                vk.vkCreateDebugUtilsMessengerEXT(instance, &messengerInfo, nullptr, &messenger);
+                vk.CreateDebugUtilsMessengerEXT(instance, &messengerInfo, nullptr, &messenger);
             }
         }
         return true;
@@ -458,24 +458,24 @@ namespace foundry::host::render
     {
         const VulkanLoader& vk = *vulkan;
         std::uint32_t count = 0;
-        vk.vkEnumeratePhysicalDevices(instance, &count, nullptr);
+        vk.EnumeratePhysicalDevices(instance, &count, nullptr);
         std::vector<VkPhysicalDevice> devices(count);
-        vk.vkEnumeratePhysicalDevices(instance, &count, devices.data());
+        vk.EnumeratePhysicalDevices(instance, &count, devices.data());
 
         int bestRank = -1;
         bool bestPresents = false;
         for (VkPhysicalDevice candidate : devices)
         {
             VkPhysicalDeviceProperties properties;
-            vk.vkGetPhysicalDeviceProperties(candidate, &properties);
+            vk.GetPhysicalDeviceProperties(candidate, &properties);
             if (properties.apiVersion < RequiredVersion || !DeviceHasRequirements(candidate))
             {
                 continue;
             }
             std::uint32_t familyCount = 0;
-            vk.vkGetPhysicalDeviceQueueFamilyProperties(candidate, &familyCount, nullptr);
+            vk.GetPhysicalDeviceQueueFamilyProperties(candidate, &familyCount, nullptr);
             std::vector<VkQueueFamilyProperties> families(familyCount);
-            vk.vkGetPhysicalDeviceQueueFamilyProperties(candidate, &familyCount, families.data());
+            vk.GetPhysicalDeviceQueueFamilyProperties(candidate, &familyCount, families.data());
             // A graphics queue that can present to the window, or else any graphics queue.
             std::optional<std::uint32_t> family;
             bool presents = false;
@@ -514,9 +514,9 @@ namespace foundry::host::render
             failure = "no Vulkan 1.1 device with the required extensions and a graphics queue";
             return false;
         }
-        vk.vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memoryProperties);
+        vk.GetPhysicalDeviceMemoryProperties(physicalDevice, &memoryProperties);
         VkPhysicalDeviceProperties properties;
-        vk.vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+        vk.GetPhysicalDeviceProperties(physicalDevice, &properties);
         apiVersion = std::min(apiVersion, properties.apiVersion);
         capabilities.MaxAnisotropy = properties.limits.maxSamplerAnisotropy;
         uniformAlignment = std::max<VkDeviceSize>(properties.limits.minUniformBufferOffsetAlignment, 16);
@@ -526,7 +526,7 @@ namespace foundry::host::render
         for (const VkFormat format : { VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT })
         {
             VkFormatProperties support;
-            vk.vkGetPhysicalDeviceFormatProperties(physicalDevice, format, &support);
+            vk.GetPhysicalDeviceFormatProperties(physicalDevice, format, &support);
             const VkFormatFeatureFlags needed = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
             if ((support.optimalTilingFeatures & needed) == needed)
             {
@@ -541,7 +541,7 @@ namespace foundry::host::render
         }
         VkPhysicalDeviceDepthStencilResolveProperties resolve = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES };
         VkPhysicalDeviceProperties2 info = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &resolve };
-        vk.vkGetPhysicalDeviceProperties2(physicalDevice, &info);
+        vk.GetPhysicalDeviceProperties2(physicalDevice, &info);
         if ((resolve.supportedDepthResolveModes & resolve.supportedStencilResolveModes & VK_RESOLVE_MODE_SAMPLE_ZERO_BIT) != 0)
         {
             auto counts = properties.limits.framebufferColorSampleCounts & properties.limits.framebufferDepthSampleCounts & properties.limits.framebufferStencilSampleCounts;
@@ -550,12 +550,12 @@ namespace foundry::host::render
             {
                 VkImageFormatProperties image = {};
                 const VkImageUsageFlags usage = IsDepth(format) ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-                if (vk.vkGetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(format), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage, 0, &image) != VK_SUCCESS)
+                if (vk.GetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(format), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage, 0, &image) != VK_SUCCESS)
                     counts = 1;
                 counts &= image.sampleCounts;
                 if (IsDepth(format))
                 {
-                    if (vk.vkGetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(format), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage | VK_IMAGE_USAGE_SAMPLED_BIT, 0, &image) != VK_SUCCESS)
+                    if (vk.GetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(format), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, usage | VK_IMAGE_USAGE_SAMPLED_BIT, 0, &image) != VK_SUCCESS)
                         sampledDepthCounts = 0;
                     else
                         sampledDepthCounts &= image.sampleCounts;
@@ -570,12 +570,12 @@ namespace foundry::host::render
         if (const char* depth = std::getenv("RUNNER_TITLE_COLOUR"); !(depth && std::string_view(depth) == "8"))
         {
             VkFormatProperties support;
-            vk.vkGetPhysicalDeviceFormatProperties(physicalDevice, VulkanFormat(Format::RGBA16), &support);
+            vk.GetPhysicalDeviceFormatProperties(physicalDevice, VulkanFormat(Format::RGBA16), &support);
             constexpr VkFormatFeatureFlags Needed = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT | VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT | VK_FORMAT_FEATURE_BLIT_SRC_BIT;
             constexpr VkImageUsageFlags Usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
             VkImageFormatProperties deep = {};
             VkImageFormatProperties shallow = {};
-            if ((support.optimalTilingFeatures & Needed) == Needed && vk.vkGetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(Format::RGBA16), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, Usage, 0, &deep) == VK_SUCCESS && vk.vkGetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(Format::BGRA8), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, Usage, 0, &shallow) == VK_SUCCESS && (deep.sampleCounts & shallow.sampleCounts) == shallow.sampleCounts && deep.maxExtent.width >= shallow.maxExtent.width && deep.maxExtent.height >= shallow.maxExtent.height)
+            if ((support.optimalTilingFeatures & Needed) == Needed && vk.GetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(Format::RGBA16), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, Usage, 0, &deep) == VK_SUCCESS && vk.GetPhysicalDeviceImageFormatProperties(physicalDevice, VulkanFormat(Format::BGRA8), VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL, Usage, 0, &shallow) == VK_SUCCESS && (deep.sampleCounts & shallow.sampleCounts) == shallow.sampleCounts && deep.maxExtent.width >= shallow.maxExtent.width && deep.maxExtent.height >= shallow.maxExtent.height)
             {
                 capabilities.TitleColor = Format::RGBA16;
             }
@@ -584,7 +584,7 @@ namespace foundry::host::render
         if (surface && !bestPresents)
         {
             runner::LogLine("vulkan: {} cannot present, rendering offscreen", capabilities.DeviceName);
-            vk.vkDestroySurfaceKHR(instance, surface, nullptr);
+            vk.DestroySurfaceKHR(instance, surface, nullptr);
             surface = VK_NULL_HANDLE;
         }
         return true;
@@ -594,9 +594,9 @@ namespace foundry::host::render
     {
         const VulkanLoader& vk = *vulkan;
         std::uint32_t count = 0;
-        vk.vkEnumerateDeviceExtensionProperties(candidate, nullptr, &count, nullptr);
+        vk.EnumerateDeviceExtensionProperties(candidate, nullptr, &count, nullptr);
         std::vector<VkExtensionProperties> extensions(count);
-        vk.vkEnumerateDeviceExtensionProperties(candidate, nullptr, &count, extensions.data());
+        vk.EnumerateDeviceExtensionProperties(candidate, nullptr, &count, extensions.data());
         const bool offered = std::ranges::all_of(RequiredExtensions, [&](const char* name)
         {
             return std::ranges::any_of(extensions, [&](const VkExtensionProperties& extension)
@@ -610,7 +610,7 @@ namespace foundry::host::render
         }
         RequiredFeatures features(false);
         VkPhysicalDeviceFeatures2 query = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = features.Chain(nullptr) };
-        vk.vkGetPhysicalDeviceFeatures2(candidate, &query);
+        vk.GetPhysicalDeviceFeatures2(candidate, &query);
         return features.HasAll();
     }
 
@@ -618,9 +618,9 @@ namespace foundry::host::render
     {
         const VulkanLoader& vk = *vulkan;
         std::uint32_t count = 0;
-        vk.vkEnumerateDeviceExtensionProperties(candidate, nullptr, &count, nullptr);
+        vk.EnumerateDeviceExtensionProperties(candidate, nullptr, &count, nullptr);
         std::vector<VkExtensionProperties> extensions(count);
-        vk.vkEnumerateDeviceExtensionProperties(candidate, nullptr, &count, extensions.data());
+        vk.EnumerateDeviceExtensionProperties(candidate, nullptr, &count, extensions.data());
         const auto offered = [&](const char* name)
         {
             return std::ranges::any_of(extensions, [&](const VkExtensionProperties& extension)
@@ -634,10 +634,10 @@ namespace foundry::host::render
         }
         VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT feature = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT };
         VkPhysicalDeviceFeatures2 features = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &feature };
-        vk.vkGetPhysicalDeviceFeatures2(candidate, &features);
+        vk.GetPhysicalDeviceFeatures2(candidate, &features);
         VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT property = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_PROPERTIES_EXT };
         VkPhysicalDeviceProperties2 properties = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &property };
-        vk.vkGetPhysicalDeviceProperties2(candidate, &properties);
+        vk.GetPhysicalDeviceProperties2(candidate, &properties);
         return feature.graphicsPipelineLibrary && property.graphicsPipelineLibraryFastLinking;
     }
 
@@ -645,9 +645,9 @@ namespace foundry::host::render
     {
         const VulkanLoader& vk = *vulkan;
         std::uint32_t count = 0;
-        vk.vkEnumerateDeviceExtensionProperties(candidate, nullptr, &count, nullptr);
+        vk.EnumerateDeviceExtensionProperties(candidate, nullptr, &count, nullptr);
         std::vector<VkExtensionProperties> extensions(count);
-        vk.vkEnumerateDeviceExtensionProperties(candidate, nullptr, &count, extensions.data());
+        vk.EnumerateDeviceExtensionProperties(candidate, nullptr, &count, extensions.data());
         const bool offered = std::ranges::any_of(extensions, [](const VkExtensionProperties& extension)
         {
             return std::strcmp(extension.extensionName, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME) == 0;
@@ -658,7 +658,7 @@ namespace foundry::host::render
         }
         VkPhysicalDevicePushDescriptorPropertiesKHR property = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PUSH_DESCRIPTOR_PROPERTIES_KHR };
         VkPhysicalDeviceProperties2 properties = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &property };
-        vk.vkGetPhysicalDeviceProperties2(candidate, &properties);
+        vk.GetPhysicalDeviceProperties2(candidate, &properties);
         return property.maxPushDescriptors >= binding::FirstTexture + binding::TextureSlots;
     }
 
@@ -670,14 +670,14 @@ namespace foundry::host::render
             return false;
         }
         VkBool32 supported = VK_FALSE;
-        if (vk.vkGetPhysicalDeviceSurfaceSupportKHR(candidate, family, surface, &supported) != VK_SUCCESS || !supported)
+        if (vk.GetPhysicalDeviceSurfaceSupportKHR(candidate, family, surface, &supported) != VK_SUCCESS || !supported)
         {
             return false;
         }
         std::uint32_t count = 0;
-        vk.vkEnumerateDeviceExtensionProperties(candidate, nullptr, &count, nullptr);
+        vk.EnumerateDeviceExtensionProperties(candidate, nullptr, &count, nullptr);
         std::vector<VkExtensionProperties> extensions(count);
-        vk.vkEnumerateDeviceExtensionProperties(candidate, nullptr, &count, extensions.data());
+        vk.EnumerateDeviceExtensionProperties(candidate, nullptr, &count, extensions.data());
         return std::ranges::any_of(extensions, [](const VkExtensionProperties& extension)
         {
             return std::strcmp(extension.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0;
@@ -691,7 +691,7 @@ namespace foundry::host::render
         RequiredFeatures required(true);
         // Block-compressed textures and depth clamping are used where the device has them.
         VkPhysicalDeviceFeatures2 available = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
-        vk.vkGetPhysicalDeviceFeatures2(physicalDevice, &available);
+        vk.GetPhysicalDeviceFeatures2(physicalDevice, &available);
         if (!available.features.samplerAnisotropy)
             capabilities.MaxAnisotropy = 1.0f;
         capabilities.BlockCompression = available.features.textureCompressionBC == VK_TRUE;
@@ -723,9 +723,9 @@ namespace foundry::host::render
         VkPhysicalDeviceRayQueryFeaturesKHR queries = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR, .pNext = &structures };
         void* optional = capabilities.FallbackShaders ? &libraries : nullptr;
         std::uint32_t extensionCount = 0;
-        vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr);
+        vk.EnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, nullptr);
         std::vector<VkExtensionProperties> offered(extensionCount);
-        vk.vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, offered.data());
+        vk.EnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extensionCount, offered.data());
         bool canBuild = capabilities.Compute && available.features.shaderStorageImageExtendedFormats;
 #if defined(__ANDROID__) && defined(__aarch64__)
         // libndk_translation 0.2.3 advertises ray queries but records a write to
@@ -747,7 +747,7 @@ namespace foundry::host::render
             }))
             {
                 VkPhysicalDeviceFeatures2 supported = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &queries };
-                vk.vkGetPhysicalDeviceFeatures2(physicalDevice, &supported);
+                vk.GetPhysicalDeviceFeatures2(physicalDevice, &supported);
                 if (queries.rayQuery && structures.accelerationStructure && addresses.bufferDeviceAddress)
                 {
                     capabilities.RayQueries = true;
@@ -779,7 +779,7 @@ namespace foundry::host::render
             if (offers(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME))
                 narrow.pNext = &derivatives;
             VkPhysicalDeviceFeatures2 supported = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = groupControl ? static_cast<void*>(&groups) : &bytes };
-            vk.vkGetPhysicalDeviceFeatures2(physicalDevice, &supported);
+            vk.GetPhysicalDeviceFeatures2(physicalDevice, &supported);
             if (derivatives.computeDerivativeGroupLinear)
                 derivatives.pNext = optional;
             else
@@ -834,7 +834,7 @@ namespace foundry::host::render
             .ppEnabledExtensionNames = extensions.data(),
         };
         bool independent = plan.size() > 1 || plan.front().queueCount > 1;
-        auto result = vk.vkCreateDevice(physicalDevice, &info, nullptr, &device);
+        auto result = vk.CreateDevice(physicalDevice, &info, nullptr, &device);
         if (result != VK_SUCCESS && independent && separatePresentation && computeQueue.Family != VK_QUEUE_FAMILY_IGNORED)
         {
             auto it = std::ranges::find(plan, computeQueue.Family, &VkDeviceQueueCreateInfo::queueFamilyIndex);
@@ -842,14 +842,14 @@ namespace foundry::host::render
                 plan.erase(it);
             computeQueue.Family = VK_QUEUE_FAMILY_IGNORED;
             info.queueCreateInfoCount = static_cast<std::uint32_t>(plan.size());
-            result = vk.vkCreateDevice(physicalDevice, &info, nullptr, &device);
+            result = vk.CreateDevice(physicalDevice, &info, nullptr, &device);
         }
         if (result != VK_SUCCESS && independent)
         {
             independent = false;
             plan.front().queueCount = 1;
             info.queueCreateInfoCount = 1;
-            result = vk.vkCreateDevice(physicalDevice, &info, nullptr, &device);
+            result = vk.CreateDevice(physicalDevice, &info, nullptr, &device);
         }
         if (result != VK_SUCCESS)
         {
@@ -864,21 +864,21 @@ namespace foundry::host::render
         if (surface && !vk.LoadSwapchainFunctions(device))
         {
             runner::LogLine("vulkan: swapchain functions missing, rendering offscreen");
-            vk.vkDestroySurfaceKHR(instance, surface, nullptr);
+            vk.DestroySurfaceKHR(instance, surface, nullptr);
             surface = VK_NULL_HANDLE;
         }
         if (pushDescriptors && !vk.LoadPushDescriptorFunctions(device))
         {
             pushDescriptors = false;
         }
-        vk.vkGetDeviceQueue(device, queueFamily, 0, &queue);
+        vk.GetDeviceQueue(device, queueFamily, 0, &queue);
         if (independent && computeQueue.Family != VK_QUEUE_FAMILY_IGNORED)
-            vk.vkGetDeviceQueue(device, computeQueue.Family, computeQueueIndex, &computeQueue.Handle);
+            vk.GetDeviceQueue(device, computeQueue.Family, computeQueueIndex, &computeQueue.Handle);
         if (independent && separatePresentation)
         {
             queues.Drawing.Handle = queue;
-            vk.vkGetDeviceQueue(device, queues.Presenting.Family, presentQueueIndex, &queues.Presenting.Handle);
-            vk.vkGetDeviceQueue(device, queues.Acquisition.Family, acquireQueueIndex, &queues.Acquisition.Handle);
+            vk.GetDeviceQueue(device, queues.Presenting.Family, presentQueueIndex, &queues.Presenting.Handle);
+            vk.GetDeviceQueue(device, queues.Acquisition.Family, acquireQueueIndex, &queues.Acquisition.Handle);
         }
         FindHDRFormat();
         return true;
@@ -893,7 +893,7 @@ namespace foundry::host::render
             .initialValue = 0,
         };
         const VkSemaphoreCreateInfo semaphore = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = &timelineInfo };
-        if (vk.vkCreateSemaphore(device, &semaphore, nullptr, &timeline) != VK_SUCCESS)
+        if (vk.CreateSemaphore(device, &semaphore, nullptr, &timeline) != VK_SUCCESS)
         {
             failure = "creating the frame timeline failed";
             return false;
@@ -905,7 +905,7 @@ namespace foundry::host::render
                 .flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT,
                 .queueFamilyIndex = queueFamily,
             };
-            if (vk.vkCreateCommandPool(device, &pool, nullptr, &slot.Pool) != VK_SUCCESS)
+            if (vk.CreateCommandPool(device, &pool, nullptr, &slot.Pool) != VK_SUCCESS)
             {
                 failure = "creating a command pool failed";
                 return false;
@@ -917,7 +917,7 @@ namespace foundry::host::render
                 .commandBufferCount = 2,
             };
             std::array<VkCommandBuffer, 2> commandBuffers = {};
-            if (vk.vkAllocateCommandBuffers(device, &allocate, commandBuffers.data()) != VK_SUCCESS)
+            if (vk.AllocateCommandBuffers(device, &allocate, commandBuffers.data()) != VK_SUCCESS)
             {
                 failure = "allocating a command buffer failed";
                 return false;
@@ -925,7 +925,7 @@ namespace foundry::host::render
             slot.Commands = commandBuffers[0];
             slot.Uploads = commandBuffers[1];
             const VkSemaphoreCreateInfo binary = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
-            if (surface && vk.vkCreateSemaphore(device, &binary, nullptr, &slot.Acquired) != VK_SUCCESS)
+            if (surface && vk.CreateSemaphore(device, &binary, nullptr, &slot.Acquired) != VK_SUCCESS)
             {
                 failure = "creating a semaphore failed";
                 return false;
@@ -933,11 +933,11 @@ namespace foundry::host::render
         }
         // Frame timing, where the graphics queue keeps timestamps; frames go untimed otherwise.
         std::uint32_t familyCount = 0;
-        vk.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, nullptr);
+        vk.GetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, nullptr);
         std::vector<VkQueueFamilyProperties> families(familyCount);
-        vk.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
+        vk.GetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, families.data());
         VkPhysicalDeviceProperties properties;
-        vk.vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+        vk.GetPhysicalDeviceProperties(physicalDevice, &properties);
         const std::uint32_t validBits = queueFamily < familyCount ? families[queueFamily].timestampValidBits : 0;
         if (validBits && properties.limits.timestampPeriod > 0)
         {
@@ -946,7 +946,7 @@ namespace foundry::host::render
                 .queryType = VK_QUERY_TYPE_TIMESTAMP,
                 .queryCount = FramesInFlight * TimestampCount,
             };
-            if (vk.vkCreateQueryPool(device, &pool, nullptr, &timestamps) == VK_SUCCESS)
+            if (vk.CreateQueryPool(device, &pool, nullptr, &timestamps) == VK_SUCCESS)
             {
                 timestampMask = validBits >= 64 ? ~0ull : (1ull << validBits) - 1;
                 timestampPeriod = properties.limits.timestampPeriod;
@@ -967,7 +967,7 @@ namespace foundry::host::render
             return;
         FrameSlot& slot = *frame;
         const auto index = static_cast<std::uint32_t>(&slot - slots.data()) * TimestampCount + which;
-        vulkan->vkCmdWriteTimestamp(commands, stage, timestamps, index);
+        vulkan->CmdWriteTimestamp(commands, stage, timestamps, index);
         slot.Timestamps |= 1u << which;
     }
 
@@ -982,7 +982,7 @@ namespace foundry::host::render
         // The slot has completed, so no read waits. The upload entry is read only where written.
         const bool uploads = (written & (1u << UploadStart)) != 0;
         const std::uint32_t from = uploads ? UploadStart : FrameStart;
-        if (vk.vkGetQueryPoolResults(device, timestamps, first + from, TimestampCount - from, sizeof(std::uint64_t) * (TimestampCount - from), ticks.data() + from, sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)
+        if (vk.GetQueryPoolResults(device, timestamps, first + from, TimestampCount - from, sizeof(std::uint64_t) * (TimestampCount - from), ticks.data() + from, sizeof(std::uint64_t), VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)
             return;
         // Ticks wrap at the mask: a difference past half of it runs backwards.
         const auto after = [this](std::uint64_t later, std::uint64_t earlier)
@@ -1031,7 +1031,7 @@ namespace foundry::host::render
         runner::LogLine("vulkan: surface lost, waiting for the window");
         WaitForPresentation();
         DestroySwapchain();
-        vk.vkDestroySurfaceKHR(instance, surface, nullptr);
+        vk.DestroySurfaceKHR(instance, surface, nullptr);
         surface = VK_NULL_HANDLE;
         surfaceLost = true;
     }
@@ -1048,9 +1048,9 @@ namespace foundry::host::render
         const VulkanLoader& vk = *vulkan;
         surface = window->CreateVulkanSurface(instance);
         VkBool32 supported = VK_FALSE;
-        if (surface && (vk.vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, queueFamily, surface, &supported) != VK_SUCCESS || !supported))
+        if (surface && (vk.GetPhysicalDeviceSurfaceSupportKHR(physicalDevice, queueFamily, surface, &supported) != VK_SUCCESS || !supported))
         {
-            vk.vkDestroySurfaceKHR(instance, surface, nullptr);
+            vk.DestroySurfaceKHR(instance, surface, nullptr);
             surface = VK_NULL_HANDLE;
         }
         if (!surface)
@@ -1113,12 +1113,12 @@ namespace foundry::host::render
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
             .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         };
-        if (const VkResult result = vk.vkCreateImage(device, &image, nullptr, &target.Image); result != VK_SUCCESS)
+        if (const VkResult result = vk.CreateImage(device, &image, nullptr, &target.Image); result != VK_SUCCESS)
         {
             return result;
         }
         VkMemoryRequirements requirements;
-        vk.vkGetImageMemoryRequirements(device, target.Image, &requirements);
+        vk.GetImageMemoryRequirements(device, target.Image, &requirements);
         std::uint32_t type = MemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
         if (type == std::numeric_limits<std::uint32_t>::max())
         {
@@ -1129,11 +1129,11 @@ namespace foundry::host::render
             .allocationSize = requirements.size,
             .memoryTypeIndex = type,
         };
-        if (const VkResult result = vk.vkAllocateMemory(device, &allocate, nullptr, &target.Memory); result != VK_SUCCESS)
+        if (const VkResult result = vk.AllocateMemory(device, &allocate, nullptr, &target.Memory); result != VK_SUCCESS)
         {
             return result;
         }
-        if (const VkResult result = vk.vkBindImageMemory(device, target.Image, target.Memory, 0); result != VK_SUCCESS)
+        if (const VkResult result = vk.BindImageMemory(device, target.Image, target.Memory, 0); result != VK_SUCCESS)
             return result;
         const VkImageViewCreateInfo view{
             .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
@@ -1142,7 +1142,7 @@ namespace foundry::host::render
             .format = format,
             .subresourceRange = { Aspects(description.PixelFormat), 0, 1, 0, 1 },
         };
-        if (const VkResult result = vk.vkCreateImageView(device, &view, nullptr, &target.View); result != VK_SUCCESS)
+        if (const VkResult result = vk.CreateImageView(device, &view, nullptr, &target.View); result != VK_SUCCESS)
         {
             return result;
         }
@@ -1156,7 +1156,7 @@ namespace foundry::host::render
                 .format = format,
                 .subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1 },
             };
-            if (const VkResult result = vk.vkCreateImageView(device, &depthView, nullptr, &target.SampleView); result != VK_SUCCESS)
+            if (const VkResult result = vk.CreateImageView(device, &depthView, nullptr, &target.SampleView); result != VK_SUCCESS)
             {
                 target.SampleView = VK_NULL_HANDLE;
                 return result;
@@ -1195,22 +1195,22 @@ namespace foundry::host::render
     {
         const VulkanLoader& vk = *vulkan;
         if (target.StencilView)
-            vk.vkDestroyImageView(device, target.StencilView, nullptr);
+            vk.DestroyImageView(device, target.StencilView, nullptr);
         if (target.SampleView && target.SampleView != target.View)
         {
-            vk.vkDestroyImageView(device, target.SampleView, nullptr);
+            vk.DestroyImageView(device, target.SampleView, nullptr);
         }
         if (target.View)
         {
-            vk.vkDestroyImageView(device, target.View, nullptr);
+            vk.DestroyImageView(device, target.View, nullptr);
         }
         if (target.Image)
         {
-            vk.vkDestroyImage(device, target.Image, nullptr);
+            vk.DestroyImage(device, target.Image, nullptr);
         }
         if (target.Memory)
         {
-            vk.vkFreeMemory(device, target.Memory, nullptr);
+            vk.FreeMemory(device, target.Memory, nullptr);
         }
         target = {};
     }
@@ -1223,7 +1223,7 @@ namespace foundry::host::render
     void VulkanRenderer::ReleaseFinished()
     {
         std::uint64_t finished = 0;
-        vulkan->vkGetSemaphoreCounterValue(device, timeline, &finished);
+        vulkan->GetSemaphoreCounterValue(device, timeline, &finished);
         std::erase_if(deferred, [&](Deferred& pending)
         {
             if (pending.Completion > finished)
@@ -1259,7 +1259,7 @@ namespace foundry::host::render
             .imageMemoryBarrierCount = 1,
             .pImageMemoryBarriers = &barrier,
         };
-        vulkan->vkCmdPipelineBarrier2(frame->Commands, &dependency);
+        vulkan->CmdPipelineBarrier2(frame->Commands, &dependency);
         target.Layout = layout;
     }
 
@@ -1285,7 +1285,7 @@ namespace foundry::host::render
             .imageMemoryBarrierCount = 1,
             .pImageMemoryBarriers = &barrier,
         };
-        vulkan->vkCmdPipelineBarrier2(commands, &dependency);
+        vulkan->CmdPipelineBarrier2(commands, &dependency);
     }
 
     void VulkanRenderer::BeginFrame(const FrameInfo&)
@@ -1313,7 +1313,7 @@ namespace foundry::host::render
                 .pSemaphores = &timeline,
                 .pValues = &slot.Completion,
             };
-            if (const VkResult result = vk.vkWaitSemaphores(device, &wait, std::numeric_limits<std::uint64_t>::max()); result != VK_SUCCESS)
+            if (const VkResult result = vk.WaitSemaphores(device, &wait, std::numeric_limits<std::uint64_t>::max()); result != VK_SUCCESS)
             {
                 Fail("vkWaitSemaphores", result);
                 return false;
@@ -1322,14 +1322,14 @@ namespace foundry::host::render
         MeasureFrame(slot);
         frame = &slot;
         ReleaseFinished();
-        vk.vkResetCommandPool(device, slot.Pool, 0);
+        vk.ResetCommandPool(device, slot.Pool, 0);
         slot.UploadsBegun = false;
         slot.Consumers = 0;
         slot.StreamBlockIndex = 0;
         slot.StreamUsed = 0;
         for (const VkDescriptorPool pool : slot.DescriptorPools)
         {
-            vk.vkResetDescriptorPool(device, pool, 0);
+            vk.ResetDescriptorPool(device, pool, 0);
         }
         slot.DescriptorPoolIndex = 0;
         slot.DescriptorSets.clear();
@@ -1346,7 +1346,7 @@ namespace foundry::host::render
             .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
             .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
         };
-        if (const VkResult result = vk.vkBeginCommandBuffer(slot.Commands, &begin); result != VK_SUCCESS)
+        if (const VkResult result = vk.BeginCommandBuffer(slot.Commands, &begin); result != VK_SUCCESS)
         {
             Fail("vkBeginCommandBuffer", result);
             return false;
@@ -1354,7 +1354,7 @@ namespace foundry::host::render
         // These commands run first on the queue after any uploads, also once split around compute work;
         // the end entry is reset here too, as the frame's last commands may be inside rendering.
         if (timestamps)
-            vk.vkCmdResetQueryPool(slot.Commands, timestamps, static_cast<std::uint32_t>(&slot - slots.data()) * TimestampCount + FrameStart, 2);
+            vk.CmdResetQueryPool(slot.Commands, timestamps, static_cast<std::uint32_t>(&slot - slots.data()) * TimestampCount + FrameStart, 2);
         WriteTimestamp(slot.Commands, FrameStart, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
         return true;
     }
@@ -1427,7 +1427,7 @@ namespace foundry::host::render
             .pDepthAttachment = hasDepth ? &depth : nullptr,
             .pStencilAttachment = hasStencil ? &depth : nullptr,
         };
-        vulkan->vkCmdBeginRendering(frame->Commands, &renderingInfo);
+        vulkan->CmdBeginRendering(frame->Commands, &renderingInfo);
         rendering = true;
     }
 
@@ -1435,7 +1435,7 @@ namespace foundry::host::render
     {
         if (rendering)
         {
-            vulkan->vkCmdEndRendering(frame->Commands);
+            vulkan->CmdEndRendering(frame->Commands);
             rendering = false;
         }
     }
@@ -1473,7 +1473,7 @@ namespace foundry::host::render
             .dstSubresource = layers,
             .extent = { target.Description.Size.Width, target.Description.Size.Height, 1 },
         };
-        vulkan->vkCmdCopyImage(frame->Commands, target.Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, copy.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+        vulkan->CmdCopyImage(frame->Commands, target.Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, copy.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
         Transition(copy, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         return &copy;
     }
@@ -1519,7 +1519,7 @@ namespace foundry::host::render
             .baseArrayLayer = 0,
             .layerCount = 1,
         };
-        vulkan->vkCmdClearAttachments(frame->Commands, count, attachments.data(), 1, &rect);
+        vulkan->CmdClearAttachments(frame->Commands, count, attachments.data(), 1, &rect);
     }
 
     void VulkanRenderer::EndPass(const PassInfo&)
@@ -1540,9 +1540,9 @@ namespace foundry::host::render
             return;
         }
         std::uint32_t count = 0;
-        vk.vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &count, nullptr);
+        vk.GetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &count, nullptr);
         std::vector<VkSurfaceFormatKHR> formats(count);
-        vk.vkGetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &count, formats.data());
+        vk.GetPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, &count, formats.data());
         // Frames are encoded into an RGB10A2 target and blitted, so either order of the
         // channels shows them.
         for (const VkFormat wanted : { VK_FORMAT_A2B10G10R10_UNORM_PACK32, VK_FORMAT_A2R10G10B10_UNORM_PACK32 })
@@ -1573,7 +1573,7 @@ namespace foundry::host::render
             return true;
         }
         VkSurfaceCapabilitiesKHR surfaceCapabilities;
-        const auto status = vk.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &surfaceCapabilities);
+        const auto status = vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &surfaceCapabilities);
         if (status == VK_ERROR_SURFACE_LOST_KHR)
             LoseSurface();
         if (status != VK_SUCCESS || (surfaceCapabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0)
@@ -1628,7 +1628,7 @@ namespace foundry::host::render
         if (swapchainFormat == VK_FORMAT_UNDEFINED)
         {
             std::vector<VkSurfaceFormatKHR> formats;
-            if (!enumerate(vk.vkGetPhysicalDeviceSurfaceFormatsKHR, formats))
+            if (!enumerate(vk.GetPhysicalDeviceSurfaceFormatsKHR, formats))
                 return false;
             // The title's image is already in display encoding, so a UNORM image shows
             // it as the console would; both of these can be blitted to on every device.
@@ -1648,7 +1648,7 @@ namespace foundry::host::render
                 runner::LogLine("vulkan: no 8-bit UNORM surface format, rendering offscreen");
                 WaitForPresentation();
                 DestroySwapchain();
-                vk.vkDestroySurfaceKHR(instance, surface, nullptr);
+                vk.DestroySurfaceKHR(instance, surface, nullptr);
                 surface = VK_NULL_HANDLE;
                 return false;
             }
@@ -1660,7 +1660,7 @@ namespace foundry::host::render
         if (!paced)
         {
             std::vector<VkPresentModeKHR> modes;
-            if (!enumerate(vk.vkGetPhysicalDeviceSurfacePresentModesKHR, modes))
+            if (!enumerate(vk.GetPhysicalDeviceSurfacePresentModesKHR, modes))
                 return false;
             for (const VkPresentModeKHR wanted : { VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR })
             {
@@ -1710,7 +1710,7 @@ namespace foundry::host::render
         {
             presenterOwner = nullptr;
             VkSwapchainKHR created = VK_NULL_HANDLE;
-            const VkResult result = vk.vkCreateSwapchainKHR(device, &info, nullptr, &created);
+            const VkResult result = vk.CreateSwapchainKHR(device, &info, nullptr, &created);
             DestroySwapchain();
             if (result != VK_SUCCESS)
             {
@@ -1721,7 +1721,7 @@ namespace foundry::host::render
                 return false;
             }
             swapchain = created;
-            functions = { vk.vkGetSwapchainImagesKHR, vk.vkAcquireNextImageKHR, vk.vkQueuePresentKHR };
+            functions = { vk.GetSwapchainImagesKHR, vk.AcquireNextImageKHR, vk.QueuePresentKHR };
         }
         swapchainSurface = { windowSize, extent, transform };
         swapchainStale = false;
@@ -1733,7 +1733,7 @@ namespace foundry::host::render
         for (const VkImage image : images)
         {
             SwapchainImage entry = { .Image = image };
-            vk.vkCreateSemaphore(device, &binary, nullptr, &entry.Rendered);
+            vk.CreateSemaphore(device, &binary, nullptr, &entry.Rendered);
             swapchainImages.push_back(entry);
         }
         return true;
@@ -1744,7 +1744,7 @@ namespace foundry::host::render
         const VulkanLoader& vk = *vulkan;
         for (const SwapchainImage& image : swapchainImages)
         {
-            vk.vkDestroySemaphore(device, image.Rendered, nullptr);
+            vk.DestroySemaphore(device, image.Rendered, nullptr);
         }
         swapchainImages.clear();
         if (swapchain)
@@ -1752,7 +1752,7 @@ namespace foundry::host::render
             if (presenter)
                 presenter->Close();
             else
-                vk.vkDestroySwapchainKHR(device, swapchain, nullptr);
+                vk.DestroySwapchainKHR(device, swapchain, nullptr);
             presenter = nullptr;
             functions = {};
             swapchain = VK_NULL_HANDLE;
@@ -1780,7 +1780,7 @@ namespace foundry::host::render
                 .subresourceRange = color,
             };
             const VkDependencyInfo dependency = { .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1, .pImageMemoryBarriers = &imageBarrier };
-            vk.vkCmdPipelineBarrier2(commands, &dependency);
+            vk.CmdPipelineBarrier2(commands, &dependency);
         };
         // The acquire semaphore is waited on at the transfer stage, which this barrier
         // starts from.
@@ -1792,14 +1792,14 @@ namespace foundry::host::render
         if (!source || !vulkan::CoversOutput(region, output))
         {
             const VkClearColorValue black = {};
-            vk.vkCmdClearColorImage(commands, image.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &color);
+            vk.CmdClearColorImage(commands, image.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &color);
             if (source)
                 barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
         }
         if (source)
         {
             Transition(*source, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-            vk.vkCmdBlitImage(commands, source->Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
+            vk.CmdBlitImage(commands, source->Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
         }
         barrier(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, functions.FinalLayout, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
     }
@@ -1886,7 +1886,7 @@ namespace foundry::host::render
     {
         const VulkanLoader& vk = *vulkan;
         WriteTimestamp(frame->Commands, FrameEnd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
-        if (const VkResult result = vk.vkEndCommandBuffer(frame->Commands); result != VK_SUCCESS)
+        if (const VkResult result = vk.EndCommandBuffer(frame->Commands); result != VK_SUCCESS)
         {
             Fail("vkEndCommandBuffer", result);
             return;
@@ -1897,7 +1897,7 @@ namespace foundry::host::render
         {
             if (!buffer)
                 continue;
-            if (const VkResult result = vk.vkEndCommandBuffer(buffer); result != VK_SUCCESS)
+            if (const VkResult result = vk.EndCommandBuffer(buffer); result != VK_SUCCESS)
             {
                 Fail("vkEndCommandBuffer", result);
                 return;
@@ -1912,7 +1912,7 @@ namespace foundry::host::render
             waits[waitCount++] = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .pNext = nullptr, .semaphore = frame->Acquired, .value = 0, .stageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT, .deviceIndex = 0 };
         if (frame->Consumers)
         {
-            if (const auto status = vk.vkEndCommandBuffer(frame->Compute); status != VK_SUCCESS)
+            if (const auto status = vk.EndCommandBuffer(frame->Compute); status != VK_SUCCESS)
             {
                 Fail("vkEndCommandBuffer", status);
                 return;
@@ -1923,7 +1923,7 @@ namespace foundry::host::render
             early.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
             early.commandBufferInfoCount = independent;
             early.pCommandBufferInfos = commands.data();
-            if (const auto status = vk.vkQueueSubmit2(queue, 1, &early, VK_NULL_HANDLE); status != VK_SUCCESS)
+            if (const auto status = vk.QueueSubmit2(queue, 1, &early, VK_NULL_HANDLE); status != VK_SUCCESS)
             {
                 Fail("vkQueueSubmit2", status);
                 return;
@@ -1941,7 +1941,7 @@ namespace foundry::host::render
                 .signalSemaphoreInfoCount = 1,
                 .pSignalSemaphoreInfos = &ready,
             };
-            if (const auto status = vk.vkQueueSubmit2(computeQueue.Handle, 1, &work, VK_NULL_HANDLE); status != VK_SUCCESS)
+            if (const auto status = vk.QueueSubmit2(computeQueue.Handle, 1, &work, VK_NULL_HANDLE); status != VK_SUCCESS)
             {
                 WaitForPresentation();
                 Fail("vkQueueSubmit2", status);
@@ -1973,7 +1973,7 @@ namespace foundry::host::render
         submit.pCommandBufferInfos = commands.data() + independent;
         submit.signalSemaphoreInfoCount = imageIndex ? 2u : 1u;
         submit.pSignalSemaphoreInfos = signals.data();
-        if (const VkResult result = vk.vkQueueSubmit2(queue, 1, &submit, VK_NULL_HANDLE); result != VK_SUCCESS)
+        if (const VkResult result = vk.QueueSubmit2(queue, 1, &submit, VK_NULL_HANDLE); result != VK_SUCCESS)
         {
             if (frame->Consumers)
                 WaitForPresentation();

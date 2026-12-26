@@ -1,4 +1,4 @@
-#include "host/nv2a/IndexWidening.hpp"
+#include <foundry/host/nv2a/IndexWidening.hpp>
 
 #include <foundry/host/platform/CPUFeatures.hpp>
 

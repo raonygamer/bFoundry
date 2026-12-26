@@ -1,9 +1,9 @@
-#include "host/Run.hpp"
+#include <foundry/host/Run.hpp>
 #ifdef _WIN32
 #include <foundry/updates/windows/RunnerInstallation.hpp>
 #endif
 #ifndef __ANDROID__
-#include "host/platform/GamePicker.hpp"
+#include <foundry/host/platform/GamePicker.hpp>
 #endif
 
 #include <foundry/Mod.hpp>

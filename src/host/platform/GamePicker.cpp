@@ -1,8 +1,8 @@
-#include "host/platform/GamePicker.hpp"
+#include <foundry/host/platform/GamePicker.hpp>
 
-#include "host/platform/SDLSession.hpp"
 #include <foundry/host/game/Revision.hpp>
 #include <foundry/host/platform/Paths.hpp>
+#include <foundry/host/platform/SDLSession.hpp>
 #include <runner/Log.hpp>
 
 #include <SDL3/SDL.h>

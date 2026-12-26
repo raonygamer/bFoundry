@@ -1,4 +1,4 @@
-#include "host/render/vulkan/VulkanRenderer.hpp"
+#include <foundry/host/render/vulkan/VulkanRenderer.hpp>
 
 #include <utility>
 
@@ -34,7 +34,7 @@ namespace foundry::host::render::vulkan
                 .queueFamilyIndex = renderer.computeQueue.Family,
             };
             VkCommandPool handle = VK_NULL_HANDLE;
-            if (vk.vkCreateCommandPool(Device, &pool, nullptr, &handle) != VK_SUCCESS)
+            if (vk.CreateCommandPool(Device, &pool, nullptr, &handle) != VK_SUCCESS)
                 return VK_NULL_HANDLE;
             slot.ComputePool = handle;
         }
@@ -47,17 +47,17 @@ namespace foundry::host::render::vulkan
                 .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
                 .commandBufferCount = 1,
             };
-            if (!slot.Compute && vk.vkAllocateCommandBuffers(Device, &allocate, &slot.Compute) != VK_SUCCESS)
+            if (!slot.Compute && vk.AllocateCommandBuffers(Device, &allocate, &slot.Compute) != VK_SUCCESS)
                 return VK_NULL_HANDLE;
             allocate.commandPool = slot.Pool;
-            if (!slot.Before && vk.vkAllocateCommandBuffers(Device, &allocate, &slot.Before) != VK_SUCCESS)
+            if (!slot.Before && vk.AllocateCommandBuffers(Device, &allocate, &slot.Before) != VK_SUCCESS)
                 return VK_NULL_HANDLE;
         }
         if (!slot.Computed)
         {
             const VkSemaphoreCreateInfo binary = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = nullptr, .flags = 0 };
             VkSemaphore ready = VK_NULL_HANDLE;
-            if (vk.vkCreateSemaphore(Device, &binary, nullptr, &ready) != VK_SUCCESS)
+            if (vk.CreateSemaphore(Device, &binary, nullptr, &ready) != VK_SUCCESS)
                 return VK_NULL_HANDLE;
             slot.Computed = ready;
         }
@@ -67,11 +67,11 @@ namespace foundry::host::render::vulkan
             .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
             .pInheritanceInfo = nullptr,
         };
-        if (vk.vkResetCommandPool(Device, slot.ComputePool, 0) != VK_SUCCESS || vk.vkBeginCommandBuffer(slot.Compute, &begin) != VK_SUCCESS)
+        if (vk.ResetCommandPool(Device, slot.ComputePool, 0) != VK_SUCCESS || vk.BeginCommandBuffer(slot.Compute, &begin) != VK_SUCCESS)
             return VK_NULL_HANDLE;
         // A stage wait may stall the entire submission. Keep earlier drawing
         // in its own batch and use a fresh command buffer for the consumers.
-        if (vk.vkBeginCommandBuffer(slot.Before, &begin) != VK_SUCCESS)
+        if (vk.BeginCommandBuffer(slot.Before, &begin) != VK_SUCCESS)
             return VK_NULL_HANDLE;
         std::swap(slot.Before, slot.Commands);
         Commands = slot.Commands;
@@ -111,7 +111,7 @@ namespace foundry::host::render::vulkan
         result.PhysicalDevice = renderer->physicalDevice;
         result.Slot = static_cast<std::uint32_t>(renderer->frame - renderer->slots.data());
         result.SlotCount = VulkanRenderer::FramesInFlight;
-        result.GetDeviceProcAddr = renderer->vulkan->vkGetDeviceProcAddr;
+        result.GetDeviceProcAddr = renderer->vulkan->GetDeviceProcAddr;
         result.ColourFormat = renderer->VulkanFormat(target.Description.PixelFormat);
         result.Samples = static_cast<VkSampleCountFlagBits>(target.Description.Samples);
         if (ended.Depth)
@@ -165,7 +165,7 @@ namespace foundry::host::render::vulkan
         if (!target.StencilView)
         {
             const VkImageViewCreateInfo info = { .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = Depth.Image, .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = Depth.Format, .subresourceRange = { VK_IMAGE_ASPECT_STENCIL_BIT, 0, 1, 0, 1 } };
-            if (renderer.vulkan->vkCreateImageView(Device, &info, nullptr, &target.StencilView) != VK_SUCCESS)
+            if (renderer.vulkan->CreateImageView(Device, &info, nullptr, &target.StencilView) != VK_SUCCESS)
                 target.StencilView = VK_NULL_HANDLE;
         }
         return target.StencilView;
@@ -219,11 +219,11 @@ namespace foundry::host::render::vulkan
         auto colour = destination;
         colour.Material = {};
         renderer.BeginPass(colour);
-        vk.vkCmdBindPipeline(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-        vk.vkCmdBindDescriptorSets(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &descriptors, 0, nullptr);
-        vk.vkCmdSetViewport(Commands, 0, 1, &viewport);
-        vk.vkCmdSetScissor(Commands, 0, 1, &scissor);
-        vk.vkCmdDraw(Commands, 3, 1, 0, 0);
+        vk.CmdBindPipeline(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+        vk.CmdBindDescriptorSets(Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &descriptors, 0, nullptr);
+        vk.CmdSetViewport(Commands, 0, 1, &viewport);
+        vk.CmdSetScissor(Commands, 0, 1, &scissor);
+        vk.CmdDraw(Commands, 3, 1, 0, 0);
         renderer.EndPass(colour);
         renderer.boundPipeline = VK_NULL_HANDLE;
         renderer.boundTextureSet = VK_NULL_HANDLE;

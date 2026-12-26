@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <foundry/host/nv2a/ContentHash.hpp>
 
 #include <cstddef>
@@ -73,11 +75,11 @@ namespace foundry::host::nv2a::hashing
     /// @param bytes The first byte of the data.
     /// @param size The data's length in bytes.
     /// @return The hash.
-    std::uint64_t HashScalar(const std::byte* bytes, std::size_t size) noexcept;
+    FOUNDRY_API std::uint64_t HashScalar(const std::byte* bytes, std::size_t size) noexcept;
 
     /// The architecture's own function for a path, defined in amd64/ or aarch64/.
     /// @param path The path wanted.
     /// @return The function, where this architecture has it and the processor runs it; null
     ///         otherwise, and always for HashPath::Scalar.
-    HashFunction ArchitectureHash(HashPath path) noexcept;
+    FOUNDRY_API HashFunction ArchitectureHash(HashPath path) noexcept;
 }

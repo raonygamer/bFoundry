@@ -1,4 +1,4 @@
-#include "Installation.hpp"
+#include <foundry/updates/Installation.hpp>
 
 #include <stdexcept>
 

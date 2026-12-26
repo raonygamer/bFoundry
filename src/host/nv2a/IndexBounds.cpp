@@ -1,6 +1,6 @@
 #include <foundry/host/nv2a/IndexBounds.hpp>
 
-#include "host/nv2a/IndexWidening.hpp"
+#include <foundry/host/nv2a/IndexWidening.hpp>
 
 #include <algorithm>
 #include <initializer_list>

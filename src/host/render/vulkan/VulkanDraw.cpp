@@ -1,4 +1,4 @@
-#include "host/render/vulkan/VulkanRenderer.hpp"
+#include <foundry/host/render/vulkan/VulkanRenderer.hpp>
 
 #include <runner/Log.hpp>
 
@@ -92,7 +92,7 @@ namespace foundry::host::render
                     .pPoolSizes = sizes.data(),
                 };
                 VkDescriptorPool pool = VK_NULL_HANDLE;
-                if (const VkResult result = vk.vkCreateDescriptorPool(device, &info, nullptr, &pool); result != VK_SUCCESS)
+                if (const VkResult result = vk.CreateDescriptorPool(device, &info, nullptr, &pool); result != VK_SUCCESS)
                 {
                     Fail("vkCreateDescriptorPool", result);
                     return VK_NULL_HANDLE;
@@ -105,7 +105,7 @@ namespace foundry::host::render
                 .descriptorSetCount = 1,
                 .pSetLayouts = &layout,
             };
-            if (vk.vkAllocateDescriptorSets(device, &allocate, &set) != VK_SUCCESS)
+            if (vk.AllocateDescriptorSets(device, &allocate, &set) != VK_SUCCESS)
             {
                 // The pool is full: move to the next one.
                 set = VK_NULL_HANDLE;
@@ -139,11 +139,11 @@ namespace foundry::host::render
                 bindingWrites[i].descriptorCount = 1;
                 bindingWrites[i].pImageInfo = &writes.Images[i];
             }
-            vulkan->vkUpdateDescriptorSets(device, static_cast<std::uint32_t>(bindingWrites.size()), bindingWrites.data(), 0, nullptr);
+            vulkan->UpdateDescriptorSets(device, static_cast<std::uint32_t>(bindingWrites.size()), bindingWrites.data(), 0, nullptr);
         }
         else
         {
-            vulkan->vkUpdateDescriptorSets(device, 1, &writes.Write, 0, nullptr);
+            vulkan->UpdateDescriptorSets(device, 1, &writes.Write, 0, nullptr);
         }
         slot.DescriptorSets.emplace(key, set);
         return set;
@@ -191,7 +191,7 @@ namespace foundry::host::render
                     .pBufferInfo = &bufferInfos[1],
                 },
             } };
-            vulkan->vkUpdateDescriptorSets(device, static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
+            vulkan->UpdateDescriptorSets(device, static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
             slot.UniformSets.emplace(key, set);
         }
         lastUniformKey = key;
@@ -207,7 +207,7 @@ namespace foundry::host::render
         }
         DescriptorWrites writes;
         Describe(key, VK_NULL_HANDLE, writes);
-        vulkan->vkCmdPushDescriptorSetKHR(frame->Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, binding::TextureSet, 1, &writes.Write);
+        vulkan->CmdPushDescriptorSetKHR(frame->Commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, binding::TextureSet, 1, &writes.Write);
         pushed = key;
     }
 
@@ -436,7 +436,7 @@ namespace foundry::host::render
         const VkCommandBuffer commands = frame->Commands;
         if (drawPipeline != boundPipeline)
         {
-            vk.vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, drawPipeline);
+            vk.CmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, drawPipeline);
             boundPipeline = drawPipeline;
         }
         if (pushDescriptors)
@@ -445,19 +445,19 @@ namespace foundry::host::render
         }
         else if (textureSet != boundTextureSet)
         {
-            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, binding::TextureSet, 1, &textureSet, 0, nullptr);
+            vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, binding::TextureSet, 1, &textureSet, 0, nullptr);
             boundTextureSet = textureSet;
         }
         // Again where the uniforms' offsets moved: draws that reuse their uniforms keep them.
         if (uniforms != boundUniformSet || uniformOffsets != boundUniformOffsets)
         {
-            vk.vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, binding::UniformSet, 1, &uniforms, static_cast<std::uint32_t>(uniformOffsets.size()), uniformOffsets.data());
+            vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, binding::UniformSet, 1, &uniforms, static_cast<std::uint32_t>(uniformOffsets.size()), uniformOffsets.data());
             boundUniformSet = uniforms;
             boundUniformOffsets = uniformOffsets;
         }
         if (description.BindingCount)
         {
-            vk.vkCmdBindVertexBuffers(commands, 0, description.BindingCount, vertexBuffers.data(), vertexOffsets.data());
+            vk.CmdBindVertexBuffers(commands, 0, description.BindingCount, vertexBuffers.data(), vertexOffsets.data());
         }
 
         const DrawState& state = call.State;
@@ -469,7 +469,7 @@ namespace foundry::host::render
             .minDepth = 0.0f,
             .maxDepth = 1.0f,
         };
-        vk.vkCmdSetViewport(commands, 0, 1, &viewport);
+        vk.CmdSetViewport(commands, 0, 1, &viewport);
         // Scissors cannot start left of or above the target.
         const std::int64_t left = std::max<std::int64_t>(state.Scissor.X, 0);
         const std::int64_t top = std::max<std::int64_t>(state.Scissor.Y, 0);
@@ -479,30 +479,30 @@ namespace foundry::host::render
             { static_cast<std::int32_t>(left), static_cast<std::int32_t>(top) },
             { static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top) },
         };
-        vk.vkCmdSetScissor(commands, 0, 1, &scissor);
-        vk.vkCmdSetCullMode(commands, VulkanCull(state.Cull));
-        vk.vkCmdSetFrontFace(commands, state.Front == FrontFace::Clockwise ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE);
-        vk.vkCmdSetDepthTestEnable(commands, state.DepthTest ? VK_TRUE : VK_FALSE);
-        vk.vkCmdSetDepthWriteEnable(commands, state.DepthWrite ? VK_TRUE : VK_FALSE);
-        vk.vkCmdSetDepthCompareOp(commands, VulkanCompare(state.DepthCompare));
-        vk.vkCmdSetDepthBiasEnable(commands, state.DepthBias ? VK_TRUE : VK_FALSE);
-        vk.vkCmdSetDepthBias(commands, state.DepthBiasConstant, 0.0f, state.DepthBiasSlope);
+        vk.CmdSetScissor(commands, 0, 1, &scissor);
+        vk.CmdSetCullMode(commands, VulkanCull(state.Cull));
+        vk.CmdSetFrontFace(commands, state.Front == FrontFace::Clockwise ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE);
+        vk.CmdSetDepthTestEnable(commands, state.DepthTest ? VK_TRUE : VK_FALSE);
+        vk.CmdSetDepthWriteEnable(commands, state.DepthWrite ? VK_TRUE : VK_FALSE);
+        vk.CmdSetDepthCompareOp(commands, VulkanCompare(state.DepthCompare));
+        vk.CmdSetDepthBiasEnable(commands, state.DepthBias ? VK_TRUE : VK_FALSE);
+        vk.CmdSetDepthBias(commands, state.DepthBiasConstant, 0.0f, state.DepthBiasSlope);
         const StencilState& stencil = state.Stencil;
-        vk.vkCmdSetStencilTestEnable(commands, stencil.Enable ? VK_TRUE : VK_FALSE);
-        vk.vkCmdSetStencilOp(commands, VK_STENCIL_FACE_FRONT_AND_BACK, VulkanStencil(stencil.Fail), VulkanStencil(stencil.Pass), VulkanStencil(stencil.DepthFail), VulkanCompare(stencil.Compare));
-        vk.vkCmdSetStencilCompareMask(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.CompareMask);
-        vk.vkCmdSetStencilWriteMask(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.WriteMask);
-        vk.vkCmdSetStencilReference(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.Reference);
-        vk.vkCmdSetBlendConstants(commands, state.BlendConstant.data());
+        vk.CmdSetStencilTestEnable(commands, stencil.Enable ? VK_TRUE : VK_FALSE);
+        vk.CmdSetStencilOp(commands, VK_STENCIL_FACE_FRONT_AND_BACK, VulkanStencil(stencil.Fail), VulkanStencil(stencil.Pass), VulkanStencil(stencil.DepthFail), VulkanCompare(stencil.Compare));
+        vk.CmdSetStencilCompareMask(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.CompareMask);
+        vk.CmdSetStencilWriteMask(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.WriteMask);
+        vk.CmdSetStencilReference(commands, VK_STENCIL_FACE_FRONT_AND_BACK, stencil.Reference);
+        vk.CmdSetBlendConstants(commands, state.BlendConstant.data());
 
         if (indices.Buffer)
         {
-            vk.vkCmdBindIndexBuffer(commands, indices.Buffer, indices.Offset, call.WideIndices ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
-            vk.vkCmdDrawIndexed(commands, call.Count, 1, 0, 0, 0);
+            vk.CmdBindIndexBuffer(commands, indices.Buffer, indices.Offset, call.WideIndices ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
+            vk.CmdDrawIndexed(commands, call.Count, 1, 0, 0, 0);
         }
         else
         {
-            vk.vkCmdDraw(commands, call.Count, 1, 0, 0);
+            vk.CmdDraw(commands, call.Count, 1, 0, 0);
         }
     }
 }

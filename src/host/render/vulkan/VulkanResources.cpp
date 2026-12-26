@@ -1,4 +1,4 @@
-#include "host/render/vulkan/VulkanRenderer.hpp"
+#include <foundry/host/render/vulkan/VulkanRenderer.hpp>
 
 #include <foundry/host/platform/Paths.hpp>
 #include <runner/Log.hpp>
@@ -189,8 +189,8 @@ namespace foundry::host::render
             .bindingCount = static_cast<std::uint32_t>(uniforms.size()),
             .pBindings = uniforms.data(),
         };
-        if (vk.vkCreateDescriptorSetLayout(device, &textureLayout, nullptr, &setLayout) != VK_SUCCESS ||
-            vk.vkCreateDescriptorSetLayout(device, &uniformLayout, nullptr, &uniformSetLayout) != VK_SUCCESS)
+        if (vk.CreateDescriptorSetLayout(device, &textureLayout, nullptr, &setLayout) != VK_SUCCESS ||
+            vk.CreateDescriptorSetLayout(device, &uniformLayout, nullptr, &uniformSetLayout) != VK_SUCCESS)
         {
             failure = "creating the descriptor set layouts failed";
             return false;
@@ -202,7 +202,7 @@ namespace foundry::host::render
             .setLayoutCount = static_cast<std::uint32_t>(setLayouts.size()),
             .pSetLayouts = setLayouts.data(),
         };
-        if (vk.vkCreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS)
+        if (vk.CreatePipelineLayout(device, &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS)
         {
             failure = "creating the pipeline layout failed";
             return false;
@@ -256,7 +256,7 @@ namespace foundry::host::render
             .memoryTypeIndex = type,
         };
         VkDeviceMemory memory = VK_NULL_HANDLE;
-        if (const VkResult result = vulkan->vkAllocateMemory(device, &info, nullptr, &memory); result != VK_SUCCESS)
+        if (const VkResult result = vulkan->AllocateMemory(device, &info, nullptr, &memory); result != VK_SUCCESS)
         {
             runner::LogLine("vulkan: allocation of {} bytes failed: {}", requirements.size, static_cast<int>(result));
             return VK_NULL_HANDLE;
@@ -288,25 +288,25 @@ namespace foundry::host::render
             .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
-        if (const VkResult result = vk.vkCreateBuffer(device, &info, nullptr, &block.Buffer); result != VK_SUCCESS)
+        if (const VkResult result = vk.CreateBuffer(device, &info, nullptr, &block.Buffer); result != VK_SUCCESS)
         {
             Fail("vkCreateBuffer", result);
             return {};
         }
         VkMemoryRequirements requirements;
-        vk.vkGetBufferMemoryRequirements(device, block.Buffer, &requirements);
+        vk.GetBufferMemoryRequirements(device, block.Buffer, &requirements);
         // Memory the GPU reads quickly and the CPU writes directly where the device has it,
         // or else host memory the GPU reads across the bus.
         constexpr VkMemoryPropertyFlags Host = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
         block.Memory = Allocate(requirements, Host | VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, Host);
         void* mapped = nullptr;
-        if (!block.Memory || vk.vkBindBufferMemory(device, block.Buffer, block.Memory, 0) != VK_SUCCESS ||
-            vk.vkMapMemory(device, block.Memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS)
+        if (!block.Memory || vk.BindBufferMemory(device, block.Buffer, block.Memory, 0) != VK_SUCCESS ||
+            vk.MapMemory(device, block.Memory, 0, VK_WHOLE_SIZE, 0, &mapped) != VK_SUCCESS)
         {
-            vk.vkDestroyBuffer(device, block.Buffer, nullptr);
+            vk.DestroyBuffer(device, block.Buffer, nullptr);
             if (block.Memory)
             {
-                vk.vkFreeMemory(device, block.Memory, nullptr);
+                vk.FreeMemory(device, block.Memory, nullptr);
             }
             Fail("streaming buffer allocation", VK_ERROR_OUT_OF_DEVICE_MEMORY);
             return {};
@@ -330,7 +330,7 @@ namespace foundry::host::render
             .pCode = module.data(),
         };
         VkShaderModule shader = VK_NULL_HANDLE;
-        if (const VkResult result = vulkan->vkCreateShaderModule(device, &info, nullptr, &shader); result != VK_SUCCESS)
+        if (const VkResult result = vulkan->CreateShaderModule(device, &info, nullptr, &shader); result != VK_SUCCESS)
         {
             runner::LogLine("vulkan: vkCreateShaderModule failed: {}", static_cast<int>(result));
             return;
@@ -364,9 +364,9 @@ namespace foundry::host::render
         {
             for (const VkPipeline pipeline : removed)
             {
-                vulkan->vkDestroyPipeline(device, pipeline, nullptr);
+                vulkan->DestroyPipeline(device, pipeline, nullptr);
             }
-            vulkan->vkDestroyShaderModule(device, module, nullptr);
+            vulkan->DestroyShaderModule(device, module, nullptr);
         });
         shaders.erase(it);
     }
@@ -400,15 +400,15 @@ namespace foundry::host::render
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
             .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         };
-        if (const VkResult result = vk.vkCreateImage(device, &image, nullptr, &texture.Image); result != VK_SUCCESS)
+        if (const VkResult result = vk.CreateImage(device, &image, nullptr, &texture.Image); result != VK_SUCCESS)
         {
             runner::LogLine("vulkan: vkCreateImage failed: {}, texture {}x{}", static_cast<int>(result), description.Size.Width, description.Size.Height);
             return;
         }
         VkMemoryRequirements requirements;
-        vk.vkGetImageMemoryRequirements(device, texture.Image, &requirements);
+        vk.GetImageMemoryRequirements(device, texture.Image, &requirements);
         texture.Memory = Allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
-        if (!texture.Memory || vk.vkBindImageMemory(device, texture.Image, texture.Memory, 0) != VK_SUCCESS)
+        if (!texture.Memory || vk.BindImageMemory(device, texture.Image, texture.Memory, 0) != VK_SUCCESS)
         {
             DestroyTextureResources(texture);
             return;
@@ -429,7 +429,7 @@ namespace foundry::host::render
             .format = format,
             .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, levels, 0, layers },
         };
-        if (const VkResult result = vk.vkCreateImageView(device, &view, nullptr, &texture.View); result != VK_SUCCESS)
+        if (const VkResult result = vk.CreateImageView(device, &view, nullptr, &texture.View); result != VK_SUCCESS)
         {
             DestroyTextureResources(texture);
             runner::LogLine("vulkan: vkCreateImageView failed: {}", static_cast<int>(result));
@@ -453,10 +453,10 @@ namespace foundry::host::render
                 .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                 .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
             };
-            vulkan->vkBeginCommandBuffer(frame->Uploads, &begin);
+            vulkan->BeginCommandBuffer(frame->Uploads, &begin);
             frame->UploadsBegun = true;
             if (timestamps)
-                vulkan->vkCmdResetQueryPool(frame->Uploads, timestamps, static_cast<std::uint32_t>(frame - slots.data()) * TimestampCount + UploadStart, 1);
+                vulkan->CmdResetQueryPool(frame->Uploads, timestamps, static_cast<std::uint32_t>(frame - slots.data()) * TimestampCount + UploadStart, 1);
             WriteTimestamp(frame->Uploads, UploadStart, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT);
         }
         return frame->Uploads;
@@ -506,7 +506,7 @@ namespace foundry::host::render
             .imageOffset = { 0, 0, 0 },
             .imageExtent = { width, height, depth },
         };
-        vulkan->vkCmdCopyBufferToImage(commands, staging.Buffer, texture.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+        vulkan->CmdCopyBufferToImage(commands, staging.Buffer, texture.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
         Transition(commands, texture.Image, range, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         if (commands == frame->Commands)
         {
@@ -533,15 +533,15 @@ namespace foundry::host::render
         const VulkanLoader& vk = *vulkan;
         if (texture.View)
         {
-            vk.vkDestroyImageView(device, texture.View, nullptr);
+            vk.DestroyImageView(device, texture.View, nullptr);
         }
         if (texture.Image)
         {
-            vk.vkDestroyImage(device, texture.Image, nullptr);
+            vk.DestroyImage(device, texture.Image, nullptr);
         }
         if (texture.Memory)
         {
-            vk.vkFreeMemory(device, texture.Memory, nullptr);
+            vk.FreeMemory(device, texture.Memory, nullptr);
         }
         texture = {};
     }
@@ -560,15 +560,15 @@ namespace foundry::host::render
             .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
-        if (const VkResult result = vk.vkCreateBuffer(device, &info, nullptr, &buffer.Handle); result != VK_SUCCESS)
+        if (const VkResult result = vk.CreateBuffer(device, &info, nullptr, &buffer.Handle); result != VK_SUCCESS)
         {
             runner::LogLine("vulkan: vkCreateBuffer failed: {}, {} bytes", static_cast<int>(result), size);
             return;
         }
         VkMemoryRequirements requirements;
-        vk.vkGetBufferMemoryRequirements(device, buffer.Handle, &requirements);
+        vk.GetBufferMemoryRequirements(device, buffer.Handle, &requirements);
         buffer.Memory = Allocate(requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
-        if (!buffer.Memory || vk.vkBindBufferMemory(device, buffer.Handle, buffer.Memory, 0) != VK_SUCCESS)
+        if (!buffer.Memory || vk.BindBufferMemory(device, buffer.Handle, buffer.Memory, 0) != VK_SUCCESS)
         {
             DestroyBufferResources(buffer);
             return;
@@ -611,11 +611,11 @@ namespace foundry::host::render
                 .bufferMemoryBarrierCount = 1,
                 .pBufferMemoryBarriers = &range,
             };
-            vulkan->vkCmdPipelineBarrier2(commands, &dependency);
+            vulkan->CmdPipelineBarrier2(commands, &dependency);
         };
         barrier(VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT, VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
         const VkBufferCopy copy = { .srcOffset = staging.Offset, .dstOffset = offset, .size = bytes.size() };
-        vulkan->vkCmdCopyBuffer(commands, staging.Buffer, buffer.Handle, 1, &copy);
+        vulkan->CmdCopyBuffer(commands, staging.Buffer, buffer.Handle, 1, &copy);
         barrier(VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT, VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT);
         if (commands == frame->Commands)
         {
@@ -642,11 +642,11 @@ namespace foundry::host::render
         const VulkanLoader& vk = *vulkan;
         if (buffer.Handle)
         {
-            vk.vkDestroyBuffer(device, buffer.Handle, nullptr);
+            vk.DestroyBuffer(device, buffer.Handle, nullptr);
         }
         if (buffer.Memory)
         {
-            vk.vkFreeMemory(device, buffer.Memory, nullptr);
+            vk.FreeMemory(device, buffer.Memory, nullptr);
         }
         buffer = {};
     }
@@ -674,7 +674,7 @@ namespace foundry::host::render
             .borderColor = description.WhiteBorder ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE : VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK,
         };
         VkSampler sampler = VK_NULL_HANDLE;
-        if (const VkResult result = vulkan->vkCreateSampler(device, &info, nullptr, &sampler); result != VK_SUCCESS)
+        if (const VkResult result = vulkan->CreateSampler(device, &info, nullptr, &sampler); result != VK_SUCCESS)
         {
             Fail("vkCreateSampler", result);
         }

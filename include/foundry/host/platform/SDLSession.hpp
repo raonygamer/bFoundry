@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <SDL3/SDL_init.h>
 
 namespace foundry::host::platform
@@ -8,12 +10,5 @@ namespace foundry::host::platform
     ///
     /// @param subsystem Subsystem flags acquired by this object.
     /// @note SDL initialization and cleanup belong to the platform layer.
-    inline void QuitSubsystem(SDL_InitFlags subsystem)
-    {
-        SDL_QuitSubSystem(subsystem);
-        if (SDL_WasInit(0) == 0)
-        {
-            SDL_Quit();
-        }
-    }
+    FOUNDRY_API void QuitSubsystem(SDL_InitFlags subsystem);
 }

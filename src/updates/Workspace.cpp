@@ -1,4 +1,4 @@
-#include "Workspace.hpp"
+#include <foundry/updates/Workspace.hpp>
 
 #include <stdexcept>
 

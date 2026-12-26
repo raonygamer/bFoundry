@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <foundry/host/Presentation.hpp>
 #include <foundry/host/render/Renderer.hpp>
 
@@ -36,7 +38,7 @@ namespace foundry::host
     /// shows no frames, held or stalled, as while the compositor holds its presents, the sound stops too: the
     /// title's thread feeds the streams the mixer plays, which would run dry and repeat. Made once the parts it
     /// uses are, and destroyed before them; window may be null.
-    class PresentationControl final : public Presentation
+    class FOUNDRY_API PresentationControl final : public Presentation
     {
     public:
         /// Installs display transforms and starts monitoring presentation.

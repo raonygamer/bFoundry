@@ -1,4 +1,4 @@
-#include "../RunnerDigest.hpp"
+#include <foundry/platform/RunnerDigest.hpp>
 
 #include <runner/platform/SharedLibrary.hpp>
 

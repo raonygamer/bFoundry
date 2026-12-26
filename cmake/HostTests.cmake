@@ -16,7 +16,7 @@ brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
         tests/host/NV2ADrawTest.cpp
         tests/host/GPUThreadTest.cpp
         tests/host/ShaderTranslatorTest.cpp
-    INCLUDES src tests/host
+    INCLUDES tests/host
     LIBRARIES bFoundry::SDK SDL3::SDL3-shared
 )
 

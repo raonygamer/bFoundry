@@ -56,6 +56,7 @@ target_sources(bFoundry PRIVATE
     src/host/platform/AudioOutput.cpp
     src/host/platform/Gamepads.cpp
     src/host/platform/Paths.cpp
+    src/host/platform/SDLSession.cpp
     src/host/platform/Window.cpp
     src/host/render/DirectOutput.cpp
     src/host/render/Renderer.cpp
@@ -94,7 +95,6 @@ if(ANDROID)
 else()
     target_sources(bFoundry PRIVATE src/host/platform/GamePicker.cpp src/host/platform/${FOUNDRY_PLATFORM}/Paths.cpp)
 endif()
-target_include_directories(bFoundry PRIVATE src)
 target_include_directories(bFoundry SYSTEM PUBLIC vendor/Vulkan-Headers/include vendor/SPIRV-Headers/include)
 target_link_libraries(bFoundry PUBLIC SDL3::Headers PRIVATE SDL3::SDL3-shared)
 set_target_properties(SDL3-shared PROPERTIES

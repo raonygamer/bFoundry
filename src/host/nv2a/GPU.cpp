@@ -1,6 +1,6 @@
 #include <foundry/host/nv2a/GPU.hpp>
 
-#include "MethodDecoder.hpp"
+#include <foundry/host/nv2a/PacketDecoder.hpp>
 #include <foundry/host/shader/nv2a/DisplayShaders.hpp>
 #include <foundry/host/shader/nv2a/SurfaceShaders.hpp>
 #include <runner/Log.hpp>

@@ -2,6 +2,8 @@
 
 Use `ModContext::Host` or `foundry::GetHost()` for the [host context](../include/foundry/host/Context.hpp). Its services live through the last mod stop callback.
 
+Link `bFoundry::SDK` and include headers under `foundry/host/`. The target supplies the shared bFoundry library, bRunner SDK, SDL3 and Vulkan headers. The public API includes the [packet decoder](../include/foundry/host/nv2a/PacketDecoder.hpp), [null renderer](../include/foundry/host/render/null/NullRenderer.hpp) and [Vulkan backend](../include/foundry/host/render/vulkan/VulkanRenderer.hpp). Include backend headers only when working with that backend. The runtime owns the active session and shuts its services down after mods stop.
+
 - the **window**, which shows the system's dialog for choosing a file, as the MODS page imports packages;
 - its **`Presentation`** ([../include/foundry/host/Presentation.hpp](../include/foundry/host/Presentation.hpp)), below;
 - its **`Sound`** ([../include/foundry/host/Sound.hpp](../include/foundry/host/Sound.hpp)), which plays the title's 5.1 mix in 5.1, folded to stereo or to mono, or as the device's speakers are. The output's stream changes its channels as it plays.

@@ -1,13 +1,15 @@
 #pragma once
 
-#include "UpdatePrompt.hpp"
+#include <foundry/Export.hpp>
+
+#include <foundry/ui/screens/UpdatePrompt.hpp>
 
 #include <foundry/ui/screens/MenuPageScene.hpp>
 
 namespace foundry::ui::screens
 {
     /// A native menu page for a runner release or a user-requested check.
-    class UpdateScene final : public MenuPageScene
+    class FOUNDRY_API UpdateScene final : public MenuPageScene
     {
     public:
         /// @param controller Runtime-owned update preferences and worker.

@@ -1,4 +1,4 @@
-#include "host/render/vulkan/VulkanRenderer.hpp"
+#include <foundry/host/render/vulkan/VulkanRenderer.hpp>
 
 #include <algorithm>
 
@@ -28,7 +28,7 @@ namespace foundry::host::render
     {
         if (presenter)
             presenter->Drain();
-        vulkan->vkDeviceWaitIdle(device);
+        vulkan->DeviceWaitIdle(device);
     }
 
     void VulkanRenderer::ReleaseObserver(PassObserver& observer)
@@ -74,9 +74,9 @@ namespace foundry::host::render
 
         const auto& vk = *vulkan;
         std::uint32_t count = 0;
-        vk.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, nullptr);
+        vk.GetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, nullptr);
         std::vector<VkQueueFamilyProperties> families(count);
-        vk.vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, families.data());
+        vk.GetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, families.data());
         --families[queueFamily].queueCount;
         const auto available = [&](std::uint32_t family, bool present)
         {
@@ -84,7 +84,7 @@ namespace foundry::host::render
             if (!properties.queueCount || !(properties.queueFlags & (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT)))
                 return false;
             VkBool32 supported = VK_FALSE;
-            return !present || (vk.vkGetPhysicalDeviceSurfaceSupportKHR(physicalDevice, family, surface, &supported) == VK_SUCCESS && supported);
+            return !present || (vk.GetPhysicalDeviceSurfaceSupportKHR(physicalDevice, family, surface, &supported) == VK_SUCCESS && supported);
         };
         // Presentation has priority over independent observer work.
         if (surface)

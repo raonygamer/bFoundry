@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <filesystem>
 #include <utility>
 #include <vector>
@@ -10,5 +12,5 @@ namespace foundry::host::platform
     ///
     /// @param moves Source and destination path pairs in the order to try them.
     /// @return Destinations of successful moves in the same order.
-    std::vector<std::filesystem::path> MoveFolders(const std::vector<std::pair<std::filesystem::path, std::filesystem::path>>& moves);
+    FOUNDRY_API std::vector<std::filesystem::path> MoveFolders(const std::vector<std::pair<std::filesystem::path, std::filesystem::path>>& moves);
 }

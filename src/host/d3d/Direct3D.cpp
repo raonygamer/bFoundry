@@ -1,6 +1,6 @@
 #include <foundry/host/d3d/Direct3D.hpp>
 
-#include "DrawFrame.hpp"
+#include <foundry/host/d3d/DrawFrame.hpp>
 
 #include <foundry/host/d3d/Symbols.hpp>
 #include <foundry/host/game/Bindings.hpp>

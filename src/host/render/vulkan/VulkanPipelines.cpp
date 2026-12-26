@@ -1,4 +1,4 @@
-#include "host/render/vulkan/VulkanPipelines.hpp"
+#include <foundry/host/render/vulkan/VulkanPipelines.hpp>
 
 #include <runner/Log.hpp>
 #include <runner/platform/ThreadName.hpp>
@@ -223,7 +223,7 @@ namespace foundry::host::render
         {
             if (entry->Pipeline)
             {
-                vulkan.vkDestroyPipeline(settings.Device, entry->Pipeline, nullptr);
+                vulkan.DestroyPipeline(settings.Device, entry->Pipeline, nullptr);
             }
         }
         if (!linked.empty())
@@ -237,7 +237,7 @@ namespace foundry::host::render
             {
                 if (pipeline)
                 {
-                    vulkan.vkDestroyPipeline(settings.Device, pipeline, nullptr);
+                    vulkan.DestroyPipeline(settings.Device, pipeline, nullptr);
                 }
             }
         }
@@ -245,14 +245,14 @@ namespace foundry::host::render
         {
             if (library->Pipeline)
             {
-                vulkan.vkDestroyPipeline(settings.Device, library->Pipeline, nullptr);
+                vulkan.DestroyPipeline(settings.Device, library->Pipeline, nullptr);
             }
         }
         SaveCache();
         SaveRecords();
         if (cache)
         {
-            vulkan.vkDestroyPipelineCache(settings.Device, cache, nullptr);
+            vulkan.DestroyPipelineCache(settings.Device, cache, nullptr);
         }
     }
 
@@ -697,7 +697,7 @@ namespace foundry::host::render
     VkPipeline VulkanPipelines::Create(const VkGraphicsPipelineCreateInfo& info, const char* what) const
     {
         VkPipeline pipeline = VK_NULL_HANDLE;
-        if (const VkResult result = vulkan.vkCreateGraphicsPipelines(settings.Device, cache, 1, &info, nullptr, &pipeline); result != VK_SUCCESS)
+        if (const VkResult result = vulkan.CreateGraphicsPipelines(settings.Device, cache, 1, &info, nullptr, &pipeline); result != VK_SUCCESS)
         {
             runner::LogLine("vulkan: {} creation failed: {}", what, static_cast<int>(result));
             return VK_NULL_HANDLE;
@@ -878,10 +878,10 @@ namespace foundry::host::render
             .initialDataSize = data.size(),
             .pInitialData = data.empty() ? nullptr : data.data(),
         };
-        if (vulkan.vkCreatePipelineCache(settings.Device, &info, nullptr, &cache) != VK_SUCCESS)
+        if (vulkan.CreatePipelineCache(settings.Device, &info, nullptr, &cache) != VK_SUCCESS)
         {
             const VkPipelineCacheCreateInfo empty = { .sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
-            vulkan.vkCreatePipelineCache(settings.Device, &empty, nullptr, &cache);
+            vulkan.CreatePipelineCache(settings.Device, &empty, nullptr, &cache);
         }
     }
 
@@ -892,12 +892,12 @@ namespace foundry::host::render
             return;
         }
         std::size_t size = 0;
-        if (vulkan.vkGetPipelineCacheData(settings.Device, cache, &size, nullptr) != VK_SUCCESS || size == 0)
+        if (vulkan.GetPipelineCacheData(settings.Device, cache, &size, nullptr) != VK_SUCCESS || size == 0)
         {
             return;
         }
         std::vector<char> data(size);
-        if (vulkan.vkGetPipelineCacheData(settings.Device, cache, &size, data.data()) != VK_SUCCESS)
+        if (vulkan.GetPipelineCacheData(settings.Device, cache, &size, data.data()) != VK_SUCCESS)
         {
             return;
         }

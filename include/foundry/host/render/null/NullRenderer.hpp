@@ -1,11 +1,13 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <foundry/host/render/Backend.hpp>
 
 namespace foundry::host::render
 {
     /// Discards rendering work while preserving the frame and pass structure visible to observers.
-    class NullRenderer final : public Backend
+    class FOUNDRY_API NullRenderer final : public Backend
     {
     public:
         /// Advertises a target size limit for the title while leaving optional device features disabled.

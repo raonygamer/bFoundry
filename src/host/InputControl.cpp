@@ -1,4 +1,4 @@
-#include "InputControl.hpp"
+#include <foundry/host/InputControl.hpp>
 
 #include <foundry/host/platform/Gamepads.hpp>
 #include <foundry/host/platform/Window.hpp>

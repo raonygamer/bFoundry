@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <foundry/host/Input.hpp>
 
 namespace foundry::host
@@ -18,7 +20,7 @@ namespace foundry::host
     /// bFoundry's Input: the window's keyboard and mouse, the host's controllers and the XInput replacement's.
     /// hostWindow and hostGamepads may be null, where there is no display or no controller support. Made once
     /// they are, and destroyed before them.
-    class InputControl final : public Input
+    class FOUNDRY_API InputControl final : public Input
     {
     public:
         /// Connects host input to the console ports.

@@ -1,5 +1,5 @@
-#include "UpdatePrompt.hpp"
-#include "UpdateScene.hpp"
+#include <foundry/ui/screens/UpdatePrompt.hpp>
+#include <foundry/ui/screens/UpdateScene.hpp>
 
 #include <foundry/Runtime.hpp>
 #include <foundry/black/FrontEnd.hpp>

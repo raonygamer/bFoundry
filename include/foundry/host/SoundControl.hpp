@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <foundry/host/Sound.hpp>
 
 namespace bkrnl
@@ -21,7 +23,7 @@ namespace foundry::host
 
     /// bFoundry's Sound: the speakers the mixer mixes for and the output plays, which the console's audio setting
     /// reports to the title.
-    class SoundControl final : public Sound
+    class FOUNDRY_API SoundControl final : public Sound
     {
     public:
         /// Connects speaker changes to playback and the console audio configuration.

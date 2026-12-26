@@ -1,5 +1,5 @@
-#include "../../updates/Installation.hpp"
-#include "../../updates/Workspace.hpp"
+#include <foundry/updates/Installation.hpp>
+#include <foundry/updates/Workspace.hpp>
 #include <foundry/updates/windows/RunnerInstallation.hpp>
 
 #include <foundry/platform/RunnerUpdate.hpp>

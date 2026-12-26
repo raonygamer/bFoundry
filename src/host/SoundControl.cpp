@@ -1,4 +1,4 @@
-#include "SoundControl.hpp"
+#include <foundry/host/SoundControl.hpp>
 
 #include <foundry/host/apu/Mixer.hpp>
 #include <foundry/host/platform/AudioOutput.hpp>

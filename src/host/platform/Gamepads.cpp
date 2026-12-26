@@ -1,10 +1,10 @@
 #include <foundry/host/platform/Gamepads.hpp>
 
-#include "host/platform/SDLSession.hpp"
+#include <foundry/host/platform/SDLSession.hpp>
 #include <runner/Log.hpp>
 #ifdef __ANDROID__
-#include "host/platform/android/BluetoothTriggers.hpp"
-#include "host/platform/android/Waydroid.hpp"
+#include <foundry/host/platform/android/BluetoothTriggers.hpp>
+#include <foundry/host/platform/android/Waydroid.hpp>
 #endif
 
 #include <SDL3/SDL.h>

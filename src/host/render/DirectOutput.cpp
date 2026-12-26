@@ -1,5 +1,5 @@
-#include "host/render/DirectOutput.hpp"
-#include "host/render/NativeDraw.hpp"
+#include <foundry/host/render/DirectOutput.hpp>
+#include <foundry/host/render/NativeDraw.hpp>
 
 #include <algorithm>
 #include <utility>

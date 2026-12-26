@@ -1,7 +1,9 @@
 #pragma once
 
-#include "host/render/vulkan/VulkanLoader.hpp"
+#include <foundry/Export.hpp>
+
 #include <foundry/host/render/DrawTypes.hpp>
+#include <foundry/host/render/vulkan/VulkanLoader.hpp>
 
 #include <atomic>
 #include <condition_variable>
@@ -28,7 +30,7 @@ namespace foundry::host::render
     ///
     /// @note Add and remove shaders and request pipelines on the backend recording thread. The loader, device and
     ///       pipeline layout must remain valid until all workers stop and the pipelines have been destroyed.
-    class VulkanPipelines
+    class FOUNDRY_API VulkanPipelines
     {
     public:
         /// Device resources and capabilities fixed for the compiler's lifetime.

@@ -1,6 +1,6 @@
-#include "host/render/vulkan/VulkanLoader.hpp"
+#include <foundry/host/render/vulkan/VulkanLoader.hpp>
 
-#include "host/platform/VulkanLibrary.hpp"
+#include <foundry/host/platform/VulkanLibrary.hpp>
 
 #include <utility>
 
@@ -15,17 +15,17 @@ namespace foundry::host::render
         }
         const auto getInstanceProcAddr = library->FindFunction<PFN_vkGetInstanceProcAddr>("vkGetInstanceProcAddr");
         std::unique_ptr<VulkanLoader> loader(new VulkanLoader(std::move(*library)));
-        loader->vkGetInstanceProcAddr = getInstanceProcAddr;
-        if (!loader->vkGetInstanceProcAddr)
+        loader->GetInstanceProcAddr = getInstanceProcAddr;
+        if (!loader->GetInstanceProcAddr)
         {
             return nullptr;
         }
-#define RUNNER_VULKAN_LOAD(name) loader->name = reinterpret_cast<PFN_##name>(loader->vkGetInstanceProcAddr(nullptr, #name));
-        RUNNER_VULKAN_GLOBAL_FUNCTIONS(RUNNER_VULKAN_LOAD)
-#undef RUNNER_VULKAN_LOAD
+#define FOUNDRY_VULKAN_LOAD(name) loader->name = reinterpret_cast<PFN_vk##name>(loader->GetInstanceProcAddr(nullptr, "vk" #name));
+        FOUNDRY_VULKAN_GLOBAL_FUNCTIONS(FOUNDRY_VULKAN_LOAD)
+#undef FOUNDRY_VULKAN_LOAD
         // vkEnumerateInstanceVersion is missing from Vulkan 1.0 loaders, which are too old
         // for the renderer anyway.
-        if (!loader->vkCreateInstance || !loader->vkEnumerateInstanceVersion)
+        if (!loader->CreateInstance || !loader->EnumerateInstanceVersion)
         {
             return nullptr;
         }
@@ -42,67 +42,67 @@ namespace foundry::host::render
     bool VulkanLoader::LoadInstanceFunctions(VkInstance instance)
     {
         bool complete = true;
-#define RUNNER_VULKAN_LOAD(name)                                                 \
-    name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name)); \
+#define FOUNDRY_VULKAN_LOAD(name)                                                     \
+    name = reinterpret_cast<PFN_vk##name>(GetInstanceProcAddr(instance, "vk" #name)); \
     complete = complete && name;
-        RUNNER_VULKAN_INSTANCE_FUNCTIONS(RUNNER_VULKAN_LOAD)
-#undef RUNNER_VULKAN_LOAD
+        FOUNDRY_VULKAN_INSTANCE_FUNCTIONS(FOUNDRY_VULKAN_LOAD)
+#undef FOUNDRY_VULKAN_LOAD
         return complete;
     }
 
     void VulkanLoader::LoadDebugFunctions(VkInstance instance)
     {
-#define RUNNER_VULKAN_LOAD(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name));
-        RUNNER_VULKAN_DEBUG_FUNCTIONS(RUNNER_VULKAN_LOAD)
-#undef RUNNER_VULKAN_LOAD
+#define FOUNDRY_VULKAN_LOAD(name) name = reinterpret_cast<PFN_vk##name>(GetInstanceProcAddr(instance, "vk" #name));
+        FOUNDRY_VULKAN_DEBUG_FUNCTIONS(FOUNDRY_VULKAN_LOAD)
+#undef FOUNDRY_VULKAN_LOAD
     }
 
     bool VulkanLoader::LoadDeviceFunctions(VkDevice device)
     {
         bool complete = true;
-#define RUNNER_VULKAN_LOAD(name)                                             \
-    name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name)); \
+#define FOUNDRY_VULKAN_LOAD(name)                                                 \
+    name = reinterpret_cast<PFN_vk##name>(GetDeviceProcAddr(device, "vk" #name)); \
     complete = complete && name;
-        RUNNER_VULKAN_DEVICE_FUNCTIONS(RUNNER_VULKAN_LOAD)
-#undef RUNNER_VULKAN_LOAD
-#define RUNNER_VULKAN_LOAD(name, suffix)                                             \
-    name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name #suffix)); \
+        FOUNDRY_VULKAN_DEVICE_FUNCTIONS(FOUNDRY_VULKAN_LOAD)
+#undef FOUNDRY_VULKAN_LOAD
+#define FOUNDRY_VULKAN_LOAD(name, suffix)                                                 \
+    name = reinterpret_cast<PFN_vk##name>(GetDeviceProcAddr(device, "vk" #name #suffix)); \
     complete = complete && name;
-        RUNNER_VULKAN_EXTENSION_DEVICE_FUNCTIONS(RUNNER_VULKAN_LOAD)
-#undef RUNNER_VULKAN_LOAD
+        FOUNDRY_VULKAN_EXTENSION_DEVICE_FUNCTIONS(FOUNDRY_VULKAN_LOAD)
+#undef FOUNDRY_VULKAN_LOAD
         return complete;
     }
 
     bool VulkanLoader::LoadSurfaceFunctions(VkInstance instance)
     {
         bool complete = true;
-#define RUNNER_VULKAN_LOAD(name)                                                 \
-    name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name)); \
+#define FOUNDRY_VULKAN_LOAD(name)                                                     \
+    name = reinterpret_cast<PFN_vk##name>(GetInstanceProcAddr(instance, "vk" #name)); \
     complete = complete && name;
-        RUNNER_VULKAN_SURFACE_FUNCTIONS(RUNNER_VULKAN_LOAD)
-#undef RUNNER_VULKAN_LOAD
+        FOUNDRY_VULKAN_SURFACE_FUNCTIONS(FOUNDRY_VULKAN_LOAD)
+#undef FOUNDRY_VULKAN_LOAD
         return complete;
     }
 
     bool VulkanLoader::LoadSwapchainFunctions(VkDevice device)
     {
         bool complete = true;
-#define RUNNER_VULKAN_LOAD(name)                                             \
-    name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name)); \
+#define FOUNDRY_VULKAN_LOAD(name)                                                 \
+    name = reinterpret_cast<PFN_vk##name>(GetDeviceProcAddr(device, "vk" #name)); \
     complete = complete && name;
-        RUNNER_VULKAN_SWAPCHAIN_FUNCTIONS(RUNNER_VULKAN_LOAD)
-#undef RUNNER_VULKAN_LOAD
+        FOUNDRY_VULKAN_SWAPCHAIN_FUNCTIONS(FOUNDRY_VULKAN_LOAD)
+#undef FOUNDRY_VULKAN_LOAD
         return complete;
     }
 
     bool VulkanLoader::LoadPushDescriptorFunctions(VkDevice device)
     {
         bool complete = true;
-#define RUNNER_VULKAN_LOAD(name)                                             \
-    name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name)); \
+#define FOUNDRY_VULKAN_LOAD(name)                                                 \
+    name = reinterpret_cast<PFN_vk##name>(GetDeviceProcAddr(device, "vk" #name)); \
     complete = complete && name;
-        RUNNER_VULKAN_PUSH_DESCRIPTOR_FUNCTIONS(RUNNER_VULKAN_LOAD)
-#undef RUNNER_VULKAN_LOAD
+        FOUNDRY_VULKAN_PUSH_DESCRIPTOR_FUNCTIONS(FOUNDRY_VULKAN_LOAD)
+#undef FOUNDRY_VULKAN_LOAD
         return complete;
     }
 }

@@ -1,12 +1,14 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <foundry/host/Context.hpp>
 #include <foundry/mods/Manifest.hpp>
 
 namespace foundry::host
 {
     /// Makes the active session visible to game callbacks and withdraws it on teardown.
-    class Scope
+    class FOUNDRY_API Scope
     {
     public:
         /// @param session Services owned by the calling thread for this launch.
@@ -24,5 +26,5 @@ namespace foundry::host
     /// @param options Validated runtime options.
     /// @param manifest Runtime package metadata.
     /// @return Process exit code.
-    int Run(runner::Context& core, Options options, mods::Manifest manifest);
+    FOUNDRY_API int Run(runner::Context& core, Options options, mods::Manifest manifest);
 }

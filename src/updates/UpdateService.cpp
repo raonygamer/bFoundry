@@ -1,7 +1,7 @@
 #include <foundry/updates/UpdateService.hpp>
 
-#include "Installation.hpp"
-#include "Workspace.hpp"
+#include <foundry/updates/Installation.hpp>
+#include <foundry/updates/Workspace.hpp>
 
 #include <foundry/platform/RunnerUpdate.hpp>
 #include <runner/Context.hpp>

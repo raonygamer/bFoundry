@@ -1,5 +1,7 @@
 #pragma once
 
+#include <foundry/Export.hpp>
+
 #include <foundry/host/nv2a/IndexBounds.hpp>
 
 #include <cstddef>
@@ -19,11 +21,11 @@ namespace foundry::host::nv2a
     /// @param count How many indices to scan.
     /// @param indices Output for @p count 32-bit indices, or null to find bounds alone.
     /// @return The indices' bounds; empty bounds where @p count is 0.
-    IndexBounds WidenScalar(const std::uint16_t* elements, std::size_t count, std::uint32_t* indices) noexcept;
+    FOUNDRY_API IndexBounds WidenScalar(const std::uint16_t* elements, std::size_t count, std::uint32_t* indices) noexcept;
 
     /// The architecture's own function for a path, defined in amd64/ or aarch64/.
     /// @param path The path wanted.
     /// @return The function, where this architecture has it and the processor runs it; null
     ///         otherwise, and always for IndexPath::Scalar.
-    WidenFunction ArchitectureWidening(IndexPath path) noexcept;
+    FOUNDRY_API WidenFunction ArchitectureWidening(IndexPath path) noexcept;
 }

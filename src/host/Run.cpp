@@ -1,8 +1,8 @@
-#include "host/Run.hpp"
+#include <foundry/host/Run.hpp>
 
-#include "host/InputControl.hpp"
-#include "host/PresentationControl.hpp"
-#include "host/SoundControl.hpp"
+#include <foundry/host/InputControl.hpp>
+#include <foundry/host/PresentationControl.hpp>
+#include <foundry/host/SoundControl.hpp>
 
 #include <foundry/Logger.hpp>
 #include <foundry/Runtime.hpp>
