@@ -151,6 +151,9 @@ namespace foundry::mods
             return runtime;
         }
 
+        /// @return Root of the running package, including its archive prefix if packed.
+        const runner::package::Path& GetRuntimeDirectory() const noexcept;
+
         /// @return Whether bRunner loaded the current runtime from its bundled folder.
         bool IsRuntimeBundled() const noexcept
         {

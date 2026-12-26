@@ -3,6 +3,7 @@
 #include <foundry/mods/LoadOrder.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 #include <runner/platform/SharedLibrary.hpp>
+#include <runner/runtime/RuntimePackage.hpp>
 
 #include <foundry/Logger.hpp>
 
@@ -195,6 +196,11 @@ namespace foundry::mods
             }
         }
         return {};
+    }
+
+    const runner::package::Path& ModManager::GetRuntimeDirectory() const noexcept
+    {
+        return hostContext.Runner.Startup.Package.Directory;
     }
 
     std::vector<ModEntry> ModManager::GetEntries() const

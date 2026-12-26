@@ -9,6 +9,10 @@
   "description": "@MOD_DESCRIPTION@",
   "executables": @MOD_EXECUTABLES@,
   "dependencies": [],
+  "declared_dependencies": [
+    "miniz", "SDL3", "FreeType", "Potrace", "libhat", "nlohmann/json",
+    "Zydis", "Capstone (ARM64)", "libcurl (Linux)", "OpenSSL (Linux)"
+  ],
   "default_enabled": true,
   "always_active": true,
   "is_runtime": true,

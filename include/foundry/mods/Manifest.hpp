@@ -73,6 +73,12 @@ namespace foundry::mods
         /// @return Validated metadata or the reason reading or validation failed.
         static std::expected<Manifest, std::string> Read(const runner::package::Path& path);
 
+        /// Reads the optional "declared_dependencies" labels for the MODS browser.
+        ///
+        /// @param path Path to the package's mod.json.
+        /// @return Display names in manifest order. These never participate in load order or version checks.
+        static std::vector<std::string> ReadDeclaredDependencies(const runner::package::Path& path);
+
         /// Looks up the current host in the executable map.
         ///
         /// @return Package-local filename or no value without a build for this system.

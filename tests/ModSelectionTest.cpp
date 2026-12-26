@@ -1,4 +1,5 @@
 #include <foundry/Mod.hpp>
+#include <foundry/mods/LoadOrder.hpp>
 #include <foundry/mods/ModDiscovery.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 #include <foundry/mods/PackageImport.hpp>
@@ -56,6 +57,17 @@ static int Run()
     std::ofstream(bundled / "mod.json") << manifest;
     std::ofstream(bundled / "runtime.so").put('a');
     const auto active = Manifest::Read(bundled / "mod.json").value();
+    if (!Manifest::ReadDeclaredDependencies(bundled / "mod.json").empty())
+        throw std::runtime_error("A legacy manifest acquired library labels");
+    manifest["declared_dependencies"] = "invalid";
+    std::ofstream(bundled / "mod.json") << manifest;
+    if (!Manifest::Read(bundled / "mod.json") || !Manifest::ReadDeclaredDependencies(bundled / "mod.json").empty())
+        throw std::runtime_error("Invalid display metadata interfered with a loose package");
+    manifest["declared_dependencies"] = { "miniz", " unavailable-library ", "miniz", "", 42, " ", "bad\nlabel", nullptr };
+    const std::vector<std::string> labels = { "miniz", "unavailable-library" };
+    std::ofstream(bundled / "mod.json") << manifest;
+    if (Manifest::ReadDeclaredDependencies(bundled / "mod.json") != labels)
+        throw std::runtime_error("A loose manifest lost its ordered library labels");
     auto choices = preferences;
     const auto source = mods / "fixtures";
     fs::create_directory(source);
@@ -89,6 +101,11 @@ static int Run()
     if (!update->NeedsConfirmation() || update->GetSummary().empty() || update->Commit(choices) != 1 || update->Commit(choices) != 0)
         throw std::runtime_error("Expected one confirmed runtime update");
     const auto target = mods / (provider + "@1.0.3.bmod");
+    {
+        const auto packed = runner::package::Open(target).at(0) / "mod.json";
+        if (Manifest::ReadDeclaredDependencies(packed) != labels || !Manifest::Read(packed).value().Dependencies.empty())
+            throw std::runtime_error("Library labels became requirements in an imported runtime");
+    }
     if (bytes(target) != bytes(archive) || runner::package::Input(runner::package::Open(target).at(0) / "runtime.so").get() != 'b' || std::ifstream(bundled / "runtime.so").get() != 'a' || choices != preferences)
         throw std::runtime_error("Runtime update damaged existing files or preferences");
     if (ModDiscovery::Find(mods, active).contains(provider) || prepare()->Commit(choices) != 0)
@@ -153,6 +170,11 @@ static int Run()
             throw std::runtime_error("Pack failed to install both the provider and its child");
         const auto installed = ModDiscovery::Find(mods, active);
         const auto& directory = installed.at(dependent["uuid"].get<std::string>()).Directory;
+        const auto updated = Manifest::Read(runner::package::Open(archive).at(0) / "mod.json").value();
+        const auto id = dependent["uuid"].get<std::string>();
+        if (Manifest::ReadDeclaredDependencies(directory / "mod.json") != labels || installed.at(id).Info.Dependencies.size() != 1 ||
+            !LoadOrder::Loads(LoadOrder::Plan(installed, updated, choices), id) || LoadOrder::Loads(LoadOrder::Plan(installed, active, choices), id))
+            throw std::runtime_error("Only the real runtime version constraint should affect a packed mod");
         if (!directory.IsArchived() || bytes(directory.GetSource()) != bytes(pack) || directory.GetSource().extension() != ".bpack")
             throw std::runtime_error("Pack was not preserved byte for byte");
         if (installed.contains(provider) || installed.at(dependent["uuid"].get<std::string>()).Info.VersionText != version ||
