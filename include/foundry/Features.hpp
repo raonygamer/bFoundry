@@ -24,9 +24,9 @@
 #include <memory>
 #include <optional>
 
-#include <runner/Sound.hpp>
+#include <foundry/host/Sound.hpp>
 
-namespace runner
+namespace foundry::host
 {
     class Input;
     class Presentation;
@@ -79,7 +79,7 @@ namespace foundry
         /// @param settingsPath Runtime settings file to load and update.
         /// @param assets Assets directory of the runtime package.
         /// @param options Catalog receiving pages and callbacks for the available features.
-        Features(bjit::guest::Machine& machine, runner::Presentation* presenter, runner::Sound* soundOutput, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
+        Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
         /// Detaches the language selection before dismantling hooks and feature state.
         ~Features();
 
@@ -175,15 +175,15 @@ namespace foundry
         /// Stores the speaker configuration and passes it to the audio service when present.
         ///
         /// @param mode Requested output layout or automatic selection.
-        void SetSpeakerMode(runner::SpeakerMode mode);
+        void SetSpeakerMode(foundry::host::SpeakerMode mode);
 
-        Settings settings;                  ///< Runtime settings persisted when an options page closes.
-        i18n::Internationalization& texts;  ///< Localization service borrowing the selected language until destruction.
-        i18n::LanguageSetting language;     ///< Language preference shared by the options page and the text catalog.
-        runner::Presentation* presentation; ///< Borrowed presentation service, null without display output.
-        runner::Sound* sound;               ///< Borrowed audio service, null without sound output.
+        Settings settings;                         ///< Runtime settings persisted when an options page closes.
+        i18n::Internationalization& texts;         ///< Localization service borrowing the selected language until destruction.
+        i18n::LanguageSetting language;            ///< Language preference shared by the options page and the text catalog.
+        foundry::host::Presentation* presentation; ///< Borrowed presentation service, null without display output.
+        foundry::host::Sound* sound;               ///< Borrowed audio service, null without sound output.
         /// Requested speaker layout retained even without audio output.
-        runner::SpeakerMode speakerMode = runner::SpeakerMode::Automatic;
+        foundry::host::SpeakerMode speakerMode = foundry::host::SpeakerMode::Automatic;
         /// Monitor, window and rendering settings for the active presenter.
         std::optional<display::DisplaySettings> display;
         /// Sampling adjustments for the title's post-processing passes.

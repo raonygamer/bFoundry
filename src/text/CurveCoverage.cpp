@@ -6,9 +6,9 @@ namespace foundry::text
 {
     namespace
     {
-        using runner::shader::ScalarKind;
-        using runner::shader::ShaderValue;
-        using runner::shader::ShaderWriter;
+        using foundry::host::shader::ScalarKind;
+        using foundry::host::shader::ShaderValue;
+        using foundry::host::shader::ShaderWriter;
         using spv::Op;
 
         /// Writes the material's code: each function emits what the function of the same name computes, inline.

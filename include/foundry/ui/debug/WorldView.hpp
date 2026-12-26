@@ -1,8 +1,8 @@
 #pragma once
 
 #include <foundry/debug/CollisionScene.hpp>
+#include <foundry/host/render/NativeVertex.hpp>
 #include <foundry/ui/scene/Geometry.hpp>
-#include <runner/render/NativeVertex.hpp>
 
 namespace foundry::debug
 {
@@ -36,11 +36,11 @@ namespace foundry::ui::debug
     private:
         /// Submits one depth-tested triangle batch to the current scene target.
         void Draw();
-        foundry::debug::MissionTools& tools;                ///< Title-thread mission services.
-        const WorldLayers& layers;                          ///< Layer settings owned by the workspace.
-        std::vector<foundry::debug::BoxState> boxes;        ///< Reused solver snapshot.
-        std::vector<runner::render::NativeVertex> vertices; ///< Storage reused across frames.
-        std::uint32_t white = 0;                            ///< Solid texel for coloured lines.
-        std::optional<hooks::OwnedHookGroup> observer;      ///< Removed at the next idle frame.
+        foundry::debug::MissionTools& tools;                       ///< Title-thread mission services.
+        const WorldLayers& layers;                                 ///< Layer settings owned by the workspace.
+        std::vector<foundry::debug::BoxState> boxes;               ///< Reused solver snapshot.
+        std::vector<foundry::host::render::NativeVertex> vertices; ///< Storage reused across frames.
+        std::uint32_t white = 0;                                   ///< Solid texel for coloured lines.
+        std::optional<hooks::OwnedHookGroup> observer;             ///< Removed at the next idle frame.
     };
 }

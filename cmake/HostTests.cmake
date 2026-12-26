@@ -1,0 +1,30 @@
+# One set of native tests in the shared CLI, regardless of the top-level project.
+brunner_add_test(foundry-host tests/host/platform/ControllerTouchTest.cpp
+    SOURCES
+        tests/host/ContentHashTest.cpp
+        tests/host/TextureProviderTest.cpp
+        tests/host/DrawFrameTest.cpp
+        tests/host/IndexBoundsTest.cpp
+        tests/host/VertexPackingTest.cpp
+        tests/host/MethodDecoderTest.cpp
+        tests/host/MixerTest.cpp
+        tests/host/PresentationTest.cpp
+        tests/host/SurfaceConversionTest.cpp
+        tests/host/RendererTest.cpp
+        tests/host/SPIRVBuilderTest.cpp
+        tests/host/SPIRVValidation.cpp
+        tests/host/NV2ADrawTest.cpp
+        tests/host/GPUThreadTest.cpp
+        tests/host/ShaderTranslatorTest.cpp
+    INCLUDES src tests/host
+    LIBRARIES bFoundry::SDK SDL3::SDL3-shared
+)
+
+# Generated modules are checked with the SPIR-V validator where one is installed, except in
+# builds for another system, which cannot run the build machine's.
+if(NOT CMAKE_CROSSCOMPILING)
+    find_program(BRUNNER_SPIRV_VAL NAMES spirv-val)
+endif()
+if(BRUNNER_SPIRV_VAL)
+    target_compile_definitions(tests-foundry-host PRIVATE RUNNER_SPIRV_VAL="${BRUNNER_SPIRV_VAL}")
+endif()

@@ -1,8 +1,8 @@
+#include <foundry/host/platform/Window.hpp>
 #include <foundry/mods/CachePresets.hpp>
 #include <foundry/mods/ZIPReader.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <miniz.h>
-#include <runner/platform/Window.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -130,18 +130,18 @@ namespace foundry::mods
     /// One serial transfer queue per upscaler.
     struct CachePresets::State
     {
-        CacheFormat Format;               ///< Cache owner rules.
-        runner::platform::Window* Window; ///< Borrowed until title shutdown.
-        std::atomic_bool Busy = false;    ///< Guards against conflicting operations.
-        std::atomic<float> Progress = -1; ///< Fraction of entries processed.
-        bool Importing = false;           ///< Active or last action, title thread only.
-        std::mutex Mutex;                 ///< Protects Status.
-        std::string Status;               ///< Current button text.
-        std::jthread Worker;              ///< Joins before any of the fields above are released.
+        CacheFormat Format;                      ///< Cache owner rules.
+        foundry::host::platform::Window* Window; ///< Borrowed until title shutdown.
+        std::atomic_bool Busy = false;           ///< Guards against conflicting operations.
+        std::atomic<float> Progress = -1;        ///< Fraction of entries processed.
+        bool Importing = false;                  ///< Active or last action, title thread only.
+        std::mutex Mutex;                        ///< Protects Status.
+        std::string Status;                      ///< Current button text.
+        std::jthread Worker;                     ///< Joins before any of the fields above are released.
 
         /// @param rules Cache contract.
         /// @param window File picker host.
-        State(CacheFormat rules, runner::platform::Window* window) :
+        State(CacheFormat rules, foundry::host::platform::Window* window) :
             Format(std::move(rules)),
             Window(window)
         {
@@ -299,7 +299,7 @@ namespace foundry::mods
         }
     };
 
-    CachePresets::CachePresets(CacheFormat rules, runner::platform::Window* dialogWindow) :
+    CachePresets::CachePresets(CacheFormat rules, foundry::host::platform::Window* dialogWindow) :
         state(std::make_unique<State>(std::move(rules), dialogWindow))
     {
     }

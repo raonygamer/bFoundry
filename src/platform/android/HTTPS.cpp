@@ -1,6 +1,6 @@
 #include <foundry/platform/HTTPS.hpp>
 
-#include <runner/platform/android/Environment.hpp>
+#include <foundry/host/platform/android/Environment.hpp>
 
 #include <jni.h>
 
@@ -8,7 +8,7 @@
 #include <format>
 #include <stdexcept>
 
-namespace runner::platform::android
+namespace foundry::host::platform::android
 {
     /// Optional on bRunner builds predating the online browser.
     void* GetJNIEnvironment() noexcept __attribute__((weak));
@@ -59,7 +59,7 @@ namespace foundry::platform
 
     std::string HTTPSRequest::Get()
     {
-        using runner::platform::android::GetJNIEnvironment;
+        using foundry::host::platform::android::GetJNIEnvironment;
         auto* vm = GetJNIEnvironment ? static_cast<JNIEnv*>(GetJNIEnvironment()) : nullptr;
         if (!vm)
             throw std::runtime_error("Update bRunner for network access");

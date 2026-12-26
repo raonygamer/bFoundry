@@ -1,6 +1,6 @@
 #pragma once
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <array>
 #include <cstdint>
@@ -107,9 +107,9 @@ namespace foundry::input
     /// A controller's report as the triggers see it.
     struct GamepadSample
     {
-        std::uint32_t Port = 0;        ///< Zero-based console port.
-        runner::ControllerInfo Device; ///< Host connection receiving controller effects.
-        bool Connected = false;        ///< Whether the report came from an attached controller.
+        std::uint32_t Port = 0;               ///< Zero-based console port.
+        foundry::host::ControllerInfo Device; ///< Host connection receiving controller effects.
+        bool Connected = false;               ///< Whether the report came from an attached controller.
         /// A button or trigger is held.
         bool Active = false;
         /// The game is in play, rather than in a menu.

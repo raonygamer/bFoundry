@@ -3,7 +3,7 @@
 #include <foundry/Logger.hpp>
 #include <foundry/text/UTF8.hpp>
 
-#include <runner/Presentation.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -278,7 +278,7 @@ namespace foundry::text
         changed = true;
     }
 
-    std::uint32_t NativeFont::Image(runner::Presentation& display)
+    std::uint32_t NativeFont::Image(foundry::host::Presentation& display)
     {
         if (image != 0 && imageExtent != extent)
         {

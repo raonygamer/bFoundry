@@ -11,7 +11,7 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
 
-#include <runner/Presentation.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <bjit/guest/HostCall.hpp>
 #include <bjit/guest/Memory.hpp>
@@ -236,7 +236,7 @@ namespace foundry::interface
         /// @param drawing True for interface content and false when returning to the scene.
         void DrawInterface(bool drawing)
         {
-            if (runner::Presentation* const presentation = GetRunner().Presentation)
+            if (foundry::host::Presentation* const presentation = GetHost().Presentation)
             {
                 presentation->SetInterfaceDrawing(drawing);
             }
@@ -400,7 +400,7 @@ namespace foundry::interface
         const bool native = !flash && !runtimePass;
         const bool placed = native && display && display->Wide && width == display->ViewportWidth;
         placement = { placed ? Centre : -1.f, static_cast<float>(width) };
-        const runner::Presentation* const presentation = GetRunner().Presentation;
+        const foundry::host::Presentation* const presentation = GetHost().Presentation;
         if (native && playerList != 0 && display && display->Height > 0 && presentation)
         {
             const std::uint32_t height = presentation->GetInterfaceSize()[1];

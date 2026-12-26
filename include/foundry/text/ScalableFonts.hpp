@@ -15,7 +15,7 @@ namespace bjit::guest
     class Machine;
 }
 
-namespace runner
+namespace foundry::host
 {
     class Presentation;
 }
@@ -52,7 +52,7 @@ namespace foundry::text
         /// @param machine Machine whose hook manager outlives this object.
         /// @param display Presentation service retained through teardown.
         /// @param fontFolder Cache directory for reconstructed faces.
-        ScalableFonts(bjit::guest::Machine& machine, runner::Presentation& display, std::filesystem::path fontFolder);
+        ScalableFonts(bjit::guest::Machine& machine, foundry::host::Presentation& display, std::filesystem::path fontFolder);
         /// Waits for the worker and detaches all active materials and spacing.
         ~ScalableFonts();
         /// Keeps hooks and worker references bound to a single owner.
@@ -182,7 +182,7 @@ namespace foundry::text
         /// @param spacing Whether to install or restore the adjusted bearings.
         void ApplySpacing(Active& slot, bool spacing);
 
-        runner::Presentation& presentation;                   ///< Host service owning texture attachments.
+        foundry::host::Presentation& presentation;            ///< Host service owning texture attachments.
         std::filesystem::path folder;                         ///< Cache directory for reconstructed TrueType files.
         bool available = false;                               ///< Whether the batch hook was installed.
         bool enabled = true;                                  ///< User request for scalable rendering.

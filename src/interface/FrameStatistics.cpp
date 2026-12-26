@@ -6,8 +6,8 @@
 #include <foundry/interface/GameCanvas.hpp>
 #include <foundry/ui/debug/ToastStyle.hpp>
 
-#include <runner/Presentation.hpp>
-#include <runner/render/Renderer.hpp>
+#include <foundry/host/Presentation.hpp>
+#include <foundry/host/render/Renderer.hpp>
 
 #include <algorithm>
 #include <format>
@@ -56,7 +56,7 @@ namespace foundry::interface
         return *rank;
     }
 
-    FrameStatistics::FrameStatistics(runner::Presentation& output) noexcept :
+    FrameStatistics::FrameStatistics(foundry::host::Presentation& output) noexcept :
         presentation(output)
     {
     }
@@ -86,7 +86,7 @@ namespace foundry::interface
         rows[1] = "CPU   --";
         rows[2] = "GPU   --";
         rows[3].clear();
-        const auto* renderer = GetRunner().Renderer;
+        const auto* renderer = GetHost().Renderer;
         if (renderer)
         {
             const auto gpu = renderer->GetFrameTime();
@@ -193,11 +193,11 @@ namespace foundry::interface
                 tint = 0xFF3636DF;
             else if (ms > Budget * 1.05f)
                 tint = 0xE42B7DBA;
-            const runner::nv2a::NativeVertex a = { left, high, .5f, .5f, tint };
-            const runner::nv2a::NativeVertex b = { right, high, .5f, .5f, tint };
+            const foundry::host::nv2a::NativeVertex a = { left, high, .5f, .5f, tint };
+            const foundry::host::nv2a::NativeVertex b = { right, high, .5f, .5f, tint };
             const auto base = (tint & 0x00FFFFFFu) | 0x38000000u;
-            const runner::nv2a::NativeVertex c = { left, bottom, .5f, .5f, base };
-            const runner::nv2a::NativeVertex d = { right, bottom, .5f, .5f, base };
+            const foundry::host::nv2a::NativeVertex c = { left, bottom, .5f, .5f, base };
+            const foundry::host::nv2a::NativeVertex d = { right, bottom, .5f, .5f, base };
             bars.insert(bars.end(), { a, b, c, c, b, d });
         }
         if (!bars.empty())

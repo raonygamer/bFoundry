@@ -4,7 +4,7 @@
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
 #include <foundry/Title.hpp>
-#include <runner/Context.hpp>
+#include <foundry/host/Context.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -38,12 +38,13 @@
 namespace foundry
 {
     /// Mod ABI revision declared as `api_version` in the manifest.
-    inline constexpr std::uint32_t ModABIVersion = 62;
+    inline constexpr std::uint32_t ModABIVersion = 63;
 
     /// Runtime services and package paths available to the mod until it stops.
     struct ModContext
     {
-        runner::Context& Runner; ///< bRunner context shared with the runtime and other mods.
+        runner::Context& Runner; ///< Core, kernel and translator shared with the runtime.
+        host::Context& Host;     ///< Title revision and bFoundry's platform services.
         /// Mod ID from the manifest, backed by the loaded package.
         std::string_view ID;
         /// Root directory of the installed package.

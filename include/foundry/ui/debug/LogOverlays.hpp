@@ -6,8 +6,12 @@
 
 namespace runner
 {
-    class Input;
     class LogFeed;
+}
+
+namespace foundry::host
+{
+    class Input;
 }
 
 namespace foundry::text
@@ -48,7 +52,7 @@ namespace foundry::ui::debug
         /// @param logFeed Log source, null to disable both overlays.
         /// @param hostInput Keyboard input, null to disable hotkeys.
         /// @param nativeFont Optional borrowed face, null for the game's font.
-        LogOverlays(FrameEnd& frameEnd, scene::SceneManager& sceneManager, runner::LogFeed* logFeed, runner::Input* hostInput, text::NativeFont* nativeFont);
+        LogOverlays(FrameEnd& frameEnd, scene::SceneManager& sceneManager, runner::LogFeed* logFeed, foundry::host::Input* hostInput, text::NativeFont* nativeFont);
         /// Keeps each frame registration attached to a single controller.
         LogOverlays(const LogOverlays&) = delete;
         /// Prevents sharing active overlay identities by assignment.
@@ -79,7 +83,7 @@ namespace foundry::ui::debug
 
         scene::SceneManager& scenes; ///< Borrowed scene owner.
         runner::LogFeed* feed;       ///< Optional log source, null to disable both overlays.
-        runner::Input* input;        ///< Keyboard source for the visibility toggles.
+        foundry::host::Input* input; ///< Keyboard source for the visibility toggles.
         text::NativeFont* font;      ///< Optional native face shared by both overlays.
         Toggle console;              ///< F8 state and console identity.
         Toggle toasts;               ///< F9 state and notification list identity.

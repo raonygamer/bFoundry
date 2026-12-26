@@ -36,7 +36,7 @@
 
 #include <bjit/Magnum.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <algorithm>
 #include <array>
@@ -2243,7 +2243,7 @@ namespace foundry::ui::debug
         };
     }
 
-    DebugOverlay::DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& sceneManager, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, runner::Input* hostInput, text::NativeFont* nativeFont) :
+    DebugOverlay::DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& sceneManager, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, foundry::host::Input* hostInput, text::NativeFont* nativeFont) :
         scenes(sceneManager),
         pages(registry),
         tools(missionTools),

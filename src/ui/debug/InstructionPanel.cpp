@@ -41,7 +41,7 @@ namespace foundry::ui::debug
         }
     }
 
-    InstructionPanel::InstructionPanel(bjit::guest::Machine& cpu, runner::platform::Window& hostWindow, runner::render::Renderer& output, std::unique_ptr<text::NativeFont> nativeFont) :
+    InstructionPanel::InstructionPanel(bjit::guest::Machine& cpu, foundry::host::platform::Window& hostWindow, foundry::host::render::Renderer& output, std::unique_ptr<text::NativeFont> nativeFont) :
         machine(cpu),
         debugger(*cpu.GetDebugger()),
         window(hostWindow),
@@ -49,7 +49,7 @@ namespace foundry::ui::debug
         font(std::move(nativeFont)),
         canvas(*font)
     {
-        window.SetPanelHandler([this](const runner::platform::PanelEvent& event)
+        window.SetPanelHandler([this](const foundry::host::platform::PanelEvent& event)
         {
             return Handle(event);
         });
@@ -281,9 +281,9 @@ namespace foundry::ui::debug
         return true;
     }
 
-    bool InstructionPanel::Handle(const runner::platform::PanelEvent& event)
+    bool InstructionPanel::Handle(const foundry::host::platform::PanelEvent& event)
     {
-        using Kind = runner::platform::PanelEvent::Kind;
+        using Kind = foundry::host::platform::PanelEvent::Kind;
         if (event.Type == Kind::Key)
         {
             return Key(event.Key, event.Shift);

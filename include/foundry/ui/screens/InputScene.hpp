@@ -5,7 +5,7 @@
 #include <foundry/ui/controls/InputView.hpp>
 #include <foundry/ui/options/OptionNavigator.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <array>
 #include <vector>
@@ -123,7 +123,7 @@ namespace foundry::ui::screens
         std::string notice;                                                                        ///< One-shot error or confirmation.
         std::array<bool, 4> held = {};                                                             ///< Command edge detection.
         std::uint64_t language = 0;                                                                ///< Last language shown.
-        runner::ControllerFamily family = {};                                                      ///< Controller labels in use.
+        foundry::host::ControllerFamily family = {};                                               ///< Controller labels in use.
         std::chrono::steady_clock::time_point showGestureUntil;                                    ///< Keep short swipes readable after release.
         input::ButtonMask gesture = 0;                                                             ///< Gesture feedback in the touchpad tab.
         bool leaving = false;                                                                      ///< Release transition.

@@ -2,7 +2,7 @@
 
 #include <foundry/mods/ModVersion.hpp>
 #include <foundry/platform/HTTPS.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -29,7 +29,7 @@ namespace foundry::mods
         /// @return Service platform name shared by listing, history and revision checks.
         std::string_view Platform()
         {
-            const auto host = platform::SharedLibrary::GetSystemName();
+            const auto host = runner::platform::SharedLibrary::GetSystemName();
             return host.starts_with("linux") ? "linux" : host;
         }
 

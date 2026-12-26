@@ -1,0 +1,28 @@
+#pragma once
+
+#include <foundry/host/Context.hpp>
+#include <foundry/mods/Manifest.hpp>
+
+namespace foundry::host
+{
+    /// Makes the active session visible to game callbacks and withdraws it on teardown.
+    class Scope
+    {
+    public:
+        /// @param session Services owned by the calling thread for this launch.
+        explicit Scope(Context& session) noexcept;
+        /// Withdraws this session after the last service has stopped.
+        ~Scope();
+
+        Scope(const Scope&) = delete;
+        Scope& operator=(const Scope&) = delete;
+    };
+
+    /// Validates BLACK, starts the selected host services and serves the window until the title stops.
+    ///
+    /// @param core Loaded executable with its attached Xbox kernel.
+    /// @param options Validated runtime options.
+    /// @param manifest Runtime package metadata.
+    /// @return Process exit code.
+    int Run(runner::Context& core, Options options, mods::Manifest manifest);
+}

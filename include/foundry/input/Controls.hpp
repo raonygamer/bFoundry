@@ -19,7 +19,7 @@
 #include <foundry/input/settings/KeyboardSettings.hpp>
 #include <foundry/interface/prompts/ControllerArtwork.hpp>
 
-namespace runner
+namespace foundry::host
 {
     class Input;
 }
@@ -54,7 +54,7 @@ namespace foundry::input
         ///
         /// @param hostInput bRunner's keyboard, mouse and controllers, which outlive it.
         /// @param settings The settings the parts read and save theirs in, which outlive it.
-        Controls(runner::Input& hostInput, Settings& settings);
+        Controls(foundry::host::Input& hostInput, Settings& settings);
 
         /// Takes the controllers' filter and the weapons' listener back, and turns the
         /// controllers' motion sensors off.
@@ -77,7 +77,7 @@ namespace foundry::input
         /// bRunner's keyboard, mouse and controllers.
         ///
         /// @return The host's input given at construction.
-        runner::Input& GetInput() noexcept
+        foundry::host::Input& GetInput() noexcept
         {
             return input;
         }
@@ -208,7 +208,7 @@ namespace foundry::input
         /// @param interval The seconds before it may fire again.
         void Shot(const black::WeaponInstance& weapon, float interval) override;
 
-        runner::Input& input;                  ///< bRunner's keyboard, mouse and controllers.
+        foundry::host::Input& input;           ///< bRunner's keyboard, mouse and controllers.
         ActiveDevice device;                   ///< Which device the player uses.
         DesktopKeys keys;                      ///< The keyboard's keys and the mouse's buttons.
         KeyboardSettings keyboardSettings;     ///< The keyboard and mouse's settings.

@@ -3,7 +3,7 @@
 #include <foundry/Export.hpp>
 #include <foundry/input/controls/Chord.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <array>
 #include <atomic>
@@ -23,7 +23,7 @@ namespace foundry::input
     /// they count and gated by the adaptive triggers, its buttons moved as bound outside the menus, its sticks'
     /// dead zone as set; and the keyboard and mouse joined with the first port, which always shows a controller.
     /// The controllers' events are taken in as the title reads them. bRunner calls it on the title's threads.
-    class FOUNDRY_API ControllerPorts final : public runner::ControllerFilter
+    class FOUNDRY_API ControllerPorts final : public foundry::host::ControllerFilter
     {
     public:
         /// Borrowed services for converting host events into title reports.
@@ -42,7 +42,7 @@ namespace foundry::input
         ///
         /// @param hostInput Host event and controller access borrowed for this filter's lifetime.
         /// @param components Services retained by reference until the filter is removed.
-        ControllerPorts(runner::Input& hostInput, const Parts& components) noexcept;
+        ControllerPorts(foundry::host::Input& hostInput, const Parts& components) noexcept;
 
         /// Records the physical connection for later reports.
         ///
@@ -54,7 +54,7 @@ namespace foundry::input
         ///
         /// @param port Zero-based console port.
         /// @param pad Physical report replaced by the mapped title state.
-        void Filter(std::uint32_t port, runner::ControllerPad& pad) noexcept override;
+        void Filter(std::uint32_t port, foundry::host::ControllerPad& pad) noexcept override;
         /// Applies configured vibration strength and mutes the first pad during desktop input.
         ///
         /// @param port Zero-based console port.
@@ -81,11 +81,11 @@ namespace foundry::input
         /// Resolves the most recently used controller.
         ///
         /// @return Selected connection or the first port's information when absent.
-        runner::ControllerInfo GetActiveController() const;
+        foundry::host::ControllerInfo GetActiveController() const;
         /// Reads the selected controller before action remapping.
         ///
         /// @return A snapshot after initial trigger suppression, empty for an unconnected pad.
-        runner::ControllerPad GetActivePad() const;
+        foundry::host::ControllerPad GetActivePad() const;
 
         /// @param port Console port.
         /// @return Latest buttons as delivered to BLACK in GamepadLayout order, or zero for an absent port.
@@ -138,7 +138,7 @@ namespace foundry::input
         ///
         /// @param port Zero-based console port.
         /// @param pad Physical report replaced by the mapped title state.
-        void Map(std::uint32_t port, runner::ControllerPad& pad) noexcept;
+        void Map(std::uint32_t port, foundry::host::ControllerPad& pad) noexcept;
         /// Suppresses each trigger until it rests once after connection.
         ///
         /// @param port Zero-based console port.
@@ -151,21 +151,21 @@ namespace foundry::input
         /// @param pad Physical report.
         /// @param button Valid GamepadLayout button index.
         /// @return True for pressure of at least 64 or a set digital bit.
-        static bool Held(const runner::ControllerPad& pad, std::int32_t button) noexcept;
+        static bool Held(const foundry::host::ControllerPad& pad, std::int32_t button) noexcept;
 
-        runner::Input& input; ///< Borrowed host event queue and controller inventory.
-        Parts parts;          ///< Services used to translate each report.
+        foundry::host::Input& input; ///< Borrowed host event queue and controller inventory.
+        Parts parts;                 ///< Services used to translate each report.
         /// The triggers let go on each port, bit 0 the left.
         std::array<std::atomic<std::uint8_t>, PortCount> rested = {};
         static std::array<std::atomic<std::uint16_t>, PortCount> Actions; ///< Last logical button samples, including the keyboard.
         std::atomic<bool> reported = false;                               ///< Suppresses repeated diagnostics for triggers held at connection.
         /// Whether a host's controller is on each port, as last asked.
         std::array<std::atomic<bool>, PortCount> host = {};
-        mutable std::mutex physicalMutex;                           ///< Protects snapshots read from outside the filter.
-        std::array<runner::ControllerPad, PortCount> physical = {}; ///< Most recent physical reports before remapping.
-        std::mutex eventMutex;                                      ///< Serializes draining controller events and changing sensor state.
-        bool sensors = false;                                       ///< Last motion sensor enablement sent to the host.
-        std::atomic<bool> hudHidden = false;                        ///< Visibility override toggled by the keyboard.
+        mutable std::mutex physicalMutex;                                  ///< Protects snapshots read from outside the filter.
+        std::array<foundry::host::ControllerPad, PortCount> physical = {}; ///< Most recent physical reports before remapping.
+        std::mutex eventMutex;                                             ///< Serializes draining controller events and changing sensor state.
+        bool sensors = false;                                              ///< Last motion sensor enablement sent to the host.
+        std::atomic<bool> hudHidden = false;                               ///< Visibility override toggled by the keyboard.
         /// Capturer bits.
         std::atomic<std::uint8_t> captured = 0;
         /// Whether the key that hides the HUD was held, as the first port was last read.

@@ -2,12 +2,12 @@
 
 #include <foundry/Runner.hpp>
 #include <foundry/display/GameBrightness.hpp>
+#include <foundry/host/nv2a/GPU.hpp>
+#include <foundry/host/platform/Window.hpp>
+#include <foundry/host/render/Renderer.hpp>
 #include <foundry/interface/FrameCounter.hpp>
 #include <foundry/settings/Settings.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
-#include <runner/nv2a/GPU.hpp>
-#include <runner/platform/Window.hpp>
-#include <runner/render/Renderer.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -59,15 +59,15 @@ namespace foundry::display
         static_assert(FrameBudget(DisplaySettings::GPUBudget, 0) == DisplaySettings::GPUShare);
 
         /// @return The active GPU if it can render 16-bit title surfaces.
-        runner::nv2a::GPU* DeepColorGPU() noexcept
+        foundry::host::nv2a::GPU* DeepColorGPU() noexcept
         {
-            const auto& host = GetRunner();
-            return host.Renderer && host.Renderer->GetCapabilities().TitleColor == runner::render::Format::RGBA16 ? host.GPU : nullptr;
+            const auto& host = GetHost();
+            return host.Renderer && host.Renderer->GetCapabilities().TitleColor == foundry::host::render::Format::RGBA16 ? host.GPU : nullptr;
         }
 
-        /// Persisted strings in runner::WindowMode order.
+        /// Persisted strings in foundry::host::WindowMode order.
         constexpr std::array<std::string_view, 3> ModeKeys = { "fullscreen", "borderless", "windowed" };
-        /// MONITOR labels in runner::WindowMode order.
+        /// MONITOR labels in foundry::host::WindowMode order.
         constexpr std::array<std::string_view, 3> ModeNames = { "FULLSCREEN", "BORDERLESS", "WINDOWED" };
 
         /// Wraps a signed step in a circular menu.
@@ -82,16 +82,16 @@ namespace foundry::display
         }
     }
 
-    DisplaySettings::DisplaySettings(runner::Presentation& presenter, Settings& store) :
+    DisplaySettings::DisplaySettings(foundry::host::Presentation& presenter, Settings& store) :
         presentation(presenter),
         settings(store),
         render(presenter)
     {
         active.Display = settings.Text(Section, "monitor", "");
-        const std::string mode = settings.Text(Section, "display_mode", ModeKeys[static_cast<std::size_t>(runner::WindowMode::Borderless)]);
+        const std::string mode = settings.Text(Section, "display_mode", ModeKeys[static_cast<std::size_t>(foundry::host::WindowMode::Borderless)]);
         if (const auto known = std::ranges::find(ModeKeys, mode); known != ModeKeys.end())
         {
-            active.Mode = static_cast<runner::WindowMode>(known - ModeKeys.begin());
+            active.Mode = static_cast<foundry::host::WindowMode>(known - ModeKeys.begin());
         }
         constexpr std::int64_t Most = std::numeric_limits<std::uint32_t>::max();
         const auto width = static_cast<std::uint32_t>(settings.Integer(Section, "width", 0, 0, Most));
@@ -110,7 +110,7 @@ namespace foundry::display
         hdr = settings.Flag(Section, "hdr_output", true);
         ApplyFrameLimit();
         presentation.SetVerticalSync(verticalSync);
-        presentation.SetHDROutput(hdr, runner::HDRGrading::ExpandHighlights);
+        presentation.SetHDROutput(hdr, foundry::host::HDRGrading::ExpandHighlights);
         Begin();
         ApplyPlacement();
     }
@@ -249,16 +249,16 @@ namespace foundry::display
         pending = active;
     }
 
-    const runner::DisplayInfo* DisplaySettings::Display(const std::string& name, int steps) const
+    const foundry::host::DisplayInfo* DisplaySettings::Display(const std::string& name, int steps) const
     {
         if (displays.empty())
         {
             return nullptr;
         }
-        auto found = std::ranges::find(displays, name, &runner::DisplayInfo::Name);
+        auto found = std::ranges::find(displays, name, &foundry::host::DisplayInfo::Name);
         if (found == displays.end())
         {
-            found = std::ranges::find(displays, true, &runner::DisplayInfo::Primary);
+            found = std::ranges::find(displays, true, &foundry::host::DisplayInfo::Primary);
         }
         const int index = found == displays.end() ? 0 : static_cast<int>(found - displays.begin());
         return &displays[static_cast<std::size_t>(Cycle(index, steps, static_cast<int>(displays.size())))];
@@ -266,7 +266,7 @@ namespace foundry::display
 
     std::string DisplaySettings::GetMonitorLabel() const
     {
-        const runner::DisplayInfo* const shown = Display(pending.Display);
+        const foundry::host::DisplayInfo* const shown = Display(pending.Display);
         if (!shown)
         {
             return "PRIMARY";
@@ -277,8 +277,8 @@ namespace foundry::display
 
     bool DisplaySettings::StepMonitor(int steps)
     {
-        const runner::DisplayInfo* const shown = Display(pending.Display);
-        const runner::DisplayInfo* const next = Display(pending.Display, steps);
+        const foundry::host::DisplayInfo* const shown = Display(pending.Display);
+        const foundry::host::DisplayInfo* const next = Display(pending.Display, steps);
         if (!next || next == shown)
         {
             return false;
@@ -295,20 +295,20 @@ namespace foundry::display
 
     bool DisplaySettings::StepMode(int steps)
     {
-        pending.Mode = static_cast<runner::WindowMode>(Cycle(static_cast<int>(pending.Mode), steps, static_cast<int>(ModeKeys.size())));
+        pending.Mode = static_cast<foundry::host::WindowMode>(Cycle(static_cast<int>(pending.Mode), steps, static_cast<int>(ModeKeys.size())));
         return true;
     }
 
     std::string DisplaySettings::GetResolutionLabel() const
     {
-        const runner::DisplayInfo* const shown = Display(pending.Display);
+        const foundry::host::DisplayInfo* const shown = Display(pending.Display);
         const std::array<std::uint32_t, 2> size = pending.Size[0] == 0 && shown ? shown->Desktop : pending.Size;
         return std::format("{}x{}", size[0], size[1]);
     }
 
     bool DisplaySettings::StepResolution(int steps)
     {
-        const runner::DisplayInfo* const shown = Display(pending.Display);
+        const foundry::host::DisplayInfo* const shown = Display(pending.Display);
         if (!shown || shown->Modes.empty())
         {
             return false;
@@ -353,7 +353,7 @@ namespace foundry::display
         std::uint32_t refresh = 0;
         if (generating && frameLimit == RefreshRate)
         {
-            if (const auto* window = GetRunner().Window)
+            if (const auto* window = GetHost().Window)
                 refresh = static_cast<std::uint32_t>(std::lround(window->GetRefreshRate()));
         }
         const auto limit = SourceRate(frameLimit, generating, refresh);
@@ -438,7 +438,7 @@ namespace foundry::display
             return false;
         }
         hdr = !hdr;
-        presentation.SetHDROutput(hdr, runner::HDRGrading::ExpandHighlights);
+        presentation.SetHDROutput(hdr, foundry::host::HDRGrading::ExpandHighlights);
         settings.SetFlag(Section, "hdr_output", hdr);
         return true;
     }
@@ -473,7 +473,7 @@ namespace foundry::display
         SetVerticalSync(true);
         SetDeepColor(true);
         hdr = true;
-        presentation.SetHDROutput(hdr, runner::HDRGrading::ExpandHighlights);
+        presentation.SetHDROutput(hdr, foundry::host::HDRGrading::ExpandHighlights);
         settings.SetFlag(Section, "hdr_output", hdr);
         brightness::SetPercent(brightness::Default);
         SetUIPercent(DefaultUIPercent);
@@ -484,7 +484,7 @@ namespace foundry::display
 
     void DisplaySettings::ApplyPlacement()
     {
-        const runner::DisplayInfo* const shown = Display(active.Display);
+        const foundry::host::DisplayInfo* const shown = Display(active.Display);
         presentation.PlaceWindow({ shown ? shown->Name : std::string(), active.Mode, active.Size });
     }
 

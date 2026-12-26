@@ -4,8 +4,8 @@
 
 #include <foundry/Logger.hpp>
 
-#include <runner/Presentation.hpp>
-#include <runner/shader/spirv/ShaderWriter.hpp>
+#include <foundry/host/Presentation.hpp>
+#include <foundry/host/shader/spirv/ShaderWriter.hpp>
 
 #include <algorithm>
 #include <array>
@@ -15,9 +15,9 @@ namespace foundry::interface
     /// Icon material sampling and percentage quantization.
     namespace
     {
-        using runner::shader::ScalarKind;
-        using runner::shader::ShaderValue;
-        using runner::shader::ShaderWriter;
+        using foundry::host::shader::ScalarKind;
+        using foundry::host::shader::ShaderValue;
+        using foundry::host::shader::ShaderWriter;
 
         /// Taps along each axis of the footprint.
         constexpr std::uint32_t Taps = 2;
@@ -76,7 +76,7 @@ namespace foundry::interface
         }
     }
 
-    IconFiltering::IconFiltering(PromptAtlas& promptAtlas, runner::Presentation& display) :
+    IconFiltering::IconFiltering(PromptAtlas& promptAtlas, foundry::host::Presentation& display) :
         atlas(promptAtlas),
         presentation(display)
     {

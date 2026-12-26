@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string>
 
-namespace runner
+namespace foundry::host
 {
     class Presentation;
 }
@@ -25,7 +25,7 @@ namespace foundry::display
         /// Associates the scale control with an output.
         ///
         /// @param presenter Presentation service borrowed throughout this object's life.
-        explicit RenderResolution(runner::Presentation& presenter) noexcept :
+        explicit RenderResolution(foundry::host::Presentation& presenter) noexcept :
             presentation(presenter)
         {
         }
@@ -54,7 +54,7 @@ namespace foundry::display
         std::string GetLabel() const;
 
     private:
-        runner::Presentation& presentation;    ///< Receives scale changes and reports output size.
-        std::int32_t percent = DefaultPercent; ///< Last requested percentage within the supported interval.
+        foundry::host::Presentation& presentation; ///< Receives scale changes and reports output size.
+        std::int32_t percent = DefaultPercent;     ///< Last requested percentage within the supported interval.
     };
 }

@@ -9,7 +9,7 @@
 
 #include <foundry/GPointer.hpp>
 
-#include <runner/nv2a/NativeDraw.hpp>
+#include <foundry/host/nv2a/NativeDraw.hpp>
 
 #include <array>
 #include <cstdint>
@@ -286,7 +286,7 @@ namespace foundry::interface
         /// The clips' part in common, in the viewport's pixels.
         ///
         /// @return The whole viewport where there is no clip.
-        runner::nv2a::NativeClip GetNativeClip() const;
+        foundry::host::nv2a::NativeClip GetNativeClip() const;
         /// The game font text is drawn in.
         ///
         /// @param address The title-memory address of a black::Font, or 0 for the pass's font,
@@ -320,7 +320,7 @@ namespace foundry::interface
         /// The generation of the font's image the native batch was laid out on.
         std::uint32_t nativeGeneration = 0;
         /// The native batch's triangles, their places on the image in texels until drawn.
-        std::vector<runner::nv2a::NativeVertex> nativeBatch;
+        std::vector<foundry::host::nv2a::NativeVertex> nativeBatch;
         std::vector<text::NativeGlyph> glyphs; ///< A line's glyphs, kept to reuse its storage.
     };
 }

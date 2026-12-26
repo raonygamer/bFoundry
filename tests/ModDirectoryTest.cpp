@@ -1,10 +1,10 @@
 #include <foundry/mods/ModDirectory.hpp>
 #include <foundry/mods/PackageImport.hpp>
 #include <foundry/platform/HTTPS.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
 #include <foundry/ui/mods/ModBrowserView.hpp>
 #include <miniz.h>
 #include <nlohmann/json.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 #include <runner/tests/Suite.hpp>
 
 #include <chrono>
@@ -71,7 +71,7 @@ static int Run()
         ModDirectory::Open(mods, assets);
     });
     const std::string uuid = "7c37cc81-34cb-4d7f-a735-c9ff2c4ae7fd";
-    const std::string system(foundry::platform::SharedLibrary::GetSystemName());
+    const std::string system(runner::platform::SharedLibrary::GetSystemName());
     const JSON config = { { "game_id", 42 }, { "api_key", std::string(32, 'a') }, { "sources", { { uuid, 51 } } } };
     std::ofstream(assets / "modio.json") << config;
     const auto live = mods / "bundled/runtime";

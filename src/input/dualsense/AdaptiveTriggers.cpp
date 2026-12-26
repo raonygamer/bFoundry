@@ -4,7 +4,7 @@
 #include <foundry/input/dualsense/TriggerSettings.hpp>
 #include <foundry/input/dualsense/WeaponAim.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -28,7 +28,7 @@ namespace foundry::input
         }
     }
 
-    AdaptiveTriggers::AdaptiveTriggers(runner::Input& hostInput, const TriggerSettings& triggerSettings) noexcept :
+    AdaptiveTriggers::AdaptiveTriggers(foundry::host::Input& hostInput, const TriggerSettings& triggerSettings) noexcept :
         input(hostInput),
         settings(triggerSettings)
     {
@@ -108,7 +108,7 @@ namespace foundry::input
         }
     }
 
-    TriggerGauges AdaptiveTriggers::Update(const runner::ControllerInfo& device, std::string_view bindings, bool playing)
+    TriggerGauges AdaptiveTriggers::Update(const foundry::host::ControllerInfo& device, std::string_view bindings, bool playing)
     {
         const std::uint64_t now = GetMilliseconds();
         std::uint64_t shotSequence = 0;
@@ -124,7 +124,7 @@ namespace foundry::input
         }
         const TriggerSettings::Selection selected = settings.GetSelection(weapon);
         std::scoped_lock lock(motorMutex);
-        const std::uint32_t dualSense = device.Family == runner::ControllerFamily::DualSense ? device.Device : 0;
+        const std::uint32_t dualSense = device.Family == foundry::host::ControllerFamily::DualSense ? device.Device : 0;
         motor.Update(input, dualSense, playing && selected.Effects, bindings, selected.Profile, shotSequence, effectLength, now, latestGauges);
         feedbackDevice.store(motor.GetFeedbackDevice(), std::memory_order_relaxed);
         presented = latestGauges;

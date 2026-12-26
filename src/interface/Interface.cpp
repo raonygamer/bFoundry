@@ -15,7 +15,7 @@
 
 #include <bjit/guest/HostCall.hpp>
 #include <bjit/guest/Memory.hpp>
-#include <runner/Presentation.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <array>
 
@@ -154,7 +154,7 @@ namespace foundry::interface
         }
         else if (pageShown != Clock::time_point{} && Clock::now() - pageShown < LongestBridge)
         {
-            if (runner::Presentation* const presentation = GetRunner().Presentation)
+            if (foundry::host::Presentation* const presentation = GetHost().Presentation)
             {
                 presentation->RepeatFrame();
             }

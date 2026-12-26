@@ -1,9 +1,9 @@
 #pragma once
 
 #include <foundry/Export.hpp>
+#include <foundry/host/render/DirectFrame.hpp>
 #include <foundry/text/NativeFont.hpp>
 #include <foundry/ui/scene/DrawList.hpp>
-#include <runner/render/DirectFrame.hpp>
 
 namespace foundry::ui::scene
 {
@@ -20,7 +20,7 @@ namespace foundry::ui::scene
         /// @param pixels Output size in pixels.
         /// @param scale Output pixels per canvas unit.
         /// @return Complete picture or null for unsupported commands or dimensions.
-        std::shared_ptr<const runner::render::DirectFrame> Build(const DrawList& list, runner::render::Extent pixels, float scale);
+        std::shared_ptr<const foundry::host::render::DirectFrame> Build(const DrawList& list, foundry::host::render::Extent pixels, float scale);
 
     private:
         friend class DrawList;
@@ -39,14 +39,14 @@ namespace foundry::ui::scene
         /// @param offset Origin of the current line in pixels.
         void Glyphs(Point offset);
 
-        text::NativeFont& font;                                   ///< Independent face owned by the caller.
-        std::vector<text::NativeGlyph> glyphs;                    ///< Scratch line shared between text calls.
-        std::vector<runner::render::Rect> clips;                  ///< Intersected scissors, outermost first.
-        std::shared_ptr<const runner::render::DirectImage> image; ///< Last immutable upload.
-        std::uint64_t revision = 0;                               ///< Font revision of image.
-        runner::render::DirectFrame frame;                        ///< Picture under construction.
-        float factor = 1.f;                                       ///< Pixel scale.
-        std::uint32_t colour = 0;                                 ///< Current tint in RGBA byte order.
-        bool newClip = false;                                     ///< Start a new batch with the next visible primitive.
+        text::NativeFont& font;                                          ///< Independent face owned by the caller.
+        std::vector<text::NativeGlyph> glyphs;                           ///< Scratch line shared between text calls.
+        std::vector<foundry::host::render::Rect> clips;                  ///< Intersected scissors, outermost first.
+        std::shared_ptr<const foundry::host::render::DirectImage> image; ///< Last immutable upload.
+        std::uint64_t revision = 0;                                      ///< Font revision of image.
+        foundry::host::render::DirectFrame frame;                        ///< Picture under construction.
+        float factor = 1.f;                                              ///< Pixel scale.
+        std::uint32_t colour = 0;                                        ///< Current tint in RGBA byte order.
+        bool newClip = false;                                            ///< Start a new batch with the next visible primitive.
     };
 }

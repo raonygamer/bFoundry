@@ -4,7 +4,7 @@
 
 #include <foundry/display/RenderResolution.hpp>
 
-#include <runner/Presentation.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <array>
 #include <cstdint>
@@ -33,7 +33,7 @@ namespace foundry::display
     {
     public:
         /// Limit that follows the current display's refresh rate.
-        static constexpr std::uint32_t RefreshRate = runner::Presentation::RefreshRateLimit;
+        static constexpr std::uint32_t RefreshRate = foundry::host::Presentation::RefreshRateLimit;
         static constexpr std::uint32_t Unlimited = 0; ///< Sentinel disabling the explicit frame cap.
         /// Limit that keeps the GPU busy for GPUShare of the time, whatever the scene costs.
         static constexpr std::uint32_t GPUBudget = 2;
@@ -45,7 +45,7 @@ namespace foundry::display
         ///
         /// @param presenter Host presentation service that outlives the page controller.
         /// @param store Runtime settings that outlive this object.
-        DisplaySettings(runner::Presentation& presenter, Settings& store);
+        DisplaySettings(foundry::host::Presentation& presenter, Settings& store);
 
         /// Smallest canvas scale offered, in percent.
         static constexpr std::int32_t LeastUIPercent = 50;
@@ -92,9 +92,9 @@ namespace foundry::display
         /// Window configuration committed as one unit.
         struct Placement
         {
-            std::string Display;                                      ///< Host display name, empty to use the primary.
-            runner::WindowMode Mode = runner::WindowMode::Borderless; ///< How the window occupies the display.
-            std::array<std::uint32_t, 2> Size = {};                   ///< Pixel width and height, both zero for the desktop mode.
+            std::string Display;                                                    ///< Host display name, empty to use the primary.
+            foundry::host::WindowMode Mode = foundry::host::WindowMode::Borderless; ///< How the window occupies the display.
+            std::array<std::uint32_t, 2> Size = {};                                 ///< Pixel width and height, both zero for the desktop mode.
 
             /// Compares all three placement choices.
             ///
@@ -109,7 +109,7 @@ namespace foundry::display
         /// @param name Preferred host display name.
         /// @param steps Signed number of choices to move.
         /// @return A pointer valid until the next refresh, or null when there are no displays.
-        const runner::DisplayInfo* Display(const std::string& name, int steps = 0) const;
+        const foundry::host::DisplayInfo* Display(const std::string& name, int steps = 0) const;
 
         /// Formats the pending monitor for the narrow preview.
         ///
@@ -192,19 +192,19 @@ namespace foundry::display
         /// Records the active monitor, mode and size for the next settings save.
         void PersistPlacement();
 
-        runner::Presentation& presentation;        ///< Host service receiving live output changes.
-        Settings& settings;                        ///< Runtime document receiving menu edits.
-        RenderResolution render;                   ///< Internal drawing resolution, independent of window placement.
-        std::vector<runner::DisplayInfo> displays; ///< Snapshot taken when the page opened.
-        Placement active;                          ///< Last committed placement.
-        Placement pending;                         ///< Choices awaiting APPLY.
-        std::uint32_t sourceLimit = Unlimited;     ///< Last source rate sent to the runner.
-        std::uint32_t frameLimit = RefreshRate;    ///< Active frame cap or the refresh, GPU budget or unlimited value.
-        bool verticalSync = true;                  ///< Requested synchronization with the display.
-        std::uint8_t budgetCeiling = 0;            ///< Runtime-only constraint, independent of the saved frame limit.
-        bool deepColor = true;                     ///< Preferred title colour precision, independent of HDR output.
-        bool hdr = true;                           ///< Preference retained even on displays without HDR.
-        std::int32_t uiPercent = DefaultUIPercent; ///< Canvas scale stored in percentage points.
-        std::function<void(float)> uiScaleChanged; ///< Optional observer receiving the normalized scale.
+        foundry::host::Presentation& presentation;        ///< Host service receiving live output changes.
+        Settings& settings;                               ///< Runtime document receiving menu edits.
+        RenderResolution render;                          ///< Internal drawing resolution, independent of window placement.
+        std::vector<foundry::host::DisplayInfo> displays; ///< Snapshot taken when the page opened.
+        Placement active;                                 ///< Last committed placement.
+        Placement pending;                                ///< Choices awaiting APPLY.
+        std::uint32_t sourceLimit = Unlimited;            ///< Last source rate sent to the runner.
+        std::uint32_t frameLimit = RefreshRate;           ///< Active frame cap or the refresh, GPU budget or unlimited value.
+        bool verticalSync = true;                         ///< Requested synchronization with the display.
+        std::uint8_t budgetCeiling = 0;                   ///< Runtime-only constraint, independent of the saved frame limit.
+        bool deepColor = true;                            ///< Preferred title colour precision, independent of HDR output.
+        bool hdr = true;                                  ///< Preference retained even on displays without HDR.
+        std::int32_t uiPercent = DefaultUIPercent;        ///< Canvas scale stored in percentage points.
+        std::function<void(float)> uiScaleChanged;        ///< Optional observer receiving the normalized scale.
     };
 }

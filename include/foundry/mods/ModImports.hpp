@@ -12,7 +12,7 @@
 #include <vector>
 
 /// Host platform services available to runtime features.
-namespace runner::platform
+namespace foundry::host::platform
 {
     class Window;
 }
@@ -32,7 +32,7 @@ namespace foundry::mods
         ///
         /// @param modManager Mod manager that outlives the importer.
         /// @param dialogWindow Borrowed window, or null to disable the picker.
-        ModImports(ModManager& modManager, runner::platform::Window* dialogWindow);
+        ModImports(ModManager& modManager, foundry::host::platform::Window* dialogWindow);
         /// Waits for active staging to finish and releases unaccepted packages.
         ~ModImports();
         /// Keeps one owner for pending dialogs and imports.
@@ -133,8 +133,8 @@ namespace foundry::mods
         /// @return Number of packages selected or installed, propagating installation errors.
         std::uint32_t Commit(PackageImport& package);
 
-        ModManager& manager;              ///< Provides the current package set and receives installation changes.
-        runner::platform::Window* window; ///< Optional host for the system file dialog.
+        ModManager& manager;                     ///< Provides the current package set and receives installation changes.
+        foundry::host::platform::Window* window; ///< Optional host for the system file dialog.
         /// State reached through a weak reference by late dialog callbacks.
         std::shared_ptr<Shared> shared = std::make_shared<Shared>();
     };

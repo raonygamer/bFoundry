@@ -1,58 +1,88 @@
-#include <foundry/Runner.hpp>
-#include <foundry/Runtime.hpp>
+#include "host/Run.hpp"
+#ifndef __ANDROID__
+#include "host/platform/GamePicker.hpp"
+#endif
 
-#include <foundry/Logger.hpp>
 #include <foundry/Mod.hpp>
+#include <foundry/host/platform/Paths.hpp>
+
+#include <runner/Log.hpp>
 #include <runner/RuntimeModule.hpp>
 
-#include <exception>
 #include <memory>
+#include <utility>
 
 namespace
 {
-    std::unique_ptr<foundry::Runtime> Runtime; ///< Runtime instance owned from successful startup through Stop.
-
-    /// Checks bRunner's context and the runtime manifest, then starts the runtime and reports its timing policy.
-    ///
-    /// @param runner Context kept alive by bRunner through Stop.
-    /// @param mods Directory of installed packages.
-    /// @param own Directory containing this runtime's mod.json.
-    /// @return False for an incompatible context, unreadable manifest or startup exception.
-    bool Start(runner::Context& runner, const std::filesystem::path& mods, const std::filesystem::path& own)
+    /// Owns the selected package and its options until bRunner supplies a loaded title.
+    class Session final : public runner::RuntimeSession
     {
-        if (runner.Version != runner::Context::CurrentVersion || !runner.Machine || !runner.Log)
+    public:
+        /// @param package Validated runtime manifest.
+        explicit Session(foundry::mods::Manifest package) :
+            manifest(std::move(package))
         {
-            return false;
         }
-        foundry::SetRunner(runner);
-        foundry::detail::InitializeLog("runtime", runner.Log);
-        std::expected<foundry::mods::Manifest, std::string> manifest = foundry::mods::Manifest::Read(own / "mod.json");
+
+        /// @param launch Bootstrap options and optional game path.
+        /// @return Whether to start, or a diagnostic if the options are invalid.
+        std::expected<bool, std::string> Prepare(runner::Launch& launch) override
+        {
+            auto parsed = foundry::host::Options::Parse(launch.RuntimeArguments);
+            if (!parsed)
+            {
+                return std::unexpected(parsed.error());
+            }
+            options = *parsed;
+            if (launch.Options.Debugger)
+            {
+                options.TranslationRules = false;
+            }
+            for (const auto& adopted : foundry::host::platform::AdoptBlackoutData())
+            {
+                runner::LogLine("data: moved to {}", adopted.string());
+            }
+#ifndef __ANDROID__
+            if (!launch.GameGiven && !foundry::host::platform::PickGame(launch.Options.Game))
+            {
+                return false;
+            }
+#endif
+            return true;
+        }
+
+        /// @param context Recompiler and kernel bound to the loaded title.
+        /// @return Exit code after service shutdown.
+        int Run(runner::Context& context) override
+        {
+            return foundry::host::Run(context, options, std::move(manifest));
+        }
+
+    private:
+        foundry::mods::Manifest manifest; ///< Selected package, moved into the mod manager on launch.
+        foundry::host::Options options;   ///< Runtime flags parsed before loading the title.
+    };
+
+    /// @param directory Installation directory of this module.
+    /// @return A session for this package or the reason the loader should try another copy.
+    std::expected<std::unique_ptr<runner::RuntimeSession>, std::string> Create(const std::filesystem::path& directory)
+    {
+        auto manifest = foundry::mods::Manifest::Read(directory / "mod.json");
         if (!manifest)
         {
-            foundry::Logger::Error("mod.json: {}", manifest.error());
-            return false;
+            return std::unexpected(manifest.error());
         }
-        try
+        if (!manifest->IsRuntime || manifest->ID != FOUNDRY_MOD_ID || manifest->VersionText != FOUNDRY_MOD_VERSION || manifest->APIVersion != foundry::ModABIVersion)
         {
-            Runtime = std::make_unique<foundry::Runtime>(runner, mods, own, std::move(*manifest));
+            return std::unexpected("mod.json does not match the installed bFoundry library");
         }
-        catch (const std::exception& error)
-        {
-            foundry::Logger::Error("runtime: start failed: {}", error.what());
-            return false;
-        }
-        runner.FrameTime = Runtime->UsesFrameTime();
-        return true;
+        return std::make_unique<Session>(std::move(*manifest));
     }
 
-    /// Destroys the runtime and stops its mods once the title has stopped.
-    void Stop()
-    {
-        Runtime.reset();
-    }
-
-    /// Static interface returned for a matching bRunner runtime ABI.
-    constexpr runner::RuntimeModule Module = { runner::RuntimeABIVersion, sizeof(runner::RuntimeModule), &Start, &Stop };
+    /// ABI descriptor used by bRunner to select a compatible runtime before opening the image.
+    constexpr runner::RuntimeModule Module{
+        runner::RuntimeABIVersion, sizeof(runner::RuntimeModule), runner::Context::CurrentVersion, &foundry::host::Options::GetUsage, &Create
+    };
 }
 
 /// Queries this library for the runtime ABI used by bRunner.

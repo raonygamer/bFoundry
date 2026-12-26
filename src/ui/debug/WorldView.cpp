@@ -13,8 +13,8 @@
 #include <foundry/display/DisplaySettings.hpp>
 #include <foundry/game/CodeSearch.hpp>
 #include <foundry/game/CodeSite.hpp>
+#include <foundry/host/Presentation.hpp>
 #include <numeric>
-#include <runner/Presentation.hpp>
 
 namespace foundry::ui::debug
 {
@@ -51,10 +51,10 @@ namespace foundry::ui::debug
         /// Wireframe batch using the game's view transform and clip planes.
         struct Projection
         {
-            std::vector<runner::render::NativeVertex>& Vertices; ///< Reused output buffer.
-            const black::RenderCamera& Camera;                   ///< RenderWare projection used for this pass.
-            Point Size;                                          ///< Target dimensions in title pixels.
-            Point Scale;                                         ///< Logical to title pixel scale.
+            std::vector<foundry::host::render::NativeVertex>& Vertices; ///< Reused output buffer.
+            const black::RenderCamera& Camera;                          ///< RenderWare projection used for this pass.
+            Point Size;                                                 ///< Target dimensions in title pixels.
+            Point Scale;                                                ///< Logical to title pixel scale.
 
             /// @param world World position.
             /// @return Homogeneous coordinates with the origin at the top left.
@@ -328,7 +328,7 @@ namespace foundry::ui::debug
         observer.reset();
         if (white)
         {
-            GetRunner().Presentation->DestroyNativeImage(white);
+            GetHost().Presentation->DestroyNativeImage(white);
         }
     }
 
@@ -340,7 +340,7 @@ namespace foundry::ui::debug
             return;
         }
         auto& runner = GetRunner();
-        if (!observer && runner.Presentation)
+        if (!observer && GetHost().Presentation)
         {
             auto& group = observer.emplace(*runner.Machine);
             if (game::Present(game::CodeSearch(*runner.Machine), "world guides", std::array{ AfterWorld }))
@@ -369,7 +369,7 @@ namespace foundry::ui::debug
         vertices.clear();
         auto* settings = GetRuntime().GetFeatures().GetDisplay();
         const auto percent = settings ? settings->Render().GetPercent() : 100;
-        const float lines = std::clamp(static_cast<float>(GetRunner().Presentation->GetOutputSize()[1]) * static_cast<float>(percent) * .01f, 120.f, 720.f);
+        const float lines = std::clamp(static_cast<float>(GetHost().Presentation->GetOutputSize()[1]) * static_cast<float>(percent) * .01f, 120.f, 720.f);
         const Point size = { lines * display->Aspect, lines };
         const float width = static_cast<float>(display->Width);
         const float height = static_cast<float>(display->Height);
@@ -430,7 +430,7 @@ namespace foundry::ui::debug
         {
             return;
         }
-        auto& output = *GetRunner().Presentation;
+        auto& output = *GetHost().Presentation;
         if (!white)
         {
             white = output.CreateNativeImage(1, 1);
@@ -443,8 +443,8 @@ namespace foundry::ui::debug
         }
         const auto batch = std::span(vertices);
         if (geometry)
-            output.DrawNative(white, batch.first(geometry), { 0.f, 0.f, width, height }, runner::nv2a::NativeDepth::Write);
+            output.DrawNative(white, batch.first(geometry), { 0.f, 0.f, width, height }, foundry::host::nv2a::NativeDepth::Write);
         if (geometry < batch.size())
-            output.DrawNative(white, batch.subspan(geometry), { 0.f, 0.f, width, height }, runner::nv2a::NativeDepth::Test);
+            output.DrawNative(white, batch.subspan(geometry), { 0.f, 0.f, width, height }, foundry::host::nv2a::NativeDepth::Test);
     }
 }

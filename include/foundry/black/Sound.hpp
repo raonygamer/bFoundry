@@ -6,7 +6,7 @@
 #include <foundry/black/Black.hpp>
 #include <foundry/black/Physics.hpp>
 
-#include <runner/dsound/DSoundLayout.hpp>
+#include <foundry/host/dsound/DSoundLayout.hpp>
 
 #include <algorithm>
 #include <array>
@@ -332,11 +332,11 @@ namespace black
     ///       or hands Placement to Buffer (0x8F7D4).
     struct SoundVoice
     {
-        Padding<0x28> Unknown0;                     ///< Unmapped bytes before Flags.
-        std::uint32_t Flags;                        ///< How it plays: placed, panned by the game, changed this frame.
-        Padding<0xBC - 0x2C> Unknown2C;             ///< Unmapped bytes before Buffer.
-        GPointer<void> Buffer;                      ///< The IDirectSoundBuffer it plays through; null once released.
-        runner::dsound::layout::Buffer3D Placement; ///< Its DS3DBUFFER, where its sound comes from.
+        Padding<0x28> Unknown0;                            ///< Unmapped bytes before Flags.
+        std::uint32_t Flags;                               ///< How it plays: placed, panned by the game, changed this frame.
+        Padding<0xBC - 0x2C> Unknown2C;                    ///< Unmapped bytes before Buffer.
+        GPointer<void> Buffer;                             ///< The IDirectSoundBuffer it plays through; null once released.
+        foundry::host::dsound::layout::Buffer3D Placement; ///< Its DS3DBUFFER, where its sound comes from.
 
         /// @param flags Where a voice's Flags are, as the frame update keeps them in EBP (0x8F29F).
         /// @return The voice.

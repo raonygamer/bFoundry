@@ -1,8 +1,10 @@
 # bFoundry
 
-bFoundry is the runtime of [bRunner](https://github.com/raonygamer/bRunner)'s mods for **BLACK**. bRunner loads it from its mods folder before the game runs; it fixes what the game assumed of the original Xbox, then loads the other mods, which build on it. Its code is in namespace `foundry`.
+bFoundry runs **BLACK** as a runtime mod for [bRunner](https://github.com/raonygamer/bRunner). It selects the disc and identifies the game revision, creates the window, graphics, audio and input services, binds the XDK calls and starts the title. It also handles mods and their settings.
 
-bFoundry 1.1.328 requires bRunner 1.0.444 or newer for color depth switching and extra DirectSound sample banks. Install it alongside the bundled copy for low frame rate simulation, loading screen pacing and frame generation limits. With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. bRunner accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
+Version 1.2.0 requires bRunner 1.1.0 or newer with runtime ABI 2. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
+
+With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. The frame limiter accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
 
 ## What it does
 
@@ -42,7 +44,7 @@ bFoundry 1.1.328 requires bRunner 1.0.444 or newer for color depth switching and
 
 ## Mods
 
-The runtime uses mod ABI 62. Rebuild native mods against the current SDK before loading them. Operator profile statistics can now carry a symbol after their value.
+The runtime uses mod ABI 63. Rebuild native mods against the current SDK before loading them. Operator profile statistics can now carry a symbol after their value.
 
 A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id in PascalCase: `libExampleMod.so` on Linux and `ExampleMod.dll` on Windows for `example-mod`. A mod's build makes both through `foundry_add_mod`, from [cmake/FoundryMod.cmake](cmake/FoundryMod.cmake), which the runtime's build includes:
 
@@ -80,7 +82,7 @@ Its `mod.json.in` is the manifest with what the build fills in:
 
 `executables` names the package's library for each system, as `{ "linux": "lib/linux/amd64/libExampleMod.so", "windows": "lib/windows/amd64/ExampleMod.dll", "android": "lib/android/aarch64/libExampleMod.so" }`. The mod's code gets the same as definitions: `FOUNDRY_MOD_ID`, `FOUNDRY_MOD_UUID`, `FOUNDRY_MOD_NAME`, `FOUNDRY_MOD_AUTHOR`, `FOUNDRY_MOD_DESCRIPTION`, `FOUNDRY_MOD_VERSION` and `FOUNDRY_MOD_LIBRARY` as strings, and `FOUNDRY_MOD_VERSION_MAJOR`, `_MINOR`, `_PATCH` and `FOUNDRY_MOD_API_VERSION` as numbers. A build leaves other platforms intact. Legacy manifests with single filenames still work. Android also accepts a flat Linux entry from an old ARM package.
 
-`api_version` is the mod ABI, `ModABIVersion` in [include/foundry/Mod.hpp](include/foundry/Mod.hpp): the library exports `FoundryQueryMod`, and its `Start` gets a `ModContext` with bRunner's `runner::Context`, the mod's `HookGroup`, and its view of the symbol table. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
+`api_version` is the mod ABI, `ModABIVersion` in [include/foundry/Mod.hpp](include/foundry/Mod.hpp): the library exports `FoundryQueryMod`, and its `Start` gets a `ModContext` with the core `Runner` and [BLACK-specific `Host`](docs/host.md) contexts, the mod's `HookGroup`, and its view of the symbol table. Mods built for an earlier ABI need porting; those for the `X86Context` API (`api_version` 2) need rewriting on this one.
 
 The game's functions the runtime has inventoried are in namespace `black` ([include/foundry/black/Black.hpp](include/foundry/black/Black.hpp)), by the game's own names where they are known: `black::FrontEnd::Draw`, `black::AptAdvance`, `black::Allocator::Malloc`. Each is found once as the runtime starts, at its place in the release being run where the game's code there is what it expects, and is null otherwise, so that what needs it is left out. A function is a `GFunction<Signature>::Resolved`, called as a `GFunction` is and hooked through `HookGroup` by its own calling convention, with no lookup by name; one whose signature is not known yet, and a variable, is a `GPointer<T>::Resolved`. Their places, code and evidence are in [src/black/Black.cpp](src/black/Black.cpp).
 
@@ -139,7 +141,7 @@ cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBRUNNER_SOURCE_DIR
 cmake --build out/build -j $(( $(nproc) * 4 / 5 ))
 ```
 
-Mods link the `bFoundry::SDK` target, which brings the runtime's, bRunner's and bJIT's headers and shared libraries. The runtime is public: its headers are in `include/foundry/`, what `FOUNDRY_API` marks is exported, and `foundry::GetRuntime()` gives a mod the runtime's parts, as its features, controls and options. A mod may link the libraries of the mods it depends on as well: mods load after those they depend on, so the system's loader finds each library it imports already loaded, by its name.
+Mods link the `bFoundry::SDK` target, which brings the runtime, bRunner, bJIT and bKRNL headers and shared libraries. The runtime is public: its headers are in `include/foundry/`, what `FOUNDRY_API` marks is exported, and `foundry::GetRuntime()` gives a mod the runtime's parts, as its features, controls and options. A mod may link the libraries of the mods it depends on as well: mods load after those they depend on, so the system's loader finds each library it imports already loaded, by its name.
 
 ## Status
 

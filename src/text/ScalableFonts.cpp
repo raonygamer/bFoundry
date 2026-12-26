@@ -19,8 +19,8 @@
 #include <foundry/GPointer.hpp>
 #include <foundry/Logger.hpp>
 
-#include <runner/Presentation.hpp>
-#include <runner/d3d/D3DLayout.hpp>
+#include <foundry/host/Presentation.hpp>
+#include <foundry/host/d3d/D3DLayout.hpp>
 
 #include <algorithm>
 #include <bit>
@@ -71,7 +71,7 @@ namespace foundry::text
         }
     }
 
-    ScalableFonts::ScalableFonts(bjit::guest::Machine& machine, runner::Presentation& display, std::filesystem::path fontFolder) :
+    ScalableFonts::ScalableFonts(bjit::guest::Machine& machine, foundry::host::Presentation& display, std::filesystem::path fontFolder) :
         presentation(display),
         folder(std::move(fontFolder)),
         hooks(machine)
@@ -131,7 +131,7 @@ namespace foundry::text
         // The batch's draw binds the texture the 2D drawing asks for first, where it differs
         // from the one it last bound, and keeps the bound one otherwise.
         const bjit::guest::Address asked = *black::Draw2D::Material;
-        using runner::d3d::layout::Device;
+        using foundry::host::d3d::layout::Device;
         const bjit::guest::Address texture = asked != *black::Draw2D::AppliedTextures ? asked : GPointer<const Device>(Device::Instance)->Textures[0];
         const Active* font = nullptr;
         for (std::size_t i = 0; i < active.size(); ++i)
@@ -170,7 +170,7 @@ namespace foundry::text
         {
             if (objects[i] && objects[i]->Material)
             {
-                const runner::d3d::layout::Texture& texture = *objects[i]->Material;
+                const foundry::host::d3d::layout::Texture& texture = *objects[i]->Material;
                 current[i] = { objects[i].GetAddress(), objects[i]->Material.GetAddress(), texture.Data, texture.Format, objects[i]->Last.GetAddress() };
             }
         }

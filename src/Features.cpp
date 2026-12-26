@@ -19,8 +19,8 @@
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/options/SharedPages.hpp>
 
-#include <runner/Input.hpp>
-#include <runner/Presentation.hpp>
+#include <foundry/host/Input.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <cstdint>
 #include <format>
@@ -33,8 +33,8 @@ namespace foundry
         /// Text identifier used by the game's PICTURE SETUP page.
         constexpr std::uint32_t PictureSetupText = 0xD1F0D39A;
         constexpr std::uint32_t SoundSetupText = 0xBA89DE5C; ///< Text identifier used by the game's SOUND SETUP page.
-        /// AUDIO OUTPUT options in menu order, stored by their runner::SpeakerMode values.
-        constexpr std::array<runner::SpeakerMode, 4> SpeakerChoices = { runner::SpeakerMode::Automatic, runner::SpeakerMode::Mono, runner::SpeakerMode::Stereo, runner::SpeakerMode::Surround };
+        /// AUDIO OUTPUT options in menu order, stored by their foundry::host::SpeakerMode values.
+        constexpr std::array<foundry::host::SpeakerMode, 4> SpeakerChoices = { foundry::host::SpeakerMode::Automatic, foundry::host::SpeakerMode::Mono, foundry::host::SpeakerMode::Stereo, foundry::host::SpeakerMode::Surround };
         /// Settings section for TEXT controls.
         constexpr std::string_view TextSection = "text";
         constexpr std::string_view IconSection = "icons"; ///< Settings section for ICONS controls.
@@ -96,7 +96,7 @@ namespace foundry
         static_assert(StepReticle(100, -1) == 95 && StepReticle(30, -1) == 25 && StepReticle(25, 1) == 30 && StepReticle(62, 1) == 65 && StepReticle(62, -1) == 60);
     }
 
-    Features::Features(bjit::guest::Machine& machine, runner::Presentation* presenter, runner::Sound* soundOutput, runner::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
         settings(settingsPath),
         texts(localization),
         language(localization.GetCatalog(), settings, &localization.GetGameLanguage()),
@@ -140,7 +140,7 @@ namespace foundry
         MenuTiming::SetAnimations(settings.Flag("interface", "menu_animations", true));
         MenuTiming::SetSpeed(static_cast<std::int32_t>(settings.Integer("interface", "animation_speed", MenuTiming::LeastSpeed, MenuTiming::LeastSpeed, MenuTiming::MostSpeed)));
         SetPauseUnfocused(settings.Flag("interface", "pause_unfocused", true));
-        SetSpeakerMode(static_cast<runner::SpeakerMode>(settings.Integer("audio", "audio_output", 0, 0, static_cast<std::int64_t>(runner::SpeakerMode::Mono))));
+        SetSpeakerMode(static_cast<foundry::host::SpeakerMode>(settings.Integer("audio", "audio_output", 0, 0, static_cast<std::int64_t>(foundry::host::SpeakerMode::Mono))));
         colourVision.SetMode(static_cast<std::int32_t>(settings.Integer("interface", "colour_blind", ColourVision::Off, ColourVision::Off, ColourVision::ModeCount - 1)));
         FrameCounter::SetShown(settings.Flag("interface", "fps_counter", false));
         FrameCounter::SetScale(static_cast<int>(settings.Integer("interface", "fps_scale", 100, FrameCounter::MinimumScale, FrameCounter::MaximumScale)));
@@ -397,7 +397,7 @@ namespace foundry
         texts.SetLanguageSetting(nullptr);
     }
 
-    void Features::SetSpeakerMode(runner::SpeakerMode mode)
+    void Features::SetSpeakerMode(foundry::host::SpeakerMode mode)
     {
         speakerMode = mode;
         if (sound)

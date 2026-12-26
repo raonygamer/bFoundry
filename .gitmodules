@@ -10,3 +10,13 @@
 [submodule "vendor/capstone"]
 	path = vendor/capstone
 	url = https://github.com/capstone-engine/capstone.git
+[submodule "vendor/Vulkan-Headers"]
+	path = vendor/Vulkan-Headers
+	url = https://github.com/KhronosGroup/Vulkan-Headers.git
+[submodule "vendor/SPIRV-Headers"]
+	path = vendor/SPIRV-Headers
+	url = https://github.com/KhronosGroup/SPIRV-Headers.git
+[submodule "vendor/SDL"]
+	path = vendor/SDL
+	url = https://github.com/raonygamer/SDL.git
+	branch = brunner-3.4.16

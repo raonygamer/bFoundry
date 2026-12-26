@@ -1,7 +1,7 @@
 #pragma once
 
 #include <foundry/Export.hpp>
-#include <runner/nv2a/NativeDraw.hpp>
+#include <foundry/host/nv2a/NativeDraw.hpp>
 
 #include <array>
 #include <chrono>
@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace runner
+namespace foundry::host
 {
     class Presentation;
 }
@@ -51,7 +51,7 @@ namespace foundry::interface
     {
     public:
         /// @param output Owner of native images, borrowed until the frame handler is removed.
-        explicit FrameStatistics(runner::Presentation& output) noexcept;
+        explicit FrameStatistics(foundry::host::Presentation& output) noexcept;
         /// Releases the graph image.
         ~FrameStatistics();
         /// Native images have one owner.
@@ -77,13 +77,13 @@ namespace foundry::interface
         /// @param top Plot origin in reference pixels.
         void Plot(GameCanvas& canvas, float scale, float top);
 
-        runner::Presentation& presentation;           ///< Borrowed native drawing service.
-        FrameHistory history;                         ///< Intervals measured on the title thread.
-        FrameHistory::Clock::time_point refresh = {}; ///< Next text refresh.
-        std::array<std::string, 4> rows;              ///< Frame timing, CPU, GPU and thermal readings.
-        float ceiling = 0;                            ///< Graph range in milliseconds.
-        std::array<std::string, 2> labels;            ///< Upper and middle grid values.
-        std::uint32_t white = 0;                      ///< One opaque pixel tinted by the batch vertices.
-        std::vector<runner::nv2a::NativeVertex> bars; ///< Reused triangle list in viewport pixels.
+        foundry::host::Presentation& presentation;           ///< Borrowed native drawing service.
+        FrameHistory history;                                ///< Intervals measured on the title thread.
+        FrameHistory::Clock::time_point refresh = {};        ///< Next text refresh.
+        std::array<std::string, 4> rows;                     ///< Frame timing, CPU, GPU and thermal readings.
+        float ceiling = 0;                                   ///< Graph range in milliseconds.
+        std::array<std::string, 2> labels;                   ///< Upper and middle grid values.
+        std::uint32_t white = 0;                             ///< One opaque pixel tinted by the batch vertices.
+        std::vector<foundry::host::nv2a::NativeVertex> bars; ///< Reused triangle list in viewport pixels.
     };
 }

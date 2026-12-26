@@ -2,9 +2,9 @@
 #include <foundry/mods/ModDiscovery.hpp>
 #include <foundry/mods/ModPreferences.hpp>
 #include <foundry/mods/PackageImport.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
 #include <miniz.h>
 #include <nlohmann/json.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 #include <runner/tests/Suite.hpp>
 
 #include <chrono>
@@ -20,7 +20,7 @@ static int Run()
         return 1;
 
     const std::string uuid = "6a1afe38-933e-4aa2-9efd-1cf263771839";
-    const std::string system(foundry::platform::SharedLibrary::GetSystemName());
+    const std::string system(runner::platform::SharedLibrary::GetSystemName());
     const auto install = [&](const fs::path& folder, const char* version)
     {
         fs::create_directories(folder);

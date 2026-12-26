@@ -10,7 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace runner
+namespace foundry::host
 {
     class Presentation;
 }
@@ -117,7 +117,7 @@ namespace foundry::text
         /// @note Call on the drawing thread using the same presentation service throughout the font's life.
         /// @param display Presentation service that outlives the font.
         /// @return Image identifier or zero on creation failure.
-        std::uint32_t Image(runner::Presentation& display);
+        std::uint32_t Image(foundry::host::Presentation& display);
 
     private:
         /// Private native face and its backing file data.
@@ -185,7 +185,7 @@ namespace foundry::text
         std::uint32_t generation = 0;     ///< Counter invalidating quads after image recycling.
         /// Presentation image identifier, zero until created.
         std::uint32_t image = 0;
-        runner::Presentation* presentation = nullptr; ///< Borrowed owner of the native image.
-        std::uint32_t imageExtent = 0;                ///< Side length of the last created native image.
+        foundry::host::Presentation* presentation = nullptr; ///< Borrowed owner of the native image.
+        std::uint32_t imageExtent = 0;                       ///< Side length of the last created native image.
     };
 }

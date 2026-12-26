@@ -1,7 +1,7 @@
 #include <foundry/mods/Manifest.hpp>
 #include <runner/ModLibrary.hpp>
 
-#include <foundry/platform/SharedLibrary.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -270,7 +270,7 @@ namespace foundry::mods
 
     std::optional<std::string> Manifest::GetExecutable() const
     {
-        const auto system = platform::SharedLibrary::GetSystemName();
+        const auto system = runner::platform::SharedLibrary::GetSystemName();
         auto found = Executables.find(std::string(system));
         if ((system == "android" || system == "linux-aarch64") && found == Executables.end())
         {

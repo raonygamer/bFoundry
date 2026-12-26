@@ -1,6 +1,6 @@
 #include <foundry/mods/ModDiscovery.hpp>
 
-#include <foundry/platform/SharedLibrary.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <foundry/Logger.hpp>
 
@@ -57,7 +57,7 @@ namespace foundry::mods
                 const std::optional<std::string> executable = manifest->GetExecutable();
                 if (!executable)
                 {
-                    Logger::Warn("mods: {} {} skipped: no {} build", manifest->Name, manifest->VersionText, platform::SharedLibrary::GetSystemName());
+                    Logger::Warn("mods: {} {} skipped: no {} build", manifest->Name, manifest->VersionText, runner::platform::SharedLibrary::GetSystemName());
                     continue;
                 }
                 InstalledMod mod = { std::move(*manifest), folder, folder / *executable, bundled };

@@ -2,7 +2,7 @@
 
 #include <foundry/input/dualsense/DualSense.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 namespace foundry::input
 {
@@ -16,7 +16,7 @@ namespace foundry::input
         return report;
     }
 
-    void TriggerMotor::Release(runner::Input& input)
+    void TriggerMotor::Release(foundry::host::Input& input)
     {
         if (device != 0)
         {
@@ -48,7 +48,7 @@ namespace foundry::input
         }
     }
 
-    void TriggerMotor::Update(runner::Input& input, std::uint32_t dualSense, bool effects, std::string_view layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, TriggerGauges& gauges)
+    void TriggerMotor::Update(foundry::host::Input& input, std::uint32_t dualSense, bool effects, std::string_view layout, const TriggerProfile& profile, std::uint64_t sequence, std::uint32_t duration, std::uint64_t now, TriggerGauges& gauges)
     {
         if (device != dualSense)
         {

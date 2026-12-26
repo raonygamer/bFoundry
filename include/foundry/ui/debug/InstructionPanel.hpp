@@ -2,13 +2,13 @@
 
 #include <bjit/guest/Machine.hpp>
 #include <foundry/Export.hpp>
+#include <foundry/host/platform/Window.hpp>
+#include <foundry/host/render/Renderer.hpp>
 #include <foundry/ui/debug/FunctionBrowser.hpp>
 #include <foundry/ui/debug/PerformanceView.hpp>
 #include <foundry/ui/debug/WindowPlacement.hpp>
 #include <foundry/ui/scene/DirectCanvas.hpp>
 #include <foundry/ui/scene/Painter.hpp>
-#include <runner/platform/Window.hpp>
-#include <runner/render/Renderer.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -24,7 +24,7 @@ namespace foundry::ui::debug
         /// @param hostWindow Main window serving independent key and pointer events.
         /// @param output Renderer accepting host frames.
         /// @param nativeFont Separate host-thread font, never borrowed by a game scene.
-        InstructionPanel(bjit::guest::Machine& cpu, runner::platform::Window& hostWindow, runner::render::Renderer& output, std::unique_ptr<text::NativeFont> nativeFont);
+        InstructionPanel(bjit::guest::Machine& cpu, foundry::host::platform::Window& hostWindow, foundry::host::render::Renderer& output, std::unique_ptr<text::NativeFont> nativeFont);
         /// Withdraws the event handler and any current picture after the event loop ends.
         ~InstructionPanel();
         InstructionPanel(const InstructionPanel&) = delete;
@@ -67,7 +67,7 @@ namespace foundry::ui::debug
 
         /// @param event Main-thread refresh or input.
         /// @return Whether to consume the event before game input.
-        bool Handle(const runner::platform::PanelEvent& event);
+        bool Handle(const foundry::host::platform::PanelEvent& event);
         /// @param key USB keyboard usage.
         /// @param shift Whether Shift is held.
         /// @return Whether this is a debugger command.
@@ -158,8 +158,8 @@ namespace foundry::ui::debug
         std::optional<std::size_t> selectedBlock;              ///< Entry chosen from the snapshot.
         bjit::guest::Machine& machine;                         ///< Instruction decoder and code metadata.
         bjit::guest::Debugger& debugger;                       ///< Machine-owned execution controller.
-        runner::platform::Window& window;                      ///< Main-thread event source.
-        runner::render::Renderer& renderer;                    ///< Independent presentation stream.
+        foundry::host::platform::Window& window;               ///< Main-thread event source.
+        foundry::host::render::Renderer& renderer;             ///< Independent presentation stream.
         std::unique_ptr<text::NativeFont> font;                ///< Host-only typeface.
         scene::DirectCanvas canvas;                            ///< Atlas and tessellation storage.
         scene::DrawList list;                                  ///< Reused commands in logical units.

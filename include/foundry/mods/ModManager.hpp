@@ -8,7 +8,7 @@
 #include <foundry/mods/Manifest.hpp>
 #include <foundry/mods/ModDiscovery.hpp>
 #include <foundry/mods/ModPreferences.hpp>
-#include <foundry/platform/SharedLibrary.hpp>
+#include <runner/platform/SharedLibrary.hpp>
 
 #include <foundry/Mod.hpp>
 
@@ -62,11 +62,11 @@ namespace foundry::mods
     public:
         /// Prepares discovery and the shared services for mod contexts.
         ///
-        /// @param runnerContext Host context kept alive through shutdown.
+        /// @param session Host context kept alive through shutdown.
         /// @param modsFolder Folder containing installed packages and preferences.
         /// @param ownManifest Runtime identity and version used by dependencies.
         /// @param symbolTable Game symbol registry borrowed by mods through shutdown.
-        ModManager(runner::Context& runnerContext, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable);
+        ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable);
         /// Joins pending unloads, then stops mods and removes their hooks in reverse startup order.
         ~ModManager();
         /// Keeps running modules and unload workers with one manager.
@@ -169,7 +169,7 @@ namespace foundry::mods
         {
             InstalledMod Package; ///< Installation whose code is running, even after a new version is imported.
             /// A reloadable mod's, for it to be closed as it stops.
-            std::optional<platform::SharedLibrary> Library;
+            std::optional<runner::platform::SharedLibrary> Library;
             std::unique_ptr<hooks::OwnedHookGroup> Hooks; ///< Registrations withdrawn after Stop.
             std::unique_ptr<ModContext> Context;          ///< Services passed by reference to the module at startup.
             const ModModule* Module = nullptr;            ///< Borrowed entry points valid while the library stays loaded.
@@ -236,7 +236,7 @@ namespace foundry::mods
         /// @return Dependent's display name or an empty string.
         std::string Blocker(const std::string& uuid, const LoadPlan& plan) const;
 
-        runner::Context& runner;    ///< Host services shared with running mods.
+        host::Context& hostContext; ///< Host services shared with running mods.
         std::filesystem::path mods; ///< Installation and preferences root.
         Manifest runtime;           ///< Metadata of the runtime itself.
         GSymbolTable& symbols;      ///< Game symbol registry shared by mod contexts.

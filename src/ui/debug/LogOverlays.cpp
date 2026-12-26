@@ -12,7 +12,7 @@
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 #include <runner/LogFeed.hpp>
 
 #include <algorithm>
@@ -492,7 +492,7 @@ namespace foundry::ui::debug
         };
     }
 
-    LogOverlays::LogOverlays(FrameEnd& frameEnd, scene::SceneManager& sceneManager, runner::LogFeed* logFeed, runner::Input* hostInput, text::NativeFont* nativeFont) :
+    LogOverlays::LogOverlays(FrameEnd& frameEnd, scene::SceneManager& sceneManager, runner::LogFeed* logFeed, foundry::host::Input* hostInput, text::NativeFont* nativeFont) :
         scenes(sceneManager),
         feed(logFeed),
         input(hostInput),
@@ -538,14 +538,14 @@ namespace foundry::ui::debug
         // comes once the toasts show, to be their first.
         if (!std::exchange(started, true))
         {
-            const bool mismatched = foundry::GetRunner().DebugBuild != DebugBuild;
+            const bool mismatched = foundry::GetRunner().Startup.DebugBuild != DebugBuild;
             if (ToastsAtStart || mismatched)
             {
                 toasts.Shown = &scenes.Push<ToastScene>(*feed, font);
             }
             if (mismatched)
             {
-                Logger::Warn("runtime: {} build loaded by {} bRunner", BuildName(DebugBuild), BuildName(foundry::GetRunner().DebugBuild));
+                Logger::Warn("runtime: {} build loaded by {} bRunner", BuildName(DebugBuild), BuildName(foundry::GetRunner().Startup.DebugBuild));
             }
         }
         if (!input)

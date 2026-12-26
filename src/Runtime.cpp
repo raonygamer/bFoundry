@@ -37,7 +37,7 @@
 #include <bjit/guest/Machine.hpp>
 #include <bjit/hook/Manager.hpp>
 
-#include <runner/Presentation.hpp>
+#include <foundry/host/Presentation.hpp>
 
 #include <functional>
 #include <memory>
@@ -51,44 +51,54 @@ namespace foundry
         Runtime* Current = nullptr; ///< Runtime published before mods start, valid through their Stop callbacks.
     }
 
+    Runtime::Publication::Publication(Runtime& runtime) noexcept
+    {
+        Current = &runtime;
+    }
+
+    Runtime::Publication::~Publication()
+    {
+        Current = nullptr;
+    }
+
     Runtime& GetRuntime() noexcept
     {
         return *Current;
     }
 
-    Runtime::Runtime(runner::Context& runner, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest) :
-        symbols(*runner.Machine),
-        fixes(*runner.Machine, runner.Options.ConsoleTiming),
-        frontEnd(*runner.Machine),
-        frameEnd(*runner.Machine),
-        texts(*runner.Machine, runner.Disc, own),
+    Runtime::Runtime(host::Context& session, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest) :
+        symbols(*session.Runner.Machine),
+        fixes(*session.Runner.Machine, session.Options.ConsoleTiming),
+        frontEnd(*session.Runner.Machine),
+        frameEnd(*session.Runner.Machine),
+        texts(*session.Runner.Machine, session.Runner.Disc, own),
         options(&events),
-        features(*runner.Machine, runner.Presentation, runner.Sound, runner.Input, frontEnd, frameEnd, fixes.GetFilms(), texts, modsFolder / "data" / manifest.ID / "settings.json", own / "assets", options),
-        scenes(frameEnd, &features.GetInterface().GetCanvas(), runner.Presentation, runner.Input, features.GetControls()),
-        pages(*runner.Machine, frontEnd, frameEnd, scenes, events),
-        missionTools(std::make_unique<debug::MissionTools>(*runner.Machine, frameEnd, runner.Input, features.GetControls(), [this]
+        features(*session.Runner.Machine, session.Presentation, session.Sound, session.Input, frontEnd, frameEnd, fixes.GetFilms(), texts, modsFolder / "data" / manifest.ID / "settings.json", own / "assets", options),
+        scenes(frameEnd, &features.GetInterface().GetCanvas(), session.Presentation, session.Input, features.GetControls()),
+        pages(*session.Runner.Machine, frontEnd, frameEnd, scenes, events),
+        missionTools(std::make_unique<debug::MissionTools>(*session.Runner.Machine, frameEnd, session.Input, features.GetControls(), [this]
     {
         return scenes.CapturesInput();
     })),
-        performance(std::make_unique<debug::Performance>(*runner.Machine)),
-        debug(std::make_unique<ui::debug::DebugOverlay>(frameEnd, scenes, pages, *missionTools, runner.Input, features.GetDeveloperFont())),
-        logs(std::make_unique<ui::debug::LogOverlays>(frameEnd, scenes, runner.Logs, runner.Input, features.GetDeveloperFont())),
-        mods(runner, modsFolder, std::move(manifest), symbols),
-        gameplay(*runner.Machine, mods),
-        imports(mods, runner.Window)
+        performance(std::make_unique<debug::Performance>(*session.Runner.Machine)),
+        debug(std::make_unique<ui::debug::DebugOverlay>(frameEnd, scenes, pages, *missionTools, session.Input, features.GetDeveloperFont())),
+        logs(std::make_unique<ui::debug::LogOverlays>(frameEnd, scenes, session.Runner.Logs, session.Input, features.GetDeveloperFont())),
+        publication(*this),
+        mods(session, modsFolder, std::move(manifest), symbols),
+        gameplay(*session.Runner.Machine, mods),
+        imports(mods, session.Window)
     {
         imports.SetAssets(own / "assets");
-        if (runner.Window && runner.Renderer && runner.Options.GPUThreads == 2 && runner.Machine->GetDebugger())
+        if (session.Window && session.Renderer && session.Options.GPUThreads == 2 && session.Runner.Machine->GetDebugger())
         {
             if (auto face = text::NativeFont::Load(own / "assets" / "fonts" / "JetBrainsMono-Regular.ttf"))
             {
-                inspector = std::make_unique<ui::debug::InstructionPanel>(*runner.Machine, *runner.Window, *runner.Renderer, std::move(face));
+                inspector = std::make_unique<ui::debug::InstructionPanel>(*session.Runner.Machine, *session.Window, *session.Renderer, std::move(face));
             }
         }
-        Current = this;
-        if (runner.Options.TranslationRules)
+        if (session.Options.TranslationRules)
         {
-            translation.emplace(*runner.Machine);
+            translation.emplace(*session.Runner.Machine);
         }
         features.GetInterface().SetMenusHidden([this]
         {
@@ -117,7 +127,7 @@ namespace foundry
         pages.Replace(std::string(ui::screens::PressStartScene::Movie), &ui::screens::PressStartScene::Make);
         // The title menus' QUIT asks the native confirmation, whose YES ends the run.
         auto confirmations = std::make_shared<ui::screens::Confirmations>();
-        const std::function<void()> exit = [presentation = runner.Presentation]
+        const std::function<void()> exit = [presentation = session.Presentation]
         {
             if (presentation)
             {
@@ -160,14 +170,14 @@ namespace foundry
         const std::shared_ptr<ui::options::OptionPage> modsPage = options.Page(ui::options::pages::Mods.ID, std::string(ui::options::pages::Mods.Title), ui::options::pages::Mods.Order);
         modsPage->Persistent = true;
         // Mods have placed none yet: every hook so far is the runtime's.
-        Logger::Info("hooks: {} placed", runner.Machine->GetHookManager().GetHooks().size());
+        Logger::Info("hooks: {} placed", session.Runner.Machine->GetHookManager().GetHooks().size());
         mods.Start(own);
         ui::options::OptionCatalogBuilding building(options);
         events.Publish(building);
         options.Refresh();
-        if (runner.Options.DebugHTTP)
+        if (session.Options.DebugHTTP)
         {
-            server = std::make_unique<debug::http::Server>(*this, runner.Options.DebugHTTP, runner.Options.DebugWrite);
+            server = std::make_unique<debug::http::Server>(*this, session.Options.DebugHTTP, session.Options.DebugWrite);
         }
     }
 

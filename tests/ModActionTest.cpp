@@ -33,7 +33,7 @@ static int Run()
     {
         ModAction action(settings, "example", "peek", defaults);
         Check(ModAction::GetBindings().size() == 1 && ModAction::GetKey(0) == defaults.Key, "action appears with defaults");
-        runner::ControllerPad report = {};
+        foundry::host::ControllerPad report = {};
         report.Buttons = 4;
         action.SetActive(false);
         ModAction::Filter(nullptr, report, true);

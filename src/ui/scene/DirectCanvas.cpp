@@ -23,7 +23,7 @@ namespace foundry::ui::scene
     {
     }
 
-    std::shared_ptr<const runner::render::DirectFrame> DirectCanvas::Build(const DrawList& list, runner::render::Extent pixels, float scale)
+    std::shared_ptr<const foundry::host::render::DirectFrame> DirectCanvas::Build(const DrawList& list, foundry::host::render::Extent pixels, float scale)
     {
         if (!pixels.Width || !pixels.Height || !(scale > 0.f))
         {
@@ -47,7 +47,7 @@ namespace foundry::ui::scene
             {
                 return {};
             }
-            auto snapshot = std::make_shared<runner::render::DirectImage>();
+            auto snapshot = std::make_shared<foundry::host::render::DirectImage>();
             snapshot->Size = { font.GetExtent(), font.GetExtent() };
             snapshot->Texels.assign(bytes.begin(), bytes.end());
             // The one-pixel padding above and left of the first glyph supplies solid coverage.
@@ -63,7 +63,7 @@ namespace foundry::ui::scene
             vertex.U *= uv;
             vertex.V *= uv;
         }
-        return std::make_shared<runner::render::DirectFrame>(std::move(frame));
+        return std::make_shared<foundry::host::render::DirectFrame>(std::move(frame));
     }
 
     void DirectCanvas::Vertex(Point position, Point uv)

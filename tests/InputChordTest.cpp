@@ -12,8 +12,8 @@ namespace
 {
     using namespace foundry::input;
     using namespace std::chrono_literals;
-    using Pad = runner::ControllerPad;
-    using Event = runner::ControllerEvent;
+    using Pad = foundry::host::ControllerPad;
+    using Event = foundry::host::ControllerEvent;
     using Kind = Event::Kind;
 
     /// @param valid Result of the check.
@@ -28,7 +28,7 @@ namespace
     }
 
     /// Keyboard state consumed through the same service as the game.
-    class Source final : public runner::Input
+    class Source final : public foundry::host::Input
     {
     public:
         KeyMask Down;
@@ -39,12 +39,12 @@ namespace
             return true;
         }
 
-        bool IsKeyHeld(runner::KeyPosition key) const noexcept override
+        bool IsKeyHeld(foundry::host::KeyPosition key) const noexcept override
         {
             return Down[key];
         }
 
-        char32_t KeyCharacter(runner::KeyPosition) const noexcept override
+        char32_t KeyCharacter(foundry::host::KeyPosition) const noexcept override
         {
             return 0;
         }
@@ -54,7 +54,7 @@ namespace
             return Mouse;
         }
 
-        runner::MouseMotion TakeMouseMotion() noexcept override
+        foundry::host::MouseMotion TakeMouseMotion() noexcept override
         {
             return {};
         }
@@ -86,11 +86,11 @@ namespace
             return {};
         }
 
-        void SetControllerFilter(runner::ControllerFilter*) noexcept override
+        void SetControllerFilter(foundry::host::ControllerFilter*) noexcept override
         {
         }
 
-        runner::ControllerInfo Controller(std::uint32_t) const noexcept override
+        foundry::host::ControllerInfo Controller(std::uint32_t) const noexcept override
         {
             return {};
         }

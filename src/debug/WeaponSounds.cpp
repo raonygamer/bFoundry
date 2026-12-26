@@ -6,8 +6,8 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/ResourceKey.hpp>
+#include <foundry/host/dsound/DirectSound.hpp>
 #include <runner/Disc.hpp>
-#include <runner/dsound/DirectSound.hpp>
 
 #include <algorithm>
 #include <cstring>
@@ -150,7 +150,7 @@ namespace foundry::debug
 
     bool WeaponSounds::Install(HookGroup& hooks)
     {
-        if (!GunSoundTable::Find || !SoundDictionary::Search || !Wave::Create || !GetRunner().DirectSound)
+        if (!GunSoundTable::Find || !SoundDictionary::Search || !Wave::Create || !GetHost().DirectSound)
         {
             Logger::Warn("equipment: gun sounds unsupported");
             return false;
@@ -323,7 +323,7 @@ namespace foundry::debug
             }
             // The wave driver addresses this relative to the shared buffer. DirectSound
             // must know which additional sample ranges the driver may select.
-            const GPointer<void> memory(GetRunner().DirectSound->AllocateSampleBank(source->Size));
+            const GPointer<void> memory(GetHost().DirectSound->AllocateSampleBank(source->Size));
             const GPointer<WaveFormat> format = GAllocator::Allocate<WaveFormat>();
             const GPointer<Wave> wave = GAllocator::Allocate<Wave>();
             const GPointer<SoundSample> sample = GAllocator::Allocate<SoundSample>();

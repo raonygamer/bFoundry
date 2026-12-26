@@ -5,7 +5,7 @@
 
 namespace foundry::input
 {
-    bool ActiveDevice::Observe(const runner::ControllerPad& pad, const runner::ControllerPad& previous) noexcept
+    bool ActiveDevice::Observe(const foundry::host::ControllerPad& pad, const foundry::host::ControllerPad& previous) noexcept
     {
         if ((pad.Buttons & ~previous.Buttons) != 0)
         {
@@ -18,7 +18,7 @@ namespace foundry::input
                 return Select(false);
             }
         }
-        for (const auto axis : { &runner::ControllerPad::LeftX, &runner::ControllerPad::LeftY, &runner::ControllerPad::RightX, &runner::ControllerPad::RightY })
+        for (const auto axis : { &foundry::host::ControllerPad::LeftX, &foundry::host::ControllerPad::LeftY, &foundry::host::ControllerPad::RightX, &foundry::host::ControllerPad::RightY })
         {
             constexpr int Threshold = 16000;
             if ((pad.*axis > Threshold && previous.*axis <= Threshold) || (pad.*axis < -Threshold && previous.*axis >= -Threshold))
@@ -29,9 +29,9 @@ namespace foundry::input
         return false;
     }
 
-    bool ActiveDevice::Gamepad(const runner::ControllerEvent& event)
+    bool ActiveDevice::Gamepad(const foundry::host::ControllerEvent& event)
     {
-        using Kind = runner::ControllerEvent::Kind;
+        using Kind = foundry::host::ControllerEvent::Kind;
         switch (event.Type)
         {
         case Kind::ButtonDown:

@@ -5,7 +5,7 @@
 
 #include <foundry/ui/scene/Scene.hpp>
 
-namespace runner
+namespace foundry::host
 {
     class Input;
 }
@@ -54,7 +54,7 @@ namespace foundry::ui::debug
         /// @param missionTools Runtime services used by the mission tabs.
         /// @param hostInput Keyboard input, null to disable hotkeys.
         /// @param nativeFont Optional borrowed face, null for the game's font.
-        DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& sceneManager, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, runner::Input* hostInput, text::NativeFont* nativeFont);
+        DebugOverlay(FrameEnd& frameEnd, scene::SceneManager& sceneManager, FrontEndPageRegistry& registry, foundry::debug::MissionTools& missionTools, foundry::host::Input* hostInput, text::NativeFont* nativeFont);
         /// Keeps the frame callback bound to one overlay controller.
         DebugOverlay(const DebugOverlay&) = delete;
         /// Prevents replacing the owner of an active overlay.
@@ -73,7 +73,7 @@ namespace foundry::ui::debug
         scene::SceneManager& scenes;         ///< Borrowed stack displaying the debug panel.
         FrontEndPageRegistry& pages;         ///< Page registrations used by the page browser.
         foundry::debug::MissionTools& tools; ///< Borrowed mission controls for the player and AI tabs.
-        runner::Input* input;                ///< Optional keyboard source for F7.
+        foundry::host::Input* input;         ///< Optional keyboard source for F7.
         text::NativeFont* font;              ///< Optional runtime font for the panel.
         /// Borrowed identity checked against the stack because Back can close the scene.
         DebugWorkspace* shown = nullptr;

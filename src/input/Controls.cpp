@@ -2,11 +2,11 @@
 
 #include <foundry/settings/Settings.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 namespace foundry::input
 {
-    Controls::Controls(runner::Input& hostInput, Settings& settings) :
+    Controls::Controls(foundry::host::Input& hostInput, Settings& settings) :
         input(hostInput),
         keys(hostInput, device),
         keyboardSettings(settings),

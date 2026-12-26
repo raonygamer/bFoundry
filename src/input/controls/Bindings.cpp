@@ -125,7 +125,7 @@ namespace foundry::input
         return port < data->Ports.size() ? data->Ports[port].Extra : 0;
     }
 
-    DesktopActions Bindings::Filter(std::uint32_t port, std::uint32_t device, const DesktopKeys* keys, const KeyboardMapping* mapping, runner::ControllerPad& pad, ButtonMask extra, bool enabled) noexcept
+    DesktopActions Bindings::Filter(std::uint32_t port, std::uint32_t device, const DesktopKeys* keys, const KeyboardMapping* mapping, foundry::host::ControllerPad& pad, ButtonMask extra, bool enabled) noexcept
     {
         if (port >= data->Ports.size())
             return {};

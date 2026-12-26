@@ -1,20 +1,31 @@
 #include <foundry/Runner.hpp>
 
+#include "host/Run.hpp"
+
 namespace foundry
 {
     namespace
     {
-        /// The runner SetRunner keeps, or null before the runtime starts.
-        runner::Context* Runner = nullptr;
+        host::Context* Current = nullptr; ///< Published before any title thread starts, cleared after they stop.
+    }
+
+    host::Scope::Scope(host::Context& session) noexcept
+    {
+        Current = &session;
+    }
+
+    host::Scope::~Scope()
+    {
+        Current = nullptr;
     }
 
     runner::Context& GetRunner() noexcept
     {
-        return *Runner;
+        return GetHost().Runner;
     }
 
-    void SetRunner(runner::Context& runner) noexcept
+    host::Context& GetHost() noexcept
     {
-        Runner = &runner;
+        return *Current;
     }
 }

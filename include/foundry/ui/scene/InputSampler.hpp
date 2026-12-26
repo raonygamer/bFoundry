@@ -8,7 +8,7 @@
 #include <bitset>
 #include <optional>
 
-namespace runner
+namespace foundry::host
 {
     class Input;
 }
@@ -29,7 +29,7 @@ namespace foundry::ui::scene
         ///
         /// @param hostInput Keyboard, pointer and text source, null to omit them.
         /// @param playerControls Active controller, wheel and device state, null to omit them.
-        InputSampler(runner::Input* hostInput, input::Controls* playerControls) noexcept :
+        InputSampler(foundry::host::Input* hostInput, input::Controls* playerControls) noexcept :
             input(hostInput),
             controls(playerControls)
         {
@@ -63,9 +63,9 @@ namespace foundry::ui::scene
         /// @return Held state by menu command.
         std::array<bool, SceneInput::ActionCount> GetActionsHeld() const;
 
-        runner::Input* input;      ///< Optional borrowed host input.
-        input::Controls* controls; ///< Optional borrowed player and device state.
-        bool fresh = true;         ///< Whether the next sample establishes a transition baseline.
+        foundry::host::Input* input; ///< Optional borrowed host input.
+        input::Controls* controls;   ///< Optional borrowed player and device state.
+        bool fresh = true;           ///< Whether the next sample establishes a transition baseline.
         /// Last action levels for detecting new presses.
         std::array<bool, SceneInput::ActionCount> held = {};
         /// Seconds until each held action repeats.

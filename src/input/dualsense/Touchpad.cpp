@@ -59,18 +59,18 @@ namespace foundry::input
         stroke = pulse;
     }
 
-    void Touchpad::Receive(const runner::ControllerEvent& event, Time now) noexcept
+    void Touchpad::Receive(const foundry::host::ControllerEvent& event, Time now) noexcept
     {
-        using Kind = runner::ControllerEvent::Kind;
+        using Kind = foundry::host::ControllerEvent::Kind;
         if (event.Type == Kind::ExtraButton)
         {
-            if (event.Value < 0 || event.Value > runner::ControllerEvent::LeftPaddle2)
+            if (event.Value < 0 || event.Value > foundry::host::ControllerEvent::LeftPaddle2)
                 return;
             const auto bit = ButtonBit(static_cast<int>(PadInput::Click) + event.Value);
             if (event.Down)
             {
                 buttons |= bit;
-                if (event.Value == runner::ControllerEvent::Touchpad)
+                if (event.Value == foundry::host::ControllerEvent::Touchpad)
                     Cancel();
             }
             else

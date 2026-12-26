@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.1.373 LANGUAGES C CXX)
+project(bFoundry VERSION 1.2.0 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -102,7 +102,7 @@ foreach(font IN ITEMS JetBrainsMono-Regular.ttf JetBrainsMono-OFL.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/fonts/${font}" "${FOUNDRY_PACKAGE_DIR}/assets/fonts/${font}" COPYONLY)
 endforeach()
 # The licences of the libraries built into the runtime.
-foreach(licence IN ITEMS "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "miniz/LICENSE:miniz-LICENSE.txt")
+foreach(licence IN ITEMS "SDL/LICENSE.txt:SDL.txt" "Vulkan-Headers/LICENSES/Apache-2.0.txt:Vulkan-Headers.txt" "SPIRV-Headers/LICENSE:SPIRV-Headers.txt" "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "miniz/LICENSE:miniz-LICENSE.txt")
     string(REPLACE ":" ";" parts "${licence}")
     list(GET parts 0 source)
     list(GET parts 1 name)
@@ -259,7 +259,6 @@ add_library(bFoundry SHARED
     src/mods/VersionRange.cpp
     src/mods/CachePresets.cpp
     src/mods/ZIPReader.cpp
-    src/platform/SharedLibrary.cpp
     src/settings/Settings.cpp
     src/symbols/GSymbolTable.cpp
     src/text/CoverageRaster.cpp
@@ -391,7 +390,7 @@ if(WIN32)
 else()
     set(FOUNDRY_PLATFORM posix)
 endif()
-target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/LocalSocket.cpp src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SharedLibrary.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
+target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/LocalSocket.cpp src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
 if(ANDROID)
     target_sources(bFoundry PRIVATE src/platform/android/HardwareSample.cpp src/platform/android/HTTPS.cpp)
     target_link_libraries(bFoundry PRIVATE android)
@@ -424,6 +423,7 @@ if(BJIT_HOST_ARCHITECTURE STREQUAL "aarch64")
     configure_file(vendor/capstone/LICENSE_LLVM.TXT "${FOUNDRY_PACKAGE_DIR}/licences/Capstone-LLVM.txt" COPYONLY)
 endif()
 target_compile_definitions(bFoundry PRIVATE FOUNDRY_BUILDING)
+include(cmake/Host.cmake)
 
 # What mods build against: the mod ABI, with the runtime's, bRunner's and bJIT's libraries.
 add_library(bFoundrySDK INTERFACE)
@@ -477,6 +477,7 @@ endif()
 
 if(BRUNNER_BUILD_TESTS)
     enable_testing()
+    include(cmake/HostTests.cmake)
     brunner_add_test(foundry-volume-mixer tests/VolumeMixerTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-frame-history tests/FrameHistoryTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-disassembly tests/DisassemblyTest.cpp LIBRARIES bFoundry::SDK)
@@ -501,3 +502,8 @@ target_compile_definitions(bUnit PRIVATE FOUNDRY_BUILDING)
 # Offline experiments use exactly the same constraint and integration implementations as the runtime.
 add_executable(bPhysics EXCLUDE_FROM_ALL tools/PhysicsTool.cpp)
 target_link_libraries(bPhysics PRIVATE bFoundry::SDK)
+
+# The platform launcher and its resources belong to this runtime.
+if(ANDROID AND BRUNNER_BUILD_RUNTIME)
+    include(cmake/android/Android.cmake)
+endif()

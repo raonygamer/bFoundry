@@ -6,7 +6,7 @@
 
 #include <foundry/GPointer.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <array>
 #include <cstdint>
@@ -72,7 +72,7 @@ namespace foundry::interface
         {
             bool Keyboard = false; ///< Whether prompts should use desktop key bindings.
             /// Controller layout whose artwork was selected.
-            runner::ControllerFamily Family = runner::ControllerFamily::Generic;
+            foundry::host::ControllerFamily Family = foundry::host::ControllerFamily::Generic;
             std::uint64_t Revision = 0; ///< Last observed version of this device’s mapping.
             input::GamepadLayout Pad;   ///< Physical mapping used for controller prompts.
 

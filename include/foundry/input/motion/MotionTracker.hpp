@@ -2,7 +2,7 @@
 
 #include <foundry/Export.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 #include <array>
 #include <cstdint>
@@ -45,7 +45,7 @@ namespace foundry::input
             AimOnly ///< Only while the player aims down the sight.
         };
 
-        /// One of runner::ControllerEvent's extra buttons, or none.
+        /// One of foundry::host::ControllerEvent's extra buttons, or none.
         static constexpr std::int32_t NoButton = -1;
 
         bool Enabled = false;         ///< Whether the gyro turns the view at all.
@@ -60,9 +60,9 @@ namespace foundry::input
         /// The degrees the view turns for each degree the controller turns.
         float Sensitivity = 2.f;
         Axis Rotation = Axis::Yaw; ///< Which of the controller's turns turns the view across.
-        /// The runner::ControllerEvent::Extra button that ButtonMode acts on, or NoButton.
+        /// The foundry::host::ControllerEvent::Extra button that ButtonMode acts on, or NoButton.
         std::int32_t Button = NoButton;
-        /// The runner::ControllerEvent::Extra button that levels the view's pitch, or NoButton.
+        /// The foundry::host::ControllerEvent::Extra button that levels the view's pitch, or NoButton.
         std::int32_t Recenter = NoButton;
         Mode ButtonMode = Mode::OffWhileHeld; ///< What Button does.
     };
@@ -84,7 +84,7 @@ namespace foundry::input
         /// other are ignored until it disconnects. A reading more than 50 ms after the one
         /// before it from the same sensor counts as no time passing.
         ///
-        /// @param controller The controller's device, as runner::ControllerEvent numbers it.
+        /// @param controller The controller's device, as foundry::host::ControllerEvent numbers it.
         /// @param gyroscope Whether @p value is the gyroscope's reading; otherwise it is the
         ///        accelerometer's.
         /// @param value The gyroscope's turn in radians a second, or the accelerometer's
@@ -96,7 +96,7 @@ namespace foundry::input
         /// gyro and recentre buttons.
         ///
         /// @param controller The controller's device; other controllers' buttons are ignored.
-        /// @param extra The button, a runner::ControllerEvent::Extra.
+        /// @param extra The button, a foundry::host::ControllerEvent::Extra.
         /// @param down Whether it went down.
         void Button(std::uint32_t controller, std::int32_t extra, bool down);
         /// Forgets everything gathered, its drift included, if @p controller is the one tracked,

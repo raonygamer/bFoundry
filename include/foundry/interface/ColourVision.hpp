@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace runner
+namespace foundry::host
 {
     class Presentation;
 }
@@ -39,7 +39,7 @@ namespace foundry::interface
         /// Starts with colour correction disabled.
         ///
         /// @param display Borrowed presentation target, null for a run without output.
-        explicit ColourVision(runner::Presentation* display) noexcept :
+        explicit ColourVision(foundry::host::Presentation* display) noexcept :
             presentation(display)
         {
         }
@@ -64,7 +64,7 @@ namespace foundry::interface
         /// @return Row-major coefficients, or no matrix for Off and out-of-range modes.
         static std::optional<std::array<float, 9>> Matrix(Mode mode);
 
-        runner::Presentation* presentation; ///< Borrowed output receiving matrix changes, possibly null.
-        Mode mode = Off;                    ///< Last selection retained by the interface.
+        foundry::host::Presentation* presentation; ///< Borrowed output receiving matrix changes, possibly null.
+        Mode mode = Off;                           ///< Last selection retained by the interface.
     };
 }

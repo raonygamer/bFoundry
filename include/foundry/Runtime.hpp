@@ -18,7 +18,7 @@
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <foundry/ui/scene/SceneManager.hpp>
 
-#include <runner/Context.hpp>
+#include <foundry/host/Context.hpp>
 
 #include <filesystem>
 #include <memory>
@@ -54,11 +54,11 @@ namespace foundry
     public:
         /// Creates the runtime and starts the enabled mods in dependency order.
         ///
-        /// @param runner Context kept alive by bRunner through shutdown.
+        /// @param session Platform and title services kept alive through shutdown.
         /// @param modsFolder Directory containing the installed mod packages.
         /// @param own Root of the runtime package.
         /// @param manifest Runtime package manifest used to resolve dependencies and data paths.
-        Runtime(runner::Context& runner, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest);
+        Runtime(host::Context& session, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest);
         /// Stops the mods after title execution, before removing feature and fix hooks.
         ~Runtime();
         /// Keeps a single owner of the running title's services.
@@ -206,7 +206,7 @@ namespace foundry
         /// Symbol registry initialized before any service calls or hooks title code.
         GSymbolTable symbols;
         fixes::GameFixes fixes; ///< Compatibility adjustments for running the console title on the host.
-        /// Translation rules omitted when disabled for comparison in the runner.
+        /// Translation rules omitted when disabled for comparison in the session.
         std::optional<translation::TranslationRules> translation;
         /// Front-end update dispatcher kept alive until its clients are gone.
         ui::FrontEndUpdate frontEnd;
@@ -229,7 +229,18 @@ namespace foundry
         std::unique_ptr<ui::debug::DebugOverlay> debug;
         /// F8 and F9 overlays removed before the other screens.
         std::unique_ptr<ui::debug::LogOverlays> logs;
-        mods::ModManager mods; ///< Mod lifetimes ending before the services their callbacks use.
+
+        /// Keeps GetRuntime available until the last mod has stopped, even on startup failure.
+        struct Publication
+        {
+            /// @param runtime Session whose services are ready for mod callbacks.
+            explicit Publication(Runtime& runtime) noexcept;
+            /// Clears the reference once no more callbacks are possible.
+            ~Publication();
+        };
+
+        Publication publication; ///< Runtime reference shared with active mods.
+        mods::ModManager mods;   ///< Mod lifetimes ending before the services their callbacks use.
         /// Starts and stops affected mods on gameplay transitions, detached before mod shutdown.
         mods::GameplayWatch gameplay;
         mods::ModImports imports;                               ///< Package picker and staging work completed before the manager is destroyed.

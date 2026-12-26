@@ -3,7 +3,7 @@
 #include <foundry/input/controls/Chord.hpp>
 #include <foundry/input/controls/GamepadLayout.hpp>
 
-#include <runner/Input.hpp>
+#include <foundry/host/Input.hpp>
 
 namespace foundry::input
 {
@@ -124,7 +124,7 @@ namespace foundry::input
         /// @param now Current monotonic time.
         /// @param shortcuts Optional extra bindings for single gestures.
         /// @return Desktop actions to merge with the pad.
-        DesktopActions Filter(const DesktopKeys* keys, const KeyboardMapping* mapping, runner::ControllerPad& pad, const ButtonMap* bindings, ButtonMask extra, bool mods, std::chrono::steady_clock::time_point now, const GestureBindings* shortcuts = nullptr) noexcept;
+        DesktopActions Filter(const DesktopKeys* keys, const KeyboardMapping* mapping, foundry::host::ControllerPad& pad, const ButtonMap* bindings, ButtonMask extra, bool mods, std::chrono::steady_clock::time_point now, const GestureBindings* shortcuts = nullptr) noexcept;
 
         /// @param mapping Desktop layout.
         /// @param playing Whether wheel input is available.
@@ -136,7 +136,7 @@ namespace foundry::input
         /// @param pad Physical controller.
         /// @param threshold Minimum analog pressure.
         /// @return Pressed physical buttons in GamepadLayout order.
-        static ButtonMask Pressed(const runner::ControllerPad& pad, std::uint8_t threshold) noexcept;
+        static ButtonMask Pressed(const foundry::host::ControllerPad& pad, std::uint8_t threshold) noexcept;
 
     private:
         ChordGate<KeyMask> desktop;   ///< Keyboard and mouse release state.

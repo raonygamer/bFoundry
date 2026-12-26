@@ -2,9 +2,9 @@
 
 #include <foundry/Export.hpp>
 
-#include <runner/nv2a/TargetResampling.hpp>
+#include <foundry/host/nv2a/TargetResampling.hpp>
 
-namespace runner
+namespace foundry::host
 {
     class Presentation;
 }
@@ -20,7 +20,7 @@ namespace foundry::display
         /// Installs the target sampling selector.
         ///
         /// @param presenter Presentation service kept alive through destruction.
-        explicit PostProcessSampling(runner::Presentation& presenter) noexcept;
+        explicit PostProcessSampling(foundry::host::Presentation& presenter) noexcept;
         /// Removes the sampling selector.
         ~PostProcessSampling();
         /// Reserves ownership of the selector for one installation.
@@ -35,9 +35,9 @@ namespace foundry::display
         /// @param read Source, destination and scene dimensions with active scale.
         /// @param kernel Filter to fill when this pass requires resampling.
         /// @return False with @p kernel untouched for other reads or scales at most 1.01.
-        static bool Select(const runner::nv2a::TargetRead& read, runner::nv2a::ResampleKernel& kernel) noexcept;
+        static bool Select(const foundry::host::nv2a::TargetRead& read, foundry::host::nv2a::ResampleKernel& kernel) noexcept;
 
     private:
-        runner::Presentation& presentation; ///< Service holding the selector for this object's lifetime.
+        foundry::host::Presentation& presentation; ///< Service holding the selector for this object's lifetime.
     };
 }

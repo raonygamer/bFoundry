@@ -4,7 +4,7 @@
 
 #include <foundry/Padding.hpp>
 
-#include <runner/d3d/D3DLayout.hpp>
+#include <foundry/host/d3d/D3DLayout.hpp>
 
 #include <array>
 #include <cstddef>
@@ -76,8 +76,8 @@ namespace black
     /// @note USA StLevel.bin, BP1_MED and BG1_SHG_LOD each resolve two entries with matching diffuse maps.
     struct PickupMaterial
     {
-        Padding<4> Unknown0;                                  ///< Render flags.
-        GPointer<const runner::d3d::layout::Texture> Diffuse; ///< Borrowed NV2A texture.
+        Padding<4> Unknown0;                                         ///< Render flags.
+        GPointer<const foundry::host::d3d::layout::Texture> Diffuse; ///< Borrowed NV2A texture.
     };
 
     static_assert(sizeof(PickupMaterial) == 8 && offsetof(PickupMaterial, Diffuse) == 4);
