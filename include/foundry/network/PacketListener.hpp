@@ -43,8 +43,9 @@ namespace foundry::network
             return Subscribe<T>(self, std::forward<Callback>(callback));
         }
 
-        /// Listens using a shared packet declaration from any namespace.
-        /// Every subscriber to one type and revision shares a single decode.
+        /// Listens to a packet from any namespace using its wire name and revision.
+        /// Handlers using the same concrete C++ type share a decode. Independent
+        /// types in other modules read their own payload from the same bytes.
         /// @tparam T Concrete packet with a qualified Name and default constructor.
         /// @tparam Callback Function accepting a packet and optionally the sender and transport.
         /// @param self Loader identity of the observing mod.

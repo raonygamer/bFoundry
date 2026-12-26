@@ -55,6 +55,28 @@ namespace
         }
     };
 
+    /// A consumer that knows the wire layout but declares its own packet type.
+    struct ObservedUpdate final : PacketOf<ObservedUpdate>
+    {
+        static constexpr auto Name = Update::Name; ///< Same wire identifier and revision.
+        static inline int Reads = 0;               ///< Number of decodes in this module.
+        std::uint16_t Low = 0;                     ///< Low half of the transmitted value.
+        std::uint16_t High = 0;                    ///< High half of the transmitted value.
+
+        /// @copydoc Packet::ReadPayload
+        bool ReadPayload(Reader& reader) override
+        {
+            ++Reads;
+            return reader.Read(Low) && reader.Read(High);
+        }
+
+        /// @copydoc Packet::WritePayload
+        bool WritePayload(Writer& writer) const override
+        {
+            return writer.Write(Low) && writer.Write(High);
+        }
+    };
+
     /// An unregistered packet should still reach raw observers.
     struct Unknown final : PacketOf<Unknown>
     {
@@ -228,6 +250,66 @@ namespace
             throw std::runtime_error("Removal during dispatch leaked a callback or socket");
     }
 
+    /// Separate libraries can have private C++ types for one wire revision.
+    void TestIndependentDecoders()
+    {
+        events::EventBus events;
+        NetworkService service(events);
+        service.Attach(Provider);
+        service.Attach(Observer);
+        auto owner = service.GetContexts().Register(Provider, "decoders").value();
+        const auto room = owner.GetContext();
+        if (!owner.Listen())
+            throw std::runtime_error("Local endpoint unavailable for decoder test");
+        const auto packets = room.GetPacketListener();
+        int observed = 0;
+        int provided = 0;
+        Update::Reads = ObservedUpdate::Reads = 0;
+        auto observer = [&](const ObservedUpdate& packet)
+        {
+            if (packet.Low == 0x4321 && packet.High == 0x7654)
+                ++observed;
+        };
+        auto first = packets.Subscribe<ObservedUpdate>(Observer, observer);
+        auto provider = packets.Register<Update>(Provider, [&](const Update& packet)
+        {
+            if (packet.Value == 0x76544321)
+                ++provided;
+        });
+        auto second = packets.Subscribe<ObservedUpdate>(Observer, observer);
+        if (!first || !provider || !second)
+            throw std::runtime_error("An independent mod could not use its own decoder");
+        Update update;
+        update.Value = 0x76544321;
+        if (!room.GetLocalClient()->Send(update))
+            throw std::runtime_error("Could not send to independent decoders");
+        service.Poll();
+        if (observed != 2 || provided != 1 || Update::Reads != 1 || ObservedUpdate::Reads != 1)
+            throw std::runtime_error("Decoded object crossed C++ types or got decoded per subscriber");
+        // The first decoder can remove itself and replace a later group. Neither
+        // replacement may see the packet that caused the change.
+        int replacement = 0;
+        auto swap = packets.Subscribe<ObservedUpdate>(Observer, [&](const ObservedUpdate&)
+        {
+            service.Detach(Observer);
+            provider->Reset();
+            *provider = packets.Register<Update>(Provider, [&](const Update&)
+            {
+                ++replacement;
+            }).value();
+        });
+        if (!swap || !room.GetLocalClient()->Send(update))
+            throw std::runtime_error("Could not queue decoder replacement");
+        service.Poll();
+        if (*first || *second || *swap || !*provider || observed != 4 || provided != 1 || replacement)
+            throw std::runtime_error("Decoder change leaked delivery into the current packet");
+        if (!room.GetLocalClient()->Send(update))
+            throw std::runtime_error("Detaching an observer disturbed the provider");
+        service.Poll();
+        if (observed != 4 || provided != 1 || replacement != 1 || Update::Reads != 2 || ObservedUpdate::Reads != 2)
+            throw std::runtime_error("Detached decoder received another packet");
+    }
+
     /// A reloadable observer may leave token destruction to its library finalizer.
     /// The loader must first revoke those tokens on the title thread.
     void TestObserverReload()
@@ -280,6 +362,7 @@ namespace
     {
         TestDirectory();
         TestListeners();
+        TestIndependentDecoders();
         TestObserverReload();
         return 0;
     }

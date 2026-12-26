@@ -105,7 +105,7 @@ Use a literal qualified name in a shared packet declaration. A macro from the im
 
 ## A consumer
 
-A mod can use a shared service identifier without depending on the provider's library. Both agree on the service and property keys. A mod that needs a typed packet also needs its C++ declaration.
+A mod can use a shared service identifier without depending on the provider's library. Both agree on the service and property keys. Typed listeners can include a shared packet declaration or define their own reader for the same wire layout.
 
 ```cpp
 namespace example
@@ -136,9 +136,9 @@ The provider publishes a local snapshot with `net::NetworkProperties data;`, `da
 | `NetworkContextRemoved` | Same event bus | The old view is invalid. The event retains its ID. |
 | `ConnectionEvent` | `room.GetConnectionListener()` | A logical peer joined, left or failed to connect. |
 | Raw packet | `room.GetPacketListener().Subscribe(self, handler)` | A framed application packet arrived, including an unknown type or revision. |
-| Typed packet | `room.GetPacketListener().Subscribe<Chat>(self, handler)` | A shared declaration decoded successfully. |
+| Typed packet | `room.GetPacketListener().Subscribe<Chat>(self, handler)` | The matching packet decoder accepted the payload. |
 
-Keep event bus subscriptions separately and release them in Stop. Each raw handler receives `(const PacketView&, const Connection&, Transport)`. Typed handlers take the decoded packet and can omit the last one or two arguments. The owning mod's `Register<Chat>` checks its namespace. A subscribing mod uses `Subscribe<Chat>` with the same qualified declaration. Only one decode occurs per matching type and revision. Packet references and borrowed strings expire when the callback returns. Copy a `Connection` to retain a reply destination.
+Keep event bus subscriptions separately and release them in Stop. Each raw handler receives `(const PacketView&, const Connection&, Transport)`. Typed handlers take the decoded packet and can omit the last one or two arguments. The owning mod's `Register<Chat>` checks its namespace. A subscribing mod uses `Subscribe<Chat>` with the same qualified declaration. Handlers using the same C++ type and revision share a single decode. Private types in separate libraries decode the same bytes independently. One mod may bind only one C++ type per packet name and revision. Packet references and borrowed strings expire when the callback returns. Copy a `Connection` to retain a reply destination.
 
 ## Endpoints and delivery
 

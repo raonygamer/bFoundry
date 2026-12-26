@@ -23,12 +23,26 @@ namespace foundry::network::detail
         PacketListener::TypedHandler Typed = {};            ///< Handler for the decoded object.
     };
 
-    /// Routes by packet ID, retaining the complete name and type for registration checks.
+    /// Routes by packet ID and revision. Only listeners with the same concrete
+    /// type object borrow the same decoded packet. Hidden types in independent
+    /// libraries can still read the same bytes without crossing a C++ ABI.
     /// Each binding owns its own decoder so unloading the first subscriber cannot
     /// leave the next subscriber calling code from an unloaded library.
     class ListenerTable final : public std::enable_shared_from_this<ListenerTable>
     {
         using Group = std::map<std::uint64_t, std::shared_ptr<ListenerBinding>>; ///< In subscription order.
+
+        /// Decoder groups for one wire ID are visited in order of registration.
+        /// The serial keeps that order stable when callbacks replace an entire group.
+        struct Route
+        {
+            Identifier ID;       ///< Wire identifier.
+            std::uint64_t First; ///< First registration in this group, never reused.
+
+            /// @param other Another route.
+            /// @return Order by identifier, then original registration.
+            auto operator<=>(const Route& other) const noexcept = default;
+        };
 
         /// A disconnect caused by an admission callback follows that admission
         /// for every other observer, including subscribers later in the list.
@@ -79,16 +93,36 @@ namespace foundry::network::detail
                 return std::unexpected(Error::InvalidName);
             if (!active || !active(self))
                 return std::unexpected(Error::InvalidOwner);
-            auto& slot = typed[id];
-            if (!slot)
-                slot = std::make_shared<Group>();
-            auto& group = *slot;
-            for (const auto& [serial, existing] : group)
+            Group* matching = nullptr;
+            for (auto it = typed.lower_bound({ id, 0 }); it != typed.end() && it->first.ID == id; ++it)
             {
-                if (existing->Name != name || (existing->Version == version && *existing->Type != type))
+                auto& group = *it->second;
+                const auto& existing = *group.begin()->second;
+                if (existing.Name != name)
+                    return std::unexpected(Error::NameInUse);
+                if (existing.Version != version)
+                    continue;
+
+                // A private RTTI symbol can differ across shared libraries even
+                // with the same header. Use identity only to share a decoder.
+                if (existing.Type == &type)
+                    matching = &group;
+                else if (std::ranges::any_of(group, [&](const auto& item)
+                {
+                    return item.second->Owner == &self;
+                }))
                     return std::unexpected(Error::NameInUse);
             }
-            return Add(group, { .Owner = &self, .Name = std::string(name), .Version = version, .Type = &type, .Decode = decode, .Typed = std::move(handler) });
+
+            ListenerBinding entry = { .Owner = &self, .Name = std::string(name), .Version = version, .Type = &type, .Decode = decode, .Typed = std::move(handler) };
+            if (matching)
+                return Add(*matching, std::move(entry));
+            const Route route = { id, nextID };
+            auto group = std::make_shared<Group>();
+            auto subscription = Add(*group, std::move(entry));
+            if (subscription)
+                typed.emplace(route, std::move(group));
+            return subscription;
         }
 
         /// @param event Logical peer change.
@@ -129,22 +163,24 @@ namespace foundry::network::detail
                 entry.Raw(view, source, via);
             });
 
-            const auto found = typed.find(view.Type);
-            if (found == typed.end())
-                return;
-            // Keep only the original group alive if a receiver replaces the type.
-            const auto group = found->second;
-            for (const auto& [serial, entry] : *group)
+            Route previous = { view.Type, 0 };
+            for (;;)
             {
-                if (serial >= limit || entry->Version != view.Version)
+                const auto found = typed.upper_bound(previous);
+                if (found == typed.end() || found->first.ID != view.Type || found->first.First >= limit)
+                    return;
+                previous = found->first;
+                // Delivery may remove this group, later groups or the context.
+                const auto group = found->second;
+                const auto& [serial, first] = *group->begin();
+                if (serial >= limit || first->Version != view.Version)
                     continue;
-                const auto decoder = entry;
+                const auto decoder = first;
                 auto deliver = [&](const Packet& packet)
                 {
                     Visit(*group, limit, [&](const ListenerBinding& listener)
                     {
-                        if (listener.Version == view.Version)
-                            listener.Typed(packet, source, via);
+                        listener.Typed(packet, source, via);
                     });
                 };
                 try
@@ -155,7 +191,6 @@ namespace foundry::network::detail
                 {
                     Logger::Error("network: decoder {} threw", decoder->Name);
                 }
-                return;
             }
         }
 
@@ -254,13 +289,13 @@ namespace foundry::network::detail
             }
         }
 
-        PacketReceiver::OwnerCheck active;                  ///< Cleared before teardown.
-        std::uint64_t nextID = 1;                           ///< Independent of transport restarts.
-        bool notifying = false;                             ///< A peer change is currently being delivered.
-        std::vector<Notification> queued;                   ///< Used only for reentrant peer callbacks.
-        Group connections;                                  ///< Peer handlers.
-        Group raw;                                          ///< All application packets.
-        std::map<Identifier, std::shared_ptr<Group>> typed; ///< Subscribers by stable wire code.
+        PacketReceiver::OwnerCheck active;             ///< Cleared before teardown.
+        std::uint64_t nextID = 1;                      ///< Independent of transport restarts.
+        bool notifying = false;                        ///< A peer change is currently being delivered.
+        std::vector<Notification> queued;              ///< Used only for reentrant peer callbacks.
+        Group connections;                             ///< Peer handlers.
+        Group raw;                                     ///< All application packets.
+        std::map<Route, std::shared_ptr<Group>> typed; ///< One group per wire ID, revision and concrete type.
     };
 }
 
