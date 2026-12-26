@@ -25,6 +25,11 @@
 #include <thread>
 #include <vector>
 
+namespace foundry::network
+{
+    class NetworkService;
+}
+
 namespace foundry::mods
 {
     /// An installed mod, as the MODS page lists it.
@@ -68,7 +73,8 @@ namespace foundry::mods
         /// @param modsFolder Folder containing installed packages and preferences.
         /// @param ownManifest Runtime identity and version used by dependencies.
         /// @param symbolTable Game symbol registry borrowed by mods through shutdown.
-        ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable);
+        /// @param networks Network lifetime manager for active mods.
+        ModManager(host::Context& session, std::filesystem::path modsFolder, Manifest ownManifest, GSymbolTable& symbolTable, network::NetworkService& networks);
         /// Joins pending unloads, then stops mods and removes their hooks in reverse startup order.
         ~ModManager();
         /// Keeps running modules and unload workers with one manager.
@@ -241,10 +247,11 @@ namespace foundry::mods
         /// @return Dependent's display name or an empty string.
         std::string Blocker(const std::string& uuid, const LoadPlan& plan) const;
 
-        host::Context& hostContext; ///< Host services shared with running mods.
-        std::filesystem::path mods; ///< Installation and preferences root.
-        Manifest runtime;           ///< Metadata of the runtime itself.
-        GSymbolTable& symbols;      ///< Game symbol registry shared by mod contexts.
+        host::Context& hostContext;              ///< Host services shared with running mods.
+        std::filesystem::path mods;              ///< Installation and preferences root.
+        Manifest runtime;                        ///< Metadata of the runtime itself.
+        network::NetworkService& networkService; ///< Activates identities and revokes network handles before unload.
+        GSymbolTable& symbols;                   ///< Game symbol registry shared by mod contexts.
         /// In the order they started.
         std::vector<std::unique_ptr<LoadedMod>> started;
         ModPreferences preferences;                    ///< Most recently loaded or successfully saved choices.

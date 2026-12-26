@@ -15,6 +15,7 @@ namespace
     constexpr Identifier State("example", "player_state"); ///< Independent FNV-1a reference vector.
     static_assert(State.Value == 0x917a185e2e65178aull);
     static_assert(State == Identifier("example:player_state"));
+    static_assert(std::hash<Identifier>()(State) == static_cast<std::size_t>(State.Value));
     static_assert(!Identifier("example:") && !Identifier(":state") && !Identifier("example:other:state"));
     static_assert(!Identifier("state") && !Identifier("example", "other:state"));
 

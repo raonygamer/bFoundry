@@ -11,7 +11,7 @@
   "executables": @MOD_EXECUTABLES@,
   "dependencies": [],
   "declared_dependencies": [
-    "miniz", "SDL3", "FreeType", "Potrace", "libhat", "nlohmann/json",
+    "miniz", "Asio", "SDL3", "FreeType", "Potrace", "libhat", "nlohmann/json",
     "Zydis", "Capstone (ARM64)", "libcurl (Linux)", "OpenSSL (Linux)"
   ],
   "default_enabled": true,

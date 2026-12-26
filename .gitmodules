@@ -17,3 +17,6 @@
 	path = vendor/SDL
 	url = https://github.com/raonygamer/SDL.git
 	branch = brunner-3.4.16
+[submodule "vendor/asio"]
+	path = vendor/asio
+	url = https://github.com/chriskohlhoff/asio.git

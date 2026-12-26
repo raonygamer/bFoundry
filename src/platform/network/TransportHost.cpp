@@ -1,0 +1,713 @@
+#include <foundry/network/detail/TransportHost.hpp>
+
+#include <foundry/Logger.hpp>
+#include <foundry/network/detail/Protocol.hpp>
+
+#include <asio/io_context.hpp>
+#include <asio/ip/tcp.hpp>
+#include <asio/ip/udp.hpp>
+#include <asio/ip/v6_only.hpp>
+#include <asio/read.hpp>
+#include <asio/write.hpp>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <map>
+#include <random>
+#include <utility>
+
+namespace foundry::network::detail
+{
+    namespace
+    {
+        using TCP = asio::ip::tcp;                               ///< Length-framed reliable stream.
+        using UDP = asio::ip::udp;                               ///< Datagram transport.
+        using Clock = std::chrono::steady_clock;                 ///< Monotonic time unaffected by game pause and time scale.
+        using Bytes = std::span<const std::uint8_t>;             ///< Borrowed for synchronous consumption.
+        constexpr std::size_t TokenSize = sizeof(std::uint64_t); ///< UDP association prefix.
+        constexpr unsigned CompletionBudget = 96;                ///< Bound work per context per title frame.
+
+        /// @tparam Protocol TCP or UDP.
+        /// @param address Numeric socket address.
+        /// @return Public copy, materialized only at endpoint creation.
+        template <typename Protocol>
+        Endpoint DescribeEndpoint(const asio::ip::basic_endpoint<Protocol>& address)
+        {
+            return { address.address().to_string(), address.port() };
+        }
+
+        /// Storage that stays fixed through each composed Asio read or write.
+        struct Stream
+        {
+            asio::ip::tcp::socket Socket;                        ///< One connection.
+            std::array<std::uint8_t, FrameQueue::Prefix> Prefix; ///< Next message size.
+            std::vector<std::uint8_t> Input;                     ///< Reused across complete frames.
+            FrameQueue Output;                                   ///< Bounded double buffer.
+
+            /// @param socket Connected or connecting stream.
+            explicit Stream(TCP::socket socket) :
+                Socket(std::move(socket))
+            {
+            }
+        };
+
+        /// The two sockets of a dual-protocol client share exactly one peer.
+        struct Peer
+        {
+            Connection Link;                          ///< Stable reply target.
+            Transport Protocols;                      ///< Expected protocols, unknown until a new TCP guest says hello.
+            std::unique_ptr<Stream> Reliable;         ///< Present only for a TCP link.
+            std::optional<UDP::endpoint> Datagram;    ///< Confirmed path or challenge destination.
+            std::uint64_t Attempt = 0;                ///< Client-selected connection attempt.
+            std::uint64_t Token = 0;                  ///< Server-assigned association.
+            bool Ready = false;                       ///< Disallows early application traffic.
+            bool Closed = false;                      ///< Suppresses cancelled completions.
+            Clock::time_point Started = Clock::now(); ///< Handshake deadline origin.
+            Clock::time_point LastTCP = Started;      ///< Last valid TCP traffic.
+            Clock::time_point LastUDP = Started;      ///< Last valid UDP traffic.
+            Clock::time_point LastControl = Started;  ///< Retry or heartbeat time.
+
+            /// @param connection Stable public handle.
+            /// @param requested Protocols, or None before host negotiation.
+            Peer(Connection connection, Transport requested) :
+                Link(std::move(connection)),
+                Protocols(requested)
+            {
+            }
+        };
+
+        using Link = std::shared_ptr<Peer>; ///< Pending completions keep buffers alive until cancellation.
+
+        /// One nonblocking Asio reactor per open context. No network worker can
+        /// enter mod code. Socket callbacks run only while the title polls.
+        class SocketDriver final : public TransportHost
+        {
+        public:
+            /// @param config Immutable owner policy.
+            /// @param incoming Context receiver, independent of this connection's lifetime.
+            SocketDriver(const OpenOptions& config, std::shared_ptr<PacketReceiver> incoming) :
+                TransportHost(config, std::move(incoming)),
+                io(1),
+                acceptor(io),
+                datagrams(io)
+            {
+            }
+
+            /// Closes any endpoint left open by its owner.
+            ~SocketDriver() override
+            {
+                Close();
+            }
+
+            /// @return Bound local server or started outbound connection.
+            Result Start()
+            {
+                asio::error_code error;
+                const auto& text = options.Address.Address;
+                const auto address = asio::ip::make_address(text, error);
+                if (error || text.find('\0') != std::string::npos || address.is_multicast() || (!options.Listen && address.is_unspecified()))
+                    return std::unexpected(Error::InvalidEndpoint);
+                auto port = options.Address.Port;
+                const bool tcp = Supports(options.Protocols, Transport::TCP);
+                const bool udp = Supports(options.Protocols, Transport::UDP);
+                if (options.Listen && tcp)
+                {
+                    const TCP::endpoint bind(address, port);
+                    acceptor.open(bind.protocol(), error);
+                    if (!error && address.is_v6())
+                        acceptor.set_option(asio::ip::v6_only(true), error);
+                    if (!error)
+                        acceptor.bind(bind, error);
+                    if (!error)
+                        acceptor.listen(static_cast<int>(options.MaxClients), error);
+                    if (!error)
+                        port = acceptor.local_endpoint(error).port();
+                    if (error)
+                        return std::unexpected(Error::OpenFailed);
+                }
+                if (udp)
+                {
+                    const auto protocol = address.is_v6() ? UDP::v6() : UDP::v4();
+                    datagrams.open(protocol, error);
+                    if (!error && address.is_v6())
+                        datagrams.set_option(asio::ip::v6_only(true), error);
+                    if (!error)
+                        datagrams.bind(options.Listen ? UDP::endpoint(address, port) : UDP::endpoint(protocol, 0), error);
+                    if (!error)
+                        datagrams.non_blocking(true, error);
+                    if (!error && options.Listen)
+                        port = datagrams.local_endpoint(error).port();
+                    if (error)
+                        return std::unexpected(Error::OpenFailed);
+                    ReadDatagram();
+                }
+
+                if (options.Listen)
+                {
+                    state = NetworkState::Listening;
+                    SetLocalServer({ address.to_string(), port });
+                    if (!options.Dedicated)
+                        local = std::make_shared<LocalClient>(MakeConnection(0, server->GetEndpoint()));
+                    if (tcp)
+                        Accept();
+                }
+                else
+                {
+                    state = NetworkState::Connecting;
+                    const auto peer = Add(options.Address, options.Protocols);
+                    peer->Attempt = Nonce();
+                    server = std::make_shared<RemoteServer>(peer->Link);
+                    local = std::make_shared<LocalClient>(peer->Link);
+                    if (udp)
+                        peer->Datagram.emplace(address, port);
+                    if (tcp)
+                    {
+                        peer->Reliable = std::make_unique<Stream>(TCP::socket(io));
+                        peer->Reliable->Socket.async_connect(TCP::endpoint(address, port), [this, peer](asio::error_code result)
+                        {
+                            if (peer->Closed)
+                                return;
+                            if (result || !OpenStream(peer) || !SendControl(peer, Command::Hello, Transport::TCP))
+                                Drop(peer, Error::Disconnected);
+                        });
+                    }
+                    else
+                        SendControl(peer, Command::Hello, Transport::UDP);
+                }
+                return {};
+            }
+
+            void PollSockets() override
+            {
+                if (io.stopped())
+                    io.restart();
+                for (unsigned count = 0; count < CompletionBudget && state != NetworkState::Closed; ++count)
+                {
+                    if (!io.poll_one())
+                        break;
+                }
+                const auto now = Clock::now();
+                if (state == NetworkState::Closed || now < nextCheck)
+                    return;
+                nextCheck = now + std::chrono::milliseconds(50);
+                auto at = peers.begin();
+                while (at != peers.end())
+                {
+                    const auto peer = at->second;
+                    CheckDeadline(peer, now);
+                    at = peers.upper_bound(peer->Link.GetID());
+                }
+            }
+
+            void Close() noexcept override
+            {
+                if (state == NetworkState::Closed)
+                    return;
+                state = NetworkState::Closed;
+                asio::error_code error;
+                acceptor.close(error);
+                while (!peers.empty())
+                    Drop(peers.begin()->second, Error::Stopped);
+                datagrams.close(error);
+                local.reset();
+                server.reset();
+                io.stop();
+            }
+
+            bool Disconnect(std::uint64_t id) override
+            {
+                const auto found = peers.find(id);
+                if (!options.Listen || found == peers.end() || !found->second->Ready)
+                    return false;
+                Drop(found->second, Error::Stopped);
+                return true;
+            }
+
+            Transport GetTransports(std::uint64_t id) const noexcept override
+            {
+                if (state == NetworkState::Closed)
+                    return Transport::None;
+                if (!id && options.Listen && local)
+                    return options.Protocols;
+                const auto found = peers.find(id);
+                return found != peers.end() && found->second->Ready ? found->second->Protocols : Transport::None;
+            }
+
+        private:
+            Result Transmit(std::uint64_t id, Bytes bytes, Transport via) override
+            {
+                const auto found = peers.find(id);
+                if (found == peers.end() || !found->second->Ready)
+                    return std::unexpected(Error::Closed);
+                const auto& peer = found->second;
+                if (via == Transport::TCP)
+                    return Queue(peer, bytes);
+                if (bytes.size() > MaxUDPPacket)
+                    return std::unexpected(Error::EncodingFailed);
+                std::array<std::uint8_t, TokenSize> header;
+                auto stream = io::MemoryStream::Writable(header);
+                Packet::Writer writer(stream);
+                writer.Write(peer->Token);
+                const std::array<asio::const_buffer, 2> buffers = { asio::buffer(header), asio::buffer(bytes.data(), bytes.size()) };
+                asio::error_code error;
+                datagrams.send_to(buffers, *peer->Datagram, 0, error);
+                if (error == asio::error::would_block || error == asio::error::try_again || error == asio::error::no_buffer_space)
+                    return std::unexpected(Error::QueueFull);
+                if (error)
+                    return std::unexpected(Error::Disconnected);
+                return {};
+            }
+
+            /// @return Nonzero per-attempt value. This associates transports, not user identities.
+            std::uint64_t Nonce()
+            {
+                std::uint64_t value = 0;
+                do
+                {
+                    value = (static_cast<std::uint64_t>(random()) << 32) | random();
+                }
+                while (!value || tokens.contains(value));
+                return value;
+            }
+
+            /// @param address Numeric peer endpoint.
+            /// @param requested Requested protocols, or None until TCP negotiation.
+            /// @return A new, unadmitted peer.
+            Link Add(Endpoint address, Transport requested)
+            {
+                const auto id = nextID++;
+                auto peer = std::make_shared<Peer>(MakeConnection(id, std::move(address)), requested);
+                peers.emplace(id, peer);
+                return peer;
+            }
+
+            /// @param peer Newly negotiated connection.
+            void Admit(const Link& peer)
+            {
+                if (peer->Ready || peer->Closed)
+                    return;
+                peer->Ready = true;
+                peer->LastControl = peer->LastTCP = peer->LastUDP = Clock::now();
+                if (options.Listen)
+                    clients.push_back(std::make_shared<RemoteClient>(peer->Link));
+                else
+                    state = NetworkState::Connected;
+                receiver->Notify({ peer->Link, std::nullopt });
+            }
+
+            /// @param peer Closing peer, kept alive through the callback.
+            /// @param reason Terminal status for the registered listener.
+            void Drop(Link peer, Error reason) noexcept
+            {
+                if (peer->Closed)
+                    return;
+                if (peer->Protocols == Transport::UDP && peer->Ready && reason == Error::Stopped)
+                    SendControl(peer, Command::Goodbye, Transport::UDP);
+                peer->Closed = true;
+                asio::error_code error;
+                if (peer->Reliable)
+                    peer->Reliable->Socket.close(error);
+                if (peer->Token)
+                    tokens.erase(peer->Token);
+                peers.erase(peer->Link.GetID());
+                if (options.Listen)
+                {
+                    if (!peer->Ready)
+                        return;
+                    std::erase_if(clients, [&](const auto& client)
+                    {
+                        return client->GetConnection().GetID() == peer->Link.GetID();
+                    });
+                }
+                else
+                {
+                    state = NetworkState::Closed;
+                    datagrams.close(error);
+                    local.reset();
+                    server.reset();
+                    io.stop();
+                }
+                try
+                {
+                    receiver->Notify({ peer->Link, reason });
+                }
+                catch (...)
+                {
+                    Logger::Error("network: disconnect listener threw");
+                }
+            }
+
+            /// @param peer Pending or live peer.
+            /// @param now Wall-clock deadline check.
+            void CheckDeadline(const Link& peer, Clock::time_point now)
+            {
+                if (!peer->Ready)
+                {
+                    if (now - peer->Started >= options.Timeout)
+                        Drop(peer, Error::TimedOut);
+                    else if (!options.Listen && peer->Datagram && now - peer->LastControl >= std::chrono::milliseconds(200))
+                    {
+                        if (peer->Token)
+                            SendControl(peer, Command::Confirm, Transport::UDP);
+                        else if (!peer->Reliable)
+                            SendControl(peer, Command::Hello, Transport::UDP);
+                    }
+                    return;
+                }
+                if ((peer->Reliable && now - peer->LastTCP >= options.Timeout) ||
+                    (peer->Datagram && now - peer->LastUDP >= options.Timeout))
+                {
+                    Drop(peer, Error::TimedOut);
+                    return;
+                }
+                if (now - peer->LastControl >= options.Timeout / 3)
+                {
+                    if (peer->Reliable)
+                        SendControl(peer, Command::Alive, Transport::TCP);
+                    if (peer->Datagram)
+                        SendControl(peer, Command::Alive, Transport::UDP);
+                }
+            }
+
+            /// @param peer Current peer, possibly still handshaking.
+            /// @param action Operation to send.
+            /// @param via Established path or one currently under negotiation.
+            /// @return Whether the control frame could be sent or queued.
+            bool SendControl(const Link& peer, Command action, Transport via)
+            {
+                const Control message = { action, peer->Protocols, options.ContextID, peer->Attempt, peer->Token };
+                const auto bytes = message.Encode();
+                peer->LastControl = Clock::now();
+                if (via == Transport::TCP)
+                    return Queue(peer, bytes).has_value();
+                asio::error_code error;
+                datagrams.send_to(asio::buffer(bytes), *peer->Datagram, 0, error);
+                return !error;
+            }
+
+            /// Keeps a single accept outstanding. Admission also counts handshakes.
+            void Accept()
+            {
+                acceptor.async_accept([this](asio::error_code error, TCP::socket socket)
+                {
+                    if (state != NetworkState::Listening)
+                        return;
+                    if (!error && peers.size() < options.MaxClients)
+                    {
+                        const auto remote = socket.remote_endpoint(error);
+                        if (!error)
+                        {
+                            const auto peer = Add(DescribeEndpoint(remote), Transport::None);
+                            peer->Reliable = std::make_unique<Stream>(std::move(socket));
+                            if (!OpenStream(peer))
+                                Drop(peer, Error::Disconnected);
+                        }
+                    }
+                    Accept();
+                });
+            }
+
+            /// @param peer Connected TCP socket.
+            /// @return Whether the stream was configured for low-latency frames.
+            bool OpenStream(const Link& peer)
+            {
+                asio::error_code error;
+                peer->Reliable->Socket.set_option(TCP::no_delay(true), error);
+                if (error)
+                    return false;
+                ReadPrefix(peer);
+                return true;
+            }
+
+            /// @param peer Connection that will own the submitted bytes.
+            /// @param bytes Application or control frame.
+            /// @return Queue admission or backpressure.
+            Result Queue(const Link& peer, Bytes bytes)
+            {
+                if (!peer->Reliable->Output.Push(bytes))
+                    return std::unexpected(Error::QueueFull);
+                WriteStream(peer);
+                return {};
+            }
+
+            /// @param peer Connection with queued stream data.
+            void WriteStream(const Link& peer)
+            {
+                auto& stream = *peer->Reliable;
+                const auto batch = stream.Output.Start();
+                if (batch.empty())
+                    return;
+                asio::async_write(stream.Socket, asio::buffer(batch.data(), batch.size()), [this, peer](asio::error_code error, std::size_t)
+                {
+                    if (peer->Closed)
+                        return;
+                    if (error)
+                    {
+                        Drop(peer, Error::Disconnected);
+                        return;
+                    }
+                    peer->Reliable->Output.Finish();
+                    WriteStream(peer);
+                });
+            }
+
+            /// @param peer Connection waiting for its next complete frame.
+            void ReadPrefix(const Link& peer)
+            {
+                auto& stream = *peer->Reliable;
+                asio::async_read(stream.Socket, asio::buffer(stream.Prefix), [this, peer](asio::error_code error, std::size_t)
+                {
+                    if (peer->Closed)
+                        return;
+                    if (error)
+                    {
+                        Drop(peer, Error::Disconnected);
+                        return;
+                    }
+                    const auto size = FrameQueue::GetLength(peer->Reliable->Prefix);
+                    if (!size || (!peer->Ready && size != Control::Size))
+                    {
+                        Drop(peer, Error::Protocol);
+                        return;
+                    }
+                    ReadBody(peer, size);
+                });
+            }
+
+            /// @param peer Stream owner.
+            /// @param size Length validated before buffer growth.
+            void ReadBody(const Link& peer, std::size_t size)
+            {
+                auto& stream = *peer->Reliable;
+                stream.Input.resize(size);
+                asio::async_read(stream.Socket, asio::buffer(stream.Input), [this, peer](asio::error_code error, std::size_t)
+                {
+                    if (peer->Closed)
+                        return;
+                    if (error)
+                    {
+                        Drop(peer, Error::Disconnected);
+                        return;
+                    }
+                    peer->LastTCP = Clock::now();
+                    const Bytes bytes = peer->Reliable->Input;
+                    if (const auto packet = PacketView::Parse(bytes); packet && peer->Ready)
+                        receiver->Receive(*packet, peer->Link, Transport::TCP);
+                    else if (!ReadControl(peer, bytes))
+                    {
+                        Drop(peer, Error::Protocol);
+                        return;
+                    }
+                    if (!peer->Closed)
+                        ReadPrefix(peer);
+                });
+            }
+
+            /// @param peer TCP connection.
+            /// @param bytes Possible control frame.
+            /// @return True if it is valid in this handshake state.
+            bool ReadControl(const Link& peer, Bytes bytes)
+            {
+                const auto message = Control::Parse(bytes);
+                if (!message || message->Context != options.ContextID)
+                    return false;
+                if (options.Listen && !peer->Attempt)
+                {
+                    if (message->Action != Command::Hello || !Supports(message->Protocols, Transport::TCP) ||
+                        !Supports(options.Protocols, message->Protocols))
+                        return false;
+                    peer->Protocols = message->Protocols;
+                    peer->Attempt = message->Attempt;
+                    peer->Token = Nonce();
+                    if (peer->Protocols == Transport::Both)
+                    {
+                        tokens.emplace(peer->Token, peer);
+                        return SendControl(peer, Command::Challenge, Transport::TCP);
+                    }
+                    if (!SendControl(peer, Command::Ready, Transport::TCP))
+                        return false;
+                    Admit(peer);
+                    return true;
+                }
+                if (message->Attempt != peer->Attempt || message->Protocols != peer->Protocols)
+                    return false;
+                if (peer->Ready)
+                    return message->Action == Command::Alive && message->Token == peer->Token;
+                if (options.Listen)
+                    return false;
+                if (message->Action == Command::Challenge && peer->Protocols == Transport::Both && !peer->Token)
+                {
+                    peer->Token = message->Token;
+                    tokens.emplace(peer->Token, peer);
+                    SendControl(peer, Command::Confirm, Transport::UDP);
+                    return true;
+                }
+                if (message->Action != Command::Ready || (peer->Datagram && peer->Token != message->Token))
+                    return false;
+                peer->Token = message->Token;
+                Admit(peer);
+                return true;
+            }
+
+            /// Receives one datagram at a time. The extra byte distinguishes
+            /// an oversized truncated datagram from an exact maximum packet.
+            void ReadDatagram()
+            {
+                datagrams.async_receive_from(asio::buffer(input), origin, [this](asio::error_code error, std::size_t count)
+                {
+                    if (state == NetworkState::Closed)
+                        return;
+                    if (!error && count < input.size() && count > TokenSize)
+                    {
+                        const Bytes bytes(input.data(), count);
+                        io::MemoryStream stream(bytes);
+                        Packet::Reader reader(stream);
+                        std::uint64_t token = 0;
+                        if (reader.Read(token))
+                        {
+                            if (!token)
+                                ReadAssociation(bytes);
+                            else
+                                ReadPacket(token, bytes.subspan(TokenSize));
+                        }
+                    }
+                    if (state != NetworkState::Closed)
+                        ReadDatagram();
+                });
+            }
+
+            /// @param token Association of this datagram.
+            /// @param bytes Application packet without its transport prefix.
+            void ReadPacket(std::uint64_t token, Bytes bytes)
+            {
+                const auto found = tokens.find(token);
+                if (found == tokens.end())
+                    return;
+                const auto peer = found->second;
+                if (!peer->Ready || peer->Datagram != origin)
+                    return;
+                if (const auto packet = PacketView::Parse(bytes))
+                {
+                    peer->LastUDP = Clock::now();
+                    receiver->Receive(*packet, peer->Link, Transport::UDP);
+                }
+            }
+
+            /// @param message UDP-only connection attempt. A duplicate retries the
+            /// existing challenge instead of consuming another client slot.
+            void Challenge(const Control& message)
+            {
+                for (const auto& [id, peer] : peers)
+                {
+                    if (peer->Datagram == origin && peer->Attempt == message.Attempt)
+                    {
+                        if (peer->Protocols == Transport::UDP && !peer->Ready)
+                            SendControl(peer, Command::Challenge, Transport::UDP);
+                        return;
+                    }
+                }
+                if (peers.size() >= options.MaxClients)
+                    return;
+                const auto peer = Add(DescribeEndpoint(origin), Transport::UDP);
+                peer->Attempt = message.Attempt;
+                peer->Token = Nonce();
+                peer->Datagram = origin;
+                tokens.emplace(peer->Token, peer);
+                SendControl(peer, Command::Challenge, Transport::UDP);
+            }
+
+            /// @param peer Client confirming its UDP path.
+            /// @return Whether this path was already bound or matches the TCP peer address.
+            bool BindDatagram(const Link& peer)
+            {
+                if (peer->Datagram)
+                    return peer->Datagram == origin;
+                if (!peer->Reliable)
+                    return false;
+                asio::error_code error;
+                const auto remote = peer->Reliable->Socket.remote_endpoint(error);
+                if (error || remote.address() != origin.address())
+                    return false;
+                peer->Datagram = origin;
+                return true;
+            }
+
+            /// @param bytes Control datagram. No association is made by IP alone.
+            void ReadAssociation(Bytes bytes)
+            {
+                const auto message = Control::Parse(bytes);
+                if (!message || message->Context != options.ContextID || !Supports(message->Protocols, Transport::UDP) ||
+                    !Supports(options.Protocols, message->Protocols))
+                    return;
+                if (message->Action == Command::Hello && options.Listen && message->Protocols == Transport::UDP)
+                {
+                    Challenge(*message);
+                    return;
+                }
+                if (message->Action == Command::Challenge && !options.Listen && options.Protocols == Transport::UDP &&
+                    message->Protocols == Transport::UDP && state == NetworkState::Connecting)
+                {
+                    const auto peer = peers.begin()->second;
+                    if (peer->Datagram != origin || message->Attempt != peer->Attempt || (peer->Token && peer->Token != message->Token))
+                        return;
+                    peer->Token = message->Token;
+                    tokens.emplace(peer->Token, peer);
+                    SendControl(peer, Command::Confirm, Transport::UDP);
+                    return;
+                }
+                const auto found = tokens.find(message->Token);
+                if (found == tokens.end())
+                    return;
+                const auto peer = found->second;
+                if (message->Protocols != peer->Protocols || message->Attempt != peer->Attempt)
+                    return;
+                if (options.Listen && message->Action == Command::Confirm)
+                {
+                    if (!BindDatagram(peer))
+                        return;
+                    if (peer->Reliable && peer->Ready)
+                        return;
+                    if (SendControl(peer, Command::Ready, peer->Reliable ? Transport::TCP : Transport::UDP))
+                        Admit(peer);
+                    return;
+                }
+                if (peer->Datagram != origin)
+                    return;
+                if (!options.Listen && message->Action == Command::Ready && !peer->Reliable)
+                    Admit(peer);
+                else if (peer->Ready && message->Action == Command::Alive)
+                    peer->LastUDP = Clock::now();
+                else if (peer->Ready && message->Action == Command::Goodbye && !peer->Reliable)
+                    Drop(peer, Error::Disconnected);
+            }
+
+            asio::io_context io;                                          ///< Outlives every socket and pending completion.
+            TCP::acceptor acceptor;                                       ///< Open only when listening on TCP.
+            UDP::socket datagrams;                                        ///< Optional shared nonblocking datagram socket.
+            UDP::endpoint origin;                                         ///< Sender of the current datagram.
+            std::array<std::uint8_t, TokenSize + MaxUDPPacket + 1> input; ///< UDP receive and oversize guard.
+            std::map<std::uint64_t, Link> peers;                          ///< Admitted and negotiating peers by serial.
+            std::map<std::uint64_t, Link> tokens;                         ///< UDP association to peer.
+            std::random_device random;                                    ///< Used only at admission.
+            std::uint64_t nextID = 1;                                     ///< Zero is the in-process client.
+            Clock::time_point nextCheck = {};                             ///< Deadline scan interval.
+        };
+    }
+
+    std::expected<std::shared_ptr<TransportHost>, Error> TransportHost::Open(const OpenOptions& options, std::shared_ptr<PacketReceiver> receiver)
+    {
+        try
+        {
+            auto host = std::make_shared<SocketDriver>(options, std::move(receiver));
+            if (const auto result = host->Start(); !result)
+                return std::unexpected(result.error());
+            return host;
+        }
+        catch (const std::exception& exception)
+        {
+            Logger::Error("network: startup failed, {}", exception.what());
+            return std::unexpected(Error::OpenFailed);
+        }
+    }
+}

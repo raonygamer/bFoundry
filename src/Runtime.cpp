@@ -1,4 +1,5 @@
 #include <foundry/Runtime.hpp>
+#include <foundry/network/NetworkService.hpp>
 #include <foundry/ui/debug/InstructionPanel.hpp>
 #include <foundry/ui/screens/UpdatePrompt.hpp>
 
@@ -84,8 +85,9 @@ namespace foundry
         performance(std::make_unique<debug::Performance>(*session.Runner.Machine)),
         debug(std::make_unique<ui::debug::DebugOverlay>(frameEnd, scenes, pages, *missionTools, session.Input, features.GetDeveloperFont())),
         logs(std::make_unique<ui::debug::LogOverlays>(frameEnd, scenes, session.Runner.Logs, session.Input, features.GetDeveloperFont())),
+        networkService(std::make_unique<network::NetworkService>(events)),
         publication(*this),
-        mods(session, modsFolder, std::move(manifest), symbols),
+        mods(session, modsFolder, std::move(manifest), symbols, *networkService),
         gameplay(*session.Runner.Machine, mods),
         imports(mods, session.Window)
     {
@@ -178,6 +180,10 @@ namespace foundry
         modsPage->Persistent = true;
         // Mods have placed none yet: every hook so far is the runtime's.
         Logger::Info("hooks: {} placed", session.Runner.Machine->GetHookManager().GetHooks().size());
+        frameEnd.Add("network", [this]
+        {
+            networkService->Poll();
+        });
         mods.Start(own);
         ui::options::OptionCatalogBuilding building(options);
         events.Publish(building);
@@ -189,6 +195,11 @@ namespace foundry
     }
 
     Runtime::~Runtime() = default;
+
+    network::NetworkContextRegistry& Runtime::GetNetworkContexts() noexcept
+    {
+        return networkService->GetContexts();
+    }
 
     void Runtime::DismissInstructionPanel()
     {

@@ -2,6 +2,7 @@
 
 #include <compare>
 #include <cstdint>
+#include <functional>
 #include <string_view>
 
 namespace foundry
@@ -81,4 +82,19 @@ namespace foundry
     };
 
     static_assert(sizeof(Identifier) == 8);
+}
+
+namespace std
+{
+    /// Uses the existing stable code for standard unordered containers.
+    template <>
+    struct hash<foundry::Identifier>
+    {
+        /// @param id Stable qualified identifier.
+        /// @return The already computed hash, narrowed only on 32-bit hosts.
+        constexpr std::size_t operator()(foundry::Identifier id) const noexcept
+        {
+            return static_cast<std::size_t>(id.Value);
+        }
+    };
 }
