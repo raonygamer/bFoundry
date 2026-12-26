@@ -30,9 +30,11 @@ namespace black
         Padding<0x0C - 0x07> Unknown7; ///< Unmapped bytes before Score.
         /// How much the brain wants it; the most wanted is selected.
         float Score;
-        Padding<0x18 - 0x10> Unknown10; ///< Unmapped bytes before Distance.
+        float LastSeen;                 ///< Simulation time of the last visible sample at USA 0x19F717.
+        Padding<4> Unknown14;           ///< Unmapped bytes before Distance.
         float Distance;                 ///< Separation from this candidate as tracked by the brain.
-        Padding<0x60 - 0x1C> Unknown1C; ///< Unmapped bytes to the end of TargetRecord.
+        float LastRelevant;             ///< Time accepted by the current behaviour at USA 0x19F772. Used for the age penalty at 0x193E49.
+        Padding<0x60 - 0x20> Unknown20; ///< Unmapped bytes to the end of TargetRecord.
 
         /// Weighs one candidate against the supplied table.
         ///
@@ -41,6 +43,7 @@ namespace black
     };
 
     static_assert(sizeof(TargetRecord) == 0x60 && offsetof(TargetRecord, Visible) == 0x06 && offsetof(TargetRecord, Score) == 0x0C && offsetof(TargetRecord, Distance) == 0x18);
+    static_assert(offsetof(TargetRecord, LastSeen) == 0x10 && offsetof(TargetRecord, LastRelevant) == 0x1C);
 
     struct AIBrain;
 
