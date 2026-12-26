@@ -1,11 +1,12 @@
 #include <foundry/mods/PackageImport.hpp>
 
-#include <foundry/mods/ZIPReader.hpp>
+#include <runner/package/Path.hpp>
 
 #include <foundry/mods/LoadOrder.hpp>
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <fstream>
 #include <random>
 #include <stdexcept>
@@ -82,39 +83,26 @@ namespace foundry::mods
     std::unique_ptr<PackageImport> PackageImport::Prepare(const fs::path& file, const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences)
     {
         std::unique_ptr<PackageImport> session(new PackageImport(mods, runtime));
-        session->current = ModDiscovery::Find(mods, runtime, &session->latest);
-        const std::string kind = Extension(file);
-        if (kind == ".bmod")
-        {
-            session->Stage(file);
-        }
-        else if (kind == ".bpack")
-        {
-            ZIPReader pack(file);
-            for (std::uint32_t index = 0; index < pack.GetCount(); ++index)
-            {
-                if (pack.IsDirectory(index))
-                {
-                    continue;
-                }
-                if (Extension(pack.Path(index)) != ".bmod")
-                {
-                    throw std::runtime_error("Expected .bmod in pack");
-                }
-                const fs::path nested = session->stage / "entry.bmod";
-                pack.Extract(index, nested, session->remaining);
-                session->Stage(nested);
-                fs::remove(nested);
-            }
-        }
-        else
-        {
+        const auto kind = Extension(file);
+        if (kind != ".bmod" && kind != ".bpack")
             throw std::runtime_error("Choose a .bmod or .bpack file");
-        }
-        if (session->uuids.empty())
+        if (!fs::is_regular_file(file) || fs::file_size(file) > (16ull << 30))
+            throw std::runtime_error("Invalid package file");
+        session->staged = session->stage / ("selected" + kind);
+        std::error_code error;
+#ifdef __ANDROID__
+        // The system picker has already copied non-seekable documents into private storage.
+        const char* cache = std::getenv("BRUNNER_PICKED_ARCHIVES");
+        const bool picked = cache && *cache && file.parent_path() == cache && file.filename().string().starts_with("selected-");
+        if (picked)
+            fs::rename(file, session->staged, error);
+        if (!picked || error)
+#endif
         {
-            throw std::runtime_error("Package contains no mods");
+            if (!fs::copy_file(file, session->staged, error))
+                throw std::runtime_error("Cannot copy package: " + error.message());
         }
+        session->Review(file.filename());
         session->Compare(preferences);
         if (kind == ".bpack" && !session->items.empty())
         {
@@ -126,9 +114,9 @@ namespace foundry::mods
     std::unique_ptr<PackageImport> PackageImport::PrepareOnline(const ModDirectory& directory, const ModRelease& release, const fs::path& mods, const Manifest& runtime, const ModPreferences& preferences, std::stop_token stop)
     {
         std::unique_ptr<PackageImport> session(new PackageImport(mods, runtime));
-        const auto path = session->stage / "download.bmod";
+        session->staged = session->stage / "download.bmod";
         {
-            std::ofstream output(path, std::ios::binary);
+            std::ofstream output(session->staged, std::ios::binary);
             if (!output)
                 throw std::runtime_error("Cannot stage download");
             directory.Download(release, output, stop);
@@ -136,12 +124,10 @@ namespace foundry::mods
             if (!output || stop.stop_requested())
                 throw std::runtime_error("Download interrupted");
         }
-        session->current = ModDiscovery::Find(mods, runtime, &session->latest);
-        session->Stage(path);
-        fs::remove(path);
+        session->Review(session->staged.filename());
         if (!session->items.empty())
         {
-            const auto& info = session->items.front().Info;
+            const auto& info = session->items.front();
             if (info.VersionText != release.Version || !directory.Accepts(release.ID, info.UUID))
                 throw std::runtime_error("Package does not match listing");
             if (release.UUID.empty() && (info.IsRuntime || session->current.contains(info.UUID)))
@@ -152,32 +138,30 @@ namespace foundry::mods
         return session;
     }
 
-    void PackageImport::Stage(const fs::path& archive)
+    void PackageImport::Review(const fs::path& name)
     {
-        const fs::path folder = stage / std::to_string(uuids.size());
-        fs::create_directory(folder);
-        ZIPReader zip(archive);
-        if (zip.GetCount() > 100000)
+        current = ModDiscovery::Find(mods, runtime, &latest);
+        for (const auto& folder : runner::package::Open(staged, true))
+            Inspect(folder);
+        if (items.empty())
+            return;
+        if (Extension(name) == ".bmod")
         {
-            throw std::runtime_error("Too many archive entries");
+            const auto& info = items.front();
+            target = mods / (info.UUID + "@" + info.VersionText + ".bmod");
+            return;
         }
-        std::uint32_t manifest = zip.GetCount();
-        for (std::uint32_t index = 0; index < zip.GetCount(); ++index)
+        target = mods / name;
+        for (std::size_t serial = 1; fs::exists(target); ++serial)
         {
-            if (!zip.IsDirectory(index) && zip.Path(index) == "mod.json")
-            {
-                if (manifest != zip.GetCount())
-                {
-                    throw std::runtime_error("Duplicate mod.json");
-                }
-                manifest = index;
-            }
+            auto filename = name.stem();
+            filename += "-" + std::to_string(serial) + ".bpack";
+            target = mods / filename;
         }
-        if (manifest == zip.GetCount())
-        {
-            throw std::runtime_error("A .bmod needs mod.json");
-        }
-        zip.Extract(manifest, folder / "mod.json", remaining);
+    }
+
+    void PackageImport::Inspect(const runner::package::Path& folder)
+    {
         std::expected<Manifest, std::string> read = Manifest::Read(folder / "mod.json");
         if (!read)
         {
@@ -189,6 +173,8 @@ namespace foundry::mods
         {
             throw std::runtime_error(info.Name + " is not built for this system");
         }
+        if (!(folder / *executable).IsFile())
+            throw std::runtime_error("A .bmod needs the library its mod.json names");
         const bool sameUUID = info.UUID == runtime.UUID;
         const bool sameID = !runtime.ID.empty() && info.ID == runtime.ID;
         if (info.IsRuntime ? !(sameUUID && sameID) : (sameUUID || sameID))
@@ -210,41 +196,7 @@ namespace foundry::mods
         {
             return;
         }
-        bool library = false;
-        for (std::uint32_t index = 0; index < zip.GetCount(); ++index)
-        {
-            if (index == manifest)
-            {
-                continue;
-            }
-            const fs::path relative = zip.Path(index);
-#ifdef __ANDROID__
-            // A universal pack also carries desktop inference workers and DLLs.
-            if (relative != fs::path(*executable) && (relative.generic_string().starts_with("lib/linux/") || relative.generic_string().starts_with("lib/windows/")))
-            {
-                continue;
-            }
-#endif
-            if (zip.IsDirectory(index))
-            {
-                fs::create_directories(folder / relative);
-                continue;
-            }
-            library |= relative == fs::path(*executable);
-            zip.Extract(index, folder / relative, remaining);
-#ifdef __ANDROID__
-            if (relative == fs::path(*executable))
-            {
-                fs::permissions(folder / relative, fs::perms::owner_read);
-            }
-#endif
-        }
-        if (!library)
-        {
-            throw std::runtime_error("A .bmod needs the library its mod.json names");
-        }
-        const fs::path target = mods / (info.UUID + "@" + info.VersionText);
-        items.push_back({ std::move(info), folder, target });
+        items.push_back(std::move(info));
     }
 
     void PackageImport::Compare(const ModPreferences& preferences)
@@ -254,9 +206,8 @@ namespace foundry::mods
         // bRunner starts that provider itself. Keep it out of the child load plan.
         const Manifest* provider = &latest;
         std::map<std::string, InstalledMod> next = current;
-        for (const Item& item : items)
+        for (const Manifest& info : items)
         {
-            const Manifest& info = item.Info;
             if (info.IsRuntime)
             {
                 provider = &info;
@@ -278,14 +229,14 @@ namespace foundry::mods
             {
                 summary.push_back("Install " + info.Name + " " + info.VersionText);
             }
-            InstalledMod installed = { info, item.Target, item.Target / *info.GetExecutable(), false };
+            InstalledMod installed = { info, {}, {}, false };
             if (existing != current.end())
             {
                 installed.Info.AlwaysActive |= existing->second.Info.AlwaysActive;
             }
             next[info.UUID] = std::move(installed);
         }
-        if (items.empty() || (items.size() == 1 && items.front().Info.IsRuntime))
+        if (items.empty() || (items.size() == 1 && items.front().IsRuntime))
         {
             return;
         }
@@ -307,11 +258,11 @@ namespace foundry::mods
             warnings.push_back("Will disable " + mod.Name);
         }
         summary.insert(summary.begin(), warnings.begin(), warnings.end());
-        for (const Item& item : items)
+        for (const Manifest& info : items)
         {
-            if (!item.Info.IsRuntime && item.Info.AlwaysActive && !after.contains(item.Info.UUID))
+            if (!info.IsRuntime && info.AlwaysActive && !after.contains(info.UUID))
             {
-                throw std::runtime_error("Missing dependency for " + item.Info.Name);
+                throw std::runtime_error("Missing dependency for " + info.Name);
             }
         }
     }
@@ -336,30 +287,17 @@ namespace foundry::mods
         {
             throw std::runtime_error("Mod choices changed. Import again.");
         }
-        std::vector<const Item*> moved;
+        if (fs::exists(target))
+            throw std::runtime_error("Package destination is occupied");
+        fs::rename(staged, target);
         try
         {
-            for (const Item& item : items)
-            {
-                if (fs::exists(item.Target))
-                {
-                    throw std::runtime_error("Package destination is occupied");
-                }
-                fs::rename(item.Staged, item.Target);
-                moved.push_back(&item);
-            }
             if (!(chosen == preferences) && !chosen.Save(mods))
-            {
                 throw std::runtime_error("Could not save mod choices");
-            }
         }
         catch (...)
         {
-            for (const Item* item : moved)
-            {
-                std::error_code error;
-                fs::rename(item->Target, item->Staged, error);
-            }
+            fs::rename(target, staged);
             throw;
         }
         preferences = chosen;

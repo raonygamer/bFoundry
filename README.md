@@ -2,7 +2,7 @@
 
 bFoundry runs **BLACK** as a runtime mod for [bRunner](https://github.com/raonygamer/bRunner). It selects the disc and identifies the game revision, creates the window, graphics, audio and input services, binds the XDK calls and starts the title. It also handles mods and their settings.
 
-Version 1.2.0 requires bRunner 1.1.0 or newer with runtime ABI 2. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
+Version 1.2.1 requires bRunner 1.1.1 or newer with runtime ABI 3. Desktop packages carry the matching SDL3 shared library beside bFoundry. Android supplies it with the activity in the APK. Install a newer compatible bFoundry in the mods folder to supersede the bundled copy.
 
 With interpolation active, MONITOR's numeric and refresh rate limits count both real and generated frames. The frame limiter accepts whole source rates, so an odd output limit rounds down by one FPS during 2× generation.
 
@@ -44,7 +44,7 @@ With interpolation active, MONITOR's numeric and refresh rate limits count both 
 
 ## Mods
 
-The runtime uses mod ABI 63. Rebuild native mods against the current SDK before loading them. Operator profile statistics can now carry a symbol after their value.
+The runtime uses mod ABI 64. Rebuild native mods against the current SDK before loading them. Operator profile statistics can now carry a symbol after their value.
 
 A mod is a folder in the mods folder with a `mod.json` and its library, named as each system names libraries after the mod's id in PascalCase: `libExampleMod.so` on Linux and `ExampleMod.dll` on Windows for `example-mod`. A mod's build makes both through `foundry_add_mod`, from [cmake/FoundryMod.cmake](cmake/FoundryMod.cmake), which the runtime's build includes:
 
@@ -116,7 +116,9 @@ A layout leaves the bytes it does not know as `Padding<Size>` ([include/foundry/
 
 Writes to the game's memory go through bJIT's `store`, so that what bRunner keeps of it, such as textures and vertices, follows.
 
-`enabled.json` in the mods folder stores only the `enabled` map of UUIDs to booleans. The newest installed package for the current platform wins. External copies take precedence on ties. Import skips equal and older versions, including in mixed packs.
+`enabled.json` in the mods folder stores only the `enabled` map of UUIDs to booleans. The newest installed package for the current platform wins. External copies take precedence on ties. Import skips equal and older versions. When a pack contains upgrades, it keeps the full pack intact. The loader selects a single version of each mod at startup.
+
+`ModContext::Directory` is a read-only [package path](https://github.com/raonygamer/bRunner/blob/dev/include/runner/package/Path.hpp). Open files relative to it with `runner::package::Input` for both loose and archived installations. Keep settings and caches in `DataDirectory`.
 
 A mod whose manifest has `"reloadable": true` starts as soon as the user turns it on and stops as soon as they turn it off, without restarting the game, where what it needs is loaded or reloadable too and no loaded mod names it. Once it has stopped, its library is closed, on a thread of its own, after bJIT has seen every game thread leave its hooks and the system lets it go; otherwise the library stays until the game exits and the mod waits for the next run. Such a mod's `Stop` leaves nothing that runs its code: it destroys its `ModSettingsPage`, its `I18n` sources and its event subscriptions, joins its threads, and takes back what it handed the runtime or bRunner. Its hooks and symbols go by themselves. A library loaded again starts with its state anew.
 
@@ -130,9 +132,9 @@ Linux builds need the libcurl headers (`libcurl4-openssl-dev` on Ubuntu). The [o
 
 Android and Linux AArch64 builds use NEON for the packed physics passes and the ARM64 decoder from [Capstone](vendor/capstone) for the function browser. Initialize it with `git submodule update --init vendor/capstone` in this checkout. AMD64 builds use Zydis for both panes.
 
-Use **Mods → Installed → Import** to select a trusted bFoundry `.bmod` on Linux, Windows or Android. Confirm the version change and restart bRunner. Import the runtime separately from a `.bpack`. The running copy stays loaded until exit.
+Use **Mods → Installed → Import** to select a trusted `.bmod` or `.bpack` on Linux, Windows or Android. The importer validates the manifests and each entry's checksum. Confirm the change and restart bRunner. A pack can include bFoundry and its dependent mods together. The running copy stays loaded until exit.
 
-To install manually or update an older importer, extract its trusted `.bmod` under `mods/bfoundry@<version>/` beside `mods/bundled/`. On Android, place the file directly in `Android/media/dev.raony.brunner/mods/`. The newest version takes precedence. External copies win ties. Keep the bundled runtime for fallback.
+To install manually, put the archive directly in `mods/` beside `mods/bundled/`. On Android use `Android/media/dev.raony.brunner/mods/`. The newest version takes precedence. External copies win ties. Keep the bundled runtime for fallback.
 
 The runtime builds with bRunner, as its `packages/bFoundry` submodule, into `bundled/bfoundry@<version>` in the mods folder: `RUNNER_MODS_DIR`'s where it is set, as bRunner's builds set it to its `run/mods`, else `mods` beside bRunner's executable. Mods built with `foundry_add_mod` go to `<id>` in the same folder, and bRunner loads them from `RUNNER_MODS_DIR` too. A package carries a library for each system: a build leaves the other system's in place, so building for Linux and then for Windows into one folder, as bRunner's `tools/package-mods.sh` does, makes a whole package. On its own:
 

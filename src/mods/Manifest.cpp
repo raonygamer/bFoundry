@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
-#include <fstream>
+#include <runner/package/Input.hpp>
 #include <set>
 #include <stdexcept>
 
@@ -242,9 +242,11 @@ namespace foundry::mods
         }
     }
 
-    std::expected<Manifest, std::string> Manifest::Read(const std::filesystem::path& path)
+    std::expected<Manifest, std::string> Manifest::Read(const runner::package::Path& path)
     {
-        std::ifstream input(path);
+        if (path.GetSize() > 1024 * 1024)
+            return std::unexpected("manifest exceeds 1 MiB");
+        runner::package::Input input(path);
         if (!input)
         {
             return std::unexpected("cannot be read");

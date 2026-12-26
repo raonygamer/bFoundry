@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/mods/PackageImport.hpp>
@@ -43,7 +45,7 @@ namespace foundry::mods
         /// Sets the packaged fallback location for online service configuration.
         ///
         /// @param folder Runtime assets directory.
-        void SetAssets(std::filesystem::path folder);
+        void SetAssets(runner::package::Path folder);
 
         /// Starts a background catalogue refresh, coalescing overlapping requests.
         void RefreshDirectory();
@@ -105,7 +107,7 @@ namespace foundry::mods
         /// What the dialog's callback, on any thread, shares with the imports, which may be gone by then.
         struct Shared
         {
-            std::filesystem::path Assets;                        ///< Public configuration fallback.
+            runner::package::Path Assets;                        ///< Public configuration fallback.
             std::stop_source Stop;                               ///< Cancels network reads on runtime shutdown.
             std::stop_source FileStop;                           ///< Cancel a superseded files request.
             std::future<ModHistory> Files;                       ///< At most one metadata worker.

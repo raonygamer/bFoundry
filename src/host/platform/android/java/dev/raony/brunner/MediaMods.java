@@ -12,8 +12,8 @@ import java.nio.file.attribute.BasicFileAttributes;
 
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
-// Shared media is mounted noexec, and bFoundry requires assets inside the package.
-// Mirror each media package in private storage, keeping settings and saves separate.
+// Only loose packages need a private executable copy on noexec media.
+// Native archive loading uses the original media file through a link.
 final class MediaMods {
     private static final String PREFIX = "media-";
 
@@ -77,6 +77,8 @@ final class MediaMods {
         Path cache = Files.createDirectories(mods.resolveSibling("media-packages"));
         Files.createDirectories(mods);
         MediaArchives.sync(root, mods);
+        // Retire the obsolete extracted archive cache, never the originals.
+        remove(mods.resolveSibling("archive-packages"));
         // Discovery follows only links published after a complete sync. A missing
         // package, including a removed runtime override, stops participating.
         try (DirectoryStream<Path> links = Files.newDirectoryStream(mods, PREFIX + "*")) {

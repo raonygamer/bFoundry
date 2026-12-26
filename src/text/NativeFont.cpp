@@ -13,8 +13,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <fstream>
 #include <iterator>
+#include <runner/package/Input.hpp>
 
 namespace foundry::text
 {
@@ -57,14 +57,14 @@ namespace foundry::text
         }
     }
 
-    std::unique_ptr<NativeFont> NativeFont::Load(const std::filesystem::path& file)
+    std::unique_ptr<NativeFont> NativeFont::Load(const runner::package::Path& file)
     {
         auto handles = std::make_unique<Handles>();
-        std::ifstream stream(file, std::ios::binary);
+        runner::package::Input stream(file);
         handles->Bytes.assign(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
         if (handles->Bytes.empty() || FT_Init_FreeType(&handles->Library) != 0 || FT_New_Memory_Face(handles->Library, handles->Bytes.data(), static_cast<FT_Long>(handles->Bytes.size()), 0, &handles->Face) != 0 || !FT_IS_SCALABLE(handles->Face))
         {
-            Logger::Warn("text: native font {} not loaded", file.filename().string());
+            Logger::Warn("text: native font {} not loaded", file.GetName().string());
             return nullptr;
         }
         return std::unique_ptr<NativeFont>(new NativeFont(std::move(handles)));

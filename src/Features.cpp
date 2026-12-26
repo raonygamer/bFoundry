@@ -96,7 +96,7 @@ namespace foundry
         static_assert(StepReticle(100, -1) == 95 && StepReticle(30, -1) == 25 && StepReticle(25, 1) == 30 && StepReticle(62, 1) == 65 && StepReticle(62, -1) == 60);
     }
 
-    Features::Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options) :
+    Features::Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const runner::package::Path& assets, ui::options::OptionCatalog& options) :
         settings(settingsPath),
         texts(localization),
         language(localization.GetCatalog(), settings, &localization.GetGameLanguage()),

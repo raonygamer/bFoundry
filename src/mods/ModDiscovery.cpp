@@ -25,18 +25,12 @@ namespace foundry::mods
         /// @param versions Destination grouping all acceptable copies by UUID.
         void Scan(const fs::path& root, bool bundled, const Manifest& runtime, Manifest* latest, std::map<std::string, std::vector<InstalledMod>>& versions)
         {
-            std::error_code error;
-            for (fs::directory_iterator entry(root, error), end; !error && entry != end; entry.increment(error))
+            for (const auto& folder : runner::package::Discover(root))
             {
-                const fs::path folder = entry->path();
-                if (!entry->is_directory() || !fs::is_regular_file(folder / "mod.json"))
-                {
-                    continue;
-                }
                 std::expected<Manifest, std::string> manifest = Manifest::Read(folder / "mod.json");
                 if (!manifest)
                 {
-                    Logger::Warn("mods: {}: mod.json: {}", folder.string(), manifest.error());
+                    Logger::Warn("mods: {}: mod.json: {}", folder.Describe(), manifest.error());
                     continue;
                 }
                 if (manifest->IsRuntime || manifest->UUID == runtime.UUID || (!runtime.ID.empty() && manifest->ID == runtime.ID))
@@ -44,7 +38,7 @@ namespace foundry::mods
                     if (latest && manifest->IsRuntime && manifest->UUID == runtime.UUID && manifest->ID == runtime.ID && manifest->Version > latest->Version)
                     {
                         const auto library = manifest->GetExecutable();
-                        if (library && fs::is_regular_file(folder / *library))
+                        if (library && (folder / *library).IsFile())
                             *latest = std::move(*manifest);
                     }
                     continue;
@@ -61,9 +55,9 @@ namespace foundry::mods
                     continue;
                 }
                 InstalledMod mod = { std::move(*manifest), folder, folder / *executable, bundled };
-                if (!fs::is_regular_file(mod.Library))
+                if (!mod.Library.IsFile())
                 {
-                    Logger::Warn("mods: {}: {} missing", folder.string(), mod.Library.filename().string());
+                    Logger::Warn("mods: {}: {} missing", folder.Describe(), mod.Library.GetName().string());
                     continue;
                 }
                 versions[mod.Info.UUID].push_back(std::move(mod));
@@ -97,7 +91,7 @@ namespace foundry::mods
                 {
                     return !a.Bundled;
                 }
-                return a.Directory < b.Directory;
+                return a.Directory.Describe() < b.Directory.Describe();
             });
             InstalledMod& chosen = copies.front();
             if (std::ranges::any_of(copies, [&chosen](const InstalledMod& copy)
@@ -116,7 +110,7 @@ namespace foundry::mods
                     continue;
                 }
             }
-            Logger::Info("mods: found {} {} at {}{}", chosen.Info.Name, chosen.Info.VersionText, chosen.Directory.lexically_relative(mods).generic_string(), copies.size() > 1 ? std::format(", {} copies", copies.size()) : std::string());
+            Logger::Info("mods: found {} {} at {}{}", chosen.Info.Name, chosen.Info.VersionText, chosen.Directory.Describe(), copies.size() > 1 ? std::format(", {} copies", copies.size()) : std::string());
             selected.emplace(uuid, std::move(chosen));
         }
         return selected;

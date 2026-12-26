@@ -114,7 +114,7 @@ namespace foundry::i18n
         };
     }
 
-    Internationalization::Internationalization(bjit::guest::Machine& machine, const runner::Disc* disc, const std::filesystem::path& own) :
+    Internationalization::Internationalization(bjit::guest::Machine& machine, const runner::Disc* disc, const runner::package::Path& own) :
         owner(catalog.Attach("bfoundry", own)),
         text(catalog),
         captions(catalog),
@@ -132,7 +132,7 @@ namespace foundry::i18n
         game.Install(hooks);
     }
 
-    std::unique_ptr<I18n::Source> Internationalization::Attach(std::string_view id, const std::filesystem::path& directory) const
+    std::unique_ptr<I18n::Source> Internationalization::Attach(std::string_view id, const runner::package::Path& directory) const
     {
         const Catalog::Owner attached = catalog.Attach(std::string(id), directory);
         return attached != 0 ? std::make_unique<CatalogSource>(catalog, attached) : nullptr;
@@ -179,7 +179,7 @@ namespace foundry::i18n
         return catalog.GetText(language, key, arguments, found);
     }
 
-    std::string Internationalization::Resource(std::string_view language, std::string_view key, TextDomain kind) const
+    runner::package::Path Internationalization::Resource(std::string_view language, std::string_view key, TextDomain kind) const
     {
         return catalog.GetResourcePath(language, key, kind);
     }

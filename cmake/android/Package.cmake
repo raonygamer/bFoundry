@@ -32,6 +32,8 @@ endif()
 configure_file("${CMAKE_CURRENT_LIST_DIR}/../../vendor/Vulkan-Headers/LICENSES/Apache-2.0.txt"
     "${WORK}/stage/assets/licenses/HiddenApiBypass-6.2.txt" COPYONLY)
 
+configure_file("${MINIZ_LICENSE}" "${WORK}/stage/assets/licenses/miniz.txt" COPYONLY)
+
 # Java: SDL's activity, unchanged, and bRunner's, which extends it.
 set(sources)
 foreach(folder IN LISTS JAVA_SOURCES)

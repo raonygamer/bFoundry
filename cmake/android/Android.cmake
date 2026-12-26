@@ -89,7 +89,7 @@ else()
     set(keystore "${CMAKE_BINARY_DIR}/android/debug.keystore")
 endif()
 set(libraries)
-foreach(target IN ITEMS main SDL3-shared bRunnerCore bJIT::Shared bKRNL::Shared Zydis Zycore asmjit)
+foreach(target IN ITEMS main SDL3-shared bRunnerCore bJIT::Shared bKRNL::Shared miniz Zydis Zycore asmjit)
     if(TARGET ${target})
         get_target_property(kind ${target} TYPE)
         if(kind STREQUAL "SHARED_LIBRARY")
@@ -111,6 +111,7 @@ add_custom_command(OUTPUT "${apk}"
         "-DSDK_TOOLS=${tools}"
         "-DANDROID_JAR=${jar}"
         "-DICON=${bootstrap}/src/platform/brunner.png"
+        "-DMINIZ_LICENSE=${bootstrap}/vendor/miniz/LICENSE"
         "-DJAVAC=${Java_JAVAC_EXECUTABLE}"
         "-DMANIFEST=${CMAKE_BINARY_DIR}/android/AndroidManifest.xml"
         "-DJAVA_SOURCES=${java_sources}"
@@ -124,7 +125,7 @@ add_custom_command(OUTPUT "${apk}"
         "-DWORK=${CMAKE_BINARY_DIR}/android/package"
         "-DOUTPUT=${apk}"
         -P "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
-    DEPENDS "${bootstrap}/src/platform/brunner.png" vendor/Vulkan-Headers/LICENSES/Apache-2.0.txt ${libraries} ${runtime} ${runtime_files} ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${settings}" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
+    DEPENDS "${bootstrap}/src/platform/brunner.png" "${bootstrap}/vendor/miniz/LICENSE" vendor/Vulkan-Headers/LICENSES/Apache-2.0.txt ${libraries} ${runtime} ${runtime_files} ${java_files} "${CMAKE_BINARY_DIR}/android/AndroidManifest.xml" "${settings}" "${PROJECT_SOURCE_DIR}/cmake/android/Package.cmake"
     COMMENT "Packaging bRunner.apk"
     VERBATIM)
 add_custom_target(bRunnerApk ALL DEPENDS "${apk}")

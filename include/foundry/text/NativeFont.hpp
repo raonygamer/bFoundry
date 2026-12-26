@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <cstdint>
@@ -54,7 +56,7 @@ namespace foundry::text
         ///
         /// @param file Host font filename.
         /// @return Owned font or null if unavailable, unreadable or unscalable.
-        static std::unique_ptr<NativeFont> Load(const std::filesystem::path& file);
+        static std::unique_ptr<NativeFont> Load(const runner::package::Path& file);
 
         /// Releases the presentation image and FreeType state.
         ~NativeFont();

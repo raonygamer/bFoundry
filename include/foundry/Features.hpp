@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/display/DisplaySettings.hpp>
@@ -79,7 +81,7 @@ namespace foundry
         /// @param settingsPath Runtime settings file to load and update.
         /// @param assets Assets directory of the runtime package.
         /// @param options Catalog receiving pages and callbacks for the available features.
-        Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const std::filesystem::path& assets, ui::options::OptionCatalog& options);
+        Features(bjit::guest::Machine& machine, foundry::host::Presentation* presenter, foundry::host::Sound* soundOutput, foundry::host::Input* input, ui::FrontEndUpdate& frontEnd, ui::FrameEnd& frameEnd, fixes::FilmUpdate& films, i18n::Internationalization& localization, const std::filesystem::path& settingsPath, const runner::package::Path& assets, ui::options::OptionCatalog& options);
         /// Detaches the language selection before dismantling hooks and feature state.
         ~Features();
 

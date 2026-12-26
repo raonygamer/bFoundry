@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/GSymbolTable.hpp>
@@ -79,7 +81,7 @@ namespace foundry::mods
         /// Starts mods with the origin of the runtime selected by bRunner.
         ///
         /// @param runtimeFolder Directory of the active runtime, including an external update or bundled fallback.
-        void Start(const std::filesystem::path& runtimeFolder);
+        void Start(const runner::package::Path& runtimeFolder);
 
         /// Builds a name-sorted snapshot of current and planned mod states.
         ///

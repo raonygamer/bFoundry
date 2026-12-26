@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/hooks/OwnedHookGroup.hpp>
@@ -33,7 +35,7 @@ namespace foundry::i18n
         /// @param machine Machine used for hook registration.
         /// @param disc Optional disc for language discovery.
         /// @param own Runtime package root containing the translation assets.
-        Internationalization(bjit::guest::Machine& machine, const runner::Disc* disc, const std::filesystem::path& own);
+        Internationalization(bjit::guest::Machine& machine, const runner::Disc* disc, const runner::package::Path& own);
 
         /// Gives runtime features access to the translation data.
         ///
@@ -80,7 +82,7 @@ namespace foundry::i18n
         /// @param id Unique source namespace, usually a mod ID.
         /// @param directory Package directory containing the source's assets.
         /// @return Owned source or null for an empty or duplicate ID.
-        std::unique_ptr<Source> Attach(std::string_view id, const std::filesystem::path& directory) const override;
+        std::unique_ptr<Source> Attach(std::string_view id, const runner::package::Path& directory) const override;
         /// Lists languages and the text and resource domains each can supply.
         ///
         /// @return A snapshot in tag order.
@@ -118,7 +120,7 @@ namespace foundry::i18n
         /// @param key Qualified catalog key.
         /// @param kind Resource domain to search.
         /// @return Path to the matching resource or an empty string if absent.
-        std::string Resource(std::string_view language, std::string_view key, TextDomain kind) const override;
+        runner::package::Path Resource(std::string_view language, std::string_view key, TextDomain kind) const override;
         /// Translates a key or the longest matching whole English phrases.
         ///
         /// @param source Catalog key or English caption.

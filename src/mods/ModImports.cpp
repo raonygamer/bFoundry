@@ -40,7 +40,7 @@ namespace foundry::mods
         }
     }
 
-    void ModImports::SetAssets(std::filesystem::path folder)
+    void ModImports::SetAssets(runner::package::Path folder)
     {
         shared->Assets = std::move(folder);
     }

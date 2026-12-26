@@ -3,7 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <fstream>
+#include <runner/package/Input.hpp>
 
 namespace foundry::i18n
 {
@@ -39,15 +39,22 @@ namespace foundry::i18n
         /// @param root Package directory.
         /// @param relative Untrusted relative asset path.
         /// @return Canonical regular file or an empty path for an invalid, missing or external file.
-        std::filesystem::path AssetPath(const std::filesystem::path& root, const std::filesystem::path& relative)
+        runner::package::Path AssetPath(const runner::package::Path& root, const std::filesystem::path& relative)
         {
-            if (relative.empty() || relative.is_absolute() || relative.has_root_name())
+            if (relative.empty() || relative.has_root_path() || std::ranges::contains(relative, std::filesystem::path("..")))
             {
                 return {};
             }
+            if (root.IsArchived())
+            {
+                const auto member = root / relative;
+                if (member.IsFile())
+                    return member;
+                return {};
+            }
             std::error_code error;
-            const std::filesystem::path path = std::filesystem::weakly_canonical(root / relative, error);
-            const std::filesystem::path tail = path.lexically_relative(std::filesystem::weakly_canonical(root, error));
+            const std::filesystem::path path = std::filesystem::weakly_canonical(root.GetPath() / relative, error);
+            const std::filesystem::path tail = path.lexically_relative(std::filesystem::weakly_canonical(root.GetPath(), error));
             if (error || tail.empty() || *tail.begin() == ".." || !std::filesystem::is_regular_file(path, error))
             {
                 return {};
@@ -56,7 +63,7 @@ namespace foundry::i18n
         }
     }
 
-    Catalog::Owner Catalog::Attach(std::string id, std::filesystem::path directory)
+    Catalog::Owner Catalog::Attach(std::string id, runner::package::Path directory)
     {
         std::scoped_lock lock(mutex);
         if (id.empty() || std::ranges::any_of(sources, [&id](const auto& source)
@@ -163,14 +170,14 @@ namespace foundry::i18n
         const auto source = sources.find(owner);
         if (source == sources.end() || std::ranges::any_of(resources, [](const Resource& resource)
         {
-            return !IsValidKey(resource.Key) || resource.Path.empty() || (resource.Kind != Domain::GameText && resource.Kind != Domain::Speech && resource.Kind != Domain::Interface);
+            return !IsValidKey(resource.Key) || resource.Path.IsEmpty() || (resource.Kind != Domain::GameText && resource.Kind != Domain::Speech && resource.Kind != Domain::Interface);
         }))
         {
             return false;
         }
         for (const Resource& resource : resources)
         {
-            source->second.Data.Resources.insert_or_assign({ tag, std::string(resource.Key), resource.Kind }, Value{ std::string(resource.Path), priority });
+            source->second.Data.Resources.insert_or_assign({ tag, std::string(resource.Key), resource.Kind }, ResourceValue{ resource.Path, priority });
         }
         Rebuild();
         return true;
@@ -179,7 +186,7 @@ namespace foundry::i18n
     bool Catalog::Asset(Owner owner, const std::filesystem::path& relative, std::string_view keyNamespace)
     {
         std::string id;
-        std::filesystem::path directory;
+        runner::package::Path directory;
         {
             std::scoped_lock lock(mutex);
             const auto source = sources.find(owner);
@@ -190,14 +197,14 @@ namespace foundry::i18n
             id = source->second.ID;
             directory = source->second.Directory;
         }
-        const std::filesystem::path path = AssetPath(directory, relative);
-        if (path.empty())
+        const auto path = AssetPath(directory, relative);
+        if (path.IsEmpty())
         {
             return false;
         }
         try
         {
-            std::ifstream file(path, std::ios::binary);
+            runner::package::Input file(path);
             const nlohmann::json document = nlohmann::json::parse(file);
             if (!document.is_object())
             {
@@ -258,11 +265,11 @@ namespace foundry::i18n
                 {
                     kind = Domain::GameText;
                 }
-                const std::string resourceFile = AssetPath(directory, record.at("path").get<std::string>()).string();
+                const auto resourceFile = AssetPath(directory, record.at("path").get<std::string>());
                 const std::string language = record.at("language").get<std::string>();
                 const std::string key = record.at("key").get<std::string>();
                 const Resource resource = { key, resourceFile, kind };
-                if (resourceFile.empty() || (kind == Domain::Interface && domain != "interface") || !parsed.Resources(staging, language, { &resource, 1 }, priority))
+                if (resourceFile.IsEmpty() || (kind == Domain::Interface && domain != "interface") || !parsed.Resources(staging, language, { &resource, 1 }, priority))
                 {
                     return false;
                 }
@@ -473,7 +480,7 @@ namespace foundry::i18n
         return base;
     }
 
-    std::string Catalog::GetResourcePath(std::string_view language, std::string_view key, Domain kind) const
+    runner::package::Path Catalog::GetResourcePath(std::string_view language, std::string_view key, Domain kind) const
     {
         const std::string tag = Message::Canonical(language);
         std::scoped_lock lock(mutex);
@@ -481,7 +488,7 @@ namespace foundry::i18n
         {
             if (const auto resource = index.Resources.find(std::tuple(id, std::string(key), kind)); resource != index.Resources.end())
             {
-                return resource->second.Text;
+                return resource->second.File;
             }
         }
         return {};

@@ -58,9 +58,9 @@ namespace foundry::mods
         }
     }
 
-    void ModManager::Start(const std::filesystem::path& runtimeFolder)
+    void ModManager::Start(const runner::package::Path& runtimeFolder)
     {
-        runtimeBundled = runtimeFolder.parent_path() == mods / "bundled";
+        runtimeBundled = runtimeFolder.GetSource().parent_path() == mods / "bundled";
         Start();
     }
 
@@ -549,8 +549,8 @@ namespace foundry::mods
     bool ModManager::StartMod(const InstalledMod& mod)
     {
         const auto begin = std::chrono::steady_clock::now();
-        Logger::Info("mods: loading {} {} from {}", mod.Info.Name, mod.Info.VersionText, mod.Library.filename().string());
-        auto library = runner::platform::SharedLibrary::Open(mod.Library);
+        Logger::Info("mods: loading {} {} from {}", mod.Info.Name, mod.Info.VersionText, mod.Library.GetName().string());
+        auto library = runner::platform::SharedLibrary::OpenPackage(mod.Library);
         if (!library)
         {
             Logger::Error("mods: {} {} load failed: {}", mod.Info.Name, mod.Info.VersionText, library.error());

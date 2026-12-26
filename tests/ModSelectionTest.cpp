@@ -4,6 +4,7 @@
 #include <foundry/mods/PackageImport.hpp>
 #include <miniz.h>
 #include <nlohmann/json.hpp>
+#include <runner/package/Input.hpp>
 #include <runner/platform/SharedLibrary.hpp>
 #include <runner/tests/Suite.hpp>
 
@@ -56,7 +57,9 @@ static int Run()
     std::ofstream(bundled / "runtime.so").put('a');
     const auto active = Manifest::Read(bundled / "mod.json").value();
     auto choices = preferences;
-    const auto archive = mods / "update.bmod";
+    const auto source = mods / "fixtures";
+    fs::create_directory(source);
+    const auto archive = source / "update.bmod";
     const auto write = [](const fs::path& path, const nlohmann::json& info)
     {
         const auto text = info.dump();
@@ -66,6 +69,11 @@ static int Run()
         const bool written = mz_zip_writer_add_mem(&zip, "mod.json", text.data(), text.size(), 0) && mz_zip_writer_add_mem(&zip, "runtime.so", "b", 1, 0) && mz_zip_writer_finalize_archive(&zip);
         if (!mz_zip_writer_end(&zip) || !written)
             throw std::runtime_error("Cannot write test package");
+    };
+    const auto bytes = [](const fs::path& path)
+    {
+        std::ifstream input(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(input), {});
     };
     const auto prepare = [&]
     {
@@ -80,8 +88,8 @@ static int Run()
     auto update = prepare();
     if (!update->NeedsConfirmation() || update->GetSummary().empty() || update->Commit(choices) != 1 || update->Commit(choices) != 0)
         throw std::runtime_error("Expected one confirmed runtime update");
-    const auto target = mods / (provider + "@1.0.3");
-    if (std::ifstream(target / "runtime.so").get() != 'b' || std::ifstream(bundled / "runtime.so").get() != 'a' || choices != preferences)
+    const auto target = mods / (provider + "@1.0.3.bmod");
+    if (bytes(target) != bytes(archive) || runner::package::Input(runner::package::Open(target).at(0) / "runtime.so").get() != 'b' || std::ifstream(bundled / "runtime.so").get() != 'a' || choices != preferences)
         throw std::runtime_error("Runtime update damaged existing files or preferences");
     if (ModDiscovery::Find(mods, active).contains(provider) || prepare()->Commit(choices) != 0)
         throw std::runtime_error("Pending runtime was treated as a child or installed twice");
@@ -94,7 +102,7 @@ static int Run()
     {
         rejected = true;
     }
-    if (!rejected || fs::exists(mods / (provider + "@1.0.2")))
+    if (!rejected || fs::exists(mods / (provider + "@1.0.2.bmod")))
         throw std::runtime_error("Stale runtime preview allowed a downgrade");
     manifest["version"] = "1.0.4";
     manifest["uuid"] = uuid;
@@ -118,8 +126,8 @@ static int Run()
     dependent["is_runtime"] = false;
     dependent["api_version"] = foundry::ModABIVersion;
     dependent["dependencies"] = nlohmann::json::array({ { { "id", "bfoundry" }, { "version", "^1.0.4" } } });
-    const auto child = mods / "child.bmod";
-    const auto pack = mods / "both.bpack";
+    const auto child = source / "child.bmod";
+    const auto pack = source / "both.bpack";
     const auto mixed = [&](bool first)
     {
         write(archive, manifest);
@@ -144,6 +152,9 @@ static int Run()
         if (!batch->NeedsConfirmation() || !batch->GetRuntimeUpdate().empty() || batch->Commit(choices) != 2 || batch->GetRuntimeUpdate() != version)
             throw std::runtime_error("Pack failed to install both the provider and its child");
         const auto installed = ModDiscovery::Find(mods, active);
+        const auto& directory = installed.at(dependent["uuid"].get<std::string>()).Directory;
+        if (!directory.IsArchived() || bytes(directory.GetSource()) != bytes(pack) || directory.GetSource().extension() != ".bpack")
+            throw std::runtime_error("Pack was not preserved byte for byte");
         if (installed.contains(provider) || installed.at(dependent["uuid"].get<std::string>()).Info.VersionText != version ||
             choices != preferences || mixed(!first)->Commit(choices) != 0)
             throw std::runtime_error("Pack changed preferences, installed twice or exposed the runtime as its own child");
@@ -151,7 +162,7 @@ static int Run()
     manifest["version"] = "1.0.6";
     dependent["version"] = "1.0.6";
     auto blocked = mixed(false);
-    const auto occupied = mods / (provider + "@1.0.6");
+    const auto occupied = mods / "both-2.bpack";
     fs::create_directory(occupied);
     rejected = false;
     try
@@ -162,7 +173,7 @@ static int Run()
     {
         rejected = true;
     }
-    if (!rejected || !blocked->GetRuntimeUpdate().empty() || fs::exists(mods / (dependent["uuid"].get<std::string>() + "@1.0.6")))
+    if (!rejected || !blocked->GetRuntimeUpdate().empty() || ModDiscovery::Find(mods, active).at(dependent["uuid"].get<std::string>()).Info.VersionText == "1.0.6")
         throw std::runtime_error("Interrupted pack import installed only part of the update");
     fs::remove_all(mods);
     return 0;

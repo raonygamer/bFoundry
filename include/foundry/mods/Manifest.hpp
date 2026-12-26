@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/mods/ModVersion.hpp>
@@ -69,7 +71,7 @@ namespace foundry::mods
         ///
         /// @param path Path to the package's mod.json.
         /// @return Validated metadata or the reason reading or validation failed.
-        static std::expected<Manifest, std::string> Read(const std::filesystem::path& path);
+        static std::expected<Manifest, std::string> Read(const runner::package::Path& path);
 
         /// Looks up the current host in the executable map.
         ///

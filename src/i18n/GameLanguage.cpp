@@ -162,7 +162,7 @@ namespace foundry::i18n
             std::vector<Catalog::Resource> resources;
             for (std::size_t index = 0; index < keys.size(); ++index)
             {
-                resources.push_back({ keys[index], paths[index], index == 0 && hasText ? Domain::GameText : Domain::Speech });
+                resources.push_back({ keys[index], runner::package::Path(paths[index]), index == 0 && hasText ? Domain::GameText : Domain::Speech });
             }
             const std::string_view fallback = britishText && language.Index == american.Index ? british.Tag : std::string_view();
             catalog.AddLanguage(owner, { std::string(language.Tag), std::string(language.Name), std::string(fallback), 0 });
@@ -184,7 +184,7 @@ namespace foundry::i18n
 
     std::uint32_t GameLanguage::GetDesiredIndex() const
     {
-        const std::string file = catalog.GetResourcePath({}, MainText, Domain::GameText);
+        const std::string file = catalog.GetResourcePath({}, MainText, Domain::GameText).GetPath().string();
         for (const GameLanguageFiles& language : Languages)
         {
             if (file == language.Strings)
@@ -214,7 +214,7 @@ namespace foundry::i18n
         const std::uint64_t revision = catalog.GetRevision();
         if (revision != entry.Revision)
         {
-            const std::string bank = catalog.GetResourcePath({}, BankKey(mission), Domain::Speech);
+            const std::string bank = catalog.GetResourcePath({}, BankKey(mission), Domain::Speech).GetPath().string();
             entry = { revision, EnglishIndex };
             for (const GameLanguageFiles& language : Languages)
             {

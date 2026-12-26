@@ -66,7 +66,7 @@ namespace foundry
         return *Current;
     }
 
-    Runtime::Runtime(host::Context& session, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest) :
+    Runtime::Runtime(host::Context& session, const std::filesystem::path& modsFolder, const runner::package::Path& own, mods::Manifest manifest) :
         symbols(*session.Runner.Machine),
         fixes(*session.Runner.Machine, session.Options.ConsoleTiming),
         frontEnd(*session.Runner.Machine),

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/i18n/Message.hpp>
@@ -42,7 +44,7 @@ namespace foundry::i18n
         /// @param id Unique source namespace, usually a mod ID.
         /// @param directory Package directory containing the source's assets.
         /// @return A new owner token or zero for an empty or duplicate ID.
-        Owner Attach(std::string id, std::filesystem::path directory);
+        Owner Attach(std::string id, runner::package::Path directory);
         /// Removes the source and all its data. Unknown tokens are ignored.
         ///
         /// @param owner Registration returned by Attach.
@@ -147,7 +149,7 @@ namespace foundry::i18n
         /// @param key Qualified catalog key.
         /// @param kind Resource domain to search.
         /// @return First matching path in fallback order, empty when none exists.
-        std::string GetResourcePath(std::string_view language, std::string_view key, Domain kind) const;
+        runner::package::Path GetResourcePath(std::string_view language, std::string_view key, Domain kind) const;
 
         /// Checks the merged catalog's generation.
         ///
@@ -158,7 +160,14 @@ namespace foundry::i18n
         }
 
     private:
-        /// Text or path ranked against contributions from other sources.
+        /// File reference retained as long as its source contributes to the catalog.
+        struct ResourceValue
+        {
+            runner::package::Path File; ///< Disc name or mounted resource.
+            int Priority = 0;           ///< Higher priorities override lower ones.
+        };
+
+        /// Text ranked against contributions from other sources.
         struct Value
         {
             std::string Text; ///< Message pattern or resource path.
@@ -173,14 +182,14 @@ namespace foundry::i18n
             /// Ranked patterns by tag and key.
             std::map<std::pair<std::string, std::string>, Value, std::less<>> Translations;
             /// Ranked paths by tag, key and domain.
-            std::map<std::tuple<std::string, std::string, Domain>, Value, std::less<>> Resources;
+            std::map<std::tuple<std::string, std::string, Domain>, ResourceValue, std::less<>> Resources;
         };
 
         /// Registered package and its independently removable entries.
         struct Source
         {
             std::string ID;                  ///< Namespace used for default keys and priority tie breaking.
-            std::filesystem::path Directory; ///< Root within which asset files must resolve.
+            runner::package::Path Directory; ///< Root within which asset files must resolve.
             Contribution Data;               ///< Current contributions from this owner.
         };
 

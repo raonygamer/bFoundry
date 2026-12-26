@@ -65,7 +65,7 @@ namespace
 
     /// @param directory Installation directory of this module.
     /// @return A session for this package or the reason the loader should try another copy.
-    std::expected<std::unique_ptr<runner::RuntimeSession>, std::string> Create(const std::filesystem::path& directory)
+    std::expected<std::unique_ptr<runner::RuntimeSession>, std::string> Create(const runner::package::Path& directory)
     {
         auto manifest = foundry::mods::Manifest::Read(directory / "mod.json");
         if (!manifest)

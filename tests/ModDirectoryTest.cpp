@@ -84,7 +84,7 @@ static int Run()
     const auto runtime = Manifest::Read(live / "mod.json").value();
     manifest["version"] = "1.0.1";
     const auto text = manifest.dump();
-    const auto file = mods / "source.bmod";
+    const auto file = mods / "source.zip";
     mz_zip_archive zip = {};
     if (!mz_zip_writer_init_file(&zip, file.string().c_str(), 0) || !mz_zip_writer_add_mem(&zip, "mod.json", text.data(), text.size(), 0) || !mz_zip_writer_add_mem(&zip, "runtime.so", "b", 1, 0) || !mz_zip_writer_finalize_archive(&zip) || !mz_zip_writer_end(&zip))
         throw std::runtime_error("Cannot create fixture");
@@ -209,11 +209,11 @@ static int Run()
     {
         PackageImport::PrepareOnline(community, releases.front(), mods, runtime, choices, {});
     });
-    const auto target = mods / (uuid + "@1.0.1");
+    const auto target = mods / (uuid + "@1.0.1.bmod");
     if (!prepare()->NeedsConfirmation() || fs::exists(target))
         throw std::runtime_error("Missing mandatory review");
     auto update = prepare();
-    if (!update->GetRuntimeUpdate().empty() || update->Commit(choices) != 1 || update->GetRuntimeUpdate() != "1.0.1" || !fs::exists(target / "runtime.so") || !prepare()->GetSummary().empty())
+    if (!update->GetRuntimeUpdate().empty() || update->Commit(choices) != 1 || update->GetRuntimeUpdate() != "1.0.1" || !fs::is_regular_file(target) || fs::file_size(target) != fs::file_size(file) || !prepare()->GetSummary().empty())
         throw std::runtime_error("Approved update was not installed exactly once");
     update.reset();
     for (const auto& entry : fs::directory_iterator(mods))

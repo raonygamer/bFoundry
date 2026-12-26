@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/Export.hpp>
 
 #include <foundry/Features.hpp>
@@ -58,7 +60,7 @@ namespace foundry
         /// @param modsFolder Directory containing the installed mod packages.
         /// @param own Root of the runtime package.
         /// @param manifest Runtime package manifest used to resolve dependencies and data paths.
-        Runtime(host::Context& session, const std::filesystem::path& modsFolder, const std::filesystem::path& own, mods::Manifest manifest);
+        Runtime(host::Context& session, const std::filesystem::path& modsFolder, const runner::package::Path& own, mods::Manifest manifest);
         /// Stops the mods after title execution, before removing feature and fix hooks.
         ~Runtime();
         /// Keeps a single owner of the running title's services.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <runner/package/Path.hpp>
+
 #include <foundry/GSymbolTable.hpp>
 #include <foundry/HookGroup.hpp>
 #include <foundry/Logger.hpp>
@@ -38,7 +40,7 @@
 namespace foundry
 {
     /// Mod ABI revision declared as `api_version` in the manifest.
-    inline constexpr std::uint32_t ModABIVersion = 63;
+    inline constexpr std::uint32_t ModABIVersion = 64;
 
     /// Runtime services and package paths available to the mod until it stops.
     struct ModContext
@@ -48,7 +50,7 @@ namespace foundry
         /// Mod ID from the manifest, backed by the loaded package.
         std::string_view ID;
         /// Root directory of the installed package.
-        std::filesystem::path Directory;
+        runner::package::Path Directory;
         /// Writable directory for data kept between runs, created if missing.
         std::filesystem::path DataDirectory;
         /// Shared title registry. Release the mod's symbol references at shutdown. Other holders keep their names

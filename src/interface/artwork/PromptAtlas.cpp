@@ -7,7 +7,7 @@
 
 #include <algorithm>
 #include <cstring>
-#include <fstream>
+#include <runner/package/Input.hpp>
 #include <span>
 
 namespace foundry::interface
@@ -102,21 +102,20 @@ namespace foundry::interface
         constexpr auto Characters = GetCharacters(); ///< Static UTF-8 storage borrowed by PromptAtlas::Character.
     }
 
-    bool PromptAtlas::Load(const std::filesystem::path& assets)
+    bool PromptAtlas::Load(const runner::package::Path& assets)
     {
-        const std::filesystem::path path = assets / "prompts" / "icons.bin";
-        std::error_code error;
-        const std::uintmax_t size = std::filesystem::file_size(path, error);
-        if (error || size == 0 || size > MostBytes)
+        const auto path = assets / "prompts" / "icons.bin";
+        const auto size = path.GetSize();
+        if (size == 0 || size > MostBytes)
         {
-            Logger::Warn("interface: prompt artwork missing: {}", path.string());
+            Logger::Warn("interface: prompt artwork missing: {}", path.Describe());
             return false;
         }
         std::vector<std::uint8_t> contents(static_cast<std::size_t>(size));
-        std::ifstream file(path, std::ios::binary);
+        runner::package::Input file(path);
         if (!file.read(reinterpret_cast<char*>(contents.data()), static_cast<std::streamsize>(contents.size())))
         {
-            Logger::Warn("interface: prompt artwork unreadable: {}", path.string());
+            Logger::Warn("interface: prompt artwork unreadable: {}", path.Describe());
             return false;
         }
         std::vector<std::uint8_t> texels(std::size_t{ Side } * Side);
@@ -126,7 +125,7 @@ namespace foundry::interface
             const std::uint32_t offset = ArtworkEntries[index].Offsets[CellMask];
             if (offset >= contents.size() || !Unpack(std::span(contents).subspan(offset), mask))
             {
-                Logger::Warn("interface: prompt artwork {} damaged at {}", path.string(), ArtworkEntries[index].Name);
+                Logger::Warn("interface: prompt artwork {} damaged at {}", path.Describe(), ArtworkEntries[index].Name);
                 return false;
             }
             std::uint32_t left = Cell;

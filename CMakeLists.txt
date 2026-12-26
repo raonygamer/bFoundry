@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.2.0 LANGUAGES C CXX)
+project(bFoundry VERSION 1.2.1 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -25,19 +25,6 @@ set(LIBHAT_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(LIBHAT_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory(vendor/libhat EXCLUDE_FROM_ALL SYSTEM)
 set_target_properties(libhat PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/miniz/CMakeLists.txt")
-    message(FATAL_ERROR "Missing vendor/miniz. Run: git submodule update --init")
-endif()
-# miniz reads the ZIP archives mods are imported from. Static, inside the runtime.
-block()
-    set(BUILD_SHARED_LIBS OFF)
-    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-    set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    set(INSTALL_PROJECT OFF CACHE BOOL "" FORCE)
-    add_subdirectory(vendor/miniz EXCLUDE_FROM_ALL SYSTEM)
-endblock()
-set_target_properties(miniz PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/freetype/CMakeLists.txt")
     message(FATAL_ERROR "Missing vendor/freetype. Run: git submodule update --init")
@@ -102,7 +89,7 @@ foreach(font IN ITEMS JetBrainsMono-Regular.ttf JetBrainsMono-OFL.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/fonts/${font}" "${FOUNDRY_PACKAGE_DIR}/assets/fonts/${font}" COPYONLY)
 endforeach()
 # The licences of the libraries built into the runtime.
-foreach(licence IN ITEMS "SDL/LICENSE.txt:SDL.txt" "Vulkan-Headers/LICENSES/Apache-2.0.txt:Vulkan-Headers.txt" "SPIRV-Headers/LICENSE:SPIRV-Headers.txt" "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "miniz/LICENSE:miniz-LICENSE.txt")
+foreach(licence IN ITEMS "SDL/LICENSE.txt:SDL.txt" "Vulkan-Headers/LICENSES/Apache-2.0.txt:Vulkan-Headers.txt" "SPIRV-Headers/LICENSE:SPIRV-Headers.txt" "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt")
     string(REPLACE ":" ";" parts "${licence}")
     list(GET parts 0 source)
     list(GET parts 1 name)
