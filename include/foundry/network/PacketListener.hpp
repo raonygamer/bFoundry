@@ -73,6 +73,7 @@ namespace foundry::network
     private:
         friend class PacketReceiver;
         friend class detail::ListenerTable;
+        friend struct detail::ListenerBinding;
 
         using Delivery = std::function<void(const Packet&)>;                                   ///< Synchronous sink borrowing the decoder's stack object.
         using Decoder = void (*)(const PacketView&, const Delivery&);                          ///< Validates and delivers at most once.

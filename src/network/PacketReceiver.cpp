@@ -5,28 +5,38 @@
 #include <algorithm>
 #include <map>
 #include <utility>
+#include <vector>
 
 namespace foundry::network::detail
 {
+    /// One subscriber and the code that belongs to its module.
+    struct ListenerBinding
+    {
+        std::weak_ptr<ListenerTable> Table = {};            ///< Cleared on revocation, even during dispatch.
+        const ModIdentity* Owner = nullptr;                 ///< Checked until module detach.
+        ConnectionListener::Handler ConnectionChanged = {}; ///< Optional peer handler.
+        PacketListener::Handler Raw = {};                   ///< Optional raw packet observer.
+        std::string Name = {};                              ///< Qualified name of a typed observer.
+        std::uint16_t Version = 0;                          ///< Exact revision.
+        const std::type_info* Type = nullptr;               ///< Checked before sharing a decoder.
+        PacketListener::Decoder Decode = nullptr;           ///< Decoder in this module.
+        PacketListener::TypedHandler Typed = {};            ///< Handler for the decoded object.
+    };
+
     /// Routes by packet ID, retaining the complete name and type for registration checks.
     /// Each binding owns its own decoder so unloading the first subscriber cannot
     /// leave the next subscriber calling code from an unloaded library.
     class ListenerTable final : public std::enable_shared_from_this<ListenerTable>
     {
-        /// One subscriber and the code that belongs to its module.
-        struct Entry
-        {
-            const ModIdentity* Owner = nullptr;                 ///< Checked until module detach.
-            ConnectionListener::Handler ConnectionChanged = {}; ///< Optional peer handler.
-            PacketListener::Handler Raw = {};                   ///< Optional raw packet observer.
-            std::string Name = {};                              ///< Qualified name of a typed observer.
-            std::uint16_t Version = 0;                          ///< Exact revision.
-            const std::type_info* Type = nullptr;               ///< Checked before sharing a decoder.
-            PacketListener::Decoder Decode = nullptr;           ///< Decoder in this module.
-            PacketListener::TypedHandler Typed = {};            ///< Handler for the decoded object.
-        };
+        using Group = std::map<std::uint64_t, std::shared_ptr<ListenerBinding>>; ///< In subscription order.
 
-        using Group = std::map<std::uint64_t, std::shared_ptr<Entry>>; ///< In subscription order.
+        /// A disconnect caused by an admission callback follows that admission
+        /// for every other observer, including subscribers later in the list.
+        struct Notification
+        {
+            ConnectionEvent Event; ///< Queued change, independent of socket lifetime.
+            std::uint64_t Limit;   ///< Newer listeners did not exist at notification time.
+        };
 
     public:
         /// @param check Loader's identity check.
@@ -82,12 +92,30 @@ namespace foundry::network::detail
         }
 
         /// @param event Logical peer change.
-        void Notify(const ConnectionEvent& event) const
+        void Notify(const ConnectionEvent& event)
         {
-            Visit(connections, nextID, [&](const Entry& entry)
+            if (notifying)
             {
-                entry.ConnectionChanged(event);
-            });
+                queued.push_back({ event, nextID });
+                return;
+            }
+            const auto publish = [&](const ConnectionEvent& change, std::uint64_t limit)
+            {
+                Visit(connections, limit, [&](const ListenerBinding& entry)
+                {
+                    entry.ConnectionChanged(change);
+                });
+            };
+            notifying = true;
+            publish(event, nextID);
+            for (std::size_t index = 0; index < queued.size(); ++index)
+            {
+                // A listener can queue another change and reallocate the vector.
+                const auto pending = std::move(queued[index]);
+                publish(pending.Event, pending.Limit);
+            }
+            queued.clear();
+            notifying = false;
         }
 
         /// @param view Received bytes, borrowed through delivery.
@@ -96,7 +124,7 @@ namespace foundry::network::detail
         void Receive(const PacketView& view, const Connection& source, Transport via) const
         {
             const auto limit = nextID;
-            Visit(raw, limit, [&](const Entry& entry)
+            Visit(raw, limit, [&](const ListenerBinding& entry)
             {
                 entry.Raw(view, source, via);
             });
@@ -113,7 +141,7 @@ namespace foundry::network::detail
                 const auto decoder = entry;
                 auto deliver = [&](const Packet& packet)
                 {
-                    Visit(*group, limit, [&](const Entry& listener)
+                    Visit(*group, limit, [&](const ListenerBinding& listener)
                     {
                         if (listener.Version == view.Version)
                             listener.Typed(packet, source, via);
@@ -129,16 +157,6 @@ namespace foundry::network::detail
                 }
                 return;
             }
-        }
-
-        /// @param id Subscription serial.
-        /// @return Whether it still belongs to a live observer.
-        bool Contains(std::uint64_t id) const noexcept
-        {
-            return connections.contains(id) || raw.contains(id) || std::ranges::any_of(typed, [id](const auto& group)
-            {
-                return group.second->contains(id);
-            });
         }
 
         /// @param id Nonzero to remove one token.
@@ -180,22 +198,24 @@ namespace foundry::network::detail
         /// @param group Dispatch list.
         /// @param entry Observer being installed.
         /// @return Binding when both mod and context are live.
-        PacketListener::Binding Add(Group& group, Entry entry)
+        PacketListener::Binding Add(Group& group, ListenerBinding entry)
         {
             if (!active)
                 return std::unexpected(Error::Closed);
             if (!active(*entry.Owner))
                 return std::unexpected(Error::InvalidOwner);
             const auto serial = nextID++;
-            group.emplace(serial, std::make_shared<Entry>(std::move(entry)));
-            return Subscription(weak_from_this(), serial);
+            entry.Table = weak_from_this();
+            auto binding = std::make_shared<ListenerBinding>(std::move(entry));
+            group.emplace(serial, binding);
+            return Subscription(binding, serial);
         }
 
         /// @param group Dispatch list.
         /// @param id Token, zero for owner or context cleanup.
         /// @param owner Optional unloading mod.
         /// @return Detached callback, or empty when none match.
-        static std::shared_ptr<Entry> Take(Group& group, std::uint64_t id, const ModIdentity* owner)
+        static std::shared_ptr<ListenerBinding> Take(Group& group, std::uint64_t id, const ModIdentity* owner)
         {
             const auto found = id ? group.find(id) : std::ranges::find_if(group, [owner](const auto& item)
             {
@@ -203,7 +223,9 @@ namespace foundry::network::detail
             });
             if (found == group.end())
                 return {};
-            return std::move(group.extract(found).mapped());
+            auto binding = std::move(group.extract(found).mapped());
+            binding->Table.reset();
+            return binding;
         }
 
         /// @tparam Callback Synchronous handler adapter.
@@ -234,6 +256,8 @@ namespace foundry::network::detail
 
         PacketReceiver::OwnerCheck active;                  ///< Cleared before teardown.
         std::uint64_t nextID = 1;                           ///< Independent of transport restarts.
+        bool notifying = false;                             ///< A peer change is currently being delivered.
+        std::vector<Notification> queued;                   ///< Used only for reentrant peer callbacks.
         Group connections;                                  ///< Peer handlers.
         Group raw;                                          ///< All application packets.
         std::map<Identifier, std::shared_ptr<Group>> typed; ///< Subscribers by stable wire code.
@@ -242,14 +266,14 @@ namespace foundry::network::detail
 
 namespace foundry::network
 {
-    Subscription::Subscription(std::weak_ptr<detail::ListenerTable> table, std::uint64_t serial) noexcept :
-        listeners(std::move(table)),
+    Subscription::Subscription(std::weak_ptr<detail::ListenerBinding> entry, std::uint64_t serial) noexcept :
+        binding(std::move(entry)),
         id(serial)
     {
     }
 
     Subscription::Subscription(Subscription&& other) noexcept :
-        listeners(std::move(other.listeners)),
+        binding(std::move(other.binding)),
         id(std::exchange(other.id, 0))
     {
     }
@@ -259,7 +283,7 @@ namespace foundry::network
         if (this != &other)
         {
             Reset();
-            listeners = std::move(other.listeners);
+            binding = std::move(other.binding);
             id = std::exchange(other.id, 0);
         }
         return *this;
@@ -272,15 +296,21 @@ namespace foundry::network
 
     void Subscription::Reset() noexcept
     {
-        if (const auto table = listeners.lock(); table && id)
-            table->Remove(std::exchange(id, 0));
-        listeners.reset();
+        // Detach revokes the binding on the title thread. A forgotten token's
+        // destructor can subsequently run on the library-unload worker.
+        const auto entry = std::exchange(binding, {}).lock();
+        const auto serial = std::exchange(id, 0);
+        if (entry && serial)
+        {
+            if (const auto table = entry->Table.lock())
+                table->Remove(serial);
+        }
     }
 
     Subscription::operator bool() const noexcept
     {
-        const auto table = listeners.lock();
-        return table && id && table->Contains(id);
+        const auto entry = binding.lock();
+        return entry && !entry->Table.expired();
     }
 
     PacketListener::PacketListener(std::weak_ptr<detail::ListenerTable> table) noexcept :

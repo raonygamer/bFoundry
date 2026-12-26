@@ -99,7 +99,7 @@ namespace courier
 }
 ```
 
-Keep the object at a stable address while its handlers capture `this`. The example records a greeting locally and retains a failed send result, including `Error::QueueFull`. A successful Connect starts an attempt. Its terminal result arrives on the connection listener. The event's `Reason` is empty on admission and contains the cause on refusal, timeout or disconnect. `Describe(error)` supplies diagnostic text.
+Keep the object at a stable address while its handlers capture `this`. The example records a greeting locally and retains a failed send result, including `Error::QueueFull`. A successful Connect starts an attempt. Its terminal result arrives on the connection listener. The event's `Reason` is empty on admission and contains the cause on refusal, timeout or disconnect. If one listener disconnects a peer during admission, the other listeners still see the changes in order. Use `event.Peer.IsConnected()` to check whether the link remains usable. `Describe(error)` supplies diagnostic text.
 
 Use a literal qualified name in a shared packet declaration. A macro from the importing mod would give the packet a different namespace. In a packet private to one mod, `FOUNDRY_MOD_NAMESPACE ":chat"` is convenient.
 

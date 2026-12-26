@@ -275,6 +275,55 @@ namespace
                 throw std::runtime_error("TCP message order changed");
     }
 
+    /// A failed dual bind must release the first socket. A callback is allowed
+    /// to close an endpoint and initiate a new generation during the same poll.
+    void TestReopen()
+    {
+        Node occupied(Transport::UDP);
+        Node host(Transport::Both);
+        Node client(Transport::Both);
+        if (!occupied.Registration.Listen())
+            throw std::runtime_error("Could not reserve the UDP port");
+        const auto address = occupied.Room.GetServer()->GetEndpoint();
+        const auto refused = host.Registration.Listen(address, Transport::Both);
+        if (refused || refused.error() != Error::OpenFailed || host.Room.GetTransports() != Transport::None ||
+            !host.Registration.Listen(address, Transport::TCP))
+            throw std::runtime_error("Failed dual bind leaked the TCP socket");
+        occupied.Registration.Close();
+        host.Registration.Close();
+        if (!host.Registration.Listen({}, Transport::Both))
+            throw std::runtime_error("Could not reopen a closed host");
+
+        const auto target = host.Room.GetServer()->GetEndpoint();
+        unsigned joins = 0;
+        bool reopened = false;
+        auto nested = client.Room.GetConnectionListener().Subscribe(Owner, [&](const ConnectionEvent& event)
+        {
+            if (event.IsConnected() && ++joins == 1)
+            {
+                client.Registration.Close();
+                reopened = client.Registration.Connect(target, Transport::Both).has_value();
+            }
+        }).value();
+        std::vector<bool> order;
+        auto observer = client.Room.GetConnectionListener().Subscribe(Owner, [&](const ConnectionEvent& event)
+        {
+            order.push_back(event.IsConnected());
+        }).value();
+        if (!client.Registration.Connect(target, Transport::Both))
+            throw std::runtime_error("Could not connect before reentrant close");
+        Until({ &host, &client }, [&]
+        {
+            return joins == 2 && host.Room.GetLocalServer()->GetClients().size() == 1;
+        }, "Reopening an endpoint inside its own callback failed");
+        const std::vector<bool> expected = { true, false, true };
+        if (order != expected)
+            throw std::runtime_error("Later observers received disconnect before admission");
+        if (!reopened || client.Changes.size() != 3 || client.Changes.front().Peer.IsConnected() ||
+            client.Changes[1].Reason != Error::Stopped || !client.Changes[2].Peer.IsConnected())
+            throw std::runtime_error("Endpoint replacement reused a stale connection");
+    }
+
     /// Exercises policy defaults, separate protocols, refusal and timeout.
     void TestFailure()
     {
@@ -295,10 +344,18 @@ namespace
         Node pending(Transport::UDP);
         if (!pending.Registration.Connect(address))
             throw std::runtime_error("Could not begin timeout check");
-        Until({ &pending }, [&]
+        Node activeHost(Transport::Both);
+        Node activeGuest(Transport::Both);
+        if (!activeHost.Registration.Listen({}, Transport::Both) ||
+            !activeGuest.Registration.Connect(activeHost.Room.GetServer()->GetEndpoint(), Transport::Both))
+            throw std::runtime_error("Could not begin heartbeat check");
+        const auto begin = std::chrono::steady_clock::now();
+        Until({ &pending, &activeGuest, &activeHost }, [&]
         {
-            return !pending.Changes.empty();
+            return !pending.Changes.empty() && std::chrono::steady_clock::now() - begin >= 1800ms;
         }, "Silent host did not time out");
+        if (activeGuest.Room.GetState() != NetworkState::Connected || activeHost.Room.GetLocalServer()->GetClients().size() != 1)
+            throw std::runtime_error("Quiet connections expired despite heartbeats");
         if (pending.Changes.front().Reason != Error::TimedOut || pending.Room.GetServer())
             throw std::runtime_error("Incorrect terminal state after timeout");
     }
@@ -309,6 +366,7 @@ namespace
         TestSingle(Transport::TCP);
         TestSingle(Transport::UDP);
         TestSimultaneous();
+        TestReopen();
         TestFailure();
         return 0;
     }

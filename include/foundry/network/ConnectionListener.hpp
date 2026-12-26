@@ -22,7 +22,8 @@ namespace foundry::network
         }
     };
 
-    /// Dedicated peer notifications for one network context.
+    /// Dedicated peer notifications for one network context. Nested changes
+    /// are delivered after the current change reaches all remaining observers.
     class FOUNDRY_API ConnectionListener
     {
     public:

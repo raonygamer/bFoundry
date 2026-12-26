@@ -27,11 +27,11 @@ namespace foundry::network::detail
     /// with title callbacks, including synchronous removal during dispatch.
     struct Directory
     {
-        events::EventBus& Events;                               ///< Outlives this directory.
-        std::set<const ModIdentity*> Owners;                    ///< Original identities, through Stop.
-        std::map<Identifier, std::shared_ptr<Context>> Entries; ///< Live contexts.
-        std::vector<std::shared_ptr<TransportHost>> Ready;      ///< Reusable polling snapshot.
-        bool Polling = false;                                   ///< Guards nested polls.
+        events::EventBus& Events;                                                             ///< Outlives this directory.
+        std::set<const ModIdentity*> Owners;                                                  ///< Original identities, through Stop.
+        std::map<Identifier, std::shared_ptr<Context>> Entries;                               ///< Live contexts.
+        std::vector<std::pair<std::shared_ptr<TransportHost>, std::weak_ptr<Context>>> Ready; ///< Reusable polling snapshot.
+        bool Polling = false;                                                                 ///< Guards nested polls.
 
         /// @param events Runtime event bus.
         explicit Directory(events::EventBus& events) :
@@ -125,11 +125,11 @@ namespace foundry::network
             return;
         for (const auto& [id, entry] : directory.Entries)
         {
-            if (entry->Host && entry->Host->GetState() != NetworkState::Closed)
-                directory.Ready.push_back(entry->Host);
+            if (entry->Host)
+                directory.Ready.emplace_back(entry->Host, entry);
         }
         directory.Polling = true;
-        for (const auto& host : directory.Ready)
+        for (const auto& [host, original] : directory.Ready)
         {
             if (host->GetState() != NetworkState::Closed)
             {
@@ -142,6 +142,13 @@ namespace foundry::network
                     Logger::Error("network: endpoint poll threw");
                     host->Close();
                 }
+            }
+            if (host->GetState() == NetworkState::Closed)
+            {
+                // Release the reactor and pending buffers on remote disconnect,
+                // without touching a replacement opened inside a callback.
+                if (auto entry = original.lock(); entry && entry->Host == host)
+                    entry->Host.reset();
             }
         }
         directory.Ready.clear();

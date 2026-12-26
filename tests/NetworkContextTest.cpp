@@ -4,6 +4,7 @@
 #include <runner/tests/Suite.hpp>
 
 #include <stdexcept>
+#include <thread>
 
 namespace
 {
@@ -227,11 +228,59 @@ namespace
             throw std::runtime_error("Removal during dispatch leaked a callback or socket");
     }
 
+    /// A reloadable observer may leave token destruction to its library finalizer.
+    /// The loader must first revoke those tokens on the title thread.
+    void TestObserverReload()
+    {
+        events::EventBus events;
+        NetworkService service(events);
+        service.Attach(Provider);
+        service.Attach(Observer);
+        auto owner = service.GetContexts().Register(Provider, "survivor").value();
+        const auto room = owner.GetContext();
+        if (!owner.Listen())
+            throw std::runtime_error("Local endpoint unavailable for reload test");
+        const auto packets = room.GetPacketListener();
+        unsigned stale = 0;
+        unsigned live = 0;
+        auto old = packets.Subscribe<Update>(Observer, [&](const Update&)
+        {
+            ++stale;
+        }).value();
+        service.Detach(Observer);
+        if (old || !service.Attach(Observer))
+            throw std::runtime_error("Loader did not revoke the stopped observer");
+        auto replacement = packets.Subscribe<Update>(Observer, [&](const Update&)
+        {
+            ++live;
+        }).value();
+        {
+            std::jthread finalizer([forgotten = std::move(old)]() mutable
+            {
+                forgotten.Reset();
+            });
+            for (int i = 0; i < 64; ++i)
+            {
+                const auto transient = packets.Subscribe<Update>(Provider, [](const Update&)
+                {
+                });
+                if (!transient)
+                    throw std::runtime_error("Retired observer blocked a new subscription");
+            }
+        }
+        if (!room.GetLocalClient()->Send(Update()))
+            throw std::runtime_error("Failed to queue a packet after reload");
+        service.Poll();
+        if (!replacement || live != 1 || stale)
+            throw std::runtime_error("Library finalizer reached the replacement handler");
+    }
+
     /// @return Zero after exercising both context and endpoint lifetimes.
     int Run()
     {
         TestDirectory();
         TestListeners();
+        TestObserverReload();
         return 0;
     }
 
