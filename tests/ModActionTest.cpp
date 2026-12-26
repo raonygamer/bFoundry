@@ -1,6 +1,7 @@
 #include <foundry/input/controls/Bindings.hpp>
 #include <foundry/input/controls/ModAction.hpp>
 #include <foundry/settings/Settings.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cstdio>
 #include <cstdlib>
@@ -16,7 +17,7 @@ namespace
         if (!condition)
         {
             std::fprintf(stderr, "mod input: %s\n", message);
-            std::exit(EXIT_FAILURE);
+            throw runner::tests::Failure{};
         }
     }
 }
@@ -24,7 +25,7 @@ namespace
 /// Exercises local action registration, remapping and ownership of a physical press.
 ///
 /// @return Success once all checks pass.
-int main()
+static int Run()
 {
     using namespace foundry::input;
     foundry::Settings settings("");
@@ -93,3 +94,5 @@ int main()
     Check(bindings.TakeButton(capture) == -1 && capture.Done, "cancel captures nothing");
     return EXIT_SUCCESS;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

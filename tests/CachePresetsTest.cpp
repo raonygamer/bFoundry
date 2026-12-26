@@ -4,6 +4,7 @@
 #include <foundry/mods/GenerationTime.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
 #include <fstream>
+#include <runner/tests/Suite.hpp>
 #include <thread>
 
 namespace
@@ -28,7 +29,7 @@ namespace
 
 /// Exercises a multi-block ZIP64 transfer, filtering, validation, merging and menu selection.
 /// @return Zero when the exported archive round-trips without replacing local data.
-int main()
+static int Run()
 {
     using namespace std::chrono_literals;
     foundry::mods::GenerationTime estimate;
@@ -118,4 +119,7 @@ int main()
     Check(list->Rows.size() == 1 && list->Rows[0].GetLabel() == "v1-example");
     Check(list->Rows[0].Press() && selected);
     fs::remove_all(root);
+    return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

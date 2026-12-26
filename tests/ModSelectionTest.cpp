@@ -5,12 +5,13 @@
 #include <foundry/platform/SharedLibrary.hpp>
 #include <miniz.h>
 #include <nlohmann/json.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <chrono>
 #include <fstream>
 #include <stdexcept>
 
-int main()
+static int Run()
 {
     namespace fs = std::filesystem;
     using namespace foundry::mods;
@@ -164,4 +165,7 @@ int main()
     if (!rejected || !blocked->GetRuntimeUpdate().empty() || fs::exists(mods / (dependent["uuid"].get<std::string>() + "@1.0.6")))
         throw std::runtime_error("Interrupted pack import installed only part of the update");
     fs::remove_all(mods);
+    return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

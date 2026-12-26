@@ -3,6 +3,7 @@
 #include <foundry/input/keyboard/KeyboardMapping.hpp>
 #include <foundry/input/settings/KeyboardSettings.hpp>
 #include <foundry/settings/Settings.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <cstdio>
 #include <cstdlib>
@@ -22,7 +23,7 @@ namespace
         if (!valid)
         {
             std::fprintf(stderr, "input: %s\n", message);
-            std::exit(EXIT_FAILURE);
+            throw runner::tests::Failure{};
         }
     }
 
@@ -349,10 +350,12 @@ namespace
 }
 
 /// @return Success when all input paths agree.
-int main()
+static int Run()
 {
     Keyboard();
     Controller();
     GesturesTest();
     return EXIT_SUCCESS;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

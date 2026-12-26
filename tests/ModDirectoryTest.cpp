@@ -5,6 +5,7 @@
 #include <foundry/ui/mods/ModBrowserView.hpp>
 #include <miniz.h>
 #include <nlohmann/json.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <chrono>
 #include <fstream>
@@ -32,7 +33,7 @@ namespace
     }
 }
 
-int main()
+static int Run()
 {
     using namespace foundry::mods;
     using foundry::ui::mods::ModBrowserView;
@@ -219,4 +220,7 @@ int main()
         if (entry.path().filename().string().starts_with(".import-"))
             throw std::runtime_error("Download left staging files");
     fs::remove_all(mods);
+    return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

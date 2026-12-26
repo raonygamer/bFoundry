@@ -1,4 +1,5 @@
 #include <foundry/ui/screens/ProfileKeyboard.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <array>
 #include <cstdio>
@@ -19,7 +20,7 @@ namespace
         if (!condition)
         {
             std::fprintf(stderr, "keyboard: %s\n", message);
-            std::exit(EXIT_FAILURE);
+            throw runner::tests::Failure{};
         }
     }
 }
@@ -27,7 +28,7 @@ namespace
 /// Checks the movie's focus graph and profile editor without an active title.
 ///
 /// @return Success after every check passes.
-int main()
+static int Run()
 {
     for (std::size_t key = 0; key < Key::Count; ++key)
     {
@@ -54,3 +55,5 @@ int main()
     Check(full.Press(Key::Backspace) && full.Press(1), "reuse space after deletion");
     return EXIT_SUCCESS;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

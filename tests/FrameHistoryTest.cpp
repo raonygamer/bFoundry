@@ -1,5 +1,6 @@
 #include <foundry/interface/FrameCounter.hpp>
 #include <foundry/interface/FrameStatistics.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <foundry/platform/HardwareSample.hpp>
 
@@ -8,7 +9,7 @@
 #include <print>
 
 /// @return Zero if rolling times, frame percentiles and independent visibility agree.
-int main()
+static int Run()
 {
     using namespace std::chrono_literals;
     using foundry::interface::FrameCounter;
@@ -52,3 +53,5 @@ int main()
     std::println("hardware: gpu={}%, clock={}/{} MHz, thermal={}, throttle={}", hardware.GPUBusy.value_or(-1), hardware.GPUMHz.value_or(-1), hardware.GPULimit.value_or(-1), hardware.Heat.value_or(-1), hardware.Throttle);
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

@@ -1,7 +1,8 @@
 #include <foundry/debug/FunctionView.hpp>
+#include <runner/tests/Suite.hpp>
 
 /// @return Zero when byte ranges, addresses and the displayed architecture agree.
-int main()
+static int Run()
 {
     using foundry::debug::FunctionView;
     bjit::guest::TranslationView block = {};
@@ -22,3 +23,5 @@ int main()
 #endif
     return !FunctionView::Disassemble(block, 0, block.Code.size() + 1).empty();
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

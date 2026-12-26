@@ -2,6 +2,7 @@
 #include <foundry/black/Sound.hpp>
 #include <foundry/settings/Settings.hpp>
 #include <foundry/ui/options/OptionCatalog.hpp>
+#include <runner/tests/Suite.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -19,7 +20,7 @@ namespace
         if (!ok)
         {
             std::fprintf(stderr, "mixer: %s\n", message);
-            std::exit(EXIT_FAILURE);
+            throw runner::tests::Failure{};
         }
     }
 }
@@ -27,7 +28,7 @@ namespace
 /// Exercises menu edits and preset changes without running BLACK.
 ///
 /// @return Zero if only the expected gains changed.
-int main()
+static int Run()
 {
     using foundry::audio::VolumeMixer;
     using namespace foundry::ui::options;
@@ -106,3 +107,5 @@ int main()
     Check(restored.Integer("mixer", "speech", -1, -1, 200) == 100, "reset did not update preferences");
     return 0;
 }
+
+static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);
