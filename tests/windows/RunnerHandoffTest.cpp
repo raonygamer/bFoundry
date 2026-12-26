@@ -13,6 +13,7 @@
 #include <array>
 #include <chrono>
 #include <fstream>
+#include <iostream>
 #include <stdexcept>
 #include <thread>
 
@@ -134,6 +135,9 @@ namespace
         while (!status && !fs::exists(root / "complete") && std::chrono::steady_clock::now() < end)
             std::this_thread::sleep_for(20ms);
         const bool passed = !status && fs::exists(root / "complete") && !fs::exists(root / ".brunner-update") && fs::file_size(root / "mods/enabled.json") == 2;
+        if (!passed)
+            std::cerr << "Handoff parent exit " << status << ", completed " << fs::exists(root / "complete")
+                      << ", staging present " << fs::exists(root / ".brunner-update") << ", license bytes " << fs::file_size(root / "LICENSE") << '\n';
         std::error_code error;
         for (int retry = 0; retry < 100; ++retry)
         {
@@ -153,7 +157,7 @@ static int Run(int argc, char** argv)
     if (program.filename() != "bRunner.exe")
         return Observe(root);
     if (argc < 2 || std::string_view(argv[1]) != "preserved")
-        return 1;
+        throw std::runtime_error("The update lost the original command line");
     std::vector<std::string_view> options(argv + 1, argv + argc);
     const runner::runtime::RuntimePackage package{};
     runner::Launch launch{ .RunnerVersion = "1.1.2", .Executable = program, .Package = package, .RuntimeArguments = options };
@@ -162,9 +166,11 @@ static int Run(int argc, char** argv)
         return 0;
     if (fs::file_size(root / "LICENSE") == 3)
         return Send(root);
-    if (fs::file_size(root / "LICENSE") == 7 && !fs::exists(root / ".brunner-update"))
-        return std::ofstream(root / "complete").good() ? 0 : 1;
-    return 1;
+    if (fs::file_size(root / "LICENSE") != 7)
+        throw std::runtime_error("Relaunch did not use the new installation");
+    if (fs::exists(root / ".brunner-update"))
+        throw std::runtime_error("Relaunch left the staging directory behind");
+    return std::ofstream(root / "complete").good() ? 0 : 1;
 }
 
 static const runner::tests::Suite Test(BRUNNER_TEST_NAME, Run);

@@ -5,15 +5,18 @@
 #include <foundry/platform/RunnerUpdate.hpp>
 #include <foundry/updates/DesktopPackage.hpp>
 #include <runner/Context.hpp>
+#include <runner/Log.hpp>
 
 #include <windows.h>
 
 #include <charconv>
+#include <chrono>
 #include <format>
 #include <fstream>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
 namespace foundry::updates
 {
@@ -68,10 +71,19 @@ namespace foundry::updates
                     return process;
                 throw std::runtime_error("Cannot open update process");
             }
+            // The peer can have exited while the successor loaded its DLLs.
+            // A process object can outlive the image name it used to expose.
+            if (WaitForSingleObject(process.get(), 0) == WAIT_OBJECT_0)
+                return Handle(nullptr, CloseHandle);
             std::wstring path(32768, L'\0');
             DWORD length = static_cast<DWORD>(path.size());
             if (!QueryFullProcessImageNameW(process.get(), 0, path.data(), &length))
-                throw std::runtime_error("Cannot identify update process");
+            {
+                const auto error = GetLastError();
+                if (WaitForSingleObject(process.get(), 0) == WAIT_OBJECT_0)
+                    return Handle(nullptr, CloseHandle);
+                throw std::runtime_error(std::format("Cannot identify update process, Windows error {}", error));
+            }
             path.resize(length);
             if (!fs::equivalent(path, executable))
                 throw std::runtime_error("Unexpected update process");
@@ -90,21 +102,32 @@ namespace foundry::updates
             if (count >= 16 || std::wstring_view(text).find_first_not_of(L"0123456789") != std::wstring_view::npos)
                 return;
             const auto area = root / ".brunner-update";
-            const auto agent = area / "agent/bRunner.exe";
+            const auto agent = area / "agent" / "bRunner.exe";
             try
             {
-                if (!fs::is_directory(fs::symlink_status(area)) || fs::canonical(area) != area ||
-                    !fs::is_regular_file(fs::symlink_status(area / (L"finished-" + std::wstring(text)))))
-                    return;
+                if (!fs::is_directory(fs::symlink_status(area)) || fs::canonical(area) != area)
+                    throw std::runtime_error("Unexpected staging directory");
+                if (!fs::is_regular_file(fs::symlink_status(area / (L"finished-" + std::wstring(text)))))
+                    throw std::runtime_error("Missing completion marker");
                 const auto pid = std::stoul(text);
                 if (auto process = Peer(pid, agent); process && WaitForSingleObject(process.get(), 10000) != WAIT_OBJECT_0)
-                    return;
-                std::error_code error;
-                fs::remove_all(area, error);
+                    throw std::runtime_error("Staged runner did not exit");
+                // A signalled process can still have image sections pending release.
+                for (unsigned retry = 0;; ++retry)
+                {
+                    std::error_code error;
+                    fs::remove_all(area, error);
+                    if (!error)
+                        return;
+                    if (retry == 40 || (error.value() != ERROR_SHARING_VIOLATION && error.value() != ERROR_ACCESS_DENIED &&
+                                        error.value() != ERROR_DIR_NOT_EMPTY))
+                        throw fs::filesystem_error("Cannot remove the staging directory", area, error);
+                    std::this_thread::sleep_for(std::chrono::milliseconds(25));
+                }
             }
-            catch (const std::exception&)
+            catch (const std::exception& error)
             {
-                // A cleanup failure cannot invalidate a successfully installed build.
+                runner::LogLine("update: cleanup failed: {}", error.what());
             }
         }
 
