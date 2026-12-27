@@ -324,6 +324,20 @@ namespace
         if (!reopened || client.Changes.size() != 3 || client.Changes.front().Peer.IsConnected() ||
             client.Changes[1].Reason != Error::Stopped || !client.Changes[2].Peer.IsConnected())
             throw std::runtime_error("Endpoint replacement reused a stale connection");
+        if (occupied.Registration.Listen(target))
+            throw std::runtime_error("Second live server bound the UDP port");
+#if !defined(_WIN32)
+        Node duplicate(Transport::TCP);
+        if (duplicate.Registration.Listen(target))
+            throw std::runtime_error("Second live listener bound the TCP port");
+        host.Registration.Close();
+        Until({ &client }, [&]
+        {
+            return client.Room.GetState() == NetworkState::Closed;
+        }, "Peer did not observe server shutdown");
+        if (!host.Registration.Listen(target, Transport::Both))
+            throw std::runtime_error("Server could not reclaim its own port after an active close");
+#endif
     }
 
     /// Exercises policy defaults, separate protocols, refusal and timeout.

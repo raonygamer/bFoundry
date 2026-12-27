@@ -115,6 +115,12 @@ namespace foundry::network::detail
                 {
                     const TCP::endpoint bind(address, port);
                     acceptor.open(bind.protocol(), error);
+#if !defined(_WIN32)
+                    // Rebind after an active close leaves accepted sockets in TIME_WAIT.
+                    // Windows SO_REUSEADDR also allows taking over a live listener.
+                    if (!error)
+                        acceptor.set_option(TCP::acceptor::reuse_address(true), error);
+#endif
                     if (!error && address.is_v6())
                         acceptor.set_option(asio::ip::v6_only(true), error);
                     if (!error)
