@@ -63,7 +63,7 @@ namespace black
         Padding<0x14 - 0x0C> UnknownC; ///< Unmapped bytes before Range.
         /// How far a pellet reaches, in metres (0x1DBF60).
         float Range;
-        /// The damage of a hit at the muzzle.
+        /// The damage of a hit at the muzzle. Launcher modes use this field for initial speed (USA 0x1E2CBC and 0x1E8736).
         ///
         /// @note A hit with the share s of Range still ahead does Damage × (Falloff + (1 − Falloff) × s) (0x1D8A73).
         float Damage;
@@ -98,7 +98,11 @@ namespace black
         std::uint32_t FireType;         ///< Mode identifier copied at 0x1C2760.
         Padding<4> Unknown94;           ///< Additional mode settings.
         std::uint32_t Burst;            ///< Burst length used by fire mode initialization.
-        Padding<0xB4 - 0x9C> Unknown9C; ///< Unmapped bytes before Zoom.
+        Padding<0xA0 - 0x9C> Unknown9C; ///< Unmapped bytes before Secondary.
+        /// Optional secondary mode. USA 0x1C9B06 follows this pointer on the second pass and
+        /// 0x1C9B61 assigns the resulting fire mode to WeaponInstance::Secondary.
+        GPointer<const WeaponOptics> Secondary;
+        Padding<0xB4 - 0xA4> UnknownA4; ///< Unmapped bytes before Zoom.
         /// The magnification the sight aims at, a scope's second step's, and the share it closes on its zoom in a
         /// step.
         float Zoom;
@@ -112,6 +116,7 @@ namespace black
     static_assert(sizeof(WeaponOptics) == 0x1E0 && offsetof(WeaponOptics, Player) == 0 && offsetof(WeaponOptics, AI) == 0x30);
     static_assert(offsetof(WeaponOptics, MagazineSize) == 0x60 && offsetof(WeaponOptics, AmmoKind) == 0x64);
     static_assert(offsetof(WeaponOptics, Barrel) == 0x80 && offsetof(WeaponOptics, FireType) == 0x90);
+    static_assert(offsetof(WeaponOptics, Secondary) == 0xA0 && offsetof(WeaponOptics, Burst) == 0x98);
     static_assert(offsetof(WeaponOptics, Zoom) == 0xB4 && offsetof(WeaponOptics, HighZoom) == 0xB8);
     static_assert(offsetof(WeaponOptics, Rate) == 0xBC && offsetof(WeaponOptics, Scoped) == 0xC0);
 
