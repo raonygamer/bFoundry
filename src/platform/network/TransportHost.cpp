@@ -114,41 +114,10 @@ namespace foundry::network::detail
                             return std::unexpected(Error::Identity);
                     }
                 }
-                if (options.Listen && tcp)
-                {
-                    const TCP::endpoint bind(address, port);
-                    acceptor.open(bind.protocol(), error);
-#if !defined(_WIN32)
-                    // Rebind after an active close leaves accepted sockets in TIME_WAIT.
-                    // Windows SO_REUSEADDR also allows taking over a live listener.
-                    if (!error)
-                        acceptor.set_option(TCP::acceptor::reuse_address(true), error);
-#endif
-                    if (!error && address.is_v6())
-                        acceptor.set_option(asio::ip::v6_only(true), error);
-                    if (!error)
-                        acceptor.bind(bind, error);
-                    if (!error)
-                        acceptor.listen(static_cast<int>(options.MaxClients), error);
-                    if (!error)
-                        port = acceptor.local_endpoint(error).port();
-                    if (error)
-                        return std::unexpected(Error::OpenFailed);
-                }
+                if (!BindSockets(address, port, tcp, udp))
+                    return std::unexpected(Error::OpenFailed);
                 if (udp)
                 {
-                    const auto protocol = address.is_v6() ? UDP::v6() : UDP::v4();
-                    datagrams.open(protocol, error);
-                    if (!error && address.is_v6())
-                        datagrams.set_option(asio::ip::v6_only(true), error);
-                    if (!error)
-                        datagrams.bind(options.Listen ? UDP::endpoint(address, port) : UDP::endpoint(protocol, 0), error);
-                    if (!error)
-                        datagrams.non_blocking(true, error);
-                    if (!error && options.Listen)
-                        port = datagrams.local_endpoint(error).port();
-                    if (error)
-                        return std::unexpected(Error::OpenFailed);
                     if (security.Local)
                     {
                         const auto size = std::max(PrivateHello, options.Datagrams.MaxPacketSize);
@@ -270,6 +239,81 @@ namespace foundry::network::detail
             }
 
         private:
+            /// Reserve the TCP port without accepting connections until all requested sockets bind.
+            /// @param address Local interface.
+            /// @param port Requested port, updated to the actual TCP port.
+            /// @return Whether the acceptor owns a numeric port.
+            bool BindStream(const asio::ip::address& address, std::uint16_t& port)
+            {
+                asio::error_code error;
+                const TCP::endpoint bind(address, port);
+                acceptor.open(bind.protocol(), error);
+#if !defined(_WIN32)
+                // Rebind after an active close leaves accepted sockets in TIME_WAIT.
+                // Windows SO_REUSEADDR also allows taking over a live listener.
+                if (!error)
+                    acceptor.set_option(TCP::acceptor::reuse_address(true), error);
+#endif
+                if (!error && address.is_v6())
+                    acceptor.set_option(asio::ip::v6_only(true), error);
+                if (!error)
+                    acceptor.bind(bind, error);
+                if (!error)
+                    port = acceptor.local_endpoint(error).port();
+                return !error;
+            }
+
+            /// @param address Local interface for servers, remote address family for clients.
+            /// @param port Service port, or zero for an OS-selected port. Updated on a successful listen.
+            /// @param tcp Whether to open TCP.
+            /// @param udp Whether to open UDP.
+            /// @return Whether every required socket is available on the same service port.
+            bool BindSockets(const asio::ip::address& address, std::uint16_t& port, bool tcp, bool udp)
+            {
+                constexpr unsigned PortAttempts = 8; ///< Bound startup work when ephemeral ports overlap.
+                const bool stream = options.Listen && tcp;
+                const bool automatic = stream && udp && !port;
+                asio::error_code error;
+                for (unsigned attempt = 0; attempt < PortAttempts; ++attempt)
+                {
+                    if (stream && !BindStream(address, port))
+                        return false;
+                    if (udp)
+                    {
+                        const auto protocol = address.is_v6() ? UDP::v6() : UDP::v4();
+                        datagrams.open(protocol, error);
+                        if (!error && address.is_v6())
+                            datagrams.set_option(asio::ip::v6_only(true), error);
+                        if (error)
+                            return false;
+                        datagrams.bind(options.Listen ? UDP::endpoint(address, port) : UDP::endpoint(protocol, 0), error);
+                        // TCP and UDP have independent ephemeral allocators. Only
+                        // a port chosen by the OS may be replaced on a collision.
+                        if (automatic && error == asio::error::address_in_use)
+                        {
+                            datagrams.close(error);
+                            if (error)
+                                return false;
+                            acceptor.close(error);
+                            if (error)
+                                return false;
+                            port = 0;
+                            continue;
+                        }
+                        if (!error)
+                            datagrams.non_blocking(true, error);
+                        if (!error && options.Listen && !stream)
+                            port = datagrams.local_endpoint(error).port();
+                        if (error)
+                            return false;
+                    }
+                    if (stream)
+                        acceptor.listen(static_cast<int>(options.MaxClients), error);
+                    return !error;
+                }
+                return false;
+            }
+
             Result Transmit(std::uint64_t id, Bytes bytes, Transport via) override
             {
                 const auto found = peers.find(id);

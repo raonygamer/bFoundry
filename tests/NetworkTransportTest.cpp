@@ -169,6 +169,36 @@ namespace
                 throw std::runtime_error("TCP message order changed");
     }
 
+    /// Start and stop rooms while independent UDP sockets own ephemeral ports.
+    /// Explicitly requested ports must fail rather than be silently reassigned.
+    void TestSharedPort()
+    {
+        std::array<std::unique_ptr<Node>, 16> reserved;
+        for (auto& datagram : reserved)
+        {
+            datagram = std::make_unique<Node>(Transport::UDP);
+            if (!datagram->Registration.Listen())
+                throw std::runtime_error("Could not reserve an independent UDP port");
+        }
+        Node room(Transport::Both);
+        Node check(Transport::UDP);
+        for (const auto& datagram : reserved)
+        {
+            const auto address = datagram->Room.GetLocalServer()->GetEndpoint();
+            if (room.Registration.Listen(address, Transport::Both) || room.Room.GetLocalServer())
+                throw std::runtime_error("Explicit service port was replaced");
+            if (!room.Registration.Listen({}, Transport::Both))
+                throw std::runtime_error("Could not select an available dual port");
+            const auto selected = room.Room.GetLocalServer()->GetEndpoint();
+            if (!selected.Port || selected.Port == address.Port || check.Registration.Listen(selected))
+                throw std::runtime_error("TCP port is missing its UDP listener");
+            room.Registration.Close();
+            if (!check.Registration.Listen(selected))
+                throw std::runtime_error("Dual shutdown leaked the selected UDP port");
+            check.Registration.Close();
+        }
+    }
+
     /// A failed dual bind must release the first socket. A callback is allowed
     /// to close an endpoint and initiate a new generation during the same poll.
     void TestReopen()
@@ -337,6 +367,7 @@ namespace
         TestSingle(Transport::TCP);
         TestSingle(Transport::UDP);
         TestSimultaneous();
+        TestSharedPort();
         TestReopen();
         TestFailure();
         return 0;
