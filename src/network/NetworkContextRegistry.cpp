@@ -17,6 +17,7 @@ namespace foundry::network::detail
         const ModIdentity* Owner;                            ///< Loader identity, never exposed to observers.
         Identifier ID;                                       ///< Qualified stable code.
         std::string Name;                                    ///< Full spelling for collision checks.
+        DatagramOptions Datagrams;                           ///< Fixed UDP policy.
         NetworkOptions Options;                              ///< Immutable policy and advertised services.
         std::shared_ptr<const NetworkProperties> Properties; ///< Local snapshot.
         std::shared_ptr<PacketReceiver> Receiver;            ///< Stays installed across reconnects.
@@ -162,6 +163,13 @@ namespace foundry::network
 
     std::expected<NetworkRegistration, Error> NetworkContextRegistry::Register(const ModIdentity& self, std::string_view name, NetworkOptions options)
     {
+        return Register(self, name, std::move(options), {});
+    }
+
+    std::expected<NetworkRegistration, Error> NetworkContextRegistry::Register(const ModIdentity& self, std::string_view name, NetworkOptions options, DatagramOptions datagrams)
+    {
+        if (datagrams.MaxPacketSize < PacketView::HeaderSize || datagrams.MaxPacketSize > MaxUDPPacket)
+            return std::unexpected(Error::InvalidOptions);
         if (!directory->Owners.contains(&self))
             return std::unexpected(Error::InvalidOwner);
         const Identifier id = self.Identify(name);
@@ -186,6 +194,7 @@ namespace foundry::network
         entry->ID = id;
         entry->Name = std::string(self.Namespace) + ":" + std::string(name);
         entry->Properties = std::make_shared<const NetworkProperties>(std::move(options.Properties));
+        entry->Datagrams = datagrams;
         entry->Options = std::move(options);
         entry->Receiver = std::make_shared<PacketReceiver>([parent = entry->Parent](const ModIdentity& observer)
         {
@@ -277,6 +286,12 @@ namespace foundry::network
     {
         const auto entry = Lock();
         return entry ? entry->Options.Capabilities : Transport::None;
+    }
+
+    std::size_t NetworkContext::GetMaxUDPPacket() const noexcept
+    {
+        const auto entry = Lock();
+        return entry && Supports(entry->Options.Capabilities, Transport::UDP) ? entry->Datagrams.MaxPacketSize : 0;
     }
 
     Transport NetworkContext::GetDefaultTransport() const noexcept
@@ -410,12 +425,21 @@ namespace foundry::network
             return std::unexpected(Error::UnsupportedTransport);
         if (address.Address.empty() || (!listen && !address.Port))
             return std::unexpected(Error::InvalidEndpoint);
-        const detail::OpenOptions options = { entry->ID, address, transports, policy.DefaultTransport, policy.MaxClients, policy.Timeout, listen, dedicated };
+        const detail::OpenOptions options = { entry->ID, address, transports, policy.DefaultTransport, policy.MaxClients, policy.Timeout, listen, entry->Datagrams, dedicated };
         auto host = detail::TransportHost::Open(options, entry->Receiver);
         if (!host)
             return std::unexpected(host.error());
         entry->Host = std::move(*host);
         return {};
+    }
+
+    Result NetworkRegistration::Advertise(const Packet* packet)
+    {
+        const auto entry = context.Lock();
+        const auto host = entry ? entry->Host : nullptr;
+        if (!host || host->GetState() != NetworkState::Listening)
+            return std::unexpected(Error::Closed);
+        return host->Advertise(packet);
     }
 
     bool NetworkRegistration::Disconnect(const Connection& peer)

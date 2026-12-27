@@ -140,6 +140,7 @@ namespace foundry::network::detail
                         port = datagrams.local_endpoint(error).port();
                     if (error)
                         return std::unexpected(Error::OpenFailed);
+                    input.resize(std::max(Probe::Size, TokenSize + options.Datagrams.MaxPacketSize) + 1);
                     ReadDatagram();
                 }
 
@@ -243,7 +244,7 @@ namespace foundry::network::detail
                 const auto& peer = found->second;
                 if (via == Transport::TCP)
                     return Queue(peer, bytes);
-                if (bytes.size() > MaxUDPPacket)
+                if (bytes.size() > options.Datagrams.MaxPacketSize)
                     return std::unexpected(Error::EncodingFailed);
                 std::array<std::uint8_t, TokenSize> header;
                 auto stream = io::MemoryStream::Writable(header);
@@ -550,6 +551,18 @@ namespace foundry::network::detail
                 return true;
             }
 
+            /// @param bytes Padded discovery request. Never creates peer state.
+            void ReplyToProbe(Bytes bytes)
+            {
+                const auto nonce = Probe::Parse(bytes, Probe::Query, options.ContextID);
+                if (!nonce || !origin.address().is_v4() || origin.address().is_unspecified() || origin.address().is_multicast())
+                    return;
+                const auto prefix = Probe{ options.ContextID, nonce }.Encode(Probe::Reply);
+                const std::array<asio::const_buffer, 2> reply = { asio::buffer(prefix), asio::buffer(listing) };
+                asio::error_code error;
+                datagrams.send_to(reply, origin, 0, error);
+            }
+
             /// Receives one datagram at a time. The extra byte distinguishes
             /// an oversized truncated datagram from an exact maximum packet.
             void ReadDatagram()
@@ -566,7 +579,9 @@ namespace foundry::network::detail
                         std::uint64_t token = 0;
                         if (reader.Read(token))
                         {
-                            if (!token)
+                            if (!token && count == Probe::Size && !listing.empty())
+                                ReplyToProbe(bytes);
+                            else if (!token)
                                 ReadAssociation(bytes);
                             else
                                 ReadPacket(token, bytes.subspan(TokenSize));
@@ -585,7 +600,7 @@ namespace foundry::network::detail
                 if (found == tokens.end())
                     return;
                 const auto peer = found->second;
-                if (!peer->Ready || peer->Datagram != origin)
+                if (bytes.size() > options.Datagrams.MaxPacketSize || !peer->Ready || peer->Datagram != origin)
                     return;
                 if (const auto packet = PacketView::Parse(bytes))
                 {
@@ -682,16 +697,16 @@ namespace foundry::network::detail
                     Drop(peer, Error::Disconnected);
             }
 
-            asio::io_context io;                                          ///< Outlives every socket and pending completion.
-            TCP::acceptor acceptor;                                       ///< Open only when listening on TCP.
-            UDP::socket datagrams;                                        ///< Optional shared nonblocking datagram socket.
-            UDP::endpoint origin;                                         ///< Sender of the current datagram.
-            std::array<std::uint8_t, TokenSize + MaxUDPPacket + 1> input; ///< UDP receive and oversize guard.
-            std::map<std::uint64_t, Link> peers;                          ///< Admitted and negotiating peers by serial.
-            std::map<std::uint64_t, Link> tokens;                         ///< UDP association to peer.
-            std::random_device random;                                    ///< Used only at admission.
-            std::uint64_t nextID = 1;                                     ///< Zero is the in-process client.
-            Clock::time_point nextCheck = {};                             ///< Deadline scan interval.
+            asio::io_context io;                  ///< Outlives every socket and pending completion.
+            TCP::acceptor acceptor;               ///< Open only when listening on TCP.
+            UDP::socket datagrams;                ///< Optional shared nonblocking datagram socket.
+            UDP::endpoint origin;                 ///< Sender of the current datagram.
+            std::vector<std::uint8_t> input;      ///< UDP receive and oversize guard.
+            std::map<std::uint64_t, Link> peers;  ///< Admitted and negotiating peers by serial.
+            std::map<std::uint64_t, Link> tokens; ///< UDP association to peer.
+            std::random_device random;            ///< Used only at admission.
+            std::uint64_t nextID = 1;             ///< Zero is the in-process client.
+            Clock::time_point nextCheck = {};     ///< Deadline scan interval.
         };
     }
 

@@ -15,6 +15,7 @@ namespace foundry::network::detail
         std::size_t MaxClients;            ///< Includes handshakes.
         std::chrono::milliseconds Timeout; ///< Silence deadline.
         bool Listen;                       ///< Local host or outbound guest.
+        DatagramOptions Datagrams;         ///< UDP application limits.
         bool Dedicated;                    ///< Skip the in-process player.
     };
 
@@ -33,6 +34,8 @@ namespace foundry::network::detail
         void Poll();
         /// Stops the endpoint and invalidates every peer.
         virtual void Close() noexcept = 0;
+        /// @copydoc NetworkRegistration::Advertise
+        Result Advertise(const Packet* packet);
         /// @param id Remote client of this server.
         /// @return False for an unknown or local peer.
         virtual bool Disconnect(std::uint64_t id) = 0;
@@ -90,6 +93,7 @@ namespace foundry::network::detail
         /// @param endpoint Bound address, including the assigned port.
         void SetLocalServer(const Endpoint& endpoint);
 
+        std::vector<std::uint8_t> listing;                        ///< Pre-encoded discovery response, empty by default.
         OpenOptions options;                                      ///< Policy of this driver generation.
         std::shared_ptr<PacketReceiver> receiver;                 ///< Synchronous context dispatch.
         NetworkState state = NetworkState::Closed;                ///< Current endpoint state.

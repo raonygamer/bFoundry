@@ -41,6 +41,12 @@ namespace foundry::network
         /// @param options Protocol policy, advertised services and initial metadata.
         /// @return Move-only lifetime token or the registration failure.
         [[nodiscard]] std::expected<NetworkRegistration, Error> Register(const ModIdentity& self, std::string_view name, NetworkOptions options = {});
+        /// @param self Original identity from the registering mod's context.
+        /// @param name Local name in the mod's namespace.
+        /// @param options Context capabilities and policy.
+        /// @param datagrams UDP bounds for both directions, fixed before opening sockets.
+        /// @return Registration or an error for invalid policy, ownership or name.
+        [[nodiscard]] std::expected<NetworkRegistration, Error> Register(const ModIdentity& self, std::string_view name, NetworkOptions options, DatagramOptions datagrams);
         /// @param id Qualified context code.
         /// @return View of the matching registration or an empty handle.
         NetworkContext GetContext(Identifier id) const noexcept;

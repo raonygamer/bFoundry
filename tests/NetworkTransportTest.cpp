@@ -60,7 +60,8 @@ namespace
         /// @param protocols Configured capabilities.
         /// @param name Local context name.
         /// @param capacity Maximum pending and admitted peers.
-        explicit Node(Transport protocols, std::string_view name = "test", std::size_t capacity = 8) :
+        /// @param datagrams UDP bounds for this context.
+        explicit Node(Transport protocols, std::string_view name = "test", std::size_t capacity = 8, DatagramOptions datagrams = {}) :
             Service(Events)
         {
             if (!Service.Attach(Owner))
@@ -70,7 +71,8 @@ namespace
                                                                            .DefaultTransport = protocols == Transport::Both ? Transport::TCP : protocols,
                                                                            .MaxClients = capacity,
                                                                            .Timeout = 1500ms,
-                                                                       })
+                                                                       },
+                                                          datagrams)
                                .value();
             Room = Registration.GetContext();
             Messages = Room.GetPacketListener().Register<Message>(Owner, [&](const Message& message, const Connection& source, Transport via)
@@ -240,7 +242,7 @@ namespace
             return first.Received.size() == 4 && second.Received.size() == 4 && third.Received.size() == 1;
         }, "Broadcast lost recipients");
         const auto peer = first.GetLink();
-        message.Text.assign(MaxUDPPacket - PacketView::HeaderSize - 2, 'x');
+        message.Text.assign(DatagramOptions{}.MaxPacketSize - PacketView::HeaderSize - 2, 'x');
         if (!peer.Send(message, Transport::UDP))
             throw std::runtime_error("Exact maximum UDP datagram rejected");
         message.Text.push_back('x');
@@ -360,9 +362,72 @@ namespace
             throw std::runtime_error("Incorrect terminal state after timeout");
     }
 
+    /// Tests independent registration policies in both directions over real UDP.
+    void TestDatagramPolicy()
+    {
+        Node host(Transport::UDP, "custom", 2, { .MaxPacketSize = 1400 });
+        Node guest(Transport::UDP, "custom", 2, { .MaxPacketSize = 1450 });
+        auto& registry = host.Service.GetContexts();
+        if (registry.Register(Owner, "small", {}, { PacketView::HeaderSize - 1 }) ||
+            registry.Register(Owner, "large", {}, { MaxUDPPacket + 1 }) || host.Room.GetMaxUDPPacket() != 1400 ||
+            !host.Registration.Listen() || !guest.Registration.Connect(host.Room.GetServer()->GetEndpoint()))
+            throw std::runtime_error("Invalid UDP budget handling");
+        Until({ &host, &guest }, [&]
+        {
+            return guest.Room.GetState() == NetworkState::Connected;
+        }, "Custom size connection failed");
+        Message packet;
+        packet.Text.assign(1401 - PacketView::HeaderSize - 2, 'x');
+        if (!guest.GetLink().Send(packet) || host.Room.GetLocalServer()->Broadcast(packet) || host.Room.GetLocalClient()->Send(packet))
+            throw std::runtime_error("Send budget differs across routes");
+        packet.Text.pop_back();
+        if (!guest.GetLink().Send(packet) || host.Room.GetLocalServer()->Broadcast(packet) != 1)
+            throw std::runtime_error("Configured maximum rejected");
+        Until({ &host, &guest }, [&]
+        {
+            return !host.Received.empty() && !guest.Received.empty();
+        }, "Custom size packet lost");
+        if (host.Received.size() != 1 || host.Received.front().Text != packet.Text || guest.Received.front().Text != packet.Text)
+            throw std::runtime_error("Receiver exceeded its UDP budget");
+    }
+
+    /// Checks same-port discovery without a handshake, connected dispatch or roster entry.
+    void TestDiscovery()
+    {
+        Node host(Transport::Both);
+        ServerBrowser browser(host.Room.GetID());
+        ServerBrowser other(Identifier("courier:other"));
+        Message listing, incoming;
+        listing.Text = "Session";
+        Endpoint from;
+        if (!host.Registration.Listen({}, Transport::Both, true))
+            throw std::runtime_error("Cannot start discovery host");
+        const auto address = host.Room.GetLocalServer()->GetEndpoint();
+        if (!browser.Query(address))
+            throw std::runtime_error("Could not query unlisted host");
+        host.Service.Poll();
+        if (browser.Receive(from, incoming) || !host.Registration.Advertise(&listing) || !other.Query(address) || !browser.Query(address))
+            throw std::runtime_error("Discovery must be opt-in");
+        Until({ &host }, [&]
+        {
+            return browser.Receive(from, incoming);
+        }, "No discovery reply");
+        if (from.Port != address.Port || from.Address != address.Address || incoming.Text != listing.Text || listing.Writes != 1 ||
+            other.Receive(from, incoming) || !host.Received.empty() || !host.Changes.empty() || !host.Room.GetLocalServer()->GetClients().empty())
+            throw std::runtime_error("Discovery escaped its context or consumed a client");
+        listing.Text.resize(MaxAdvertisement);
+        if (host.Registration.Advertise(&listing) || !host.Registration.Advertise(nullptr) || !browser.Query(address))
+            throw std::runtime_error("Invalid listing accepted or valid withdrawal failed");
+        host.Service.Poll();
+        if (browser.Receive(from, incoming))
+            throw std::runtime_error("Answered after withdrawing listing");
+    }
+
     /// @return Zero after actual TCP, UDP and dual-protocol traffic.
     int Run()
     {
+        TestDatagramPolicy();
+        TestDiscovery();
         TestSingle(Transport::TCP);
         TestSingle(Transport::UDP);
         TestSimultaneous();

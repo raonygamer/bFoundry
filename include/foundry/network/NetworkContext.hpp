@@ -79,6 +79,8 @@ namespace foundry::network
         NetworkState GetState() const noexcept;
         /// @return Allowed transports, including those not currently open.
         Transport GetCapabilities() const noexcept;
+        /// @return Configured maximum serialized UDP size or zero when UDP is unavailable.
+        std::size_t GetMaxUDPPacket() const noexcept;
         /// @return Preferred transport for dual-protocol peers, or None after removal.
         Transport GetDefaultTransport() const noexcept;
         /// @return Protocols actually opened by the owner.

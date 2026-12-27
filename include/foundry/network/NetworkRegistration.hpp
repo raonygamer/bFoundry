@@ -42,6 +42,10 @@ namespace foundry::network
         /// @param transports Protocols required. None selects only the default.
         /// @return Whether the attempt started. Completion reaches the connection listener.
         Result Connect(const Endpoint& address, Transport transports = Transport::None);
+        /// Opts a listening UDP server into connectionless discovery on the same port.
+        /// @param packet Listing to serialize once, or null to stop answering queries.
+        /// @return Success or an error for a closed endpoint, missing UDP or invalid listing.
+        Result Advertise(const Packet* packet);
         /// @param peer Guest of this local server.
         /// @return False for a stale, local or foreign connection.
         bool Disconnect(const Connection& peer);

@@ -179,7 +179,7 @@ namespace
         Response(host, socket, Command::Ready);
         if (server->GetClients().size() != 1)
             throw std::runtime_error("Repeated confirmations changed the number of clients");
-        std::array<std::uint8_t, MaxUDPPacket + 20> input = {};
+        std::array<std::uint8_t, DatagramOptions{}.MaxPacketSize + 20> input = {};
         auto stream = foundry::io::MemoryStream::Writable(input);
         Packet::Writer writer(stream);
         writer.Write(challenge.Token);

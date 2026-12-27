@@ -4,6 +4,30 @@
 
 namespace foundry::network::detail
 {
+    std::array<std::uint8_t, Probe::Prefix> Probe::Encode(std::uint32_t marker) const noexcept
+    {
+        std::array<std::uint8_t, Prefix> bytes;
+        auto stream = io::MemoryStream::Writable(bytes);
+        Packet::Writer writer(stream);
+        writer.Write(std::uint64_t(0));
+        writer.Write(marker);
+        writer.Write(Context.Value);
+        writer.Write(Nonce);
+        return bytes;
+    }
+
+    std::uint64_t Probe::Parse(std::span<const std::uint8_t> bytes, std::uint32_t marker, Identifier context) noexcept
+    {
+        io::MemoryStream stream(bytes);
+        Packet::Reader reader(stream);
+        std::uint64_t token, id, nonce;
+        std::uint32_t kind;
+        return reader.Read(token) && !token && reader.Read(kind) && kind == marker &&
+                       reader.Read(id) && id == context.Value && reader.Read(nonce)
+                   ? nonce
+                   : 0;
+    }
+
     std::array<std::uint8_t, Control::Size> Control::Encode() const noexcept
     {
         std::array<std::uint8_t, Size> buffer;

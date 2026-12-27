@@ -10,8 +10,16 @@
 
 namespace foundry::network
 {
-    inline constexpr std::size_t MaxTCPPacket = 65535; ///< Maximum serialized TCP packet, application header included.
-    inline constexpr std::size_t MaxUDPPacket = 1200;  ///< Maximum serialized UDP packet, before the association token.
+    inline constexpr std::size_t MaxTCPPacket = 65535;     ///< Maximum serialized TCP packet, application header included.
+    inline constexpr std::size_t MaxUDPPacket = 65507 - 8; ///< Maximum serialized UDP packet, before the association token.
+
+    /// Per-context UDP application budget. Larger values can require IP fragmentation.
+    struct DatagramOptions
+    {
+        std::size_t MaxPacketSize = 1200; ///< Application header included. The transport adds eight bytes.
+    };
+
+    inline constexpr std::size_t MaxAdvertisement = 256; ///< Maximum serialized server listing, including packet header.
 
     /// Permitted, open or negotiated network protocols. A send selects one.
     enum class Transport : std::uint8_t

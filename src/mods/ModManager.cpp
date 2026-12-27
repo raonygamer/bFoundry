@@ -206,6 +206,15 @@ namespace foundry::mods
         return hostContext.Runner.Startup.Package.Directory;
     }
 
+    std::vector<const Manifest*> ModManager::GetLoadedManifests() const
+    {
+        std::vector<const Manifest*> result;
+        result.reserve(started.size());
+        for (const auto& mod : started)
+            result.push_back(&mod->Package.Info);
+        return result;
+    }
+
     std::vector<ModEntry> ModManager::GetEntries() const
     {
         const LoadPlan plan = LoadOrder::Plan(installed, runtime, preferences);

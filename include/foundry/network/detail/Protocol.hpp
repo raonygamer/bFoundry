@@ -10,6 +10,27 @@
 
 namespace foundry::network::detail
 {
+    /// Discovery request and reply share a context and a per-browser nonce.
+    /// Requests are padded to the largest possible response to prevent amplification.
+    struct Probe
+    {
+        static constexpr std::size_t Prefix = 28;                      ///< Reserved token, marker, context and nonce.
+        static constexpr std::size_t Size = Prefix + MaxAdvertisement; ///< Exact size of a query.
+        static constexpr std::uint32_t Query = 0x01514642;             ///< BFQ revision one.
+        static constexpr std::uint32_t Reply = 0x01524642;             ///< BFR revision one.
+        Identifier Context;                                            ///< Context being sought.
+        std::uint64_t Nonce;                                           ///< Identifies this search.
+
+        /// @param marker Query or Reply.
+        /// @return Prefix in wire format.
+        std::array<std::uint8_t, Prefix> Encode(std::uint32_t marker) const noexcept;
+        /// @param bytes Received frame including prefix.
+        /// @param marker Expected kind.
+        /// @param context Required network context.
+        /// @return Query nonce or zero for an invalid prefix.
+        static std::uint64_t Parse(std::span<const std::uint8_t> bytes, std::uint32_t marker, Identifier context) noexcept;
+    };
+
     /// Control traffic never reaches packet subscribers. Zero is reserved for
     /// controls both as the TCP packet type and as the UDP association token.
     enum class Command : std::uint8_t

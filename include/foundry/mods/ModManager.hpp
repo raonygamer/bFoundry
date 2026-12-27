@@ -89,6 +89,11 @@ namespace foundry::mods
         /// @param runtimeFolder Directory of the active runtime, including an external update or bundled fallback.
         void Start(const runner::package::Path& runtimeFolder);
 
+        /// @return The exact running packages in startup order, excluding the runtime itself.
+        /// @note Title thread only. Borrowed until the next mod lifecycle change.
+        ///       Imports waiting for a restart never replace entries in this list.
+        std::vector<const Manifest*> GetLoadedManifests() const;
+
         /// Builds a name-sorted snapshot of current and planned mod states.
         ///
         /// @return One entry per selected installation with dependencies and load problems.

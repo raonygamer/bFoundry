@@ -88,6 +88,22 @@ namespace foundry::network::detail
         return stream.GetBytes();
     }
 
+    Result TransportHost::Advertise(const Packet* packet)
+    {
+        if (!Supports(options.Protocols, Transport::UDP))
+            return std::unexpected(Error::UnsupportedTransport);
+        if (!packet)
+        {
+            listing.clear();
+            return {};
+        }
+        const auto bytes = Encode(*packet, MaxAdvertisement);
+        if (bytes.empty())
+            return std::unexpected(Error::EncodingFailed);
+        listing.assign(bytes.begin(), bytes.end());
+        return {};
+    }
+
     Result TransportHost::Send(std::uint64_t id, const Packet& packet, Transport via)
     {
         const auto available = GetTransports(id);
@@ -96,7 +112,7 @@ namespace foundry::network::detail
         const auto protocol = Select(available, via);
         if (protocol == Transport::None)
             return std::unexpected(Error::UnsupportedTransport);
-        const auto bytes = Encode(packet, protocol == Transport::UDP ? MaxUDPPacket : MaxTCPPacket);
+        const auto bytes = Encode(packet, protocol == Transport::UDP ? options.Datagrams.MaxPacketSize : MaxTCPPacket);
         if (bytes.empty())
             return std::unexpected(Error::EncodingFailed);
         if (state == NetworkState::Closed)
@@ -110,7 +126,7 @@ namespace foundry::network::detail
             (via != Transport::None && !Supports(options.Protocols, via)))
             return 0;
         const bool udpOnly = via == Transport::UDP || options.Protocols == Transport::UDP;
-        const auto bytes = Encode(packet, udpOnly ? MaxUDPPacket : MaxTCPPacket);
+        const auto bytes = Encode(packet, udpOnly ? options.Datagrams.MaxPacketSize : MaxTCPPacket);
         if (bytes.empty())
             return 0;
         std::size_t accepted = 0;
