@@ -15,6 +15,7 @@ namespace foundry::host
         std::span<const Entry> GetOptions()
         {
             static const Entry Entries[] = {
+                { "headless", "", "Run without a window, graphics device, controllers or audio device.", Entry::SwitchOf(&Options::Headless) },
                 { "console-timing", "", "Keeps the console's 30 frames a second, for comparing.", Entry::SwitchOf(&Options::ConsoleTiming) },
                 { "uncapped", "", "Lets frames go without waiting for the display, for measuring; the game runs fast.", Entry::SwitchOf(&Options::Uncapped) },
                 { "debug-http", "<port>", "Serve local debug requests on 127.0.0.1. Requires BRUNNER_DEBUG_TOKEN (32 or more characters).", [](Options& line, std::string_view value) -> std::optional<std::string>
@@ -61,6 +62,8 @@ namespace foundry::host
         }
         if (options.DebugWrite && !options.DebugHTTP)
             return std::unexpected("--debug-write requires --debug-http=<port>");
+        if (options.Headless)
+            options.GPUThreads = 0;
         return options;
     }
 

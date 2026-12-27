@@ -18,6 +18,7 @@ namespace foundry::host
         bool WriteTracking = true;    ///< Observe guest writes to graphics resources.
         bool TranslationRules = true; ///< Install title-specific translation rules.
         bool DebugWrite = false;      ///< Allow authenticated debug clients to change state.
+        bool Headless = false;        ///< Run without display, GPU, physical controllers or audio devices.
         std::uint16_t DebugHTTP = 0;  ///< Local debug server port, zero to disable.
         std::uint32_t GPUThreads = 2; ///< Dedicated graphics threads, from zero to two.
 

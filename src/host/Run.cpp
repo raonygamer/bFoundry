@@ -105,7 +105,7 @@ namespace foundry::host
         runner::LogLine("title: BLACK {}", *revision == Revision::USA ? "USA" : "Europe");
         const bool paced = !options.Uncapped;
         // Twice the console's 640x480 to start with; the image scales to the window.
-        const auto window = platform::Window::Create("bRunner", { 1280, 960 });
+        const auto window = options.Headless ? nullptr : platform::Window::Create("bRunner", { 1280, 960 });
         session.Window = window.get();
         // The NV2A layer and the renderer's backend work apart from the title, each on a
         // thread of its own where the processor has the threads for it, or else sharing
@@ -121,7 +121,10 @@ namespace foundry::host
             placement = "NV2A and renderer on one thread";
         }
         runner::LogLine("graphics: {}", placement);
-        const auto renderer = render::CreateRenderer(window.get(), paced, gpuThreads == 2);
+        if (options.Headless)
+            runner::LogLine("headless: null renderer, silent mixer, no local input devices");
+        const auto renderer = options.Headless ? std::make_unique<render::Renderer>(render::CreateNullBackend(), false)
+                                               : render::CreateRenderer(window.get(), paced, gpuThreads == 2);
         session.Renderer = renderer.get();
         nv2a::GPU gpu(*renderer, platform::GetCacheDirectory());
         session.GPU = &gpu;
@@ -132,11 +135,11 @@ namespace foundry::host
         // The output opens first: the console's audio setting reports its speakers.
         apu::Mixer mixer;
         session.Mixer = &mixer;
-        const auto audio = platform::AudioOutput::Open(mixer);
+        const auto audio = options.Headless ? platform::AudioOutput::Silent(mixer) : platform::AudioOutput::Open(mixer);
         session.AudioOutput = audio.get();
         mixer.SetSurround(audio->GetChannels() >= apu::SpeakerCount);
         // Opened on the main thread, whose event loop keeps the controllers current.
-        const auto gamepads = platform::Gamepads::Open();
+        const auto gamepads = options.Headless ? nullptr : platform::Gamepads::Open();
         session.Gamepads = gamepads.get();
         kernel.SetSpeakers(mixer.IsSurround() ? bkrnl::SpeakerLayout::Surround : bkrnl::SpeakerLayout::Stereo);
         // A widescreen TV shows the console's picture, whatever its pixels, at 16:9, as the
@@ -164,7 +167,7 @@ namespace foundry::host
         session.Input = &input;
         SoundControl sound(mixer, *audio, kernel);
         session.Sound = &sound;
-        PresentationControl presentation(machine, window.get(), *renderer, gpu, *audio, direct3D, !paced);
+        PresentationControl presentation(machine, window.get(), *renderer, gpu, *audio, direct3D, !paced, options.Headless);
         session.Presentation = &presentation;
         // Mods and callbacks stop while the services they borrow are still alive.
         Runtime runtime(session, startup.Options.Mods, startup.Package.Directory, std::move(manifest));

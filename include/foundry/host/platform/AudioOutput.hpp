@@ -47,6 +47,10 @@ namespace foundry::host::platform
         /// @note @p source must outlive the output.
         static std::unique_ptr<AudioOutput> Open(AudioSource& source);
 
+        /// @param source Mixer to advance at the normal output rate.
+        /// @return A stereo output that never opens a system device.
+        static std::unique_ptr<AudioOutput> Silent(AudioSource& source);
+
         /// Closes the device, or stops the silent thread, and with it the pulls from the source.
         ~AudioOutput();
         /// Prevents two outputs from owning the same device stream and worker.
@@ -106,6 +110,9 @@ namespace foundry::host::platform
         ///
         /// @return Whether the stream opened and started; where it did not, there is no stream.
         bool OpenDevice();
+
+        /// Starts the timer-driven pull loop after device failure or an explicit silent request.
+        void StartSilent();
 
         /// Renders the source a block at a time at the device's pace and discards it, until
         /// @p stop is asked for; the body of the silent thread.

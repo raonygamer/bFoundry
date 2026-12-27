@@ -42,13 +42,25 @@ namespace foundry::host::platform
         {
             QuitSubsystem(SDL_INIT_AUDIO);
         }
-        output->frames.resize(std::size_t(BlockFrames) * SurroundChannels);
-        output->silentThread = std::jthread([output = output.get()](std::stop_token stop)
+        output->StartSilent();
+        return output;
+    }
+
+    std::unique_ptr<AudioOutput> AudioOutput::Silent(AudioSource& source)
+    {
+        std::unique_ptr<AudioOutput> output(new AudioOutput(source, StereoChannels));
+        output->StartSilent();
+        return output;
+    }
+
+    void AudioOutput::StartSilent()
+    {
+        frames.resize(std::size_t(BlockFrames) * SurroundChannels);
+        silentThread = std::jthread([this](std::stop_token stop)
         {
             runner::platform::NameThisThread("Audio Thread");
-            output->RunSilently(stop);
+            RunSilently(stop);
         });
-        return output;
     }
 
     AudioOutput::AudioOutput(AudioSource& audioSource, std::uint32_t channelCount) noexcept :

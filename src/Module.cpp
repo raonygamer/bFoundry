@@ -50,7 +50,7 @@ namespace
                 runner::LogLine("data: moved to {}", adopted.string());
             }
 #ifndef __ANDROID__
-            if (!launch.GameGiven && !foundry::host::platform::PickGame(launch.Options.Game))
+            if (!options.Headless && !launch.GameGiven && !foundry::host::platform::PickGame(launch.Options.Game))
             {
                 return false;
             }

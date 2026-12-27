@@ -35,13 +35,14 @@ namespace foundry::host
         constexpr auto RateSpan = std::chrono::milliseconds(500);
     }
 
-    PresentationControl::PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU& emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited) :
+    PresentationControl::PresentationControl(bjit::guest::Machine& guestMachine, platform::Window* hostWindow, render::Renderer& hostRenderer, nv2a::GPU& emulatedGPU, platform::AudioOutput& audioOutput, d3d::Direct3D& d3dReplacement, bool unlimited, bool headless) :
         machine(guestMachine),
         window(hostWindow),
         renderer(hostRenderer),
         gpu(emulatedGPU),
         audio(audioOutput),
         direct3D(d3dReplacement),
+        simulation(headless),
         uncapped(unlimited),
         watcher([this](std::stop_token stop)
     {
@@ -197,6 +198,12 @@ namespace foundry::host
 
     void PresentationControl::ApplyFrameLimit() noexcept
     {
+        if (simulation)
+        {
+            direct3D.SetFrameBudget(0);
+            direct3D.SetFrameLimit(uncapped ? 0 : 30);
+            return;
+        }
         std::uint32_t limit = uncapped ? 0 : frameLimit.load(std::memory_order_relaxed);
         std::uint32_t budget = uncapped ? 0 : frameBudget.load(std::memory_order_relaxed);
         // Untimed frames follow the display instead, unless a rate is set.
