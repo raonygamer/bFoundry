@@ -446,6 +446,8 @@ namespace black
     constinit decltype(FormationMember::Destination) FormationMember::Destination = { "FormationMember::destination", Stdcall, { 0x001A0050, "55 8B EC 83 E4 F0 81 EC A4 00 00 00 53 8B 5D 08 56" } };
     constinit decltype(AIBrain::Animate) AIBrain::Animate = { "AIBrain::animate", Cdecl, { 0x0017E280, "8A 86 34 02 00 00 83 EC 10 84 C0 0F 84 81 01 00" } };
     constinit decltype(AIBrain::Perceive) AIBrain::Perceive = { "AIBrain::perceive", Stdcall, { 0x001AD440, "55 8B EC 83 E4 F0 83 EC 64 53 56 57 8B 7D 08 8B" } };
+    constinit decltype(ThreatList::Nearest) ThreatList::Nearest = { "ThreatList::nearest", Cdecl, { 0x001C2F30, "55 8B EC 83 E4 F0 83 EC 24 8B 15 ? ? ? ? F3 0F 10 51 0C 0F 28 21" } };
+    constinit decltype(ThreatList::Gather) ThreatList::Gather = { "ThreatList::gather", Stdcall, { 0x001C30D0, "55 8B EC 83 E4 F0 83 EC 24 53 56 57 8B 3D ? ? ? ? 8B 87 B4 79 00 00" } };
     constinit decltype(CharacterPool::Create) CharacterPool::Create = { "CharacterPool::create", Stdcall, { 0x001AF880, "55 8B EC 83 E4 F0 83 EC 68 A1 ? ? ? ? 53 8B 5D 30 56 8B B0 DC 2C 02 00" } };
     constinit decltype(CharacterPool::MakeRoom) CharacterPool::MakeRoom = { "CharacterPool::makeRoom", Cdecl, { 0x001E6860, "8B 82 B4 79 00 00 8B 8A B8 79 00 00 81 C2 B0 79" } };
     constinit decltype(CharacterPool::Release) CharacterPool::Release = { "CharacterPool::release", Stdcall, { 0x001DA1A0, "A1 ? ? ? ? 53 55 8B 6C 24 10 56 57 50 8B DD" } };
@@ -846,6 +848,8 @@ namespace black
             &FormationMember::Destination,
             &AIBrain::Animate,
             &AIBrain::Perceive,
+            &ThreatList::Nearest,
+            &ThreatList::Gather,
             &CharacterPool::Create,
             &CharacterPool::MakeRoom,
             &CharacterPool::Release,

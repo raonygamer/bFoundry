@@ -172,6 +172,24 @@ namespace black
         Padding<0x3C> Unknown4; ///< Remaining resources.
     };
 
+    /// Hostile points found inside a sphere in the active character list.
+    ///
+    /// @note USA 0x1C31C8 appends a chest-height position and 0x1C31F2 stops after five.
+    struct ThreatList
+    {
+        std::array<Vector4, 5> Points; ///< World positions for the responding characters.
+        std::uint32_t Count;           ///< Number written, starting at the caller's initial count.
+
+        /// Returns the nearest hostile inside the aligned sphere in ECX. Its fourth lane holds the radius.
+        /// @note 0x1C2F3F loads the radius and 0x1C3019 selects the closest squared distance. Plain ret.
+        FOUNDRY_API static GFunction<GPointer<Character>(InRegister<bjit::guest::Register::ECX, GPointer<Vector4>>)>::Resolved Nearest;
+        /// Appends nearby hostiles to the list in EDX for the aligned sphere passed on the stack.
+        /// @note 0x1C3185 reads the sphere. The routine returns with ret 4 at 0x1C320F.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDX, GPointer<ThreatList>>, GPointer<Vector4>)>::Resolved Gather;
+    };
+
+    static_assert(offsetof(ThreatList, Count) == 0x50 && sizeof(ThreatList) == 0x54);
+
     /// The game's active character list.
     ///
     /// @note Before creating a character, 0x1E6860 compares the count at +0x79B8 to the capacity at +0x79B4.
