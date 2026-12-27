@@ -1,11 +1,15 @@
 #pragma once
 
+#include <foundry/Export.hpp>
 #include <foundry/Padding.hpp>
 #include <foundry/black/ResourceKey.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
 
 /// @file
 /// Serialized sections in first-person weapon bundles. All offsets precede relocation.
@@ -84,18 +88,46 @@ namespace black
         float Stride; ///< Ticks per key.
     };
 
+    /// Trigger in a first-person BNKS animation. Both references are offsets from the bank.
+    struct AnimationTrigger
+    {
+        float Frame;             ///< Unscaled 60 Hz event time.
+        std::uint32_t Name;      ///< Null-terminated trigger channel.
+        std::uint32_t Flags;     ///< Parameter encoding and flags.
+        std::uint32_t Arguments; ///< Offset of the event payload.
+    };
+
+    /// Text argument carried by weapon and sound triggers.
+    struct AnimationArgument
+    {
+        foundry::Padding<8> Unknown0; ///< Trigger metadata.
+        std::uint32_t Format;         ///< Two for a string argument.
+        std::uint32_t Text;           ///< Offset of the null-terminated action.
+    };
+
+    static_assert(sizeof(AnimationTrigger) == 0x10 && sizeof(AnimationArgument) == 0x10);
+
     /// @note USA 0x93DC6 selects format four, read by 0x964C0 as rotation and translation pairs.
     struct AnimationTrack
     {
-        foundry::Padding<0x14> Unknown0;         ///< Clip name and flags.
-        std::uint32_t Keys;                      ///< Number of source samples per channel.
-        foundry::Padding<4> Unknown18;           ///< Clip metadata.
-        std::uint32_t Format;                    ///< Channel encoding family.
-        foundry::Padding<0x30 - 0x20> Unknown20; ///< Event metadata before the channels.
+        foundry::Padding<0x14> Unknown0; ///< Clip name and flags.
+        std::uint32_t Keys;              ///< Number of source samples per channel.
+        foundry::Padding<4> Unknown18;   ///< Clip metadata.
+        std::uint32_t Format;            ///< Channel encoding family.
+        foundry::Padding<4> Unknown20;   ///< Track metadata before the event table.
+        std::uint32_t TriggerCount;      ///< Number of AnimationTrigger records.
+        std::uint32_t Triggers;          ///< Offset of the first trigger in the bank.
+        foundry::Padding<4> Unknown2C;   ///< Alignment before compressed channels.
+
+        /// @param bank Unrelocated animation dictionary starting at its size field.
+        /// @param channel Event name, such as animtrigger:weapon.
+        /// @param action Exact text argument.
+        /// @return Earliest authored frame of the requested action, if present and valid.
+        FOUNDRY_API std::optional<float> FindTrigger(std::span<const std::byte> bank, std::string_view channel, std::string_view action) const noexcept;
     };
 
     static_assert(offsetof(AnimationDictionary, Count) == 0x24 && offsetof(AnimationNode, First) == 0x10);
-    static_assert(offsetof(AnimationTrack, Keys) == 0x14 && sizeof(AnimationTrack) == 0x30);
+    static_assert(offsetof(AnimationTrack, Keys) == 0x14 && offsetof(AnimationTrack, TriggerCount) == 0x24 && sizeof(AnimationTrack) == 0x30);
 
     /// Rig and attachment tables in an RCBS dictionary.
     struct SkeletonFile
