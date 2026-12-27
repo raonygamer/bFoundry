@@ -7,6 +7,7 @@ namespace black
 {
     using foundry::Padding;
 
+    struct PhysicsAssembly;
     struct PhysicsSystem;
     struct UnitProp;
     struct World;
@@ -74,15 +75,25 @@ namespace black
         GFunction<bool(InRegister<bjit::guest::Register::ECX, GPointer<UnitProp>>)> SkipPhysics; ///< Tests for a separate physics path.
     };
 
+    /// @note USA 0x1ED72C through 0x1ED740 read the prop's first physics body.
+    struct PropCollider
+    {
+        Padding<0x34> Unknown0;             ///< Contact and owner state.
+        GPointer<PhysicsAssembly> Assembly; ///< Active solver registration.
+    };
+
+    static_assert(offsetof(PropCollider, Assembly) == 0x34);
+
     /// Common prefix of both unit pools. See docs/prop-pools.md for the US image's references.
     struct UnitProp
     {
         GPointer<PropMethods> Methods;     ///< Virtual table.
         Padding<0x8 - 0x4> Unknown4;       ///< Object state.
         std::array<std::uint32_t, 2> Key;  ///< Placement identity.
-        Padding<0xB0 - 0x10> Unknown10;    ///< Includes transform and embedded spatial node.
+        Padding<0xA0 - 0x10> Unknown10;    ///< Transform basis and embedded spatial node.
+        std::array<float, 4> Position;     ///< Origin used for the player impact direction at 0x1ED853.
         GPointer<void> Next;               ///< World list link.
-        GPointer<void> Physics;            ///< Registered physics record, if any.
+        GPointer<PropCollider> Physics;    ///< Registered physics record, if any.
         Padding<0x110 - 0xB8> UnknownB8;   ///< Object state.
         GPointer<void> Binding;            ///< Link into a stage script.
         GPointer<PropPlacement> Placement; ///< Resident unit transform and keys.
@@ -158,6 +169,7 @@ namespace black
     };
 
     static_assert(offsetof(PropMethods, Reset) == 0x48 && offsetof(PropMethods, SkipPhysics) == 0x60);
+    static_assert(offsetof(UnitProp, Position) == 0xA0 && offsetof(UnitProp, Physics) == 0xB4);
     static_assert(offsetof(UnitProp, Placement) == 0x114 && offsetof(UnitProp, ImpactSide) == 0x124 && offsetof(UnitProp, Active) == 0x13B);
     static_assert(sizeof(CompactProp) == 0x1D0 && sizeof(CompoundProp) == 0x200);
     static_assert(offsetof(CompactProp, State) == 0x1A4 && offsetof(CompoundProp, Parts) == 0x1A0 && offsetof(CompoundProp, Count) == 0x1F5);

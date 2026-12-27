@@ -143,6 +143,8 @@ namespace black
 
     constinit decltype(Character::Impact) Character::Impact = { "Character::impact", Stdcall, { { 0x001DFC30 }, "55 8B EC 83 E4 F0 83 EC 14 53 8B 5D 14 8B 83 B4" } };
 
+    constinit decltype(Character::PlayerImpact) Character::PlayerImpact = { "Character::playerImpact", Stdcall, { { 0x001ED700 }, "55 8B EC 83 E4 F0 83 EC 38 56 57 8B F9 8B 87 84 03 00 00 85 C0" } };
+
     constinit decltype(Character::Crush) Character::Crush = { "Character::crush", Stdcall, { { 0x001D6000 }, "F3 0F 10 05 ? ? ? ? 0F 2F 44 24 04 77 6F 8B 82 84 03 00 00 85 C0 75 65 8B 82 24 03 00 00" } };
 
     constinit decltype(CompactProp::Damage) CompactProp::Damage = { "CompactProp::damage", Stdcall, { { 0x001E8C50 }, "83 EC 08 8B 86 A4 01 00 00 83 F8 FF 89 44 24 04" } };
@@ -783,6 +785,7 @@ namespace black
             &Character::QueueBlast,
             &Character::Blast,
             &Character::Impact,
+            &Character::PlayerImpact,
             &Character::Crush,
             &CompactProp::Damage,
             &CompoundProp::Damage,

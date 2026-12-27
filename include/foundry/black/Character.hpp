@@ -97,9 +97,14 @@ namespace black
         /// Applies blast damage to the character in ECX.
         /// @note 0x1DF95D subtracts the third argument from health. 0x1DF9D0 forwards the second through fifth to the death manager. Ret 28.
         FOUNDRY_API static BlastFunction Blast;
+        /// Native character collision dispatch from 0xE1374. ECX holds the victim, ret 16.
+        using ImpactFunction = GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, GPointer<void>)>::Resolved;
         /// Applies a moving object's impact to the character in ECX.
         /// @note 0x1DFC3A reads the moving object, 0x1DFCBE checks the impulse and 0x1DFD4E handles a fatal impact. Ret 16.
-        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, std::uint32_t, std::uint32_t, float, GPointer<void>)>::Resolved Impact;
+        FOUNDRY_API static ImpactFunction Impact;
+        /// Tests the object's volume, direction and speed against a player.
+        /// @note 0x1ED7AF checks lethal impacts. 0x1ED8F0 caps ordinary damage before application.
+        FOUNDRY_API static ImpactFunction PlayerImpact;
         /// Handles crushing by a moving object.
         /// @note EDX is the victim, EDI the object. 0x1D6008 tests the impulse, ret 4.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::EDX, GPointer<Character>>, InRegister<bjit::guest::Register::EDI, GPointer<void>>, float)>::Resolved Crush;
