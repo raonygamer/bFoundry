@@ -140,11 +140,14 @@ namespace black
         std::uint8_t Locomotion;               ///< Selects moving animations at 0x17FDF0.
         std::uint8_t Melee;                    ///< Close attack.
         std::uint8_t Throw;                    ///< Grenade request.
-        Padding<0x60 - 0x4D> Unknown4D;        ///< Controller actions.
-        Vector4 Move;                          ///< Physical direction.
-        Vector4 Direction;                     ///< Locomotion direction.
-        Padding<4> Unknown80;                  ///< Gait data.
-        float Rate;                            ///< Animation speed.
+        /// Whether this burst can hurt a player.
+        /// @note The firing behaviour clears it for blanks at 0x1A2534. The player checks it at 0x1ED9F7.
+        std::uint8_t LiveFire;
+        Padding<0x60 - 0x4E> Unknown4E; ///< Controller actions.
+        Vector4 Move;                   ///< Physical direction.
+        Vector4 Direction;              ///< Locomotion direction.
+        Padding<4> Unknown80;           ///< Gait data.
+        float Rate;                     ///< Animation speed.
         /// Selects animations with ESI pointing to the character reference (0x17E280, plain ret).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<GPointer<Character>>>)>::Resolved Animate;
         /// Updates the selected target from the squad table (0x1AD440, ret 4).
@@ -309,5 +312,6 @@ namespace black
 
     static_assert(offsetof(AIManager, ScheduleCount) == 0xA40 && offsetof(AIManager, SpawnContext) == 0xFA4 && offsetof(AIManager, Brains) == 0x2B00 && offsetof(AIManager, Free) == 0x22CDC);
     static_assert(offsetof(AIBrain, Reload) == 0x44 && offsetof(AIBrain, Locomotion) == 0x4A && offsetof(AIBrain, Melee) == 0x4B && offsetof(AIBrain, Throw) == 0x4C);
+    static_assert(offsetof(AIBrain, LiveFire) == 0x4D);
     static_assert(offsetof(AIBrain, Angles) == 0x10 && offsetof(AIBrain, Rate) == 0x84 && offsetof(AIManager, Squad) == 0x22974 && offsetof(AIManager, Behaviours) == 0x22CC4);
 }
