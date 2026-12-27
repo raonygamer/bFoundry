@@ -136,7 +136,10 @@ namespace black
         Inventory Carried;                 ///< Its weapons, the one in hand among them, and their ammunition.
         Padding<0x2D8 - 0x2C0> Unknown2C0; ///< Unmapped bytes before MeasuredSpeed.
         float MeasuredSpeed;               ///< Speed checked during gait selection at 0x17E353 and 0x17FFC1.
-        Padding<0x2F0 - 0x2DC> Unknown2DC; ///< Unmapped bytes before Health.
+        Padding<4> Unknown2DC;             ///< Before Height.
+        float Height;                      ///< Stance height interpolated at 0x1F0B98. The area sweep uses half at 0x1C92E6.
+        float VerticalSpeed;               ///< Signed fall rate integrated at 0x1E006C and applied at 0x1F0AC8.
+        Padding<0x2F0 - 0x2E8> Unknown2E8; ///< Unmapped bytes before Health.
         /// What it has left before it dies: 100 for a new character the AI runs, which the AI's spawn sets once it
         /// made the character (0x1AF98E); the player's is the health fraction times 1200 on Easy and Normal, 750 on
         /// Hard and Black Ops (0x13F10).
@@ -223,5 +226,6 @@ namespace black
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, MeasuredSpeed) == 0x2D8 && offsetof(Character, Rig) == 0x328 && offsetof(Character, Hit) == 0x3AB);
+    static_assert(offsetof(Character, Height) == 0x2E0 && offsetof(Character, VerticalSpeed) == 0x2E4);
     static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, ImpactSide) == 0x398 && offsetof(Character, Group) == 0x39C && offsetof(Character, Crouch) == 0x3A1 && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
 }
