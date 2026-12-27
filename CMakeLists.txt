@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.25)
 # The runtime of bRunner's mods: it fixes what BLACK assumed of the console and loads the
 # other mods. Built as part of bRunner, which provides bRunner::SDK, or on its own against a
 # bRunner checkout given as BRUNNER_SOURCE_DIR, whose library it then builds.
-project(bFoundry VERSION 1.4.12 LANGUAGES C CXX)
+project(bFoundry VERSION 1.4.13 LANGUAGES C CXX)
 
 if(NOT TARGET bRunner::SDK)
     set(BRUNNER_SOURCE_DIR "" CACHE PATH "The bRunner checkout to build against")
@@ -22,6 +22,8 @@ endif()
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/asio/include/asio/version.hpp")
     message(FATAL_ERROR "Missing vendor/asio. Run: git submodule update --init vendor/asio")
 endif()
+include("${PROJECT_SOURCE_DIR}/cmake/TransportSecurity.cmake")
+
 # libhat finds the game's code by its bytes, for the hooks the fixes place in it.
 set(LIBHAT_INSTALL_TARGET OFF CACHE BOOL "" FORCE)
 set(LIBHAT_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -92,7 +94,7 @@ foreach(font IN ITEMS JetBrainsMono-Regular.ttf JetBrainsMono-OFL.txt)
     configure_file("${PROJECT_SOURCE_DIR}/assets/fonts/${font}" "${FOUNDRY_PACKAGE_DIR}/assets/fonts/${font}" COPYONLY)
 endforeach()
 # The licences of the libraries built into the runtime.
-foreach(licence IN ITEMS "SDL/LICENSE.txt:SDL.txt" "Vulkan-Headers/LICENSES/Apache-2.0.txt:Vulkan-Headers.txt" "SPIRV-Headers/LICENSE:SPIRV-Headers.txt" "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "asio/LICENSE_1_0.txt:Asio.txt")
+foreach(licence IN ITEMS "SDL/LICENSE.txt:SDL.txt" "Vulkan-Headers/LICENSES/Apache-2.0.txt:Vulkan-Headers.txt" "SPIRV-Headers/LICENSE:SPIRV-Headers.txt" "freetype/LICENSE.TXT:FreeType-LICENSE.txt" "freetype/docs/FTL.TXT:FreeType-FTL.txt" "potrace/COPYING:Potrace-LICENSE.txt" "asio/LICENSE_1_0.txt:Asio.txt" "mbedtls/LICENSE:MbedTLS.txt" "mbedtls/tf-psa-crypto/LICENSE:TF-PSA-Crypto.txt" "mbedtls/tf-psa-crypto/drivers/pqcp/mldsa-native/LICENSE:MLDSA.txt")
     string(REPLACE ":" ";" parts "${licence}")
     list(GET parts 0 source)
     list(GET parts 1 name)
@@ -162,6 +164,11 @@ add_library(bFoundry SHARED
     src/network/Protocol.cpp
     src/network/Transport.cpp
     src/network/TransportHost.cpp
+    src/platform/network/Address.cpp
+    src/platform/network/Credentials.cpp
+    src/platform/network/Identity.cpp
+    src/platform/network/SecureChannel.cpp
+    src/platform/network/SecureIO.cpp
     src/platform/network/ServerBrowser.cpp
     src/platform/network/TransportHost.cpp
     src/fixes/BankReads.cpp
@@ -390,7 +397,7 @@ if(WIN32)
 else()
     set(FOUNDRY_PLATFORM posix)
 endif()
-target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/LocalSocket.cpp src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
+target_sources(bFoundry PRIVATE src/platform/${FOUNDRY_PLATFORM}/IdentityFile.cpp src/platform/${FOUNDRY_PLATFORM}/LocalSocket.cpp src/platform/${FOUNDRY_PLATFORM}/ProcessUsage.cpp src/platform/${FOUNDRY_PLATFORM}/SystemLanguage.cpp)
 if(ANDROID)
     target_sources(bFoundry PRIVATE src/platform/android/HardwareSample.cpp src/platform/android/HTTPS.cpp)
     target_link_libraries(bFoundry PRIVATE android)
@@ -402,7 +409,7 @@ target_include_directories(bFoundry PUBLIC "${PROJECT_SOURCE_DIR}/include")
 add_library(bFoundryAsio INTERFACE)
 target_include_directories(bFoundryAsio SYSTEM INTERFACE "${PROJECT_SOURCE_DIR}/vendor/asio/include")
 target_compile_definitions(bFoundryAsio INTERFACE ASIO_STANDALONE ASIO_NO_DEFAULT_LINKED_LIBS)
-target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE bFoundryAsio libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
+target_link_libraries(bFoundry PUBLIC bRunner::SDK nlohmann_json::nlohmann_json PRIVATE bFoundryAsio MbedTLS::mbedtls libhat::libhat miniz freetype potrace ${CMAKE_DL_LIBS})
 if(WIN32)
     target_link_libraries(bFoundryAsio INTERFACE ws2_32 mswsock)
     target_link_libraries(bFoundry PRIVATE winhttp)
@@ -487,6 +494,8 @@ if(BRUNNER_BUILD_TESTS)
     brunner_add_test(foundry-binary-packet tests/BinaryPacketTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-network-context tests/NetworkContextTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-network-transport tests/NetworkTransportTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-network-security tests/NetworkSecurityTest.cpp LIBRARIES bFoundry::SDK)
+    brunner_add_test(foundry-network-protected-udp tests/platform/ProtectedDatagramTest.cpp LIBRARIES bFoundry::SDK bFoundryAsio)
     brunner_add_test(foundry-network-wire tests/platform/NetworkWireTest.cpp LIBRARIES bFoundry::SDK bFoundryAsio)
     brunner_add_test(foundry-identifier tests/IdentifierTest.cpp LIBRARIES bFoundry::SDK)
     brunner_add_test(foundry-settings tests/SettingsTest.cpp LIBRARIES bFoundry::SDK)

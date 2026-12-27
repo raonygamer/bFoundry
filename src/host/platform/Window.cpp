@@ -109,6 +109,7 @@ namespace foundry::host::platform
 
     Window::~Window()
     {
+        ApplyClipboard(false);
         SDL_RemoveEventWatch(WatchSurface, &surfaceGeneration);
         if (cursor)
         {
@@ -473,11 +474,11 @@ namespace foundry::host::platform
         SDL_DestroyProperties(properties);
     }
 
-    void Window::RequestApply() noexcept
+    bool Window::RequestApply() noexcept
     {
         SDL_Event event = {};
         event.type = applyEvent;
-        SDL_PushEvent(&event);
+        return SDL_PushEvent(&event);
     }
 
     void Window::SetMouseCaptured(bool captured) noexcept
@@ -908,6 +909,7 @@ namespace foundry::host::platform
                     ApplyPointer();
                     ApplyPlacement();
                     ApplyFileDialog();
+                    ApplyClipboard(IsFocused());
                 }
                 else if (event.type >= SDL_EVENT_DISPLAY_FIRST && event.type <= SDL_EVENT_DISPLAY_LAST)
                 {

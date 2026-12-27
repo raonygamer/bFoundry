@@ -153,6 +153,8 @@ Use **Mods → Installed → Import** to select a trusted `.bmod` or `.bpack` on
 
 To install manually, put the archive directly in `mods/` beside `mods/bundled/`. On Android use `Android/media/dev.raony.brunner/mods/`. The newest version takes precedence. External copies win ties. Keep the bundled runtime for fallback.
 
+Initialize all nested dependencies with `git submodule update --init --recursive`. The Mbed TLS build runs Python 3 with Jinja2 and jsonschema on the build host. In the Python environment used for CMake, run `python -m pip install jinja2==3.1.6 jsonschema==4.26.0`. These tools stay on the build machine.
+
 The runtime builds with bRunner, as its `packages/bFoundry` submodule, into `bundled/bfoundry@<version>` in the mods folder: `RUNNER_MODS_DIR`'s where it is set, as bRunner's builds set it to its `run/mods`, else `mods` beside bRunner's executable. Mods built with `foundry_add_mod` go to `<id>` in the same folder, and bRunner loads them from `RUNNER_MODS_DIR` too. A package carries a library for each system: a build leaves the other system's in place, so building for Linux and then for Windows into one folder, as bRunner's `tools/package-mods.sh` does, makes a whole package. On its own:
 
 ```sh

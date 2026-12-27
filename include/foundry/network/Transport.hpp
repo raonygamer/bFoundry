@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -16,7 +17,7 @@ namespace foundry::network
     /// Per-context UDP application budget. Larger values can require IP fragmentation.
     struct DatagramOptions
     {
-        std::size_t MaxPacketSize = 1200; ///< Application header included. The transport adds eight bytes.
+        std::size_t MaxPacketSize = 1200; ///< Application header included. The transport adds a routing token and any DTLS overhead.
     };
 
     inline constexpr std::size_t MaxAdvertisement = 256; ///< Maximum serialized server listing, including packet header.
@@ -46,6 +47,14 @@ namespace foundry::network
         std::uint16_t Port = 0;            ///< Zero requests an ephemeral listening port.
     };
 
+    /// @param address Numeric IPv4 or IPv6 address.
+    /// @return Whether a LAN-only endpoint may connect to this address.
+    FOUNDRY_API bool IsLANAddress(std::string_view address);
+
+    /// @return Interface address chosen by the IPv4 broadcast route, if available.
+    /// @note No packet is sent. This cannot discover a router's public address.
+    FOUNDRY_API std::optional<std::string> LocalIPv4();
+
     /// Why a network operation could not be accepted.
     enum class Error : std::uint8_t
     {
@@ -64,6 +73,9 @@ namespace foundry::network
         Protocol,             ///< Peer sent invalid connection or stream framing.
         Disconnected,         ///< Remote endpoint left or a socket failed.
         Stopped,              ///< The owner closed this endpoint.
+        Identity,             ///< The local identity could not be loaded or generated.
+        Authentication,       ///< Peer could not prove the expected identity.
+        Restricted,           ///< Endpoint outside the configured network scope.
     };
 
     using Result = std::expected<void, Error>; ///< Success or the reason a request was refused.

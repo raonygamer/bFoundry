@@ -149,14 +149,41 @@ Keep event bus subscriptions separately and release them in Stop. Each raw handl
 * Send through a client or the received connection. Explicit protocol requests fail when that protocol is unavailable. A default send uses the peer's sole protocol or the context's configured preference for a dual peer. Broadcast serializes once, skips incompatible peers and reports how many sends were accepted.
 * Packet type is a little-endian 64-bit identifier followed by a little-endian 16-bit revision. The base packet writes these fields. Override only the payload methods. `PacketOf<Chat, 2>` changes the revision. The reader rejects out-of-bounds fields and trailing data. For strings supply a byte limit on both sides. [BinaryReader](../include/foundry/io/BinaryReader.hpp) and [BinaryWriter](../include/foundry/io/BinaryWriter.hpp) also work on other streams with the same operations.
 * TCP carries a 32-bit little-endian length and up to 65,535 application bytes. UDP carries one 64-bit association token and defaults to 1,200 application bytes. Both limits include the ten-byte packet header. Zero is reserved for control traffic. TCP queues at most 256 KiB per peer. UDP sends are nonblocking and unreliable. The local player queues at most 96 packets and 256 KiB for the next poll.
-* This transport is for trusted peers. Association and liveness checks do not authenticate users, encrypt data or establish game authority. Validate message content and permissions in the mod. The context owner decides what a connection means to gameplay.
+* By default the transport is plaintext. Use it only with trusted peers. Set `NetworkSecurity` at registration to require authenticated sessions or to restrict addresses. The context owner validates every request and decides which gameplay actions a player may take.
 
-## Verification
+## Identity and protected connections
+
+Supply a `NetworkSecurity` as the fifth argument to `Register`. The policy applies to every open and reconnect on that registration. A listener without an identity sends plaintext. For a local room, `{ .LANOnly = true }` limits addresses to IPv4 private ranges, IPv6 unique-local addresses, loopback and link-local addresses. A wildcard bind checks each incoming source. These ranges can include VPNs and routed peers. Use protection whenever those peers are untrusted.
+
+```cpp
+auto identity = net::NetworkIdentity::Profile(self.Namespace);
+if (!identity)
+    return std::unexpected(identity.error());
+net::NetworkSecurity security;
+security.Local = *identity;
+if (!host)
+{
+    security.ExpectedServer = net::Fingerprint::Parse(serverPin);
+    if (!security.ExpectedServer)
+        return std::unexpected(net::Error::Identity);
+}
+auto registration = registry.Register(self, "session", options, {}, security);
+```
+
+`Profile` creates a P-256 key in the user's private bRunner settings folder on first use. Keep this file private. A corrupt file fails to open. `Open` accepts an explicit private path and `Generate` creates a session-only identity. The host shares `identity->GetFingerprint().Text()` with its address over a trusted channel. The client must pin the complete SHA-256 fingerprint of the server's public key. A listener omits `ExpectedServer`. A protected listener rejects plaintext listing requests, and a failed handshake never falls back to plaintext.
+
+Mbed TLS negotiates TLS 1.3 on TCP and DTLS 1.2 on UDP. TCP-only and UDP-only clients prove possession of their keys during the certificate handshake. A dual client authenticates on TCP first. Its DTLS credentials come from the completed TLS session using the [TLS exporter](https://www.rfc-editor.org/rfc/rfc8446.html#section-7.5) and a fresh routing nonce. Protected UDP accepts at most 16,384 application bytes per record. Leave room for the eight-byte routing prefix and DTLS overhead. Peers can still drop or reorder UDP packets.
+
+For invitation-only connections, set `security.Token` to a fresh `net::AccessToken::Generate()` value on the listener and to `net::AccessToken::Parse(text)` on a guest. Both operations return an optional value. **Abort on failure.** Leaving it empty means any authenticated key can connect. Send the token only through a trusted private channel, together with the server pin. Only the encrypted transport handshake sees this token. It never reaches a packet listener. Replace the registration with a new token to revoke outstanding invitations.
+
+Read `connection.GetIdentity()` during connection and packet callbacks. It returns the verified public key fingerprint for a live protected connection and no value after disconnect. A key identifies a credential. Players can create new ones. Validate grants and game commands on the server, and grant privileges only to authorized identities. Treat all installed native mods as trusted code. They share the process and can observe application packets on the context.
 
 ## Datagram budgets and discovery
 
 Pass `DatagramOptions{ .MaxPacketSize = 1400 }` as the fourth argument to `Register` to change the UDP budget. The same limit applies to sending, receiving, broadcasts and local delivery. Inspect it with `GetMaxUDPPacket()`. Choose a value that fits the network path. Larger datagrams may fragment. Hosts and guests must agree on an application size they can both receive.
 
 A listening server can call `registration.Advertise(&packet)` to answer IPv4 queries on its UDP port. A listing holds up to 256 serialized bytes. The server copies it once and keeps it until replacement, withdrawal with `Advertise(nullptr)` or close. A `ServerBrowser` constructed with the context identifier sends `Query(endpoint)` and reads replies with `Receive(source, packet)`. A search uses no client slots. Treat listings as untrusted and verify compatibility over the connection before joining.
+
+## Verification
 
 Build `brunner-tests` and run `brunner-tests --filter foundry-network`. The suites exercise real loopback peers, stream fragmentation, malformed inputs, concurrent TCP and UDP, ownership, unload and reconnect. The `foundry-identifier` and `foundry-binary-packet` suites cover identifiers and the wire codec separately.

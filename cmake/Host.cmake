@@ -54,6 +54,7 @@ target_sources(bFoundry PRIVATE
     src/host/nv2a/TextureFormat.cpp
     src/host/nv2a/VertexCache.cpp
     src/host/platform/AudioOutput.cpp
+    src/host/platform/Clipboard.cpp
     src/host/platform/Gamepads.cpp
     src/host/platform/Paths.cpp
     src/host/platform/SDLSession.cpp

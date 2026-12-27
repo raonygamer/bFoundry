@@ -17,6 +17,12 @@ namespace foundry::network
         return std::unexpected(Error::Closed);
     }
 
+    std::optional<Fingerprint> PacketSender::GetIdentity() const noexcept
+    {
+        const auto owner = transport.lock();
+        return owner ? owner->GetIdentity(peer) : std::nullopt;
+    }
+
     Transport PacketSender::GetTransports() const noexcept
     {
         const auto owner = transport.lock();

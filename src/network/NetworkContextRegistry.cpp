@@ -18,6 +18,7 @@ namespace foundry::network::detail
         Identifier ID;                                       ///< Qualified stable code.
         std::string Name;                                    ///< Full spelling for collision checks.
         DatagramOptions Datagrams;                           ///< Fixed UDP policy.
+        NetworkSecurity Security;                            ///< Never included in the public context snapshot.
         NetworkOptions Options;                              ///< Immutable policy and advertised services.
         std::shared_ptr<const NetworkProperties> Properties; ///< Local snapshot.
         std::shared_ptr<PacketReceiver> Receiver;            ///< Stays installed across reconnects.
@@ -168,6 +169,15 @@ namespace foundry::network
 
     std::expected<NetworkRegistration, Error> NetworkContextRegistry::Register(const ModIdentity& self, std::string_view name, NetworkOptions options, DatagramOptions datagrams)
     {
+        return Register(self, name, std::move(options), datagrams, {});
+    }
+
+    std::expected<NetworkRegistration, Error> NetworkContextRegistry::Register(const ModIdentity& self, std::string_view name, NetworkOptions options, DatagramOptions datagrams, NetworkSecurity security)
+    {
+        if ((security.Token && (!security.Local || security.Token->Bytes == AccessToken{}.Bytes)) ||
+            (security.Local && security.Local->GetFingerprint() == Fingerprint{}) ||
+            (security.ExpectedServer && (!security.Local || *security.ExpectedServer == Fingerprint{})))
+            return std::unexpected(Error::InvalidOptions);
         if (datagrams.MaxPacketSize < PacketView::HeaderSize || datagrams.MaxPacketSize > MaxUDPPacket)
             return std::unexpected(Error::InvalidOptions);
         if (!directory->Owners.contains(&self))
@@ -195,6 +205,7 @@ namespace foundry::network
         entry->Name = std::string(self.Namespace) + ":" + std::string(name);
         entry->Properties = std::make_shared<const NetworkProperties>(std::move(options.Properties));
         entry->Datagrams = datagrams;
+        entry->Security = std::move(security);
         entry->Options = std::move(options);
         entry->Receiver = std::make_shared<PacketReceiver>([parent = entry->Parent](const ModIdentity& observer)
         {
@@ -425,7 +436,7 @@ namespace foundry::network
             return std::unexpected(Error::UnsupportedTransport);
         if (address.Address.empty() || (!listen && !address.Port))
             return std::unexpected(Error::InvalidEndpoint);
-        const detail::OpenOptions options = { entry->ID, address, transports, policy.DefaultTransport, policy.MaxClients, policy.Timeout, listen, entry->Datagrams, dedicated };
+        const detail::OpenOptions options = { entry->ID, address, transports, policy.DefaultTransport, policy.MaxClients, policy.Timeout, listen, entry->Datagrams, dedicated, entry->Security };
         auto host = detail::TransportHost::Open(options, entry->Receiver);
         if (!host)
             return std::unexpected(host.error());

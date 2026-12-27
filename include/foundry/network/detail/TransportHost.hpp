@@ -17,6 +17,7 @@ namespace foundry::network::detail
         bool Listen;                       ///< Local host or outbound guest.
         DatagramOptions Datagrams;         ///< UDP application limits.
         bool Dedicated;                    ///< Skip the in-process player.
+        NetworkSecurity Security = {};     ///< Registration-owned credentials and address constraints.
     };
 
     /// Boundary between context lifetimes and the platform's socket driver.
@@ -51,6 +52,9 @@ namespace foundry::network::detail
         /// @param id Local peer serial.
         /// @return Established protocols or None.
         virtual Transport GetTransports(std::uint64_t id) const noexcept = 0;
+        /// @param id Local peer serial.
+        /// @return Authenticated peer public key for an established link.
+        virtual std::optional<Fingerprint> GetIdentity(std::uint64_t id) const noexcept = 0;
 
         /// @return Status of this endpoint.
         NetworkState GetState() const noexcept

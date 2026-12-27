@@ -47,6 +47,13 @@ namespace foundry::network
         /// @param datagrams UDP bounds for both directions, fixed before opening sockets.
         /// @return Registration or an error for invalid policy, ownership or name.
         [[nodiscard]] std::expected<NetworkRegistration, Error> Register(const ModIdentity& self, std::string_view name, NetworkOptions options, DatagramOptions datagrams);
+        /// @param self Original loader identity.
+        /// @param name Local context name.
+        /// @param options Capabilities and listener policy.
+        /// @param datagrams Application payload bounds.
+        /// @param security Address scope, local identity and server pin for every opening of this context.
+        /// @return Owner token or the registration failure. Credentials remain private to the socket driver.
+        [[nodiscard]] std::expected<NetworkRegistration, Error> Register(const ModIdentity& self, std::string_view name, NetworkOptions options, DatagramOptions datagrams, NetworkSecurity security);
         /// @param id Qualified context code.
         /// @return View of the matching registration or an empty handle.
         NetworkContext GetContext(Identifier id) const noexcept;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <foundry/network/Identity.hpp>
 #include <foundry/network/Packet.hpp>
 #include <foundry/network/Transport.hpp>
 
@@ -25,6 +26,9 @@ namespace foundry::network
 
         /// @return Protocols negotiated with this peer, or None after disconnect.
         Transport GetTransports() const noexcept;
+
+        /// @return Verified remote key while this protected connection is open, otherwise no value.
+        std::optional<Fingerprint> GetIdentity() const noexcept;
 
         /// @return Whether this exact connection remains usable.
         bool IsConnected() const noexcept

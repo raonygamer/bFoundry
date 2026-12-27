@@ -14,9 +14,9 @@ namespace foundry::network
     class ServerBrowser::Socket
     {
     public:
-        asio::io_context IO;                 ///< Owns the socket service.
-        asio::ip::udp::socket Queries{ IO }; ///< Replies return to the ephemeral port.
-        Probe Request = {};                  ///< Filters stale and foreign responses.
+        asio::io_context IO;                                       ///< Owns the socket service.
+        asio::ip::udp::socket Queries = asio::ip::udp::socket(IO); ///< Replies return to the ephemeral port.
+        Probe Request = {};                                        ///< Filters stale and foreign responses.
     };
 
     ServerBrowser::ServerBrowser(Identifier context) :

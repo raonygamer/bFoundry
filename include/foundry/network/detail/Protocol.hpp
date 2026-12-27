@@ -12,7 +12,7 @@ namespace foundry::network::detail
 {
     /// Discovery request and reply share a context and a per-browser nonce.
     /// Requests are padded to the largest possible response to prevent amplification.
-    struct Probe
+    struct FOUNDRY_API Probe
     {
         static constexpr std::size_t Prefix = 28;                      ///< Reserved token, marker, context and nonce.
         static constexpr std::size_t Size = Prefix + MaxAdvertisement; ///< Exact size of a query.

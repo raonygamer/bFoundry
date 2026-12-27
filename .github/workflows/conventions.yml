@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: raonygamer/bRunner
-          ref: f56377d7d44f76dd90f648d41f634852fd3bf31b
+          ref: a0ac498b27d3c1f8f2580cda81fb3dbb17e62a08
           path: .bRunner
           submodules: recursive
       - run: >-
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install clang-tidy==23.1.6
+      - run: python -m pip install clang-tidy==23.1.6 jinja2==3.1.6 jsonschema==4.26.0
       # Configuring writes the compile commands clang-tidy reads; nothing is built.
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DBRUNNER_SOURCE_DIR="$PWD/.bRunner"
       - run: bash tools/lint.sh build

@@ -24,6 +24,8 @@ struct SDL_Cursor;
 
 namespace foundry::host::platform
 {
+    class Clipboard;
+
     /// Drawable or display mode dimensions in physical pixels.
     struct PixelSize
     {
@@ -341,7 +343,11 @@ namespace foundry::host::platform
         /// Applies cursor requests on the main thread and gates capture and text input on focus.
         void ApplyPointer() noexcept;
         /// Wakes the event loop to apply pointer, text, placement and file dialog requests.
-        void RequestApply() noexcept;
+        /// @return Whether the request reached the event queue.
+        bool RequestApply() noexcept;
+        friend class Clipboard;
+        /// @param active Whether an explicit clipboard operation can still run.
+        void ApplyClipboard(bool active);
         /// Normalizes a pointer event by the logical window size and marks the pointer as inside.
         ///
         /// @param x Horizontal position in window points from the left.
@@ -418,6 +424,7 @@ namespace foundry::host::platform
         std::uint32_t cursorPictureHeight = 0; ///< Fitted picture height used for the last cursor build.
         bool hadFocus = false;                 ///< Whether the window has ever received real keyboard focus.
 
+        std::weak_ptr<Clipboard> clipboardRequest;            ///< Pending operation, protected by textMutex and cancelled with the active menu.
         std::atomic<std::uint32_t> surfaceGeneration = { 1 }; ///< Odd while foregrounded, even while suspended.
     };
 }

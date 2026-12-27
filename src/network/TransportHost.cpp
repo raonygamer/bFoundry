@@ -97,6 +97,8 @@ namespace foundry::network::detail
             listing.clear();
             return {};
         }
+        if (options.Security.Local)
+            return std::unexpected(Error::Restricted);
         const auto bytes = Encode(*packet, MaxAdvertisement);
         if (bytes.empty())
             return std::unexpected(Error::EncodingFailed);

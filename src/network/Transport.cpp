@@ -36,6 +36,12 @@ namespace foundry::network
             return "peer disconnected";
         case Error::Stopped:
             return "closed locally";
+        case Error::Identity:
+            return "local network identity unavailable";
+        case Error::Authentication:
+            return "peer identity verification failed";
+        case Error::Restricted:
+            return "outside the allowed network";
         }
         return "unknown network error";
     }
