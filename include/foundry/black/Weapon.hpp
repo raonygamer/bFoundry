@@ -264,6 +264,12 @@ namespace black
         std::uint8_t Empty;
         Padding<0x110 - 0x10C> Unknown10C; ///< Unmapped bytes to the end of WeaponInstance.
 
+        /// Resolves the weapon's melee contact at the strike animation marker.
+        ///
+        /// @note USA 0x1E899F loads the equipped instance into ESI. 0x1E2D80 reads its owner, queries
+        ///       targets and dispatches the strike. Plain ret at 0x1E2F36.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<WeaponInstance>>)>::Resolved Melee;
+
         /// Advances the game object's firing state.
         ///
         /// @note At 0x1EEFD0 the game reads the instance from the stack and returns with ret 0x20.

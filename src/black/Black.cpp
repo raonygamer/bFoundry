@@ -518,6 +518,7 @@ namespace black
     constinit GFunction<void(std::uint32_t)>::Resolved World::WaitForLoader = { "World::waitForLoader", Stdcall, { 0x001F9130, "8B 0D ? ? ? ? 85 C9 74 5B 83 B9" } };
 
     /// @note push ecx; push ebx; push ebp; mov ebp, [esp+0x10]. Returns with ret 0x20.
+    constinit decltype(WeaponInstance::Melee) WeaponInstance::Melee = { "WeaponInstance::melee", Stdcall, { { 0x001E2D80 }, "55 8B EC 83 E4 F0 81 EC AC 00 00 00 8B 86 F0 00 00 00 83 B8 C4 00 00 00 02" } };
     constinit GFunction<void(GPointer<WeaponInstance>, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t)>::Resolved WeaponInstance::UpdateFire = { "WeaponInstance::updateFire", Stdcall, { 0x001EEFD0, "51 53 55 8B 6C 24 10 8A D8 8B 85 F0" } };
     /// @note sub esp, 8; push ebp; mov ebp, [esp+0x10]. Returns with ret 4.
     constinit GFunction<void(GPointer<AnimationController>)>::Resolved AnimationController::Update = { "AnimationController::update", Stdcall, { 0x0017B130, "83 EC 08 55 8B 6C 24 10 33 C0 8B CD" } };
@@ -815,6 +816,7 @@ namespace black
             &ProfileManager::Current,
             &ProfileManager::Sign,
             &ProfileManager::Verify,
+            &WeaponInstance::Melee,
             &WeaponInstance::UpdateFire,
             &AnimationController::Update,
             &WeaponInstance::Release,
