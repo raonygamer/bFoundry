@@ -69,6 +69,14 @@ namespace black
         /// @note Type's: the player's, which the weapon code checks (0x1C2784, 0x1E893E).
         static constexpr std::uint32_t Player = 2;
 
+        /// Player capsule diameter at 0x1E683E, in metres. AI starts at 0.6 (0x1E0486).
+        static constexpr float PlayerDiameter = 1.f;
+
+        /// Refreshes the character's own collision shape after a stance or diameter change.
+        /// @note ESI is the character. 0x1E6850 follows the player diameter write and
+        ///       0x1F0C14 follows crouch interpolation. Requires a live CollisionShape.
+        FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ESI, GPointer<Character>>)>::Resolved RefreshCollider;
+
         /// Moves the spatial object without resetting locomotion (ECX object, EAX aligned position, plain ret at 0x1CE660).
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<Character>>, InRegister<bjit::guest::Register::EAX, GPointer<const std::array<float, 4>>>)>::Resolved SetPosition;
         /// Submits the third-person character and attachments to the scene lists.
@@ -117,7 +125,8 @@ namespace black
         std::array<float, 4> Position;
         Padding<4> UnknownB0;                 ///< Between the placement and its physics registration.
         GPointer<CharacterCollider> Collider; ///< Set by 0xDF12E and cleared on removal at 0xDBC48.
-        Padding<0xC4 - 0xB8> UnknownB8;       ///< Unmapped bytes before Type.
+        GPointer<void> CollisionShape;        ///< Shape resized at 0x1BE019, owned by this character.
+        Padding<0xC4 - 0xBC> UnknownBC;       ///< Unmapped bytes before Type.
         std::uint32_t Type;                   ///< Character category compared with Player.
         Padding<0xD0 - 0xC8> UnknownC8;       ///< Unmapped bytes before View.
         /// World transform shared by the first-person eye, aim and weapon attachments.
@@ -144,7 +153,9 @@ namespace black
         /// made the character (0x1AF98E); the player's is the health fraction times 1200 on Easy and Normal, 750 on
         /// Hard and Black Ops (0x13F10).
         float Health;
-        Padding<0x324 - 0x2F4> Unknown2F4; ///< Unmapped bytes before Brain.
+        Padding<0x310 - 0x2F4> Unknown2F4; ///< Unmapped bytes before Diameter.
+        float Diameter;                    ///< Horizontal diameter. 0x1BE0BD halves it to obtain the capsule radius.
+        Padding<0x324 - 0x314> Unknown314; ///< Unmapped bytes before Brain.
         /// The AI's, for a character it runs.
         GPointer<AIBrain> Brain;
         GPointer<WeaponRig> Rig; ///< Animated attachments read at 0x176C50 and 0x16B2F6.
@@ -226,6 +237,7 @@ namespace black
     static_assert(offsetof(Character, Carried) == 0x278 && offsetof(Character, Health) == 0x2F0 && offsetof(Character, Checkpoint) == 0x3C0);
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, MeasuredSpeed) == 0x2D8 && offsetof(Character, Rig) == 0x328 && offsetof(Character, Hit) == 0x3AB);
+    static_assert(offsetof(Character, CollisionShape) == 0xB8 && offsetof(Character, Diameter) == 0x310);
     static_assert(offsetof(Character, Height) == 0x2E0 && offsetof(Character, VerticalSpeed) == 0x2E4);
     static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, ImpactSide) == 0x398 && offsetof(Character, Group) == 0x39C && offsetof(Character, Crouch) == 0x3A1 && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
 }

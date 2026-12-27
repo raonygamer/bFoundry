@@ -434,6 +434,8 @@ namespace black
 
     /// @note The mission update at 0x1F1298 reads the table before calling 0x1E7FF0.
     constinit decltype(MissionObjects::Current) MissionObjects::Current = { "MissionObjects::current", 0x002D45D0 };
+    /// @note Player initialization at 0x1E6850 passes the character in ESI after setting its diameter.
+    constinit decltype(Character::RefreshCollider) Character::RefreshCollider = { "Character::refreshCollider", Cdecl, { 0x001BE010, "55 8B EC 83 E4 F0 83 EC 1C 8B 86 B8 00 00 00 8B 48 58 83 39 05" } };
     /// @note Passed in EDX to the pool check at 0x1B264B.
     constinit decltype(Character::SetPosition) Character::SetPosition = { "Character::setPosition", Cdecl, { 0x001CE660, "55 8B EC 83 E4 F0 83 EC 28 0F 28 00 56 8B F1 57" } };
     constinit decltype(Character::TakeDamage) Character::TakeDamage = { "Character::takeDamage", Stdcall, { 0x001E74B0, "55 8B EC 83 E4 F0 83 EC 74 8B 55 14 0F 57 C0 53" } };
@@ -832,6 +834,7 @@ namespace black
             &Inventory::Take,
             &Loadout::Save,
             &Loadout::SetDefault,
+            &Character::RefreshCollider,
             &Character::SetPosition,
             &Character::TakeDamage,
             &Character::Die,
