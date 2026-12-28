@@ -7,7 +7,7 @@
 #include <foundry/black/Game.hpp>
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/WaveBank.hpp>
-#include <foundry/host/dsound/DirectSound.hpp>
+#include <foundry/game/PositionalSample.hpp>
 #include <runner/Disc.hpp>
 
 #include <algorithm>
@@ -263,42 +263,11 @@ namespace foundry::debug
             {
                 continue;
             }
-            if (source.Encoding != WaveBank::Codec::PCM)
+            const auto sample = game::CreatePositionalSample(source);
+            if (!sample)
             {
                 return false;
             }
-            const auto size = static_cast<std::uint32_t>(source.Data.size());
-            // The wave driver addresses this relative to the shared buffer. DirectSound
-            // must know which additional sample ranges the driver may select.
-            const GPointer<void> memory(GetHost().DirectSound->AllocateSampleBank(size));
-            const GPointer<WaveFormat> format = GAllocator::Allocate<WaveFormat>();
-            const GPointer<Wave> wave = GAllocator::Allocate<Wave>();
-            const GPointer<SoundSample> sample = GAllocator::Allocate<SoundSample>();
-            if (!memory || !format || !wave || !sample)
-            {
-                return false;
-            }
-            std::memcpy(memory.Get(), source.Data.data(), size);
-            *format = {};
-            format->Rate = source.Rate;
-            format->Codec = WaveFormat::PCM.GetPointer();
-            format->Size = size;
-            format->Bits = source.Bits;
-            format->Channels = source.Channels;
-            *wave = {};
-            *sample = {};
-            WavePlacement::Set(memory, size);
-            constexpr std::uint32_t Positional = 1;
-            const bool made = static_cast<bool>(Wave::Create(speaker->Device, format, format, Positional, wave));
-            GAllocator::Free(format);
-            if (!made)
-            {
-                return false;
-            }
-            sample->Methods = SoundSample::Table.GetPointer();
-            sample->Key = source.Key;
-            sample->VariantCount = 1;
-            sample->Data = wave;
             const std::unique_lock lock(guard);
             samples.emplace(source.Key, sample);
             found->second = true;
