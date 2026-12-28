@@ -120,31 +120,6 @@ namespace foundry::host::apu
             const bool inverted = (InvertedBins >> bin & 1) != 0;
             row[BinSpeaker[bin]] += inverted ? -gain : gain;
         }
-
-        /// Saves one mono sample for the far ear's delayed signal.
-        ///
-        /// @param state Persistent ear history of the current voice.
-        /// @param x New sample to append.
-        void PushEar(Voice::State& state, float x) noexcept
-        {
-            state.Ear[state.EarPosition % Voice::State::EarLength] = x;
-            state.EarPosition++;
-        }
-
-        /// Interpolates a fractional offset into recent mono samples.
-        ///
-        /// @param state Persistent ear history of the current voice.
-        /// @param delay Samples back from the newest entry.
-        /// @return Delayed sample, with negative delay treated as zero.
-        float EarAt(const Voice::State& state, float delay) noexcept
-        {
-            const float back = std::max(delay, 0.0f);
-            const auto whole = static_cast<std::uint32_t>(back);
-            const float part = back - float(whole);
-            const float now = state.Ear[(state.EarPosition - 1 - whole) % Voice::State::EarLength];
-            const float before = state.Ear[(state.EarPosition - 2 - whole) % Voice::State::EarLength];
-            return now + (before - now) * part;
-        }
     }
 
     Mixer::Mixer()
@@ -303,6 +278,21 @@ namespace foundry::host::apu
             break;
         }
         return float(bjit::guest::Load<std::int16_t>(data + frame * format.BlockAlign + channel * 2)) / 32768.0f;
+    }
+
+    bool Mixer::AddAuxiliary(AuxiliarySource& provider)
+    {
+        const auto lock = Lock();
+        if (std::ranges::find(auxiliary, &provider) != auxiliary.end())
+            return false;
+        auxiliary.push_back(&provider);
+        return true;
+    }
+
+    void Mixer::RemoveAuxiliary(AuxiliarySource& provider)
+    {
+        const auto lock = Lock();
+        std::erase(auxiliary, &provider);
     }
 
     bool Mixer::SetVoiceSource(VoiceSource* expected, VoiceSource* replacement)
@@ -501,9 +491,9 @@ namespace foundry::host::apu
                 const float direct = state.Direct.Run(samples[0], 0);
                 samples[DirectRow] = direct;
                 state.Delay += delayStep;
-                PushEar(state, direct);
-                samples[LeftEar] = EarAt(state, state.Delay);
-                samples[RightEar] = EarAt(state, -state.Delay);
+                state.PushEar(direct);
+                samples[LeftEar] = state.EarAt(state.Delay);
+                samples[RightEar] = state.EarAt(-state.Delay);
             }
             float* const frame = out + std::size_t(i) * SpeakerCount;
             for (std::uint32_t k = 0; k < lanes.OutCount; k++)
@@ -546,7 +536,11 @@ namespace foundry::host::apu
                 }
                 MixVoice(id, *voice, mix.data(), send.data(), static_cast<std::uint32_t>(count));
             }
-            reverb.Run(std::span(send.data(), count), std::span(mix.data(), count * SpeakerCount));
+            const std::span<float> speakers(mix.data(), count * SpeakerCount);
+            const std::span<float> room(send.data(), count);
+            for (auto* provider : auxiliary)
+                provider->Mix(speakers, room);
+            reverb.Run(room, speakers);
         }
         // The output clips once, after the speakers are summed.
         for (std::size_t i = 0; i < count; i++)

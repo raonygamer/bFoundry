@@ -50,6 +50,65 @@ namespace foundry::host::tests
             return out;
         }
 
+        /// A single impulse which can feed the dry mix and the listener independently.
+        struct Impulse final : apu::AuxiliarySource
+        {
+            float Dry = 0;      ///< Direct front left sample.
+            float Wet = 0;      ///< Listener reverb send.
+            unsigned Calls = 0; ///< Blocks received during the attachment.
+
+            /// @param speakers Six channels per output frame.
+            /// @param room One input to the shared reverb per frame.
+            void Mix(std::span<float> speakers, std::span<float> room) noexcept override
+            {
+                if (room.empty() || speakers.size() != room.size() * apu::SpeakerCount)
+                    return;
+                ++Calls;
+                speakers[apu::FrontLeft] += Dry;
+                room.front() += Wet;
+            }
+        };
+
+        /// Independent sources add before clipping, share the room and stop on removal.
+        const TestCase AuxiliaryMix("Additional audio follows the title listener", []
+        {
+            apu::Mixer mixer;
+            std::array<float, 3200> output{};
+            Impulse left, right;
+            left.Dry = .3f;
+            right.Dry = .4f;
+            RUNNER_CHECK(mixer.AddAuxiliary(left));
+            RUNNER_CHECK(!mixer.AddAuxiliary(left));
+            RUNNER_CHECK(mixer.AddAuxiliary(right));
+            mixer.Render(output, 2);
+            RUNNER_CHECK(std::abs(output[0] - .7f) < .0001f && output[1] == 0.f);
+            mixer.RemoveAuxiliary(left);
+            right.Dry = 0.f;
+            right.Wet = 1.f;
+            mixer.Render(output, 2);
+            RUNNER_CHECK(std::ranges::all_of(output, [](float v)
+            {
+                return v == 0.f;
+            }));
+            {
+                const auto lock = mixer.Lock();
+                mixer.SetReverb({ { -1000, -100, 0, 1.49f, .83f, -2602, .007f, 200, .011f, 100, 100, 5000 } });
+            }
+            mixer.Render(output, 2);
+            RUNNER_CHECK(std::ranges::any_of(output, [](float v)
+            {
+                return std::abs(v) > .001f;
+            }));
+            mixer.RemoveAuxiliary(right);
+            mixer.RemoveAuxiliary(left);
+            mixer.Render(output, 2);
+            RUNNER_CHECK(left.Calls == 1 && right.Calls == 3);
+            RUNNER_CHECK(std::ranges::any_of(output, [](float v)
+            {
+                return std::abs(v) > .00001f;
+            }));
+        });
+
         /// The game submits listener properties every frame, even in a stationary room.
         const TestCase ReverbRefresh("Repeated listener settings preserve the room response", []
         {

@@ -54,6 +54,22 @@ namespace foundry::host::apu
         ~VoiceSource() = default;
     };
 
+    /// Additional 48 kHz audio sharing the title's speaker routing and listener effects.
+    class AuxiliarySource
+    {
+    public:
+        /// Add samples to the current block, preserving the mix already in both spans.
+        /// @param speakers Interleaved 5.1 amplitudes in Speaker order, before downmix and clipping.
+        /// @param room Mono input to the listener reverb, one sample per output frame.
+        /// @note Called on the audio thread with the mixer locked. Do not allocate, wait,
+        /// retain either buffer or call into the mixer.
+        virtual void Mix(std::span<float> speakers, std::span<float> room) noexcept = 0;
+
+    protected:
+        /// The provider remains with the caller.
+        ~AuxiliarySource() = default;
+    };
+
     /// The console's audio processor as BLACK uses it: voices mixed into mix bins, the bins to speakers, and the
     /// DSP's I3DL2 reverb on its send. Mixes 5.1 and folds it to stereo for a stereo output, as the console's
     /// downmix does.
@@ -80,6 +96,15 @@ namespace foundry::host::apu
         /// @param replacement Borrowed provider, or null to detach before destruction.
         /// @return True if the expected provider was installed.
         bool SetVoiceSource(VoiceSource* expected, VoiceSource* replacement);
+
+        /// @param provider Live source to attach until RemoveAuxiliary.
+        /// @return False if this source was already attached.
+        /// @note Takes the mixer lock. Remove the source before destroying it.
+        bool AddAuxiliary(AuxiliarySource& provider);
+
+        /// @param provider Source previously attached to this mixer.
+        /// @note Takes the mixer lock, waiting for an active callback to finish.
+        void RemoveAuxiliary(AuxiliarySource& provider);
 
         /// Changes who receives packet completions.
         ///
@@ -271,5 +296,6 @@ namespace foundry::host::apu
         std::vector<float> mix;                                     ///< Reusable six-channel scratch space for one output block.
         std::vector<float> send;                                    ///< Summed mono effect input for each output frame.
         VoiceSource* source = nullptr;                              ///< Borrowed only under the mixer lock.
+        std::vector<AuxiliarySource*> auxiliary;                    ///< Borrowed sources, attached outside the mixer callback.
     };
 }

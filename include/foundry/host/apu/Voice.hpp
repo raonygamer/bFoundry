@@ -181,6 +181,25 @@ namespace foundry::host::apu
             float Delay = 0;               ///< Last interaural offset in samples.
             float Ear[EarLength] = {};     ///< Circular history of a mono source for delayed ear reads.
             std::uint32_t EarPosition = 0; ///< Cursor in the ear history.
+
+            /// @param sample New mono frame for the far ear's delay.
+            void PushEar(float sample) noexcept
+            {
+                Ear[EarPosition++ % EarLength] = sample;
+            }
+
+            /// @param delay Fractional offset from the newest sample, in frames.
+            /// @return Interpolated ear signal. The nearer ear has no delay.
+            float EarAt(float delay) const noexcept
+            {
+                const float back = std::max(delay, 0.f);
+                const auto whole = static_cast<std::uint32_t>(back);
+                const float part = back - static_cast<float>(whole);
+                const float now = Ear[(EarPosition - 1 - whole) % EarLength];
+                const float before = Ear[(EarPosition - 2 - whole) % EarLength];
+                return now + (before - now) * part;
+            }
+
             /// Guest address of the last decoded block or minus one.
             std::int64_t Block = -1;
             std::int64_t SpareBlock = -1;  ///< Other cached guest block in this mix pass or minus one.
