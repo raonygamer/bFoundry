@@ -168,6 +168,7 @@ namespace black
 
     constinit decltype(Game::ResumeStreaming) Game::ResumeStreaming = { "Game::resumeStreaming", Stdcall, { { 0x001BE8F0 }, "A1 ? ? ? ? 8A 88 C9 10 02 00 84 C9 74 0A C7 80 8C 10 02 00 02 00 00 00 C3" } };
 
+    constinit decltype(WeaponRig::SelectDetail) WeaponRig::SelectDetail = { "WeaponRig::selectDetail", Cdecl, { { 0x0017DA70 }, "6A 01 E8 ? ? ? ? 8A 86 B6 00 00 00 33 C9 83 C4 04 3A C1" } };
     constinit decltype(WeaponRig::UpdateAttachments) WeaponRig::UpdateAttachments = { "WeaponRig::updateAttachments", Stdcall, { { 0x0017F0A0 }, "55 8B EC 83 E4 F0 81 EC 74 01 00 00 53 8B 5D 08 56 57 83 C3 30" } };
     constinit decltype(WeaponRig::Request) WeaponRig::Request = { "WeaponRig::request", Cdecl, { { 0x0017F270 }, "83 EC 10 56 8B F1 8B 4E 54 C6 44 24 04 00 8B 51" } };
 
@@ -810,6 +811,7 @@ namespace black
             &AreaTrigger::Crosses,
             &AreaTrigger::Test,
             &Game::ResumeStreaming,
+            &WeaponRig::SelectDetail,
             &WeaponRig::UpdateAttachments,
             &WeaponRig::Request,
             &AIManager::ReportShot,
