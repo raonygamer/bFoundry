@@ -27,6 +27,19 @@ namespace bjit::guest
 
 namespace foundry::interface
 {
+    /// Hides BLACK's player gauges, controls and reticle for one view's lifetime.
+    /// Overlapping requests leave the user's visibility setting and screen fades intact.
+    class FOUNDRY_API HUDSuppression
+    {
+    public:
+        /// Begins one independent request to hide the player HUD.
+        HUDSuppression() noexcept;
+        /// Releases only this view's request.
+        ~HUDSuppression();
+        HUDSuppression(const HUDSuppression&) = delete;
+        HUDSuppression& operator=(const HUDSuppression&) = delete;
+    };
+
     /// Places the player's HUD in proportion on wide displays and marks high-resolution interface passes.
     ///
     /// @note The HUD on a widescreen TV, or hidden: the game draws the world at 16:9 there, but its HUD at 4:3,
@@ -91,6 +104,9 @@ namespace foundry::interface
         {
             hidden = std::move(hiddenQuery);
         }
+
+        /// @return Whether a temporary view or the user's setting currently hides player batches.
+        bool IsHidden() const;
 
         /// Checks whether the player's reticle can be told from the rest of the HUD.
         ///

@@ -211,6 +211,9 @@ namespace foundry::interface
             std::array<float, 4> Colour; ///< Red, green, blue and opacity used to detect covering fades.
         };
 
+        /// Active temporary views. The runtime owns the count across all loaded libraries.
+        std::atomic<unsigned> Suppressions = 0;
+
         /// The reticle's size, which the options menu changes while the game runs.
         std::atomic<std::int32_t> ReticlePercent = HUDPlacement::MostReticlePercent;
 
@@ -304,6 +307,21 @@ namespace foundry::interface
             DrawItem(context.GetRegister(bjit::guest::Register::EBX), context.GetRegister(bjit::guest::Register::ESP));
         });
         return true;
+    }
+
+    HUDSuppression::HUDSuppression() noexcept
+    {
+        Suppressions.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    HUDSuppression::~HUDSuppression()
+    {
+        Suppressions.fetch_sub(1, std::memory_order_relaxed);
+    }
+
+    bool HUDPlacement::IsHidden() const
+    {
+        return Suppressions.load(std::memory_order_relaxed) || (hidden && hidden());
     }
 
     void HUDPlacement::SetReticlePercent(std::int32_t percent) noexcept
@@ -489,7 +507,7 @@ namespace foundry::interface
 
     void HUDPlacement::Batch(bjit::guest::CallFrame& frame, Shape shape)
     {
-        if (playerList != 0 && !fade && hidden && hidden())
+        if (playerList != 0 && !fade && IsHidden())
         {
             return;
         }
