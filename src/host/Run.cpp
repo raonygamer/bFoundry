@@ -90,6 +90,11 @@ namespace foundry::host
 {
     int Run(runner::Context& core, Options options, mods::Manifest manifest)
     {
+        return Run(core, LaunchOptions{ options }, std::move(manifest));
+    }
+
+    int Run(runner::Context& core, LaunchOptions options, mods::Manifest manifest)
+    {
         auto& machine = *core.Machine;
         auto& kernel = *core.Kernel;
         const auto& startup = core.Startup;
@@ -170,7 +175,7 @@ namespace foundry::host
         PresentationControl presentation(machine, window.get(), *renderer, gpu, *audio, direct3D, !paced, options.Headless);
         session.Presentation = &presentation;
         // Mods and callbacks stop while the services they borrow are still alive.
-        Runtime runtime(session, startup.Options.Mods, startup.Package.Directory, std::move(manifest));
+        Runtime runtime(session, startup.Options.Mods, startup.Package.Directory, std::move(manifest), options.Cheats);
         const bool frameTime = runtime.UsesFrameTime();
         // With the game's clock following the frames' time, frames wait for the display
         // rather than for the console's presentation interval.

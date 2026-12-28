@@ -35,7 +35,7 @@ namespace
             if (foundry::updates::FinishWindowsUpdate(launch))
                 return false;
 #endif
-            auto parsed = foundry::host::Options::Parse(launch.RuntimeArguments);
+            auto parsed = foundry::host::LaunchOptions::Parse(launch.RuntimeArguments);
             if (!parsed)
             {
                 return std::unexpected(parsed.error());
@@ -66,8 +66,8 @@ namespace
         }
 
     private:
-        foundry::mods::Manifest manifest; ///< Selected package, moved into the mod manager on launch.
-        foundry::host::Options options;   ///< Runtime flags parsed before loading the title.
+        foundry::mods::Manifest manifest;     ///< Selected package, moved into the mod manager on launch.
+        foundry::host::LaunchOptions options; ///< Runtime flags parsed before loading the title.
     };
 
     /// @param directory Installation directory of this module.

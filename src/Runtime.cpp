@@ -69,6 +69,11 @@ namespace foundry
     }
 
     Runtime::Runtime(host::Context& session, const std::filesystem::path& modsFolder, const runner::package::Path& own, mods::Manifest manifest) :
+        Runtime(session, modsFolder, own, std::move(manifest), false)
+    {
+    }
+
+    Runtime::Runtime(host::Context& session, const std::filesystem::path& modsFolder, const runner::package::Path& own, mods::Manifest manifest, bool cheats) :
         symbols(*session.Runner.Machine),
         fixes(*session.Runner.Machine, session.Options.ConsoleTiming),
         frontEnd(*session.Runner.Machine),
@@ -83,7 +88,7 @@ namespace foundry
         return scenes.CapturesInput();
     })),
         performance(std::make_unique<debug::Performance>(*session.Runner.Machine)),
-        debug(std::make_unique<ui::debug::DebugOverlay>(frameEnd, scenes, pages, *missionTools, session.Input, features.GetDeveloperFont())),
+        debug(cheats && session.Window ? std::make_unique<ui::debug::DebugOverlay>(frameEnd, scenes, pages, *missionTools, session.Input, features.GetDeveloperFont()) : nullptr),
         logs(std::make_unique<ui::debug::LogOverlays>(frameEnd, scenes, session.Runner.Logs, session.Input, features.GetDeveloperFont())),
         networkService(std::make_unique<network::NetworkService>(events)),
         publication(*this),

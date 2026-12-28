@@ -79,6 +79,7 @@ namespace foundry::ui::debug
         DebugWorkspace* shown = nullptr;
         WorldLayers layers;     ///< Camera-space overlay options shared with the scene tools.
         WorldView world;        ///< Guides in the mission draw pass.
+        bool denied = false;    ///< Session veto already applied to any active tools.
         bool watchHeld = false; ///< Previous F4 level.
         bool held = false;      ///< F7 state at the previous sample.
     };

@@ -27,4 +27,12 @@ namespace foundry::host
     /// @param manifest Runtime package metadata.
     /// @return Process exit code.
     FOUNDRY_API int Run(runner::Context& core, Options options, mods::Manifest manifest);
+
+    /// Starts a session with the requested local tools.
+    ///
+    /// @param core Loaded title and kernel.
+    /// @param options Validated flags including local tool access.
+    /// @param manifest Runtime package metadata.
+    /// @return Process exit code.
+    FOUNDRY_API int Run(runner::Context& core, LaunchOptions options, mods::Manifest manifest);
 }

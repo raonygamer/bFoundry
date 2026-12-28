@@ -288,6 +288,15 @@ namespace foundry::debug
         }
     }
 
+    void EnemyDirector::ClearOverrides() noexcept
+    {
+        SetFrozenAll(false);
+        SetIgnoringPlayer(false);
+        SetSpawnsBlocked(false);
+        for (std::uint32_t index = 0; index < BrainCount; ++index)
+            Forget(index);
+    }
+
     void EnemyDirector::Frame()
     {
         for (std::uint32_t index = 0; index < BrainCount; index++)
