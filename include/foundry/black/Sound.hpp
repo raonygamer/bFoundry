@@ -365,6 +365,8 @@ namespace black
 
         /// The PCM codec's GUID, which Codec points at for PCM samples (0x1413C3, 0x141AE9).
         FOUNDRY_API static GPointer<const void>::Resolved PCM;
+        /// The Xbox ADPCM codec GUID. USA 0x7E4D0 selects entry four of the table at 0x2982D0.
+        FOUNDRY_API static GPointer<const void>::Resolved ADPCM;
     };
 
     static_assert(offsetof(WaveFormat, Codec) == 0x4 && offsetof(WaveFormat, Size) == 0x8 && offsetof(WaveFormat, Channels) == 0xD && sizeof(WaveFormat) == 0x1C);
@@ -608,6 +610,8 @@ namespace black
         /// The group of what passes the listener, the bullet-by's (0x14DE68), whose pitch and gain scales the
         /// groups' table at 0x2F3A58 holds.
         static constexpr std::uint8_t PassByGroup = 15;
+        /// Positional character animation sounds, selected by 0x14D79C.
+        static constexpr std::uint8_t WorldFoleyGroup = 13;
 
         Padding<0x30> Unknown0; ///< Unmapped bytes before Position.
         Vector4 Position;       ///< Where it sounds.

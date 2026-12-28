@@ -645,6 +645,12 @@ namespace black
     constinit decltype(GunSoundTable::Find) GunSoundTable::Find = { "GunSoundTable::find", Stdcall, { { 0x0013FD40 }, "A1 ? ? ? ? 8B 88 30 5B 00 00 8B 51 08 53 56 33 C0 85 D2" } };
     /// @note The GUID BLACK's PCM waves point at (0x1413C3); ADPCM's is at 0x286180.
     constinit decltype(WaveFormat::PCM) WaveFormat::PCM = { "WaveFormat::pcm", 0x00286150 };
+    /// @note The fourth nonzero codec index in the driver's GUID table, used in first-person weapon banks.
+    constinit decltype(WaveFormat::ADPCM) WaveFormat::ADPCM = { "WaveFormat::adpcm", 0x00286180 };
+    /// @note Takes a voice from the free list and returns a ticket even when starting the voice failed.
+    constinit decltype(SoundQueue::Submit) SoundQueue::Submit = {
+        "SoundQueue::submit", Stdcall, { 0x000BD490, "8B 86 20 20 00 00 53 8B 5C 24 08 55 57 33 FF 85 C0 76 15 48 89 86 20 20 00 00" }
+    };
     /// @note Passes its arguments on to the driver's creation with the Xbox's wave driver, 0x2C2C38, first.
     constinit decltype(Wave::Create) Wave::Create = {
         "Wave::create", Cdecl, { 0x0008CE30, "8B 44 24 14 8B 4C 24 10 8B 54 24 0C 50 8B 44 24 0C 51 8B 4C 24 0C 52 50 51 68 ? ? ? ? E8 ? ? ? ? 83 C4 18 C3" }
@@ -701,6 +707,8 @@ namespace black
             &SoundDictionary::Search,
             &GunSoundTable::Find,
             &WaveFormat::PCM,
+            &WaveFormat::ADPCM,
+            &SoundQueue::Submit,
             &Wave::Create,
             &Wave::Destroy,
             &WavePlacement::Preset,

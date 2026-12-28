@@ -1,4 +1,5 @@
 #include <foundry/black/FirstPersonFile.hpp>
+#include <foundry/black/WaveBank.hpp>
 
 #include <runner/tests/Suite.hpp>
 
@@ -89,6 +90,52 @@ namespace
         }
     }
 
+    /// One wave with an unaligned directory link, embedded or supplied separately.
+    void Samples()
+    {
+        constexpr std::size_t DirectorySize = 0xC0;
+        std::array<std::byte, DirectorySize + 36> file = {};
+        const auto write = [&](std::size_t at, std::uint32_t value)
+        {
+            std::memcpy(file.data() + at, &value, sizeof(value));
+        };
+        write(0, 0x809);
+        write(8, DirectorySize);
+        write(0x38, 0x41);
+        write(0x3C, 0x41);
+        write(0x41, 0x38);
+        write(0x45, 0x38);
+        write(0x49, 0x50);
+        write(0x54, 0xB0);
+        write(0x60, 24000);
+        write(0x64, 4);
+        write(0x68, 36);
+        write(0x6C, 0x0104);
+        std::memcpy(file.data() + 0xB0, "clip0", 6);
+        const auto index = std::span(file).first(DirectorySize);
+        const auto data = std::span(file).subspan(DirectorySize);
+        for (const auto& bank : { WaveBank::Read(file), WaveBank::Read(index, data) })
+        {
+            RUNNER_CHECK(bank && bank->size() == 1);
+            const auto& wave = bank->front();
+            RUNNER_CHECK(wave.Key == *ResourceKey::Encode("clip0") && wave.Encoding == WaveBank::Codec::ADPCM);
+            RUNNER_CHECK(wave.Channels == 1 && wave.Bits == 4 && wave.Rate == 24000);
+            RUNNER_CHECK(wave.Data.data() == data.data() && wave.Data.size() == 36);
+        }
+        for (std::size_t size = 0; size < file.size(); ++size)
+            RUNNER_CHECK(!WaveBank::Read(std::span(file).first(size)));
+        write(0x45, 0x41);
+        RUNNER_CHECK(!WaveBank::Read(file));
+        write(0x45, 0x38);
+        write(0x9C, 0xFFFFFFFFu);
+        RUNNER_CHECK(!WaveBank::Read(file));
+        write(0x9C, 0);
+        write(0x54, DirectorySize - 1);
+        file[DirectorySize - 1] = std::byte{ 65 };
+        RUNNER_CHECK(!WaveBank::Read(file));
+    }
+
+    const Suite Banks(BRUNNER_TEST_NAME, "samples", Samples); ///< Embedded and split wave dictionaries.
     const Suite Names(BRUNNER_TEST_NAME, "markers", Lookup);  ///< Event selection.
     const Suite Extent(BRUNNER_TEST_NAME, "offsets", Bounds); ///< Untrusted offsets.
     const Suite Time(BRUNNER_TEST_NAME, "times", Times);      ///< Event time validation.

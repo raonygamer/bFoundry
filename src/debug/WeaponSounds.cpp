@@ -6,6 +6,7 @@
 #include <foundry/black/FrontEnd.hpp>
 #include <foundry/black/Game.hpp>
 #include <foundry/black/ResourceKey.hpp>
+#include <foundry/black/WaveBank.hpp>
 #include <foundry/host/dsound/DirectSound.hpp>
 #include <runner/Disc.hpp>
 
@@ -27,48 +28,6 @@ namespace foundry::debug
         constexpr std::int32_t FirstSquad = 0x1D;
         constexpr std::int32_t LastSquad = 0x1F;  ///< See FirstSquad.
         constexpr std::uint32_t FirstSpeaker = 8; ///< GunVoice::Speaker of FirstSquad, doubled for each after it.
-
-        /// The start of a wave bank, an .awd file: RenderWare Audio's wave dictionary, at offsets into the file.
-        struct BankHeader
-        {
-            std::uint32_t Magic;          ///< Format, BankMagic.
-            Padding<0x8 - 0x4> Unknown4;  ///< Zero.
-            std::uint32_t Data;           ///< Where the samples start.
-            Padding<0x3C - 0xC> UnknownC; ///< Sizes, the bank's identity and its list of waves' head.
-            std::uint32_t First;          ///< First BankLink.
-        };
-
-        static_assert(offsetof(BankHeader, Data) == 0x8 && offsetof(BankHeader, First) == 0x3C);
-
-        constexpr std::uint32_t BankMagic = 0x809; ///< Format of every .awd on the disc.
-        constexpr std::uint32_t BankList = 0x38;   ///< Offset of the list's head, which its last link returns to.
-        constexpr std::uint32_t BankPCM = 1;       ///< WaveFormat::Codec of PCM in a file, an index (0x7E4D0).
-
-        /// One entry of a bank's list.
-        struct BankLink
-        {
-            std::uint32_t Previous; ///< The link before it.
-            std::uint32_t Next;     ///< The link after it.
-            std::uint32_t Wave;     ///< Its BankWave.
-        };
-
-        /// A wave as a bank holds it: black::Wave with offsets for its name and samples.
-        struct BankWave
-        {
-            Padding<0x4> Unknown0;          ///< Zero.
-            std::uint32_t Name;             ///< Offset of its name.
-            Padding<0x10 - 0x8> Unknown8;   ///< Driver, which the loader sets.
-            std::uint32_t Rate;             ///< Samples a second.
-            std::uint32_t Codec;            ///< BankPCM for all of the weapons'.
-            std::uint32_t Size;             ///< Bytes of samples.
-            std::uint8_t Bits;              ///< Bits a sample.
-            std::uint8_t Channels;          ///< Channels a frame.
-            Padding<0x4C - 0x1E> Unknown1E; ///< The format it plays in, the same.
-            std::uint32_t Samples;          ///< Offset of its samples from the bank's data.
-            Padding<0x5C - 0x50> Unknown50; ///< Flags.
-        };
-
-        static_assert(offsetof(BankWave, Rate) == 0x10 && offsetof(BankWave, Channels) == 0x1D && offsetof(BankWave, Samples) == 0x4C && sizeof(BankWave) == sizeof(Wave));
 
         /// The start of a level's StLevel.bin, its GunVoices at offsets into the file and their voices at offsets from
         /// the entry.
@@ -292,38 +251,26 @@ namespace foundry::debug
             }
         }
         const SoundSystem* const speaker = SoundSystem::Get();
-        const auto header = Read<BankHeader>(bank, 0);
-        if (!speaker || !speaker->Device || !header || header->Magic != BankMagic)
+        const auto waves = WaveBank::Read(bank);
+        if (!speaker || !speaker->Device || !waves)
         {
             return false;
         }
-        const std::size_t limit = bank.size() / sizeof(BankLink);
-        std::uint32_t at = header->First;
-        for (std::size_t visited = 0; at != BankList && visited < limit; ++visited)
+        for (const auto& source : *waves)
         {
-            const auto link = Read<BankLink>(bank, at);
-            const auto source = link ? Read<BankWave>(bank, link->Wave) : std::nullopt;
-            if (!source || source->Name >= bank.size())
-            {
-                return false;
-            }
-            at = link->Next;
-            const std::string_view rest(reinterpret_cast<const char*>(bank.data()) + source->Name, bank.size() - source->Name);
-            const std::string_view name = rest.substr(0, std::min(rest.find('\0'), ResourceKey::Length));
-            const auto key = ResourceKey::Encode(name);
-            const auto found = key ? wanted.find(*key) : wanted.end();
+            const auto found = wanted.find(source.Key);
             if (found == wanted.end() || found->second)
             {
                 continue;
             }
-            const std::size_t data = static_cast<std::size_t>(header->Data) + source->Samples;
-            if (source->Codec != BankPCM || data > bank.size() || source->Size > bank.size() - data)
+            if (source.Encoding != WaveBank::Codec::PCM)
             {
                 return false;
             }
+            const auto size = static_cast<std::uint32_t>(source.Data.size());
             // The wave driver addresses this relative to the shared buffer. DirectSound
             // must know which additional sample ranges the driver may select.
-            const GPointer<void> memory(GetHost().DirectSound->AllocateSampleBank(source->Size));
+            const GPointer<void> memory(GetHost().DirectSound->AllocateSampleBank(size));
             const GPointer<WaveFormat> format = GAllocator::Allocate<WaveFormat>();
             const GPointer<Wave> wave = GAllocator::Allocate<Wave>();
             const GPointer<SoundSample> sample = GAllocator::Allocate<SoundSample>();
@@ -331,16 +278,16 @@ namespace foundry::debug
             {
                 return false;
             }
-            std::memcpy(memory.Get(), bank.data() + data, source->Size);
+            std::memcpy(memory.Get(), source.Data.data(), size);
             *format = {};
-            format->Rate = source->Rate;
+            format->Rate = source.Rate;
             format->Codec = WaveFormat::PCM.GetPointer();
-            format->Size = source->Size;
-            format->Bits = source->Bits;
-            format->Channels = source->Channels;
+            format->Size = size;
+            format->Bits = source.Bits;
+            format->Channels = source.Channels;
             *wave = {};
             *sample = {};
-            WavePlacement::Set(memory, source->Size);
+            WavePlacement::Set(memory, size);
             constexpr std::uint32_t Positional = 1;
             const bool made = static_cast<bool>(Wave::Create(speaker->Device, format, format, Positional, wave));
             GAllocator::Free(format);
@@ -349,11 +296,11 @@ namespace foundry::debug
                 return false;
             }
             sample->Methods = SoundSample::Table.GetPointer();
-            sample->Key = *key;
+            sample->Key = source.Key;
             sample->VariantCount = 1;
             sample->Data = wave;
             const std::unique_lock lock(guard);
-            samples.emplace(*key, sample);
+            samples.emplace(source.Key, sample);
             found->second = true;
         }
         return std::ranges::all_of(wanted, &std::pair<const std::uint64_t, bool>::second);
