@@ -74,6 +74,7 @@ namespace foundry::host::tests
         {
             apu::Mixer mixer;
             std::array<float, 3200> output{};
+            RUNNER_CHECK(!mixer.HasRoom());
             Impulse left, right;
             left.Dry = .3f;
             right.Dry = .4f;
@@ -94,6 +95,7 @@ namespace foundry::host::tests
                 const auto lock = mixer.Lock();
                 mixer.SetReverb({ { -1000, -100, 0, 1.49f, .83f, -2602, .007f, 200, .011f, 100, 100, 5000 } });
             }
+            RUNNER_CHECK(mixer.HasRoom());
             mixer.Render(output, 2);
             RUNNER_CHECK(std::ranges::any_of(output, [](float v)
             {
@@ -103,10 +105,43 @@ namespace foundry::host::tests
             mixer.RemoveAuxiliary(left);
             mixer.Render(output, 2);
             RUNNER_CHECK(left.Calls == 1 && right.Calls == 3);
+            {
+                const auto lock = mixer.Lock();
+                mixer.SetReverb({ { -10000, -10000, 0, 1.49f, .83f, -2602, .007f, 200, .011f, 100, 100, 5000 } });
+            }
+            RUNNER_CHECK(!mixer.HasRoom());
             RUNNER_CHECK(std::ranges::any_of(output, [](float v)
             {
                 return std::abs(v) > .00001f;
             }));
+        });
+
+        /// A reused processor must start a new recording without the previous listener's decay.
+        const TestCase ResetRoom("Reset removes old reflections without changing new room timing", []
+        {
+            apu::Reverb effect;
+            const apu::Reverb::Listener listener = { { -1000, -100, 0, 1.49f, .83f, -2602, .007f, 200, .011f, 100, 100, 5000 } };
+            std::array<float, 2048> send{};
+            std::array<float, 2048 * apu::SpeakerCount> samples{};
+            send.front() = 1.f;
+            effect.Set(listener);
+            effect.Run(send, samples);
+            const auto response = samples;
+            effect.Reset();
+            samples.fill(0.f);
+            send.fill(0.f);
+            effect.Set(listener);
+            effect.Run(send, samples);
+            RUNNER_CHECK(std::ranges::none_of(samples, [](float level)
+            {
+                return std::abs(level) > .000001f;
+            }));
+            effect.Reset();
+            samples.fill(0.f);
+            send.front() = 1.f;
+            effect.Set(listener);
+            effect.Run(send, samples);
+            RUNNER_CHECK(samples == response);
         });
 
         /// The game submits listener properties every frame, even in a stationary room.

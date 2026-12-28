@@ -22,6 +22,9 @@ namespace foundry::host::apu
         /// Allocates the fixed delay lines before the output thread begins mixing.
         Reverb();
 
+        /// Clear the listener and all delayed audio, retaining the allocated delay lines.
+        void Reset() noexcept;
+
         /// Installs the first room immediately and fades subsequent changes through silence.
         ///
         /// @param listener Room parameters to convert into delay taps, coefficients and gains.

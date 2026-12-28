@@ -53,6 +53,21 @@ namespace foundry::host::apu
         }
     }
 
+    void Reverb::Reset() noexcept
+    {
+        for (auto& line : lines)
+        {
+            std::ranges::fill(line.Samples, 0.f);
+            line.Write = 0;
+        }
+        now = next = {};
+        requested = {};
+        on = pending = false;
+        fade = 1.f;
+        std::ranges::fill(held, 0.f);
+        tick = 0;
+    }
+
     // y = A y1 + B x: hundredths of a decibel at 0 Hz, highFrequency more at reference Hz.
     Reverb::Pole Reverb::Design(int hundredths, int highFrequency, float reference, float rate)
     {

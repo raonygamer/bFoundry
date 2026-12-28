@@ -8,6 +8,7 @@
 #include <foundry/host/platform/AudioOutput.hpp>
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -204,6 +205,15 @@ namespace foundry::host::apu
         void SetReverb(const Reverb::Listener& properties)
         {
             reverb.Set(properties);
+            // -100 dB is DirectSound's silent setting for the room master.
+            roomActive.store(properties.Values[0] > -10000.f, std::memory_order_relaxed);
+        }
+
+        /// @return Whether the current listener accepts audible room sends.
+        /// @note Safe to sample without taking the mixer's callback lock.
+        bool HasRoom() const noexcept
+        {
+            return roomActive.load(std::memory_order_relaxed);
         }
 
         /// Mixes active voices, applies room effects and converts to the output layout.
@@ -297,5 +307,6 @@ namespace foundry::host::apu
         std::vector<float> send;                                    ///< Summed mono effect input for each output frame.
         VoiceSource* source = nullptr;                              ///< Borrowed only under the mixer lock.
         std::vector<AuxiliarySource*> auxiliary;                    ///< Borrowed sources, attached outside the mixer callback.
+        std::atomic<bool> roomActive = false;                       ///< Latest requested environment, independent of transition tails.
     };
 }
