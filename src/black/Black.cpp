@@ -4,6 +4,7 @@
 #include <foundry/black/Objective.hpp>
 #include <foundry/black/PickupManager.hpp>
 #include <foundry/black/ProjectilePool.hpp>
+#include <foundry/black/PropAction.hpp>
 #include <foundry/black/SceneEffects.hpp>
 
 #include <foundry/apt/AptCharacter.hpp>
@@ -150,6 +151,8 @@ namespace black
     constinit decltype(CompactProp::Damage) CompactProp::Damage = { "CompactProp::damage", Stdcall, { { 0x001E8C50 }, "83 EC 08 8B 86 A4 01 00 00 83 F8 FF 89 44 24 04" } };
 
     constinit decltype(CompoundProp::Damage) CompoundProp::Damage = { "CompoundProp::damage", Stdcall, { { 0x001E5070 }, "83 EC 14 53 8B 5C 24 1C 56 8B F0 8B 8E A0 01 00" } };
+
+    constinit decltype(PropAction::Methods) PropAction::Methods = { "PropAction::methods", 0x0028EF58 };
 
     constinit decltype(AreaTrigger::Methods) AreaTrigger::Methods = { "AreaTrigger::methods", 0x0028EF88 };
 
@@ -792,6 +795,7 @@ namespace black
             &CompactProp::Damage,
             &CompoundProp::Damage,
             &AreaTrigger::Methods,
+            &PropAction::Methods,
             &SceneAction::Type31,
             &SceneAction::Type32,
             &AreaTrigger::Unit,
