@@ -199,6 +199,19 @@ namespace
         }
     }
 
+    /// TCP and UDP allocate ephemeral ports independently. A UDP-only
+    /// reservation can share a number with an unrelated TCP connection.
+    /// @return A loopback endpoint just verified to accept both transports.
+    Endpoint SharedEndpoint()
+    {
+        Node probe(Transport::Both);
+        if (!probe.Registration.Listen({}, Transport::Both))
+            throw std::runtime_error("Could not find a shared service port");
+        const auto endpoint = probe.Room.GetLocalServer()->GetEndpoint();
+        probe.Registration.Close();
+        return endpoint;
+    }
+
     /// A failed dual bind must release the first socket. A callback is allowed
     /// to close an endpoint and initiate a new generation during the same poll.
     void TestReopen()
@@ -206,12 +219,13 @@ namespace
         Node occupied(Transport::UDP);
         Node host(Transport::Both);
         Node client(Transport::Both);
-        if (!occupied.Registration.Listen())
+        const auto address = SharedEndpoint();
+        if (!occupied.Registration.Listen(address))
             throw std::runtime_error("Could not reserve the UDP port");
-        const auto address = occupied.Room.GetServer()->GetEndpoint();
         const auto refused = host.Registration.Listen(address, Transport::Both);
-        if (refused || refused.error() != Error::OpenFailed || host.Room.GetTransports() != Transport::None ||
-            !host.Registration.Listen(address, Transport::TCP))
+        if (refused || refused.error() != Error::OpenFailed || host.Room.GetTransports() != Transport::None)
+            throw std::runtime_error("Dual listener did not reject an occupied UDP port");
+        if (!host.Registration.Listen(address, Transport::TCP))
             throw std::runtime_error("Failed dual bind leaked the TCP socket");
         occupied.Registration.Close();
         host.Registration.Close();
@@ -268,9 +282,9 @@ namespace
         Node host(Transport::Both);
         Node guest(Transport::UDP);
         Node wrong(Transport::TCP, "other");
-        if (host.Registration.Listen({ "invalid.address", 0 }) || !host.Registration.Listen() || host.Room.GetTransports() != Transport::TCP || host.Room.GetDefaultTransport() != Transport::TCP)
+        const auto address = SharedEndpoint();
+        if (host.Registration.Listen({ "invalid.address", 0 }) || !host.Registration.Listen(address) || host.Room.GetTransports() != Transport::TCP || host.Room.GetDefaultTransport() != Transport::TCP)
             throw std::runtime_error("Default selection opened unintended protocols");
-        const auto address = host.Room.GetServer()->GetEndpoint();
         if (!guest.Registration.Listen(address) || !wrong.Registration.Connect(address))
             throw std::runtime_error("TCP unexpectedly reserved the UDP port");
         Until({ &host, &wrong }, [&]
