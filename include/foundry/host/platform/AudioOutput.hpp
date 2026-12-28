@@ -47,6 +47,11 @@ namespace foundry::host::platform
         /// @note @p source must outlive the output.
         static std::unique_ptr<AudioOutput> Open(AudioSource& source);
 
+        /// Plays a second source on its own stereo stream, independent of the title's pause state.
+        /// @param source Source that outlives the additional stream.
+        /// @return Null for silent hosts or device failure. Close before the host output.
+        std::unique_ptr<AudioOutput> OpenStream(AudioSource& source) const;
+
         /// @param source Mixer to advance at the normal output rate.
         /// @return A stereo output that never opens a system device.
         static std::unique_ptr<AudioOutput> Silent(AudioSource& source);
@@ -131,6 +136,7 @@ namespace foundry::host::platform
         AudioSource& source;                  ///< What the output plays.
         const std::uint32_t deviceChannels;   ///< The device's channels, 6 or 2.
         std::atomic<std::uint32_t> channels;  ///< The channels the source fills, 6 or 2.
+        bool ownsSubsystem = false;           ///< Only the main output acquires an SDL subsystem reference.
         SDL_AudioStream* stream = nullptr;    ///< The device's stream, or null where it renders silently.
         std::vector<float> frames;            ///< The buffer the source renders into, sized once so that no pull allocates.
         std::atomic<bool> paused = { false }; ///< Whether the output has stopped pulling from the source.

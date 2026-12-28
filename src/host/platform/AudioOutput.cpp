@@ -32,8 +32,13 @@ namespace foundry::host::platform
             }
         }
         std::unique_ptr<AudioOutput> output(new AudioOutput(source, channels));
+        if (initialized)
+        {
+            SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "480");
+        }
         if (initialized && output->OpenDevice())
         {
+            output->ownsSubsystem = true;
             runner::LogLine("audio: {}, driver {}", channels == SurroundChannels ? "5.1" : "stereo", SDL_GetCurrentAudioDriver());
             return output;
         }
@@ -43,6 +48,20 @@ namespace foundry::host::platform
             QuitSubsystem(SDL_INIT_AUDIO);
         }
         output->StartSilent();
+        return output;
+    }
+
+    std::unique_ptr<AudioOutput> AudioOutput::OpenStream(AudioSource& extra) const
+    {
+        if (!IsAudible())
+        {
+            return {};
+        }
+        std::unique_ptr<AudioOutput> output(new AudioOutput(extra, StereoChannels));
+        if (!output->OpenDevice())
+        {
+            return {};
+        }
         return output;
     }
 
@@ -75,6 +94,9 @@ namespace foundry::host::platform
         if (stream)
         {
             SDL_DestroyAudioStream(stream);
+        }
+        if (ownsSubsystem)
+        {
             QuitSubsystem(SDL_INIT_AUDIO);
         }
         // The silent thread stops as the jthread goes.
@@ -82,7 +104,6 @@ namespace foundry::host::platform
 
     bool AudioOutput::OpenDevice()
     {
-        SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "480");
         const SDL_AudioSpec spec = { SDL_AUDIO_F32, static_cast<int>(GetChannels()), static_cast<int>(Rate) };
         // Room for a large device block at the most channels, so that the callback does not
         // allocate.
