@@ -4,6 +4,11 @@
 
 namespace foundry::host::render
 {
+    VkResult vulkan::FrameCompletion::Wait() const noexcept
+    {
+        return renderer ? renderer->WaitForFrame(value) : VK_NOT_READY;
+    }
+
     bool vulkan::Presentation::IsAvailable(Backend& backend) noexcept
     {
         auto* renderer = dynamic_cast<VulkanRenderer*>(&backend);
@@ -12,9 +17,15 @@ namespace foundry::host::render
 
     bool vulkan::Presentation::Select(Backend& backend, PassObserver& owner, Presentation* provider) noexcept
     {
+        return Select(backend, owner, provider, nullptr);
+    }
+
+    bool vulkan::Presentation::Select(Backend& backend, PassObserver& owner, Presentation* provider, PresentationSubmission* submission) noexcept
+    {
         auto* renderer = dynamic_cast<VulkanRenderer*>(&backend);
         if (!renderer || (renderer->presenterOwner && renderer->presenterOwner != &owner) || (provider && !IsAvailable(backend)))
             return false;
+        renderer->presentationSubmission = provider ? submission : nullptr;
         if (renderer->requestedPresenter != provider)
         {
             renderer->requestedPresenter = provider;
@@ -46,6 +57,7 @@ namespace foundry::host::render
         if (presenterOwner != &observer)
             return;
         requestedPresenter = nullptr;
+        presentationSubmission = nullptr;
         if (presenter)
         {
             WaitForPresentation();

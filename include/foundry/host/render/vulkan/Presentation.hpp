@@ -4,6 +4,14 @@
 #include <foundry/host/render/PassObserver.hpp>
 #include <vulkan/vulkan.h>
 
+/// Rendering services owned by the host.
+namespace foundry::host::render
+{
+    /// Owner of the device timeline.
+    class VulkanRenderer;
+}
+
+/// Vulkan swapchain integration for pass observers.
 namespace foundry::host::render::vulkan
 {
     /// A device queue reserved for a single submission path.
@@ -30,6 +38,30 @@ namespace foundry::host::render::vulkan
         VkImageLayout FinalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR; ///< Layout expected by the receiver at queue handoff.
     };
 
+    /// A submitted point on the renderer's frame timeline. Copies remain valid until the provider finishes Drain.
+    class FOUNDRY_API FrameCompletion
+    {
+    public:
+        /// Waits for this submission alone. May run on a presentation worker.
+        /// @return VK_SUCCESS on completion, VK_NOT_READY for an empty point, or the Vulkan wait error.
+        VkResult Wait() const noexcept;
+
+    private:
+        friend class render::VulkanRenderer;
+        const VulkanRenderer* renderer = nullptr; ///< Owns the timeline and its device dispatch table.
+        std::uint64_t value = 0;                  ///< Immutable once handed to a worker.
+    };
+
+    /// Optional handoff between a presenter and the drawing submission on the playback thread.
+    /// The renderer clears this before Prepare. Supply both binary semaphores there for an extra
+    /// swapchain transfer, or leave both empty. Copy Completion in Present before passing work to another thread.
+    struct PresentationSubmission
+    {
+        VkSemaphore Acquired = VK_NULL_HANDLE; ///< Wait at the transfer stage. Reuse after the frame slot retires.
+        VkSemaphore Rendered = VK_NULL_HANDLE; ///< Signal after all commands. Reuse only after reacquiring the image.
+        FrameCompletion Completion;            ///< Available in Present even when there was no extra transfer.
+    };
+
     /// Optional device presentation integration for a pass observer. All calls run on the playback thread.
     class FOUNDRY_API Presentation
     {
@@ -43,6 +75,14 @@ namespace foundry::host::render::vulkan
         /// @param provider Presentation implementation, or null to resume ordinary presentation.
         /// @return False if unsupported or in use by a different observer.
         static bool Select(Backend& backend, PassObserver& owner, Presentation* provider) noexcept;
+
+        /// Selects a presenter that shares the renderer's final drawing submission.
+        /// @param backend Current playback backend.
+        /// @param owner Registered observer retaining the implementation.
+        /// @param provider Presentation implementation, or null to resume ordinary presentation.
+        /// @param submission Optional storage owned by the provider for the duration of its selection.
+        /// @return False if unsupported or in use by a different observer.
+        static bool Select(Backend& backend, PassObserver& owner, Presentation* provider, PresentationSubmission* submission) noexcept;
 
         /// @param info Requested swapchain. No previous chain is live.
         /// @param queues Renderer queues reserved for this provider.

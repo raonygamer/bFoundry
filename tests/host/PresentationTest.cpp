@@ -2,6 +2,7 @@
 
 #include "platform/Lifecycle.hpp"
 #include <foundry/host/render/RendererFactory.hpp>
+#include <foundry/host/render/vulkan/FrameSubmission.hpp>
 #include <foundry/host/render/vulkan/Presentation.hpp>
 #include <foundry/host/render/vulkan/SwapchainSurface.hpp>
 
@@ -12,6 +13,7 @@
 #include <foundry/host/render/vulkan/Pass.hpp>
 #include <foundry/host/render/vulkan/Picture.hpp>
 
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <memory>
@@ -23,6 +25,72 @@ namespace foundry::host::tests
 {
     namespace
     {
+        /// Exercises the drawing batch without a display or a Vulkan driver.
+        const TestCase Submission("A frame shares both image transfers with the compute join and timeline", []
+        {
+            using namespace render::vulkan;
+            // Unique identities only. No Vulkan calls use these handles.
+            std::array<std::uint64_t, 6> storage = {};
+            const auto handle = [&](std::size_t index)
+            {
+                return reinterpret_cast<VkSemaphore>(&storage[index]);
+            };
+            constexpr auto Consumers = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+            constexpr std::uint64_t Point = 0x1'0000'0012;
+            const std::array<VkCommandBufferSubmitInfo, 2> commands = {};
+            PresentationSubmission extra = {};
+            RUNNER_CHECK(extra.Completion.Wait() == VK_NOT_READY);
+            FrameSubmission frame = { .Timeline = handle(0), .Value = Point, .Computed = handle(1), .Consumers = Consumers, .Acquired = handle(2), .Rendered = handle(3), .Presentation = &extra };
+            extra.Acquired = handle(4);
+            extra.Rendered = handle(5);
+            FrameSemaphores semaphores;
+            auto submit = semaphores.Prepare(frame, commands);
+            RUNNER_CHECK(submit.commandBufferInfoCount == 2 && submit.pCommandBufferInfos == commands.data());
+            RUNNER_CHECK(submit.waitSemaphoreInfoCount == 3 && submit.signalSemaphoreInfoCount == 3);
+            RUNNER_CHECK(submit.pSignalSemaphoreInfos[0].semaphore == frame.Timeline && submit.pSignalSemaphoreInfos[0].value == Point);
+            RUNNER_CHECK(submit.pWaitSemaphoreInfos[2].semaphore == frame.Computed && submit.pWaitSemaphoreInfos[2].stageMask == Consumers);
+            for (unsigned index = 0; index < 2; ++index)
+            {
+                const auto& wait = submit.pWaitSemaphoreInfos[index];
+                const auto& signal = submit.pSignalSemaphoreInfos[index + 1];
+                RUNNER_CHECK(wait.semaphore == (index ? extra.Acquired : frame.Acquired));
+                RUNNER_CHECK(signal.semaphore == (index ? extra.Rendered : frame.Rendered));
+                RUNNER_CHECK(wait.stageMask == VK_PIPELINE_STAGE_2_TRANSFER_BIT && wait.value == 0 && signal.value == 0);
+            }
+            for (unsigned index = 0; index < submit.signalSemaphoreInfoCount; ++index)
+                RUNNER_CHECK(submit.pSignalSemaphoreInfos[index].stageMask == VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT);
+
+            // Serial compute needs both transfers but no join.
+            frame.Consumers = 0;
+            submit = semaphores.Prepare(frame, commands);
+            RUNNER_CHECK(submit.waitSemaphoreInfoCount == 2 && submit.signalSemaphoreInfoCount == 3);
+            RUNNER_CHECK(submit.pWaitSemaphoreInfos[1].semaphore == extra.Acquired);
+            RUNNER_CHECK(submit.pSignalSemaphoreInfos[2].semaphore == extra.Rendered);
+
+            // A missed second acquisition must leave no pending wait or signal.
+            frame.Consumers = Consumers;
+            extra = {};
+            ++frame.Value;
+            submit = semaphores.Prepare(frame, commands);
+            RUNNER_CHECK(submit.waitSemaphoreInfoCount == 2 && submit.signalSemaphoreInfoCount == 2);
+            RUNNER_CHECK(submit.pWaitSemaphoreInfos[1].semaphore == frame.Computed);
+            RUNNER_CHECK(submit.pSignalSemaphoreInfos[0].value == Point + 1);
+            frame.Consumers = 0;
+            frame.Presentation = nullptr;
+            submit = semaphores.Prepare(frame, commands);
+            RUNNER_CHECK(submit.waitSemaphoreInfoCount == 1 && submit.signalSemaphoreInfoCount == 2);
+
+            // Releasing an observer may submit a partial frame without presenting.
+            frame.Acquired = VK_NULL_HANDLE;
+            frame.Rendered = VK_NULL_HANDLE;
+            submit = semaphores.Prepare(frame, commands);
+            RUNNER_CHECK(!submit.waitSemaphoreInfoCount && submit.signalSemaphoreInfoCount == 1);
+            frame.Consumers = Consumers;
+            submit = semaphores.Prepare(frame, commands);
+            RUNNER_CHECK(submit.waitSemaphoreInfoCount == 1 && submit.pWaitSemaphoreInfos[0].semaphore == frame.Computed);
+            RUNNER_CHECK(submit.signalSemaphoreInfoCount == 1 && submit.pSignalSemaphoreInfos[0].semaphore == frame.Timeline);
+        });
+
         const TestCase SurfaceReview("Repeated surface advisories preserve a matching swapchain", []
         {
             constexpr auto Identity = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;

@@ -15,6 +15,14 @@ A Vulkan [pass observer](../include/foundry/host/render/vulkan/Pass.hpp) can cal
 
 Use `GetQueueFamilies` when allocating buffers shared by the two queues. Different family indices require concurrent sharing or explicit ownership transfers. If no spare compute queue is available after presentation reservations, or recording cannot start, `BeginAsync` returns null. Record that work on `Commands` with its ordinary pipeline barriers. Work that reads this frame's attachments or drawing uploads always belongs on the drawing queue.
 
+## Presenting a second image
+
+A [Vulkan presenter](../include/foundry/host/render/vulkan/Presentation.hpp) can pass a pointer to its own `PresentationSubmission` as the fourth argument to `Presentation::Select`. Keep the storage alive while selected. bFoundry clears it before each `Prepare`.
+
+When an extra swapchain image is available, set `Acquired` to its binary acquisition semaphore and `Rendered` to a separate binary semaphore for presenting that image. Record the transfer on the supplied command buffer. The initial layout transition must include the transfer stage in its source scope to follow the acquisition wait. Recycle the acquire semaphore with the frame slot and the render semaphore with the image. Leave both fields empty when there is no second image.
+
+bFoundry submits both transfers with the final drawing commands. In `Present`, copy `Completion` by value into any worker job. Its `Wait()` observes the exact frame timeline value accepted by the queue, even if the next frame has already started. Each presentation still waits on its own binary semaphore. Finish all worker waits in `Drain` before the renderer retires the swapchain.
+
 ## Material target
 
 A mod can give a depth target's passes a second colour attachment with `Renderer::SetMaterialTarget`, for channels the title does not have, such as normals and roughness. The target matches the depth target's size and samples. Passes that begin afterwards with a colour target and that depth target bind it. Draws write it only where their `PipelineDescription::MaterialWriteMask` enables channels, so the title's own programs draw in those passes unchanged. `PassInfo::Material` names it, and a Vulkan pass observer reads it resolved as `Pass::Material`. Clear the association before destroying either target.

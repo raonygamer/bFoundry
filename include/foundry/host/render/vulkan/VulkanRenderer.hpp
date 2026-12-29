@@ -173,6 +173,7 @@ namespace foundry::host::render
     private:
         friend class vulkan::Pass;
         friend class vulkan::Presentation;
+        friend class vulkan::FrameCompletion;
 
         /// @param observer Observer about to be removed.
         void ReleaseObserver(PassObserver& observer) override;
@@ -181,6 +182,9 @@ namespace foundry::host::render
         /// Submit open command buffers, optionally presenting a previously acquired image.
         /// @param imageIndex Swapchain image or empty for offscreen submissions.
         void SubmitFrame(std::optional<std::uint32_t> imageIndex);
+        /// @param value Previously submitted point on the device timeline.
+        /// @return VK_SUCCESS when the frame has finished, or the device wait error.
+        VkResult WaitForFrame(std::uint64_t value) const noexcept;
         /// Waits for presentation workers to stop submitting before waiting on the device.
         void WaitForPresentation();
 
@@ -712,5 +716,6 @@ namespace foundry::host::render
         bool lost = false;                           ///< Whether a fatal Vulkan error has stopped rendering while the title continues.
         /// Whether to retry presentation once the window regains its surface, as on Android after backgrounding.
         bool surfaceLost = false;
+        vulkan::PresentationSubmission* presentationSubmission = nullptr; ///< Borrowed from the selected presenter.
     };
 }

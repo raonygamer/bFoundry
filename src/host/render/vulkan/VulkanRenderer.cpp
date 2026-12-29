@@ -1,5 +1,6 @@
 #include <foundry/host/render/vulkan/VulkanRenderer.hpp>
 
+#include <foundry/host/render/vulkan/FrameSubmission.hpp>
 #include <foundry/host/render/vulkan/Picture.hpp>
 #include <runner/Log.hpp>
 #ifdef __ANDROID__
@@ -1293,6 +1294,17 @@ namespace foundry::host::render
         EnsureFrame();
     }
 
+    VkResult VulkanRenderer::WaitForFrame(std::uint64_t value) const noexcept
+    {
+        const VkSemaphoreWaitInfo wait = {
+            .sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO,
+            .semaphoreCount = 1,
+            .pSemaphores = &timeline,
+            .pValues = &value,
+        };
+        return vulkan->WaitSemaphores(device, &wait, std::numeric_limits<std::uint64_t>::max());
+    }
+
     bool VulkanRenderer::EnsureFrame()
     {
         if (lost)
@@ -1307,13 +1319,7 @@ namespace foundry::host::render
         FrameSlot& slot = slots[GetFrameIndex() % FramesInFlight];
         if (slot.Completion)
         {
-            const VkSemaphoreWaitInfo wait{
-                .sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO,
-                .semaphoreCount = 1,
-                .pSemaphores = &timeline,
-                .pValues = &slot.Completion,
-            };
-            if (const VkResult result = vk.WaitSemaphores(device, &wait, std::numeric_limits<std::uint64_t>::max()); result != VK_SUCCESS)
+            if (const VkResult result = WaitForFrame(slot.Completion); result != VK_SUCCESS)
             {
                 Fail("vkWaitSemaphores", result);
                 return false;
@@ -1709,6 +1715,7 @@ namespace foundry::host::render
         if (!presenter)
         {
             presenterOwner = nullptr;
+            presentationSubmission = nullptr;
             VkSwapchainKHR created = VK_NULL_HANDLE;
             const VkResult result = vk.CreateSwapchainKHR(device, &info, nullptr, &created);
             DestroySwapchain();
@@ -1871,7 +1878,11 @@ namespace foundry::host::render
         if (imageIndex)
         {
             if (presenter)
+            {
+                if (presentationSubmission)
+                    *presentationSubmission = {};
                 presenter->Prepare(frame->Commands, present);
+            }
             RecordPresentation(source, present.Aspect, swapchainImages[*imageIndex]);
         }
         else if (source)
@@ -1906,10 +1917,6 @@ namespace foundry::host::render
         }
         const auto independent = frame->Consumers ? commandCount : 0u;
         commands[commandCount++] = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO, .pNext = nullptr, .commandBuffer = frame->Commands, .deviceMask = 0 };
-        std::array<VkSemaphoreSubmitInfo, 2> waits = {};
-        std::uint32_t waitCount = 0;
-        if (imageIndex)
-            waits[waitCount++] = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .pNext = nullptr, .semaphore = frame->Acquired, .value = 0, .stageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT, .deviceIndex = 0 };
         if (frame->Consumers)
         {
             if (const auto status = vk.EndCommandBuffer(frame->Compute); status != VK_SUCCESS)
@@ -1947,32 +1954,21 @@ namespace foundry::host::render
                 Fail("vkQueueSubmit2", status);
                 return;
             }
-            waits[waitCount++] = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO, .pNext = nullptr, .semaphore = frame->Computed, .value = 0, .stageMask = frame->Consumers, .deviceIndex = 0 };
         }
-        std::array<VkSemaphoreSubmitInfo, 2> signals = { {
-            {
-                .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-                .semaphore = timeline,
-                .value = submitted + 1,
-                .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-            },
-        } };
-        if (imageIndex)
-        {
-            signals[1] = {
-                .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-                .semaphore = swapchainImages[*imageIndex].Rendered,
-                .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-            };
-        }
-        VkSubmitInfo2 submit = {};
-        submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
-        submit.waitSemaphoreInfoCount = waitCount;
-        submit.pWaitSemaphoreInfos = waits.data();
-        submit.commandBufferInfoCount = commandCount - independent;
-        submit.pCommandBufferInfos = commands.data() + independent;
-        submit.signalSemaphoreInfoCount = imageIndex ? 2u : 1u;
-        submit.pSignalSemaphoreInfos = signals.data();
+        // Only the final batch touches the swapchain images. Joining acquisition
+        // here leaves the independent drawing and compute submissions free to run.
+        auto* const presentation = imageIndex ? presentationSubmission : nullptr;
+        const vulkan::FrameSubmission submission = {
+            .Timeline = timeline,
+            .Value = submitted + 1,
+            .Computed = frame->Computed,
+            .Consumers = frame->Consumers,
+            .Acquired = imageIndex ? frame->Acquired : VK_NULL_HANDLE,
+            .Rendered = imageIndex ? swapchainImages[*imageIndex].Rendered : VK_NULL_HANDLE,
+            .Presentation = presentation,
+        };
+        vulkan::FrameSemaphores semaphores;
+        const auto submit = semaphores.Prepare(submission, std::span(commands).subspan(independent, commandCount - independent));
         if (const VkResult result = vk.QueueSubmit2(queue, 1, &submit, VK_NULL_HANDLE); result != VK_SUCCESS)
         {
             if (frame->Consumers)
@@ -1981,6 +1977,13 @@ namespace foundry::host::render
             return;
         }
         frame->Completion = ++submitted;
+        if (presentation)
+        {
+            // Publish only a value that the queue has accepted, including on
+            // frames where the presenter could not acquire an extra image.
+            presentation->Completion.renderer = this;
+            presentation->Completion.value = submitted;
+        }
         frame = nullptr;
 
         if (imageIndex)
