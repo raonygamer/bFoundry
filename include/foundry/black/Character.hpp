@@ -170,7 +170,11 @@ namespace black
         /// made the character (0x1AF98E); the player's is the health fraction times 1200 on Easy and Normal, 750 on
         /// Hard and Black Ops (0x13F10).
         float Health;
-        Padding<0x310 - 0x2F4> Unknown2F4; ///< Unmapped bytes before Diameter.
+        /// Speed of the capsule height change in metres per second.
+        /// @note USA 0x1E052F initializes soldiers to 1, 0x1E67C9 sets the player to 4.
+        ///       Both directions integrate this value with the step at 0x1F0BA2 and 0x1F0BD9.
+        float StanceRate;
+        Padding<0x310 - 0x2F8> Unknown2F8; ///< Unmapped bytes before Diameter.
         float Diameter;                    ///< Horizontal diameter. 0x1BE0BD halves it to obtain the capsule radius.
         float ShieldDamage;                ///< Impact total for the armored shield, advanced at 0x1E7566.
         Padding<0x324 - 0x318> Unknown318; ///< Unmapped bytes before Brain.
@@ -263,6 +267,6 @@ namespace black
     static_assert(offsetof(Character, Brain) == 0x324 && offsetof(Character, Rig) == 0x328 && offsetof(Character, FireRequest) == 0x32C && offsetof(Character, TargetID) == 0x378);
     static_assert(offsetof(Character, MeasuredSpeed) == 0x2D8 && offsetof(Character, Rig) == 0x328 && offsetof(Character, Hit) == 0x3AB);
     static_assert(offsetof(Character, CollisionShape) == 0xB8 && offsetof(Character, Diameter) == 0x310 && offsetof(Character, ShieldDamage) == 0x314);
-    static_assert(offsetof(Character, Height) == 0x2E0 && offsetof(Character, VerticalSpeed) == 0x2E4);
+    static_assert(offsetof(Character, Height) == 0x2E0 && offsetof(Character, VerticalSpeed) == 0x2E4 && offsetof(Character, StanceRate) == 0x2F4);
     static_assert(offsetof(Character, LifeState) == 0x384 && offsetof(Character, ImpactSide) == 0x398 && offsetof(Character, Group) == 0x39C && offsetof(Character, Crouch) == 0x3A1 && offsetof(Character, HealthPacks) == 0x8E1 && offsetof(Character, Invulnerable) == 0x8F2 && sizeof(Character) == 0x900);
 }
