@@ -276,12 +276,12 @@ namespace foundry::debug
     bool WeaponSounds::LoadLauncher(Arsenal& arsenal)
     {
         const auto& disc = *GetRunner().Disc;
-        constexpr auto key = *ResourceKey::Encode("GRL0");
+        constexpr auto ReportKey = *ResourceKey::Encode("GRL0");
         for (std::size_t index = 0; index < Mission::Count; ++index)
         {
             const auto level = Mission::Levels.Get()[index];
             const auto file = disc.ReadFile(std::format("levels/level_{:02}/fpguns/bg1_grl.db", level));
-            const auto report = WaveBank::ReadReport(file, key);
+            const auto report = WaveBank::ReadReport(file, ReportKey);
             if (!report)
                 continue;
 
@@ -292,15 +292,15 @@ namespace foundry::debug
             {
                 for (auto voice : *voices)
                 {
-                    voice->Shots = { key };
+                    voice->Shots = { ReportKey };
                     voice->ShotCount = 1;
-                    voice->Distant = key;
+                    voice->Distant = ReportKey;
                     voice->Start = voice->End = voice->Silenced = 0;
                     voice->HasBursts = 0;
                 }
             }
             const std::unique_lock lock(guard);
-            samples.emplace(key, sample);
+            samples.emplace(ReportKey, sample);
             return true;
         }
         return false;
@@ -329,16 +329,16 @@ namespace foundry::debug
         {
             const auto level = Mission::Levels.Get()[index];
             Arsenal arsenal;
-            if (!Copy(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/StLevel.bin", level)), source, arsenal))
-            {
-                continue;
-            }
-            const bool loaded = grenade ? LoadLauncher(arsenal) : Load(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/AIWpns.awd", level)), arsenal);
+            const bool copied = Copy(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/StLevel.bin", level)), source, arsenal);
+            const bool loaded = copied && (grenade ? LoadLauncher(arsenal) : Load(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/AIWpns.awd", level)), arsenal));
             if (!loaded)
             {
+                // Copy may have allocated several voices before a later record failed.
                 for (const auto* voices : { &arsenal.Common, &arsenal.Squad })
                     for (auto voice : *voices)
                         GAllocator::Free(voice);
+                if (!copied)
+                    continue;
                 Logger::Warn("equipment: gun sounds {} level {}: load failed", ResourceKey::Decode(weapon), level);
                 return false;
             }
