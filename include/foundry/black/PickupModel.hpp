@@ -1,6 +1,7 @@
 #pragma once
 
 #include <foundry/black/Black.hpp>
+#include <foundry/black/ResourceKey.hpp>
 
 #include <foundry/Padding.hpp>
 
@@ -10,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 /// @file
 /// Static weapon and supply meshes in BLACK's relocated geometry dictionaries (USA default.xbe).
@@ -72,12 +74,43 @@ namespace black
     static_assert(sizeof(PickupMesh) == 0x1C && offsetof(PickupMesh, Data) == 4 && offsetof(PickupMesh, Draws) == 0xC);
     static_assert(offsetof(PickupMesh, Count) == 0x10 && offsetof(PickupMesh, Stride) == 0x14);
 
+    /// Named diffuse resource in the guns.bin texture dictionary.
+    /// @note 0xB2940 relocates the D3D header. The dictionary keys are ordinals,
+    ///       while the name after the dimensions and mip bias identifies the texture.
+    struct PickupTexture
+    {
+        foundry::host::d3d::layout::Texture Header; ///< D3D resource at the start of the record.
+        Padding<0x44 - sizeof(Header)> Unknown14;   ///< Extra surfaces and image metadata.
+        std::array<char, 32> Name;                  ///< Texture name, preserving case.
+
+        /// @param key Name requested by the model.
+        /// @return Whether this is a matching texture with resident data.
+        bool Matches(std::uint64_t key) const noexcept
+        {
+            using namespace foundry::host::d3d::layout;
+            if (!key || (Header.Common & Surface::TypeMask) != Texture::TypeTexture || !Header.Format || !Header.Data)
+                return false;
+            const std::string_view name(Name.data(), Name.size());
+            return ResourceKey::Encode(name.substr(0, name.find('\0'))) == key;
+        }
+    };
+
+    static_assert(offsetof(PickupTexture, Name) == 0x44);
+
     /// Eight-byte single-texture run in a placed pickup's relocated dictionary.
     /// @note USA StLevel.bin, BP1_MED and BG1_SHG_LOD each resolve two entries with matching diffuse maps.
     struct PickupMaterial
     {
-        Padding<4> Unknown0;                                         ///< Render flags.
+        std::uint8_t Type;                                           ///< Shader selected at 0x164228, four for a weapon diffuse run.
+        Padding<3> Unknown1;                                         ///< Render flags.
         GPointer<const foundry::host::d3d::layout::Texture> Diffuse; ///< Borrowed NV2A texture.
+
+        /// @param texture Matching resource in the model's own retained dictionary.
+        void BindMissing(GPointer<const PickupTexture> texture) noexcept
+        {
+            if (Type == 4 && !Diffuse)
+                Diffuse = texture.As<const foundry::host::d3d::layout::Texture>();
+        }
     };
 
     static_assert(sizeof(PickupMaterial) == 8 && offsetof(PickupMaterial, Diffuse) == 4);
@@ -86,19 +119,23 @@ namespace black
     /// @note The retail equipment and supply models order their meshes from far to near.
     struct PickupModel
     {
-        Padding<0x1C> Unknown0;                   ///< Culling sphere and geometry metadata.
-        GPointer<const PickupMesh> Meshes;        ///< Resolved vertex buffers and draws.
-        Padding<4> Unknown20;                     ///< Material table.
-        std::uint32_t Count;                      ///< Number of detail meshes.
-        Padding<0x10> Unknown28;                  ///< Distance thresholds.
-        GPointer<const PickupMaterial> Materials; ///< Single-texture runs, one per detail mesh for supplies.
-        std::uint32_t MaterialBytes;              ///< Size in bytes of the resolved material table.
-        Padding<0x68 - 0x40> Unknown40;           ///< Surface parameter table, selection masks and metadata.
-        std::uint8_t Groups;                      ///< Mask groups visited at 0x1C3D37.
-        Padding<2> Unknown69;                     ///< Other selection metadata.
-        std::uint8_t LastDetail;                  ///< Upper bound on the distance level at 0x1C3D07.
+        Padding<0x1C> Unknown0;                            ///< Culling sphere and geometry metadata.
+        GPointer<const PickupMesh> Meshes;                 ///< Resolved vertex buffers and draws.
+        Padding<4> Unknown20;                              ///< Material table.
+        std::uint32_t Count;                               ///< Number of detail meshes.
+        Padding<0x10> Unknown28;                           ///< Distance thresholds.
+        GPointer<const PickupMaterial> Materials;          ///< Single-texture runs, one per detail mesh for supplies.
+        std::uint32_t MaterialBytes;                       ///< Size in bytes of the resolved material table.
+        Padding<0x4C - 0x40> Unknown40;                    ///< Surface parameters.
+        GPointer<const GPointer<const char>> TextureNames; ///< Model-relative strings relocated at 0x164154.
+        std::uint32_t TextureCount;                        ///< Number of texture names.
+        Padding<0x68 - 0x54> Unknown54;                    ///< Selection masks and metadata.
+        std::uint8_t Groups;                               ///< Mask groups visited at 0x1C3D37.
+        Padding<2> Unknown69;                              ///< Other selection metadata.
+        std::uint8_t LastDetail;                           ///< Upper bound on the distance level at 0x1C3D07.
     };
 
+    static_assert(offsetof(PickupModel, TextureNames) == 0x4C && offsetof(PickupModel, TextureCount) == 0x50);
     static_assert(offsetof(PickupModel, Groups) == 0x68 && offsetof(PickupModel, LastDetail) == 0x6B);
     static_assert(offsetof(PickupModel, Meshes) == 0x1C && offsetof(PickupModel, Count) == 0x24);
     static_assert(offsetof(PickupModel, Materials) == 0x38 && offsetof(PickupModel, MaterialBytes) == 0x3C);
