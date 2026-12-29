@@ -1,6 +1,7 @@
 #include <foundry/black/WaveBank.hpp>
 
 #include <foundry/Padding.hpp>
+#include <foundry/black/FirstPersonFile.hpp>
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Sound.hpp>
 
@@ -14,6 +15,25 @@ namespace black
     namespace
     {
         using foundry::Padding;
+
+        /// Fixed PCM header of the two RIFF sections in a retail first-person bundle.
+        struct ReportHeader
+        {
+            std::array<char, 4> Magic;  ///< RIFF.
+            std::uint32_t Size;         ///< Unpadded RIFF payload.
+            std::array<char, 8> Format; ///< WAVE and fmt chunk identifier.
+            std::uint32_t Length;       ///< Format chunk size.
+            std::uint16_t Codec;        ///< PCM.
+            std::uint16_t Channels;     ///< Channels per frame.
+            std::uint32_t Rate;         ///< Samples per second.
+            std::uint32_t ByteRate;     ///< Bytes per second.
+            std::uint16_t Alignment;    ///< Bytes per frame.
+            std::uint16_t Bits;         ///< Bits per sample.
+            std::array<char, 4> Data;   ///< Data chunk identifier.
+            std::uint32_t Bytes;        ///< PCM extent including the console's alignment.
+        };
+
+        static_assert(sizeof(ReportHeader) == 44 && offsetof(ReportHeader, Bytes) == 40);
 
         /// The start of a wave bank, an .awd file: RenderWare Audio's wave dictionary, at offsets into the file.
         struct BankHeader
@@ -72,6 +92,26 @@ namespace black
             std::memcpy(&record, bytes.data() + offset, sizeof(T));
             return record;
         }
+    }
+
+    std::optional<WaveBank::Entry> WaveBank::ReadReport(std::span<const std::byte> file, std::uint64_t key) noexcept
+    {
+        const auto bundle = Record<FirstPersonFile>(file, 0);
+        if (!key || !bundle || bundle->Count < 9 || bundle->Report < sizeof(FirstPersonFile) ||
+            bundle->Alternate <= bundle->Report || bundle->SoundBank <= bundle->Alternate || bundle->SoundBank > file.size())
+            return {};
+        const auto section = file.subspan(bundle->Report, bundle->Alternate - bundle->Report);
+        const auto header = Record<ReportHeader>(section, 0);
+        if (!header || std::memcmp(header->Magic.data(), "RIFF", 4) || std::memcmp(header->Format.data(), "WAVEfmt ", 8) ||
+            std::memcmp(header->Data.data(), "data", 4) || header->Length != 16 || header->Codec != 1 || header->Channels != 1 ||
+            header->Bits != 16 || header->Alignment != 2 || !header->Rate || header->ByteRate != header->Rate * 2ull)
+            return {};
+        // The console pads the data chunk out to the next section. RIFF size
+        // describes the shorter original recording, not the padded extent.
+        if (!header->Bytes || header->Bytes % 2 || header->Bytes > section.size() - sizeof(ReportHeader) ||
+            header->Size <= 36 || header->Size - 36 > header->Bytes)
+            return {};
+        return Entry{ key, header->Rate, Codec::PCM, 16, 1, section.subspan(sizeof(ReportHeader), header->Bytes) };
     }
 
     std::optional<std::vector<WaveBank::Entry>> WaveBank::Read(std::span<const std::byte> file, std::span<const std::byte> samples)

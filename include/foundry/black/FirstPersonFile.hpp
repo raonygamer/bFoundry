@@ -24,7 +24,8 @@ namespace black
         std::uint32_t Animations;                ///< BNKS section.
         std::uint32_t Shared;                    ///< Shared animation resources.
         std::uint32_t Skeleton;                  ///< RCBS section.
-        foundry::Padding<8> Unknown38;           ///< Two RIFF samples.
+        std::uint32_t Report;                    ///< Primary RIFF sample, before the second report and wave bank.
+        std::uint32_t Alternate;                 ///< Second RIFF section.
         std::uint32_t SoundBank;                 ///< Wave dictionary whose sample data is the matching .wdd file.
 
         /// @param key Resource name from the weapon definition.
@@ -53,6 +54,7 @@ namespace black
     };
 
     static_assert(offsetof(FirstPersonFile, Animations) == 0x2C && offsetof(FirstPersonFile, Skeleton) == 0x34 && offsetof(FirstPersonFile, SoundBank) == 0x40);
+    static_assert(offsetof(FirstPersonFile, Report) == 0x38 && offsetof(FirstPersonFile, Alternate) == 0x3C);
 
     /// An animation dictionary and its entries have offsets relative to this header.
     struct AnimationDictionary

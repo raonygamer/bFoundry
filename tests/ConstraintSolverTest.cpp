@@ -1,3 +1,4 @@
+#include <foundry/black/Physics.hpp>
 #include <foundry/debug/SolverCapture.hpp>
 #include <foundry/debug/SolverReplay.hpp>
 #include <foundry/fixes/BodyIntegrator.hpp>
@@ -28,6 +29,21 @@ namespace
             std::fprintf(stderr, "constraints: %s\n", message);
             throw runner::tests::Failure{};
         }
+    }
+
+    /// Match the title's symmetric layer indexing without changing neighbouring pairs.
+    void CheckLayers()
+    {
+        black::CollisionLayers layers = { 14, 14, 7, {} };
+        layers.Excluded[1] = 0x80000000;
+        const auto original = layers.Excluded;
+        Check(layers.SetExcluded(3, 3, true) == false && layers.Excluded[1] == 0x80002000, "select the player pair");
+        Check(layers.SetExcluded(3, 3, true) == true, "retain an existing exclusion");
+        Check(layers.SetExcluded(3, 3, false) == true && layers.Excluded == original, "release only this pair");
+        Check(layers.SetExcluded(13, 2, true) == false && layers.SetExcluded(2, 13, false) == true, "both orders share a bit");
+        Check(!layers.SetExcluded(14, 1, true) && !layers.SetExcluded(1, 14, true), "reject unknown layers");
+        layers.Words = 6;
+        Check(!layers.SetExcluded(13, 13, true) && layers.Excluded == original, "reject a short mask");
     }
 
     /// @return A fixed plane with three orthogonal response columns and unit inverse mass.
@@ -781,6 +797,7 @@ static int Run()
     CheckSplitFriction();
     CheckSplitJoint();
     CheckFoldedJoints();
+    CheckLayers();
     CheckFreeRotation();
     CheckIsolation();
     CheckJointPreparation();

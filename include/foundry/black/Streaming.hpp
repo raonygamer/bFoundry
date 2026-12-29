@@ -17,11 +17,16 @@ namespace black
         std::uint8_t Flags;              ///< Bit zero selects which slot holds the first odd unit.
     };
 
-    /// @note The unit entry transform contains the aligned placement vector at +0x30.
+    struct ScriptRecord;
+
+    /// @note USA 0xB6530 relocates the table relative to this header. The unit entry
+    ///       transform contains the aligned placement vector at +0x30.
     struct StageStart
     {
-        foundry::Padding<0x30> Unknown0; ///< Rotation basis.
-        std::array<float, 4> Placement;  ///< Feet and heading.
+        std::uint32_t Count;                  ///< Script records in this unit.
+        GPointer<const ScriptRecord> Records; ///< Relocated table, valid while the unit is resident.
+        foundry::Padding<0x30 - 8> Unknown8;  ///< Links and rotation basis.
+        std::array<float, 4> Placement;       ///< Feet and heading.
     };
 
     struct CharacterModels;
@@ -82,4 +87,5 @@ namespace black
     static_assert(offsetof(UnitSlot, Compact) == 0x18 && offsetof(UnitSlot, CompoundCount) == 0x34);
     static_assert(sizeof(UnitSlot) == 0x880 && offsetof(UnitSlot, Active) == 0x38 && offsetof(UnitSlot, Stage) == 0x10);
     static_assert(offsetof(MissionDefinition, UnitCount) == 0x11 && offsetof(StageStart, Placement) == 0x30 && offsetof(StageData, Models) == 0x8);
+    static_assert(offsetof(StageStart, Records) == 4 && sizeof(StageStart) == 0x40);
 }

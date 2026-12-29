@@ -38,5 +38,11 @@ namespace black
         /// @param samples Separate sample file for a split bank. Leave empty for an embedded bank.
         /// @return Named waves in dictionary order, or no value for malformed data.
         FOUNDRY_API static std::optional<std::vector<Entry>> Read(std::span<const std::byte> file, std::span<const std::byte> samples = {});
+
+        /// Read the primary firing sound embedded before the split wave dictionary.
+        /// @param file Complete unrelocated first-person weapon bundle.
+        /// @param key Resource key to use for the unnamed PCM sample.
+        /// @return The mono report backed by file, or no value for a missing or malformed section.
+        FOUNDRY_API static std::optional<Entry> ReadReport(std::span<const std::byte> file, std::uint64_t key) noexcept;
     };
 }

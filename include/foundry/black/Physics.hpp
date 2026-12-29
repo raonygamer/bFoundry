@@ -9,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 /// @file
 /// BLACK's dynamics (USA default.xbe).
@@ -237,6 +238,37 @@ namespace black
     /// Link to the world advanced by the current simulation.
     struct PhysicsAssembly;
 
+    /// Symmetric assembly contact exclusions in the level solver.
+    /// @note USA 0x7D74C tests the bit at min(a,b) * Columns + max(a,b).
+    ///       The retail table has 14 rows and columns, stored in seven words.
+    struct CollisionLayers
+    {
+        static constexpr std::uint32_t Count = 14;                     ///< Layers in the retail solver.
+        std::uint32_t Rows;                                            ///< Number of layers.
+        std::uint32_t Columns;                                         ///< Stride in bits.
+        std::uint32_t Words;                                           ///< Length of the mask.
+        std::array<std::uint32_t, (Count * Count + 31) / 32> Excluded; ///< Set bits skip the narrow phase.
+
+        /// @param a First assembly's layer.
+        /// @param b Second assembly's layer.
+        /// @param exclude Whether the solver should skip this pair.
+        /// @return Previous exclusion, or no value for an unknown table layout or layer.
+        constexpr std::optional<bool> SetExcluded(std::uint32_t a, std::uint32_t b, bool exclude) noexcept
+        {
+            if (Rows != Count || Columns != Count || Words != Excluded.size() || a >= Count || b >= Count)
+                return {};
+            const auto index = a < b ? a * Columns + b : b * Columns + a;
+            auto& word = Excluded[index / 32];
+            const auto bit = 1u << (index % 32);
+            const bool previous = (word & bit) != 0;
+            if (previous != exclude)
+                word ^= bit;
+            return previous;
+        }
+    };
+
+    static_assert(offsetof(CollisionLayers, Excluded) == 0xC && sizeof(CollisionLayers) == 0x28);
+
     /// Collision pools and registration tables of the level.
     struct PhysicsSolver
     {
@@ -253,6 +285,8 @@ namespace black
         GPointer<GPointer<PhysicsAssembly>> Assemblies; ///< Sparse table at 0x7C594.
         Padding<0x60 - 0x48> Unknown48;                 ///< Other solver tables.
         GPointer<std::uint32_t> Occupied;               ///< One bit per assembly, cleared at 0x7D644.
+        Padding<0xD8 - 0x64> Unknown64;                 ///< Contact and broad phase state.
+        GPointer<CollisionLayers> Layers;               ///< Optional rejection mask at USA 0x7D725.
 
         /// Registers all fixtures. Mode one is fixed and two is initially asleep.
         FOUNDRY_API static GFunction<void(InRegister<bjit::guest::Register::ECX, GPointer<PhysicsSolver>>, GPointer<PhysicsAssembly>, std::uint32_t)>::Resolved Attach;
@@ -261,6 +295,7 @@ namespace black
     };
 
     static_assert(offsetof(PhysicsSolver, World) == 0x18 && offsetof(PhysicsSolver, Assemblies) == 0x44);
+    static_assert(offsetof(PhysicsSolver, Layers) == 0xD8);
     static_assert(offsetof(PhysicsSolver, Occupied) == 0x60 && offsetof(PhysicsWorld, FreeBodies) == 0x18);
 
     struct Character;

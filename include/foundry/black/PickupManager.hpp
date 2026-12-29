@@ -81,7 +81,9 @@ namespace black
         std::uint8_t Flags;                             ///< Bit 3 selects the non-pool removal path at 0x1BED90.
         Padding<1> Unknown153;                          ///< Unmapped instance flag.
         std::uint8_t Removing;                          ///< Pending removal at the next update.
-        Padding<0x160 - 0x155> Unknown155;              ///< Remaining instance state.
+        Padding<0x158 - 0x155> Unknown155;              ///< Remaining instance state.
+        GPointer<void> OnCollect;                       ///< Script payload saved at USA 0x1DDF03, dispatched at 0x1E4643 on removal.
+        Padding<4> Unknown15C;                          ///< End padding.
 
         /// Refresh the embedded spatial node after moving a static pickup.
         /// @note USA 0x1CE1A0 transforms the bounds at +0x60 by the frame at +0x70 and updates the node at +0x20.
@@ -93,6 +95,7 @@ namespace black
 
     static_assert(offsetof(Pickup, Position) == 0xA0 && offsetof(Pickup, Kind) == 0x140 && offsetof(Pickup, Variant) == 0x148);
     static_assert(offsetof(Pickup, SpawnFrame) == 0x144);
+    static_assert(offsetof(Pickup, OnCollect) == 0x158);
     static_assert(offsetof(Pickup, Rounds) == 0x150 && offsetof(Pickup, Flags) == 0x152);
     static_assert(offsetof(Pickup, Basis) == 0x70 && offsetof(Pickup, Physics) == 0xB4);
     static_assert(offsetof(Pickup, Active) == 0x13B && offsetof(Pickup, Removing) == 0x154 && sizeof(Pickup) == 0x160);
