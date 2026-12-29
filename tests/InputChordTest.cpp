@@ -178,8 +178,10 @@ namespace
         ModAction::SetKeys(0, KeyChord::Parse("Ctrl+Shift+LMB"));
         host.Mouse = 1;
         host.Down.set(keys::LeftControl).set(keys::RightShift);
+        Check(mod.Sample(&desktop, 0).Desktop && !mod.Sample(nullptr, 0).Desktop && !mod.IsHeld(), "read a menu chord without claiming it or matching typed text");
         Check(!step(1) && mod.IsHeld() && mod.GetSources().Desktop && !mod.GetSources().Controller, "three-way mod beats overlapping title combo");
         host.Down.reset(keys::LeftControl);
+        Check(!mod.Sample(&desktop, 0).Desktop, "a partial menu chord cannot trigger the action");
         Check(!step(1) && !mod.IsHeld(), "releasing a three-way chord does not activate a two-way chord");
         ModAction::Reset(true);
         Check(!ModAction::GetKeys(0).Size(), "restore mod default");
@@ -232,6 +234,7 @@ namespace
         reload.Filter(0, 2, nullptr, nullptr, pad, ButtonBit(PadInput::Left), true);
         Check(!pad.Analog[3], "gesture used in a menu cannot leak into play");
         ModAction mod(settings, "coop", "regroup", { "coop/regroup" }, ButtonBit(14) | ButtonBit(15));
+        Check(!mod.Sample(nullptr, ButtonBit(14)).Controller && mod.Sample(nullptr, ButtonBit(14) | ButtonBit(15)).Controller, "menu requires the full pad binding");
         pad = {};
         pad.Buttons = Pad::LeftThumb | Pad::RightThumb;
         reload.Filter(0, 2, nullptr, nullptr, pad, 0, true);
@@ -240,6 +243,7 @@ namespace
         reload.Filter(0, 2, nullptr, nullptr, pad, 0, true);
         Check(!mod.IsHeld() && !pad.Buttons, "stick release cannot aim");
         ModAction::SetButtons(0, ButtonBit(PadInput::Tap) | ButtonBit(6));
+        Check(!mod.Sample(nullptr, ButtonBit(14) | ButtonBit(15)).Controller && mod.Sample(nullptr, ButtonBit(PadInput::Tap) | ButtonBit(6)).Controller, "menu follows live gesture rebinding");
         pad = {};
         pad.Analog[6] = 140;
         reload.Filter(0, 2, nullptr, nullptr, pad, ButtonBit(PadInput::Tap), true);

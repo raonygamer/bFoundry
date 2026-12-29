@@ -74,7 +74,7 @@ namespace foundry::debug
         }
 
         /// @param weapon Requested weapon.
-        /// @return A voice set on the retail discs. Three player weapons have
+        /// @return A voice set on the retail discs. Two player weapons have
         ///         no third-person table, so borrow the corresponding AI family.
         std::uint64_t Source(std::uint64_t weapon) noexcept
         {
@@ -82,8 +82,6 @@ namespace foundry::debug
                 return *ResourceKey::Encode("BG1_PST");
             if (weapon == *ResourceKey::Encode("BG1_BNS"))
                 return *ResourceKey::Encode("BG1_M16");
-            if (weapon == *ResourceKey::Encode("BG1_GRL"))
-                return *ResourceKey::Encode("BG1_RPG");
             return weapon;
         }
 
@@ -275,6 +273,39 @@ namespace foundry::debug
         return std::ranges::all_of(wanted, &std::pair<const std::uint64_t, bool>::second);
     }
 
+    bool WeaponSounds::LoadLauncher(Arsenal& arsenal)
+    {
+        const auto& disc = *GetRunner().Disc;
+        constexpr auto ReportKey = *ResourceKey::Encode("GRL0");
+        for (std::size_t index = 0; index < Mission::Count; ++index)
+        {
+            const auto level = Mission::Levels.Get()[index];
+            const auto file = disc.ReadFile(std::format("levels/level_{:02}/fpguns/bg1_grl.db", level));
+            const auto report = WaveBank::ReadReport(file, ReportKey);
+            if (!report)
+                continue;
+
+            const auto sample = game::CreatePositionalSample(*report);
+            if (!sample)
+                return false;
+            for (const auto* voices : { &arsenal.Common, &arsenal.Squad })
+            {
+                for (auto voice : *voices)
+                {
+                    voice->Shots = { ReportKey };
+                    voice->ShotCount = 1;
+                    voice->Distant = ReportKey;
+                    voice->Start = voice->End = voice->Silenced = 0;
+                    voice->HasBursts = 0;
+                }
+            }
+            const std::unique_lock lock(guard);
+            samples.emplace(ReportKey, sample);
+            return true;
+        }
+        return false;
+    }
+
     bool WeaponSounds::Require(std::uint64_t weapon)
     {
         if (!installed || !Mission::Levels)
@@ -290,17 +321,24 @@ namespace foundry::debug
         {
             return false;
         }
-        const auto source = Source(weapon);
+        // BLACK has no third-person M203 voice. Borrow the other single-shot
+        // launcher's spatial tuning only. Every sample comes from BG1_GRL.db.
+        const bool grenade = weapon == *ResourceKey::Encode("BG1_GRL");
+        const auto source = grenade ? *ResourceKey::Encode("BG1_RPG") : Source(weapon);
         for (std::size_t index = 0; index < Mission::Count; ++index)
         {
             const auto level = Mission::Levels.Get()[index];
             Arsenal arsenal;
-            if (!Copy(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/StLevel.bin", level)), source, arsenal))
+            const bool copied = Copy(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/StLevel.bin", level)), source, arsenal);
+            const bool loaded = copied && (grenade ? LoadLauncher(arsenal) : Load(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/AIWpns.awd", level)), arsenal));
+            if (!loaded)
             {
-                continue;
-            }
-            if (!Load(disc->ReadFile(std::format("levels/level_{:02}/stg_0001/AIWpns.awd", level)), arsenal))
-            {
+                // Copy may have allocated several voices before a later record failed.
+                for (const auto* voices : { &arsenal.Common, &arsenal.Squad })
+                    for (auto voice : *voices)
+                        GAllocator::Free(voice);
+                if (!copied)
+                    continue;
                 Logger::Warn("equipment: gun sounds {} level {}: load failed", ResourceKey::Decode(weapon), level);
                 return false;
             }

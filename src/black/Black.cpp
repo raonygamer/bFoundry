@@ -476,6 +476,7 @@ namespace black
     constinit decltype(HoldOrder::Methods) HoldOrder::Methods = { "HoldOrder::methods", 0x0028F06C };
     /// @note Returns the entry whose +8 and +0xC match, or null.
     constinit decltype(MissionObjects::Update) MissionObjects::Update = { "MissionObjects::update", Stdcall, { { 0x001E7FF0 }, "51 A1 ? ? ? ? 83 C0 30 53 89 44 24 04 8B 46 48 55 33 DB 3B C3 57 BD 03 00 00 00" } };
+    constinit decltype(CharacterModels::Relocate) CharacterModels::Relocate = { "CharacterModels::relocate", Cdecl, { { 0x000B5E10 }, "8B 57 1C 8B 4F 2C 8B 47 30 53 8B 5F 24 55 8B 6F 20 56 8B 77 28 03 D7" } };
     constinit decltype(CharacterModels::TypeKeys) CharacterModels::TypeKeys = { "CharacterModels::typeKeys", 0x00288A10 };
     constinit decltype(MissionObjects::FindOrder) MissionObjects::FindOrder = { "MissionObjects::findOrder", Stdcall, { { 0x001BA9B0 }, "53 55 56 8B 70 7C 33 C9 85 F6 57 7E 23 8B 58 3C" } };
     /// @note Calls vtable +8 of each of the links with the instigator.
@@ -880,6 +881,7 @@ namespace black
             &CharacterSpawn::Methods,
             &HoldOrder::Methods,
             &MissionObjects::Update,
+            &CharacterModels::Relocate,
             &CharacterModels::TypeKeys,
             &MissionObjects::FindOrder,
             &ScriptObject::FireLinks,

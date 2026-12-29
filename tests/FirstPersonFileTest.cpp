@@ -90,6 +90,51 @@ namespace
         }
     }
 
+    /// A primary report with two frames of sector padding before the alternate recording.
+    void Report()
+    {
+        constexpr auto key = *ResourceKey::Encode("GRL0");
+        std::array<std::byte, 160> file = {};
+        const auto write = [&](std::size_t at, std::uint32_t value)
+        {
+            std::memcpy(file.data() + at, &value, sizeof(value));
+        };
+        constexpr std::size_t start = 81;
+        write(0x18, 9);
+        write(0x38, start);
+        write(0x3C, start + 52);
+        write(0x40, 150);
+        std::memcpy(file.data() + start, "RIFF", 4);
+        write(start + 4, 40);
+        std::memcpy(file.data() + start + 8, "WAVEfmt ", 8);
+        write(start + 16, 16);
+        write(start + 20, 0x00010001);
+        write(start + 24, 48000);
+        write(start + 28, 96000);
+        write(start + 32, 0x00100002);
+        std::memcpy(file.data() + start + 36, "data", 4);
+        write(start + 40, 8);
+        const auto wave = WaveBank::ReadReport(file, key);
+        RUNNER_CHECK(wave && wave->Key == key && wave->Encoding == WaveBank::Codec::PCM);
+        RUNNER_CHECK(wave->Rate == 48000 && wave->Bits == 16 && wave->Channels == 1);
+        RUNNER_CHECK(wave->Data.data() == file.data() + start + 44 && wave->Data.size() == 8);
+        RUNNER_CHECK(!WaveBank::ReadReport(file, 0));
+        for (std::size_t size = 0; size < 150; ++size)
+            RUNNER_CHECK(!WaveBank::ReadReport(std::span(file).first(size), key));
+        for (const auto offset : { 0x18u, 0x38u, 0x3Cu, 0x40u, 81u, 89u, 97u, 101u, 105u, 109u, 113u, 117u, 121u })
+        {
+            const auto saved = file;
+            write(offset, 0);
+            RUNNER_CHECK(!WaveBank::ReadReport(file, key));
+            file = saved;
+        }
+        for (const auto bytes : { 2u, 7u, 10u, 0xFFFFFFFFu })
+        {
+            write(start + 40, bytes);
+            RUNNER_CHECK(!WaveBank::ReadReport(file, key));
+        }
+    }
+
     /// One wave with an unaligned directory link, embedded or supplied separately.
     void Samples()
     {
@@ -135,8 +180,9 @@ namespace
         RUNNER_CHECK(!WaveBank::Read(file));
     }
 
-    const Suite Banks(BRUNNER_TEST_NAME, "samples", Samples); ///< Embedded and split wave dictionaries.
-    const Suite Names(BRUNNER_TEST_NAME, "markers", Lookup);  ///< Event selection.
-    const Suite Extent(BRUNNER_TEST_NAME, "offsets", Bounds); ///< Untrusted offsets.
-    const Suite Time(BRUNNER_TEST_NAME, "times", Times);      ///< Event time validation.
+    const Suite Reports(BRUNNER_TEST_NAME, "reports", Report); ///< Standalone RIFF sections.
+    const Suite Banks(BRUNNER_TEST_NAME, "samples", Samples);  ///< Embedded and split wave dictionaries.
+    const Suite Names(BRUNNER_TEST_NAME, "markers", Lookup);   ///< Event selection.
+    const Suite Extent(BRUNNER_TEST_NAME, "offsets", Bounds);  ///< Untrusted offsets.
+    const Suite Time(BRUNNER_TEST_NAME, "times", Times);       ///< Event time validation.
 }

@@ -83,6 +83,13 @@ namespace foundry::input
             return { (active & 1u) != 0, (active & 2u) != 0 };
         }
 
+        /// Read the current bindings without taking controls away from a menu.
+        /// This is independent of gameplay polling and does not change IsHeld().
+        /// @param keys Desktop controls, or null while entering text.
+        /// @param buttons Held buttons and gestures from the active controller.
+        /// @return Which devices have a complete assignment held right now.
+        Sources Sample(const DesktopKeys* keys, ButtonMask buttons) const noexcept;
+
         /// Reads one assignment for a displayed row.
         ///
         /// @param index Index in GetBindings().

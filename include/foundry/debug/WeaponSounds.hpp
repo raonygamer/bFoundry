@@ -70,6 +70,10 @@ namespace foundry::debug
         /// @return Whether every sample they name is ready.
         bool Load(std::span<const std::byte> bank, const Arsenal& arsenal);
 
+        /// @param arsenal Receives a positional M203 voice using the player's own launch recording.
+        /// @return Whether the disc supplied both launcher tuning and a playable sample.
+        bool LoadLauncher(Arsenal& arsenal);
+
         mutable std::shared_mutex guard;                               ///< Keeps the searches from what Require adds.
         std::map<std::uint64_t, Arsenal> arsenals;                     ///< Voices by weapon.
         std::map<std::uint64_t, GPointer<black::SoundSample>> samples; ///< Samples by name, never released.
