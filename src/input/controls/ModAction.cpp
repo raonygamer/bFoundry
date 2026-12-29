@@ -66,6 +66,25 @@ namespace foundry::input
         return result;
     }
 
+    ModAction::Sources ModAction::Sample(const DesktopKeys* keys, ButtonMask buttons) const noexcept
+    {
+        KeyChord chord;
+        ButtonMask required;
+        {
+            std::scoped_lock lock(Mutex);
+            const auto entry = std::ranges::find(Actions, this, &Registration::Owner);
+            if (entry == Actions.end())
+                return {};
+            chord = entry->Keys;
+            required = entry->Buttons;
+        }
+        const bool desktop = keys && chord.Size() && std::ranges::all_of(chord.Parts, [keys](KeyCode key)
+        {
+            return !key || keys->Held(key);
+        });
+        return { desktop, required && (buttons & required) == required };
+    }
+
     KeyCode ModAction::GetKey(std::size_t index)
     {
         std::scoped_lock lock(Mutex);
