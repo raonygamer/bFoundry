@@ -3,6 +3,7 @@
 #include <foundry/Logger.hpp>
 #include <foundry/Runner.hpp>
 #include <foundry/black/Equipment.hpp>
+#include <foundry/black/PickupModel.hpp>
 #include <foundry/black/ResourceKey.hpp>
 #include <foundry/black/Weapon.hpp>
 #include <foundry/game/CodeSearch.hpp>
@@ -130,6 +131,44 @@ namespace foundry::debug
                 }
             }
             return found;
+        }
+
+        /// @param bundle Retained title allocation with both dictionaries relocated.
+        /// @param size Bytes in the allocation.
+        /// @param entry One model in the geometry dictionary.
+        ///
+        /// A streaming lookup can leave the diffuse empty when a weapon was absent from
+        /// this stage. Resolve it against its own bundle before publishing the model.
+        void BindMaterials(GPointer<ModelBundle> bundle, std::size_t size, const ModelEntry& entry)
+        {
+            const auto resident = [bundle, size]<typename T>(GPointer<T> pointer, std::size_t count = 1)
+            {
+                const auto offset = pointer.GetAddress() - bundle.GetAddress();
+                return offset % alignof(T) == 0 && offset < size && count <= (size - offset) / sizeof(T);
+            };
+            const auto model = entry.Object.As<const PickupModel>();
+            if (!resident(model) || model->TextureCount != 1 || !resident(model->TextureNames) ||
+                !model->Count || !resident(model->Materials, model->Count) || model->MaterialBytes != model->Count * sizeof(PickupMaterial))
+                return;
+            const auto name = *model->TextureNames;
+            if (!resident(name, ResourceKey::Length + 1))
+                return;
+            const auto key = ResourceKey::Encode({ name.Get(), strnlen(name.Get(), ResourceKey::Length + 1) });
+            if (!key)
+                return;
+            const auto dictionary = bundle->Textures;
+            if (!resident(dictionary) || !resident(dictionary->Entries, dictionary->Count))
+                return;
+            for (std::uint32_t i = 0; i < dictionary->Count; ++i)
+            {
+                const auto texture = dictionary->Entries[i].Object.As<const PickupTexture>();
+                if (!resident(texture) || !texture->Matches(*key))
+                    continue;
+                auto materials = model->Materials.As<PickupMaterial>();
+                for (std::uint32_t j = 0; j < model->Count; ++j)
+                    materials[j].BindMissing(texture);
+                break;
+            }
         }
 
         /// Relocation searches the first empty slot. Keep donor materials out of the active stage.
@@ -283,6 +322,7 @@ namespace foundry::debug
             for (std::size_t j = 0; j < dictionary->Count; ++j)
             {
                 const auto& entry = dictionary->Entries[j];
+                BindMaterials(package, bytes.size(), entry);
                 models.try_emplace(entry.ID(), entry.Object);
             }
             Logger::Info("equipment: retained {} models from level {}", dictionary->Count, level);
